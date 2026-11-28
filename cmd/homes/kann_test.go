@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"net/http/httptest"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -76,35 +75,6 @@ func TestKannNeedsADevice(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		if rec.Code != 401 {
 			t.Errorf("%q → %d, want 401", bearer, rec.Code)
-		}
-	}
-}
-
-// TestKannWidgetsAreTheToolDefs: app.widgets' tool:<id> keys are
-// /napi/defs/tool's ids, because both come from the same backends.
-func TestKannWidgetsAreTheToolDefs(t *testing.T) {
-	for name, s := range map[string]site{"full": kannSite(t), "no documents, no notes": func() site {
-		s := kannSite(t)
-		s.hh.Documents, s.hh.Notes = nil, nil
-		s.napi.Haushalt = s.hh
-		s.napi.Module, _ = modul.Bauen(katalog(s))
-		return s
-	}()} {
-		h := routes(s)
-		var tools []string
-		for _, w := range s.napi.Module.Kann(modul.Wuensche{}).App.Widgets {
-			if id, ok := strings.CutPrefix(w, "tool:"); ok {
-				tools = append(tools, id)
-			}
-		}
-		var defs []string
-		for _, d := range napiGet(t, h, "/napi/defs/tool")["defs"].([]any) {
-			defs = append(defs, d.(map[string]any)["tool-id"].(string))
-		}
-		slices.Sort(tools)
-		slices.Sort(defs)
-		if !slices.Equal(tools, defs) || len(defs) == 0 {
-			t.Errorf("%s: kann's tool widgets %v, /napi/defs/tool %v", name, tools, defs)
 		}
 	}
 }

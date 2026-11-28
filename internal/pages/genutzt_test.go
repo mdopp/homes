@@ -129,7 +129,7 @@ func TestDegradedLinesShownAreCounted(t *testing.T) {
 }
 
 // A tap from a widget arrives with ?von=widget.<kind>: counted by kind,
-// only for the app's two widgets (homes-android#181), device and tool; anything else is no
+// only for the app's one widget left (homes-android#181), device; anything else is no
 // source tag, never stored raw.
 func TestWidgetTapsBySource(t *testing.T) {
 	fake, c := metrics(t)
@@ -141,7 +141,7 @@ func TestWidgetTapsBySource(t *testing.T) {
 	serve(h, "GET", "/gibtsnicht?von=widget.device", "anna")
 	got := events(t, fake, c)
 	delete(got, "seite.start")
-	if want := map[string]int64{"von.widget.device": 2, "von.widget.tool": 1}; !reflect.DeepEqual(got, want) {
+	if want := map[string]int64{"von.widget.device": 2}; !reflect.DeepEqual(got, want) {
 		t.Errorf("taps %v, want %v", got, want)
 	}
 }

@@ -260,7 +260,6 @@ func TestEveryNapiRouteWantsADevice(t *testing.T) {
 		"POST /napi/ha/call": true, "GET /napi/portal/state": true, "GET /napi/portal/energy": true,
 		"GET /napi/portal/active": true, "GET /napi/portal/start/addable": true, "GET /napi/portal/favorites": true,
 		"POST /napi/portal/watch": true, "GET /napi/portal/events": true,
-		"GET /napi/defs/tool": true, "POST /napi/action-callback": true, "GET /napi/portal/tasks": true, "GET /napi/portal/contacts": true,
 		"POST /napi/upload": true, "POST /napi/merken": true,
 		"GET /napi/sicherung/stand": true, "POST /napi/sicherung/fehlend": true, "POST /napi/sicherung/uploads": true,
 		"HEAD /napi/sicherung/uploads/{id}": true, "PATCH /napi/sicherung/uploads/{id}": true,
@@ -320,4 +319,31 @@ func TestBoxHomeSaysGut(t *testing.T) {
 			t.Errorf("%s: %d %v", status, code, home["gut"])
 		}
 	}
+}
+
+// noNull walks a decoded JSON value: Android's optString reads null as "null".
+func noNull(t *testing.T, where string, v any) {
+	t.Helper()
+	switch x := v.(type) {
+	case nil:
+		t.Fatalf("%s: a JSON null went out", where)
+	case map[string]any:
+		for k, e := range x {
+			noNull(t, where+"."+k, e)
+		}
+	case []any:
+		for i, e := range x {
+			noNull(t, where+"["+string(rune('0'+i%10))+"]", e)
+		}
+	}
+}
+
+func decode(t *testing.T, body string) map[string]any {
+	t.Helper()
+	var out map[string]any
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("not JSON: %s", body)
+	}
+	noNull(t, "body", out)
+	return out
 }

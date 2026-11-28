@@ -1482,35 +1482,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `battery` binary sensor on), a printer's own („nicht erreichbar“, its
   state reason such as „Papier leer“, „Schwarz fast leer“ under 15 %;
   `drucker.Achtung`); absent otherwise.
-- The tool widgets, from the Haushalt source's backends (haus#10, the
-  same variables as below; none set, they are 404): `GET /napi/defs/tool`
-  lists a tool per backend that is set: `task` (*Erinnerungen*,
-  `HOMES_RADICALE_*`) and `contacts`. The Notizen and Dokumente widgets
-  (`note`, `doc`, `/napi/portal/notes|documents`) went on 2026-11-27 (the
-  owner: „Kann ganz weg“); an older app asking for them gets the JSON 404.
-  Each def names its
-  row path (`/napi/portal/tasks|contacts`: the open
-  reminders, soonest first, due in house time, each with `status` and
-  its UID trimmed as `id`, and with `?done=1` the done (`done`) and
-  cancelled (`dismissed`) ones after them, the latest first; contacts by
-  name with the first number and address; at most 40 rows, no JSON `null`, a
-  backend in trouble 502). Each row with an id names its item page
-  (`page`, above). No def names a create page: Homes has none. A path whose backend is
-  not set is 404.
-  `POST /napi/action-callback` (at most 64 KB, else 413 `too_large`)
-  knows one action; any other id is 404 `unknown_action`.
-  `task.set_status` with `{entity_id: <the reminder's UID>, status:
-  "done"}` ticks the reminder off in Radicale (`haushalt.ReminderDone`:
-  found by its UID, trimmed, in every calendar, written back as it was
-  plus `STATUS:COMPLETED`, `COMPLETED`, `PERCENT-COMPLETE:100`, only if
-  its ETag is still the one read). Answers: done already 200; a series
-  (`RRULE`, `RDATE`, an override) 409 `recurring`, since ticking off its
-  master ends it (the phone does that); cancelled 409 `cancelled`; a
-  phone's edit in between 409 `changed`; unknown **410** `not_found`
-  (not 404, which the app reads as an unknown action); bad params 400
-  `bad_params`; Radicale in trouble 502. It is not destructive (the
-  phone unticks it), so it asks no `confirmed`; Homes adds, files or
-  changes nothing else from a row.
+- The tool widgets went with the app's (homes-android#306, owner
+  2026-11-28: „Ein leeres Widget kann weg.“): `GET /napi/defs/tool`,
+  `POST /napi/action-callback` and the rows `/napi/portal/{tasks,contacts}`
+  are the JSON 404 like any path Homes does not serve.
 - The phone as a trigger (ADR 0004, module `geraete`, Mehr key
   `ausloeser`): `POST /napi/ausloeser` with `{"art":"nfc","tag":id}`
   fires HA's own `tag_scanned` `{tag_id, person}` (HA's tag trigger) and

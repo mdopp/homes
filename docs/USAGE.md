@@ -25,7 +25,7 @@ says so once in the log; a page never waits for it.
 | `sprechen.mikrofon` | speech turned into words for the field (never what) | *Ins Mikrofon gesprochen* |
 | `gestoert.<page>.<line>` | a page showed a plain line because something did not answer: `licht`, `raeume`, `kalender`, `kontakte`, `notizen`, `bedeutung`, `dokumente`, `favoriten`, `favoriten-verdeckt`, `strom`, `strom-heute`, `verlauf`, `lautsprecher`, `schalten`, `bote`, `bote-langsam`, `box`, `laib`, `github`, `dienste` | the line itself and where: *„Licht und Geräte antworten gerade nicht.“ auf Start* |
 | `napi.<path>` | a paired phone's `/napi` request, by path without wildcards (`napi.portal.state`, `napi.box.home`, `napi.ha.call`, …) | *Geräte-Widget aktualisiert*, … |
-| `von.widget.<kind>` | a page opened from a widget, `?von=widget.<kind>` (homes-android#181): `device`, `tool` (the app's two widgets; the others are gone, 2026-11-28); any other value counts nothing | *Vom Widget „Gerät“ aus geöffnet* |
+| `von.widget.<kind>` | a page opened from a widget, `?von=widget.<kind>` (homes-android#181): `device` (the app's one widget; the others are gone, the tool widget last, 2026-11-28); any other value counts nothing | *Vom Widget „Gerät“ aus geöffnet* |
 
 **The voice control** (Home Assistant Assist), app `stimme`, when HA is
 configured: HA keeps the last ten runs of each Assist pipeline in memory

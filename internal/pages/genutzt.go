@@ -95,7 +95,7 @@ func lineSays(key string) string {
 // widgetKinds are the Homes app's widgets whose tap opens a page with
 // ?von=widget.<kind> (homes-android#181), in the admin's words; any other
 // value is no source tag and counts nothing.
-var widgetKinds = map[string]string{"device": "Gerät", "tool": "Werkzeug"}
+var widgetKinds = map[string]string{"device": "Gerät"}
 
 // Counted counts the pages next serves: a view per page shown (GET, 200),
 // the plain lines it showed, the Notizen search (never its words), and a
@@ -221,10 +221,9 @@ var says = map[string]string{
 	"stern.aus":         "Ein Gerät von Start genommen (☆)",
 	"napi.portal.state": "Geräte-Widget aktualisiert", "napi.portal.active": "Widget „Was ist an“ aktualisiert",
 	"napi.portal.energy": "Energie-Kachel der App aktualisiert", "napi.portal.events": "Widgets live verbunden",
-	"napi.portal.tasks": "Aufgaben-Widget aktualisiert", "napi.portal.contacts": "Kontakte-Widget aktualisiert",
 	"napi.box.home": "In der App nachgesehen, ob es dem Zuhause gut geht",
-	"napi.ha.call":  "Aus einem Widget geschaltet", "napi.action-callback": "In einem Widget etwas erledigt",
-	"napi.upload": "Ein Foto ins Archiv geschickt",
+	"napi.ha.call":  "Aus einem Widget geschaltet",
+	"napi.upload":   "Ein Foto ins Archiv geschickt",
 }
 
 func init() {

@@ -22,10 +22,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -75,10 +75,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → /napi/
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -181,10 +181,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -234,10 +234,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → /napi/
 GET /napi/portal/favorites → /napi/
 GET /napi/portal/energy → /napi/
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -287,10 +287,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → /napi/
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -340,10 +340,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -393,10 +393,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
 GET /napi/portal/tasks → /napi/
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -446,9 +446,9 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
 GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
@@ -499,10 +499,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -552,10 +552,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -605,10 +605,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -658,10 +658,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → /napi/
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -711,10 +711,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -764,10 +764,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -817,10 +817,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -870,10 +870,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -923,10 +923,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -976,10 +976,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1029,10 +1029,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1082,10 +1082,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1135,10 +1135,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1188,10 +1188,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1241,10 +1241,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand
@@ -1294,10 +1294,10 @@ GET /napi/portal/camera/camera.tuer/snapshot → /napi/
 GET /napi/portal/start/addable → GET /napi/portal/start/addable
 GET /napi/portal/favorites → GET /napi/portal/favorites
 GET /napi/portal/energy → GET /napi/portal/energy
-GET /napi/defs/tool → GET /napi/defs/tool
-POST /napi/action-callback → POST /napi/action-callback
-GET /napi/portal/tasks → GET /napi/portal/tasks
-GET /napi/portal/contacts → GET /napi/portal/contacts
+GET /napi/defs/tool → /napi/
+POST /napi/action-callback → /napi/
+GET /napi/portal/tasks → /napi/
+GET /napi/portal/contacts → /napi/
 POST /napi/upload → POST /napi/upload
 POST /napi/musik → /napi/
 GET /napi/sicherung/stand → GET /napi/sicherung/stand

@@ -99,10 +99,8 @@ func TestEachLeafModuleOff(t *testing.T) {
 		// H5, one Radicale account: each goes alone, the others keep theirs
 		"kalender": {{wunschliste, `href=/kalender`, `!href=/kalender`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
 			{"/start", "<h2 id=karte-heute>", "!<h2 id=karte-heute>"}, {"/kalender/erinnerung/milch-1", "Milch kaufen", "!Milch kaufen"},
-			{"napi:/napi/defs/tool", `"tool-id":"task"`, `!"tool-id":"task"`}, {"napi:/napi/portal/tasks", "#200", "#404"},
 			{"mcp:", `"termin_anlegen"`, `!"termin_anlegen"`}},
 		"kontakte": {{"/kontakte/urn:uuid:b", "Bernd Bauer", "!Bernd Bauer"},
-			{"napi:/napi/defs/tool", `"tool-id":"contacts"`, `!"tool-id":"contacts"`}, {"napi:/napi/portal/contacts", "#200", "#404"},
 			{"napi:POST /napi/kontakte", "#415", "#503"}, {"mcp:", `"kontakte_suchen"`, `!"kontakte_suchen"`}},
 		"konto": {{"napi:/napi/gemeinsam/kontakte", "#200", "#503"}, {"napi:/napi/gemeinsam/kalender", "#200", "#503"}},
 		// H6: the house, its energy (Braucht geraete), the Sprechen field, the counts
@@ -268,7 +266,7 @@ func needs(l *modul.Liste, m, b string) bool {
 	return slices.Contains(x.Braucht, b)
 }
 
-// angebotKeys are an offer's keys, "widgets:tool:task", "konto:kalender".
+// angebotKeys are an offer's keys, "widgets:geraet", "konto:kalender".
 func angebotKeys(a modul.Angebot) []string {
 	var out []string
 	for list, keys := range map[string][]string{"widgets": a.Widgets, "teilen": a.Teilen, "konto": a.Konto, "sicherung": a.Sicherung, "mehr": a.Mehr} {
