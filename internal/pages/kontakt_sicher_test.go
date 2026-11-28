@@ -70,8 +70,8 @@ func TestPublicFormDropsInvisibleCharacters(t *testing.T) {
 func TestPublicAnswerCannotAddCardProperties(t *testing.T) {
 	cfg, dav := pruefenCfg(t)
 	quer := "x\r\nTEL:+1 555 0100\r\nPHOTO;VALUE=uri:https://evil.example/p.jpg\r\nURL:https://evil.example\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Mallory"
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "firma": {"A;B,C\\" + quer}, "position": {quer},
-		"nachricht": {"Hallo\n" + quer}, "adr-strasse": {"Weg 1"}, "adr-plz": {"12345"}, "adr-ort": {"Stadt"}})
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "firma": {"A;B,C\\" + quer}, "position": {quer},
+		"nachricht": {"Hallo\n" + quer}, "adr-strasse": {"Weg 1"}, "adr-plz": {"12345"}, "adr-ort": {"Stadt"}}))
 	f, _ := cfg.Antworten.Eine(id, "anna")
 	alle := url.Values{"id": {id}, "aktion": {"anlegen"}}
 	for i := range f.Aenderungen {

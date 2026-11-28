@@ -23,6 +23,7 @@ import (
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/gesichter"
+	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/immich"
 	"github.com/mdopp/homes/internal/immich/immichfake"
 	"github.com/mdopp/homes/internal/napi"
@@ -124,9 +125,10 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	admins := &einrichten.Quellen{Admins: einrichten.OpenAdmins(dir)}
 	admins.SahAdmin("anna", true)
 	api := napi.Handler(napi.Config{Validate: func(_ context.Context, b string) bool { return b == "demo" }, Whoami: func(string) (string, bool) { return "anna", true },
-		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins})
+		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"}})
 	mux.Handle("/napi/teilen", api)
 	mux.Handle("/napi/teilen/", api)
+	mux.Handle("/napi/kontakte/korrekturen", api) // what „In meine Kontakte“ left for the phone (owner 2026-11-28)
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
 	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))

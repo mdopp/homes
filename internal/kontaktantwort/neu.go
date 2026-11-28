@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -14,23 +15,71 @@ import (
 
 // Kontaktdaten eintragen lassen (owner 2026-11-28, „Wie wir es schon für
 // die Verbesserung von Kontaktdaten haben“): the same link, page, store and
-// review as „Kontakt prüfen lassen“, for a person the household has no card
-// of yet. The link shows the form empty and works for FristNeu; the answer
-// waits for an admin's review like any other, before → after with nothing
-// before. The review first offers the household cards that may be that
-// person (Kandidaten: the same number, e-mail address or a similar name),
-// and adds the answer to the one picked (Ergaenzen), before → after as
-// against that card; else it writes it as a new card into the household's
-// book (NeuAnlegen). Nothing is written without that review.
+// review as „Kontakt prüfen lassen“, for a person one has no card of yet.
+// The link shows the form empty and works for FristNeu; the answer waits
+// for the review of the person who sent the link, before → after with
+// nothing before. It belongs to that person (owner 2026-11-28: „Warum ins
+// Haushalt-Telefonbuch und nicht meins?“): a link made since goes into
+// their own Handy-Kontakte (Privat), one made before into the household's
+// book (Haushalt). The review first offers the cards of that book that may
+// be that person (Kandidaten: the same number, e-mail address or a similar
+// name), and adds the answer to the one picked, before → after as against
+// that card; else it makes a new card of it. A household card is written
+// here (Ergaenzen, NeuAnlegen); one's own is written by one's phone, as
+// every accepted change of a Handy-Kontakt is (InsHandy, FuersHandy).
+// Nothing is written without that review.
 
 // FristNeu is how long a new person's link works.
 const FristNeu = 7 * 24 * time.Hour
 
-// Einladen makes a new person's link, started by wer (von their first name, as Link): the
-// address basis/<token> and its Frage. Several may be open at once.
+// Einladen makes a new person's link, started by wer (von their first name, as Link), its answer
+// for wer's own Handy-Kontakte: the address basis/<token> and its Frage. Several may be open at once.
 func (s *Store) Einladen(wer, von, basis string) (string, Frage, error) {
-	token, f, err := s.neu(Frage{Wer: wer, Von: s.von(wer, von), Buch: Haushalt, Neu: true}, FristNeu)
+	token, f, err := s.neu(Frage{Wer: wer, Von: s.von(wer, von), Buch: Privat, Neu: true}, FristNeu)
 	return strings.TrimRight(basis, "/") + "/" + token, f, err
+}
+
+// Eigene are person's own cards: the mirror of their phone's contacts (caldav.HandyBuch), each UID
+// the phone's lookup key. No such book: none.
+func Eigene(ctx context.Context, dav *caldav.Client, person string) ([]caldav.Contact, error) {
+	cards, _, err := dav.BookCards(ctx, "/"+url.PathEscape(person)+"/"+caldav.HandyBuch+"/")
+	var out []caldav.Contact
+	for _, cd := range cards {
+		if root, err := caldav.Parse(cd.Data); err == nil {
+			out = append(out, caldav.Contacts(root)...)
+		}
+	}
+	return out, err
+}
+
+// InsHandy decides a new person's answer f of one's own book (Privat) for the phone to write: into
+// one's own card ct (its changes Ergaenzung against it), or with ct nil as a new contact, its name
+// always; the other changes taken alle (Stand) or ticked (nimm). Nothing is written here: the
+// phone writes it and says so (FuersHandy, VomHandy). ErrWeg when f is none such, or decided.
+func (s *Store) InsHandy(f Frage, ct *caldav.Contact, alle bool, nimm []int) (Frage, error) {
+	if f.Buch != Privat || !f.Neu || !f.ZuPruefen() {
+		return Frage{}, ErrWeg
+	}
+	uid, vorher, g := "", Felder{}, f
+	if ct != nil {
+		uid, vorher, g.Aenderungen = ct.UID, FelderVon(*ct), append([]Aenderung{}, Ergaenzung(f, *ct)...) // none new: still decided, as against that card
+	}
+	stand := Stand(g, alle, nimm)
+	if ct == nil {
+		stand = mitNamen(g, stand)
+	}
+	return s.EntscheidenNeu(f.ID, f.Wer, uid, vorher, g.Aenderungen, stand)
+}
+
+// mitNamen is stand with a new card's names taken: a card is never made without its name.
+func mitNamen(f Frage, stand []string) []string {
+	out := slices.Clone(stand)
+	for i, a := range f.Aenderungen {
+		if a.Art == "vorname" || a.Art == "nachname" {
+			out[i] = Angenommen
+		}
+	}
+	return out
 }
 
 // Eingetragen are the fields a new person's answer holds, as its changes say them.
@@ -65,7 +114,7 @@ func (f Frage) Eingetragen() Felder {
 	return n
 }
 
-// Why a household card may be the person of a new answer (owner 2026-11-28: „mit Vorschlägen,
+// Why a card may be the person of a new answer (owner 2026-11-28: „mit Vorschlägen,
 // mit wem das gemerged werden soll“), strongest first.
 const (
 	GleicheMobil   = "mobil"   // one of its numbers (caldav.Telefon), a mobile one
@@ -74,7 +123,7 @@ const (
 	AehnlicherName = "name"    // its name as namen.Plain compares it, in any order of the words
 )
 
-// Kandidat is a household card that may be the person of a new answer, and why (Gleiche…).
+// Kandidat is a card that may be the person of a new answer, and why (Gleiche…).
 type Kandidat struct {
 	caldav.Contact
 	Gruende []string
@@ -83,7 +132,7 @@ type Kandidat struct {
 // KandidatenHoechstens is how many the review offers.
 const KandidatenHoechstens = 5
 
-// Kandidaten are the household's cards that may be the person of a new answer, the most likely
+// Kandidaten are the cards of all (the answer's book) that may be the person of a new answer, the most likely
 // first: the same mobile number, another same number, the same e-mail address, a similar name
 // (namen.Plain, the name Dieselbe Person compares), each counted, at most KandidatenHoechstens;
 // none: nil. A card without a UID is none: it could not be written to.
@@ -189,12 +238,9 @@ var errOhneName = errors.New("kontaktantwort: a new card needs a name")
 // NeuAnlegen writes a new person's answer f as a new card into the household's book: its name
 // always, the other changes taken in stand. The card's UID, and what became of each change.
 func NeuAnlegen(ctx context.Context, dav *caldav.Client, f Frage, stand []string, land string) (string, []string, error) {
-	out, genommen := slices.Clone(stand), f
+	out, genommen := mitNamen(f, stand), f
 	genommen.Aenderungen = nil
 	for i, a := range f.Aenderungen {
-		if a.Art == "vorname" || a.Art == "nachname" {
-			out[i] = Angenommen
-		}
 		if out[i] == Angenommen {
 			genommen.Aenderungen = append(genommen.Aenderungen, a)
 		}

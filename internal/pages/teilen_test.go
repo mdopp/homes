@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,8 +66,9 @@ func TestTeilenCardSubset(t *testing.T) {
 	cfg, st, _, id, token := teilenCfg(t)
 	st.Setzen(id, "michael", "", teilen.Freigabe{Karte: &teilen.Karte{Name: "Michael Dopp", Mobil: "+49 170 1234567", Geburtstag: "1980-04-01"}}, teilen.Einladung{})
 	body := teilenGet(cfg, "/t/"+token).Body.String()
-	mustContain(t, body, "<h2>Michaels Kontakt speichern</h2>", "<dt>Name</dt><dd>Michael Dopp</dd>", "<dt>Mobil</dt><dd>+49 170 1234567</dd>",
-		"<dt>Geburtstag</dt><dd>1. April 1980</dd>", `href="/t/`+token+`/karte.vcf" download>Kontakt speichern (.vcf)</a>`)
+	mustContain(t, body, "<span class=avatar aria-hidden=true>MD</span><h2>Michael Dopp</h2>", "<dt>Mobil</dt><dd>+49 170 1234567</dd>",
+		"<dt>Geburtstag</dt><dd>1. April 1980</dd>", `<a class="knopf gross" href="/t/`+token+`/karte.vcf" download>Michaels Karte speichern</a>`)
+	before(t, body, "Michaels Karte speichern", "<dt>Mobil</dt>") // the guest who only receives: the button first
 	mustNotContain(t, body, "<dt>E-Mail</dt>", "<dt>Adresse</dt>", "<dt>Telefon</dt>", "<p class=wartet>")
 	rec := teilenGet(cfg, "/t/"+token+"/karte.vcf")
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "text/vcard; charset=utf-8" || !strings.HasPrefix(rec.Header().Get("Content-Disposition"), "attachment;") ||
@@ -87,30 +89,71 @@ func TestTeilenWLAN(t *testing.T) {
 	st.Setzen(id, "michael", "", teilen.Freigabe{WLAN: &teilen.WLAN{SSID: "Gast <Dopp>", Kennwort: "Sup3r\"Geheim"}}, teilen.Einladung{})
 	body := teilenGet(cfg, "/t/"+token).Body.String()
 	mustContain(t, body, "<h2>Gast-WLAN</h2>", "<code>Gast &lt;Dopp&gt;</code>", `data-kopie="Sup3r&#34;Geheim"`, ">Kopieren</button>", `data-kopiert="Kopiert ✓"`)
-	mustNotContain(t, body, "<h2>Michaels Kontakt speichern</h2>", "WIFI:")
+	mustNotContain(t, body, "Karte speichern", "WIFI:")
 	st.Setzen(id, "michael", "", teilen.Freigabe{WLAN: &teilen.WLAN{SSID: "Gast", Offen: true}}, teilen.Einladung{})
 	body = teilenGet(cfg, "/t/"+token).Body.String()
 	mustContain(t, body, "Offenes Netz – kein Kennwort nötig.")
 	mustNotContain(t, body, "Kennwort</span>")
 }
 
-// „Und du?“: the form of Kontaktdaten eintragen lassen, posting to its own link, with the Contact
-// Picker and the .vcf file; once answered, the thanks.
+// teilenPost sends the guest's answer to the page as the guest's browser would (same-origin).
+func teilenPost(cfg StartConfig, path string, form url.Values, site string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "https://kontakt.example.org"+path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+	req.Header.Set("Sec-Fetch-Site", site)
+	rec := httptest.NewRecorder()
+	KontaktServer(cfg).ServeHTTP(rec, req)
+	return rec
+}
+
+// „Und du?“ (owner 2026-11-28: „hört es irgendwie auf … flüssiger mit klarer Ansage“): the form of
+// Kontaktdaten eintragen lassen, posting to this very page, with the Contact Picker and the .vcf
+// file. Something to fix: the form again, still posting here, nothing kept. Sent: the page again at
+// #fertig, the finale — „Fertig! Michael hat deine Daten.“, the check, the card's button (the script
+// downloads it there) — and it stays the finale, whatever the sharer switches. A POST from elsewhere,
+// or to a session without the form, keeps nothing.
 func TestTeilenIntake(t *testing.T) {
 	cfg, st, _, id, token := teilenCfg(t)
 	link, f, _ := cfg.Antworten.Einladen("michael", "Michael", cfg.KontaktURL)
 	ein := teilen.Einladung{Token: link[strings.LastIndex(link, "/")+1:], ID: f.ID}
+	if rec := teilenPost(cfg, "/t/"+token, url.Values{"vorname": {"Erika"}, "aktion": {"senden"}}, "same-origin"); rec.Code != 404 {
+		t.Errorf("no form released: %d", rec.Code)
+	}
 	st.Setzen(id, "michael", "", teilen.Freigabe{Eintragen: true}, ein)
 	body := teilenGet(cfg, "/t/"+token).Body.String()
-	mustContain(t, body, "<h2>Und du?</h2>", `<form method=post enctype=multipart/form-data action="/`+ein.Token+`"`, `id=t-picker hidden>Aus deinen Kontakten wählen`,
+	mustContain(t, body, "<h2>Und du?</h2>", `<form method=post enctype=multipart/form-data action="/t/`+token+`"`, `id=t-picker hidden>Aus deinen Kontakten wählen`,
 		`Visitenkarte (.vcf) wählen<input type=file id=t-vcf accept=".vcf,text/vcard,text/x-vcard"`, "Damit dich Michael im Adressbuch hat", "Angaben senden")
 	mustNotContain(t, body, "<p class=wartet>")
-	cfg.Antworten.Beantworten(ein.Token, kontaktantwort.Antwort{Aenderungen: []kontaktantwort.Aenderung{{Art: "vorname", Nachher: "Erika"}}})
+
+	rec := teilenPost(cfg, "/t/"+token, url.Values{"vorname": {""}, "mail": {"erika@example.org"}, "aktion": {"senden"}}, "same-origin")
+	mustContain(t, rec.Body.String(), "Trag deinen Vor- oder Nachnamen ein.", `action="/t/`+token+`"`, `value="erika@example.org"`)
+	if rec := teilenPost(cfg, "/t/"+token, url.Values{"vorname": {"Erika"}, "aktion": {"senden"}}, "cross-site"); rec.Code != 404 {
+		t.Errorf("from elsewhere: %d", rec.Code)
+	}
+	if len(cfg.Antworten.ZuPruefen("michael")) != 0 {
+		t.Fatal("kept before a good answer")
+	}
+	rec = teilenPost(cfg, "/t/"+token, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "mail": {"erika@example.org"}, "aktion": {"senden"}}, "same-origin")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/t/"+token+"#fertig" {
+		t.Fatalf("sent: %d %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	if open := cfg.Antworten.ZuPruefen("michael"); len(open) != 1 || open[0].Name() != "Erika Muster" {
+		t.Fatalf("kept: %+v", open)
+	}
 	body = teilenGet(cfg, "/t/"+token).Body.String()
-	mustContain(t, body, "Danke – Michael hat deine Angaben bekommen.")
-	mustNotContain(t, body, "<form")
-	st.Setzen(id, "michael", "", teilen.Freigabe{}, teilen.Einladung{}) // taken back: the section goes, the waiting line is back
-	mustContain(t, teilenGet(cfg, "/t/"+token).Body.String(), "<p class=wartet>")
+	mustContain(t, body, "<h1 id=t-titel>Fertig! Michael hat deine Daten.</h1>", "<svg class=haken", `role=status`)
+	mustNotContain(t, body, "<form", "Und du?", "Karte speichern")
+	st.Setzen(id, "michael", "", teilen.Freigabe{Karte: &teilen.Karte{Name: "Michael Dopp", Mobil: "0170 1"}}, teilen.Einladung{}) // the form switched off, the card released
+	body = teilenGet(cfg, "/t/"+token).Body.String()
+	mustContain(t, body, "Fertig! Michael hat deine Daten.", "Michaels Karte kommt – dein Telefon fragt, ob sie in die Kontakte soll.", "Michaels Karte speichern",
+		"location.hash==='#fertig'")
+	if rec := teilenPost(cfg, "/t/"+token, url.Values{"vorname": {"Erika"}, "aktion": {"senden"}}, "same-origin"); rec.Code != 404 {
+		t.Errorf("sent twice: %d", rec.Code)
+	}
+	if rec := teilenPost(cfg, "/t/"+token+"/karte.vcf", url.Values{}, "same-origin"); rec.Code != 405 {
+		t.Errorf("a POST elsewhere: %d", rec.Code)
+	}
 }
 
 // Ended, and over: said in words; nothing released is served any more.

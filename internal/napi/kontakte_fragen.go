@@ -28,8 +28,9 @@ import (
 //	  404 {"ok":false,"error","anlegen":true} · 409 {"ok":false,"error","kandidaten":[{"kontakt","uid"}]}
 //
 // Kontaktdaten eintragen lassen (owner 2026-11-28): a link for a person
-// the household has no card of, the same public form empty, 7 days, once;
-// the answer is reviewed on the page (kontaktantwort.Einladen).
+// one has no card of, the same public form empty, 7 days, once; the answer
+// is the person's who made the link, for their own Handy-Kontakte, and is
+// reviewed on the page (kontaktantwort.Einladen): any paired person's.
 //
 //	POST /napi/kontakte/einladen (no body) → {"ok":true,"link","text","gueltig_bis"}
 
@@ -59,14 +60,15 @@ type fragenAn struct {
 	UID     string   `json:"uid"`
 }
 
-// darf is the device's person when they may ask (an admin, the public page there); false: the refusal is written.
-func (f *fragen) darf(w http.ResponseWriter, r *http.Request, sp texte.Sprache) (string, bool) {
+// darf is the device's person when they may ask (an admin for the household's cards, the public
+// page there); false: the refusal is written.
+func (f *fragen) darf(w http.ResponseWriter, r *http.Request, sp texte.Sprache, haushalt bool) (string, bool) {
 	w.Header().Set("Cache-Control", "no-store")
 	person := personOf(r, f.whoami)
 	switch {
 	case !validPerson(person):
 		refuse(w, http.StatusForbidden, saysNoPerson)
-	case f.admin == nil || !f.admin(person):
+	case haushalt && (f.admin == nil || !f.admin(person)):
 		refuse(w, http.StatusForbidden, sp.T(texte.PruefenNurAdmins))
 	case f.store == nil || f.basis == "":
 		refuse(w, http.StatusServiceUnavailable, sp.T(texte.FehltAus))
@@ -79,7 +81,7 @@ func (f *fragen) darf(w http.ResponseWriter, r *http.Request, sp texte.Sprache) 
 // einladen makes a new person's link and answers it with the message the share sheet gets.
 func (f *fragen) einladen(w http.ResponseWriter, r *http.Request) {
 	sp := texte.Von(r)
-	person, ok := f.darf(w, r, sp)
+	person, ok := f.darf(w, r, sp, false)
 	if !ok {
 		return
 	}
@@ -95,7 +97,7 @@ func (f *fragen) einladen(w http.ResponseWriter, r *http.Request) {
 
 func (f *fragen) post(w http.ResponseWriter, r *http.Request) {
 	sp := texte.Von(r)
-	person, ok := f.darf(w, r, sp)
+	person, ok := f.darf(w, r, sp, true)
 	if !ok {
 		return
 	}

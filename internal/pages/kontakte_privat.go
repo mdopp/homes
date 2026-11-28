@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -34,14 +33,7 @@ func meineDa(r *http.Request, cfg StartConfig) bool {
 
 // meineKontakte is the viewer's own Handy-Kontakte.
 func meineKontakte(ctx context.Context, cfg StartConfig, person string) ([]caldav.Contact, error) {
-	cards, _, err := cfg.Contacts.BookCards(ctx, "/"+url.PathEscape(person)+"/handy-kontakte/")
-	var out []caldav.Contact
-	for _, cd := range cards {
-		if root, err := caldav.Parse(cd.Data); err == nil {
-			out = append(out, caldav.Contacts(root)...)
-		}
-	}
-	return out, err
+	return kontaktantwort.Eigene(ctx, cfg.Contacts, person)
 }
 
 // MeineKontakte is the list, each one's page and its „Fotos“.

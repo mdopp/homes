@@ -532,8 +532,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     gets neither (the parameter is ignored). The app asks from a shared
     vCard with `POST /napi/kontakte/fragen` (below).
   - *Kontaktdaten eintragen lassen* (owner 2026-11-28: „Wie wir es schon
-    für die Verbesserung von Kontaktdaten haben“): for an admin, Kontakte
+    für die Verbesserung von Kontaktdaten haben“): for anyone, Kontakte
     has *Jemanden seine Kontaktdaten eintragen lassen* under its heading.
+    The answer belongs to who made the link (owner 2026-11-28: „Warum ins
+    Haushalt-Telefonbuch und nicht meins?“): for their own Handy-Kontakte
+    (`kontaktantwort.Privat`), never the household's; a link made before
+    that change keeps the household's review described below.
     It makes a link as *Daten prüfen lassen* does (POST
     `/kontakte/einladen`, the prepared sentence as `text/plain`, a refusal
     one plain sentence, a GET goes to `/kontakte`) and opens the share
@@ -557,8 +561,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     (a card's answer links its contact page instead; without Laib or
     `HOMES_PUBLIC_URL` nothing is sent, a failure is logged without the
     name; the task stays either way). The review asks first *Ist das
-    jemand, den du schon hast?* (owner 2026-11-28): the household's cards
-    that may be that person (`kontaktantwort.Kandidaten`), the most likely
+    jemand, den du schon hast?* (owner 2026-11-28): the cards of the
+    answer's book — one's own Handy-Kontakte (`kontaktantwort.Eigene`,
+    the phone's mirror), for an older link the household's — that may be
+    that person (`kontaktantwort.Kandidaten`), the most likely
     first, five at most, each with its reasons — *gleiche Mobilnummer*
     (one of its numbers as `caldav.Telefon`, a mobile one), *gleiche
     Telefonnummer*, *gleiche E-Mail* (any case), *ähnlicher Name*
@@ -569,17 +575,24 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     already left out; a value over one of the card's is not ticked),
     *<Name> damit ergänzen* and *‹ Doch nicht – zurück zur Auswahl*; a
     `ziel` that is no candidate shows the choice again, and only a
-    candidate is ever written to. None: *Im Adressbuch hat niemand
+    candidate is ever written to. None: *In deinen Kontakten hat niemand
     dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen
-    Namen.* Below the candidates (*Keiner davon? Dann neu ins Adressbuch*,
-    or *Neu ins Adressbuch* without any) each field before → after with
-    nothing before, its findings, and *Ins Adressbuch übernehmen* (a new
-    card in the household's book, `kontaktantwort.NeuAnlegen`: the name
-    always, the other ticked fields as the review writes them into a
-    card) or *Verwerfen*. There is no per-person book to choose instead:
-    a person's *Handy-Kontakte* are their phone's mirror, written only by
-    the phone. Nothing reaches an address book without this review; the
-    outcome is said on the page, with *Zum Kontakt ›*.
+    Namen.* (the household's: *Im Adressbuch hat niemand …*). Below the
+    candidates (*Keiner davon? Dann neu in deine Kontakte*, or *Neu in
+    deine Kontakte* without any) each field before → after with nothing
+    before, its findings, and *In meine Kontakte* or *Verwerfen*. One's
+    own answer is written by one's phone, never by Homes into Radicale
+    (the mirror is the phone's): taken, it waits as an accepted
+    correction (`kontaktantwort.InsHandy`; `GET /napi/kontakte/korrekturen`,
+    a new contact with `uid` `""`), and the page says *Übernommen – dein
+    Handy trägt <Name> beim nächsten Abgleich ein.* (merged: *… ergänzt
+    <Name> …*); the app's *In meine Kontakte* on *Kontakt austauschen*
+    writes it at once. An older household answer: *Ins Adressbuch
+    übernehmen* writes a new card into the household's book
+    (`kontaktantwort.NeuAnlegen`: the name always, the other ticked
+    fields), *<Name> damit ergänzen* into that card. Nothing reaches an
+    address book without this review; the outcome is said on the page,
+    with *Zum Kontakt ›* where there is a card.
   - What a stranger sends to the public pages is held to it (owner
     2026-11-28: „Injektionen-Schutz ist gegeben, richtig?“, tested in
     `kontakt_sicher_test.go`): every value is HTML-escaped for its place
@@ -604,17 +617,20 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `/napi/teilen` below). No login; `Cache-Control: no-store`,
     `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`, a
     CSP that allows only the page's own inline script and its own origin
-    for the live stream; GET and HEAD only; the same per-address rate
-    brake as the contact form. It names the sharer's first name from the
-    start: *<Vorname> möchte etwas mit dir teilen …*, and, while nothing
-    is released, *<Vorname> wählt gerade aus, was geteilt wird. Lass die
-    Seite offen – sie zeigt es, sobald es da ist.* beside three quiet
-    pulsing dots (still under `prefers-reduced-motion`). Each part is a
-    card and appears only while released:
-    - *<Vorname>s Kontakt speichern* (*Hans’* for a name ending in s, ß, x,
-      z, ce): the released fields as text (Name, Mobil, Telefon, E-Mail,
-      Adresse, Geburtstag as *1. April 1980*, Firma) and *Kontakt
-      speichern (.vcf)*, `/t/<token>/karte.vcf`: a vCard 3.0 of exactly
+    for the live stream; GET and HEAD, and POST to `/t/<token>` for the
+    guest's answer; the same per-address rate brakes as the contact form.
+    It names the sharer's first name from the start: *<Vorname> möchte
+    etwas mit dir teilen …*, and, while nothing is released, *<Vorname>
+    wählt gerade aus, was geteilt wird.* beside three quiet pulsing dots.
+    Each part is a card that rises in as it appears (no motion under
+    `prefers-reduced-motion`) and is there only while released:
+    - the card: its initials as an avatar and the released name (else
+      the first name) as its heading, then first, as the page's primary
+      action, *<Vorname>s Karte speichern* (*Hans’* for a name ending in
+      s, ß, x, z, ce) with *Dein Telefon fragt dann, ob sie in die
+      Kontakte soll.*, then the released fields as text (Mobil, Telefon,
+      E-Mail, Adresse, Geburtstag as *1. April 1980*, Firma). The button
+      is `/t/<token>/karte.vcf`: a vCard 3.0 of exactly
       the released fields (`teilen.Karte.VCard`; `FN`/`N` the released
       name, else the first name, as FN needs one; `TEL;TYPE=CELL`,
       `TEL;TYPE=VOICE`, `EMAIL;TYPE=INTERNET`, `ADR` with the address as
@@ -627,10 +643,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
       selected, *Markiert – jetzt kopieren*); an open network says
       *Offenes Netz – kein Kennwort nötig.* No `WIFI:` QR code: the guest
       is on this very phone.
-    - *Und du?* (an admin's session with `eintragen`): the form of
-      *Kontaktdaten eintragen lassen*, as its own page has it, posting to
-      its own link (`/<token>`, the same checks, limits and review for the
-      sharer; one link per session, made on the first such PUT). Above it
+    - *Und du?* (a session with `eintragen`): the form of *Kontaktdaten
+      eintragen lassen*, as its own page has it, posting to this page
+      (`/t/<token>`, the same checks, limits and review for the sharer,
+      for the sharer's own Handy-Kontakte; one link per session, made on
+      the first such PUT; something to fix shows the form again, still
+      posting here; a POST from another site, to a session without the
+      form or a second time keeps nothing). Above it
       *Aus deinen Kontakten wählen* (shown only where the browser has the
       Contact Picker, `navigator.contacts.select`, Android's Chrome:
       name, number, e-mail, address of the contact the guest picks) and
@@ -638,8 +657,19 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
       the first `TEL`, `EMAIL` and `ADR`, `BDAY`, `ORG`); either fills the
       empty form and says *Übernommen – schau kurz drüber, dann „Angaben
       senden“.*, a file without a vCard *In der Datei steht keine
-      Visitenkarte.* Nothing is sent before *Angaben senden*. Once
-      answered: *Danke – <Vorname> hat deine Angaben bekommen.*
+      Visitenkarte.* Nothing is sent before *Angaben senden*.
+    - The finale (owner 2026-11-28: „hört es irgendwie auf … flüssiger mit
+      klarer Ansage“): kept, the page goes to `/t/<token>#fertig` (303, so a
+      reload sends nothing twice) and from then on says *Fertig! <Vorname>
+      hat deine Daten.* with a check that pops and draws itself (inline
+      SVG and CSS, the shared look's `--ok` tokens; still under reduced
+      motion), *<Vorname>s Karte kommt – dein Telefon fragt, ob sie in die
+      Kontakte soll.* while a card is released, and the card below. At
+      `#fertig` the script downloads the card at once, once (the fragment
+      is dropped), as the browser's own *Datei speichern* — iOS and Android
+      both offer a `.vcf` to the contacts; its button is the way to do it
+      again. It stays the finale whatever the sharer switches, until the
+      session ends.
     The page follows the app live: `/t/<token>/live` is a Server-Sent
     Events stream (`retry: 5000`, a comment every 25 s, its own read and
     write deadlines past the listener's 20 s); each event is one JSON
@@ -1824,7 +1854,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   ignored). Answers:
   - `200 {"ok": true, "link": "https://kontakt.<domain>/<token>",
     "text": "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier
-    ein, dann kommen sie in unser Adressbuch. Der Link gilt 7 Tage und nur
+    ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur
     einmal: <link>", "gueltig_bis": "2026-12-05T09:30:00Z"}` — exactly
     these four fields. `link` is a link as *Daten prüfen lassen* makes
     (same token form, same public page), for an empty card; it works once
@@ -1832,12 +1862,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     be open at once (a new one retires none). `text` is the message for
     the share sheet, in the request's `Accept-Language` (German where a
     word has no translation), ending in `": " + link`. The answer waits
-    for the device's person (Deine Aufgaben, `/kontakte/antworten/<id>`);
-    nothing is written into an address book from here.
+    for the device's person (Deine Aufgaben, `/kontakte/antworten/<id>`),
+    for their own Handy-Kontakte; nothing is written into an address book
+    from here. Any paired person (owner 2026-11-28).
   - Refusals, `{"ok": false, "error": <a German sentence>}`, as
-    `/napi/kontakte/fragen`'s: `403` for a device without a person, and
-    for a person who is not an admin (*Kontakte des Hauses lässt nur ein
-    Admin prüfen. …*); `503` when the box has no public contact page
+    `/napi/kontakte/fragen`'s: `403` for a device without a person; `503` when the box has no public contact page
     (`HOMES_KONTAKT_URL` unset; *Kontakte fragen geht auf dieser Box noch
     nicht …*) or the link could not be stored.
 - Kontakt austauschen, for the app (owner 2026-11-28; module `kontakte`,
@@ -1871,17 +1900,46 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `YYYY-MM-DD` or `--MM-DD`; every card field at most 300 bytes; `ssid`
     needed and at most 64 bytes, `kennwort` at most 128 (`400` *Ein Feld
     passt nicht: …*); a body that does not parse (at most 8 KB) is `400`.
-    `eintragen: true` is an admin's only (`403` *Kontakte des Hauses lässt
-    nur ein Admin prüfen. …*, admins as `/napi/kontakte/fragen` knows
-    them): the first such PUT makes one link of *Kontaktdaten eintragen
-    lassen* (`kontaktantwort.Einladen`, for the device's person, 7 days,
-    once), kept for the session; its answer goes to that person's review
-    exactly as that link's does (Deine Aufgaben, `/kontakte/antworten/<id>`).
+    `eintragen: true` is any person's (owner 2026-11-28; it was an
+    admin's while answers went to the household's book): the first such
+    PUT makes one link of *Kontaktdaten eintragen lassen*
+    (`kontaktantwort.Einladen`, for the device's person's own
+    Handy-Kontakte, 7 days, once), kept for the session; its answer goes
+    to that person's review exactly as that link's does (Deine Aufgaben,
+    `/kontakte/antworten/<id>`), and to the app's arrival card below.
   - `GET /napi/teilen/{id}` → `200 {"ok": true, "geoeffnet": bool,
-    "eingetragen": bool, "gueltig_bis": "<RFC 3339>"}`: `geoeffnet` once
-    the page (or its stream or .vcf) was fetched with GET, `eingetragen`
-    once the guest sent the form of *Und du?* — for the app's *Seite
-    geöffnet* and *hat eingetragen*.
+    "eingetragen": bool, "gueltig_bis": "<RFC 3339>", "eingang"?: {…}}`:
+    `geoeffnet` once the page (or its stream or .vcf) was fetched with
+    GET, `eingetragen` once the guest sent the form of *Und du?*, and with
+    it `eingang`, what came, for the app's arrival card: `{"id": "<the
+    answer's id>", "name": "Erika Muster", "initialen": "EM", "felder":
+    [{"art": "telefon"|"mail"|"adresse"|"geburtstag"|"firma"|"position",
+    "wert": "<one line>"}], "kandidat"?: {"uid": "<the phone's lookup
+    key>", "name", "gruende": ["mobil"|"telefon"|"mail"|"name"]}, "stand":
+    "offen"|"wartet"|"fertig"|"verworfen"}` — `kandidat` the most likely
+    of the device's person's own Handy-Kontakte (`kontaktantwort.Kandidaten`,
+    only while `offen`; none when they cannot be read); `stand` offen (not
+    decided), wartet (taken, for the phone to write), fertig (the phone
+    said it wrote it, or nothing was new), verworfen (dismissed on the
+    review page).
+  - `POST /napi/teilen/{id}/uebernehmen` `{"ziel": "<kandidat uid>" | ""}`
+    → `200 {"ok": true, "name", "korrektur"?: {"id", "uid", "name",
+    "aenderungen": [...]}}`: *In meine Kontakte* (owner 2026-11-28) — the
+    answer decided in one tap for the device's person's phone
+    (`kontaktantwort.InsHandy`): into their own card `ziel` (only what it
+    lacks), or with `""` as a new contact (its name always); every change
+    but a removal and the message is taken. `korrektur` is exactly one
+    item of `GET /napi/kontakte/korrekturen`, for the app to write into
+    the phone's contact at once and report as
+    `POST /napi/kontakte/korrekturen/{id}`; none when nothing is new.
+    Asked again while it waits: the same `korrektur` again. Allowed after
+    the session ended (the answer outlives it). Refusals: `400` *Es ist
+    noch nichts angekommen.* (or a body that does not parse); `409` *Das
+    ist schon erledigt.*, and *Diesen Kontakt gibt es in deinen Kontakten
+    nicht mehr. Leg ihn neu an.* for a `ziel` not in them; `502`/`503`
+    *Deine Kontakte ließen sich gerade nicht lesen. …*; `404` another
+    person's session. Nothing reaches an address book without this tap
+    or the review page; *Später* in the app leaves it on Deine Aufgaben.
   - `DELETE /napi/teilen/{id}` → `200 {"ok": true}`: ends the session at
     once; the page says *<Vorname> hat das Teilen beendet.* An ended one
     stays ended (`200` again).

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 )
 
@@ -32,15 +34,23 @@ func einladenLink(t *testing.T, cfg StartConfig) string {
 	return m[1]
 }
 
-// owner 2026-11-28: Kontakte's button and its link, an admin's only; a GET goes back to Kontakte.
-func TestKontaktEinladenOnlyForAnAdmin(t *testing.T) {
+// owner 2026-11-28: Kontakte's button and its link, anyone's (its answer is for their own
+// Handy-Kontakte: „Warum ins Haushalt-Telefonbuch und nicht meins?“); a GET goes back to Kontakte.
+func TestKontaktEinladenForAnyone(t *testing.T) {
 	cfg, _ := pruefenCfg(t)
-	mustContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family,admins", nil).Body.String(),
-		`<form method=post action=/kontakte/einladen class=einladen data-teilen>`, "Jemanden seine Kontaktdaten eintragen lassen", `data-laeuft="Erstellt den Link …"`)
-	mustNotContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "ben", "family", nil).Body.String(), "/kontakte/einladen")
+	for _, wer := range []struct{ user, groups string }{{"anna", "family,admins"}, {"ben", "family"}} {
+		mustContain(t, frag(Kontakte(cfg), "GET", KontaktePath, wer.user, wer.groups, nil).Body.String(),
+			`<form method=post action=/kontakte/einladen class=einladen data-teilen>`, "Jemanden seine Kontaktdaten eintragen lassen", `data-laeuft="Erstellt den Link …"`)
+	}
 	einladenLink(t, cfg)
-	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "ben", "family", url.Values{}); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Admin") {
+	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "ben", "family", url.Values{}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "in meine Kontakte") {
 		t.Errorf("a family member: %d %s", rec.Code, rec.Body.String())
+	}
+	if f := cfg.Antworten.ZuPruefen("ben"); len(f) != 0 {
+		t.Errorf("an answer before one was sent: %+v", f)
+	}
+	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "", "", url.Values{}); rec.Code != 403 {
+		t.Errorf("no one: %d", rec.Code)
 	}
 	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != 403 {
 		t.Errorf("from elsewhere: %d", rec.Code)
@@ -101,6 +111,30 @@ func TestKontaktEinladenPublicForm(t *testing.T) {
 	}
 }
 
+// alsHaushalt makes anna's answer id one of a link made before 2026-11-28's change: for the
+// household's book, as the store kept those.
+func alsHaushalt(t *testing.T, cfg StartConfig, id string) string {
+	t.Helper()
+	b, err := os.ReadFile(cfg.Antworten.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []map[string]any
+	if err := json.Unmarshal(b, &all); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range all {
+		if f["id"] == id {
+			f["buch"] = "haushalt"
+		}
+	}
+	b, _ = json.Marshal(all)
+	if err := os.WriteFile(cfg.Antworten.Path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 // neuBeantwortet is a new person's answer of anna's waiting, its id.
 func neuBeantwortet(t *testing.T, cfg StartConfig, answer url.Values) string {
 	t.Helper()
@@ -127,10 +161,10 @@ func TestKontaktNeuReviewPerViewer(t *testing.T) {
 		t.Errorf("Deine Aufgaben: %+v", as)
 	}
 	body := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
-	mustContain(t, body, "<h1>Neuer Kontakt: Erika Muster</h1>", "Nichts kommt ins Adressbuch, bevor du es übernimmst.",
+	mustContain(t, body, "<h1>Neuer Kontakt: Erika Muster</h1>", "Nichts kommt in deine Kontakte, bevor du es übernimmst.",
 		`<span class=nachher>erika@example.org (privat)</span> <span class=k>(neu)</span>`, `checked disabled title="Der Name kommt immer mit."`,
-		`<button name=aktion value=anlegen data-laeuft="Legt an …">Ins Adressbuch übernehmen</button>`, `value=verwerfen`,
-		"<h2>Ist das jemand, den du schon hast?</h2><p class=k>Im Adressbuch hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.</p><h2>Neu ins Adressbuch</h2>")
+		`<button name=aktion value=anlegen data-laeuft="Legt an …">In meine Kontakte</button>`, `value=verwerfen`,
+		"<h2>Ist das jemand, den du schon hast?</h2><p class=k>In deinen Kontakten hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.</p><h2>Neu in deine Kontakte</h2>")
 	mustNotContain(t, body, "damit ergänzen", "Damit zusammenführen")
 	for _, wer := range []struct{ user, groups string }{{"ben", "family"}, {"petra", "family,admins"}} {
 		rec := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, wer.user, wer.groups, nil)
@@ -147,11 +181,11 @@ func TestKontaktNeuReviewPerViewer(t *testing.T) {
 	}
 }
 
-// „Als neuen Kontakt anlegen“: done, said where it was pressed, the card written with the ticked;
+// „Als neuen Kontakt anlegen“ of a link made before the answers went to one's own book: done, said where it was pressed, the card written with the ticked;
 // the page then links to the contact and offers nothing more.
 func TestKontaktNeuAnlegen(t *testing.T) {
 	cfg, dav := pruefenCfg(t)
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "tel-art": {"mobil"}, "mail": {"erika@example.org"}})
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "tel-art": {"mobil"}, "mail": {"erika@example.org"}}))
 	// vorname 0, nachname 1, telefon 2, mail 3: the mail not ticked
 	rec := frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"anlegen"}, "nimm": {"2"}})
 	body := rec.Body.String()
@@ -176,14 +210,14 @@ func TestKontaktNeuAnlegen(t *testing.T) {
 	}
 }
 
-// A household card with the same number (owner 2026-11-28): the review asks first whether it is
+// A household card with the same number (owner 2026-11-28; a link made before the answers went to one's own book): the review asks first whether it is
 // that person, the card with its reason and „Damit zusammenführen“, the new card below; picked, the
 // answer before → after against that card with „<Name> damit ergänzen“ and the way back; a card
 // that is no candidate is never offered by its address. Written into that card; Verwerfen writes
 // nothing; Radicale down is said in words, nothing kept.
 func TestKontaktNeuErgaenzenVerwerfenFehler(t *testing.T) {
 	cfg, dav := pruefenCfg(t)
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Anne"}, "nachname": {"Beispiel"}, "tel": {"0151 23456789"}, "tel-art": {"mobil"}, "geb-tag": {"3"}, "geb-monat": {"5"}, "geb-jahr": {"1990"}})
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Anne"}, "nachname": {"Beispiel"}, "tel": {"0151 23456789"}, "tel-art": {"mobil"}, "geb-tag": {"3"}, "geb-monat": {"5"}, "geb-jahr": {"1990"}}))
 	action := AntwortenPath + "/" + id
 	body := frag(Antworten(cfg), "GET", action, "anna", "family,admins", nil).Body.String()
 	mustContain(t, body, "<h2>Ist das jemand, den du schon hast?</h2><ul class=kandidaten><li><span><b>Anna Beispiel</b><br><span class=k>gleiche Mobilnummer</span></span>"+
@@ -201,7 +235,7 @@ func TestKontaktNeuErgaenzenVerwerfenFehler(t *testing.T) {
 	mustContain(t, rec.Body.String(), "Anna Beispiel ergänzt.", "Zum Kontakt ›")
 	mustContain(t, dav.Objects()["/homes/haushalt-kontakte/h1.vcf"], "BDAY:19900503", "X-IBAN:DE00", "FN:Anna Beispiel")
 
-	id = neuBeantwortet(t, cfg, url.Values{"vorname": {"Bert"}, "mail": {"bert@example.org"}})
+	id = alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Bert"}, "mail": {"bert@example.org"}}))
 	n := len(dav.Objects())
 	if rec := frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"ergaenzen"}, "ziel": {"h1"}}); !strings.Contains(rec.Body.String(), "gibt es") && !strings.Contains(rec.Body.String(), "nicht mehr") {
 		t.Errorf("completing a card that is no match:\n%s", rec.Body.String())
@@ -211,7 +245,7 @@ func TestKontaktNeuErgaenzenVerwerfenFehler(t *testing.T) {
 		t.Error("Verwerfen wrote or kept something")
 	}
 
-	id = neuBeantwortet(t, cfg, url.Values{"vorname": {"Carla"}})
+	id = alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Carla"}}))
 	down := cfg
 	down.Contacts = &caldav.Client{URL: "http://127.0.0.1:1", User: cfg.Contacts.User, Password: cfg.Contacts.Password}
 	rec = frag(Antworten(down), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"anlegen"}})
@@ -227,7 +261,7 @@ func TestKontaktNeuKandidatenRanked(t *testing.T) {
 	cfg, dav := pruefenCfg(t)
 	dav.Put("/homes/haushalt-kontakte/h2.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:h2\r\nFN:Muster Erika\r\nEND:VCARD\r\n")
 	dav.Put("/homes/haushalt-kontakte/h3.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:h3\r\nFN:E. M.\r\nEMAIL:ERIKA@example.org\r\nTEL;TYPE=HOME:0711 445566\r\nEND:VCARD\r\n")
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "mail": {"erika@example.org"}, "tel": {"0711 445566"}, "tel-art": {"privat"}})
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "mail": {"erika@example.org"}, "tel": {"0711 445566"}, "tel-art": {"privat"}}))
 	body := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
 	mustContain(t, body, "<b>E. M.</b><br><span class=k>gleiche Telefonnummer · gleiche E-Mail</span>", "<b>Muster Erika</b><br><span class=k>ähnlicher Name</span>")
 	before(t, body, "<b>E. M.</b>", "<b>Muster Erika</b>")
@@ -280,5 +314,42 @@ func TestKontaktAntwortMeldung(t *testing.T) {
 	}
 	if n := len(cfg.Antworten.ZuPruefen("anna")); n != 4 {
 		t.Errorf("%d answers on Deine Aufgaben, want 4", n)
+	}
+}
+
+// One's own answer (owner 2026-11-28: „Warum ins Haushalt-Telefonbuch und nicht meins?“): the
+// candidates are the viewer's own Handy-Kontakte, never the household's; „In meine Kontakte“ and
+// „<Name> damit ergänzen“ write nothing to Radicale — the phone writes it, and the page says so;
+// the review is anna's only.
+func TestKontaktNeuEigen(t *testing.T) {
+	cfg, dav := pruefenCfg(t)
+	n := len(dav.Objects())
+	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Hilde"}, "nachname": {"Oma"}, "tel": {"0711 445566"}, "tel-art": {"privat"}, "mail": {"hilde@example.org"}})
+	action := AntwortenPath + "/" + id
+	body := frag(Antworten(cfg), "GET", action, "anna", "family,admins", nil).Body.String()
+	mustContain(t, body, `<b>Oma &lt;b&gt;Hilde&lt;/b&gt;</b><br><span class=k>gleiche Telefonnummer</span>`, `?ziel=3789r1-2B4D">Damit zusammenführen</a>`,
+		"Keiner davon? Dann neu in deine Kontakte", "In meine Kontakte")
+	mustNotContain(t, body, "Anna Beispiel") // the household's card with another number: not anna's own
+	if rec := frag(Antworten(cfg), "POST", action, "ben", "family", url.Values{"id": {id}, "aktion": {"anlegen"}}); rec.Code != http.StatusSeeOther {
+		t.Errorf("ben decides anna's: %d", rec.Code)
+	}
+	rec := frag(Antworten(cfg), "POST", action, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"ergaenzen"}, "ziel": {"3789r1-2B4D"}, "nimm": {"0"}})
+	mustContain(t, rec.Body.String(), "Übernommen – dein Handy ergänzt Oma &lt;b&gt;Hilde&lt;/b&gt; beim nächsten Abgleich.")
+	if fs := cfg.Antworten.FuersHandy("anna"); len(fs) != 1 || fs[0].UID != "3789r1-2B4D" || len(dav.Objects()) != n {
+		t.Errorf("for the phone: %+v; Radicale %d objects, was %d", fs, len(dav.Objects()), n)
+	}
+
+	id = neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "tel-art": {"mobil"}, "mail": {"erika@example.org"}})
+	rec = frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"anlegen"}, "nimm": {"2"}})
+	mustContain(t, rec.Body.String(), "Übernommen – dein Handy trägt Erika Muster beim nächsten Abgleich ein.")
+	mustNotContain(t, rec.Body.String(), "value=anlegen")
+	var neu *kontaktantwort.Frage
+	for _, f := range cfg.Antworten.FuersHandy("anna") {
+		if f.ID == id {
+			neu = &f
+		}
+	}
+	if neu == nil || neu.UID != "" || len(dav.Objects()) != n || neu.Aenderungen[3].Stand != kontaktantwort.Abgelehnt || neu.Aenderungen[2].Stand != kontaktantwort.Angenommen {
+		t.Errorf("a new contact for the phone: %+v; Radicale %d objects", neu, len(dav.Objects()))
 	}
 }

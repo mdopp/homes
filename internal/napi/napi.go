@@ -235,7 +235,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 	gs.add("kontakte", "POST /napi/kontakte", (&kontakte{dav: c.Haushalt.Contacts, whoami: c.Whoami, busy: map[string]bool{}}).post)
 	(&korrekturen{store: c.Antworten, whoami: c.Whoami}).routes(gs)                                                                                                         // what the person took of their contacts' answers, for the phone
 	(&fragen{dav: c.Haushalt.Contacts, store: c.Antworten, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // a shared vCard asked (2026-11-28)
-	(&teilenAPI{store: c.Teilen, antworten: c.Antworten, basis: c.KontaktURL, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs)                                  // Kontakt austauschen (2026-11-28)
+	(&teilenAPI{store: c.Teilen, antworten: c.Antworten, dav: c.Haushalt.Contacts, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami}).routes(gs)        // Kontakt austauschen (2026-11-28)
 	// the household's shared contacts and calendars for the phone's Homes account (haus#218)
 	(&gemeinsam{dav: c.Konto, korb: c.Papierkorb, whoami: c.Whoami, hh: c.Haushalt, now: c.Now}).routes(gs)
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
