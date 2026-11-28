@@ -146,7 +146,7 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (pages 21,367 -> 21,359; 21,358 used, the minimum): gesehen.go's two cards one function (gesehenKarte), history comments
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (pages 21,359 -> 21,343; 21,342 used, the minimum): the redirects /nachrichten-sichern, /box/dienste, /box/operator, the Aufgaben' befund and haus: fallbacks, the widget names and counted routes no app has
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (pages 21,343 -> 21,342; 21,341 used, the minimum): the tool widget's source tag and its counted routes in genutzt.go
-# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen) — the raise to be OK'd in the PR (pages 21,342 -> 21,471; 21,470 used, the minimum): the guest's answer posted to /t/<token> and its finale (frageAntworten shared with
+# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (pages 21,342 -> 21,471; 21,470 used, the minimum): the guest's answer posted to /t/<token> and its finale (frageAntworten shared with
 # the contact form), the card's avatar and first big button, the check animation, the review of one's own answers (neuInsHandy, neuWort)
 budget pages 21471 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
@@ -178,7 +178,7 @@ budget pages 21471 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (napi 6,075 -> 6,045; 6,044 used, the minimum): personOf for the device's person, sagNein folded into refuse, the energy aliases and wrappers gone
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (napi 6,045 -> 5,828; 5,827 used, the minimum): the old Box screen's keys (services, approvals, upgrades, operate, the 403 verdicts), /napi/app, /napi/persona, the entity history, the camera snapshot, the ._haus- staging
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (napi 5,828 -> 5,545; 5,544 used, the minimum): tools.go, GET /napi/defs/tool, POST /napi/action-callback, GET /napi/portal/{tasks,contacts}
-# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen) — the raise to be OK'd in the PR (napi 5,545 -> 5,735; 5,734 used, the minimum): teilen.go: eintragen any person's, GET's eingang (what came, the own card it may be),
+# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (napi 5,545 -> 5,735; 5,734 used, the minimum): teilen.go: eintragen any person's, GET's eingang (what came, the own card it may be),
 # POST /napi/teilen/{id}/uebernehmen (one tap, the korrektur for the phone); korrekturVon shared with /napi/kontakte/korrekturen
 budget napi 5735 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
@@ -373,7 +373,7 @@ budget connectors 16894 $connectors   # one client per service, with its fake: 1
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (household 17,818 -> 17,793; 17,792 used, the minimum): haushalt's, takeout's and zugang's digits as namen.Ziffern, haushalt.Day/DayTime/BirthdayText without wrappers, Freigabe.Satz, kontaktantwort.Mobil by mobilNummer
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, RAISED, owner approved 2026-11-28 („Obergrenze passt“) (household 17,793 -> 17,847; 17,846 used, the minimum): the migration's halves in their packages (usage.Umziehen, ansicht.Umschreiben, papierkorb.Umschreiben, tagaktion's rewrite on open, +88) against kontaktantwort's old-shape reads, haushalt.International and devices' old prefix (-35); falls under the old cap with the follow-up that drops the migration
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (household 17,847 -> 17,829; 17,828 used, the minimum): haushalt.ReminderDone
-# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen) — the raise to be OK'd in the PR (household 17,829 -> 17,875; 17,874 used, the minimum): kontaktantwort: Einladen for one's own Handy-Kontakte, Eigene, InsHandy, mitNamen
+# 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (household 17,829 -> 17,875; 17,874 used, the minimum): kontaktantwort: Einladen for one's own Handy-Kontakte, Eigene, InsHandy, mitNamen
 budget household 17875 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
