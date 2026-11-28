@@ -25,8 +25,14 @@ import (
 // reloading shows the same): their card's chosen fields with a .vcf to
 // save (/t/<token>/karte.vcf), the guest Wi-Fi with „Kopieren“, and for an
 // admin „Und du?“, the form of Kontaktdaten eintragen lassen, filled from
-// the guest's own contact (the Contact Picker) or a .vcf file. Ended or
-// over, it says so; nothing released is served then. A card at the foot
+// the guest's own contact (the Contact Picker) or a .vcf file. That form
+// posts here (/t/<token>), so the page goes on where the guest is (owner
+// 2026-11-28: „hört es irgendwie auf … Das geht flüssiger mit klarer
+// Ansage“): sent, it says „Fertig! Michael hat deine Daten.“ with a check
+// that draws itself, and the released card downloads at once (the phone
+// offers to save it), its big button the way to do it again; a guest who
+// only receives gets that button first, the moment it is released. Ended
+// or over, it says so; nothing released is served then. A card at the foot
 // tells what Homes is.
 
 // TeilenPrefix is the page's path on the kontakt listener.
@@ -35,7 +41,11 @@ const TeilenPrefix = "/t/"
 // teilenPing keeps the live stream open through proxies.
 var teilenPing = 25 * time.Second
 
-// Teilen serves /t/<token>, /t/<token>/live and /t/<token>/karte.vcf.
+// teilenFertig is the fragment of the address the page goes to once the guest's answer is kept: the
+// card downloads at once there, once.
+const teilenFertig = "#fertig"
+
+// Teilen serves /t/<token> (POST: the guest's answer), /t/<token>/live and /t/<token>/karte.vcf.
 func Teilen(cfg StartConfig) http.HandlerFunc {
 	d := &drossel{je: map[string]*eimer{}, now: time.Now}
 	if cfg.Now != nil {
@@ -55,11 +65,11 @@ func Teilen(cfg StartConfig) http.HandlerFunc {
 			frageSeite(w, code, nonce, wort(texte.FrageUngueltig), "<p>"+wort(texte.FrageUngueltigText)+"</p>")
 		}
 		switch {
-		case r.Method != http.MethodGet && r.Method != http.MethodHead:
-			h.Set("Allow", "GET, HEAD")
+		case r.Method != http.MethodGet && r.Method != http.MethodHead && (r.Method != http.MethodPost || was != ""):
+			h.Set("Allow", "GET, HEAD, POST")
 			ungueltig(http.StatusMethodNotAllowed)
 			return
-		case !d.darf(clientIP(r), false, len(token) == 43):
+		case !d.darf(clientIP(r), r.Method == http.MethodPost, len(token) == 43):
 			h.Set("Retry-After", "60")
 			frageSeite(w, http.StatusTooManyRequests, nonce, wort(texte.FrageZuViele), "<p>"+wort(texte.FrageZuVieleText)+"</p>")
 			return
@@ -71,6 +81,8 @@ func Teilen(cfg StartConfig) http.HandlerFunc {
 		switch {
 		case err != nil:
 			ungueltig(http.StatusNotFound)
+		case r.Method == http.MethodPost:
+			teilenAntwort(w, r, cfg, d.now(), nonce, token, a)
 		case was == "":
 			teilenSeite(w, r, cfg, nonce, token, a)
 		case was == "live":
@@ -111,6 +123,31 @@ type teilenTeile struct {
 	Vorbei bool   `json:"vorbei"`
 }
 
+// teilenAntwort is the guest's answer to the form of a's „Und du?“: kept, the page again at
+// teilenFertig (a reload sends nothing twice); else the form with what to fix, as on its own page.
+func teilenAntwort(w http.ResponseWriter, r *http.Request, cfg StartConfig, now time.Time, nonce, token string, a teilen.Ansicht) {
+	f, err := kontaktantwort.Frage{}, kontaktantwort.ErrWeg
+	if !a.Vorbei() && a.Eintragen && a.Einladung.Token != "" && cfg.Antworten != nil {
+		f, err = cfg.Antworten.Zum(a.Einladung.Token)
+	}
+	if err != nil {
+		frageSeite(w, http.StatusNotFound, nonce, wort(texte.FrageUngueltig), "<p>"+wort(texte.FrageUngueltigText)+"</p>")
+		return
+	}
+	if frageAntworten(w, r, cfg, now, nonce, a.Einladung.Token, TeilenPrefix+token, f) {
+		http.Redirect(w, r, TeilenPrefix+token+teilenFertig, http.StatusSeeOther)
+	}
+}
+
+// teilenGesendet says whether the guest's answer to a's form was sent: its link is used up.
+func teilenGesendet(cfg StartConfig, a teilen.Ansicht) bool {
+	if a.Einladung.Token == "" || cfg.Antworten == nil {
+		return false
+	}
+	_, err := cfg.Antworten.Zum(a.Einladung.Token)
+	return err != nil
+}
+
 // teilenStand is a's parts for the guest.
 func teilenStand(r *http.Request, cfg StartConfig, token string, a teilen.Ansicht) teilenTeile {
 	sp := texte.Von(r)
@@ -121,18 +158,25 @@ func teilenStand(r *http.Request, cfg StartConfig, token string, a teilen.Ansich
 		p.Titel, p.Warten, p.Vorbei = t(texte.TeilenBeendet, a.Vorname), "<p>"+t(texte.TeilenBeendetText)+"</p>", true
 	case a.Abgelaufen:
 		p.Titel, p.Warten, p.Vorbei = t(texte.TeilenAbgelaufen), "<p>"+t(texte.TeilenAbgelaufenText, a.Vorname)+"</p>", true
+	case teilenGesendet(cfg, a): // the finale: the guest's part is done
+		p.Titel, p.Warten = t(texte.TeilenFertig, a.Vorname), `<div class=fertig role=status>`+haken+`</div>` // the card's own line says what comes
+		p.Karte, p.WLAN = teilenKarte(sp, token, a), teilenWLAN(sp, a.WLAN)
 	default:
 		p.Titel = t(texte.TeilenTitel, a.Vorname)
 		if a.Wartet() {
 			p.Warten = `<p class=wartet><span class=punkte aria-hidden=true><i></i><i></i><i></i></span>` + t(texte.TeilenWartet, a.Vorname) + `</p>`
 		}
-		p.Karte, p.WLAN, p.Du = teilenKarte(sp, token, a), teilenWLAN(sp, a.WLAN), teilenDu(r, cfg, a)
+		p.Karte, p.WLAN, p.Du = teilenKarte(sp, token, a), teilenWLAN(sp, a.WLAN), teilenDu(r, cfg, token, a)
 	}
 	f := fnv.New32a()
 	f.Write([]byte(p.Du))
 	p.DuH = strconv.FormatUint(uint64(f.Sum32()), 36)
 	return p
 }
+
+// haken is the finale's check: a circle that pops and a tick that draws itself (teilenStyle), still
+// where motion is reduced.
+const haken = `<svg class=haken viewBox="0 0 52 52" aria-hidden=true><circle cx=26 cy=26 r=24 /><path d="M15 27l7 7 15-16"/></svg>`
 
 // genitiv is a first name's genitive as German writes it before a noun: „Michaels“, „Hans'“.
 func genitiv(v string) string {
@@ -142,28 +186,45 @@ func genitiv(v string) string {
 	return v + "s"
 }
 
-// teilenKarte is the released card: its fields as text, and the .vcf.
+// teilenKarte is the released card: who it is (initials, name), the .vcf as its first and big
+// button, then its fields as text.
 func teilenKarte(sp texte.Sprache, token string, a teilen.Ansicht) string {
 	k := a.Karte
 	if k == nil {
 		return ""
 	}
+	name := cmp.Or(strings.TrimSpace(k.Name), a.Vorname)
 	var b strings.Builder
-	b.WriteString("<h2>" + html.EscapeString(fmt.Sprintf(sp.T(texte.TeilenKarte), genitiv(a.Vorname))) + "</h2><dl class=felder>")
+	b.WriteString(`<div class=wer><span class=avatar aria-hidden=true>` + html.EscapeString(kuerzel(name)) + `</span><h2>` + html.EscapeString(name) + `</h2></div>` +
+		`<a class="knopf gross" href="` + TeilenPrefix + html.EscapeString(token) + `/karte.vcf" download>` + html.EscapeString(fmt.Sprintf(sp.T(texte.TeilenKarteKnopf), genitiv(a.Vorname))) +
+		`</a><p class=k>` + html.EscapeString(sp.T(texte.TeilenKarteWie)) + `</p><dl class=felder>`)
 	t, m, j := tagTeile(k.Geburtstag)
 	geb := ""
 	if n, err := strconv.Atoi(m); err == nil && n >= 1 && n <= 12 {
 		geb = strings.TrimSpace(t + ". " + months[n-1] + " " + j)
 	}
-	for _, f := range [][2]string{{sp.T(texte.ArtName), k.Name}, {sp.T(texte.TeilenMobil), k.Mobil}, {sp.T(texte.ArtTelefon), k.Telefon}, {sp.T(texte.ArtMail), k.Mail},
+	for _, f := range [][2]string{{sp.T(texte.TeilenMobil), k.Mobil}, {sp.T(texte.ArtTelefon), k.Telefon}, {sp.T(texte.ArtMail), k.Mail},
 		{sp.T(texte.ArtAdresse), k.Adresse}, {sp.T(texte.ArtGeburtstag), geb}, {sp.T(texte.ArtFirma), k.Firma}} {
 		if strings.TrimSpace(f[1]) != "" {
 			b.WriteString("<dt>" + html.EscapeString(f[0]) + "</dt><dd>" + html.EscapeString(f[1]) + "</dd>")
 		}
 	}
-	b.WriteString(`</dl><p class=knoepfe><a class=knopf href="` + TeilenPrefix + html.EscapeString(token) + `/karte.vcf" download>` + html.EscapeString(sp.T(texte.TeilenKarteKnopf)) +
-		`</a></p><p class=k>` + html.EscapeString(sp.T(texte.TeilenKarteWie)) + `</p>`)
+	b.WriteString(`</dl>`)
 	return b.String()
+}
+
+// kuerzel are a name's initials for its avatar: the first letter of its first and last word.
+func kuerzel(name string) string {
+	ws := strings.Fields(name)
+	var out []rune
+	for i, w := range ws {
+		if i == 0 || i == len(ws)-1 {
+			if r := []rune(w); len(r) > 0 {
+				out = append(out, []rune(strings.ToUpper(string(r[0])))...)
+			}
+		}
+	}
+	return string(out)
 }
 
 // teilenWLAN is the guest Wi-Fi with its „Kopieren“ buttons (no QR: the guest is on this very phone).
@@ -183,21 +244,22 @@ func teilenWLAN(sp texte.Sprache, wl *teilen.WLAN) string {
 	return out + zeile(sp.T(texte.TeilenKennwort), wl.Kennwort)
 }
 
-// teilenDu is „Und du?“: the form of Kontaktdaten eintragen lassen, or the thanks once it is answered.
-func teilenDu(r *http.Request, cfg StartConfig, a teilen.Ansicht) string {
+// teilenDu is „Und du?“: the form of Kontaktdaten eintragen lassen, posting to this page; "" once
+// it is answered (the finale says so) or gone.
+func teilenDu(r *http.Request, cfg StartConfig, token string, a teilen.Ansicht) string {
 	if !a.Eintragen || a.Einladung.Token == "" || cfg.Antworten == nil {
 		return ""
 	}
 	sp := texte.Von(r)
 	out := "<h2>" + html.EscapeString(sp.T(texte.TeilenDu)) + "</h2>"
 	f, err := cfg.Antworten.Zum(a.Einladung.Token)
-	if err != nil { // answered (a link works once), or gone
-		return out + `<p role=status>` + html.EscapeString(fmt.Sprintf(sp.T(texte.TeilenDuDanke), a.Vorname)) + `</p>`
+	if err != nil {
+		return ""
 	}
 	return out + `<div class=quelle><button type=button class=zweit id=t-picker hidden>` + html.EscapeString(sp.T(texte.TeilenPicker)) + `</button>` +
 		`<label class=datei>` + html.EscapeString(sp.T(texte.TeilenDatei)) + `<input type=file id=t-vcf accept=".vcf,text/vcard,text/x-vcard" data-keine="` + html.EscapeString(sp.T(texte.TeilenKeineKarte)) +
 		`" data-gut="` + html.EscapeString(sp.T(texte.TeilenUebernommen)) + `"></label><p class=k>` + html.EscapeString(sp.T(texte.TeilenQuelleWie)) + `</p><p id=t-quelle role=status></p></div>` +
-		frageForm(a.Einladung.Token, f, frageStand{f: kontaktantwort.Sauber(f.Vorher)}, "")
+		frageForm(TeilenPrefix+token, f, frageStand{f: kontaktantwort.Sauber(f.Vorher)}, "")
 }
 
 // teilenWerbung is the foot's one card about Homes: its public teaser where the box has one, else the project.
@@ -283,11 +345,13 @@ func teilenFrame(p teilenTeile) string {
 	return "data: " + string(b) + "\n\n"
 }
 
-// teilenScript follows the live stream (a part replaced in place; the form only by a reload, as
-// its own script binds it at load; the stream closed once it is over), copies with „Kopieren“, and
+// teilenScript downloads the card once at teilenFertig (after the check has drawn), follows the live
+// stream (a part replaced in place; the form only by a reload, as its own script binds it at load;
+// the stream closed once it is over), copies with „Kopieren“, and
 // fills the form from the guest's own contact (navigator.contacts) or a .vcf file. No EventSource:
 // the page reloads while it waits.
 const teilenScript = `(function(){var m=document.querySelector('main[data-live]');if(!m)return;
+if(location.hash==='` + teilenFertig + `'){try{history.replaceState(null,'',location.pathname)}catch(e){}var dl=document.querySelector('#t-karte a[download]');if(dl)setTimeout(function(){dl.click()},600)}
 function setz(id,v){var e=document.getElementById(id);if(!e)return;if(e.innerHTML!==v)e.innerHTML=v;if(e.tagName==='SECTION')e.hidden=!v}
 if(window.EventSource){var es=new EventSource(m.getAttribute('data-live'));es.onmessage=function(ev){var p=JSON.parse(ev.data),du=document.getElementById('t-du');
 if(du.getAttribute('data-h')!==p.du_h){es.close();location.reload();return}
@@ -312,12 +376,20 @@ if(pk&&navigator.contacts&&navigator.contacts.select){pk.hidden=false;pk.addEven
 (navigator.contacts.getProperties?navigator.contacts.getProperties():Promise.resolve(w)).then(function(ps){return navigator.contacts.select(w.filter(function(p){return ps.indexOf(p)>=0}),{multiple:false})})
 .then(function(cs){var c=cs&&cs[0];if(!c)return;var a=c.address&&c.address[0]||{};fuell({fn:c.name&&c.name[0],tel:c.tel&&c.tel[0],mail:c.email&&c.email[0],strasse:(a.addressLine||[]).join(' '),plz:a.postalCode,ort:a.city,land:a.country})}).catch(function(){})})}})()`
 
-// teilenStyle adds the page's own parts to the form's look: each part a card, the waiting dots, the copy rows, the foot.
-const teilenStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:16px;background:var(--card)}.teil h2{font-size:1.15rem;margin:0 0 10px}
+// teilenStyle adds the page's own parts to the form's look: each part a card that rises in as it
+// comes, the waiting dots, the card's avatar and big button, the copy rows, the finale's check, the
+// foot. Motion only where the reader allows it.
+const teilenStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:16px;background:var(--card);animation:auf .35s ease-out both}.teil h2{font-size:1.15rem;margin:0 0 10px}
+@keyframes auf{from{opacity:0;transform:translateY(8px) scale(.98)}}
 .wartet{display:flex;gap:12px;align-items:center;color:var(--muted)}.punkte{display:inline-flex;gap:5px;flex:none}.punkte i{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:.3;animation:puls 1.4s infinite}
-.punkte i:nth-child(2){animation-delay:.2s}.punkte i:nth-child(3){animation-delay:.4s}@keyframes puls{50%{opacity:1}}@media (prefers-reduced-motion:reduce){.punkte i{animation:none;opacity:.6}}
-.felder{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px}.felder dt{color:var(--muted);font-size:.88rem;padding-top:2px}.felder dd{margin:0;overflow-wrap:anywhere}
-a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;font-weight:600;border-radius:14px;background:var(--accent);color:var(--accent-ink);text-decoration:none}
+.punkte i:nth-child(2){animation-delay:.2s}.punkte i:nth-child(3){animation-delay:.4s}@keyframes puls{50%{opacity:1}}
+.wer{display:flex;gap:14px;align-items:center;margin:0 0 14px}.wer h2{margin:0;overflow-wrap:anywhere}.avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:1.15rem}
+.felder{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0}.felder dt{color:var(--muted);font-size:.88rem;padding-top:2px}.felder dd{margin:0;overflow-wrap:anywhere}
+a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;font-weight:600;border-radius:14px;background:var(--accent);color:var(--accent-ink);text-decoration:none}a.knopf.gross{min-height:56px;font-size:1.08rem;margin:0 0 6px}
 .kopie{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:0 0 12px}.kopie .k{grid-column:1/-1}.kopie code{font-size:1.05rem;overflow-wrap:anywhere;user-select:all}
 .quelle{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}label.datei input{padding:10px}#t-quelle:empty{display:none}
+.fertig{display:flex;justify-content:center;margin:6px 0 10px}.haken{width:96px;height:96px}.haken circle{fill:var(--ok-soft);stroke:var(--ok);stroke-width:2.5;transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+.haken path{fill:none;stroke:var(--ok);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:zieh .35s .35s ease-out forwards}
+@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes zieh{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.teil,.haken circle,.haken path,.punkte i{animation:none}.punkte i{opacity:.6}.haken path{stroke-dashoffset:0}}
 .werbung{margin:28px 0 0;padding:16px;border-radius:16px;border:1px solid var(--edge);color:var(--muted);font-size:.92rem}.werbung p{margin:0 0 6px}.werbung a{color:var(--accent);font-weight:600}</style>`

@@ -1718,8 +1718,9 @@ test('Dokumente: the person’s own address is copied as <login>+doc+', async ({
 // owner 2026-11-28: „eine URL, in der die Person ihre Kontaktdaten eintragen kann“ — as „Kontakt
 // prüfen lassen“: Kontakte's button makes the link and opens the share sheet; the same public form,
 // empty, on a phone; a name needed; thanks; the link used up; the review on Deine Aufgaben, before →
-// after with nothing before, „Ins Adressbuch übernehmen“ when nobody in the book may be that person
-test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', async ({ page, browser }, info) => {
+// after with nothing before, „In meine Kontakte“ when nobody in one's own contacts may be that person
+// (owner 2026-11-28: „Warum ins Haushalt-Telefonbuch und nicht meins?“): it waits for one's phone
+test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', async ({ page, browser, request }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.addInitScript(() => { navigator.share = (d) => { window.geteilt = d.text; return Promise.resolve(); }; });
   await page.goto('/kontakte');
@@ -1763,20 +1764,21 @@ test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', a
   await expect(page.locator('.aenderung')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   await expect(page.getByRole('heading', { name: 'Ist das jemand, den du schon hast?' })).toBeVisible();
-  await expect(page.getByText('Im Adressbuch hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.')).toBeVisible();
+  await expect(page.getByText('In deinen Kontakten hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.')).toBeVisible();
   await bild(page, info, 'kontakt-neu-411.png', { fullPage: true });
-  await page.getByRole('button', { name: 'Ins Adressbuch übernehmen' }).click();
-  await expect(page.getByText('Angelegt: Erika Muster ist jetzt im Adressbuch des Haushalts.')).toBeVisible();
-  await page.getByRole('link', { name: 'Zum Kontakt ›' }).click();
-  await expect(page.getByRole('heading', { name: 'Erika Muster' })).toBeVisible();
-  await expect(page.locator('body')).toContainText('erika@example.org');
+  await page.getByRole('button', { name: 'In meine Kontakte' }).click();
+  await expect(page.getByText('Übernommen – dein Handy trägt Erika Muster beim nächsten Abgleich ein.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In meine Kontakte' })).toHaveCount(0);
+  const app = { headers: { Authorization: 'Bearer demo' } };
+  const fuersHandy = (await (await request.get('/napi/kontakte/korrekturen', app)).json()).korrekturen;
+  expect(fuersHandy.find((k) => k.name === 'Erika Muster')?.uid).toBe('');
 });
 
 // owner 2026-11-28: „Was machen wir, wenn der Kontakt die Daten eines vorhandenen Kontakts einträgt?“ —
-// the review asks first whether it is someone already in the book: Ben Beispiel, by his mobile
-// number; „Damit zusammenführen“ shows before → after against his card, the way back works, and
-// „Ben Beispiel damit ergänzen“ writes the ticked into it.
-test('Kontaktdaten eintragen lassen: a person already in the book is offered to merge', async ({ page, browser }, info) => {
+// the review asks first whether it is someone already in one's own contacts: Opa Karl, by his name;
+// „Damit zusammenführen“ shows before → after against his card, the way back works, and „Opa Karl
+// damit ergänzen“ leaves the ticked for one's phone to write into him.
+test('Kontaktdaten eintragen lassen: a person already in the book is offered to merge', async ({ page, browser, request }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.addInitScript(() => { navigator.share = (d) => { window.geteilt = d.text; return Promise.resolve(); }; });
   await page.goto('/kontakte');
@@ -1787,8 +1789,8 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
   const person = await ctx.newPage();
   person.on('pageerror', (e) => errors.push(String(e)));
   await person.goto(link);
-  await person.locator('input[name=vorname]').fill('Ben');
-  await person.locator('input[name=nachname]').fill('Beispiel');
+  await person.locator('input[name=vorname]').fill('Karl');
+  await person.locator('input[name=nachname]').fill('Opa');
   await person.locator('input[name=tel]').first().fill('0160 9876543');
   await person.locator('input[name=firma]').fill('Kicker GmbH');
   await person.getByRole('button', { name: 'Angaben senden' }).click();
@@ -1797,33 +1799,39 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
 
   await page.goto('/aufgaben');
   await page.getByRole('link', { name: '1 Kontakt-Antwort prüfen' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Neuer Kontakt: Ben Beispiel' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Neuer Kontakt: Karl Opa' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ist das jemand, den du schon hast?' })).toBeVisible();
   const kandidat = page.locator('.kandidaten li').first();
-  await expect(kandidat).toContainText('Ben Beispiel');
-  await expect(kandidat).toContainText('gleiche Mobilnummer');
+  await expect(kandidat).toContainText('Opa Karl');
   await expect(kandidat).toContainText('ähnlicher Name');
-  await expect(page.getByRole('heading', { name: 'Keiner davon? Dann neu ins Adressbuch' })).toBeVisible();
+  await expect(page.locator('.kandidaten')).not.toContainText('Ben Beispiel'); // the household's card: not one's own
+  await expect(page.getByRole('heading', { name: 'Keiner davon? Dann neu in deine Kontakte' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   await bild(page, info, 'kontakt-neu-kandidaten-411.png', { fullPage: true });
 
   await kandidat.getByRole('link', { name: 'Damit zusammenführen' }).click();
-  await expect(page.getByRole('heading', { name: 'Mit Ben Beispiel zusammenführen' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ins Adressbuch übernehmen' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Mit Opa Karl zusammenführen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In meine Kontakte' })).toHaveCount(0);
   await page.getByRole('link', { name: '‹ Doch nicht – zurück zur Auswahl' }).click();
   await expect(page.getByRole('heading', { name: 'Ist das jemand, den du schon hast?' })).toBeVisible();
   await page.locator('.kandidaten li').first().getByRole('link', { name: 'Damit zusammenführen' }).click();
-  const ergaenzen = page.getByRole('button', { name: 'Ben Beispiel damit ergänzen' });
+  const ergaenzen = page.getByRole('button', { name: 'Opa Karl damit ergänzen' });
   await ergaenzen.click();
-  await expect(page.getByText('Ben Beispiel ergänzt.')).toBeVisible();
+  await expect(page.getByText('Übernommen – dein Handy ergänzt Opa Karl beim nächsten Abgleich.')).toBeVisible();
+  const app = { headers: { Authorization: 'Bearer demo' } };
+  const fuersHandy = (await (await request.get('/napi/kontakte/korrekturen', app)).json()).korrekturen;
+  const k = fuersHandy.find((x) => x.uid === 'k1');
+  expect(k?.aenderungen.map((a) => a.nachher)).toContain('Kicker GmbH');
   await page.getByRole('link', { name: 'Zum Kontakt ›' }).click();
-  await expect(page.getByRole('heading', { name: 'Ben Beispiel' })).toBeVisible();
-  await expect(page.locator('body')).toContainText('Kicker GmbH');
+  await expect(page.getByRole('heading', { name: 'Opa Karl' })).toBeVisible();
 });
 
 // owner 2026-11-28 („Kontakt austauschen“): the other phone opens the link at once and sees the
 // sharer's first name; the page follows what the sharer releases in the app, live and without a
-// reload; the Wi-Fi password is copied; „Und du?“ is filled from a .vcf; ended, it says so.
+// reload; the card's big button comes first; the Wi-Fi password is copied; „Und du?“ is filled from
+// a .vcf and sent — then the finale („Fertig! Michael hat deine Daten.“, the check) and the card
+// downloads at once (owner 2026-11-28: „Warum wird nicht direkt die vCard heruntergeladen?“); the
+// app sees what came and takes it in one tap for the sharer's own phone; ended, it says so.
 test('Kontakt austauschen: the shared page follows the app live', async ({ browser, request }, info) => {
   const app = { headers: { Authorization: 'Bearer demo' } };
   const neu = await request.post('/napi/teilen', { ...app, data: { vorname: 'Michael' } });
@@ -1845,7 +1853,8 @@ test('Kontakt austauschen: the shared page follows the app live', async ({ brows
   // released in the app: the card's mobile number and the guest Wi-Fi, on the page at once
   const put = await request.put(`/napi/teilen/${id}`, { ...app, data: { vorname: 'Michael', karte: { name: 'Michael Dopp', mobil: '+49 170 1234567' }, wlan: { ssid: 'Gast', kennwort: 'Sommer-2026', offen: false }, eintragen: false } });
   expect(put.status()).toBe(200);
-  await expect(gast.getByRole('heading', { name: 'Michaels Kontakt speichern' })).toBeVisible({ timeout: 5000 });
+  await expect(gast.getByRole('heading', { name: 'Michael Dopp' })).toBeVisible({ timeout: 5000 });
+  await expect(gast.getByRole('link', { name: 'Michaels Karte speichern' })).toBeVisible();
   await expect(gast.getByText('+49 170 1234567')).toBeVisible();
   await expect(gast.getByText('Michael wählt gerade aus, was geteilt wird.')).toBeHidden();
   expect(await stays(gast), 'the page was not reloaded').toBe(true);
@@ -1870,6 +1879,36 @@ test('Kontakt austauschen: the shared page follows the app live', async ({ brows
   await expect(gast.getByText('Geteilt mit Homes – das Zuhause der ganzen Familie')).toBeVisible();
   expect(await gast.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await bild(gast, info, 'teilen-360.png', { fullPage: true });
+
+  // „Angaben senden“: the page goes on — the finale, and the card downloads by itself
+  const download = gast.waitForEvent('download', { timeout: 8000 });
+  const senden = gast.getByRole('button', { name: 'Angaben senden' });
+  await senden.click();
+  await expect(gast.getByRole('heading', { name: 'Fertig! Michael hat deine Daten.' })).toBeVisible({ timeout: 5000 });
+  await expect(gast.locator('.fertig svg.haken')).toBeVisible();
+  await expect(gast.getByRole('link', { name: 'Michaels Karte speichern' })).toBeVisible();
+  await expect(gast.getByRole('heading', { name: 'Und du?' })).toBeHidden();
+  expect((await download).suggestedFilename()).toBe('Michael.vcf');
+  expect(new URL(gast.url()).hash, 'the download runs once').toBe('');
+  expect(await gast.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await gast.waitForTimeout(900); // the check has drawn
+  await bild(gast, info, 'teilen-fertig-360.png', { fullPage: true });
+
+  // the app: what came, the sharer's own card it may be, and „In meine Kontakte“ in one tap
+  const stand = await (await request.get(`/napi/teilen/${id}`, app)).json();
+  expect(stand.eingetragen).toBe(true);
+  expect(stand.eingang.name).toBe('Erika Muster');
+  expect(stand.eingang.initialen).toBe('EM');
+  expect(stand.eingang.stand).toBe('offen');
+  expect(stand.eingang.felder.map((f) => f.wert)).toContain('erika@example.org');
+  const nimm = await request.post(`/napi/teilen/${id}/uebernehmen`, { ...app, data: { ziel: '' } });
+  expect(nimm.status()).toBe(200);
+  const genommen = await nimm.json();
+  expect(genommen.korrektur.uid).toBe('');
+  expect(genommen.korrektur.aenderungen.map((a) => a.art)).toEqual(expect.arrayContaining(['vorname', 'nachname', 'mail']));
+  const fuersHandy = await (await request.get('/napi/kontakte/korrekturen', app)).json();
+  expect(fuersHandy.korrekturen.map((k) => k.id)).toContain(genommen.korrektur.id);
+  expect((await (await request.get(`/napi/teilen/${id}`, app)).json()).eingang.stand).toBe('wartet');
 
   // ended in the app: said on the page, the card gone
   expect((await request.delete(`/napi/teilen/${id}`, app)).status()).toBe(200);

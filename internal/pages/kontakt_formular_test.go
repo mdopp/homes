@@ -149,7 +149,7 @@ func TestKontaktPapierkorbOhneSkript(t *testing.T) {
 	}
 	body = mehrteilig(pub, "/"+token, append(felder[:5], [2]string{"weg", "tel.0"}, [2]string{"zurueck", "tel.0"}), nil).Body.String()
 	mustNotContain(t, body, `class="eintrag geloescht"`, "name=weg value")
-	form := frageForm(token, kontaktantwort.Frage{Vorher: kontaktantwort.Felder{Telefone: []kontaktantwort.Telefon{{Nummer: "123"}}}},
+	form := frageForm("/"+token, kontaktantwort.Frage{Vorher: kontaktantwort.Felder{Telefone: []kontaktantwort.Telefon{{Nummer: "123"}}}},
 		frageStand{f: kontaktantwort.Felder{Telefone: []kontaktantwort.Telefon{{Nummer: "123"}}}}, "")
 	mustContain(t, form, `name=tel value="123" type=tel`)
 	if strings.Contains(form, `value="123" type=tel inputmode=tel maxlength=40 autocomplete="mobile tel" pattern`) {

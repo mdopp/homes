@@ -55,16 +55,21 @@ func (k *korrekturen) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []korrektur{}
 	for _, f := range k.store.FuersHandy(person) {
-		kr := korrektur{ID: f.ID, UID: f.UID, Name: f.Name()}
-		for i, a := range f.Aenderungen {
-			if a.Stand == kontaktantwort.Angenommen {
-				a.Hinweise, a.Stand, a.VorherAdresse, a.NachherAdresse = nil, "", a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
-				kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
-			}
-		}
-		out = append(out, kr)
+		out = append(out, korrekturVon(f))
 	}
 	answer(w, http.StatusOK, map[string]any{"korrekturen": out})
+}
+
+// korrekturVon is f's accepted changes as the phone writes them.
+func korrekturVon(f kontaktantwort.Frage) korrektur {
+	kr := korrektur{ID: f.ID, UID: f.UID, Name: f.Name()}
+	for i, a := range f.Aenderungen {
+		if a.Stand == kontaktantwort.Angenommen {
+			a.Hinweise, a.Stand, a.VorherAdresse, a.NachherAdresse = nil, "", a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
+			kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
+		}
+	}
+	return kr
 }
 
 // POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…]}: the phone

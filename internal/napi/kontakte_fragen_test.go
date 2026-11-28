@@ -206,8 +206,9 @@ func TestKontakteFragenRadicaleDown(t *testing.T) {
 	}
 }
 
-// owner 2026-11-28 (Kontaktdaten eintragen lassen): a new person's link from the app — an admin
-// gets it with the message and when it ends; anyone else, or a box without the public page, a sentence.
+// owner 2026-11-28 (Kontaktdaten eintragen lassen): a new person's link from the app — any paired
+// person gets it with the message and when it ends, its answer for their own Handy-Kontakte; no
+// person, or a box without the public page, a sentence.
 func TestKontakteEinladen(t *testing.T) {
 	h, fake, store := fragenHandler(t, "https://kontakt.example.org/")
 	send := func(h http.Handler, bearer string) (int, map[string]any) {
@@ -229,13 +230,16 @@ func TestKontakteEinladen(t *testing.T) {
 		err != nil || time.Until(bis) < 7*24*time.Hour-time.Minute || time.Until(bis) > 7*24*time.Hour+time.Minute || len(out) != 4 {
 		t.Fatalf("%d %v", code, out)
 	}
-	if f, err := store.Zum(strings.TrimPrefix(link, "https://kontakt.example.org/")); err != nil || !f.Neu || f.Wer != "michael" || f.UID != "" {
+	if f, err := store.Zum(strings.TrimPrefix(link, "https://kontakt.example.org/")); err != nil || !f.Neu || f.Wer != "michael" || f.UID != "" || f.Buch != kontaktantwort.Privat {
 		t.Errorf("the link: %+v %v", f, err)
 	}
 	if n := len(fake.Objects()); n != 4 {
 		t.Errorf("an address book written: %d", n)
 	}
-	for bearer, want := range map[string]int{"a1": 403, "x1": 403} {
+	if code, out := send(h, "a1"); code != 200 || out["ok"] != true {
+		t.Errorf("anna, no admin: %d %v", code, out)
+	}
+	for bearer, want := range map[string]int{"x1": 403} {
 		if code, out := send(h, bearer); code != want || out["ok"] != false || out["error"] == "" {
 			t.Errorf("%s: %d %v", bearer, code, out)
 		}

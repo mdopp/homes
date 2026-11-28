@@ -26,13 +26,28 @@ func neuAntwort(t *testing.T, s *Store, nachher Felder) Frage {
 	return f
 }
 
+// haushaltsAntwort is neuAntwort as a link made before 2026-11-28's change was: for the household's book.
+func haushaltsAntwort(t *testing.T, s *Store, nachher Felder) Frage {
+	t.Helper()
+	token, _, err := s.neu(Frage{Wer: "mdopp", Von: "Michael", Buch: Haushalt, Neu: true}, FristNeu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := s.Beantworten(token, Antwort{Aenderungen: Vergleich(Felder{}, nachher)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
 // owner 2026-11-28: a new person's link is the review's link for an empty card, 7 days, once;
-// several may be open at once.
+// several may be open at once; its answer is for the sender's own Handy-Kontakte („Warum ins
+// Haushalt-Telefonbuch und nicht meins?“).
 func TestEinladen(t *testing.T) {
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	s := &Store{Path: filepath.Join(t.TempDir(), Datei), Now: func() time.Time { return now }}
 	link, f, err := s.Einladen("mdopp", "Michael", "https://kontakt.example.org/")
-	if err != nil || !f.Neu || f.UID != "" || f.Buch != Haushalt || f.Von != "Michael" || !f.Bis.Equal(now.Add(7*24*time.Hour)) || f.Vorher.Name() != "" {
+	if err != nil || !f.Neu || f.UID != "" || f.Buch != Privat || f.Von != "Michael" || !f.Bis.Equal(now.Add(7*24*time.Hour)) || f.Vorher.Name() != "" {
 		t.Fatalf("%q %+v %v", link, f, err)
 	}
 	token := strings.TrimPrefix(link, "https://kontakt.example.org/")
@@ -104,7 +119,7 @@ func TestNeuAnlegenUndErgaenzen(t *testing.T) {
 	fake.Put("/homes/haushalt-kontakte/a.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a\r\nFN:Erika Beispiel\r\nN:Beispiel;Erika;;;\r\nTEL:+49 151 23456789\r\nEND:VCARD\r\n")
 	dav := &caldav.Client{URL: fake.URL, User: "homes", Password: "pw"}
 	s := &Store{Path: filepath.Join(t.TempDir(), Datei)}
-	f := neuAntwort(t, s, Felder{Vorname: "Maria", Nachname: "von Bergen", Telefone: []Telefon{{"0151 2345 6789", "mobil", false}}, Mails: []Mail{{"maria@example.org", "privat", false}}})
+	f := haushaltsAntwort(t, s, Felder{Vorname: "Maria", Nachname: "von Bergen", Telefone: []Telefon{{"0151 2345 6789", "mobil", false}}, Mails: []Mail{{"maria@example.org", "privat", false}}})
 	// vorname, nachname, telefon, mail: only the number ticked
 	uid, stand, err := NeuAnlegen(context.Background(), dav, f, Stand(f, false, []int{2}), "49")
 	if err != nil || uid == "" || strings.Join(stand, ",") != "uebernommen,uebernommen,uebernommen,abgelehnt" {
@@ -134,7 +149,7 @@ func TestNeuAnlegenUndErgaenzen(t *testing.T) {
 		t.Errorf("decided twice: %v", err)
 	}
 
-	g := neuAntwort(t, s, Felder{Vorname: "Erika", Nachname: "Beispiel", Telefone: []Telefon{{"0151 2345 6789", "mobil", false}}, Mails: []Mail{{"erika@example.org", "privat", false}}})
+	g := haushaltsAntwort(t, s, Felder{Vorname: "Erika", Nachname: "Beispiel", Telefone: []Telefon{{"0151 2345 6789", "mobil", false}}, Mails: []Mail{{"erika@example.org", "privat", false}}})
 	ct := Kandidaten([]caldav.Contact{{UID: "a", Name: "Erika Beispiel", Given: "Erika", Family: "Beispiel", Phones: []string{"+49 151 23456789"}}}, g, "49")[0].Contact
 	as, stand, err := Ergaenzen(context.Background(), dav, g, ct, []int{0}, "49")
 	if err != nil || len(as) != 1 || as[0].Art != "mail" || stand[0] != Uebernommen {
@@ -148,5 +163,61 @@ func TestNeuAnlegenUndErgaenzen(t *testing.T) {
 	}
 	if _, err := s.EntscheidenNeu(g.ID, "mdopp", "a", FelderVon(ct), as, stand); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// One's own answer (owner 2026-11-28): matched against one's own cards (the phone's mirror), and
+// taken for the phone to write — as a new contact with its name always, or into the card picked,
+// only what that card lacks; nothing is written to Radicale, and it is decided once.
+func TestInsHandy(t *testing.T) {
+	fake := davfake.New("homes", "pw")
+	t.Cleanup(fake.Close)
+	fake.AddAddressBook("/mdopp/handy-kontakte/", "Handy-Kontakte")
+	fake.Put("/mdopp/handy-kontakte/a.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:0r1-ABC\r\nFN:Erika Beispiel\r\nN:Beispiel;Erika;;;\r\nTEL:+49 151 23456789\r\nEND:VCARD\r\n")
+	dav := &caldav.Client{URL: fake.URL, User: "homes", Password: "pw"}
+	eigene, err := Eigene(context.Background(), dav, "mdopp")
+	if err != nil || len(eigene) != 1 || eigene[0].UID != "0r1-ABC" {
+		t.Fatalf("Eigene: %+v %v", eigene, err)
+	}
+	if none, err := Eigene(context.Background(), dav, "petra"); len(none) != 0 || err != nil {
+		t.Errorf("no book: %+v %v", none, err)
+	}
+	vorher := len(fake.Objects())
+	s := &Store{Path: filepath.Join(t.TempDir(), Datei)}
+
+	f := neuAntwort(t, s, Felder{Vorname: "Maria", Nachname: "von Bergen", Telefone: []Telefon{{"0151 999 8877", "mobil", false}}, Nachricht: "Hallo!"})
+	done, err := s.InsHandy(f, nil, true, nil)
+	if err != nil || done.UID != "" || !done.WartetAufsHandy() {
+		t.Fatalf("as new: %+v %v", done, err)
+	}
+	var st []string
+	for _, a := range done.Aenderungen {
+		st = append(st, a.Art+"="+a.Stand)
+	}
+	if got := strings.Join(st, " "); got != "vorname=angenommen nachname=angenommen telefon=angenommen notiz=abgelehnt" {
+		t.Errorf("as new: %s", got)
+	}
+	if len(s.FuersHandy("mdopp")) != 1 || len(s.FuersHandy("petra")) != 0 {
+		t.Errorf("for the phone: %+v", s.FuersHandy("mdopp"))
+	}
+	if _, err := s.InsHandy(done, nil, true, nil); err != ErrWeg {
+		t.Errorf("decided twice: %v", err)
+	}
+
+	g := neuAntwort(t, s, Felder{Vorname: "Erika", Nachname: "Beispiel", Telefone: []Telefon{{"0151 2345 6789", "mobil", false}}, Mails: []Mail{{"erika@example.org", "privat", false}}})
+	ks := Kandidaten(eigene, g, "49")
+	if len(ks) != 1 || ks[0].UID != "0r1-ABC" {
+		t.Fatalf("Kandidaten: %+v", ks)
+	}
+	done, err = s.InsHandy(g, &ks[0].Contact, true, nil)
+	if err != nil || done.UID != "0r1-ABC" || len(done.Aenderungen) != 1 || done.Aenderungen[0].Art != "mail" || done.Aenderungen[0].Stand != Angenommen {
+		t.Fatalf("into the card: %+v %v", done, err)
+	}
+	if len(fake.Objects()) != vorher {
+		t.Errorf("Radicale written: %d objects, was %d", len(fake.Objects()), vorher)
+	}
+	h := haushaltsAntwort(t, s, Felder{Vorname: "Ben"})
+	if _, err := s.InsHandy(h, nil, true, nil); err != ErrWeg {
+		t.Errorf("a household answer taken for the phone: %v", err)
 	}
 }

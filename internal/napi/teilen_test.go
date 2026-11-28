@@ -12,21 +12,29 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/teilen"
 )
 
-// teilenHandler: michael an admin, anna not; both paired.
+// teilenHandler: michael an admin, anna not; both paired; anna's phone mirrors one contact, Erika Beispiel.
 func teilenHandler(t *testing.T) (*teilen.Store, *kontaktantwort.Store, func(method, path, bearer, body string) (int, map[string]any)) {
 	t.Helper()
 	q := &einrichten.Quellen{Admins: einrichten.OpenAdmins(t.TempDir())}
 	q.SahAdmin("michael", true)
 	q.SahAdmin("anna", false)
+	fake := davfake.New("homes", "pw")
+	t.Cleanup(fake.Close)
+	fake.AddAddressBook("/anna/handy-kontakte/", "Handy-Kontakte")
+	fake.Put("/anna/handy-kontakte/e.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:0r7-ERIKA\r\nFN:Erika Beispiel\r\nN:Beispiel;Erika;;;\r\nTEL;TYPE=CELL:+49 151 23456789\r\nEND:VCARD\r\n")
 	st, antworten := &teilen.Store{}, &kontaktantwort.Store{Path: filepath.Join(t.TempDir(), kontaktantwort.Datei)}
 	people := map[string]string{"m1": "michael", "a1": "anna", "x1": "../x"}
 	h := Handler(Config{Validate: StaticValidator([]string{"m1", "a1", "x1"}), Whoami: func(b string) (string, bool) { p, ok := people[b]; return p, ok },
-		Teilen: st, Antworten: antworten, KontaktURL: "https://kontakt.example.org", Einrichtung: q})
+		Haushalt: haushalt.Config{Contacts: &caldav.Client{URL: fake.URL, User: "homes", Password: "pw"}, PhoneCountry: "49"},
+		Teilen:   st, Antworten: antworten, KontaktURL: "https://kontakt.example.org", Einrichtung: q})
 	return st, antworten, func(method, path, bearer, body string) (int, map[string]any) {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -107,34 +115,134 @@ func TestTeilenOnlyItsPerson(t *testing.T) {
 	}
 }
 
-// eintragen is an admin's: it makes one link of Kontaktdaten eintragen lassen for the page, kept
-// across PUTs; GET says once the guest answered it.
-func TestTeilenEintragenOnlyForAnAdmin(t *testing.T) {
+// eintragen is any person's (owner 2026-11-28: „Warum ins Haushalt-Telefonbuch und nicht meins?“):
+// it makes one link of Kontaktdaten eintragen lassen for the page, kept across PUTs, its answer for
+// the sharer's own Handy-Kontakte; GET says once the guest answered it, with what came.
+func TestTeilenEintragenForTheSharersOwnBook(t *testing.T) {
 	st, antworten, call := teilenHandler(t)
-	_, out := call("POST", "/napi/teilen", "a1", "")
-	if code, out := call("PUT", "/napi/teilen/"+out["id"].(string), "a1", `{"eintragen":true}`); code != 403 || out["ok"] != false || !strings.Contains(out["error"].(string), "Admin") {
-		t.Errorf("anna: %d %v", code, out)
-	}
-	_, out = call("POST", "/napi/teilen", "m1", `{"vorname":"Michael"}`)
+	_, out := call("POST", "/napi/teilen", "a1", `{"vorname":"Anna"}`)
 	id, token := out["id"].(string), teilenLink.FindStringSubmatch(out["link"].(string))[1]
-	call("PUT", "/napi/teilen/"+id, "m1", `{"eintragen":true}`)
+	if code, out := call("PUT", "/napi/teilen/"+id, "a1", `{"eintragen":true}`); code != 200 || out["ok"] != true {
+		t.Fatalf("anna, no admin: %d %v", code, out)
+	}
 	a, _, _ := st.Zum(token, false)
-	call("PUT", "/napi/teilen/"+id, "m1", `{"eintragen":true,"wlan":{"ssid":"Gast"}}`)
+	call("PUT", "/napi/teilen/"+id, "a1", `{"eintragen":true,"wlan":{"ssid":"Gast"}}`)
 	b, _, _ := st.Zum(token, false)
 	if !a.Eintragen || a.Einladung.Token == "" || b.Einladung != a.Einladung {
 		t.Fatalf("the form's link: %+v then %+v", a.Einladung, b.Einladung)
 	}
 	f, err := antworten.Zum(a.Einladung.Token)
-	if err != nil || !f.Neu || f.Wer != "michael" || f.Von != "Michael" {
+	if err != nil || !f.Neu || f.Wer != "anna" || f.Von != "Anna" || f.Buch != kontaktantwort.Privat {
 		t.Fatalf("the link: %+v %v", f, err)
 	}
-	antworten.Beantworten(a.Einladung.Token, kontaktantwort.Antwort{Aenderungen: []kontaktantwort.Aenderung{{Art: "vorname", Nachher: "Erika"}}})
-	if _, out := call("GET", "/napi/teilen/"+id, "m1", ""); out["eingetragen"] != true {
-		t.Errorf("after the answer: %v", out)
+	if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingetragen"] != false || out["eingang"] != nil {
+		t.Errorf("before the answer: %v", out)
 	}
-	if len(antworten.ZuPruefen("michael")) != 1 {
-		t.Errorf("the answer waits for michael's review: %v", antworten.ZuPruefen("michael"))
+	antworten.Beantworten(a.Einladung.Token, kontaktantwort.Antwort{Aenderungen: kontaktantwort.Vergleich(kontaktantwort.Felder{}, kontaktantwort.Felder{
+		Vorname: "Erika", Nachname: "Beispiel", Telefone: []kontaktantwort.Telefon{{Nummer: "0151 2345 6789", Art: "mobil"}}, Mails: []kontaktantwort.Mail{{Adresse: "erika@example.org"}},
+		Adressen: []kontaktantwort.Adresse{{Strasse: "Hauptstraße", Hausnummer: "5", PLZ: "12345", Ort: "Stadt"}}, Geburtstag: "--04-12"})})
+	_, out = call("GET", "/napi/teilen/"+id, "a1", "")
+	e, _ := out["eingang"].(map[string]any)
+	got, _ := json.Marshal(e)
+	want := `{"felder":[{"art":"telefon","wert":"0151 2345 6789"},{"art":"mail","wert":"erika@example.org"},{"art":"adresse","wert":"Hauptstraße 5, 12345 Stadt"},` +
+		`{"art":"geburtstag","wert":"12.04."}],"id":"` + f.ID + `","initialen":"EB","kandidat":{"gruende":["mobil","name"],"name":"Erika Beispiel","uid":"0r7-ERIKA"},"name":"Erika Beispiel","stand":"offen"}`
+	if out["eingetragen"] != true || string(got) != want {
+		t.Errorf("after the answer:\n got %s\nwant %s", got, want)
 	}
+	if len(antworten.ZuPruefen("anna")) != 1 {
+		t.Errorf("the answer waits for anna's review: %v", antworten.ZuPruefen("anna"))
+	}
+	if code, out := call("GET", "/napi/teilen/"+id, "m1", ""); code != 404 || out["eingang"] != nil {
+		t.Errorf("another person: %d %v", code, out)
+	}
+}
+
+// „In meine Kontakte“ (owner 2026-11-28): one tap decides the answer for the sharer's phone — into
+// the card it may be, or as a new contact — and answers what the phone writes now; asked again
+// while it waits, the same; decided otherwise, a sentence; nothing arrived yet, a sentence; and an
+// ended session still takes it, as the answer outlives it. Nothing is written to an address book.
+func TestTeilenUebernehmen(t *testing.T) {
+	st, antworten, call := teilenHandler(t)
+	// gesendet is a session of anna's whose guest sent nachher
+	gesendet := func(t *testing.T, nachher kontaktantwort.Felder) string {
+		t.Helper()
+		_, out := call("POST", "/napi/teilen", "a1", `{"vorname":"Anna"}`)
+		id, token := out["id"].(string), teilenLink.FindStringSubmatch(out["link"].(string))[1]
+		call("PUT", "/napi/teilen/"+id, "a1", `{"eintragen":true}`)
+		if code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`); code != 400 || out["error"] != "Es ist noch nichts angekommen." {
+			t.Errorf("nothing yet: %d %v", code, out)
+		}
+		a, _, _ := st.Zum(token, false)
+		if _, err := antworten.Beantworten(a.Einladung.Token, kontaktantwort.Antwort{Aenderungen: kontaktantwort.Vergleich(kontaktantwort.Felder{}, nachher)}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	arten := func(k any) string {
+		var out []string
+		for _, a := range k.(map[string]any)["aenderungen"].([]any) {
+			out = append(out, a.(map[string]any)["art"].(string))
+		}
+		return strings.Join(out, " ")
+	}
+
+	t.Run("new", func(t *testing.T) {
+		id := gesendet(t, kontaktantwort.Felder{Vorname: "Maria", Nachname: "Muster", Telefone: []kontaktantwort.Telefon{{Nummer: "0160 1112223", Art: "mobil"}}})
+		code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`)
+		k, _ := out["korrektur"].(map[string]any)
+		if code != 200 || out["name"] != "Maria Muster" || k == nil || k["uid"] != "" || k["name"] != "Maria Muster" || arten(k) != "vorname nachname telefon" {
+			t.Fatalf("%d %v", code, out)
+		}
+		if again, out2 := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`); again != 200 || out2["korrektur"].(map[string]any)["id"] != k["id"] {
+			t.Errorf("again while it waits: %d %v", again, out2)
+		}
+		if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingang"].(map[string]any)["stand"] != "wartet" {
+			t.Errorf("stand: %v", out)
+		}
+		if _, err := antworten.VomHandy(k["id"].(string), "anna", []int{0, 1, 2}); err != nil {
+			t.Fatal(err)
+		}
+		if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingang"].(map[string]any)["stand"] != "fertig" {
+			t.Errorf("stand after the phone: %v", out)
+		}
+		if code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`); code != 409 || out["error"] != "Das ist schon erledigt." {
+			t.Errorf("after the phone: %d %v", code, out)
+		}
+	})
+	t.Run("into the own card, after the end", func(t *testing.T) {
+		id := gesendet(t, kontaktantwort.Felder{Vorname: "Erika", Nachname: "Beispiel", Telefone: []kontaktantwort.Telefon{{Nummer: "0151 2345 6789", Art: "mobil"}}, Mails: []kontaktantwort.Mail{{Adresse: "erika@example.org"}}})
+		call("DELETE", "/napi/teilen/"+id, "a1", "")
+		if code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":"nicht-da"}`); code != 409 || out["error"] != "Diesen Kontakt gibt es in deinen Kontakten nicht mehr. Leg ihn neu an." {
+			t.Errorf("a card not there: %d %v", code, out)
+		}
+		code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":"0r7-ERIKA"}`)
+		k, _ := out["korrektur"].(map[string]any)
+		if code != 200 || k == nil || k["uid"] != "0r7-ERIKA" || arten(k) != "mail" {
+			t.Fatalf("%d %v", code, out)
+		}
+	})
+	t.Run("nothing new", func(t *testing.T) {
+		id := gesendet(t, kontaktantwort.Felder{Vorname: "Erika", Nachname: "Beispiel", Telefone: []kontaktantwort.Telefon{{Nummer: "0151 2345 6789", Art: "mobil"}}})
+		code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":"0r7-ERIKA"}`)
+		if code != 200 || out["korrektur"] != nil {
+			t.Fatalf("%d %v", code, out)
+		}
+		if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingang"].(map[string]any)["stand"] != "fertig" {
+			t.Errorf("stand: %v", out)
+		}
+	})
+	t.Run("another person, unreadable", func(t *testing.T) {
+		id := gesendet(t, kontaktantwort.Felder{Vorname: "Ben"})
+		if code, _ := call("POST", "/napi/teilen/"+id+"/uebernehmen", "m1", `{"ziel":""}`); code != 404 {
+			t.Errorf("michael: %d", code)
+		}
+		if code, _ := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":`); code != 400 {
+			t.Errorf("unreadable: %d", code)
+		}
+		if len(antworten.ZuPruefen("anna")) == 0 {
+			t.Errorf("decided by a refused request")
+		}
+	})
 }
 
 // At most five open: the sixth is said in words.

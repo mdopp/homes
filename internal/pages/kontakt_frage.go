@@ -223,42 +223,13 @@ func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 			ungueltig()
 			return
 		}
-		form := func(st frageStand, problem string) string { return frageForm(token, f, st, problem) }
 		titel := wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu]) // a new person's (owner 2026-11-28)
 		if r.Method != http.MethodPost {
-			frageSeite(w, http.StatusOK, nonce, titel, form(frageStand{f: kontaktantwort.Sauber(f.Vorher)}, ""))
+			frageSeite(w, http.StatusOK, nonce, titel, frageForm("/"+token, f, frageStand{f: kontaktantwort.Sauber(f.Vorher)}, ""))
 			return
 		}
-		if fremd(r) {
-			ungueltig()
+		if !frageAntworten(w, r, cfg, d.now(), nonce, token, "/"+token, f) {
 			return
-		}
-		st, nachher, code, problem := frageGeprueft(w, r, f.Vorher, cfg.PhoneCountry, d.now())
-		if code == 0 && f.Neu && strings.TrimSpace(nachher.Vorname+nachher.Nachname) == "" { // a new card needs a name
-			st.fehler["vorname"], code, problem = texte.T(texte.FrageNeuOhneName), http.StatusOK, texte.Von(r).T(texte.FrageFehler)
-		}
-		if code != 0 {
-			frageSeite(w, code, nonce, titel, form(st, problem))
-			return
-		}
-		as := kontaktantwort.Vergleich(f.Vorher, nachher)
-		var hinweise []string
-		fetch(r, func(ctx context.Context) {
-			hinweise = kontaktantwort.Pruefung{Land: cfg.PhoneCountry, DNS: cfg.DNS, Now: time.Now(), Neu: f.Neu}.Pruefen(ctx, f.Vorher, nachher, as)
-		})
-		_, err = cfg.Antworten.Beantworten(token, kontaktantwort.Antwort{Bestaetigt: len(as) == 0, Aenderungen: as, Hinweise: hinweise})
-		switch {
-		case errors.Is(err, kontaktantwort.ErrWeg):
-			ungueltig()
-			return
-		case err != nil:
-			log.Printf("homes: kontakt-frage %s: not kept: %v", f.ID, err)
-			frageSeite(w, http.StatusOK, nonce, titel, form(st, texte.Von(r).T(texte.FrageNicht)))
-			return
-		}
-		log.Printf("homes: kontakt-frage %s answered: %d changes", f.ID, len(as))
-		if cfg.Laib != nil && cfg.PublicURL != "" {
-			go antwortMelden(cfg, f, nachher)
 		}
 		if f.Neu {
 			frageSeite(w, http.StatusOK, nonce, html.EscapeString(fmt.Sprintf(texte.T(texte.FrageNeuDanke), frageVon(f))), "<p>"+wort(texte.FrageNeuDankeText)+"</p>")
@@ -266,6 +237,48 @@ func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 		}
 		frageSeite(w, http.StatusOK, nonce, wort(texte.FrageDanke), "<p>"+wort(texte.FrageDankeText)+"</p>")
 	}
+}
+
+// frageAntworten checks the answer a POST sends to the link token (f its Frage) and keeps it: true
+// when kept (the caller says thanks); else the page is written — the form, posting to action,
+// again with what to fix, or that the link is no more. A POST from elsewhere is no answer.
+func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now time.Time, nonce, token, action string, f kontaktantwort.Frage) bool {
+	titel := wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu])
+	ungueltig := func() {
+		frageSeite(w, http.StatusNotFound, nonce, wort(texte.FrageUngueltig), "<p>"+wort(texte.FrageUngueltigText)+"</p>")
+	}
+	if fremd(r) {
+		ungueltig()
+		return false
+	}
+	st, nachher, code, problem := frageGeprueft(w, r, f.Vorher, cfg.PhoneCountry, now)
+	if code == 0 && f.Neu && strings.TrimSpace(nachher.Vorname+nachher.Nachname) == "" { // a new card needs a name
+		st.fehler["vorname"], code, problem = texte.T(texte.FrageNeuOhneName), http.StatusOK, texte.Von(r).T(texte.FrageFehler)
+	}
+	if code != 0 {
+		frageSeite(w, code, nonce, titel, frageForm(action, f, st, problem))
+		return false
+	}
+	as := kontaktantwort.Vergleich(f.Vorher, nachher)
+	var hinweise []string
+	fetch(r, func(ctx context.Context) {
+		hinweise = kontaktantwort.Pruefung{Land: cfg.PhoneCountry, DNS: cfg.DNS, Now: time.Now(), Neu: f.Neu}.Pruefen(ctx, f.Vorher, nachher, as)
+	})
+	_, err := cfg.Antworten.Beantworten(token, kontaktantwort.Antwort{Bestaetigt: len(as) == 0, Aenderungen: as, Hinweise: hinweise})
+	switch {
+	case errors.Is(err, kontaktantwort.ErrWeg):
+		ungueltig()
+		return false
+	case err != nil:
+		log.Printf("homes: kontakt-frage %s: not kept: %v", f.ID, err)
+		frageSeite(w, http.StatusOK, nonce, titel, frageForm(action, f, st, texte.Von(r).T(texte.FrageNicht)))
+		return false
+	}
+	log.Printf("homes: kontakt-frage %s answered: %d changes", f.ID, len(as))
+	if cfg.Laib != nil && cfg.PublicURL != "" {
+		go antwortMelden(cfg, f, nachher)
+	}
+	return true
 }
 
 // antwortMelden tells the link's owner over Laib that the answer to f waits (owner 2026-11-28: „Ich
@@ -477,7 +490,7 @@ var kindToken = map[string]string{"mobil": "mobile ", "privat": "home ", "gescha
 // message; each of the card's numbers, addresses and e-mail addresses may
 // be ticked to go. Every field has its form as an HTML pattern and its
 // error beside it; autofill names each field.
-func frageForm(token string, fr kontaktantwort.Frage, st frageStand, problem string) string {
+func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem string) string {
 	var b strings.Builder
 	f, alt := st.f, fr.Vorher
 	ro := "" // a row ticked to go: its fields stay as they were, not checked
@@ -524,7 +537,7 @@ func frageForm(token string, fr kontaktantwort.Frage, st frageStand, problem str
 		hinweis = html.EscapeString(fmt.Sprintf(texte.T(texte.FrageNeuHinweis), frageVon(fr)))
 	}
 	b.WriteString(`<p>` + hinweis + `</p>` + gesagt("", problem))
-	b.WriteString(`<form method=post enctype=multipart/form-data action="/` + html.EscapeString(token) + `" data-plz="` + html.EscapeString(plzMuster()) + `">`)
+	b.WriteString(`<form method=post enctype=multipart/form-data action="` + html.EscapeString(action) + `" data-plz="` + html.EscapeString(plzMuster()) + `">`)
 	auf(texte.T(texte.ArtName))
 	in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `maxlength=200 autocomplete=given-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `maxlength=200 autocomplete=family-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
