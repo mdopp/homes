@@ -143,12 +143,18 @@ document.addEventListener('submit',function(e){var f=e.target;if(!f.hasAttribute
 fetch(f.action,{method:'POST',body:d,credentials:'same-origin',signal:c?c.signal:undefined}).then(function(r){return r.text().then(function(t){if(!r.ok)throw t;return t})}).then(function(t){clearTimeout(u);f.text=t;b.disabled=false;b.innerHTML=w;teil(f,b)},function(t){clearTimeout(u);b.disabled=false;b.innerHTML=w;sag(f,typeof t==='string'&&t?t:'Homes ist gerade nicht erreichbar. Versuch es gleich noch einmal.')})},true)})()</script>`
 
 // Antworten is the task's address (/kontakte/antworten, and its old
-// …/<id>): the contact of the first answer waiting, which is reviewed there.
+// …/<id>): the contact of the first answer waiting, which is reviewed there;
+// a new person's …/<id> is its own page, and one that is not the viewer's is gone.
 func Antworten(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ziel := KontaktePath
 		if id, ok := strings.CutPrefix(r.URL.Path, AntwortenPath+"/"); ok && cfg.pruefenAn() {
-			if f, err := cfg.Antworten.Eine(id, r.Header.Get("Remote-User")); err == nil && f.Neu { // a new person's: reviewed here (owner 2026-11-28)
+			f, err := cfg.Antworten.Eine(id, r.Header.Get("Remote-User"))
+			switch {
+			case err != nil: // gone, or another's: the same (owner 2026-11-28, the Signal line's address)
+				missing{http.StatusNotFound, texte.Von(r).T(texte.AnkunftWeg), "Kontakte", KontaktePath, "Kontakte"}.write(w, r, cfg)
+				return
+			case f.Neu: // a new person's: reviewed here (owner 2026-11-28)
 				KontaktNeu(w, r, cfg, f)
 				return
 			}

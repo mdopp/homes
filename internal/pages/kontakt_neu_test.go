@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
-	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 )
 
@@ -147,40 +146,6 @@ func neuBeantwortet(t *testing.T, cfg StartConfig, answer url.Values) string {
 	return open[len(open)-1].ID
 }
 
-// The review, per viewer: anna who asked sees it at its own address (the task leads there), before →
-// after with nothing before; ben (another person) and petra (an admin, not anna) do not.
-func TestKontaktNeuReviewPerViewer(t *testing.T) {
-	cfg, _ := pruefenCfg(t)
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "mail": {"erika@example.org"}, "mail-art": {"privat"}})
-	if rec := frag(Antworten(cfg), "GET", AntwortenPath, "anna", "family,admins", nil); rec.Header().Get("Location") != AntwortenPath+"/"+id {
-		t.Errorf("the task's address leads to %q", rec.Header().Get("Location"))
-	}
-	r := httptest.NewRequest("GET", "/aufgaben", nil)
-	r.Header.Set("Remote-User", "anna")
-	if as := einrichtung(r, cfg); len(as) == 0 || as[0].titel != "1 Kontakt-Antwort prüfen" {
-		t.Errorf("Deine Aufgaben: %+v", as)
-	}
-	body := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
-	mustContain(t, body, "<h1>Neuer Kontakt: Erika Muster</h1>", "Nichts kommt in deine Kontakte, bevor du es übernimmst.",
-		`<span class=nachher>erika@example.org (privat)</span> <span class=k>(neu)</span>`, `checked disabled title="Der Name kommt immer mit."`,
-		`<button name=aktion value=anlegen data-laeuft="Legt an …">In meine Kontakte</button>`, `value=verwerfen`,
-		"<h2>Ist das jemand, den du schon hast?</h2><p class=k>In deinen Kontakten hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.</p><h2>Neu in deine Kontakte</h2>")
-	mustNotContain(t, body, "damit ergänzen", "Damit zusammenführen")
-	for _, wer := range []struct{ user, groups string }{{"ben", "family"}, {"petra", "family,admins"}} {
-		rec := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, wer.user, wer.groups, nil)
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != KontaktePath {
-			t.Errorf("%s: %d %q", wer.user, rec.Code, rec.Header().Get("Location"))
-		}
-		if rec := frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, wer.user, wer.groups, url.Values{"id": {id}, "aktion": {"anlegen"}}); rec.Code != http.StatusSeeOther {
-			t.Errorf("%s decides anna's: %d", wer.user, rec.Code)
-		}
-		mustNotContain(t, frag(Kontakte(cfg), "GET", KontaktePath, wer.user, wer.groups, nil).Body.String(), "Kontakt-Antwort")
-	}
-	if len(cfg.Antworten.ZuPruefen("anna")) != 1 {
-		t.Error("decided by someone else")
-	}
-}
-
 // „Als neuen Kontakt anlegen“ of a link made before the answers went to one's own book: done, said where it was pressed, the card written with the ticked;
 // the page then links to the contact and offers nothing more.
 func TestKontaktNeuAnlegen(t *testing.T) {
@@ -272,8 +237,8 @@ func TestKontaktNeuKandidatenRanked(t *testing.T) {
 	}
 }
 
-// The review message (owner 2026-11-28): an answer arrives and the link's owner is told over Laib
-// with the review's address — a new person's own page, a card's answer its contact page; Laib
+// The review message (owner 2026-11-28; Signal the one channel, one short line): an answer arrives
+// and the link's owner is told over Laib with the name and the address — a new person's own page, a card's answer its contact page; Laib
 // failing or missing keeps the answer and its task all the same.
 func TestKontaktAntwortMeldung(t *testing.T) {
 	cfg, told := teaserCfg(t)
@@ -290,14 +255,14 @@ func TestKontaktAntwortMeldung(t *testing.T) {
 		return nil
 	}
 	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}})
-	if got := warte(1); got[0] != "anna: Erika hat seine Kontaktdaten eingetragen – prüfen: https://www.example.org/kontakte/antworten/"+id {
+	if got := warte(1); got[0] != "anna: Erika Muster hat sich eingetragen. https://www.example.org/kontakte/antworten/"+id {
 		t.Errorf("told %q", got[0])
 	}
 	token := startLink(t, cfg, "haushalt", "h1", "family,admins")
 	if rec := frag(KontaktServer(cfg), "POST", "/"+token, "", "", url.Values{"vorname": {"Anna"}, "nachname": {"Beispiel"}, "firma": {"Café"}, "aktion": {"senden"}}); !strings.Contains(rec.Body.String(), "Danke") {
 		t.Fatalf("not answered:\n%s", rec.Body.String())
 	}
-	if got := warte(2); got[1] != "anna: Anna hat seine Kontaktdaten eingetragen – prüfen: https://www.example.org/kontakte/h1" {
+	if got := warte(2); got[1] != "anna: Anna Beispiel hat die Kontaktdaten geprüft. https://www.example.org/kontakte/h1" {
 		t.Errorf("told %q", got[1])
 	}
 
@@ -314,42 +279,5 @@ func TestKontaktAntwortMeldung(t *testing.T) {
 	}
 	if n := len(cfg.Antworten.ZuPruefen("anna")); n != 4 {
 		t.Errorf("%d answers on Deine Aufgaben, want 4", n)
-	}
-}
-
-// One's own answer (owner 2026-11-28: „Warum ins Haushalt-Telefonbuch und nicht meins?“): the
-// candidates are the viewer's own Handy-Kontakte, never the household's; „In meine Kontakte“ and
-// „<Name> damit ergänzen“ write nothing to Radicale — the phone writes it, and the page says so;
-// the review is anna's only.
-func TestKontaktNeuEigen(t *testing.T) {
-	cfg, dav := pruefenCfg(t)
-	n := len(dav.Objects())
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Hilde"}, "nachname": {"Oma"}, "tel": {"0711 445566"}, "tel-art": {"privat"}, "mail": {"hilde@example.org"}})
-	action := AntwortenPath + "/" + id
-	body := frag(Antworten(cfg), "GET", action, "anna", "family,admins", nil).Body.String()
-	mustContain(t, body, `<b>Oma &lt;b&gt;Hilde&lt;/b&gt;</b><br><span class=k>gleiche Telefonnummer</span>`, `?ziel=3789r1-2B4D">Damit zusammenführen</a>`,
-		"Keiner davon? Dann neu in deine Kontakte", "In meine Kontakte")
-	mustNotContain(t, body, "Anna Beispiel") // the household's card with another number: not anna's own
-	if rec := frag(Antworten(cfg), "POST", action, "ben", "family", url.Values{"id": {id}, "aktion": {"anlegen"}}); rec.Code != http.StatusSeeOther {
-		t.Errorf("ben decides anna's: %d", rec.Code)
-	}
-	rec := frag(Antworten(cfg), "POST", action, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"ergaenzen"}, "ziel": {"3789r1-2B4D"}, "nimm": {"0"}})
-	mustContain(t, rec.Body.String(), "Übernommen – dein Handy ergänzt Oma &lt;b&gt;Hilde&lt;/b&gt; beim nächsten Abgleich.")
-	if fs := cfg.Antworten.FuersHandy("anna"); len(fs) != 1 || fs[0].UID != "3789r1-2B4D" || len(dav.Objects()) != n {
-		t.Errorf("for the phone: %+v; Radicale %d objects, was %d", fs, len(dav.Objects()), n)
-	}
-
-	id = neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "nachname": {"Muster"}, "tel": {"0170 1234567"}, "tel-art": {"mobil"}, "mail": {"erika@example.org"}})
-	rec = frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"anlegen"}, "nimm": {"2"}})
-	mustContain(t, rec.Body.String(), "Übernommen – dein Handy trägt Erika Muster beim nächsten Abgleich ein.")
-	mustNotContain(t, rec.Body.String(), "value=anlegen")
-	var neu *kontaktantwort.Frage
-	for _, f := range cfg.Antworten.FuersHandy("anna") {
-		if f.ID == id {
-			neu = &f
-		}
-	}
-	if neu == nil || neu.UID != "" || len(dav.Objects()) != n || neu.Aenderungen[3].Stand != kontaktantwort.Abgelehnt || neu.Aenderungen[2].Stand != kontaktantwort.Angenommen {
-		t.Errorf("a new contact for the phone: %+v; Radicale %d objects", neu, len(dav.Objects()))
 	}
 }

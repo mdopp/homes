@@ -13,7 +13,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/caldav"
-	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/texte"
@@ -207,12 +206,6 @@ func (t *teilenAPI) antwort(st teilen.Ansicht, person string) (kontaktantwort.Fr
 	return f, err == nil && f.Beantwortet != nil
 }
 
-// teilenFeld is one value of the guest's answer as the arrival card shows it: its kind and one line.
-type teilenFeld struct {
-	Art  string `json:"art"`
-	Wert string `json:"wert"`
-}
-
 // teilenKandidat is the sharer's own card the answer may be: „Gehört zu <name>?“.
 type teilenKandidat struct {
 	UID     string   `json:"uid"`
@@ -222,36 +215,19 @@ type teilenKandidat struct {
 
 // teilenEingang is the guest's answer as the app's arrival card shows it.
 type teilenEingang struct {
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Initialen string          `json:"initialen"`
-	Felder    []teilenFeld    `json:"felder"`
-	Kandidat  *teilenKandidat `json:"kandidat,omitempty"`
-	Stand     string          `json:"stand"`
+	ID        string                       `json:"id"`
+	Name      string                       `json:"name"`
+	Initialen string                       `json:"initialen"`
+	Felder    []kontaktantwort.AnkunftFeld `json:"felder"`
+	Kandidat  *teilenKandidat              `json:"kandidat,omitempty"`
+	Stand     string                       `json:"stand"`
 }
 
 // eingang is f for the arrival card: its values, the best of the sharer's own cards it may be
 // while it is open (none when they cannot be read), and what became of it.
 func (t *teilenAPI) eingang(r *http.Request, person string, f kontaktantwort.Frage) teilenEingang {
-	n := f.Eingetragen()
-	e := teilenEingang{ID: f.ID, Name: f.Name(), Initialen: initialen(n.Vorname, n.Nachname), Felder: []teilenFeld{}, Stand: eingangStand(f)}
-	add := func(art, wert string) {
-		if wert = strings.TrimSpace(wert); wert != "" {
-			e.Felder = append(e.Felder, teilenFeld{art, wert})
-		}
-	}
-	for _, x := range n.Telefone {
-		add("telefon", x.Nummer)
-	}
-	for _, x := range n.Mails {
-		add("mail", x.Adresse)
-	}
-	for _, x := range n.Adressen {
-		add("adresse", x.Zeile())
-	}
-	add("geburtstag", map[bool]string{true: haushalt.BirthdayText(n.Geburtstag)}[n.Geburtstag != ""])
-	add("firma", n.Firma)
-	add("position", n.Position)
+	a := f.Ankunft()
+	e := teilenEingang{ID: f.ID, Name: a.Name, Initialen: a.Initialen, Felder: a.Felder, Stand: a.Stand}
 	if f.ZuPruefen() && t.dav != nil {
 		all, err := kontaktantwort.Eigene(r.Context(), t.dav, person)
 		if err != nil {
@@ -262,34 +238,6 @@ func (t *teilenAPI) eingang(r *http.Request, person string, f kontaktantwort.Fra
 		}
 	}
 	return e
-}
-
-// eingangStand is what became of the answer: offen (not decided), wartet (taken, for the phone),
-// fertig (the phone wrote it, or nothing was new) or verworfen.
-func eingangStand(f kontaktantwort.Frage) string {
-	switch {
-	case f.ZuPruefen():
-		return "offen"
-	case f.WartetAufsHandy():
-		return "wartet"
-	case f.Handy != nil || !slices.ContainsFunc(f.Aenderungen, func(a kontaktantwort.Aenderung) bool { return a.Stand == kontaktantwort.Abgelehnt }):
-		return "fertig"
-	}
-	return "verworfen"
-}
-
-// initialen are the avatar's letters: the first of the first and of the last name, upper case.
-func initialen(vor, nach string) string {
-	var out []rune
-	for _, w := range []string{vor, nach} {
-		for _, c := range strings.TrimSpace(w) {
-			if unicode.IsLetter(c) || unicode.IsDigit(c) {
-				out = append(out, unicode.ToUpper(c))
-				break
-			}
-		}
-	}
-	return string(out)
 }
 
 // uebernehmen is „In meine Kontakte“ on the arrival card: the guest's answer decided for the
