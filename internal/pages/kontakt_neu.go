@@ -22,13 +22,14 @@ import (
 // lassen“ for a person one has no card of. Kontakte's button (anyone's)
 // makes the link and hands it to the share sheet as „Daten prüfen lassen“
 // does; the person fills the same public form, empty; the answer waits on
-// Deine Aufgaben and is reviewed here, at AntwortenPath/<id>, before →
-// after with nothing before: „In meine Kontakte“, or for a card with one of
-// its numbers or e-mail addresses „<Name> damit ergänzen“ before → after as
-// against that card, or „Verwerfen“. The answer is the sender's: since
-// 2026-11-28 (owner: „Warum ins Haushalt-Telefonbuch und nicht meins?“)
-// for their own Handy-Kontakte, matched against those and written by their
-// phone; a link made before, for the household's book, as it was. Nothing
+// Deine Aufgaben, its sender is told on Signal, and it is decided at
+// AntwortenPath/<id>. The answer is the sender's: since 2026-11-28 (owner:
+// „Warum ins Haushalt-Telefonbuch und nicht meins?“) for their own
+// Handy-Kontakte, on the arrival card (kontakt_ankunft.go) and written by
+// their phone; a link made before, for the household's book, is reviewed
+// here before → after with nothing before: „Ins Adressbuch übernehmen“, or
+// for a card with one of its numbers or e-mail addresses „<Name> damit
+// ergänzen“ before → after as against that card, or „Verwerfen“. Nothing
 // reaches an address book without it.
 
 // KontaktEinladenPath makes the link (POST), as PruefenPath does for a card.
@@ -76,6 +77,10 @@ func KontaktEinladen(cfg StartConfig) http.HandlerFunc {
 // the answer before → after against that card (?ziel=<uid>); below them the answer as a new
 // card, „Ins Adressbuch übernehmen“.
 func KontaktNeu(w http.ResponseWriter, r *http.Request, cfg StartConfig, f kontaktantwort.Frage) {
+	if f.Buch == kontaktantwort.Privat { // one's own: the arrival card (owner 2026-11-28)
+		kontaktAnkunft(w, r, cfg, f)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	said, problem := "", ""
 	if r.Method == http.MethodPost {
@@ -97,7 +102,7 @@ func KontaktNeu(w http.ResponseWriter, r *http.Request, cfg StartConfig, f konta
 		writePage(w, http.StatusOK, b)
 		return
 	}
-	b.WriteString("<p class=k>" + wort(neuWort(f, texte.NeuAntwortWarum)) + "</p>")
+	b.WriteString("<p class=k>" + wort(texte.NeuAntwortWarum) + "</p>")
 	ks := neuKandidaten(r, cfg, f)
 	ziel := cmp.Or(r.PostFormValue("ziel"), r.URL.Query().Get("ziel"))
 	if i := slices.IndexFunc(ks, func(k kontaktantwort.Kandidat) bool { return k.UID == ziel }); i >= 0 {
@@ -116,7 +121,7 @@ var grundText = map[string]texte.ID{kontaktantwort.GleicheMobil: texte.NeuGrundM
 func neuAuswahl(b *strings.Builder, f kontaktantwort.Frage, ks []kontaktantwort.Kandidat, action string) {
 	b.WriteString("<h2>" + wort(texte.NeuWer) + "</h2>")
 	if len(ks) == 0 {
-		b.WriteString("<p class=k>" + wort(neuWort(f, texte.NeuWerKeiner)) + "</p>")
+		b.WriteString("<p class=k>" + wort(texte.NeuWerKeiner) + "</p>")
 	} else {
 		b.WriteString("<ul class=kandidaten>")
 		for _, k := range ks {
@@ -129,9 +134,9 @@ func neuAuswahl(b *strings.Builder, f kontaktantwort.Frage, ks []kontaktantwort.
 		}
 		b.WriteString("</ul>")
 	}
-	b.WriteString("<h2>" + wort(neuWort(f, map[bool]texte.ID{true: texte.NeuNeuKeinerTitel, false: texte.NeuNeuTitel}[len(ks) == 0])) + "</h2>")
+	b.WriteString("<h2>" + wort(map[bool]texte.ID{true: texte.NeuNeuKeinerTitel, false: texte.NeuNeuTitel}[len(ks) == 0]) + "</h2>")
 	antwortKopf(b, f)
-	antwortListe(b, f, action, "", `<p class=knoepfe><button name=aktion value=anlegen data-laeuft="`+wort(texte.NeuAnlegenLaeuft)+`">`+wort(neuWort(f, texte.NeuAnlegen))+`</button>`+verwerfenKnopf+`</p>`)
+	antwortListe(b, f, action, "", `<p class=knoepfe><button name=aktion value=anlegen data-laeuft="`+wort(texte.NeuAnlegenLaeuft)+`">`+wort(texte.NeuAnlegen)+`</button>`+verwerfenKnopf+`</p>`)
 }
 
 // neuZusammen is the answer f before → after against the candidate k, „<Name> damit ergänzen“, and the way back.
@@ -152,18 +157,6 @@ func neuZusammen(b *strings.Builder, f kontaktantwort.Frage, k kontaktantwort.Ka
 // neuStyle is the candidates' list: each a row, its button at the end.
 const neuStyle = `<style>.kandidaten{list-style:none;margin:0 0 18px;padding:0}.kandidaten li{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 10px;padding:12px 14px;border-radius:16px;background:var(--card)}` +
 	`.kandidaten .knopf{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}</style>`
-
-// neuEigen are the words of one's own book (Privat) for those of the household's.
-var neuEigen = map[texte.ID]texte.ID{texte.NeuAntwortWarum: texte.NeuAntwortWarumEigen, texte.NeuWerKeiner: texte.NeuWerKeinerEigen, texte.NeuNeuTitel: texte.NeuNeuTitelEigen,
-	texte.NeuNeuKeinerTitel: texte.NeuNeuKeinerEigen, texte.NeuAnlegen: texte.NeuAnlegenEigen, texte.NeuAngelegt: texte.NeuAngelegtEigen, texte.NeuErgaenzt: texte.NeuErgaenztEigen}
-
-// neuWort is id as f's book says it.
-func neuWort(f kontaktantwort.Frage, id texte.ID) texte.ID {
-	if e, ok := neuEigen[id]; ok && f.Buch == kontaktantwort.Privat {
-		return e
-	}
-	return id
-}
 
 // neuKandidaten are the cards of the answer f's book (the household's, or its sender's own) that may
 // be the person of it while it is open; Radicale not answering: none.
@@ -204,9 +197,6 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 	}
 	r.Body = http.MaxBytesReader(nil, r.Body, 8<<10)
 	r.ParseForm()
-	if f.Buch == kontaktantwort.Privat {
-		return neuInsHandy(r, cfg, f)
-	}
 	sp, nimm, name := texte.Von(r), nimmVon(r), f.Name()
 	var uid, said string
 	var vorher kontaktantwort.Felder
@@ -255,36 +245,5 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 	if k := n[kontaktantwort.Uebersprungen]; k > 0 {
 		return done, said, fmt.Sprintf(sp.T(texte.AntwortUebersprungen), texte.Anzahl(k, "Änderung", "Änderungen"))
 	}
-	return done, said, ""
-}
-
-// neuInsHandy ends one's own open answer f as its form says, for the phone to write (InsHandy): as
-// a new contact, into the candidate picked, or not at all; the answer then, and what to say.
-func neuInsHandy(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (kontaktantwort.Frage, string, string) {
-	sp, name := texte.Von(r), f.Name()
-	var ct *caldav.Contact
-	var said string
-	switch r.PostFormValue("aktion") {
-	case "anlegen":
-		said = fmt.Sprintf(sp.T(texte.NeuAngelegtEigen), name)
-	case "ergaenzen":
-		ks := neuKandidaten(r, cfg, f)
-		i := slices.IndexFunc(ks, func(k kontaktantwort.Kandidat) bool { return k.UID == r.PostFormValue("ziel") })
-		if i < 0 {
-			return f, "", sp.T(texte.AntwortKontaktWeg)
-		}
-		ct, said = &ks[i].Contact, fmt.Sprintf(sp.T(texte.NeuErgaenztEigen), kontaktName(ks[i].Contact))
-	default:
-		done, err := cfg.Antworten.EntscheidenNeu(f.ID, f.Wer, "", f.Vorher, f.Aenderungen, kontaktantwort.Stand(f, false, nil))
-		if err != nil {
-			return f, "", sp.T(texte.AntwortNicht)
-		}
-		return done, sp.T(texte.AntwortVerworfen), ""
-	}
-	done, err := cfg.Antworten.InsHandy(f, ct, false, nimmVon(r))
-	if err != nil {
-		return f, "", sp.T(texte.AntwortNicht)
-	}
-	log.Printf("homes: kontakt-antwort %s (neu, eigen) decided: %s", f.ID, r.PostFormValue("aktion"))
 	return done, said, ""
 }

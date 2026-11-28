@@ -9,7 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"unicode"
+
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/namen"
 )
 
@@ -112,6 +115,78 @@ func (f Frage) Eingetragen() Felder {
 		}
 	}
 	return n
+}
+
+// Ankunft is a new person's answer as its arrival card shows it, the app's (napi's eingang) and
+// Homes' page alike (owner 2026-11-28: one card): its name, its avatar's letters, what came, and
+// what became of it (Ankunft…).
+type Ankunft struct {
+	Name, Initialen string
+	Felder          []AnkunftFeld
+	Stand           string
+}
+
+// AnkunftFeld is one value that came: its kind (telefon, mail, adresse, geburtstag, firma,
+// position) and one line.
+type AnkunftFeld struct {
+	Art  string `json:"art"`
+	Wert string `json:"wert"`
+}
+
+// What became of an answer on its arrival card.
+const (
+	AnkunftOffen     = "offen"     // not decided
+	AnkunftWartet    = "wartet"    // taken, for the phone to write
+	AnkunftFertig    = "fertig"    // the phone wrote it, or nothing was new
+	AnkunftVerworfen = "verworfen" // nothing taken
+)
+
+// Ankunft is f on its arrival card.
+func (f Frage) Ankunft() Ankunft {
+	n := f.Eingetragen()
+	a := Ankunft{Name: f.Name(), Initialen: Initialen(n.Vorname + " " + n.Nachname), Felder: []AnkunftFeld{}, Stand: AnkunftVerworfen}
+	add := func(art, wert string) {
+		if wert = strings.TrimSpace(wert); wert != "" {
+			a.Felder = append(a.Felder, AnkunftFeld{art, wert})
+		}
+	}
+	for _, x := range n.Telefone {
+		add("telefon", x.Nummer)
+	}
+	for _, x := range n.Mails {
+		add("mail", x.Adresse)
+	}
+	for _, x := range n.Adressen {
+		add("adresse", x.Zeile())
+	}
+	add("geburtstag", map[bool]string{true: haushalt.BirthdayText(n.Geburtstag)}[n.Geburtstag != ""])
+	add("firma", n.Firma)
+	add("position", n.Position)
+	switch {
+	case f.ZuPruefen():
+		a.Stand = AnkunftOffen
+	case f.WartetAufsHandy():
+		a.Stand = AnkunftWartet
+	case f.Handy != nil || !slices.ContainsFunc(f.Aenderungen, func(x Aenderung) bool { return x.Stand == Abgelehnt }):
+		a.Stand = AnkunftFertig
+	}
+	return a
+}
+
+// Initialen are a name's letters for its avatar: the first letter or digit of its first and of
+// its last word, upper case.
+func Initialen(name string) string {
+	ws := strings.Fields(name)
+	var out []rune
+	for i, w := range ws {
+		if i > 0 && i < len(ws)-1 {
+			continue
+		}
+		if j := strings.IndexFunc(w, func(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) }); j >= 0 {
+			out = append(out, unicode.ToUpper([]rune(w[j:])[0]))
+		}
+	}
+	return string(out)
 }
 
 // Why a card may be the person of a new answer (owner 2026-11-28: „mit Vorschlägen,

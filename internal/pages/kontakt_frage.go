@@ -282,18 +282,19 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 }
 
 // antwortMelden tells the link's owner over Laib that the answer to f waits (owner 2026-11-28: „Ich
-// glaube ich sollte eine Review-Nachricht bekommen“), with the review's address: a new person's own
-// page, else the contact's; it stays on Deine Aufgaben either way. The name is the answer's first
-// name, kept as Sauber keeps it (one line, nothing invisible); a failure is logged, never the name.
+// glaube ich sollte eine Review-Nachricht bekommen“; Signal the one channel, the app no new kind):
+// one short line, the name and the address — a new person's arrival card (kontakt_ankunft.go), else
+// the contact's page; it stays on Deine Aufgaben either way. The name is the answer's, kept as Sauber
+// keeps it (one line, nothing invisible); a failure is logged, never the name.
 func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwort.Felder) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	pfad := kontaktPfad(f.Buch, f.UID)
+	pfad, satz := kontaktPfad(f.Buch, f.UID), texte.AntwortMeldung
 	if f.Neu {
-		pfad = AntwortenPath + "/" + f.ID
+		pfad, satz = AntwortenPath+"/"+f.ID, texte.AntwortMeldungNeu
 	}
-	name := cmp.Or(nachher.Vorname, f.Vorher.Vorname, nachher.Name(), f.Name(), texte.T(texte.AntwortMeldungJemand))
-	if err := cfg.Laib.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(texte.AntwortMeldung), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
+	name := cmp.Or(nachher.Name(), f.Vorher.Name(), texte.T(texte.AntwortMeldungJemand))
+	if err := cfg.Laib.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(satz), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
 		log.Printf("homes: kontakt-frage %s: telling its owner: %v", f.ID, err)
 	}
 }

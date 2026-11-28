@@ -148,7 +148,9 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (pages 21,343 -> 21,342; 21,341 used, the minimum): the tool widget's source tag and its counted routes in genutzt.go
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (pages 21,342 -> 21,471; 21,470 used, the minimum): the guest's answer posted to /t/<token> and its finale (frageAntworten shared with
 # the contact form), the card's avatar and first big button, the check animation, the review of one's own answers (neuInsHandy, neuWort)
-budget pages 21471 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (pages 21,471 -> 21,569; 21,568 used, the minimum): the arrival card of one's own answer at /kontakte/antworten/<id> (kontakt_ankunft.go): initials and name
+# (karteKopf, shared with the exchange's card), chips, „In meine Kontakte“ or „Gehört zu X?“ with Zusammenführen and Neu anlegen, Später, Verwerfen, the check; gone for anyone else; the Signal line; the old one's-own review went (-60)
+budget pages 21569 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -180,7 +182,8 @@ budget pages 21471 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (napi 5,828 -> 5,545; 5,544 used, the minimum): tools.go, GET /napi/defs/tool, POST /napi/action-callback, GET /napi/portal/{tasks,contacts}
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (napi 5,545 -> 5,735; 5,734 used, the minimum): teilen.go: eintragen any person's, GET's eingang (what came, the own card it may be),
 # POST /napi/teilen/{id}/uebernehmen (one tap, the korrektur for the phone); korrekturVon shared with /napi/kontakte/korrekturen
-budget napi 5735 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), lowered, no approval needed (napi 5,735 -> 5,683; 5,682 used, the minimum): the arrival card's fields, initials and state moved to kontaktantwort.Ankunft (shared with the page)
+budget napi 5683 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -374,7 +377,8 @@ budget connectors 16894 $connectors   # one client per service, with its fake: 1
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, RAISED, owner approved 2026-11-28 („Obergrenze passt“) (household 17,793 -> 17,847; 17,846 used, the minimum): the migration's halves in their packages (usage.Umziehen, ansicht.Umschreiben, papierkorb.Umschreiben, tagaktion's rewrite on open, +88) against kontaktantwort's old-shape reads, haushalt.International and devices' old prefix (-35); falls under the old cap with the follow-up that drops the migration
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (household 17,847 -> 17,829; 17,828 used, the minimum): haushalt.ReminderDone
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (household 17,829 -> 17,875; 17,874 used, the minimum): kontaktantwort: Einladen for one's own Handy-Kontakte, Eigene, InsHandy, mitNamen
-budget household 17875 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (household 17,875 -> 17,950; 17,949 used, the minimum): kontaktantwort.Ankunft and Initialen, the one arrival card's data for the app and the page (moved from napi, -52 there)
+budget household 17950 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

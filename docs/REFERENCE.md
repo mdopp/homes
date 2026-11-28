@@ -553,46 +553,58 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     finding. Then *Danke – <who> sieht deine Angaben und übernimmt sie.*;
     a used or expired link is the one page for every link that is none.
     The answer is a task on Deine Aufgaben like any other answer;
-    `/kontakte/antworten` leads to its review at
-    `/kontakte/antworten/<id>` (only for who made the link; anyone else
-    is sent to `/kontakte`). Its owner is also told over Laib (`laib
-    tell`, owner 2026-11-28), as every answer's owner is: *<Vorname> hat
-    seine Kontaktdaten eingetragen – prüfen: <HOMES_PUBLIC_URL>/kontakte/antworten/<id>*
-    (a card's answer links its contact page instead; without Laib or
+    `/kontakte/antworten` leads to it at `/kontakte/antworten/<id>`, only
+    for who made the link: anyone else (another person, an admin who is
+    not its owner) and an address that never was get the same 404, *Diese
+    Antwort gibt es nicht mehr.* Its owner is also told on Signal (owner
+    2026-11-28: one channel for the household's news is Signal; the app
+    gets no new notification kind), over Laib (`laib tell`), as every
+    answer's owner is, in one short line: *<Name> hat sich eingetragen.
+    <HOMES_PUBLIC_URL>/kontakte/antworten/<id>* (a card's answer: *<Name>
+    hat die Kontaktdaten geprüft. <its contact page>*; without Laib or
     `HOMES_PUBLIC_URL` nothing is sent, a failure is logged without the
-    name; the task stays either way). The review asks first *Ist das
-    jemand, den du schon hast?* (owner 2026-11-28): the cards of the
-    answer's book — one's own Handy-Kontakte (`kontaktantwort.Eigene`,
-    the phone's mirror), for an older link the household's — that may be
-    that person (`kontaktantwort.Kandidaten`), the most likely
-    first, five at most, each with its reasons — *gleiche Mobilnummer*
-    (one of its numbers as `caldav.Telefon`, a mobile one), *gleiche
-    Telefonnummer*, *gleiche E-Mail* (any case), *ähnlicher Name*
-    (`namen.Plain` per word, in any order: *Muster, Erika* is *Erika
-    Muster*) — and *Damit zusammenführen*, a link to
+    name; the task stays either way). The address opens in the browser:
+    the app's App Links cover only `/tag/homes-…`.
+    One's own answer there is the arrival card (owner 2026-11-28: the
+    same card as *Kontakt austauschen*'s in the app, one data shape,
+    `kontaktantwort.Ankunft`, for both; the head, initials and name, is
+    the exchange page's own `karteKopf`): *Neuer Kontakt*, the initials
+    and the name, what came as chips (Telefon, E-Mail, Adresse,
+    Geburtstag, Firma, Position) and the message; then one big *In meine
+    Kontakte*, or, when one of one's own Handy-Kontakte
+    (`kontaktantwort.Eigene`, the phone's mirror) may be that person
+    (`kontaktantwort.Kandidaten`, the most likely: *gleiche
+    Mobilnummer*, *gleiche Telefonnummer*, *gleiche E-Mail*, *ähnlicher
+    Name*), *Gehört zu <Name>?* with its reasons, *Zusammenführen* and
+    *Neu anlegen*; small *Später* (back to Kontakte, nothing decided) and
+    *Verwerfen* (asked first). Each button says *Übernimmt …* while it
+    runs; decided, the page goes back to the card (POST, then 303), which
+    shows the check and *Übernommen – dein Handy trägt <Name> beim
+    nächsten Abgleich ein.* (merged: *… ergänzt <Name> …*), once the
+    phone wrote it *<Name> ist in deinen Kontakten.*, discarded
+    *Verworfen – nichts kam in deine Kontakte.*; pressed again, *Das ist
+    schon erledigt.*; a card to merge into that is no candidate (any
+    more): *Diesen Kontakt gibt es in deinen Kontakten nicht mehr. Leg
+    ihn neu an.* Before anything came: *Es ist noch nichts angekommen.*
+    One's own answer is written by one's phone, never by Homes into
+    Radicale: taken, all that came waits as an accepted correction
+    (`kontaktantwort.InsHandy`; `GET /napi/kontakte/korrekturen`, a new
+    contact with `uid` `""`), as the app's one tap does.
+    An older household answer (a link made before the answers went to
+    one's own book) keeps its review: *Ist das jemand, den du schon
+    hast?* with the household's cards that may be that person, five at
+    most, each with its reasons and *Damit zusammenführen*, a link to
     `/kontakte/antworten/<id>?ziel=<uid>`: *Mit <Name> zusammenführen*,
-    the answer before → after as against that card (what the card has
-    already left out; a value over one of the card's is not ticked),
-    *<Name> damit ergänzen* and *‹ Doch nicht – zurück zur Auswahl*; a
-    `ziel` that is no candidate shows the choice again, and only a
-    candidate is ever written to. None: *In deinen Kontakten hat niemand
-    dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen
-    Namen.* (the household's: *Im Adressbuch hat niemand …*). Below the
-    candidates (*Keiner davon? Dann neu in deine Kontakte*, or *Neu in
-    deine Kontakte* without any) each field before → after with nothing
-    before, its findings, and *In meine Kontakte* or *Verwerfen*. One's
-    own answer is written by one's phone, never by Homes into Radicale
-    (the mirror is the phone's): taken, it waits as an accepted
-    correction (`kontaktantwort.InsHandy`; `GET /napi/kontakte/korrekturen`,
-    a new contact with `uid` `""`), and the page says *Übernommen – dein
-    Handy trägt <Name> beim nächsten Abgleich ein.* (merged: *… ergänzt
-    <Name> …*); the app's *In meine Kontakte* on *Kontakt austauschen*
-    writes it at once. An older household answer: *Ins Adressbuch
-    übernehmen* writes a new card into the household's book
-    (`kontaktantwort.NeuAnlegen`: the name always, the other ticked
-    fields), *<Name> damit ergänzen* into that card. Nothing reaches an
-    address book without this review; the outcome is said on the page,
-    with *Zum Kontakt ›* where there is a card.
+    the answer before → after as against that card (a value over one of
+    the card's is not ticked), *<Name> damit ergänzen* and *‹ Doch nicht
+    – zurück zur Auswahl*; a `ziel` that is no candidate shows the choice
+    again. None: *Im Adressbuch hat niemand dieselbe Nummer, dieselbe
+    E-Mail-Adresse oder einen ähnlichen Namen.* Below them each field
+    before → after with nothing before, its findings, and *Ins Adressbuch
+    übernehmen* (`kontaktantwort.NeuAnlegen`: the name always, the other
+    ticked fields) or *Verwerfen*. Nothing reaches an address book
+    without this review; the outcome is said on the page, with *Zum
+    Kontakt ›* where there is a card.
   - What a stranger sends to the public pages is held to it (owner
     2026-11-28: „Injektionen-Schutz ist gegeben, richtig?“, tested in
     `kontakt_sicher_test.go`): every value is HTML-escaped for its place

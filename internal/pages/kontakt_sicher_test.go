@@ -40,10 +40,16 @@ func TestPublicFormEscapesEveryValue(t *testing.T) {
 		t.Fatal("a refused form was kept")
 	}
 
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {"Erika"}, "firma": {boese}, "position": {boese}, "nachricht": {boese + "\n</blockquote><script>x()</script>"}})
+	böse := url.Values{"vorname": {"Erika"}, "firma": {boese}, "position": {boese}, "nachricht": {boese + "\n</blockquote><script>x()</script>"}}
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, böse))
 	body = frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
 	mustNotContain(t, body, "<script>alert", "<img src=x", "</blockquote><script>")
 	mustContain(t, body, `<span class=nachher>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;`, `&lt;/blockquote&gt;&lt;script&gt;x()&lt;/script&gt;`)
+	// the arrival card of one's own (owner 2026-11-28): its chips and the message
+	id = neuBeantwortet(t, cfg, böse)
+	body = frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
+	mustNotContain(t, body, "<script>alert", "<img src=x", "</blockquote><script>")
+	mustContain(t, body, `<span class=k>Firma</span> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;`, `&lt;/blockquote&gt;&lt;script&gt;x()&lt;/script&gt;`)
 }
 
 // Unicode: a bidi override or a zero-width space in a name never reaches the admin's review or
@@ -52,9 +58,11 @@ func TestPublicFormDropsInvisibleCharacters(t *testing.T) {
 	cfg, dav := pruefenCfg(t)
 	vor := "Er" + unsichtbar(0x200b) + "ika" + unsichtbar(0x202e)
 	nach := unsichtbar(0x2066) + "Mus" + unsichtbar(0xad) + "ter" + unsichtbar(0x2069)
-	id := neuBeantwortet(t, cfg, url.Values{"vorname": {vor}, "nachname": {nach}, "firma": {"A" + unsichtbar(0x200f) + "CME" + unsichtbar(0x2028) + "GmbH"}})
+	id := alsHaushalt(t, cfg, neuBeantwortet(t, cfg, url.Values{"vorname": {vor}, "nachname": {nach}, "firma": {"A" + unsichtbar(0x200f) + "CME" + unsichtbar(0x2028) + "GmbH"}}))
 	body := frag(Antworten(cfg), "GET", AntwortenPath+"/"+id, "anna", "family,admins", nil).Body.String()
 	mustContain(t, body, "<h1>Neuer Kontakt: Erika Muster</h1>", "<span class=nachher>ACME GmbH</span>")
+	eigen := neuBeantwortet(t, cfg, url.Values{"vorname": {vor}, "nachname": {nach}, "firma": {"A" + unsichtbar(0x200f) + "CME" + unsichtbar(0x2028) + "GmbH"}})
+	mustContain(t, frag(Antworten(cfg), "GET", AntwortenPath+"/"+eigen, "anna", "family,admins", nil).Body.String(), "<h2>Erika Muster</h2>", "<span class=k>Firma</span> ACME GmbH", ">EM</span>")
 	frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", url.Values{"id": {id}, "aktion": {"anlegen"}, "nimm": {"2"}})
 	for p, v := range dav.Objects() {
 		for _, r := range []rune{0x200b, 0x202e, 0x2066, 0x2069, 0xad, 0x200f, 0x2028} {

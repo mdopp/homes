@@ -402,7 +402,7 @@ const (
 	NeuZurueck           ID = "neu.zurueck"            // back to the candidates
 	NeuNeuTitel          ID = "neu.neu"                // the answer as a new card, after the candidates
 	NeuNeuKeinerTitel    ID = "neu.neu.keiner"         // the same, when there was none
-	AntwortMeldung       ID = "antwort.meldung"        // laib tell to the link's owner: „%s“ the first name, „%s“ the review's address
+	AntwortMeldung       ID = "antwort.meldung"        // laib tell to the link's owner: „%s“ the name, „%s“ the review's address
 	AntwortMeldungJemand ID = "antwort.meldung.jemand" // the name when the answer has none
 	NeuErgaenzen         ID = "neu.ergaenzen"          // „%s“ its name
 	NeuErgaenzt          ID = "neu.ergaenzt"           // „%s“ the name
@@ -447,14 +447,21 @@ const (
 	TeilenSchon     ID = "teilen.schon"      // decided already
 	TeilenZielWeg   ID = "teilen.ziel-weg"   // the card to merge into is gone
 	TeilenBuchNicht ID = "teilen.buch-nicht" // the own cards not readable
-	// Kontaktdaten eintragen lassen into one's own Handy-Kontakte (owner 2026-11-28): its review
-	NeuAntwortWarumEigen ID = "neu.antwort.warum.eigen"
-	NeuWerKeinerEigen    ID = "neu.wer.keiner.eigen"
-	NeuNeuTitelEigen     ID = "neu.neu.eigen"
-	NeuNeuKeinerEigen    ID = "neu.neu.keiner.eigen"
-	NeuAnlegenEigen      ID = "neu.anlegen.eigen"
-	NeuAngelegtEigen     ID = "neu.angelegt.eigen" // „%s“ the name
-	NeuErgaenztEigen     ID = "neu.ergaenzt.eigen" // „%s“ the name
+	// Kontaktdaten eintragen lassen into one's own Handy-Kontakte (owner 2026-11-28): its arrival card
+	NeuAnlegenEigen  ID = "neu.anlegen.eigen"
+	NeuAngelegtEigen ID = "neu.angelegt.eigen" // „%s“ the name
+	NeuErgaenztEigen ID = "neu.ergaenzt.eigen" // „%s“ the name
+	// Ankunft per Signal, eine Karte (owner 2026-11-28): the sender's Signal line and the arrival card on the page
+	AntwortMeldungNeu ID = "antwort.meldung.neu" // laib tell to the link's sender: „%s“ the name, „%s“ the arrival card's address
+	AnkunftTitel      ID = "ankunft.titel"
+	AnkunftGehoert    ID = "ankunft.gehoert" // „%s“ the own card's name
+	AnkunftZusammen   ID = "ankunft.zusammen"
+	AnkunftNeu        ID = "ankunft.neu"
+	AnkunftLaeuft     ID = "ankunft.laeuft"
+	AnkunftSpaeter    ID = "ankunft.spaeter"
+	AnkunftFertig     ID = "ankunft.fertig" // the phone wrote it: „%s“ the name
+	AnkunftVerworfen  ID = "ankunft.verworfen"
+	AnkunftWeg        ID = "ankunft.weg"
 	// Zugang anfragen (owner 2026-11-08): the public teaser's form on the domain itself
 	ZugangOhneName    ID = "zugang.ohne-name"
 	ZugangOhneKontakt ID = "zugang.ohne-kontakt"
@@ -534,7 +541,7 @@ var de = map[ID]string{
 	"neu.zurueck":                "Doch nicht – zurück zur Auswahl",
 	"neu.neu":                    "Keiner davon? Dann neu ins Adressbuch",
 	"neu.neu.keiner":             "Neu ins Adressbuch",
-	"antwort.meldung":            "%s hat seine Kontaktdaten eingetragen – prüfen: %s",
+	"antwort.meldung":            "%s hat die Kontaktdaten geprüft. %s",
 	"antwort.meldung.jemand":     "Jemand",
 	"neu.ergaenzen":              "%s damit ergänzen",
 	"neu.ergaenzt":               "%s ergänzt.",
@@ -573,13 +580,19 @@ var de = map[ID]string{
 	"teilen.schon":               "Das ist schon erledigt.",
 	"teilen.ziel-weg":            "Diesen Kontakt gibt es in deinen Kontakten nicht mehr. Leg ihn neu an.",
 	"teilen.buch-nicht":          "Deine Kontakte ließen sich gerade nicht lesen. Versuch es gleich noch einmal.",
-	"neu.antwort.warum.eigen":    "Hat seine Kontaktdaten selbst eingetragen. Nichts kommt in deine Kontakte, bevor du es übernimmst.",
-	"neu.wer.keiner.eigen":       "In deinen Kontakten hat niemand dieselbe Nummer, dieselbe E-Mail-Adresse oder einen ähnlichen Namen.",
-	"neu.neu.eigen":              "Keiner davon? Dann neu in deine Kontakte",
-	"neu.neu.keiner.eigen":       "Neu in deine Kontakte",
 	"neu.anlegen.eigen":          "In meine Kontakte",
 	"neu.angelegt.eigen":         "Übernommen – dein Handy trägt %s beim nächsten Abgleich ein.",
 	"neu.ergaenzt.eigen":         "Übernommen – dein Handy ergänzt %s beim nächsten Abgleich.",
+	"antwort.meldung.neu":        "%s hat sich eingetragen. %s",
+	"ankunft.titel":              "Neuer Kontakt",
+	"ankunft.gehoert":            "Gehört zu %s?",
+	"ankunft.zusammen":           "Zusammenführen",
+	"ankunft.neu":                "Neu anlegen",
+	"ankunft.laeuft":             "Übernimmt …",
+	"ankunft.spaeter":            "Später",
+	"ankunft.fertig":             "%s ist in deinen Kontakten.",
+	"ankunft.verworfen":          "Verworfen – nichts kam in deine Kontakte.",
+	"ankunft.weg":                "Diese Antwort gibt es nicht mehr.",
 	"teilen.abgelaufen":          "Das Teilen ist abgelaufen.",
 	"teilen.abgelaufen.text":     "%[1]s hat 30 Minuten lang geteilt, die Zeit ist um. Brauchst du noch etwas, bitte %[1]s, es noch einmal zu teilen.",
 	"teilen.werbung":             "Geteilt mit Homes – das Zuhause der ganzen Familie, auf eurer eigenen Box statt in fremden Clouds.",

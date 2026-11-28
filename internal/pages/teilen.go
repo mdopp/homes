@@ -195,8 +195,7 @@ func teilenKarte(sp texte.Sprache, token string, a teilen.Ansicht) string {
 	}
 	name := cmp.Or(strings.TrimSpace(k.Name), a.Vorname)
 	var b strings.Builder
-	b.WriteString(`<div class=wer><span class=avatar aria-hidden=true>` + html.EscapeString(kuerzel(name)) + `</span><h2>` + html.EscapeString(name) + `</h2></div>` +
-		`<a class="knopf gross" href="` + TeilenPrefix + html.EscapeString(token) + `/karte.vcf" download>` + html.EscapeString(fmt.Sprintf(sp.T(texte.TeilenKarteKnopf), genitiv(a.Vorname))) +
+	b.WriteString(karteKopf(name, kontaktantwort.Initialen(name)) + `<a class="knopf gross" href="` + TeilenPrefix + html.EscapeString(token) + `/karte.vcf" download>` + html.EscapeString(fmt.Sprintf(sp.T(texte.TeilenKarteKnopf), genitiv(a.Vorname))) +
 		`</a><p class=k>` + html.EscapeString(sp.T(texte.TeilenKarteWie)) + `</p><dl class=felder>`)
 	t, m, j := tagTeile(k.Geburtstag)
 	geb := ""
@@ -213,18 +212,10 @@ func teilenKarte(sp texte.Sprache, token string, a teilen.Ansicht) string {
 	return b.String()
 }
 
-// kuerzel are a name's initials for its avatar: the first letter of its first and last word.
-func kuerzel(name string) string {
-	ws := strings.Fields(name)
-	var out []rune
-	for i, w := range ws {
-		if i == 0 || i == len(ws)-1 {
-			if r := []rune(w); len(r) > 0 {
-				out = append(out, []rune(strings.ToUpper(string(r[0])))...)
-			}
-		}
-	}
-	return string(out)
+// karteKopf is who a card is, as the exchange's card and the arrival card (kontakt_ankunft.go) both
+// show it: the avatar with the initials, the name beside it.
+func karteKopf(name, initialen string) string {
+	return `<div class=wer><span class=avatar aria-hidden=true>` + html.EscapeString(initialen) + `</span><h2>` + html.EscapeString(name) + `</h2></div>`
 }
 
 // teilenWLAN is the guest Wi-Fi with its „Kopieren“ buttons (no QR: the guest is on this very phone).
@@ -376,20 +367,24 @@ if(pk&&navigator.contacts&&navigator.contacts.select){pk.hidden=false;pk.addEven
 (navigator.contacts.getProperties?navigator.contacts.getProperties():Promise.resolve(w)).then(function(ps){return navigator.contacts.select(w.filter(function(p){return ps.indexOf(p)>=0}),{multiple:false})})
 .then(function(cs){var c=cs&&cs[0];if(!c)return;var a=c.address&&c.address[0]||{};fuell({fn:c.name&&c.name[0],tel:c.tel&&c.tel[0],mail:c.email&&c.email[0],strasse:(a.addressLine||[]).join(' '),plz:a.postalCode,ort:a.city,land:a.country})}).catch(function(){})})}})()`
 
-// teilenStyle adds the page's own parts to the form's look: each part a card that rises in as it
-// comes, the waiting dots, the card's avatar and big button, the copy rows, the finale's check, the
-// foot. Motion only where the reader allows it.
-const teilenStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:16px;background:var(--card);animation:auf .35s ease-out both}.teil h2{font-size:1.15rem;margin:0 0 10px}
+// karteStyle is the card's look wherever it is shown (karteKopf, the arrival card): each part a card
+// that rises in as it comes, the avatar, the check. Motion only where the reader allows it.
+const karteStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:16px;background:var(--card);animation:auf .35s ease-out both}.teil h2{font-size:1.15rem;margin:0 0 10px}
 @keyframes auf{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.wer{display:flex;gap:14px;align-items:center;margin:0 0 14px}.wer h2{margin:0;overflow-wrap:anywhere}.avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:1.15rem}
+.fertig{display:flex;justify-content:center;margin:6px 0 10px}.haken{width:96px;height:96px}.haken circle{fill:var(--ok-soft);stroke:var(--ok);stroke-width:2.5;transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+.haken path{fill:none;stroke:var(--ok);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:zieh .35s .35s ease-out forwards}
+@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes zieh{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.teil,.haken circle,.haken path{animation:none}.haken path{stroke-dashoffset:0}}</style>`
+
+// teilenStyle adds the exchange page's own parts to the form's look: the waiting dots, the card's
+// big button, the copy rows, the foot.
+const teilenStyle = karteStyle + `<style>
 .wartet{display:flex;gap:12px;align-items:center;color:var(--muted)}.punkte{display:inline-flex;gap:5px;flex:none}.punkte i{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:.3;animation:puls 1.4s infinite}
 .punkte i:nth-child(2){animation-delay:.2s}.punkte i:nth-child(3){animation-delay:.4s}@keyframes puls{50%{opacity:1}}
-.wer{display:flex;gap:14px;align-items:center;margin:0 0 14px}.wer h2{margin:0;overflow-wrap:anywhere}.avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:1.15rem}
 .felder{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0}.felder dt{color:var(--muted);font-size:.88rem;padding-top:2px}.felder dd{margin:0;overflow-wrap:anywhere}
 a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;font-weight:600;border-radius:14px;background:var(--accent);color:var(--accent-ink);text-decoration:none}a.knopf.gross{min-height:56px;font-size:1.08rem;margin:0 0 6px}
 .kopie{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:0 0 12px}.kopie .k{grid-column:1/-1}.kopie code{font-size:1.05rem;overflow-wrap:anywhere;user-select:all}
 .quelle{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}label.datei input{padding:10px}#t-quelle:empty{display:none}
-.fertig{display:flex;justify-content:center;margin:6px 0 10px}.haken{width:96px;height:96px}.haken circle{fill:var(--ok-soft);stroke:var(--ok);stroke-width:2.5;transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
-.haken path{fill:none;stroke:var(--ok);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:zieh .35s .35s ease-out forwards}
-@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes zieh{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){.teil,.haken circle,.haken path,.punkte i{animation:none}.punkte i{opacity:.6}.haken path{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.punkte i{animation:none;opacity:.6}}
 .werbung{margin:28px 0 0;padding:16px;border-radius:16px;border:1px solid var(--edge);color:var(--muted);font-size:.92rem}.werbung p{margin:0 0 6px}.werbung a{color:var(--accent);font-weight:600}</style>`
