@@ -159,10 +159,7 @@ func teilenStand(r *http.Request, cfg StartConfig, token string, a teilen.Ansich
 	case a.Abgelaufen:
 		p.Titel, p.Warten, p.Vorbei = t(texte.TeilenAbgelaufen), "<p>"+t(texte.TeilenAbgelaufenText, a.Vorname)+"</p>", true
 	case teilenGesendet(cfg, a): // the finale: the guest's part is done
-		p.Titel, p.Warten = t(texte.TeilenFertig, a.Vorname), `<div class=fertig role=status>`+haken+`</div>`
-		if a.Karte != nil {
-			p.Warten += `<p class="k mitte">` + t(texte.TeilenFertigKarte, genitiv(a.Vorname)) + `</p>`
-		}
+		p.Titel, p.Warten = t(texte.TeilenFertig, a.Vorname), `<div class=fertig role=status>`+haken+`</div>` // the card's own line says what comes
 		p.Karte, p.WLAN = teilenKarte(sp, token, a), teilenWLAN(sp, a.WLAN)
 	default:
 		p.Titel = t(texte.TeilenTitel, a.Vorname)
@@ -393,6 +390,6 @@ a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;p
 .quelle{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}label.datei input{padding:10px}#t-quelle:empty{display:none}
 .fertig{display:flex;justify-content:center;margin:6px 0 10px}.haken{width:96px;height:96px}.haken circle{fill:var(--ok-soft);stroke:var(--ok);stroke-width:2.5;transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
 .haken path{fill:none;stroke:var(--ok);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:zieh .35s .35s ease-out forwards}
-@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes zieh{to{stroke-dashoffset:0}}.mitte{text-align:center}
+@keyframes pop{from{transform:scale(.3);opacity:0}}@keyframes zieh{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.teil,.haken circle,.haken path,.punkte i{animation:none}.punkte i{opacity:.6}.haken path{stroke-dashoffset:0}}
 .werbung{margin:28px 0 0;padding:16px;border-radius:16px;border:1px solid var(--edge);color:var(--muted);font-size:.92rem}.werbung p{margin:0 0 6px}.werbung a{color:var(--accent);font-weight:600}</style>`

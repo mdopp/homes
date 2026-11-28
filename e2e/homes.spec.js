@@ -1886,7 +1886,6 @@ test('Kontakt austauschen: the shared page follows the app live', async ({ brows
   await senden.click();
   await expect(gast.getByRole('heading', { name: 'Fertig! Michael hat deine Daten.' })).toBeVisible({ timeout: 5000 });
   await expect(gast.locator('.fertig svg.haken')).toBeVisible();
-  await expect(gast.getByText('Michaels Karte kommt – dein Telefon fragt, ob sie in die Kontakte soll.')).toBeVisible();
   await expect(gast.getByRole('link', { name: 'Michaels Karte speichern' })).toBeVisible();
   await expect(gast.getByRole('heading', { name: 'Und du?' })).toBeHidden();
   expect((await download).suggestedFilename()).toBe('Michael.vcf');

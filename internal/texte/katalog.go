@@ -442,12 +442,11 @@ const (
 	TeilenWerbung        ID = "teilen.werbung"         // the footer's card about Homes (owner: „Mach übrigens auch gleich Werbung für Homes ;)“)
 	TeilenMehr           ID = "teilen.mehr"
 	// Kontakt austauschen rund (owner 2026-11-28): the guest's finale, the app's arrival card
-	TeilenFertig      ID = "teilen.fertig"       // the finale's heading: „%s“ the first name
-	TeilenFertigKarte ID = "teilen.fertig.karte" // under it, while the card downloads: „%s“ the genitive
-	TeilenNichtsDa    ID = "teilen.nichts-da"    // the app's „In meine Kontakte“ before anything came
-	TeilenSchon       ID = "teilen.schon"        // decided already
-	TeilenZielWeg     ID = "teilen.ziel-weg"     // the card to merge into is gone
-	TeilenBuchNicht   ID = "teilen.buch-nicht"   // the own cards not readable
+	TeilenFertig    ID = "teilen.fertig"     // the finale's heading: „%s“ the first name
+	TeilenNichtsDa  ID = "teilen.nichts-da"  // the app's „In meine Kontakte“ before anything came
+	TeilenSchon     ID = "teilen.schon"      // decided already
+	TeilenZielWeg   ID = "teilen.ziel-weg"   // the card to merge into is gone
+	TeilenBuchNicht ID = "teilen.buch-nicht" // the own cards not readable
 	// Kontaktdaten eintragen lassen into one's own Handy-Kontakte (owner 2026-11-28): its review
 	NeuAntwortWarumEigen ID = "neu.antwort.warum.eigen"
 	NeuWerKeinerEigen    ID = "neu.wer.keiner.eigen"
@@ -570,7 +569,6 @@ var de = map[ID]string{
 	"teilen.beendet":             "%s hat das Teilen beendet.",
 	"teilen.beendet.text":        "Was geteilt war, ist hier nicht mehr zu sehen. Hast du den Kontakt gespeichert, bleibt er in deinem Telefon.",
 	"teilen.fertig":              "Fertig! %s hat deine Daten.",
-	"teilen.fertig.karte":        "%s Karte kommt – dein Telefon fragt, ob sie in die Kontakte soll.",
 	"teilen.nichts-da":           "Es ist noch nichts angekommen.",
 	"teilen.schon":               "Das ist schon erledigt.",
 	"teilen.ziel-weg":            "Diesen Kontakt gibt es in deinen Kontakten nicht mehr. Leg ihn neu an.",

@@ -663,8 +663,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
       reload sends nothing twice) and from then on says *Fertig! <Vorname>
       hat deine Daten.* with a check that pops and draws itself (inline
       SVG and CSS, the shared look's `--ok` tokens; still under reduced
-      motion), *<Vorname>s Karte kommt – dein Telefon fragt, ob sie in die
-      Kontakte soll.* while a card is released, and the card below. At
+      motion), and the card below. At
       `#fertig` the script downloads the card at once, once (the fragment
       is dropped), as the browser's own *Datei speichern* — iOS and Android
       both offer a `.vcf` to the contacts; its button is the way to do it

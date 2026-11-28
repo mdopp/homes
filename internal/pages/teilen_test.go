@@ -146,7 +146,7 @@ func TestTeilenIntake(t *testing.T) {
 	mustNotContain(t, body, "<form", "Und du?", "Karte speichern")
 	st.Setzen(id, "michael", "", teilen.Freigabe{Karte: &teilen.Karte{Name: "Michael Dopp", Mobil: "0170 1"}}, teilen.Einladung{}) // the form switched off, the card released
 	body = teilenGet(cfg, "/t/"+token).Body.String()
-	mustContain(t, body, "Fertig! Michael hat deine Daten.", "Michaels Karte kommt – dein Telefon fragt, ob sie in die Kontakte soll.", "Michaels Karte speichern",
+	mustContain(t, body, "Fertig! Michael hat deine Daten.", "Michaels Karte speichern",
 		"location.hash==='#fertig'")
 	if rec := teilenPost(cfg, "/t/"+token, url.Values{"vorname": {"Erika"}, "aktion": {"senden"}}, "same-origin"); rec.Code != 404 {
 		t.Errorf("sent twice: %d", rec.Code)
