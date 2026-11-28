@@ -80,12 +80,11 @@ func katalog(s site) []modul.Modul {
 			Env: []string{"HOMES_BOTE_URL", "HOMES_BOTE_KEY", "HOMES_STT_PROVIDER", "HOMES_STT_LANGUAGE", "HOMES_BOTE_SIGNAL"}},
 			s.bote != nil, "Auf dieser Box läuft kein Bote."),
 		bau(modul.Modul{Name: "kalender", Backend: "radicale", Standard: "caldav",
-			Env: append([]string{"HOMES_RADICALE_CALENDAR", "HOMES_RADICALE_PUBLIC_URL"}, radicale...), Start: []string{"heute"},
-			App: modul.Angebot{Widgets: []string{"tool:task"}}},
+			Env: append([]string{"HOMES_RADICALE_CALENDAR", "HOMES_RADICALE_PUBLIC_URL"}, radicale...), Start: []string{"heute"}},
 			hh.Calendar != nil, "Auf dieser Box läuft kein Radicale."),
 		bau(modul.Modul{Name: "kontakte", Backend: "radicale", Standard: "carddav",
 			Env: append([]string{"HOMES_RADICALE_ADDRESSBOOK", "HOMES_KONTAKT_URL", "HOMES_KONTAKT_LISTEN"}, radicale...),
-			App: modul.Angebot{Widgets: []string{"tool:contacts"}, Sicherung: []string{"kontakte"}}},
+			App: modul.Angebot{Sicherung: []string{"kontakte"}}},
 			hh.Contacts != nil, "Auf dieser Box läuft kein Radicale."),
 		bau(modul.Modul{Name: "konto", Backend: "radicale", Env: radicale,
 			App: modul.Angebot{Konto: []string{"kontakte", "kalender"}}},
@@ -279,8 +278,8 @@ var schaltbar = map[string]func(*site){
 	"fotos": func(*site) {}, "passwoerter": func(*site) {}, "filme": func(*site) {}, "hoerbuecher": func(*site) {},
 }
 
-// haushalt changes the Haushalt source's backends, the Bote's and the
-// tool widgets' (napi's copy) alike.
+// haushalt changes the Haushalt source's backends, the Bote's and
+// napi's copy alike.
 func (s *site) haushalt(f func(*haushalt.Config)) {
 	f(&s.hh)
 	f(&s.napi.Haushalt)

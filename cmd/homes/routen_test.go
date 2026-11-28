@@ -128,7 +128,7 @@ func TestEveryDeclaredNapiRouteIsServed(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"geraete", "energie", "kalender", "kontakte", "konto", "notizen", "dokumente", "sicherung", "standort"} {
+	for _, name := range []string{"geraete", "energie", "kontakte", "konto", "notizen", "dokumente", "sicherung", "standort"} {
 		if len(gs[name]) == 0 {
 			t.Errorf("%s has no /napi route", name)
 		}

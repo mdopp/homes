@@ -2,8 +2,7 @@
 // its data/*.kt parsers; laib ADR 0022): whether all is well on the box
 // (app.BoxPrefix/home, from Laib), the house paths and the event stream from Home
 // Assistant (home.go, live.go, addable.go), the phone as a trigger
-// (ausloeser.go, ADR 0004), the tool widgets from the
-// Haushalt source (tools.go), the capture upload (upload.go), the phone's
+// (ausloeser.go, ADR 0004), the capture upload (upload.go), the phone's
 // message backups (sicherung.go), the phone's contacts mirrored
 // (kontakte.go), the household's shared contacts and calendars for the
 // phone's Homes account (gemeinsam.go), its positions passed on to Reitti (standort.go), a link shared
@@ -71,7 +70,7 @@ type Config struct {
 	Favorites *favoriten.Store
 	// Now is the clock for today's energy (tests); nil = time.Now
 	Now func() time.Time
-	// Haushalt: the backends of the tool widgets (tools.go); none set = 404
+	// Haushalt: the household's backends, for kontakte, gemeinsam and merken
 	Haushalt haushalt.Config
 	// UploadDir: where /napi/upload stores (upload.go), the share's Paperless
 	// consume folder; "" = 404
@@ -181,11 +180,6 @@ func Handler(c Config) http.Handler {
 	if c.HA != nil { // what the stream watches, from Home Assistant
 		mux.HandleFunc("POST /napi/portal/watch", auth(lv.watch))
 	}
-	if t := newTools(c.Haushalt); t != nil { // the tool widgets' catalog, of the modules with a tool
-		mux.HandleFunc("GET /napi/defs/tool", auth(t.defs))
-		// Homes answers the actions it knows; any other is 404 unknown_action.
-		mux.HandleFunc("POST /napi/action-callback", auth(t.action))
-	}
 	mount(mux, Gruppen(c), auth)
 	// every other /napi path, passed on to nobody; a device first, so a
 	// stranger cannot tell which backends are set
@@ -228,9 +222,6 @@ func Gruppen(c Config) map[string][]modul.Route {
 		if !c.OhneEnergie {
 			gs.add("energie", "GET /napi/portal/energy", h.energy)
 		}
-	}
-	if t := newTools(c.Haushalt); t != nil { // the tool widgets' rows
-		t.routes(gs)
 	}
 	if c.UploadDir != "" { // the camera capture into the consume folder
 		newUploads(c.UploadDir).routes(gs, c.uid)

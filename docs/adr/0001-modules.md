@@ -120,7 +120,7 @@ type Route struct {
 // Angebot is what a module offers the app, in the app's keys
 // (GET /napi/kann "app"; the keys are listed in ADR 0001 §2).
 type Angebot struct {
-	Widgets   []string // "geraet", "energie", "tool:task"
+	Widgets   []string // "geraet"
 	Teilen    []string // share targets: "merken", "dokument", "standort-import", "archiv"
 	Konto     []string // the Homes account's parts: "kontakte", "kalender"
 	Sicherung []string // the backup's parts: "whatsapp", "signal", "sms", "kontakte"
@@ -239,7 +239,7 @@ carries an `ETag` and is a 304 on `If-None-Match`.
      "warum": "aus",   "grund": "Auf dieser Box ausgeschaltet."}
   ],
   "app": {
-    "widgets":   ["geraet", "tool:task", "tool:contacts"],
+    "widgets":   ["geraet"],
     "teilen":    ["merken", "dokument"],
     "konto":     ["kontakte", "kalender"],
     "sicherung": ["whatsapp", "signal", "sms", "kontakte"],
@@ -258,7 +258,7 @@ The keys the app knows today are:
 
 | list | keys |
 |---|---|
-| `widgets` | `geraet`, and `tool:<id>` for each tool def (`contacts`, `task`; `energie`, `note` and `doc` went 2026-11-27/28) |
+| `widgets` | `geraet` (the tool widget, `tool:<id>`, went 2026-11-28; `energie`, `note` and `doc` before it) |
 | `teilen` | `merken` (text), `dokument` (images), `standort-import` (GPX/GeoJSON), `musik` (songs and ZIPs), `archiv` (a Facebook or LinkedIn export, encrypted on the phone into the person's archive; module `sicherung`) |
 | `konto` | `kontakte`, `kalender` |
 | `sicherung` | `whatsapp`, `signal`, `sms`, `kontakte` |
@@ -276,9 +276,9 @@ documents address (`HOMES_DOCUMENTS_MAIL`) or the login fits no address.
 - Fields and keys are only ever added. A key's meaning never changes. A
   change that cannot be made by adding becomes `version: 2`, and the
   server answers the old shape to an app that sends no `?version=2`.
-- `/napi/defs/tool` stays as it is. It is the tool widgets' catalog and
-  agrees with `widgets` by construction, because both come from the same
-  modules.
+- `/napi/defs/tool`, the tool widgets' catalog, went with the app's tool
+  widget on 2026-11-28 (owner: „Ein leeres Widget kann weg.“), and with it
+  `POST /napi/action-callback` and the rows `/napi/portal/{tasks,contacts}`.
 
 ### 3. What the app does with it
 
@@ -387,8 +387,8 @@ module: `LAIB_URL`, `LAIB_TOKEN`, `LAIB_PUBLIC_URL`, `LAIB_DOMAIN`,
 | `geraete` | Geräte | home-assistant | `HOMES_HA_URL`, `HOMES_HA_TOKEN`; opt. `HOMES_HA_PUBLIC_URL`, `HOMES_COVER_INVERTED` | `/raeume`, `/raeume/…`, `/medien`, `/schalten`, `/aktivierungswort`, `/live`, `/tag/<id>`, `/tag/freigabe/<id>` · Leiste | im-haus, meine-geraete | `ha/call`, `portal/{state,active,start/addable,favorites,watch,events}`, `ausloeser`, `ausloeser/{tag,tags,tag/…/{verbinden,loesen,neu},freigabe/…}`, `automationen` | widgets `geraet`; favourites |
 | `energie` | Energie | home-assistant (needs `geraete`) | opt. `HOMES_ENERGY_FLOW`, `_TOTALS`, `_STATS` | `/energie` · Leiste | – | `portal/energy` | the app's tile: `/energie` (its `web` in `/napi/einrichtung`) and `portal/energy`'s line; no widget since 2026-11-28 |
 | `sprechen` | Sprechen | bote | `HOMES_BOTE_URL`, `HOMES_BOTE_KEY`; opt. `HOMES_STT_PROVIDER`, `HOMES_STT_LANGUAGE` (HA), `HOMES_BOTE_SIGNAL` | `/sprechen`, `/sprechen/hoeren` · none | the field | – | – |
-| `kalender` | Kalender | radicale (CalDAV) | Radicale, `_CALENDAR`, `_PUBLIC_URL` | `/kalender`, `/kalender/{verwalten,hinzufuegen,aendern,erinnerung/…}` · Haushalt | heute | `portal/tasks`, def `task` | widgets `tool:task`; Bote `termine`, `erinnerungen`, … |
-| `kontakte` | Kontakte | radicale (CardDAV) | Radicale, `_ADDRESSBOOK` | `/kontakte/…` · none | – | `portal/contacts`, def `contacts`, `POST kontakte` | widgets `tool:contacts`; sicherung `kontakte` |
+| `kalender` | Kalender | radicale (CalDAV) | Radicale, `_CALENDAR`, `_PUBLIC_URL` | `/kalender`, `/kalender/{verwalten,hinzufuegen,aendern,erinnerung/…}` · Haushalt | heute | – | Bote `termine`, `erinnerungen`, … (no widget since 2026-11-28) |
+| `kontakte` | Kontakte | radicale (CardDAV) | Radicale, `_ADDRESSBOOK` | `/kontakte/…` · none | – | `POST kontakte` | sicherung `kontakte` (no widget since 2026-11-28) |
 | `konto` | Homes-Konto | radicale | Radicale | – | – | `gemeinsam/{kontakte,kalender}`, live frame `gemeinsam` | konto `kontakte`, `kalender` |
 | `einkauf` | Einkauf | radicale (VTODO lists) | Radicale | `/einkauf`, `/einkauf/rezepte` · Haushalt | – | – | Bote list tools |
 | `notizen` | Notizen | file-share (folder); opt. qmd, the house model | `HOMES_NOTES_DIR`; opt. `HOMES_QMD_URL`, `_COLLECTION`, `HOMES_LLM_URL`, `_KEY`, `_MODEL` | `/notizen`, `/notizen/…`, `/rezepte` · Haushalt | – | `POST merken` | teilen `merken`; the app's „Öffnen“ row `rezepte` (no widget since 2026-11-27) |

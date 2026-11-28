@@ -99,11 +99,9 @@ func page(h http.Handler, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// haus#28: every thing and every tool row a widget shows names its page on
-// Homes (page), and that page is there: the thing's own page with its name,
-// room and state, a reminder's, a contact's, a note's, and a document's,
-// which leads on to Paperless. The app opens page in the browser, where the
-// person's Authelia session is.
+// haus#28: every thing a widget shows names its page on Homes (page), and
+// that page is there: the thing's own page with its name, room and state.
+// The app opens page in the browser, where the person's Authelia session is.
 func TestEveryPageAWidgetIsHandedIsThere(t *testing.T) {
 	s, _, _ := fullSite(t)
 	h := routes(s)
@@ -131,19 +129,6 @@ func TestEveryPageAWidgetIsHandedIsThere(t *testing.T) {
 		c := a.(map[string]any)
 		pageOf("an active row", c, c["name"].(string))
 	}
-	for _, tool := range []struct{ path, key, field string }{
-		{"/napi/portal/tasks", "tasks", "title"},
-		{"/napi/portal/contacts", "contacts", "name"},
-	} {
-		rows, _ := napiGet(t, h, tool.path)[tool.key].([]any)
-		if len(rows) == 0 {
-			t.Fatalf("%s: no rows", tool.path)
-		}
-		for _, r := range rows {
-			row := r.(map[string]any)
-			pageOf(tool.path, row, row[tool.field].(string))
-		}
-	}
 	for _, w := range got {
 		rec := page(h, w.page)
 		body := rec.Body.String()
@@ -157,7 +142,7 @@ func TestEveryPageAWidgetIsHandedIsThere(t *testing.T) {
 			}
 		}
 	}
-	if len(got) < 5 { // the notes' widget went (owner 2026-11-27)
+	if len(got) < 3 { // the device card and the two active rows; the tool widget went (owner 2026-11-28)
 		t.Fatalf("only %d pages were handed out", len(got))
 	}
 	// a document's page is Paperless's own, behind its own login

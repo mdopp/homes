@@ -651,73 +651,9 @@ func (c *Client) todos(ctx context.Context, filter string) ([]Todo, error) {
 	return out, nil
 }
 
-// What CompleteTodo can answer besides a transport or status error.
-var (
-	ErrNoTodo    = errors.New("Kalender: keine solche Erinnerung")
-	ErrRecurring = errors.New("Kalender: eine wiederkehrende Erinnerung hakt Homes nicht ab, das Telefon schon")
-	ErrChanged   = errors.New("Kalender: die Erinnerung hat sich inzwischen geändert")
-	ErrCancelled = errors.New("Kalender: die Erinnerung ist abgesagt, nicht offen")
-)
-
-// CompleteTodo ticks off the reminder whose UID is exactly uid, in whichever
-// calendar holds it. The object is written back as it was plus STATUS,
-// COMPLETED, PERCENT-COMPLETE (and a fresh DTSTAMP, LAST-MODIFIED), only if
-// its ETag is still the one read (If-Match), so a phone's edit in between is
-// never overwritten. A reminder ticked off already is no error; a
-// cancelled one is ErrCancelled. The UID matches trimmed, as the app
-// trims a row's id. A series
-// (RRULE, RDATE or an override) is refused: completing its master would end
-// every later occurrence.
-func (c *Client) CompleteTodo(ctx context.Context, uid string) error {
-	uid = strings.TrimSpace(uid)
-	cols, err := c.readable(ctx, c.calendars(), "VTODO")
-	if err != nil {
-		return err
-	}
-	for _, col := range cols {
-		objs, err := c.objects(ctx, col, uidQuery("VTODO", uid))
-		var st *ErrStatus
-		if errors.As(err, &st) && st.Code == http.StatusNotFound {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		for _, o := range objs {
-			mine := withUID(o.data, "VTODO", uid)
-			if len(mine) == 0 {
-				continue
-			}
-			return c.complete(ctx, o, mine, uid)
-		}
-	}
-	return ErrNoTodo
-}
-
-// complete ticks off the reminder uid of o, whose VTODOs of that UID are mine.
-func (c *Client) complete(ctx context.Context, o object, mine []*Component, uid string) error {
-	if len(mine) > 1 || recurring(mine[0]) {
-		return ErrRecurring
-	}
-	if _, done := mine[0].Get("COMPLETED"); done {
-		return nil
-	}
-	switch strings.ToUpper(mine[0].Text("STATUS")) {
-	case "COMPLETED":
-		return nil
-	case "CANCELLED":
-		return ErrCancelled
-	}
-	if o.etag == "" {
-		return errors.New("Kalender: Radicale nennt kein ETag; ohne schreibt Homes nicht zurück")
-	}
-	u, err := c.resolve(o.href)
-	if err != nil {
-		return err
-	}
-	_, err = c.rewrite(ctx, u, "text/calendar", o.etag, completed(o.data, uid, c.now()))
-	return err
-}
+// ErrChanged: the object changed since it was read (its ETag), so Homes
+// does not write over a phone's edit.
+var ErrChanged = errors.New("Kalender: die Erinnerung hat sich inzwischen geändert")
 
 // uidQuery asks a calendar for the objects with a comp of that UID; the
 // server matches in part, withUID then whole.
@@ -776,15 +712,6 @@ func recurring(t *Component) bool {
 		}
 	}
 	return false
-}
-
-// what completed replaces in the reminder itself (not in its alarms)
-var completion = map[string]bool{"STATUS": true, "COMPLETED": true, "PERCENT-COMPLETE": true, "DTSTAMP": true, "LAST-MODIFIED": true}
-
-// completed is the object's text with the VTODO uid ticked off at now:
-// every other line as it was, the new properties before its first alarm.
-func completed(data, uid string, now time.Time) string {
-	return patch(data, "VTODO", uid, []string{"STATUS:COMPLETED", "COMPLETED:" + utc(now), "PERCENT-COMPLETE:100", "DTSTAMP:" + utc(now), "LAST-MODIFIED:" + utc(now)}, completion)
 }
 
 // patch is the object's text with the master comp of uid (its own UID,

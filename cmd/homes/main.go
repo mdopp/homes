@@ -499,7 +499,7 @@ func main() {
 			hh.Wuensche.Regale = &discogs.Regale{App: app, Dir: dataDir}
 		}
 	}
-	cfg.Haushalt = hh       // haus#10: the tool widgets from the same backends; none set, 404
+	cfg.Haushalt = hh       // the same backends for /napi (kontakte, gemeinsam, merken)
 	cfg.Konto = hh.Calendar // haus#218: the phone's Homes account, on the same Radicale account
 	cfg.Papierkorb = &papierkorb.Korb{Dir: dataDir}
 	// haus#10: the camera capture into the share's Paperless consume folder; unset, 404
