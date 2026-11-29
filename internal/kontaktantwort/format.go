@@ -11,7 +11,7 @@ import (
 // What the contact changed or added must have its form; what the card had
 // stays as it was, even when it has none.
 const (
-	MusterName       = `[\p{L}\p{M}\s'’\-]+`
+	MusterName       = `[\p{L}\p{M}\s'’.\-]+`
 	MusterNummer     = `[\+0-9\(][0-9 \(\)\/.\-]{3,}`
 	MusterStrasse    = `[\p{L}\p{M}\p{N}\s'’.,\-\/\(\)]+`
 	MusterHausnummer = `[0-9][0-9A-Za-z \-\/]{0,9}`
@@ -38,7 +38,7 @@ func Formfehler(vorher, nachher Felder, land string) map[string]string {
 	}
 	for key, v := range map[string][2]string{"vorname": {vorher.Vorname, nachher.Vorname}, "nachname": {vorher.Nachname, nachher.Nachname}} {
 		if v[1] != "" && v[1] != v[0] && !nameForm.MatchString(v[1]) {
-			falsch(key, "Ein Name hat nur Buchstaben, Leerzeichen, Bindestriche und Apostrophe.")
+			falsch(key, "Ein Name hat nur Buchstaben, Leerzeichen, Punkte, Bindestriche und Apostrophe.")
 		}
 	}
 	for i, t := range nachher.Telefone {

@@ -1154,7 +1154,7 @@ var de = map[ID]string{
 	"frage.nachricht.an":         "Nachricht an %s (wenn du magst)",
 	"frage.dir":                  "die Person, die dir den Link geschickt hat",
 	"frage.fehler":               "Ein paar Angaben passen so noch nicht. Was fehlt, steht beim Feld.",
-	"frage.form.name":            "Ein Name hat nur Buchstaben, Leerzeichen, Bindestriche und Apostrophe.",
+	"frage.form.name":            "Ein Name hat nur Buchstaben, Leerzeichen, Punkte, Bindestriche und Apostrophe.",
 	"frage.form.nummer":          "So ist es keine Telefonnummer: Ziffern mit Vorwahl, etwa 0171 2345678 oder +49 171 2345678.",
 	"frage.form.mail":            "So ist die E-Mail-Adresse nicht gültig, etwa name@beispiel.de.",
 	"frage.form.strasse":         "Eine Straße hat nur Buchstaben, Ziffern, Leerzeichen und . , - ' / ( ).",
