@@ -110,6 +110,30 @@ type Store struct {
 	Now  func() time.Time // the tests'; default time.Now
 	Rand io.Reader        // the tests'; default crypto/rand
 	mu   sync.Mutex
+	obs  []func(Frage) // Beobachten's
+}
+
+// Beobachten has fn told each answer whose way to the phone changed (field
+// bug 2026-11-29: a correction taken on the page waited for the nightly
+// backup): decided, a change of Homes' own for the phone, or the phone's
+// report. fn runs after the store is saved, outside its lock.
+func (s *Store) Beobachten(fn func(Frage)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.obs = append(s.obs, fn)
+}
+
+// melden tells the observers about f once err is nil.
+func (s *Store) melden(f Frage, err error) {
+	if err != nil {
+		return
+	}
+	s.mu.Lock()
+	obs := slices.Clone(s.obs)
+	s.mu.Unlock()
+	for _, fn := range obs {
+		fn(f)
+	}
 }
 
 // ErrWeg is a link or review that is not (or no longer) there; the page
@@ -350,6 +374,7 @@ func (s *Store) entscheiden(id, wer, uid string, vorher Felder, as []Aenderung, 
 		f = all[i]
 		return all, nil
 	})
+	s.melden(f, err)
 	return f, err
 }
 
@@ -381,12 +406,14 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 		return map[bool]string{true: f.Aenderungen[0].Vorher}[f.Aenderungen[0].Art == "beziehung"]
 	}
 	f := Frage{ID: hex.EncodeToString(id), Wer: wer, Buch: Privat, UID: a.UID, Vorher: vorher, Am: now, Bis: now, Beantwortet: &now, Entschieden: &now, Aenderungen: as}
-	return s.change(func(all []Frage) ([]Frage, error) {
+	err = s.change(func(all []Frage) ([]Frage, error) {
 		all = slices.DeleteFunc(all, func(o Frage) bool {
 			return a.UID != "" && o.Wer == wer && o.UID == a.UID && o.Hash == "" && o.WartetAufsHandy() && mit(o) == a.Mit
 		})
 		return append(all, f), nil
 	})
+	s.melden(f, err)
+	return err
 }
 
 // FuersHandy are wer's accepted changes of their Handy-Kontakte that the
@@ -425,5 +452,21 @@ func (s *Store) VomHandy(id, wer string, geschrieben []int) (Frage, error) {
 		f = all[i]
 		return all, nil
 	})
+	s.melden(f, err)
 	return f, err
+}
+
+// AmHandy is wer's newest decided answer about their Handy-Kontakt uid
+// that went to the phone: waiting for it, or reported by it within a day;
+// its contact's page says where it stands (field bug 2026-11-29).
+func (s *Store) AmHandy(wer, uid string) (Frage, bool) {
+	var out Frage
+	da := false
+	for _, f := range s.read() {
+		zumHandy := f.WartetAufsHandy() || f.Handy != nil && s.now().Sub(*f.Handy) < 24*time.Hour
+		if f.Wer == wer && f.Buch == Privat && f.UID == uid && uid != "" && f.Hash != "" && zumHandy && (!da || f.Entschieden.After(*out.Entschieden)) {
+			out, da = f, true
+		}
+	}
+	return out, da
 }

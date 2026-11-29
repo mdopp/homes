@@ -45,6 +45,7 @@ type watchSet struct {
 
 type listener struct {
 	device string
+	person string // the device's person, for their korrektur frames; "" none
 	seq    uint64
 	ch     chan []byte
 	kick   chan struct{} // closed when a newer stream of the device pushes this one out
@@ -61,6 +62,8 @@ type live struct {
 	// a gemeinsam frame; nil: no such frames
 	shared      sharedVersions
 	sharedEvery time.Duration
+
+	whoami func(string) (string, bool) // a stream's person, for korrektur frames; nil: none
 
 	mu      sync.Mutex
 	watches map[string]watchSet // device → entities
@@ -150,7 +153,8 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET /napi/portal/events: text/event-stream, card_state frames, gemeinsam
-// frames when the household's shared data changed (haus#223) and ': ping'.
+// frames when the household's shared data changed (haus#223), korrektur
+// frames for the device's person (korrekturOut) and ': ping'.
 // The stream joins before it answers: a device that has the 200 listens, and
 // the resync of a subscription it started or raced into reaches it (haus#39).
 func (l *live) events(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +163,7 @@ func (l *live) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no streaming", http.StatusInternalServerError)
 		return
 	}
-	me := &listener{device: deviceOf(r), ch: make(chan []byte, 64), kick: make(chan struct{})}
+	me := &listener{device: deviceOf(r), person: personOf(r, l.whoami), ch: make(chan []byte, 64), kick: make(chan struct{})}
 	l.join(me)
 	defer l.leave(me)
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -528,16 +532,35 @@ func (l *live) watchShared(ctx context.Context) {
 	}
 }
 
-// sharedOut sends one gemeinsam frame to every open stream; one too slow to take it loses it.
+// sharedOut sends one gemeinsam frame to every open stream.
 func (l *live) sharedOut(teil string) {
-	data, _ := json.Marshal(map[string]string{"teil": teil})
-	frame := []byte("event: gemeinsam\ndata: " + string(data) + "\n\n")
+	l.out("gemeinsam", map[string]string{"teil": teil}, "")
+}
+
+// out sends one frame of event to every open stream, or with person set
+// to that person's; one too slow to take it loses it.
+func (l *live) out(event string, payload map[string]string, person string) {
+	data, _ := json.Marshal(payload)
+	frame := []byte("event: " + event + "\ndata: " + string(data) + "\n\n")
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for me := range l.subs {
+		if person != "" && me.person != person {
+			continue
+		}
 		select {
 		case me.ch <- frame:
 		default:
 		}
+	}
+}
+
+// korrekturOut is one korrektur frame {"id"} to the streams of person's
+// devices (field bug 2026-11-29): a correction of their own contacts waits
+// for the phone, and a running app writes it at once. Lost, the app asks
+// again when its stream opens.
+func (l *live) korrekturOut(person, id string) {
+	if person != "" {
+		l.out("korrektur", map[string]string{"id": id}, person)
 	}
 }

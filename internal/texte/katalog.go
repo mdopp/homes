@@ -303,6 +303,9 @@ const (
 	StandAbgelehnt        ID = "stand.abgelehnt"
 	StandUebersprungen    ID = "stand.uebersprungen"
 	StandAngenommen       ID = "stand.angenommen"
+	HandyTraegtEin        ID = "handy.traegt-ein" // a Handy-Kontakt's taken changes, on their way (field bug 2026-11-29)
+	HandyEingetragen      ID = "handy.eingetragen"
+	HandyNichts           ID = "handy.nichts"
 	ArtName               ID = "art.name" // the fields
 	ArtTelefon            ID = "art.telefon"
 	ArtMail               ID = "art.mail"
@@ -583,8 +586,8 @@ var de = map[ID]string{
 	"teilen.ziel-weg":            "Diesen Kontakt gibt es in deinen Kontakten nicht mehr. Leg ihn neu an.",
 	"teilen.buch-nicht":          "Deine Kontakte ließen sich gerade nicht lesen. Versuch es gleich noch einmal.",
 	"neu.anlegen.eigen":          "In meine Kontakte",
-	"neu.angelegt.eigen":         "Übernommen – dein Handy trägt %s beim nächsten Abgleich ein.",
-	"neu.ergaenzt.eigen":         "Übernommen – dein Handy ergänzt %s beim nächsten Abgleich.",
+	"neu.angelegt.eigen":         "Übernommen – dein Telefon trägt %s ein, sobald die Homes-App darauf läuft.",
+	"neu.ergaenzt.eigen":         "Übernommen – dein Telefon ergänzt %s, sobald die Homes-App darauf läuft.",
 	"antwort.meldung.neu":        "%s hat sich eingetragen. %s",
 	"ankunft.titel":              "Neuer Kontakt",
 	"ankunft.gehoert":            "Gehört zu %s?",
@@ -1117,7 +1120,7 @@ var de = map[ID]string{
 	"antwort.verwerfen.frage":    "Diese Antwort verwerfen? Nichts davon wird übernommen.",
 	"antwort.verworfen":          "Verworfen: nichts wurde geändert.",
 	"antwort.geschrieben":        "%s ins Adressbuch geschrieben; die Handys bekommen sie beim nächsten Abgleich.",
-	"antwort.zum-handy":          "%s gehen an dein Handy: die Homes-App trägt sie beim nächsten Sichern in den Kontakt ein, sofort unter Daten sichern → Jetzt sichern.",
+	"antwort.zum-handy":          "%s gehen an dein Telefon.",
 	"antwort.uebersprungen":      "%s nicht geschrieben: das Feld war inzwischen anders. Sieh dir den Kontakt an.",
 	"antwort.kontakt-weg":        "Den Kontakt gibt es im Adressbuch nicht mehr; nichts wurde geschrieben.",
 	"antwort.nicht":              "Das Adressbuch hat nicht geantwortet; nichts wurde geschrieben. Versuch es gleich noch einmal.",
@@ -1125,7 +1128,10 @@ var de = map[ID]string{
 	"stand.uebernommen":          "übernommen",
 	"stand.abgelehnt":            "nicht übernommen",
 	"stand.uebersprungen":        "nicht geschrieben: inzwischen anders, oder der Kontakt fehlt",
-	"stand.angenommen":           "wartet auf dein Handy",
+	"stand.angenommen":           "wartet auf dein Telefon",
+	"handy.traegt-ein":           "Dein Telefon trägt es ein, sobald die Homes-App darauf läuft – offen oder mit eingeschaltetem Bildschirm.",
+	"handy.eingetragen":          "Auf deinem Telefon eingetragen ✓",
+	"handy.nichts":               "Dein Telefon hat nichts davon eingetragen: der Kontakt war dort inzwischen anders, oder er fehlt.",
 	"art.name":                   "Name",
 	"art.telefon":                "Telefon",
 	"art.mail":                   "E-Mail",

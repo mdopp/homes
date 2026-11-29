@@ -519,7 +519,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     those fields, a kind or main one in its TYPE and PREF, the photo as
     its PHOTO, the message below its NOTE; a field changed meanwhile left
     alone and said so); a Handy-Kontakt's wait for the phone
-    (`/napi/kontakte/korrekturen`). Decided answers go after 30 days,
+    (`/napi/kontakte/korrekturen`, and a `korrektur` frame on its
+    streams at once: field bug 2026-11-29). Its page then says where they
+    stand, also when loaded again (`amHandy`, `kontaktantwort.AmHandy`):
+    *Dein Telefon trägt es ein …* while they wait, following the phone's
+    report on `/live` (`homes.korrektur.<id>`); *Auf deinem Telefon
+    eingetragen ✓* for a day once it wrote one, or that it wrote none. Decided answers go after 30 days,
     unanswered links after their 14.
   - *Kontakte fragen* (owner 2026-11-28, „auffindbar“; `kontakte_fehlt.go`,
     `kontaktantwort.Fehlt`): what a contact lacks of what the link asks
@@ -1512,8 +1517,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   set of things that are on or open changes, whichever entity it was, at
   most every 10s, the latest set always, and only to a stream that has
   another. `: ping` every 90s, at
-  most three streams per device; watch answers 503 while HA does not. The
-  app holds it only while the screen is on.
+  most three streams per device; watch answers 503 while HA does not.
+  `korrektur` (`{id}`, field bug 2026-11-29): to the streams of a
+  person's devices only, when a correction of their own contacts waits
+  for the phone (taken on the page, „In meine Kontakte“, Homes' own from
+  Immich); the app then fetches `GET /napi/kontakte/korrekturen` and
+  writes it at once. No data rides along; a frame lost is caught up when
+  the stream opens. The app holds it only while the screen is on.
 - `GET /napi/portal/start/addable` is what the device picker and the
   app-icon menu read: the actuators (`light|switch|cover|climate|media_player|lock`;
   the camera widget, its snapshot route and the entity history are gone,

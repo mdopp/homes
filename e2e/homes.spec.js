@@ -1811,7 +1811,7 @@ test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', a
   await bild(page, info, 'kontakt-ankunft-411.png', { fullPage: true });
   const nimm = karte.getByRole('button', { name: 'In meine Kontakte' });
   await nimm.click();
-  await expect(page.getByText('Übernommen – dein Handy trägt Erika Muster beim nächsten Abgleich ein.')).toBeVisible();
+  await expect(page.getByText('Übernommen – dein Telefon trägt Erika Muster ein, sobald die Homes-App darauf läuft.')).toBeVisible();
   await expect(page.locator('.ankunft .haken')).toBeVisible();
   await expect(page.getByRole('button', { name: 'In meine Kontakte' })).toHaveCount(0);
   await bild(page, info, 'kontakt-ankunft-fertig-411.png', { fullPage: true });
@@ -1853,7 +1853,7 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   await bild(page, info, 'kontakt-ankunft-gehoert-411.png', { fullPage: true });
   await karte.getByRole('button', { name: 'Zusammenführen' }).click();
-  await expect(page.getByText('Übernommen – dein Handy ergänzt Opa Karl beim nächsten Abgleich.')).toBeVisible();
+  await expect(page.getByText('Übernommen – dein Telefon ergänzt Opa Karl, sobald die Homes-App darauf läuft.')).toBeVisible();
   const app = { headers: { Authorization: 'Bearer demo' } };
   const fuersHandy = (await (await request.get('/napi/kontakte/korrekturen', app)).json()).korrekturen;
   const k = fuersHandy.find((x) => x.uid === 'k1');
