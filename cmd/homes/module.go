@@ -86,6 +86,8 @@ func katalog(s site) []modul.Modul {
 			Env: append([]string{"HOMES_RADICALE_ADDRESSBOOK", "HOMES_KONTAKT_URL", "HOMES_KONTAKT_LISTEN"}, radicale...),
 			App: modul.Angebot{Sicherung: []string{"kontakte"}}},
 			hh.Contacts != nil, "Auf dieser Box läuft kein Radicale."),
+		bau(modul.Modul{Name: "familie", Backend: "radicale", Braucht: []string{"kontakte"}}, // her tree and relations (homes ADR 0005 §2)
+			hh.Contacts != nil, "Auf dieser Box läuft kein Radicale."),
 		bau(modul.Modul{Name: "konto", Backend: "radicale", Env: radicale,
 			App: modul.Angebot{Konto: []string{"kontakte", "kalender"}}},
 			n.Konto != nil, "Auf dieser Box läuft kein Radicale."),
@@ -267,6 +269,7 @@ var schaltbar = map[string]func(*site){
 	"kalender": func(s *site) { s.haushalt(func(h *haushalt.Config) { h.Calendar = nil }) },
 	"kontakte": func(s *site) { s.haushalt(func(h *haushalt.Config) { h.Contacts = nil }); s.kontaktURL = "" }, // and no public page
 	"konto":    func(s *site) { s.napi.Konto = nil },
+	"familie":  func(s *site) { s.familieAus = true }, // her book „Familie“ stays in Radicale, unread
 	// H6: the house, its energy, the Sprechen field, the counts. With
 	// geraete off Homes speaks no HA: the house paths, the microphone (HA's
 	// speech-to-text) and the voice counts go; the event stream stays (core)

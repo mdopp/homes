@@ -199,6 +199,60 @@ const (
 	WerVorschlagJa     ID = "wer-ist-das.vorschlag.ja" // its one tap: „%s“ the name
 	// The contact net (owner 2026-11-09): what is left in Homes, the relations on a contact's page; the net itself is in the person's archive (ADR 0002)
 	// a contact's relations, shown (owner 2026-11-09); changed only in the person's archive (owner 2026-11-29, decision 6); the kinds are netz.art.<kind>
+	// Familie (homes ADR 0005 §2): the tree and the relation sheet
+	FamilieEintragen           ID = "familie.eintragen"            // on a contact's page: to its relation sheet
+	FamilieTitel               ID = "familie"                      // the page, its pill
+	FamilieVon                 ID = "familie.von"                  // in a chain: „Partner/in von Thomas (Cousin/e)“
+	FamilieAngeheiratet        ID = "familie.angeheiratet"         // a partner of a relative by blood
+	FamilieEhemalsAngeheiratet ID = "familie.ehemals-angeheiratet" // a former partner of one
+	FamilieFragen              ID = "familie.fragen"               // the questions of Wer ist wer?
+	FamilieIchFrage            ID = "familie.ich-frage"            // no card of hers yet
+	FamilieDasBinIch           ID = "familie.das-bin-ich"          // its button
+	FamilieIchGesagt           ID = "familie.ich-gesagt"           // done
+	FamilieImHaushalt          ID = "familie.im-haushalt"          // where a card is, in a picker
+	FamilieAufDemHandy         ID = "familie.auf-dem-handy"
+	FamilieLeer                ID = "familie.leer"        // only she in the tree
+	FamilieWeitere             ID = "familie.weitere"     // tied in, but not by a way from her
+	FamilieAlleLinien          ID = "familie.alle-linien" // the list, folded
+	FamilieIstVon              ID = "familie.ist-von"     // „Anna ist Partner/in von Ben“
+	FamilieDu                  ID = "familie.du"
+	FamilieGeneration          ID = "familie.generation" // a row without a name
+	FamilieDazu                ID = "familie.dazu"
+	FamilieOeffnet             ID = "familie.oeffnet" // a GET button pressed
+	FamilieWeiter              ID = "familie.weiter"
+	FamilieNeuName             ID = "familie.neu-name" // someone without a card
+	FamilieNeu                 ID = "familie.neu"
+	FamilieWeg                 ID = "familie.weg-person" // a key no card has
+	FamilieFuerDich            ID = "familie.fuer-dich"  // what she is for the viewer
+	FamilieErstIch             ID = "familie.erst-ich"   // no Ich yet
+	FamilieGespeichert         ID = "familie.gespeichert"
+	FamilieInsHaushalt         ID = "familie.ins-haushalt"
+	FamilieInsFamilie          ID = "familie.ins-familie"
+	FamilieAufsHandy           ID = "familie.aufs-handy"
+	FamilieEntfernt            ID = "familie.entfernt"
+	FamilieWeissNichtGesagt    ID = "familie.weissnicht-gesagt"
+	FamilieEntfernen           ID = "familie.entfernen"
+	FamilieEntferntLaeuft      ID = "familie.entfernt-laeuft"
+	FamilieWieZu               ID = "familie.wie-zu" // the sheet's first line
+	FamilieNeuOption           ID = "familie.neu-option"
+	FamilieIst                 ID = "familie.ist"
+	FamilieAndereRolle         ID = "familie.andere-rolle"
+	FamilieGenauer             ID = "familie.genauer"
+	FamilieGenauerHinweis      ID = "familie.genauer-hinweis"
+	FamilieFrueher             ID = "familie.frueher"
+	FamilieStief               ID = "familie.stief"
+	FamilieHalb                ID = "familie.halb"
+	FamilieAuch                ID = "familie.auch"
+	FamilieAndere              ID = "familie.andere"
+	FamilieAnderePlatz         ID = "familie.andere-platz"
+	FamilieNurHandy            ID = "familie.nur-handy"
+	FamilieVonJemand           ID = "familie.von-jemand"
+	FamilieRolle               ID = "familie.rolle"
+	FamilieVonWem              ID = "familie.von-wem"
+	FamilieVonBeispiel         ID = "familie.von-beispiel"
+	FamilieSpeichern           ID = "familie.speichern"
+	FamilieWeissNicht          ID = "familie.weissnicht"
+	FamilieWie                 ID = "familie.wie"
 	// Wer ist wer? (homes ADR 0005 §5): one person across the household's book, her phone and her book „Familie“
 	WerIstWer                 ID = "wer-ist-wer"                   // the page, and its quiet link on Meine Kontakte
 	WerIstWerDieselbe         ID = "wer-ist-wer.dieselbe"          // „Ist %s %s derselbe Mensch wie %s in deiner Familie?“
@@ -924,6 +978,93 @@ var de = map[ID]string{
 	"wer-ist-das.wieder-da":           "Wieder da: Das Gesicht ist in Immich wieder zu sehen, und Homes fragt wieder danach.",
 	"wer-ist-das.vorschlag":           "Sieht aus wie %s aus deinen Kontakten.",
 	"wer-ist-das.vorschlag.ja":        "Ja, das ist %s",
+	"familie.eintragen":               "Beziehung eintragen",
+	"familie":                         "Familie",
+	"familie.von":                     "von",
+	"familie.angeheiratet":            "angeheiratet",
+	"familie.ehemals-angeheiratet":    "ehemals angeheiratet",
+	"familie.fragen":                  "Wer ist wer? Offene Fragen: %d ›",
+	"familie.ich-frage":               "Welche Karte bist du? Von dir aus zeigt Homes deine Familie.",
+	"familie.das-bin-ich":             "Das bin ich",
+	"familie.ich-gesagt":              "Gespeichert: von dir aus zeigt Homes jetzt deine Familie.",
+	"familie.im-haushalt":             "Familien-Adressbuch",
+	"familie.auf-dem-handy":           "dein Handy",
+	"familie.leer":                    "Noch steht niemand hier. Tipp unten auf „Weiter“ und sag, wie jemand zu dir steht.",
+	"familie.weitere":                 "Weitere",
+	"familie.alle-linien":             "Alle Beziehungen (%d)",
+	"familie.ist-von":                 "ist %s von %s",
+	"familie.du":                      "Du",
+	"familie.generation":              "Generation %+d",
+	"familie.dazu":                    "Jemanden eintragen",
+	"familie.oeffnet":                 "Öffnet …",
+	"familie.weiter":                  "Weiter",
+	"familie.neu-name":                "Neue Person: Name",
+	"familie.neu":                     "Neu anlegen",
+	"familie.weg-person":              "Diese Person gibt es in deinen Adressbüchern nicht mehr.",
+	"familie.fuer-dich":               "Für dich: %s",
+	"familie.erst-ich":                "Sag Homes zuerst, welche Karte du bist:",
+	"familie.gespeichert":             "Gespeichert:",
+	"familie.ins-haushalt":            "im Adressbuch der Familie (alle sehen es).",
+	"familie.ins-familie":             "in deinem Adressbuch „Familie“, nur für dich.",
+	"familie.aufs-handy":              "Dein Handy trägt es beim nächsten Abgleich ein.",
+	"familie.entfernt":                "Entfernt.",
+	"familie.weissnicht-gesagt":       "Du hast gesagt: Weiß ich nicht. Homes fragt nicht danach.",
+	"familie.entfernen":               "Entfernen",
+	"familie.entfernt-laeuft":         "Entfernt …",
+	"familie.wie-zu":                  "Wie steht %s zu …",
+	"familie.neu-option":              "Neue Person (Name unten) …",
+	"familie.ist":                     "%s ist …",
+	"familie.andere-rolle":            "Andere Rolle",
+	"familie.genauer":                 "Genauer: früher, Stief-, Halb-, eigene Worte",
+	"familie.genauer-hinweis":         "Gilt für die Rolle oben. „früher“ für Partner/in und die angeheiratete Familie, „Stief-“ für Mutter/Vater, Kind und Geschwister, „Halb-“ für Geschwister.",
+	"familie.frueher":                 "früher (Ex-)",
+	"familie.stief":                   "Stief-",
+	"familie.halb":                    "Halb-",
+	"familie.auch":                    "und außerdem",
+	"familie.andere":                  "Andere …",
+	"familie.andere-platz":            "z. B. Trauzeugin, aus dem Chor",
+	"familie.nur-handy":               "Deine eigenen Worte kommen nur auf dein Handy, nie ins Adressbuch der Familie.",
+	"familie.von-jemand":              "%s ist … von jemand anderem",
+	"familie.rolle":                   "Rolle",
+	"familie.von-wem":                 "von",
+	"familie.von-beispiel":            "Zum Beispiel: Partner/in von Thomas; früher Partner/in von Peter.",
+	"familie.speichern":               "Speichern",
+	"familie.weissnicht":              "Weiß ich nicht",
+	"familie.wie":                     "Deine Familie steht in deinen eigenen Adressbüchern: zwischen zwei Karten des Familien-Adressbuchs dort (alle sehen es), sonst in deinem Adressbuch „Familie“, nur für dich, und auf deinem Handy. Was jemand über andere für dich ist, liest Homes aus den Beziehungen; gespeichert wird es nicht. Das geht auch ohne Archiv.",
+	"familie.generation.0":            "Urgroßeltern",
+	"familie.generation.1":            "Großeltern",
+	"familie.generation.2":            "Eltern",
+	"familie.generation.3":            "Deine Generation",
+	"familie.generation.4":            "Kinder",
+	"familie.generation.5":            "Enkel",
+	"familie.weg.E":                   "Mutter/Vater",
+	"familie.weg.K":                   "Kind",
+	"familie.weg.P":                   "Partner/in",
+	"familie.weg.G":                   "Geschwister",
+	"familie.weg.GG":                  "Geschwister",
+	"familie.weg.EE":                  "Großeltern",
+	"familie.weg.EEE":                 "Urgroßeltern",
+	"familie.weg.EEEE":                "Ururgroßeltern",
+	"familie.weg.KK":                  "Enkel/in",
+	"familie.weg.KKK":                 "Urenkel/in",
+	"familie.weg.EG":                  "Onkel/Tante",
+	"familie.weg.EGP":                 "Onkel/Tante (angeheiratet)",
+	"familie.weg.EEG":                 "Großonkel/Großtante",
+	"familie.weg.EEGP":                "Großonkel/Großtante (angeheiratet)",
+	"familie.weg.GK":                  "Neffe/Nichte",
+	"familie.weg.PGK":                 "Neffe/Nichte (angeheiratet)",
+	"familie.weg.GKK":                 "Großneffe/Großnichte",
+	"familie.weg.EGK":                 "Cousin/e",
+	"familie.weg.EEGK":                "Onkel/Tante 2. Grades",
+	"familie.weg.EGKK":                "Neffe/Nichte 2. Grades",
+	"familie.weg.EEGKK":               "Cousin/e 2. Grades",
+	"familie.weg.PE":                  "Schwiegereltern",
+	"familie.weg.KP":                  "Schwiegerkind",
+	"familie.weg.PG":                  "Schwager/Schwägerin",
+	"familie.weg.GP":                  "Schwager/Schwägerin",
+	"familie.weg.PGP":                 "Schwippschwager/-schwägerin",
+	"familie.weg.GPG":                 "Schwippschwager/-schwägerin",
+	"familie.weg.X":                   "Ex-Partner/in",
 	"wer-ist-wer":                     "Wer ist wer?",
 	"wer-ist-wer.dieselbe":            "Ist %s %s derselbe Mensch wie %s in deiner Familie?",
 	"wer-ist-wer.ich":                 "Bist das du: %s %s?",

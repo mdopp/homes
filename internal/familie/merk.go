@@ -1,6 +1,7 @@
 package familie
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -18,8 +19,49 @@ const spaeterFuer = 7 * 24 * time.Hour
 // UID (FrageIch for her own) and the other card's key, and the questions
 // put off, until when.
 type merk struct {
-	Nein    [][2]string          `json:"nein,omitempty"`
-	Spaeter map[string]time.Time `json:"spaeter,omitempty"`
+	Nein       [][2]string          `json:"nein,omitempty"`
+	Spaeter    map[string]time.Time `json:"spaeter,omitempty"`
+	WeissNicht [][2]string          `json:"weissnicht,omitempty"` // pairs of keys she does not know the relation of (the sheet)
+}
+
+// paarSchluessel is a pair of keys in one order.
+func paarSchluessel(a, b string) [2]string { return [2]string{min(a, b), max(a, b)} }
+
+// WeissNicht keeps that person does not know how x and y stand (the
+// sheet's „Weiß ich nicht“; y "" is she): never asked about again.
+func (f *Familie) WeissNicht(ctx context.Context, person, email, x, y string) error {
+	y, err := f.oderIch(ctx, person, email, y)
+	if err != nil {
+		return err
+	}
+	return f.merken(person, func(m *merk) {
+		if p := paarSchluessel(x, y); !slices.Contains(m.WeissNicht, p) {
+			m.WeissNicht = append(m.WeissNicht, p)
+		}
+	})
+}
+
+// PaarSpaeter puts the pair x, y off for a week (the sheet's „Später“; y "" is she).
+func (f *Familie) PaarSpaeter(ctx context.Context, person, email, x, y string) error {
+	y, err := f.oderIch(ctx, person, email, y)
+	if err != nil {
+		return err
+	}
+	p := paarSchluessel(x, y)
+	return f.merken(person, func(m *merk) { m.spaeterSetzen("paar:"+p[0]+"|"+p[1], f.now()) })
+}
+
+// Gesagt is what person said about the pair x, y that is no relation:
+// „weissnicht“, „spaeter“ (while it holds), or "".
+func (f *Familie) Gesagt(person, x, y string) string {
+	m, p := f.merk(person), paarSchluessel(x, y)
+	switch {
+	case slices.Contains(m.WeissNicht, p):
+		return "weissnicht"
+	case m.spaeter("paar:"+p[0]+"|"+p[1], f.now()):
+		return "spaeter"
+	}
+	return ""
 }
 
 // nein: she said uid and key are two people.
@@ -69,4 +111,16 @@ func (f *Familie) merken(person string, fn func(*merk)) error {
 		return err
 	}
 	return jsonfile.Save(f.datei(person), m)
+}
+
+// oderIch is y, or for "" her own node.
+func (f *Familie) oderIch(ctx context.Context, person, email, y string) (string, error) {
+	if y != "" {
+		return y, nil
+	}
+	bm, err := f.Lesen(ctx, person, email)
+	if err == nil && bm.Ich == "" {
+		err = ErrWer
+	}
+	return bm.Ich, err
 }

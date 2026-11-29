@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
 // Familie is every person's book „Familie“ and her decisions about it.
@@ -18,6 +19,9 @@ type Familie struct {
 	Dir  string         // HOMES_DATA: familie/<person>.json holds her decisions
 	Land string         // the calling code numbers are compared in; "" 49
 	Now  func() time.Time
+	// Handy is the phone's corrections: a relation not between two
+	// household cards is written there as a Relation row on her phone; nil: none
+	Handy *kontaktantwort.Store
 
 	mu sync.Mutex // the decisions' files
 }

@@ -40,8 +40,9 @@ const (
 	paramWort = "X-HOMES-LABEL"
 )
 
-// Rel is one stated relation on a familie card: this person is Rolle of
-// the familie card Zu.
+// Rel is one stated relation on a familie card, as vCard's RELATED says
+// it: the familie card Zu is Rolle of this one (on Anna's card a parent's
+// line names her mother).
 type Rel struct {
 	Zu    string
 	Rolle netz.Rolle
