@@ -107,6 +107,17 @@ func TestFormfehler(t *testing.T) {
 	if !slices.Equal(keys, want) {
 		t.Errorf("errors %v, want %v", e, want)
 	}
+	// A birth name and an abbreviation carry a full stop (field test 2026-11-29: „Würfel geb. Siebrands“).
+	for _, n := range []string{"Würfel geb. Siebrands", "Martin Jr.", "St. John", "O’Neill-Dupont"} {
+		if e := Formfehler(Felder{}, Felder{Nachname: n}, "49"); e["nachname"] != "" {
+			t.Errorf("Nachname %q refused: %s", n, e["nachname"])
+		}
+	}
+	for _, n := range []string{"<b>Anna</b>", "Anna; DROP", "https://x.example"} {
+		if e := Formfehler(Felder{}, Felder{Nachname: n}, "49"); e["nachname"] == "" {
+			t.Errorf("Nachname %q accepted", n)
+		}
+	}
 	if e := Formfehler(Felder{}, Felder{Vorname: "Anna3"}, "49"); !strings.Contains(e["vorname"], "Buchstaben") {
 		t.Errorf("a digit in a name: %v", e)
 	}
