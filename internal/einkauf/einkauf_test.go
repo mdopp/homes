@@ -400,7 +400,13 @@ func (s *fakeSuche) Suchen(ctx context.Context, artist, title string, album bool
 func TestWunschStufen(t *testing.T) {
 	ctx := context.Background()
 	l, _, _ := list(t)
-	l.Changed = nil // the searches tell from their own goroutine
+	told := make(chan struct{}, 1) // the searches tell from their own goroutine
+	l.Changed = func(caldav.ListRef) {
+		select {
+		case told <- struct{}{}:
+		default: // a wake-up is pending already
+		}
+	}
 	s := &fakeSuche{fund: musicbrainz.Fund{Gefunden: true, Album: "Amore", Datum: "2014-10-17", Label: "Problembär"}, calls: make(chan string, 4)}
 	bib := fakeBib{}
 	w := &Wuensche{Listen: l, MB: s, Bib: bib, Dir: t.TempDir()}
@@ -412,11 +418,7 @@ func TestWunschStufen(t *testing.T) {
 	}
 	items, _ := l.Andere(MusikListe).Lesen(ctx)
 	uid := items[0].UID
-	deadline := time.Now().Add(2 * time.Second)
-	for w.Stand(uid).Fund == nil && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if st := w.Stand(uid); st.Fund == nil || st.Fund.Album != "Amore" || st.Stufe != StufeWunsch {
+	if st := gesucht(t, w, told, uid); st.Fund == nil || st.Fund.Album != "Amore" || st.Stufe != StufeWunsch {
 		t.Fatalf("%+v", st)
 	}
 
@@ -448,6 +450,7 @@ func TestWunschStufen(t *testing.T) {
 	<-s.calls
 	items, _ = l.Andere(MusikListe).Lesen(ctx)
 	uid2 := items[0].UID
+	gesucht(t, w, told, uid2)
 	w.Stufe(ctx, uid2, "bestellt-datei")
 	if said, _ := w.Stufe(ctx, uid2, "datei"); !strings.Contains(said, "ist da und abgehakt") {
 		t.Errorf("%q", said)
@@ -462,9 +465,7 @@ func TestWunschStufen(t *testing.T) {
 	w2 := &Wuensche{Listen: l, MB: s2, Dir: t.TempDir(), Now: func() time.Time { return now }}
 	w2.Wuenschen(ctx, merken.Lied{Kuenstler: "Bilderbuch", Titel: "Bungalow"}, "")
 	<-s2.calls
-	for i := 0; i < 200 && w2.Stand(firstOpen(t, l)).Versucht.IsZero(); i++ {
-		time.Sleep(5 * time.Millisecond)
-	}
+	gesucht(t, w2, told, firstOpen(t, l)) // a second search while the first runs is none
 	w2.Nachsuchen(ctx)
 	select {
 	case got := <-s2.calls:
@@ -475,6 +476,23 @@ func TestWunschStufen(t *testing.T) {
 	w2.Nachsuchen(ctx)
 	if got := <-s2.calls; got != "Bilderbuch – Bungalow" {
 		t.Errorf("again: %q", got)
+	}
+}
+
+// gesucht waits until the search for uid has kept its try and is over:
+// its goroutine tells the list's pages last. Each telling wakes it to look
+// again, so a slow machine waits longer, never past the search.
+func gesucht(t *testing.T, w *Wuensche, told <-chan struct{}, uid string) Stand {
+	t.Helper()
+	for {
+		if st := w.Stand(uid); !st.Versucht.IsZero() && !st.Sucht {
+			return st
+		}
+		select {
+		case <-told:
+		case <-time.After(30 * time.Second):
+			t.Fatalf("the search for %s never ended: %+v", uid, w.Stand(uid))
+		}
 	}
 }
 
