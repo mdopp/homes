@@ -899,15 +899,19 @@ func contactLine(ct caldav.Contact) string {
 	return line
 }
 
-// matches says whether a contact fits the search: name, nickname,
-// organisation or email contain it, any case. A number (three digits or
+// matches says whether a contact fits the search: name, a nickname, a
+// gamer tag's or profile's name, organisation or email contain it, any case. A number (three digits or
 // more) matches a phone by its digits, however either side is written:
 // with + or 00 the whole international number counts (+43 660 … never
 // finds +49 660 …); otherwise it is a piece of the number, leading zeros
 // dropped (0170 1234567 finds +49 170 1234567, 0815 finds …0815).
 func matches(ct caldav.Contact, q, cc string) bool {
 	lq := strings.ToLower(q)
-	for _, f := range append([]string{ct.Name, ct.Nickname, ct.Org}, ct.Emails...) {
+	hay := append(append([]string{ct.Name, ct.Org}, ct.Nicknames...), ct.Emails...)
+	for _, pr := range ct.Profile {
+		hay = append(hay, pr.Name)
+	}
+	for _, f := range hay {
 		if strings.Contains(strings.ToLower(f), lq) {
 			return true
 		}
@@ -1029,7 +1033,7 @@ const maxOfAKind = 10
 // when Homes' address is known.
 func contactCard(ct caldav.Contact, pub string) string {
 	head := orDash(ct.Name)
-	if nick := oneLine(ct.Nickname); nick != "" {
+	if nick := oneLine(strings.Join(ct.Nicknames, ", ")); nick != "" {
 		head += " („" + cut(nick, 60) + "“)"
 	}
 	lines := []string{head}
@@ -1039,6 +1043,11 @@ func contactCard(ct caldav.Contact, pub string) string {
 		}
 	}
 	add("Firma", cut(oneLine(ct.Org), 100))
+	var profile []string
+	for _, p := range ct.Profile {
+		profile = append(profile, strings.TrimPrefix(p.Plattform+": "+p.Name, ": "))
+	}
+	add("Profile", listAll(profile, 80, ", "))
 	add("Telefon", listAll(ct.Phones, 40, ", "))
 	add("E-Mail", listAll(ct.Emails, 100, ", "))
 	if ct.Birthday != "" {

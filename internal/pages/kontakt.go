@@ -69,6 +69,21 @@ func kontaktWeg(w http.ResponseWriter, r *http.Request, cfg StartConfig, e entsc
 	kontaktSeite(w, r, cfg, caldav.Contact{UID: uid, Name: f.Name()}, buch, "", "", "", e)
 }
 
+// spitzZeile is a contact's nicknames and gamer tags under its name, as chips (owner 2026-11-29); "" none.
+func spitzZeile(r *http.Request, ct caldav.Contact) string {
+	var b strings.Builder
+	for _, n := range ct.Nicknames {
+		b.WriteString(`<li class=chip>` + html.EscapeString(trimRunes(oneLine(n), 60)) + `</li>`)
+	}
+	for _, p := range ct.Profile {
+		b.WriteString(`<li class=chip>` + html.EscapeString(trimRunes(oneLine(kontaktantwort.Profil(p).Text()), 100)) + `</li>`)
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return `<ul class=spitz aria-label="` + html.EscapeString(texte.Von(r).T(texte.KontaktSpitznamen)) + `">` + b.String() + `</ul>`
+}
+
 // kontaktName is a contact's name as the family reads it.
 func kontaktName(ct caldav.Contact) string {
 	return cmp.Or(trimRunes(oneLine(ct.Name), 120), trimRunes(oneLine(ct.Org), 120), "(ohne Namen)")
@@ -98,7 +113,7 @@ func kontaktSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, ct ca
 			knopf = ""
 		}
 	}
-	b.WriteString(kontakteStyle + fehltStyle + "<h1>" + html.EscapeString(name) + "</h1>" + karte + "<div class=oben>" + spruenge + knopf + "</div>")
+	b.WriteString(kontakteStyle + fehltStyle + "<h1>" + html.EscapeString(name) + "</h1>" + spitzZeile(r, ct) + karte + "<div class=oben>" + spruenge + knopf + "</div>")
 	c := cards.Card{Title: "Kontakt"}
 	if org := trimRunes(oneLine(ct.Org), 120); org != "" && org != name {
 		c.Add(org, "")

@@ -75,7 +75,7 @@ func TestBirthdayForms(t *testing.T) {
 // Every value is escaped, not only the name: a newline in a phone, an
 // email, an organisation or a nickname cannot add a property.
 func TestVCardEscapesEveryValue(t *testing.T) {
-	ct := Contact{Name: "x", Phones: []string{"1\nEND:VCARD"}, Emails: []string{"a;b\nX-TEL:y"}, Org: "A\nORG2:c", Nickname: "n\nNOTE:z"}
+	ct := Contact{Name: "x", Phones: []string{"1\nEND:VCARD"}, Emails: []string{"a;b\nX-TEL:y"}, Org: "A\nORG2:c", Nicknames: []string{"n\nNOTE:z"}}
 	vcf := ct.VCF(time.Now())
 	lines := strings.Split(strings.TrimSuffix(vcf, "\r\n"), "\r\n")
 	for i, l := range lines {
@@ -90,7 +90,7 @@ func TestVCardEscapesEveryValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := Contacts(root)[0]
-	if got.Phones[0] != "1\nEND:VCARD" || got.Emails[0] != "a;b\nX-TEL:y" || got.Nickname != "n\nNOTE:z" {
+	if got.Phones[0] != "1\nEND:VCARD" || got.Emails[0] != "a;b\nX-TEL:y" || got.Nicknames[0] != "n NOTE:z" {
 		t.Fatalf("read back: %+v", got)
 	}
 }

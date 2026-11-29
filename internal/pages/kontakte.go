@@ -91,7 +91,10 @@ func kontaktZeilen(r *http.Request, cfg StartConfig, all []caldav.Contact, buch 
 			z.seite = kontaktPfad(buch, uid) // a card without one has no page of its own
 			z.zahl, z.knopf = o.zahl(cfg, buch, uid, z.name), pruefenKnopf(r, cfg, buch, uid, z.name, true)
 		}
-		hay := []string{z.name, ct.Org}
+		hay := append([]string{z.name, ct.Org}, ct.Nicknames...) // a nickname or a tag finds it too (owner 2026-11-29)
+		for _, p := range ct.Profile {
+			hay = append(hay, p.Name)
+		}
 		for _, p := range ct.Phones {
 			if p = oneLine(p); p != "" && z.ziel == "" {
 				z.ziel, z.zielText = telHref(p), p
@@ -159,7 +162,7 @@ func buchstabe(name string) string {
 }
 
 // The row's number or e-mail is a tap of its own above the row's link.
-const kontakteStyle = `<style>.kontakte li a.ruf{display:inline-block;position:relative;z-index:1;margin-top:2px;padding:4px 0;font-size:.9rem;color:var(--accent)}.kontakte li a.ruf::after{content:none}</style>`
+const kontakteStyle = `<style>ul.spitz{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;padding:0;list-style:none}ul.spitz .chip{padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.9rem}.kontakte li a.ruf{display:inline-block;position:relative;z-index:1;margin-top:2px;padding:4px 0;font-size:.9rem;color:var(--accent)}.kontakte li a.ruf::after{content:none}</style>`
 
 // kontakteScript filters the rows while typing, by the same plain words
 // as the server (namen.Plain); a letter's card with no row left hides.

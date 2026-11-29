@@ -1,6 +1,7 @@
 package kontaktantwort
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -111,7 +112,7 @@ func art(kind string, arten []string) string {
 // Felder are the fields the page shows and the contact may check and add
 // (owner 2026-11-07): first and last name, numbers with their kind, e-mail
 // addresses, postal addresses, the birthday (day, month, the year if they
-// like), company and position; in an answer also their own photo and a
+// like), company and position, nicknames and gamer tags (owner 2026-11-29); in an answer also their own photo and a
 // message to the person who sent the link (owner 2026-11-08). Nothing
 // else. In an answer each list keeps the places of the fields shown: an
 // empty one at a place is that field taken away; what follows is new.
@@ -124,8 +125,10 @@ type Felder struct {
 	Geburtstag string    `json:"geburtstag,omitempty"` // JJJJ-MM-TT, or --MM-TT without a year
 	Firma      string    `json:"firma,omitempty"`
 	Position   string    `json:"position,omitempty"`
-	Foto       []byte    `json:"-"` // an answer's photo, a JPEG Foto made
-	Nachricht  string    `json:"-"` // an answer's message
+	Spitznamen []string  `json:"spitznamen,omitempty"` // owner 2026-11-29, any number (spitznamen.go)
+	Profile    []Profil  `json:"profile,omitempty"`    // gamer tags and profiles, each on its platform
+	Foto       []byte    `json:"-"`                    // an answer's photo, a JPEG Foto made
+	Nachricht  string    `json:"-"`                    // an answer's message
 }
 
 // Name is the name as a list shows it: first and last, else the company.
@@ -169,6 +172,7 @@ func FelderVon(ct caldav.Contact) Felder {
 	for _, a := range ct.Postal {
 		f.Adressen = append(f.Adressen, Adresse{Strasse: a.Street, PLZ: a.Code, Ort: a.Locality, Land: a.Country}.geteilt())
 	}
+	f.Spitznamen, f.Profile = spitznamenVon(ct)
 	return f
 }
 
@@ -213,6 +217,7 @@ func Sauber(f Felder) Felder {
 		x.Wie = ""
 		out.Adressen = append(out.Adressen, x)
 	}
+	out.Spitznamen, out.Profile = sauberSpitznamen(f.Spitznamen), sauberProfile(f.Profile)
 	return out
 }
 
@@ -236,7 +241,7 @@ func nachricht(s string) string {
 // it is the main one before and after; the photo is Bild, the message
 // (Art notiz) Nachher.
 type Aenderung struct {
-	Art            string   `json:"art"` // vorname | nachname | telefon | mail | adresse | geburtstag | firma | position | foto | notiz | beziehung (only Store.Handy's)
+	Art            string   `json:"art"` // vorname | nachname | telefon | mail | adresse | geburtstag | firma | position | spitzname | profil (its Art the platform) | foto | notiz | beziehung (only Store.Handy's)
 	Vorher         string   `json:"vorher,omitempty"`
 	Nachher        string   `json:"nachher,omitempty"`
 	VorherArt      string   `json:"vorher_art,omitempty"`
@@ -278,6 +283,7 @@ func Vergleich(vorher, nachher Felder) []Aenderung {
 	einzeln("geburtstag", vorher.Geburtstag, nachher.Geburtstag, true)
 	einzeln("firma", vorher.Firma, nachher.Firma, true)
 	einzeln("position", vorher.Position, nachher.Position, true)
+	out = append(out, spitznamenVergleich(vorher, nachher)...)
 	if len(nachher.Foto) > 0 {
 		out = append(out, Aenderung{Art: "foto", Bild: nachher.Foto})
 	}
@@ -379,7 +385,7 @@ func nummer(s string) string { return caldav.Telefon(s, "") }
 
 // davProp is each kind's vCard property.
 var davProp = map[string]string{"vorname": "N-GIVEN", "nachname": "N-FAMILY", "telefon": "TEL", "mail": "EMAIL", "adresse": "ADR",
-	"geburtstag": "BDAY", "firma": "ORG", "position": "TITLE", "foto": "PHOTO", "notiz": "NOTE"}
+	"geburtstag": "BDAY", "firma": "ORG", "position": "TITLE", "foto": "PHOTO", "notiz": "NOTE", "spitzname": "NICKNAME", "profil": "X-SOCIALPROFILE"}
 
 // Korrekturen are the accepted changes as Radicale writes them, and the
 // number of each among f's changes. A number's or address's kind goes
@@ -394,6 +400,9 @@ func Korrekturen(f Frage) ([]caldav.Korrektur, []int) {
 		k := caldav.Korrektur{Prop: davProp[a.Art], Alt: a.Vorher, Neu: a.Nachher, Bild: a.Bild}
 		if a.NachherArt != a.VorherArt {
 			k.Art = a.NachherArt
+		}
+		if a.Art == "profil" { // its platform, the one taken away's too
+			k.Art = cmp.Or(a.NachherArt, a.VorherArt)
 		}
 		if haupt := a.NachherHaupt; haupt != a.VorherHaupt && a.Nachher != "" {
 			k.Haupt = &haupt

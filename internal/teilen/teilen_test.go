@@ -149,3 +149,35 @@ func TestVCardOnlyReleasedFields(t *testing.T) {
 		t.Errorf("a field not released:\n%s", got)
 	}
 }
+
+// Owner 2026-11-29: the nicknames and tags the sharer ticked reach the card, escaped; too many or too long are refused.
+func TestKarteSpitznamen(t *testing.T) {
+	k := Karte{Name: "Anna B", Spitznamen: []string{"Anni", "a,b\nNOTE:x"}, Profile: []Profil{{"steam", "anni_88"}, {"", "ohne"}}}
+	v := k.VCard("Anna")
+	for _, l := range []string{"NICKNAME:Anni,a\\,b\\nNOTE:x\r\n", "X-SOCIALPROFILE;TYPE=Steam:anni_88\r\n", "X-SOCIALPROFILE:ohne\r\n"} {
+		if !strings.Contains(v, l) {
+			t.Errorf("no %q:\n%s", l, v)
+		}
+	}
+	if (Karte{}).Leer() != true || k.Leer() || (Karte{Spitznamen: []string{"x"}}).Leer() {
+		t.Error("Leer")
+	}
+	var s Store
+	id, _, _, err := s.Neu("anna", "Anna")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Setzen(id, "anna", "", Freigabe{Karte: &Karte{Spitznamen: []string{strings.Repeat("x", 41)}}}, Einladung{}); err != ErrFeld {
+		t.Errorf("41 characters: %v", err)
+	}
+	if err := s.Setzen(id, "anna", "", Freigabe{Karte: &Karte{Profile: make([]Profil, 13)}}, Einladung{}); err != ErrFeld {
+		t.Errorf("13 profiles: %v", err)
+	}
+	if err := s.Setzen(id, "anna", "", Freigabe{Karte: &k}, Einladung{}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := s.Stand(id, "anna")
+	if len(a.Karte.Spitznamen) != 2 || a.Karte.Spitznamen[1] != "a,b NOTE:x" || a.Karte.Profile[0].Plattform != "Steam" {
+		t.Errorf("%+v", a.Karte)
+	}
+}

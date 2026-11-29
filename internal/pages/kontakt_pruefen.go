@@ -131,7 +131,7 @@ func Pruefen(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
-const pruefenStyle = `<style>.knoepfe{display:flex;gap:10px;flex-wrap:wrap}.aenderung{margin:12px 0;padding:14px;border-radius:16px;background:var(--card)}.aenderung label{display:flex;gap:12px;align-items:flex-start}.aenderung input{width:22px;height:22px;flex:none;margin-top:2px}.aenderung .art{font-size:.85rem;color:var(--muted)}
+const pruefenStyle = `<style>.aenderung .chip{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.knoepfe{display:flex;gap:10px;flex-wrap:wrap}.aenderung{margin:12px 0;padding:14px;border-radius:16px;background:var(--card)}.aenderung label{display:flex;gap:12px;align-items:flex-start}.aenderung input{width:22px;height:22px;flex:none;margin-top:2px}.aenderung .art{font-size:.85rem;color:var(--muted)}
 .aenderung .vorher{color:var(--muted);text-decoration:line-through;overflow-wrap:anywhere}.aenderung .nachher{font-weight:600;overflow-wrap:anywhere}.aenderung .hinweis{margin:8px 0 0 34px;color:var(--warn);font-size:.9rem}.aenderung .weg{font-size:.85rem;font-weight:600;color:var(--warn)}.aenderung img.foto{width:120px;height:auto;border-radius:12px;margin-top:4px}.aenderung blockquote{margin:0 0 10px;padding:10px 12px;border-left:3px solid var(--line);white-space:normal;overflow-wrap:anywhere}.aenderung .stand{margin:6px 0 0 34px;font-size:.85rem;color:var(--muted)}</style>`
 
 // pruefenScript is „Link teilen“: the link made, the share sheet opens,
@@ -227,7 +227,7 @@ func antwortEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 // artText is a field's name as the review says it.
 var artText = map[string]texte.ID{"vorname": texte.ArtVorname, "nachname": texte.ArtNachname, "telefon": texte.ArtTelefon, "mail": texte.ArtMail,
 	"adresse": texte.ArtAdresse, "geburtstag": texte.ArtGeburtstag, "firma": texte.ArtFirma, "position": texte.ArtPosition, "foto": texte.ArtFoto,
-	"notiz": texte.ArtNotiz}
+	"notiz": texte.ArtNotiz, "spitzname": texte.ArtSpitzname, "profil": texte.ArtProfil}
 
 // nummerArt is a number's or an e-mail address's kind as the family says it.
 var nummerArt = map[string]texte.ID{"mobil": texte.NummerMobil, "privat": texte.NummerPrivat, "geschaeftlich": texte.NummerGeschaeftlich,
@@ -261,8 +261,18 @@ func wertText(a kontaktantwort.Aenderung, v, art string, main bool) string {
 		return nummerText(v, art, main, texte.FrageHauptNummer)
 	case a.Art == "mail":
 		return nummerText(v, art, main, texte.FrageHauptMail)
+	case a.Art == "profil":
+		return kontaktantwort.Profil{Plattform: art, Name: v}.Text()
 	}
 	return v
+}
+
+// wertHTML is a value of the review, escaped; a nickname or a tag as a chip (owner 2026-11-29).
+func wertHTML(a kontaktantwort.Aenderung, v string) string {
+	if a.Art == "spitzname" || a.Art == "profil" {
+		return `<span class=chip>` + html.EscapeString(v) + `</span>`
+	}
+	return html.EscapeString(v)
 }
 
 // antwortFelder is one answer: each field before → after, its findings,
@@ -338,9 +348,9 @@ func antwortListe(b *strings.Builder, f kontaktantwort.Frage, action, felder, kn
 			b.WriteString(`<span class=art>` + wort(texte.ArtFoto) + `</span><br><img class=foto src="data:image/jpeg;base64,` + base64.StdEncoding.EncodeToString(a.Bild) +
 				`" alt="" width=120> <span class=k>(` + wort(texte.AntwortNeu) + `)</span>`)
 		case vorher == "":
-			b.WriteString(`<span class=art>` + wort(artText[a.Art]) + `</span><br><span class=nachher>` + html.EscapeString(nachher) + `</span> <span class=k>(` + wort(texte.AntwortNeu) + `)</span>`)
+			b.WriteString(`<span class=art>` + wort(artText[a.Art]) + `</span><br><span class=nachher>` + wertHTML(a, nachher) + `</span> <span class=k>(` + wort(texte.AntwortNeu) + `)</span>`)
 		case nachher == "":
-			b.WriteString(`<span class=art>` + wort(artText[a.Art]) + `</span><br><span class=vorher>` + html.EscapeString(vorher) + `</span> <span class=weg>` + wort(texte.AntwortEntfernt) + `</span>`)
+			b.WriteString(`<span class=art>` + wort(artText[a.Art]) + `</span><br><span class=vorher>` + wertHTML(a, vorher) + `</span> <span class=weg>` + wort(texte.AntwortEntfernt) + `</span>`)
 		default:
 			b.WriteString(`<span class=art>` + wort(artText[a.Art]) + `</span><br><span class=vorher>` + html.EscapeString(vorher) + `</span> → <span class=nachher>` + html.EscapeString(nachher) + `</span>`)
 		}

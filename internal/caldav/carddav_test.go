@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -190,7 +191,7 @@ func TestReadContacts(t *testing.T) {
 		byName[x.Name] = x
 	}
 	oma := byName["Oma Erna"]
-	if len(cs) != 3 || oma.UID != "oma-1" || oma.Nickname != "Omi" || oma.Org != "Seniorenstift, Haus 2" || oma.Birthday != "1941-03-09" {
+	if len(cs) != 3 || oma.UID != "oma-1" || !slices.Equal(oma.Nicknames, []string{"Omi"}) || oma.Org != "Seniorenstift, Haus 2" || oma.Birthday != "1941-03-09" {
 		t.Fatalf("contacts: %+v", cs)
 	}
 	if strings.Join(oma.Phones, "|") != "+49-170-1234567|0711 98765" || strings.Join(oma.Emails, "|") != "erna@example.org" {
