@@ -116,8 +116,9 @@ func nochOffen(open []aufgabe) (n int) {
 // spaeterKnopf is a Laib task's „Später“: a button (class klappt, the
 // script's) opening a week, a month and a day of one's own below it, each
 // pressed saying „Stellt zurück …“; without script the choices stand there
-// plain (spaeterStyle's noscript). "" for a row that is no Laib task of the
-// viewer's.
+// plain (spaeterStyle's noscript); it lies over the row's own link, which
+// covers the whole row (.karte li a::after). "" for a row that is no Laib
+// task of the viewer's.
 func spaeterKnopf(a aufgabe) string {
 	heute, err := time.Parse(time.DateOnly, a.heute)
 	if err != nil || a.laib <= 0 {
@@ -154,5 +155,5 @@ func kurzerTag(s string) string {
 	return strconv.Itoa(t.Day()) + ". " + string(m)
 }
 
-const spaeterStyle = `<style>.aufgaben .spaeter>.klappt{display:block;min-height:44px;margin:4px 0 0;padding:0;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer}.aufgaben .spaeter>[hidden]{display:none}
+const spaeterStyle = `<style>.aufgaben .spaeter{position:relative;z-index:1}.aufgaben .spaeter>.klappt{display:block;min-height:44px;margin:4px 0 0;padding:0;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer}.aufgaben .spaeter>[hidden]{display:none}
 .aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style><noscript><style>.aufgaben .spaeter>.klappt{display:none}.aufgaben .spaeter>[hidden]{display:flex}</style></noscript>`
