@@ -54,7 +54,9 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 		gs.add("familie", FamiliePath, Familie(cfg))
 		gs.add("familie", FamiliePersonPath, FamiliePerson(cfg))
 		gs.add("familie", WerIstWerPath, WerIstWer(cfg))
+		gs.add("familie", WerIstWerArchivPath, WerIstWerArchiv(cfg)) // the archive's live suggestions in the one list (ADR 0005 §4)
 	}
+	gs.add("kontakte", TelefonbuchPath, Telefonbuch(cfg))         // Fürs Telefonbuch, live from the open archive (ADR 0005 §2)
 	gs.add("kontakte", PruefenPath, Pruefen(cfg))                 // Kontakt prüfen lassen: the link to a contact (owner 2026-11-07)
 	gs.add("kontakte", KontaktEinladenPath, KontaktEinladen(cfg)) // Kontaktdaten eintragen lassen: a new person's link (owner 2026-11-28)
 	gs.add("kontakte", AntwortenPath, Antworten(cfg))             // its answers, before → after, taken or not

@@ -63,6 +63,9 @@ type Answer struct {
 	// now (the archive's vault is locked): Homes keeps those handed over last
 	Aufgaben *[]Aufgabe `json:"aufgaben,omitempty"`
 	Widgets  []Widget   `json:"widgets,omitempty"` // for the app (not shown by Homes' pages)
+	// contract 2: the signed report (v2.go)
+	Bericht json.RawMessage `json:"bericht,omitempty"` // as Stand.Neu once checked
+	Zeichen string          `json:"zeichen,omitempty"`
 }
 
 // Karte is a plugin's card on Start: a title and one line, its tap.
@@ -105,7 +108,7 @@ var (
 )
 
 // errVertrag: an answer outside the contract, treated as no answer.
-var errVertrag = errors.New("plugin: answer outside contract 1")
+var errVertrag = errors.New("plugin: answer outside contract 1 or 2")
 
 func https(s string) bool {
 	return strings.HasPrefix(s, "https://") && !strings.ContainsAny(s, " \n\"<>")
@@ -115,7 +118,7 @@ func kurz(s string, n int) bool { return utf8.RuneCountInString(s) <= n }
 
 // pruefen: a is contract 1, its links https, its texts short.
 func (a *Answer) pruefen() error {
-	ok := a.Vertrag == Version && a.Name != "" && kurz(a.Name, 40) && https(a.Link) && kurz(a.Zeile, maxText) &&
+	ok := (a.Vertrag == Version || a.Vertrag == Version2) && a.Name != "" && kurz(a.Name, 40) && https(a.Link) && kurz(a.Zeile, maxText) &&
 		(a.Icon == "" || wortRe.MatchString(a.Icon)) && len(a.Widgets) <= maxWidgets
 	if s := a.Start; s != nil {
 		ok = ok && s.Titel != "" && kurz(s.Titel, maxTitel) && kurz(s.Zeile, maxText) && (s.Link == "" || https(s.Link))
@@ -185,6 +188,14 @@ type Stand struct {
 	Am    time.Time `json:"am"`
 	Jetzt bool      `json:"-"`
 	Still bool      `json:"still"`
+	// contract 2 (v2.go): the last report made while open, with its proof;
+	// the counts she saw last; the suggestions she refused (opaque ids) and
+	// the noes the plugin has not taken yet
+	Neu         *Gezeichnet    `json:"bericht,omitempty"`
+	Offen       *Gezeichnet    `json:"offen,omitempty"`
+	Gesehen     map[string]int `json:"gesehen,omitempty"`
+	Nein        []string       `json:"nein,omitempty"`
+	Nachreichen []Entscheid    `json:"nachreichen,omitempty"`
 }
 
 // Plugins are the registered plugins and what Homes keeps of each, per
@@ -299,6 +310,13 @@ func (p *Plugins) fragen(ctx context.Context, i Instance, person string) *Stand 
 	}
 	neu := s
 	neu.Plugin, neu.Still, neu.Answer = i.Plugin, false, a
+	if b, _ := a.bericht(i.Key); b != nil { // kept as its bytes came, so its proof holds (v2.go)
+		neu.Neu = &Gezeichnet{string(a.Bericht), a.Zeichen}
+		if b.Offen {
+			neu.Offen = neu.Neu
+		}
+	}
+	neu.Answer.Bericht, neu.Answer.Zeichen = nil, ""
 	switch now := p.Now(); {
 	case a.Aufgaben == nil: // the plugin cannot say now: the tasks handed over last stay
 		neu.Aufgaben = s.Aufgaben
@@ -323,9 +341,21 @@ func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 // plugin, or none.
 var errKeins = errors.New("plugin: no contract at this address")
 
+// abrufen asks i's contract 2, else contract 1.
 func (p *Plugins) abrufen(ctx context.Context, i Instance, person string) (Answer, error) {
+	a, err := p.abrufenAuf(ctx, i, Path2, person)
+	if errors.Is(err, errKeins) {
+		return p.abrufenAuf(ctx, i, Path, person)
+	}
+	if err == nil {
+		_, err = a.bericht(i.Key)
+	}
+	return a, err
+}
+
+func (p *Plugins) abrufenAuf(ctx context.Context, i Instance, path, person string) (Answer, error) {
 	var a Answer
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.URL+Path+"?person="+url.QueryEscape(person), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, i.URL+path+"?person="+url.QueryEscape(person), nil)
 	if err != nil {
 		return a, err
 	}

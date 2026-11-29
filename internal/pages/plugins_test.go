@@ -86,7 +86,7 @@ func TestPluginStillNieKaputt(t *testing.T) {
 	anna, _ := archiv362(t, false, &answer)
 	cfg := StartConfig{Plugins: plugin.Open([]plugin.Instance{anna}, "")}
 	cfg.Plugins.Lesen(context.Background(), "anna")
-	for _, a := range []string{`{"vertrag":2,"name":"Archiv","link":"https://archiv.box.test"}`, `{"vertrag":1,"name":"Archiv","link":"javascript:alert(1)"}`, "<html>"} {
+	for _, a := range []string{`{"vertrag":3,"name":"Archiv","link":"https://archiv.box.test"}`, `{"vertrag":1,"name":"Archiv","link":"javascript:alert(1)"}`, "<html>"} {
 		answer = a
 		code, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family")
 		if code != http.StatusOK {

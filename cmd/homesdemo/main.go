@@ -286,6 +286,7 @@ func main() {
 	aufgaben.Archive, aufgaben.ArchivURL, aufgaben.PublicURL = seiten.Archive, seiten.ArchivURL, "https://homes.example"
 	// Anna's archive is a plugin (homes ADR 0003): its two questions, the next one's text, handed over on the contract
 	aufgaben.Plugins = plugin.Open([]plugin.Instance{{Plugin: "archiv", Person: "anna", URL: "http://" + *addr + "/demo/archiv", Key: "demo"}}, "")
+	mux.HandleFunc("/demo/archiv"+plugin.Path2, http.NotFound) // a contract-1 archive: Homes falls back
 	mux.HandleFunc("/demo/archiv"+plugin.Path, func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"vertrag":1,"name":"Dein Archiv","icon":"archiv","link":"https://archiv.example/tresor","aufgaben":[` +
 			`{"id":"fragen","titel":"Im Archiv: 2 Fragen offen","warum":"Als Nächstes: Wie steht Ben zu Clara?","link":"https://archiv.example/tresor"}]}`))

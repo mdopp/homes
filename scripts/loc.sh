@@ -158,7 +158,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz), owner approved 2026-11-29 „Größe passt“ (pages 21,974 -> 22,277; 22,276 used, the minimum): Kennengelernt on one's own contact's page (über with its link and the reverse list, bei as chips, the Zusatz suggested), its POST as a correction for the phone, Namen aufräumen with Passt / So lassen / Alle (kontakt_kennen.go), the groups' chips on Meine Kontakte, the Zusatz in a list's name
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (pages 22,277 -> 22,372; 22,371 used, the minimum): familie_wer.go, Wer ist wer?: the questions about her book „Familie“'s links, Ja / Nein, zwei Menschen / Später, each said on the page; its link on Meine Kontakte
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (pages 22,372 -> 22,885; 22,884 used, the minimum): familie.go, Familie: the tree as rows of generations, partners side by side, what each is for her, the lines, Jemanden eintragen; familie_person.go, the relation sheet (roles, früher/Stief-/Halb-, a second role, Andere only to her phone, … von jemand anderem, Weiß ich nicht, Später, Entfernen); Beziehung eintragen on a contact; Familie a segment of Kontakte
-budget pages 22885 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (pages 22,885 -> 23,369; 23,368 used, the minimum): archiv.go, the archive card on Meine Daten and its page (closed: what it offers, each only while open, the signed report „Was dein Archiv für dich getan hat“ with „seit dem letzten Mal“, what works without it, Archiv öffnen and back; open: offen bis · schließen and the live part, Steht nahe and Lange nichts gehört); archiv_vorschlaege.go, the archive's live suggestions in Wer ist wer? and Fürs Telefonbuch, written by Homes, then told to the archive
+budget pages 23369 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -228,7 +229,8 @@ budget napi 5753 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-29, owner 2026-11-29 (Fürs Telefonbuch aus dem Archiv), approved „Passt alles“ (cmd 1,750 -> 1,752; 1,751 used, the minimum): /intern/telefonbuch wired beside /intern/uebernahme
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,752 -> 1,756; 1,755 used, the minimum): the book „Familie“ wired with kontakte
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,756 -> 1,760; 1,759 used, the minimum): the module familie, off with HOMES_MODULE_AUS
-budget cmd 1760 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,760 -> 1,762; 1,761 used, the minimum): the archive card's page and its live part
+budget cmd 1762 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -310,7 +312,8 @@ budget cmd 1760 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz), owner approved 2026-11-29 „Größe passt“ (connectors 17,126 -> 17,194; 17,193 used, the minimum): caldav/kennen.go: Über read from RELATED x-referred-by, Android's X-ANDROID-CUSTOM and Apple's X-ABRELATEDNAMES; N's suffix
 # 2026-11-29, owner 2026-11-29 (Beziehungen v3), owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (connectors 17,194 -> 17,200; 17,199 used, the minimum): caldav: RELATED's X-HOMES-LABEL, the German word beside the TYPE (decision 11)
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (connectors 17,200 -> 17,255; 17,254 used, the minimum): caldav: privat-familie reserved (a private calendar „Familie“ goes elsewhere), DeleteCalendar refuses an address book (IstKalender by its home), WriteCard with its ETag
-budget connectors 17255 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (connectors 17,255 -> 17,598; 17,597 used, the minimum): plugin/v2.go, contract 2: /homes/v2 first, v1 on 404, the signed report kept with its proof (the newest and the last made while open), the counts she saw, the live suggestions never kept, her decisions back signed, a nein kept as its opaque id and sent again
+budget connectors 17598 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -408,7 +411,8 @@ budget connectors 17255 $connectors   # one client per service, with its fake: 1
 # 2026-11-29, owner 2026-11-29 (Beziehungen v3), owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 18,744 -> 18,769; 18,768 used, the minimum; Homes' own relation answers and their writer went, -170): /intern/uebernahme version 3 (netz.Rolle: früher, Stief-, Halb-, Pate/Patin, the words; several roles per pair; the person's own words only to her phone), the correction's nachher_label
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 18,769 -> 19,529; 19,528 used, the minimum): internal/familie, her book „Familie“ (privat-familie, made on demand): its cards with X-HOMES-KARTE, X-HOMES-ICH, DEATHDATE and RELATED with kind and modifier; one person across the books, linked only on a unique mobile or e-mail with a fitting name, the rest asked; her decisions in familie/<person>.json
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 19,529 -> 20,291; 20,290 used, the minimum): familie: the tree from her book and the household's lines (sippe: ways, words, the chain „Partner/in von Thomas (Cousin/e) · angeheiratet“, ported from the archive), the sheet's writer by the where-rule (household cards, her book „Familie“ and her phone, her words only to her phone), Weiß ich nicht and Später per pair
-budget household 20291 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 20,291 -> 20,303; 20,302 used, the minimum): uebernahme.Telefonbuch.Nehmen, the phone-book writer for Homes' own page
+budget household 20303 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

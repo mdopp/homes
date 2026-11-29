@@ -49,6 +49,9 @@ func WerIstWer(cfg StartConfig) http.HandlerFunc {
 		fetch(r, func(ctx context.Context) { st, err = cfg.Familie.Abgleichen(ctx, me, email) })
 		sp := texte.Von(r)
 		b := kontakteHead(r, cfg, sp.T(texte.WerIstWer), MeineKontaktePath, sp.T(texte.KontakteMeine), MeineKontaktePath, sp.T(texte.WerIstWer))
+		if a, ok := archivGesagt[r.URL.Query().Get("archiv")]; ok && said+problem == "" {
+			said, problem = a[0], a[1]
+		}
 		b.WriteString(dieselbeStyle + werIstWerStyle + "<h1>" + html.EscapeString(sp.T(texte.WerIstWer)) + "</h1>" + gesagt(said, problem))
 		switch {
 		case err != nil:
@@ -63,6 +66,9 @@ func WerIstWer(cfg StartConfig) http.HandlerFunc {
 		}
 		if err == nil && st.Verknuepft > 0 {
 			b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.WerIstWerSelbst), st.Verknuepft)) + "</p>")
+		}
+		if cfg.Archive[me] && cfg.Plugins != nil { // the archive's suggestions, live, after the page (ADR 0005 §4)
+			b.WriteString(nachladen(WerIstWerArchivPath, `<p class=k>Archiv wird gefragt …</p>`, `<p class=k>Dein Archiv antwortet nicht.</p>`))
 		}
 		b.WriteString(wieDas(texte.WerIstWerWie))
 		writePage(w, http.StatusOK, b)
