@@ -222,6 +222,7 @@ func main() {
 	// fills itself after the page (owner 2026-11-03)
 	demoLaib := &laibFake{wishes: laibfake.New()}
 	mux.Handle("/demo/laib/mcp", demoLaib)
+	demoAufgaben(demoLaib.wishes)
 	mehr := cfg
 	mehr.Laib = &laib.Client{URL: "http://" + *addr + "/demo/laib", Token: "demo"}
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
@@ -300,6 +301,10 @@ func main() {
 		demoLaib.set(time.Duration(ms)*time.Millisecond, r.URL.Query().Get("fehler") == "1")
 		mehr.Laib.ForgetAufgaben()
 		mehr.Laib.ForgetWuensche()
+	})
+	mux.HandleFunc("/demo/aufgaben", func(w http.ResponseWriter, r *http.Request) { // the tasks as at the start, none put off
+		demoAufgaben(demoLaib.wishes)
+		mehr.Laib.ForgetAufgaben()
 	})
 	mux.HandleFunc(pages.PodcastsPath, pages.Podcasts(cfg))
 	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
@@ -526,13 +531,17 @@ func (f *laibFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	text, isErr := "unknown tool "+req.Params.Name, true
-	if req.Params.Name == "laib_aufgabe" {
-		text, isErr = `{"offen":2,"faellig":0,"aufgaben":[{"id":8,"titel":"Homes-App koppeln","warum":"Dann hast du das Haus auf dem Handy.","fuer":"alle","weg":{"seite":"/willkommen"}},`+
-			`{"id":2,"titel":"Wächter von außen einrichten","warum":"Wie es geht: https://laib.example/hilfe/waechter","fuer":"admins","seit":"2026-11-01","von":"claude"}],`+
-			`"schluessel":[{"name":"DOKUMENTE_MAIL_PASSWORD_ANNA","dienst":"archiv-anna","label":"Dokumenten-Mails: Passwort des Postfachs",`+
-			`"warum":"Damit dein Archiv die Mails an anna+doc abholt.","link":"https://laib.example/schluessel?name=DOKUMENTE_MAIL_PASSWORD_ANNA"}]}`, false
-	}
 	json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"content": []map[string]string{{"text": text}}, "isError": isErr}})
+}
+
+// demoAufgaben are Laib's tasks in the demo: the household's with its
+// page, the admins' with Laib's address in its line, and a key the box
+// waits for; each can be put off (owner 2026-11-29).
+func demoAufgaben(f *laibfake.Laib) {
+	f.Aufgaben([]map[string]any{{"id": 8, "titel": "Homes-App koppeln", "warum": "Dann hast du das Haus auf dem Handy.", "fuer": "alle", "weg": map[string]any{"seite": "/willkommen"}},
+		{"id": 2, "titel": "Wächter von außen einrichten", "warum": "Wie es geht: https://laib.example/hilfe/waechter", "fuer": "admins", "seit": "2026-11-01", "von": "claude"}},
+		[]map[string]any{{"name": "DOKUMENTE_MAIL_PASSWORD_ANNA", "dienst": "archiv-anna", "label": "Dokumenten-Mails: Passwort des Postfachs",
+			"warum": "Damit dein Archiv die Mails an anna+doc abholt.", "link": "https://laib.example/schluessel?name=DOKUMENTE_MAIL_PASSWORD_ANNA"}})
 }
 
 // demoZuordnen is „Wem gehört dieser Scan?“ with one scan Dokumente could not give anyone.

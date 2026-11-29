@@ -151,7 +151,9 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (pages 21,471 -> 21,569; 21,568 used, the minimum): the arrival card of one's own answer at /kontakte/antworten/<id> (kontakt_ankunft.go): initials and name
 # (karteKopf, shared with the exchange's card), chips, „In meine Kontakte“ or „Gehört zu X?“ with Zusammenführen and Neu anlegen, Später, Verwerfen, the check; gone for anyone else; the Signal line; the old one's-own review went (-60)
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (pages 21,569 -> 21,578; 21,577 used, the minimum): the public form of a contact no book has shows what the phone knew (frageTitel, the hint), its answer compared with nothing (Grundlage)
-budget pages 21578 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen), owner approved 2026-11-29 „Ja und ja“ (pages 21,578 -> 21,763; 21,762 used, the minimum): Später on each Laib task of
+# Deine Aufgaben (aufgabe_spaeter.go: a week, a month, a day; the row folded with Rückgängig; only the task's own), a task's way its main action (Öffnen →, In Laib öffnen); the script's klappt button (Später opens its choices)
+budget pages 21763 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -292,7 +294,9 @@ budget cmd 1747 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (connectors 17,054 -> 17,047; 17,046 used, the minimum): discogs' digits and caldav.TelSchluessel's as namen.Ziffern
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (connectors 17,047 -> 16,967; 16,966 used, the minimum): ha.Camera, the fake's camera, laib.Restart, caldav.LegacyAccountPath; caldav.Telefon (from haushalt.International and TelSchluessel) and ProdIDErsetzen (the migration's, +20)
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (connectors 16,967 -> 16,894; 16,893 used, the minimum): caldav.CompleteTodo, the widget's one row action, and its errors
-budget connectors 16894 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen), owner approved 2026-11-29 „Ja und ja“ (connectors 16,894 -> 16,938; 16,937 used, the minimum): laibfake's
+# laib_aufgabe list per viewer and zurueckstellen (for the tests and the demo), laib.Aufgabe's weg laib (laib#1236)
+budget connectors 16938 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

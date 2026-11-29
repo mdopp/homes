@@ -462,6 +462,47 @@ test('Deine Aufgaben: one list in the owner\'s order, each row one tap away', as
   await expect(page).toHaveURL(/\/aufgaben\?nur=box$/);
 });
 
+// Owner 2026-11-29: „wenigstens … Aufgaben zurückstellen“. Später opens three choices in the card; a
+// tap says „Stellt zurück …“ on the button, the row folds in place with its day and Rückgängig, which
+// brings it back; Laib not answering is said on the page and the button works again. A task's way is
+// its main action.
+test('a task is put off in place, brought back, and a failure is said', async ({ page, request }, info) => {
+  await request.get('/demo/aufgaben');
+  await request.get('/demo/laib?ms=600');
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.goto('/aufgaben');
+  await mark(page);
+  const row = page.locator('#aufgabe-8');
+  await expect(row.getByRole('link', { name: 'Öffnen →' })).toHaveAttribute('href', '/willkommen');
+  const spaeter = row.getByRole('button', { name: 'Später', exact: true });
+  await expect(row.getByRole('button', { name: 'In einer Woche' })).toBeHidden();
+  await spaeter.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await spaeter.click();
+  await expect(spaeter).toHaveAttribute('aria-expanded', 'true');
+  await expect(row.getByRole('button', { name: 'In einem Monat' })).toBeVisible();
+  await expect(row.getByLabel('Datum …')).toBeVisible();
+  const week = row.getByRole('button', { name: 'In einer Woche' });
+  await week.click();
+  await expect(row.getByRole('button', { name: 'Stellt zurück …' })).toBeDisabled();
+  await expect(page.locator('#aufgabe-8')).toContainText(/Zurückgestellt bis \d+\. \S+/);
+  expect(await stays(page)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await bild(page, info, 'aufgabe-zurueckgestellt.png');
+  await page.locator('#aufgabe-8').getByRole('button', { name: 'Rückgängig' }).click();
+  const back = page.locator('#aufgabe-8').getByRole('button', { name: 'Später', exact: true });
+  await expect(back).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' })).toBeHidden();
+  await request.get('/demo/laib?fehler=1');
+  await back.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await back.click();
+  await expect(back).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' }).click();
+  await expect(page.locator('#homes-hinweis')).toContainText('Laib antwortet gerade nicht');
+  await expect(page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' })).toBeEnabled();
+  await request.get('/demo/laib?ms=0');
+  await request.get('/demo/aufgaben');
+});
+
 // Meine Daten (homes#342) on a phone: one line per source with its dot and its threshold under it, what
 // came first, the sources not set up below with their way in; nothing wider than the screen.
 test('Meine Daten: one line per source, the ways in below', async ({ page }, info) => {

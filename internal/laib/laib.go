@@ -784,6 +784,7 @@ type Aufgabe struct {
 	Weg  *struct {
 		Seite     string `json:"seite,omitempty"`
 		Gespraech bool   `json:"gespraech,omitempty"`
+		Laib      bool   `json:"laib,omitempty"` // done on Laib's Status page (laib#1236)
 		Link      string `json:"link,omitempty"` // an owner's key's form on Laib's page (laib#1195)
 	} `json:"weg,omitempty"`
 	FertigWenn string `json:"fertig_wenn,omitempty"`

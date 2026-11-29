@@ -18,7 +18,9 @@ import "strconv"
 // Assistant pushes it), so N is only the fallback.
 //
 // An open sheet (a popover: a slider's, owner 2026-11-03) stays open
-// across the swap, and its button says aria-expanded.
+// across the swap, and its button says aria-expanded. A button of class
+// klappt shows and hides the element its aria-controls names, saying
+// aria-expanded; the ones open stay open across the swap, by that id.
 //
 // A long press on a data-seite (a tile) opens that page, no phone menu
 // (its event's name split: leak probes look for its first half). While
@@ -41,9 +43,11 @@ function say(t){var h=document.getElementById('homes-hinweis');if(!h){h=document
 h.innerHTML='';var p=document.createElement('span');p.textContent=t;var x=document.createElement('button');x.type='button';x.className='zu';x.setAttribute('aria-label','Hinweis schließen');x.textContent='×';
 x.onclick=function(){h.className=''};h.appendChild(p);h.appendChild(x);h.className='zeigt'}
 function keep(){var a=document.activeElement,f=null;if(a&&a!==document.body){f={id:a.id,name:a.name,act:act(a)}}
-var open=[];document.querySelectorAll('details[open]>summary').forEach(function(s){open.push(s.textContent)});var pop=[];try{document.querySelectorAll('[popover]').forEach(function(p){if(p.id&&p.matches(':popover-open'))pop.push(p.id)})}catch(e){}return {x:scrollX,y:scrollY,f:f,open:open,pop:pop}}
+var open=[];document.querySelectorAll('details[open]>summary').forEach(function(s){open.push(s.textContent)});var pop=[];try{document.querySelectorAll('[popover]').forEach(function(p){if(p.id&&p.matches(':popover-open'))pop.push(p.id)})}catch(e){}
+var auf=[];document.querySelectorAll('button.klappt[aria-expanded=true]').forEach(function(b){auf.push(b.getAttribute('aria-controls'))});return {x:scrollX,y:scrollY,f:f,open:open,pop:pop,auf:auf}}
+function klappe(b,an){var d=document.getElementById(b.getAttribute('aria-controls'));if(!d)return;d.hidden=!an;b.setAttribute('aria-expanded',an?'true':'false')}
 function restore(k,same){document.querySelectorAll('details>summary').forEach(function(s){if(k.open.indexOf(s.textContent)>=0)s.parentNode.open=true});
-k.pop.forEach(function(id){var p=document.getElementById(id);if(p&&p.showPopover)try{p.showPopover()}catch(e){}});
+document.querySelectorAll('button.klappt').forEach(function(b){if(k.auf.indexOf(b.getAttribute('aria-controls'))>=0)klappe(b,true)});k.pop.forEach(function(id){var p=document.getElementById(id);if(p&&p.showPopover)try{p.showPopover()}catch(e){}});
 scrollTo(same?k.x:0,same?k.y:0);var f=k.f;if(!f)return;var el=f.id?document.getElementById(f.id):null;
 if(!el&&f.name)document.querySelectorAll('[name="'+f.name+'"]').forEach(function(e){if(!el&&act(e)===f.act&&e.type!=='hidden')el=e});
 if(el&&el.focus)el.focus({preventScroll:true})}
@@ -62,6 +66,7 @@ function fresh(){if(document.hidden){timer=setTimeout(fresh,3*sec);return}if(bus
 if(typing()){timer=setTimeout(fresh,3*sec);return}if(Date.now()-last<4*sec){timer=setTimeout(fresh,3*sec);return}
 fetch(location.href,{credentials:'same-origin',headers:{'X-Homes-Skript':'1'}}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){if(!busy)swap(t,location.href)}).catch(function(){weg(true);timer=setTimeout(fresh,30*sec)})}
 function flip(b){b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true')}
+document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('button.klappt'):null;if(b)klappe(b,b.getAttribute('aria-expanded')!=='true')});
 document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('button[data-kopieren]'):null;if(!b)return;var i=b.previousElementSibling;if(!i)return;
 i.select();function ok(){b.textContent='Kopiert'}if(navigator.clipboard){navigator.clipboard.writeText(i.value).then(ok,function(){document.execCommand('copy');ok()})}else{document.execCommand('copy');ok()}});
 document.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented)return;
