@@ -1315,7 +1315,7 @@ var de = map[ID]string{
 	"kennen.gesagt":              "Gespeichert: %s. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 	"aufraeumen.titel":           "Namen aufräumen",
 	"aufraeumen.link":            "Namen aufräumen (%d)",
-	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas Kita“, „Anna (Yoga)“. Hier wird daraus der Name, ein Zusatz und eine Gruppe. Nichts ändert sich, bevor du tippst.",
+	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas - Kita“, „Anna (Yoga)“. Hier wird daraus der Name und ein Zusatz, und wo mehrere ihn teilen, eine Gruppe. Nachnamen bleiben, wie sie sind. Nichts ändert sich, bevor du tippst.",
 	"aufraeumen.nichts":          "Alles aufgeräumt – kein Name trägt mehr einen Zusatz.",
 	"aufraeumen.alle":            "Alle passenden übernehmen",
 	"aufraeumen.zeile":           "Name %s, Zusatz %s?",

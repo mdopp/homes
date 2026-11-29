@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
@@ -104,13 +103,8 @@ func (s *Store) FuersTelefon(wer string, ct caldav.Contact, as []Aenderung) (Fra
 	return f, err
 }
 
-// Namen aufräumen (owner 2026-11-29): a contact named „Thomas Kita“, „Anna (Yoga)“ or „Peter Müller
-// Firma X“ carries in its name what is a Zusatz and a group. Aufraeumen finds such names among
-// one's own contacts and suggests the name without it, the Zusatz and the group; nothing changes
-// until a row is taken, and „So lassen“ keeps a row from coming back.
-
-// Vorschlag is one contact's suggestion: its name now, and the first and last name, Zusatz and
-// group it would get.
+// Vorschlag is one contact's suggestion in Namen aufräumen (owner 2026-11-29), taken only with a
+// tap: the first and last name, Zusatz and group it would get.
 type Vorschlag struct {
 	caldav.Contact
 	Vorname, Nachname, Zusatz, Gruppe string
@@ -133,59 +127,65 @@ func (v Vorschlag) Aenderungen() []Aenderung {
 	return as
 }
 
-// Ortswoerter are words that say where one met a person; one at the end of a name is its Zusatz.
-var Ortswoerter = strings.Fields("Kita Kindergarten Krippe Schule Grundschule Gymnasium Hort Uni Studium Arbeit Büro Firma Kollege Kollegin " +
-	"Verein Sport Fußball Fussball Handball Tennis Turnen Yoga Pilates Gym Fitness Chor Musikschule Kirche Nachbar Nachbarin Urlaub Praxis Arzt Ärztin")
-
-// Aufraeumen are the suggestions for all (one's own contacts), by name: a trailing parenthesis, a
-// place word (Ortswoerter) and what follows it, or a last word that is one of the groups or the last
-// word of two other contacts; a name keeps at least one word, a contact with a Zusatz already, one
-// in lassen and a firm's are left alone.
+// Aufraeumen are the suggestions for all (one's own contacts), by name, conservative (field bug
+// 2026-11-29, surnames proposed as groups; better miss one than propose nonsense): see zusatzIm. A
+// Zusatz equal to N's family or first name is a name; the group only when two share the Zusatz or
+// it is a group already. A contact with a Zusatz, one in lassen and a firm's are left alone.
 func Aufraeumen(all []caldav.Contact, lassen map[string]bool) []Vorschlag {
-	gruppen, letzte := map[string]bool{}, map[string]int{}
-	for _, g := range haushalt.AlleGruppen(all) {
-		gruppen[namen.Plain(g)] = true
-	}
-	for _, ct := range all {
-		if ws := strings.Fields(ct.Name); len(ws) > 1 {
-			letzte[namen.Plain(ws[len(ws)-1])]++
-		}
-	}
-	var out []Vorschlag
+	out, geteilt, schwanz := []Vorschlag(nil), map[string]int{}, letzteWoerter(all)
 	for _, ct := range all {
 		if ct.UID == "" || lassen[ct.UID] || ct.Suffix != "" || ct.IsFirm() {
 			continue
 		}
-		name, zusatz := zusatzIm(eineZeile(ct.Name), gruppen, letzte)
-		if zusatz == "" || !Zusatzform(zusatz) {
+		name, zusatz := zusatzIm(ct, schwanz)
+		if z := namen.Plain(zusatz); z == "" || !Zusatzform(zusatz) || z == namen.Plain(ct.Family) || z == namen.Plain(ct.Given) {
 			continue
 		}
 		ws := strings.Fields(name)
-		v := Vorschlag{Contact: ct, Vorname: strings.Join(ws[:max(1, len(ws)-1)], " "), Zusatz: zusatz, Gruppe: zusatz}
+		v := Vorschlag{Contact: ct, Vorname: strings.Join(ws[:max(1, len(ws)-1)], " "), Zusatz: zusatz}
 		if len(ws) > 1 {
 			v.Nachname = ws[len(ws)-1]
 		}
+		geteilt[namen.Plain(zusatz)]++
 		out = append(out, v)
+	}
+	gruppen := haushalt.AlleGruppen(all)
+	for i, v := range out {
+		if z := namen.Plain(v.Zusatz); geteilt[z] >= 2 || slices.ContainsFunc(gruppen, func(g string) bool { return namen.Plain(g) == z }) {
+			out[i].Gruppe = v.Zusatz
+		}
 	}
 	slices.SortFunc(out, func(a, b Vorschlag) int { return strings.Compare(namen.Plain(a.Name), namen.Plain(b.Name)) })
 	return out
 }
 
-// zusatzIm splits a name into the name and its Zusatz ("" none).
-func zusatzIm(name string, gruppen map[string]bool, letzte map[string]int) (string, string) {
-	if i := strings.LastIndex(name, " ("); i > 0 && strings.HasSuffix(name, ")") {
-		return strings.TrimSpace(name[:i]), strings.TrimSpace(name[i+2 : len(name)-1])
+// letzteWoerter counts the last words of all's names of several words, none a contact's family name.
+func letzteWoerter(all []caldav.Contact) map[string]int {
+	nachnamen, out := map[string]bool{}, map[string]int{}
+	for _, ct := range all {
+		nachnamen[namen.Plain(ct.Family)] = true
 	}
-	ws := strings.Fields(name)
-	for i := 1; i < len(ws); i++ {
-		if slices.ContainsFunc(Ortswoerter, func(o string) bool { return strings.EqualFold(o, strings.TrimFunc(ws[i], unicode.IsPunct)) }) {
-			return strings.Join(ws[:i], " "), strings.Join(ws[i:], " ")
+	for _, ct := range all {
+		if ws := strings.Fields(eineZeile(ct.Name)); len(ws) > 1 && !nachnamen[namen.Plain(ws[len(ws)-1])] {
+			out[namen.Plain(ws[len(ws)-1])]++
 		}
 	}
-	if n := len(ws); n > 1 {
-		if l := namen.Plain(ws[n-1]); gruppen[l] || letzte[l] >= 3 { // itself and two others
-			return strings.Join(ws[:n-1], " "), ws[n-1]
+	return out
+}
+
+// zusatzIm splits ct's name into the name and its Zusatz ("" none): a trailing parenthesis or
+// bracket („Alex (Griche Haren)“), what follows a separator („Thomas - Kita“, „/“, „,“; the comma
+// only on a card with N, else „Müller, Thomas“ is one name), or a third or later last word three
+// names end in (schwanz: „Thomas Müller Kita“). „Vorname Nachname“ carries none.
+func zusatzIm(ct caldav.Contact, schwanz map[string]int) (string, string) {
+	name := eineZeile(ct.Name)
+	for _, m := range [][2]string{{" (", ")"}, {" [", "]"}, {" - ", ""}, {" – ", ""}, {" / ", ""}, {", ", ""}} {
+		if i := strings.LastIndex(name, m[0]); i > 0 && strings.HasSuffix(name, m[1]) && (m[0] != ", " || ct.Given+ct.Family != "") {
+			return strings.TrimSpace(name[:i]), strings.TrimSpace(name[i+len(m[0]) : len(name)-len(m[1])])
 		}
+	}
+	if ws := strings.Fields(name); len(ws) > 2 && schwanz[namen.Plain(ws[len(ws)-1])] >= 3 {
+		return strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]
 	}
 	return name, ""
 }

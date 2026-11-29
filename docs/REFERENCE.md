@@ -439,11 +439,17 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `zusatz`); until the phone wrote it the page says *Dein Telefon trägt
     es ein: …*.
   - *Namen aufräumen* (`/kontakte/privat/aufraeumen`, owner 2026-11-29):
-    one's own contacts whose name carries a Zusatz — a trailing
-    parenthesis (*Anna (Yoga)*), a place word and what follows it (*Peter
-    Müller Firma X*; Kita, Schule, Yoga, Arbeit, Verein, …), a last word
-    that is a group or the last word of two others (*Thomas Kita*) — each
-    *Name Thomas, Zusatz Kita, Gruppe Kita?* with *Passt* and *So lassen*,
+    one's own contacts whose name carries a Zusatz, conservatively (field
+    bug 2026-11-29: surnames were proposed as groups) — a trailing
+    parenthesis or bracket (*Alex (Griche Haren)*, *Anna [Yoga]*), what
+    follows a separator (*Thomas - Kita*, *Thomas / Kita*, *Thomas, Kita*;
+    the comma only on a card with N), or a third or later last word at
+    least three contacts end in that is no contact's family name (*Thomas
+    Müller Kita*). A surname never is one: a Zusatz equal to N's family or
+    first name is left, and *Vorname Nachname* carries no marker. The group
+    only when two contacts share the Zusatz or it is a group already — each
+    *Name Thomas, Zusatz Kita, Gruppe Kita?* (else *Name Alex, Zusatz
+    Griche Haren?*) with *Passt* and *So lassen*,
     *Alle passenden übernehmen* on top. Nothing changes before a tap; a
     row taken is a correction for the phone (the name, the Zusatz, the
     group), *So lassen* keeps it away for good (`kontakt-aufraeumen.json`
