@@ -26,8 +26,11 @@ type Contact struct {
 	// (profil.go: X-SOCIALPROFILE, IMPP read too).
 	Nicknames []string
 	Profile   []Profil
-	Org       string
-	Phones    []string
+	// Suffix is N's fifth part, the Zusatz („Thomas Müller (Kita)“); Ueber the person one met them
+	// through (kennen.go; owner 2026-11-29)
+	Suffix, Ueber string
+	Org           string
+	Phones        []string
 	// PhoneKinds are the numbers' kinds, in the same order: mobil, privat,
 	// geschaeftlich, or "" (from TEL's TYPE); EmailKinds the addresses'
 	// (privat, geschaeftlich, ""); the Prefs say which is the main one
@@ -249,8 +252,8 @@ func Contacts(root *Component) []Contact {
 				ct.Org = orgParts(p.Value)
 				ct.Company = strings.TrimSpace(parts(p.Value)[0])
 			case "N":
-				n := append(parts(p.Value), "", "")
-				ct.Family, ct.Given = strings.TrimSpace(n[0]), strings.TrimSpace(n[1])
+				n := append(parts(p.Value), "", "", "", "", "")
+				ct.Family, ct.Given, ct.Suffix = strings.TrimSpace(n[0]), strings.TrimSpace(n[1]), einzeilig(n[4])
 			case "TITLE":
 				ct.Title = strings.TrimSpace(v)
 			case "TEL":
@@ -289,6 +292,7 @@ func Contacts(root *Component) []Contact {
 				ct.Note += v
 			}
 		}
+		ct.kennenLesen(c.Props)
 		out = append(out, ct)
 	})
 	return out

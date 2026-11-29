@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -51,17 +53,8 @@ func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 		var all []caldav.Contact
 		var err error
 		fetch(r, func(ctx context.Context) { all, err = meineKontakte(ctx, cfg, r.Header.Get("Remote-User")) })
-		for _, ct := range all {
-			if r.URL.Path != MeineKontaktePath && ct.UID == uid {
-				fotos := ""
-				if privatEigen(r, cfg) {
-					if l := cfg.Gesichter.Link("privat/"+uid, oneLine(ct.Name)); l != "" && !ct.IsFirm() {
-						fotos = "<p class=weiter-in>" + immichLink(l, texte.Von(r).T(texte.KontaktFotos), wort(texte.KontaktFotosKurz)) + "</p>"
-					}
-				}
-				kontaktSeite(w, r, cfg, ct, kontaktantwort.Privat, MeineKontaktePath, fotos, "", e)
-				return
-			}
+		if err == nil && meineSeite(w, r, cfg, all, uid, e) {
+			return
 		}
 		if r.URL.Path != MeineKontaktePath {
 			kontaktWeg(w, r, cfg, e, kontaktantwort.Privat, uid, texte.Von(r).T(texte.MeineKontakteWeg))
@@ -76,9 +69,45 @@ func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 			log.Printf("homes: meine kontakte: %v", err)
 			b.WriteString("<p class=k>" + saysNoContacts + "</p>")
 		} else {
-			kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), texte.MeineKontakteLeer)
+			meineListe(b, r, cfg, all)
 		}
 		b.WriteString(wieDas(texte.MeineKontakteHinweis))
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// meineListe is Meine Kontakte's list: the groups as chips, one picked (Kennengelernt bei, owner
+// 2026-11-29), „Namen aufräumen (n)“, the rows.
+func meineListe(b *strings.Builder, r *http.Request, cfg StartConfig, all []caldav.Contact) {
+	gruppe, leer := oneLine(r.URL.Query().Get("gruppe")), texte.MeineKontakteLeer // Kennengelernt bei (owner 2026-11-29): one group picked
+	if gs := haushalt.AlleGruppen(all); len(gs) > 0 {
+		b.WriteString(gruppenStyle + `<ul class=chips>` + strings.ReplaceAll(gruppenChips(append([]string{""}, gs...), gruppe, false), `href="`+KontaktePath, `href="`+MeineKontaktePath) + `</ul>`)
+	}
+	if gruppe != "" {
+		leer, all = texte.GruppenLeer, slices.DeleteFunc(slices.Clone(all), func(ct caldav.Contact) bool { return !haushalt.InGruppe(ct, gruppe) })
+	}
+	b.WriteString(aufraeumenLink(r, cfg, all))
+	kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), leer)
+}
+
+// meineSeite writes Namen aufräumen or the page of one's own contact uid of all; false when it is neither.
+func meineSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, all []caldav.Contact, uid string, e entschieden) bool {
+	if r.URL.Path == MeineAufraeumenPath { // Namen aufräumen (owner 2026-11-29)
+		aufraeumenSeite(w, r, cfg, all, e)
+		return true
+	}
+	for _, ct := range all {
+		if r.URL.Path == MeineKontaktePath || ct.UID != uid {
+			continue
+		}
+		fotos := ""
+		if privatEigen(r, cfg) {
+			if l := cfg.Gesichter.Link("privat/"+uid, oneLine(ct.Name)); l != "" && !ct.IsFirm() {
+				fotos = "<p class=weiter-in>" + immichLink(l, texte.Von(r).T(texte.KontaktFotos), wort(texte.KontaktFotosKurz)) + "</p>"
+			}
+		}
+		kontaktSeite(w, r, cfg, ct, kontaktantwort.Privat, MeineKontaktePath, fotos, kennenTeil(r, cfg, ct, all, r.URL.RequestURI()), e)
+		return true
+	}
+	return false
 }

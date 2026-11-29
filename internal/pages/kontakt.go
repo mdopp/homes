@@ -86,7 +86,11 @@ func spitzZeile(r *http.Request, ct caldav.Contact) string {
 
 // kontaktName is a contact's name as the family reads it.
 func kontaktName(ct caldav.Contact) string {
-	return cmp.Or(trimRunes(oneLine(ct.Name), 120), trimRunes(oneLine(ct.Org), 120), "(ohne Namen)")
+	n := cmp.Or(trimRunes(oneLine(ct.Name), 120), trimRunes(oneLine(ct.Org), 120), "(ohne Namen)")
+	if z := trimRunes(oneLine(ct.Suffix), 40); z != "" && !strings.Contains(n, z) { // the Zusatz (owner 2026-11-29): „Thomas Müller (Kita)“
+		n += " (" + z + ")"
+	}
+	return n
 }
 
 // kontaktPfad is the page of the contact uid of buch.
