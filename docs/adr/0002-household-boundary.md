@@ -12,6 +12,9 @@ them. Also applies when you review an existing Homes page against this rule.
   `/kontakte/netz`, *Steht nahe* and the photo read behind them were
   removed; Kontakte and a contact's page link to the archive („Dein
   Netzwerk im Archiv ›“). A contact's *Beziehungen* stay for now.
+  Amended 2026-11-29 by [ADR 0005](0005-archiv-publiziert-homes-uebernimmt.md):
+  what the archive publishes and its live suggestions are shown in Homes,
+  and stated relations, the family tree and its conclusions are Homes'.
 - **Deciders:** the owner (mdopp), 2026-11-10, after an analysis that
   ended: „Homes ist nicht mehr ‚dein Zuhause klar im Blick‘, sondern
   Sherlock mit einem Lichtschalter.“

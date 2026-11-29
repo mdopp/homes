@@ -5,6 +5,9 @@ the poll, a new app) wants to appear in Homes, or when Homes' code grows
 past what the household needs from it every day.
 
 - **Status:** Accepted, 2026-11-15 (the owner: „finde deinen Vorschlag gut … setze es so um“)
+  Amended 2026-11-29 by [ADR 0005](0005-archiv-publiziert-homes-uebernimmt.md):
+  Homes also keeps a plugin's signed report (counts and dates), and the
+  archive's tasks are counts without a name.
 - **Deciders:** the owner (mdopp), 2026-11-15: „Homes soll anpassbar und
   erweiterbar sein. Nicht alles gehört auch dort in den Kern. Wenn möglich
   ist es eine Art Plugin. Etwas, das das sein kann, aber nicht muss.“ and
