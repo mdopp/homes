@@ -150,7 +150,7 @@ budget() { # budget <name> <cap> <dir…>
 # the contact form), the card's avatar and first big button, the check animation, the review of one's own answers (neuInsHandy, neuWort)
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (pages 21,471 -> 21,569; 21,568 used, the minimum): the arrival card of one's own answer at /kontakte/antworten/<id> (kontakt_ankunft.go): initials and name
 # (karteKopf, shared with the exchange's card), chips, „In meine Kontakte“ or „Gehört zu X?“ with Zusammenführen and Neu anlegen, Später, Verwerfen, the check; gone for anyone else; the Signal line; the old one's-own review went (-60)
-# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch) — the raise to be OK'd in the PR (pages 21,569 -> 21,578; 21,577 used, the minimum): the public form of a contact no book has shows what the phone knew (frageTitel, the hint), its answer compared with nothing (Grundlage)
+# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (pages 21,569 -> 21,578; 21,577 used, the minimum): the public form of a contact no book has shows what the phone knew (frageTitel, the hint), its answer compared with nothing (Grundlage)
 budget pages 21578 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
@@ -184,7 +184,7 @@ budget pages 21578 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (napi 5,545 -> 5,735; 5,734 used, the minimum): teilen.go: eintragen any person's, GET's eingang (what came, the own card it may be),
 # POST /napi/teilen/{id}/uebernehmen (one tap, the korrektur for the phone); korrekturVon shared with /napi/kontakte/korrekturen
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), lowered, no approval needed (napi 5,735 -> 5,683; 5,682 used, the minimum): the arrival card's fields, initials and state moved to kontaktantwort.Ankunft (shared with the page)
-# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch) — the raise to be OK'd in the PR (napi 5,683 -> 5,722; 5,721 used, the minimum): /napi/kontakte/fragen looks in one's own Handy-Kontakte first, then (an admin's) the household's,
+# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (napi 5,683 -> 5,722; 5,721 used, the minimum): /napi/kontakte/fragen looks in one's own Handy-Kontakte first, then (an admin's) the household's,
 # else the link prefilled at once (no „aufnehmen“); wo, mail and gueltig_bis in its answer; any paired person
 budget napi 5722 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
@@ -381,7 +381,7 @@ budget connectors 16894 $connectors   # one client per service, with its fake: 1
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (household 17,847 -> 17,829; 17,828 used, the minimum): haushalt.ReminderDone
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (household 17,829 -> 17,875; 17,874 used, the minimum): kontaktantwort: Einladen for one's own Handy-Kontakte, Eigene, InsHandy, mitNamen
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (household 17,875 -> 17,950; 17,949 used, the minimum): kontaktantwort.Ankunft and Initialen, the one arrival card's data for the app and the page (moved from napi, -52 there)
-# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch) — the raise to be OK'd in the PR (household 17,950 -> 17,993; 17,992 used, the minimum): kontaktantwort.Karte (the phone's contact, nothing written; Anlegen went), Vorgefuellt, Grundlage, ErsteMail
+# 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (household 17,950 -> 17,993; 17,992 used, the minimum): kontaktantwort.Karte (the phone's contact, nothing written; Anlegen went), Vorgefuellt, Grundlage, ErsteMail
 budget household 17993 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
