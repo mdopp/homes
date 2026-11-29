@@ -58,7 +58,7 @@ func Familie(cfg StartConfig) http.HandlerFunc {
 		var bm familie.Baum
 		var err error
 		fetch(r, func(ctx context.Context) { bm, err = cfg.Familie.Lesen(ctx, me, email) })
-		b := familyHead(r, cfg, sp.T(texte.FamilieTitel), "Familie")
+		b := kontakteHead(r, cfg, sp.T(texte.FamilieTitel), FamiliePath)
 		b.WriteString(familieStyle + "<h1>" + html.EscapeString(sp.T(texte.FamilieTitel)) + "</h1>" + gesagt(said, problem))
 		if err != nil {
 			log.Printf("homes: familie: %s: %v", me, err)

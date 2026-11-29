@@ -30,7 +30,7 @@ var familieChips = []string{"partner", "eltern", "kind", "geschwister", "grossel
 const familieBogenStyle = `<style>.bogen{margin:14px 0 0;padding:14px;border:1px solid var(--edge);border-radius:16px;background:var(--card)}.bogen legend{font-weight:600;padding:0 4px}.bogen .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .bogen label.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:999px;background:var(--bg)}.bogen label.chip:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
 .bogen select,.bogen input[type=text],.bogen input:not([type]){display:block;width:100%;box-sizing:border-box;min-height:44px;margin:4px 0 8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:0 12px}
-.bogen details{margin:8px 0 0}.bogen .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.bogen .knoepfe button{flex:1 1 auto}.fuer{margin:4px 0 0;color:var(--muted)}form.weg{display:inline}form.weg button{min-height:44px;background:none;color:var(--muted);text-decoration:underline;font-weight:400}</style>`
+.bogen details{margin:8px 0 0}.bogen summary{display:flex;align-items:center;min-height:44px;cursor:pointer}.bogen .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.bogen .knoepfe button{flex:1 1 auto}.fuer{margin:4px 0 0;color:var(--muted)}form.weg{display:inline}form.weg button{min-height:44px;background:none;color:var(--muted);text-decoration:underline;font-weight:400}</style>`
 
 // FamiliePerson is the sheet and its posts: tu setzen | weg | weissnicht | spaeter.
 func FamiliePerson(cfg StartConfig) http.HandlerFunc {
@@ -133,8 +133,8 @@ func firstNonEmpty(s ...string) string {
 // familieBogenSeite is the sheet's page for the person at key.
 func familieBogenSeite(r *http.Request, cfg StartConfig, bm familie.Baum, err error, key, problem string) *strings.Builder {
 	sp, esc := texte.Von(r), html.EscapeString
-	b := familyHead(r, cfg, sp.T(texte.FamilieTitel), "Familie")
-	b.WriteString(familieStyle + familieBogenStyle + `<nav class=pfad><a href="` + FamiliePath + `">` + esc(sp.T(texte.FamilieTitel)) + `</a></nav>`)
+	b := kontakteHead(r, cfg, sp.T(texte.FamilieTitel), FamiliePath)
+	b.WriteString(familieStyle + familieBogenStyle)
 	if err != nil {
 		b.WriteString("<h1>" + esc(sp.T(texte.FamilieTitel)) + "</h1>" + gesagt("", problem) + gesagt("", sp.T(texte.WerIstWerNicht)))
 		return b

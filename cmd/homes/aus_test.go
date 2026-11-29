@@ -102,7 +102,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"mcp:", `"termin_anlegen"`, `!"termin_anlegen"`}},
 		"kontakte": {{"/kontakte/urn:uuid:b", "Bernd Bauer", "!Bernd Bauer"},
 			{"napi:POST /napi/kontakte", "#415", "#503"}, {"mcp:", `"kontakte_suchen"`, `!"kontakte_suchen"`}},
-		"familie": {{wunschliste, `href=/familie`, `!href=/familie`}, {"/familie", "<h1>Familie</h1>", "!<h1>Familie</h1>"}}, // ADR 0005 §2
+		"familie": {{"/kontakte", `href=/familie`, `!href=/familie`}, {"/familie", "<h1>Familie</h1>", "!<h1>Familie</h1>"}}, // ADR 0005 §2
 		"konto":   {{"napi:/napi/gemeinsam/kontakte", "#200", "#503"}, {"napi:/napi/gemeinsam/kalender", "#200", "#503"}},
 		// H6: the house, its energy (Braucht geraete), the Sprechen field, the counts
 		"geraete": {{"/start", "Im Haus", "!Im Haus"}, {"/start", `href=/raeume`, `!href=/raeume`}, {"/aktivierungswort", "#200", "#404"},

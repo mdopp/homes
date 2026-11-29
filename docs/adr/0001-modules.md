@@ -389,7 +389,7 @@ module: `LAIB_URL`, `LAIB_TOKEN`, `LAIB_PUBLIC_URL`, `LAIB_DOMAIN`,
 | `sprechen` | Sprechen | bote | `HOMES_BOTE_URL`, `HOMES_BOTE_KEY`; opt. `HOMES_STT_PROVIDER`, `HOMES_STT_LANGUAGE` (HA), `HOMES_BOTE_SIGNAL` | `/sprechen`, `/sprechen/hoeren` · none | the field | – | – |
 | `kalender` | Kalender | radicale (CalDAV) | Radicale, `_CALENDAR`, `_PUBLIC_URL` | `/kalender`, `/kalender/{verwalten,hinzufuegen,aendern,erinnerung/…}` · Haushalt | heute | – | Bote `termine`, `erinnerungen`, … (no widget since 2026-11-28) |
 | `kontakte` | Kontakte | radicale (CardDAV) | Radicale, `_ADDRESSBOOK` | `/kontakte/…` · none | – | `POST kontakte` | sicherung `kontakte` (no widget since 2026-11-28) |
-| `familie` | Familie | radicale (CardDAV; needs `kontakte`; homes ADR 0005 §2, 2026-11-29) | Radicale | `/familie`, `/familie/person`, `/kontakte/wer-ist-wer` · Haushalt | – | – | – |
+| `familie` | Familie | radicale (CardDAV; needs `kontakte`; homes ADR 0005 §2, 2026-11-29) | Radicale | `/familie`, `/familie/person`, `/kontakte/wer-ist-wer` · a segment of Kontakte | – | – | – |
 | `konto` | Homes-Konto | radicale | Radicale | – | – | `gemeinsam/{kontakte,kalender}`, live frame `gemeinsam` | konto `kontakte`, `kalender` |
 | `einkauf` | Einkauf | radicale (VTODO lists) | Radicale | `/einkauf`, `/einkauf/rezepte` · Haushalt | – | – | Bote list tools |
 | `notizen` | Notizen | file-share (folder); opt. qmd, the house model | `HOMES_NOTES_DIR`; opt. `HOMES_QMD_URL`, `_COLLECTION`, `HOMES_LLM_URL`, `_KEY`, `_MODEL` | `/notizen`, `/notizen/…`, `/rezepte` · Haushalt | – | `POST merken` | teilen `merken`; the app's „Öffnen“ row `rezepte` (no widget since 2026-11-27) |

@@ -406,8 +406,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     · Meine*, the current marked, *Meine* for whoever has Meine Kontakte;
     no row when *Haushalt* would stand alone. On a page below the list, a
     path back: *Kontakte › Meine › Oma Hilde*.
-  - *Familie* (`/familie`, module `familie`, on with `kontakte`, a pill
-    under Haushalt for whoever is signed in; homes ADR 0005 §2, owner
+  - *Familie* (`/familie`, module `familie`, on with `kontakte`, a
+    segment of Kontakte beside Haushalt · Meine for whoever is signed in; homes ADR 0005 §2, owner
     2026-11-29): the viewer's family tree, read from her book *Familie*
     and the household's cards' `RELATED` to one another (Homes'
     `X-HOMES-LABEL` first, else the `TYPE`; a line by name is none).
