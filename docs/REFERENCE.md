@@ -552,6 +552,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     limits and rate brakes apply, except that many fields at once are no
     finding. Then *Danke – <who> sieht deine Angaben und übernimmt sie.*;
     a used or expired link is the one page for every link that is none.
+    One the app made for a phone contact no book has (`/napi/kontakte/fragen`'s
+    `wo: "neu"`, owner field test 2026-11-29) shows what the phone sent
+    instead of an empty form, titled *Stimmen deine Kontaktdaten?*
+    (*Damit <who> deine Kontaktdaten richtig hat: prüf, was hier steht …*),
+    each value with its trash button; it is a new person's otherwise, and
+    all it sends counts as new, kept values too.
     The answer is a task on Deine Aufgaben like any other answer;
     `/kontakte/antworten` leads to it at `/kontakte/antworten/<id>`, only
     for who made the link: anyone else (another person, an admin who is
@@ -1806,57 +1812,72 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   for once (`bekannt`; the names given before Homes first looked never).
 - Kontakte fragen, for the app (owner 2026-11-28; module `kontakte`, not
   served while it is off): a contact the person shared to the app from
-  the phone's contacts (Android's share sheet, a vCard) is asked for its
-  own data as *Anna selbst fragen* does on its page. `POST
+  the phone's contacts (Android's share sheet *Daten erfragen (Homes)*, a
+  vCard, or the app's own picker *Kontakt fragen*) is asked for its own
+  data as *Anna selbst fragen* does on its page. `POST
   /napi/kontakte/fragen`, `application/json` (≤ 16 KB):
   `{"name": "Anna Beispiel", "telefon": ["0151 23456789", …], "mail":
-  ["anna@example.org", …], "anlegen"?: false, "uid"?: "…"}` (12 numbers
-  and 12 addresses at most; more are ignored). Homes reads the
-  household's shared address book (`HOMES_RADICALE_USER`'s, the one
-  Kontakte lists) and finds the card: by a number first (compared as
-  `caldav.Telefon`, so `0151 …`, `+49 151 …` and `0049 (0)151 …`
-  are one), else by an e-mail address (any case), else by the name
-  (`namen.Plain`: case, accents and punctuation aside); several found
-  are narrowed by the later of these while some stay. `uid` picks the
-  card instead (the answer to a 409). Answers:
-  - `200 {"ok": true, "kontakt": "Anna Beispiel", "vorname": "Anna",
-    "link": "https://kontakt.<domain>/<token>", "text": "Hallo Anna, ich
-    möchte deine Kontaktdaten … Der Link gilt 14 Tage und nur einmal:
-    <link>", "fehlt": ["Adresse", "Geburtstag"], "telefon":
-    "+4915123456789"}` — `link` is the one *Daten prüfen lassen* makes
-    (it retires the person's open link for that card; the answer comes
-    back to the contact's page and Deine Aufgaben of the device's
-    person), `text` the message the page's share sheet gets, in the
+  ["anna@example.org", …], "uid"?: "…"}` (12 numbers and 12 addresses at
+  most; more are ignored; an older app's `"anlegen"` is ignored). Any
+  paired person (owner field test 2026-11-29: a person's contacts are
+  their own, as since #402). Homes looks in the device person's **own
+  Handy-Kontakte first** (the phone's mirror, `/<person>/handy-kontakte/`,
+  `kontaktantwort.Eigene`; none when the phone mirrors none), then, for
+  an admin only (`HOMES_DATA/admins.json`, as Deine Aufgaben knows
+  admins), in the household's shared address book (`HOMES_RADICALE_USER`'s,
+  the one Kontakte lists). In each it finds the card by a number first
+  (compared as `caldav.Telefon`, so `0151 …`, `+49 151 …` and `0049
+  (0)151 …` are one), else by an e-mail address (any case), else by the
+  name (`namen.Plain`: case, accents and punctuation aside); several
+  found are narrowed by the later of these while some stay. `uid` picks
+  the card instead (the answer to a 409), in the same order of books.
+  Answers:
+  - `200 {"ok": true, "wo": "eigen", "kontakt": "Anna Beispiel",
+    "vorname": "Anna", "link": "https://kontakt.<domain>/<token>", "text":
+    "Hallo Anna, ich möchte deine Kontaktdaten … Der Link gilt 14 Tage und
+    nur einmal: <link>", "fehlt": ["Adresse", "Geburtstag"], "telefon":
+    "+4915123456789", "mail": "anna@example.org", "gueltig_bis":
+    "2026-12-13T09:30:00Z"}` — `wo` where the card is: `eigen` (one's own
+    Handy-Kontakte), `haushalt` (the household's book) or `neu` (in none,
+    below). For a card, `link` is the one *Daten prüfen lassen* makes for
+    it (it retires the person's open link for that card); the answer is
+    told on Signal with the contact's page and is reviewed there, before
+    → after against that card — one's own card's taken changes written by
+    the phone (`/napi/kontakte/korrekturen`), a household card's into
+    Radicale. `text` is the message the page's share sheet gets, in the
     request's `Accept-Language` (German where a word has no translation),
-    `fehlt` what the card lacks as above (`[]` when nothing; the words,
-    in this order: Mobilnummer, E-Mail, Adresse, Geburtstag), `telefon`
-    the card's mobile number as E.164 with `+` for a WhatsApp
-    (`https://wa.me/<digits>`) or SMS (`sms:`) link, `""` when it has
-    none; with `"neu": true` when Homes has just made the card (else no
-    `neu`).
-  - `404 {"ok": false, "error": "Anna Beispiel steht nicht im
-    Haushalts-Adressbuch.", "anlegen": true}` — nothing found; `anlegen`
-    is `true` when a `name` came, so the app can offer to add it. Sent
-    again with `"anlegen": true`, Homes writes a new card into that book
-    (`kontaktantwort.Anlegen`, `caldav.PutContact` as the Bote's
-    `kontakt_anlegen`): FN the name, each number that parses
-    (`kontaktantwort.Nummer`) in the household's form (`+49 151
-    23456789`), each e-mail address whose syntax holds; and answers `200`
-    as found, with `"neu": true`. Asked again later, it is found.
-  - `409 {"ok": false, "error": "Zu Anna passen mehrere Kontakte im
-    Haushalts-Adressbuch. Wähle den richtigen.", "kandidaten": [{"kontakt":
-    "Anna Beispiel", "uid": "…"}, …]}` — send the same with the chosen
-    `uid`; a `uid` no longer there is `404` *Diesen Kontakt gibt es im
-    Haushalts-Adressbuch nicht mehr.* (no `anlegen`).
+    `fehlt` what the card lacks as above (`[]` when nothing; the words, in
+    this order: Mobilnummer, E-Mail, Adresse, Geburtstag), `telefon` the
+    card's mobile number as E.164 with `+` for a WhatsApp
+    (`https://wa.me/<digits>`) or SMS (`sms:`) link, `mail` its preferred
+    (else first) e-mail address for a `mailto:`, each `""` when it has
+    none; `gueltig_bis` when the link ends (RFC 3339, UTC).
+  - `wo: "neu"` — in no book Homes may read: no step to add it anywhere
+    (owner field test 2026-11-29). The link is made at once, a new
+    person's (`kontaktantwort.Vorgefuellt`, 7 days, once) whose public
+    form shows what the phone sent (the name as first and last name, one
+    word a first name; each number that parses in the household's form,
+    `+49 151 23456789`; each e-mail address whose syntax holds) under
+    *Stimmen deine Kontaktdaten?*, to check and complete; a name is
+    needed. Everything the answer gives counts as new
+    (`Frage.Grundlage`), and it arrives as a *Kontaktdaten eintragen
+    lassen* answer does: on Signal with its arrival card, for the
+    person's own Handy-Kontakte, matched against those
+    (`kontaktantwort.Kandidaten`) to merge or add. Nothing is written into
+    an address book here. `text` greets the first name (*Hallo Emil, …
+    prüfen, ob alles stimmt, und ergänzen, was fehlt? Der Link gilt 7 Tage
+    …*), without one it is the new person's message; `kontakt` is the
+    name, else the first number or address sent.
+  - `409 {"ok": false, "error": "Zu Anna passen mehrere deiner Kontakte.
+    Wähle den richtigen.", "kandidaten": [{"kontakt": "Anna Beispiel",
+    "uid": "…"}, …]}` — in the household's book *… mehrere Kontakte im
+    Haushalts-Adressbuch …*; send the same with the chosen `uid`; a `uid`
+    in no book is `404` *Diesen Kontakt gibt es nicht mehr. …*.
   - Refusals, `{"ok": false, "error": <a German sentence>}`: `403` for a
-    device without a person, and for a person who is not an admin
-    (*Kontakte des Hauses lässt nur ein Admin prüfen. …*; the device's
-    person as Homes last saw them on a page, `HOMES_DATA/admins.json`,
-    as Deine Aufgaben and a tag's wishes know admins); `400` for a body
-    that does not parse, or one without name, number and e-mail; `502`
-    when Radicale does not answer (*Das Haushalts-Adressbuch lässt sich
-    gerade nicht lesen. …*) or the new card was not written; `503` when
-    the box has no public contact page (`HOMES_KONTAKT_URL` unset) or the
+    device without a person; `400` for a body that does not parse, or one
+    without name, number and e-mail; `502` when Radicale does not answer
+    (*Die Kontakte lassen sich gerade nicht lesen. …*); `503` when the
+    box has no public contact page (`HOMES_KONTAKT_URL` unset) or the
     link could not be stored.
 - Kontaktdaten eintragen lassen, for the app (owner 2026-11-28, from
   *Teilen per Berührung*; module `kontakte`, not served while it is off):

@@ -120,11 +120,18 @@ func Finden(all []caldav.Contact, name string, tels, mails []string, land string
 	return nil
 }
 
-// Anlegen writes the phone's contact into the household's book as a new card: its name, the
-// numbers in the household's form (haushalt.Telefon) and the e-mail addresses whose syntax holds,
-// GrenzeJeArt of each at most; the card as it was written.
-func Anlegen(ctx context.Context, dav *caldav.Client, name string, tels, mails []string, land string) (caldav.Contact, error) {
-	ct := caldav.Contact{UID: caldav.NewUUID(), Name: eineZeile(name)}
+// Karte is the phone's contact as a card of nobody's book, for a link that shows it (owner field test
+// 2026-11-29: a contact Homes has in no book is asked with what the phone knows): its name split
+// into first and last name (one word a first name), the numbers in the household's form
+// (haushalt.Telefon) and the e-mail addresses whose syntax holds, GrenzeJeArt of each at most; no
+// UID. Nothing is written.
+func Karte(ctx context.Context, name string, tels, mails []string, land string) caldav.Contact {
+	ct := caldav.Contact{Name: eineZeile(name)}
+	if ws := strings.Fields(ct.Name); len(ws) == 1 { // „Anna“ is a first name (FelderVon takes one word for the last)
+		ct.Given = ws[0]
+	} else if len(ws) > 1 {
+		ct.Given, ct.Family = strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]
+	}
 	for _, t := range tels {
 		if t = eineZeile(t); len(ziffern(t)) >= 3 && Nummer(t, land) == "" && len(ct.Phones) < GrenzeJeArt {
 			p, _ := haushalt.Telefon(t, cmp.Or(land, haushalt.DefaultCountry))
@@ -136,8 +143,7 @@ func Anlegen(ctx context.Context, dav *caldav.Client, name string, tels, mails [
 			ct.Emails = append(ct.Emails, m)
 		}
 	}
-	_, err := dav.PutContact(ctx, ct)
-	return ct, err
+	return ct
 }
 
 // Link makes the link for the contact ct of buch, started by wer: von their first name (""
@@ -157,4 +163,18 @@ func (s *Store) von(wer, von string) string {
 		}
 	}
 	return von
+}
+
+// ErsteMail is ct's e-mail address to send a link to: the preferred one, else the first; "" none.
+func ErsteMail(ct caldav.Contact) string {
+	ms := FelderVon(ct).Mails
+	for _, m := range ms {
+		if m.Haupt {
+			return m.Adresse
+		}
+	}
+	if len(ms) > 0 {
+		return ms[0].Adresse
+	}
+	return ""
 }

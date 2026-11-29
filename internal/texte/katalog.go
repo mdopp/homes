@@ -269,12 +269,12 @@ const (
 	FehltFragenKurz       ID = "fehlt.fragen.kurz"       // a row's button on Kontakte
 	FehltUnvollstaendig   ID = "fehlt.unvollstaendig"    // the chip: „%d“ how many
 	FehltAlleVollstaendig ID = "fehlt.alle-vollstaendig" // the chip picked, and nobody lacks anything
-	FehltNichtImBuch      ID = "fehlt.nicht-im-buch"     // the app's contact not found: „%s“ its name
-	FehltMehrdeutig       ID = "fehlt.mehrdeutig"        // several cards fit: „%s“ the name
+	FehltMehrdeutig       ID = "fehlt.mehrdeutig"        // several household cards fit: „%s“ the name
+	FehltMehrdeutigEigen  ID = "fehlt.mehrdeutig.eigen"  // several of one's own contacts fit: „%s“ the name
+	FehltVorText          ID = "fehlt.vor.text"          // the message for a contact no book has: the first name, the link
 	FehltUIDWeg           ID = "fehlt.uid-weg"           // the card the app chose is gone
 	FehltOhneAngaben      ID = "fehlt.ohne-angaben"      // the app sent neither a name, nor a number, nor an e-mail
-	FehltNichtAngelegt    ID = "fehlt.nicht-angelegt"    // writing the new card failed
-	FehltNichtLesbar      ID = "fehlt.nicht-lesbar"      // Radicale not answering
+	FehltNichtLesbar      ID = "fehlt.nicht-lesbar"      // Radicale not answering, one's own book or the household's
 	FehltAus              ID = "fehlt.aus"               // the app asks, but the box has no public contact page
 	AntwortenAufgabe      ID = "antworten.aufgabe"       // the task: „%s“ how many, „2 Kontakt-Antworten“
 	AntwortenAufgabeWarum ID = "antworten.aufgabe.warum"
@@ -380,6 +380,7 @@ const (
 	EinladenWozu         ID = "einladen.wozu"      // under it
 	FrageNeuTitel        ID = "frage.neu"          // the public page of such a link
 	FrageNeuHinweis      ID = "frage.neu.hinweis"  // „%s“ who sent it
+	FrageVorHinweis      ID = "frage.vor.hinweis"  // a new person's form showing what the phone knew: „%s“ who sent it
 	FrageNeuHaushalt     ID = "frage.neu.haushalt" // who, when the link names nobody
 	FrageNeuOhneName     ID = "frage.neu.ohne-name"
 	FrageNeuSenden       ID = "frage.neu.senden"
@@ -519,6 +520,7 @@ var de = map[ID]string{
 	"einladen.wozu":              "Die Person bekommt einen Link und trägt Name, Telefon, Adresse und Co. selbst ein. Du siehst es dir an, bevor es in deine Kontakte kommt.",
 	"frage.neu":                  "Trag deine Kontaktdaten ein",
 	"frage.neu.hinweis":          "Damit dich %s im Adressbuch hat: trag ein, was du teilen magst – nur dein Name ist nötig. Du siehst hier nur, was du selbst einträgst.",
+	"frage.vor.hinweis":          "Damit %s deine Kontaktdaten richtig hat: prüf, was hier steht, ändere oder ergänze, was nicht stimmt, und schick es ab – nur dein Name ist nötig.",
 	"frage.neu.haushalt":         "der Haushalt",
 	"frage.neu.senden":           "Angaben senden",
 	"frage.neu.ohne-name":        "Trag deinen Vor- oder Nachnamen ein.",
@@ -1083,13 +1085,13 @@ var de = map[ID]string{
 	"fehlt.fragen.kurz":          "Fragen",
 	"fehlt.unvollstaendig":       "Unvollständig (%d)",
 	"fehlt.alle-vollstaendig":    "Bei allen Kontakten sind Mobilnummer, E-Mail, Adresse und Geburtstag da.",
-	"fehlt.nicht-im-buch":        "%s steht nicht im Haushalts-Adressbuch.",
 	"fehlt.mehrdeutig":           "Zu %s passen mehrere Kontakte im Haushalts-Adressbuch. Wähle den richtigen.",
-	"fehlt.uid-weg":              "Diesen Kontakt gibt es im Haushalts-Adressbuch nicht mehr.",
+	"fehlt.mehrdeutig.eigen":     "Zu %s passen mehrere deiner Kontakte. Wähle den richtigen.",
+	"fehlt.vor.text":             "Hallo %s, ich möchte deine Kontaktdaten in meinem Adressbuch aktuell halten. Magst du kurz prüfen, ob alles stimmt, und ergänzen, was fehlt? Der Link gilt 7 Tage und nur einmal: %s",
+	"fehlt.uid-weg":              "Diesen Kontakt gibt es nicht mehr. Teile ihn noch einmal aus den Kontakten.",
 	"fehlt.ohne-angaben":         "Der Kontakt kam ohne Namen, Nummer und E-Mail an. Teile ihn noch einmal aus den Kontakten.",
-	"fehlt.nicht-lesbar":         "Das Haushalts-Adressbuch lässt sich gerade nicht lesen. Versuch es gleich noch einmal.",
+	"fehlt.nicht-lesbar":         "Die Kontakte lassen sich gerade nicht lesen. Versuch es gleich noch einmal.",
 	"fehlt.aus":                  "Kontakte fragen geht auf dieser Box noch nicht: die Seite für die Antworten ist nicht eingerichtet. Sag dem Admin Bescheid.",
-	"fehlt.nicht-angelegt":       "Der Kontakt ließ sich nicht im Haushalts-Adressbuch anlegen. Versuch es gleich noch einmal; hilft das nicht, sag dem Admin Bescheid.",
 	"pruefen.text":               "Hallo %s, ich möchte deine Kontaktdaten in unserem Adressbuch aktuell halten. Magst du kurz prüfen, ob alles stimmt? Der Link gilt 14 Tage und nur einmal: %s",
 	"pruefen.teilen":             "Daten prüfen lassen",
 	"pruefen.wozu":               "%s bekommt einen Link und bestätigt Telefon, Adresse und Co. selbst.",

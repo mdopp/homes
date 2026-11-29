@@ -223,7 +223,7 @@ func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 			ungueltig()
 			return
 		}
-		titel := wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu]) // a new person's (owner 2026-11-28)
+		titel := frageTitel(f)
 		if r.Method != http.MethodPost {
 			frageSeite(w, http.StatusOK, nonce, titel, frageForm("/"+token, f, frageStand{f: kontaktantwort.Sauber(f.Vorher)}, ""))
 			return
@@ -243,7 +243,7 @@ func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 // when kept (the caller says thanks); else the page is written — the form, posting to action,
 // again with what to fix, or that the link is no more. A POST from elsewhere is no answer.
 func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now time.Time, nonce, token, action string, f kontaktantwort.Frage) bool {
-	titel := wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu])
+	titel := frageTitel(f)
 	ungueltig := func() {
 		frageSeite(w, http.StatusNotFound, nonce, wort(texte.FrageUngueltig), "<p>"+wort(texte.FrageUngueltigText)+"</p>")
 	}
@@ -259,10 +259,10 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 		frageSeite(w, code, nonce, titel, frageForm(action, f, st, problem))
 		return false
 	}
-	as := kontaktantwort.Vergleich(f.Vorher, nachher)
+	as := kontaktantwort.Vergleich(f.Grundlage(), nachher)
 	var hinweise []string
 	fetch(r, func(ctx context.Context) {
-		hinweise = kontaktantwort.Pruefung{Land: cfg.PhoneCountry, DNS: cfg.DNS, Now: time.Now(), Neu: f.Neu}.Pruefen(ctx, f.Vorher, nachher, as)
+		hinweise = kontaktantwort.Pruefung{Land: cfg.PhoneCountry, DNS: cfg.DNS, Now: time.Now(), Neu: f.Neu}.Pruefen(ctx, f.Grundlage(), nachher, as)
 	})
 	_, err := cfg.Antworten.Beantworten(token, kontaktantwort.Antwort{Bestaetigt: len(as) == 0, Aenderungen: as, Hinweise: hinweise})
 	switch {
@@ -534,7 +534,10 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	auf := func(legend string) { b.WriteString(`<fieldset><legend>` + html.EscapeString(legend) + `</legend>`) }
 	zu := func() { b.WriteString(`</fieldset>`) }
 	hinweis := wort(texte.FrageHinweis)
-	if fr.Neu {
+	switch {
+	case fr.Vorgefuellt(): // what the phone knew, to check and complete (owner field test 2026-11-29)
+		hinweis = html.EscapeString(fmt.Sprintf(texte.T(texte.FrageVorHinweis), frageVon(fr)))
+	case fr.Neu:
 		hinweis = html.EscapeString(fmt.Sprintf(texte.T(texte.FrageNeuHinweis), frageVon(fr)))
 	}
 	b.WriteString(`<p>` + hinweis + `</p>` + gesagt("", problem))
@@ -645,6 +648,12 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	b.WriteString(`</p></form>`)
 	b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(texte.T(texte.FrageBis), fr.Bis.Local().Format("02.01.2006"))) + `</p>`)
 	return b.String()
+}
+
+// frageTitel is the page's title for f: a new person's empty form asks them to enter their data (owner
+// 2026-11-28), else — a card's, or what the phone knew of them — whether it is right.
+func frageTitel(f kontaktantwort.Frage) string {
+	return wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu && !f.Vorgefuellt()])
 }
 
 // frageVon is who sent a new person's link, as its page names them: their first name, else the household.

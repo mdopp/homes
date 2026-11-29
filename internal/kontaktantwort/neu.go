@@ -38,8 +38,31 @@ const FristNeu = 7 * 24 * time.Hour
 // Einladen makes a new person's link, started by wer (von their first name, as Link), its answer
 // for wer's own Handy-Kontakte: the address basis/<token> and its Frage. Several may be open at once.
 func (s *Store) Einladen(wer, von, basis string) (string, Frage, error) {
-	token, f, err := s.neu(Frage{Wer: wer, Von: s.von(wer, von), Buch: Privat, Neu: true}, FristNeu)
+	return s.Vorgefuellt(wer, von, basis, Felder{})
+}
+
+// Vorgefuellt is Einladen with the form showing vorher (owner field test 2026-11-29: a contact of the
+// phone that no book has, asked to check and complete what the phone knows of them). The answer is
+// a new person's all the same: everything it gives is new (Vorgefuellt.Neu), matched against wer's
+// own cards at its review.
+func (s *Store) Vorgefuellt(wer, von, basis string, vorher Felder) (string, Frage, error) {
+	token, f, err := s.neu(Frage{Wer: wer, Von: s.von(wer, von), Buch: Privat, Neu: true, Vorher: vorher}, FristNeu)
 	return strings.TrimRight(basis, "/") + "/" + token, f, err
+}
+
+// Grundlage is what an answer to f is compared with: the card's fields as the link showed them; a
+// new person's has no card, so nothing — what its form showed (Vorgefuellt) is new all the same.
+func (f Frage) Grundlage() Felder {
+	if f.Neu {
+		return Felder{}
+	}
+	return f.Vorher
+}
+
+// Vorgefuellt says whether a new person's link shows what the phone knew of them.
+func (f Frage) Vorgefuellt() bool {
+	v := f.Vorher
+	return f.Neu && (v.Vorname != "" || v.Nachname != "" || len(v.Telefone) > 0 || len(v.Mails) > 0)
 }
 
 // Eigene are person's own cards: the mirror of their phone's contacts (caldav.HandyBuch), each UID

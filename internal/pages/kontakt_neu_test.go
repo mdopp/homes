@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 )
 
@@ -279,5 +280,45 @@ func TestKontaktAntwortMeldung(t *testing.T) {
 	}
 	if n := len(cfg.Antworten.ZuPruefen("anna")); n != 4 {
 		t.Errorf("%d answers on Deine Aufgaben, want 4", n)
+	}
+}
+
+// Owner field test 2026-11-29: a contact of anna's phone that no book has, asked from the app — the
+// public page shows what the phone knew to check („Stimmen deine Kontaktdaten?“), still a new
+// person's (no „Alles stimmt so“, a name needed); everything sent is new, the kept values too, and
+// the arrival card offers anna's own card with that number to merge into.
+func TestKontaktVorgefuelltPublicForm(t *testing.T) {
+	cfg, dav := pruefenCfg(t)
+	link, f, err := cfg.Antworten.Vorgefuellt("anna", "Anna", cfg.KontaktURL, kontaktantwort.Felder{Vorname: "Hilde", Nachname: "Muster",
+		Telefone: []kontaktantwort.Telefon{{Nummer: "+49 711 445566", Art: "privat"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimPrefix(link, cfg.KontaktURL+"/")
+	pub := KontaktServer(cfg)
+	body := frag(pub, "GET", "/"+token, "", "", nil).Body.String()
+	mustContain(t, body, "<h1>Stimmen deine Kontaktdaten?</h1>", "Damit Anna deine Kontaktdaten richtig hat", `name=vorname value="Hilde"`, `name=nachname value="Muster"`,
+		`name=tel value="+49 711 445566"`, `name=mail value=""`, "Angaben senden")
+	mustNotContain(t, body, "Alles stimmt so", "Trag deine Kontaktdaten ein", "So stehen deine Angaben in unserem Adressbuch")
+	ohne := url.Values{"vorname": {""}, "nachname": {""}, "tel": {"+49 711 445566"}, "tel-art": {"privat"}, "aktion": {"senden"}}
+	if rec := frag(pub, "POST", "/"+token, "", "", ohne); !strings.Contains(rec.Body.String(), "Trag deinen Vor- oder Nachnamen ein.") || len(cfg.Antworten.ZuPruefen("anna")) != 0 {
+		t.Fatalf("an answer without a name kept:\n%s", rec.Body.String())
+	}
+	answer := url.Values{"vorname": {"Hilde"}, "nachname": {"Muster"}, "tel": {"+49 711 445566", ""}, "tel-art": {"privat", "mobil"}, "mail": {"hilde@example.org"}, "aktion": {"senden"}}
+	if rec := frag(pub, "POST", "/"+token, "", "", answer); !strings.Contains(rec.Body.String(), "Danke – Anna sieht deine Angaben") {
+		t.Fatalf("not answered:\n%s", rec.Body.String())
+	}
+	open := cfg.Antworten.ZuPruefen("anna")
+	if len(open) != 1 || open[0].ID != f.ID || !open[0].Neu {
+		t.Fatalf("to review: %+v", open)
+	}
+	n := open[0].Eingetragen()
+	if n.Vorname != "Hilde" || n.Nachname != "Muster" || len(n.Telefone) != 1 || n.Telefone[0].Nummer != "+49 711 445566" || len(n.Mails) != 1 {
+		t.Errorf("what came: %+v", n)
+	}
+	_, card := ankunft(t, cfg, f.ID, "anna", "family,admins")
+	mustContain(t, card, "<h2>Hilde Muster</h2>", "Oma &lt;b&gt;Hilde&lt;/b&gt;", "value=ergaenzen")
+	if len(dav.Objects()) != 2 {
+		t.Errorf("an address book written before the review: %d objects", len(dav.Objects()))
 	}
 }
