@@ -152,5 +152,5 @@ func kurzerTag(s string) string {
 	return strconv.Itoa(t.Day()) + ". " + string(m)
 }
 
-const spaeterStyle = `<style>.aufgaben .spaeter{display:block}.aufgaben .spaeter summary{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);cursor:pointer}.aufgaben .spaeter form{margin:0 0 8px}
+const spaeterStyle = `<style>.aufgaben .spaeter{display:block}.aufgaben .spaeter summary{display:block;width:max-content;min-height:44px;line-height:44px;margin:4px 0 0;color:var(--muted);cursor:pointer}.aufgaben .spaeter form{margin:0 0 8px}
 .aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style>`
