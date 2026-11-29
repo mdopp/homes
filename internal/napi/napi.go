@@ -176,6 +176,14 @@ func Handler(c Config) http.Handler {
 	if dav := c.Konto; dav != nil {
 		lv.shared, lv.sharedEvery = dav.FamilyVersions, c.SharedEvery
 	}
+	if c.Antworten != nil { // a correction of one's own contacts waiting for the phone: its frame (field bug 2026-11-29)
+		lv.whoami = c.Whoami
+		c.Antworten.Beobachten(func(f kontaktantwort.Frage) {
+			if f.WartetAufsHandy() {
+				lv.korrekturOut(f.Wer, f.ID)
+			}
+		})
+	}
 	mux.HandleFunc("GET /napi/portal/events", auth(lv.events))
 	if c.HA != nil { // what the stream watches, from Home Assistant
 		mux.HandleFunc("POST /napi/portal/watch", auth(lv.watch))

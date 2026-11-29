@@ -2,6 +2,7 @@ package kontaktantwort
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,5 +42,51 @@ func TestHandyAenderungen(t *testing.T) {
 	}
 	if fh := s.FuersHandy("anna"); len(fh) != 1 || fh[0].UID != "k1" {
 		t.Fatalf("after the report: %+v", fh)
+	}
+}
+
+// Field bug 2026-11-29: each change of a correction's way to the phone is
+// told (the phone's live frame, the page's push): decided, Homes' own for
+// the phone, the phone's report; nothing that failed. AmHandy is the
+// owner's newest one that went to the phone, for a day after the report;
+// another person's never.
+func TestBeobachtenUndAmHandy(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	s := store(t, &now)
+	var gesagt []string
+	s.Beobachten(func(f Frage) { gesagt = append(gesagt, fmt.Sprint(f.ID, " ", f.WartetAufsHandy())) })
+	vorher := Felder{Vorname: "Oma", Nachname: "Hilde"}
+	token, f, _ := s.Neu("anna", "Anna", Privat, "k1", vorher)
+	s.Beantworten(token, Antwort{Aenderungen: Vergleich(vorher, Felder{Vorname: "Oma", Nachname: "Hilde-Maria"})})
+	if _, ok := s.AmHandy("anna", "k1"); ok || len(gesagt) != 0 {
+		t.Fatalf("undecided: %v", gesagt)
+	}
+	if _, err := s.Entscheiden(f.ID, "anna", []string{Angenommen}); err != nil {
+		t.Fatal(err)
+	}
+	s.Entscheiden(f.ID, "anna", []string{Angenommen}) // decided already: ErrWeg, nothing told
+	if a, ok := s.AmHandy("anna", "k1"); !ok || a.ID != f.ID || !a.WartetAufsHandy() {
+		t.Fatalf("waiting: %+v %v", a, ok)
+	}
+	for _, o := range [][2]string{{"ben", "k1"}, {"anna", "k2"}, {"anna", ""}} {
+		if _, ok := s.AmHandy(o[0], o[1]); ok {
+			t.Errorf("%s sees %q", o[0], o[1])
+		}
+	}
+	s.VomHandy(f.ID, "anna", []int{0})
+	s.VomHandy(f.ID, "anna", []int{0}) // nothing waits any more
+	if a, ok := s.AmHandy("anna", "k1"); !ok || a.Aenderungen[0].Stand != Uebernommen {
+		t.Fatalf("reported: %+v %v", a, ok)
+	}
+	s.Handy("anna", gesichter.HandyAenderung{UID: "k1", AltVorname: "Oma", Vorname: "Omi"})
+	if want := []string{f.ID + " true", f.ID + " false"}; len(gesagt) != 3 || gesagt[0] != want[0] || gesagt[1] != want[1] || !strings.HasSuffix(gesagt[2], " true") {
+		t.Fatalf("told: %v", gesagt)
+	}
+	if a, _ := s.AmHandy("anna", "k1"); a.ID != f.ID {
+		t.Errorf("Homes' own change is no answer to show: %+v", a)
+	}
+	now = now.Add(25 * time.Hour)
+	if _, ok := s.AmHandy("anna", "k1"); ok {
+		t.Error("a report of yesterday is still said")
 	}
 }

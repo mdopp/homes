@@ -77,7 +77,7 @@ func TestKontaktAnkunftTakenAlreadyDone(t *testing.T) {
 		t.Fatalf("taken: %d %q", code, loc)
 	}
 	_, body := ankunft(t, cfg, id, "anna", "family,admins")
-	mustContain(t, body, "<h2>Erika Muster</h2>", "class=haken", "Übernommen – dein Handy trägt Erika Muster beim nächsten Abgleich ein.")
+	mustContain(t, body, "<h2>Erika Muster</h2>", "class=haken", "Übernommen – dein Telefon trägt Erika Muster ein, sobald die Homes-App darauf läuft.")
 	mustNotContain(t, body, "In meine Kontakte</button>", "Später")
 	fs := cfg.Antworten.FuersHandy("anna")
 	if len(fs) != 1 || fs[0].UID != "" || len(dav.Objects()) != n {
@@ -92,7 +92,7 @@ func TestKontaktAnkunftTakenAlreadyDone(t *testing.T) {
 	if code != 200 || len(cfg.Antworten.FuersHandy("anna")) != 1 {
 		t.Errorf("pressed again: %d", code)
 	}
-	mustContain(t, body, "Das ist schon erledigt.", "Übernommen – dein Handy trägt Erika Muster")
+	mustContain(t, body, "Das ist schon erledigt.", "Übernommen – dein Telefon trägt Erika Muster")
 	if _, err := cfg.Antworten.VomHandy(id, "anna", []int{0, 1, 2, 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestKontaktAnkunftMerged(t *testing.T) {
 		t.Fatalf("merged: %d", code)
 	}
 	_, body = ankunft(t, cfg, id, "anna", "family,admins")
-	mustContain(t, body, "class=haken", "Übernommen – dein Handy ergänzt Oma &lt;b&gt;Hilde&lt;/b&gt; beim nächsten Abgleich.")
+	mustContain(t, body, "class=haken", "Übernommen – dein Telefon ergänzt Oma &lt;b&gt;Hilde&lt;/b&gt;, sobald die Homes-App darauf läuft.")
 	if fs := cfg.Antworten.FuersHandy("anna"); len(fs) != 1 || fs[0].UID != "3789r1-2B4D" || len(dav.Objects()) != n {
 		t.Errorf("for the phone: %+v; Radicale %d objects, was %d", fs, len(dav.Objects()), n)
 	}

@@ -260,6 +260,9 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.HandleFunc("/start", start)
 	live := &pages.Live{HA: family.HA} // the pages' push: Home Assistant's changes and Homes' own
 	pagesMux.Handle(pages.LivePath, live)
+	if s.antworten != nil { // a correction on its way to the phone, and the phone's report (field bug 2026-11-29)
+		s.antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })
+	}
 	if s.gesehen != nil { // haus#152: the film and book wish list, told like the other lists
 		s.gesehen.Changed = func(r caldav.ListRef) { live.Tell(pages.ListeLive(r)) }
 	}

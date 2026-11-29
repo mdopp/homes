@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"html"
 	"net/http"
 	"slices"
 	"strings"
@@ -99,13 +100,46 @@ func kontaktOffen(b *strings.Builder, r *http.Request, cfg StartConfig, buch, ui
 	if e.antwort != nil {
 		antwort = e.antwort
 	}
+	if antwort == nil && buch == kontaktantwort.Privat && cfg.pruefenAn() { // reloaded: where the phone stands with it (field bug 2026-11-29)
+		if f, ok := cfg.Antworten.AmHandy(r.Header.Get("Remote-User"), uid); ok {
+			antwort = &f
+		}
+	}
 	b.WriteString(werGesagtZeile(r, e.said, e.problem, action) + pruefenStyle + dieselbeStyle + werKarten(r, cfg, werDann(r, cfg, e.problem), nil, action))
 	if antwort != nil {
-		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>")
+		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>" + amHandy(r, *antwort))
 		antwortFelder(b, *antwort, action)
 	}
 	b.WriteString(istFragen(cfg, fragen, action))
 	for i, p := range paare {
 		b.WriteString(map[bool]string{true: "<h2>" + wort(texte.Dieselbe) + "</h2>"}[i == 0] + paarKarte(cfg, p, action))
 	}
+}
+
+// KorrekturLive is the pages' push id of answer id while its way to the
+// phone changes (Live.Tell, kontaktantwort.Store.Beobachten).
+func KorrekturLive(id string) string { return "homes.korrektur." + id }
+
+// amHandy says where a Handy-Kontakt's taken changes stand (field bug
+// 2026-11-29): while they wait, „Dein Telefon trägt es ein …“ and the page
+// follows (the phone's report is told on /live); written, the tick.
+func amHandy(r *http.Request, f kontaktantwort.Frage) string {
+	n := map[string]int{}
+	for _, a := range f.Aenderungen {
+		n[a.Stand]++
+	}
+	sp := texte.Von(r)
+	switch {
+	case f.Buch != kontaktantwort.Privat || f.Entschieden == nil:
+		return ""
+	case f.WartetAufsHandy():
+		return `<div class=gut role=status data-korrektur="` + html.EscapeString(KorrekturLive(f.ID)) + `"><p>` + html.EscapeString(sp.T(texte.HandyTraegtEin)) + `</p></div>` + liveRefresh("seite", 30)
+	case f.Handy == nil:
+		return ""
+	case n[kontaktantwort.Uebernommen] > 0:
+		return `<div class=gut role=status><span class=punkt></span><p>` + html.EscapeString(sp.T(texte.HandyEingetragen)) + `</p></div>`
+	case n[kontaktantwort.Uebersprungen] > 0:
+		return `<div class=achtung role=status><p>` + html.EscapeString(sp.T(texte.HandyNichts)) + `</p></div>`
+	}
+	return ""
 }

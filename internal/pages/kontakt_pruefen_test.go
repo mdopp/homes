@@ -385,7 +385,7 @@ func TestWhoMayStartAndWhereAHandyKontaktGoes(t *testing.T) {
 		t.Errorf("the task opens %q", rec.Header().Get("Location"))
 	}
 	rec = antworteAuf(cfg, "/kontakte/privat/3789r1-2B4D", f.ID, url.Values{"aktion": {"alle"}})
-	mustContain(t, rec.Body.String(), "gehen an dein Handy")
+	mustContain(t, rec.Body.String(), "gehen an dein Telefon")
 	if card := dav.Objects()["/anna/handy-kontakte/k1.vcf"]; strings.Contains(card, "445577") {
 		t.Error("Homes wrote a Handy-Kontakt itself")
 	}
@@ -429,5 +429,47 @@ func TestAntwortOhneKontakt(t *testing.T) {
 	mustContain(t, antworteAuf(cfg, "/kontakte/h1", f.ID, url.Values{"aktion": {"verwerfen"}}).Body.String(), "Verworfen: nichts wurde geändert.")
 	if rec := frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family", nil); rec.Code != http.StatusNotFound || len(cfg.Antworten.ZuPruefen("anna")) != 0 {
 		t.Errorf("after: %d", rec.Code)
+	}
+}
+
+// Field bug 2026-11-29: a Handy-Kontakt's taken changes said „beim nächsten
+// Sichern“ and then waited for a backup the owner never ran. Now the page
+// says „Dein Telefon trägt es ein …“ and follows the phone (its id on
+// /live), also when loaded again, and once the phone reported it the tick.
+// Only the owner sees it: not another person with a contact of that key,
+// not an admin who is not the owner.
+func TestEinHandyKontaktSagtWoErSteht(t *testing.T) {
+	cfg, dav := pruefenCfg(t)
+	karte := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:3789r1-2B4D\r\nFN:Oma Hilde\r\nEND:VCARD\r\n"
+	for _, wer := range []string{"ben", "chef"} {
+		dav.AddAddressBook("/"+wer+"/handy-kontakte/", "Handy-Kontakte")
+		dav.Put("/"+wer+"/handy-kontakte/k1.vcf", karte)
+	}
+	pfad := "/kontakte/privat/3789r1-2B4D"
+	seite := func(wer, groups string) string {
+		return frag(MeineKontakte(cfg), "GET", pfad, wer, groups, nil).Body.String()
+	}
+	token := startLink(t, cfg, "privat", "3789r1-2B4D", "family")
+	frag(KontaktServer(cfg), "POST", "/"+token, "", "", url.Values{"vorname": {"Hilde"}, "nachname": {"Oma"}, "tel": {"0711 445577"}, "tel-art": {"privat"}, "aktion": {"senden"}})
+	f := cfg.Antworten.ZuPruefen("anna")[0]
+	mustNotContain(t, seite("anna", "family"), "Dein Telefon trägt es ein") // undecided: the review, nothing on its way
+	done := antworteAuf(cfg, pfad, f.ID, url.Values{"aktion": {"alle"}}).Body.String()
+	warten := `data-korrektur="homes.korrektur.` + f.ID + `"><p>Dein Telefon trägt es ein, sobald die Homes-App darauf läuft`
+	mustContain(t, done, "gehen an dein Telefon.", warten, "wartet auf dein Telefon", "data-live=seite")
+	mustNotContain(t, done, "Jetzt sichern", "nächsten Sichern")
+	mustContain(t, seite("anna", "family"), warten) // loaded again
+	for _, v := range [][2]string{{"ben", "family"}, {"chef", "family,admins"}} {
+		s := seite(v[0], v[1])
+		mustContain(t, s, "Oma Hilde")
+		mustNotContain(t, s, "Dein Telefon", "homes.korrektur.", "Auf deinem Telefon")
+	}
+	if _, err := cfg.Antworten.VomHandy(f.ID, "anna", []int{0}); err != nil {
+		t.Fatal(err)
+	}
+	geschrieben := seite("anna", "family")
+	mustContain(t, geschrieben, "Auf deinem Telefon eingetragen ✓", ">übernommen<")
+	mustNotContain(t, geschrieben, "Dein Telefon trägt es ein", "data-live=seite")
+	for _, v := range [][2]string{{"ben", "family"}, {"chef", "family,admins"}} {
+		mustNotContain(t, seite(v[0], v[1]), "Auf deinem Telefon")
 	}
 }
