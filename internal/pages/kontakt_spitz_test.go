@@ -19,7 +19,7 @@ func TestSpitzTeilZuUndAmEnde(t *testing.T) {
 	mustContain(t, body, `<details class=spitz><summary>+ Spitzname oder Gamer-Tag (freiwillig)</summary>`, `<input type=hidden name=spitzname value="Anni">Anni<button`,
 		`name=entf value=spitz.1 formnovalidate aria-label="Die Bäckerin entfernen"`, `name=profil-plattform value="Steam"`, `name=profil-name value="anni_88"`,
 		`<datalist id=plattformen><option value="Discord">`, `<option value="Battle.net">`, `autocomplete=nickname`)
-	mustNotContain(t, body, "<details class=spitz open")
+	mustNotContain(t, body, "<details class=spitz open", "})()(function") // two scripts in one tag, apart
 	if i, j := strings.Index(body, "<details class=spitz"), strings.Index(body, `name=nachricht`); i < j {
 		t.Error("the part is not at the end")
 	}

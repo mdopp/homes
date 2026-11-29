@@ -739,7 +739,7 @@ func frageSeite(w http.ResponseWriter, code int, nonce, title, body string) {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + title + `</title>` + frageStyle + `<main><h1>` + title + `</h1>` + body + `</main>` +
-		`<script nonce="` + nonce + `">` + frageScript + spitzScript + `</script>`)
+		`<script nonce="` + nonce + `">` + frageScript + ";" + spitzScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write([]byte(b.String()))
