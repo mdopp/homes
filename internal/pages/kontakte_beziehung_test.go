@@ -61,11 +61,10 @@ func TestNetzImArchiv(t *testing.T) {
 }
 
 // A contact's „Beziehungen“ are only shown (owner 2026-11-29, decision 6:
-// one place to change): the other and the word the cards carry, no
-// choice, and „Im Archiv ändern ›“ to this person in the viewer's archive.
-// The key's owner sees them; another person and an admin who is not the
-// owner do not; without an archive there is no link; a change posted from
-// an old page changes nothing and says where to change it.
+// one place to change; ADR 0005: never in the archive): the other and the
+// word the cards carry, no choice, no link into the archive. The key's
+// owner sees them; another person and an admin who is not the owner do
+// not; a change posted from an old page changes nothing and says so.
 func TestNetzBeziehungNurAnzeigen(t *testing.T) {
 	cfg := netzConfig(t)
 	for _, c := range [][2]string{{"a", "urn:uuid:b"}, {"b", "urn:uuid:a"}} {
@@ -79,18 +78,13 @@ func TestNetzBeziehungNurAnzeigen(t *testing.T) {
 	}
 	cfg.Archive, cfg.ArchivURL = map[string]bool{"anna": true}, "https://archiv.box.test"
 	body := as(Kontakt, cfg, "/kontakte/b", "anna", "anna@box.test").Body.String()
-	mustContain(t, body, "<h2>Beziehungen</h2><ul class=bzeile><li><span>Anna</span><span class=k>Ex-Partner/in</span></li></ul>",
-		`<a href="https://archiv.box.test/tresor/umfeld?mitte=p-ben">Im Archiv ändern ›</a>`)
-	mustNotContain(t, body, "<select name=art", "name=antwort value=aendern")
+	mustContain(t, body, "<h2>Beziehungen</h2><ul class=bzeile><li><span>Anna</span><span class=k>Ex-Partner/in</span></li></ul>")
+	mustNotContain(t, body, "<select name=art", "name=antwort value=aendern", "/tresor/umfeld")
 	for _, b := range []string{as(Kontakt, cfg, "/kontakte/b", "ben", "ben@box.test").Body.String(), asAdmin(Kontakt, cfg, "/kontakte/b").Body.String()} {
-		mustNotContain(t, b, "Ex-Partner/in", "Im Archiv ändern")
+		mustNotContain(t, b, "Ex-Partner/in")
 	}
-	cfg.ArchivURL = ""
-	body = as(Kontakt, cfg, "/kontakte/b", "anna", "anna@box.test").Body.String()
-	mustContain(t, body, "<span class=k>Ex-Partner/in</span>")
-	mustNotContain(t, body, "Im Archiv ändern")
 	mustContain(t, antworteBei(Kontakt(cfg), "/kontakte/b", "anna", url.Values{"x": {"p-ben"}, "y": {"p-anna"}, "antwort": {"aendern"}, "art": {"freund"}}).Body.String(),
-		"Beziehungen änderst du jetzt in deinem Archiv")
+		"Beziehungen stehen hier gerade nur")
 	cards, _, _ := cfg.Contacts.Cards(t.Context())
 	for _, c := range cards {
 		if strings.Contains(c.Text(), "TYPE=friend") {

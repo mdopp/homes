@@ -199,12 +199,11 @@ const (
 	WerVorschlagJa     ID = "wer-ist-das.vorschlag.ja" // its one tap: „%s“ the name
 	// The contact net (owner 2026-11-09): what is left in Homes, the relations on a contact's page; the net itself is in the person's archive (ADR 0002)
 	// a contact's relations, shown (owner 2026-11-09); changed only in the person's archive (owner 2026-11-29, decision 6); the kinds are netz.art.<kind>
-	NetzBeziehungen ID = "netz.beziehungen"       // the section on a contact's page
-	NetzImArchivAen ID = "netz.im-archiv.aendern" // the link under it into the person's archive
-	NetzEx          ID = "netz.ex"                // a former tie by marriage: „%s“ the kind
-	NetzHalb        ID = "netz.halb"              // a half-sibling; the step kinds are netz.stief.<kind>
-	NetzNurImArchiv ID = "netz.nur-im-archiv"     // a change posted from an old page
-	NetzImArchiv    ID = "netz.im-archiv"         // the one link to the net in the person's archive (ADR 0002)
+	NetzBeziehungen ID = "netz.beziehungen"   // the section on a contact's page
+	NetzEx          ID = "netz.ex"            // a former tie by marriage: „%s“ the kind
+	NetzHalb        ID = "netz.halb"          // a half-sibling; the step kinds are netz.stief.<kind>
+	NetzNurImArchiv ID = "netz.nur-im-archiv" // a change posted from an old page
+	NetzImArchiv    ID = "netz.im-archiv"     // the one link to the net in the person's archive (ADR 0002)
 	// Ins Adressbuch übernehmen (archiv#27 step 2, ADR 0002): an answer from the person's archive, confirmed here
 	// Gruppen (owner 2026-11-10, ADR 0002): a contact's own groups, as the card's CATEGORIES
 	Gruppen            ID = "gruppen"           // the section on a contact's page, the filter on Kontakte
@@ -903,8 +902,7 @@ var de = map[ID]string{
 	"wer-ist-das.vorschlag":           "Sieht aus wie %s aus deinen Kontakten.",
 	"wer-ist-das.vorschlag.ja":        "Ja, das ist %s",
 	"netz.beziehungen":                "Beziehungen",
-	"netz.im-archiv.aendern":          "Im Archiv ändern ›",
-	"netz.nur-im-archiv":              "Beziehungen änderst du jetzt in deinem Archiv, bei der Person. Hier stehen sie nur.",
+	"netz.nur-im-archiv":              "Beziehungen stehen hier gerade nur. Ändern kannst du sie bald hier, bei der Person.",
 	"netz.ex":                         "Ex-%s",
 	"netz.halb":                       "Halbgeschwister",
 	"netz.stief.eltern":               "Stiefmutter/-vater",

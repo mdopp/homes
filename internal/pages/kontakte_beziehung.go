@@ -3,17 +3,15 @@ package pages
 import (
 	"html"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/mdopp/homes/internal/texte"
 )
 
 // A contact's „Beziehungen“ (owner 2026-11-09), for the key's owner: shown
-// as the phone books say them, each a line. They are changed in one place,
-// the person's archive (owner 2026-11-29, decision 6): „Im Archiv ändern ›“
-// opens that person there. The questions „Wie steht X zu Y?“ live there too
-// (archiv#27, ADR 0002).
+// as the phone books say them, each a line. They are only shown until
+// Homes' relation sheet lands (ADR 0005 §2: stated facts are changed in
+// Homes, never in the archive).
 
 const beziehungStyle = `<style>.bzeile{list-style:none;margin:0;padding:0}.bzeile li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--edge)}.bzeile li:last-child{border-bottom:0}.bzeile span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.bzeile .k{flex:0 1 auto;text-align:right}</style>`
 
@@ -37,8 +35,7 @@ func netzImArchiv(r *http.Request, cfg StartConfig) string {
 }
 
 // netzBeziehungen is „Beziehungen“ on a contact's page, for the key's
-// owner: one line per relation, the other and the word, and „Im Archiv
-// ändern ›“ to this person in the viewer's archive.
+// owner: one line per relation, the other and the word.
 func netzBeziehungen(r *http.Request, cfg StartConfig, buch, uid string) string {
 	if !netzDa(r, cfg) {
 		return ""
@@ -54,8 +51,5 @@ func netzBeziehungen(r *http.Request, cfg StartConfig, buch, uid string) string 
 		b.WriteString("<li><span>" + esc(z.Mit.Name) + "</span><span class=k>" + esc(z.Wie) + "</span></li>")
 	}
 	b.WriteString("</ul>")
-	if archivDa(r, cfg) {
-		b.WriteString(`<p class=weiter-in><a href="` + esc(cfg.ArchivURL+"/tresor/umfeld?mitte="+url.QueryEscape(id)) + `">` + wort(texte.NetzImArchivAen) + "</a></p>")
-	}
 	return b.String()
 }

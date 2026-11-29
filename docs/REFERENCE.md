@@ -939,10 +939,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   - *Beziehungen* on a contact's page (owner 2026-11-09; the Immich key's
     owner only): the contact's relations as the phone books say them, one
     line each (the other, the word). They are only shown (owner
-    2026-11-29, decision 6: one place to change): *Im Archiv ändern ›*
-    opens this person in the viewer's archive (`<archiv>/tresor/umfeld?mitte=<node>`),
-    for whom has one; a change posted from an older page changes nothing
-    and says so. Homes' own answers (`immich-netz-antworten.json`) are no
+    2026-11-29, decision 6: one place to change) until Homes' relation
+    sheet lands (ADR 0005 §2: stated facts are changed in Homes, never in
+    the archive; there is no link into the archive for them); a change
+    posted from an older page changes nothing and says so. Homes' own answers (`immich-netz-antworten.json`) are no
     longer read; what they wrote stays in the cards. After the hourly run,
     at most once a day, `internal/netz` reads the phone books (the
     household's and the owner's Handy-Kontakte, firm cards aside) for the
