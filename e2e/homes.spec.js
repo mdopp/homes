@@ -469,7 +469,8 @@ test('Deine Aufgaben: one list in the owner\'s order, each row one tap away', as
 test('a task is put off in place, brought back, and a failure is said', async ({ page, request }, info) => {
   await request.get('/demo/aufgaben');
   await request.get('/demo/laib?ms=600');
-  await page.setViewportSize({ width: 411, height: 900 });
+  // The device's own viewport (Pixel 7): after a resize to 411×900 Chrome's hit test at the page's
+  // bottom was ~50 px off what it drew (the click landed on Öffnen → above Später).
   await page.goto('/aufgaben');
   await mark(page);
   const row = page.locator('#aufgabe-8');
@@ -477,6 +478,11 @@ test('a task is put off in place, brought back, and a failure is said', async ({
   const spaeter = row.getByRole('button', { name: 'Später', exact: true });
   await expect(row.getByRole('button', { name: 'In einer Woche' })).toBeHidden();
   await spaeter.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  console.log('später', await spaeter.evaluate((e) => {
+    const r = e.getBoundingClientRect(), v = window.visualViewport;
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return JSON.stringify({ y: r.y, h: r.height, scrollY, inner: innerHeight, vvTop: v && v.offsetTop, vvH: v && v.height, vvScale: v && v.scale, hit: hit && hit.outerHTML.slice(0, 60) });
+  }));
   await spaeter.click();
   await expect(spaeter).toHaveAttribute('aria-expanded', 'true');
   await expect(row.getByRole('button', { name: 'In einem Monat' })).toBeVisible();
