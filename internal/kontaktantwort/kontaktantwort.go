@@ -400,7 +400,7 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 		as = append(as, Aenderung{Art: "foto", Bild: a.Bild, Stand: Angenommen})
 	}
 	if a.Mit != "" { // a relation (owner 2026-11-09): the app finds it by the other's name
-		vorher, as = Felder{Vorname: a.AltVorname}, []Aenderung{{Art: "beziehung", Vorher: a.Mit, Nachher: map[bool]string{true: a.Mit}[a.Art != ""], NachherArt: a.Art, Stand: Angenommen}}
+		vorher, as = Felder{Vorname: a.AltVorname}, []Aenderung{{Art: "beziehung", Vorher: a.Mit, Nachher: map[bool]string{true: a.Mit}[a.Art != ""], NachherArt: a.Art, NachherLabel: a.Label, Stand: Angenommen}}
 	}
 	mit := func(f Frage) string {
 		return map[bool]string{true: f.Aenderungen[0].Vorher}[f.Aenderungen[0].Art == "beziehung"]

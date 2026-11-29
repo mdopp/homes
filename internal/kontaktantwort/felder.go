@@ -246,6 +246,7 @@ type Aenderung struct {
 	Nachher        string   `json:"nachher,omitempty"`
 	VorherArt      string   `json:"vorher_art,omitempty"`
 	NachherArt     string   `json:"nachher_art,omitempty"`
+	NachherLabel   string   `json:"nachher_label,omitempty"` // a relation's German word for a row of its own (TYPE_CUSTOM), "" its kind's type
 	VorherHaupt    bool     `json:"vorher_haupt,omitempty"`
 	NachherHaupt   bool     `json:"nachher_haupt,omitempty"`
 	VorherAdresse  *Adresse `json:"vorher_adresse,omitempty"`

@@ -6,10 +6,21 @@
 // from the box (laib templates/archiv: ARCHIV_HOMES_INTERN, Homes' port on
 // host.containers.internal), never through Caddy: a request that came
 // through the public route (X-Homes-Proxy, a forwarded address or a
-// login) is refused. The body (archiv apps/archiv/uebernahme.go, version 2):
+// login) is refused. The body (archiv apps/archiv/uebernahme.go, version 3; version 2 is still
+// taken, the same without the fields of 3, until every archive sends 3):
 //
-//	d = base64url(JSON {"person", "am", "nonce", "weg"?, "zeilen": [{"x", "y", "art"}]}), no padding
-//	s = base64url(HMAC-SHA256(<that person's archive secret>, "archiv-uebernahme-2." + d)), no padding
+//	d = base64url(JSON {"person", "am", "nonce", "weg"?, "zeilen": [{"x", "y", "art", "ex"?, "stief"?, "halb"?, "auch"?, "label"?}]}), no padding
+//	s = base64url(HMAC-SHA256(<that person's archive secret>, "archiv-uebernahme-3." + d)), no padding
+//
+// Version 3 (owner 2026-11-29, „Beziehungen, die alles sagen können“): a
+// line's kind carries its modifiers (ex: früher, stief, halb), auch the
+// pair's further roles (decision 1: Cousine and Patin), each written with
+// Homes' own German word beside the vCard TYPE (X-HOMES-LABEL, decision 11).
+// A line of art andere carries the person's own words in label: her free
+// text, or X's relation to her derived over others (decision 9, „Frau
+// meines Cousins“). Such a line goes only to the person's own phone, on
+// each end's phone card, never into the household book (decision 2); the
+// household only ever gets Homes' words for the kinds.
 //
 // s is checked with the secret of the person d names (HOMES_ARCHIV_SECRET_
 // <PERSON>): an archive writes only for its own person. am within gilt of
@@ -21,7 +32,6 @@
 package uebernahme
 
 import (
-	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -34,6 +44,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/gesichter"
@@ -43,9 +55,15 @@ import (
 
 const (
 	// Pfad is where the archive posts, on Homes' own port only.
-	Pfad    = "/intern/uebernahme"
-	version = "archiv-uebernahme-2."
-	gilt    = 2 * time.Minute
+	Pfad     = "/intern/uebernahme"
+	version  = "archiv-uebernahme-3."
+	version2 = "archiv-uebernahme-2."
+	gilt     = 2 * time.Minute
+	// Andere is a line of the person's own words (Label).
+	Andere = "andere"
+	// GrenzeLabel is the longest label: the person's text (the archive takes
+	// 40) or a derived chain („Ex-Partner/in von Peter (Onkel/Tante)“).
+	GrenzeLabel = 80
 	// Haushalt and Handy are where a line goes.
 	Haushalt = "haushalt"
 	Handy    = "handy"
@@ -58,11 +76,37 @@ type Ende struct {
 	Handy    string `json:"handy,omitempty"`
 }
 
-// Zeile is one relation: X is Art of Y (netz.Arten).
+// Zeile is one relation: X is Art of Y (netz.Arten) with its modifiers,
+// and Auch the pair's further roles; or, Art Andere, the person's words
+// about the two in Label.
 type Zeile struct {
-	X   Ende   `json:"x"`
-	Y   Ende   `json:"y"`
-	Art string `json:"art"`
+	X Ende `json:"x"`
+	Y Ende `json:"y"`
+	netz.Rolle
+	Auch  []netz.Rolle `json:"auch,omitempty"`
+	Label string       `json:"label,omitempty"`
+}
+
+// gueltig: z is a kind with fitting modifiers (its further roles too), or
+// the person's words: one line of at most GrenzeLabel characters, no markup.
+func (z Zeile) gueltig() bool {
+	if z.Art == Andere {
+		l := strings.TrimSpace(z.Label)
+		return l != "" && utf8.RuneCountInString(l) <= GrenzeLabel && len(z.Auch) == 0 && !z.Ex && !z.Stief && !z.Halb &&
+			!strings.ContainsFunc(l, func(r rune) bool { return unicode.IsControl(r) || strings.ContainsRune(`<>"`, r) })
+	}
+	return z.Label == "" && z.Rolle.Gueltig() && !slices.ContainsFunc(z.Auch, func(r netz.Rolle) bool { return !r.Gueltig() })
+}
+
+// rollen are z's roles seen from Y's end (X is them of Y), or from X's.
+func (z Zeile) rollen(vonX bool) []netz.Rolle {
+	rs := append([]netz.Rolle{z.Rolle}, z.Auch...)
+	for i := range rs {
+		if vonX {
+			rs[i] = rs[i].Gegen()
+		}
+	}
+	return rs
 }
 
 // Paket is what the archive sent.
@@ -81,10 +125,10 @@ var ErrUngueltig = errors.New("uebernahme: kein gültiges Paket des Archivs")
 // Lesen checks d and s with the secret of the person d names, at now.
 func Lesen(d, s string, geheim map[string]string, now time.Time) (Paket, error) {
 	var p Paket
-	if !echt(d, s, version, geheim, now, &p) {
+	if !echt(d, s, version, geheim, now, &p) && !echt(d, s, version2, geheim, now, &p) {
 		return Paket{}, ErrUngueltig
 	}
-	p.Zeilen = slices.DeleteFunc(p.Zeilen, func(z Zeile) bool { return Wohin(z) == "" || !slices.Contains(netz.Arten, z.Art) })
+	p.Zeilen = slices.DeleteFunc(p.Zeilen, func(z Zeile) bool { return Wohin(z) == "" || !z.gueltig() })
 	if len(p.Zeilen) == 0 {
 		return Paket{}, ErrUngueltig
 	}
@@ -127,9 +171,14 @@ func antworten(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
-// Wohin is where z goes: Haushalt, Handy, "" nowhere.
+// Wohin is where z goes: Haushalt, Handy, "" nowhere. The person's own
+// words go to her phone or nowhere (decision 2).
 func Wohin(z Zeile) string {
 	switch {
+	case z.Art == Andere && (z.X.Handy != "" || z.Y.Handy != ""):
+		return Handy
+	case z.Art == Andere:
+		return ""
 	case z.X.Haushalt != "" && z.Y.Haushalt != "":
 		return Haushalt
 	case z.X.Handy != "" || z.Y.Handy != "":
@@ -139,8 +188,10 @@ func Wohin(z Zeile) string {
 }
 
 // Schreiben writes z (weg: takes it back): into both household cards
-// (kontakte), or through handy (the corrections the person's Homes app
-// fetches) to wer's phone; each end gets the other, the kind seen from it.
+// (kontakte), each with the TYPE of the first role and Homes' words for
+// all, or through handy (the corrections the person's Homes app fetches)
+// to wer's phone; each end gets the other, the roles seen from it. The
+// person's words (Andere) are the same on both phone cards.
 func Schreiben(ctx context.Context, kontakte *caldav.Client, handy *kontaktantwort.Store, wer string, z Zeile, weg bool) error {
 	wohin := Wohin(z)
 	if wohin == Haushalt && kontakte == nil || wohin == Handy && handy == nil {
@@ -149,21 +200,30 @@ func Schreiben(ctx context.Context, kontakte *caldav.Client, handy *kontaktantwo
 	var errs []error
 	for _, s := range []struct {
 		auf, mit Ende
-		art      string
-	}{{z.Y, z.X, z.Art}, {z.X, z.Y, netz.Gegen(z.Art)}} {
+		vonX     bool
+	}{{z.Y, z.X, false}, {z.X, z.Y, true}} {
+		rs := z.rollen(s.vonX)
 		switch {
 		case wohin == Haushalt:
 			wert := "urn:uuid:" + strings.TrimPrefix(s.mit.Haushalt, "urn:uuid:")
 			ks := []caldav.Korrektur{{Prop: "RELATED", Alt: s.mit.Name}, // a line by name to the other goes
-				{Prop: "RELATED", Alt: wert, Neu: wert, Art: cmp.Or(netz.Related(s.art), "kin")}}
+				{Prop: "RELATED", Alt: wert, Neu: wert, Art: rs[0].Typ(), Label: netz.Worte(rs)}}
 			if weg {
 				ks = []caldav.Korrektur{{Prop: "RELATED", Alt: wert}}
 			}
 			_, err := kontakte.CorrectShared(ctx, s.auf.Haushalt, ks)
 			errs = append(errs, err)
 		case s.auf.Handy != "":
-			art := map[bool]string{false: s.art}[weg] // no kind: the phone takes the relation away
-			errs = append(errs, handy.Handy(wer, gesichter.HandyAenderung{UID: s.auf.Handy, AltVorname: s.auf.Name, Mit: s.mit.Name, Art: art}))
+			art, label := rs[0].Handy()
+			switch {
+			case weg: // no kind: the phone takes the relation away
+				art, label = "", ""
+			case z.Art == Andere:
+				art, label = Andere, strings.TrimSpace(z.Label)
+			case len(rs) > 1:
+				label = netz.Worte(rs)
+			}
+			errs = append(errs, handy.Handy(wer, gesichter.HandyAenderung{UID: s.auf.Handy, AltVorname: s.auf.Name, Mit: s.mit.Name, Art: art, Label: label}))
 		}
 	}
 	return errors.Join(errs...)

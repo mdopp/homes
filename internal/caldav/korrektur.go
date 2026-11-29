@@ -20,7 +20,7 @@ import (
 // Korrektur is one accepted change of a card's field: Prop is N-GIVEN,
 // N-FAMILY (FN follows them), TEL, EMAIL, ADR, BDAY, ORG (its first part),
 // TITLE, PHOTO (Bild, a JPEG, replaces the card's), NOTE (Neu is added
-// to it), RELATED (Art its TYPE, korrigiertBeziehung), CATEGORIES (one group), NICKNAME (one
+// to it), RELATED (Art its TYPE, Label its German word, korrigiertBeziehung), CATEGORIES (one group), NICKNAME (one
 // nickname) or X-SOCIALPROFILE (one profile, Art its platform; profil.go); Alt "" adds, Neu "" removes. For ADR the values are AltAdr and
 // NeuAdr; for BDAY JJJJ-MM-TT or --MM-TT; for TEL and EMAIL Art is the new
 // kind (mobil, privat, geschaeftlich, andere; "" keeps the line's) and
@@ -30,6 +30,7 @@ import (
 type Korrektur struct {
 	Prop           string
 	Alt, Neu, Art  string
+	Label          string
 	Land           string
 	Haupt          *bool
 	AltAdr, NeuAdr *Address
@@ -138,7 +139,8 @@ func korrigiert(body []string, k Korrektur) ([]string, bool) {
 }
 
 // korrigiertBeziehung writes a relation (owner 2026-11-09, netz): RELATED;TYPE=Art, Neu its other (a
-// urn:uuid:, else a name as text). Alt "" adds it, one to the same other already there counts as written;
+// urn:uuid:, else a name as text); with a Label also X-HOMES-LABEL="<Label>" (owner 2026-11-29, decision 11:
+// RFC 6350 has no label on RELATED, an X- parameter is allowed and a reader that does not know it keeps the TYPE). Alt "" adds it, one to the same other already there counts as written;
 // Alt the same as Neu sets its TYPE, Neu "" takes Alt's lines away (owner 2026-11-09: änderbar); none is re-pointed.
 func korrigiertBeziehung(body []string, k Korrektur) ([]string, bool) {
 	alt, neu := strings.TrimSpace(k.Alt), strings.TrimSpace(k.Neu)
@@ -158,7 +160,11 @@ func korrigiertBeziehung(body []string, k Korrektur) ([]string, bool) {
 	if neu == "" {
 		return body, true
 	}
-	return append(body, "RELATED;TYPE="+k.Art+text+":"+EscapeText(neu)), true
+	label := ""
+	if l := strings.Map(func(r rune) rune { return map[bool]rune{true: -1, false: r}[r < ' ' || r == '"' || r == 0x7f] }, k.Label); strings.TrimSpace(l) != "" {
+		label = `;X-HOMES-LABEL="` + strings.TrimSpace(l) + `"`
+	}
+	return append(body, "RELATED;TYPE="+k.Art+label+text+":"+EscapeText(neu)), true
 }
 
 // korrigiertFoto is body with its own pictures replaced by the JPEG bild.

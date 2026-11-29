@@ -132,9 +132,8 @@ func immichAntwort(w http.ResponseWriter, r *http.Request, cfg StartConfig) (sai
 		return "", "", false
 	}
 	r.ParseForm()
-	if r.PostForm.Get("x") != "" && cfg.Netz != nil { // a relation's question (owner 2026-11-09)
-		said, problem = netzAntwort(r, cfg)
-		return said, problem, true
+	if r.PostForm.Get("x") != "" { // a relation, from a page of before 2026-11-29: changed only in the archive now (decision 6)
+		return "", texte.Von(r).T(texte.NetzNurImArchiv), true
 	}
 	if wer := r.PostForm.Get("wer"); wer != "" {
 		said, problem = werAntwort(r, cfg, wer)

@@ -304,7 +304,8 @@ budget cmd 1752 cmd/homes             # homes' wiring: 1,018 with the demo then
 # laib_aufgabe list per viewer and zurueckstellen (for the tests and the demo), laib.Aufgabe's weg laib (laib#1236)
 # 2026-11-29, owner 2026-11-29 (Spitznamen und Gamer-Tags), owner approved 2026-11-29 „Größe passt“ (connectors 16,938 -> 17,126; 17,125 used, the minimum): caldav/profil.go: NICKNAME as a list (every line, unescaped commas), gamer tags as X-SOCIALPROFILE (IMPP read too), their corrections (korrigiertListe now also CATEGORIES')
 # 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz), owner approved 2026-11-29 „Größe passt“ (connectors 17,126 -> 17,194; 17,193 used, the minimum): caldav/kennen.go: Über read from RELATED x-referred-by, Android's X-ANDROID-CUSTOM and Apple's X-ABRELATEDNAMES; N's suffix
-budget connectors 17194 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-29, owner 2026-11-29 (Beziehungen v3) — the raise to be OK'd in the PR (connectors 17,194 -> 17,200; 17,199 used, the minimum): caldav: RELATED's X-HOMES-LABEL, the German word beside the TYPE (decision 11)
+budget connectors 17200 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -399,7 +400,8 @@ budget connectors 17194 $connectors   # one client per service, with its fake: 1
 # 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz), owner approved 2026-11-29 „Größe passt“ (household 18,280 -> 18,510; 18,509 used, the minimum): kontaktantwort/kennen.go: UeberVon, KenntUeber, Zusatzvorschlag, FuersTelefon, Aufraeumen (the patterns) and So lassen
 # 2026-11-29, owner 2026-11-29 (Fürs Telefonbuch aus dem Archiv), approved „Passt alles“ (household 18,510 -> 18,741; 18,740 used, the minimum; ~200 approved, under the +250 limit set with it): uebernahme/telefonbuch.go: the archive's phone-book lines judged against the person's own cards (weg, ungueltig, geaendert, schon, wartet) and kept as FuersTelefon corrections, Rückgängig as the reverse line; the packet's check, the route guard and the nonces shared with /intern/uebernahme (echt, abgewiesen, einmal); kontaktantwort.Store.Gesandt
 # 2026-11-29, owner 2026-11-29 (Archiv-Durchsicht: Sofort-Korrekturen), owner approved 2026-11-29 „Ja“ (household 18,741 -> 18,744; 18,743 used, the minimum): netz: Ex-Partner/in written as RELATED;TYPE=x-ex-partner, not acquaintance; the types read back as their kinds (x-ex-partner, sweetheart, domestic partner)
-budget household 18744 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-29, owner 2026-11-29 (Beziehungen v3) — the raise to be OK'd in the PR (household 18,744 -> 18,763; 18,762 used, the minimum; Homes' own relation answers and their writer went, -170): /intern/uebernahme version 3 (netz.Rolle: früher, Stief-, Halb-, Pate/Patin, the words; several roles per pair; the person's own words only to her phone), the correction's nachher_label
+budget household 18763 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

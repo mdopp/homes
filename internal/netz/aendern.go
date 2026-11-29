@@ -8,21 +8,18 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// Änderbar (owner 2026-11-09: „Baue den Rest inkl. Änderbarkeit und mache
-// es zum Teil des Kontaktformulars.“): every relation of a node, the key
-// owner's answers over the phone books', is listed on its contact's page
-// and changed or taken away there (Aendern, then Eintragen); the contact's
-// own form shows them and its answer, once taken, goes the same way
-// (Uebernehmen).
+// A contact's relations (owner 2026-11-09), shown on its page as the
+// phone books say them. They are changed only in the person's archive
+// (owner 2026-11-29, decision 6: one place to change); what the person
+// answers there, internal/uebernahme writes into the cards, with its
+// German word (X-HOMES-LABEL), and this shows it.
 
-// Bezug is a relation of a node: Mit is its Art (one of Arten, Keine
-// the owner's „none“, "" a phone book's label that is none of them); Wie
-// as the family reads it, with where it comes from.
+// Bezug is a relation of a node: Mit is its Art (one of Arten, "" a phone
+// book's label that is none of them); Wie as the family reads it.
 type Bezug struct {
-	Mit    Knoten
-	Art    string
-	Wie    string
-	Gesagt bool
+	Mit Knoten
+	Art string
+	Wie string
 }
 
 // relArt is a phone's relation (netz.rel.<key>) as a kind.
@@ -46,8 +43,8 @@ func artVon(wie string) string {
 	return ""
 }
 
-// Beziehungen are id's relations by name: the key owner's answers (Keine
-// too), else what the phone books say.
+// Beziehungen are id's relations by name, as the phone books say them;
+// a card's own word for the other first, else the other card's seen back.
 func (n *Netz) Beziehungen(id string) []Bezug {
 	if n == nil || id == "" {
 		return nil
@@ -68,18 +65,6 @@ func (n *Netz) Beziehungen(id string) []Bezug {
 			m[a] = Bezug{Mit: n.knoten[a], Art: art, Wie: map[bool]string{true: Kurz(art), false: f.Wie}[art != ""]}
 		}
 	}
-	for key, a := range n.antworten[n.G.Wessen()] {
-		x, y, _ := strings.Cut(key, "|")
-		mit := map[bool]string{true: y, false: x}[x == id]
-		if x != id && y != id || a.Art == Spaeter || mit == id {
-			continue
-		}
-		art := a.Art
-		if a.X == id {
-			art = cmp.Or(gegen[art], art)
-		}
-		m[mit] = Bezug{Mit: n.knoten[mit], Art: art, Wie: Kurz(art), Gesagt: true}
-	}
 	var out []Bezug
 	for mit, b := range m {
 		if _, da := n.knoten[mit]; da {
@@ -90,33 +75,4 @@ func (n *Netz) Beziehungen(id string) []Bezug {
 		return cmp.Or(strings.Compare(a.Mit.Name, b.Mit.Name), strings.Compare(a.Mit.ID, b.Mit.ID))
 	})
 	return out
-}
-
-// Kurz is a kind without its explanation in brackets: „Mutter/Vater“;
-// Keine „Keine Beziehung“.
-func Kurz(art string) string {
-	switch art {
-	case Keine:
-		return texte.T(texte.NetzKeineBez)
-	case Fremd:
-		return texte.T(texte.NetzFremd)
-	}
-	w, _, _ := strings.Cut(Wort(art), " (")
-	return w
-}
-
-// Aendern keeps the key owner's answer about x and y given on a contact's
-// page, whether asked or not: x is art of y
-// (a kind, Keine, Fremd), or "" forgets it. The two as nodes.
-func (n *Netz) Aendern(x, y, art string) (Knoten, Knoten, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.laden()
-	wer := n.G.Wessen()
-	kx, dx := n.knoten[x]
-	ky, dy := n.knoten[y]
-	if wer == "" || !dx || !dy || x == y || art != "" && art != Keine && art != Fremd && !slices.Contains(Arten, art) {
-		return kx, ky, ErrKeineFrage
-	}
-	return kx, ky, n.merken(wer, x, y, art)
 }
