@@ -45,7 +45,7 @@ func TestAufgabeSpaeterPerViewer(t *testing.T) {
 	// idle: the fold with its three choices, the running words on each
 	_, owner, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family,admins")
 	offen := section(t, owner, "karte-offen")
-	mustContain(t, offen, `<li id=aufgabe-6><b>Annas Signal</b><details class=spaeter><summary>Später<span hidden> #6</span></summary><div class=aufgabe-tun>`,
+	mustContain(t, offen, `<li id=aufgabe-6><b>Annas Signal</b><div class=spaeter><button type=button class=klappt aria-expanded=false aria-controls=spaeter-6>Später</button><div id=spaeter-6 class=aufgabe-tun hidden>`,
 		`<input type=hidden name=id value=6><button name=bis value=2026-10-21 data-laeuft="Stellt zurück …">In einer Woche</button><button name=bis value=2026-11-14 data-laeuft="Stellt zurück …">In einem Monat</button>`,
 		`<label>Datum … <input type=date name=bis min=2026-10-15 required></label><button data-laeuft="Stellt zurück …">Zurückstellen</button>`,
 		`<a class=knopf href="/willkommen">Öffnen →</a>`,                            // a Homes page: its main action

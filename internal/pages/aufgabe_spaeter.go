@@ -113,10 +113,11 @@ func nochOffen(open []aufgabe) (n int) {
 	return n
 }
 
-// spaeterKnopf is a Laib task's „Später“: a fold with a week, a month and a
-// day of one's own, each pressed saying „Stellt zurück …“ (its number in
-// the summary: the script keeps open the folds named so); "" for a row
-// that is no Laib task of the viewer's.
+// spaeterKnopf is a Laib task's „Später“: a button (class klappt, the
+// script's) opening a week, a month and a day of one's own below it, each
+// pressed saying „Stellt zurück …“; without script the choices stand there
+// plain (spaeterStyle's noscript). "" for a row that is no Laib task of the
+// viewer's.
 func spaeterKnopf(a aufgabe) string {
 	heute, err := time.Parse(time.DateOnly, a.heute)
 	if err != nil || a.laib <= 0 {
@@ -126,10 +127,11 @@ func spaeterKnopf(a aufgabe) string {
 	wahl := func(d time.Time, sagt string) string {
 		return `<button name=bis value=` + d.Format(time.DateOnly) + ` data-laeuft="Stellt zurück …">` + sagt + `</button>`
 	}
-	return `<details class=spaeter><summary>Später<span hidden> #` + strconv.Itoa(a.laib) + `</span></summary><div class=aufgabe-tun><form method=post action=` + aufgabenPath + `>` + id +
+	wo := `spaeter-` + strconv.Itoa(a.laib)
+	return `<div class=spaeter><button type=button class=klappt aria-expanded=false aria-controls=` + wo + `>Später</button><div id=` + wo + ` class=aufgabe-tun hidden><form method=post action=` + aufgabenPath + `>` + id +
 		wahl(heute.AddDate(0, 0, 7), "In einer Woche") + wahl(heute.AddDate(0, 1, 0), "In einem Monat") + `</form>` +
 		`<form method=post action=` + aufgabenPath + `>` + id + `<label>Datum … <input type=date name=bis min=` + heute.AddDate(0, 0, 1).Format(time.DateOnly) +
-		` required></label><button data-laeuft="Stellt zurück …">Zurückstellen</button></form></div></details>`
+		` required></label><button data-laeuft="Stellt zurück …">Zurückstellen</button></form></div></div>`
 }
 
 // spaeterGefaltet is the row put off just now: its title, until when, and Rückgängig.
@@ -152,5 +154,5 @@ func kurzerTag(s string) string {
 	return strconv.Itoa(t.Day()) + ". " + string(m)
 }
 
-const spaeterStyle = `<style>.aufgaben .spaeter summary{display:block;width:max-content;min-height:44px;line-height:44px;margin:4px 0 0;color:var(--muted);cursor:pointer}
-.aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style>`
+const spaeterStyle = `<style>.aufgaben .spaeter>.klappt{display:block;min-height:44px;margin:4px 0 0;padding:0;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer}.aufgaben .spaeter>[hidden]{display:none}
+.aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style><noscript><style>.aufgaben .spaeter>.klappt{display:none}.aufgaben .spaeter>[hidden]{display:flex}</style></noscript>`

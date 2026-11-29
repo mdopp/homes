@@ -151,9 +151,9 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (pages 21,471 -> 21,569; 21,568 used, the minimum): the arrival card of one's own answer at /kontakte/antworten/<id> (kontakt_ankunft.go): initials and name
 # (karteKopf, shared with the exchange's card), chips, „In meine Kontakte“ or „Gehört zu X?“ with Zusammenführen and Neu anlegen, Später, Verwerfen, the check; gone for anyone else; the Signal line; the old one's-own review went (-60)
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (pages 21,569 -> 21,578; 21,577 used, the minimum): the public form of a contact no book has shows what the phone knew (frageTitel, the hint), its answer compared with nothing (Grundlage)
-# 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen) — the raise to be OK'd in the PR (pages 21,578 -> 21,755; 21,754 used, the minimum): Später on each Laib task of
-# Deine Aufgaben (aufgabe_spaeter.go: a week, a month, a day; the row folded with Rückgängig; only the task's own), a task's way its main action (Öffnen →, In Laib öffnen)
-budget pages 21755 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen) — the raise to be OK'd in the PR (pages 21,578 -> 21,762; 21,761 used, the minimum): Später on each Laib task of
+# Deine Aufgaben (aufgabe_spaeter.go: a week, a month, a day; the row folded with Rückgängig; only the task's own), a task's way its main action (Öffnen →, In Laib öffnen); the script's klappt button (Später opens its choices)
+budget pages 21762 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
