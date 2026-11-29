@@ -26,8 +26,9 @@ var gegen = map[string]string{"eltern": "kind", "kind": "eltern", "grosseltern":
 	"neffe": "onkel", "schwiegereltern": "schwiegerkind", "schwiegerkind": "schwiegereltern", "pate": "patenkind", "patenkind": "pate"}
 
 // related is a kind as vCard's RELATED TYPE (RFC 6350 6.6.6); kin the rest.
+// Ex-Partner/in has none: x-ex-partner (homes#415, owner 2026-11-29).
 var related = map[string]string{"partner": "spouse", "eltern": "parent", "kind": "child", "geschwister": "sibling",
-	"expartner": "acquaintance", "freund": "friend", "kollege": "colleague", "nachbar": "neighbor", "bekannt": "acquaintance"}
+	"expartner": "x-ex-partner", "freund": "friend", "kollege": "colleague", "nachbar": "neighbor", "bekannt": "acquaintance"}
 
 // The modifiers and the kinds they fit: früher only for a tie by marriage,
 // Stief- for a parent, a child or a sibling, Halb- for a sibling.
@@ -88,9 +89,13 @@ func (r Rolle) Wort() string {
 	return Kurz(r.Art)
 }
 
-// Typ is r as vCard's RELATED TYPE: a former tie is an acquaintance.
+// Typ is r as vCard's RELATED TYPE: a former partner x-ex-partner (homes#415),
+// another former tie by marriage an acquaintance; the word says which.
 func (r Rolle) Typ() string {
-	if r.Ex {
+	switch {
+	case r.Ex && r.Art == "partner":
+		return related["expartner"]
+	case r.Ex:
 		return "acquaintance"
 	}
 	return cmp.Or(related[r.Art], "kin")

@@ -46,7 +46,7 @@ func TestVersion3Beispiele(t *testing.T) {
 		z      Zeile
 		yx, xy string // on Y's card, on X's
 	}{
-		{Zeile{X: petra, Y: peter, Rolle: netz.Rolle{Art: "partner", Ex: true}}, `TYPE=acquaintance;X-HOMES-LABEL="Ex-Partner/in"`, `TYPE=acquaintance;X-HOMES-LABEL="Ex-Partner/in"`},
+		{Zeile{X: petra, Y: peter, Rolle: netz.Rolle{Art: "partner", Ex: true}}, `TYPE=x-ex-partner;X-HOMES-LABEL="Ex-Partner/in"`, `TYPE=x-ex-partner;X-HOMES-LABEL="Ex-Partner/in"`},
 		{Zeile{X: petra, Y: peter, Rolle: netz.Rolle{Art: "eltern"}, Auch: []netz.Rolle{{Art: "pate"}}}, `TYPE=parent;X-HOMES-LABEL="Mutter/Vater · Pate/Patin"`, `TYPE=child;X-HOMES-LABEL="Kind · Patenkind"`},
 		{Zeile{X: petra, Y: peter, Rolle: netz.Rolle{Art: "eltern", Stief: true}}, `TYPE=parent;X-HOMES-LABEL="Stiefmutter/-vater"`, `TYPE=child;X-HOMES-LABEL="Stiefkind"`},
 		{Zeile{X: petra, Y: peter, Rolle: netz.Rolle{Art: "geschwister", Halb: true}}, `TYPE=sibling;X-HOMES-LABEL="Halbgeschwister"`, `TYPE=sibling;X-HOMES-LABEL="Halbgeschwister"`},
