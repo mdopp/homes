@@ -366,8 +366,9 @@ func frageGeprueft(w http.ResponseWriter, r *http.Request, vorher kontaktantwort
 	if k := r.PostForm.Get("zurueck"); k != "" {
 		r.PostForm["weg"] = slices.DeleteFunc(r.PostForm["weg"], func(w string) bool { return w == k })
 	}
+	spitz := spitzSchritt(r.PostForm) // a nickname's or a tag's step without the script
 	st, nachher := frageNachher(r, vorher, now)
-	if r.PostForm.Get("loeschen")+r.PostForm.Get("zurueck") != "" {
+	if st.spitz = spitz; spitz || r.PostForm.Get("loeschen")+r.PostForm.Get("zurueck") != "" {
 		return st, nachher, http.StatusOK, ""
 	}
 	var err error
@@ -387,11 +388,13 @@ func frageGeprueft(w http.ResponseWriter, r *http.Request, vorher kontaktantwort
 }
 
 // frageStand is the form as it is shown: the fields, the card's entries
-// ticked to go („tel.0“, „mail.1“, „adr.0“), and what is wrong where.
+// ticked to go („tel.0“, „mail.1“, „adr.0“), what is wrong where, and
+// whether a step of the nicknames' part was sent (it shows open).
 type frageStand struct {
 	f      kontaktantwort.Felder
 	weg    map[string]bool
 	fehler map[string]string
+	spitz  bool
 }
 
 // frageNachher is the form as it is shown again and as the answer: the
@@ -400,12 +403,6 @@ type frageStand struct {
 func frageNachher(r *http.Request, vorher kontaktantwort.Felder, now time.Time) (frageStand, kontaktantwort.Felder) {
 	pf := r.PostForm
 	f := kontaktantwort.Felder{Vorname: pf.Get("vorname"), Nachname: pf.Get("nachname"), Firma: pf.Get("firma"), Position: pf.Get("position"), Nachricht: pf.Get("nachricht")}
-	at := func(vs []string, i int) string {
-		if i < len(vs) {
-			return vs[i]
-		}
-		return ""
-	}
 	tel, art, haupt := pf["tel"], pf["tel-art"], pf.Get("tel-haupt")
 	for i := range min(len(tel), kontaktantwort.GrenzeJeArt) {
 		f.Telefone = append(f.Telefone, kontaktantwort.Telefon{Nummer: tel[i], Art: at(art, i), Haupt: haupt == strconv.Itoa(i)})
@@ -418,6 +415,7 @@ func frageNachher(r *http.Request, vorher kontaktantwort.Felder, now time.Time) 
 	for i := range min(len(str), kontaktantwort.GrenzeJeArt) {
 		f.Adressen = append(f.Adressen, kontaktantwort.Adresse{Strasse: str[i], Hausnummer: at(pf["adr-nr"], i), PLZ: at(pf["adr-plz"], i), Ort: at(pf["adr-ort"], i), Land: at(pf["adr-land"], i)})
 	}
+	f.Spitznamen, f.Profile = spitzNachher(pf)
 	f = kontaktantwort.Sauber(f)
 	st := frageStand{f: f, weg: map[string]bool{}, fehler: map[string]string{}}
 	geb, ok := tag(pf.Get("geb-tag"), pf.Get("geb-monat"), pf.Get("geb-jahr"))
@@ -427,7 +425,7 @@ func frageNachher(r *http.Request, vorher kontaktantwort.Felder, now time.Time) 
 	} else if h := kontaktantwort.Geburtstag(geb, now); geb != "" && geb != vorher.Geburtstag && h != "" {
 		st.fehler["geb"] = h
 	}
-	f.Telefone, f.Mails, f.Adressen = slices.Clone(f.Telefone), slices.Clone(f.Mails), slices.Clone(f.Adressen)
+	f.Telefone, f.Mails, f.Adressen, f.Spitznamen, f.Profile = slices.Clone(f.Telefone), slices.Clone(f.Mails), slices.Clone(f.Adressen), slices.Clone(f.Spitznamen), slices.Clone(f.Profile)
 	for _, w := range pf["weg"] {
 		was, nr, _ := strings.Cut(w, ".")
 		i, err := strconv.Atoi(nr)
@@ -641,6 +639,7 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	b.WriteString(`<label>` + html.EscapeString(fmt.Sprintf(texte.T(texte.FrageNachrichtAn), cmp.Or(fr.Von, texte.T(texte.FrageDir)))) +
 		`<textarea name=nachricht rows=4 maxlength=` + strconv.Itoa(kontaktantwort.GrenzeNachricht) + `>` + html.EscapeString(f.Nachricht) + `</textarea></label>`)
 	zu()
+	spitzTeil(&b, st, in) // last, closed (owner 2026-11-29: „so einfach und wenig verwirrend wie möglich“)
 	b.WriteString(`<p class=knoepfe><button name=aktion value=senden data-laeuft="` + wort(texte.FrageSendet) + `">` + wort(map[bool]texte.ID{false: texte.FrageSenden, true: texte.FrageNeuSenden}[fr.Neu]) + `</button>`)
 	if !fr.Neu { // nothing to confirm on an empty card
 		b.WriteString(`<button name=aktion value=stimmt class=zweit data-laeuft="` + wort(texte.FrageSendet) + `">` + wort(texte.FrageStimmt) + `</button>`)
@@ -740,13 +739,13 @@ func frageSeite(w http.ResponseWriter, code int, nonce, title, body string) {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + title + `</title>` + frageStyle + `<main><h1>` + title + `</h1>` + body + `</main>` +
-		`<script nonce="` + nonce + `">` + frageScript + `</script>`)
+		`<script nonce="` + nonce + `">` + frageScript + spitzScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write([]byte(b.String()))
 }
 
-var frageStyle = `<style>` + gestaltungCSS + `
+var frageStyle = `<style>` + gestaltungCSS + spitzStyle + `
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:32rem;margin:0 auto;padding:28px 16px 48px}h1{font-size:1.5rem;line-height:1.25;margin:0 0 12px}p{margin:0 0 14px}.k{color:var(--muted);font-size:.92rem}
 fieldset{min-width:0;margin:0 0 14px;padding:14px;border:0;border-radius:16px;background:var(--card)}legend{float:left;width:100%;margin:0 0 8px;font-weight:600}fieldset>:not(legend){clear:both}.nummer>*,.tag>*,.zeile>*{min-width:0}

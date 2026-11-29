@@ -20,7 +20,8 @@ import (
 // Korrektur is one accepted change of a card's field: Prop is N-GIVEN,
 // N-FAMILY (FN follows them), TEL, EMAIL, ADR, BDAY, ORG (its first part),
 // TITLE, PHOTO (Bild, a JPEG, replaces the card's), NOTE (Neu is added
-// to it), RELATED (Art its TYPE, korrigiertBeziehung) or CATEGORIES (one group); Alt "" adds, Neu "" removes. For ADR the values are AltAdr and
+// to it), RELATED (Art its TYPE, korrigiertBeziehung), CATEGORIES (one group), NICKNAME (one
+// nickname) or X-SOCIALPROFILE (one profile, Art its platform; profil.go); Alt "" adds, Neu "" removes. For ADR the values are AltAdr and
 // NeuAdr; for BDAY JJJJ-MM-TT or --MM-TT; for TEL and EMAIL Art is the new
 // kind (mobil, privat, geschaeftlich, andere; "" keeps the line's) and
 // Haupt whether it is the main one (nil keeps it; the main one is the
@@ -128,8 +129,10 @@ func korrigiert(body []string, k Korrektur) ([]string, bool) {
 		return korrigiertNotiz(body, strings.TrimSpace(k.Neu))
 	case "RELATED":
 		return korrigiertBeziehung(body, k)
-	case "CATEGORIES":
-		return korrigiertGruppe(body, strings.TrimSpace(k.Alt), strings.TrimSpace(k.Neu))
+	case "CATEGORIES", "NICKNAME":
+		return korrigiertListe(body, k.Prop, strings.TrimSpace(k.Alt), strings.TrimSpace(k.Neu))
+	case "X-SOCIALPROFILE":
+		return korrigiertProfil(body, k)
 	}
 	return body, false
 }
@@ -156,32 +159,6 @@ func korrigiertBeziehung(body []string, k Korrektur) ([]string, bool) {
 		return body, true
 	}
 	return append(body, "RELATED;TYPE="+k.Art+text+":"+EscapeText(neu)), true
-}
-
-// korrigiertGruppe adds the group neu to CATEGORIES or takes alt out of it (owner 2026-11-10: „Gruppen“),
-// one value of the list, every other value and line kept; one there already, or gone already, counts as written.
-func korrigiertGruppe(body []string, alt, neu string) ([]string, bool) {
-	gleich := func(c string) bool { return strings.EqualFold(strings.TrimSpace(c), alt+neu) }
-	i := find(body, "CATEGORIES", func(p Prop) bool { return slices.ContainsFunc(listParts(p.Value), gleich) })
-	if (alt == "") == (neu == "") || (i >= 0) == (neu != "") {
-		return body, (alt == "") != (neu == "")
-	}
-	if neu != "" {
-		if i = find(body, "CATEGORIES", alle); i < 0 {
-			return append(body, "CATEGORIES:"+EscapeText(neu)), true
-		}
-	}
-	p, _ := parseLine(body[i])
-	var vs []string
-	for _, c := range append(slices.DeleteFunc(listParts(p.Value), gleich), neu) {
-		if strings.TrimSpace(c) != "" {
-			vs = append(vs, EscapeText(c))
-		}
-	}
-	if len(vs) == 0 {
-		return append(body[:i:i], body[i+1:]...), true
-	}
-	return withValue(body, i, strings.Join(vs, ",")), true
 }
 
 // korrigiertFoto is body with its own pictures replaced by the JPEG bild.

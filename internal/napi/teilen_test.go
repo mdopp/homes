@@ -78,6 +78,16 @@ func TestTeilenSession(t *testing.T) {
 	if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["geoeffnet"] != true {
 		t.Errorf("opened: %v", out)
 	}
+	// owner 2026-11-29: the nicknames and tags the sharer ticked; a card of none of them is none
+	if code, _ := call("PUT", "/napi/teilen/"+id, "a1", `{"karte":{"spitznamen":["Anni"],"profile":[{"plattform":"steam","name":"anni_88"}]}}`); code != 200 {
+		t.Errorf("PUT spitznamen: %d", code)
+	}
+	if a, _, _ := st.Zum(token, false); a.Karte == nil || a.Karte.Spitznamen[0] != "Anni" || a.Karte.Profile[0] != (teilen.Profil{Plattform: "Steam", Name: "anni_88"}) {
+		t.Errorf("released: %+v", a.Karte)
+	}
+	if call("PUT", "/napi/teilen/"+id, "a1", `{"karte":{"spitznamen":[],"profile":[]}}`); func() bool { a, _, _ := st.Zum(token, false); return a.Karte != nil }() {
+		t.Error("an empty card released")
+	}
 	if code, out := call("PUT", "/napi/teilen/"+id, "a1", `{"karte":{"geburtstag":"morgen"}}`); code != 400 || out["ok"] != false || out["error"] == "" {
 		t.Errorf("a birthday that is no day: %d %v", code, out)
 	}

@@ -131,6 +131,10 @@ func (f Frage) Eingetragen() Felder {
 			n.Firma = a.Nachher
 		case "position":
 			n.Position = a.Nachher
+		case "spitzname":
+			n.Spitznamen = append(n.Spitznamen, a.Nachher)
+		case "profil":
+			n.Profile = append(n.Profile, Profil{a.NachherArt, a.Nachher})
 		case "foto":
 			n.Foto = a.Bild
 		case "notiz":
@@ -150,7 +154,7 @@ type Ankunft struct {
 }
 
 // AnkunftFeld is one value that came: its kind (telefon, mail, adresse, geburtstag, firma,
-// position) and one line.
+// position, spitzname, profil) and one line.
 type AnkunftFeld struct {
 	Art  string `json:"art"`
 	Wert string `json:"wert"`
@@ -185,6 +189,12 @@ func (f Frage) Ankunft() Ankunft {
 	add("geburtstag", map[bool]string{true: haushalt.BirthdayText(n.Geburtstag)}[n.Geburtstag != ""])
 	add("firma", n.Firma)
 	add("position", n.Position)
+	for _, x := range n.Spitznamen {
+		add("spitzname", x)
+	}
+	for _, x := range n.Profile {
+		add("profil", x.Text())
+	}
 	switch {
 	case f.ZuPruefen():
 		a.Stand = AnkunftOffen
@@ -215,10 +225,11 @@ func Initialen(name string) string {
 // Why a card may be the person of a new answer (owner 2026-11-28: „mit Vorschlägen,
 // mit wem das gemerged werden soll“), strongest first.
 const (
-	GleicheMobil   = "mobil"   // one of its numbers (caldav.Telefon), a mobile one
-	GleicheNummer  = "telefon" // one of its numbers, another kind
-	GleicheMail    = "mail"    // one of its e-mail addresses, in any case
-	AehnlicherName = "name"    // its name as namen.Plain compares it, in any order of the words
+	GleicheMobil      = "mobil"     // one of its numbers (caldav.Telefon), a mobile one
+	GleicheNummer     = "telefon"   // one of its numbers, another kind
+	GleicheMail       = "mail"      // one of its e-mail addresses, in any case
+	AehnlicherName    = "name"      // its name as namen.Plain compares it, in any order of the words
+	GleicherSpitzname = "spitzname" // one of its nicknames or tags (owner 2026-11-29)
 )
 
 // Kandidat is a card that may be the person of a new answer, and why (Gleiche…).
@@ -232,7 +243,7 @@ const KandidatenHoechstens = 5
 
 // Kandidaten are the cards of all (the answer's book) that may be the person of a new answer, the most likely
 // first: the same mobile number, another same number, the same e-mail address, a similar name
-// (namen.Plain, the name Dieselbe Person compares), each counted, at most KandidatenHoechstens;
+// (namen.Plain, the name Dieselbe Person compares), one of its nicknames or tags, each counted, at most KandidatenHoechstens;
 // none: nil. A card without a UID is none: it could not be written to.
 func Kandidaten(all []caldav.Contact, f Frage, land string) []Kandidat {
 	n := f.Eingetragen()
@@ -243,7 +254,7 @@ func Kandidaten(all []caldav.Contact, f Frage, land string) []Kandidat {
 		}
 	}
 	name := namenSchluessel(n.Vorname + " " + n.Nachname)
-	gewicht := map[string]int{GleicheMobil: 8, GleicheNummer: 4, GleicheMail: 4, AehnlicherName: 2}
+	gewicht := map[string]int{GleicheMobil: 8, GleicheNummer: 4, GleicheMail: 4, GleicherSpitzname: 3, AehnlicherName: 2}
 	var out []Kandidat
 	punkte := map[string]int{}
 	for _, ct := range all {
@@ -268,6 +279,9 @@ func Kandidaten(all []caldav.Contact, f Frage, land string) []Kandidat {
 		}
 		if name != "" && (namenSchluessel(ct.Name) == name || namenSchluessel(ct.Given+" "+ct.Family) == name) {
 			gs = append(gs, AehnlicherName)
+		}
+		if gleicherSpitzname(ct, n) {
+			gs = append(gs, GleicherSpitzname)
 		}
 		if len(gs) == 0 {
 			continue
@@ -312,6 +326,7 @@ func Ergaenzung(f Frage, ct caldav.Contact) []Aenderung {
 	nachher.Mails = append(slices.Clone(vorher.Mails), n.Mails...)
 	nachher.Adressen = append(slices.Clone(vorher.Adressen), n.Adressen...)
 	nachher.Geburtstag, nachher.Firma, nachher.Position = cmp.Or(n.Geburtstag, vorher.Geburtstag), cmp.Or(n.Firma, vorher.Firma), cmp.Or(n.Position, vorher.Position)
+	nachher.Spitznamen, nachher.Profile = append(slices.Clone(vorher.Spitznamen), n.Spitznamen...), append(slices.Clone(vorher.Profile), n.Profile...)
 	nachher.Foto, nachher.Nachricht = n.Foto, n.Nachricht
 	as := Vergleich(vorher, nachher)
 	for i, a := range as {

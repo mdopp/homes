@@ -1951,3 +1951,50 @@ test('Kontakt austauschen: the shared page follows the app live', async ({ brows
   expect((await request.get(`${link}/karte.vcf`)).status()).toBe(404);
   await ctx.close();
 });
+
+// owner 2026-11-29: nicknames and gamer tags, but „so einfach und wenig verwirrend wie möglich“ — the
+// public form looks as before, one closed „+ Spitzname oder Gamer-Tag (freiwillig)“ at its end; a tap
+// opens it, a nickname becomes a chip in place, a tag row takes a platform from the suggestions
+test('Kontakt prüfen lassen: Spitznamen and tags stay folded at the end until tapped', async ({ page, browser }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.addInitScript(() => { navigator.share = (d) => { window.geteilt = d.text; return Promise.resolve(); }; });
+  await page.goto('/kontakte/h6');
+  await page.getByRole('button', { name: 'Daten prüfen lassen' }).or(page.getByRole('button', { name: 'Oma selbst fragen' })).first().click();
+  await page.waitForFunction(() => window.geteilt);
+  const link = (await page.evaluate(() => window.geteilt)).match(/http:\/\/127\.0\.0\.1:8652\/[A-Za-z0-9_-]{43}/)[0];
+  const ctx = await browser.newContext({ viewport: { width: 411, height: 900 }, colorScheme: 'light' });
+  const kontakt = await ctx.newPage();
+  kontakt.on('pageerror', (e) => errors.push(String(e)));
+  await kontakt.goto(link);
+  const teil = kontakt.locator('details.spitz');
+  await expect(teil).not.toHaveAttribute('open', '');
+  await expect(teil.locator('summary')).toHaveText('+ Spitzname oder Gamer-Tag (freiwillig)');
+  await expect(kontakt.locator('input[name=spitzname-neu]')).toBeHidden();
+  await expect(kontakt.locator('input[name=profil-name]')).toBeHidden();
+  const nachricht = await kontakt.locator('textarea[name=nachricht]').boundingBox();
+  expect((await teil.boundingBox()).y).toBeGreaterThan(nachricht.y); // at the very end, after everything the form had
+  expect(await kontakt.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(kontakt, info, 'kontakt-formular-standard-411.png', { fullPage: true });
+
+  await teil.locator('summary').click();
+  await expect(kontakt.locator('input[name=spitzname-neu]')).toBeVisible();
+  await kontakt.locator('input[name=spitzname-neu]').fill('Omi');
+  await kontakt.locator('input[name=spitzname-neu]').press('Enter');
+  await expect(teil.locator('.chip')).toHaveText(['Omi✕']);
+  await expect(kontakt.locator('input[name=spitzname-neu]')).toHaveValue('');
+  await expect(kontakt.getByRole('heading', { name: 'Danke!' })).toHaveCount(0); // Enter made a chip, it sent nothing
+  await kontakt.locator('input[name=spitzname-neu]').fill('<b>');
+  await teil.getByRole('button', { name: 'Hinzufügen' }).click();
+  await expect(teil.locator('.chip')).toHaveCount(1);
+  await expect(teil.locator('.fehler')).toContainText('Höchstens 40 Zeichen');
+  await kontakt.locator('input[name=spitzname-neu]').fill('');
+  await kontakt.locator('input[name=profil-plattform]').first().fill('Discord');
+  await kontakt.locator('input[name=profil-name]').first().fill('oma.hilde_41');
+  await teil.getByRole('button', { name: 'Weiteres Profil' }).click();
+  await expect(kontakt.locator('input[name=profil-name]')).toHaveCount(2);
+  expect(await kontakt.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(kontakt, info, 'kontakt-formular-spitznamen-411.png', { fullPage: true });
+  await teil.getByRole('button', { name: 'Omi' }).click();
+  await expect(teil.locator('.chip')).toHaveCount(0);
+  await ctx.close();
+});

@@ -20,9 +20,14 @@ type Contact struct {
 	// Given and Family are N's first two parts; Company is ORG's first,
 	// Title TITLE (Kontakt prüfen lassen edits them)
 	Given, Family, Company, Title string
-	Nickname, Rev                 string // Rev is REV as written: when the card last changed
-	Org                           string
-	Phones                        []string
+	Rev                           string // REV as written: when the card last changed
+	// Nicknames are NICKNAME's values, every line's list (owner 2026-11-29:
+	// „Spitznamen“, any number); Profile the gamer tags and profiles
+	// (profil.go: X-SOCIALPROFILE, IMPP read too).
+	Nicknames []string
+	Profile   []Profil
+	Org       string
+	Phones    []string
 	// PhoneKinds are the numbers' kinds, in the same order: mobil, privat,
 	// geschaeftlich, or "" (from TEL's TYPE); EmailKinds the addresses'
 	// (privat, geschaeftlich, ""); the Prefs say which is the main one
@@ -98,8 +103,13 @@ func (ct Contact) VCF(now time.Time) string {
 	for _, l := range []string{"BEGIN:VCARD", "VERSION:4.0", "PRODID:" + prodID, "UID:" + EscapeText(uid), "FN:" + EscapeText(ct.Name)} {
 		fold(&b, l)
 	}
-	if ct.Nickname != "" {
-		fold(&b, "NICKNAME:"+EscapeText(ct.Nickname))
+	if l := nicknameLine(ct.Nicknames); l != "" {
+		fold(&b, l)
+	}
+	for _, p := range ct.Profile {
+		if l := p.Line(); l != "" {
+			fold(&b, l)
+		}
 	}
 	if ct.Org != "" {
 		fold(&b, "ORG:"+EscapeText(ct.Org))
@@ -231,8 +241,8 @@ func Contacts(root *Component) []Contact {
 				ct.UID = v
 			case "FN":
 				ct.Name = v
-			case "NICKNAME":
-				ct.Nickname = v
+			case "NICKNAME", "X-SOCIALPROFILE", "IMPP":
+				ct.spitz(p)
 			case "REV":
 				ct.Rev = strings.TrimSpace(v)
 			case "ORG":

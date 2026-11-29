@@ -115,7 +115,7 @@ func KontaktNeu(w http.ResponseWriter, r *http.Request, cfg StartConfig, f konta
 
 // grundText is why a card may be the person, as the review says it.
 var grundText = map[string]texte.ID{kontaktantwort.GleicheMobil: texte.NeuGrundMobil, kontaktantwort.GleicheNummer: texte.NeuGrundNummer,
-	kontaktantwort.GleicheMail: texte.NeuGrundMail, kontaktantwort.AehnlicherName: texte.NeuGrundName}
+	kontaktantwort.GleicheMail: texte.NeuGrundMail, kontaktantwort.AehnlicherName: texte.NeuGrundName, kontaktantwort.GleicherSpitzname: texte.NeuGrundSpitzname}
 
 // neuAuswahl is „Ist das jemand, den du schon hast?“ with the candidates ks, then the answer f as a new card.
 func neuAuswahl(b *strings.Builder, f kontaktantwort.Frage, ks []kontaktantwort.Kandidat, action string) {

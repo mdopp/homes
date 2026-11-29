@@ -362,7 +362,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     from 16 contacts on. Each row leads to the contact's page and carries
     its first number (`tel:`), else its first e-mail (`mailto:`), as a tap
     of its own. The search filters while typing (no button, no `?q=` since
-    2026-11-08) by name, number and e-mail, compared as `namen.Plain`. A
+    2026-11-08) by name, number, e-mail, nickname and gamer tag (owner
+    2026-11-29), compared as `namen.Plain`; a contact's page shows its
+    nicknames and tags (*Steam: tom_88*) as chips under its name. A
     row shows how many things wait about the contact for the viewer (a
     count: the answer to their link, and for the Immich key's owner its
     „Ist das …?“ questions and „Dieselbe Person?“ pairs) and, for an admin,
@@ -473,7 +475,21 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     the country writes it: Germany „Straße Nr“, the US, UK, France …
     „Nr Straße“); the birthday (day, the month a German select, the year
     optional); company and position; their own photo; a message to the
-    sender (≤ 1000 characters) — nothing else. Each of the card's numbers,
+    sender (≤ 1000 characters) — nothing else in sight. Spitznamen and
+    Gamer-Tags & Profile (owner 2026-11-29, „so einfach und wenig
+    verwirrend wie möglich“) sit in one closed part at the form's very end,
+    *+ Spitzname oder Gamer-Tag (freiwillig)*, opened only by a tap (or
+    when something in it is to fix): the nicknames as chips with ✕ and a
+    field to add one (Enter or *Hinzufügen*), the tags as rows of a
+    platform (a datalist: Discord, Steam, Xbox, PlayStation, Nintendo,
+    Epic, Battle.net, Twitch, Instagram, TikTok; any other typed) and the
+    name there, *Weiteres Profil* for one more; each at most 40
+    characters, no markup or control character, a tag's `. _ #` and
+    digits its own. Without the script each of these steps sends the form
+    back done, the link unused. Both are sets: the review shows each new
+    one and each taken away as a chip, a removal ticked by hand only;
+    written as one `NICKNAME` and an `X-SOCIALPROFILE;TYPE=<platform>` per
+    tag (`caldav/profil.go`, which reads IMPP too). Each of the card's numbers,
     e-mail and postal addresses can be ticked *entfernen*. Every field
     carries `autocomplete` (given-name, family-name, `mobile|home|work
     tel`, `home|work email`, `section-adr<n> address-line1`,
@@ -662,12 +678,14 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
       action, *<Vorname>s Karte speichern* (*Hans’* for a name ending in
       s, ß, x, z, ce) with *Dein Telefon fragt dann, ob sie in die
       Kontakte soll.*, then the released fields as text (Mobil, Telefon,
-      E-Mail, Adresse, Geburtstag as *1. April 1980*, Firma). The button
+      E-Mail, Adresse, Geburtstag as *1. April 1980*, Firma, Spitznamen,
+      Gamer-Tags & Profile as *Steam: tom_88*). The button
       is `/t/<token>/karte.vcf`: a vCard 3.0 of exactly
       the released fields (`teilen.Karte.VCard`; `FN`/`N` the released
       name, else the first name, as FN needs one; `TEL;TYPE=CELL`,
       `TEL;TYPE=VOICE`, `EMAIL;TYPE=INTERNET`, `ADR` with the address as
-      its street, `BDAY`, `ORG`; every value TEXT-escaped, each line
+      its street, `BDAY`, `ORG`, one `NICKNAME`, an `X-SOCIALPROFILE` per
+      tag; every value TEXT-escaped, each line
       folded at 75 octets), `Content-Disposition: attachment` with the
       first name as the file name (`mime.FormatMediaType`, `<Vorname>.vcf`);
       404 while no card is released and once the session is over.
@@ -1814,7 +1832,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   bild}]}]}`, the device's person's accepted changes of their own
   Handy-Kontakte not yet written; `uid` is the lookup key the app sent
   with `POST /napi/kontakte`; `art` is
-  `vorname|nachname|telefon|mail|adresse|geburtstag|firma|position|foto|notiz`,
+  `vorname|nachname|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|foto|notiz`
+  (`spitzname` and `profil` since 2026-11-29: one nickname, or one gamer
+  tag with its platform in `vorher_art`/`nachher_art`; each added
+  (`vorher` `""`) or taken away (`nachher` `""`), never changed in place —
+  an older app writes neither and so reports neither written),
   a number's kind `mobil|privat|geschaeftlich|andere`, an e-mail's
   `privat|geschaeftlich|andere`, `*_haupt` the main one, an address
   `{strasse, plz, ort, land}` with `strasse` the street line, number and
@@ -1943,13 +1965,15 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     (`429` with `Retry-After: 600`, *Du hast in der letzten Stunde sehr
     oft geteilt. …*).
   - `PUT /napi/teilen/{id}` `{"vorname": "Michael", "karte": {"name",
-    "mobil", "telefon", "mail", "adresse", "geburtstag", "firma"} | null,
+    "mobil", "telefon", "mail", "adresse", "geburtstag", "firma",
+    "spitznamen": ["…"], "profile": [{"plattform", "name"}]} | null,
     "wlan": {"ssid", "kennwort", "offen": false} | null, "eintragen":
     false}` → `200 {"ok": true}`. It sets the whole of what the page shows
     (a part left out or `null` is taken back): the app sends exactly the
     released fields; a field absent or `""` is not shown, a `karte` with
     none is none. `vorname` `""` (or over 60 characters) keeps the name. `geburtstag` is
-    `YYYY-MM-DD` or `--MM-DD`; every card field at most 300 bytes; `ssid`
+    `YYYY-MM-DD` or `--MM-DD`; every card field at most 300 bytes, at
+    most 12 nicknames and 12 profiles, each value 40 characters; `ssid`
     needed and at most 64 bytes, `kennwort` at most 128 (`400` *Ein Feld
     passt nicht: …*); a body that does not parse (at most 8 KB) is `400`.
     `eintragen: true` is any person's (owner 2026-11-28; it was an
@@ -1965,9 +1989,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     GET, `eingetragen` once the guest sent the form of *Und du?*, and with
     it `eingang`, what came, for the app's arrival card: `{"id": "<the
     answer's id>", "name": "Erika Muster", "initialen": "EM", "felder":
-    [{"art": "telefon"|"mail"|"adresse"|"geburtstag"|"firma"|"position",
+    [{"art": "telefon"|"mail"|"adresse"|"geburtstag"|"firma"|"position"|"spitzname"|"profil",
     "wert": "<one line>"}], "kandidat"?: {"uid": "<the phone's lookup
-    key>", "name", "gruende": ["mobil"|"telefon"|"mail"|"name"]}, "stand":
+    key>", "name", "gruende": ["mobil"|"telefon"|"mail"|"spitzname"|"name"]}, "stand":
     "offen"|"wartet"|"fertig"|"verworfen"}` — `kandidat` the most likely
     of the device's person's own Handy-Kontakte (`kontaktantwort.Kandidaten`,
     only while `offen`; none when they cannot be read); `stand` offen (not

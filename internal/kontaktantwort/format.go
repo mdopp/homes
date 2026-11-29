@@ -56,6 +56,7 @@ func Formfehler(vorher, nachher Felder, land string) map[string]string {
 			adresseFehler(a, strconv.Itoa(i), falsch)
 		}
 	}
+	spitznamenFehler(vorher, nachher, falsch)
 	return out
 }
 

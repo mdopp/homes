@@ -489,32 +489,51 @@ const (
 	ZugangGetanZugelassen ID = "zugang.getan-zugelassen"
 	ZugangNurAdmins       ID = "zugang.nur-admins"
 	// the frame and Start in the reader's language (owner 2026-11-18): the selection, the head, the blocks
-	NavStart         ID = "nav.start"
-	NavHaushalt      ID = "nav.haushalt"
-	NavMehr          ID = "nav.mehr"
-	NavAufgaben      ID = "nav.aufgaben"
-	NavAbmelden      ID = "nav.abmelden"
-	NavAngemeldet    ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
-	NavPlatte        ID = "nav.platte"
-	StartClaim       ID = "start.claim"   // under the name in Start's head
-	StartGut         ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
-	StartDatum       ID = "start.datum"   // the day at the top: weekday, day, month
-	StartHeute       ID = "start.heute"   // the card of today and tomorrow
-	StartWeitere     ID = "start.weitere" // its link when more come: „Kalender · 2 weitere →“
-	StartNichtsHeute ID = "start.nichts-heute"
-	StartPinWie      ID = "start.pin-wie" // Deine Geräte without one: how to get one
-	ImHaus           ID = "im-haus.titel"
-	ImHausNiemand    ID = "im-haus.niemand"
-	ImHausDa         ID = "im-haus.da"       // „Anna und Ben da“
-	ImHausDunkel     ID = "im-haus.dunkel"   // no lamp on
-	ImHausEineAn     ID = "im-haus.eine-an"  // „Küche an“
-	ImHausAn         ID = "im-haus.an"       // „3 Lichter an“
-	ImHausSpielt     ID = "im-haus.spielt"   // one player playing
-	ImHausSpielen    ID = "im-haus.spielen"  // more than one
-	ImHausAus        ID = "im-haus.aus"      // the button for one lamp
-	ImHausAlleAus    ID = "im-haus.alle-aus" // the button for all of them
-	ImHausPause      ID = "im-haus.pause"
-	Und              ID = "und" // the last „und“ of a list of names
+	NavStart            ID = "nav.start"
+	NavHaushalt         ID = "nav.haushalt"
+	NavMehr             ID = "nav.mehr"
+	NavAufgaben         ID = "nav.aufgaben"
+	NavAbmelden         ID = "nav.abmelden"
+	NavAngemeldet       ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
+	NavPlatte           ID = "nav.platte"
+	StartClaim          ID = "start.claim"   // under the name in Start's head
+	StartGut            ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
+	StartDatum          ID = "start.datum"   // the day at the top: weekday, day, month
+	StartHeute          ID = "start.heute"   // the card of today and tomorrow
+	StartWeitere        ID = "start.weitere" // its link when more come: „Kalender · 2 weitere →“
+	StartNichtsHeute    ID = "start.nichts-heute"
+	StartPinWie         ID = "start.pin-wie" // Deine Geräte without one: how to get one
+	ImHaus              ID = "im-haus.titel"
+	ImHausNiemand       ID = "im-haus.niemand"
+	ImHausDa            ID = "im-haus.da"       // „Anna und Ben da“
+	ImHausDunkel        ID = "im-haus.dunkel"   // no lamp on
+	ImHausEineAn        ID = "im-haus.eine-an"  // „Küche an“
+	ImHausAn            ID = "im-haus.an"       // „3 Lichter an“
+	ImHausSpielt        ID = "im-haus.spielt"   // one player playing
+	ImHausSpielen       ID = "im-haus.spielen"  // more than one
+	ImHausAus           ID = "im-haus.aus"      // the button for one lamp
+	ImHausAlleAus       ID = "im-haus.alle-aus" // the button for all of them
+	ImHausPause         ID = "im-haus.pause"
+	Und                 ID = "und"                   // the last „und“ of a list of names
+	ArtSpitzname        ID = "art.spitzname"         // owner 2026-11-29
+	ArtProfil           ID = "art.profil"            // owner 2026-11-29
+	FrageSpitzMehr      ID = "frage.spitz-mehr"      // owner 2026-11-29: one closed link at the end
+	FrageSpitznamen     ID = "frage.spitznamen"      // owner 2026-11-29
+	FrageSpitznamenWozu ID = "frage.spitznamen-wozu" // owner 2026-11-29
+	FrageSpitznameNeu   ID = "frage.spitzname-neu"   // owner 2026-11-29
+	FrageHinzufuegen    ID = "frage.hinzufuegen"     // owner 2026-11-29
+	FrageSpitznameWeg   ID = "frage.spitzname-weg"   // owner 2026-11-29
+	FrageProfile        ID = "frage.profile"         // owner 2026-11-29
+	FragePlattform      ID = "frage.plattform"       // owner 2026-11-29
+	FrageProfilName     ID = "frage.profil-name"     // owner 2026-11-29
+	FrageProfilWeg      ID = "frage.profil-weg"      // owner 2026-11-29
+	FrageWeiteresProfil ID = "frage.weiteres-profil" // owner 2026-11-29
+	FrageSpitzForm      ID = "frage.spitz-form"      // owner 2026-11-29
+	FragePlattformForm  ID = "frage.plattform-form"  // owner 2026-11-29
+	NeuGrundSpitzname   ID = "neu.grund.spitzname"   // owner 2026-11-29
+	KontaktSpitznamen   ID = "kontakt.spitznamen"    // owner 2026-11-29
+	TeilenSpitznamen    ID = "teilen.spitznamen"     // owner 2026-11-29
+	TeilenProfile       ID = "teilen.profile"        // owner 2026-11-29
 )
 
 var de = map[ID]string{
@@ -1224,6 +1243,25 @@ var de = map[ID]string{
 	"frage.monat":                "Monat",
 	"frage.jahr":                 "Jahr (wenn du magst)",
 	"frage.beruf":                "Firma und Position",
+	"art.spitzname":              "Spitzname",
+	"art.profil":                 "Gamer-Tag oder Profil",
+	"frage.spitz-mehr":           "+ Spitzname oder Gamer-Tag (freiwillig)",
+	"frage.spitznamen":           "Spitznamen",
+	"frage.spitznamen-wozu":      "Wie nennen dich andere – in einer Gruppe oder in einem Spiel? Alles freiwillig.",
+	"frage.spitzname-neu":        "Spitzname hinzufügen",
+	"frage.hinzufuegen":          "Hinzufügen",
+	"frage.spitzname-weg":        "%s entfernen",
+	"frage.profile":              "Gamer-Tags & Profile",
+	"frage.plattform":            "Plattform",
+	"frage.profil-name":          "Dein Name dort",
+	"frage.profil-weg":           "Profil entfernen",
+	"frage.weiteres-profil":      "Weiteres Profil",
+	"frage.spitz-form":           "Höchstens 40 Zeichen: Buchstaben, Ziffern, Leerzeichen und . _ # ' - ! ? & + * ~ @ : ( ).",
+	"frage.plattform-form":       "Höchstens 40 Zeichen: Buchstaben, Ziffern, Leerzeichen und . _ - + &.",
+	"neu.grund.spitzname":        "gleicher Spitzname oder Gamer-Tag",
+	"kontakt.spitznamen":         "Spitznamen und Profile",
+	"teilen.spitznamen":          "Spitznamen",
+	"teilen.profile":             "Gamer-Tags & Profile",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

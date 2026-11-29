@@ -6,7 +6,8 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 )
 
-// VCard is the released card as a vCard 3.0 for the guest's phone: only the fields k holds,
+// VCard is the released card as a vCard 3.0 for the guest's phone: only the fields k holds (the
+// nicknames one NICKNAME, each tag an X-SOCIALPROFILE, caldav/profil.go),
 // the name (or vorname, when the name is not released) always, as FN needs one. Every value is
 // TEXT-escaped (a newline, ; , and \\ stay inside their property, a CR is dropped), the birthday
 // was held to a day by pruefen, and each line is folded at 75 octets (RFC 6350 §3.2).
@@ -38,6 +39,16 @@ func (k Karte) VCard(vorname string) string {
 	}
 	zeile("BDAY", k.Geburtstag) // pruefen held it to a day
 	zeile("ORG", esc(k.Firma))
+	var nicks []string
+	for _, n := range k.Spitznamen {
+		nicks = append(nicks, esc(n))
+	}
+	zeile("NICKNAME", strings.Join(nicks, ","))
+	for _, p := range k.Profile {
+		if l := (caldav.Profil{Plattform: p.Plattform, Name: p.Name}).Line(); l != "" {
+			caldav.Fold(&b, l)
+		}
+	}
 	caldav.Fold(&b, "END:VCARD")
 	return b.String()
 }

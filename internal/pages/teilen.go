@@ -202,8 +202,13 @@ func teilenKarte(sp texte.Sprache, token string, a teilen.Ansicht) string {
 	if n, err := strconv.Atoi(m); err == nil && n >= 1 && n <= 12 {
 		geb = strings.TrimSpace(t + ". " + months[n-1] + " " + j)
 	}
+	var profile []string
+	for _, p := range k.Profile {
+		profile = append(profile, kontaktantwort.Profil{Plattform: p.Plattform, Name: p.Name}.Text())
+	}
 	for _, f := range [][2]string{{sp.T(texte.TeilenMobil), k.Mobil}, {sp.T(texte.ArtTelefon), k.Telefon}, {sp.T(texte.ArtMail), k.Mail},
-		{sp.T(texte.ArtAdresse), k.Adresse}, {sp.T(texte.ArtGeburtstag), geb}, {sp.T(texte.ArtFirma), k.Firma}} {
+		{sp.T(texte.ArtAdresse), k.Adresse}, {sp.T(texte.ArtGeburtstag), geb}, {sp.T(texte.ArtFirma), k.Firma},
+		{sp.T(texte.TeilenSpitznamen), strings.Join(k.Spitznamen, ", ")}, {sp.T(texte.TeilenProfile), strings.Join(profile, ", ")}} {
 		if strings.TrimSpace(f[1]) != "" {
 			b.WriteString("<dt>" + html.EscapeString(f[0]) + "</dt><dd>" + html.EscapeString(f[1]) + "</dd>")
 		}
@@ -272,7 +277,7 @@ func teilenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, nonce,
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + p.Titel + `</title>` + frageStyle + teilenStyle + `<main data-live="` + TeilenPrefix + html.EscapeString(token) + `/live"><h1 id=t-titel>` + p.Titel + `</h1>` +
 		`<div id=t-warten>` + p.Warten + `</div>` + teil("karte", p.Karte) + teil("wlan", p.WLAN) + `<section id=t-du class=teil data-h="` + p.DuH + `"` + map[bool]string{true: " hidden"}[p.Du == ""] + `>` + p.Du + `</section>` +
-		teilenWerbung(texte.Von(r), cfg) + `</main><script nonce="` + nonce + `">` + frageScript + ";" + teilenScript + `</script>`)
+		teilenWerbung(texte.Von(r), cfg) + `</main><script nonce="` + nonce + `">` + frageScript + ";" + spitzScript + ";" + teilenScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(b.String()))
 }

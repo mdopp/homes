@@ -147,7 +147,7 @@ func (t *teilenAPI) setzen(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadRequest, saysUnreadable)
 		return
 	}
-	if in.Karte != nil && *in.Karte == (teilen.Karte{}) {
+	if in.Karte != nil && in.Karte.Leer() {
 		in.Karte = nil
 	}
 	st, err := t.store.Stand(id, person)

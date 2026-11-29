@@ -60,7 +60,27 @@ type Karte struct {
 	Adresse    string `json:"adresse,omitempty"`
 	Geburtstag string `json:"geburtstag,omitempty"` // YYYY-MM-DD or --MM-DD
 	Firma      string `json:"firma,omitempty"`
+	// Spitznamen and Profile are the nicknames and gamer tags the sharer ticked (owner 2026-11-29).
+	Spitznamen []string `json:"spitznamen,omitempty"`
+	Profile    []Profil `json:"profile,omitempty"`
 }
+
+// Profil is a gamer tag or profile: its platform and the name there.
+type Profil struct {
+	Plattform string `json:"plattform,omitempty"`
+	Name      string `json:"name"`
+}
+
+// Leer says whether k releases nothing.
+func (k Karte) Leer() bool {
+	return len(k.Spitznamen) == 0 && len(k.Profile) == 0 && k.Name+k.Mobil+k.Telefon+k.Mail+k.Adresse+k.Geburtstag+k.Firma == ""
+}
+
+// GrenzeSpitzname is how long a released nickname, platform or tag may be; GrenzeJeArt how many of each.
+const (
+	GrenzeSpitzname = 40
+	GrenzeJeArt     = 12
+)
 
 // WLAN is the guest Wi-Fi: its name, and its password unless it is open.
 type WLAN struct {
@@ -292,16 +312,38 @@ func zeile(v string) string {
 	}, namen.Sichtbar(strings.ReplaceAll(v, "\r\n", "\n"))))
 }
 
+// einzeilig is a nickname or a tag as zeile keeps it, on one line.
+func einzeilig(v string) string { return strings.Join(strings.Fields(zeile(v)), " ") }
+
 // sauber is f with each released value as zeile keeps it.
 func (f Freigabe) sauber() Freigabe {
 	if k := f.Karte; k != nil {
 		f.Karte = &Karte{Name: zeile(k.Name), Mobil: zeile(k.Mobil), Telefon: zeile(k.Telefon), Mail: zeile(k.Mail), Adresse: zeile(k.Adresse),
 			Geburtstag: k.Geburtstag, Firma: zeile(k.Firma)}
+		for _, n := range k.Spitznamen {
+			if n = einzeilig(n); n != "" {
+				f.Karte.Spitznamen = append(f.Karte.Spitznamen, n)
+			}
+		}
+		for _, p := range k.Profile {
+			if p.Name = einzeilig(p.Name); p.Name != "" {
+				f.Karte.Profile = append(f.Karte.Profile, Profil{caldav.Plattform(einzeilig(p.Plattform)), p.Name})
+			}
+		}
 	}
 	if w := f.WLAN; w != nil {
 		f.WLAN = &WLAN{SSID: zeile(w.SSID), Kennwort: w.Kennwort, Offen: w.Offen} // a password is as it is: a space in it is its own
 	}
 	return f
+}
+
+// profilWerte are each profile's platform and name.
+func profilWerte(ps []Profil) []string {
+	var out []string
+	for _, p := range ps {
+		out = append(out, strings.TrimSpace(p.Plattform), strings.TrimSpace(p.Name))
+	}
+	return out
 }
 
 // pruefen holds the released fields to their limits.
@@ -312,6 +354,14 @@ func (f Freigabe) pruefen() error {
 			return ErrFeld
 		}
 		vs = append(vs, k.Name, k.Mobil, k.Telefon, k.Mail, k.Adresse, k.Firma)
+		if len(k.Spitznamen) > GrenzeJeArt || len(k.Profile) > GrenzeJeArt {
+			return ErrFeld
+		}
+		for _, v := range append(slices.Clone(k.Spitznamen), profilWerte(k.Profile)...) {
+			if len([]rune(v)) > GrenzeSpitzname {
+				return ErrFeld
+			}
+		}
 	}
 	if w := f.WLAN; w != nil {
 		if w.SSID == "" || len(w.SSID) > 64 || len(w.Kennwort) > 128 {
