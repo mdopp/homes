@@ -1853,7 +1853,7 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   await bild(page, info, 'kontakt-ankunft-gehoert-411.png', { fullPage: true });
   await karte.getByRole('button', { name: 'Zusammenführen' }).click();
-  await expect(page.getByText('Übernommen – dein Handy ergänzt Opa Karl beim nächsten Abgleich.')).toBeVisible();
+  await expect(page.getByText('Übernommen – dein Telefon ergänzt Opa Karl, sobald die Homes-App darauf läuft.')).toBeVisible();
   const app = { headers: { Authorization: 'Bearer demo' } };
   const fuersHandy = (await (await request.get('/napi/kontakte/korrekturen', app)).json()).korrekturen;
   const k = fuersHandy.find((x) => x.uid === 'k1');
