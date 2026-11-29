@@ -7,8 +7,10 @@ or when you write or read a person's relations, family tree or the
 people she added by hand.
 
 - **Status:** Accepted, 2026-11-29 (the owner, on the plan's decisions 1,
-  2, 4, 5 and 6: „Dem Rest schon einmal: ja“). Decision 3 (where „Steht
-  nahe“ and „Lange nichts gehört“ live) is **offen**; see §7. Docs only:
+  2, 4, 5 and 6: „Dem Rest schon einmal: ja“), and on decision 3 the same
+  day: b, „Steht nahe“ and „Lange nichts gehört“ are shown in Homes live,
+  like the suggestions (§7); the archive card (§8) is the owner's design
+  of the same day. Docs only:
   the code follows in its own PRs (§8).
 - **Deciders:** the owner (mdopp), 2026-11-29: „Wenn wir zwei bauen, sollte
   es auch ohne eins gehen. Hole alles, was darf, aus dem Archiv. Das Archiv
@@ -139,7 +141,8 @@ the same polling, no new route into Homes for it.
 
 - `GET /homes/v2?person=<p>` with `X-Homes-Plugin-Key`. Contract 1's
   fields stay. `aufgaben` carries **counts only, no name** (archiv#81).
-- New, optional, `bericht`: `version`, `stand` (RFC 3339), `offen`, and
+- New, optional, `bericht`: `version`, `stand` (RFC 3339), `offen`,
+  `offen_bis` (RFC 3339, while open: when the session ends), and
   at most 20 `zeilen` of `{id, zahl | datum, text, link?, stand}`: numbers,
   dates, fixed texts and https links only. Homes checks them as it checks
   contract 1 (lengths, no markup) and refuses a row whose text names one
@@ -161,7 +164,7 @@ the same polling, no new route into Homes for it.
 
 ### 4. Live suggestions and the decisions back
 
-- `GET /homes/v2/vorschlaege?person=<p>&art=beziehung|telefonbuch|karte&nach=<cursor>`:
+- `GET /homes/v2/vorschlaege?person=<p>&art=beziehung|telefonbuch|karte|naehe&nach=<cursor>`:
   while the vault is open and the program „Vorschläge in Homes zeigen“
   is granted (deselectable at the opening, like every program), at most 50
   rows of `{id, art, x, y?, rolle? | gruppe? | ueber? | zusatz? |
@@ -231,14 +234,53 @@ her phone. The archive keeps them read-only for a month, then deletes
 them in the vault. After that run, `/intern/uebernahme` and
 `/intern/telefonbuch` go from Homes (the writers stay).
 
-### 7. Offen: „Steht nahe“ and „Lange nichts gehört“
+### 7. „Steht nahe“ and „Lange nichts gehört“: live, like the suggestions
 
-Whether they stay in the archive (they say who writes to whom how often)
-is the owner's open decision 3. Until it is made nothing changes: they are
-in the archive, and Homes keeps only its link („Dein Netzwerk im Archiv
-›“). No count of them is published.
+The owner, 2026-11-29 (decision 3 = b): they are shown in Homes under §1's
+rule for suggestions from messages, because they say who writes to whom
+how often. Only to that person, in her own Homes session; only while her
+vault is open (and the program „Vorschläge in Homes zeigen“ is granted);
+never stored in Homes: no names, no ranking, no count of them outside the
+vault, no file, no log line, `no-store`. They come from the archive over
+the same live route (`GET /homes/v2/vorschlaege`, `art=naehe`: at most 50
+rows of `{x, stufe, zuletzt?}`, `zuletzt` as a coarse bucket („seit
+Monaten“), never a message count), and the computing stays in the
+archive. Closed, Homes shows neither the list nor its length. This
+replaces ADR 0002's link „Dein Netzwerk im Archiv ›“ as the only view;
+the link stays for the archive's own picture and evidence.
 
-### 8. Order
+### 8. One archive card in Homes
+
+The owner's design, 2026-11-29: „kurz zusammenfassen, was das Archiv kann
+und was getan werden muss/könnte, mit dem Hinweis ‚nur wenn das Archiv
+offen ist‘, und dann die Möglichkeit, den Tresor zu öffnen und die
+Funktionen freizuschalten.“ Homes has one archive card (on „Meine Daten“,
+and as a page of its own behind it), shown only to the person whose
+archive it is:
+
+- **While the vault is closed** it lists in plain German what the archive
+  offers, each marked „nur wenn das Archiv offen ist“, with its count
+  where the report publishes one: Nachrichten durchsuchen; Vorschläge aus
+  Nachrichten („12 Vorschläge warten“); Steht nahe und Lange nichts
+  gehört (no count, §7); Vorschläge fürs Telefonbuch. Beside it, what
+  works without the archive, always: Familie, Beziehungen, Fragen,
+  Aufräumen. The report's rows (§3, „Was dein Archiv für dich getan
+  hat“) are part of the same card, with their date.
+- **One button, „Archiv öffnen“:** a link to the archive's opening page
+  (passkey first, the password second), which, once the vault is open
+  and the programs granted there, sends her back to the Homes page she
+  came from (a return address the archive accepts only on Homes' own
+  `HOMES_PUBLIC_URL`). Homes then asks again, and the live parts appear
+  on the card and in their places (Fragen, Fürs Telefonbuch, Steht nahe).
+- **While the vault is open** the same card shows the live parts and
+  „offen bis 23:40 · schließen“ (`offen_bis` from the report; „schließen“
+  links to the archive's lock, Homes never closes it itself).
+- States per AGENTS.md: „Archiv öffnen“ answers at once on the button;
+  coming back, „Archiv wird gefragt …“ until the answer, then the live
+  parts, or „Das Archiv ist noch zu“, or „Archiv antwortet nicht“ with
+  the next step.
+
+### 9. Order
 
 Server first, additive. laib's ADR 0029 amendment and `docs/DATA.md`
 first (docs only). Then two chains, independent of each other: contract 2
@@ -266,5 +308,8 @@ lose the old ones (redirects for one release), and only then do the
   through Homes' process to the person's browser, live (laib
   `docs/DATA.md` flow 35). Root on the box can read Homes' memory while it
   does, as it can read an open vault.
+- „Steht nahe“ comes back into Homes, but live only (§7): ADR 0002's
+  move of the network into the archive holds for its computing and its
+  data, not for where the person looks at it.
 - `internal/netz` is absorbed into `internal/familie`; homes#416's link
   „Im Archiv ändern ›“ is dropped.
