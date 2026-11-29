@@ -198,23 +198,12 @@ const (
 	WerVorschlag       ID = "wer-ist-das.vorschlag"    // a contact's photo suggests the name: „%s“ the name
 	WerVorschlagJa     ID = "wer-ist-das.vorschlag.ja" // its one tap: „%s“ the name
 	// The contact net (owner 2026-11-09): what is left in Homes, the relations on a contact's page; the net itself is in the person's archive (ADR 0002)
-	NetzFehler ID = "netz.fehler" // the choice was not kept
-	// a contact's relations (owner 2026-11-09); the kinds are netz.art.<kind>
-	NetzIst         ID = "netz.ist"             // the choice's label: „%s“ X
-	NetzSpeichern   ID = "netz.speichern"       // and pressed
-	NetzKeineBez    ID = "netz.keine-beziehung" // and pressed
-	NetzOhneWahl    ID = "netz.ohne-wahl"       // Speichern without a kind chosen
-	NetzGesagtArt   ID = "netz.gesagt.art"      // „%s“ X, „%s“ the kind, „%s“ Y
-	NetzFremd       ID = "netz.fremd"           // the choice „Kennen sich nicht“ (netz.Fremd)
-	NetzGesagtFremd ID = "netz.gesagt.fremd"    // Fremd kept
-	NetzNichtImBuch ID = "netz.nicht-im-buch"   // kept, but the address book not written
-	// Änderbar (owner 2026-11-09): a contact's relations
-	NetzBeziehungen   ID = "netz.beziehungen"      // the section on a contact's page
-	NetzVergessen     ID = "netz.vergessen"        // a „Keine Beziehung“ forgotten, and pressed
-	NetzGesagtWeg     ID = "netz.gesagt.weg"       // „%s“ and „%s“ the two: taken away
-	NetzGesagtVergess ID = "netz.gesagt.vergessen" // forgotten
-	NetzTelefonbuch   ID = "netz.telefonbuch"      // a relation's source, under its name
-	NetzImArchiv      ID = "netz.im-archiv"        // the one link to the net in the person's archive (ADR 0002)
+	// a contact's relations, shown (owner 2026-11-09); changed only in the person's archive (owner 2026-11-29, decision 6); the kinds are netz.art.<kind>
+	NetzBeziehungen ID = "netz.beziehungen"   // the section on a contact's page
+	NetzEx          ID = "netz.ex"            // a former tie by marriage: „%s“ the kind
+	NetzHalb        ID = "netz.halb"          // a half-sibling; the step kinds are netz.stief.<kind>
+	NetzNurImArchiv ID = "netz.nur-im-archiv" // a change posted from an old page
+	NetzImArchiv    ID = "netz.im-archiv"     // the one link to the net in the person's archive (ADR 0002)
 	// Ins Adressbuch übernehmen (archiv#27 step 2, ADR 0002): an answer from the person's archive, confirmed here
 	// Gruppen (owner 2026-11-10, ADR 0002): a contact's own groups, as the card's CATEGORIES
 	Gruppen            ID = "gruppen"           // the section on a contact's page, the filter on Kontakte
@@ -912,20 +901,13 @@ var de = map[ID]string{
 	"wer-ist-das.wieder-da":           "Wieder da: Das Gesicht ist in Immich wieder zu sehen, und Homes fragt wieder danach.",
 	"wer-ist-das.vorschlag":           "Sieht aus wie %s aus deinen Kontakten.",
 	"wer-ist-das.vorschlag.ja":        "Ja, das ist %s",
-	"netz.fehler":                     "Das hat nicht geklappt: Homes konnte es nicht speichern. Versuch es gleich noch einmal.",
-	"netz.ist":                        "%s ist …",
-	"netz.speichern":                  "Speichern",
-	"netz.keine-beziehung":            "Keine Beziehung",
-	"netz.ohne-wahl":                  "Bitte wähle zuerst, wie die beiden zueinander stehen.",
-	"netz.gesagt.art":                 "Gespeichert: %s ist %s von %s.",
-	"netz.fremd":                      "Kennen sich nicht",
-	"netz.gesagt.fremd":               "Gemerkt: Die beiden kennen sich nicht. Homes zeigt keine Verbindung mehr zwischen ihnen und fragt nicht wieder.",
-	"netz.nicht-im-buch":              "Ins Adressbuch konnte Homes es gerade nicht schreiben; hier ist es gespeichert.",
 	"netz.beziehungen":                "Beziehungen",
-	"netz.vergessen":                  "Vergessen",
-	"netz.gesagt.weg":                 "Entfernt: %s und %s stehen in keiner Beziehung. Homes fragt danach nicht wieder.",
-	"netz.gesagt.vergessen":           "Vergessen. Homes fragt vielleicht später wieder danach.",
-	"netz.telefonbuch":                "aus dem Telefonbuch",
+	"netz.nur-im-archiv":              "Beziehungen stehen hier gerade nur. Ändern kannst du sie bald hier, bei der Person.",
+	"netz.ex":                         "Ex-%s",
+	"netz.halb":                       "Halbgeschwister",
+	"netz.stief.eltern":               "Stiefmutter/-vater",
+	"netz.stief.kind":                 "Stiefkind",
+	"netz.stief.geschwister":          "Stiefgeschwister",
 	"netz.im-archiv":                  "Dein Netzwerk im Archiv ›",
 	"gruppen":                         "Gruppen",
 	"gruppen.keine":                   "Noch in keiner Gruppe.",
@@ -963,6 +945,8 @@ var de = map[ID]string{
 	"netz.art.schwiegereltern": "Schwiegereltern",
 	"netz.art.schwiegerkind":   "Schwiegerkind",
 	"netz.art.schwager":        "Schwager/Schwägerin",
+	"netz.art.pate":            "Pate/Patin",
+	"netz.art.patenkind":       "Patenkind",
 	"netz.art.freund":          "Freund/in",
 	"netz.art.kollege":         "Kollege/Kollegin",
 	"netz.art.nachbar":         "Nachbar/in",

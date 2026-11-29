@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -16,22 +17,25 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/netz"
 )
 
-// Signieren is the archive's side (archiv apps/archiv/uebernahme.go), for the tests.
-func Signieren(secret string, p Paket) (d, s string) {
+// Signieren is the archive's side (archiv apps/archiv/uebernahme.go), for the tests: version 3.
+func Signieren(secret string, p Paket) (d, s string) { return signierenAls(version, secret, p) }
+
+func signierenAls(prefix, secret string, p Paket) (d, s string) {
 	b, _ := json.Marshal(p)
 	d = base64.RawURLEncoding.EncodeToString(b)
 	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte("archiv-uebernahme-2." + d))
+	m.Write([]byte(prefix + d))
 	return d, base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
 var (
 	jetzt    = time.Date(2026, 11, 10, 9, 40, 0, 0, time.UTC)
 	geheim   = map[string]string{"anna": "anna-geheim", "ben": "ben-geheim"}
-	haushalt = Zeile{X: Ende{Name: "Carla Wolf", Haushalt: "c"}, Y: Ende{Name: "Anna Berg", Haushalt: "a"}, Art: "kollege"}
-	gemischt = Zeile{X: Ende{Name: "Kim Berg", Handy: "k3"}, Y: Ende{Name: "Anna Berg"}, Art: "kind"} // Anna is in the household book, Kim only on the phone
+	haushalt = Zeile{X: Ende{Name: "Carla Wolf", Haushalt: "c"}, Y: Ende{Name: "Anna Berg", Haushalt: "a"}, Rolle: netz.Rolle{Art: "kollege"}}
+	gemischt = Zeile{X: Ende{Name: "Kim Berg", Handy: "k3"}, Y: Ende{Name: "Anna Berg"}, Rolle: netz.Rolle{Art: "kind"}} // Anna is in the household book, Kim only on the phone
 )
 
 func paket(person string, am time.Time, nonce string, zs ...Zeile) Paket {
@@ -44,8 +48,11 @@ func paket(person string, am time.Time, nonce string, zs ...Zeile) Paket {
 func TestLesen(t *testing.T) {
 	gut := paket("anna", jetzt.Add(-time.Minute), "0123456789abcdef", haushalt, gemischt)
 	d, s := Signieren("anna-geheim", gut)
-	if p, err := Lesen(d, s, geheim, jetzt); err != nil || len(p.Zeilen) != 2 || p.Zeilen[1] != gemischt || p.Person != "anna" {
+	if p, err := Lesen(d, s, geheim, jetzt); err != nil || len(p.Zeilen) != 2 || !reflect.DeepEqual(p.Zeilen[1], gemischt) || p.Person != "anna" {
 		t.Fatalf("%+v %v", p, err)
+	}
+	if d, s := signierenAls(version2, "anna-geheim", gut); func() error { _, err := Lesen(d, s, geheim, jetzt); return err }() != nil {
+		t.Fatal("version 2 refused")
 	}
 	for name, c := range map[string]struct {
 		d, s   string
@@ -64,8 +71,8 @@ func TestLesen(t *testing.T) {
 		"too old":         paket("anna", jetzt.Add(-3*time.Minute), gut.Nonce, haushalt),
 		"from the future": paket("anna", jetzt.Add(time.Minute), gut.Nonce, haushalt),
 		"no nonce":        paket("anna", gut.Am, "", haushalt),
-		"no kind":         paket("anna", gut.Am, gut.Nonce, Zeile{X: haushalt.X, Y: haushalt.Y, Art: "keine"}),
-		"nowhere to go":   paket("anna", gut.Am, gut.Nonce, Zeile{X: Ende{Name: "Kim"}, Y: Ende{Name: "Gerd", Haushalt: "g"}, Art: "freund"}),
+		"no kind":         paket("anna", gut.Am, gut.Nonce, Zeile{X: haushalt.X, Y: haushalt.Y, Rolle: netz.Rolle{Art: "keine"}}),
+		"nowhere to go":   paket("anna", gut.Am, gut.Nonce, Zeile{X: Ende{Name: "Kim"}, Y: Ende{Name: "Gerd", Haushalt: "g"}, Rolle: netz.Rolle{Art: "freund"}}),
 		"names ben":       paket("ben", gut.Am, gut.Nonce, haushalt), // signed with anna's secret
 	} {
 		if d, s := Signieren("anna-geheim", p); func() error { _, err := Lesen(d, s, geheim, jetzt); return err }() != ErrUngueltig {
@@ -135,7 +142,7 @@ func TestEmpfang(t *testing.T) {
 		t.Fatalf("good packet: %d %s", rec.Code, rec.Body)
 	}
 	text := et.karten(t)
-	if !strings.Contains(text["a"], "RELATED;TYPE=colleague:urn:uuid:c\r\n") || !strings.Contains(text["c"], "RELATED;TYPE=colleague:urn:uuid:a\r\n") ||
+	if !strings.Contains(text["a"], "RELATED;TYPE=colleague;X-HOMES-LABEL=\"Kollege/Kollegin\":urn:uuid:c\r\n") || !strings.Contains(text["c"], "RELATED;TYPE=colleague;X-HOMES-LABEL=\"Kollege/Kollegin\":urn:uuid:a\r\n") ||
 		strings.Count(text["a"], "RELATED") != 1 || strings.Contains(text["a"]+text["c"], "Kim") {
 		t.Fatalf("the household cards:\n%s\n%s", text["a"], text["c"])
 	}
@@ -143,7 +150,7 @@ func TestEmpfang(t *testing.T) {
 		t.Fatalf("the phone: %+v", ks)
 	}
 
-	carla := Zeile{X: Ende{Name: "Carla Wolf", Haushalt: "c"}, Y: Ende{Name: "Ben", Handy: "k9"}, Art: "freund"}
+	carla := Zeile{X: Ende{Name: "Carla Wolf", Haushalt: "c"}, Y: Ende{Name: "Ben", Handy: "k9"}, Rolle: netz.Rolle{Art: "freund"}}
 	for name, c := range map[string]struct {
 		secret string
 		p      Paket

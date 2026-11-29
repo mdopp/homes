@@ -24,13 +24,15 @@ const maxNeu = 20 // new contacts one run asks for
 // contact of Vorname and Nachname with the face Bild (a JPEG; nil none);
 // else the contact's name from AltVorname, AltNachname to the new one.
 // With Mit (owner 2026-11-09, netz) a relation instead: on the contact
-// UID (named AltVorname) Mit is its Art, a kind of netz.Arten ("" none).
+// UID (named AltVorname) Mit is its Art, a kind of netz.Arten ("" none),
+// and Label the German word for a Relation row of its own ("" Android's
+// type for Art; owner 2026-11-29: every role and the person's own words).
 type HandyAenderung struct {
 	UID                     string
 	AltVorname, AltNachname string
 	Vorname, Nachname       string
 	Bild                    []byte
-	Mit, Art                string
+	Mit, Art, Label         string
 }
 
 // Neuanlegen asks the owner's phone for a contact of each person named in

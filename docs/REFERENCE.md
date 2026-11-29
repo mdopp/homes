@@ -937,17 +937,21 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     longer reads the photos for it (the page `/kontakte/netz`, *Steht
     nahe* on a contact and `immich-netz-verborgen.json` are gone).
   - *Beziehungen* on a contact's page (owner 2026-11-09; the Immich key's
-    owner only): the contact's relations, the owner's answers over what
-    the phone books say, each changed in place (a kind, *Keine
-    Beziehung*, *Vergessen*). After the hourly run, at most once a day,
-    `internal/netz` reads the phone books (the household's and the
-    owner's Handy-Kontakte, firm cards aside) for the relations a phone
-    wrote (`RELATED`, iOS's `X-ABRELATEDNAMES` with its `X-ABLabel`,
-    Android's `X-ANDROID-CUSTOM` relation; by UID or name) into
-    `immich-netz.json`; a contact is its Immich person's node
-    (`zuordnung`), a named Immich person without a contact a node of its
-    own. The relation questions („Wie steht X zu Y?“) moved into the
-    person's archive (archiv#27 step 2).
+    owner only): the contact's relations as the phone books say them, one
+    line each (the other, the word). They are only shown (owner
+    2026-11-29, decision 6: one place to change) until Homes' relation
+    sheet lands (ADR 0005 §2: stated facts are changed in Homes, never in
+    the archive; there is no link into the archive for them); a change
+    posted from an older page changes nothing and says so. Homes' own answers (`immich-netz-antworten.json`) are no
+    longer read; what they wrote stays in the cards. After the hourly run,
+    at most once a day, `internal/netz` reads the phone books (the
+    household's and the owner's Handy-Kontakte, firm cards aside) for the
+    relations a phone wrote (`RELATED` with its `X-HOMES-LABEL` before its
+    `TYPE`, iOS's `X-ABRELATEDNAMES` with its `X-ABLabel`, Android's
+    `X-ANDROID-CUSTOM` relation; by UID or name) into `immich-netz.json`; a
+    contact is its Immich person's node (`zuordnung`), a named Immich
+    person without a contact a node of its own. The relation questions
+    („Wie steht X zu Y?“) live in the person's archive (archiv#27 step 2).
   - *Wem gehört dieser Scan?* (`/dokumente/zuordnen`, admins only; laib
     docs/DATA.md gap 6): what Dokumente's sorting could not give to a
     person or the household stays Dokumente's in Paperless, seen by no one
@@ -972,15 +976,28 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     port from the box (`http://host.containers.internal:8650`, laib's archiv
     template `ARCHIV_HOMES_INTERN`), form fields `d`, `s`: HMAC-SHA256 with
     the `HOMES_ARCHIV_SECRET_<PERSON>` of the person `d` names, over
-    `archiv-uebernahme-2.` + `d`; `am` within two minutes and not before
-    Homes started, each `nonce` once, `weg` takes the lines back (the
-    archive's *Rückgängig*). Both ends with a household card → both cards
-    get `RELATED` with the other's `urn:uuid:` and the kind seen from it
-    as its RFC 6350 `TYPE` (Ex-Partner/in `x-ex-partner`, the kinds RFC
-    6350 has no word for `kin`; every type reads back as a German word);
-    else each end that is the person's phone contact gets the relation by
-    name through `/napi/kontakte/korrekturen`; a household card never gets
-    a name. Answers JSON `{"ok", "grund"}`: 200 written, 401 not a valid
+    `archiv-uebernahme-3.` + `d` (`archiv-uebernahme-2.` still taken);
+    `am` within two minutes and not before Homes started, each `nonce`
+    once, `weg` takes the lines back (the archive's *Rückgängig*). A line
+    is `{x, y, art, ex?, stief?, halb?, auch?, label?}` (version 3, owner
+    2026-11-29, „Beziehungen, die alles sagen können“): `x` is `art` of
+    `y`; `art` one of `netz.Arten` (version 3 adds `pate`, `patenkind`;
+    a former partner is `partner` with `ex`), `ex` only for a partner or a
+    tie by marriage, `stief` for a parent, child or sibling, `halb` for a
+    sibling, `auch` the pair's further roles (decision 1). Both ends with
+    a household card → both cards get `RELATED;TYPE=<rfc>;X-HOMES-LABEL="<Homes' word>"`
+    with the other's `urn:uuid:` and the roles seen from it (`Ex-Partner/in`:
+    `x-ex-partner`, a former in-law `acquaintance`; `Onkel/Tante`, `Cousin/e`, `Pate/Patin`: `kin`;
+    several roles joined by „ · “; decision 11); else each end that is the
+    person's phone contact gets the relation by name through
+    `/napi/kontakte/korrekturen`, with `nachher_label` where Android has no
+    type of its own; a household card never gets a name. `art` `andere`
+    with `label` (one line, at most 80 characters, no markup) is the
+    person's own words: her free text, or `x`'s relation to her derived
+    over others (decision 9, „Partner/in von Thomas (Cousin/e)“). It goes
+    only to her phone, the same words on each end's phone card, and never
+    into the household book, whatever the line carries (decision 2). Every
+    type reads back as a German word. Answers JSON `{"ok", "grund"}`: 200 written, 401 not a valid
     packet of that person's archive or out of time, 409 already taken, 403
     anything that came through the public route (`X-Homes-Proxy`,
     `X-Forwarded-*`, `Remote-User`), 502 the book did not take it.
@@ -1909,6 +1926,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   tag with its platform in `vorher_art`/`nachher_art`; each added
   (`vorher` `""`) or taken away (`nachher` `""`), never changed in place —
   an older app writes neither and so reports neither written),
+  a relation (`art` `beziehung`, homes ADR 0002) its kind in `nachher_art`
+  and, since 2026-11-29, in `nachher_label` the German word for a
+  Relation row of its own (`TYPE_CUSTOM`; `""`: the kind's own type),
   a number's kind `mobil|privat|geschaeftlich|andere`, an e-mail's
   `privat|geschaeftlich|andere`, `*_haupt` the main one, an address
   `{strasse, plz, ort, land}` with `strasse` the street line, number and

@@ -4,7 +4,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/immich/immichfake"
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
 )
@@ -58,26 +60,35 @@ func TestNetzImArchiv(t *testing.T) {
 	mustNotContain(t, as(Kontakte, cfg, KontaktePath, "anna", "anna@box.test").Body.String(), "Dein Netzwerk im Archiv")
 }
 
-// A contact's „Beziehungen“ (owner 2026-11-10: „Was ist los mit dem ux?“):
-// one line per relation, the kind chosen, saved on choosing; Keine
-// Beziehung is chosen when that was the answer and offers Vergessen;
-// choosing Keine Beziehung takes a kind out of the cards, Vergessen drops
-// the answer.
-func TestNetzBeziehungZeile(t *testing.T) {
+// A contact's „Beziehungen“ are only shown (owner 2026-11-29, decision 6:
+// one place to change; ADR 0005: never in the archive): the other and the
+// word the cards carry, no choice, no link into the archive. The key's
+// owner sees them; another person and an admin who is not the owner do
+// not; a change posted from an old page changes nothing and says so.
+func TestNetzBeziehungNurAnzeigen(t *testing.T) {
 	cfg := netzConfig(t)
-	post := func(v url.Values) string { return antworteBei(Kontakt(cfg), "/kontakte/b", "anna", v).Body.String() }
-	post(url.Values{"x": {"p-ben"}, "y": {"p-anna"}, "antwort": {"aendern"}, "art": {"partner"}})
-	post(url.Values{"x": {"p-ben"}, "y": {"p-carla"}, "antwort": {"aendern"}, "art": {"keine"}})
+	for _, c := range [][2]string{{"a", "urn:uuid:b"}, {"b", "urn:uuid:a"}} {
+		if _, err := cfg.Contacts.CorrectShared(t.Context(), c[0], []caldav.Korrektur{{Prop: "RELATED", Neu: c[1], Art: "acquaintance", Label: "Ex-Partner/in"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.Netz = &kontaktnetz.Netz{G: cfg.Gesichter, Now: func() time.Time { return time.Now().Add(25 * time.Hour) }} // the next day's read
+	if err := cfg.Netz.Rechnen(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Archive, cfg.ArchivURL = map[string]bool{"anna": true}, "https://archiv.box.test"
 	body := as(Kontakt, cfg, "/kontakte/b", "anna", "anna@box.test").Body.String()
-	mustContain(t, body, `<input type=hidden name=antwort value=aendern><label><span>Anna</span><select name=art aria-label="Anna ist …" onchange="this.form.requestSubmit()"><option value="partner" selected>Partner/in</option>`,
-		`<option value="keine" selected>Keine Beziehung</option><option value="vergessen">Vergessen</option></select>`)
-	mustNotContain(t, body, "<span>Anna</span><small", "Bitte wählen</option><option value=\"partner\" selected")
-	mustContain(t, post(url.Values{"x": {"p-carla"}, "y": {"p-ben"}, "antwort": {"aendern"}, "art": {"vergessen"}}), "Vergessen")
-	body = post(url.Values{"x": {"p-anna"}, "y": {"p-ben"}, "antwort": {"aendern"}, "art": {"keine"}})
+	mustContain(t, body, "<h2>Beziehungen</h2><ul class=bzeile><li><span>Anna</span><span class=k>Ex-Partner/in</span></li></ul>")
+	mustNotContain(t, body, "<select name=art", "name=antwort value=aendern", "/tresor/umfeld")
+	for _, b := range []string{as(Kontakt, cfg, "/kontakte/b", "ben", "ben@box.test").Body.String(), asAdmin(Kontakt, cfg, "/kontakte/b").Body.String()} {
+		mustNotContain(t, b, "Ex-Partner/in")
+	}
+	mustContain(t, antworteBei(Kontakt(cfg), "/kontakte/b", "anna", url.Values{"x": {"p-ben"}, "y": {"p-anna"}, "antwort": {"aendern"}, "art": {"freund"}}).Body.String(),
+		"Beziehungen stehen hier gerade nur")
 	cards, _, _ := cfg.Contacts.Cards(t.Context())
 	for _, c := range cards {
-		if strings.Contains(c.Text(), "RELATED;TYPE=spouse") {
-			t.Errorf("Keine Beziehung left the relation in card %s:\n%s\n%s", c.UID, c.Text(), body)
+		if strings.Contains(c.Text(), "TYPE=friend") {
+			t.Errorf("an old page's post changed card %s:\n%s", c.UID, c.Text())
 		}
 	}
 }

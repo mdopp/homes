@@ -1,6 +1,7 @@
 package netz
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"strings"
@@ -14,7 +15,7 @@ import (
 // What the phone books say (owner 2026-11-09): the household's book and
 // the key owner's mirrored Handy-Kontakte, firm cards aside, and the
 // relations a phone wrote: vCard 4's RELATED, iOS's grouped
-// X-ABRELATEDNAMES with its X-ABLabel, Android's X-ANDROID-CUSTOM
+// X-ABRELATEDNAMES with its X-ABLabel, RELATED's X-HOMES-LABEL, Android's X-ANDROID-CUSTOM
 // vnd.android.cursor.item/relation. A relation names its other by UID or
 // by name.
 
@@ -102,9 +103,9 @@ func relationen(c *caldav.Component) (out [][2]string) {
 		}
 		v := strings.TrimSpace(caldav.UnescapeText(p.Value))
 		switch strings.ToUpper(name) {
-		case "RELATED":
+		case "RELATED": // the German word Homes wrote first (X-HOMES-LABEL, owner 2026-11-29), else the TYPE
 			typ, _, _ := strings.Cut(p.Params["TYPE"], ",")
-			out = append(out, [2]string{v, typ})
+			out = append(out, [2]string{v, cmp.Or(strings.TrimSpace(p.Params["X-HOMES-LABEL"]), typ)})
 		case "X-ABRELATEDNAMES":
 			out = append(out, [2]string{v, labels[strings.ToUpper(g)]})
 		case "X-ANDROID-CUSTOM":

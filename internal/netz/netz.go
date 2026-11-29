@@ -1,8 +1,9 @@
 // Package netz is what is left in Homes of the contact net (owner
-// 2026-11-09; ADR 0002): the relations of a contact, as the phone books
-// say them (a relation a phone wrote) and as the Immich key's owner
-// answered them, changed on the contact's page. Who stands close to whom
-// is computed in the person's archive now, not here (owner 2026-11-11).
+// 2026-11-09; ADR 0002): the relations of a contact as the phone books
+// say them (a relation a phone, the person's archive or Homes wrote),
+// shown on the contact's page. Who stands close to whom is computed in
+// the person's archive, and a relation is changed only there (owner
+// 2026-11-29, decision 6: one place to change).
 //
 // Once a day (Rechnen, from gesichter's background run) the phone books
 // are read again and kept as a small table in HOMES_DATA; the nodes are
@@ -67,12 +68,11 @@ type Netz struct {
 	G   *gesichter.Gesichter // its Immich persons, its contacts, whose key, HOMES_DATA
 	Now func() time.Time
 
-	mu        sync.Mutex
-	geladen   bool
-	st        stand
-	antworten map[string]map[string]antwort // by login, by pair (paarKey): fragen.go
-	knoten    map[string]Knoten
-	von       map[string]string // node by contact key
+	mu      sync.Mutex
+	geladen bool
+	st      stand
+	knoten  map[string]Knoten
+	von     map[string]string // node by contact key
 }
 
 func (n *Netz) now() time.Time {
@@ -90,12 +90,6 @@ func (n *Netz) laden() {
 	n.geladen = true
 	if b, err := os.ReadFile(filepath.Join(n.G.Dir, tabelle)); err == nil {
 		json.Unmarshal(b, &n.st)
-	}
-	if b, err := os.ReadFile(filepath.Join(n.G.Dir, antwortNam)); err == nil {
-		json.Unmarshal(b, &n.antworten)
-	}
-	if n.antworten == nil {
-		n.antworten = map[string]map[string]antwort{}
 	}
 	n.bauen()
 }

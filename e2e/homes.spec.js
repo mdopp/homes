@@ -1076,31 +1076,19 @@ test('Dein Netzwerk im Archiv: one link on Kontakte and on a contact, no net pag
   }
 });
 
-// owner 2026-11-09: „Baue den Rest inkl. Änderbarkeit und mache es zum Teil des Kontaktformulars.“ —
-// a contact's relations on its page, the phone book's changed, taken away and forgotten again
-test('Beziehungen: a contact lists its relations, each changed, removed and forgotten', async ({ page }, info) => {
+// owner 2026-11-29 (decision 6; ADR 0005): a contact's relations on its page are only shown, the
+// other and the word the phone books carry, with no choice and no link into the archive
+test('Beziehungen: a contact shows its relations, without a choice', async ({ page }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/kontakte/h1');
   await expect(page.getByRole('heading', { name: 'Beziehungen', exact: true })).toBeVisible();
-  const anna = () => page.locator('form.bzeile', { hasText: 'Anna Beispiel' });
-  const art = () => anna().getByLabel('Anna Beispiel ist …');
-  await expect(anna()).toContainText('aus dem Telefonbuch');
-  await expect(art()).toHaveValue('partner');
+  const zeile = page.locator('ul.bzeile li', { hasText: 'Anna Beispiel' });
+  await expect(zeile).toHaveCount(1);
+  await expect(page.locator('ul.bzeile select')).toHaveCount(0);
+  await expect(page.locator('a[href*="/tresor/umfeld"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
-  await anna().scrollIntoViewIfNeeded();
+  await zeile.scrollIntoViewIfNeeded();
   await bild(page, info, 'kontakt-beziehungen-411.png', { fullPage: true });
-  await art().selectOption('freund');
-  await expect(page.getByText('Gespeichert: Anna Beispiel ist Freund/in von Ben Beispiel.')).toBeVisible();
-  await expect(art()).toHaveValue('freund');
-  await expect(anna()).not.toContainText('aus dem Telefonbuch');
-  await art().selectOption('keine');
-  await expect(page.getByText('Entfernt: Anna Beispiel und Ben Beispiel stehen in keiner Beziehung.')).toBeVisible();
-  await expect(art()).toHaveValue('keine');
-  await art().selectOption('vergessen');
-  await expect(page.getByText('Vergessen. Homes fragt vielleicht später wieder danach.')).toBeVisible();
-  await expect(art()).toHaveValue('partner');
-  await expect(anna()).toContainText('aus dem Telefonbuch');
-  await expect(page).toHaveURL(/\/kontakte\/h1$/);
 });
 
 // owner 2026-11-10 (ADR 0002): the public form no longer shows how the household recorded the

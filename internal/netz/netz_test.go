@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,8 +118,10 @@ func TestNetzKnoten(t *testing.T) {
 func TestNetzTaeglichNeu(t *testing.T) {
 	n, _, jetzt := netzBox(t)
 	carla := n.Von("haushalt/c")
-	if err := n.Eintragen(t.Context(), knotenVon(n, carla), knotenVon(n, "p-anna"), "kollege"); err != nil { // the cards only, no answer kept
-		t.Fatal(err)
+	for _, c := range [][2]string{{"a", "urn:uuid:c"}, {"c", "urn:uuid:a"}} { // as internal/uebernahme writes them
+		if _, err := n.G.Kontakte.CorrectShared(t.Context(), c[0], []caldav.Korrektur{{Prop: "RELATED", Neu: c[1], Art: "colleague", Label: "Kollege/Kollegin"}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := n.Rechnen(t.Context()); err != nil || len(n.Beziehungen(carla)) != 0 {
 		t.Fatalf("read again within the day: %v %v", err, n.Beziehungen(carla))
@@ -137,10 +140,11 @@ func TestNetzTaeglichNeu(t *testing.T) {
 }
 
 // relationen reads what phones write: iOS's grouped label, Android's
-// custom row with a type or its own label, vCard 4's RELATED.
+// custom row with a type or its own label, vCard 4's RELATED, and the
+// German word Homes writes beside its TYPE (X-HOMES-LABEL, owner 2026-11-29).
 func TestRelationen(t *testing.T) {
 	root, err := caldav.Parse(vcard("x", "X", "item2.X-ABRELATEDNAMES:Ute\r\nitem2.X-ABLABEL:Patentante\r\nitem3.X-ABRELATEDNAMES:Max\r\nitem3.X-ABLabel:_$!<Mother>!$_\r\n"+
-		"X-ANDROID-CUSTOM:vnd.android.cursor.item/relation;Lea;0;Nichte;;;;;;;;;;;;\r\nRELATED;TYPE=child,contact;VALUE=text:Tom\r\n"))
+		"X-ANDROID-CUSTOM:vnd.android.cursor.item/relation;Lea;0;Nichte;;;;;;;;;;;;\r\nRELATED;TYPE=child,contact;VALUE=text:Tom\r\nRELATED;TYPE=acquaintance;X-HOMES-LABEL=\"Ex-Partner/in\":urn:uuid:p\r\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +152,37 @@ func TestRelationen(t *testing.T) {
 	for _, r := range relationen(root.Children[0]) {
 		got = append(got, r[0]+"="+label(r[1]))
 	}
-	if want := []string{"Ute=Patentante", "Max=Mutter", "Lea=Nichte", "Tom=Kind"}; !slices.Equal(got, want) {
+	if want := []string{"Ute=Patentante", "Max=Mutter", "Lea=Nichte", "Tom=Kind", "urn:uuid:p=Ex-Partner/in"}; !slices.Equal(got, want) {
 		t.Fatalf("%v, want %v", got, want)
+	}
+}
+
+func bezuegeVon(bs []Bezug) (out []string) {
+	for _, b := range bs {
+		out = append(out, b.Mit.Name+"="+b.Art+"|"+b.Wie)
+	}
+	return out
+}
+
+// A node's relations from both ends, the phone books' seen from the other
+// side too; a card's own word wins over the other card's seen back.
+func TestBeziehungen(t *testing.T) {
+	n, _, _ := netzBox(t)
+	if got := bezuegeVon(n.Beziehungen("p-ben")); !slices.Equal(got, []string{"Anna Berg=partner|Partner/in"}) {
+		t.Fatalf("ben: %v", got)
+	}
+	if got := bezuegeVon(n.Beziehungen("p-anna")); len(got) != 2 || got[0] != "Ben Berg=partner|Ehepartner/in" || !strings.HasPrefix(got[1], "Fritz Kurz=") {
+		t.Fatalf("anna: %v", got)
+	}
+}
+
+// Every type Homes or a phone writes reads back in German, the kind found
+// again: never „acquaintance“ (homes#415, owner 2026-11-29).
+func TestDeutscheTypen(t *testing.T) {
+	for typ, want := range map[string][2]string{"acquaintance": {"Bekannte/r", "bekannt"}, "x-ex-partner": {"Ex-Partner/in", "expartner"}, "kin": {"Verwandt", "verwandt"},
+		"co-worker": {"Kollege/Kollegin", "kollege"}, "sweetheart": {"Partner/in", "partner"}, "neighbor": {"Nachbar/in", "nachbar"}} {
+		if w := label(typ); w != want[0] || artVon(w) != want[1] {
+			t.Errorf("%s: %q (%q), want %v", typ, w, artVon(w), want)
+		}
 	}
 }
