@@ -184,20 +184,26 @@ the same polling, no new route into Homes for it.
 
 - **Both ends on household cards:** `RELATED;TYPE=…;X-HOMES-LABEL=…:urn:uuid:<other>`
   on both household cards (homes#416; the family sees it).
-- **Otherwise on her phone:** `RELATED` on her phone card, written by her
-  phone from Homes' correction (`kontaktantwort`, homes-android#313's
-  label); Homes' mirror brings it back to `<person>/handy-kontakte`.
+- **Otherwise in her own book, and shown on her phone:** the relation is
+  kept in `<person>/privat-familie` (below), and Homes' correction
+  (`kontaktantwort`, homes-android#313's label) writes it as a Relation
+  row on her phone card. The phone row is a copy for her phone, not the
+  record: the app's export brings back only „Kennengelernt über“
+  (`TYPE_REFERRED_BY`, homes-android `sicherung/Handy.kt`), so no other
+  relation returns to `<person>/handy-kontakte`, and a Relation row holds
+  a name, not a UID.
 - **Everyone without a phone or household card** (Uroma, a cousin's
-  child, someone only on photos), and the links that hold the tree
-  together: a new address book **`<person>/privat-familie`**, „nur für
-  mich“. Homes writes it, the archive reads it; Radicale's rights allow
+  child, someone only on photos), every relation that is not between two
+  household cards, and the links that hold the tree together: a new
+  address book **`<person>/privat-familie`**, „nur für mich“. Homes writes it, the archive reads it; Radicale's rights allow
   that already (`[homes-privat]`: `homes` `Rrw` on `privat-*`;
   `[archiv-lesen]`: `archiv-<person>` `r`). One card per tree person;
-  `X-HOMES-KARTE:handy/<uid>` or `haushalt/<uid>` links it to her real
-  card; relations as `RELATED;TYPE;X-HOMES-LABEL:urn:uuid:<uid>`;
-  `DEATHDATE` (RFC 6474) for „verstorben“. A book of its own because an
-  Android relation row carries a name, not a UID: a tree read back from
-  names alone breaks on two Thomases.
+  `X-HOMES-KARTE:handy/<uid>` and `haushalt/<uid>` link it to her real
+  cards; relations as `RELATED;TYPE;X-HOMES-LABEL:urn:uuid:<uid>`;
+  `DEATHDATE` (RFC 6474) for „verstorben“. The card's UID is the one key
+  of that person for her: a link is made automatically only on a unique
+  number or e-mail with a fitting name, otherwise once by her on a review
+  list, never by a name alone, so two Thomases stay two.
 - **The relation to the person herself** („Partner/in von Thomas
   (Cousin/e)“) is derived, never stored; it reaches her phone only as a
   label.
