@@ -223,7 +223,8 @@ budget napi 5753 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, RAISED, owner approved 2026-11-28 („Obergrenze passt“) (cmd 1,581 -> 1,748; 1,747 used, the minimum): umbenennen.go, the one-time migration of what is stored under Haus' names (ansicht and Papierkorb paths, the cards' PRODID, usage-metrics' counts); it goes in a follow-up once the box ran it (its markers in HOMES_DATA/umbenannt/), and cmd falls to ~1,585
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (cmd 1,748 -> 1,747; 1,746 used, the minimum): the kalender and kontakte modules' tool:task and tool:contacts widgets
 # 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (cmd 1,747 -> 1,750; 1,749 used, the minimum): the answers' store tells the pages' /live when a correction's way to the phone changes
-budget cmd 1750 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-11-29, owner 2026-11-29 (Fürs Telefonbuch aus dem Archiv), approved „Passt alles“ (cmd 1,750 -> 1,752; 1,751 used, the minimum): /intern/telefonbuch wired beside /intern/uebernahme
+budget cmd 1752 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -396,7 +397,8 @@ budget connectors 17194 $connectors   # one client per service, with its fake: 1
 # 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (household 17,993 -> 18,036; 18,035 used, the minimum): kontaktantwort.Store.Beobachten (decided, Homes' own for the phone, the phone's report: told after the save) and AmHandy (the contact page's state after a reload)
 # 2026-11-29, owner 2026-11-29 (Spitznamen und Gamer-Tags), owner approved 2026-11-29 „Größe passt“ (household 18,036 -> 18,280; 18,279 used, the minimum): kontaktantwort/spitznamen.go: nicknames and profiles in Felder, compared as sets, their forms, the candidates by nickname; teilen.Karte's nicknames and tags with their limits and vCard lines
 # 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz), owner approved 2026-11-29 „Größe passt“ (household 18,280 -> 18,510; 18,509 used, the minimum): kontaktantwort/kennen.go: UeberVon, KenntUeber, Zusatzvorschlag, FuersTelefon, Aufraeumen (the patterns) and So lassen
-budget household 18510 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-29, owner 2026-11-29 (Fürs Telefonbuch aus dem Archiv), approved „Passt alles“ (household 18,510 -> 18,741; 18,740 used, the minimum; ~200 approved, under the +250 limit set with it): uebernahme/telefonbuch.go: the archive's phone-book lines judged against the person's own cards (weg, ungueltig, geaendert, schon, wartet) and kept as FuersTelefon corrections, Rückgängig as the reverse line; the packet's check, the route guard and the nonces shared with /intern/uebernahme (echt, abgewiesen, einmal); kontaktantwort.Store.Gesandt
+budget household 18741 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

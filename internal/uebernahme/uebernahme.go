@@ -81,14 +81,7 @@ var ErrUngueltig = errors.New("uebernahme: kein gültiges Paket des Archivs")
 // Lesen checks d and s with the secret of the person d names, at now.
 func Lesen(d, s string, geheim map[string]string, now time.Time) (Paket, error) {
 	var p Paket
-	b, err := base64.RawURLEncoding.DecodeString(d)
-	if err != nil || json.Unmarshal(b, &p) != nil || p.Person == "" || geheim[p.Person] == "" {
-		return Paket{}, ErrUngueltig
-	}
-	m := hmac.New(sha256.New, []byte(geheim[p.Person]))
-	m.Write([]byte(version + d))
-	sig, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil || !hmac.Equal(sig, m.Sum(nil)) || len(p.Nonce) < 16 || now.Sub(p.Am) > gilt || p.Am.Sub(now) > gilt/4 {
+	if !echt(d, s, version, geheim, now, &p) {
 		return Paket{}, ErrUngueltig
 	}
 	p.Zeilen = slices.DeleteFunc(p.Zeilen, func(z Zeile) bool { return Wohin(z) == "" || !slices.Contains(netz.Arten, z.Art) })
@@ -96,6 +89,42 @@ func Lesen(d, s string, geheim map[string]string, now time.Time) (Paket, error) 
 		return Paket{}, ErrUngueltig
 	}
 	return p, nil
+}
+
+// echt decodes d into p and says whether the archive of the person d names signed it: s over
+// prefix + d with that person's secret, made within gilt of now, with a nonce.
+func echt(d, s, prefix string, geheim map[string]string, now time.Time, p any) bool {
+	var k struct { // what every packet names
+		Person, Nonce string
+		Am            time.Time
+	}
+	b, err := base64.RawURLEncoding.DecodeString(d)
+	if err != nil || json.Unmarshal(b, &k) != nil || json.Unmarshal(b, p) != nil || k.Person == "" || geheim[k.Person] == "" {
+		return false
+	}
+	m := hmac.New(sha256.New, []byte(geheim[k.Person]))
+	m.Write([]byte(prefix + d))
+	sig, err := base64.RawURLEncoding.DecodeString(s)
+	return err == nil && hmac.Equal(sig, m.Sum(nil)) && len(k.Nonce) >= 16 && now.Sub(k.Am) <= gilt && k.Am.Sub(now) <= gilt/4
+}
+
+// abgewiesen is why r is refused before its packet is read (0: it is not): it came through the
+// public route (X-Homes-Proxy, a forwarded address, a login), or it is no POST.
+func abgewiesen(r *http.Request) (int, string) {
+	switch {
+	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Remote-User") != "":
+		return http.StatusForbidden, "nur von der Box, nicht über die öffentliche Route"
+	case r.Method != http.MethodPost:
+		return http.StatusMethodNotAllowed, "nur POST"
+	}
+	return 0, ""
+}
+
+// antworten writes the JSON answer v with code.
+func antworten(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
 }
 
 // Wohin is where z goes: Haushalt, Handy, "" nowhere.
@@ -149,23 +178,16 @@ type Empfang struct {
 	Now      func() time.Time
 	Seit     time.Time // Homes' start: a packet made before it may have been taken already
 
-	mu      sync.Mutex
-	gesehen map[string]time.Time // the nonces taken, until their packet is out of time
+	einmal
 }
 
 // ServeHTTP takes one packet and says how it ended, as JSON.
 func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	antwort := func(code int, grund string) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.WriteHeader(code)
-		json.NewEncoder(w).Encode(map[string]any{"ok": code == http.StatusOK, "grund": grund})
+		antworten(w, code, map[string]any{"ok": code == http.StatusOK, "grund": grund})
 	}
-	switch {
-	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Remote-User") != "":
-		antwort(http.StatusForbidden, "nur von der Box, nicht über die öffentliche Route")
-		return
-	case r.Method != http.MethodPost:
-		antwort(http.StatusMethodNotAllowed, "nur POST")
+	if code, grund := abgewiesen(r); code != 0 {
+		antwort(code, grund)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
@@ -175,7 +197,7 @@ func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		antwort(http.StatusUnauthorized, "kein gültiges Paket des Archivs")
 		return
 	}
-	if !e.neu(p, now) {
+	if !e.neu(p.Nonce, p.Am, e.Seit, now) {
 		antwort(http.StatusConflict, "dieses Paket wurde schon genommen")
 		return
 	}
@@ -189,8 +211,14 @@ func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	antwort(http.StatusOK, "")
 }
 
-// neu takes p's nonce once; a packet made before Homes started is not new.
-func (e *Empfang) neu(p Paket, now time.Time) bool {
+// einmal is the nonces taken, each until its packet is out of time.
+type einmal struct {
+	mu      sync.Mutex
+	gesehen map[string]time.Time
+}
+
+// neu takes nonce once; a packet made (am) before Homes started (seit) is not new.
+func (e *einmal) neu(nonce string, am, seit, now time.Time) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.gesehen == nil {
@@ -201,9 +229,9 @@ func (e *Empfang) neu(p Paket, now time.Time) bool {
 			delete(e.gesehen, n)
 		}
 	}
-	if _, da := e.gesehen[p.Nonce]; da || p.Am.Before(e.Seit) {
+	if _, da := e.gesehen[nonce]; da || am.Before(seit) {
 		return false
 	}
-	e.gesehen[p.Nonce] = p.Am.Add(gilt)
+	e.gesehen[nonce] = am.Add(gilt)
 	return true
 }

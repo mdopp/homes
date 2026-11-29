@@ -982,6 +982,38 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     packet of that person's archive or out of time, 409 already taken, 403
     anything that came through the public route (`X-Homes-Proxy`,
     `X-Forwarded-*`, `Remote-User`), 502 the book did not take it.
+  - *Fürs Telefonbuch* (owner 2026-11-29, laib docs/DATA.md flow 32;
+    `POST /intern/telefonbuch`, `internal/uebernahme/telefonbuch.go`): no
+    page. What the person took in the archive's Telefonbuch tab for their
+    own phone contacts, posted the same way as *Ins Adressbuch übernehmen*
+    (Homes' own port, form fields `d`, `s`; HMAC-SHA256 with that person's
+    `HOMES_ARCHIV_SECRET_<PERSON>` over `archiv-telefonbuch-1.` + `d`, `am`
+    within two minutes and not before Homes started, each `nonce` of at
+    least 16 characters once, the body at most 64 KiB). `d` is
+    `{"person", "am", "nonce", "zeilen": [{"uid", "name", "art", "vorher",
+    "nachher"}]}`, at most 200 lines: `art` `gruppe` (`vorher` "" adds
+    `nachher`, `nachher` "" takes `vorher` away), `ueber` or `zusatz`
+    (before → after), `uid` a card of that person's own `handy-kontakte`,
+    `name` the archive's word only. Each line is judged against that
+    person's own cards: `weg` (no such card of theirs: another person's or
+    a household card's UID), `ungueltig` (an unknown kind, a group the
+    group form refuses or both or neither side set, a Zusatz not of its
+    form, an Über naming none of the person's other contacts, a line break
+    or markup), `wartet` (a change of that kind, for a group that group,
+    waits for the phone), `schon` (the card has it), `geaendert` (`vorher`
+    is not the card's), else `angenommen`: one decided correction per card
+    for that person's phones (as the contact page's own Speichern, the
+    live `korrektur` frame to their devices); Homes writes no book for it.
+    *Rückgängig* is the line with `vorher` and `nachher` swapped: the
+    reverse of a change Homes sent for that card (waiting, or written by
+    the phone) is `angenommen` without the card's check, so the phone
+    undoes it after the first (owner 2026-11-29); of one the phone could
+    not write it is `schon`. Answers JSON: 200 `{"ok": true, "zeilen":
+    [{"uid", "art", "stand"}]}` in the packet's order (`fehler`: not kept,
+    try again); else `{"ok": false, "grund"}` with 403 the public route,
+    405 not POST, 401 not a valid packet of that person's archive (another
+    prefix, out of time, no line), 413 over 200 lines, 409 already taken or
+    made before Homes started, 502 the book could not be read.
   - *Automatisch zurück* (owner 2026-11-09): a person renamed in Immich
     renames its Haushalts-Kontakt (N and FN, written as an accepted
     correction is). `zuordnung` notes both names as last seen or written
@@ -2731,4 +2763,7 @@ for each person's own plugins, so the tasks arrive while the plugin is
 open even when nobody looks. A plugin that never answered, or answers 404
 (no contract), leaves no trace; one that answered before and is silent
 now, or answers outside the contract, keeps its entry and tasks and
-shows one quiet line, *<name> antwortet gerade nicht.*
+shows one quiet line, *<name> antwortet gerade nicht.* The archive's
+*Fürs Telefonbuch* is one such task, a count only (`telefonbuch`,
+*Fürs Telefonbuch: N Vorschläge im Archiv*, its link the archive's
+Telefonbuch tab; owner 2026-11-29: no name in it).
