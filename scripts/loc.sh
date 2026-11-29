@@ -153,7 +153,7 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (pages 21,569 -> 21,578; 21,577 used, the minimum): the public form of a contact no book has shows what the phone knew (frageTitel, the hint), its answer compared with nothing (Grundlage)
 # 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen), owner approved 2026-11-29 „Ja und ja“ (pages 21,578 -> 21,763; 21,762 used, the minimum): Später on each Laib task of
 # Deine Aufgaben (aufgabe_spaeter.go: a week, a month, a day; the row folded with Rückgängig; only the task's own), a task's way its main action (Öffnen →, In Laib öffnen); the script's klappt button (Später opens its choices)
-# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon) — the raise to be OK'd in the PR (pages 21,763 -> 21,797; 21,796 used, the minimum): kontakt_offen.go amHandy, a Handy-Kontakt's page says where its taken changes stand („Dein Telefon trägt es ein …“, then „Auf deinem Telefon eingetragen ✓“), following the phone on /live, also when loaded again
+# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (pages 21,763 -> 21,797; 21,796 used, the minimum): kontakt_offen.go amHandy, a Handy-Kontakt's page says where its taken changes stand („Dein Telefon trägt es ein …“, then „Auf deinem Telefon eingetragen ✓“), following the phone on /live, also when loaded again
 budget pages 21797 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
@@ -189,7 +189,7 @@ budget pages 21797 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), lowered, no approval needed (napi 5,735 -> 5,683; 5,682 used, the minimum): the arrival card's fields, initials and state moved to kontaktantwort.Ankunft (shared with the page)
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (napi 5,683 -> 5,722; 5,721 used, the minimum): /napi/kontakte/fragen looks in one's own Handy-Kontakte first, then (an admin's) the household's,
 # else the link prefilled at once (no „aufnehmen“); wo, mail and gueltig_bis in its answer; any paired person
-# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon) — the raise to be OK'd in the PR (napi 5,722 -> 5,753; 5,752 used, the minimum): live.go's korrektur frame {id} to the streams of the person's devices when a correction of their own contacts waits for the phone; sharedOut and it share one out
+# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (napi 5,722 -> 5,753; 5,752 used, the minimum): live.go's korrektur frame {id} to the streams of the person's devices when a correction of their own contacts waits for the phone; sharedOut and it share one out
 budget napi 5753 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
@@ -220,7 +220,7 @@ budget napi 5753 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-28, owner's request 2026-11-28 (Kontakt austauschen), owner approved 2026-11-28 „Passt“ (cmd 1,579 -> 1,581; 1,580 used, the minimum): the in-memory sessions, shared by /napi/teilen and the kontakt listener
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, RAISED, owner approved 2026-11-28 („Obergrenze passt“) (cmd 1,581 -> 1,748; 1,747 used, the minimum): umbenennen.go, the one-time migration of what is stored under Haus' names (ansicht and Papierkorb paths, the cards' PRODID, usage-metrics' counts); it goes in a follow-up once the box ran it (its markers in HOMES_DATA/umbenannt/), and cmd falls to ~1,585
 # 2026-11-28, owner 2026-11-28: „Ein leeres Widget kann weg.“ (homes-android#306), lowered, no approval needed (cmd 1,748 -> 1,747; 1,746 used, the minimum): the kalender and kontakte modules' tool:task and tool:contacts widgets
-# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon) — the raise to be OK'd in the PR (cmd 1,747 -> 1,750; 1,749 used, the minimum): the answers' store tells the pages' /live when a correction's way to the phone changes
+# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (cmd 1,747 -> 1,750; 1,749 used, the minimum): the answers' store tells the pages' /live when a correction's way to the phone changes
 budget cmd 1750 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
@@ -389,7 +389,7 @@ budget connectors 16938 $connectors   # one client per service, with its fake: 1
 # 2026-11-28, owner feedback 2026-11-28 (Kontakt austauschen rund machen), owner approved 2026-11-28 „Ja“ (household 17,829 -> 17,875; 17,874 used, the minimum): kontaktantwort: Einladen for one's own Handy-Kontakte, Eigene, InsHandy, mitNamen
 # 2026-11-28, owner 2026-11-28 (Ankunft per Signal, eine Karte), owner approved 2026-11-28 „Alles drei OK“ (household 17,875 -> 17,950; 17,949 used, the minimum): kontaktantwort.Ankunft and Initialen, the one arrival card's data for the app and the page (moved from napi, -52 there)
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (household 17,950 -> 17,993; 17,992 used, the minimum): kontaktantwort.Karte (the phone's contact, nothing written; Anlegen went), Vorgefuellt, Grundlage, ErsteMail
-# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon) — the raise to be OK'd in the PR (household 17,993 -> 18,036; 18,035 used, the minimum): kontaktantwort.Store.Beobachten (decided, Homes' own for the phone, the phone's report: told after the save) and AmHandy (the contact page's state after a reload)
+# 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (household 17,993 -> 18,036; 18,035 used, the minimum): kontaktantwort.Store.Beobachten (decided, Homes' own for the phone, the phone's report: told after the save) and AmHandy (the contact page's state after a reload)
 budget household 18036 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
