@@ -10,8 +10,8 @@ import (
 
 // The Kontakte area's own selection (owner 2026-11-08: „keine Struktur,
 // keinen Pfad“), under the Haushalt pills on every Kontakte page: the
-// segments Haushalt · Meine, Meine only where it applies (meineDa), none
-// while Haushalt would stand alone; and below Kontakte the path back,
+// segments Haushalt · Meine · Familie, Meine only where it applies (meineDa),
+// Familie with the module familie (ADR 0005 §2), none while Haushalt would stand alone; and below Kontakte the path back,
 // Kontakte › Meine › Oma Hilde. What waits about a contact is on the
 // contact (kontakt_offen.go), not in a segment of its own.
 
@@ -21,13 +21,17 @@ import (
 func kontakteHead(r *http.Request, cfg StartConfig, title, seg string, weg ...string) *strings.Builder {
 	b := familyHead(r, cfg, title, "Kontakte")
 	b.WriteString(kontakteNavStyle + pruefenScript)
-	if meineDa(r, cfg) {
+	meine, fam := meineDa(r, cfg), cfg.Familie != nil && r.Header.Get("Remote-User") != ""
+	if meine || fam {
 		b.WriteString("<nav class=segmente aria-label=Kontakte>")
 		for _, s := range []struct {
 			pfad string
 			id   texte.ID
-		}{{KontaktePath, texte.KontakteHaushalt}, {MeineKontaktePath, texte.KontakteMeine}} {
-			b.WriteString("<a href=" + s.pfad + map[bool]string{true: " aria-current=page"}[s.pfad == seg] + ">" + wort(s.id) + "</a>")
+			da   bool
+		}{{KontaktePath, texte.KontakteHaushalt, true}, {MeineKontaktePath, texte.KontakteMeine, meine}, {FamiliePath, texte.FamilieTitel, fam}} {
+			if s.da {
+				b.WriteString("<a href=" + s.pfad + map[bool]string{true: " aria-current=page"}[s.pfad == seg] + ">" + wort(s.id) + "</a>")
+			}
 		}
 		b.WriteString("</nav>")
 	}

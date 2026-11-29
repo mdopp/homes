@@ -68,6 +68,7 @@ var ErrFrageWeg = errors.New("Familie: diese Frage gibt es nicht mehr")
 type quellen struct {
 	keys  []string // in order: the household's, then her phone's
 	cards map[string]caldav.Contact
+	rel   map[string][]caldav.Prop // a household card's RELATED lines, by its key
 }
 
 // lesenAlle reads her familie cards, her phone's cards and the household's.
@@ -76,7 +77,7 @@ func (f *Familie) lesenAlle(ctx context.Context, person string) ([]Karte, quelle
 	if err != nil {
 		return nil, quellen{}, err
 	}
-	q := quellen{cards: map[string]caldav.Contact{}}
+	q := quellen{cards: map[string]caldav.Contact{}, rel: map[string][]caldav.Prop{}}
 	add := func(buch string, cts []caldav.Contact) {
 		for _, ct := range cts {
 			if ct.UID != "" && !ct.IsFirm() {
@@ -88,11 +89,16 @@ func (f *Familie) lesenAlle(ctx context.Context, person string) ([]Karte, quelle
 			}
 		}
 	}
-	haus, _, err := f.Dav.Contacts(ctx)
+	haus, _, err := f.Dav.Cards(ctx)
 	if err != nil {
 		return nil, quellen{}, err
 	}
-	add(Haushalt, haus)
+	var cts []caldav.Contact
+	for _, cd := range haus {
+		cts = append(cts, cd.Contact)
+		q.rel[Haushalt+"/"+cd.UID] = verwandtZeilen(cd.Text())
+	}
+	add(Haushalt, cts)
 	handy, err := kontaktantwort.Eigene(ctx, f.Dav, person)
 	if err != nil {
 		return nil, quellen{}, err
@@ -106,9 +112,15 @@ func (f *Familie) lesenAlle(ctx context.Context, person string) ([]Karte, quelle
 // questions for the rest; email is her address (Remote-Email), to find her
 // own household card. Without her book, only „Bist das du?“ is asked.
 func (f *Familie) Abgleichen(ctx context.Context, person, email string) (Stand, error) {
+	st, _, err := f.abgleichen(ctx, person, email)
+	return st, err
+}
+
+// abgleichen is Abgleichen, and the cards it read.
+func (f *Familie) abgleichen(ctx context.Context, person, email string) (Stand, quellen, error) {
 	ks, q, err := f.lesenAlle(ctx, person)
 	if err != nil {
-		return Stand{}, err
+		return Stand{}, q, err
 	}
 	m := f.merk(person)
 	var st Stand
@@ -133,7 +145,7 @@ func (f *Familie) Abgleichen(ctx context.Context, person, email string) (Stand, 
 		if neu {
 			w, err := f.Schreiben(ctx, person, *k)
 			if err != nil {
-				return st, err
+				return st, q, err
 			}
 			*k = w
 			st.Verknuepft++
@@ -150,7 +162,7 @@ func (f *Familie) Abgleichen(ctx context.Context, person, email string) (Stand, 
 	}
 	st.Karten = ks
 	st.Fragen = slices.DeleteFunc(st.Fragen, func(x Frage) bool { return m.spaeter(x.ID, f.now()) })
-	return st, nil
+	return st, q, nil
 }
 
 // vergleichen is k against the cards of buch: the key to link it to

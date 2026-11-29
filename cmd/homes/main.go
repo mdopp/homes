@@ -73,6 +73,7 @@ func env(k, def string) string {
 
 // site is what the routes are built from; main reads it from the environment.
 type site struct {
+	familieAus  bool // HOMES_MODULE_AUS has familie: no tree, no sheet, no Wer ist wer?
 	napi        napi.Config
 	hh          haushalt.Config
 	store       *devices.Store
@@ -193,8 +194,8 @@ func familyOf(s site) pages.StartConfig {
 		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz}
 	family.Archive, family.ArchivURL = archivOf(s)
 	family.Antworten, family.DNS, family.KontaktURL, family.Plugins = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins
-	if s.hh.Contacts != nil { // Wer ist wer? and the book „Familie“ (ADR 0005 §5), with kontakte on
-		family.Familie = &familie.Familie{Dav: s.hh.Contacts, Dir: s.dataDir, Land: s.hh.PhoneCountry}
+	if s.hh.Contacts != nil && !s.familieAus { // Familie, Wer ist wer? and the book „Familie“ (ADR 0005 §2, §5)
+		family.Familie = &familie.Familie{Dav: s.hh.Contacts, Dir: s.dataDir, Land: s.hh.PhoneCountry, Handy: s.antworten}
 	}
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)

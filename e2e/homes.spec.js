@@ -841,7 +841,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
   '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/mehr', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
   '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/auslastung', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
-  '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang'];
+  '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
   test(`layout of ${path}`, async ({ page }) => {
     await page.goto(path);
@@ -954,7 +954,7 @@ test('Kontakte lists the address book, the search filters while typing, a row op
   const rows = page.locator('.kontakte li');
   await expect(rows).toHaveCount(9);
   const segmente = page.locator('nav.segmente a');
-  await expect(segmente).toHaveText(['Haushalt', 'Meine']); // owner 2026-11-08: no lists of questions or answers
+  await expect(segmente).toHaveText(['Haushalt', 'Meine', 'Familie']); // owner 2026-11-08: no lists of questions or answers; Familie since ADR 0005 §2
   await expect(segmente.first()).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   expect((await page.getByRole('searchbox').boundingBox()).y).toBeLessThan((await rows.first().boundingBox()).y);
@@ -2003,4 +2003,41 @@ test('Kennengelernt: one\'s own contact\'s notes, saved for the phone', async ({
   await bild(page, info, 'kennengelernt-411.png', { fullPage: true });
   await page.goto('/kontakte/privat/aufraeumen');
   await expect(page.getByRole('heading', { name: 'Namen aufräumen' })).toBeVisible();
+});
+
+// homes ADR 0005 §2 (owner 2026-11-29): Familie — her tree, generations as rows, each with what
+// they are for her; a tap opens the relation sheet, where a modifier that does not fit is said on
+// the page, a role is saved with where it went, and someone without a card is added by name
+test('Familie: the tree, the relation sheet, someone new', async ({ page }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.goto('/familie');
+  await expect(page.getByRole('heading', { name: 'Familie', exact: true })).toBeVisible();
+  const reihe = (name) => page.locator('.reihe', { has: page.getByRole('heading', { name, exact: true }) });
+  await expect(reihe('Eltern')).toContainText('Oma Hilde');
+  await expect(reihe('Großeltern')).toContainText('Karl Beispiel');
+  await expect(reihe('Deine Generation').locator('.mensch.ich')).toContainText('Anna Beispiel');
+  await expect(reihe('Kinder')).toContainText('Clara Beispiel');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(page, info, 'familie-411.png', { fullPage: true });
+
+  await reihe('Kinder').getByRole('link', { name: /Clara Beispiel/ }).click();
+  await expect(page.getByRole('heading', { name: 'Clara Beispiel', exact: true })).toBeVisible();
+  await expect(page.getByText('Für dich: Kind')).toBeVisible();
+  await page.locator('label.chip', { hasText: 'Partner/in' }).first().click();
+  await page.getByText('Genauer: früher, Stief-, Halb-, eigene Worte').click();
+  await page.locator('label.chip', { hasText: 'Stief-' }).click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText('Das passt nicht zusammen')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(page, info, 'familie-bogen-411.png', { fullPage: true });
+
+  await page.goto('/familie');
+  await page.getByPlaceholder('Neue Person: Name').fill('Uroma Erna');
+  await page.getByRole('button', { name: 'Neu anlegen' }).click();
+  await expect(page.getByRole('heading', { name: 'Uroma Erna', exact: true })).toBeVisible();
+  await page.locator('select[name=art_mehr]').selectOption('grosseltern');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText('Gespeichert: in deinem Adressbuch „Familie“, nur für dich.')).toBeVisible();
+  await expect(page.getByText('Für dich: Großeltern')).toBeVisible();
+  await expect(page).toHaveURL(/\/familie\/person\?k=familie%2F/);
 });

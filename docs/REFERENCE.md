@@ -406,7 +406,38 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     · Meine*, the current marked, *Meine* for whoever has Meine Kontakte;
     no row when *Haushalt* would stand alone. On a page below the list, a
     path back: *Kontakte › Meine › Oma Hilde*.
-  - *Wer ist wer?* (`/kontakte/wer-ist-wer`, kontakte module; homes ADR
+  - *Familie* (`/familie`, module `familie`, on with `kontakte`, a
+    segment of Kontakte beside Haushalt · Meine for whoever is signed in; homes ADR 0005 §2, owner
+    2026-11-29): the viewer's family tree, read from her book *Familie*
+    and the household's cards' `RELATED` to one another (Homes'
+    `X-HOMES-LABEL` first, else the `TYPE`; a line by name is none).
+    Generations are rows (Urgroßeltern … Enkel, from her), partners side
+    by side, each person a box with what she is for the viewer: a stated
+    role, else the way over the plain lines (Mutter/Vater, Kind,
+    Partner/in, Geschwister, früher Partner/in) with its German word, or
+    the chain „Partner/in von Thomas Roth (Cousin/e) · angeheiratet“
+    (`internal/familie/sippe.go`, ported from the archive's
+    `verwandt.go`; never stored). Under it the ones tied in elsewhere,
+    *Alle Beziehungen (n)*, *Jemanden eintragen* (a card of hers, or
+    someone new by name) and *Wer ist wer? Offene Fragen: n*. While she
+    has no card of her own, *Welche Karte bist du?* first. Only her own
+    book: another person and an admin see theirs. It works without the
+    archive. The relation sheet (`/familie/person?k=<key>`, `?neu=<name>`;
+    *Beziehung eintragen* on each contact's page) shows what the person
+    is for her, the lines with *Entfernen*, and: *Wie steht X zu …* (her,
+    by default), a short role list and *Andere Rolle*, under *Genauer*
+    früher (Ex-) / Stief- / Halb- (refused where they do not fit, said on
+    the page), *und außerdem* a second role, *Andere …* (her own words, at
+    most 40 characters, only to her phone), „X ist … von jemand anderem“
+    (two rows, each a fact about that pair), *Speichern*, *Weiß ich nicht*
+    and *Später* (kept in `familie/<login>.json`). Where a relation goes
+    (laib `docs/DATA.md` flow 20): both ends household cards → both
+    household cards; otherwise her book *Familie* (a card made for each
+    end that has none) and a Relation row on her phone through the
+    phone's corrections. Each tap says „Speichert …“ on its button and
+    ends on the sheet with where it went; Radicale not answering is said.
+    `HOMES_MODULE_AUS=familie` takes the pages away; the book stays.
+  - *Wer ist wer?* (`/kontakte/wer-ist-wer`, familie module; homes ADR
     0005 §5, owner 2026-11-29): one person across the household's book,
     the viewer's phone and her own book *Familie*
     (`/<login>/privat-familie/`, an address book „nur für mich“, made the

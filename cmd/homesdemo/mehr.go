@@ -115,8 +115,11 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	cfg.Gesichter = demoGesichter(dir, cfg.Contacts) // Anna's key: Meine Kontakte, each a person in Immich (owner 2026-11-06)
 	cfg.Netz = &netz.Netz{G: cfg.Gesichter}          // a contact's relations, from the phone books (owner 2026-11-09)
 	cfg.Netz.Rechnen(context.Background())
-	cfg.Familie = &familie.Familie{Dav: cfg.Contacts, Dir: dir} // Wer ist wer? (ADR 0005 §5)
+	cfg.Familie = &familie.Familie{Dav: cfg.Contacts, Dir: dir, Handy: cfg.Antworten} // Familie and Wer ist wer? (ADR 0005 §2, §5)
+	demoFamilie(cfg.Familie)
 	mux.HandleFunc(pages.WerIstWerPath, pages.WerIstWer(cfg))
+	mux.HandleFunc(pages.FamiliePath, pages.Familie(cfg))
+	mux.HandleFunc(pages.FamiliePersonPath, pages.FamiliePerson(cfg))
 	// Kontakt prüfen lassen (owner 2026-11-07): the review pages here, the page without a login on a listener of its own, as on the box
 	cfg.DNS, cfg.KontaktURL = demoDNS{}, "http://"+*kontaktAddr // the store is main's, shared with Deine Aufgaben
 	mux.HandleFunc(pages.PruefenPath, pages.Pruefen(cfg))
@@ -293,4 +296,22 @@ func demoGesicht(c color.RGBA) []byte {
 	var b bytes.Buffer
 	jpeg.Encode(&b, img, nil)
 	return b.Bytes()
+}
+
+// demoFamilie is Anna's family as she would state it on the sheet: she is
+// Anna Beispiel, Ben her partner, Clara their child, Oma Hilde her mother
+// (household cards: the household's book), and Hilde's father Karl, who
+// has no card (her book „Familie“).
+func demoFamilie(f *familie.Familie) {
+	ctx, mail := context.Background(), "anna@example.org"
+	if err := f.IchSetzen(ctx, "anna", mail, "haushalt/h0"); err != nil {
+		log.Printf("homesdemo: familie: %v", err)
+		return
+	}
+	for _, z := range []struct{ x, y, art string }{{"haushalt/h1", "haushalt/h0", "partner"}, {"haushalt/h2", "haushalt/h0", "kind"},
+		{"haushalt/h2", "haushalt/h1", "kind"}, {"haushalt/h6", "haushalt/h0", "eltern"}, {"neu:Karl Beispiel", "haushalt/h6", "eltern"}} {
+		if _, _, err := f.Setzen(ctx, "anna", mail, z.x, z.y, familie.Bogen{Rollen: []netz.Rolle{{Art: z.art}}}); err != nil {
+			log.Printf("homesdemo: familie %s %s: %v", z.x, z.y, err)
+		}
+	}
 }
