@@ -9,7 +9,7 @@ import (
 //
 //   - Über (Contact.Ueber) is the person one met them through: RELATED;TYPE=x-referred-by;VALUE=text
 //     (what the Homes app sends for Android's Relation TYPE_REFERRED_BY; RFC 6350 allows an x-name
-//     TYPE). Android's own export (X-ANDROID-CUSTOM:vnd.android.cursor.item/relation;<name>;13;…) and
+//     TYPE). Android's own export (X-ANDROID-CUSTOM:vnd.android.cursor.item/relation;<name>;11;…) and
 //     Apple's (itemN.X-ABRELATEDNAMES with itemN.X-ABLabel „referred by“) are read too.
 //   - Bei is the card's groups, CATEGORIES (Contact.Categories), the phone's contact groups.
 //   - The Zusatz (Contact.Suffix) is N's fifth part, the honorific suffix: Android's
@@ -19,7 +19,7 @@ import (
 var ueberTypen = []string{"x-referred-by", "referred-by", "referred_by", "x-referredby"}
 
 // androidUeber is Android's Relation.TYPE_REFERRED_BY.
-const androidUeber = "13"
+const androidUeber = "11" // ContactsContract.CommonDataKinds.Relation.TYPE_REFERRED_BY (13 is TYPE_SISTER)
 
 // istUeber says whether a RELATED line is a „referred by“.
 func istUeber(p Prop) bool {
