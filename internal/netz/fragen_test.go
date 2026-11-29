@@ -50,3 +50,26 @@ func TestFremd(t *testing.T) {
 		t.Fatalf("forgotten: %v %v", err, n.Beziehungen("p-kim"))
 	}
 }
+
+// Ex-Partner/in goes into a household card as x-ex-partner, not as
+// acquaintance (owner 2026-11-29), and every type Homes or a phone writes
+// reads back in German, the kind found again: never „acquaintance“.
+func TestExPartnerUndDeutscheTypen(t *testing.T) {
+	n, _, _ := netzBox(t)
+	carla := n.Von("haushalt/c")
+	if x, y, err := n.Aendern(carla, "p-anna", "expartner"); err != nil || n.Eintragen(t.Context(), x, y, "expartner") != nil {
+		t.Fatal(err)
+	}
+	cards, _, _ := n.G.Kontakte.Cards(t.Context())
+	for _, c := range cards {
+		if c.UID == "a" && !strings.Contains(c.Text(), "RELATED;TYPE=x-ex-partner:urn:uuid:c\r\n") {
+			t.Fatalf("anna's card:\n%s", c.Text())
+		}
+	}
+	for typ, want := range map[string][2]string{"acquaintance": {"Bekannte/r", "bekannt"}, "x-ex-partner": {"Ex-Partner/in", "expartner"}, "kin": {"Verwandt", "verwandt"},
+		"co-worker": {"Kollege/Kollegin", "kollege"}, "sweetheart": {"Partner/in", "partner"}, "neighbor": {"Nachbar/in", "nachbar"}} {
+		if w := label(typ); w != want[0] || artVon(w) != want[1] {
+			t.Errorf("%s: %q (%q), want %v", typ, w, artVon(w), want)
+		}
+	}
+}
