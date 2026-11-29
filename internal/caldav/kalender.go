@@ -1,6 +1,7 @@
 package caldav
 
 import (
+	"cmp"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -200,6 +202,41 @@ func (c *Client) PersonEvents(ctx context.Context, person string, from, to time.
 	return c.events(ctx, cols, from, to)
 }
 
+// FamilieBuch is the person's address book „Familie“, nur für mich (homes
+// ADR 0005 §5): an address book among her calendars „nur für mich“, so no
+// private calendar takes its name (MakeCalendar), and DeleteCalendar never
+// deletes it. FamilieBuchSonst is its place where a calendar „Familie“ made
+// before holds the name.
+const (
+	FamilieBuch      = "privat-familie"
+	FamilieBuchSonst = "privat-familienbuch"
+)
+
+// IstKalender says whether the collection at u (a URL or a path) is a
+// calendar of its home, by its resourcetype.
+func (c *Client) IstKalender(ctx context.Context, u string) (bool, error) {
+	return c.inHome(ctx, u, false)
+}
+
+// inHome says whether u is among its home's calendars, or with books its
+// address books.
+func (c *Client) inHome(ctx context.Context, u string, books bool) (bool, error) {
+	u, err := c.resolve(strings.TrimRight(u, "/") + "/")
+	if err != nil {
+		return false, err
+	}
+	cols, err := c.listAt(ctx, strings.TrimSuffix(u, path.Base(strings.TrimRight(u, "/"))+"/"), books)
+	return slices.ContainsFunc(cols, func(col Collection) bool { return col.URL == u }), err
+}
+
+// keinBuch refuses an address book at u; nothing there is no error.
+func (c *Client) keinBuch(ctx context.Context, u string) error {
+	if ja, err := c.inHome(ctx, u, true); err != nil || ja {
+		return cmp.Or(err, errors.New("Kalender: das ist ein Adressbuch, kein Kalender"))
+	}
+	return nil
+}
+
 // ErrCalendarExists is a calendar of that name that is there already.
 var ErrCalendarExists = errors.New("Kalender: den gibt es schon")
 
@@ -209,6 +246,9 @@ func (c *Client) MakeCalendar(ctx context.Context, person, slug, name string, fa
 	home, err := c.home()
 	where := home + "familie-" + slug + "/"
 	if !family {
+		if p := "privat-" + slug; p == FamilieBuch || p == FamilieBuchSonst {
+			slug += "-kalender" // the address book's name (ADR 0005 §5)
+		}
 		home, err = c.personHome(person)
 		where = home + "privat-" + slug + "/"
 	}
@@ -232,14 +272,19 @@ func (c *Client) MakeCalendar(ctx context.Context, person, slug, name string, fa
 }
 
 // DeleteCalendar deletes a calendar Homes made (familie-*, privat-*) with
-// everything in it; any other is refused here, whatever Radicale allows.
+// everything in it; any other is refused here, whatever Radicale allows,
+// and so is an address book of such a name (privat-familie, ADR 0005 §5):
+// its home says what it is. One gone already is no error.
 func (c *Client) DeleteCalendar(ctx context.Context, calPath string) error {
 	if k := kindOf(path.Base(strings.TrimRight(calPath, "/"))); k != "familie" && k != "privat" {
 		return errors.New("Kalender: diesen Kalender löscht Homes nicht")
 	}
-	u, err := c.resolve(calPath)
+	u, err := c.resolve(strings.TrimRight(calPath, "/") + "/")
 	if err != nil {
 		return err
+	}
+	if ja, err := c.IstKalender(ctx, u); err != nil || !ja {
+		return cmp.Or(err, c.keinBuch(ctx, u))
 	}
 	code, _, err := c.do(ctx, http.MethodDelete, u, "", "", nil)
 	if err != nil {
