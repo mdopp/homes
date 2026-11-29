@@ -22,9 +22,11 @@ type Familie struct {
 	// Handy is the phone's corrections: a relation not between two
 	// household cards is written there as a Relation row on her phone; nil: none
 	Handy *kontaktantwort.Store
-
-	mu sync.Mutex // the decisions' files
 }
+
+// dateiMu guards the decisions' files, for every Familie of this process
+// (the pages' and the archive's move are two).
+var dateiMu sync.Mutex
 
 // ErrKeinePerson is a person Homes keeps no book for: none signed in, or Homes' own account.
 var ErrKeinePerson = errors.New("Familie: keine Person")

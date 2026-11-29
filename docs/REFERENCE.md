@@ -1027,6 +1027,18 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     While any is unanswered, it is a question on the admins' *Deine
     Aufgaben*, and Dokumente's head has *Scans zuordnen (n)* for them
     (homes#362).
+  - *Antworten nach Homes übernehmen* (homes ADR 0005 §6, owner
+    2026-11-29 decision 5): the archive's one-time move, the same packet
+    on the same route with `ziel: "familie"` and `personen` (`{name,
+    haushalt?, handy?, hand?, tot?}`); an end may be `hand`, a person she
+    made by hand in her archive. Homes writes it into her book *Familie*
+    with the relation sheet's writer (`familie.Umzug`): a hand person as a
+    familie card whose UID is made from her archive's id, „verstorben“ as
+    `DEATHDATE:unbekannt`, each relation not stated yet (two household
+    cards → both; else both familie cards and, for a phone card, her
+    phone). As often as it comes, each part is written once; the answer is
+    `{"ok": true, "neu": n}`. Her own words do not move; without the
+    familie module the answer is 501.
   - *Ins Adressbuch übernehmen* (archiv#27 step 2, ADR 0002;
     `POST /intern/uebernahme`, `internal/uebernahme`): no page. A tap on an
     answer in the person's own open archive is their consent (owner

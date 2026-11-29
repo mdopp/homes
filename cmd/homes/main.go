@@ -139,7 +139,11 @@ func routes(s site) http.Handler {
 		for person, a := range s.archive {
 			geheim[person] = a.Secret
 		}
-		mux.Handle(uebernahme.Pfad, &uebernahme.Empfang{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()})
+		empfang := &uebernahme.Empfang{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()}
+		if f := familyOf(s).Familie; f != nil { // the archive's one-time move into her book „Familie“ (ADR 0005 §6)
+			empfang.Umzug = f.Umzug
+		}
+		mux.Handle(uebernahme.Pfad, empfang)
 		// Fürs Telefonbuch (owner 2026-11-29): the person's own phone contacts' groups, Über and Zusatz, the same way
 		mux.Handle(uebernahme.TelefonbuchPfad, &uebernahme.Telefonbuch{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()})
 	}
