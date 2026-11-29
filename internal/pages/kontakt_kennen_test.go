@@ -8,13 +8,17 @@ import (
 	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
-// kennenCfg is pruefenCfg with anna's own Björn, Thomas Kita (met through Björn) and Anna (Yoga).
+// kennenCfg is pruefenCfg with anna's own Björn, Thomas Kita (met through Björn, in Kita), Anna
+// (Yoga), Zoe (Kita) and the field bug's Agnes Büscher and Alexander Block (surnames, 2026-11-29).
 func kennenCfg(t *testing.T) StartConfig {
 	cfg, dav := pruefenCfg(t)
 	for name, card := range map[string]string{
 		"b": "UID:b\r\nFN:Björn Beispiel\r\nN:Beispiel;Björn;;;\r\n",
 		"t": "UID:t\r\nFN:Thomas Kita\r\nN:Kita;Thomas;;;\r\nRELATED;TYPE=x-referred-by;VALUE=text:Björn Beispiel\r\nCATEGORIES:Kita\r\n",
 		"y": "UID:y\r\nFN:Anna (Yoga)\r\nN:;Anna (Yoga);;;\r\n",
+		"z": "UID:z\r\nFN:Zoe (Kita)\r\n",
+		"g": "UID:g\r\nFN:Agnes Büscher\r\nN:Büscher;Agnes;;;\r\n",
+		"k": "UID:k\r\nFN:Alexander Block\r\n",
 	} {
 		dav.Put("/anna/handy-kontakte/"+name+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\n"+card+"END:VCARD\r\n")
 	}
@@ -77,17 +81,20 @@ func TestKennenAendernFuersTelefon(t *testing.T) {
 	}
 }
 
-// Namen aufräumen: anna's rows only, Passt a correction, So lassen gone for good; per viewer.
+// Namen aufräumen: anna's rows only — never a surname (Thomas Kita, Agnes Büscher, Alexander
+// Block: field bug 2026-11-29), the group only where it is one already — Passt a correction, So
+// lassen gone for good; per viewer.
 func TestAufraeumenJeBetrachter(t *testing.T) {
 	cfg := kennenCfg(t)
 	list := frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String()
 	mustContain(t, list, `<a href="/kontakte/privat/aufraeumen">Namen aufräumen (2)</a>`, `<a href="/kontakte/privat?gruppe=Kita">Kita</a>`)
 	page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
-	mustContain(t, page, "<b>Anna (Yoga)</b> → Name Anna, Zusatz Yoga, Gruppe Yoga?", "<b>Thomas Kita</b> → Name Thomas, Zusatz Kita, Gruppe Kita?", "Alle passenden übernehmen")
+	mustContain(t, page, "<b>Anna (Yoga)</b> → Name Anna, Zusatz Yoga?", "<b>Zoe (Kita)</b> → Name Zoe, Zusatz Kita, Gruppe Kita?", "Alle passenden übernehmen")
+	mustNotContain(t, page, "<b>Thomas Kita</b>", "<b>Agnes Büscher</b>", "<b>Alexander Block</b>", "Gruppe Büscher", "Gruppe Block", "Gruppe Yoga")
 	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
 		body := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String()
 		mustContain(t, body, "Alles aufgeräumt")
-		mustNotContain(t, body, "<b>Thomas Kita</b>", "<b>Anna (Yoga)</b>")
+		mustNotContain(t, body, "<b>Zoe (Kita)</b>", "<b>Anna (Yoga)</b>")
 	}
 	body := frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"aufraeumen": {"lassen"}, "uid": {"y"}}).Body.String()
 	mustContain(t, body, "Bleibt so.")
@@ -95,7 +102,14 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	body = frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"alle-passt": {"1"}}).Body.String()
 	mustContain(t, body, "1 übernommen.", "Alles aufgeräumt")
 	ws := cfg.Antworten.FuersHandy("anna")
-	if len(ws) != 1 || ws[0].UID != "t" || len(ws[0].Aenderungen) != 2 || ws[0].Aenderungen[0].Art != "nachname" || ws[0].Aenderungen[1].Art != kontaktantwort.ArtZusatz {
+	if len(ws) != 1 || ws[0].UID != "z" {
 		t.Fatalf("%+v", ws)
+	}
+	var arten []string
+	for _, a := range ws[0].Aenderungen {
+		arten = append(arten, a.Art+":"+a.Nachher)
+	}
+	if strings.Join(arten, " ") != "nachname: "+kontaktantwort.ArtZusatz+":Kita "+kontaktantwort.ArtGruppe+":Kita" {
+		t.Fatalf("%v", arten)
 	}
 }

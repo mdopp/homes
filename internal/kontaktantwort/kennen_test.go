@@ -45,30 +45,73 @@ func TestUeberUndZurueck(t *testing.T) {
 	}
 }
 
-// A trailing parenthesis, a place word, a last word several share or that is a group; never one with a Zusatz, a firm's or a single word.
+// aufzuraeumen are the field bug's names (2026-11-29: surnames proposed as groups) beside the ones
+// that do carry a Zusatz.
+func aufzuraeumen() []caldav.Contact {
+	return []caldav.Contact{
+		{UID: "agnes", Name: "Agnes Büscher", Given: "Agnes", Family: "Büscher"},
+		{UID: "bernd", Name: "Bernd Büscher", Given: "Bernd", Family: "Büscher"},
+		{UID: "dora", Name: "Dora Maria Büscher", Given: "Dora Maria", Family: "Büscher"},
+		{UID: "carl", Name: "Carl Büscher"},
+		{UID: "block", Name: "Alexander Block", Given: "Alexander", Family: "Block"},
+		{UID: "karl", Name: "Karl Heinz Block"},
+		{UID: "roxlau", Name: "Alexander Roxlau", Given: "Alexander", Family: "Roxlau"},
+		{UID: "erik", Name: "Erik Roxlau"},
+		{UID: "alex", Name: "Alex (Griche Haren)", Given: "Alex (Griche Haren)"},
+		{UID: "anna", Name: "Anna [Yoga]"},
+		{UID: "berta", Name: "Berta Kurz (Yoga)", Given: "Berta", Family: "Kurz"},
+		{UID: "thomas", Name: "Thomas - Kita", Given: "Thomas - Kita"},
+		{UID: "uwe", Name: "Uwe / Sport"},
+		{UID: "vera", Name: "Vera, Chor", Given: "Vera,", Family: "Chor"},
+		{UID: "wim", Name: "Wim, Chor", Given: "Wim"},
+		{UID: "hans", Name: "Müller, Hans"},
+		{UID: "tm", Name: "Thomas Müller Kita", Given: "Thomas", Family: "Müller Kita"},
+		{UID: "as", Name: "Anna Schmidt Kita"},
+		{UID: "jan", Name: "Jan Kita"},
+		{UID: "otto", Name: "Otto (Verein)"},
+		{UID: "sven", Name: "Sven Schmidt", Given: "Sven", Family: "Schmidt", Categories: []string{"Verein"}},
+		{UID: "lisa", Name: "Lisa (Kita)"},
+		{UID: "maria", Name: "Maria (Kita)", Suffix: "Kita"},
+		{UID: "f", Name: "Bäckerei (Kita)", Categories: []string{caldav.FirmCategory}},
+	}
+}
+
+// A surname is never a Zusatz (N's family name, „Vorname Nachname“, however many share it); a
+// parenthesis or bracket, a separator, a third word three contacts end in are; the group only when
+// shared or a group already; never one with a Zusatz, in lassen or a firm's.
 func TestAufraeumen(t *testing.T) {
-	vs := Aufraeumen(eigene(), map[string]bool{"l": true})
+	vs := Aufraeumen(aufzuraeumen(), map[string]bool{"lisa": true})
 	got := map[string]Vorschlag{}
 	for _, v := range vs {
 		got[v.UID] = v
 	}
-	want := map[string][3]string{"t": {"Thomas", "", "Kita"}, "a": {"Anna", "", "Yoga"}, "p": {"Peter", "Müller", "Firma X"}, "o": {"Otto", "", "Verein"}}
-	if len(got) != len(want) {
-		t.Fatalf("%+v", vs)
+	want := map[string][4]string{
+		"alex": {"Alex", "", "Griche Haren", ""}, "anna": {"Anna", "", "Yoga", "Yoga"}, "berta": {"Berta", "Kurz", "Yoga", "Yoga"},
+		"thomas": {"Thomas", "", "Kita", "Kita"}, "uwe": {"Uwe", "", "Sport", ""}, "wim": {"Wim", "", "Chor", ""},
+		"tm": {"Thomas", "Müller", "Kita", "Kita"}, "as": {"Anna", "Schmidt", "Kita", "Kita"}, "otto": {"Otto", "", "Verein", "Verein"},
+	}
+	for uid, v := range got {
+		if _, ok := want[uid]; !ok {
+			t.Errorf("%s suggested: %+v", uid, v)
+		}
 	}
 	for uid, w := range want {
-		v := got[uid]
-		if v.Vorname != w[0] || v.Nachname != w[1] || v.Zusatz != w[2] || v.Gruppe != w[2] {
+		v, ok := got[uid]
+		if !ok || [4]string{v.Vorname, v.Nachname, v.Zusatz, v.Gruppe} != w {
 			t.Errorf("%s: %+v, want %v", uid, v, w)
 		}
 	}
-	as := got["t"].Aenderungen()
+	as := got["tm"].Aenderungen()
 	kurz := func(a Aenderung) [3]string { return [3]string{a.Art, a.Vorher, a.Nachher} }
-	if len(as) != 3 || kurz(as[0]) != [3]string{"nachname", "Kita", ""} || kurz(as[1]) != [3]string{ArtZusatz, "", "Kita"} || kurz(as[2]) != [3]string{ArtGruppe, "", "Kita"} {
+	if len(as) != 3 || kurz(as[0]) != [3]string{"nachname", "Müller Kita", "Müller"} || kurz(as[1]) != [3]string{ArtZusatz, "", "Kita"} || kurz(as[2]) != [3]string{ArtGruppe, "", "Kita"} {
 		t.Fatalf("%+v", as)
 	}
-	if as := got["a"].Aenderungen(); kurz(as[0]) != [3]string{"vorname", "Anna (Yoga)", "Anna"} {
-		t.Fatalf("%+v", as)
+	if as := got["alex"].Aenderungen(); len(as) != 2 || kurz(as[0]) != [3]string{"vorname", "Alex (Griche Haren)", "Alex"} || kurz(as[1]) != [3]string{ArtZusatz, "", "Griche Haren"} {
+		t.Fatalf("no group for a Zusatz nobody shares: %+v", as)
+	}
+	// the screenshot's own: a surname alone, or with an unshared parenthesis
+	if vs := Aufraeumen(aufzuraeumen()[:9], nil); len(vs) != 1 || vs[0].UID != "alex" || vs[0].Gruppe != "" {
+		t.Fatalf("%+v", vs)
 	}
 }
 
