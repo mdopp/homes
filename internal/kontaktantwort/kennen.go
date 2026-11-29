@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
@@ -101,6 +102,25 @@ func (s *Store) FuersTelefon(wer string, ct caldav.Contact, as []Aenderung) (Fra
 	err = s.change(func(all []Frage) ([]Frage, error) { return append(all, f), nil })
 	s.melden(f, err)
 	return f, err
+}
+
+// Gesandt is where the newest change gleich matches stands of those Homes decided for wer's own
+// Handy-Kontakt uid (Angenommen while it waits for the phone, then the phone's Uebernommen or
+// Uebersprungen); "" none (or no longer kept, Aufbewahren).
+func (s *Store) Gesandt(wer, uid string, gleich func(Aenderung) bool) string {
+	var am time.Time
+	out := ""
+	for _, f := range s.read() {
+		if f.Wer != wer || f.Buch != Privat || f.UID != uid || uid == "" || f.Entschieden == nil || f.Entschieden.Before(am) {
+			continue
+		}
+		for _, a := range f.Aenderungen {
+			if a.Stand != Offen && a.Stand != Abgelehnt && gleich(a) {
+				am, out = *f.Entschieden, a.Stand
+			}
+		}
+	}
+	return out
 }
 
 // Vorschlag is one contact's suggestion in Namen aufräumen (owner 2026-11-29), taken only with a

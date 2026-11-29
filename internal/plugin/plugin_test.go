@@ -16,7 +16,8 @@ import (
 // The contract's example (testdata/vertrag-v1.json) is contract 1, and
 // every field of it decodes: a field renamed here breaks this test before
 // it breaks a plugin. The archive's own contract test checks its answer
-// against the same field names (mdopp/archiv apps/archiv/homes_test.go).
+// against the same field names (mdopp/archiv apps/archiv/homes_test.go). Its
+// „Fürs Telefonbuch“ task is a count only, never a name (owner 2026-11-29).
 func TestVertragV1(t *testing.T) {
 	b, err := os.ReadFile("testdata/vertrag-v1.json")
 	if err != nil {
@@ -28,7 +29,7 @@ func TestVertragV1(t *testing.T) {
 	if err := d.Decode(&a); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.pruefen(); err != nil || a.Aufgaben == nil || len(*a.Aufgaben) != 2 || a.Start == nil || len(a.Widgets) != 1 {
+	if err := a.pruefen(); err != nil || a.Aufgaben == nil || len(*a.Aufgaben) != 3 || a.Start == nil || len(a.Widgets) != 1 {
 		t.Fatalf("%v %+v", err, a)
 	}
 	for _, bad := range []string{

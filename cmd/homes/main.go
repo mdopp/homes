@@ -138,6 +138,8 @@ func routes(s site) http.Handler {
 			geheim[person] = a.Secret
 		}
 		mux.Handle(uebernahme.Pfad, &uebernahme.Empfang{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()})
+		// Fürs Telefonbuch (owner 2026-11-29): the person's own phone contacts' groups, Über and Zusatz, the same way
+		mux.Handle(uebernahme.TelefonbuchPfad, &uebernahme.Telefonbuch{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()})
 	}
 	if s.zuordnen != nil { // what Dokumente could not give anyone, posted from the box (zuordnen.go)
 		mux.Handle(zuordnenPfad, s.zuordnen)
