@@ -180,7 +180,17 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Homes, a button (*Schlüssel eintragen*, *In Laib entscheiden*, *<Plugin>
   öffnen*). A Laib task's `weg` leads: a Homes page, a conversation
   with the Bote (*Gemeinsam mit …*), or `{"schluessel","link"}` (its key's
-  form; the key and its task are one row). A row is gone once done: Laib
+  form; the key and its task are one row), or `{"laib": true}` (laib#1236;
+  for an admin *In Laib öffnen*, Laib's Status page `/#aufgabe-<id>`, as
+  for an admins' task with a `fertig_wenn` and no way); a Homes page is
+  the row's main action, *Öffnen →*; a task without a way has none. Each
+  Laib task has *Später* (owner 2026-11-29): *In einer Woche*, *In einem
+  Monat*, *Datum …*, a POST to `/aufgaben` (`id`, `bis`) that is
+  `laib_aufgabe zurueckstellen`; the row folds in place, *Zurückgestellt
+  bis 6. Dez.* with *Rückgängig* (`rueckgaengig`: put off to today, as
+  Laib has no other way back). Only the task's own may: a person's that
+  person, the admins' an admin, everyone's anyone; Laib's refusal is said
+  as Laib says it. A row is gone once done: Laib
   ticks its own (a done Laib task is not shown), a task deferred to a later
   day waits in the Box filter. Homes' own done setups are listed below,
   *Erledigt*, to do again. Laib's task with the way `/netzlaufwerk` is left

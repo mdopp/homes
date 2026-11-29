@@ -1,6 +1,7 @@
 // Package laibfake is Laib's MCP as far as a module's wish goes (laib#1038,
 // homes ADR 0001 §10): tools/list names laib_wish with modul, laib_wish
-// files a wish and answers its stand, laib_aufgabe ticks one off; and a
+// files a wish and answers its stand, laib_aufgabe ticks one off, lists
+// Aufgaben as its viewer sees it and puts one off (zurueckstellen); and a
 // tag's (homes ADR 0004): laib_tell tells a person a line, laib_scan takes
 // a scan order. For the tests and cmd/homesdemo only.
 package laibfake
@@ -29,6 +30,8 @@ type Laib struct {
 	Warte    time.Duration     // laib_wish waits this long first
 	Gefragt  []string          // the stand questions, in order
 	Erledigt []int             // the Box-Aufgaben ticked off
+	liste    []map[string]any  // laib_aufgabe list's tasks (Aufgaben), a person's for that person only; nil: not faked
+	keys     []map[string]any  // and its schluessel
 	Modul    []string          // laib_module's proposals: "<liste>|<grund>" (laib#1036)
 	status   map[string]string // laib_status: a service's own status (its JSON)
 	Gesagt   []string          // laib_tell's lines: "<person>: <text>"
@@ -139,7 +142,7 @@ func (f *Laib) Tools() []map[string]any {
 	}
 	tools := []map[string]any{
 		{"name": "laib_wish", "inputSchema": map[string]any{"properties": wish}},
-		{"name": "laib_aufgabe", "inputSchema": map[string]any{"properties": map[string]any{"action": map[string]any{}, "id": map[string]any{}, "von": map[string]any{}}}},
+		{"name": "laib_aufgabe", "inputSchema": map[string]any{"properties": map[string]any{"action": map[string]any{}, "id": map[string]any{}, "erinnern": map[string]any{}, "von": map[string]any{}}}},
 	}
 	if !f.Ohne {
 		tools = append(tools, map[string]any{"name": "laib_module", "inputSchema": map[string]any{"properties": map[string]any{"action": map[string]any{}, "liste": map[string]any{}, "grund": map[string]any{}}}})
@@ -184,6 +187,8 @@ func (f *Laib) Antwort(name string, args map[string]any) (text string, isErr, ok
 			}
 		}
 		return `{"message":"Box-Aufgabe erledigt."}`, false, true
+	case name == "laib_aufgabe" && f.liste != nil:
+		return f.aufgabe(str("action"), str("id"), str("erinnern"), str("von"))
 	case name == "laib_module" && !f.Ohne:
 		time.Sleep(f.Warte)
 		f.mu.Lock()
@@ -220,4 +225,42 @@ func (f *Laib) Antwort(name string, args map[string]any) (text string, isErr, ok
 	f.next++
 	f.je[m] = map[string]any{"modul": m, "stand": "angefordert", "aufgabe": f.next, "seit": time.Now().Format(time.DateOnly), "von": "homes:" + str("von")}
 	return fmt.Sprintf(`{"aufgabe":%d,"neu":true,"message":"Der Wunsch liegt beim Admin als Box-Aufgabe #%d."}`, f.next, f.next), false, true
+}
+
+// Aufgaben sets laib_aufgabe list's tasks and keys, as Laib's JSON has them.
+func (f *Laib) Aufgaben(liste, keys []map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.liste, f.keys = liste, keys
+}
+
+// aufgabe is laib_aufgabe's list and zurueckstellen on Liste, as laib's
+// kernel answers them (laib cmd/laib/aufgabe.go): another person's task
+// is not there.
+func (f *Laib) aufgabe(action, id, erinnern, von string) (string, bool, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var seen []map[string]any
+	for _, t := range f.liste {
+		if p, own := strings.CutPrefix(fmt.Sprint(t["fuer"]), "person:"); !own || p == von {
+			seen = append(seen, t)
+		}
+	}
+	if action == "list" {
+		b, _ := json.Marshal(map[string]any{"offen": len(seen), "faellig": 0, "aufgaben": seen, "schluessel": f.keys})
+		return string(b), false, true
+	}
+	if f.Kaputt {
+		return "laib-haushalt antwortet nicht", true, true
+	}
+	if _, err := time.Parse(time.DateOnly, erinnern); err != nil || action != "zurueckstellen" {
+		return fmt.Sprintf("%q ist kein Datum der Form JJJJ-MM-TT", erinnern), true, true
+	}
+	for _, t := range seen {
+		if fmt.Sprint(t["id"]) == id {
+			t["erinnern"] = erinnern
+			return fmt.Sprintf(`{"message":"Box-Aufgabe #%s zurückgestellt bis %s."}`, id, erinnern), false, true
+		}
+	}
+	return "Box-Aufgabe #" + id + " gibt es nicht", true, true
 }

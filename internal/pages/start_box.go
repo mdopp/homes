@@ -129,6 +129,7 @@ type laibTeil struct {
 	befunde   laib.Befunde    // laib diag's, for an admin
 	wartet    []laib.Proposal // decisions waiting, for an admin
 	plugins   []plugin.Stand  // the viewer's plugins, their handed-over tasks (homes ADR 0003)
+	spaeter   spaeter         // a task just put off, its row folded in place
 }
 
 // brauchtDichSpaeter is Braucht dich's place on Start: what Homes knows at

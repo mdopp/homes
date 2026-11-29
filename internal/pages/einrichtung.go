@@ -51,6 +51,8 @@ type aufgabe struct {
 	laib         int    // a Laib task's id: its place on the page
 	gespraech    int    // a task done together with the Bote: its id (laib#878)
 	erledigt     bool
+	heute        string // a Laib task the viewer may put off: the house's day (aufgabe_spaeter.go)
+	bis          string // put off just now until this day: the row folded
 }
 
 // ziel is where a row's tap goes off the page: its form, else its place on Deine Aufgaben.
@@ -74,7 +76,7 @@ func (a aufgabe) sagt() string {
 func aufgabenListe(r *http.Request, cfg StartConfig, l laibTeil) []aufgabe {
 	as := einrichtung(r, cfg)
 	if l.aufgaben != nil {
-		as = append(as, laibAufgaben(r, cfg, *l.aufgaben)...)
+		as = append(as, laibAufgaben(r, cfg, *l.aufgaben, l.spaeter)...)
 	}
 	if isAdmin(r) {
 		if n := len(l.wartet); n > 0 && cfg.LaibURL != "" { // deciding is Laib's page's (ADR 0012, haus#157)
@@ -97,8 +99,9 @@ func aufgabenListe(r *http.Request, cfg StartConfig, l laibTeil) []aufgabe {
 // laibAufgaben are Laib's rows for the viewer (laib#878, laib#1195): the
 // keys the box waits for and the admins' tasks for an admin, the
 // household's and the person's own for everyone; a task deferred to a
-// later day is the Box filter's until then, a done one is gone.
-func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben) (out []aufgabe) {
+// later day is the Box filter's until then (sp, the one put off just now,
+// stays folded in its place), a done one is gone.
+func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben, sp spaeter) (out []aufgabe) {
 	user, admin := r.Header.Get("Remote-User"), isAdmin(r)
 	now, loc := cfg.clock()
 	today := now.In(loc).Format("2006-01-02")
@@ -112,13 +115,17 @@ func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben) (out []auf
 		}
 	}
 	for _, t := range la.Aufgaben {
-		admins := t.Fuer == "" || t.Fuer == "admins"
-		if seen[t.ID] || t.Erledigt != nil || t.Erinnern > today || admins && !admin || !admins && t.Fuer != "alle" && t.Fuer != "person:"+user ||
+		if seen[t.ID] || t.Erledigt != nil || t.Erinnern > today && t.ID != sp.id || !fuerDich(t, user, admin) ||
 			cfg.Samba != nil && t.Weg != nil && t.Weg.Seite == netzlaufwerkPath { // laib#1168: Homes' own password task, same file, at once
 			continue
 		}
-		a := aufgabe{titel: t.Titel, warum: t.Warum, art: artEinrichten, laib: t.ID, name: "aufgabe-" + strconv.Itoa(t.ID), icon: "aufgabe"}
+		a := aufgabe{titel: t.Titel, warum: t.Warum, art: artEinrichten, laib: t.ID, name: "aufgabe-" + strconv.Itoa(t.ID), icon: "aufgabe", heute: today}
+		if t.ID == sp.id {
+			a.bis = sp.bis
+		}
 		switch w := t.Weg; {
+		case (w == nil && t.FertigWenn != "" && t.Fuer != "alle" || w != nil && w.Laib) && admin && cfg.LaibURL != "": // on Laib's Status page (laib#1236)
+			a.href, a.extern = strings.TrimRight(cfg.LaibURL, "/")+"/#aufgabe-"+strconv.Itoa(t.ID), "In Laib öffnen"
 		case w == nil:
 		case w.Link != "": // an owner's key (laib#1195), its form on Laib's page and back here
 			a.href, a.extern, a.art = w.Link+zurueck, "Schlüssel eintragen", artSchluessel
@@ -328,6 +335,9 @@ func mitLinks(s string) string {
 // with the addresses Laib wrote as links, a way out of Homes as a button.
 func aufgabeZeile(a aufgabe) string {
 	var b strings.Builder
+	if a.bis != "" {
+		return spaeterGefaltet(a)
+	}
 	b.WriteString("<li")
 	if a.laib > 0 {
 		b.WriteString(" id=aufgabe-" + strconv.Itoa(a.laib))
@@ -340,13 +350,13 @@ func aufgabeZeile(a aufgabe) string {
 	if s := a.sagt(); s != "" {
 		b.WriteString("<span class=text>" + mitLinks(s) + "</span>")
 	}
-	if a.extern != "" {
-		b.WriteString(`<a class=knopf href="` + html.EscapeString(a.href) + `">` + html.EscapeString(a.extern) + `</a>`)
+	if ext := cmp.Or(a.extern, map[bool]string{true: "Öffnen →"}[a.laib > 0 && a.href != ""]); ext != "" { // a Laib task's way its main action
+		b.WriteString(`<a class=knopf href="` + html.EscapeString(a.href) + `">` + html.EscapeString(ext) + `</a>`)
 	}
 	if a.gespraech > 0 { // done together with the Bote (laib#878)
 		b.WriteString(`<span class=text>` + html.EscapeString(assistent.Name()) + ` führt dich Schritt für Schritt hindurch und prüft am Ende, ob es geklappt hat.</span>` + mitAssistent(a.gespraech))
 	}
-	b.WriteString("</li>")
+	b.WriteString(spaeterKnopf(a) + "</li>")
 	return b.String()
 }
 
@@ -370,6 +380,10 @@ func DeineAufgaben(cfg StartConfig) http.HandlerFunc {
 			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
 			return
 		}
+		if r.Method == http.MethodPost && cfg.Laib != nil { // a task put off (aufgabe_spaeter.go)
+			aufgabeSpaeter(w, r, cfg)
+			return
+		}
 		if !showOnly(w, r, "Deine Aufgaben") {
 			return
 		}
@@ -377,37 +391,43 @@ func DeineAufgaben(cfg StartConfig) http.HandlerFunc {
 			boxAufgabenSeite(w, r, cfg, "")
 			return
 		}
-		fetch(r, func(ctx context.Context) { cfg.Einrichtung.Pruefen(ctx, r.Header.Get("Remote-User")) }) // a module's own check (Jellyfin)
-		l, err := aufgabenLesen(r, cfg, false)
-		as := aufgabenListe(r, cfg, l)
-		open := offen(as)
-		b := familyHead(r, cfg, "Deine Aufgaben", "Deine Aufgaben")
-		b.WriteString(aufgabenStyle + deineAufgabenStyle + "<h1>Deine Aufgaben" + zahl(len(open)) + "</h1><p class=k>Was du tun kannst, das Wichtigste zuerst. Ist es erledigt, verschwindet es von selbst.</p>" + aufgabenFilter(r, cfg, false))
-		if err != nil && !errors.Is(err, laib.ErrNoTool) {
-			b.WriteString("<p class=k>" + saysAufgabenNicht + "</p>")
-		}
-		b.WriteString(pluginStill(l.plugins))
-		switch {
-		case len(open) > 0:
-			b.WriteString(`<section class=karte aria-labelledby=karte-offen><h2 id=karte-offen>Offen</h2><ul class=aufgaben>`)
-			for _, a := range open {
-				b.WriteString(aufgabeZeile(a))
-			}
-			b.WriteString("</ul></section>")
-		case len(as) > 0:
-			b.WriteString("<p class=k>Alles erledigt.</p>")
-		default:
-			b.WriteString("<p class=k>Für dich gibt es gerade nichts zu tun.</p>")
-		}
-		done := cards.Card{Title: "Erledigt"}
-		for _, a := range as {
-			if a.erledigt {
-				done.AddLink(a.titel, "Noch einmal: "+a.sagt(), a.ziel())
-			}
-		}
-		b.WriteString(done.HTML())
-		writePage(w, http.StatusOK, b)
+		deineAufgabenSeite(w, r, cfg, spaeter{})
 	}
+}
+
+// deineAufgabenSeite is Deine Aufgaben itself; sp a task just put off, folded in its place.
+func deineAufgabenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, sp spaeter) {
+	fetch(r, func(ctx context.Context) { cfg.Einrichtung.Pruefen(ctx, r.Header.Get("Remote-User")) }) // a module's own check (Jellyfin)
+	l, err := aufgabenLesen(r, cfg, false)
+	l.spaeter = sp
+	as := aufgabenListe(r, cfg, l)
+	open := offen(as)
+	b := familyHead(r, cfg, "Deine Aufgaben", "Deine Aufgaben")
+	b.WriteString(aufgabenStyle + deineAufgabenStyle + spaeterStyle + "<h1>Deine Aufgaben" + zahl(nochOffen(open)) + "</h1><p class=k>Was du tun kannst, das Wichtigste zuerst. Ist es erledigt, verschwindet es von selbst.</p>" + aufgabenFilter(r, cfg, false))
+	if err != nil && !errors.Is(err, laib.ErrNoTool) {
+		b.WriteString("<p class=k>" + saysAufgabenNicht + "</p>")
+	}
+	b.WriteString(pluginStill(l.plugins))
+	switch {
+	case len(open) > 0:
+		b.WriteString(`<section class=karte aria-labelledby=karte-offen><h2 id=karte-offen>Offen</h2><ul class=aufgaben>`)
+		for _, a := range open {
+			b.WriteString(aufgabeZeile(a))
+		}
+		b.WriteString("</ul></section>")
+	case len(as) > 0:
+		b.WriteString("<p class=k>Alles erledigt.</p>")
+	default:
+		b.WriteString("<p class=k>Für dich gibt es gerade nichts zu tun.</p>")
+	}
+	done := cards.Card{Title: "Erledigt"}
+	for _, a := range as {
+		if a.erledigt {
+			done.AddLink(a.titel, "Noch einmal: "+a.sagt(), a.ziel())
+		}
+	}
+	b.WriteString(done.HTML())
+	writePage(w, http.StatusOK, b)
 }
 
 // boxAufgabenSeite is Deine Aufgaben's Box filter: the box's own to-dos with
