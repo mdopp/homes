@@ -230,7 +230,8 @@ budget napi 5753 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,752 -> 1,756; 1,755 used, the minimum): the book „Familie“ wired with kontakte
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,756 -> 1,760; 1,759 used, the minimum): the module familie, off with HOMES_MODULE_AUS
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,760 -> 1,762; 1,761 used, the minimum): the archive card's page and its live part
-budget cmd 1762 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,762 -> 1,766; 1,765 used, the minimum): the archive's move wired to her book „Familie“
+budget cmd 1766 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -412,7 +413,8 @@ budget connectors 17598 $connectors   # one client per service, with its fake: 1
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 18,769 -> 19,529; 19,528 used, the minimum): internal/familie, her book „Familie“ (privat-familie, made on demand): its cards with X-HOMES-KARTE, X-HOMES-ICH, DEATHDATE and RELATED with kind and modifier; one person across the books, linked only on a unique mobile or e-mail with a fitting name, the rest asked; her decisions in familie/<person>.json
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 19,529 -> 20,291; 20,290 used, the minimum): familie: the tree from her book and the household's lines (sippe: ways, words, the chain „Partner/in von Thomas (Cousin/e) · angeheiratet“, ported from the archive), the sheet's writer by the where-rule (household cards, her book „Familie“ and her phone, her words only to her phone), Weiß ich nicht and Später per pair
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 20,291 -> 20,303; 20,302 used, the minimum): uebernahme.Telefonbuch.Nehmen, the phone-book writer for Homes' own page
-budget household 20303 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (household 20,303 -> 20,461; 20,460 used, the minimum): familie/umzug.go, the archive's one-time move into her book „Familie“, idempotent (hand persons by a UID from the archive's id, relations stated once, „verstorben“ as DEATHDATE); uebernahme: the target familie with its persons, the decisions' lock shared by every Familie
+budget household 20461 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

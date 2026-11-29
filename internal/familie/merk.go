@@ -85,8 +85,8 @@ func (m *merk) spaeterSetzen(id string, now time.Time) {
 
 // merk is person's decisions; none for a file not there or unreadable.
 func (f *Familie) merk(person string) merk {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	dateiMu.Lock()
+	defer dateiMu.Unlock()
 	return f.merkLesen(person)
 }
 
@@ -103,8 +103,8 @@ func (f *Familie) merken(person string, fn func(*merk)) error {
 	if _, err := f.home(person); err != nil {
 		return err
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	dateiMu.Lock()
+	defer dateiMu.Unlock()
 	m := f.merkLesen(person)
 	fn(&m)
 	if err := os.MkdirAll(filepath.Dir(f.datei(person)), 0o700); err != nil {

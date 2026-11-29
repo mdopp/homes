@@ -69,11 +69,13 @@ const (
 	Handy    = "handy"
 )
 
-// Ende is one end of a line: its name and its cards' UIDs.
+// Ende is one end of a line: its name and its cards' UIDs; Hand, in the
+// move (ZielFamilie), a person the archive's person made by hand.
 type Ende struct {
 	Name     string `json:"name"`
 	Haushalt string `json:"haushalt,omitempty"`
 	Handy    string `json:"handy,omitempty"`
+	Hand     string `json:"hand,omitempty"`
 }
 
 // Zeile is one relation: X is Art of Y (netz.Arten) with its modifiers,
@@ -109,13 +111,28 @@ func (z Zeile) rollen(vonX bool) []netz.Rolle {
 	return rs
 }
 
-// Paket is what the archive sent.
+// Paket is what the archive sent. Ziel ZielFamilie is the one-time move
+// (homes ADR 0005 §6): her stated relations, the persons she made by hand
+// and the „verstorben“ marks go into her book „Familie“ (Umzug, set by the
+// wiring: internal/familie), as often as it comes, written once.
 type Paket struct {
-	Person string    `json:"person"`
-	Am     time.Time `json:"am"`
-	Nonce  string    `json:"nonce"`
-	Weg    bool      `json:"weg,omitempty"`
-	Zeilen []Zeile   `json:"zeilen"`
+	Person   string    `json:"person"`
+	Am       time.Time `json:"am"`
+	Nonce    string    `json:"nonce"`
+	Weg      bool      `json:"weg,omitempty"`
+	Ziel     string    `json:"ziel,omitempty"`
+	Zeilen   []Zeile   `json:"zeilen"`
+	Personen []Person  `json:"personen,omitempty"`
+}
+
+// ZielFamilie is the move's target.
+const ZielFamilie = "familie"
+
+// Person is one person of the move: who, and „verstorben“ (Tot, a date or
+// „true“ as the archive keeps it, written as DEATHDATE).
+type Person struct {
+	Ende
+	Tot string `json:"tot,omitempty"`
 }
 
 // ErrUngueltig is a packet not signed for the person it names, out of
@@ -128,8 +145,9 @@ func Lesen(d, s string, geheim map[string]string, now time.Time) (Paket, error) 
 	if !echt(d, s, version, geheim, now, &p) && !echt(d, s, version2, geheim, now, &p) {
 		return Paket{}, ErrUngueltig
 	}
-	p.Zeilen = slices.DeleteFunc(p.Zeilen, func(z Zeile) bool { return Wohin(z) == "" || !z.gueltig() })
-	if len(p.Zeilen) == 0 {
+	umzug := p.Ziel == ZielFamilie // the move names persons in no book (Hand); her own words do not move
+	p.Zeilen = slices.DeleteFunc(p.Zeilen, func(z Zeile) bool { return !umzug && Wohin(z) == "" || !z.gueltig() || umzug && z.Art == Andere })
+	if len(p.Zeilen) == 0 && (!umzug || len(p.Personen) == 0) || p.Ziel != "" && !umzug {
 		return Paket{}, ErrUngueltig
 	}
 	return p, nil
@@ -237,6 +255,8 @@ type Empfang struct {
 	Handy    *kontaktantwort.Store
 	Now      func() time.Time
 	Seit     time.Time // Homes' start: a packet made before it may have been taken already
+	// Umzug writes the move (ZielFamilie) into her book; nil: Familie is off
+	Umzug func(context.Context, Paket) (int, error)
 
 	einmal
 }
@@ -259,6 +279,10 @@ func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !e.neu(p.Nonce, p.Am, e.Seit, now) {
 		antwort(http.StatusConflict, "dieses Paket wurde schon genommen")
+		return
+	}
+	if p.Ziel == ZielFamilie {
+		e.umziehen(w, r, p)
 		return
 	}
 	for _, z := range p.Zeilen {
@@ -294,4 +318,19 @@ func (e *einmal) neu(nonce string, am, seit, now time.Time) bool {
 	}
 	e.gesehen[nonce] = am.Add(gilt)
 	return true
+}
+
+// umziehen writes the move and says how many of its parts were new.
+func (e *Empfang) umziehen(w http.ResponseWriter, r *http.Request, p Paket) {
+	if e.Umzug == nil || p.Weg {
+		antworten(w, http.StatusNotImplemented, map[string]any{"ok": false, "grund": "Familie ist in Homes aus"})
+		return
+	}
+	n, err := e.Umzug(r.Context(), p)
+	if err != nil {
+		log.Printf("homes: uebernahme: the move for %s not written: %v", p.Person, err)
+		antworten(w, http.StatusBadGateway, map[string]any{"ok": false, "grund": "ins Adressbuch „Familie“ ließ sich nicht schreiben", "neu": n})
+		return
+	}
+	antworten(w, http.StatusOK, map[string]any{"ok": true, "neu": n})
 }

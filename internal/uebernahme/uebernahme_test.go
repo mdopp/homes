@@ -1,6 +1,7 @@
 package uebernahme
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -207,5 +208,45 @@ func TestSchreibenOhneZiel(t *testing.T) {
 	et := neuerEmpfang(t)
 	if Schreiben(t.Context(), nil, et.an, "anna", haushalt, false) != ErrUngueltig || Schreiben(t.Context(), et.c, nil, "anna", gemischt, false) != ErrUngueltig {
 		t.Fatal("written without the book or the phone")
+	}
+}
+
+// The move (ADR 0005 §6): a packet with Ziel familie goes to Umzug as it
+// came — a line to a person made by hand (no book) included, her own words
+// not, persons without lines too — and is answered with how much was new;
+// without Familie in Homes, or as a take-back, it is refused, and an
+// unknown target is no packet at all.
+func TestUmzugZiel(t *testing.T) {
+	et := neuerEmpfang(t)
+	var got []Paket
+	hand := Zeile{X: Ende{Name: "Hilde", Hand: "hand:1"}, Y: Ende{Name: "Anna Berg", Haushalt: "a"}, Rolle: netz.Rolle{Art: "grosseltern"}}
+	worte := Zeile{X: Ende{Name: "Kim", Handy: "k"}, Y: Ende{Name: "Anna Berg", Haushalt: "a"}, Rolle: netz.Rolle{Art: Andere}, Label: "aus dem Chor"}
+	p := paket("anna", jetzt, et.nonce(), hand, worte)
+	p.Ziel, p.Personen = ZielFamilie, []Person{{Ende: hand.X, Tot: "ja"}}
+	if rec := et.post("anna-geheim", p); rec.Code != http.StatusNotImplemented {
+		t.Fatalf("without Familie: %d %s", rec.Code, rec.Body)
+	}
+	et.e.Umzug = func(_ context.Context, p Paket) (int, error) { got = append(got, p); return 2, nil }
+	p.Nonce = et.nonce()
+	if rec := et.post("anna-geheim", p); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"neu":2`) {
+		t.Fatalf("the move: %d %s", rec.Code, rec.Body)
+	}
+	if len(got) != 1 || len(got[0].Zeilen) != 1 || got[0].Zeilen[0].X.Hand != "hand:1" || len(got[0].Personen) != 1 || got[0].Personen[0].Tot != "ja" {
+		t.Fatalf("Umzug got %+v", got)
+	}
+	p.Zeilen, p.Nonce = nil, et.nonce() // persons alone
+	if rec := et.post("anna-geheim", p); rec.Code != http.StatusOK {
+		t.Fatalf("persons alone: %d", rec.Code)
+	}
+	p.Weg, p.Nonce = true, et.nonce()
+	if rec := et.post("anna-geheim", p); rec.Code != http.StatusNotImplemented {
+		t.Fatalf("a take-back of the move: %d", rec.Code)
+	}
+	p.Weg, p.Ziel, p.Nonce = false, "anderswo", et.nonce()
+	if rec := et.post("anna-geheim", p); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("an unknown target: %d", rec.Code)
+	}
+	if len(et.an.FuersHandy("anna")) != 0 {
+		t.Fatal("the move wrote to the phone itself")
 	}
 }
