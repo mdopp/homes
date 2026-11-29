@@ -87,6 +87,9 @@ func MeineDaten(cfg StartConfig) http.HandlerFunc {
 				b.WriteString(c.html())
 			}
 		}
+		if s, ok := archivPlugin(r, cfg, false); ok { // her archive's card, as last published (ADR 0005 §8)
+			b.WriteString(archivStyle + archivKarte(r, cfg, s, false))
+		}
 		b.WriteString(sichernTeil(r, cfg, person)) // Daten sichern's, one page since homes#362
 		writePage(w, http.StatusOK, b)
 	}

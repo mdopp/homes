@@ -1,0 +1,10 @@
+{
+  "vertrag": 2,
+  "name": "Dein Archiv",
+  "icon": "archiv",
+  "link": "https://archiv.box.test/tresor",
+  "zeile": "Deine Nachrichten, Kontakte und Mails, gesichert und durchsuchbar",
+  "aufgaben": [{"id": "wartet", "titel": "Archiv: 3 Fragen, 12 Vorschläge", "warum": "Das wartet in deinem Archiv, bis du es öffnest.", "link": "https://archiv.box.test/tresor"}],
+  "bericht": {"version":1,"stand":"2026-11-28T20:00:00Z","offen":true,"offen_bis":"2026-11-28T23:40:00Z","zeilen":[{"id":"nachrichten.whatsapp","zahl":252105,"text":"WhatsApp-Nachrichten gesichert","link":"https://archiv.box.test/tresor","stand":"2026-11-28T19:00:00Z"},{"id":"sicherung.signal","datum":"2026-11-28","text":"Signal-Sicherung für ein neues Handy","link":"https://archiv.box.test/tresor/quellen#karte-signal","stand":"2026-11-28T03:00:00Z"},{"id":"kontakte.gerettet","zahl":3,"text":"Kontakte gerettet, die dein Handy gelöscht hat","stand":"2026-11-28T20:00:00Z"},{"id":"vorschlaege","zahl":12,"text":"Vorschläge aus deinem Archiv","link":"https://archiv.box.test/tresor","stand":"2026-11-28T20:00:00Z"}]},
+  "zeichen": "LUyd5F-wWBfyhHgjQfAO_Bj0k8rX6V14Ilu-J7Rk6Ck"
+}

@@ -33,7 +33,7 @@ func TestVertragV1(t *testing.T) {
 		t.Fatalf("%v %+v", err, a)
 	}
 	for _, bad := range []string{
-		`{"vertrag":2,"name":"X","link":"https://x.test"}`,                                                           // a newer contract
+		`{"vertrag":3,"name":"X","link":"https://x.test"}`,                                                           // a newer contract
 		`{"vertrag":1,"link":"https://x.test"}`,                                                                      // no name
 		`{"vertrag":1,"name":"X","link":"http://x.test"}`,                                                            // not https
 		`{"vertrag":1,"name":"X","link":"https://x.test","aufgaben":[{"id":"a","titel":"t","link":"javascript:x"}]}`, // a task's link

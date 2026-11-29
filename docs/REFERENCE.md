@@ -2847,3 +2847,48 @@ shows one quiet line, *<name> antwortet gerade nicht.* The archive's
 *Fürs Telefonbuch* is one such task, a count only (`telefonbuch`,
 *Fürs Telefonbuch: N Vorschläge im Archiv*, its link the archive's
 Telefonbuch tab; owner 2026-11-29: no name in it).
+
+**Contract 2** (homes ADR 0005 §3, §4, §7, §8; `internal/plugin/v2.go`,
+example `testdata/vertrag-v2.json`): Homes asks `GET <url>/homes/v2`
+first and falls back to `/homes/v1` on 404. The answer is contract 1 plus
+`bericht` — `{version, stand, offen, offen_bis?, zeilen: [{id, zahl |
+datum, text, link?, stand}]}`, at most 20 rows of counts, dates and fixed
+texts, each dated — and `zeichen`, base64url(HMAC-SHA256(key,
+`archiv-bericht-1.` + the bytes of `bericht` as sent)). A report whose
+sign does not hold, or with a row outside this, is no answer. Homes keeps
+the newest report with its proof in `plugins.json`, and the last one made
+while open, whose rows the newest lacks are shown with their date; and the
+counts the person saw last (*seit dem letzten Mal*). Live, never kept:
+`GET <url>/homes/v2/vorschlaege?person=&art=beziehung|karte|telefonbuch|naehe`
+(at most 50 rows; `423` closed or not granted), and her decisions back,
+`POST <url>/homes/v2/entscheiden` (form `d`, `s`: HMAC over
+`archiv-entscheid-1.` + d; ja, nein, spaeter, weissnicht). A nein is kept
+in `plugins.json` as the row's opaque id only, so it is never shown again,
+and sent again while the plugin could not take it.
+
+- *Dein Archiv* (`/meine-daten/archiv`, and its card on Meine Daten; only
+  the person whose archive it is). Closed: *Abgeschlossen · Stand: …*,
+  *Was dein Archiv für dich getan hat* (the report's rows, *+N seit dem
+  letzten Mal*, a row the newest report lacks with *Stand: <day>*; a row
+  naming one of her phone contacts is refused), *Nur wenn das Archiv
+  offen ist* (Nachrichten durchsuchen, Vorschläge aus Nachrichten · N
+  warten, Steht nahe und Lange nichts gehört, Vorschläge fürs
+  Telefonbuch), *Geht immer, auch ohne Archiv* (Familie, Wer ist wer?,
+  Kontakte aufräumen) and *Archiv öffnen*: a GET to the archive's
+  `/tresor?zurueck=<this page>`, which opens with the passkey first and
+  comes back. Open: *Offen bis 23:40 · schließen* (the archive's page) and,
+  after the page (`/meine-daten/archiv/live`, *Archiv wird gefragt …*),
+  *Steht dir nahe* (name and step, at most 12), *Lange nichts gehört*
+  (name and *seit Jahren*), the waiting suggestions' counts with their
+  links; or *Das Archiv ist noch zu …* or *Dein Archiv antwortet nicht.*
+  Every page and part with live rows is `Cache-Control: no-store`.
+- *Vorschläge aus deinem Archiv* on *Wer ist wer?* (after the page,
+  `/kontakte/wer-ist-wer/archiv`): one at a time, *Vorschlag aus deinem
+  Archiv · aus euren Nachrichten*, *Ist X Partner/in von Y?*, Ja (Homes
+  writes it with the relation sheet's writer, then tells the archive), Nein,
+  Später, Weiß ich nicht, and *Warum? Im Archiv ansehen ›*. Closed: *N
+  Vorschläge warten in deinem Archiv (Stand …)* and *Archiv öffnen*.
+- *Fürs Telefonbuch* (`/kontakte/telefonbuch`): the archive's group,
+  *Kennengelernt über* and Zusatz lines, live, ticks, *Übernehmen* (kept as
+  corrections for her phone, as `/intern/telefonbuch` keeps them, then
+  told to the archive) and *Nicht vorschlagen*. Each tap is said on the page.

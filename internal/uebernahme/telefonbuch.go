@@ -1,6 +1,7 @@
 package uebernahme
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"slices"
@@ -91,13 +92,24 @@ func (t *Telefonbuch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		nein(http.StatusConflict, "dieses Paket wurde schon genommen")
 		return
 	}
-	eigene, err := kontaktantwort.Eigene(r.Context(), t.Kontakte, p.Person)
+	st, err := t.Nehmen(r.Context(), p.Person, p.Zeilen)
 	if err != nil {
 		log.Printf("homes: telefonbuch: %s's phone contacts not read: %v", p.Person, err)
 		nein(http.StatusBadGateway, "Homes erreicht das Adressbuch gerade nicht")
 		return
 	}
-	antworten(w, http.StatusOK, map[string]any{"ok": true, "zeilen": t.nehmen(p.Person, p.Zeilen, eigene)})
+	antworten(w, http.StatusOK, map[string]any{"ok": true, "zeilen": st})
+}
+
+// Nehmen judges zs against wer's own phone contacts and keeps the accepted
+// ones: a packet's lines, or what she took on Homes' own Fürs Telefonbuch
+// page from her archive's live suggestions (ADR 0005 §2).
+func (t *Telefonbuch) Nehmen(ctx context.Context, wer string, zs []TelefonbuchZeile) ([]TelefonbuchStand, error) {
+	eigene, err := kontaktantwort.Eigene(ctx, t.Kontakte, wer)
+	if err != nil {
+		return nil, err
+	}
+	return t.nehmen(wer, zs, eigene), nil
 }
 
 // nehmen judges each line against wer's own cards and keeps the accepted ones, one correction a card.

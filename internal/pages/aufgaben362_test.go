@@ -58,6 +58,10 @@ func archiv362(t *testing.T, old bool, answer *string) (plugin.Instance, *int) {
 	t.Helper()
 	asked := new(int)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == plugin.Path2 { // a contract-1 archive: Homes falls back to v1
+			http.NotFound(w, r)
+			return
+		}
 		*asked++
 		if old || r.URL.Path != plugin.Path || r.Header.Get(plugin.Header) != "anna-geheim" || r.URL.Query().Get("person") != "anna" {
 			http.NotFound(w, r)
