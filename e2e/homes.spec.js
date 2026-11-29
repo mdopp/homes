@@ -1998,3 +1998,21 @@ test('Kontakt prüfen lassen: Spitznamen and tags stay folded at the end until t
   await expect(teil.locator('.chip')).toHaveCount(0);
   await ctx.close();
 });
+
+// owner 2026-11-29: Kennengelernt über, bei and the Zusatz on one's own contact's page — saved with a
+// tap, said on the page, waiting for the phone; Namen aufräumen says when there is nothing to tidy
+test('Kennengelernt: one\'s own contact\'s notes, saved for the phone', async ({ page }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.goto('/kontakte/privat/k1');
+  await expect(page.getByRole('heading', { name: 'Kennengelernt' })).toBeVisible();
+  const zusatz = page.locator('input[name=zusatz]');
+  await zusatz.fill('Kita');
+  const knopf = page.locator('form.kennen', { has: zusatz }).getByRole('button', { name: 'Speichern' });
+  await knopf.click();
+  await expect(page.getByText('Gespeichert: Zusatz „Kita“.', { exact: false })).toBeVisible();
+  await expect(page.locator('.wartet-tel')).toContainText('Dein Telefon trägt es ein: Zusatz „Kita“.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(page, info, 'kennengelernt-411.png', { fullPage: true });
+  await page.goto('/kontakte/privat/aufraeumen');
+  await expect(page.getByRole('heading', { name: 'Namen aufräumen' })).toBeVisible();
+});

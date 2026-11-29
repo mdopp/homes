@@ -489,51 +489,82 @@ const (
 	ZugangGetanZugelassen ID = "zugang.getan-zugelassen"
 	ZugangNurAdmins       ID = "zugang.nur-admins"
 	// the frame and Start in the reader's language (owner 2026-11-18): the selection, the head, the blocks
-	NavStart            ID = "nav.start"
-	NavHaushalt         ID = "nav.haushalt"
-	NavMehr             ID = "nav.mehr"
-	NavAufgaben         ID = "nav.aufgaben"
-	NavAbmelden         ID = "nav.abmelden"
-	NavAngemeldet       ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
-	NavPlatte           ID = "nav.platte"
-	StartClaim          ID = "start.claim"   // under the name in Start's head
-	StartGut            ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
-	StartDatum          ID = "start.datum"   // the day at the top: weekday, day, month
-	StartHeute          ID = "start.heute"   // the card of today and tomorrow
-	StartWeitere        ID = "start.weitere" // its link when more come: „Kalender · 2 weitere →“
-	StartNichtsHeute    ID = "start.nichts-heute"
-	StartPinWie         ID = "start.pin-wie" // Deine Geräte without one: how to get one
-	ImHaus              ID = "im-haus.titel"
-	ImHausNiemand       ID = "im-haus.niemand"
-	ImHausDa            ID = "im-haus.da"       // „Anna und Ben da“
-	ImHausDunkel        ID = "im-haus.dunkel"   // no lamp on
-	ImHausEineAn        ID = "im-haus.eine-an"  // „Küche an“
-	ImHausAn            ID = "im-haus.an"       // „3 Lichter an“
-	ImHausSpielt        ID = "im-haus.spielt"   // one player playing
-	ImHausSpielen       ID = "im-haus.spielen"  // more than one
-	ImHausAus           ID = "im-haus.aus"      // the button for one lamp
-	ImHausAlleAus       ID = "im-haus.alle-aus" // the button for all of them
-	ImHausPause         ID = "im-haus.pause"
-	Und                 ID = "und"                   // the last „und“ of a list of names
-	ArtSpitzname        ID = "art.spitzname"         // owner 2026-11-29
-	ArtProfil           ID = "art.profil"            // owner 2026-11-29
-	FrageSpitzMehr      ID = "frage.spitz-mehr"      // owner 2026-11-29: one closed link at the end
-	FrageSpitznamen     ID = "frage.spitznamen"      // owner 2026-11-29
-	FrageSpitznamenWozu ID = "frage.spitznamen-wozu" // owner 2026-11-29
-	FrageSpitznameNeu   ID = "frage.spitzname-neu"   // owner 2026-11-29
-	FrageHinzufuegen    ID = "frage.hinzufuegen"     // owner 2026-11-29
-	FrageSpitznameWeg   ID = "frage.spitzname-weg"   // owner 2026-11-29
-	FrageProfile        ID = "frage.profile"         // owner 2026-11-29
-	FragePlattform      ID = "frage.plattform"       // owner 2026-11-29
-	FrageProfilName     ID = "frage.profil-name"     // owner 2026-11-29
-	FrageProfilWeg      ID = "frage.profil-weg"      // owner 2026-11-29
-	FrageWeiteresProfil ID = "frage.weiteres-profil" // owner 2026-11-29
-	FrageSpitzForm      ID = "frage.spitz-form"      // owner 2026-11-29
-	FragePlattformForm  ID = "frage.plattform-form"  // owner 2026-11-29
-	NeuGrundSpitzname   ID = "neu.grund.spitzname"   // owner 2026-11-29
-	KontaktSpitznamen   ID = "kontakt.spitznamen"    // owner 2026-11-29
-	TeilenSpitznamen    ID = "teilen.spitznamen"     // owner 2026-11-29
-	TeilenProfile       ID = "teilen.profile"        // owner 2026-11-29
+	NavStart              ID = "nav.start"
+	NavHaushalt           ID = "nav.haushalt"
+	NavMehr               ID = "nav.mehr"
+	NavAufgaben           ID = "nav.aufgaben"
+	NavAbmelden           ID = "nav.abmelden"
+	NavAngemeldet         ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
+	NavPlatte             ID = "nav.platte"
+	StartClaim            ID = "start.claim"   // under the name in Start's head
+	StartGut              ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
+	StartDatum            ID = "start.datum"   // the day at the top: weekday, day, month
+	StartHeute            ID = "start.heute"   // the card of today and tomorrow
+	StartWeitere          ID = "start.weitere" // its link when more come: „Kalender · 2 weitere →“
+	StartNichtsHeute      ID = "start.nichts-heute"
+	StartPinWie           ID = "start.pin-wie" // Deine Geräte without one: how to get one
+	ImHaus                ID = "im-haus.titel"
+	ImHausNiemand         ID = "im-haus.niemand"
+	ImHausDa              ID = "im-haus.da"       // „Anna und Ben da“
+	ImHausDunkel          ID = "im-haus.dunkel"   // no lamp on
+	ImHausEineAn          ID = "im-haus.eine-an"  // „Küche an“
+	ImHausAn              ID = "im-haus.an"       // „3 Lichter an“
+	ImHausSpielt          ID = "im-haus.spielt"   // one player playing
+	ImHausSpielen         ID = "im-haus.spielen"  // more than one
+	ImHausAus             ID = "im-haus.aus"      // the button for one lamp
+	ImHausAlleAus         ID = "im-haus.alle-aus" // the button for all of them
+	ImHausPause           ID = "im-haus.pause"
+	Und                   ID = "und"                     // the last „und“ of a list of names
+	ArtSpitzname          ID = "art.spitzname"           // owner 2026-11-29
+	ArtProfil             ID = "art.profil"              // owner 2026-11-29
+	FrageSpitzMehr        ID = "frage.spitz-mehr"        // owner 2026-11-29: one closed link at the end
+	FrageSpitznamen       ID = "frage.spitznamen"        // owner 2026-11-29
+	FrageSpitznamenWozu   ID = "frage.spitznamen-wozu"   // owner 2026-11-29
+	FrageSpitznameNeu     ID = "frage.spitzname-neu"     // owner 2026-11-29
+	FrageHinzufuegen      ID = "frage.hinzufuegen"       // owner 2026-11-29
+	FrageSpitznameWeg     ID = "frage.spitzname-weg"     // owner 2026-11-29
+	FrageProfile          ID = "frage.profile"           // owner 2026-11-29
+	FragePlattform        ID = "frage.plattform"         // owner 2026-11-29
+	FrageProfilName       ID = "frage.profil-name"       // owner 2026-11-29
+	FrageProfilWeg        ID = "frage.profil-weg"        // owner 2026-11-29
+	FrageWeiteresProfil   ID = "frage.weiteres-profil"   // owner 2026-11-29
+	FrageSpitzForm        ID = "frage.spitz-form"        // owner 2026-11-29
+	FragePlattformForm    ID = "frage.plattform-form"    // owner 2026-11-29
+	NeuGrundSpitzname     ID = "neu.grund.spitzname"     // owner 2026-11-29
+	KontaktSpitznamen     ID = "kontakt.spitznamen"      // owner 2026-11-29
+	TeilenSpitznamen      ID = "teilen.spitznamen"       // owner 2026-11-29
+	TeilenProfile         ID = "teilen.profile"          // owner 2026-11-29
+	Kennen                ID = "kennen.titel"            // owner 2026-11-29 (Kennengelernt)
+	KennenLaeuft          ID = "kennen.laeuft"           // owner 2026-11-29 (Kennengelernt)
+	KennenUeber           ID = "kennen.ueber"            // owner 2026-11-29 (Kennengelernt)
+	KennenNiemand         ID = "kennen.niemand"          // owner 2026-11-29 (Kennengelernt)
+	KennenUeberWahl       ID = "kennen.ueber-wahl"       // owner 2026-11-29 (Kennengelernt)
+	KennenSpeichern       ID = "kennen.speichern"        // owner 2026-11-29 (Kennengelernt)
+	KennenBei             ID = "kennen.bei"              // owner 2026-11-29 (Kennengelernt)
+	KennenBeiBeispiel     ID = "kennen.bei-beispiel"     // owner 2026-11-29 (Kennengelernt)
+	KennenVorschlag       ID = "kennen.vorschlag"        // owner 2026-11-29 (Kennengelernt)
+	KennenZusatz          ID = "kennen.zusatz"           // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzBeispiel  ID = "kennen.zusatz-beispiel"  // owner 2026-11-29 (Kennengelernt)
+	KennenUeberDu         ID = "kennen.ueber-du"         // owner 2026-11-29 (Kennengelernt)
+	KennenWartet          ID = "kennen.wartet"           // owner 2026-11-29 (Kennengelernt)
+	KennenGruppe          ID = "kennen.gruppe"           // owner 2026-11-29 (Kennengelernt)
+	KennenOhne            ID = "kennen.ohne"             // owner 2026-11-29 (Kennengelernt)
+	KennenNicht           ID = "kennen.nicht"            // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzForm      ID = "kennen.zusatz-form"      // owner 2026-11-29 (Kennengelernt)
+	KennenSchon           ID = "kennen.schon"            // owner 2026-11-29 (Kennengelernt)
+	KennenFehler          ID = "kennen.fehler"           // owner 2026-11-29 (Kennengelernt)
+	KennenGesagt          ID = "kennen.gesagt"           // owner 2026-11-29 (Kennengelernt)
+	Aufraeumen            ID = "aufraeumen.titel"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenLink        ID = "aufraeumen.link"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWozu        ID = "aufraeumen.wozu"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenNichts      ID = "aufraeumen.nichts"       // owner 2026-11-29 (Kennengelernt)
+	AufraeumenAlle        ID = "aufraeumen.alle"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenZeile       ID = "aufraeumen.zeile"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenZeileGruppe ID = "aufraeumen.zeile-gruppe" // owner 2026-11-29 (Kennengelernt)
+	AufraeumenPasst       ID = "aufraeumen.passt"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenLassen      ID = "aufraeumen.lassen"       // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGelassen    ID = "aufraeumen.gelassen"     // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGesagt      ID = "aufraeumen.gesagt"       // owner 2026-11-29 (Kennengelernt)
 )
 
 var de = map[ID]string{
@@ -1262,6 +1293,37 @@ var de = map[ID]string{
 	"kontakt.spitznamen":         "Spitznamen und Profile",
 	"teilen.spitznamen":          "Spitznamen",
 	"teilen.profile":             "Gamer-Tags & Profile",
+	"kennen.titel":               "Kennengelernt",
+	"kennen.laeuft":              "Speichert …",
+	"kennen.ueber":               "Kennengelernt über",
+	"kennen.niemand":             "– niemanden –",
+	"kennen.ueber-wahl":          "Person",
+	"kennen.speichern":           "Speichern",
+	"kennen.bei":                 "Kennengelernt bei",
+	"kennen.bei-beispiel":        "z. B. Kita, Yoga, Arbeit",
+	"kennen.vorschlag":           "Vorschlag – ändere ihn oder speichere ihn so.",
+	"kennen.zusatz":              "Zusatz",
+	"kennen.zusatz-beispiel":     "steht in Listen hinter dem Namen, z. B. Kita",
+	"kennen.ueber-du":            "Über %s kennst du:",
+	"kennen.wartet":              "Dein Telefon trägt es ein: %s.",
+	"kennen.gruppe":              "Gruppe",
+	"kennen.ohne":                "%s „%s“ entfernt",
+	"kennen.nicht":               "Das geht nur bei deinen eigenen Kontakten.",
+	"kennen.zusatz-form":         "Ein Zusatz hat höchstens 40 Zeichen, auf einer Zeile, ohne < > und Anführungszeichen.",
+	"kennen.schon":               "Das ist schon so.",
+	"kennen.fehler":              "Das ließ sich gerade nicht speichern. Versuch es gleich noch einmal.",
+	"kennen.gesagt":              "Gespeichert: %s. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
+	"aufraeumen.titel":           "Namen aufräumen",
+	"aufraeumen.link":            "Namen aufräumen (%d)",
+	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas Kita“, „Anna (Yoga)“. Hier wird daraus der Name, ein Zusatz und eine Gruppe. Nichts ändert sich, bevor du tippst.",
+	"aufraeumen.nichts":          "Alles aufgeräumt – kein Name trägt mehr einen Zusatz.",
+	"aufraeumen.alle":            "Alle passenden übernehmen",
+	"aufraeumen.zeile":           "Name %s, Zusatz %s?",
+	"aufraeumen.zeile-gruppe":    "Name %s, Zusatz %s, Gruppe %s?",
+	"aufraeumen.passt":           "Passt",
+	"aufraeumen.lassen":          "So lassen",
+	"aufraeumen.gelassen":        "Bleibt so. Der Name kommt hier nicht wieder.",
+	"aufraeumen.gesagt":          "%d übernommen. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

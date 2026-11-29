@@ -419,6 +419,35 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     equal to the e-mail of the key's Immich account (`GET /api/users/me`).
     When the key lacks a permission (as `GET /api/api-keys/me` lists them,
     or as a call was refused), one line says which to tick in Immich.
+    Since 2026-11-29 (owner: Kennengelernt über, bei, Zusatz) the list has
+    the groups of one's own contacts as chips (`?gruppe=`), a list's name
+    carries its Zusatz (*Thomas Müller (Kita)*, vCard `N`'s fifth part),
+    and while names carry what is a Zusatz, *Namen aufräumen (n)*.
+  - *Kennengelernt* on one's own contact's page (owner 2026-11-29; only
+    the contact's owner, never on a form someone else fills, never in the
+    exchange): *Kennengelernt über* a person picked from one's own
+    contacts (its name a link to that contact's page, which says *Über
+    <Vorname> kennst du: …*), *Kennengelernt bei* the contact's groups as
+    chips with ✕ and *Zu Gruppe hinzufügen*, and the *Zusatz* (empty:
+    suggested, the first group, else *über <Vorname>*). Read from the
+    mirror: `RELATED;TYPE=x-referred-by;VALUE=text` (Android's
+    `X-ANDROID-CUSTOM:…/relation;<name>;13` and Apple's
+    `X-ABRELATEDNAMES` labelled *referred by* too; `caldav/kennen.go`),
+    `CATEGORIES`, `N`'s suffix. Each change is decided where it is made
+    and so a correction for the phone (`kontaktantwort.FuersTelefon`,
+    `GET /napi/kontakte/korrekturen` with `art` `ueber`, `gruppe`,
+    `zusatz`); until the phone wrote it the page says *Dein Telefon trägt
+    es ein: …*.
+  - *Namen aufräumen* (`/kontakte/privat/aufraeumen`, owner 2026-11-29):
+    one's own contacts whose name carries a Zusatz — a trailing
+    parenthesis (*Anna (Yoga)*), a place word and what follows it (*Peter
+    Müller Firma X*; Kita, Schule, Yoga, Arbeit, Verein, …), a last word
+    that is a group or the last word of two others (*Thomas Kita*) — each
+    *Name Thomas, Zusatz Kita, Gruppe Kita?* with *Passt* and *So lassen*,
+    *Alle passenden übernehmen* on top. Nothing changes before a tap; a
+    row taken is a correction for the phone (the name, the Zusatz, the
+    group), *So lassen* keeps it away for good (`kontakt-aufraeumen.json`
+    beside the answers). Each person sees only their own.
   - *Every contact a person in Immich* (owner 2026-11-06, background, hourly,
     at most 200 calls a run, the rest in the next): each Haushalts-Kontakt
     and each of the key owner's Handy-Kontakte (firm cards aside) gets the
@@ -1832,7 +1861,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   bild}]}]}`, the device's person's accepted changes of their own
   Handy-Kontakte not yet written; `uid` is the lookup key the app sent
   with `POST /napi/kontakte`; `art` is
-  `vorname|nachname|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|foto|notiz`
+  `vorname|nachname|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|ueber|gruppe|zusatz|foto|notiz`
+  (`ueber`, `gruppe`, `zusatz` since 2026-11-29: the person one met them
+  through, before → after; one group added or taken away; the Zusatz
+  before → after — the owner's own notes, decided on their contact's page)
   (`spitzname` and `profil` since 2026-11-29: one nickname, or one gamer
   tag with its platform in `vorher_art`/`nachher_art`; each added
   (`vorher` `""`) or taken away (`nachher` `""`), never changed in place —

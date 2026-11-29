@@ -155,7 +155,8 @@ budget() { # budget <name> <cap> <dir…>
 # Deine Aufgaben (aufgabe_spaeter.go: a week, a month, a day; the row folded with Rückgängig; only the task's own), a task's way its main action (Öffnen →, In Laib öffnen); the script's klappt button (Später opens its choices)
 # 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (pages 21,763 -> 21,797; 21,796 used, the minimum): kontakt_offen.go amHandy, a Handy-Kontakt's page says where its taken changes stand („Dein Telefon trägt es ein …“, then „Auf deinem Telefon eingetragen ✓“), following the phone on /live, also when loaded again
 # 2026-11-29, owner 2026-11-29 (Spitznamen und Gamer-Tags), owner approved 2026-11-29 „Größe passt“ (pages 21,797 -> 21,974; 21,973 used, the minimum): the public form's closed part „+ Spitzname oder Gamer-Tag (freiwillig)“ with chips, add field and tag rows, its steps without the script (kontakt_spitz.go), the review's chips, the contact page's chips under the name, the search by them, the exchange page's fields
-budget pages 21974 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz) — the raise to be OK'd in the PR (pages 21,974 -> 22,277; 22,276 used, the minimum): Kennengelernt on one's own contact's page (über with its link and the reverse list, bei as chips, the Zusatz suggested), its POST as a correction for the phone, Namen aufräumen with Passt / So lassen / Alle (kontakt_kennen.go), the groups' chips on Meine Kontakte, the Zusatz in a list's name
+budget pages 22277 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -301,7 +302,8 @@ budget cmd 1750 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-29, owner 2026-11-29 (Aufgaben zurückstellen), owner approved 2026-11-29 „Ja und ja“ (connectors 16,894 -> 16,938; 16,937 used, the minimum): laibfake's
 # laib_aufgabe list per viewer and zurueckstellen (for the tests and the demo), laib.Aufgabe's weg laib (laib#1236)
 # 2026-11-29, owner 2026-11-29 (Spitznamen und Gamer-Tags), owner approved 2026-11-29 „Größe passt“ (connectors 16,938 -> 17,126; 17,125 used, the minimum): caldav/profil.go: NICKNAME as a list (every line, unescaped commas), gamer tags as X-SOCIALPROFILE (IMPP read too), their corrections (korrigiertListe now also CATEGORIES')
-budget connectors 17126 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz) — the raise to be OK'd in the PR (connectors 17,126 -> 17,194; 17,193 used, the minimum): caldav/kennen.go: Über read from RELATED x-referred-by, Android's X-ANDROID-CUSTOM and Apple's X-ABRELATEDNAMES; N's suffix
+budget connectors 17194 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -393,7 +395,8 @@ budget connectors 17126 $connectors   # one client per service, with its fake: 1
 # 2026-11-29, owner field test 2026-11-29 (Daten erfragen leicht und ins eigene Adressbuch), owner approved 2026-11-29 „Beides ja“ (household 17,950 -> 17,993; 17,992 used, the minimum): kontaktantwort.Karte (the phone's contact, nothing written; Anlegen went), Vorgefuellt, Grundlage, ErsteMail
 # 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (household 17,993 -> 18,036; 18,035 used, the minimum): kontaktantwort.Store.Beobachten (decided, Homes' own for the phone, the phone's report: told after the save) and AmHandy (the contact page's state after a reload)
 # 2026-11-29, owner 2026-11-29 (Spitznamen und Gamer-Tags), owner approved 2026-11-29 „Größe passt“ (household 18,036 -> 18,280; 18,279 used, the minimum): kontaktantwort/spitznamen.go: nicknames and profiles in Felder, compared as sets, their forms, the candidates by nickname; teilen.Karte's nicknames and tags with their limits and vCard lines
-budget household 18280 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-29, owner 2026-11-29 (Kennengelernt über/bei, Zusatz) — the raise to be OK'd in the PR (household 18,280 -> 18,510; 18,509 used, the minimum): kontaktantwort/kennen.go: UeberVon, KenntUeber, Zusatzvorschlag, FuersTelefon, Aufraeumen (the patterns) and So lassen
+budget household 18510 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
