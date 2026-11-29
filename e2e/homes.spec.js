@@ -954,7 +954,7 @@ test('Kontakte lists the address book, the search filters while typing, a row op
   const rows = page.locator('.kontakte li');
   await expect(rows).toHaveCount(9);
   const segmente = page.locator('nav.segmente a');
-  await expect(segmente).toHaveText(['Haushalt', 'Meine']); // owner 2026-11-08: no lists of questions or answers
+  await expect(segmente).toHaveText(['Haushalt', 'Meine', 'Familie']); // owner 2026-11-08: no lists of questions or answers; Familie since ADR 0005 §2
   await expect(segmente.first()).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   expect((await page.getByRole('searchbox').boundingBox()).y).toBeLessThan((await rows.first().boundingBox()).y);
