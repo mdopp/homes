@@ -28,7 +28,8 @@ type Bezug struct {
 // relArt is a phone's relation (netz.rel.<key>) as a kind.
 var relArt = map[string]string{"spouse": "partner", "partner": "partner", "child": "kind", "son": "kind", "daughter": "kind", "parent": "eltern",
 	"mother": "eltern", "father": "eltern", "sibling": "geschwister", "brother": "geschwister", "sister": "geschwister", "friend": "freund",
-	"relative": "verwandt", "kin": "verwandt", "colleague": "kollege", "coworker": "kollege", "neighbor": "nachbar", "acquaintance": "bekannt"}
+	"relative": "verwandt", "kin": "verwandt", "colleague": "kollege", "coworker": "kollege", "neighbor": "nachbar", "acquaintance": "bekannt",
+	"sweetheart": "partner", "domesticpartner": "partner", "xexpartner": "expartner"}
 
 // artVon is a phone book's label (label) as a kind; "" none.
 func artVon(wie string) string {

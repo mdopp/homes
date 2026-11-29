@@ -41,8 +41,10 @@ var gegen = map[string]string{"eltern": "kind", "kind": "eltern", "grosseltern":
 	"neffe": "onkel", "schwiegereltern": "schwiegerkind", "schwiegerkind": "schwiegereltern"}
 
 // related is a kind as vCard's RELATED TYPE (RFC 6350 6.6.6); kin the rest.
+// Ex-Partner/in has none: x-ex-partner (owner 2026-11-29; acquaintance lost it,
+// and such a line is read as Bekannte/r).
 var related = map[string]string{"partner": "spouse", "eltern": "parent", "kind": "child", "geschwister": "sibling",
-	"expartner": "acquaintance", "freund": "friend", "kollege": "colleague", "nachbar": "neighbor", "bekannt": "acquaintance"}
+	"expartner": "x-ex-partner", "freund": "friend", "kollege": "colleague", "nachbar": "neighbor", "bekannt": "acquaintance"}
 
 // Gegen is art seen from the other end; Related its vCard TYPE ("" kin).
 func Gegen(art string) string   { return cmp.Or(gegen[art], art) }

@@ -975,7 +975,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `archiv-uebernahme-2.` + `d`; `am` within two minutes and not before
     Homes started, each `nonce` once, `weg` takes the lines back (the
     archive's *Rückgängig*). Both ends with a household card → both cards
-    get `RELATED` with the other's `urn:uuid:` and the kind seen from it;
+    get `RELATED` with the other's `urn:uuid:` and the kind seen from it
+    as its RFC 6350 `TYPE` (Ex-Partner/in `x-ex-partner`, the kinds RFC
+    6350 has no word for `kin`; every type reads back as a German word);
     else each end that is the person's phone contact gets the relation by
     name through `/napi/kontakte/korrekturen`; a household card never gets
     a name. Answers JSON `{"ok", "grund"}`: 200 written, 401 not a valid
