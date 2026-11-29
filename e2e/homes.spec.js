@@ -1141,7 +1141,7 @@ test('Meine Kontakte: the own Handy-Kontakte, each with its page and its person 
   await page.locator('nav.segmente').getByRole('link', { name: 'Meine', exact: true }).click();
   await expect(page).toHaveURL(/\/kontakte\/privat$/);
   await expect(page.locator('nav.pfad')).toHaveText('Kontakte › Meine');
-  await expect(page.locator('.kontakte li')).toHaveCount(5);
+  await expect(page.locator('.kontakte li')).toHaveCount(6);
   await bild(page, info, 'meine-kontakte-411.png', { fullPage: true });
   await page.getByRole('link', { name: /^Opa Karl/ }).click();
   await expect(page).toHaveURL(/\/kontakte\/privat\/k1$/);
@@ -2040,4 +2040,25 @@ test('Familie: the tree, the relation sheet, someone new', async ({ page }, info
   await expect(page.getByText('Gespeichert: in deinem Adressbuch „Familie“, nur für dich.')).toBeVisible();
   await expect(page.getByText('Für dich: Großeltern')).toBeVisible();
   await expect(page).toHaveURL(/\/familie\/person\?k=familie%2F/);
+});
+
+// owner 2026-11-30: Namen aufräumen shows what lands in which field, as the phone's contact will
+// (Vorname, Nachname, Zusatz, Gruppe; the list's name under it); „Passt“ folds the row to
+// „Übernommen – dein Telefon trägt es ein.“ at once, its buttons gone (field bug 2026-11-30)
+test('Namen aufräumen: each field as the phone will show it, and Passt folds the row', async ({ page }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.goto('/kontakte/privat/aufraeumen');
+  const zeile = page.locator('ul.aufraeumen li', { hasText: 'Alex (Griche Haren)' });
+  const felder = zeile.locator('dl.vorschau');
+  await expect(felder.locator('dt')).toHaveText(['Vorname', 'Nachname', 'Zusatz', 'Gruppe']);
+  await expect(felder.locator('dd')).toHaveText(['Alex', 'Griche Haren', 'Griche Haren', '—'].map((x, i) => (i === 1 ? /Haren/ : x)));
+  await expect(felder.locator('ins')).toHaveText(['Griche Haren']);
+  await expect(zeile.locator('.liste-name')).toHaveText('In der Liste: „Alex (Griche Haren)“');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(zeile, info, 'aufraeumen-zeile-411.png');
+  await zeile.getByRole('button', { name: 'Passt' }).click();
+  await expect(page.getByText('1 übernommen.')).toBeVisible();
+  await expect(zeile.getByRole('status')).toHaveText('Übernommen – dein Telefon trägt es ein.');
+  await expect(zeile.getByRole('button')).toHaveCount(0);
+  await bild(page, info, 'aufraeumen-passt-411.png', { fullPage: true });
 });

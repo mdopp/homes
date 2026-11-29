@@ -72,6 +72,8 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	for i, n := range []string{"Oma Hilde\r\nBDAY:1941-03-08", "Opa Karl", "Kita Sonnenschein"} {
 		dav.Put("/anna/handy-kontakte/k"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k"+strconv.Itoa(i)+"\r\nFN:"+n+"\r\nEND:VCARD\r\n")
 	}
+	// a name that carries where one knows the person from: Namen aufräumen (owner 2026-11-29, 2026-11-30)
+	dav.Put("/anna/handy-kontakte/a0.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a0\r\nFN:Alex (Griche Haren)\r\nEND:VCARD\r\n")
 	for i, k := range demoKontaktbilder { // with a picture: „Ist das …?“
 		dav.Put("/anna/handy-kontakte/b"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:b"+strconv.Itoa(i)+"\r\nFN:"+k.name+
 			"\r\nPHOTO;ENCODING=b;TYPE=JPEG:"+base64.StdEncoding.EncodeToString(demoGesicht(k.farbe))+"\r\nEND:VCARD\r\n")
