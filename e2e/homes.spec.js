@@ -474,6 +474,7 @@ test('a task is put off in place, brought back, and a failure is said', async ({
   await mark(page);
   const row = page.locator('#aufgabe-8');
   await expect(row.getByRole('link', { name: 'Öffnen →' })).toHaveAttribute('href', '/willkommen');
+  await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await row.locator('summary', { hasText: 'Später' }).click();
   await expect(row.getByRole('button', { name: 'In einem Monat' })).toBeVisible();
   await expect(row.getByLabel('Datum …')).toBeVisible();
@@ -487,6 +488,7 @@ test('a task is put off in place, brought back, and a failure is said', async ({
   await page.locator('#aufgabe-8').getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.locator('#aufgabe-8 summary')).toContainText('Später');
   await request.get('/demo/laib?fehler=1');
+  await page.locator('#aufgabe-8').evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await page.locator('#aufgabe-8 summary').click();
   await page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' }).click();
   await expect(page.locator('#homes-hinweis')).toContainText('Laib antwortet gerade nicht');

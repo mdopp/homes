@@ -126,10 +126,10 @@ func spaeterKnopf(a aufgabe) string {
 	wahl := func(d time.Time, sagt string) string {
 		return `<button name=bis value=` + d.Format(time.DateOnly) + ` data-laeuft="Stellt zurück …">` + sagt + `</button>`
 	}
-	return `<details class="spaeter aufgabe-tun"><summary>Später<span hidden> #` + strconv.Itoa(a.laib) + `</span></summary><form method=post action=` + aufgabenPath + `>` + id +
+	return `<details class=spaeter><summary>Später<span hidden> #` + strconv.Itoa(a.laib) + `</span></summary><div class=aufgabe-tun><form method=post action=` + aufgabenPath + `>` + id +
 		wahl(heute.AddDate(0, 0, 7), "In einer Woche") + wahl(heute.AddDate(0, 1, 0), "In einem Monat") + `</form>` +
 		`<form method=post action=` + aufgabenPath + `>` + id + `<label>Datum … <input type=date name=bis min=` + heute.AddDate(0, 0, 1).Format(time.DateOnly) +
-		` required></label><button data-laeuft="Stellt zurück …">Zurückstellen</button></form></details>`
+		` required></label><button data-laeuft="Stellt zurück …">Zurückstellen</button></form></div></details>`
 }
 
 // spaeterGefaltet is the row put off just now: its title, until when, and Rückgängig.
@@ -152,5 +152,5 @@ func kurzerTag(s string) string {
 	return strconv.Itoa(t.Day()) + ". " + string(m)
 }
 
-const spaeterStyle = `<style>.aufgaben .spaeter{display:block}.aufgaben .spaeter summary{display:block;width:max-content;min-height:44px;line-height:44px;margin:4px 0 0;color:var(--muted);cursor:pointer}.aufgaben .spaeter form{margin:0 0 8px}
+const spaeterStyle = `<style>.aufgaben .spaeter summary{display:block;width:max-content;min-height:44px;line-height:44px;margin:4px 0 0;color:var(--muted);cursor:pointer}
 .aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style>`
