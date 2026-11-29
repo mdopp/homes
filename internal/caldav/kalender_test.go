@@ -181,3 +181,35 @@ func TestPersonEventsAsksRadicaleAtOnce(t *testing.T) {
 		t.Errorf("%d requests took %v, about one after another", total, took)
 	}
 }
+
+// ADR 0005 §5: the person's address book „Familie“ (privat-familie) is
+// among her calendars' names: a private calendar „Familie“ goes elsewhere,
+// and the address book is never deleted as a calendar, even by a crafted
+// post; a private calendar still is, and one gone already is no error.
+func TestFamilieBuchIstKeinKalender(t *testing.T) {
+	fake, c := mirrorBox(t)
+	ctx := context.Background()
+	fake.AddAddressBook("/lea/"+FamilieBuch+"/", "Familie")
+	p, err := c.MakeCalendar(ctx, "lea", "familie", "Familie", false)
+	if err != nil || p != "/lea/privat-familie-kalender/" {
+		t.Fatalf("a private calendar „Familie“: %q, %v", p, err)
+	}
+	if ja, err := c.IstKalender(ctx, "/lea/"+FamilieBuch+"/"); err != nil || ja {
+		t.Fatalf("the address book is a calendar: %v, %v", ja, err)
+	}
+	if err := c.DeleteCalendar(ctx, "/lea/"+FamilieBuch+"/"); err == nil {
+		t.Fatal("the address book was deleted as a calendar")
+	}
+	if _, found, _ := c.BookCards(ctx, "/lea/"+FamilieBuch+"/"); !found {
+		t.Fatal("the address book is gone")
+	}
+	if err := c.DeleteCalendar(ctx, "/lea/privat-sport/"); err != nil {
+		t.Fatal(err)
+	}
+	if ja, _ := c.IstKalender(ctx, "/lea/privat-sport/"); ja {
+		t.Fatal("a private calendar was not deleted")
+	}
+	if err := c.DeleteCalendar(ctx, "/lea/privat-sport/"); err != nil {
+		t.Fatalf("one gone already: %v", err)
+	}
+}

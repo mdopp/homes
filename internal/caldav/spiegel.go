@@ -243,8 +243,18 @@ func (c *Client) MakeBook(ctx context.Context, book, name string) error {
 // PutCard writes a card at u: a new one only where none is (If-None-Match),
 // a changed one only over the ETag it read (If-Match), else ErrChanged.
 func (c *Client) PutCard(ctx context.Context, u, etag, data string) error {
-	_, err := c.rewrite(ctx, u, "text/vcard", etag, data)
+	_, err := c.WriteCard(ctx, u, etag, data)
 	return err
+}
+
+// WriteCard is PutCard at u, a URL or a path on the server, and the
+// card's ETag after it ("" when Radicale did not say).
+func (c *Client) WriteCard(ctx context.Context, u, etag, data string) (string, error) {
+	u, err := c.resolve(u)
+	if err != nil {
+		return "", err
+	}
+	return c.rewrite(ctx, u, "text/vcard", etag, data)
 }
 
 // DeleteCard removes the card at u, over its ETag when it has one; one

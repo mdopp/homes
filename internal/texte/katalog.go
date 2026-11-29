@@ -199,11 +199,34 @@ const (
 	WerVorschlagJa     ID = "wer-ist-das.vorschlag.ja" // its one tap: „%s“ the name
 	// The contact net (owner 2026-11-09): what is left in Homes, the relations on a contact's page; the net itself is in the person's archive (ADR 0002)
 	// a contact's relations, shown (owner 2026-11-09); changed only in the person's archive (owner 2026-11-29, decision 6); the kinds are netz.art.<kind>
-	NetzBeziehungen ID = "netz.beziehungen"   // the section on a contact's page
-	NetzEx          ID = "netz.ex"            // a former tie by marriage: „%s“ the kind
-	NetzHalb        ID = "netz.halb"          // a half-sibling; the step kinds are netz.stief.<kind>
-	NetzNurImArchiv ID = "netz.nur-im-archiv" // a change posted from an old page
-	NetzImArchiv    ID = "netz.im-archiv"     // the one link to the net in the person's archive (ADR 0002)
+	// Wer ist wer? (homes ADR 0005 §5): one person across the household's book, her phone and her book „Familie“
+	WerIstWer                 ID = "wer-ist-wer"                   // the page, and its quiet link on Meine Kontakte
+	WerIstWerDieselbe         ID = "wer-ist-wer.dieselbe"          // „Ist %s %s derselbe Mensch wie %s in deiner Familie?“
+	WerIstWerIch              ID = "wer-ist-wer.ich"               // „Bist das du: %s %s?“
+	WerIstWerImHaushalt       ID = "wer-ist-wer.im-haushalt"       // where a card is: the household's book
+	WerIstWerAufDemHandy      ID = "wer-ist-wer.auf-dem-handy"     // her phone
+	WerIstWerInFamilie        ID = "wer-ist-wer.in-familie"        // her book „Familie“
+	WerIstWerWarum            ID = "wer-ist-wer.warum"             // „Gleich: %s“
+	WerIstWerJa               ID = "wer-ist-wer.ja"                // the buttons
+	WerIstWerNein             ID = "wer-ist-wer.nein"              // two people
+	WerIstWerNichtIch         ID = "wer-ist-wer.nicht-ich"         // „Bist das du?“'s Nein
+	WerIstWerSpaeter          ID = "wer-ist-wer.spaeter"           // asked again in a week
+	WerIstWerLaeuft           ID = "wer-ist-wer.laeuft"            // on the pressed button
+	WerIstWerJaGesagt         ID = "wer-ist-wer.ja-gesagt"         // „%s und %s sind jetzt ein Mensch …“
+	WerIstWerIchGesagt        ID = "wer-ist-wer.ich-gesagt"        // „%s ist jetzt deine eigene Karte …“
+	WerIstWerNeinGesagt       ID = "wer-ist-wer.nein-gesagt"       // „%s bleibt ein anderer Mensch …“
+	WerIstWerSpaeterGesagt    ID = "wer-ist-wer.spaeter-gesagt"    // put off
+	WerIstWerWeg              ID = "wer-ist-wer.weg"               // the question was answered meanwhile
+	WerIstWerNichtGespeichert ID = "wer-ist-wer.nicht-gespeichert" // Radicale refused or did not answer
+	WerIstWerNicht            ID = "wer-ist-wer.nicht"             // the books could not be read
+	WerIstWerLeer             ID = "wer-ist-wer.leer"              // nothing to ask
+	WerIstWerSelbst           ID = "wer-ist-wer.selbst"            // „%d Karten hat Homes selbst verbunden …“
+	WerIstWerWie              ID = "wer-ist-wer.wie"               // the folded explanation
+	NetzBeziehungen           ID = "netz.beziehungen"              // the section on a contact's page
+	NetzEx                    ID = "netz.ex"                       // a former tie by marriage: „%s“ the kind
+	NetzHalb                  ID = "netz.halb"                     // a half-sibling; the step kinds are netz.stief.<kind>
+	NetzNurImArchiv           ID = "netz.nur-im-archiv"            // a change posted from an old page
+	NetzImArchiv              ID = "netz.im-archiv"                // the one link to the net in the person's archive (ADR 0002)
 	// Ins Adressbuch übernehmen (archiv#27 step 2, ADR 0002): an answer from the person's archive, confirmed here
 	// Gruppen (owner 2026-11-10, ADR 0002): a contact's own groups, as the card's CATEGORIES
 	Gruppen            ID = "gruppen"           // the section on a contact's page, the filter on Kontakte
@@ -901,6 +924,31 @@ var de = map[ID]string{
 	"wer-ist-das.wieder-da":           "Wieder da: Das Gesicht ist in Immich wieder zu sehen, und Homes fragt wieder danach.",
 	"wer-ist-das.vorschlag":           "Sieht aus wie %s aus deinen Kontakten.",
 	"wer-ist-das.vorschlag.ja":        "Ja, das ist %s",
+	"wer-ist-wer":                     "Wer ist wer?",
+	"wer-ist-wer.dieselbe":            "Ist %s %s derselbe Mensch wie %s in deiner Familie?",
+	"wer-ist-wer.ich":                 "Bist das du: %s %s?",
+	"wer-ist-wer.im-haushalt":         "im Adressbuch der Familie",
+	"wer-ist-wer.auf-dem-handy":       "auf deinem Handy",
+	"wer-ist-wer.in-familie":          "in deiner Familie (nur für dich)",
+	"wer-ist-wer.warum":               "Gleich: %s.",
+	"wer-ist-wer.grund.mobil":         "die Handynummer",
+	"wer-ist-wer.grund.mail":          "die E-Mail-Adresse",
+	"wer-ist-wer.grund.name":          "der Name",
+	"wer-ist-wer.ja":                  "Ja, derselbe",
+	"wer-ist-wer.nein":                "Nein, zwei Menschen",
+	"wer-ist-wer.nicht-ich":           "Nein, das bin ich nicht",
+	"wer-ist-wer.spaeter":             "Später",
+	"wer-ist-wer.laeuft":              "Speichert …",
+	"wer-ist-wer.ja-gesagt":           "Gespeichert: %s und %s sind ein Mensch.",
+	"wer-ist-wer.ich-gesagt":          "Gespeichert: %s bist du.",
+	"wer-ist-wer.nein-gesagt":         "Gespeichert: %s ist ein anderer Mensch. Homes fragt nicht wieder.",
+	"wer-ist-wer.spaeter-gesagt":      "Gut, Homes fragt in einer Woche wieder.",
+	"wer-ist-wer.weg":                 "Diese Frage ist schon beantwortet oder eine der Karten ist weg. Hier stehen die übrigen.",
+	"wer-ist-wer.nicht-gespeichert":   "Das konnte Homes gerade nicht speichern: das Adressbuch antwortet nicht. Versuch es gleich noch einmal.",
+	"wer-ist-wer.nicht":               "Homes kann deine Adressbücher gerade nicht lesen. Versuch es gleich noch einmal.",
+	"wer-ist-wer.leer":                "Gerade gibt es nichts zu fragen. Wenn Homes nicht sicher weiß, ob zwei Karten ein Mensch sind, fragt es hier.",
+	"wer-ist-wer.selbst":              "%d Karten hat Homes eben selbst verbunden: gleiche Handynummer oder E-Mail-Adresse und ein passender Name.",
+	"wer-ist-wer.wie":                 "Deine Familie hat ein eigenes Adressbuch „Familie“, nur für dich. Homes verbindet eine Karte dort mit derselben Person im Adressbuch der Familie und auf deinem Handy nur, wenn Handynummer oder E-Mail-Adresse eindeutig gleich sind und der Name passt. Alles andere fragt es dich, nie nur wegen eines gleichen Namens: zwei Thomas bleiben zwei.",
 	"netz.beziehungen":                "Beziehungen",
 	"netz.nur-im-archiv":              "Beziehungen stehen hier gerade nur. Ändern kannst du sie bald hier, bei der Person.",
 	"netz.ex":                         "Ex-%s",

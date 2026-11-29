@@ -35,6 +35,7 @@ import (
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
@@ -192,6 +193,9 @@ func familyOf(s site) pages.StartConfig {
 		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz}
 	family.Archive, family.ArchivURL = archivOf(s)
 	family.Antworten, family.DNS, family.KontaktURL, family.Plugins = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins
+	if s.hh.Contacts != nil { // Wer ist wer? and the book „Familie“ (ADR 0005 §5), with kontakte on
+		family.Familie = &familie.Familie{Dav: s.hh.Contacts, Dir: s.dataDir, Land: s.hh.PhoneCountry}
+	}
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)
 	if s.zuordnen != nil {

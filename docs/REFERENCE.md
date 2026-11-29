@@ -406,6 +406,33 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     · Meine*, the current marked, *Meine* for whoever has Meine Kontakte;
     no row when *Haushalt* would stand alone. On a page below the list, a
     path back: *Kontakte › Meine › Oma Hilde*.
+  - *Wer ist wer?* (`/kontakte/wer-ist-wer`, kontakte module; homes ADR
+    0005 §5, owner 2026-11-29): one person across the household's book,
+    the viewer's phone and her own book *Familie*
+    (`/<login>/privat-familie/`, an address book „nur für mich“, made the
+    first time Homes writes a card there; `privat-familienbuch` where a
+    private calendar „Familie“ made before holds the name). Each familie
+    card links to that person's cards: `X-HOMES-KARTE:haushalt/<uid>`
+    (0–1) and `handy/<uid>` (0–n), her own card `X-HOMES-ICH:TRUE`,
+    „verstorben“ as `DEATHDATE`, relations as
+    `RELATED;TYPE=…;X-HOMES-ART=<kind>;X-HOMES-MOD=ex|stief|halb;X-HOMES-LABEL=…:urn:uuid:<uid>`
+    (`internal/familie`). Each visit links by itself only what is sure: a
+    mobile number or an e-mail address on exactly one card, with a
+    fitting name (the same last name, or the one's first name among the
+    other's words); a landline the family shares links nobody; a phone
+    card whose UID changed is found again so. Everything else is a
+    question on the page, „Ist Thomas Roth auf deinem Handy derselbe
+    Mensch wie Thomas Roth in deiner Familie?“, both cards side by side
+    with what tells them apart (a number's last digits, an address), why
+    Homes asks, and *Ja, derselbe* / *Nein, zwei Menschen* / *Später*
+    (a week); „Bist das du: Anna Roth im Adressbuch der Familie?“ for the
+    household card with her `Remote-Email`. *Nein* and *Später* are kept
+    in `HOMES_DATA/familie/<login>.json`; never a link by a name alone.
+    Only the viewer's own: another person and an admin see theirs. The
+    page's link is on *Meine Kontakte*. A private calendar named
+    „Familie“ is made at `privat-familie-kalender`, and
+    `caldav.DeleteCalendar` refuses an address book (a crafted
+    `/kalender/aendern` post cannot delete the book).
   - *Meine Kontakte* (`/kontakte/privat`, kontakte module; owner
     2026-11-06 and 2026-11-08): the viewer's own Handy-Kontakte
     (`/<login>/handy-kontakte/`, read only, never mixed with the household's

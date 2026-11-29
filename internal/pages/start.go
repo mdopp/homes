@@ -26,6 +26,7 @@ import (
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/erreichbar"
+	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
@@ -131,6 +132,9 @@ type StartConfig struct {
 	// a face for a card without a picture, the suggestions; nil: none of it
 	Gesichter *gesichter.Gesichter
 	Netz      *kontaktnetz.Netz // „Wer steht wem nahe“, the key owner's (owner 2026-11-09); nil: none
+	// Familie is each person's book „Familie“ and who is who across the
+	// books (homes ADR 0005 §5); nil: no such page
+	Familie *familie.Familie
 	// Antworten is Kontakt prüfen lassen (owner 2026-11-07): the links and
 	// the answers waiting for their review; DNS checks an answer's e-mail
 	// domains (net.DefaultResolver). nil: no such pages

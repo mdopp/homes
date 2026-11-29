@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/immich"
@@ -114,6 +115,8 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	cfg.Gesichter = demoGesichter(dir, cfg.Contacts) // Anna's key: Meine Kontakte, each a person in Immich (owner 2026-11-06)
 	cfg.Netz = &netz.Netz{G: cfg.Gesichter}          // a contact's relations, from the phone books (owner 2026-11-09)
 	cfg.Netz.Rechnen(context.Background())
+	cfg.Familie = &familie.Familie{Dav: cfg.Contacts, Dir: dir} // Wer ist wer? (ADR 0005 §5)
+	mux.HandleFunc(pages.WerIstWerPath, pages.WerIstWer(cfg))
 	// Kontakt prüfen lassen (owner 2026-11-07): the review pages here, the page without a login on a listener of its own, as on the box
 	cfg.DNS, cfg.KontaktURL = demoDNS{}, "http://"+*kontaktAddr // the store is main's, shared with Deine Aufgaben
 	mux.HandleFunc(pages.PruefenPath, pages.Pruefen(cfg))
