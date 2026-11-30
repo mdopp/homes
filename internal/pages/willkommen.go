@@ -178,7 +178,7 @@ func schrittAppHTML(r *http.Request, store, web string) string {
 		`<p>` + esc(sp.T("willkommen.app.oeffnen")) + `</p><ol class=fragen>`)
 	bilder := []string{ // what Android shows, drawn small: the tap is the accent
 		`<span class=bild><span>Chrome</span><span class=tipp>` + esc(sp.T("willkommen.app.einstellungen")) + `</span></span>`,
-		`<span class=bild><span>` + esc(sp.T("willkommen.app.quelle")) + `</span><span class=schalter></span></span>`,
+		`<span class=bild><span>` + esc(sp.T("willkommen.app.quelle")) + `</span><span class=kipp></span></span>`,
 		`<span class=bild><span>Homes</span><span class=tipp>` + esc(sp.T("willkommen.app.installieren")) + `</span></span>`,
 	}
 	for k, bild := range bilder {
@@ -262,8 +262,8 @@ const willkommenStyle = `<style>.fortschritt{margin:16px 0 4px;color:var(--muted
 .schritt .knopf{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
 .schritt .knopf.haupt{background:var(--accent);color:var(--accent-ink)}.schritt .knopf.gross{width:100%;min-height:56px;font-size:1.1rem}.schritt .wege{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:20px}
 .fragen{list-style:none;padding:0;counter-reset:f}.fragen li{counter-increment:f;display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.fragen li:first-child{border-top:0}
-.fragen li>span:last-child::before{content:counter(f) ". ";font-weight:600}.bild{flex:none;display:flex;flex-direction:column;gap:4px;width:96px;padding:6px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:.7rem;color:var(--muted)}
-.bild .tipp{align-self:flex-end;padding:2px 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600}.bild .schalter{align-self:flex-end;width:26px;height:14px;border-radius:7px;background:var(--accent)}
+.fragen li>span:last-child::before{content:counter(f) ". ";font-weight:600}.bild{flex:none;display:flex;flex-direction:column;gap:4px;width:116px;padding:6px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font-size:.7rem;color:var(--muted)}
+.bild .tipp{align-self:flex-end;white-space:nowrap;padding:2px 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600}.bild .kipp{align-self:flex-end;width:26px;height:14px;border-radius:7px;background:var(--accent)}
 .qr{max-width:240px;margin:12px auto 0}.qr svg{display:block;width:100%;height:auto;border-radius:8px}.erledigt{color:var(--ok);font-weight:600}
 .finden{list-style:none;padding:0;display:grid;gap:8px}.finden a,.naechstes a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);text-decoration:none;border:1px solid var(--edge)}
 .finden span,.naechstes span{color:var(--muted);font-size:.9rem}.schritt h3{margin:16px 0 0;font-size:1rem}.spaeter summary{min-height:44px;display:flex;align-items:center;color:var(--accent);cursor:pointer}.spaeter li{padding:6px 0}</style>`

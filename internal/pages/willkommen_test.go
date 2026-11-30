@@ -94,7 +94,7 @@ func TestWillkommenGuidesOneStepAtATimePerViewer(t *testing.T) {
 	mustContain(t, page, "<h1>Hallo Cdopp</h1>", "Dein Benutzername:", "Schritt 1 von 4", `<li class="jetzt"></li><li class=""></li>`, "<h2>Homes aufs Handy</h2>",
 		`href="https://github.com/mdopp/homes-android/releases/latest/download/app-release.apk" data-laeuft="Lädt …">App laden</a>`,
 		"Tippe danach unten auf „Öffnen“", "Tippe auf „Einstellungen“.", "Schalte „Dieser Quelle vertrauen“ ein", "„Trotzdem installieren“",
-		`<span class=tipp>Einstellungen</span>`, `<span class=schalter>`, `<a class="knopf haupt" id=weiter href="/willkommen?schritt=koppeln">Installiert – weiter</a>`)
+		`<span class=tipp>Einstellungen</span>`, `<span class=kipp>`, `<a class="knopf haupt" id=weiter href="/willkommen?schritt=koppeln">Installiert – weiter</a>`)
 	mustNotContain(t, page, "Netzlaufwerk-Passwort", "Fotos auf dem Handy", "Als Nächstes", "Zurück", "<svg xmlns", "Box → Geräte", "Schon erledigt")
 	if c := rec.Header().Get("Set-Cookie"); !strings.Contains(c, welcomeCookie+"=gesehen") {
 		t.Errorf("the device is not marked: %q", c)
