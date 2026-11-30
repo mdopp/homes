@@ -47,7 +47,7 @@ func Geraete(store *devices.Store, publicURL string, family StartConfig) http.Ha
 				html.EscapeString(d.Name), html.EscapeString(qr))
 		}
 		fmt.Fprintf(b, "<h2>Neues Telefon</h2><p>In der App die Adresse <b>%s</b> eingeben. Die App öffnet die Anmeldung und koppelt sich selbst.</p>", html.EscapeString(origin))
-		b.WriteString("<p class=k>Oder hier einen Zugang für einen QR-Code anlegen:</p><form method=post action=/box/geraete><input name=name placeholder='Name, z.B. Pixel von Martin'> <button data-laeuft='Legt an …'>Anlegen</button></form>")
+		b.WriteString("<p class=k>Oder hier einen Zugang für einen QR-Code anlegen. Er gehört dir (" + html.EscapeString(user) + "): das Telefon eines anderen koppelt die Person selbst über die Adresse, sonst sieht es dein Zuhause.</p><form method=post action=/box/geraete><input name=name placeholder='Name, z.B. dein Tablet'> <button data-laeuft='Legt an …'>Anlegen</button></form>") // onboarding 2026-11-30: the token is the viewer's
 		b.WriteString("<h2>Verbunden</h2><table>")
 		for _, d := range store.List() {
 			last := "nie"

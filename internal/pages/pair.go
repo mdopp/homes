@@ -24,7 +24,7 @@ func PairDevice(store *devices.Store, family StartConfig) http.HandlerFunc {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Write([]byte(adminHead(r, family, "Telefon koppeln").String() +
-				"<h1>Dieses Telefon koppeln</h1><p>Die App bekommt einen eigenen Zugang, der " + html.EscapeString(user) + " gehört. Entfernen geht jederzeit unter Box → Geräte.</p>" +
+				"<h1>Dieses Telefon koppeln</h1><p>Die App bekommt einen eigenen Zugang, der " + html.EscapeString(user) + " gehört. " + map[bool]string{true: "Entfernen geht jederzeit unter Box → Geräte.", false: "Entfernen geht jederzeit in der App: „Kopplung aufheben“."}[isAdmin(r)] + "</p>" + // Box → Geräte is the admins' (onboarding 2026-11-30)
 				"<form method=post action=/pair-device data-ganz><input name=name placeholder='Name, z.B. Pixel von Anna'> <button data-laeuft='Koppelt …'>Koppeln</button></form>"))
 			return
 		}

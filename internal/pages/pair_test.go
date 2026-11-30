@@ -73,4 +73,40 @@ func TestGeraeteOffersWhatWorks(t *testing.T) {
 	if !strings.Contains(body, "https://homes.example") || !strings.Contains(body, "QR") {
 		t.Fatalf("the page names the address for the app and the QR content:\n%s", body)
 	}
+	// onboarding 2026-11-30: the QR's token is the admin's own, so it never invites one for another person's phone
+	if !strings.Contains(body, "Er gehört dir (anna)") || strings.Contains(body, "Pixel von Martin") {
+		t.Fatalf("the QR's access is said to be the admin's own:\n%s", body)
+	}
+}
+
+// Onboarding 2026-11-30: the pairing page says where the pairing is
+// removed again, where that viewer can: Box → Geräte is the admins'
+// (adminOnly), so a family member is told the app's „Kopplung aufheben“.
+func TestPairDeviceSaysWhereToRemoveItPerViewer(t *testing.T) {
+	store, _ := devices.Open(t.TempDir())
+	h := PairDevice(store, StartConfig{})
+	for _, c := range []struct{ user, groups, want, not string }{
+		{"anna", "family,admins", "Box → Geräte", "Kopplung aufheben"}, // the owner, an admin
+		{"carola", "family", "„Kopplung aufheben“", "Box → Geräte"},    // another person
+		{"ben", "admins", "Box → Geräte", "Kopplung aufheben"},         // an admin who is not the owner
+	} {
+		req := httptest.NewRequest("GET", "/pair-device", nil)
+		req.Header.Set("Remote-User", c.user)
+		req.Header.Set("Remote-Groups", c.groups)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != 200 || !strings.Contains(body, c.want) || strings.Contains(body, c.not) {
+			t.Errorf("%s: want %q, not %q:\n%s", c.user, c.want, c.not, body)
+		}
+	}
+	// the Geräte page itself stays the admins': a family member is sent away
+	req := httptest.NewRequest("GET", "/box/geraete", nil)
+	req.Header.Set("Remote-User", "carola")
+	req.Header.Set("Remote-Groups", "family")
+	rec := httptest.NewRecorder()
+	Geraete(store, "https://homes.example", StartConfig{}).ServeHTTP(rec, req)
+	if rec.Code == 200 {
+		t.Errorf("Box → Geräte opened for a family member: %d", rec.Code)
+	}
 }
