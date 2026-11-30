@@ -77,6 +77,9 @@ func kontaktPost(w http.ResponseWriter, r *http.Request, cfg StartConfig, nurZei
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	r.ParseForm()
 	switch { // Kennengelernt and Namen aufräumen (owner 2026-11-29), one's own contacts
+	case r.PostForm.Has("ganzer-name"): // a whole name (field bug 2026-11-30)
+		e.said, e.problem = nameSetzen(r, cfg)
+		return e, true
 	case r.PostForm.Has("kennen"):
 		e.said, e.problem = kennenAendern(r, cfg)
 		return e, true
@@ -115,7 +118,7 @@ func kontaktOffen(b *strings.Builder, r *http.Request, cfg StartConfig, buch, ui
 	}
 	b.WriteString(werGesagtZeile(r, e.said, e.problem, action) + pruefenStyle + dieselbeStyle + werKarten(r, cfg, werDann(r, cfg, e.problem), nil, action))
 	if antwort != nil {
-		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>" + amHandy(r, *antwort))
+		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>" + amHandy(r, *antwort) + nameNicht(r, *antwort, action))
 		antwortFelder(b, *antwort, action)
 	}
 	b.WriteString(istFragen(cfg, fragen, action))

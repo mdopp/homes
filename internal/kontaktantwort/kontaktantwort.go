@@ -75,9 +75,10 @@ type Frage struct {
 	Aenderungen []Aenderung `json:"aenderungen,omitempty"`
 	Hinweise    []string    `json:"hinweise,omitempty"` // about the whole answer
 	Entschieden *time.Time  `json:"entschieden,omitempty"`
-	Handy       *time.Time  `json:"handy,omitempty"`   // when the phone said what it wrote
-	Neu         bool        `json:"neu,omitempty"`     // a new person's link (Einladen): no card yet, UID "" until the review writes one
-	Auftrag     string      `json:"auftrag,omitempty"` // the group change it is one card of (Store.Auftrag)
+	Handy       *time.Time  `json:"handy,omitempty"`     // when the phone said what it wrote
+	Neu         bool        `json:"neu,omitempty"`       // a new person's link (Einladen): no card yet, UID "" until the review writes one
+	Auftrag     string      `json:"auftrag,omitempty"`   // the group change it is one card of (Store.Auftrag)
+	Reparatur   bool        `json:"reparatur,omitempty"` // a whole name the owner set on the contact's page (NameFuersTelefon)
 }
 
 // Name is the contact's name as the link showed it; a new person's as the answer gives it, over
@@ -396,7 +397,8 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 	if a.UID == "" {
 		vorher = Felder{Vorname: a.Vorname, Nachname: a.Nachname}
 	}
-	as := []Aenderung{{Art: "vorname", Vorher: a.AltVorname, Nachher: a.Vorname, Stand: Angenommen}, {Art: "nachname", Vorher: a.AltNachname, Nachher: a.Nachname, Stand: Angenommen}}
+	alt, neu := GanzerName{Vorname: a.AltVorname, Nachname: a.AltNachname}.mitAnzeige(), GanzerName{Vorname: a.Vorname, Nachname: a.Nachname}.mitAnzeige()
+	as := []Aenderung{{Art: ArtName, Vorher: alt.Anzeige, Nachher: neu.Anzeige, VorherName: &alt, NachherName: &neu, Stand: Angenommen}} // one whole name (field bug 2026-11-30)
 	if len(a.Bild) > 0 {
 		as = append(as, Aenderung{Art: "foto", Bild: a.Bild, Stand: Angenommen})
 	}
@@ -431,8 +433,10 @@ func (s *Store) FuersHandy(wer string) []Frage {
 
 // VomHandy keeps what wer's phone wrote of answer id: the numbers of the
 // changes it wrote; every other accepted one it could not (the field had
-// changed, or the contact is not on the phone). ErrWeg when nothing waits.
-func (s *Store) VomHandy(id, wer string, geschrieben []int) (Frage, error) {
+// changed, or the contact is not on the phone). A whole name is the number
+// of its first part (Namensaenderung) and counts for all of them; abweichend
+// is, by that number, the name the phone had instead. ErrWeg when nothing waits.
+func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]GanzerName) (Frage, error) {
 	var f Frage
 	err := s.change(func(all []Frage) ([]Frage, error) {
 		i := slices.IndexFunc(all, func(f Frage) bool { return f.ID == id && f.Wer == wer && f.WartetAufsHandy() })
@@ -440,13 +444,21 @@ func (s *Store) VomHandy(id, wer string, geschrieben []int) (Frage, error) {
 			return nil, ErrWeg
 		}
 		now := s.now()
+		_, teile, _ := all[i].Namensaenderung(Angenommen)
 		for j, a := range all[i].Aenderungen {
 			if a.Stand != Angenommen {
 				continue
 			}
+			nr := j
+			if slices.Contains(teile, j) {
+				nr = teile[0]
+			}
 			all[i].Aenderungen[j].Stand = Uebersprungen
-			if slices.Contains(geschrieben, j) {
+			if slices.Contains(geschrieben, nr) {
 				all[i].Aenderungen[j].Stand = Uebernommen
+			} else if n, ok := abweichend[nr]; ok && slices.Contains(teile, j) {
+				n = n.mitAnzeige()
+				all[i].Aenderungen[j].AmHandy = &n
 			}
 		}
 		all[i].Handy = &now
@@ -465,7 +477,7 @@ func (s *Store) AmHandy(wer, uid string) (Frage, bool) {
 	da := false
 	for _, f := range s.read() {
 		zumHandy := f.WartetAufsHandy() || f.Handy != nil && s.now().Sub(*f.Handy) < 24*time.Hour
-		if f.Wer == wer && f.Buch == Privat && f.UID == uid && uid != "" && f.Hash != "" && zumHandy && (!da || f.Entschieden.After(*out.Entschieden)) {
+		if f.Wer == wer && f.Buch == Privat && f.UID == uid && uid != "" && (f.Hash != "" || f.Reparatur) && zumHandy && (!da || f.Entschieden.After(*out.Entschieden)) {
 			out, da = f, true
 		}
 	}

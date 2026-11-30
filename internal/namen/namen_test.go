@@ -26,3 +26,23 @@ func TestSichtbar(t *testing.T) {
 		}
 	}
 }
+
+// Field bug 2026-11-30: a name typed on one phone composed, on another decomposed, is one name.
+func TestNFCUndForm(t *testing.T) {
+	for in, want := range map[string]string{
+		"Bjo\u0308rn":                     "Björn",
+		"Mu\u0308ller-Lu\u0308denscheidt": "Müller-Lüdenscheidt",
+		"Franc\u0327ois":                  "François",
+		"Dvor\u030ca\u0301k":              "Dvořák",
+		"Björn":                           "Björn",
+		"q\u0308":                         "q\u0308", // no composite: as it was
+		"\u0308a":                         "\u0308a",
+	} {
+		if got := NFC(in); got != want {
+			t.Errorf("NFC(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if Form("  Anna   Lena ") != "Anna Lena" || Form("Bjo\u0308rn  W") != "Björn W" {
+		t.Error("Form")
+	}
+}

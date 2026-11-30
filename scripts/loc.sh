@@ -164,7 +164,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-30, owner 2026-11-30 (Kontaktfelder als Liste mit ★), owner approved 2026-11-30 „Großartig ja“ (pages 23,478 -> 23,672; 23,671 used, the minimum): kontakt_zeilen.go, the contact's numbers, e-mail addresses and addresses as lists on kontakt.<domain> and the Teilen page: each value whole on a line that wraps, its kind beside it, ★ the main one, a row opened in place with Löschen (asked once) and Fertig, „+ Neu“; the form's fields moved there from frageForm
 # 2026-11-30, field bug 2026-11-30 (Aufräumen: Anpassen statt nur Passt), owner approved 2026-11-30 „Ja“ (pages 23,672 -> 23,876; 23,875 used, the minimum): kontakt_aufraeumen.go, Namen aufräumen moved out of kontakt_kennen.go and each row's „Anpassen“: the fields inline, prefilled, groups as chips with ✕ and an add field, a note, the list's name following her typing, a refusal said in the row; „Erledigte anzeigen“ with „Doch anpassen“; the preview shows only the groups that change and the note (vorschau.go)
 # 2026-11-30, owner 2026-11-30 (Gruppen umbenennen, zusammenlegen, aufteilen), owner approved 2026-11-30 „Ja“ (pages 23,876 -> 24,289; 24,288 used, the minimum): kontakte_gruppen.go, /kontakte/gruppen: her own groups by size, ticked ones merged after a preview, a group's page with Umbenennen, its members to take out or move into a new or another group, someone added by a search, Gruppe löschen behind its line; where the phone stands with each change (progress, Fertig, the cards it could not change with Noch einmal senden); the links from Meine Kontakte and Namen aufräumen
-budget pages 24289 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (pages 24,289 -> 24,424; 24,423 used, the minimum): kontakt_name.go: a whole name the phone did not write says what it has, with „Trotzdem so eintragen“ and „Anpassen“; „Name reparieren“ for a broken name, prefilled
+budget pages 24424 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -201,7 +202,8 @@ budget pages 24289 internal/pages     # the family's pages, one per file: 14,684
 # else the link prefilled at once (no „aufnehmen“); wo, mail and gueltig_bis in its answer; any paired person
 # 2026-11-29, field bug 2026-11-29 (übernommene Korrektur kam nicht aufs Telefon), owner approved 2026-11-29 „Mach das“ (napi 5,722 -> 5,753; 5,752 used, the minimum): live.go's korrektur frame {id} to the streams of the person's devices when a correction of their own contacts waits for the phone; sharedOut and it share one out
 # 2026-11-30, field bug 2026-11-30 (Passt übernahm scheinbar nichts), owner approved 2026-11-30 „Passt“ (napi 5,753 -> 5,758; 5,757 used, the minimum): the phone's „written“ brings Homes' mirror of its contacts along (kontaktantwort.Spiegeln)
-budget napi 5758 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (napi 5,758 -> 5,776; 5,775 used, the minimum): korrekturen.go: a name changed field by field goes as one (art name), the phone's report of what it has instead (abweichend)
+budget napi 5776 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -321,7 +323,8 @@ budget cmd 1766 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (connectors 17,200 -> 17,255; 17,254 used, the minimum): caldav: privat-familie reserved (a private calendar „Familie“ goes elsewhere), DeleteCalendar refuses an address book (IstKalender by its home), WriteCard with its ETag
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (connectors 17,255 -> 17,598; 17,597 used, the minimum): plugin/v2.go, contract 2: /homes/v2 first, v1 on 404, the signed report kept with its proof (the newest and the last made while open), the counts she saw, the live suggestions never kept, her decisions back signed, a nein kept as its opaque id and sent again
 # 2026-11-30, field bug 2026-11-30 (Passt übernahm scheinbar nichts), owner approved 2026-11-30 „Passt“ (connectors 17,598 -> 17,673; 17,672 used, the minimum): caldav: CorrectInBook (a card of a book, all or none, ErrAbweichend; CorrectShared shares its loop), N's suffix and the Über (korrigiertUeber) as corrections
-budget connectors 17673 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (connectors 17,673 -> 17,759; 17,758 used, the minimum): caldav: a whole name as one correction (N, Namensteile, korrigiertGanzerName: all parts or none, NFC-compared), N's additional names part of the first name
+budget connectors 17759 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -424,7 +427,8 @@ budget connectors 17673 $connectors   # one client per service, with its fake: 1
 # 2026-11-30, field bug 2026-11-30 (Passt übernahm scheinbar nichts), owner approved 2026-11-30 „Passt“ (household 20,461 -> 20,517; 20,516 used, the minimum): kontaktantwort/spiegel.go: what the phone wrote into the mirror card, a relation with its vCard TYPE
 # 2026-11-30, field bug 2026-11-30 (Aufräumen: Anpassen statt nur Passt), owner approved 2026-11-30 „Ja“ (household 20,517 -> 20,602; 20,601 used, the minimum): kontaktantwort/kennen.go, a remark after a name suggested as a note (Bemerkung), a suggestion's groups as all of them after (Anpassen) and its change, „So lassen“ undone (Oeffnen); haushalt/gruppen.go, a phone's own groups („My Contacts“) never shown (Systemgruppe)
 # 2026-11-30, owner 2026-11-30 (Gruppen umbenennen, zusammenlegen, aufteilen), owner approved 2026-11-30 „Ja“ (household 20,602 -> 20,814; 20,813 used, the minimum): kontaktantwort/gruppen.go, the groups by size and their members, one change per card for a rename, merge, split, delete (Umgruppieren), the merge's counts (Zusammen), what waits applied (MitWartenden), one Auftrag for all cards of an action and its answers (Auftrag, ImAuftrag), what is still to do of those the phone could not write (Nochmal)
-budget household 20814 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (household 20,814 -> 21,031; 21,030 used, the minimum): kontaktantwort/name.go: GanzerName, the per-field changes merged into one (Namensaenderung), NameFuersTelefon, NameKaputt and NameVorschlag; Korrekturen and VomHandy by whole name
+budget household 21031 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -441,7 +445,8 @@ budget household 20814 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-11-28, owner's request 2026-11-28 (öffentliche Kontaktseiten absichern, Dubletten beim Prüfen), owner approved 2026-11-28 „Mach das bitte“ (shared 1,960 -> 1,980; 1,979 used, the minimum): a fix: namen.Sichtbar, what shows nothing (bidi, zero-width, C1) dropped
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (shared 1,980 -> 1,977; 1,976 used, the minimum): namen.Ziffern (+4), texte.In without the one-language table sprachen, texte's package comment
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (shared 1,977 -> 1,960; 1,959 used, the minimum): cards.Card.MarshalJSON, app.LegacyTokenPrefix
-budget shared 1960 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (shared 1,960 -> 2,027; 2,026 used, the minimum): namen/nfc.go: NFC for the Latin letters of names and Form (the standard library has no normalizer; Homes takes no dependency)
+budget shared 2027 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

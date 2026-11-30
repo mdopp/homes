@@ -25,7 +25,7 @@ func TestHandyBeziehung(t *testing.T) {
 		}
 	}
 	fh := s.FuersHandy("anna")
-	if len(fh) != 3 || fh[0].Aenderungen[0].Art != "vorname" || fh[1].Name() != "Juli Berg" ||
+	if len(fh) != 3 || fh[0].Aenderungen[0].Art != ArtName || fh[1].Name() != "Juli Berg" ||
 		fmt.Sprint(fh[1].Aenderungen) != fmt.Sprint([]Aenderung{{Art: "beziehung", Vorher: "Ben Berg", Nachher: "Ben Berg", NachherArt: "partner", Stand: Angenommen}}) ||
 		fmt.Sprint(fh[2].Aenderungen) != fmt.Sprint([]Aenderung{{Art: "beziehung", Vorher: "Kim Berg", Stand: Angenommen}}) {
 		t.Fatalf("for the phone: %+v", fh)

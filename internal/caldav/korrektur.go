@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // Kontakt prüfen lassen (owner 2026-11-07): the owner accepted a person's
@@ -28,14 +30,48 @@ import (
 // Haupt whether it is the main one (nil keeps it; the main one is the
 // only one, PREF=1 or in vCard 3.0 TYPE=PREF). Land is the household's
 // calling code a TEL is compared in (Telefon; "" is 49).
+//
+// Prop N is a whole name (field bug 2026-11-30: never half of one): AltName before, NeuName after,
+// all its parts written or none; Immer writes it whatever the card has (the owner's „Trotzdem so
+// eintragen“, or the mirror of what the phone wrote).
 type Korrektur struct {
-	Prop           string
-	Alt, Neu, Art  string
-	Label          string
-	Land           string
-	Haupt          *bool
-	AltAdr, NeuAdr *Address
-	Bild           []byte
+	Prop             string
+	Alt, Neu, Art    string
+	Label            string
+	Land             string
+	Haupt            *bool
+	AltAdr, NeuAdr   *Address
+	Bild             []byte
+	AltName, NeuName *Namensteile
+	Immer            bool
+}
+
+// Namensteile is a whole name as one correction writes it: N's given name (with its additional
+// names, as one), family name and the Zusatz (its honorific suffix, kennen.go). Zusatz nil is no
+// part of the correction: the card's is neither compared nor changed.
+type Namensteile struct {
+	Vorname, Nachname string
+	Zusatz            *string
+}
+
+// Gleich says whether a and b are one name, written however (namen.Form); a Zusatz that either
+// leaves out is not compared.
+func (a Namensteile) Gleich(b Namensteile) bool {
+	z := a.Zusatz == nil || b.Zusatz == nil || namen.Form(*a.Zusatz) == namen.Form(*b.Zusatz)
+	return z && namen.Form(a.Vorname) == namen.Form(b.Vorname) && namen.Form(a.Nachname) == namen.Form(b.Nachname)
+}
+
+// Anzeige is the name as a list shows it, the phone's display name: „Thomas Müller (Kita)“; zusatz
+// is the Zusatz when n carries none.
+func (n Namensteile) Anzeige(zusatz string) string {
+	if n.Zusatz != nil {
+		zusatz = *n.Zusatz
+	}
+	name, z := namen.Form(n.Vorname+" "+n.Nachname), namen.Form(zusatz)
+	if z == "" || name == "" {
+		return name
+	}
+	return name + " (" + z + ")"
 }
 
 // ErrNoCard is a card that is not in the shared address books (any more).
@@ -140,6 +176,8 @@ func korrigiert(body []string, k Korrektur) ([]string, bool) {
 	switch k.Prop {
 	case "N-GIVEN", "N-FAMILY", "N-SUFFIX":
 		return korrigiertName(body, k)
+	case "N":
+		return korrigiertGanzerName(body, k)
 	case "BDAY":
 		i := find(body, "BDAY", func(Prop) bool { return true })
 		cur := ""
@@ -281,6 +319,53 @@ func korrigiertName(body []string, k Korrektur) ([]string, bool) {
 		}
 	}
 	return body, true
+}
+
+// NamensteileVon is N's value as a whole name: the given and additional names as one first name.
+func NamensteileVon(value string) Namensteile {
+	n := append(parts(value), "", "", "", "", "")
+	z := strings.TrimSpace(n[4])
+	return Namensteile{Vorname: namen.Form(n[1] + " " + n[2]), Nachname: namen.Form(n[0]), Zusatz: &z}
+}
+
+// korrigiertGanzerName writes the whole name k.NeuName where the card's still is k.AltName (or
+// always, k.Immer): N's family and given name, its additional names folded into the given one, the
+// Zusatz when k carries it, and FN made from them. A card without N gets one from its FN first.
+func korrigiertGanzerName(body []string, k Korrektur) ([]string, bool) {
+	if k.NeuName == nil || namen.Form(k.NeuName.Vorname+k.NeuName.Nachname) == "" {
+		return body, false
+	}
+	orig, i := body, find(body, "N", alle)
+	if i < 0 {
+		fn := find(body, "FN", alle)
+		if fn < 0 {
+			return body, false
+		}
+		p, _ := parseLine(body[fn])
+		body, i = append(slices.Clone(body), "N:"+nameParts(UnescapeText(p.Value))), len(body)
+	}
+	p, _ := parseLine(body[i])
+	switch cur := NamensteileVon(p.Value); {
+	case cur.Gleich(*k.NeuName):
+		return orig, true // so already
+	case !k.Immer && (k.AltName == nil || !cur.Gleich(*k.AltName)):
+		return orig, false
+	}
+	n := append(parts(p.Value), "", "", "", "", "")[:max(5, len(parts(p.Value)))]
+	n[0], n[1], n[2] = namen.Form(k.NeuName.Nachname), namen.Form(k.NeuName.Vorname), ""
+	if k.NeuName.Zusatz != nil {
+		n[4] = namen.Form(*k.NeuName.Zusatz)
+	}
+	esc := make([]string, len(n))
+	for j, x := range n {
+		esc[j] = EscapeText(x)
+	}
+	body = withValue(body, i, strings.Join(esc, ";"))
+	fn := k.NeuName.Anzeige(n[4])
+	if j := find(body, "FN", alle); j >= 0 {
+		return withValue(body, j, EscapeText(fn)), true
+	}
+	return append(body, "FN:"+EscapeText(fn)), true
 }
 
 // korrigiertEinzeln changes TITLE, or ORG's first part (its units kept).

@@ -253,7 +253,8 @@ func Contacts(root *Component) []Contact {
 				ct.Company = strings.TrimSpace(parts(p.Value)[0])
 			case "N":
 				n := append(parts(p.Value), "", "", "", "", "")
-				ct.Family, ct.Given, ct.Suffix = strings.TrimSpace(n[0]), strings.TrimSpace(n[1]), einzeilig(n[4])
+				// the additional names are part of the first name (field bug 2026-11-30: as Namensteile reads and writes it)
+				ct.Family, ct.Given, ct.Suffix = strings.TrimSpace(n[0]), strings.Join(strings.Fields(n[1]+" "+n[2]), " "), einzeilig(n[4])
 			case "TITLE":
 				ct.Title = strings.TrimSpace(v)
 			case "TEL":

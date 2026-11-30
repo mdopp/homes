@@ -141,7 +141,7 @@ func TestKorrekturGeschriebenBringtDenSpiegelMit(t *testing.T) {
 		t.Fatalf("done: %d", code)
 	}
 	got := karte()
-	for _, want := range []string{"N:;Thomas;;;Kita\r\n", "FN:Thomas\r\n", "CATEGORIES:Kita\r\n", "RELATED;TYPE=x-referred-by;VALUE=text:Eva\r\n", "X-HOMES-INHALT:abc\r\n"} {
+	for _, want := range []string{"N:;Thomas;;;Kita\r\n", "FN:Thomas (Kita)\r\n", "CATEGORIES:Kita\r\n", "RELATED;TYPE=x-referred-by;VALUE=text:Eva\r\n", "X-HOMES-INHALT:abc\r\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the mirror lacks %q:\n%s", want, got)
 		}

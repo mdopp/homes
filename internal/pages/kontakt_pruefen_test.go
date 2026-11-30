@@ -463,7 +463,7 @@ func TestEinHandyKontaktSagtWoErSteht(t *testing.T) {
 		mustContain(t, s, "Oma Hilde")
 		mustNotContain(t, s, "Dein Telefon", "homes.korrektur.", "Auf deinem Telefon")
 	}
-	if _, err := cfg.Antworten.VomHandy(f.ID, "anna", []int{0}); err != nil {
+	if _, err := cfg.Antworten.VomHandy(f.ID, "anna", []int{0}, nil); err != nil {
 		t.Fatal(err)
 	}
 	geschrieben := seite("anna", "family")

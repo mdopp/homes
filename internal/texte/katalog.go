@@ -706,6 +706,17 @@ const (
 	GruppenKarte          ID = "gruppen-v.karte"          // owner 2026-11-30 (Gruppen verwalten)
 	GruppenKarten         ID = "gruppen-v.karten"         // owner 2026-11-30 (Gruppen verwalten)
 	GruppenNochmal        ID = "gruppen-v.nochmal"        // owner 2026-11-30 (Gruppen verwalten)
+	NameAmHandy           ID = "name.am-handy"            // field bug 2026-11-30 (a name is one unit)
+	NameUnbekannt         ID = "name.unbekannt"           // field bug 2026-11-30
+	NameTrotzdem          ID = "name.trotzdem"            // field bug 2026-11-30
+	NameAnpassen          ID = "name.anpassen"            // field bug 2026-11-30
+	NameReparieren        ID = "name.reparieren"          // field bug 2026-11-30
+	NameKaputt            ID = "name.kaputt"              // field bug 2026-11-30
+	NameEintragen         ID = "name.eintragen"           // field bug 2026-11-30
+	NameGesagt            ID = "name.gesagt"              // field bug 2026-11-30
+	NameFehlt             ID = "name.fehlt"               // field bug 2026-11-30
+	NameNicht             ID = "name.nicht"               // field bug 2026-11-30
+	NameLaeuft            ID = "name.laeuft"              // field bug 2026-11-30
 )
 
 var de = map[ID]string{
@@ -1662,6 +1673,17 @@ var de = map[ID]string{
 	"gruppen-v.karte":            "Karte",
 	"gruppen-v.karten":           "Karten",
 	"gruppen-v.nochmal":          "Noch einmal senden",
+	"name.am-handy":              "Dein Telefon hat den Namen nicht geändert: dort steht „%s“, nicht „%s“.",
+	"name.unbekannt":             "Dein Telefon hat den Namen nicht geändert: dort steht inzwischen ein anderer, oder der Kontakt fehlt.",
+	"name.trotzdem":              "Trotzdem so eintragen",
+	"name.anpassen":              "Anpassen",
+	"name.reparieren":            "Name reparieren",
+	"name.kaputt":                "Dieser Name sieht kaputt aus: „%s“. Setz ihn neu zusammen – dein Telefon trägt ihn als Ganzes ein.",
+	"name.eintragen":             "So eintragen",
+	"name.gesagt":                "Übernommen – dein Telefon trägt den ganzen Namen ein.",
+	"name.fehlt":                 "Gib einen Vor- oder Nachnamen ein.",
+	"name.nicht":                 "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
+	"name.laeuft":                "Speichert …",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

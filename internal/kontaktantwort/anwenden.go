@@ -55,18 +55,19 @@ func Uebernehmen(ctx context.Context, dav *caldav.Client, f Frage, stand []strin
 	out := append([]string(nil), stand...)
 	done, err := dav.CorrectShared(ctx, f.UID, ks)
 	if errors.Is(err, caldav.ErrNoCard) {
-		for _, i := range nr {
-			out[i] = Uebersprungen
+		for _, is := range nr {
+			for _, i := range is {
+				out[i] = Uebersprungen
+			}
 		}
 		return out, ErrWeg
 	}
 	if err != nil {
 		return nil, err
 	}
-	for j, i := range nr {
-		out[i] = Uebersprungen
-		if done[j] {
-			out[i] = Uebernommen
+	for j, is := range nr {
+		for _, i := range is {
+			out[i] = map[bool]string{true: Uebernommen, false: Uebersprungen}[done[j]]
 		}
 	}
 	return out, nil

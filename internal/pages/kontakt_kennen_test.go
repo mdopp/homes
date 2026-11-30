@@ -151,7 +151,7 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 			case "nicht":
 				alle = nil
 			}
-			f, err := cfg.Antworten.VomHandy(ws[0].ID, "anna", alle)
+			f, err := cfg.Antworten.VomHandy(ws[0].ID, "anna", alle, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -160,7 +160,7 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 			karte := kennenKarte(t, cfg, "z")
 			switch fall {
 			case "geschrieben":
-				if err != nil || !strings.Contains(karte, "N:;Zoe;;;Kita\r\n") || !strings.Contains(karte, "FN:Zoe\r\n") || !strings.Contains(karte, "CATEGORIES:Kita\r\n") {
+				if err != nil || !strings.Contains(karte, "N:;Zoe;;;Kita\r\n") || !strings.Contains(karte, "FN:Zoe (Kita)\r\n") || !strings.Contains(karte, "CATEGORIES:Kita\r\n") {
 					t.Fatalf("the mirror: %v\n%s", err, karte)
 				}
 				mustNotContain(t, page, "Zoe")
