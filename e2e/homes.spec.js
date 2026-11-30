@@ -2051,8 +2051,8 @@ test('Namen aufräumen: each field as the phone will show it, and Passt folds th
   const zeile = page.locator('ul.aufraeumen li', { hasText: 'Alex (Griche Haren)' });
   const felder = zeile.locator('dl.vorschau');
   await expect(felder.locator('dt')).toHaveText(['Vorname', 'Nachname', 'Zusatz', 'Gruppe']);
-  await expect(felder.locator('dd')).toHaveText(['Alex', 'Griche Haren', 'Griche Haren', '—'].map((x, i) => (i === 1 ? /Haren/ : x)));
-  await expect(felder.locator('ins')).toHaveText(['Griche Haren']);
+  await expect(felder.locator('dd')).toHaveText(['Alex', '—', 'Griche Haren', '—']); // a card of FN alone: its old split is no field
+  await expect(felder.locator('ins')).toHaveText(['Alex', 'Griche Haren']); // what changes, marked
   await expect(zeile.locator('.liste-name')).toHaveText('In der Liste: „Alex (Griche Haren)“');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
   await bild(zeile, info, 'aufraeumen-zeile-411.png');

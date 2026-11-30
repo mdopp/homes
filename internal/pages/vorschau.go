@@ -64,6 +64,9 @@ func listenName(vorname, nachname, zusatz string) string {
 // aufraeumenFelder are v's fields before and after, as the preview shows them.
 func aufraeumenFelder(v kontaktantwort.Vorschlag) []feld {
 	alt := kontaktantwort.FelderVon(v.Contact)
+	if v.Given == "" && v.Family == "" { // a card of FN alone: the split is Homes', not a field the phone shows
+		alt.Vorname, alt.Nachname = "", ""
+	}
 	gruppe := feld{art: kontaktantwort.ArtGruppe, vorher: strings.Join(haushalt.Gruppen(v.Contact), ", ")}
 	gruppe.nachher = gruppe.vorher
 	if v.Gruppe != "" && !haushalt.InGruppe(v.Contact, v.Gruppe) {

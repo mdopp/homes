@@ -95,7 +95,7 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	mustContain(t, page, "<b>Anna (Yoga)</b>", "<b>Zoe (Kita)</b>", "Alle passenden übernehmen",
 		// owner 2026-11-30: what lands in which field, phone-contact style; Anna's N had it all in the first name
 		"<dt>Vorname</dt><dd><ins>Anna</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Yoga</ins></dd><dt>Gruppe</dt><dd><span class=leer>—</span></dd></dl><p class=\"liste-name k\">In der Liste: „Anna (Yoga)“</p>",
-		"<dt>Vorname</dt><dd>Zoe</dd><dt>Nachname</dt><dd><del>(Kita)</del></dd><dt>Zusatz</dt><dd><ins>Kita</ins></dd><dt>Gruppe</dt><dd><ins>Kita (neu)</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Zoe (Kita)“</p>")
+		"<dt>Vorname</dt><dd><ins>Zoe</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Kita</ins></dd><dt>Gruppe</dt><dd><ins>Kita (neu)</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Zoe (Kita)“</p>")
 	mustNotContain(t, page, "<b>Thomas Kita</b>", "<b>Agnes Büscher</b>", "<b>Alexander Block</b>", "Gruppe Büscher", "Gruppe Block", "Gruppe Yoga")
 	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
 		body := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String()
