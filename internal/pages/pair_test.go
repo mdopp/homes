@@ -73,6 +73,10 @@ func TestGeraeteOffersWhatWorks(t *testing.T) {
 	if !strings.Contains(body, "https://homes.example") || !strings.Contains(body, "QR") {
 		t.Fatalf("the page names the address for the app and the QR content:\n%s", body)
 	}
+	// onboarding 2026-11-30: the QR's token is the admin's own, so it never invites one for another person's phone
+	if !strings.Contains(body, "Er gehört dir (anna)") || strings.Contains(body, "Pixel von Martin") {
+		t.Fatalf("the QR's access is said to be the admin's own:\n%s", body)
+	}
 }
 
 // Onboarding 2026-11-30: the pairing page says where the pairing is
