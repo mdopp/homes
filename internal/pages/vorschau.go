@@ -24,7 +24,7 @@ type feld struct {
 
 // vorschauStyle is the preview's look, compact for a phone.
 const vorschauStyle = `<style>.vorschau{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:6px 0}.vorschau dt{color:var(--muted)}.vorschau dd{margin:0;overflow-wrap:anywhere}
-.vorschau ins{text-decoration:none;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:4px;padding:0 4px}.vorschau del{color:var(--muted)}.liste-name{margin:4px 0}</style>`
+.vorschau ins{text-decoration:none;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 4px}.vorschau del{color:var(--muted)}.liste-name{margin:4px 0}</style>`
 
 // vorschau is fs as the phone's contact will show them, and liste the name in its list ("" none).
 func vorschau(r *http.Request, fs []feld, liste string) string {
