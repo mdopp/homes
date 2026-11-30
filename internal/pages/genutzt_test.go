@@ -96,6 +96,38 @@ func TestPageViewsPerPage(t *testing.T) {
 	}
 }
 
+// Onboarding 2026-11-30 (wer-nutzt-was): the pages that were not counted
+// (Familie, Rezepte, a tag, Meine Daten, So hängt alles zusammen,
+// Willkommen's setups) and the Kontakte subpages that all counted as one
+// contact each count as their own page; a contact's own page stays
+// kontakt, a scan's dokument. Each page here has the card's words.
+func TestEachPageCountsAsItself(t *testing.T) {
+	fake, c := metrics(t)
+	h := Counted(c, pagesLike(nil, nil))
+	want := map[string]string{"/familie": "familie", "/familie/person": "familie-person", "/rezepte": "rezeptbuch",
+		"/einkauf/rezepte": "rezepte", "/meine-daten": "meine-daten", "/meine-daten/archiv": "archiv", "/zusammen": "zusammen",
+		"/tag/homes-b0e70e000001": "tag", "/tag/freigabe/f1": "tag-freigabe", "/einrichten/homes": "einrichten",
+		"/kontakte/wer-ist-wer": "wer-ist-wer", "/kontakte/wer-ist-wer/archiv": "wer-ist-wer-archiv", "/kontakte/telefonbuch": "telefonbuch",
+		"/kontakte/pruefen": "kontakt-pruefen", "/kontakte/antworten": "antworten", "/kontakte/antworten/a1": "antworten",
+		"/kontakte/einladen": "kontakt-einladen", "/kontakte/privat": "meine-kontakte", "/kontakte/privat/u1/fotos": "meine-kontakte",
+		"/kontakte/privat/aufraeumen": "aufraeumen", "/kontakte/dieselbe": "dieselbe", "/kontakte/u1": "kontakt",
+		"/dokumente/zuordnen": "zuordnen", "/dokumente/12": "dokument"}
+	wantCounts := map[string]int64{}
+	for p, page := range want {
+		serve(h, "GET", p, "anna")
+		wantCounts["seite."+page]++
+	}
+	if got := events(t, fake, c); !reflect.DeepEqual(got, wantCounts) {
+		t.Errorf("page views %v,\nwant %v", got, wantCounts)
+	}
+	for _, page := range []string{"willkommen", "einrichten", "familie", "familie-person", "rezeptbuch", "meine-daten", "zusammen", "wer-ist-wer", "tag",
+		"kontakt-einladen", "meine-kontakte"} {
+		if eventSays("seite."+page) == "" {
+			t.Errorf("seite.%s has no words for the card", page)
+		}
+	}
+}
+
 // The plain line a page showed because something did not answer, by page
 // and by line, once per page shown; the longer line wins over the one it
 // contains (Schalten's names Licht und Geräte).
