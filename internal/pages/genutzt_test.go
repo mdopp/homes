@@ -428,6 +428,20 @@ func TestStartBoxLineCountsForStart(t *testing.T) {
 	}
 }
 
+// Onboarding 2026-11-30: the pairing step asks /willkommen?stand=1 every few
+// seconds; that is no view, the step itself is one.
+func TestWillkommenStandIsNoView(t *testing.T) {
+	fake, c := metrics(t)
+	h := Counted(c, pagesLike(nil, nil))
+	serve(h, "GET", "/willkommen?schritt=koppeln", "anna")
+	for range 3 {
+		serve(h, "GET", "/willkommen?stand=1", "anna")
+	}
+	if got := events(t, fake, c); got["seite.willkommen"] != 1 {
+		t.Fatalf("counted %v", got)
+	}
+}
+
 // haus#63: the streamed answer flushes through the counting: each piece
 // reaches the page when it is written, not when the turn is over.
 func TestCountedLetsAStreamFlush(t *testing.T) {

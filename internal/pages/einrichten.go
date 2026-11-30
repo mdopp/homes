@@ -23,8 +23,12 @@ const EinrichtenPages = "/einrichten/"
 // where the task leads: the block leads that page while it is open.
 var mitSeite = map[string]string{"podcasts": PodcastsPath, "sprechen": "/sprechen"}
 
-// einrichtenHref is where a module's task is done.
+// einrichtenHref is where a module's task is done; the Homes app's in
+// Willkommen's guided steps (onboarding 2026-11-30).
 func einrichtenHref(name string) string {
+	if name == einrichten.Homes {
+		return willkommenPath + "?schritt=" + schrittApp
+	}
 	if p, ok := mitSeite[name]; ok {
 		return p + "#einrichten-" + name
 	}

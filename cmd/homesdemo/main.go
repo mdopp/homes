@@ -167,8 +167,9 @@ func main() {
 	// what the box lacks (ADR 0001 §10): Standortverlauf missing, Netzlaufwerk switched off, a wish to Laib
 	cfg.Module = demoModule(false)
 	// each module's setup a task for Anna (owner 2026-11-04): the Homes app, Audiobookshelf, Immich, Jellyfin; none ticked yet
-	cfg.Einrichtung = &einrichten.Quellen{Module: cfg.Module, Haken: einrichten.Open(dir), HomesApp: einrichten.App("Homes", "cloud.dopp.homes", "https://homes.example",
-		"https://github.com/mdopp/homes-android#readme", "schritt.homes-android", "schritt.homes", "schritt.homes-iphone"), Adresse: "https://homes.example"}
+	cfg.Einrichtung = &einrichten.Quellen{Module: cfg.Module, Haken: einrichten.Open(dir), HomesApp: &modul.Einrichtung{Web: "https://homes.example", App: "Homes", Paket: "cloud.dopp.homes",
+		Store: "https://github.com/mdopp/homes-android/releases/latest/download/app-release.apk", Anleitung: "https://github.com/mdopp/homes-android#readme",
+		Schritte: []string{"schritt.homes-android", "schritt.homes", "schritt.homes-iphone"}}, Adresse: "https://homes.example"} // as cmd/homes wires it: the latest release's APK
 	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)} // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
 	mux := http.NewServeMux()
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))

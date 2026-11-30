@@ -839,7 +839,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // screen, a field to type in has room, a button is big enough for a
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
-  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/mehr', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
+  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/mehr', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/willkommen?schritt=koppeln', '/willkommen?schritt=finden', '/willkommen?schritt=fertig', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
   '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/auslastung', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
@@ -2063,28 +2063,74 @@ test('Namen aufräumen: each field as the phone will show it, and Passt folds th
   await bild(page, info, 'aufraeumen-passt-411.png', { fullPage: true });
 });
 
-// Onboarding 2026-11-30: a family member's first visit. Willkommen puts the
-// Homes app first; its page says what Android asks of the downloaded app
-// and the app's own taps; the pairing page tells her where she undoes it
-// herself (the app), not Box → Geräte, which is the admins'.
-test("a family member's first day leads to the Homes app and its pairing", async ({ page, context }, info) => {
+// Onboarding 2026-11-30 (owner: „gerne eine Anleitung, aber auch gerne so, dass sie keine
+// braucht“): a family member's first visit is a guided first run, one step at a time with how far
+// along — the app (Android's three questions pictured), the pairing (one tap opens the app at
+// Homes' address), what Homes holds, done with one task „Als Nächstes“ and the rest under „Mehr“;
+// her pairing page names her own way to undo it, and Braucht dich shows one setup, not six.
+test("a family member's first day is one step at a time", async ({ page, context }, info) => {
   await context.addCookies([{ name: 'wer', value: 'carola', url: info.project.use.baseURL }]);
+  await page.setViewportSize({ width: 411, height: 891 });
   await page.goto('/willkommen');
   await expect(page.getByRole('heading', { name: 'Hallo carola' })).toBeVisible();
-  await bild(page, info, 'willkommen-familie-411.png', { fullPage: true });
-  await page.getByRole('link', { name: 'Homes-App auf dem Handy einrichten' }).first().click();
-  await expect(page).toHaveURL(/\/einrichten\/homes$/);
-  await expect(page.getByRole('link', { name: 'App laden' })).toBeVisible();
-  await expect(page.getByText('Android fragt beim ersten Mal')).toBeVisible();
-  await expect(page.getByText('in der App noch einmal auf „Koppeln“')).toBeVisible();
-  await bild(page, info, 'einrichten-homes-411.png', { fullPage: true });
+  await expect(page.getByText('Schritt 1 von 4')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Homes aufs Handy' })).toBeVisible();
+  const laden = page.getByRole('link', { name: 'App laden' });
+  await expect(laden).toHaveAttribute('href', 'https://github.com/mdopp/homes-android/releases/latest/download/app-release.apk');
+  await expect(page.locator('ol.fragen > li')).toHaveCount(3);
+  await expect(page.getByText('Tippe auf „Einstellungen“.')).toBeVisible();
+  await expect(page.getByText('Netzlaufwerk')).toHaveCount(0); // never the setup list at once
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(page, info, 'willkommen-1-app-411.png', { fullPage: true });
+
+  await page.getByRole('link', { name: 'Installiert – weiter' }).click();
+  await expect(page).toHaveURL(/\/willkommen\?schritt=koppeln$/);
+  await expect(page.getByText('Schritt 2 von 4')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'In der App koppeln' })).toHaveAttribute('href', /^intent:\/\/koppeln\?server=https%3A%2F%2Fhomes\.example#Intent;scheme=cloud\.dopp\.homes;package=cloud\.dopp\.homes;/);
+  await expect(page.getByText('Auf der Seite „Dieses Telefon koppeln“')).toBeVisible();
+  await expect(page.locator('#gekoppelt')).toBeHidden(); // the page asks Homes; nothing paired in the demo
+  await bild(page, info, 'willkommen-2-koppeln-411.png', { fullPage: true });
+
+  await page.getByRole('link', { name: 'Gekoppelt – weiter' }).click();
+  await expect(page.getByText('Schritt 3 von 4')).toBeVisible();
+  await expect(page.locator('ul.finden > li')).toHaveCount(3);
+  await expect(page.getByRole('link', { name: /Räume und Licht/ })).toHaveAttribute('href', '/raeume');
+  await bild(page, info, 'willkommen-3-finden-411.png', { fullPage: true });
+
+  await page.getByRole('link', { name: 'Weiter', exact: true }).click();
+  await expect(page.getByText('Schritt 4 von 4')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Als Nächstes' })).toBeVisible();
+  await expect(page.locator('.naechstes a')).toHaveCount(1);
+  const mehr = page.locator('details.spaeter');
+  expect(await mehr.evaluate((d) => d.open), '„Mehr“ is folded').toBe(false);
+  await expect(mehr.locator('summary')).toHaveText(/^Mehr \(\d+\)$/);
+  await bild(page, info, 'willkommen-4-fertig-411.png', { fullPage: true });
+  await page.getByRole('link', { name: 'Weiter zur Startseite' }).click();
+  await expect(page).toHaveURL(/\/start$/);
+  await expect(page.getByText('Braucht dich').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /auf dem Handy einrichten/ })).toHaveCount(1); // one setup at a time
+  await bild(page, info, 'start-familie-411.png', { fullPage: true });
+
   await page.goto('/pair-device');
   await expect(page.getByRole('heading', { name: 'Dieses Telefon koppeln' })).toBeVisible();
   await expect(page.getByText('„Kopplung aufheben“')).toBeVisible();
   await expect(page.getByText('Box → Geräte')).toHaveCount(0);
   await bild(page, info, 'koppeln-familie-411.png', { fullPage: true });
-  await page.goto('/start');
-  await expect(page.getByText('Braucht dich').first()).toBeVisible();
-  await bild(page, info, 'start-familie-411.png', { fullPage: true });
   await context.clearCookies();
+});
+
+// On a computer the app's step is a QR code of the download for the phone's camera.
+test('the first run on a computer shows the download as a QR code', async ({ browser }, info) => {
+  const ctx = await browser.newContext({ baseURL: info.project.use.baseURL, colorScheme: 'dark', locale: 'de-DE', viewport: { width: 1280, height: 900 },
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
+  await ctx.addCookies([{ name: 'wer', value: 'carola', url: info.project.use.baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/willkommen');
+  const qr = page.getByRole('img', { name: 'QR-Code: lädt die Homes-App' });
+  await expect(qr).toBeVisible();
+  const box = await qr.boundingBox();
+  expect(box.width, 'big enough for a camera').toBeGreaterThanOrEqual(200);
+  await expect(page.getByRole('link', { name: 'App laden' })).toHaveCount(0);
+  await bild(page, info, 'willkommen-1-app-computer.png', { fullPage: true });
+  await ctx.close();
 });

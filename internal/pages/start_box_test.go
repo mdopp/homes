@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/samba"
+	"github.com/mdopp/homes/internal/samba/sambafake"
 )
 
 // slowLaib answers laib_status after delay, every time, and counts those
@@ -244,4 +246,31 @@ func TestTheClaimSaysGutOnlyWhenAllIsWell(t *testing.T) {
 			t.Errorf("%s: %q", accept, rec.Body.String())
 		}
 	}
+}
+
+// Onboarding 2026-11-30: Braucht dich never lists a family member's setups
+// all at once — one of Homes' own as the next, the rest counted into
+// „n weitere“ (Deine Aufgaben has them); an admin, owner or not, sees the
+// first three as before. Per viewer: the family member without a phone, the
+// owner (an admin with one), an admin who is not the owner and has none.
+func TestBrauchtDichOneSetupAtATimePerViewer(t *testing.T) {
+	cfg := mitHomesApp(setupBox(t), "mdopp")
+	fs := sambafake.New(t, map[string]int64{"cdopp": 0, "mdopp": 0, "ben": 0}, true)
+	cfg.Samba = &samba.Dir{Path: fs.Dir}
+	karte := func(user, groups string) string {
+		req := httptest.NewRequest("GET", "/start", nil)
+		req.Header.Set("Remote-User", user)
+		req.Header.Set("Remote-Groups", groups)
+		return brauchtDich(req, cfg, laibTeil{})
+	}
+	carola := karte("cdopp", "family")
+	mustContain(t, carola, `<a href="/netzlaufwerk">Netzlaufwerk-Passwort festlegen</a>`, `<a href="/aufgaben">3 weitere Aufgaben</a>`)
+	mustNotContain(t, carola, "Homes-App auf dem Handy", "Fotos auf dem Handy", "Podcasts auf dem Handy")
+
+	owner := karte("mdopp", "family,admins")
+	mustContain(t, owner, "Netzlaufwerk-Passwort festlegen", "Fotos auf dem Handy einrichten", "Podcasts auf dem Handy einrichten")
+	mustNotContain(t, owner, "Homes-App auf dem Handy", "weitere")
+
+	ben := karte("ben", "family,admins")
+	mustContain(t, ben, "Netzlaufwerk-Passwort festlegen", `<a href="/willkommen?schritt=app">Homes-App auf dem Handy einrichten</a>`, "Fotos auf dem Handy einrichten", `<a href="/aufgaben">1 weitere Aufgabe</a>`)
 }

@@ -123,3 +123,37 @@ func TestMeineKontakte(t *testing.T) {
 	cfg.Gesichter.Abgleichen(t.Context())
 	mustContain(t, as(MeineKontakte, cfg, MeineKontaktePath, "anna", "anna@box.test").Body.String(), "fehlt diese Berechtigung: person.create")
 }
+
+// Onboarding 2026-11-30: Meine Kontakte before the phone sent any says when
+// they come, in one line, with the one way there — per viewer: a family
+// member without a paired phone is led to the Homes app's setup; the owner,
+// with a phone, to the app (on Android); an admin who is not the owner and
+// has no phone, as the family member; one with contacts gets the list.
+func TestMeineKontakteLeerSagtWannPerViewer(t *testing.T) {
+	cfg, dav := pruefenCfg(t)
+	for _, p := range []string{"cdopp", "mdopp", "carla"} {
+		dav.AddPrincipal(p)
+		dav.AddAddressBook("/"+p+"/handy-kontakte/", "Handy-Kontakte")
+	}
+	box := mitHomesApp(setupBox(t), "mdopp")
+	cfg.Einrichtung, cfg.Module = box.Einrichtung, box.Module
+	seite := func(user, groups, ua string) string {
+		req := httptest.NewRequest("GET", MeineKontaktePath, nil)
+		req.Header.Set("Remote-User", user)
+		req.Header.Set("Remote-Groups", groups)
+		req.Header.Set("User-Agent", ua)
+		rec := httptest.NewRecorder()
+		MeineKontakte(cfg).ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	for _, v := range [][2]string{{"cdopp", "family"}, {"carla", "family,admins"}} {
+		page := seite(v[0], v[1], uaAndroid)
+		mustContain(t, page, "Deine Handy-Kontakte kommen, sobald die Homes-App auf deinem Handy gekoppelt ist.", `<a class=knopf href="/willkommen?schritt=app">Homes aufs Handy</a>`)
+		mustNotContain(t, page, "Oma", "intent:")
+	}
+	owner := seite("mdopp", "family,admins", uaAndroid)
+	mustContain(t, owner, "„Daten sichern“ „Kontakte übertragen“ einschaltest.",
+		`<a class=knopf href="intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=cloud.dopp.homes;end">Homes-App öffnen</a>`)
+	mustNotContain(t, seite("mdopp", "family,admins", uaComputer), "intent:", "Homes aufs Handy")
+	mustContain(t, seite("anna", "family", uaAndroid), "Oma")
+}

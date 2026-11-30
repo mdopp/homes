@@ -4,6 +4,7 @@ import (
 	"context"
 	"html"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -150,12 +151,22 @@ func brauchtDichSpaeter(r *http.Request, cfg StartConfig, kept *boxRead) string 
 func brauchtDich(r *http.Request, cfg StartConfig, l laibTeil) string {
 	c := cards.Card{Title: "Braucht dich"}
 	open := offen(aufgabenListe(r, cfg, l))
-	for i, a := range open {
-		if i == maxBraucht {
-			c.AddLink(texte.Anzahl(len(open)-maxBraucht, "weitere Aufgabe", "weitere Aufgaben"), "", aufgabenPath)
-			break
+	zeigen := open
+	if !isAdmin(r) { // one of Homes' own setups at a time, never six at once (onboarding 2026-11-30)
+		zeigen = nil
+		einrichten := func(a aufgabe) bool { return a.art == artEinrichten && a.laib == 0 }
+		for _, a := range open {
+			if !einrichten(a) || !slices.ContainsFunc(zeigen, einrichten) {
+				zeigen = append(zeigen, a)
+			}
 		}
+	}
+	zeigen = zeigen[:min(len(zeigen), maxBraucht)]
+	for _, a := range zeigen {
 		c.AddLink(a.titel, a.sagt(), a.ziel())
+	}
+	if n := len(open) - len(zeigen); n > 0 {
+		c.AddLink(texte.Anzahl(n, "weitere Aufgabe", "weitere Aufgaben"), "", aufgabenPath)
 	}
 	if !isAdmin(r) {
 		if l.status == nil {

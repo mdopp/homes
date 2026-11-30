@@ -118,6 +118,7 @@ func Counted(c *usage.Counter, next http.Handler) http.Handler {
 		if page == "" {
 			page, fragment = fragmentPaths[r.URL.Path], true
 		}
+		fragment = fragment || page == "willkommen" && r.URL.Query().Has("stand") // the pairing step's question, every few seconds
 		if page == "" {
 			next.ServeHTTP(w, r)
 			return

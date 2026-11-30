@@ -406,8 +406,9 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 			ks = append(ks, geraetKachel(s, states, reg))
 		}
 	}
-	if n == 0 {
-		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
+	if n == 0 { // one line and one way there (onboarding 2026-11-30)
+		c.Add(sp.T(texte.StartPinWie), "")
+		c.Link = &cards.Link{Href: "/raeume", Text: sp.T("start.pin-wohin")}
 		return c.HTML()
 	}
 	return kachelnHTML(sp, ks, n-maxGeraete, stand)
