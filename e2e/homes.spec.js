@@ -2056,7 +2056,7 @@ test('Kontakt austauschen: the shared page follows the app live', async ({ brows
   expect(nimm.status()).toBe(200);
   const genommen = await nimm.json();
   expect(genommen.korrektur.uid).toBe('');
-  expect(genommen.korrektur.aenderungen.map((a) => a.art)).toEqual(expect.arrayContaining(['vorname', 'nachname', 'mail']));
+  expect(genommen.korrektur.aenderungen.map((a) => a.art)).toEqual(expect.arrayContaining(['name', 'mail'])); // a whole name, field bug 2026-11-30
   const fuersHandy = await (await request.get('/napi/kontakte/korrekturen', app)).json();
   expect(fuersHandy.korrekturen.map((k) => k.id)).toContain(genommen.korrektur.id);
   expect((await (await request.get(`/napi/teilen/${id}`, app)).json()).eingang.stand).toBe('wartet');
