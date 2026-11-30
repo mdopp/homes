@@ -18,6 +18,9 @@ test.afterEach(() => expect(errors, 'script errors').toEqual([]));
 // screenshot“): taking it fails like that once more after a moment, a note
 // goes with the run and the test goes on. Any other failure (an element
 // that is not there) still fails the test.
+// the field a number or an e-mail address is typed into on the contact's form: it wraps (owner 2026-11-30)
+const feld = (p, name) => p.locator(`textarea[data-name=${name}]`);
+
 async function bild(target, info, name, opts = {}) {
   for (let i = 0; ; i++) {
     try {
@@ -1576,10 +1579,11 @@ test('Kontakt prüfen lassen: link, the public form, the review', async ({ page,
   await expect(kontakt.getByText('Anna Beispiel')).toHaveCount(0);
   // nothing wider than the phone: no field pushed off the right edge
   expect(await kontakt.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
-  expect(await kontakt.locator('input[name=tel]').first().evaluate((e) => e.offsetWidth)).toBeGreaterThan(150); // the number readable, not „071“
+  await expect(kontakt.locator('[data-liste=tel] .lesen .text').first()).toHaveText('0711 445566'); // the number whole, not „071“ (owner 2026-11-30: a list)
   await bild(kontakt, info, 'kontakt-formular-411.png', { fullPage: true });
-  await kontakt.locator('input[name=tel]').nth(1).fill('0171 2345678');
-  await kontakt.locator('input[name=mail]').first().fill('hilde@nowhere.example');
+  await kontakt.getByRole('button', { name: 'Neue Nummer' }).click();
+  await feld(kontakt, 'tel').nth(1).fill('0171 2345678');
+  await feld(kontakt, 'mail').first().fill('hilde@nowhere.example'); // no address yet: its row is open
   await kontakt.locator('input[name=adr-strasse]').first().fill('Lindenweg 3');
   await kontakt.locator('input[name=adr-plz]').first().fill('70173');
   await kontakt.locator('input[name=adr-ort]').first().fill('Stuttgart');
@@ -1646,9 +1650,13 @@ test('Kontakt prüfen lassen: formats, address, removal, photo, message', async 
   await bild(k, info, 'kontakt-v2-leer-411.png', { fullPage: true });
 
   // wrong forms: the browser stops, each error in German beside its field
+  // the rows first: a field's error said on leaving it moves the page under the next tap
+  await k.getByRole('button', { name: 'Neue Nummer' }).click();
+  await k.getByRole('button', { name: 'Neue E-Mail' }).click();
+  await k.locator('[data-liste=adr] .wert').first().click();
   await k.locator('input[name=vorname]').fill('Ben2');
-  await k.locator('input[name=tel]').nth(1).fill('0171 12x');
-  await k.locator('input[name=mail]').nth(1).fill('ben@');
+  await feld(k, 'tel').nth(1).fill('0171 12x');
+  await feld(k, 'mail').nth(1).fill('ben@');
   await k.locator('input[name=adr-plz]').first().fill('7017');
   await k.locator('input[name=adr-nr]').first().fill('x7');
   await k.locator('input[name=geb-jahr]').fill('85');
@@ -1662,18 +1670,25 @@ test('Kontakt prüfen lassen: formats, address, removal, photo, message', async 
   // right: the kinds, a new main number, the old one removed, the photo, a message
   await k.locator('input[name=vorname]').fill('Ben');
   await expect(k.locator('.fehler', { hasText: 'Ein Name hat nur Buchstaben' })).toBeHidden();
-  await k.locator('input[name=tel]').nth(1).fill('0711 2345678');
+  await feld(k, 'tel').nth(1).fill('0711 2345678');
   await k.locator('select[name=tel-art]').nth(1).selectOption('geschaeftlich');
-  await k.locator('input[name=tel-haupt]').nth(1).check();
-  // the trash can greys the row and offers Rückgängig; undone and done again (owner 2026-11-08)
-  await k.getByRole('button', { name: 'Nummer löschen' }).click();
+  const nummern = k.locator('[data-liste=tel] .eintrag');
+  await nummern.nth(1).locator('.stern').click(); // ★, the main number (owner 2026-11-30)
+  await expect(nummern.nth(1).locator('.stern')).toHaveAttribute('aria-pressed', 'true');
+  // Löschen asks once, then greys the row and offers Rückgängig; undone and done again (owner 2026-11-08, 2026-11-30)
+  const alt = nummern.first();
+  await alt.locator('.wert').click();
+  await alt.getByRole('button', { name: 'Löschen' }).click();
+  await alt.getByRole('button', { name: 'Ja' }).click();
   await expect(k.locator('.eintrag.geloescht')).toHaveCount(1);
-  await k.getByRole('button', { name: 'Rückgängig' }).click();
+  await alt.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(k.locator('.eintrag.geloescht')).toHaveCount(0);
-  await k.getByRole('button', { name: 'Nummer löschen' }).click();
-  await expect(k.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+  await alt.locator('.wert').click();
+  await alt.getByRole('button', { name: 'Löschen' }).click();
+  await alt.getByRole('button', { name: 'Ja' }).click();
+  await expect(alt.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
   await expect(k.locator('input[name=weg][value="tel.0"]')).toHaveCount(1);
-  await k.locator('input[name=mail]').nth(1).fill('ben@arbeit.example');
+  await feld(k, 'mail').nth(1).fill('ben@arbeit.example');
   await k.locator('select[name=mail-art]').nth(1).selectOption('geschaeftlich');
   await k.locator('input[name=adr-plz]').first().fill('70372');
   await k.locator('input[name=adr-nr]').first().fill('9');
@@ -1713,6 +1728,120 @@ test('Kontakt prüfen lassen: formats, address, removal, photo, message', async 
   await expect(page.locator('body')).toContainText('+49 711 2345678');
   await expect(page.locator('body')).toContainText('Gartenstraße 9');
   await expect(page.locator('body')).toContainText('+49 160 9876543');
+});
+
+// owner 2026-11-30 („Man sollte immer die ganze E-Mail-Adresse sehen können … Ich mag B (Liste + Bearbeiten pro
+// Zeile) … Da ist das Sternchen besser“): the contact's numbers, e-mail addresses and addresses are lists — each
+// value whole, wrapping where it must, its kind beside it, ★ the main one at its left, set with one tap; a tap
+// on a row opens it with Löschen (asked once) and Fertig; „+ Neu“ opens an empty row; what cannot be is said
+test('Kontaktfelder als Liste: whole values, ★ the main one, a row opened, Löschen, + Neu', async ({ page, browser }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  await page.addInitScript(() => { navigator.share = (d) => { window.geteilt = d.text; return Promise.resolve(); }; });
+  await page.goto('/kontakte/h8');
+  await page.getByRole('button', { name: /selbst fragen$/ }).first().click();
+  await page.waitForFunction(() => window.geteilt);
+  const link = (await page.evaluate(() => window.geteilt)).match(/http:\/\/127\.0\.0\.1:8652\/[A-Za-z0-9_-]{43}/)[0];
+
+  const ctx = await browser.newContext({ viewport: { width: 411, height: 900 }, colorScheme: 'light' });
+  const k = await ctx.newPage();
+  k.on('pageerror', (e) => errors.push(String(e)));
+  await k.goto(link);
+  const mails = k.locator('fieldset[data-liste=mail]');
+  const zeilen = mails.locator('.eintrag:visible');
+  await expect(zeilen).toHaveCount(5);
+  const lang = 'buchhaltung.nebenkosten@hausverwaltung-schmidt-stuttgart.example';
+  const z = zeilen.filter({ hasText: lang });
+  // the whole address: not cut, on two lines, inside the phone
+  const text = z.locator('.text');
+  await expect(text).toHaveText(lang);
+  expect(await text.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const box = await text.boundingBox();
+  expect(box.height, 'the long address wraps').toBeGreaterThan(36);
+  expect(box.x + box.width).toBeLessThanOrEqual(411);
+  await expect(z.locator('.art')).toHaveText('geschäftlich');
+  // the kind on its own line under the value: a usual address keeps one line (coordinator 2026-11-30)
+  const kurz = zeilen.filter({ hasText: 'verwaltung@hv-schmidt.example' }).locator('.text');
+  expect((await kurz.boundingBox()).height, 'verwaltung@hv-schmidt.example on one line').toBeLessThan(30);
+  expect((await z.locator('.art').boundingBox()).y).toBeGreaterThan(box.y + box.height - 2);
+  await expect(z.locator('.stern')).toHaveAttribute('aria-pressed', 'true');
+  await expect(mails.locator('.stern[aria-pressed=true]')).toHaveCount(1);
+  await expect(mails.locator('label.wahl').first()).toBeHidden(); // no „Haupt-Adresse“ radio any more
+  expect(await k.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await mails.scrollIntoViewIfNeeded();
+  await bild(mails, info, 'kontakt-mails-411.png');
+
+  // ★: one tap makes another the main one, at once
+  const zweite = zeilen.filter({ hasText: 'verwaltung@hv-schmidt.example' });
+  await zweite.locator('.stern').click();
+  await expect(zweite.locator('.stern')).toHaveAttribute('aria-pressed', 'true');
+  await expect(zweite.locator('.stern')).toHaveText('★');
+  await expect(z.locator('.stern')).toHaveText('☆');
+  await expect(zweite.locator('input[type=radio]')).toBeChecked();
+
+  // a row opens: the whole value in a field that wraps, its kind, Löschen and Fertig
+  await z.locator('.wert').click();
+  await expect(z.locator('.wert')).toHaveAttribute('aria-expanded', 'true');
+  const eingabe = z.locator('textarea.spiegel');
+  await expect(eingabe).toHaveValue(lang);
+  await expect(eingabe).toBeFocused();
+  const fb = await eingabe.boundingBox();
+  expect(fb.height, 'the field wraps the long address').toBeGreaterThan(60);
+  expect(fb.x + fb.width).toBeLessThanOrEqual(411);
+  await expect(z.getByRole('button', { name: 'Löschen' })).toBeVisible();
+  await expect(z.getByRole('button', { name: 'Fertig' })).toBeVisible();
+  expect(await k.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
+  await bild(mails, info, 'kontakt-mail-offen-411.png');
+  // Fertig on a wrong address: stays open with the reason beside it; right, it closes with the line as typed
+  await eingabe.fill('buchhaltung@');
+  await z.getByRole('button', { name: 'Fertig' }).click();
+  await expect(z.locator('.fehler', { hasText: 'So ist die E-Mail-Adresse nicht gültig' })).toBeVisible();
+  await expect(z.locator('.wert')).toHaveAttribute('aria-expanded', 'true');
+  await eingabe.fill(lang);
+  await z.locator('select[name=mail-art]').selectOption('privat');
+  await z.getByRole('button', { name: 'Fertig' }).click();
+  await expect(z.locator('.wert')).toHaveAttribute('aria-expanded', 'false');
+  await expect(z.locator('.art')).toHaveText('privat');
+
+  // Löschen asks once; Nein keeps the row, Ja marks it to go with Rückgängig on its line
+  const notdienst = zeilen.filter({ hasText: 'notdienst@hv-schmidt.example' });
+  await notdienst.locator('.wert').click();
+  await notdienst.getByRole('button', { name: 'Löschen' }).click();
+  await expect(notdienst.getByText('Wirklich löschen?')).toBeVisible();
+  await notdienst.getByRole('button', { name: 'Nein' }).click();
+  await expect(notdienst.getByRole('button', { name: 'Fertig' })).toBeVisible();
+  await notdienst.getByRole('button', { name: 'Löschen' }).click();
+  await notdienst.getByRole('button', { name: 'Ja' }).click();
+  await expect(notdienst).toHaveClass(/geloescht/);
+  await expect(notdienst.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
+  // ★ where it cannot be: said on the row, nothing changed
+  await notdienst.locator('.stern').click();
+  await expect(notdienst.getByRole('alert')).toHaveText(/zum Löschen markiert/);
+  await expect(zweite.locator('.stern')).toHaveAttribute('aria-pressed', 'true');
+
+  // + Neu: an empty row, open; ★ before a value says why, then sets it
+  await mails.getByRole('button', { name: 'Neue E-Mail' }).click();
+  const neu = mails.locator('.eintrag').nth(5);
+  await expect(neu.locator('textarea.spiegel')).toBeFocused();
+  await neu.locator('.stern').click();
+  await expect(neu.getByRole('alert')).toHaveText(/Trag erst die Adresse ein/);
+  await neu.locator('textarea.spiegel').fill('neu@hv-schmidt.example');
+  await neu.locator('.stern').click();
+  await expect(neu.getByRole('alert')).toBeHidden();
+  await expect(neu.locator('.stern')).toHaveAttribute('aria-pressed', 'true');
+  await neu.getByRole('button', { name: 'Fertig' }).click();
+  await expect(zeilen).toHaveCount(6);
+  await expect(mails.locator('.stern[aria-pressed=true]')).toHaveCount(1);
+
+  // sent: the review has the new main address and the removal
+  await k.getByRole('button', { name: 'Änderungen senden' }).click();
+  await expect(k.getByRole('heading', { name: 'Danke!' })).toBeVisible();
+  await ctx.close();
+  await page.goto('/kontakte/h8');
+  const aenderungen = page.locator('.aenderung');
+  await expect(aenderungen.filter({ hasText: 'neu@hv-schmidt.example' })).toContainText('Haupt-Adresse');
+  await expect(aenderungen.filter({ hasText: 'notdienst@hv-schmidt.example' })).toContainText('entfernen');
+  await page.getByRole('button', { name: 'Alle übernehmen' }).click(); // decided, so the later tests' tasks are theirs
+  await expect(page.getByText('ins Adressbuch geschrieben')).toBeVisible();
 });
 
 // owner 2026-11-09: „ich kann nicht einmal einen Eintrag aufrufen aus der Liste“ — a tap on a row's name opens the contact
@@ -1772,13 +1901,13 @@ test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', a
   expect(await person.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await bild(person, info, 'kontakt-eintragen-360.png', { fullPage: true });
   // no name: said beside the field, nothing kept
-  await person.locator('input[name=mail]').first().fill('erika@example.org');
+  await feld(person, 'mail').first().fill('erika@example.org');
   await person.getByRole('button', { name: 'Angaben senden' }).click();
   await expect(person.getByText('Trag deinen Vor- oder Nachnamen ein.')).toBeVisible();
   await expect(person.locator('input[name=mail]').first()).toHaveValue('erika@example.org');
   await person.locator('input[name=vorname]').fill('Erika');
   await person.locator('input[name=nachname]').fill('Muster');
-  await person.locator('input[name=tel]').first().fill('0170 9876543');
+  await feld(person, 'tel').first().fill('0170 9876543');
   const senden = person.getByRole('button', { name: 'Angaben senden' });
   await senden.click();
   await expect(person.getByRole('heading', { name: /Danke – .* sieht deine Angaben und übernimmt sie\./ })).toBeVisible();
@@ -1824,7 +1953,7 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
   await person.goto(link);
   await person.locator('input[name=vorname]').fill('Karl');
   await person.locator('input[name=nachname]').fill('Opa');
-  await person.locator('input[name=tel]').first().fill('0160 9876543');
+  await feld(person, 'tel').first().fill('0160 9876543');
   await person.locator('input[name=firma]').fill('Kicker GmbH');
   await person.getByRole('button', { name: 'Angaben senden' }).click();
   await expect(person.getByRole('heading', { name: /Danke/ })).toBeVisible();

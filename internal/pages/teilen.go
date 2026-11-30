@@ -277,7 +277,7 @@ func teilenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, nonce,
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + p.Titel + `</title>` + frageStyle + teilenStyle + `<main data-live="` + TeilenPrefix + html.EscapeString(token) + `/live"><h1 id=t-titel>` + p.Titel + `</h1>` +
 		`<div id=t-warten>` + p.Warten + `</div>` + teil("karte", p.Karte) + teil("wlan", p.WLAN) + `<section id=t-du class=teil data-h="` + p.DuH + `"` + map[bool]string{true: " hidden"}[p.Du == ""] + `>` + p.Du + `</section>` +
-		teilenWerbung(texte.Von(r), cfg) + `</main><script nonce="` + nonce + `">` + frageScript + ";" + spitzScript + ";" + teilenScript + `</script>`)
+		teilenWerbung(texte.Von(r), cfg) + `</main><script nonce="` + nonce + `">` + frageScript + ";" + zeilenScript + ";" + spitzScript + ";" + teilenScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write([]byte(b.String()))
 }
