@@ -189,8 +189,8 @@ func anpassenChip(sp texte.Sprache, g string) string {
 // aufraeumenStyle is the row's buttons and Anpassen, phone first.
 const aufraeumenStyle = `<style>.aufraeumen .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.aufraeumen .knoepfe form{display:flex;flex-wrap:wrap;gap:8px;margin:0}.aufraeumen button{min-height:44px}
 .anpassen[hidden]{display:none}.anpassen form{display:flex;flex-direction:column;gap:10px;margin:8px 0;padding:12px;border:1px solid var(--edge);border-radius:12px}.anpassen label{display:flex;flex-direction:column;gap:4px}
-.anpassen input{min-height:44px;font-size:1rem}.anpassen fieldset{border:0;margin:0;padding:0}.anpassen legend{padding:0;margin-bottom:4px}.anpassen .chips{margin:4px 0}.anpassen .chips span{padding:0 4px 0 14px;font-weight:600;font-size:.9rem}
-.anpassen .chips button{margin:0 2px 0 0}.anpassen .zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.anpassen .zeile label{flex:1 1 12em}.erledigt{margin-top:18px}.erledigt summary{min-height:44px;color:var(--muted)}</style>`
+.anpassen input{min-height:44px;font-size:1rem}.anpassen fieldset{border:0;margin:0;padding:0}.anpassen legend{padding:0;margin-bottom:4px}.anpassen .chips{margin:4px 0;background:none;padding:0}.anpassen .chips span{padding:0 4px 0 14px;font-weight:600;font-size:.9rem}
+.anpassen .chips li{display:inline-flex;width:auto;padding:0;border:0;min-height:0;background:var(--accent-soft)}.anpassen .chips button{margin:0 2px 0 0}.anpassen .zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.anpassen .zeile label{flex:1 1 12em}.erledigt{margin-top:18px}.erledigt summary{min-height:44px;color:var(--muted)}</style>`
 
 // aufraeumenScript makes Anpassen live (owner 2026-10-24: scripts are welcome): the list's name
 // follows the name fields as she types, a group is added (its button or Enter) and taken away
