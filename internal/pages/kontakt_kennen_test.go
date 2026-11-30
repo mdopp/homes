@@ -94,7 +94,7 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
 	mustContain(t, page, "<b>Anna (Yoga)</b>", "<b>Zoe (Kita)</b>", "Alle passenden übernehmen",
 		// owner 2026-11-30: what lands in which field, phone-contact style; Anna's N had it all in the first name
-		"<dt>Vorname</dt><dd><ins>Anna</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Yoga</ins></dd><dt>Gruppe</dt><dd><span class=leer>—</span></dd></dl><p class=\"liste-name k\">In der Liste: „Anna (Yoga)“</p>",
+		"<dt>Vorname</dt><dd><ins>Anna</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Yoga</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Anna (Yoga)“</p>",
 		"<dt>Vorname</dt><dd><ins>Zoe</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Kita</ins></dd><dt>Gruppe</dt><dd><ins>Kita (neu)</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Zoe (Kita)“</p>")
 	mustNotContain(t, page, "<b>Thomas Kita</b>", "<b>Agnes Büscher</b>", "<b>Alexander Block</b>", "Gruppe Büscher", "Gruppe Block", "Gruppe Yoga")
 	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
@@ -103,8 +103,8 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 		mustNotContain(t, body, "<b>Zoe (Kita)</b>", "<b>Anna (Yoga)</b>")
 	}
 	body := frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"aufraeumen": {"lassen"}, "uid": {"y"}}).Body.String()
-	mustContain(t, body, "Bleibt so.")
-	mustNotContain(t, body, "Anna (Yoga)</b>")
+	mustContain(t, body, "Bleibt so.", "Erledigte anzeigen (1)") // field bug 2026-11-30: reopened from there
+	mustNotContain(t, strings.Split(body, "<details class=erledigt")[0], "Anna (Yoga)</b>")
 	body = frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"alle-passt": {"1"}}).Body.String()
 	mustContain(t, body, "1 übernommen.", "<b>Zoe (Kita)</b></p><p class=wartet-tel role=status>Übernommen – dein Telefon trägt es ein.</p></li>")
 	mustNotContain(t, body, `value="z"`, "Alles aufgeräumt")

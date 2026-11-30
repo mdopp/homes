@@ -74,6 +74,10 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	}
 	// a name that carries where one knows the person from: Namen aufräumen (owner 2026-11-29, 2026-11-30)
 	dav.Put("/anna/handy-kontakte/a0.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a0\r\nFN:Alex (Griche Haren)\r\nEND:VCARD\r\n")
+	// the owner's two rows of 2026-11-30: a remark after the name (a note), a Zusatz that is a group already beside the phone's own
+	dav.Put("/anna/handy-kontakte/a1.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a1\r\nFN:Alexander Block, Lasertag OS aber wann?\r\nN:Block\\, Lasertag OS aber wann?;Alexander;;;\r\nEND:VCARD\r\n")
+	dav.Put("/anna/handy-kontakte/a2.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a2\r\nFN:Alexander Ginten, Renegades\r\nN:Ginten\\, Renegades;Alexander;;;\r\n"+
+		"CATEGORIES:Renegades,TFC OS Renegades ORGAGRUPPE,TFC OS Renegades,My Contacts\r\nEND:VCARD\r\n")
 	for i, k := range demoKontaktbilder { // with a picture: „Ist das …?“
 		dav.Put("/anna/handy-kontakte/b"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:b"+strconv.Itoa(i)+"\r\nFN:"+k.name+
 			"\r\nPHOTO;ENCODING=b;TYPE=JPEG:"+base64.StdEncoding.EncodeToString(demoGesicht(k.farbe))+"\r\nEND:VCARD\r\n")

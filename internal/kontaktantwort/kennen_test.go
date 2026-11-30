@@ -2,6 +2,8 @@ package kontaktantwort
 
 import (
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,5 +137,70 @@ func TestFuersTelefonUndLassen(t *testing.T) {
 	s.Lassen("anna", "t")
 	if g := s.Gelassen("anna"); !g["t"] || len(g) != 1 || len(s.Gelassen("ben")) != 0 {
 		t.Fatalf("%v", g)
+	}
+}
+
+// Field bug 2026-11-30, the owner's two rows: a tail that reads like a remark is a note, the name
+// cleaned; a Zusatz that is one of her groups already changes no group, and the phone's own groups
+// („My Contacts“) are none of hers.
+func TestAufraeumenBemerkungUndNurDieAenderung(t *testing.T) {
+	block := caldav.Contact{UID: "block", Name: "Alexander Block, Lasertag OS aber wann?", Given: "Alexander", Family: "Block, Lasertag OS aber wann?"}
+	ginten := caldav.Contact{UID: "ginten", Name: "Alexander Ginten, Renegades", Given: "Alexander", Family: "Ginten, Renegades",
+		Categories: []string{"Renegades", "TFC OS Renegades ORGAGRUPPE", "TFC OS Renegades", "My Contacts"}}
+	vs := Aufraeumen([]caldav.Contact{block, ginten}, nil)
+	if len(vs) != 2 {
+		t.Fatalf("%+v", vs)
+	}
+	b, g := vs[0], vs[1]
+	if [5]string{b.Vorname, b.Nachname, b.Zusatz, b.Gruppe, b.Notiz} != [5]string{"Alexander", "Block", "", "", "Lasertag OS aber wann?"} {
+		t.Errorf("a remark: %+v", b)
+	}
+	kurz := func(as []Aenderung) (out []string) {
+		for _, a := range as {
+			out = append(out, a.Art+":"+a.Vorher+">"+a.Nachher)
+		}
+		return out
+	}
+	if got := strings.Join(kurz(b.Aenderungen()), " | "); got != "nachname:Block, Lasertag OS aber wann?>Block | zusatz:> | notiz:>Lasertag OS aber wann?" {
+		t.Errorf("%s", got)
+	}
+	if g.Zusatz != "Renegades" || g.Notiz != "" || slices.Contains(g.GruppenNachher(), "My Contacts") {
+		t.Errorf("Ginten: %+v %v", g, g.GruppenNachher())
+	}
+	if dazu, weg := g.GruppenAenderung(); len(dazu)+len(weg) != 0 {
+		t.Errorf("no group changes: %v %v", dazu, weg)
+	}
+	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "nachname:Ginten, Renegades>Ginten | zusatz:>Renegades" {
+		t.Errorf("%s", got)
+	}
+	// Anpassen: all her groups after; one taken away, one added, never the phone's own
+	g.Gruppen = []string{"renegades", "Kicker"}
+	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "nachname:Ginten, Renegades>Ginten | zusatz:>Renegades | gruppe:TFC OS Renegades ORGAGRUPPE> | gruppe:TFC OS Renegades> | gruppe:>Kicker" {
+		t.Errorf("%s", got)
+	}
+	if (Vorschlag{Contact: g.Contact, Vorname: "Alexander", Nachname: "Ginten, Renegades"}).Aendert() {
+		t.Error("the card as it is changes nothing")
+	}
+	for s, want := range map[string]bool{"Kita": false, "Griche Haren": false, "Lasertag OS aber wann?": true, "Kennt sie vom Sport": true, "Achtung!": true, "Tennisverein Blau-Weiß Haren e.V.": true} {
+		if Bemerkung(s) != want {
+			t.Errorf("Bemerkung(%q) = %v", s, !want)
+		}
+	}
+}
+
+// „So lassen“ can be undone (owner 2026-11-30: „Doch anpassen“), per person.
+func TestOeffnen(t *testing.T) {
+	s := &Store{Path: filepath.Join(t.TempDir(), Datei)}
+	s.Lassen("anna", "t")
+	s.Lassen("anna", "u")
+	s.Lassen("ben", "t")
+	if err := s.Oeffnen("anna", "t"); err != nil {
+		t.Fatal(err)
+	}
+	if g := s.Gelassen("anna"); g["t"] || !g["u"] || !s.Gelassen("ben")["t"] {
+		t.Fatalf("%v %v", g, s.Gelassen("ben"))
+	}
+	if err := s.Oeffnen("carla", "t"); err != nil {
+		t.Fatal(err)
 	}
 }

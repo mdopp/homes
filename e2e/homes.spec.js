@@ -1144,7 +1144,7 @@ test('Meine Kontakte: the own Handy-Kontakte, each with its page and its person 
   await page.locator('nav.segmente').getByRole('link', { name: 'Meine', exact: true }).click();
   await expect(page).toHaveURL(/\/kontakte\/privat$/);
   await expect(page.locator('nav.pfad')).toHaveText('Kontakte › Meine');
-  await expect(page.locator('.kontakte li')).toHaveCount(6);
+  await expect(page.locator('.kontakte li')).toHaveCount(8); // with the owner's two rows of Namen aufräumen (2026-11-30)
   await bild(page, info, 'meine-kontakte-411.png', { fullPage: true });
   await page.getByRole('link', { name: /^Opa Karl/ }).click();
   await expect(page).toHaveURL(/\/kontakte\/privat\/k1$/);
@@ -2179,8 +2179,8 @@ test('Namen aufräumen: each field as the phone will show it, and Passt folds th
   await page.goto('/kontakte/privat/aufraeumen');
   const zeile = page.locator('ul.aufraeumen li', { hasText: 'Alex (Griche Haren)' });
   const felder = zeile.locator('dl.vorschau');
-  await expect(felder.locator('dt')).toHaveText(['Vorname', 'Nachname', 'Zusatz', 'Gruppe']);
-  await expect(felder.locator('dd')).toHaveText(['Alex', '—', 'Griche Haren', '—']); // a card of FN alone: its old split is no field
+  await expect(felder.locator('dt')).toHaveText(['Vorname', 'Nachname', 'Zusatz']); // a group only where it changes (owner 2026-11-30)
+  await expect(felder.locator('dd')).toHaveText(['Alex', '—', 'Griche Haren']); // a card of FN alone: its old split is no field
   await expect(felder.locator('ins')).toHaveText(['Alex', 'Griche Haren']); // what changes, marked
   await expect(zeile.locator('.liste-name')).toHaveText('In der Liste: „Alex (Griche Haren)“');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);

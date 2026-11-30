@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
@@ -124,13 +125,44 @@ func (s *Store) Gesandt(wer, uid string, gleich func(Aenderung) bool) string {
 }
 
 // Vorschlag is one contact's suggestion in Namen aufräumen (owner 2026-11-29), taken only with a
-// tap: the first and last name, Zusatz and group it would get.
+// tap: the first and last name, Zusatz and group it would get, and a remark that was in the name
+// as a note (owner 2026-11-30). Anpassen sets all her groups after (Gruppen).
 type Vorschlag struct {
 	caldav.Contact
-	Vorname, Nachname, Zusatz, Gruppe string
+	Vorname, Nachname, Zusatz, Gruppe, Notiz string
+	Gruppen                                  []string // her groups after, all of them; nil: the card's and Gruppe
 }
 
-// Aenderungen are the changes v takes: the names that change, the Zusatz, the group the card lacks.
+// GruppenNachher are the contact's groups once v is taken.
+func (v Vorschlag) GruppenNachher() []string {
+	if v.Gruppen != nil {
+		return v.Gruppen
+	}
+	gs := haushalt.Gruppen(v.Contact)
+	if v.Gruppe != "" && !haushalt.InGruppe(v.Contact, v.Gruppe) {
+		gs = append(gs, v.Gruppe)
+	}
+	return gs
+}
+
+// GruppenAenderung are the groups v adds and takes away (owner 2026-11-30: only the change).
+func (v Vorschlag) GruppenAenderung() (dazu, weg []string) {
+	nach := v.GruppenNachher()
+	for _, g := range nach {
+		if !haushalt.InGruppe(v.Contact, g) && !slices.ContainsFunc(dazu, func(d string) bool { return strings.EqualFold(d, g) }) {
+			dazu = append(dazu, g)
+		}
+	}
+	for _, g := range haushalt.Gruppen(v.Contact) {
+		if !slices.ContainsFunc(nach, func(n string) bool { return strings.EqualFold(n, g) }) {
+			weg = append(weg, g)
+		}
+	}
+	return dazu, weg
+}
+
+// Aenderungen are the changes v takes: the names that change, the Zusatz (always: it marks the
+// change as Namen aufräumen's), the groups taken away and added, the note.
 func (v Vorschlag) Aenderungen() []Aenderung {
 	var as []Aenderung
 	alt := FelderVon(v.Contact)
@@ -141,16 +173,39 @@ func (v Vorschlag) Aenderungen() []Aenderung {
 		as = append(as, Aenderung{Art: "nachname", Vorher: alt.Nachname, Nachher: v.Nachname})
 	}
 	as = append(as, Aenderung{Art: ArtZusatz, Vorher: v.Suffix, Nachher: v.Zusatz})
-	if v.Gruppe != "" && !haushalt.InGruppe(v.Contact, v.Gruppe) {
-		as = append(as, Aenderung{Art: ArtGruppe, Nachher: v.Gruppe})
+	dazu, weg := v.GruppenAenderung()
+	for _, g := range weg {
+		as = append(as, Aenderung{Art: ArtGruppe, Vorher: g})
+	}
+	for _, g := range dazu {
+		as = append(as, Aenderung{Art: ArtGruppe, Nachher: g})
+	}
+	if v.Notiz != "" {
+		as = append(as, Aenderung{Art: "notiz", Nachher: v.Notiz})
 	}
 	return as
 }
 
+// Aendert says whether v changes anything at all (Anpassen may set it back to the card as it is).
+func (v Vorschlag) Aendert() bool {
+	return slices.ContainsFunc(v.Aenderungen(), func(a Aenderung) bool { return a.Vorher != a.Nachher })
+}
+
+// GrenzeNotiz is how long a note from Namen aufräumen may be.
+const GrenzeNotiz = 500
+
+// Bemerkung says whether a name's tail reads like a remark, not a short label (owner 2026-11-30:
+// „Alexander Block, Lasertag OS aber wann?“): a „?“ or „!“, more than three words, or longer
+// than 25 characters. Such a tail is suggested as a note, never as a Zusatz.
+func Bemerkung(s string) bool {
+	return strings.ContainsAny(s, "?!") || len(strings.Fields(s)) > 3 || utf8.RuneCountInString(s) > 25
+}
+
 // Aufraeumen are the suggestions for all (one's own contacts), by name, conservative (field bug
 // 2026-11-29, surnames proposed as groups; better miss one than propose nonsense): see zusatzIm. A
-// Zusatz equal to N's family or first name is a name; the group only when two share the Zusatz or
-// it is a group already. A contact with a Zusatz, one in lassen and a firm's are left alone.
+// tail that reads like a remark (Bemerkung) becomes a note. A Zusatz equal to N's family or first
+// name is a name; the group only when two share the Zusatz or it is a group already. A contact
+// with a Zusatz, one in lassen and a firm's are left alone.
 func Aufraeumen(all []caldav.Contact, lassen map[string]bool) []Vorschlag {
 	out, geteilt, schwanz := []Vorschlag(nil), map[string]int{}, letzteWoerter(all)
 	for _, ct := range all {
@@ -158,20 +213,27 @@ func Aufraeumen(all []caldav.Contact, lassen map[string]bool) []Vorschlag {
 			continue
 		}
 		name, zusatz := zusatzIm(ct, schwanz)
-		if z := namen.Plain(zusatz); z == "" || !Zusatzform(zusatz) || z == namen.Plain(ct.Family) || z == namen.Plain(ct.Given) {
+		notiz := ""
+		if Bemerkung(zusatz) {
+			notiz, zusatz = zusatz, ""
+		}
+		z := namen.Plain(zusatz)
+		if notiz == "" && (z == "" || !Zusatzform(zusatz) || z == namen.Plain(ct.Family) || z == namen.Plain(ct.Given)) || utf8.RuneCountInString(notiz) > GrenzeNotiz {
 			continue
 		}
 		ws := strings.Fields(name)
-		v := Vorschlag{Contact: ct, Vorname: strings.Join(ws[:max(1, len(ws)-1)], " "), Zusatz: zusatz}
+		v := Vorschlag{Contact: ct, Vorname: strings.Join(ws[:max(1, len(ws)-1)], " "), Zusatz: zusatz, Notiz: notiz}
 		if len(ws) > 1 {
 			v.Nachname = ws[len(ws)-1]
 		}
-		geteilt[namen.Plain(zusatz)]++
+		if z != "" {
+			geteilt[z]++
+		}
 		out = append(out, v)
 	}
 	gruppen := haushalt.AlleGruppen(all)
 	for i, v := range out {
-		if z := namen.Plain(v.Zusatz); geteilt[z] >= 2 || slices.ContainsFunc(gruppen, func(g string) bool { return namen.Plain(g) == z }) {
+		if z := namen.Plain(v.Zusatz); z != "" && (geteilt[z] >= 2 || slices.ContainsFunc(gruppen, func(g string) bool { return namen.Plain(g) == z })) {
 			out[i].Gruppe = v.Zusatz
 		}
 	}
@@ -233,6 +295,18 @@ func (s *Store) Gelassen(wer string) map[string]bool {
 		out[uid] = true
 	}
 	return out
+}
+
+// Oeffnen takes the contact uid out of wer's „So lassen“ (owner 2026-11-30: „Doch anpassen“).
+func (s *Store) Oeffnen(wer, uid string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	alle := s.lassenLesen()
+	if !slices.Contains(alle[wer], uid) {
+		return nil
+	}
+	alle[wer] = slices.DeleteFunc(alle[wer], func(u string) bool { return u == uid })
+	return jsonfile.Save(s.lassenDatei(), alle)
 }
 
 // Lassen keeps that wer leaves the contact uid's name as it is.
