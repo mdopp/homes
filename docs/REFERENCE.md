@@ -2071,7 +2071,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `zusatz` with them — goes as one `name` numbered as its first part,
   and that number counts for every part; `vorname`/`nachname` are no
   longer sent. The vectors both sides hold to are
-  `internal/kontaktantwort/testdata/namen.json`)
+  `internal/kontaktantwort/testdata/namen.json`, their phone rows measured
+  on Android's real contacts provider, `testdata/android-split.json`)
   (**paused since 2026-11-30**, owner „Ja, alle“: Homes split display
   names like „Björn Würfel (Geb. Siebrands)“ wrongly, so until the
   redesign no name change goes to the phone. While
