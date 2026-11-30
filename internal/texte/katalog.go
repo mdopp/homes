@@ -594,70 +594,118 @@ const (
 	ImHausAus             ID = "im-haus.aus"      // the button for one lamp
 	ImHausAlleAus         ID = "im-haus.alle-aus" // the button for all of them
 	ImHausPause           ID = "im-haus.pause"
-	Und                   ID = "und"                     // the last „und“ of a list of names
-	ArtSpitzname          ID = "art.spitzname"           // owner 2026-11-29
-	ArtProfil             ID = "art.profil"              // owner 2026-11-29
-	FrageSpitzMehr        ID = "frage.spitz-mehr"        // owner 2026-11-29: one closed link at the end
-	FrageSpitznamen       ID = "frage.spitznamen"        // owner 2026-11-29
-	FrageSpitznamenWozu   ID = "frage.spitznamen-wozu"   // owner 2026-11-29
-	FrageSpitznameNeu     ID = "frage.spitzname-neu"     // owner 2026-11-29
-	FrageHinzufuegen      ID = "frage.hinzufuegen"       // owner 2026-11-29
-	FrageSpitznameWeg     ID = "frage.spitzname-weg"     // owner 2026-11-29
-	FrageProfile          ID = "frage.profile"           // owner 2026-11-29
-	FragePlattform        ID = "frage.plattform"         // owner 2026-11-29
-	FrageProfilName       ID = "frage.profil-name"       // owner 2026-11-29
-	FrageProfilWeg        ID = "frage.profil-weg"        // owner 2026-11-29
-	FrageWeiteresProfil   ID = "frage.weiteres-profil"   // owner 2026-11-29
-	FrageSpitzForm        ID = "frage.spitz-form"        // owner 2026-11-29
-	FragePlattformForm    ID = "frage.plattform-form"    // owner 2026-11-29
-	NeuGrundSpitzname     ID = "neu.grund.spitzname"     // owner 2026-11-29
-	KontaktSpitznamen     ID = "kontakt.spitznamen"      // owner 2026-11-29
-	TeilenSpitznamen      ID = "teilen.spitznamen"       // owner 2026-11-29
-	TeilenProfile         ID = "teilen.profile"          // owner 2026-11-29
-	Kennen                ID = "kennen.titel"            // owner 2026-11-29 (Kennengelernt)
-	KennenLaeuft          ID = "kennen.laeuft"           // owner 2026-11-29 (Kennengelernt)
-	KennenUeber           ID = "kennen.ueber"            // owner 2026-11-29 (Kennengelernt)
-	KennenNiemand         ID = "kennen.niemand"          // owner 2026-11-29 (Kennengelernt)
-	KennenUeberWahl       ID = "kennen.ueber-wahl"       // owner 2026-11-29 (Kennengelernt)
-	KennenSpeichern       ID = "kennen.speichern"        // owner 2026-11-29 (Kennengelernt)
-	KennenBei             ID = "kennen.bei"              // owner 2026-11-29 (Kennengelernt)
-	KennenBeiBeispiel     ID = "kennen.bei-beispiel"     // owner 2026-11-29 (Kennengelernt)
-	KennenVorschlag       ID = "kennen.vorschlag"        // owner 2026-11-29 (Kennengelernt)
-	KennenZusatz          ID = "kennen.zusatz"           // owner 2026-11-29 (Kennengelernt)
-	KennenZusatzBeispiel  ID = "kennen.zusatz-beispiel"  // owner 2026-11-29 (Kennengelernt)
-	KennenUeberDu         ID = "kennen.ueber-du"         // owner 2026-11-29 (Kennengelernt)
-	KennenWartet          ID = "kennen.wartet"           // owner 2026-11-29 (Kennengelernt)
-	KennenGruppe          ID = "kennen.gruppe"           // owner 2026-11-29 (Kennengelernt)
-	KennenOhne            ID = "kennen.ohne"             // owner 2026-11-29 (Kennengelernt)
-	KennenNicht           ID = "kennen.nicht"            // owner 2026-11-29 (Kennengelernt)
-	KennenZusatzForm      ID = "kennen.zusatz-form"      // owner 2026-11-29 (Kennengelernt)
-	KennenSchon           ID = "kennen.schon"            // owner 2026-11-29 (Kennengelernt)
-	KennenFehler          ID = "kennen.fehler"           // owner 2026-11-29 (Kennengelernt)
-	KennenGesagt          ID = "kennen.gesagt"           // owner 2026-11-29 (Kennengelernt)
-	Aufraeumen            ID = "aufraeumen.titel"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenLink        ID = "aufraeumen.link"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenWozu        ID = "aufraeumen.wozu"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenNichts      ID = "aufraeumen.nichts"       // owner 2026-11-29 (Kennengelernt)
-	AufraeumenAlle        ID = "aufraeumen.alle"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenZeile       ID = "aufraeumen.zeile"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenZeileGruppe ID = "aufraeumen.zeile-gruppe" // owner 2026-11-29 (Kennengelernt)
-	AufraeumenPasst       ID = "aufraeumen.passt"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenLassen      ID = "aufraeumen.lassen"       // owner 2026-11-29 (Kennengelernt)
-	AufraeumenGelassen    ID = "aufraeumen.gelassen"     // owner 2026-11-29 (Kennengelernt)
-	AufraeumenGesagt      ID = "aufraeumen.gesagt"       // owner 2026-11-29 (Kennengelernt)
-	AufraeumenWartet      ID = "aufraeumen.wartet"       // field bug 2026-11-30
-	AufraeumenNicht       ID = "aufraeumen.nicht"        // field bug 2026-11-30
-	VorschauNeu           ID = "vorschau.neu"            // owner 2026-11-30: what lands in which field
-	VorschauListe         ID = "vorschau.liste"          // owner 2026-11-30: what lands in which field
-	AufraeumenAnpassen    ID = "aufraeumen.anpassen"     // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenUebernehmen ID = "aufraeumen.uebernehmen"  // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenAbbrechen   ID = "aufraeumen.abbrechen"    // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenGruppen     ID = "aufraeumen.gruppen"      // field bug 2026-11-30: the chips' legend
-	AufraeumenGruppeNeu   ID = "aufraeumen.gruppe-neu"   // field bug 2026-11-30: the add field's label
-	AufraeumenNameFehlt   ID = "aufraeumen.name-fehlt"   // field bug 2026-11-30
-	AufraeumenNotizForm   ID = "aufraeumen.notiz-form"   // field bug 2026-11-30
-	AufraeumenErledigt    ID = "aufraeumen.erledigt"     // field bug 2026-11-30: „So lassen“ can be undone
-	AufraeumenDoch        ID = "aufraeumen.doch"         // field bug 2026-11-30: „So lassen“ can be undone
+	Und                   ID = "und"                      // the last „und“ of a list of names
+	ArtSpitzname          ID = "art.spitzname"            // owner 2026-11-29
+	ArtProfil             ID = "art.profil"               // owner 2026-11-29
+	FrageSpitzMehr        ID = "frage.spitz-mehr"         // owner 2026-11-29: one closed link at the end
+	FrageSpitznamen       ID = "frage.spitznamen"         // owner 2026-11-29
+	FrageSpitznamenWozu   ID = "frage.spitznamen-wozu"    // owner 2026-11-29
+	FrageSpitznameNeu     ID = "frage.spitzname-neu"      // owner 2026-11-29
+	FrageHinzufuegen      ID = "frage.hinzufuegen"        // owner 2026-11-29
+	FrageSpitznameWeg     ID = "frage.spitzname-weg"      // owner 2026-11-29
+	FrageProfile          ID = "frage.profile"            // owner 2026-11-29
+	FragePlattform        ID = "frage.plattform"          // owner 2026-11-29
+	FrageProfilName       ID = "frage.profil-name"        // owner 2026-11-29
+	FrageProfilWeg        ID = "frage.profil-weg"         // owner 2026-11-29
+	FrageWeiteresProfil   ID = "frage.weiteres-profil"    // owner 2026-11-29
+	FrageSpitzForm        ID = "frage.spitz-form"         // owner 2026-11-29
+	FragePlattformForm    ID = "frage.plattform-form"     // owner 2026-11-29
+	NeuGrundSpitzname     ID = "neu.grund.spitzname"      // owner 2026-11-29
+	KontaktSpitznamen     ID = "kontakt.spitznamen"       // owner 2026-11-29
+	TeilenSpitznamen      ID = "teilen.spitznamen"        // owner 2026-11-29
+	TeilenProfile         ID = "teilen.profile"           // owner 2026-11-29
+	Kennen                ID = "kennen.titel"             // owner 2026-11-29 (Kennengelernt)
+	KennenLaeuft          ID = "kennen.laeuft"            // owner 2026-11-29 (Kennengelernt)
+	KennenUeber           ID = "kennen.ueber"             // owner 2026-11-29 (Kennengelernt)
+	KennenNiemand         ID = "kennen.niemand"           // owner 2026-11-29 (Kennengelernt)
+	KennenUeberWahl       ID = "kennen.ueber-wahl"        // owner 2026-11-29 (Kennengelernt)
+	KennenSpeichern       ID = "kennen.speichern"         // owner 2026-11-29 (Kennengelernt)
+	KennenBei             ID = "kennen.bei"               // owner 2026-11-29 (Kennengelernt)
+	KennenBeiBeispiel     ID = "kennen.bei-beispiel"      // owner 2026-11-29 (Kennengelernt)
+	KennenVorschlag       ID = "kennen.vorschlag"         // owner 2026-11-29 (Kennengelernt)
+	KennenZusatz          ID = "kennen.zusatz"            // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzBeispiel  ID = "kennen.zusatz-beispiel"   // owner 2026-11-29 (Kennengelernt)
+	KennenUeberDu         ID = "kennen.ueber-du"          // owner 2026-11-29 (Kennengelernt)
+	KennenWartet          ID = "kennen.wartet"            // owner 2026-11-29 (Kennengelernt)
+	KennenGruppe          ID = "kennen.gruppe"            // owner 2026-11-29 (Kennengelernt)
+	KennenOhne            ID = "kennen.ohne"              // owner 2026-11-29 (Kennengelernt)
+	KennenNicht           ID = "kennen.nicht"             // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzForm      ID = "kennen.zusatz-form"       // owner 2026-11-29 (Kennengelernt)
+	KennenSchon           ID = "kennen.schon"             // owner 2026-11-29 (Kennengelernt)
+	KennenFehler          ID = "kennen.fehler"            // owner 2026-11-29 (Kennengelernt)
+	KennenGesagt          ID = "kennen.gesagt"            // owner 2026-11-29 (Kennengelernt)
+	Aufraeumen            ID = "aufraeumen.titel"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenLink        ID = "aufraeumen.link"          // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWozu        ID = "aufraeumen.wozu"          // owner 2026-11-29 (Kennengelernt)
+	AufraeumenNichts      ID = "aufraeumen.nichts"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenAlle        ID = "aufraeumen.alle"          // owner 2026-11-29 (Kennengelernt)
+	AufraeumenZeile       ID = "aufraeumen.zeile"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenZeileGruppe ID = "aufraeumen.zeile-gruppe"  // owner 2026-11-29 (Kennengelernt)
+	AufraeumenPasst       ID = "aufraeumen.passt"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenLassen      ID = "aufraeumen.lassen"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGelassen    ID = "aufraeumen.gelassen"      // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGesagt      ID = "aufraeumen.gesagt"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWartet      ID = "aufraeumen.wartet"        // field bug 2026-11-30
+	AufraeumenNicht       ID = "aufraeumen.nicht"         // field bug 2026-11-30
+	VorschauNeu           ID = "vorschau.neu"             // owner 2026-11-30: what lands in which field
+	VorschauListe         ID = "vorschau.liste"           // owner 2026-11-30: what lands in which field
+	AufraeumenAnpassen    ID = "aufraeumen.anpassen"      // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenUebernehmen ID = "aufraeumen.uebernehmen"   // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenAbbrechen   ID = "aufraeumen.abbrechen"     // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenGruppen     ID = "aufraeumen.gruppen"       // field bug 2026-11-30: the chips' legend
+	AufraeumenGruppeNeu   ID = "aufraeumen.gruppe-neu"    // field bug 2026-11-30: the add field's label
+	AufraeumenNameFehlt   ID = "aufraeumen.name-fehlt"    // field bug 2026-11-30
+	AufraeumenNotizForm   ID = "aufraeumen.notiz-form"    // field bug 2026-11-30
+	AufraeumenErledigt    ID = "aufraeumen.erledigt"      // field bug 2026-11-30: „So lassen“ can be undone
+	AufraeumenDoch        ID = "aufraeumen.doch"          // field bug 2026-11-30: „So lassen“ can be undone
+	GruppenTitel          ID = "gruppen-v.titel"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWozu           ID = "gruppen-v.wozu"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenVKeine         ID = "gruppen-v.keine"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenPerson         ID = "gruppen-v.person"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenPersonen       ID = "gruppen-v.personen"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenAnhaken        ID = "gruppen-v.anhaken"        // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLaedt          ID = "gruppen-v.laedt"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZusammenlegen  ID = "gruppen-v.zusammenlegen"  // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZusammenWie    ID = "gruppen-v.zusammen-wie"   // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZusammenTitel  ID = "gruppen-v.zusammen-titel" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZweiWaehlen    ID = "gruppen-v.zwei"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZurueck        ID = "gruppen-v.zurueck"        // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNameWaehlen    ID = "gruppen-v.name-waehlen"   // owner 2026-11-30 (Gruppen verwalten)
+	GruppenAndererName    ID = "gruppen-v.anderer-name"   // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNeuerName      ID = "gruppen-v.neuer-name"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenVorschau       ID = "gruppen-v.vorschau"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenDoppelt        ID = "gruppen-v.doppelt"        // owner 2026-11-30 (Gruppen verwalten)
+	GruppenEinmal         ID = "gruppen-v.einmal"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenUmbenennen     ID = "gruppen-v.umbenennen"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWerDrin        ID = "gruppen-v.wer-drin"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenVLeer          ID = "gruppen-v.leer"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenEntfernen      ID = "gruppen-v.entfernen"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenTeilen         ID = "gruppen-v.teilen"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNeueName       ID = "gruppen-v.neue-name"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenInNeue         ID = "gruppen-v.in-neue"        // owner 2026-11-30 (Gruppen verwalten)
+	GruppenAndereWaehlen  ID = "gruppen-v.andere-waehlen" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenInAndere       ID = "gruppen-v.in-andere"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenAusDieser      ID = "gruppen-v.aus-dieser"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenDazuTitel      ID = "gruppen-v.dazu-titel"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSuche          ID = "gruppen-v.suche"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKeinTreffer    ID = "gruppen-v.kein-treffer"   // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLoeschen       ID = "gruppen-v.loeschen"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLoeschenFrage  ID = "gruppen-v.loeschen-frage" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLoeschenJa     ID = "gruppen-v.loeschen-ja"    // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSystem         ID = "gruppen-v.system"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenGibtsNicht     ID = "gruppen-v.gibts-nicht"    // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKeineAuswahl   ID = "gruppen-v.keine-auswahl"  // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSchonSo        ID = "gruppen-v.schon-so"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenFehler         ID = "gruppen-v.fehler"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWirdGeaendert  ID = "gruppen-v.wird-geaendert" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenFortschritt    ID = "gruppen-v.fortschritt"    // owner 2026-11-30 (Gruppen verwalten)
+	GruppenApp            ID = "gruppen-v.app"            // owner 2026-11-30 (Gruppen verwalten)
+	GruppenFertig         ID = "gruppen-v.fertig"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNicht          ID = "gruppen-v.nicht"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWirdEine       ID = "gruppen-v.wird-eine"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKarte          ID = "gruppen-v.karte"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKarten         ID = "gruppen-v.karten"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNochmal        ID = "gruppen-v.nochmal"        // owner 2026-11-30 (Gruppen verwalten)
 )
 
 var de = map[ID]string{
@@ -1566,6 +1614,54 @@ var de = map[ID]string{
 	"aufraeumen.notiz-form":      "Die Notiz darf höchstens 500 Zeichen lang sein.",
 	"aufraeumen.erledigt":        "Erledigte anzeigen (%d)",
 	"aufraeumen.doch":            "Doch anpassen",
+	"gruppen-v.titel":            "Gruppen",
+	"gruppen-v.wozu":             "Die Gruppen deines Telefons, die größten zuerst. Tippe eine an, um sie umzubenennen, aufzuteilen oder Leute hinzuzufügen. Dein Telefon trägt jede Änderung ein.",
+	"gruppen-v.keine":            "Noch keine Gruppen. Eine Gruppe gibst du einem Kontakt auf seiner Seite unter „Kennengelernt“.",
+	"gruppen-v.person":           "Person",
+	"gruppen-v.personen":         "Personen",
+	"gruppen-v.anhaken":          "„%s“ zum Zusammenlegen auswählen",
+	"gruppen-v.laedt":            "Lädt …",
+	"gruppen-v.zusammenlegen":    "Zusammenlegen",
+	"gruppen-v.zusammen-wie":     "Hake zwei oder mehr Gruppen an, die zusammengehören, und tippe „Zusammenlegen“.",
+	"gruppen-v.zusammen-titel":   "Gruppen zusammenlegen",
+	"gruppen-v.zwei":             "Hake mindestens zwei Gruppen an, die zusammengehören.",
+	"gruppen-v.zurueck":          "Zurück zu den Gruppen",
+	"gruppen-v.name-waehlen":     "So soll die Gruppe heißen",
+	"gruppen-v.anderer-name":     "Anderer Name",
+	"gruppen-v.neuer-name":       "Neuer Name",
+	"gruppen-v.vorschau":         "%d Gruppen → „%s“, %s",
+	"gruppen-v.doppelt":          " (%d doppelt)",
+	"gruppen-v.einmal":           "Wer in mehreren war, ist danach einmal drin. Die Kontakte selbst bleiben, wie sie sind.",
+	"gruppen-v.umbenennen":       "Umbenennen",
+	"gruppen-v.wer-drin":         "Wer drin ist",
+	"gruppen-v.leer":             "In dieser Gruppe ist niemand mehr.",
+	"gruppen-v.entfernen":        "Ausgewählte aus der Gruppe entfernen",
+	"gruppen-v.teilen":           "Ausgewählte in eine Gruppe verschieben",
+	"gruppen-v.neue-name":        "Name der neuen Gruppe",
+	"gruppen-v.in-neue":          "In neue Gruppe",
+	"gruppen-v.andere-waehlen":   "Andere Gruppe",
+	"gruppen-v.in-andere":        "In andere Gruppe",
+	"gruppen-v.aus-dieser":       "aus dieser entfernen",
+	"gruppen-v.dazu-titel":       "Jemanden hinzufügen",
+	"gruppen-v.suche":            "Name suchen, dann anhaken",
+	"gruppen-v.kein-treffer":     "Niemand gefunden.",
+	"gruppen-v.loeschen":         "Gruppe löschen",
+	"gruppen-v.loeschen-frage":   "„%s“ löschen? Wer drin ist (%s), bleibt in deinen Kontakten – nur die Gruppe geht.",
+	"gruppen-v.loeschen-ja":      "Ja, Gruppe löschen",
+	"gruppen-v.system":           "„%s“ ist eine Gruppe deines Telefons selbst. Wähle bitte einen anderen Namen.",
+	"gruppen-v.gibts-nicht":      "Diese Gruppe gibt es nicht mehr.",
+	"gruppen-v.keine-auswahl":    "Hake zuerst an, wen es betrifft.",
+	"gruppen-v.schon-so":         "Da ändert sich nichts – es ist schon so.",
+	"gruppen-v.fehler":           "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
+	"gruppen-v.wird-geaendert":   "%s werden geändert – dein Telefon trägt es ein.",
+	"gruppen-v.fortschritt":      "%d von %d eingetragen.",
+	"gruppen-v.app":              "Das geht, sobald die Homes-App auf deinem Telefon läuft – öffne sie, wenn es zu lange dauert.",
+	"gruppen-v.fertig":           "Fertig – dein Telefon hat %s geändert.",
+	"gruppen-v.nicht":            "Diese konnte dein Telefon nicht ändern (%d von %d) – der Kontakt hat sich dort wohl geändert oder ist weg:",
+	"gruppen-v.wird-eine":        "1 Karte wird geändert – dein Telefon trägt es ein.",
+	"gruppen-v.karte":            "Karte",
+	"gruppen-v.karten":           "Karten",
+	"gruppen-v.nochmal":          "Noch einmal senden",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

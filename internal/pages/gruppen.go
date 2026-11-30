@@ -50,6 +50,7 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 	gs.add("kontakte", MeineKontaktePath, MeineKontakte(cfg))     // the Immich key owner's own, each to its photos (owner 2026-11-06)
 	gs.add("kontakte", MeineKontaktePath+"/", MeineKontakte(cfg)) // …/<uid>/fotos
 	gs.add("kontakte", DieselbePath, Dieselbe(cfg))               // „Dieselbe Person?“: faces Immich holds close, for the key's owner
+	gs.add("kontakte", KontakteGruppenPath, KontakteGruppen(cfg)) // her own groups: rename, merge, split (owner 2026-11-30)
 	if cfg.Familie != nil {                                       // her tree, the relation sheet, Wer ist wer? (ADR 0005 §2, §5)
 		gs.add("familie", FamiliePath, Familie(cfg))
 		gs.add("familie", FamiliePersonPath, FamiliePerson(cfg))

@@ -73,9 +73,10 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 		dav.Put("/anna/handy-kontakte/k"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k"+strconv.Itoa(i)+"\r\nFN:"+n+"\r\nEND:VCARD\r\n")
 	}
 	// a name that carries where one knows the person from: Namen aufräumen (owner 2026-11-29, 2026-11-30)
-	dav.Put("/anna/handy-kontakte/a0.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a0\r\nFN:Alex (Griche Haren)\r\nEND:VCARD\r\n")
-	// the owner's two rows of 2026-11-30: a remark after the name (a note), a Zusatz that is a group already beside the phone's own
-	dav.Put("/anna/handy-kontakte/a1.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a1\r\nFN:Alexander Block, Lasertag OS aber wann?\r\nN:Block\\, Lasertag OS aber wann?;Alexander;;;\r\nEND:VCARD\r\n")
+	dav.Put("/anna/handy-kontakte/a0.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a0\r\nFN:Alex (Griche Haren)\r\nCATEGORIES:Renegades,Lasertag\r\nEND:VCARD\r\n")
+	// the owner's two rows of 2026-11-30: a remark after the name (a note), a Zusatz that is a group already beside the phone's own;
+	// with a0, groups that overlap: Gruppen, its list and a merge (owner 2026-11-30)
+	dav.Put("/anna/handy-kontakte/a1.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a1\r\nFN:Alexander Block, Lasertag OS aber wann?\r\nN:Block\\, Lasertag OS aber wann?;Alexander;;;\r\nCATEGORIES:Lasertag,TFC OS Renegades\r\nEND:VCARD\r\n")
 	dav.Put("/anna/handy-kontakte/a2.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:a2\r\nFN:Alexander Ginten, Renegades\r\nN:Ginten\\, Renegades;Alexander;;;\r\n"+
 		"CATEGORIES:Renegades,TFC OS Renegades ORGAGRUPPE,TFC OS Renegades,My Contacts\r\nEND:VCARD\r\n")
 	for i, k := range demoKontaktbilder { // with a picture: „Ist das …?“
@@ -144,12 +145,14 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"}})
 	mux.Handle("/napi/teilen", api)
 	mux.Handle("/napi/teilen/", api)
-	mux.Handle("/napi/kontakte/korrekturen", api) // what „In meine Kontakte“ left for the phone (owner 2026-11-28)
+	mux.Handle("/napi/kontakte/korrekturen", api)  // what „In meine Kontakte“ left for the phone (owner 2026-11-28)
+	mux.Handle("/napi/kontakte/korrekturen/", api) // and the phone saying what it wrote: e2e plays the phone (Gruppen, owner 2026-11-30)
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
 	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath+"/", pages.MeineKontakte(cfg))
 	mux.HandleFunc(pages.DieselbePath, pages.Dieselbe(cfg))
+	mux.HandleFunc(pages.KontakteGruppenPath, pages.KontakteGruppen(cfg))
 	mux.HandleFunc(cards.ContactPages, pages.Kontakt(cfg))
 	mux.HandleFunc("/netzlaufwerk", pages.Netzlaufwerk(cfg))
 	boxCfg := pages.BoxConfig{Laib: cfg.Laib, LaibURL: cfg.LaibURL, Family: cfg, Devices: phones}
