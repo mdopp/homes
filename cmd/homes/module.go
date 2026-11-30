@@ -346,7 +346,7 @@ func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einr
 		Admins: einrichten.OpenAdmins(s.dataDir)}
 	if s.publicURL != "" {
 		q.HomesApp = &modul.Einrichtung{Web: s.publicURL, App: "Homes", Paket: app.Paket, Store: app.Quelle + "/releases/latest/download/app-release.apk",
-			Anleitung: app.Quelle + "#readme", Schritte: []string{"schritt.homes", "schritt.homes-iphone"}}
+			Anleitung: app.Quelle + "#readme", Schritte: []string{"schritt.homes-android", "schritt.homes", "schritt.homes-iphone"}}
 	}
 	if jf != nil { // a task is only ever asked of a module that is on
 		q.Erkennen = map[string]func(context.Context, string) (bool, error){"filme": jf.HatGeraet}

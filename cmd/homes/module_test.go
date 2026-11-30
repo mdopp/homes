@@ -134,6 +134,12 @@ func TestTheSetupsAreWhole(t *testing.T) {
 	}
 	s.napi.Module = l
 	check("homes", einrichtung(s, nil, nil).HomesApp)
+	// onboarding 2026-11-30: „App laden“ is the APK itself, so the next step is what Android
+	// asks of a download (unknown sources, Play Protect), then the app's own three taps
+	if st := einrichtung(s, nil, nil).HomesApp.Schritte; len(st) < 2 || st[0] != "schritt.homes-android" ||
+		!strings.Contains(texte.T(texte.ID(st[0])), "„Installieren“") || !strings.Contains(texte.T(texte.ID(st[1])), "„Koppeln“") {
+		t.Errorf("the Homes app's steps: %q", st)
+	}
 	if m, _ := l.Eins("kalender"); m.Einrichtung != nil { // owner 2026-11-04: no calendar task, iPhone to be thought anew
 		t.Errorf("kalender has a setup: %+v", m.Einrichtung)
 	}

@@ -2062,3 +2062,29 @@ test('Namen aufräumen: each field as the phone will show it, and Passt folds th
   await expect(zeile.getByRole('button')).toHaveCount(0);
   await bild(page, info, 'aufraeumen-passt-411.png', { fullPage: true });
 });
+
+// Onboarding 2026-11-30: a family member's first visit. Willkommen puts the
+// Homes app first; its page says what Android asks of the downloaded app
+// and the app's own taps; the pairing page tells her where she undoes it
+// herself (the app), not Box → Geräte, which is the admins'.
+test("a family member's first day leads to the Homes app and its pairing", async ({ page, context }, info) => {
+  await context.addCookies([{ name: 'wer', value: 'carola', url: info.project.use.baseURL }]);
+  await page.goto('/willkommen');
+  await expect(page.getByRole('heading', { name: 'Hallo carola' })).toBeVisible();
+  await bild(page, info, 'willkommen-familie-411.png', { fullPage: true });
+  await page.getByRole('link', { name: 'Homes-App auf dem Handy einrichten' }).first().click();
+  await expect(page).toHaveURL(/\/einrichten\/homes$/);
+  await expect(page.getByRole('link', { name: 'App laden' })).toBeVisible();
+  await expect(page.getByText('Android fragt beim ersten Mal')).toBeVisible();
+  await expect(page.getByText('in der App noch einmal auf „Koppeln“')).toBeVisible();
+  await bild(page, info, 'einrichten-homes-411.png', { fullPage: true });
+  await page.goto('/pair-device');
+  await expect(page.getByRole('heading', { name: 'Dieses Telefon koppeln' })).toBeVisible();
+  await expect(page.getByText('„Kopplung aufheben“')).toBeVisible();
+  await expect(page.getByText('Box → Geräte')).toHaveCount(0);
+  await bild(page, info, 'koppeln-familie-411.png', { fullPage: true });
+  await page.goto('/start');
+  await expect(page.getByText('Braucht dich').first()).toBeVisible();
+  await bild(page, info, 'start-familie-411.png', { fullPage: true });
+  await context.clearCookies();
+});
