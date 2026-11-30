@@ -1650,12 +1650,13 @@ test('Kontakt prüfen lassen: formats, address, removal, photo, message', async 
   await bild(k, info, 'kontakt-v2-leer-411.png', { fullPage: true });
 
   // wrong forms: the browser stops, each error in German beside its field
-  await k.locator('input[name=vorname]').fill('Ben2');
+  // the rows first: a field's error said on leaving it moves the page under the next tap
   await k.getByRole('button', { name: 'Neue Nummer' }).click();
-  await feld(k, 'tel').nth(1).fill('0171 12x');
   await k.getByRole('button', { name: 'Neue E-Mail' }).click();
-  await feld(k, 'mail').nth(1).fill('ben@');
   await k.locator('[data-liste=adr] .wert').first().click();
+  await k.locator('input[name=vorname]').fill('Ben2');
+  await feld(k, 'tel').nth(1).fill('0171 12x');
+  await feld(k, 'mail').nth(1).fill('ben@');
   await k.locator('input[name=adr-plz]').first().fill('7017');
   await k.locator('input[name=adr-nr]').first().fill('x7');
   await k.locator('input[name=geb-jahr]').fill('85');
@@ -1835,6 +1836,8 @@ test('Kontaktfelder als Liste: whole values, ★ the main one, a row opened, Lö
   const aenderungen = page.locator('.aenderung');
   await expect(aenderungen.filter({ hasText: 'neu@hv-schmidt.example' })).toContainText('Haupt-Adresse');
   await expect(aenderungen.filter({ hasText: 'notdienst@hv-schmidt.example' })).toContainText('entfernen');
+  await page.getByRole('button', { name: 'Alle übernehmen' }).click(); // decided, so the later tests' tasks are theirs
+  await expect(page.getByText('ins Adressbuch geschrieben')).toBeVisible();
 });
 
 // owner 2026-11-09: „ich kann nicht einmal einen Eintrag aufrufen aus der Liste“ — a tap on a row's name opens the contact
