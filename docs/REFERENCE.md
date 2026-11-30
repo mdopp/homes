@@ -577,7 +577,21 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     the country writes it: Germany „Straße Nr“, the US, UK, France …
     „Nr Straße“); the birthday (day, the month a German select, the year
     optional); company and position; their own photo; a message to the
-    sender (≤ 1000 characters) — nothing else in sight. Spitznamen and
+    sender (≤ 1000 characters) — nothing else in sight. Numbers, e-mail
+    addresses and postal addresses are lists (owner 2026-11-30, „Man
+    sollte immer die ganze E-Mail-Adresse sehen können“): a row per value
+    showing it whole (it wraps, never cut), its kind small beside it, and
+    for numbers and e-mail addresses a ★ at its left — filled the main
+    one, a tap on ☆ makes that one the main one at once (the radio
+    `tel-haupt`/`mail-haupt` of before, hidden; a row without a value or
+    marked to go says why on the row instead). A tap on a row opens it in
+    place: the field (one that wraps for a number or an address), the
+    kind, *Löschen* (asked once: *Wirklich löschen? Ja / Nein*; a card's
+    row is then marked to go with *Rückgängig* on its line, a new one
+    emptied) and *Fertig* (which checks the fields and stays open with
+    the error beside the wrong one). *+ Neu* at a list's head opens an
+    empty row, up to 12. Without the script the fields are shown as
+    before; the names sent are the same either way. Spitznamen and
     Gamer-Tags & Profile (owner 2026-11-29, „so einfach und wenig
     verwirrend wie möglich“) sit in one closed part at the form's very end,
     *+ Spitzname oder Gamer-Tag (freiwillig)*, opened only by a tap (or

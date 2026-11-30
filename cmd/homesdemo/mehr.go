@@ -109,6 +109,10 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 				card += "ADR;TYPE=HOME:;;7 Gartenstraße;Stuttgart;;70173;Deutschland\r\n"
 			}
 		}
+		if i == 8 { // Kontaktfelder als Liste (owner 2026-11-30): five addresses, a long one the main one, each to be seen whole
+			card += "EMAIL;TYPE=WORK:verwaltung@hv-schmidt.example\r\nEMAIL;TYPE=WORK,PREF:buchhaltung.nebenkosten@hausverwaltung-schmidt-stuttgart.example\r\n" +
+				"EMAIL;TYPE=WORK:notdienst@hv-schmidt.example\r\nEMAIL;TYPE=HOME:m.schmidt@familie-schmidt.example\r\n"
+		}
 		if i <= 1 || i == 6 { // Gruppen (owner 2026-11-10): the household's own groups, a person in several
 			card += "CATEGORIES:" + []string{"Stammtisch,Kickermannschaft Renegades", "Stammtisch", "", "", "", "", "Chor"}[i] + "\r\n"
 		}

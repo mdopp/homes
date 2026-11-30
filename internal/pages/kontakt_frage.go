@@ -490,44 +490,12 @@ var kindToken = map[string]string{"mobil": "mobile ", "privat": "home ", "gescha
 // be ticked to go. Every field has its form as an HTML pattern and its
 // error beside it; autofill names each field.
 func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem string) string {
-	var b strings.Builder
+	w := &formular{st: st}
+	b := &w.b
 	f, alt := st.f, fr.Vorher
-	ro := "" // a row ticked to go: its fields stay as they were, not checked
-	in := func(name, key, label, value, extra string) {
-		b.WriteString(`<label>` + html.EscapeString(label) + `<input name=` + name + ` value="` + html.EscapeString(value) + `" ` + ro + eigenesMuster(extra, value))
-		if msg := st.fehler[key]; msg != "" {
-			b.WriteString(` aria-invalid=true aria-describedby=f-` + key + `><span class=fehler id=f-` + key + `>` + html.EscapeString(msg) + `</span></label>`)
-			return
-		}
-		b.WriteString(`></label>`)
-	}
+	in := w.in
 	muster := func(p string, id texte.ID) string {
 		return `pattern="` + html.EscapeString(p) + `" data-fehler="` + wort(id) + `"`
-	}
-	wahl := func(name, value, label string, an bool) {
-		b.WriteString(`<label class=wahl><input type=radio name=` + name + ` value=` + value + map[bool]string{true: " checked"}[an] + `>` + html.EscapeString(label) + `</label>`)
-	}
-	// weg is a card's row's trash can (owner 2026-11-08): the script greys the row and offers
-	// Rückgängig; without it the button sends the form back with the row marked.
-	weg := func(key string, label texte.ID) {
-		aus := st.weg[key]
-		if aus {
-			b.WriteString(`<input type=hidden name=weg value=` + key + `>`)
-		}
-		b.WriteString(`<button type=submit name=loeschen value=` + key + ` class=papierkorb formnovalidate aria-label="` + wort(label) + `" title="` + wort(label) + `"` +
-			map[bool]string{true: " hidden"}[aus] + `>` + papierkorbIcon + `</button><button type=submit name=zurueck value=` + key + ` class=zurueck formnovalidate` +
-			map[bool]string{false: " hidden"}[aus] + `>` + wort(texte.FrageRueckgaengig) + `</button>`)
-	}
-	reihe := func(key string) {
-		ro = map[bool]string{true: "readonly "}[st.weg[key]]
-		b.WriteString(`<div class="eintrag` + map[bool]string{true: " geloescht"}[st.weg[key]] + `">`)
-	}
-	auswahl := func(name, cur string, arten []string) {
-		b.WriteString(`<label>` + wort(texte.FrageNummerArt) + `<select name=` + name + `>`)
-		for _, a := range arten {
-			b.WriteString(`<option value=` + a + map[bool]string{true: " selected"}[a == cur] + `>` + wort(nummerArt[a]) + `</option>`)
-		}
-		b.WriteString(`</select></label>`)
 	}
 	auf := func(legend string) { b.WriteString(`<fieldset><legend>` + html.EscapeString(legend) + `</legend>`) }
 	zu := func() { b.WriteString(`</fieldset>`) }
@@ -544,76 +512,9 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `maxlength=200 autocomplete=given-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `maxlength=200 autocomplete=family-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	zu()
-	auf(texte.T(texte.FrageNummern))
-	for i, p := range liste(f.Telefone, len(alt.Telefone), func(t kontaktantwort.Telefon) bool { return t.Nummer == "" }) {
-		n, label := strconv.Itoa(i), texte.T(texte.ArtTelefon)
-		if i >= len(alt.Telefone) {
-			label = texte.T(texte.FrageWeitereNummer)
-		}
-		reihe("tel." + n)
-		b.WriteString(`<div class=nummer>`)
-		in("tel", "tel."+n, label, p.Nummer, `type=tel inputmode=tel maxlength=40 autocomplete="`+kindToken[cmp.Or(p.Art, "mobil")]+`tel" `+muster(kontaktantwort.MusterNummer, texte.FrageNummerForm))
-		auswahl("tel-art", cmp.Or(p.Art, "mobil"), kontaktantwort.Arten)
-		b.WriteString(`</div><div class=wahlen>`)
-		wahl("tel-haupt", n, texte.T(texte.FrageHauptNummer), p.Haupt)
-		if i < len(alt.Telefone) {
-			weg("tel."+n, texte.FrageNummerLoeschen)
-		}
-		b.WriteString(`</div></div>`)
-		ro = ""
-	}
-	zu()
-	auf(texte.T(texte.ArtMail))
-	for i, m := range liste(f.Mails, len(alt.Mails), func(m kontaktantwort.Mail) bool { return m.Adresse == "" }) {
-		n, label := strconv.Itoa(i), texte.T(texte.ArtMail)
-		if i >= len(alt.Mails) {
-			label = texte.T(texte.FrageWeitereMail)
-		}
-		reihe("mail." + n)
-		b.WriteString(`<div class=nummer>`)
-		in("mail", "mail."+n, label, m.Adresse, `type=email inputmode=email maxlength=200 autocomplete="`+kindToken[cmp.Or(m.Art, "privat")]+`email" data-fehler="`+wort(texte.FrageMailForm)+`"`)
-		auswahl("mail-art", cmp.Or(m.Art, "privat"), kontaktantwort.MailArten)
-		b.WriteString(`</div><div class=wahlen>`)
-		wahl("mail-haupt", n, texte.T(texte.FrageHauptMail), m.Haupt)
-		if i < len(alt.Mails) {
-			weg("mail."+n, texte.FrageMailLoeschen)
-		}
-		b.WriteString(`</div></div>`)
-		ro = ""
-	}
-	zu()
-	for i, a := range liste(f.Adressen, len(alt.Adressen), kontaktantwort.Adresse.Leer) {
-		n, sec := strconv.Itoa(i), `autocomplete="section-adr`+strconv.Itoa(i)+` `
-		legend := texte.T(texte.ArtAdresse)
-		if i >= len(alt.Adressen) && i > 0 {
-			legend = texte.T(texte.FrageWeitereAdresse)
-		}
-		auf(legend)
-		reihe("adr." + n)
-		b.WriteString(`<div class=strasse>`)
-		in("adr-strasse", "adr-strasse."+n, texte.T(texte.FrageStrasse), a.Strasse, `maxlength=200 `+sec+`address-line1" `+muster(kontaktantwort.MusterStrasse, texte.FrageStrasseForm))
-		in("adr-nr", "adr-nr."+n, texte.T(texte.FrageHausnummer), a.Hausnummer, `maxlength=10 `+muster(kontaktantwort.MusterHausnummer, texte.FrageHausnummerForm))
-		b.WriteString(`</div><div class=zeile>`)
-		plz, mode := kontaktantwort.PLZSonst, ""
-		if l, ok := kontaktantwort.LandVon(a.Land); ok {
-			plz = l.PLZ
-		}
-		if plz == `[0-9]{5}` || plz == `[0-9]{4}` {
-			mode = "inputmode=numeric "
-		}
-		in("adr-plz", "adr-plz."+n, texte.T(texte.FragePLZ), a.PLZ, `maxlength=10 `+mode+sec+`postal-code" `+muster(plz, texte.FragePLZForm))
-		in("adr-ort", "adr-ort."+n, texte.T(texte.FrageOrt), a.Ort, `maxlength=200 `+sec+`address-level2" `+muster(kontaktantwort.MusterOrt, texte.FrageOrtForm))
-		b.WriteString(`</div>`)
-		in("adr-land", "adr-land."+n, texte.T(texte.FrageLand), a.Land, `maxlength=60 placeholder=Deutschland `+sec+`country-name" `+muster(kontaktantwort.MusterOrt, texte.FrageLandForm))
-		if i < len(alt.Adressen) {
-			b.WriteString(`<div class=wahlen>`)
-			weg("adr."+n, texte.FrageAdresseLoeschen)
-			b.WriteString(`</div>`)
-		}
-		b.WriteString(`</div>`)
-		ro = ""
-		zu()
-	}
+	w.werte(telListe(f, len(alt.Telefone), muster(kontaktantwort.MusterNummer, texte.FrageNummerForm)))
+	w.werte(mailListe(f, len(alt.Mails)))
+	w.adressen(liste(f.Adressen, len(alt.Adressen), kontaktantwort.Adresse.Leer), len(alt.Adressen), muster)
 	auf(texte.T(texte.ArtGeburtstag))
 	t, m, j := tagTeile(f.Geburtstag)
 	b.WriteString(`<div class=tag>`)
@@ -639,7 +540,7 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	b.WriteString(`<label>` + html.EscapeString(fmt.Sprintf(texte.T(texte.FrageNachrichtAn), cmp.Or(fr.Von, texte.T(texte.FrageDir)))) +
 		`<textarea name=nachricht rows=4 maxlength=` + strconv.Itoa(kontaktantwort.GrenzeNachricht) + `>` + html.EscapeString(f.Nachricht) + `</textarea></label>`)
 	zu()
-	spitzTeil(&b, st, in) // last, closed (owner 2026-11-29: „so einfach und wenig verwirrend wie möglich“)
+	spitzTeil(b, st, in) // last, closed (owner 2026-11-29: „so einfach und wenig verwirrend wie möglich“)
 	b.WriteString(`<p class=knoepfe><button name=aktion value=senden data-laeuft="` + wort(texte.FrageSendet) + `">` + wort(map[bool]texte.ID{false: texte.FrageSenden, true: texte.FrageNeuSenden}[fr.Neu]) + `</button>`)
 	if !fr.Neu { // nothing to confirm on an empty card
 		b.WriteString(`<button name=aktion value=stimmt class=zweit data-laeuft="` + wort(texte.FrageSendet) + `">` + wort(texte.FrageStimmt) + `</button>`)
@@ -696,16 +597,16 @@ if(!f)return;
 function zeig(el){if(!el.willValidate)return;var l=el.closest('label'),s=l.querySelector('.fehler'),ok=el.validity.valid;if(ok&&!s)return;
 if(!s){s=document.createElement('span');s.className='fehler';s.id='f-'+Math.random().toString(36).slice(2);l.appendChild(s);el.setAttribute('aria-describedby',s.id)}
 s.textContent=ok?'':(el.getAttribute('data-fehler')||el.validationMessage);s.hidden=ok;el.setAttribute('aria-invalid',ok?'false':'true')}
-var erst=0;f.addEventListener('invalid',function(e){e.preventDefault();zeig(e.target);if(!erst){var t=erst=e.target;setTimeout(function(){t.focus();erst=0},0)}},true);
+var erst=0;f.addEventListener('invalid',function(e){e.preventDefault();zeig(e.target);if(f.zeileAuf)f.zeileAuf(e.target);if(!erst){var t=erst=e.target,s=t.nextElementSibling;if(s&&s.classList.contains('spiegel'))t=s;setTimeout(function(){t.focus();erst=0},0)}},true);
 f.addEventListener('input',function(e){var el=e.target;if(el.getAttribute('aria-invalid')==='true')zeig(el);
-if(el.name==='adr-land'){var m=JSON.parse(f.getAttribute('data-plz'));el.closest('fieldset').querySelector('[name=adr-plz]').pattern=m[el.value.trim().toLowerCase().replace(/[.\s]+$/,'')]||m['*']}},true);
+if(el.name==='adr-land'){var m=JSON.parse(f.getAttribute('data-plz'));el.closest('.eintrag').querySelector('[name=adr-plz]').pattern=m[el.value.trim().toLowerCase().replace(/[.\s]+$/,'')]||m['*']}},true);
 f.addEventListener('click',function(e){var k=e.target.closest('button[name=loeschen],button[name=zurueck]');if(!k)return;e.preventDefault();
 var r=k.closest('.eintrag'),aus=k.name==='loeschen',h=r.querySelector('input[name=weg]');r.classList.toggle('geloescht',aus);
 r.querySelectorAll('input:not([type=hidden]):not([type=radio])').forEach(function(x){x.readOnly=aus;zeig(x)});
 if(aus&&!h){h=document.createElement('input');h.type='hidden';h.name='weg';h.value=k.value;r.appendChild(h)}if(!aus&&h)h.remove();
 r.querySelector('button[name=loeschen]').hidden=aus;r.querySelector('button[name=zurueck]').hidden=!aus;r.querySelector(aus?'button[name=zurueck]':'button[name=loeschen]').focus()});
 f.addEventListener('change',function(e){var el=e.target;if(el.name==='foto')return foto(el);
-if(el.name==='adr-strasse'){var n=el.closest('fieldset').querySelector('[name=adr-nr]'),m=el.value.trim().match(/^(.*[^\d\s,])[\s,]+(\d+\s?[a-zA-Z]?(?:\s?[-\/]\s?\d+\s?[a-zA-Z]?)?)$/);if(m&&!n.value){el.value=m[1];n.value=m[2]}}zeig(el)},true);
+if(el.name==='adr-strasse'){var n=el.closest('.eintrag').querySelector('[name=adr-nr]'),m=el.value.trim().match(/^(.*[^\d\s,])[\s,]+(\d+\s?[a-zA-Z]?(?:\s?[-\/]\s?\d+\s?[a-zA-Z]?)?)$/);if(m&&!n.value){el.value=m[1];n.value=m[2]}}zeig(el)},true);
 function foto(el){var file=el.files&&el.files[0],img=document.getElementById('foto-bild'),bs=f.querySelectorAll('button');img.hidden=true;el.setCustomValidity('');zeig(el);
 if(!file||!window.createImageBitmap||!window.DataTransfer)return;bs.forEach(function(b){b.disabled=true});
 createImageBitmap(file).then(function(bm){var k=Math.min(1,1024/Math.max(bm.width,bm.height)),c=document.createElement('canvas'),x;c.width=Math.max(1,Math.round(bm.width*k));c.height=Math.max(1,Math.round(bm.height*k));
@@ -739,13 +640,13 @@ func frageSeite(w http.ResponseWriter, code int, nonce, title, body string) {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + title + `</title>` + frageStyle + `<main><h1>` + title + `</h1>` + body + `</main>` +
-		`<script nonce="` + nonce + `">` + frageScript + ";" + spitzScript + `</script>`)
+		`<script nonce="` + nonce + `">` + frageScript + ";" + zeilenScript + ";" + spitzScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write([]byte(b.String()))
 }
 
-var frageStyle = `<style>` + gestaltungCSS + spitzStyle + `
+var frageStyle = `<style>` + gestaltungCSS + spitzStyle + zeilenStyle + `
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:32rem;margin:0 auto;padding:28px 16px 48px}h1{font-size:1.5rem;line-height:1.25;margin:0 0 12px}p{margin:0 0 14px}.k{color:var(--muted);font-size:.92rem}
 fieldset{min-width:0;margin:0 0 14px;padding:14px;border:0;border-radius:16px;background:var(--card)}legend{float:left;width:100%;margin:0 0 8px;font-weight:600}fieldset>:not(legend){clear:both}.nummer>*,.tag>*,.zeile>*{min-width:0}

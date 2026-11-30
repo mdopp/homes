@@ -406,6 +406,20 @@ const (
 	FrageMailLoeschen     ID = "frage.mail-loeschen"
 	FrageAdresseLoeschen  ID = "frage.adresse-loeschen"
 	FrageRueckgaengig     ID = "frage.rueckgaengig"
+	FrageZeileNeu         ID = "frage.zeile.neu" // the lists of numbers, e-mail addresses and addresses (owner 2026-11-30): the head's button for an empty row
+	FrageNeueNummer       ID = "frage.zeile.neu.nummer"
+	FrageNeueMail         ID = "frage.zeile.neu.mail"
+	FrageNeueAdresse      ID = "frage.zeile.neu.adresse"
+	FrageFertig           ID = "frage.fertig"
+	FrageLoeschen         ID = "frage.loeschen"
+	FrageWirklich         ID = "frage.wirklich" // asked once before a row goes
+	FrageJa               ID = "frage.ja"
+	FrageNein             ID = "frage.nein"
+	FrageLeer             ID = "frage.leer"              // a row whose value was emptied
+	FrageSternLeerNummer  ID = "frage.stern.leer.nummer" // ★ on a row without a value
+	FrageSternLeerMail    ID = "frage.stern.leer.mail"
+	FrageSternWegNummer   ID = "frage.stern.weg.nummer" // ★ on a row marked to go
+	FrageSternWegMail     ID = "frage.stern.weg.mail"
 	FrageFoto             ID = "frage.foto"
 	FrageFotoWahl         ID = "frage.foto.wahl"
 	FrageFotoKeins        ID = "frage.foto.keins"
@@ -1393,6 +1407,20 @@ var de = map[ID]string{
 	"frage.mail-loeschen":        "E-Mail löschen",
 	"frage.adresse-loeschen":     "Adresse löschen",
 	"frage.rueckgaengig":         "Rückgängig",
+	"frage.zeile.neu":            "+ Neu",
+	"frage.zeile.neu.nummer":     "Neue Nummer",
+	"frage.zeile.neu.mail":       "Neue E-Mail",
+	"frage.zeile.neu.adresse":    "Neue Adresse",
+	"frage.fertig":               "Fertig",
+	"frage.loeschen":             "Löschen",
+	"frage.wirklich":             "Wirklich löschen?",
+	"frage.ja":                   "Ja",
+	"frage.nein":                 "Nein",
+	"frage.leer":                 "leer",
+	"frage.stern.leer.nummer":    "Trag erst die Nummer ein, dann kann sie die Haupt-Nummer werden.",
+	"frage.stern.leer.mail":      "Trag erst die Adresse ein, dann kann sie die Haupt-Adresse werden.",
+	"frage.stern.weg.nummer":     "Diese Nummer ist zum Löschen markiert: erst Rückgängig, dann kann sie die Haupt-Nummer werden.",
+	"frage.stern.weg.mail":       "Diese Adresse ist zum Löschen markiert: erst Rückgängig, dann kann sie die Haupt-Adresse werden.",
 	"frage.foto":                 "Dein Foto",
 	"frage.foto.wahl":            "Foto wählen (wenn du magst)",
 	"frage.foto.keins":           "Dieses Bild lässt sich nicht öffnen. Wähle ein Foto als JPEG, PNG, HEIC oder WebP.",
