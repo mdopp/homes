@@ -390,7 +390,7 @@ func gruppenLink(r *http.Request, cfg StartConfig) string {
 }
 
 // gruppenVStyle is the lists to tick and the forms, phone first.
-const gruppenVStyle = `<style>.gruppen-liste li,.gruppen-leute li{display:flex;align-items:center;gap:10px;padding:0}.gruppen-liste .haken{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+const gruppenVStyle = `<style>.gruppen-liste li,.gruppen-leute li{display:flex;align-items:center;gap:10px;padding:0}.gruppen-liste a::after{content:none}.gruppen-liste .haken{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 .gruppen-liste a{flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;min-height:44px;align-items:center;color:var(--ink);text-decoration:none}
 .gruppen-leute label{flex:1;display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0}.gruppen-leute li[hidden]{display:none}.gruppen-leute input,.gruppen-liste input,.wahl input{width:22px;height:22px;accent-color:var(--accent)}
 .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.knoepfe button{min-height:44px}.knoepfe a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.klappe[hidden]{display:none}.zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}
