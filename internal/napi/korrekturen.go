@@ -58,17 +58,23 @@ func (k *korrekturen) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []korrektur{}
 	for _, f := range k.store.FuersHandy(person) {
-		out = append(out, korrekturVon(f))
+		if kr := korrekturVon(f); len(kr.Aenderungen) > 0 {
+			out = append(out, kr)
+		}
 	}
 	answer(w, http.StatusOK, map[string]any{"korrekturen": out})
 }
 
 // korrekturVon is f's accepted changes as the phone writes them; a name changed field by field
-// goes as one whole name (art name, field bug 2026-11-30), numbered as its first part.
+// goes as one whole name (art name, field bug 2026-11-30), numbered as its first part. A name
+// held (Schutz 2026-11-30, kontaktantwort.Frage.Gehalten) does not go.
 func korrekturVon(f kontaktantwort.Frage) korrektur {
 	kr := korrektur{ID: f.ID, UID: f.UID, Name: f.Name()}
 	name, teile, _ := f.Namensaenderung(kontaktantwort.Angenommen)
 	for i, a := range f.Aenderungen {
+		if f.Gehalten(i) {
+			continue
+		}
 		if slices.Contains(teile, i) {
 			if i != teile[0] {
 				continue

@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -40,9 +41,38 @@ func aufraeumenVorschlaege(r *http.Request, cfg StartConfig, all []caldav.Contac
 	vs := kontaktantwort.Aufraeumen(all, lassen)
 	vs = slices.DeleteFunc(vs, func(v kontaktantwort.Vorschlag) bool {
 		stand[v.UID] = cfg.Antworten.Gesandt(wer, v.UID, aufraeumenZusatz)
-		return stand[v.UID] == kontaktantwort.Uebernommen
+		return stand[v.UID] == kontaktantwort.Uebernommen || aufraeumenNamen(v)
 	})
 	return vs, stand
+}
+
+// aufraeumenNamen says whether v changes a name while names do not go to the phone (Schutz
+// 2026-11-30): its row is hidden behind aufraeumenPause.
+func aufraeumenNamen(v kontaktantwort.Vorschlag) bool {
+	_, ok := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen())
+	return ok && !kontaktantwort.NamenAnsTelefon
+}
+
+// aufraeumenGehalten are the viewer's open suggestions hidden while names wait (aufraeumenNamen).
+func aufraeumenGehalten(r *http.Request, cfg StartConfig, all []caldav.Contact) []kontaktantwort.Vorschlag {
+	vs := kontaktantwort.Aufraeumen(all, cfg.Antworten.Gelassen(r.Header.Get("Remote-User")))
+	return slices.DeleteFunc(vs, func(v kontaktantwort.Vorschlag) bool { return !aufraeumenNamen(v) })
+}
+
+// aufraeumenPause is the one line over the rows hidden while names wait, folded open: each
+// contact and the name to set on the phone by hand; "" none.
+func aufraeumenPause(r *http.Request, cfg StartConfig, all []caldav.Contact) string {
+	sp, esc := texte.Von(r), html.EscapeString
+	vs := aufraeumenGehalten(r, cfg, all)
+	if len(vs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, v := range vs {
+		ziel, _ := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen())
+		b.WriteString(`<li>` + esc(kontaktName(v.Contact)) + `: ` + esc(ziel.Felder()) + `</li>`)
+	}
+	return `<details class=namen-pause><summary>` + esc(fmt.Sprintf(sp.T(texte.NamenPauseAufraeumen), len(vs))) + `</summary><ul>` + b.String() + `</ul></details>`
 }
 
 // aufraeumenZusatz marks a change as Namen aufräumen's: each carries its Zusatz.
@@ -55,7 +85,7 @@ func aufraeumenErledigt(r *http.Request, cfg StartConfig, all []caldav.Contact) 
 	if len(gelassen) == 0 {
 		return nil
 	}
-	return slices.DeleteFunc(kontaktantwort.Aufraeumen(all, nil), func(v kontaktantwort.Vorschlag) bool { return !gelassen[v.UID] })
+	return slices.DeleteFunc(kontaktantwort.Aufraeumen(all, nil), func(v kontaktantwort.Vorschlag) bool { return !gelassen[v.UID] || aufraeumenNamen(v) })
 }
 
 // aufraeumenLink is Meine Kontakte's way to „Namen aufräumen (n)“, the open ones; "" while nothing is to tidy.
@@ -64,7 +94,7 @@ func aufraeumenLink(r *http.Request, cfg StartConfig, all []caldav.Contact) stri
 		return ""
 	}
 	vs, stand := aufraeumenVorschlaege(r, cfg, all)
-	n := 0
+	n := len(aufraeumenGehalten(r, cfg, all)) // held: the page says why (Schutz 2026-11-30)
 	for _, v := range vs {
 		if stand[v.UID] != kontaktantwort.Angenommen {
 			n++
@@ -92,10 +122,11 @@ func aufraeumenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, al
 		offen, oben = uid, ""
 	}
 	b.WriteString(kontakteStyle + kennenStyle + vorschauStyle + gruppenStyle + aufraeumenStyle + aufraeumenScript + "<h1>" + esc(sp.T(texte.Aufraeumen)) + "</h1>" + gesagt(e.said, oben) + "<p class=k>" + esc(sp.T(texte.AufraeumenWozu)) + "</p>" + gruppenLink(r, cfg))
-	z := aufraeumenZeile{r: r, offen: offen, problem: e.problem}
-	if len(vs) == 0 {
+	z, pause := aufraeumenZeile{r: r, offen: offen, problem: e.problem}, aufraeumenPause(r, cfg, all)
+	b.WriteString(pause)
+	if len(vs) == 0 && pause == "" {
 		b.WriteString("<p>" + esc(sp.T(texte.AufraeumenNichts)) + "</p>")
-	} else {
+	} else if len(vs) > 0 {
 		b.WriteString(`<form method=post action="` + MeineAufraeumenPath + `"><button name=alle-passt value=1` + z.lauf() + esc(sp.T(texte.AufraeumenAlle)) + `</button></form><ul class="karte aufraeumen">`)
 		for _, v := range vs {
 			b.WriteString(z.html(v, stand[v.UID], false))
@@ -274,11 +305,17 @@ func aufraeumenAnpassen(r *http.Request, cfg StartConfig, all []caldav.Contact) 
 	if err := cfg.Antworten.Oeffnen(wer, v.UID); err != nil {
 		return "", sp.T(texte.KennenFehler)
 	}
-	if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); err != nil {
+	pause := "" // Schutz 2026-11-30: a name she set goes nowhere; the rest goes
+	if n, ok := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen()); ok && !kontaktantwort.NamenAnsTelefon {
+		pause = kontaktantwort.NamenPause(sp, n)
+	}
+	if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); errors.Is(err, kontaktantwort.ErrNamen) {
+		return pause, ""
+	} else if err != nil {
 		log.Printf("homes: aufraeumen: not kept: %v", err)
 		return "", sp.T(texte.KennenFehler)
 	}
-	return fmt.Sprintf(sp.T(texte.AufraeumenGesagt), 1), ""
+	return strings.TrimSpace(fmt.Sprintf(sp.T(texte.AufraeumenGesagt), 1) + " " + pause), ""
 }
 
 // angepasst is the suggestion as she set it for ct; the text that says why it cannot be when it cannot.

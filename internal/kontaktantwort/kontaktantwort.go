@@ -100,10 +100,14 @@ func (f Frage) Name() string {
 // ZuPruefen says whether the answer waits for its review.
 func (f Frage) ZuPruefen() bool { return f.Beantwortet != nil && f.Entschieden == nil }
 
-// WartetAufsHandy says whether accepted changes wait for the phone.
+// WartetAufsHandy says whether accepted changes wait for the phone (a name held, Gehalten, does not).
 func (f Frage) WartetAufsHandy() bool {
-	return f.Buch == Privat && f.Entschieden != nil && f.Handy == nil &&
-		slices.ContainsFunc(f.Aenderungen, func(a Aenderung) bool { return a.Stand == Angenommen })
+	for i, a := range f.Aenderungen {
+		if f.Buch == Privat && f.Entschieden != nil && f.Handy == nil && a.Stand == Angenommen && !f.Gehalten(i) {
+			return true
+		}
+	}
+	return false
 }
 
 // Store is the file.
@@ -371,6 +375,9 @@ func (s *Store) entscheiden(id, wer, uid string, vorher Felder, as []Aenderung, 
 		now := s.now()
 		for j := range stand {
 			all[i].Aenderungen[j].Stand = stand[j]
+			if all[i].Buch == Privat && all[i].UID != "" && stand[j] == Angenommen && !NamenAnsTelefon && namensAenderung(all[i].Aenderungen[j]) {
+				all[i].Aenderungen[j].Stand = Angehalten // Schutz 2026-11-30 (sperre.go)
+			}
 		}
 		all[i].Entschieden = &now
 		f = all[i]
@@ -408,6 +415,11 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 	mit := func(f Frage) string {
 		return map[bool]string{true: f.Aenderungen[0].Vorher}[f.Aenderungen[0].Art == "beziehung"]
 	}
+	if a.UID != "" && a.Mit == "" {
+		if as, err = ohneNamen(as); err != nil { // Schutz 2026-11-30 (sperre.go): a name only, nothing to keep
+			return nil
+		}
+	}
 	f := Frage{ID: hex.EncodeToString(id), Wer: wer, Buch: Privat, UID: a.UID, Vorher: vorher, Am: now, Bis: now, Beantwortet: &now, Entschieden: &now, Aenderungen: as}
 	err = s.change(func(all []Frage) ([]Frage, error) {
 		all = slices.DeleteFunc(all, func(o Frage) bool {
@@ -435,7 +447,8 @@ func (s *Store) FuersHandy(wer string) []Frage {
 // changes it wrote; every other accepted one it could not (the field had
 // changed, or the contact is not on the phone). A whole name is the number
 // of its first part (Namensaenderung) and counts for all of them; abweichend
-// is, by that number, the name the phone had instead. ErrWeg when nothing waits.
+// is, by that number, the name the phone had instead. A name held (Gehalten)
+// stays as it was. ErrWeg when nothing waits.
 func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]GanzerName) (Frage, error) {
 	var f Frage
 	err := s.change(func(all []Frage) ([]Frage, error) {
@@ -445,8 +458,14 @@ func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]G
 		}
 		now := s.now()
 		_, teile, _ := all[i].Namensaenderung(Angenommen)
+		var gehalten []int
+		for j := range all[i].Aenderungen {
+			if all[i].Gehalten(j) {
+				gehalten = append(gehalten, j)
+			}
+		}
 		for j, a := range all[i].Aenderungen {
-			if a.Stand != Angenommen {
+			if a.Stand != Angenommen || slices.Contains(gehalten, j) { // a held name stays as it is (sperre.go)
 				continue
 			}
 			nr := j

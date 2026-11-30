@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -36,6 +37,9 @@ func nameNicht(r *http.Request, f kontaktantwort.Frage, action string) string {
 			n.Zusatz = a.AmHandy.Zusatz
 		}
 	}
+	if !kontaktantwort.NamenAnsTelefon { // Schutz 2026-11-30: no Trotzdem, no Anpassen
+		return `<div class=achtung role=status><p>` + esc(satz) + `</p>` + namenPauseZeile(r, n) + `</div>`
+	}
 	return nameStyle + `<div class=achtung role=status><p>` + esc(satz) + `</p><form method=post action="` + esc(action) + `" class=knoepfe>` + nameVersteckt(f.UID, f.ID) +
 		`<button name=ganzer-name value=trotzdem data-laeuft="` + esc(sp.T(texte.NameLaeuft)) + `">` + esc(sp.T(texte.NameTrotzdem)) + `</button></form>` +
 		nameFelder(r, sp.T(texte.NameAnpassen), "anpassen", f.UID, f.ID, n, action) + `</div>`
@@ -53,6 +57,9 @@ func nameReparieren(r *http.Request, cfg StartConfig, ct caldav.Contact, action 
 		}
 	}
 	sp, esc := texte.Von(r), html.EscapeString
+	if !kontaktantwort.NamenAnsTelefon { // Schutz 2026-11-30: the suggestion, to set on the phone
+		return `<div class=achtung role=note><p>` + esc(fmt.Sprintf(sp.T(texte.NameKaputtPause), kontaktName(ct))) + `</p>` + namenPauseZeile(r, kontaktantwort.NameVorschlag(ct)) + `</div>`
+	}
 	return nameStyle + `<div class=achtung role=note><p>` + esc(fmt.Sprintf(sp.T(texte.NameKaputt), kontaktName(ct))) + `</p>` +
 		nameFelder(r, sp.T(texte.NameReparieren), "reparieren", ct.UID, "", kontaktantwort.NameVorschlag(ct), action) + `</div>`
 }
@@ -77,6 +84,12 @@ func nameFelder(r *http.Request, titel, wie, uid, frage string, n kontaktantwort
 	return `<details class=name-felder><summary>` + esc(titel) + `</summary><form method=post action="` + esc(action) + `">` + nameVersteckt(uid, frage) +
 		feld("vorname", texte.ArtVorname, n.Vorname, 100) + feld("nachname", texte.ArtNachname, n.Nachname, 100) + feld("zusatz", texte.KennenZusatz, z, kontaktantwort.GrenzeZusatz) +
 		`<button name=ganzer-name value=` + wie + ` data-laeuft="` + esc(sp.T(texte.NameLaeuft)) + `">` + esc(sp.T(texte.NameEintragen)) + `</button></form></details>`
+}
+
+// namenPauseZeile is the line where a name would have gone to the phone (Schutz 2026-11-30,
+// kontaktantwort.NamenPause).
+func namenPauseZeile(r *http.Request, n kontaktantwort.GanzerName) string {
+	return `<p class=namen-pause role=status>` + html.EscapeString(kontaktantwort.NamenPause(texte.Von(r), n)) + `</p>`
 }
 
 // nameStyle is the fold-out's fields, phone first.
@@ -121,7 +134,11 @@ func nameSetzen(r *http.Request, cfg StartConfig) (said, problem string) {
 			return "", sp.T(texte.KennenZusatzForm)
 		}
 	}
-	if _, err := cfg.Antworten.NameFuersTelefon(wer, ct.UID, vorher, nachher, erzwingen); err != nil {
+	_, err = cfg.Antworten.NameFuersTelefon(wer, ct.UID, vorher, nachher, erzwingen)
+	if errors.Is(err, kontaktantwort.ErrNamen) { // Schutz 2026-11-30
+		return kontaktantwort.NamenPause(sp, nachher), ""
+	}
+	if err != nil {
 		log.Printf("homes: name: not kept: %v", err)
 		return "", sp.T(texte.NameNicht)
 	}

@@ -62,7 +62,11 @@ func kontaktAnkunft(w http.ResponseWriter, r *http.Request, cfg StartConfig, f k
 	if n := f.Eingetragen().Nachricht; n != "" {
 		b.WriteString(`<blockquote>` + html.EscapeString(n) + `</blockquote>`)
 	}
-	b.WriteString(ankunftUnten(r, cfg, sp, f, a, action) + `</section>`)
+	b.WriteString(ankunftUnten(r, cfg, sp, f, a, action))
+	if n, ok := f.NameGehalten(); ok { // Schutz 2026-11-30
+		b.WriteString(namenPauseZeile(r, n))
+	}
+	b.WriteString(`</section>`)
 	writePage(w, http.StatusOK, b)
 }
 

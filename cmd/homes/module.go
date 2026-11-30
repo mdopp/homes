@@ -83,7 +83,7 @@ func katalog(s site) []modul.Modul {
 			Env: append([]string{"HOMES_RADICALE_CALENDAR", "HOMES_RADICALE_PUBLIC_URL"}, radicale...), Start: []string{"heute"}},
 			hh.Calendar != nil, "Auf dieser Box läuft kein Radicale."),
 		bau(modul.Modul{Name: "kontakte", Backend: "radicale", Standard: "carddav",
-			Env: append([]string{"HOMES_RADICALE_ADDRESSBOOK", "HOMES_KONTAKT_URL", "HOMES_KONTAKT_LISTEN"}, radicale...),
+			Env: append([]string{"HOMES_RADICALE_ADDRESSBOOK", "HOMES_KONTAKT_URL", "HOMES_KONTAKT_LISTEN", "HOMES_NAMEN_ANS_TELEFON"}, radicale...),
 			App: modul.Angebot{Sicherung: []string{"kontakte"}}},
 			hh.Contacts != nil, "Auf dieser Box läuft kein Radicale."),
 		bau(modul.Modul{Name: "familie", Backend: "radicale", Braucht: []string{"kontakte"}}, // her tree and relations (homes ADR 0005 §2)

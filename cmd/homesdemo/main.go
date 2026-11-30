@@ -170,6 +170,7 @@ func main() {
 	cfg.Einrichtung = &einrichten.Quellen{Module: cfg.Module, Haken: einrichten.Open(dir), HomesApp: einrichten.App("Homes", "cloud.dopp.homes", "https://homes.example",
 		"https://github.com/mdopp/homes-android#readme", "schritt.homes-android", "schritt.homes", "schritt.homes-iphone"), Adresse: "https://homes.example"}
 	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)} // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
+	kontaktantwort.NamenAnsTelefon = true                                                 // the way names go, for e2e/; the box holds them (Schutz 2026-11-30)
 	mux := http.NewServeMux()
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
 	mux.HandleFunc("/schrift/", pages.Font()) // Geist, as on the box: the pictures and the layout gate in the family's font
