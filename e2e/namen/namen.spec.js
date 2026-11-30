@@ -66,8 +66,9 @@ function uidVon(stand) {
 
 // gast answers the link as the case's guest does: on a form that shows the name as it stands with
 // „Stimmt so“ / „Ändern“ (the plan), or on today's two fields.
-async function gast(browser, link, fall, vorher, pruefe) {
-  const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'de-DE' });
+async function gast(browser, link, fall, vorher, pruefe, nr) {
+  // each guest from a phone of their own: the public form's throttle counts per address (X-Forwarded-For, as Caddy sets it)
+  const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'de-DE', extraHTTPHeaders: { 'X-Forwarded-For': `198.51.100.${nr + 1}` } });
   const g = await ctx.newPage();
   try {
     await g.goto(link);
@@ -162,7 +163,7 @@ for (const fall of FAELLE) {
       expect(r.status(), await r.text()).toBe(200);
       const { link } = await r.json();
       // 4: the guest
-      await gast(browser, link, fall, vorher, pruefe);
+      await gast(browser, link, fall, vorher, pruefe, FAELLE.indexOf(fall));
       if (fall.dazwischen) t.aendern(fall.dazwischen.roh, fall.dazwischen.werte);
       // 5–6: the owner decides, the phone writes
       await besitzer(page, uid);
@@ -172,6 +173,14 @@ for (const fall of FAELLE) {
         for (const r0 of vorher.roh) {
           const n = halb.roh.find((x) => x.raw_id === r0.raw_id);
           pruefe('telefon', 'halb abgelehnt: nichts geschrieben', teile(n?.name, [...TEILE, 'data_version']), teile(r0.name, [...TEILE, 'data_version']));
+        }
+        // the page says it honestly and offers it again: one tap, and the phone writes it
+        await page.goto(`/kontakte/privat/${encodeURIComponent(uid)}`);
+        const nochmal = page.getByRole('button', { name: /eintragen|noch einmal|übernehmen/i });
+        pruefe('seite', 'halb abgelehnt: bietet die Änderung noch einmal an', (await nochmal.count()) > 0, true);
+        if (await nochmal.count()) {
+          await nochmal.first().click();
+          await page.waitForLoadState('networkidle');
         }
       }
       t.korrigieren();
@@ -194,7 +203,7 @@ for (const fall of FAELLE) {
       const nachher = t.lesen();
       pruefeTelefon(fall, vorher, nachher, pruefe);
       await pruefeSpiegel(request, uid, nachher, pruefe);
-      await page.goto(`/kontakte/privat/${encodeURIComponent(uidVon(nachher) || uid)}`);
+      await page.goto(`/kontakte/privat/${encodeURIComponent(uid)}`); // the contact as Homes knows it
       pruefe('seite', 'der Name auf Homes\' Kontaktseite', nfc((await page.locator('h1').first().innerText().catch(() => '')).trim()), nfc(fall.seite));
       // 8: the next export changes nothing, and the UID stayed
       const e = t.hochladen().hochgeladen;

@@ -22,7 +22,11 @@ for (const id of faelle) {
   const schlecht = e.pruefungen.filter((x) => !x.ok);
   if (schlecht.length || e.abbruch) rot++;
   zeilen.push(`| ${id} | ${ORTE.map(zelle).join(' | ')} | ${e.erwartetRot ? 'rot erwartet' : 'grün erwartet'} |`);
-  for (const x of schlecht) fehler.push(`- **${id}** · ${x.ort}: ${x.was} — ist \`${JSON.stringify(x.ist)}\`, soll \`${JSON.stringify(x.soll)}\``);
+  const nfc = (v) => JSON.stringify(v).normalize('NFC');
+  for (const x of schlecht) {
+    const nurForm = nfc(x.ist) === nfc(x.soll) ? ' (gleich gelesen, aber zerlegte Umlaute, NFD, statt NFC)' : '';
+    fehler.push(`- **${id}** · ${x.ort}: ${x.was} — ist \`${JSON.stringify(x.ist)}\`, soll \`${JSON.stringify(x.soll)}\`${nurForm}`);
+  }
   if (e.abbruch) fehler.push(`- **${id}** · abgebrochen: ${e.abbruch.replace(/\n/g, ' ')}`);
 }
 const text = [`### Namen: der ganze Weg — ${rot} von ${faelle.length} Fällen rot`, '', ...zeilen, '', ...(fehler.length ? ['#### Was nicht stimmt', '', ...fehler] : [])].join('\n') + '\n';

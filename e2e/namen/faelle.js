@@ -78,7 +78,8 @@ module.exports = [
     id: 'zwei-roh', was: 'zwei Roh-Kontakte mit verschiedenen Namen (Telefon „Tom Kraus“, Konto „Thomas Kraus“): nur die gezeigte Zeile',
     telefon: { roh: [{ name: { anzeige: 'Tom Kraus' } }, { name: { anzeige: 'Thomas Kraus' }, konto: ['cloud.dopp.homes.e2e.konto', 'e2e'] }] },
     gast: { aendern: { nachname: 'Krause' } },
-    danach: { nachname: 'Krause' }, // the row Android shows; the other row keeps its own name
+    danach: { praefix: null, vorname: 'Tom', weitere: null, nachname: 'Krause', suffix: null }, // the row Android shows; the other row keeps its own name
+    anzeige: 'Tom Krause', seite: 'Tom Krause',
   },
   {
     id: 'messenger', was: 'ein schreibgeschützter Messenger-Roh-Kontakt „Tommy“ daneben: er bleibt',
@@ -103,7 +104,7 @@ module.exports = [
     anzeige: 'Hans Meyer', seite: 'Hans Meyer',
   },
   {
-    id: 'halb-abgelehnt', was: 'ein Schreibvorgang auf halbem Weg abgelehnt: nichts geschrieben, der nächste Lauf schreibt',
+    id: 'halb-abgelehnt', was: 'ein Schreibvorgang auf halbem Weg abgelehnt: nichts geschrieben, die Seite bietet es noch einmal an, dann geschrieben',
     telefon: teile({ vorname: 'Karl', nachname: 'Weiß' }),
     gast: { aendern: { nachname: 'Weiss' } },
     halb: true,
