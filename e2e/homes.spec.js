@@ -1759,6 +1759,10 @@ test('Kontaktfelder als Liste: whole values, ★ the main one, a row opened, Lö
   expect(box.height, 'the long address wraps').toBeGreaterThan(36);
   expect(box.x + box.width).toBeLessThanOrEqual(411);
   await expect(z.locator('.art')).toHaveText('geschäftlich');
+  // the kind on its own line under the value: a usual address keeps one line (coordinator 2026-11-30)
+  const kurz = zeilen.filter({ hasText: 'verwaltung@hv-schmidt.example' }).locator('.text');
+  expect((await kurz.boundingBox()).height, 'verwaltung@hv-schmidt.example on one line').toBeLessThan(30);
+  expect((await z.locator('.art').boundingBox()).y).toBeGreaterThan(box.y + box.height - 2);
   await expect(z.locator('.stern')).toHaveAttribute('aria-pressed', 'true');
   await expect(mails.locator('.stern[aria-pressed=true]')).toHaveCount(1);
   await expect(mails.locator('label.wahl').first()).toBeHidden(); // no „Haupt-Adresse“ radio any more

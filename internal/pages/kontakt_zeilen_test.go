@@ -57,7 +57,7 @@ func TestKontaktZeilenEineUndFuenf(t *testing.T) {
 		`<span class=art>andere</span>`, `>Löschen</button><span class=sicher hidden>Wirklich löschen? <button type=button class="zweit ja">Ja</button><button type=button class="zweit nein">Nein</button></span><button type=button class=fertigknopf>Fertig</button>`,
 		`name=loeschen value=mail.4 class=papierkorb`)
 	// the whole value, wrapping where it must: never cut with an ellipsis, never kept on one line
-	mustContain(t, zeilenStyle, `.wert .text{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}`, `textarea.spiegel{resize:none;overflow:hidden;field-sizing:content;overflow-wrap:anywhere}`)
+	mustContain(t, zeilenStyle, `.wert .text{grid-column:1;min-width:0;font-size:16px;overflow-wrap:anywhere}`, `.wert .art{grid-column:1;`, `textarea.spiegel{resize:none;overflow:hidden;field-sizing:content;overflow-wrap:anywhere}`)
 	mustNotContain(t, zeilenStyle, "ellipsis", "nowrap")
 	mustNotContain(t, frageStyle, "ellipsis")
 	// without the script the fields as before: the list's line and buttons hidden, the input sent
