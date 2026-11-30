@@ -34,7 +34,7 @@ const breit = (page) => page.evaluate(() => document.documentElement.scrollWidth
 test('Gruppen: the list, a merge with its preview, the phone writing it', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/kontakte/privat');
-  await page.getByRole('link', { name: 'Gruppen', exact: true }).click();
+  await page.locator('.weiter-in a[href="/kontakte/gruppen"]').click(); // „Gruppen ↗“
   await expect(page).toHaveURL(/\/kontakte\/gruppen$/);
   await expect(page.getByRole('heading', { name: 'Gruppen', level: 1 })).toBeVisible();
   await expect(page.locator('nav.pfad')).toHaveText('Kontakte › Meine › Gruppen');
