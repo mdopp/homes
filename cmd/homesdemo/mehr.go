@@ -86,6 +86,9 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 
 	cfg.Samba, cfg.SambaHost = &samba.Dir{Path: sambaDir}, "box.local"
 	cfg.Sicherung, cfg.Contacts, cfg.LaibURL = napi.NewSicherung(archiv, dir), cfg.Calendar, "https://laib.example"
+	if *radicale != "" { // the names' full path (Namen-Entwurf, owner 2026-11-30): the contacts in a real Radicale, the rest fakes
+		cfg.Contacts = &caldav.Client{URL: *radicale, User: "homes", Password: "demo", Loc: time.Local}
+	}
 	mux.HandleFunc(pages.DatenPath, pages.Nachrichten(cfg))
 	meine := pages.MeineDaten(cfg)
 	mux.HandleFunc(pages.MeineDatenPath, func(w http.ResponseWriter, r *http.Request) { archivJetzt(); meine(w, r) }) // every source with its last arrival (homes#342)
@@ -147,6 +150,8 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	mux.Handle("/napi/teilen/", api)
 	mux.Handle("/napi/kontakte/korrekturen", api)  // what „In meine Kontakte“ left for the phone (owner 2026-11-28)
 	mux.Handle("/napi/kontakte/korrekturen/", api) // and the phone saying what it wrote: e2e plays the phone (Gruppen, owner 2026-11-30)
+	mux.Handle("/napi/kontakte", api)              // the phone's contacts into its mirror, and asking one of them (the names' full path, e2e/namen)
+	mux.Handle("/napi/kontakte/fragen", api)       // Kontakte fragen
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
 	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))
@@ -165,6 +170,9 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 
 // kontaktAddr is where the demo serves the contacts' page.
 var kontaktAddr = flag.String("kontakt", "127.0.0.1:8652", "where the contacts' page listens")
+
+// radicale is a real Radicale for the contacts (e2e/namen, the names' full path); "": the fake's.
+var radicale = flag.String("radicale", "", "a real Radicale's address for the contacts (the names' full path); empty: the fake")
 
 // demoDNS says every domain takes mail but nowhere.example.
 type demoDNS struct{}

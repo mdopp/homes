@@ -5,6 +5,7 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: '.',
+  testIgnore: ['namen/**'], // the names' full path runs with an emulator and a real Radicale (namen/playwright.config.js)
   workers: 1,
   timeout: 60_000,
   retries: 0,
