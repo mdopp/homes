@@ -84,7 +84,7 @@ func TestAufraeumenAnpassen(t *testing.T) {
 		`name=vorname value="Alexander"`, `name=nachname value="Ginten"`, `name=zusatz value="Renegades"`, `name=notiz value=""`,
 		`<li><span>Renegades</span><input type=hidden name=gruppe value="Renegades"><button type=button class=weg aria-label="Aus „Renegades“ entfernen">✕</button></li>`,
 		`<input type=hidden name=gruppe value="TFC OS Renegades">`, `list=aufraeumen-gruppen`, `In der Liste: „Alexander Ginten (Renegades)“`,
-		`<button name=aufraeumen value=anpassen`, `>Übernehmen</button>`, `class="zweit abbrechen">Abbrechen</button>`)
+		`<button name=aufraeumen value=anpassen data-laeuft="Speichert …">`, // the value as sent, nothing stuck to it `>Übernehmen</button>`, `class="zweit abbrechen">Abbrechen</button>`)
 	mustNotContain(t, ginten, `value="My Contacts"`)
 	mustContain(t, page, `<datalist id=aufraeumen-gruppen>`, aufraeumenScript)
 

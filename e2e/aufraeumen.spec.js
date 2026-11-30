@@ -54,7 +54,7 @@ test('Namen aufräumen: Anpassen, the owner\'s two rows, Erledigte', async ({ pa
   await expect(form.getByLabel('Vorname')).toBeFocused();
   await expect(form.locator('.chips li span')).toHaveText(['Renegades', 'TFC OS Renegades ORGAGRUPPE', 'TFC OS Renegades']);
   await form.getByLabel('Zusatz').fill('Kicker');
-  await expect(form.locator('.liste-name')).toHaveText('In der Liste: „Alexander Ginten (Kicker)“');
+  await expect(form.locator('.liste-neu')).toHaveText('In der Liste: „Alexander Ginten (Kicker)“');
   await form.getByRole('button', { name: 'Aus „TFC OS Renegades ORGAGRUPPE“ entfernen' }).click();
   await form.getByLabel('Gruppe dazu').fill('Kickerrunde');
   await form.getByLabel('Gruppe dazu').press('Enter');
@@ -70,7 +70,7 @@ test('Namen aufräumen: Anpassen, the owner\'s two rows, Erledigte', async ({ pa
   await anpassen.click();
   await expect(form.getByLabel('Zusatz')).toHaveValue('Renegades');
   await expect(form.locator('.chips li span')).toHaveText(['Renegades', 'TFC OS Renegades ORGAGRUPPE', 'TFC OS Renegades']);
-  await expect(form.locator('.liste-name')).toHaveText('In der Liste: „Alexander Ginten (Renegades)“');
+  await expect(form.locator('.liste-neu')).toHaveText('In der Liste: „Alexander Ginten (Renegades)“');
 
   // a refusal is said in the row, the row stays open with what she typed
   await form.getByLabel('Vorname').fill('Alex');

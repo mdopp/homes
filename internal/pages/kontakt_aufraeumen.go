@@ -126,7 +126,7 @@ type aufraeumenZeile struct {
 
 // lauf ends a button's opening tag with what it says while it runs.
 func (z aufraeumenZeile) lauf() string {
-	return `" data-laeuft="` + html.EscapeString(texte.Von(z.r).T(texte.KennenLaeuft)) + `">`
+	return ` data-laeuft="` + html.EscapeString(texte.Von(z.r).T(texte.KennenLaeuft)) + `">`
 }
 
 // html is v's row: stand its Passt's (aufraeumenVorschlaege), erledigt one said „So lassen“ to.
@@ -176,7 +176,7 @@ func (z aufraeumenZeile) anpassen(v kontaktantwort.Vorschlag, id string, offen b
 		`<fieldset><legend>` + esc(sp.T(texte.AufraeumenGruppen)) + `</legend><ul class=chips>` + chips.String() + `</ul><div class=zeile><label>` + esc(sp.T(texte.AufraeumenGruppeNeu)) +
 		`<input name=gruppe-neu list=aufraeumen-gruppen maxlength=60 autocomplete=off></label><button type=button class="zweit dazu">` + esc(sp.T(texte.GruppeDazuKnopf)) + `</button></div></fieldset>` +
 		feld("notiz", texte.ArtNotiz, v.Notiz, kontaktantwort.GrenzeNotiz) +
-		`<p class="liste-name k" aria-live=polite>` + esc(fmt.Sprintf(sp.T(texte.VorschauListe), listenName(v.Vorname, v.Nachname, v.Zusatz))) + `</p>` + fehler +
+		`<p class="liste-neu k" aria-live=polite>` + esc(fmt.Sprintf(sp.T(texte.VorschauListe), listenName(v.Vorname, v.Nachname, v.Zusatz))) + `</p>` + fehler +
 		`<div class=knoepfe><button name=aufraeumen value=anpassen` + z.lauf() + esc(sp.T(texte.AufraeumenUebernehmen)) + `</button><button type=button class="zweit abbrechen">` + esc(sp.T(texte.AufraeumenAbbrechen)) + `</button></div></form></div>`
 }
 
@@ -197,7 +197,7 @@ const aufraeumenStyle = `<style>.aufraeumen .knoepfe{display:flex;flex-wrap:wrap
 // (✕) at once, and Abbrechen puts every field back and folds the row.
 const aufraeumenScript = `<script>(function(){if(window.homesAufraeumen)return;window.homesAufraeumen=1;
 function f(e){return e.target.closest?e.target.closest('.anpassen form'):null}
-function liste(fo){var v=function(n){return fo.elements[n].value.trim()},n=[v('vorname'),v('nachname')].filter(Boolean).join(' '),z=v('zusatz');if(n&&z)n+=' ('+z+')';fo.querySelector('.liste-name').textContent=fo.getAttribute('data-muster').replace('%s',n)}
+function liste(fo){var v=function(n){return fo.elements[n].value.trim()},n=[v('vorname'),v('nachname')].filter(Boolean).join(' '),z=v('zusatz');if(n&&z)n+=' ('+z+')';fo.querySelector('.liste-neu').textContent=fo.getAttribute('data-muster').replace('%s',n)}
 function merk(fo){var u=fo.querySelector('.chips');if(!u.hasAttribute('data-war'))u.setAttribute('data-war',u.innerHTML);return u}
 function dazu(fo){var i=fo.elements['gruppe-neu'],g=i.value.trim(),u=merk(fo);if(!g)return;var da=[].some.call(u.querySelectorAll('input'),function(x){return x.value.toLowerCase()===g.toLowerCase()});
 if(!da){var l=document.createElement('li'),s=document.createElement('span'),h=document.createElement('input'),b=document.createElement('button');s.textContent=g;h.type='hidden';h.name='gruppe';h.value=g;b.type='button';b.className='weg';b.textContent='✕';
