@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,10 +18,13 @@ import (
 // matched; the phone's answer was a fake, never a phone whose name row differed from Homes'
 // mirror. These hold a name as one unit against the shapes names have in the field.
 
-// goldenFall is one case of testdata/namen.json, the vectors homes-android pins a copy of.
+// goldenFall is one case of testdata/namen.json, the vectors homes-android pins a copy of. Its
+// phone row is measured, not written here: Telefon names a shape of testdata/android-split.json
+// (what Android's contacts provider stored, homes-android LiveE2ENamenMessung), "" none.
 type goldenFall struct {
 	Was         string       `json:"was"`
-	Telefon     *goldenZeile `json:"telefon"`
+	Telefon     string       `json:"telefon"`
+	zeile       *goldenZeile // the measured row Telefon names
 	Vorher      GanzerName   `json:"vorher"`
 	Nachher     GanzerName   `json:"nachher"`
 	Erzwingen   bool         `json:"erzwingen"`
@@ -49,7 +53,81 @@ func golden(t *testing.T) []goldenFall {
 	if len(doc.Faelle) < 10 {
 		t.Fatalf("only %d cases", len(doc.Faelle))
 	}
+	gemessen := androidSplit(t)
+	for i, g := range doc.Faelle {
+		if g.Telefon == "" {
+			continue
+		}
+		doc.Faelle[i].zeile = gemessen.zeile(t, g.Was, g.Telefon)
+	}
 	return doc.Faelle
+}
+
+// gemessen is testdata/android-split.json: what Android stored for each shape of a name, measured.
+type gemessen struct {
+	Gemessen []struct {
+		API    int    `json:"api"`
+		Locale string `json:"locale"`
+	} `json:"gemessen"`
+	Formen map[string]struct {
+		UeberallGleich bool         `json:"zeile_ueberall_gleich"`
+		Zeile          *goldenZeile `json:"zeile"`
+		Zeilen         []struct {
+			Zeile          *goldenZeile `json:"zeile"`
+			UeberallGleich bool         `json:"ueberall_gleich"`
+		} `json:"zeilen"`
+	} `json:"formen"`
+}
+
+// zeile is the measured row ref names ("<shape>", or "<shape>@<n>" after its n-th write), stored
+// alike on every Android measured.
+func (m gemessen) zeile(t *testing.T, was, ref string) *goldenZeile {
+	t.Helper()
+	form, nach, mitNach := strings.Cut(ref, "@")
+	f, ok := m.Formen[form]
+	z, gleich := f.Zeile, f.UeberallGleich
+	if n, err := strconv.Atoi(nach); mitNach && err == nil && n < len(f.Zeilen) {
+		z, gleich = f.Zeilen[n].Zeile, f.Zeilen[n].UeberallGleich
+	} else if mitNach {
+		z = nil
+	}
+	switch {
+	case !ok || z == nil:
+		t.Fatalf("%s: the phone row %q is not measured in testdata/android-split.json", was, ref)
+	case !gleich:
+		t.Fatalf("%s: %q was stored differently across the measurements; a vector must say which", was, ref)
+	}
+	return z
+}
+
+func androidSplit(t *testing.T) (doc gemessen) {
+	t.Helper()
+	b, err := os.ReadFile("testdata/android-split.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// The truth file is a measurement on more than one Android: API 31, 34 and 35 (Namen-Entwurf PR 0),
+// and every phone row a name vector reads was stored the same on each of them.
+func TestAndroidSplitGemessen(t *testing.T) {
+	doc := androidSplit(t)
+	apis := map[int]bool{}
+	for _, m := range doc.Gemessen {
+		apis[m.API] = true
+	}
+	for _, api := range []int{31, 34, 35} {
+		if !apis[api] {
+			t.Errorf("API %d not measured", api)
+		}
+	}
+	if n := len(golden(t)); n == 0 { // each vector's row is checked as it is read: measured, and alike everywhere
+		t.Fatal("no vectors")
+	}
 }
 
 // The golden vectors through Homes' own writer of a whole name (a Haushalts-Kontakt, the phone's
@@ -57,10 +135,10 @@ func golden(t *testing.T) []goldenFall {
 func TestNamenGolden(t *testing.T) {
 	for _, g := range golden(t) {
 		t.Run(g.Was, func(t *testing.T) {
-			if g.Telefon == nil {
+			if g.zeile == nil {
 				return // a new contact: only the phone makes one (the app's half of the vectors)
 			}
-			z := g.Telefon
+			z := g.zeile
 			anzeige := caldav.Namensteile{Vorname: z.Vorname + " " + z.Weitere, Nachname: z.Nachname, Zusatz: &z.Zusatz}.Anzeige("")
 			n := strings.Join([]string{z.Nachname, z.Vorname, z.Weitere, "", z.Zusatz}, ";")
 			card := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x\r\nFN:" + anzeige + "\r\nN:" + n + "\r\nEND:VCARD\r\n"
