@@ -537,6 +537,29 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     row, open, with what she typed; *Abbrechen* puts it all back. *So
     lassen* rows are listed under *Erledigte anzeigen (n)* at the bottom,
     each with *Doch anpassen*; taken from there it is open again.
+  - *Gruppen* (`/kontakte/gruppen`, owner 2026-11-30: „Gruppen sollte man
+    auch später anpassen und mergen/splitten können“), linked from Meine
+    Kontakte and Namen aufräumen: the groups of one's own contacts
+    (`CATEGORIES` in `<person>/handy-kontakte`, a phone's own never), the
+    largest first, each with how many are in it. Two or more ticked,
+    *Zusammenlegen* asks for the name (one of theirs, the largest first,
+    or *Anderer Name*) and previews *3 Gruppen → „Renegades“, 19 Personen
+    (2 doppelt)*; everyone ends up in it once. A group's page
+    (`?gruppe=`): *Umbenennen* (inline), who is in it (name and Zusatz)
+    to tick — *Ausgewählte aus der Gruppe entfernen*, *In neue Gruppe*
+    (a name) or *In andere Gruppe* (picked), *aus dieser entfernen* on by
+    default —, *Jemanden hinzufügen* (a search among her contacts), and
+    *Gruppe löschen* behind a line that says the contacts stay. Each
+    change is one correction per card that changes (`art` `gruppe`, one
+    taken away or added; `kontaktantwort.Store.Auftrag`, all of one
+    action under one `auftrag` id), the page then at `?auftrag=`: *19
+    Karten werden geändert – dein Telefon trägt es ein.* with how many it
+    wrote (followed live, `KorrekturLive`), *Fertig – …* once it did, and
+    the cards it could not change by name with *Noch einmal senden*
+    (what is still to do of them). The groups are shown as they will be:
+    what waits for the phone applied over the mirror, which the phone's
+    report brings along (`kontaktantwort.Spiegeln`). Each person sees and
+    changes only their own.
   - *Every contact a person in Immich* (owner 2026-11-06, background, hourly,
     at most 200 calls a run, the rest in the next): each Haushalts-Kontakt
     and each of the key owner's Handy-Kontakte (firm cards aside) gets the

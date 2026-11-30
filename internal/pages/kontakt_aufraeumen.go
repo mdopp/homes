@@ -91,7 +91,7 @@ func aufraeumenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, al
 		slices.ContainsFunc(append(slices.Clone(vs), er...), func(v kontaktantwort.Vorschlag) bool { return v.UID == uid }) { // said in its row, open
 		offen, oben = uid, ""
 	}
-	b.WriteString(kontakteStyle + kennenStyle + vorschauStyle + gruppenStyle + aufraeumenStyle + aufraeumenScript + "<h1>" + esc(sp.T(texte.Aufraeumen)) + "</h1>" + gesagt(e.said, oben) + "<p class=k>" + esc(sp.T(texte.AufraeumenWozu)) + "</p>")
+	b.WriteString(kontakteStyle + kennenStyle + vorschauStyle + gruppenStyle + aufraeumenStyle + aufraeumenScript + "<h1>" + esc(sp.T(texte.Aufraeumen)) + "</h1>" + gesagt(e.said, oben) + "<p class=k>" + esc(sp.T(texte.AufraeumenWozu)) + "</p>" + gruppenLink(r, cfg))
 	z := aufraeumenZeile{r: r, offen: offen, problem: e.problem}
 	if len(vs) == 0 {
 		b.WriteString("<p>" + esc(sp.T(texte.AufraeumenNichts)) + "</p>")

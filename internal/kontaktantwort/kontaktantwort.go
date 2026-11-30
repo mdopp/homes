@@ -75,8 +75,9 @@ type Frage struct {
 	Aenderungen []Aenderung `json:"aenderungen,omitempty"`
 	Hinweise    []string    `json:"hinweise,omitempty"` // about the whole answer
 	Entschieden *time.Time  `json:"entschieden,omitempty"`
-	Handy       *time.Time  `json:"handy,omitempty"` // when the phone said what it wrote
-	Neu         bool        `json:"neu,omitempty"`   // a new person's link (Einladen): no card yet, UID "" until the review writes one
+	Handy       *time.Time  `json:"handy,omitempty"`   // when the phone said what it wrote
+	Neu         bool        `json:"neu,omitempty"`     // a new person's link (Einladen): no card yet, UID "" until the review writes one
+	Auftrag     string      `json:"auftrag,omitempty"` // the group change it is one card of (Store.Auftrag)
 }
 
 // Name is the contact's name as the link showed it; a new person's as the answer gives it, over

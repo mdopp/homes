@@ -41,7 +41,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", ArchivPath: "archiv",
 	ZusammenPath: "zusammen", WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
 	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", KontaktEinladenPath: "kontakt-einladen", MeineKontaktePath: "meine-kontakte",
-	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen"}
+	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen", KontakteGruppenPath: "kontakt-gruppen"}
 
 // fragmentPaths are parts of a page fetched after it (haus#67): the plain
 // lines they show count for their page, a view does not.
@@ -221,6 +221,7 @@ var says = map[string]string{
 	"seite.familie-person": "Eine Person der Familie geöffnet", "seite.rezeptbuch": "Rezepte geöffnet", "seite.meine-daten": "Meine Daten geöffnet",
 	"seite.zusammen": "„So hängt alles zusammen“ geöffnet", "seite.wer-ist-wer": "Wer ist wer geöffnet", "seite.tag": "Einen Tag geöffnet",
 	"seite.kontakt-einladen": "Jemanden seine Kontaktdaten eintragen lassen", "seite.meine-kontakte": "Meine Kontakte geöffnet",
+	"seite.kontakt-gruppen":  "Gruppen geöffnet",
 	"sprechen.mikrofon":      "Ins Mikrofon gesprochen",
 	"schalten.light.turn_on": "Licht eingeschaltet", "schalten.light.turn_off": "Licht ausgeschaltet",
 	"schalten.switch.turn_on": "Schalter eingeschaltet", "schalten.switch.turn_off": "Schalter ausgeschaltet",
