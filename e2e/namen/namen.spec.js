@@ -211,6 +211,8 @@ for (const fall of FAELLE) {
       pruefe('export', 'dieselbe UID', uidVon(t.lesen()), uid);
     } catch (err) {
       ergebnis.abbruch = String(err).slice(0, 500);
+      // a case that could not run to its checks is no expected red: the run says so
+      test.info().expectedStatus = 'passed';
       throw err;
     } finally {
       fs.writeFileSync(path.join(AUS, `${fall.id}.json`), JSON.stringify(ergebnis, null, 1));

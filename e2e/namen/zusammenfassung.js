@@ -29,7 +29,8 @@ for (const id of faelle) {
   }
   if (e.abbruch) fehler.push(`- **${id}** · abgebrochen: ${e.abbruch.replace(/\n/g, ' ')}`);
 }
-const text = [`### Namen: der ganze Weg — ${rot} von ${faelle.length} Fällen rot`, '', ...zeilen, '', ...(fehler.length ? ['#### Was nicht stimmt', '', ...fehler] : [])].join('\n') + '\n';
+const erwartet = faelle.filter((id) => { try { return JSON.parse(fs.readFileSync(path.join(AUS, `${id}.json`), 'utf8')).erwartetRot; } catch { return false; } }).length;
+const text = [`### Namen: der ganze Weg — ${rot} von ${faelle.length} Fällen rot (${erwartet} rot erwartet, erwartet-rot.json)`, '', ...zeilen, '', ...(fehler.length ? ['#### Was nicht stimmt', '', ...fehler] : [])].join('\n') + '\n';
 process.stdout.write(text);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
 fs.writeFileSync(path.join(AUS, 'zusammenfassung.md'), text);
