@@ -31,13 +31,15 @@ func TestHandyAenderungen(t *testing.T) {
 		t.Fatalf("for the phone: %+v", fh)
 	}
 	um, neu := fh[0], fh[1]
-	if um.UID != "k1" || um.Name() != "Juli" || fmt.Sprint(um.Aenderungen[0]) != fmt.Sprint(Aenderung{Art: "vorname", Vorher: "Juli", Nachher: "Julia", Stand: Angenommen}) || um.Aenderungen[1].Nachher != "Huesmann" {
+	// one whole name, never a first and a last name apart (field bug 2026-11-30)
+	if a := um.Aenderungen; um.UID != "k1" || um.Name() != "Juli" || len(a) != 1 || a[0].Art != ArtName || a[0].Vorher != "Juli" || a[0].Nachher != "Julia Huesmann" ||
+		*a[0].VorherName != (GanzerName{Vorname: "Juli", Anzeige: "Juli"}) || *a[0].NachherName != (GanzerName{Vorname: "Julia", Nachname: "Huesmann", Anzeige: "Julia Huesmann"}) {
 		t.Fatalf("rename: %+v", um)
 	}
-	if neu.UID != "" || neu.Name() != "Yvonne Huber" || len(neu.Aenderungen) != 3 || neu.Aenderungen[2].Art != "foto" || len(neu.Aenderungen[2].Bild) != 2 {
+	if neu.UID != "" || neu.Name() != "Yvonne Huber" || len(neu.Aenderungen) != 2 || neu.Aenderungen[0].NachherName.Anzeige != "Yvonne Huber" || neu.Aenderungen[1].Art != "foto" || len(neu.Aenderungen[1].Bild) != 2 {
 		t.Fatalf("new: %+v", neu)
 	}
-	if _, err := s.VomHandy(neu.ID, "anna", []int{0, 1, 2}); err != nil {
+	if _, err := s.VomHandy(neu.ID, "anna", []int{0, 1}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if fh := s.FuersHandy("anna"); len(fh) != 1 || fh[0].UID != "k1" {
@@ -73,8 +75,8 @@ func TestBeobachtenUndAmHandy(t *testing.T) {
 			t.Errorf("%s sees %q", o[0], o[1])
 		}
 	}
-	s.VomHandy(f.ID, "anna", []int{0})
-	s.VomHandy(f.ID, "anna", []int{0}) // nothing waits any more
+	s.VomHandy(f.ID, "anna", []int{0}, nil)
+	s.VomHandy(f.ID, "anna", []int{0}, nil) // nothing waits any more
 	if a, ok := s.AmHandy("anna", "k1"); !ok || a.Aenderungen[0].Stand != Uebernommen {
 		t.Fatalf("reported: %+v %v", a, ok)
 	}

@@ -209,7 +209,7 @@ func TestGruppenStand(t *testing.T) {
 		mustNotContain(t, frag(KontakteGruppen(cfg), "GET", ziel, wer, "family,admins", nil).Body.String(), "Karte", `class="gut auftrag"`, `class="achtung auftrag"`)
 	}
 	mustContain(t, frag(KontakteGruppen(cfg), "GET", ziel, "anna", "family", nil).Body.String(), "1 Karte wird geändert – dein Telefon trägt es ein.")
-	if _, err := cfg.Antworten.VomHandy(fs[0].ID, "anna", []int{0}); err != nil { // out of Kita, not into TFC
+	if _, err := cfg.Antworten.VomHandy(fs[0].ID, "anna", []int{0}, nil); err != nil { // out of Kita, not into TFC
 		t.Fatal(err)
 	}
 	body := frag(KontakteGruppen(cfg), "GET", ziel, "anna", "family", nil).Body.String()
@@ -221,7 +221,7 @@ func TestGruppenStand(t *testing.T) {
 	if got := gruppenWartet(cfg, "anna"); len(fs) != 1 || got != "t: >TFC" {
 		t.Fatal(got)
 	}
-	cfg.Antworten.VomHandy(fs[0].ID, "anna", []int{0})
+	cfg.Antworten.VomHandy(fs[0].ID, "anna", []int{0}, nil)
 	body = frag(KontakteGruppen(cfg), "GET", ziel, "anna", "family", nil).Body.String()
 	mustContain(t, body, `<div class="gut auftrag" role=status><span class=punkt></span><p>Fertig – dein Telefon hat 1 Karte geändert.</p></div>`)
 	mustNotContain(t, body, "data-auffrischen=20", "role=alert")

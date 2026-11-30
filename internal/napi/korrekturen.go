@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
@@ -62,20 +63,29 @@ func (k *korrekturen) list(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, map[string]any{"korrekturen": out})
 }
 
-// korrekturVon is f's accepted changes as the phone writes them.
+// korrekturVon is f's accepted changes as the phone writes them; a name changed field by field
+// goes as one whole name (art name, field bug 2026-11-30), numbered as its first part.
 func korrekturVon(f kontaktantwort.Frage) korrektur {
 	kr := korrektur{ID: f.ID, UID: f.UID, Name: f.Name()}
+	name, teile, _ := f.Namensaenderung(kontaktantwort.Angenommen)
 	for i, a := range f.Aenderungen {
+		if slices.Contains(teile, i) {
+			if i != teile[0] {
+				continue
+			}
+			a = name
+		}
 		if a.Stand == kontaktantwort.Angenommen {
-			a.Hinweise, a.Stand, a.VorherAdresse, a.NachherAdresse = nil, "", a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
+			a.Hinweise, a.Stand, a.AmHandy, a.VorherAdresse, a.NachherAdresse = nil, "", nil, a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
 			kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
 		}
 	}
 	return kr
 }
 
-// POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…]}: the phone
-// wrote these; every other accepted change of it it could not.
+// POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…], abweichend?: [{nr, name: {vorname,
+// nachname, zusatz, anzeige}}]}: the phone wrote these; every other accepted change of it it could
+// not, a whole name it did not write because it had another one: that one (field bug 2026-11-30).
 func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 	person, ok := k.person(w, r)
 	if !ok {
@@ -83,12 +93,20 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Geschrieben []int `json:"geschrieben"`
+		Abweichend  []struct {
+			Nr   int                       `json:"nr"`
+			Name kontaktantwort.GanzerName `json:"name"`
+		} `json:"abweichend"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
 		fehler(w, http.StatusBadRequest, "Die Antwort des Handys war nicht lesbar. Aktualisiere die Homes-App.")
 		return
 	}
-	f, err := k.store.VomHandy(r.PathValue("id"), person, body.Geschrieben)
+	abweichend := map[int]kontaktantwort.GanzerName{}
+	for _, a := range body.Abweichend {
+		abweichend[a.Nr] = a.Name
+	}
+	f, err := k.store.VomHandy(r.PathValue("id"), person, body.Geschrieben, abweichend)
 	if errors.Is(err, kontaktantwort.ErrWeg) {
 		fehler(w, http.StatusNotFound, saysKeineKorrektur)
 		return

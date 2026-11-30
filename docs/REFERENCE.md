@@ -496,6 +496,15 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `GET /napi/kontakte/korrekturen` with `art` `ueber`, `gruppe`,
     `zusatz`); until the phone wrote it the page says *Dein Telefon trägt
     es ein: …*.
+  - A name is one unit (field bug 2026-11-30, „Namen halb übernommen“,
+    `kontakt_name.go`): a whole name the phone did not write says what the
+    phone has instead (*Dein Telefon hat den Namen nicht geändert: dort
+    steht „…“, nicht „…“.*) with *Trotzdem so eintragen* (one tap, written
+    whatever the phone has) and *Anpassen* (Vorname, Nachname, Zusatz,
+    prefilled); a name that looks broken (a bracket without its other
+    half, the last name inside the first) offers *Name reparieren*, the
+    same fields prefilled with a suggestion. Each goes to the phone as one
+    whole name (`kontaktantwort.NameFuersTelefon`) and the page follows it.
   - *Namen aufräumen* (`/kontakte/privat/aufraeumen`, owner 2026-11-29):
     one's own contacts whose name carries a Zusatz, conservatively (field
     bug 2026-11-29: surnames were proposed as groups) — a trailing
@@ -2050,7 +2059,19 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   bild}]}]}`, the device's person's accepted changes of their own
   Handy-Kontakte not yet written; `uid` is the lookup key the app sent
   with `POST /napi/kontakte`; `art` is
-  `vorname|nachname|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|ueber|gruppe|zusatz|foto|notiz`
+  `name|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|ueber|gruppe|zusatz|foto|notiz`
+  (`name` since 2026-11-30, field bug „Namen halb übernommen“: a whole
+  name, `vorher_name` → `nachher_name`, each `{vorname, nachname,
+  zusatz?, anzeige}`, `zusatz` absent: the phone's own Zusatz is neither
+  compared nor changed; `vorname` holds any further given names; `erzwingen`
+  true: written whatever the phone has („Trotzdem so eintragen“). The app
+  writes all of it in one batch or none, where its name row still is
+  `vorher_name` compared trimmed, NFC and with single spaces. A name
+  changed field by field — an older answer's `vorname`/`nachname`, and a
+  `zusatz` with them — goes as one `name` numbered as its first part,
+  and that number counts for every part; `vorname`/`nachname` are no
+  longer sent. The vectors both sides hold to are
+  `internal/kontaktantwort/testdata/namen.json`)
   (`ueber`, `gruppe`, `zusatz` since 2026-11-29: the person one met them
   through, before → after; one group added or taken away; the Zusatz
   before → after — the owner's own notes, decided on their contact's page)
@@ -2066,8 +2087,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `{strasse, plz, ort, land}` with `strasse` the street line, number and
   all (before: the phone's own line), a photo's `bild` a JPEG of at most
   512 px (base64), a note's `nachher` the text to add below the note. `POST /napi/kontakte/korrekturen/<id>` `{geschrieben:
-  [nr…]}`: those written, every other one of it not (404 when nothing of
-  it waits). What it wrote Homes writes into its mirror card in
+  [nr…], abweichend?: [{nr, name: {vorname, nachname, zusatz, anzeige}}]}`:
+  those written, every other one of it not (404 when nothing of
+  it waits); `abweichend` a whole name not written because the phone has
+  another one: that one, which the contact's page says with „Trotzdem so
+  eintragen“ and „Anpassen“. What it wrote Homes writes into its mirror card in
   `/<person>/handy-kontakte/` too (field bug 2026-11-30,
   `kontaktantwort.Spiegeln`: the pages read the mirror, and the app's
   backup may never run): every kind, the Über as `RELATED;TYPE=x-referred-by`,

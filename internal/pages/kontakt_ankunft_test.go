@@ -93,7 +93,7 @@ func TestKontaktAnkunftTakenAlreadyDone(t *testing.T) {
 		t.Errorf("pressed again: %d", code)
 	}
 	mustContain(t, body, "Das ist schon erledigt.", "Übernommen – dein Telefon trägt Erika Muster")
-	if _, err := cfg.Antworten.VomHandy(id, "anna", []int{0, 1, 2, 3}); err != nil {
+	if _, err := cfg.Antworten.VomHandy(id, "anna", []int{0, 1, 2, 3}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, body = ankunft(t, cfg, id, "anna", "family,admins")

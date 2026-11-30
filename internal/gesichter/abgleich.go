@@ -155,7 +155,8 @@ func (g *Gesichter) folgen(ctx context.Context, k kontakt, z zuordnung, p immich
 		}
 		return k, z, 0, err
 	}
-	done, err := g.Kontakte.CorrectShared(ctx, uid, []caldav.Korrektur{{Prop: "N-FAMILY", Alt: family, Neu: nf}, {Prop: "N-GIVEN", Alt: given, Neu: ng}})
+	// one whole name, never half of one (field bug 2026-11-30)
+	done, err := g.Kontakte.CorrectShared(ctx, uid, []caldav.Korrektur{{Prop: "N", AltName: &caldav.Namensteile{Vorname: given, Nachname: family}, NeuName: &caldav.Namensteile{Vorname: ng, Nachname: nf}}})
 	if err != nil || slices.Contains(done, false) {
 		return k, z, 1, err
 	}

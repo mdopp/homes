@@ -123,10 +123,10 @@ func TestAuftrag(t *testing.T) {
 	if _, err := s.Auftrag("anna", nil); err != ErrWeg {
 		t.Fatal(err)
 	}
-	if _, err := s.VomHandy(fs[0].ID, "anna", []int{0, 1}); err != nil {
+	if _, err := s.VomHandy(fs[0].ID, "anna", []int{0, 1}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.VomHandy(fs[1].ID, "anna", []int{0}); err != nil { // dora: out of TFC, not into Kicker
+	if _, err := s.VomHandy(fs[1].ID, "anna", []int{0}, nil); err != nil { // dora: out of TFC, not into Kicker
 		t.Fatal(err)
 	}
 	all[3].Categories = []string{"Lasertag"}

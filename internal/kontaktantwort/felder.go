@@ -241,7 +241,7 @@ func nachricht(s string) string {
 // it is the main one before and after; the photo is Bild, the message
 // (Art notiz) Nachher.
 type Aenderung struct {
-	Art            string   `json:"art"` // vorname | nachname | telefon | mail | adresse | geburtstag | firma | position | spitzname | profil (its Art the platform) | foto | notiz | beziehung (only Store.Handy's)
+	Art            string   `json:"art"` // name (ArtName) | vorname | nachname | telefon | mail | adresse | geburtstag | firma | position | spitzname | profil (its Art the platform) | foto | notiz | beziehung (only Store.Handy's)
 	Vorher         string   `json:"vorher,omitempty"`
 	Nachher        string   `json:"nachher,omitempty"`
 	VorherArt      string   `json:"vorher_art,omitempty"`
@@ -254,6 +254,12 @@ type Aenderung struct {
 	Bild           []byte   `json:"bild,omitempty"`     // a JPEG of at most FotoKante pixels
 	Hinweise       []string `json:"hinweise,omitempty"` // what the checks found
 	Stand          string   `json:"stand,omitempty"`
+	// A whole name (ArtName, name.go): before and after; Erzwingen writes it whatever the phone
+	// has; AmHandy is the name the phone had instead when it did not write it.
+	VorherName  *GanzerName `json:"vorher_name,omitempty"`
+	NachherName *GanzerName `json:"nachher_name,omitempty"`
+	Erzwingen   bool        `json:"erzwingen,omitempty"`
+	AmHandy     *GanzerName `json:"am_handy,omitempty"`
 }
 
 // Entfernen says whether the change takes a field away (owner 2026-11-08:
@@ -390,13 +396,18 @@ var davProp = map[string]string{"vorname": "N-GIVEN", "nachname": "N-FAMILY", "t
 	ArtZusatz: "N-SUFFIX", ArtGruppe: "CATEGORIES", ArtUeber: "UEBER"} // the last three only a phone's (FuersTelefon), and its mirror (Spiegeln)
 
 // Korrekturen are the accepted changes as Radicale writes them, and the
-// number of each among f's changes. A number's or address's kind goes
+// numbers of each among f's changes (a whole name's are several). A number's or address's kind goes
 // along only when it changed, so a line keeps its own TYPEs otherwise.
-func Korrekturen(f Frage) ([]caldav.Korrektur, []int) {
+func Korrekturen(f Frage) ([]caldav.Korrektur, [][]int) {
 	var ks []caldav.Korrektur
-	var nr []int
+	var nr [][]int
+	name, teile, _ := f.Namensaenderung(Angenommen)
+	if len(teile) > 0 { // one whole name, never half of one (field bug 2026-11-30)
+		ks = append(ks, caldav.Korrektur{Prop: "N", AltName: name.VorherName.dav(), NeuName: name.NachherName.dav(), Immer: name.Erzwingen})
+		nr = append(nr, teile)
+	}
 	for i, a := range f.Aenderungen {
-		if a.Stand != Angenommen || davProp[a.Art] == "" { // a relation only goes to the phone (Store.Handy)
+		if a.Stand != Angenommen || davProp[a.Art] == "" || slices.Contains(teile, i) { // a relation only goes to the phone (Store.Handy)
 			continue
 		}
 		k := caldav.Korrektur{Prop: davProp[a.Art], Alt: a.Vorher, Neu: a.Nachher, Bild: a.Bild}
@@ -419,7 +430,7 @@ func Korrekturen(f Frage) ([]caldav.Korrektur, []int) {
 			}
 		}
 		ks = append(ks, k)
-		nr = append(nr, i)
+		nr = append(nr, []int{i})
 	}
 	return ks, nr
 }

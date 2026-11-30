@@ -267,14 +267,14 @@ func TestTelefonbuchRueckgaengig(t *testing.T) {
 		t.Fatalf("the phone gets both, in order: %s", got)
 	}
 	fs := tt.an.FuersHandy("anna")
-	tt.an.VomHandy(fs[0].ID, "anna", []int{0}) // the group written, the Über not
-	tt.an.VomHandy(fs[1].ID, "anna", []int{0, 1})
+	tt.an.VomHandy(fs[0].ID, "anna", []int{0}, nil) // the group written, the Über not
+	tt.an.VomHandy(fs[1].ID, "anna", []int{0, 1}, nil)
 	if _, st := tt.post(t, "anna-geheim", tt.paket("anna", hin...)); strings.Join(st, " ") != "angenommen angenommen" {
 		t.Fatalf("taken again, reverse of the written take-back: %v", st)
 	}
 	tt = neuesTelefonbuch(t)
 	tt.post(t, "anna-geheim", tt.paket("anna", hin[1]))
-	tt.an.VomHandy(tt.an.FuersHandy("anna")[0].ID, "anna", nil) // the phone could not
+	tt.an.VomHandy(tt.an.FuersHandy("anna")[0].ID, "anna", nil, nil) // the phone could not
 	if _, st := tt.post(t, "anna-geheim", tt.paket("anna", zeile("l1", "ueber", "Thomas Müller", ""), zeile("p1", "ueber", "Lena Berg", ""))); strings.Join(st, " ") != "schon angenommen" {
 		t.Fatalf("a take-back of what the phone never wrote, and one of nothing sent: %v", st)
 	}

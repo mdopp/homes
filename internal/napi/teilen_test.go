@@ -200,7 +200,7 @@ func TestTeilenUebernehmen(t *testing.T) {
 		id := gesendet(t, kontaktantwort.Felder{Vorname: "Maria", Nachname: "Muster", Telefone: []kontaktantwort.Telefon{{Nummer: "0160 1112223", Art: "mobil"}}})
 		code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`)
 		k, _ := out["korrektur"].(map[string]any)
-		if code != 200 || out["name"] != "Maria Muster" || k == nil || k["uid"] != "" || k["name"] != "Maria Muster" || arten(k) != "vorname nachname telefon" {
+		if code != 200 || out["name"] != "Maria Muster" || k == nil || k["uid"] != "" || k["name"] != "Maria Muster" || arten(k) != "name telefon" {
 			t.Fatalf("%d %v", code, out)
 		}
 		if again, out2 := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`); again != 200 || out2["korrektur"].(map[string]any)["id"] != k["id"] {
@@ -209,7 +209,7 @@ func TestTeilenUebernehmen(t *testing.T) {
 		if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingang"].(map[string]any)["stand"] != "wartet" {
 			t.Errorf("stand: %v", out)
 		}
-		if _, err := antworten.VomHandy(k["id"].(string), "anna", []int{0, 1, 2}); err != nil {
+		if _, err := antworten.VomHandy(k["id"].(string), "anna", []int{0, 1, 2}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, out := call("GET", "/napi/teilen/"+id, "a1", ""); out["eingang"].(map[string]any)["stand"] != "fertig" {

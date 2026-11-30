@@ -71,7 +71,7 @@ func TestATakenCorrectionIsAFrameToThePersonsPhonesOnly(t *testing.T) {
 	}
 	decide("anna", kontaktantwort.Privat, nil)        // discarded: nothing waits
 	decide("anna", kontaktantwort.Haushalt, []int{0}) // the house's: Homes writes it itself
-	store.VomHandy(f.ID, "anna", []int{0})            // the phone's own report
+	store.VomHandy(f.ID, "anna", []int{0}, nil)       // the phone's own report
 	if got := frames("anna1"); len(got) != 0 {
 		t.Errorf("a frame for nothing waiting: %q", got)
 	}

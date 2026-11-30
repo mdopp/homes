@@ -114,10 +114,10 @@ func TestTheReviewIsTheStartersAndAHandyKontaktWaitsForThePhone(t *testing.T) {
 	if len(fh) != 1 || fh[0].Aenderungen[0].Stand != Abgelehnt || fh[0].Aenderungen[1].Stand != Angenommen {
 		t.Fatalf("for the phone: %+v", fh)
 	}
-	if _, err := s.VomHandy(f.ID, "ben", []int{1}); err != ErrWeg {
+	if _, err := s.VomHandy(f.ID, "ben", []int{1}, nil); err != ErrWeg {
 		t.Errorf("ben's phone marks mdopp's: %v", err)
 	}
-	done, err := s.VomHandy(f.ID, "mdopp", []int{1})
+	done, err := s.VomHandy(f.ID, "mdopp", []int{1}, nil)
 	if err != nil || done.Aenderungen[1].Stand != Uebernommen || done.Aenderungen[0].Stand != Abgelehnt {
 		t.Fatalf("VomHandy = %+v, %v", done, err)
 	}
