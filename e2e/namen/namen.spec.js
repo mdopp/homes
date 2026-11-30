@@ -84,11 +84,21 @@ async function gast(browser, link, fall, vorher, pruefe, nr) {
     }
     const stimmtNeu = g.getByRole('button', { name: 'Stimmt so', exact: true });
     const neu = (await stimmtNeu.count()) > 0;
+    // a guest "repairs" only a name shown split into the fields (the field bug); empty fields leave it as it is
+    const repariert = fall.gast.repariert && (gezeigt.vorname || gezeigt.nachname) ? fall.gast.repariert : null;
     if (fall.gast.stimmt && neu) await stimmtNeu.click();
-    else if (fall.gast.stimmt && !fall.gast.repariert) await g.getByRole('button', { name: 'Alles stimmt so' }).click();
+    else if (fall.gast.stimmt && !repariert) await g.getByRole('button', { name: 'Alles stimmt so' }).click();
     else {
       if (neu) await g.getByRole('button', { name: 'Ändern', exact: true }).click();
-      for (const [feld, v] of Object.entries(fall.gast.aendern || fall.gast.repariert)) {
+      const tippt = { ...(fall.gast.aendern || repariert) };
+      // a field the form left empty is filled with the guest's whole name, as a person would
+      const d = fall.danach || {};
+      const ohneWeitere = !(await g.locator('input[name=weitere]').count());
+      const ganz = { vorname: [d.vorname, ohneWeitere ? d.weitere : null].filter(Boolean).join(' '), nachname: d.nachname || '' };
+      for (const feld of ['vorname', 'nachname']) {
+        if (!(feld in tippt) && ganz[feld] && (await wert(feld)) === null && (await g.locator(`input[name=${feld}]`).count())) tippt[feld] = ganz[feld];
+      }
+      for (const [feld, v] of Object.entries(tippt)) {
         const f = g.locator(`input[name=${feld}]`);
         if (!(await f.count())) { pruefe('formular', `hat ein Feld „${feld}“`, false, true); continue; }
         await f.first().fill(v);
