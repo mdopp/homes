@@ -84,7 +84,7 @@ test('Gruppen: the list, a merge with its preview, the phone writing it', async 
   await expect(page.locator('form.mitglieder li')).toHaveCount(3); // the mirror brought along: still all three
 
   // the group's own buttons: rename and delete folded away until tapped, the delete's line said first
-  const loeschen = page.getByRole('button', { name: 'Gruppe löschen' });
+  const loeschen = page.getByRole('button', { name: 'Gruppe löschen', exact: true });
   await loeschen.click();
   await expect(page.getByText('„Renegades“ löschen? Wer drin ist (3 Personen), bleibt in deinen Kontakten – nur die Gruppe geht.')).toBeVisible();
   await loeschen.click();
