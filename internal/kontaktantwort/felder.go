@@ -386,7 +386,8 @@ func nummer(s string) string { return caldav.Telefon(s, "") }
 
 // davProp is each kind's vCard property.
 var davProp = map[string]string{"vorname": "N-GIVEN", "nachname": "N-FAMILY", "telefon": "TEL", "mail": "EMAIL", "adresse": "ADR",
-	"geburtstag": "BDAY", "firma": "ORG", "position": "TITLE", "foto": "PHOTO", "notiz": "NOTE", "spitzname": "NICKNAME", "profil": "X-SOCIALPROFILE"}
+	"geburtstag": "BDAY", "firma": "ORG", "position": "TITLE", "foto": "PHOTO", "notiz": "NOTE", "spitzname": "NICKNAME", "profil": "X-SOCIALPROFILE",
+	ArtZusatz: "N-SUFFIX", ArtGruppe: "CATEGORIES", ArtUeber: "UEBER"} // the last three only a phone's (FuersTelefon), and its mirror (Spiegeln)
 
 // Korrekturen are the accepted changes as Radicale writes them, and the
 // number of each among f's changes. A number's or address's kind goes

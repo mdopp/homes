@@ -241,7 +241,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 	gs.add("notizen", "POST /napi/merken", c.merken) // Share → Homes (haus#120)
 	// the phone's contacts, mirrored into the person's Handy-Kontakte (laib ADR 0029)
 	gs.add("kontakte", "POST /napi/kontakte", (&kontakte{dav: c.Haushalt.Contacts, whoami: c.Whoami, busy: map[string]bool{}}).post)
-	(&korrekturen{store: c.Antworten, whoami: c.Whoami}).routes(gs)                                                                                                         // what the person took of their contacts' answers, for the phone
+	(&korrekturen{store: c.Antworten, dav: c.Haushalt.Contacts, whoami: c.Whoami}).routes(gs)                                                                               // what the person took of their contacts' answers, for the phone
 	(&fragen{dav: c.Haushalt.Contacts, store: c.Antworten, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // a shared vCard asked (2026-11-28)
 	(&teilenAPI{store: c.Teilen, antworten: c.Antworten, dav: c.Haushalt.Contacts, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami}).routes(gs)        // Kontakt austauschen (2026-11-28)
 	// the household's shared contacts and calendars for the phone's Homes account (haus#218)

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
@@ -20,6 +21,7 @@ const saysKeineKorrektur = "Diese Korrektur wartet nicht mehr auf das Handy."
 
 type korrekturen struct {
 	store  *kontaktantwort.Store
+	dav    *caldav.Client // the person's mirror of the phone, brought along (kontaktantwort.Spiegeln); nil: left to the backup
 	whoami func(string) (string, bool)
 }
 
@@ -97,6 +99,9 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("homes: korrektur %s: the phone wrote %d", f.ID, len(body.Geschrieben))
+	if err := kontaktantwort.Spiegeln(r.Context(), k.dav, person, f); err != nil { // field bug 2026-11-30
+		log.Printf("homes: korrektur %s: the mirror is left to the next backup: %v", f.ID, err)
+	}
 	answer(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

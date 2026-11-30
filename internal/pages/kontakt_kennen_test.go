@@ -1,10 +1,13 @@
 package pages
 
 import (
+	"context"
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
@@ -89,7 +92,10 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	list := frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String()
 	mustContain(t, list, `<a href="/kontakte/privat/aufraeumen">Namen aufräumen (2)</a>`, `<a href="/kontakte/privat?gruppe=Kita">Kita</a>`)
 	page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
-	mustContain(t, page, "<b>Anna (Yoga)</b> → Name Anna, Zusatz Yoga?", "<b>Zoe (Kita)</b> → Name Zoe, Zusatz Kita, Gruppe Kita?", "Alle passenden übernehmen")
+	mustContain(t, page, "<b>Anna (Yoga)</b>", "<b>Zoe (Kita)</b>", "Alle passenden übernehmen",
+		// owner 2026-11-30: what lands in which field, phone-contact style; Anna's N had it all in the first name
+		"<dt>Vorname</dt><dd><ins>Anna</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Yoga</ins></dd><dt>Gruppe</dt><dd><span class=leer>—</span></dd></dl><p class=\"liste-name k\">In der Liste: „Anna (Yoga)“</p>",
+		"<dt>Vorname</dt><dd><ins>Zoe</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Kita</ins></dd><dt>Gruppe</dt><dd><ins>Kita (neu)</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Zoe (Kita)“</p>")
 	mustNotContain(t, page, "<b>Thomas Kita</b>", "<b>Agnes Büscher</b>", "<b>Alexander Block</b>", "Gruppe Büscher", "Gruppe Block", "Gruppe Yoga")
 	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
 		body := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String()
@@ -100,7 +106,8 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	mustContain(t, body, "Bleibt so.")
 	mustNotContain(t, body, "Anna (Yoga)</b>")
 	body = frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"alle-passt": {"1"}}).Body.String()
-	mustContain(t, body, "1 übernommen.", "Alles aufgeräumt")
+	mustContain(t, body, "1 übernommen.", "<b>Zoe (Kita)</b></p><p class=wartet-tel role=status>Übernommen – dein Telefon trägt es ein.</p></li>")
+	mustNotContain(t, body, `value="z"`, "Alles aufgeräumt")
 	ws := cfg.Antworten.FuersHandy("anna")
 	if len(ws) != 1 || ws[0].UID != "z" {
 		t.Fatalf("%+v", ws)
@@ -112,4 +119,95 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	if strings.Join(arten, " ") != "nachname: "+kontaktantwort.ArtZusatz+":Kita "+kontaktantwort.ArtGruppe+":Kita" {
 		t.Fatalf("%v", arten)
 	}
+}
+
+// Field bug 2026-11-30 („Passt“ übernahm scheinbar nichts): the row folds to „Übernommen“ at once and
+// is never taken twice; the phone's written answer brings Homes' mirror along, so the row is gone
+// without the app's backup; a mirror changed meanwhile is left as it is and the row stays gone; the
+// phone writing none brings the row back with why. Per viewer: anna's taps are anna's alone.
+func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
+	for _, fall := range []string{"geschrieben", "abweichend", "nicht"} {
+		t.Run(fall, func(t *testing.T) {
+			cfg := kennenCfg(t)
+			dav := cfg.Contacts
+			passt := url.Values{"aufraeumen": {"passt"}, "uid": {"z"}}
+			mustContain(t, frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", passt).Body.String(), "1 übernommen.", "Übernommen – dein Telefon trägt es ein.")
+			frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", passt) // a second tap: nothing twice
+			ws := cfg.Antworten.FuersHandy("anna")
+			if len(ws) != 1 {
+				t.Fatalf("waiting: %+v", ws)
+			}
+			for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
+				if len(cfg.Antworten.FuersHandy(v[0])) != 0 {
+					t.Errorf("%s's phone gets anna's", v[0])
+				}
+				mustNotContain(t, frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String(), "Zoe", "Übernommen")
+			}
+			mustContain(t, frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String(), "Namen aufräumen (1)") // Anna (Yoga) alone is open
+			alle := []int{0, 1, 2}
+			switch fall {
+			case "abweichend": // the mirror's card changed before the phone's answer came (a backup, another phone): still a suggestion
+				kennenDav(t, dav, "z", "UID:z\r\nFN:Zoe (Kita)\r\nN:Neu;Zoe;;;\r\n")
+			case "nicht":
+				alle = nil
+			}
+			f, err := cfg.Antworten.VomHandy(ws[0].ID, "anna", alle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = kontaktantwort.Spiegeln(context.Background(), dav, "anna", f)
+			page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
+			karte := kennenKarte(t, cfg, "z")
+			switch fall {
+			case "geschrieben":
+				if err != nil || !strings.Contains(karte, "N:;Zoe;;;Kita\r\n") || !strings.Contains(karte, "FN:Zoe\r\n") || !strings.Contains(karte, "CATEGORIES:Kita\r\n") {
+					t.Fatalf("the mirror: %v\n%s", err, karte)
+				}
+				mustNotContain(t, page, "Zoe")
+			case "abweichend":
+				if !errors.Is(err, caldav.ErrAbweichend) || !strings.Contains(karte, "N:Neu;Zoe;;;\r\n") || strings.Contains(karte, "CATEGORIES") {
+					t.Fatalf("a changed mirror: %v\n%s", err, karte)
+				}
+				mustNotContain(t, page, "<b>Zoe (Kita)</b>", "Dein Telefon konnte") // the phone wrote it: decided, though the mirror lags
+			case "nicht":
+				if err != nil || strings.Contains(karte, "\nN:") {
+					t.Fatalf("nothing written, yet the mirror: %v\n%s", err, karte)
+				}
+				mustContain(t, page, "<b>Zoe (Kita)</b></p><p class=fehler role=status>Dein Telefon konnte das nicht eintragen", `value="z"`)
+				mustContain(t, frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String(), "Namen aufräumen (2)")
+			}
+		})
+	}
+}
+
+// kennenDav puts anna's mirror card name anew.
+func kennenDav(t *testing.T, dav *caldav.Client, name, card string) {
+	t.Helper()
+	if err := dav.PutCard(context.Background(), "/anna/handy-kontakte/"+name+".vcf", kennenEtag(t, dav, name), "BEGIN:VCARD\r\nVERSION:3.0\r\n"+card+"END:VCARD\r\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// kennenEtag is anna's mirror card name's ETag.
+func kennenEtag(t *testing.T, dav *caldav.Client, name string) string {
+	t.Helper()
+	cards, _, _ := dav.BookCards(context.Background(), "/anna/handy-kontakte/")
+	for _, c := range cards {
+		if strings.HasSuffix(c.URL, "/"+name+".vcf") {
+			return c.ETag
+		}
+	}
+	return ""
+}
+
+// kennenKarte is anna's mirror card of uid.
+func kennenKarte(t *testing.T, cfg StartConfig, uid string) string {
+	t.Helper()
+	cards, _, _ := cfg.Contacts.BookCards(context.Background(), "/anna/handy-kontakte/")
+	for _, c := range cards {
+		if strings.Contains(c.Data, "UID:"+uid+"\r\n") {
+			return c.Data
+		}
+	}
+	return ""
 }

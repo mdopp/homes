@@ -511,7 +511,16 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     *Alle passenden übernehmen* on top. Nothing changes before a tap; a
     row taken is a correction for the phone (the name, the Zusatz, the
     group), *So lassen* keeps it away for good (`kontakt-aufraeumen.json`
-    beside the answers). Each person sees only their own.
+    beside the answers). Each row shows what lands in which field as the
+    phone's contact will (owner 2026-11-30): *Vorname*, *Nachname*,
+    *Zusatz*, *Gruppe* — unchanged plain, changed or new marked, taken
+    away struck through, a new group *Kita (neu)* — and *In der Liste:
+    „Alex (Griche Haren)“* (homes-android#311). A row taken folds at once
+    to *Übernommen – dein Telefon trägt es ein.* until the phone wrote it,
+    then it is gone (field bug 2026-11-30, the Zusatz's newest stand,
+    `kontaktantwort.Gesandt`); one the phone could not write is open again
+    with *Dein Telefon konnte das nicht eintragen …*. Each person sees only
+    their own.
   - *Every contact a person in Immich* (owner 2026-11-06, background, hourly,
     at most 200 calls a run, the rest in the next): each Haushalts-Kontakt
     and each of the key owner's Handy-Kontakte (firm cards aside) gets the
@@ -2005,7 +2014,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   all (before: the phone's own line), a photo's `bild` a JPEG of at most
   512 px (base64), a note's `nachher` the text to add below the note. `POST /napi/kontakte/korrekturen/<id>` `{geschrieben:
   [nr…]}`: those written, every other one of it not (404 when nothing of
-  it waits). Module `kontakte`. Homes' own changes come the same way
+  it waits). What it wrote Homes writes into its mirror card in
+  `/<person>/handy-kontakte/` too (field bug 2026-11-30,
+  `kontaktantwort.Spiegeln`: the pages read the mirror, and the app's
+  backup may never run): every kind, the Über as `RELATED;TYPE=x-referred-by`,
+  a relation as `RELATED` with its vCard TYPE; only onto a card that still
+  has every value the change was made against, all or none, else it is
+  left to the next backup and logged. Module `kontakte`. Homes' own changes come the same way
   (owner 2026-11-09, „App erweitern“; for the Immich key's owner): a
   contact whose Immich person was renamed gets `vorname`/`nachname`
   (once; `zuordnung.handy`), and `uid` `""` is a **new contact** of a

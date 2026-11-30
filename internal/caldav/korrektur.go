@@ -1,6 +1,7 @@
 package caldav
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -18,7 +19,7 @@ import (
 // said so; nothing is ever written over a value the owner did not see.
 
 // Korrektur is one accepted change of a card's field: Prop is N-GIVEN,
-// N-FAMILY (FN follows them), TEL, EMAIL, ADR, BDAY, ORG (its first part),
+// N-FAMILY (FN follows them), N-SUFFIX (the Zusatz, kennen.go), UEBER (the Über, korrigiertUeber), TEL, EMAIL, ADR, BDAY, ORG (its first part),
 // TITLE, PHOTO (Bild, a JPEG, replaces the card's), NOTE (Neu is added
 // to it), RELATED (Art its TYPE, Label its German word, korrigiertBeziehung), CATEGORIES (one group), NICKNAME (one
 // nickname) or X-SOCIALPROFILE (one profile, Art its platform; profil.go); Alt "" adds, Neu "" removes. For ADR the values are AltAdr and
@@ -44,23 +45,61 @@ var ErrNoCard = errors.New("Adressbuch: diesen Kontakt gibt es im Adressbuch nic
 // read; another write meanwhile is read again, up to three times. The
 // answer says, for each of ks, whether it was written.
 func (c *Client) CorrectShared(ctx context.Context, uid string, ks []Korrektur) ([]bool, error) {
-	for range 3 {
+	return c.correct(ctx, uid, ks, false, func() (string, BookCard, error) {
 		at, err := c.FamilyCard(ctx, uid)
+		if err != nil || at.Data == "" {
+			return "", BookCard{}, cmp.Or(err, ErrNoCard)
+		}
+		return at.Collection + url.PathEscape(at.Name), BookCard{ETag: at.ETag, Data: at.Data}, nil
+	})
+}
+
+// ErrAbweichend is a card that no longer has every value the changes were made against.
+var ErrAbweichend = errors.New("Adressbuch: der Kontakt hat inzwischen andere Werte")
+
+// CorrectInBook writes ks into the card uid of the address book at book (a person's mirror of
+// the phone, HandyBuch, at CardHref(uid), else by its UID) only when every one of them can be: all or none, else
+// ErrAbweichend; ErrNoCard when the book has no such card (field bug 2026-11-30).
+func (c *Client) CorrectInBook(ctx context.Context, book, uid string, ks []Korrektur) error {
+	want, err := c.resolve(strings.TrimRight(book, "/") + "/" + CardHref(uid))
+	if err != nil {
+		return err
+	}
+	_, err = c.correct(ctx, uid, ks, true, func() (string, BookCard, error) {
+		cards, _, err := c.BookCards(ctx, book)
+		i := slices.IndexFunc(cards, func(bc BookCard) bool { return bc.URL == want })
+		if i < 0 { // a card stored elsewhere, by its UID
+			i = slices.IndexFunc(cards, func(bc BookCard) bool { return UnescapeText(top([]string{bc.Data}, "UID")) == uid })
+		}
+		if err != nil || i < 0 {
+			return "", BookCard{}, cmp.Or(err, ErrNoCard)
+		}
+		return cards[i].URL, cards[i], nil
+	})
+	return err
+}
+
+// correct writes ks into the card read reads (its place, ETag and text) over the version read;
+// another write meanwhile is read again, up to three times. With alle, a card that takes only
+// some of ks is ErrAbweichend and left as it is.
+func (c *Client) correct(ctx context.Context, uid string, ks []Korrektur, alle bool, read func() (string, BookCard, error)) ([]bool, error) {
+	for range 3 {
+		at, card, err := read()
 		if err != nil {
 			return nil, err
 		}
-		if at.Data == "" {
-			return nil, ErrNoCard
+		text, done := Corrected(card.Data, uid, ks, utc(c.now()))
+		if alle && slices.Contains(done, false) {
+			return done, ErrAbweichend
 		}
-		text, done := Corrected(at.Data, uid, ks, utc(c.now()))
 		if !slices.Contains(done, true) {
 			return done, nil
 		}
-		u, err := c.resolve(at.Collection + url.PathEscape(at.Name))
+		u, err := c.resolve(at)
 		if err != nil {
 			return nil, err
 		}
-		if _, err = c.rewrite(ctx, u, "text/vcard", at.ETag, text); !errors.Is(err, ErrChanged) {
+		if _, err = c.rewrite(ctx, u, "text/vcard", card.ETag, text); !errors.Is(err, ErrChanged) {
 			return done, err
 		}
 	}
@@ -99,7 +138,7 @@ func Corrected(data, uid string, ks []Korrektur, rev string) (string, []bool) {
 // korrigiert is body with k written, and whether it was.
 func korrigiert(body []string, k Korrektur) ([]string, bool) {
 	switch k.Prop {
-	case "N-GIVEN", "N-FAMILY":
+	case "N-GIVEN", "N-FAMILY", "N-SUFFIX":
 		return korrigiertName(body, k)
 	case "BDAY":
 		i := find(body, "BDAY", func(Prop) bool { return true })
@@ -134,6 +173,8 @@ func korrigiert(body []string, k Korrektur) ([]string, bool) {
 		return korrigiertListe(body, k.Prop, strings.TrimSpace(k.Alt), strings.TrimSpace(k.Neu))
 	case "X-SOCIALPROFILE":
 		return korrigiertProfil(body, k)
+	case "UEBER":
+		return korrigiertUeber(body, k)
 	}
 	return body, false
 }
@@ -146,7 +187,7 @@ func korrigiertBeziehung(body []string, k Korrektur) ([]string, bool) {
 	alt, neu := strings.TrimSpace(k.Alt), strings.TrimSpace(k.Neu)
 	text := map[bool]string{true: ";VALUE=text"}[!strings.HasPrefix(neu, "urn:uuid:")]
 	von := func(v string) func(Prop) bool {
-		return func(p Prop) bool { return strings.EqualFold(UnescapeText(p.Value), v) }
+		return func(p Prop) bool { return strings.EqualFold(UnescapeText(p.Value), v) && !istUeber(p) } // the Über is no relation (korrigiertUeber)
 	}
 	switch {
 	case alt != "" && neu != "" && alt != neu, alt == "" && neu == "", neu != "" && k.Art == "":
@@ -210,7 +251,7 @@ func vier(body []string) bool {
 	return strings.TrimSpace(p.Value) == "4.0"
 }
 
-// korrigiertName changes N's given or family name, and FN with them. A
+// korrigiertName changes N's given or family name or its suffix, and FN with them. A
 // card without N gets one from its FN first (the page split it so).
 func korrigiertName(body []string, k Korrektur) ([]string, bool) {
 	i := find(body, "N", func(Prop) bool { return true })
@@ -224,10 +265,7 @@ func korrigiertName(body []string, k Korrektur) ([]string, bool) {
 	}
 	p, _ := parseLine(body[i])
 	n := append(parts(p.Value), "", "", "", "", "")[:max(5, len(parts(p.Value)))]
-	at := 1
-	if k.Prop == "N-FAMILY" {
-		at = 0
-	}
+	at := map[string]int{"N-FAMILY": 0, "N-GIVEN": 1, "N-SUFFIX": 4}[k.Prop]
 	if strings.TrimSpace(n[at]) != strings.TrimSpace(k.Alt) {
 		return body, false
 	}

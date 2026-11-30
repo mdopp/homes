@@ -113,8 +113,7 @@ func kennenWartet(r *http.Request, cfg StartConfig, uid string) string {
 // kennenText is one change as the page says it: „Zusatz Kita“, „ohne Gruppe Yoga“.
 func kennenText(r *http.Request, a kontaktantwort.Aenderung) string {
 	sp := texte.Von(r)
-	wort := map[string]texte.ID{kontaktantwort.ArtUeber: texte.KennenUeber, kontaktantwort.ArtGruppe: texte.KennenGruppe, kontaktantwort.ArtZusatz: texte.KennenZusatz,
-		"vorname": texte.ArtVorname, "nachname": texte.ArtNachname}[a.Art]
+	wort := artText[a.Art]
 	if wort == "" {
 		return a.Nachher
 	}
@@ -176,35 +175,51 @@ func kennenAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 // MeineAufraeumenPath is „Namen aufräumen“ (owner 2026-11-29).
 const MeineAufraeumenPath = MeineKontaktePath + "/aufraeumen"
 
-// aufraeumenVorschlaege are the viewer's suggestions: none for a contact said „So lassen“ to, or with
-// changes waiting for the phone.
-func aufraeumenVorschlaege(r *http.Request, cfg StartConfig, all []caldav.Contact) []kontaktantwort.Vorschlag {
+// aufraeumenVorschlaege are the viewer's suggestions, each with where its „Passt“ stands (field bug
+// 2026-11-30, kontaktantwort.Gesandt of its Zusatz): "" open, Angenommen waiting for the phone,
+// Uebersprungen the phone could not write it. None for a contact said „So lassen“ to, one the phone
+// wrote it into (Uebernommen: the mirror may lag, Spiegeln), or one with other changes waiting.
+func aufraeumenVorschlaege(r *http.Request, cfg StartConfig, all []caldav.Contact) ([]kontaktantwort.Vorschlag, map[string]string) {
 	wer := r.Header.Get("Remote-User")
-	lassen := cfg.Antworten.Gelassen(wer)
+	lassen, stand := cfg.Antworten.Gelassen(wer), map[string]string{}
+	zusatz := func(a kontaktantwort.Aenderung) bool { return a.Art == kontaktantwort.ArtZusatz }
 	for _, f := range cfg.Antworten.FuersHandy(wer) {
-		lassen[f.UID] = true
+		lassen[f.UID] = lassen[f.UID] || !slices.ContainsFunc(f.Aenderungen, zusatz)
 	}
-	return kontaktantwort.Aufraeumen(all, lassen)
+	vs := kontaktantwort.Aufraeumen(all, lassen)
+	vs = slices.DeleteFunc(vs, func(v kontaktantwort.Vorschlag) bool {
+		stand[v.UID] = cfg.Antworten.Gesandt(wer, v.UID, zusatz)
+		return stand[v.UID] == kontaktantwort.Uebernommen
+	})
+	return vs, stand
 }
 
-// aufraeumenLink is Meine Kontakte's way to „Namen aufräumen (n)“; "" while nothing is to tidy.
+// aufraeumenLink is Meine Kontakte's way to „Namen aufräumen (n)“, the open ones; "" while nothing is to tidy.
 func aufraeumenLink(r *http.Request, cfg StartConfig, all []caldav.Contact) string {
 	if !cfg.pruefenAn() {
 		return ""
 	}
-	n := len(aufraeumenVorschlaege(r, cfg, all))
+	vs, stand := aufraeumenVorschlaege(r, cfg, all)
+	n := 0
+	for _, v := range vs {
+		if stand[v.UID] != kontaktantwort.Angenommen {
+			n++
+		}
+	}
 	if n == 0 {
 		return ""
 	}
 	return `<p class=weiter-in><a href="` + MeineAufraeumenPath + `">` + html.EscapeString(fmt.Sprintf(texte.Von(r).T(texte.AufraeumenLink), n)) + `</a></p>`
 }
 
-// aufraeumenSeite is the review: one row each, „Passt“ and „So lassen“, „Alle passenden übernehmen“ on top.
+// aufraeumenSeite is the review: one row each, what lands in which field (vorschau), „Passt“ and
+// „So lassen“, „Alle passenden übernehmen“ on top. A row taken says so in place of its buttons until
+// the phone wrote it; one the phone could not write is open again, with why.
 func aufraeumenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, all []caldav.Contact, e entschieden) {
 	sp, esc := texte.Von(r), html.EscapeString
 	b := kontakteHead(r, cfg, sp.T(texte.Aufraeumen), MeineKontaktePath, sp.T(texte.KontakteMeine), MeineKontaktePath, sp.T(texte.Aufraeumen))
-	b.WriteString(kontakteStyle + kennenStyle + "<h1>" + esc(sp.T(texte.Aufraeumen)) + "</h1>" + gesagt(e.said, e.problem) + "<p class=k>" + esc(sp.T(texte.AufraeumenWozu)) + "</p>")
-	vs := aufraeumenVorschlaege(r, cfg, all)
+	b.WriteString(kontakteStyle + kennenStyle + vorschauStyle + "<h1>" + esc(sp.T(texte.Aufraeumen)) + "</h1>" + gesagt(e.said, e.problem) + "<p class=k>" + esc(sp.T(texte.AufraeumenWozu)) + "</p>")
+	vs, stand := aufraeumenVorschlaege(r, cfg, all)
 	if len(vs) == 0 {
 		b.WriteString("<p>" + esc(sp.T(texte.AufraeumenNichts)) + "</p>")
 		writePage(w, http.StatusOK, b)
@@ -213,12 +228,16 @@ func aufraeumenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, al
 	lauf := `" data-laeuft="` + esc(sp.T(texte.KennenLaeuft)) + `">`
 	b.WriteString(`<form method=post action="` + MeineAufraeumenPath + `"><button name=alle-passt value=1` + lauf + esc(sp.T(texte.AufraeumenAlle)) + `</button></form><ul class="karte aufraeumen">`)
 	for _, v := range vs {
-		neu := strings.TrimSpace(v.Vorname + " " + v.Nachname)
-		satz := fmt.Sprintf(sp.T(texte.AufraeumenZeile), neu, v.Zusatz)
-		if v.Gruppe != "" {
-			satz = fmt.Sprintf(sp.T(texte.AufraeumenZeileGruppe), neu, v.Zusatz, v.Gruppe)
+		b.WriteString(`<li><p><b>` + esc(kontaktName(v.Contact)) + `</b></p>`)
+		switch stand[v.UID] {
+		case kontaktantwort.Angenommen: // taken: the row folds to one line until the phone wrote it
+			b.WriteString(`<p class=wartet-tel role=status>` + esc(sp.T(texte.AufraeumenWartet)) + `</p></li>`)
+			continue
+		case kontaktantwort.Uebersprungen:
+			b.WriteString(`<p class=fehler role=status>` + esc(sp.T(texte.AufraeumenNicht)) + `</p>`)
 		}
-		b.WriteString(`<li><p><b>` + esc(kontaktName(v.Contact)) + `</b> → ` + esc(satz) + `</p><form method=post action="` + MeineAufraeumenPath + `" class=zeile><input type=hidden name=uid value="` + esc(v.UID) +
+		b.WriteString(vorschau(r, aufraeumenFelder(v), listenName(v.Vorname, v.Nachname, v.Zusatz)))
+		b.WriteString(`<form method=post action="` + MeineAufraeumenPath + `" class=zeile><input type=hidden name=uid value="` + esc(v.UID) +
 			`"><button name=aufraeumen value=passt` + lauf + esc(sp.T(texte.AufraeumenPasst)) + `</button><button name=aufraeumen value=lassen class=zweit` + lauf + esc(sp.T(texte.AufraeumenLassen)) + `</button></form></li>`)
 	}
 	b.WriteString("</ul>")
@@ -245,8 +264,9 @@ func aufraeumenPost(r *http.Request, cfg StartConfig) (said, problem string) {
 		return sp.T(texte.AufraeumenGelassen), ""
 	}
 	n := 0
-	for _, v := range aufraeumenVorschlaege(r, cfg, all) {
-		if !alle && v.UID != uid {
+	vs, stand := aufraeumenVorschlaege(r, cfg, all)
+	for _, v := range vs {
+		if (!alle && v.UID != uid) || stand[v.UID] == kontaktantwort.Angenommen { // taken already: never twice
 			continue
 		}
 		if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); err != nil {

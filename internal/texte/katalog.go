@@ -631,6 +631,10 @@ const (
 	AufraeumenLassen      ID = "aufraeumen.lassen"       // owner 2026-11-29 (Kennengelernt)
 	AufraeumenGelassen    ID = "aufraeumen.gelassen"     // owner 2026-11-29 (Kennengelernt)
 	AufraeumenGesagt      ID = "aufraeumen.gesagt"       // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWartet      ID = "aufraeumen.wartet"       // field bug 2026-11-30
+	AufraeumenNicht       ID = "aufraeumen.nicht"        // field bug 2026-11-30
+	VorschauNeu           ID = "vorschau.neu"            // owner 2026-11-30: what lands in which field
+	VorschauListe         ID = "vorschau.liste"          // owner 2026-11-30: what lands in which field
 )
 
 var de = map[ID]string{
@@ -1511,6 +1515,10 @@ var de = map[ID]string{
 	"aufraeumen.lassen":          "So lassen",
 	"aufraeumen.gelassen":        "Bleibt so. Der Name kommt hier nicht wieder.",
 	"aufraeumen.gesagt":          "%d übernommen. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
+	"aufraeumen.wartet":          "Übernommen – dein Telefon trägt es ein.",
+	"aufraeumen.nicht":           "Dein Telefon konnte das nicht eintragen – der Kontakt hat sich dort wohl geändert. Tippe noch einmal „Passt“ oder „So lassen“.",
+	"vorschau.neu":               "%s (neu)",
+	"vorschau.liste":             "In der Liste: „%s“",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

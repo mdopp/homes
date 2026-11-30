@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/caldav/davfake"
+	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 )
@@ -97,4 +99,67 @@ func TestKorrekturenCarryTheStreetLineTheMainOneThePhotoAndTheNote(t *testing.T)
 	if strings.Contains(rec.Body.String(), `"wie"`) || strings.Contains(rec.Body.String(), `"hausnummer"`) {
 		t.Errorf("the page's parts reach the phone: %s", rec.Body.String())
 	}
+}
+
+// Field bug 2026-11-30: what the phone says it wrote, Homes writes into its mirror of the phone
+// itself (the pages read it; the app's backup may never run): every kind the phone writes — the
+// names and Zusatz, a group, the Über, a relation — and only what it wrote; another person's
+// answer touches no card of anna's.
+func TestKorrekturGeschriebenBringtDenSpiegelMit(t *testing.T) {
+	fake := davfake.New("homes", "pw")
+	t.Cleanup(fake.Close)
+	fake.AddAddressBook("/anna/handy-kontakte/", "Handy-Kontakte")
+	uid := "3789r1.2B4D%2F"
+	fake.Put("/anna/handy-kontakte/"+caldav.CardHref(uid), "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:"+uid+"\r\nFN:Thomas - Kita\r\nX-ANDROID-CUSTOM:vnd.android.cursor.item/relation;Björn;11;;;;;;;;;;;;;\r\nX-HOMES-INHALT:abc\r\nEND:VCARD\r\n")
+	dav := &caldav.Client{URL: fake.URL, User: "homes", Password: "pw"}
+	store := &kontaktantwort.Store{Path: filepath.Join(t.TempDir(), kontaktantwort.Datei)}
+	ct := caldav.Contact{UID: uid, Name: "Thomas - Kita", Ueber: "Björn"}
+	v := kontaktantwort.Vorschlag{Contact: ct, Vorname: "Thomas", Zusatz: "Kita", Gruppe: "Kita"}
+	as := append(v.Aenderungen(), kontaktantwort.Aenderung{Art: kontaktantwort.ArtUeber, Vorher: "Björn", Nachher: "Eva"}, kontaktantwort.Aenderung{Art: "position", Nachher: "Erzieher"})
+	f, err := store.FuersTelefon("anna", ct, as)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Handy("anna", gesichter.HandyAenderung{UID: uid, AltVorname: "Thomas", Mit: "Eva", Art: "freund"})
+	people := map[string]string{"anna1": "anna", "ben1": "ben"}
+	h := Handler(Config{Validate: StaticValidator([]string{"anna1", "ben1"}), Haushalt: haushalt.Config{Contacts: dav},
+		Antworten: store, Whoami: func(b string) (string, bool) { p, ok := people[b]; return p, ok }})
+	post := func(bearer, id, body string) int {
+		req := httptest.NewRequest("POST", "/napi/kontakte/korrekturen/"+id, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+bearer)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	karte := func() string { return fake.Objects()["/anna/handy-kontakte/"+caldav.CardHref(uid)] }
+	if post("ben1", f.ID, `{"geschrieben":[0,1,2,3,4]}`) != http.StatusNotFound || strings.Contains(karte(), "Kita;") {
+		t.Fatalf("ben's answer touched anna's mirror:\n%s", karte())
+	}
+	nr := len(as) - 1 // the position: the phone could not
+	geschrieben, _ := json.Marshal(slicesUpTo(nr))
+	if code := post("anna1", f.ID, `{"geschrieben":`+string(geschrieben)+`}`); code != 200 {
+		t.Fatalf("done: %d", code)
+	}
+	got := karte()
+	for _, want := range []string{"N:;Thomas;;;Kita\r\n", "FN:Thomas\r\n", "CATEGORIES:Kita\r\n", "RELATED;TYPE=x-referred-by;VALUE=text:Eva\r\n", "X-HOMES-INHALT:abc\r\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the mirror lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "X-ANDROID-CUSTOM") || strings.Contains(got, "Erzieher") {
+		t.Errorf("the old Über or what the phone did not write:\n%s", got)
+	}
+	rel := store.FuersHandy("anna")
+	if len(rel) != 1 || post("anna1", rel[0].ID, `{"geschrieben":[0]}`) != 200 || !strings.Contains(karte(), "RELATED;TYPE=friend;VALUE=text:Eva\r\n") || !strings.Contains(karte(), "x-referred-by") {
+		t.Errorf("the relation:\n%s", karte())
+	}
+}
+
+// slicesUpTo is 0 … n-1.
+func slicesUpTo(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
 }
