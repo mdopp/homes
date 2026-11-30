@@ -201,8 +201,8 @@ func antwortEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 		return f, "", texte.Von(r).T(texte.AntwortNicht)
 	}
 	n := map[string]int{}
-	for _, s := range stand {
-		n[s]++
+	for _, a := range done.Aenderungen { // a name held is not counted for the phone (Schutz 2026-11-30)
+		n[a.Stand]++
 	}
 	log.Printf("homes: kontakt-antwort %s decided: %v", f.ID, n)
 	var said []string

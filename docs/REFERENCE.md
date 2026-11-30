@@ -2072,6 +2072,26 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   and that number counts for every part; `vorname`/`nachname` are no
   longer sent. The vectors both sides hold to are
   `internal/kontaktantwort/testdata/namen.json`)
+  (**paused since 2026-11-30**, owner „Ja, alle“: Homes split display
+  names like „Björn Würfel (Geb. Siebrands)“ wrongly, so until the
+  redesign no name change goes to the phone. While
+  `HOMES_NAMEN_ANS_TELEFON` is not `an` (the default;
+  `kontaktantwort.NamenAnsTelefon`, `internal/kontaktantwort/sperre.go`)
+  no `name`, `vorname`, `nachname` or changed `zusatz` is served here
+  or written by the phone's report: one still waiting is held (kept, not
+  sent, not deleted), a review's taken name is kept as `angehalten`, and
+  Kontakt fragen, Kontakt austauschen, Name reparieren, Trotzdem so
+  eintragen, Anpassen, Kennengelernt's Zusatz and Immich's renames keep
+  no name for the phone. Where the decision was made the page says
+  „Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon
+  selbst ändern: <Vorname> / <Nachname>“, and so does the contact's page
+  while one is held; everything else of the same decision goes as before.
+  Namen aufräumen hides its name-changing rows behind that line, folded
+  open with each contact's name to set; the archive's Telefonbuch packet
+  answers a changed `zusatz` `fehler`. The guest form (Kontakt fragen,
+  Kontakt austauschen) leaves Vorname and Nachname empty, with „So steht
+  es bei <Name>: <FN>“ above them, unless the card's N has both parts and
+  its FN is exactly „given family“; left empty, the name stays as it was)
   (`ueber`, `gruppe`, `zusatz` since 2026-11-29: the person one met them
   through, before → after; one group added or taken away; the Zusatz
   before → after — the owner's own notes, decided on their contact's page)
@@ -2254,7 +2274,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     review page).
   - `POST /napi/teilen/{id}/uebernehmen` `{"ziel": "<kandidat uid>" | ""}`
     → `200 {"ok": true, "name", "korrektur"?: {"id", "uid", "name",
-    "aenderungen": [...]}}`: *In meine Kontakte* (owner 2026-11-28) — the
+    "aenderungen": [...]}, "namen"?}`: *In meine Kontakte* (owner 2026-11-28) — the
     answer decided in one tap for the device's person's phone
     (`kontaktantwort.InsHandy`): into their own card `ziel` (only what it
     lacks), or with `""` as a new contact (its name always); every change
@@ -2262,6 +2282,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     item of `GET /napi/kontakte/korrekturen`, for the app to write into
     the phone's contact at once and report as
     `POST /napi/kontakte/korrekturen/{id}`; none when nothing is new.
+    `namen` (since 2026-11-30, while names do not go to the phone): the
+    German line to show, the name to set on the phone by hand.
     Asked again while it waits: the same `korrektur` again. Allowed after
     the session ended (the answer outlives it). Refusals: `400` *Es ist
     noch nichts angekommen.* (or a body that does not parse); `409` *Das

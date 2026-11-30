@@ -717,6 +717,12 @@ const (
 	NameFehlt             ID = "name.fehlt"               // field bug 2026-11-30
 	NameNicht             ID = "name.nicht"               // field bug 2026-11-30
 	NameLaeuft            ID = "name.laeuft"              // field bug 2026-11-30
+	// Keine Namen ans Telefon (Schutz 2026-11-30, owner „Ja, alle“; kontaktantwort.NamenAnsTelefon)
+	NamenPause           ID = "namen.pause"            // then „Vorname / Nachname“
+	NamenPauseAufraeumen ID = "namen.pause-aufraeumen" // Namen aufräumen's hidden rows: how many
+	NamenSoBei           ID = "namen.so-bei"           // the guest form's names left empty: who has it how
+	NamenSoBisher        ID = "namen.so-bisher"        // the same, a link without a sender's first name
+	NameKaputtPause      ID = "name.kaputt-pause"      // Name reparieren while names wait
 )
 
 var de = map[ID]string{
@@ -1684,6 +1690,11 @@ var de = map[ID]string{
 	"name.fehlt":                 "Gib einen Vor- oder Nachnamen ein.",
 	"name.nicht":                 "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
 	"name.laeuft":                "Speichert …",
+	"namen.pause":                "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern:",
+	"namen.pause-aufraeumen":     "Namen ändert Homes gerade nicht auf deinem Telefon – %d Vorschläge warten darauf. Bitte im Telefon selbst ändern:",
+	"namen.so-bei":               "So steht es bei %s: %s",
+	"namen.so-bisher":            "So steht es bisher: %s",
+	"name.kaputt-pause":          "Dieser Name sieht kaputt aus: „%s“.",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

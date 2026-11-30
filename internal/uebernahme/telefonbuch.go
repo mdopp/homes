@@ -143,6 +143,9 @@ func (t *Telefonbuch) stand(wer string, z TelefonbuchZeile, ct caldav.Contact, a
 	if !gueltig(z, ct, all) {
 		return Ungueltig
 	}
+	if z.Art == kontaktantwort.ArtZusatz && z.Vorher != z.Nachher && !kontaktantwort.NamenAnsTelefon { // Schutz 2026-11-30: not kept
+		return Fehler
+	}
 	switch t.Handy.Gesandt(wer, ct.UID, func(a kontaktantwort.Aenderung) bool { return gleich(a, z.Art, z.Nachher, z.Vorher) }) {
 	case kontaktantwort.Angenommen, kontaktantwort.Uebernommen: // Rückgängig of what Homes sent: the phone undoes it
 		return Angenommen

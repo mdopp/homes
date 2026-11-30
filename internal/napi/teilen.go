@@ -38,7 +38,7 @@ import (
 //	PUT    /napi/teilen/{id} {"vorname","karte":{…}|null,"wlan":{…}|null,"eintragen"} → {"ok":true}
 //	GET    /napi/teilen/{id} → {"ok":true,"geoeffnet","eingetragen","gueltig_bis","eingang"?:{"id","name","initialen",
 //	         "felder":[{"art","wert"}],"kandidat"?:{"uid","name","gruende"},"stand":"offen"|"wartet"|"fertig"|"verworfen"}}
-//	POST   /napi/teilen/{id}/uebernehmen {"ziel":"<kandidat uid>"|""} → {"ok":true,"name","korrektur"?:{as /napi/kontakte/korrekturen}}
+//	POST   /napi/teilen/{id}/uebernehmen {"ziel":"<kandidat uid>"|""} → {"ok":true,"name","korrektur"?:{as /napi/kontakte/korrekturen},"namen"?}
 //	DELETE /napi/teilen/{id} → {"ok":true}
 //
 // docs/REFERENCE.md has the fields and every refusal.
@@ -292,6 +292,9 @@ func (t *teilenAPI) uebernehmen(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"ok": true, "name": done.Name()}
 	if done.WartetAufsHandy() {
 		out["korrektur"] = korrekturVon(done)
+	}
+	if n, ok := done.NameGehalten(); ok { // Schutz 2026-11-30: the name, to set on the phone by hand
+		out["namen"] = kontaktantwort.NamenPause(sp, n)
 	}
 	answer(w, http.StatusOK, out)
 }

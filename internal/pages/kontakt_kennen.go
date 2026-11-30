@@ -3,6 +3,7 @@ package pages
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -98,8 +99,8 @@ func kennenWartet(r *http.Request, cfg StartConfig, uid string) string {
 		if f.UID != uid || f.Hash != "" {
 			continue
 		}
-		for _, a := range f.Aenderungen {
-			if a.Stand == kontaktantwort.Angenommen {
+		for i, a := range f.Aenderungen {
+			if a.Stand == kontaktantwort.Angenommen && !f.Gehalten(i) {
 				ws = append(ws, kennenText(r, a))
 			}
 		}
@@ -165,7 +166,10 @@ func kennenAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 	if len(as) == 0 {
 		return sp.T(texte.KennenSchon), ""
 	}
-	if _, err := cfg.Antworten.FuersTelefon(wer, ct, as); err != nil {
+	if _, err := cfg.Antworten.FuersTelefon(wer, ct, as); errors.Is(err, kontaktantwort.ErrNamen) { // Schutz 2026-11-30
+		n, _ := kontaktantwort.Ziel(kontaktantwort.FelderVon(ct), as)
+		return kontaktantwort.NamenPause(sp, n), ""
+	} else if err != nil {
 		log.Printf("homes: kennen: not kept: %v", err)
 		return "", sp.T(texte.KennenFehler)
 	}

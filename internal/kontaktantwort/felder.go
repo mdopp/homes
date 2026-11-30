@@ -129,6 +129,10 @@ type Felder struct {
 	Profile    []Profil  `json:"profile,omitempty"`    // gamer tags and profiles, each on its platform
 	Foto       []byte    `json:"-"`                    // an answer's photo, a JPEG Foto made
 	Nachricht  string    `json:"-"`                    // an answer's message
+	// Anzeige is the card's display name when its N has not both parts, FN is not exactly „given
+	// family“, or a part has a bracket without its other half (Schutz 2026-11-30): the guest form
+	// shows it, never a split of it.
+	Anzeige string `json:"anzeige,omitempty"`
 }
 
 // Name is the name as a list shows it: first and last, else the company.
@@ -151,6 +155,9 @@ const (
 // only) is split: the last word the last name.
 func FelderVon(ct caldav.Contact) Felder {
 	f := Felder{Vorname: eineZeile(ct.Given), Nachname: eineZeile(ct.Family), Firma: eineZeile(ct.Company), Position: eineZeile(ct.Title)}
+	if fn := eineZeile(ct.Name); fn != "" && fn != eineZeile(ct.Company) && (f.Vorname == "" || f.Nachname == "" || fn != f.Vorname+" "+f.Nachname || unpaarig(f.Vorname) || unpaarig(f.Nachname)) {
+		f.Anzeige = fn
+	}
 	if f.Vorname == "" && f.Nachname == "" && eineZeile(ct.Name) != eineZeile(ct.Company) {
 		if ws := strings.Fields(eineZeile(ct.Name)); len(ws) > 0 {
 			f.Vorname, f.Nachname = strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]

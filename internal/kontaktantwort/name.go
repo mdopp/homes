@@ -168,11 +168,15 @@ func deref(s *string) string {
 // NameFuersTelefon keeps a whole name wer decided for their own Handy-Kontakt uid, for the phone
 // to write: nachher where the phone still has vorher, or with erzwingen whatever it has („Trotzdem
 // so eintragen“). Its contact page follows it (Reparatur) as it follows a link's answer; a repair
-// of the same contact still waiting is replaced. ErrWeg without a contact or a name.
+// of the same contact still waiting is replaced. ErrWeg without a contact or a name; ErrNamen while
+// names do not go to the phone.
 func (s *Store) NameFuersTelefon(wer, uid string, vorher, nachher GanzerName, erzwingen bool) (Frage, error) {
 	nachher = nachher.mitAnzeige()
 	if strings.TrimSpace(uid) == "" || nachher.Vorname+nachher.Nachname == "" {
 		return Frage{}, ErrWeg
+	}
+	if !NamenAnsTelefon { // Schutz 2026-11-30 (sperre.go)
+		return Frage{}, ErrNamen
 	}
 	id, err := s.random(8)
 	if err != nil {

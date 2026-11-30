@@ -117,6 +117,11 @@ func kontaktOffen(b *strings.Builder, r *http.Request, cfg StartConfig, buch, ui
 		}
 	}
 	b.WriteString(werGesagtZeile(r, e.said, e.problem, action) + pruefenStyle + dieselbeStyle + werKarten(r, cfg, werDann(r, cfg, e.problem), nil, action))
+	if buch == kontaktantwort.Privat && cfg.pruefenAn() { // a name held (Schutz 2026-11-30)
+		if n, ok := cfg.Antworten.NameGehalten(r.Header.Get("Remote-User"), uid); ok {
+			b.WriteString(namenPauseZeile(r, n))
+		}
+	}
 	if antwort != nil {
 		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>" + amHandy(r, *antwort) + nameNicht(r, *antwort, action))
 		antwortFelder(b, *antwort, action)

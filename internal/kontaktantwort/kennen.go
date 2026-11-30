@@ -90,12 +90,15 @@ func (s *Store) FuersTelefon(wer string, ct caldav.Contact, as []Aenderung) (Fra
 	if strings.TrimSpace(ct.UID) == "" || len(as) == 0 {
 		return Frage{}, ErrWeg
 	}
+	as, err := ohneNamen(as) // Schutz 2026-11-30 (sperre.go): ErrNamen when it was a name only
+	if err != nil {
+		return Frage{}, err
+	}
 	id, err := s.random(8)
 	if err != nil {
 		return Frage{}, err
 	}
 	now := s.now()
-	as = slices.Clone(as)
 	for i := range as {
 		as[i].Stand = Angenommen
 	}

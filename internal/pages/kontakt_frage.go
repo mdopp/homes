@@ -252,6 +252,9 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 		return false
 	}
 	st, nachher, code, problem := frageGeprueft(w, r, f.Vorher, cfg.PhoneCountry, now)
+	if code == 0 && !f.Neu && namenLeer(f) && nachher.Vorname+nachher.Nachname == "" { // left empty: as it was (Schutz 2026-11-30)
+		nachher.Vorname, nachher.Nachname = f.Vorher.Vorname, f.Vorher.Nachname
+	}
 	if code == 0 && f.Neu && strings.TrimSpace(nachher.Vorname+nachher.Nachname) == "" { // a new card needs a name
 		st.fehler["vorname"], code, problem = texte.T(texte.FrageNeuOhneName), http.StatusOK, texte.Von(r).T(texte.FrageFehler)
 	}
@@ -509,6 +512,16 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	b.WriteString(`<p>` + hinweis + `</p>` + gesagt("", problem))
 	b.WriteString(`<form method=post enctype=multipart/form-data action="` + html.EscapeString(action) + `" data-plz="` + html.EscapeString(plzMuster()) + `">`)
 	auf(texte.T(texte.ArtName))
+	if namenLeer(fr) { // Schutz 2026-11-30: never a split of the display name
+		if f.Vorname == alt.Vorname && f.Nachname == alt.Nachname {
+			f.Vorname, f.Nachname = "", ""
+		}
+		so := fmt.Sprintf(texte.T(texte.NamenSoBisher), alt.Anzeige)
+		if fr.Von != "" {
+			so = fmt.Sprintf(texte.T(texte.NamenSoBei), fr.Von, alt.Anzeige)
+		}
+		b.WriteString(`<p class=k>` + html.EscapeString(so) + `</p>`)
+	}
 	in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `maxlength=200 autocomplete=given-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `maxlength=200 autocomplete=family-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	zu()
@@ -554,6 +567,12 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 // 2026-11-28), else — a card's, or what the phone knew of them — whether it is right.
 func frageTitel(f kontaktantwort.Frage) string {
 	return wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu && !f.Vorgefuellt()])
+}
+
+// namenLeer says whether f's form leaves the names empty (Schutz 2026-11-30): names do not go to
+// the phone, and the card's display name is not its N read as „given family“ (Felder.Anzeige).
+func namenLeer(f kontaktantwort.Frage) bool {
+	return !kontaktantwort.NamenAnsTelefon && f.Vorher.Anzeige != ""
 }
 
 // frageVon is who sent a new person's link, as its page names them: their first name, else the household.

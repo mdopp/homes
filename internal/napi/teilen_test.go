@@ -241,6 +241,19 @@ func TestTeilenUebernehmen(t *testing.T) {
 			t.Errorf("stand: %v", out)
 		}
 	})
+	t.Run("a name into the own card while names wait", func(t *testing.T) { // Schutz 2026-11-30
+		namenPause(t)
+		id := gesendet(t, kontaktantwort.Felder{Vorname: "Erika-Maria", Nachname: "Beispiel", Mails: []kontaktantwort.Mail{{Adresse: "erika@example.org"}}})
+		code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":"0r7-ERIKA"}`)
+		k, _ := out["korrektur"].(map[string]any)
+		if code != 200 || k == nil || arten(k) != "mail" || out["namen"] != "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern: Erika-Maria / Beispiel" {
+			t.Fatalf("%d %v", code, out)
+		}
+		id = gesendet(t, kontaktantwort.Felder{Vorname: "Maria", Nachname: "Muster"}) // a new contact: its name, nothing said
+		if code, out := call("POST", "/napi/teilen/"+id+"/uebernehmen", "a1", `{"ziel":""}`); code != 200 || arten(out["korrektur"]) != "name" || out["namen"] != nil {
+			t.Fatalf("new: %d %v", code, out)
+		}
+	})
 	t.Run("another person, unreadable", func(t *testing.T) {
 		id := gesendet(t, kontaktantwort.Felder{Vorname: "Ben"})
 		if code, _ := call("POST", "/napi/teilen/"+id+"/uebernehmen", "m1", `{"ziel":""}`); code != 404 {
