@@ -36,13 +36,20 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	AktivierungswortPath: "aktivierungswort", DatenPath: "daten", StandortPath: "standort", "/netzlaufwerk": "netzlaufwerk",
 	"/willkommen": "willkommen", "/adresse": "adresse", "/aufgaben": "aufgaben", AufgabenPath: "box-aufgaben",
 	"/box/einladen": "einladen", "/kalender/verwalten": "kalender-verwalten", "/kalender/hinzufuegen": "kalender-hinzufuegen",
-	"/kalender/aendern": "kalender-aendern"}
+	"/kalender/aendern": "kalender-aendern",
+	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)
+	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", ArchivPath: "archiv",
+	ZusammenPath: "zusammen", WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
+	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", KontaktEinladenPath: "kontakt-einladen", MeineKontaktePath: "meine-kontakte",
+	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen"}
 
 // fragmentPaths are parts of a page fetched after it (haus#67): the plain
 // lines they show count for their page, a view does not.
 var fragmentPaths = map[string]string{StartBoxPath: "start", MehrAufgabenPath: "mehr"}
 
-var pagePrefixes = []struct{ prefix, page string }{
+var pagePrefixes = []struct{ prefix, page string }{ // the first that fits: a longer prefix before the one it is in
+	{AntwortenPath + "/", "antworten"}, {MeineKontaktePath + "/", "meine-kontakte"}, {TagFreigabePath, "tag-freigabe"}, {TagPath, "tag"},
+	{EinrichtenPages, "einrichten"},
 	{cards.ReminderPages, "erinnerung"}, {cards.ThingPages, "ding"}, {cards.ContactPages, "kontakt"},
 	{cards.DocumentPages, "dokument"}, {cards.NotePages, "notiz"}}
 
@@ -210,6 +217,10 @@ var says = map[string]string{
 	"seite.erinnerung": "Eine Erinnerung geöffnet", "seite.kontakt": "Einen Kontakt geöffnet", "seite.dokument": "Ein Dokument geöffnet",
 	"seite.notiz": "Eine Notiz geöffnet", "seite.sprechen": "Sprechen geöffnet", "seite.box": "Box geöffnet", "seite.geraete": "Box · Geräte geöffnet",
 	"seite.koppeln": "Ein Telefon gekoppelt", "seite.mehr": "Mehr geöffnet",
+	"seite.willkommen": "Willkommen geöffnet", "seite.einrichten": "Eine Einrichtung geöffnet", "seite.familie": "Familie geöffnet",
+	"seite.familie-person": "Eine Person der Familie geöffnet", "seite.rezeptbuch": "Rezepte geöffnet", "seite.meine-daten": "Meine Daten geöffnet",
+	"seite.zusammen": "„So hängt alles zusammen“ geöffnet", "seite.wer-ist-wer": "Wer ist wer geöffnet", "seite.tag": "Einen Tag geöffnet",
+	"seite.kontakt-einladen": "Jemanden seine Kontaktdaten eintragen lassen", "seite.meine-kontakte": "Meine Kontakte geöffnet",
 	"sprechen.mikrofon":      "Ins Mikrofon gesprochen",
 	"schalten.light.turn_on": "Licht eingeschaltet", "schalten.light.turn_off": "Licht ausgeschaltet",
 	"schalten.switch.turn_on": "Schalter eingeschaltet", "schalten.switch.turn_off": "Schalter ausgeschaltet",
