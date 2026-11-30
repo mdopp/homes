@@ -51,7 +51,8 @@ func (n GanzerName) Text() string { return n.mitAnzeige().Anzeige }
 // Namensaenderung is f's change of the name of stand as one (ArtName) and the numbers of the
 // changes it is made of; false when none changes the first or last name. Changes made field by
 // field (vorname, nachname, and with them the Zusatz) are merged: the name before is f's, with
-// each part's own before, and after it the parts taken. A Zusatz alone stays its own change.
+// each part's own before, and after it the parts taken. A Zusatz alone stays its own change. Of a
+// name not written (Uebersprungen), a part the phone wrote before names went whole is its after.
 func (f Frage) Namensaenderung(stand string) (Aenderung, []int, bool) {
 	vorher := GanzerName{Vorname: f.Vorher.Vorname, Nachname: f.Vorher.Nachname}
 	nachher := vorher
@@ -59,6 +60,10 @@ func (f Frage) Namensaenderung(stand string) (Aenderung, []int, bool) {
 	zusatz := -1
 	for i, a := range f.Aenderungen {
 		switch {
+		case stand == Uebersprungen && a.Stand == Uebernommen && a.Art == "vorname": // written before names went whole: on the phone now
+			vorher.Vorname, nachher.Vorname = a.Nachher, a.Nachher
+		case stand == Uebersprungen && a.Stand == Uebernommen && a.Art == "nachname":
+			vorher.Nachname, nachher.Nachname = a.Nachher, a.Nachher
 		case a.Stand != stand:
 		case a.Art == ArtName && a.VorherName != nil && a.NachherName != nil:
 			return a, []int{i}, true

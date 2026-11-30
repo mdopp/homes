@@ -214,6 +214,19 @@ func TestNameFeldweiseWirdEins(t *testing.T) {
 	}
 }
 
+// The field bug's own answer, decided before names went whole: the first name written, the last
+// not. What is not written is the whole name as it should be, with the first name the phone has.
+func TestNameDesFeldfehlers(t *testing.T) {
+	f := Frage{Buch: Privat, UID: "k1", Vorher: Felder{Vorname: "Björn Würfel", Nachname: "Siebrands)"}, Aenderungen: []Aenderung{
+		{Art: "vorname", Vorher: "Björn Würfel", Nachher: "Björn", Stand: Uebernommen},
+		{Art: "nachname", Vorher: "Siebrands)", Nachher: "Würfel geb. Siebrands", Stand: Uebersprungen},
+	}}
+	a, teile, ok := f.Namensaenderung(Uebersprungen)
+	if !ok || !slices.Equal(teile, []int{1}) || a.VorherName.Text() != "Björn Siebrands)" || a.NachherName.Text() != "Björn Würfel geb. Siebrands" {
+		t.Fatalf("%+v %v", a, teile)
+	}
+}
+
 // „Trotzdem so eintragen“ and „Anpassen“ are one whole name for the phone, followed on the page
 // (AmHandy); a second one of the same contact replaces the first; another person's is not hers.
 func TestNameFuersTelefon(t *testing.T) {
