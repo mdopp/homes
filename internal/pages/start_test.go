@@ -352,7 +352,8 @@ func TestStartMeineGeraeteOnlyWhatItsPageShows(t *testing.T) {
 	mustNotContain(t, g, "light.weg", "/raeume/person.ben", "Alte Lampe")
 }
 
-// haus#35: an empty Meine Geräte says how it fills — never a blank. With
+// haus#35: an empty Meine Geräte says how it fills — never a blank; one
+// line and the way to Räume (onboarding 2026-11-30). With
 // nobody asking (no Remote-User) or no store, there is nothing to fill:
 // no section.
 func TestStartMeineGeraeteEmptySaysHow(t *testing.T) {
@@ -366,7 +367,7 @@ func TestStartMeineGeraeteEmptySaysHow(t *testing.T) {
 	} {
 		_, body := startPage(t, StartConfig{HA: hc, Favorites: fav}, "")
 		g := section(t, body, "karte-deine-geraete")
-		if !strings.Contains(g, "Tippe unter Geräte bei einem Gerät auf ☆, dann erscheint es hier.") || !strings.Contains(g, `href="/raeume"`) {
+		if !strings.Contains(g, "Noch keine Favoriten. Tippe bei einem Licht auf ☆, dann steht es hier.") || !strings.Contains(g, `<p><a href="/raeume">Zu den Räumen →</a></p>`) {
 			t.Errorf("%s: Meine Geräte does not say how it fills:\n%s", name, g)
 		}
 	}
@@ -383,7 +384,7 @@ func TestStartMeineGeraeteEmptySaysHow(t *testing.T) {
 	fake.Down(true)
 	_, body := startPage(t, StartConfig{HA: hc, Favorites: favorites(t, `{"ben": ["light.buero"]}`)}, "")
 	mustContain(t, body, "Licht und Geräte antworten gerade nicht.")
-	mustNotContain(t, body, "karte-deine-geraete", "Tippe unter Geräte", "Favoriten")
+	mustNotContain(t, body, "karte-deine-geraete", "Tippe bei einem Licht", "Favoriten")
 	// favorites without the house configured: nothing to draw them from, nothing said
 	for _, content := range []string{`{"anna": ["light.buero"]}`, `{"anna": [`} {
 		_, body := startPage(t, StartConfig{Favorites: favorites(t, content)}, "")
@@ -401,7 +402,7 @@ func TestStartSaysABrokenFavoritesFilePlainly(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	mustContain(t, section(t, body, "karte-deine-geraete"), "Deine Favoriten lassen sich gerade nicht lesen.")
-	mustNotContain(t, body, "unexpected", "JSON", "favoriten.json", "Tippe unter Geräte")
+	mustNotContain(t, body, "unexpected", "JSON", "favoriten.json", "Tippe bei einem Licht")
 }
 
 // Many favorites: the first twelve, and how many more.

@@ -57,7 +57,7 @@ func TestFamilieProBetrachter(t *testing.T) {
 	mustContain(t, body, "<h2>Großeltern</h2>", "<b>Uroma Erna</b><span>Großeltern</span>", "<h2>Deine Generation</h2>", "<b>Thomas Roth</b><span>Geschwister</span>",
 		"Alle Beziehungen (2)")
 	for _, b := range []string{as(Familie, cfg, FamiliePath, "ben", "ben@box.test").Body.String(), asAdmin(Familie, cfg, FamiliePath).Body.String()} {
-		mustContain(t, b, "Welche Karte bist du?")
+		mustContain(t, b, "Welche Karte bist du? Wähl dich einmal aus: Von dir aus zeichnet Homes deine Familie") // the why in one sentence (onboarding 2026-11-30)
 		mustNotContain(t, b, "Uroma Erna", "Für dich")
 	}
 	mustContain(t, as(FamiliePerson, cfg, erna, "ben", "ben@box.test").Body.String(), "Diese Person gibt es in deinen Adressbüchern nicht mehr.")

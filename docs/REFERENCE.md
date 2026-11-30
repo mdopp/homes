@@ -202,9 +202,23 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   open stands beside its heading, beside *Mehr* in the bar, beside
   *Aufgaben* in Mehr's list and in its row on `/mehr` — Homes' own, plus
   Laib's once a page has read Laib's list (never asked for the counter).
-  `/willkommen`, where the first login lands: „Hallo <Vorname>“, the
-  username, and *Deine nächsten Schritte*, the open tasks of Homes' own as
-  links (or „Alles eingerichtet.“).
+  `/willkommen`, where the first login lands (onboarding 2026-11-30: a
+  guided first run, one step at a time): „Hallo <Vorname>“, the username,
+  „Schritt n von m“ and one step — *Homes aufs Handy* (on Android the
+  APK and Android's three questions, each a pictured line; on a computer a
+  QR code of the download, `internal/qr`; on an iPhone the home-screen
+  link), *Handy koppeln* (on Android one tap,
+  `intent://koppeln?server=<Homes>#Intent;scheme=cloud.dopp.homes;…`,
+  opens the app at Homes' address — the app asks before it goes there —
+  and the page asks `?stand=1`, `{"gekoppelt":bool}`, every three
+  seconds, no view counted), *Was du hier findest* (at most Räume, Kalender
+  and Energie, those on) and *Fertig*: the next open task as *Als
+  Nächstes*, the others folded under *Mehr (n)*, or „Alles
+  eingerichtet.“. `?schritt=app|koppeln|finden|fertig` names a step;
+  without it the first not done — a paired phone skips the first two. The
+  Homes app's task leads to `/willkommen?schritt=app`. *Braucht dich*
+  shows a family member one of Homes' own setups at a time, the rest in
+  „n weitere“.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64), or

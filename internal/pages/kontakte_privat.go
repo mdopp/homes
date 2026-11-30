@@ -3,12 +3,15 @@ package pages
 import (
 	"context"
 	"fmt"
+	"html"
 	"log"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/texte"
@@ -87,7 +90,31 @@ func meineListe(b *strings.Builder, r *http.Request, cfg StartConfig, all []cald
 		leer, all = texte.GruppenLeer, slices.DeleteFunc(slices.Clone(all), func(ct caldav.Contact) bool { return !haushalt.InGruppe(ct, gruppe) })
 	}
 	b.WriteString(aufraeumenLink(r, cfg, all) + werIstWerLink(r, cfg))
+	if len(all) == 0 && gruppe == "" {
+		b.WriteString(meineLeer(r, cfg))
+		return
+	}
 	kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), leer)
+}
+
+// meineLeer is Meine Kontakte before the phone sent any (onboarding
+// 2026-11-30): when they come, in one line, and the one way there — the
+// Homes app's setup while no phone is paired, else the app itself.
+func meineLeer(r *http.Request, cfg StartConfig) string {
+	sp, esc := texte.Von(r), html.EscapeString
+	a, ok := cfg.Einrichtung.Eine(r.Header.Get("Remote-User"), einrichten.Homes)
+	satz, knopf, href := texte.MeineKontakteLeer, texte.ID(""), ""
+	switch {
+	case ok && a.Erledigt == nil:
+		satz, knopf, href = "meine-kontakte.leer.ohne", "meine-kontakte.leer.einrichten", einrichtenHref(einrichten.Homes)
+	case ok && offenAuf(r) == "android": // the app's launcher screen; „Dieses Telefon“ is one tap from there
+		knopf, href = "meine-kontakte.leer.app", "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="+app.Paket+";end"
+	}
+	out := "<p class=k>" + esc(sp.T(satz)) + "</p>"
+	if href != "" {
+		out += `<p><a class=knopf href="` + esc(href) + `">` + esc(sp.T(knopf)) + `</a></p>`
+	}
+	return out
 }
 
 // meineSeite writes Namen aufräumen or the page of one's own contact uid of all; false when it is neither.

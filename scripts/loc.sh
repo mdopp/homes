@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote caldav discogs ha immich jellyfin judge laib musicbrainz paperless plugin qmd reitti samba werkstatt)
-shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
+shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen qr texte)
 household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
 
 budget() { # budget <name> <cap> <dir…>
@@ -161,7 +161,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (pages 22,885 -> 23,369; 23,368 used, the minimum): archiv.go, the archive card on Meine Daten and its page (closed: what it offers, each only while open, the signed report „Was dein Archiv für dich getan hat“ with „seit dem letzten Mal“, what works without it, Archiv öffnen and back; open: offen bis · schließen and the live part, Steht nahe and Lange nichts gehört); archiv_vorschlaege.go, the archive's live suggestions in Wer ist wer? and Fürs Telefonbuch, written by Homes, then told to the archive
 # 2026-11-30, field bug 2026-11-30 (Passt übernahm scheinbar nichts), owner approved 2026-11-30 „Passt“ (pages 23,369 -> 23,467; 23,466 used, the minimum): Namen aufräumen: a row taken folds to „Übernommen – dein Telefon trägt es ein“ until the phone wrote it, comes back with why when it could not; each row's fields before → after as the phone's contact shows them and the list's name (vorschau.go, owner 2026-11-30)
 # 2026-11-30, onboarding Carola 2026-11-30, owner approved „Ja“ (pages 23,467 -> 23,478; 23,477 used, the minimum): each page counted as itself (genutzt.go): Familie, Rezepte, a tag, Meine Daten, So hängt alles zusammen, the setups and the Kontakte subpages, with the card's words; the review wer-nutzt-was could not say who uses them
-budget pages 23478 internal/pages     # the family's pages, one per file: 14,684
+# 2026-11-30, onboarding Carola 2026-11-30 (Einstieg ohne Anleitung) — the raise to be OK'd in the PR (pages 23,478 -> 23,743; 23,742 used, the minimum): willkommen.go, the guided first run one step at a time (the app with Android's three questions pictured, a QR code of the download on a computer, the pairing by one tap into the app and its live „gekoppelt“ (no view counted), what Homes holds, „Als Nächstes“ and „Mehr“); Braucht dich one of Homes' own setups at a time for the family; the empty Favoriten and Meine Kontakte with one line and one button
+budget pages 23743 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -436,7 +437,8 @@ budget household 20517 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-11-28, owner's request 2026-11-28 (öffentliche Kontaktseiten absichern, Dubletten beim Prüfen), owner approved 2026-11-28 „Mach das bitte“ (shared 1,960 -> 1,980; 1,979 used, the minimum): a fix: namen.Sichtbar, what shows nothing (bidi, zero-width, C1) dropped
 # 2026-11-28, clean-up (owner 2026-11-28: „schau auch mal, ob wir nicht mal wieder Code aufräumen können“), lowered, no approval needed (shared 1,980 -> 1,977; 1,976 used, the minimum): namen.Ziffern (+4), texte.In without the one-language table sprachen, texte's package comment
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (shared 1,977 -> 1,960; 1,959 used, the minimum): cards.Card.MarshalJSON, app.LegacyTokenPrefix
-budget shared 1960 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-11-30, onboarding Carola 2026-11-30 (Einstieg ohne Anleitung) — the raise to be OK'd in the PR (shared 1,960 -> 2,360; 2,359 used, the minimum): internal/qr, a QR code (byte mode, level M, versions 1–10, the mask by penalty, an SVG) for Willkommen on a computer, no dependency; checked module for module against python-qrcode
+budget shared 2360 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do
