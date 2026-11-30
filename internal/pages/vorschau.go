@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -55,23 +54,31 @@ func vorschau(r *http.Request, fs []feld, liste string) string {
 // listenName is the name the phone's list shows (homes-android#311): „Vorname Nachname (Zusatz)“.
 func listenName(vorname, nachname, zusatz string) string {
 	n := strings.Join(strings.Fields(vorname+" "+nachname), " ")
-	if zusatz = strings.TrimSpace(zusatz); zusatz != "" {
-		return strings.TrimSpace(n + " (" + zusatz + ")")
+	if zusatz = strings.TrimSpace(zusatz); zusatz != "" && n != "" { // as the phone's (Kennen.anzeige): no name, no Zusatz
+		return n + " (" + zusatz + ")"
 	}
 	return n
 }
 
-// aufraeumenFelder are v's fields before and after, as the preview shows them.
+// aufraeumenFelder are v's fields before and after, as the preview shows them: the names, the
+// Zusatz, each group added or taken away (owner 2026-11-30: only the change, never the groups she
+// has), and the note a remark becomes.
 func aufraeumenFelder(v kontaktantwort.Vorschlag) []feld {
 	alt := kontaktantwort.FelderVon(v.Contact)
 	if v.Given == "" && v.Family == "" { // a card of FN alone: the split is Homes', not a field the phone shows
 		alt.Vorname, alt.Nachname = "", ""
 	}
-	gruppe := feld{art: kontaktantwort.ArtGruppe, vorher: strings.Join(haushalt.Gruppen(v.Contact), ", ")}
-	gruppe.nachher = gruppe.vorher
-	if v.Gruppe != "" && !haushalt.InGruppe(v.Contact, v.Gruppe) {
-		gruppe.nachher, gruppe.neu = v.Gruppe, true
+	fs := []feld{{art: "vorname", vorher: alt.Vorname, nachher: v.Vorname}, {art: "nachname", vorher: alt.Nachname, nachher: v.Nachname},
+		{art: kontaktantwort.ArtZusatz, vorher: v.Suffix, nachher: v.Zusatz}}
+	dazu, weg := v.GruppenAenderung()
+	for _, g := range weg {
+		fs = append(fs, feld{art: kontaktantwort.ArtGruppe, vorher: g})
 	}
-	return []feld{{art: "vorname", vorher: alt.Vorname, nachher: v.Vorname}, {art: "nachname", vorher: alt.Nachname, nachher: v.Nachname},
-		{art: kontaktantwort.ArtZusatz, vorher: v.Suffix, nachher: v.Zusatz}, gruppe}
+	for _, g := range dazu {
+		fs = append(fs, feld{art: kontaktantwort.ArtGruppe, nachher: g, neu: true})
+	}
+	if v.Notiz != "" {
+		fs = append(fs, feld{art: "notiz", nachher: v.Notiz})
+	}
+	return fs
 }

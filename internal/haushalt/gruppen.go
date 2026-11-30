@@ -12,14 +12,25 @@ import (
 )
 
 // Gruppen (owner 2026-11-10, ADR 0002: „Stammtisch“, „Kickermannschaft Renegades“, a person in several) are the
-// household's own groups of a shared card, its CATEGORIES; Homes' „Firma“ (haus#163) is none: kept, unshown.
+// household's own groups of a shared card, its CATEGORIES; Homes' „Firma“ (haus#163) and a phone's own (Systemgruppe) are none: kept, unshown.
 func Gruppen(ct caldav.Contact) (out []string) {
 	for _, c := range ct.Categories {
-		if !strings.EqualFold(c, caldav.FirmCategory) && !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, c) }) {
+		if !strings.EqualFold(c, caldav.FirmCategory) && !Systemgruppe(c) && !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, c) }) {
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// systemgruppen are the groups a phone's account makes by itself (owner 2026-11-30: „My Contacts“
+// is none of hers): Google's system groups, their German titles and Samsung's defaults.
+var systemgruppen = []string{"My Contacts", "Contacts", "Starred in Android", "Favorites", "Coworkers", "Co-workers", "Family", "Friends",
+	"ICE", "Emergency contacts", "Meine Kontakte", "Markiert in Android"}
+
+// Systemgruppe says whether g is such a group, or one the phone marks as its own („System Group: …“).
+func Systemgruppe(g string) bool {
+	g = strings.TrimSpace(g)
+	return slices.ContainsFunc(systemgruppen, func(s string) bool { return strings.EqualFold(s, g) }) || strings.HasPrefix(strings.ToLower(g), "system group:")
 }
 
 // InGruppe says whether ct is in the group g.

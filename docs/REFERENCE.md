@@ -510,7 +510,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     Griche Haren?*) with *Passt* and *So lassen*,
     *Alle passenden übernehmen* on top. Nothing changes before a tap; a
     row taken is a correction for the phone (the name, the Zusatz, the
-    group), *So lassen* keeps it away for good (`kontakt-aufraeumen.json`
+    group), *So lassen* keeps it out of the list (`kontakt-aufraeumen.json`
     beside the answers). Each row shows what lands in which field as the
     phone's contact will (owner 2026-11-30): *Vorname*, *Nachname*,
     *Zusatz*, *Gruppe* — unchanged plain, changed or new marked, taken
@@ -520,7 +520,23 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     then it is gone (field bug 2026-11-30, the Zusatz's newest stand,
     `kontaktantwort.Gesandt`); one the phone could not write is open again
     with *Dein Telefon konnte das nicht eintragen …*. Each person sees only
-    their own.
+    their own. A tail that reads like a remark, not a short label (a *?* or
+    *!*, more than three words, or longer than 25 characters: *Alexander
+    Block, Lasertag OS aber wann?*) is suggested as a *Notiz* (`art`
+    `notiz`, appended to the phone's note and the mirror's NOTE), the name
+    cleaned, never as a Zusatz (field bug 2026-11-30). The preview shows
+    only the groups that change — one she has stays out unless taken away —
+    and a phone's own groups (*My Contacts*, *Starred in Android*, the
+    *Coworkers*/*Family*/*Friends* defaults, `System Group: …`;
+    `haushalt.Systemgruppe`) are never one of hers anywhere in Homes. Each
+    row's third action *Anpassen* opens its fields inline, prefilled with
+    the suggestion: Vorname, Nachname, Zusatz, the groups as chips with ✕
+    and *Gruppe dazu*, Notiz; *In der Liste: …* follows her typing;
+    *Übernehmen* sends exactly what she set, the same way as *Passt* (set
+    back to the card as it is, it is *So lassen*), a refusal is said in the
+    row, open, with what she typed; *Abbrechen* puts it all back. *So
+    lassen* rows are listed under *Erledigte anzeigen (n)* at the bottom,
+    each with *Doch anpassen*; taken from there it is open again.
   - *Every contact a person in Immich* (owner 2026-11-06, background, hourly,
     at most 200 calls a run, the rest in the next): each Haushalts-Kontakt
     and each of the key owner's Handy-Kontakte (firm cards aside) gets the

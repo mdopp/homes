@@ -649,6 +649,15 @@ const (
 	AufraeumenNicht       ID = "aufraeumen.nicht"        // field bug 2026-11-30
 	VorschauNeu           ID = "vorschau.neu"            // owner 2026-11-30: what lands in which field
 	VorschauListe         ID = "vorschau.liste"          // owner 2026-11-30: what lands in which field
+	AufraeumenAnpassen    ID = "aufraeumen.anpassen"     // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenUebernehmen ID = "aufraeumen.uebernehmen"  // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenAbbrechen   ID = "aufraeumen.abbrechen"    // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenGruppen     ID = "aufraeumen.gruppen"      // field bug 2026-11-30: the chips' legend
+	AufraeumenGruppeNeu   ID = "aufraeumen.gruppe-neu"   // field bug 2026-11-30: the add field's label
+	AufraeumenNameFehlt   ID = "aufraeumen.name-fehlt"   // field bug 2026-11-30
+	AufraeumenNotizForm   ID = "aufraeumen.notiz-form"   // field bug 2026-11-30
+	AufraeumenErledigt    ID = "aufraeumen.erledigt"     // field bug 2026-11-30: „So lassen“ can be undone
+	AufraeumenDoch        ID = "aufraeumen.doch"         // field bug 2026-11-30: „So lassen“ can be undone
 )
 
 var de = map[ID]string{
@@ -1535,19 +1544,28 @@ var de = map[ID]string{
 	"kennen.gesagt":              "Gespeichert: %s. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 	"aufraeumen.titel":           "Namen aufräumen",
 	"aufraeumen.link":            "Namen aufräumen (%d)",
-	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas - Kita“, „Anna (Yoga)“. Hier wird daraus der Name und ein Zusatz, und wo mehrere ihn teilen, eine Gruppe. Nachnamen bleiben, wie sie sind. Nichts ändert sich, bevor du tippst.",
+	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas - Kita“, „Anna (Yoga)“. Hier wird daraus der Name und ein Zusatz, und wo mehrere ihn teilen, eine Gruppe; eine Bemerkung wird eine Notiz. Nachnamen bleiben, wie sie sind. Passt etwas nicht, tippe „Anpassen“. Nichts ändert sich, bevor du tippst.",
 	"aufraeumen.nichts":          "Alles aufgeräumt – kein Name trägt mehr einen Zusatz.",
 	"aufraeumen.alle":            "Alle passenden übernehmen",
 	"aufraeumen.zeile":           "Name %s, Zusatz %s?",
 	"aufraeumen.zeile-gruppe":    "Name %s, Zusatz %s, Gruppe %s?",
 	"aufraeumen.passt":           "Passt",
 	"aufraeumen.lassen":          "So lassen",
-	"aufraeumen.gelassen":        "Bleibt so. Der Name kommt hier nicht wieder.",
+	"aufraeumen.gelassen":        "Bleibt so. Unten unter „Erledigte anzeigen“ kannst du es dir noch anders überlegen.",
 	"aufraeumen.gesagt":          "%d übernommen. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 	"aufraeumen.wartet":          "Übernommen – dein Telefon trägt es ein.",
-	"aufraeumen.nicht":           "Dein Telefon konnte das nicht eintragen – der Kontakt hat sich dort wohl geändert. Tippe noch einmal „Passt“ oder „So lassen“.",
+	"aufraeumen.nicht":           "Dein Telefon konnte das nicht eintragen – der Kontakt hat sich dort wohl geändert. Tippe noch einmal „Passt“, „Anpassen“ oder „So lassen“.",
 	"vorschau.neu":               "%s (neu)",
 	"vorschau.liste":             "In der Liste: „%s“",
+	"aufraeumen.anpassen":        "Anpassen",
+	"aufraeumen.uebernehmen":     "Übernehmen",
+	"aufraeumen.abbrechen":       "Abbrechen",
+	"aufraeumen.gruppen":         "Gruppen",
+	"aufraeumen.gruppe-neu":      "Gruppe dazu",
+	"aufraeumen.name-fehlt":      "Gib einen Vor- oder Nachnamen ein.",
+	"aufraeumen.notiz-form":      "Die Notiz darf höchstens 500 Zeichen lang sein.",
+	"aufraeumen.erledigt":        "Erledigte anzeigen (%d)",
+	"aufraeumen.doch":            "Doch anpassen",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

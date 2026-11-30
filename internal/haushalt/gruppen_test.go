@@ -39,3 +39,14 @@ func TestGruppen(t *testing.T) {
 		}
 	}
 }
+
+// A phone's own groups (owner 2026-11-30: „My Contacts“ in her chips) are never hers, anywhere.
+func TestSystemgruppenNie(t *testing.T) {
+	ct := caldav.Contact{Categories: []string{"Renegades", "My Contacts", "starred in android", "System Group: Friends", "Coworkers", "Meine Kontakte", "Familie"}}
+	if gs := Gruppen(ct); strings.Join(gs, "|") != "Renegades|Familie" {
+		t.Fatalf("%v", gs)
+	}
+	if InGruppe(ct, "My Contacts") || len(AlleGruppen([]caldav.Contact{ct})) != 2 {
+		t.Error("a system group shown")
+	}
+}
