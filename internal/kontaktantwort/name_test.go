@@ -3,7 +3,6 @@ package kontaktantwort
 import (
 	"encoding/json"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -163,42 +162,37 @@ func mustParse(t *testing.T, card string) *caldav.Component {
 // on its own — still waiting is never sent any more: it comes back to its owner, who sees what the
 // phone has and what it would write and decides once: „eintragen“ sends it 1:1 against what the
 // phone has now, „lassen“ ends it. The rest of the answer goes on as before.
-func TestAltesFormatKommtZurueck(t *testing.T) {
+func TestAltesFormatIstAelter(t *testing.T) {
+	// owner 2026-12-01: an answer from before the name redesign is an older one — its names never
+	// sent, never a conflict that shows its broken values as current; the rest of it goes
 	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
 	s := store(t, &now)
 	ct := caldav.Contact{UID: "k1", Given: "Björn Würfel", Family: "Siebrands)"}
 	as := []Aenderung{{Art: "vorname", Vorher: "Björn Würfel", Nachher: "Björn"}, {Art: "telefon", Nachher: "0171 1"}, {Art: "nachname", Vorher: "Siebrands)", Nachher: "Würfel geb. Siebrands"}}
-	for _, ende := range []string{"eintragen", "lassen"} {
-		f, err := s.FuersTelefon("anna", ct, as)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !f.Gehalten(0) || f.Gehalten(1) || !f.Gehalten(2) || !slices.Equal(f.Konflikt(), []int{0, 2}) {
-			t.Fatalf("%s: the old form is held for its owner: %v", ende, f.Konflikt())
-		}
-		f, _ = s.VomHandy(f.ID, "anna", []int{1}, nil) // the number written, the names left as they are
-		if f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Uebernommen || len(s.Konflikte("anna", "k1")) != 1 || len(s.Konflikte("ben", "k1")) != 0 {
-			t.Fatalf("%s: after the report: %+v", ende, f.Aenderungen)
-		}
-		jetzt := namen.Name{Vorname: "Björn", Weitere: "Würfel", Nachname: "(Siebrands)", Anzeige: "Björn Würfel (Siebrands)", Zeile: 7, Version: "2"}
-		v, n, ok := f.KonfliktNamen(jetzt)
-		if !ok || v != jetzt || n != (namen.Name{Vorname: "Björn", Nachname: "Würfel geb. Siebrands"}) {
-			t.Fatalf("%s: both names: %+v → %+v", ende, v, n)
-		}
-		if ende == "lassen" {
-			f, _ = s.NameLassen(f.ID, "anna")
-			if f.Aenderungen[0].Stand != Abgelehnt || f.Aenderungen[2].Stand != Abgelehnt || len(f.Konflikt()) != 0 || f.WartetAufsHandy() {
-				t.Fatalf("lassen: %+v", f.Aenderungen)
-			}
-			continue
-		}
-		if _, err := s.NameNochmal(f.ID, "ben", jetzt); err != ErrWeg {
-			t.Errorf("ben decides anna's: %v", err)
-		}
-		f, _ = s.NameNochmal(f.ID, "anna", jetzt)
-		neu := f.Aenderungen[len(f.Aenderungen)-1]
-		if len(f.Konflikt()) != 0 || !f.WartetAufsHandy() || neu.Art != ArtName || *neu.VorherTeile != jetzt || neu.NachherTeile.Nachname != "Würfel geb. Siebrands" || neu.Stand != Angenommen {
-			t.Fatalf("eintragen: %+v", f.Aenderungen)
-		}
+	f, err := s.FuersTelefon("anna", ct, as)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Gehalten(0) || f.Gehalten(1) || !f.Gehalten(2) || len(f.Konflikt()) != 0 || !f.Alt() {
+		t.Fatalf("the old form is held and older: %v %v", f.Konflikt(), f.Alt())
+	}
+	if kr := f.WartetAufsHandy(); !kr {
+		t.Fatal("the number still waits for the phone")
+	}
+	f, _ = s.VomHandy(f.ID, "anna", []int{1}, nil)
+	if f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Uebernommen || len(s.Konflikte("anna", "k1")) != 0 {
+		t.Fatalf("after the report: %+v", f.Aenderungen)
+	}
+	if _, err := s.NameNochmal(f.ID, "anna", namen.Name{}); err != ErrWeg {
+		t.Errorf("no conflict to take: %v", err)
+	}
+	neu := Frage{Buch: Privat, UID: "k1", Entschieden: &now, Aenderungen: []Aenderung{{Art: "telefon", Nachher: "0171 1"}}}
+	if !neu.Alt() {
+		t.Error("decided before the name model: older")
+	}
+	spaeter := NamenModellSeit.Add(time.Minute)
+	neu.Entschieden = &spaeter
+	if neu.Alt() {
+		t.Error("decided after it, no old name: not older")
 	}
 }

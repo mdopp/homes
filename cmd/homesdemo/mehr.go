@@ -156,6 +156,8 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	mux.Handle("/napi/kontakte/korrekturen/", api) // and the phone saying what it wrote: e2e plays the phone (Gruppen, owner 2026-11-30)
 	mux.Handle("/napi/kontakte", api)              // the phone's contacts into its mirror, and asking one of them (the names' full path, e2e/namen)
 	mux.Handle("/napi/kontakte/fragen", api)       // Kontakte fragen
+	mux.Handle("/napi/kontakte/karte", api)        // a contact's card fresh from the phone, asked by the stream's karte frame (owner 2026-12-01)
+	mux.Handle("/napi/portal/events", api)         // the stream: korrektur and karte frames for the phone (e2e/namen: „Seite frisch“)
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
 	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))

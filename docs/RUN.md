@@ -39,10 +39,13 @@ are held in memory, so a restart of Homes ends every one of them (Caddy's
 `reverse_proxy` flushes a `text/event-stream` at once; a request-duration
 limit on the route would cut the stream, which reconnects after 5 s).
 
-`HOMES_NAMEN_ANS_TELEFON=an` lets name changes go to the phone again (module
-`kontakte`). Unset, the default since 2026-11-30, Homes holds them: no name,
-first or last name or Zusatz goes to anyone's phone, and the pages say what
-to change there by hand (`docs/REFERENCE.md`, `/napi/kontakte/korrekturen`).
+`HOMES_NAMEN_ANS_TELEFON=aus` holds name changes back from the phone again
+(module `kontakte`), as during the pause of 2026-11-30: no name goes to
+anyone's phone, and the pages say what to change there by hand
+(`docs/REFERENCE.md`, `/napi/kontakte/korrekturen`). Unset, the default
+since 2026-12-01 (owner „Leg los“), names go 1:1 and are checked against
+the phone's fresh card before it writes; a name held during the pause comes
+back to its owner as a conflict, never sent by itself.
 `HOMES_TEASER_HOST` puts the teaser for visitors without an account
 on the same listener for that Host (Laib's route on the domain itself,
 auth none); unset, the listener is Kontakt prüfen lassen's alone, on any

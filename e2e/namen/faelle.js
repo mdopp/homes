@@ -111,5 +111,34 @@ module.exports = [
     danach: { praefix: null, vorname: 'Karl', weitere: null, nachname: 'Weiss', suffix: null },
     anzeige: 'Karl Weiss', seite: 'Karl Weiss',
   },
+  // Frisch vor dem Schreiben (owner 2026-12-01, „Leg los“): the phone changed the contact after its last backup, so the
+  // link and the owner's decision are made against a stale mirror; before it writes, the phone sends the card as it is
+  // now and Homes checks each change again — the right result, or a conflict with both values; never a wrong write.
+  {
+    id: 'vor-sicherung-konflikt', was: 'entscheiden vor der Sicherung: auf dem Telefon schon umbenannt, der Gast sah den alten Namen — Konflikt, kein falsches Schreiben',
+    telefon: teile({ vorname: 'Hans', nachname: 'Meier' }),
+    vorLink: { roh: 0, werte: { nachname: 'Maier', anzeige: null } },
+    gast: { aendern: { nachname: 'Meyer' } },
+    konflikt: { jetzt: 'Hans Maier', gast: 'Hans Meyer', telefon: { vorname: 'Hans', nachname: 'Maier' } },
+    danach: { praefix: null, vorname: 'Hans', weitere: null, nachname: 'Meyer', suffix: null },
+    anzeige: 'Hans Meyer', seite: 'Hans Meyer',
+  },
+  {
+    id: 'vor-sicherung-gleich', was: 'entscheiden vor der Sicherung: auf dem Telefon schon so, wie der Gast schreibt — richtig, kein Konflikt',
+    telefon: teile({ vorname: 'Hans', nachname: 'Meier' }),
+    vorLink: { roh: 0, werte: { nachname: 'Meyer', anzeige: null } },
+    gast: { aendern: { nachname: 'Meyer' } },
+    keinKonflikt: true,
+    danach: { praefix: null, vorname: 'Hans', weitere: null, nachname: 'Meyer', suffix: null },
+    anzeige: 'Hans Meyer', seite: 'Hans Meyer',
+  },
+  {
+    id: 'vor-sicherung-firma', was: 'entscheiden vor der Sicherung: die Firma auf dem Telefon schon geändert — beide Werte, ein Tipp, nie still verworfen',
+    telefon: { roh: [{ name: { vorname: 'Eva', nachname: 'Roth' }, firma: 'Bäckerei Berg' }] },
+    vorLink: { roh: 0, firma: 'Bäckerei Krause' },
+    gast: { aendern: { firma: 'Bäckerei Berg & Sohn' } },
+    konflikt: { jetzt: 'Bäckerei Krause', gast: 'Bäckerei Berg & Sohn', firma: 'Bäckerei Krause' },
+    firma: 'Bäckerei Berg & Sohn', seite: 'Eva Roth',
+  },
   { id: 'stimmt-so', was: '„Stimmt so“ bei einem sauber geteilten Namen: nichts wird geschrieben', telefon: teile({ vorname: 'Anna', nachname: 'Berg' }), gast: { stimmt: true }, seite: 'Anna Berg' },
 ];

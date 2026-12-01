@@ -723,12 +723,20 @@ const (
 	NameKonfliktJetzt     ID = "name.konflikt-jetzt"     // what the phone has now
 	NameKonfliktGast      ID = "name.konflikt-gast"      // who wrote what, a link's answer
 	NameKonfliktHomes     ID = "name.konflikt-homes"     // what was to be written, Homes' own
-	NameKonfliktAlt       ID = "name.konflikt-alt"       // a name in the form before the redesign
 	NameKonfliktEintragen ID = "name.konflikt-eintragen" // the button: B eintragen
 	NameKonfliktLassen    ID = "name.konflikt-lassen"    // the button: A lassen
 	NameKonfliktGeht      ID = "name.konflikt-geht"      // after B eintragen
 	NameKonfliktGelassen  ID = "name.konflikt-gelassen"  // after A lassen
 	NameKeiner            ID = "name.keiner"             // a contact without a name
+	// Frisch vor dem Schreiben (owner 2026-12-01): a value's conflict, an older answer, how fresh a contact's page is
+	KonfliktLeer        ID = "konflikt.leer"         // an empty value in a conflict
+	KonfliktEntfernen   ID = "konflikt.entfernen"    // the button: take the phone's value away
+	KonfliktLeerLassen  ID = "konflikt.leer-lassen"  // the button: leave the empty field
+	AntwortAelter       ID = "antwort.aelter"        // an answer from before the name redesign, decided
+	AntwortAelterOffen  ID = "antwort.aelter-offen"  // the same, not decided yet
+	KarteAktualisiert   ID = "karte.aktualisiert"    // the phone was asked for the contact's card
+	KarteStand          ID = "karte.stand"           // the mirror's card, and when it came
+	KarteStandSicherung ID = "karte.stand-sicherung" // the same, its time not known
 )
 
 var de = map[ID]string{
@@ -1699,12 +1707,19 @@ var de = map[ID]string{
 	"name.konflikt-jetzt":        "Auf deinem Telefon steht jetzt: %s.",
 	"name.konflikt-gast":         "%s hat geschrieben: %s.",
 	"name.konflikt-homes":        "Eingetragen werden sollte: %s.",
-	"name.konflikt-alt":          "Diese Namensänderung ist von vor dem Umbau der Namen – bitte noch einmal ansehen.",
 	"name.konflikt-eintragen":    "%s eintragen",
 	"name.konflikt-lassen":       "%s lassen",
 	"name.konflikt-geht":         "„%s“ geht an dein Telefon.",
 	"name.konflikt-gelassen":     "Bleibt so: „%s“.",
 	"name.keiner":                "(kein Name)",
+	"konflikt.leer":              "(nichts)",
+	"konflikt.entfernen":         "Entfernen",
+	"konflikt.leer-lassen":       "Leer lassen",
+	"antwort.aelter":             "Ältere Antwort vom %s – erledigt",
+	"antwort.aelter-offen":       "Ältere Antwort vom %s – noch nicht entschieden",
+	"karte.aktualisiert":         "aktualisiert gerade …",
+	"karte.stand":                "Stand vom %s",
+	"karte.stand-sicherung":      "Stand der letzten Sicherung deines Telefons",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

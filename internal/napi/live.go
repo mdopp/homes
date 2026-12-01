@@ -538,21 +538,24 @@ func (l *live) sharedOut(teil string) {
 }
 
 // out sends one frame of event to every open stream, or with person set
-// to that person's; one too slow to take it loses it.
-func (l *live) out(event string, payload map[string]string, person string) {
+// to set to that person's; one too slow to take it loses it. How many streams it went to.
+func (l *live) out(event string, payload map[string]string, person string) int {
 	data, _ := json.Marshal(payload)
 	frame := []byte("event: " + event + "\ndata: " + string(data) + "\n\n")
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	n := 0
 	for me := range l.subs {
 		if person != "" && me.person != person {
 			continue
 		}
 		select {
 		case me.ch <- frame:
+			n++
 		default:
 		}
 	}
+	return n
 }
 
 // korrekturOut is one korrektur frame {"id"} to the streams of person's
@@ -563,4 +566,11 @@ func (l *live) korrekturOut(person, id string) {
 	if person != "" {
 		l.out("korrektur", map[string]string{"id": id}, person)
 	}
+}
+
+// karteOut is one karte frame {"uid"} to the streams of person's devices (owner 2026-12-01, frisch
+// vor dem Schreiben): their contact's page was opened, and the app sends that one card as the phone
+// has it now (POST /napi/kontakte/karte). false: none of their devices listens.
+func (l *live) karteOut(person, uid string) bool {
+	return person != "" && uid != "" && l.out("karte", map[string]string{"uid": uid}, person) > 0
 }
