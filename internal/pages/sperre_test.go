@@ -83,7 +83,7 @@ func TestNamenPauseKonflikt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Antworten.VomHandyMit(f.ID, "anna", nil, nil, map[int]namen.Name{0: {Vorname: "Björn", Nachname: "Würfel-Siebrands"}})
+	cfg.Antworten.VomHandy(f.ID, "anna", nil, map[int]namen.Name{0: {Vorname: "Björn", Nachname: "Würfel-Siebrands"}})
 	namenPause(t)
 	page := frag(MeineKontakte(cfg), "GET", pfad, "anna", "family", nil).Body.String()
 	mustContain(t, page, "Auf deinem Telefon steht jetzt: Björn Würfel-Siebrands.", line("Björn / Siebrands"))

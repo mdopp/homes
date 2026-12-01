@@ -20,8 +20,8 @@ import (
 // value is no longer on the card (changed meanwhile) is left alone and
 // said so; nothing is ever written over a value the owner did not see.
 
-// Korrektur is one accepted change of a card's field: Prop is N-GIVEN,
-// N-FAMILY (FN follows them), N-SUFFIX (the Zusatz, kennen.go), UEBER (the Über, korrigiertUeber), TEL, EMAIL, ADR, BDAY, ORG (its first part),
+// Korrektur is one accepted change of a card's field: Prop is N (a whole name 1:1, below), UEBER
+// (the Über, korrigiertUeber), TEL, EMAIL, ADR, BDAY, ORG (its first part),
 // TITLE, PHOTO (Bild, a JPEG, replaces the card's), NOTE (Neu is added
 // to it), RELATED (Art its TYPE, Label its German word, korrigiertBeziehung), CATEGORIES (one group), NICKNAME (one
 // nickname) or X-SOCIALPROFILE (one profile, Art its platform; profil.go); Alt "" adds, Neu "" removes. For ADR the values are AltAdr and
@@ -31,50 +31,20 @@ import (
 // only one, PREF=1 or in vCard 3.0 TYPE=PREF). Land is the household's
 // calling code a TEL is compared in (Telefon; "" is 49).
 //
-// Prop N is a whole name (field bug 2026-11-30: never half of one): AltTeile before, NeuTeile
-// after, 1:1 (namen.Name, korrigiertTeile; AltName and NeuName the folded form before it), all its
-// parts written or none; Immer writes it whatever the card has (the owner's „Trotzdem so
-// eintragen“, or the mirror of what the phone wrote).
+// Prop N is a whole name (field bug 2026-11-30: never half of one; Namen-Entwurf 2026-11-30: 1:1):
+// AltTeile before, NeuTeile after (namen.Name, korrigiertTeile), all its parts written or none;
+// Immer writes it whatever the card has.
 type Korrektur struct {
-	Prop             string
-	Alt, Neu, Art    string
-	Label            string
-	Land             string
-	Haupt            *bool
-	AltAdr, NeuAdr   *Address
-	Bild             []byte
-	AltName, NeuName *Namensteile
-	AltTeile         *namen.Name
-	NeuTeile         *namen.Name
-	Immer            bool
-}
-
-// Namensteile is a whole name as one correction writes it: N's given name (with its additional
-// names, as one), family name and the Zusatz (its honorific suffix, kennen.go). Zusatz nil is no
-// part of the correction: the card's is neither compared nor changed.
-type Namensteile struct {
-	Vorname, Nachname string
-	Zusatz            *string
-}
-
-// Gleich says whether a and b are one name, written however (namen.Form); a Zusatz that either
-// leaves out is not compared.
-func (a Namensteile) Gleich(b Namensteile) bool {
-	z := a.Zusatz == nil || b.Zusatz == nil || namen.Form(*a.Zusatz) == namen.Form(*b.Zusatz)
-	return z && namen.Form(a.Vorname) == namen.Form(b.Vorname) && namen.Form(a.Nachname) == namen.Form(b.Nachname)
-}
-
-// Anzeige is the name as a list shows it, the phone's display name: „Thomas Müller (Kita)“; zusatz
-// is the Zusatz when n carries none.
-func (n Namensteile) Anzeige(zusatz string) string {
-	if n.Zusatz != nil {
-		zusatz = *n.Zusatz
-	}
-	name, z := namen.Form(n.Vorname+" "+n.Nachname), namen.Form(zusatz)
-	if z == "" || name == "" {
-		return name
-	}
-	return name + " (" + z + ")"
+	Prop           string
+	Alt, Neu, Art  string
+	Label          string
+	Land           string
+	Haupt          *bool
+	AltAdr, NeuAdr *Address
+	Bild           []byte
+	AltTeile       *namen.Name
+	NeuTeile       *namen.Name
+	Immer          bool
 }
 
 // ErrNoCard is a card that is not in the shared address books (any more).
@@ -177,13 +147,11 @@ func Corrected(data, uid string, ks []Korrektur, rev string) (string, []bool) {
 // korrigiert is body with k written, and whether it was.
 func korrigiert(body []string, k Korrektur) ([]string, bool) {
 	switch k.Prop {
-	case "N-GIVEN", "N-FAMILY", "N-SUFFIX":
-		return korrigiertName(body, k)
 	case "N":
-		if k.NeuTeile != nil {
-			return korrigiertTeile(body, k)
+		if k.NeuTeile == nil {
+			return body, false
 		}
-		return korrigiertGanzerName(body, k)
+		return korrigiertTeile(body, k)
 	case "BDAY":
 		i := find(body, "BDAY", func(Prop) bool { return true })
 		cur := ""
@@ -293,85 +261,6 @@ func vier(body []string) bool {
 	}
 	p, _ := parseLine(body[i])
 	return strings.TrimSpace(p.Value) == "4.0"
-}
-
-// korrigiertName changes N's given or family name or its suffix, and FN with them. A
-// card without N gets one from its FN first (the page split it so).
-func korrigiertName(body []string, k Korrektur) ([]string, bool) {
-	i := find(body, "N", func(Prop) bool { return true })
-	if i < 0 {
-		fn := find(body, "FN", func(Prop) bool { return true })
-		if fn < 0 {
-			return body, false
-		}
-		p, _ := parseLine(body[fn])
-		body, i = append(body, "N:"+nameParts(UnescapeText(p.Value))), len(body)
-	}
-	p, _ := parseLine(body[i])
-	n := append(parts(p.Value), "", "", "", "", "")[:max(5, len(parts(p.Value)))]
-	at := map[string]int{"N-FAMILY": 0, "N-GIVEN": 1, "N-SUFFIX": 4}[k.Prop]
-	if strings.TrimSpace(n[at]) != strings.TrimSpace(k.Alt) {
-		return body, false
-	}
-	n[at] = strings.TrimSpace(k.Neu)
-	esc := make([]string, len(n))
-	for j, x := range n {
-		esc[j] = EscapeText(x)
-	}
-	body = withValue(body, i, strings.Join(esc, ";"))
-	if fn := find(body, "FN", func(Prop) bool { return true }); fn >= 0 {
-		if name := strings.TrimSpace(n[1] + " " + n[0]); name != "" {
-			body = withValue(body, fn, EscapeText(name))
-		}
-	}
-	return body, true
-}
-
-// NamensteileVon is N's value as a whole name: the given and additional names as one first name.
-func NamensteileVon(value string) Namensteile {
-	n := append(parts(value), "", "", "", "", "")
-	z := strings.TrimSpace(n[4])
-	return Namensteile{Vorname: namen.Form(n[1] + " " + n[2]), Nachname: namen.Form(n[0]), Zusatz: &z}
-}
-
-// korrigiertGanzerName writes the whole name k.NeuName where the card's still is k.AltName (or
-// always, k.Immer): N's family and given name, its additional names folded into the given one, the
-// Zusatz when k carries it, and FN made from them. A card without N gets one from its FN first.
-func korrigiertGanzerName(body []string, k Korrektur) ([]string, bool) {
-	if k.NeuName == nil || namen.Form(k.NeuName.Vorname+k.NeuName.Nachname) == "" {
-		return body, false
-	}
-	orig, i := body, find(body, "N", alle)
-	if i < 0 {
-		fn := find(body, "FN", alle)
-		if fn < 0 {
-			return body, false
-		}
-		p, _ := parseLine(body[fn])
-		body, i = append(slices.Clone(body), "N:"+nameParts(UnescapeText(p.Value))), len(body)
-	}
-	p, _ := parseLine(body[i])
-	switch cur := NamensteileVon(p.Value); {
-	case cur.Gleich(*k.NeuName):
-		return orig, true // so already
-	case !k.Immer && (k.AltName == nil || !cur.Gleich(*k.AltName)):
-		return orig, false
-	}
-	n := append(parts(p.Value), "", "", "", "", "")[:max(5, len(parts(p.Value)))]
-	n[0], n[1], n[2] = namen.Form(k.NeuName.Nachname), namen.Form(k.NeuName.Vorname), ""
-	if k.NeuName.Zusatz != nil {
-		n[4] = namen.Form(*k.NeuName.Zusatz)
-	}
-	esc := make([]string, len(n))
-	for j, x := range n {
-		esc[j] = EscapeText(x)
-	}
-	body = withValue(body, i, strings.Join(esc, ";"))
-	fn := k.NeuName.Anzeige(n[4])
-	if j := find(body, "FN", alle); j >= 0 {
-		return withValue(body, j, EscapeText(fn)), true
-	}
-	return append(body, "FN:"+EscapeText(fn)), true
 }
 
 // korrigiertEinzeln changes TITLE, or ORG's first part (its units kept).
@@ -533,15 +422,6 @@ func AddressOf(v string) Address {
 	p := append(parts(v), make([]string, 7)...)
 	t := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	return Address{Street: t(p[2]), Locality: t(p[3]), Code: t(p[5]), Country: t(p[6])}
-}
-
-// nameParts is N for a name: the last word the family name, the rest given.
-func nameParts(name string) string {
-	ws := strings.Fields(name)
-	if len(ws) < 2 {
-		return EscapeText(name) + ";;;;"
-	}
-	return EscapeText(ws[len(ws)-1]) + ";" + EscapeText(strings.Join(ws[:len(ws)-1], " ")) + ";;;"
 }
 
 // find is the first top-level line of prop (any group) that ok accepts; -1 none.

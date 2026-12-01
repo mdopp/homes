@@ -55,7 +55,7 @@ func TestNamenPauseKeepsNoNameForThePhone(t *testing.T) {
 	if fmt.Sprint(n) != "map[angehalten:[vorname nachname] angenommen:[telefon]]" || !done.WartetAufsHandy() {
 		t.Fatalf("decided: %v", n)
 	}
-	if g, ok := done.NameGehalten(); !ok || g.Felder() != "Björn / Würfel" {
+	if g, ok := done.NameGehalten(); !ok || HandFelder(g) != "Björn / Würfel" {
 		t.Fatalf("held: %+v %v", g, ok)
 	}
 	if g, ok := s.NameGehalten("anna", "k1"); !ok || NamenPause(texte.Sprache("de"), g) != "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern: Björn / Würfel" {
@@ -117,8 +117,8 @@ func TestNamenPauseHoldsWhatWaits(t *testing.T) {
 	if err != nil || f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Uebernommen {
 		t.Fatalf("after the report: %+v %v", f.Aenderungen, err)
 	}
-	if g, ok := s.NameGehalten("anna", "k1"); !ok || g.Felder() != "Thomas / – (Kita)" {
-		t.Fatalf("held: %q %v", g.Felder(), ok)
+	if g, ok := s.NameGehalten("anna", "k1"); !ok || HandFelder(g) != "Thomas / – (Kita)" {
+		t.Fatalf("held: %q %v", HandFelder(g), ok)
 	}
 	if _, err := s.Eine(nurName.ID, "anna"); err != nil {
 		t.Fatalf("the name alone was deleted: %v", err)

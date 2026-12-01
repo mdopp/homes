@@ -34,7 +34,7 @@ func TestNamensKonflikt(t *testing.T) {
 	}
 	mustNotContain(t, get("anna", "family"), "namen-konflikt") // waiting: nothing to decide
 	jetzt := namen.Name{Vorname: "Hans", Nachname: "Maier", Anzeige: "Hans Maier", Zeile: 7, Version: "1"}
-	if _, err := cfg.Antworten.VomHandyMit(f.ID, "anna", nil, nil, map[int]namen.Name{0: jetzt}); err != nil {
+	if _, err := cfg.Antworten.VomHandy(f.ID, "anna", nil, map[int]namen.Name{0: jetzt}); err != nil {
 		t.Fatal(err)
 	}
 	page := get("anna", "family")

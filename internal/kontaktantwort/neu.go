@@ -88,7 +88,9 @@ func (s *Store) InsHandy(f Frage, ct *caldav.Contact, alle bool, nimm []int) (Fr
 	}
 	uid, vorher, g := "", Felder{}, f
 	if ct != nil {
-		uid, vorher, g.Aenderungen = ct.UID, FelderGefaltet(*ct), append([]Aenderung{}, Ergaenzung(f, *ct)...) // none new: still decided, as against that card
+		uid, vorher, g.Aenderungen = ct.UID, FelderVon(*ct), append([]Aenderung{}, Ergaenzung(f, *ct)...) // none new: still decided, as against that card
+	} else {
+		g.Aenderungen = neuerName(f.Aenderungen) // a new contact on the phone: its name as one 1:1 (Namen-Entwurf 2026-11-30)
 	}
 	stand := Stand(g, alle, nimm)
 	if ct == nil {
@@ -101,9 +103,36 @@ func (s *Store) InsHandy(f Frage, ct *caldav.Contact, alle bool, nimm []int) (Fr
 func mitNamen(f Frage, stand []string) []string {
 	out := slices.Clone(stand)
 	for i, a := range f.Aenderungen {
-		if a.Art == "vorname" || a.Art == "nachname" {
+		if a.Art == "vorname" || a.Art == "nachname" || a.Art == ArtName {
 			out[i] = Angenommen
 		}
+	}
+	return out
+}
+
+// neuerName is a new person's answer as for a new contact on the phone: its first and last name as
+// one name 1:1 from nothing, in the place of the first of them; the rest as it is.
+func neuerName(as []Aenderung) []Aenderung {
+	var out []Aenderung
+	n, at := namen.Name{}, -1
+	for _, a := range as {
+		switch a.Art {
+		case "vorname", "nachname":
+			if a.Art == "vorname" {
+				n.Vorname = a.Nachher
+			} else {
+				n.Nachname = a.Nachher
+			}
+			if at < 0 {
+				at = len(out)
+				out = append(out, Aenderung{})
+			}
+		default:
+			out = append(out, a)
+		}
+	}
+	if at >= 0 {
+		out[at] = Aenderung{Art: ArtName, Nachher: n.Text(), VorherTeile: &namen.Name{}, NachherTeile: &n}
 	}
 	return out
 }
@@ -117,6 +146,10 @@ func (f Frage) Eingetragen() Felder {
 			n.Vorname = a.Nachher
 		case "nachname":
 			n.Nachname = a.Nachher
+		case ArtName: // a new contact's name 1:1 (neuerName)
+			if a.NachherTeile != nil {
+				n.Vorname, n.Nachname = a.NachherTeile.Vorname, a.NachherTeile.Nachname
+			}
 		case "telefon":
 			n.Telefone = append(n.Telefone, Telefon{a.Nachher, a.NachherArt, a.NachherHaupt})
 		case "mail":
@@ -319,7 +352,7 @@ func mobilNummer(k string) bool {
 // numbers, e-mail addresses and addresses the card lacks, the birthday, company and position it
 // gives, the photo and the message; each with what the checks found about its value.
 func Ergaenzung(f Frage, ct caldav.Contact) []Aenderung {
-	vorher, n := FelderGefaltet(ct), f.Eingetragen()
+	vorher, n := FelderVon(ct), f.Eingetragen()
 	nachher := vorher
 	nachher.Vorname, nachher.Nachname = cmp.Or(n.Vorname, vorher.Vorname), cmp.Or(n.Nachname, vorher.Nachname)
 	nachher.Telefone = append(slices.Clone(vorher.Telefone), n.Telefone...)
@@ -366,7 +399,7 @@ func NeuAnlegen(ctx context.Context, dav *caldav.Client, f Frage, stand []string
 	if _, err := dav.PutContact(ctx, ct); err != nil {
 		return "", nil, err
 	}
-	karte := Frage{Buch: Haushalt, UID: ct.UID, Aenderungen: Vergleich(FelderGefaltet(ct), want)}
+	karte := Frage{Buch: Haushalt, UID: ct.UID, Aenderungen: Vergleich(FelderVon(ct), want)}
 	alle := Stand(karte, false, nil)
 	for i := range alle {
 		alle[i] = Angenommen
@@ -378,7 +411,8 @@ func NeuAnlegen(ctx context.Context, dav *caldav.Client, f Frage, stand []string
 		}
 		out[i] = Uebernommen
 		for j, b := range karte.Aenderungen {
-			if b.Art == a.Art && b.Nachher == a.Nachher && (done == nil || done[j] != Uebernommen) {
+			name := (a.Art == "vorname" || a.Art == "nachname") && b.Art == ArtName // the card's name 1:1, made of the answer's two fields
+			if (name || b.Art == a.Art && b.Nachher == a.Nachher) && (done == nil || done[j] != Uebernommen) {
 				out[i] = Uebersprungen
 			}
 		}

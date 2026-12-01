@@ -8,7 +8,8 @@ import (
 
 // VCard is the released card as a vCard 3.0 for the guest's phone: only the fields k holds (the
 // nicknames one NICKNAME, each tag an X-SOCIALPROFILE, caldav/profil.go),
-// the name (or vorname, when the name is not released) always, as FN needs one. Every value is
+// the name (or vorname, when the name is not released) always, as FN needs one, and N empty: the
+// name is never split at its last space (Namen-Entwurf 2026-11-30). Every value is
 // TEXT-escaped (a newline, ; , and \\ stay inside their property, a CR is dropped), the birthday
 // was held to a day by pruefen, and each line is folded at 75 octets (RFC 6350 §3.2).
 func (k Karte) VCard(vorname string) string {
@@ -16,10 +17,6 @@ func (k Karte) VCard(vorname string) string {
 	name := strings.TrimSpace(k.Name)
 	if name == "" {
 		name = strings.TrimSpace(vorname)
-	}
-	vor, nach := name, ""
-	if i := strings.LastIndex(name, " "); i > 0 {
-		vor, nach = name[:i], name[i+1:]
 	}
 	var b strings.Builder
 	zeile := func(prop, v string) {
@@ -30,7 +27,7 @@ func (k Karte) VCard(vorname string) string {
 	caldav.Fold(&b, "BEGIN:VCARD")
 	caldav.Fold(&b, "VERSION:3.0")
 	zeile("FN", esc(name))
-	caldav.Fold(&b, "N:"+esc(nach)+";"+esc(vor)+";;;")
+	caldav.Fold(&b, "N:;;;;") // a name is one unit (Namen-Entwurf 2026-11-30): never split at a space; the guest's phone reads FN
 	zeile("TEL;TYPE=CELL", esc(k.Mobil))
 	zeile("TEL;TYPE=VOICE", esc(k.Telefon))
 	zeile("EMAIL;TYPE=INTERNET", esc(k.Mail))

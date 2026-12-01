@@ -44,7 +44,7 @@ func Uebernehmen(ctx context.Context, dav *caldav.Client, f Frage, stand []strin
 	}
 	ks, nr := Korrekturen(f)
 	if len(ks) == 0 {
-		return stand, nil
+		return ohneAltesFormat(f, append([]string(nil), stand...)), nil
 	}
 	for i, k := range ks {
 		if k.Prop == "TEL" {
@@ -70,5 +70,16 @@ func Uebernehmen(ctx context.Context, dav *caldav.Client, f Frage, stand []strin
 			out[i] = map[bool]string{true: Uebernommen, false: Uebersprungen}[done[j]]
 		}
 	}
-	return out, nil
+	return ohneAltesFormat(f, out), nil
+}
+
+// ohneAltesFormat is out with a name in the form before the redesign, taken, as not written: it is
+// written nowhere (Namen-Entwurf 2026-11-30); the card keeps its name.
+func ohneAltesFormat(f Frage, out []string) []string {
+	for i, a := range f.Aenderungen {
+		if out[i] == Angenommen && AltesFormat(a) {
+			out[i] = Uebersprungen
+		}
+	}
+	return out
 }

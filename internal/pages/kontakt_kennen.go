@@ -170,7 +170,7 @@ func kennenAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 		return sp.T(texte.KennenSchon), ""
 	}
 	if _, err := cfg.Antworten.FuersTelefon(wer, ct, as); errors.Is(err, kontaktantwort.ErrNamen) { // Schutz 2026-11-30
-		n, _ := kontaktantwort.Ziel(kontaktantwort.Gefaltet(ct), as)
+		n, _ := kontaktantwort.Ziel(kontaktantwort.TeileVon(ct), as)
 		return kontaktantwort.NamenPause(sp, n), ""
 	} else if err != nil {
 		log.Printf("homes: kennen: not kept: %v", err)

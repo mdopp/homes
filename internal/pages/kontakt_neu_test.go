@@ -191,7 +191,7 @@ func TestKontaktNeuErgaenzenVerwerfenFehler(t *testing.T) {
 	mustNotContain(t, body, "damit ergänzen", `name=ziel`)
 	body = frag(Antworten(cfg), "GET", action+"?ziel=h1", "anna", "family,admins", nil).Body.String()
 	mustContain(t, body, "<h2>Mit Anna Beispiel zusammenführen</h2>", `<input type=hidden name=ziel value="h1">`, "Anna Beispiel damit ergänzen", "03.05.1990",
-		`value=0><span><span class=art>Vorname</span><br><span class=vorher>Anna</span> → <span class=nachher>Anne</span>`, // over the card's value: not ticked
+		`value=0><span><span class=art>Name</span><br><span class=vorher>Anna Beispiel</span> → <span class=nachher>Anne Beispiel</span>`, // over the card's value: not ticked; the name 1:1
 		`<a href="`+action+`">‹ Doch nicht – zurück zur Auswahl</a>`)
 	mustNotContain(t, body, "Ins Adressbuch übernehmen", "Damit zusammenführen")
 	for _, z := range []string{"3789r1-2B4D", "nichts"} { // anna's Handy-Kontakt, and no card: the choice again

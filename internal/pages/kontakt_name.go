@@ -52,7 +52,7 @@ func namensKonflikt(r *http.Request, f kontaktantwort.Frage, jetzt namen.Name, a
 		satz = `<p>` + esc(sp.T(texte.NameKonfliktAlt)) + `</p>` + satz
 	}
 	if !kontaktantwort.NamenAnsTelefon { // Schutz 2026-11-30: the name to set by hand, no button that would send it
-		return `<div class="achtung namen-konflikt" role=status>` + satz + namenPauseZeile(r, kontaktantwort.GanzVon(b)) + `</div>`
+		return `<div class="achtung namen-konflikt" role=status>` + satz + namenPauseZeile(r, b) + `</div>`
 	}
 	knopf := func(wie, text string) string {
 		return `<button name=name-konflikt value=` + wie + ` data-laeuft="` + esc(sp.T(texte.NameLaeuft)) + `">` + esc(text) + `</button>`
@@ -96,7 +96,7 @@ func konfliktSetzen(r *http.Request, cfg StartConfig) (said, problem string) {
 		_, err = cfg.Antworten.NameNochmal(f.ID, wer, a)
 		said = fmt.Sprintf(sp.T(texte.NameKonfliktGeht), b.Text())
 		if !kontaktantwort.NamenAnsTelefon { // Schutz 2026-11-30
-			said = kontaktantwort.NamenPause(sp, kontaktantwort.GanzVon(b))
+			said = kontaktantwort.NamenPause(sp, b)
 		}
 	}
 	switch {
@@ -111,6 +111,6 @@ func konfliktSetzen(r *http.Request, cfg StartConfig) (said, problem string) {
 
 // namenPauseZeile is the line where a name would have gone to the phone (Schutz 2026-11-30,
 // kontaktantwort.NamenPause).
-func namenPauseZeile(r *http.Request, n kontaktantwort.GanzerName) string {
+func namenPauseZeile(r *http.Request, n namen.Name) string {
 	return `<p class=namen-pause role=status>` + html.EscapeString(kontaktantwort.NamenPause(texte.Von(r), n)) + `</p>`
 }

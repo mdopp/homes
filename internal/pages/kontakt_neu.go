@@ -223,7 +223,7 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 		fetch(r, func(ctx context.Context) {
 			as, stand, err = kontaktantwort.Ergaenzen(ctx, cfg.Contacts, f, ct, nimm, cfg.PhoneCountry)
 		})
-		uid, vorher, said = ct.UID, kontaktantwort.FelderGefaltet(ct), fmt.Sprintf(sp.T(texte.NeuErgaenzt), kontaktName(ct))
+		uid, vorher, said = ct.UID, kontaktantwort.FelderVon(ct), fmt.Sprintf(sp.T(texte.NeuErgaenzt), kontaktName(ct))
 	default:
 		as, stand, said = f.Aenderungen, kontaktantwort.Stand(f, false, nil), sp.T(texte.AntwortVerworfen)
 	}
