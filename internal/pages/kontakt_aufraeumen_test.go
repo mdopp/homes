@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
 // anpassenCfg is kennenCfg with the owner's two rows of 2026-11-30 (field bug: „kann ich nichts
@@ -37,17 +39,26 @@ func zeileVon(page, name string) string {
 	return page[i : i+strings.Index(page[i:], "</form></div></li>")]
 }
 
-// annaWartet are anna's changes waiting for the phone of uid, as art:vorher>nachher.
+// annaWartet are anna's changes waiting for the phone of uid, as art:vorher>nachher; a name 1:1 with
+// its suffix after it in brackets.
 func annaWartet(cfg StartConfig, uid string) string {
 	var got []string
 	for _, f := range cfg.Antworten.FuersHandy("anna") {
 		for _, a := range f.Aenderungen {
 			if f.UID == uid {
-				got = append(got, a.Art+":"+a.Vorher+">"+a.Nachher)
+				got = append(got, wartetText(a))
 			}
 		}
 	}
 	return strings.Join(got, " | ")
+}
+
+// wartetText is a as art:vorher>nachher, a name 1:1 with its suffix [Zusatz] after it.
+func wartetText(a kontaktantwort.Aenderung) string {
+	if n := a.NachherTeile; n != nil && n.Suffix != "" {
+		return a.Art + ":" + a.Vorher + ">" + a.Nachher + " [" + n.Suffix + "]"
+	}
+	return a.Art + ":" + a.Vorher + ">" + a.Nachher
 }
 
 // The owner's rows: the remark a note, the name cleaned; Ginten's groups out of the row as they
@@ -67,7 +78,7 @@ func TestAufraeumenDieZweiZeilen(t *testing.T) {
 	mustNotContain(t, frag(MeineKontakte(cfg), "GET", MeineKontaktePath+"/gi", "anna", "family", nil).Body.String(), "My Contacts")
 	// Passt sends the note to the phone as a note
 	frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"aufraeumen": {"passt"}, "uid": {"bl"}})
-	if got := annaWartet(cfg, "bl"); got != "nachname:Block, Lasertag OS aber wann?>Block | zusatz:> | notiz:>Lasertag OS aber wann?" {
+	if got := annaWartet(cfg, "bl"); got != "name:Alexander Block, Lasertag OS aber wann?>Alexander Block | notiz:>Lasertag OS aber wann?" {
 		t.Fatalf("%s", got)
 	}
 }
@@ -117,7 +128,7 @@ func TestAufraeumenAnpassen(t *testing.T) {
 	// taken: exactly what she set, folded at once, never twice
 	body = senden("anna", "family", gut)
 	mustContain(t, body, "1 übernommen.", "<b>Alexander Ginten, Renegades</b></p><p class=wartet-tel role=status>Übernommen – dein Telefon trägt es ein.</p></li>")
-	want := "vorname:Alexander>Alex | nachname:Ginten, Renegades>Ginten | zusatz:>Kicker | gruppe:TFC OS Renegades ORGAGRUPPE> | gruppe:>Kicker | notiz:>Spielt Torwart"
+	want := "name:Alexander Ginten, Renegades>Alex Ginten [Kicker] | gruppe:TFC OS Renegades ORGAGRUPPE> | gruppe:>Kicker | notiz:>Spielt Torwart"
 	if got := annaWartet(cfg, "gi"); got != want {
 		t.Fatalf("%s", got)
 	}
@@ -156,7 +167,7 @@ func TestAufraeumenErledigteWiederOeffnen(t *testing.T) {
 	if g := cfg.Antworten.Gelassen("anna"); g["bl"] {
 		t.Error("still said So lassen")
 	}
-	if got := annaWartet(cfg, "bl"); got != "nachname:Block, Lasertag OS aber wann?>Block | zusatz:>Lasertag" {
+	if got := annaWartet(cfg, "bl"); got != "name:Alexander Block, Lasertag OS aber wann?>Alexander Block [Lasertag]" {
 		t.Fatalf("%s", got)
 	}
 }

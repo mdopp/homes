@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/gesichter"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // Homes' own changes for the phone (owner 2026-11-09, „App erweitern“):
@@ -31,12 +32,12 @@ func TestHandyAenderungen(t *testing.T) {
 		t.Fatalf("for the phone: %+v", fh)
 	}
 	um, neu := fh[0], fh[1]
-	// one whole name, never a first and a last name apart (field bug 2026-11-30)
+	// one name 1:1, never a first and a last name apart (field bug 2026-11-30; Namen-Entwurf 2026-11-30)
 	if a := um.Aenderungen; um.UID != "k1" || um.Name() != "Juli" || len(a) != 1 || a[0].Art != ArtName || a[0].Vorher != "Juli" || a[0].Nachher != "Julia Huesmann" ||
-		*a[0].VorherName != (GanzerName{Vorname: "Juli", Anzeige: "Juli"}) || *a[0].NachherName != (GanzerName{Vorname: "Julia", Nachname: "Huesmann", Anzeige: "Julia Huesmann"}) {
+		*a[0].VorherTeile != (namen.Name{Vorname: "Juli"}) || *a[0].NachherTeile != (namen.Name{Vorname: "Julia", Nachname: "Huesmann"}) || a[0].NachherName != nil {
 		t.Fatalf("rename: %+v", um)
 	}
-	if neu.UID != "" || neu.Name() != "Yvonne Huber" || len(neu.Aenderungen) != 2 || neu.Aenderungen[0].NachherName.Anzeige != "Yvonne Huber" || neu.Aenderungen[1].Art != "foto" || len(neu.Aenderungen[1].Bild) != 2 {
+	if neu.UID != "" || neu.Name() != "Yvonne Huber" || len(neu.Aenderungen) != 2 || neu.Aenderungen[0].NachherTeile.Text() != "Yvonne Huber" || neu.Aenderungen[1].Art != "foto" || len(neu.Aenderungen[1].Bild) != 2 {
 		t.Fatalf("new: %+v", neu)
 	}
 	if _, err := s.VomHandy(neu.ID, "anna", []int{0, 1}, nil); err != nil {
@@ -57,7 +58,7 @@ func TestBeobachtenUndAmHandy(t *testing.T) {
 	s := store(t, &now)
 	var gesagt []string
 	s.Beobachten(func(f Frage) { gesagt = append(gesagt, fmt.Sprint(f.ID, " ", f.WartetAufsHandy())) })
-	vorher := Felder{Vorname: "Oma", Nachname: "Hilde"}
+	vorher := Felder{Vorname: "Oma", Nachname: "Hilde", Teile: &namen.Name{Vorname: "Oma", Nachname: "Hilde", Anzeige: "Oma Hilde"}}
 	token, f, _ := s.Neu("anna", "Anna", Privat, "k1", vorher)
 	s.Beantworten(token, Antwort{Aenderungen: Vergleich(vorher, Felder{Vorname: "Oma", Nachname: "Hilde-Maria"})})
 	if _, ok := s.AmHandy("anna", "k1"); ok || len(gesagt) != 0 {

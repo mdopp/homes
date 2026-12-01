@@ -75,8 +75,10 @@ func aufraeumenPause(r *http.Request, cfg StartConfig, all []caldav.Contact) str
 	return `<details class=namen-pause><summary>` + esc(fmt.Sprintf(sp.T(texte.NamenPauseAufraeumen), len(vs))) + `</summary><ul>` + b.String() + `</ul></details>`
 }
 
-// aufraeumenZusatz marks a change as Namen aufräumen's: each carries its Zusatz.
-func aufraeumenZusatz(a kontaktantwort.Aenderung) bool { return a.Art == kontaktantwort.ArtZusatz }
+// aufraeumenZusatz marks a change as Namen aufräumen's: each carries the name 1:1, its Zusatz in it.
+func aufraeumenZusatz(a kontaktantwort.Aenderung) bool {
+	return a.Art == kontaktantwort.ArtName && a.NachherTeile != nil
+}
 
 // aufraeumenErledigt are the suggestions of the contacts the viewer said „So lassen“ to, to be
 // reopened (field bug 2026-11-30); none once its name changed.

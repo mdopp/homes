@@ -1,9 +1,7 @@
 package kontaktantwort
 
 import (
-	"encoding/hex"
 	"slices"
-	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/namen"
@@ -86,92 +84,4 @@ func (f Frage) Namensaenderung(stand string) (Aenderung, []int, bool) {
 	a := f.Aenderungen[nr[0]]
 	v, n := vorher.mitAnzeige(), nachher.mitAnzeige()
 	return Aenderung{Art: ArtName, Vorher: v.Anzeige, Nachher: n.Anzeige, VorherName: &v, NachherName: &n, Stand: stand, AmHandy: a.AmHandy}, nr, true
-}
-
-// NameVon is ct's name as its card has it: N's first and last name, its Zusatz.
-func NameVon(ct caldav.Contact) GanzerName {
-	f := Gefaltet(ct)
-	z := ct.Suffix
-	return GanzerName{Vorname: f.Vorname, Nachname: f.Nachname, Zusatz: &z}.mitAnzeige()
-}
-
-// NameKaputt says whether ct's name looks broken (field bug 2026-11-30, „Björn Siebrands)“): a
-// bracket without its other half in a part or the whole, or the last name inside the first.
-func NameKaputt(ct caldav.Contact) bool {
-	n := NameVon(ct)
-	if n.Vorname == "" || n.Nachname == "" {
-		return unpaarig(ct.Name)
-	}
-	ws := strings.Fields(n.Vorname)
-	return unpaarig(n.Vorname) || unpaarig(n.Nachname) || unpaarig(ct.Name) || len(ws) > 1 && slices.Contains(ws, n.Nachname)
-}
-
-// unpaarig says whether s has a bracket without its other half.
-func unpaarig(s string) bool { return namen.Unpaarig(s) }
-
-// NameVorschlag is the name „Name reparieren“ suggests for ct: its words without stray brackets,
-// a word in brackets after the name as its Zusatz, the last other word the last name.
-func NameVorschlag(ct caldav.Contact) GanzerName {
-	n := NameVon(ct)
-	ws := strings.Fields(n.Vorname + " " + n.Nachname)
-	for i, w := range ws { // „Björn Würfel Siebrands)“: its „(“ was lost after a first and last name
-		if i >= 2 && strings.HasSuffix(w, ")") && !strings.Contains(w, "(") {
-			ws[i] = "(" + w
-		}
-	}
-	ganz := strings.Join(ws, " ")
-	if !unpaarig(ct.Name) && strings.Contains(ct.Name, "(") {
-		ganz = ct.Name
-	}
-	name, zusatz := zusatzIm(caldav.Contact{Name: ganz}, nil)
-	if zusatz == "" {
-		zusatz = deref(n.Zusatz)
-	}
-	ws = strings.Fields(strings.NewReplacer("(", " ", ")", " ", "[", " ", "]", " ").Replace(name))
-	out := GanzerName{Zusatz: &zusatz}
-	switch len(ws) {
-	case 0:
-	case 1:
-		out.Vorname = ws[0]
-	default:
-		out.Vorname, out.Nachname = strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]
-	}
-	return out.mitAnzeige()
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-// NameFuersTelefon keeps a whole name wer decided for their own Handy-Kontakt uid, for the phone
-// to write: nachher where the phone still has vorher, or with erzwingen whatever it has („Trotzdem
-// so eintragen“). Its contact page follows it (Reparatur) as it follows a link's answer; a repair
-// of the same contact still waiting is replaced. ErrWeg without a contact or a name; ErrNamen while
-// names do not go to the phone.
-func (s *Store) NameFuersTelefon(wer, uid string, vorher, nachher GanzerName, erzwingen bool) (Frage, error) {
-	nachher = nachher.mitAnzeige()
-	if strings.TrimSpace(uid) == "" || nachher.Vorname+nachher.Nachname == "" {
-		return Frage{}, ErrWeg
-	}
-	if !NamenAnsTelefon { // Schutz 2026-11-30 (sperre.go)
-		return Frage{}, ErrNamen
-	}
-	id, err := s.random(8)
-	if err != nil {
-		return Frage{}, err
-	}
-	now := s.now()
-	vorher = vorher.mitAnzeige()
-	a := Aenderung{Art: ArtName, Vorher: vorher.Anzeige, Nachher: nachher.Anzeige, VorherName: &vorher, NachherName: &nachher, Erzwingen: erzwingen, Stand: Angenommen}
-	f := Frage{ID: hex.EncodeToString(id), Wer: wer, Buch: Privat, UID: uid, Vorher: Felder{Vorname: vorher.Vorname, Nachname: vorher.Nachname},
-		Am: now, Bis: now, Beantwortet: &now, Entschieden: &now, Aenderungen: []Aenderung{a}, Reparatur: true}
-	err = s.change(func(all []Frage) ([]Frage, error) {
-		all = slices.DeleteFunc(all, func(o Frage) bool { return o.Reparatur && o.Wer == wer && o.UID == uid && o.WartetAufsHandy() })
-		return append(all, f), nil
-	})
-	s.melden(f, err)
-	return f, err
 }

@@ -71,42 +71,30 @@ func TestNamenPauseKontaktFragen(t *testing.T) {
 	}
 }
 
-// Schutz 2026-11-30, a whole name on the contact's page: „Name reparieren“ shows the suggestion as
-// the line, with no form; a name the phone did not write offers no „Trotzdem so eintragen“ and
-// no „Anpassen“, only the line; posted anyway, nothing is kept. Another person and an admin see
-// none of anna's.
-func TestNamenPauseNameReparierenUndTrotzdem(t *testing.T) {
+// Schutz 2026-11-30, a name the phone did not write while names do not go to it: both names and the
+// line to set it by hand, no button that would send it; posted anyway, it is held, never served.
+// Another person and an admin see none of anna's.
+func TestNamenPauseKonflikt(t *testing.T) {
 	cfg := kennenCfg(t)
-	kennenDav(t, cfg.Contacts, "w", "UID:w\r\nFN:Björn Siebrands)\r\nN:Siebrands);Björn;;;\r\n")
+	kennenDav(t, cfg.Contacts, "w", "UID:w\r\nFN:Björn Würfel\r\nN:Würfel;Björn;;;\r\n")
 	pfad := MeineKontaktePath + "/w"
-	get := func(wer, gruppen string) string {
-		return frag(MeineKontakte(cfg), "GET", pfad, wer, gruppen, nil).Body.String()
-	}
-	post := func(f url.Values) string {
-		f.Set("uid", "w")
-		return frag(MeineKontakte(cfg), "POST", pfad, "anna", "family", f).Body.String()
-	}
-	vorher, nachher := kontaktantwort.GanzerName{Vorname: "Björn", Nachname: "Siebrands)"}, kontaktantwort.GanzerName{Vorname: "Björn", Nachname: "Würfel"}
-	f, err := cfg.Antworten.NameFuersTelefon("anna", "w", vorher, nachher, false) // before the pause
+	v, n := namen.Name{Vorname: "Björn", Nachname: "Würfel", Anzeige: "Björn Würfel"}, namen.Name{Vorname: "Björn", Nachname: "Siebrands"}
+	f, err := cfg.Antworten.FuersTelefon("anna", caldav.Contact{UID: "w", Teile: v}, []kontaktantwort.Aenderung{{Art: kontaktantwort.ArtName, VorherTeile: &v, NachherTeile: &n}}) // before the pause
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Antworten.VomHandy(f.ID, "anna", nil, map[int]kontaktantwort.GanzerName{0: {Vorname: "Björn", Nachname: "(Siebrands)"}})
+	cfg.Antworten.VomHandyMit(f.ID, "anna", nil, nil, map[int]namen.Name{0: {Vorname: "Björn", Nachname: "Würfel-Siebrands"}})
 	namenPause(t)
-	page := get("anna", "family")
-	mustContain(t, page, "Dein Telefon hat den Namen nicht geändert", line("Björn / Würfel"))
-	mustNotContain(t, page, "Trotzdem so eintragen", "<summary>Anpassen</summary>", "<summary>Name reparieren</summary>")
-	mustContain(t, post(url.Values{"ganzer-name": {"trotzdem"}, "name-frage": {f.ID}}), line("Björn / Würfel"))
-	mustContain(t, post(url.Values{"ganzer-name": {"reparieren"}, "vorname": {"Björn"}, "nachname": {"Würfel"}}), line("Björn / Würfel"))
+	page := frag(MeineKontakte(cfg), "GET", pfad, "anna", "family", nil).Body.String()
+	mustContain(t, page, "Auf deinem Telefon steht jetzt: Björn Würfel-Siebrands.", line("Björn / Siebrands"))
+	mustNotContain(t, page, "name-konflikt value=")
+	body := frag(MeineKontakte(cfg), "POST", pfad, "anna", "family", url.Values{"uid": {"w"}, "name-konflikt": {"eintragen"}, "name-frage": {f.ID}}).Body.String()
+	mustContain(t, body, line("Björn / Siebrands"))
 	if ws := cfg.Antworten.FuersHandy("anna"); len(ws) != 0 {
 		t.Fatalf("kept for the phone: %+v", ws)
 	}
-	kennenDav(t, cfg.Contacts, "v", "UID:v\r\nFN:Eva Siebrands)\r\nN:Siebrands);Eva;;;\r\n")
-	page = frag(MeineKontakte(cfg), "GET", MeineKontaktePath+"/v", "anna", "family", nil).Body.String()
-	mustContain(t, page, "Dieser Name sieht kaputt aus: „Eva Siebrands)“.", line("Eva / Siebrands"))
-	mustNotContain(t, page, "<summary>Name reparieren</summary>", "name=ganzer-name")
-	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
-		mustNotContain(t, get(v[0], v[1]), "Namen ändert Homes", "Würfel")
+	for _, w := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
+		mustNotContain(t, frag(MeineKontakte(cfg), "GET", pfad, w[0], w[1], nil).Body.String(), "Namen ändert Homes", "Siebrands")
 	}
 }
 

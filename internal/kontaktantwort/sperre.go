@@ -33,17 +33,25 @@ func Namensart(art string) bool {
 }
 
 // namensAenderung says whether a changes a name.
-func namensAenderung(a Aenderung) bool { return Namensart(a.Art) && a.Vorher != a.Nachher }
+func namensAenderung(a Aenderung) bool {
+	if a.VorherTeile != nil && a.NachherTeile != nil { // a name 1:1: its parts (its Zusatz too), not how it reads
+		return a.Art == ArtName && !a.NachherTeile.Gleich(*a.VorherTeile)
+	}
+	return Namensart(a.Art) && a.Vorher != a.Nachher
+}
 
 // Gehalten says whether f's change i is a name the phone does not get now: Angehalten, or taken
 // for it while names wait — with it a Zusatz left as it is, but sent along with a name. A new
 // contact's (no UID) is no change: it goes with its name.
 func (f Frage) Gehalten(i int) bool {
 	a := f.Aenderungen[i]
+	if konfliktAlt(f, a) { // a name in the old form: its owner looks at it again (konflikt.go), it is never sent
+		return true
+	}
 	if a.Stand == Angehalten || NamenAnsTelefon || a.Stand != Angenommen || !Namensart(a.Art) || f.UID == "" {
 		return a.Stand == Angehalten
 	}
-	return a.Vorher != a.Nachher || slices.ContainsFunc(f.Aenderungen, func(b Aenderung) bool {
+	return namensAenderung(a) || slices.ContainsFunc(f.Aenderungen, func(b Aenderung) bool {
 		return b.Stand == Angenommen && b.Art != ArtZusatz && namensAenderung(b)
 	})
 }
@@ -133,18 +141,4 @@ func (n GanzerName) Felder() string {
 func GanzVon(t namen.Name) GanzerName {
 	z := t.Suffix
 	return GanzerName{Vorname: namen.Form(t.Vorname + " " + t.Weitere), Nachname: t.Nachname, Zusatz: &z}.mitAnzeige()
-}
-
-// MitGanzem is a with a name 1:1 also as whole names (GanzVon), for those pages; the phone never gets them.
-func MitGanzem(a Aenderung) Aenderung {
-	for _, p := range []struct {
-		t  *namen.Name
-		gn **GanzerName
-	}{{a.VorherTeile, &a.VorherName}, {a.NachherTeile, &a.NachherName}, {a.AmHandyTeile, &a.AmHandy}} {
-		if p.t != nil && *p.gn == nil {
-			g := GanzVon(*p.t)
-			*p.gn = &g
-		}
-	}
-	return a
 }

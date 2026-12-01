@@ -706,15 +706,6 @@ const (
 	GruppenKarte          ID = "gruppen-v.karte"          // owner 2026-11-30 (Gruppen verwalten)
 	GruppenKarten         ID = "gruppen-v.karten"         // owner 2026-11-30 (Gruppen verwalten)
 	GruppenNochmal        ID = "gruppen-v.nochmal"        // owner 2026-11-30 (Gruppen verwalten)
-	NameAmHandy           ID = "name.am-handy"            // field bug 2026-11-30 (a name is one unit)
-	NameUnbekannt         ID = "name.unbekannt"           // field bug 2026-11-30
-	NameTrotzdem          ID = "name.trotzdem"            // field bug 2026-11-30
-	NameAnpassen          ID = "name.anpassen"            // field bug 2026-11-30
-	NameReparieren        ID = "name.reparieren"          // field bug 2026-11-30
-	NameKaputt            ID = "name.kaputt"              // field bug 2026-11-30
-	NameEintragen         ID = "name.eintragen"           // field bug 2026-11-30
-	NameGesagt            ID = "name.gesagt"              // field bug 2026-11-30
-	NameFehlt             ID = "name.fehlt"               // field bug 2026-11-30
 	NameNicht             ID = "name.nicht"               // field bug 2026-11-30
 	NameLaeuft            ID = "name.laeuft"              // field bug 2026-11-30
 	// Keine Namen ans Telefon (Schutz 2026-11-30, owner „Ja, alle“; kontaktantwort.NamenAnsTelefon)
@@ -722,13 +713,22 @@ const (
 	NamenPauseAufraeumen ID = "namen.pause-aufraeumen" // Namen aufräumen's hidden rows: how many
 	NamenSoBei           ID = "namen.so-bei"           // the guest form: the name as the phone shows it, and who has it
 	NamenSoBisher        ID = "namen.so-bisher"        // the same, a link without a sender's first name
-	NameKaputtPause      ID = "name.kaputt-pause"      // Name reparieren while names wait
 	// The guest form's name (Namen-Entwurf 2026-11-30, owner „Ja“)
 	NameAendern ID = "name.aendern" // opens the name's fields
 	NameBisher  ID = "name.bisher"  // above the empty fields of a name known by its display name alone
 	NameTitel   ID = "name.titel"   // the prefix's field
 	NameWeitere ID = "name.weitere" // the further given names' field
 	NameNeuSo   ID = "name.neu-so"  // below the fields: how the name will read
+	// A name the phone did not write: both names, one tap each way (Namen-Entwurf 2026-11-30, decisions 4 and 5)
+	NameKonfliktJetzt     ID = "name.konflikt-jetzt"     // what the phone has now
+	NameKonfliktGast      ID = "name.konflikt-gast"      // who wrote what, a link's answer
+	NameKonfliktHomes     ID = "name.konflikt-homes"     // what was to be written, Homes' own
+	NameKonfliktAlt       ID = "name.konflikt-alt"       // a name in the form before the redesign
+	NameKonfliktEintragen ID = "name.konflikt-eintragen" // the button: B eintragen
+	NameKonfliktLassen    ID = "name.konflikt-lassen"    // the button: A lassen
+	NameKonfliktGeht      ID = "name.konflikt-geht"      // after B eintragen
+	NameKonfliktGelassen  ID = "name.konflikt-gelassen"  // after A lassen
+	NameKeiner            ID = "name.keiner"             // a contact without a name
 )
 
 var de = map[ID]string{
@@ -1685,15 +1685,6 @@ var de = map[ID]string{
 	"gruppen-v.karte":            "Karte",
 	"gruppen-v.karten":           "Karten",
 	"gruppen-v.nochmal":          "Noch einmal senden",
-	"name.am-handy":              "Dein Telefon hat den Namen nicht geändert: dort steht „%s“, nicht „%s“.",
-	"name.unbekannt":             "Dein Telefon hat den Namen nicht geändert: dort steht inzwischen ein anderer, oder der Kontakt fehlt.",
-	"name.trotzdem":              "Trotzdem so eintragen",
-	"name.anpassen":              "Anpassen",
-	"name.reparieren":            "Name reparieren",
-	"name.kaputt":                "Dieser Name sieht kaputt aus: „%s“. Setz ihn neu zusammen – dein Telefon trägt ihn als Ganzes ein.",
-	"name.eintragen":             "So eintragen",
-	"name.gesagt":                "Übernommen – dein Telefon trägt den ganzen Namen ein.",
-	"name.fehlt":                 "Gib einen Vor- oder Nachnamen ein.",
 	"name.nicht":                 "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
 	"name.laeuft":                "Speichert …",
 	"namen.pause":                "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern:",
@@ -1705,7 +1696,15 @@ var de = map[ID]string{
 	"name.titel":                 "Titel",
 	"name.weitere":               "Weitere Vornamen",
 	"name.neu-so":                "So steht er danach:",
-	"name.kaputt-pause":          "Dieser Name sieht kaputt aus: „%s“.",
+	"name.konflikt-jetzt":        "Auf deinem Telefon steht jetzt: %s.",
+	"name.konflikt-gast":         "%s hat geschrieben: %s.",
+	"name.konflikt-homes":        "Eingetragen werden sollte: %s.",
+	"name.konflikt-alt":          "Diese Namensänderung ist von vor dem Umbau der Namen – bitte noch einmal ansehen.",
+	"name.konflikt-eintragen":    "%s eintragen",
+	"name.konflikt-lassen":       "%s lassen",
+	"name.konflikt-geht":         "„%s“ geht an dein Telefon.",
+	"name.konflikt-gelassen":     "Bleibt so: „%s“.",
+	"name.keiner":                "(kein Name)",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),

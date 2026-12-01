@@ -19,6 +19,7 @@ type kontakt struct {
 	key, name, geburtstag string
 	foto                  []byte
 	given, family, rev    string
+	teile                 namen.Name // the name 1:1 (Namen-Entwurf 2026-11-30)
 }
 
 // kontakte are the Haushalts-Kontakte and the key owner's own
@@ -32,7 +33,7 @@ func (g *Gesichter) kontakte(ctx context.Context) (out []kontakt, ok bool, err e
 	add := func(prefix string, cts []caldav.Contact) {
 		for _, ct := range cts {
 			if name := strings.Join(strings.Fields(ct.Name), " "); name != "" && ct.UID != "" && !ct.IsFirm() {
-				out = append(out, kontakt{prefix + ct.UID, name, geburtstag(ct.Birthday, g.now().Format("2006-01-02")), nil, ct.Given, ct.Family, ct.Rev})
+				out = append(out, kontakt{prefix + ct.UID, name, geburtstag(ct.Birthday, g.now().Format("2006-01-02")), nil, ct.Given, ct.Family, ct.Rev, ct.Teile})
 			}
 		}
 	}
@@ -142,21 +143,24 @@ func (g *Gesichter) folgen(ctx context.Context, k kontakt, z zuordnung, p immich
 	if k.name != z.Name && !zeit(p.Stand).After(zeit(k.rev)) {
 		return k, z, 0, nil
 	}
-	family, given := k.family, k.given
-	if family+given == "" {
-		family, given = nameTeile(k.name)
+	alt := k.teile // the card's name 1:1; one made in Homes without N: its given and family name, its FN
+	if alt == (namen.Name{}) {
+		alt = namen.Name{Vorname: k.given, Nachname: k.family, Anzeige: k.name}
 	}
 	nf, ng := nameTeile(neu)
 	if !haushalt {
 		if g.Handy != nil && z.Handy != neu {
-			if err = g.Handy(g.Wessen(), HandyAenderung{UID: strings.TrimPrefix(k.key, "privat/"), AltVorname: given, AltNachname: family, Vorname: ng, Nachname: nf}); err == nil {
+			if err = g.Handy(g.Wessen(), HandyAenderung{UID: strings.TrimPrefix(k.key, "privat/"), AltVorname: alt.Vorname, AltNachname: alt.Nachname, Alt: &alt, Vorname: ng, Nachname: nf}); err == nil {
 				z.Handy = neu
 			}
 		}
 		return k, z, 0, err
 	}
-	// one whole name, never half of one (field bug 2026-11-30)
-	done, err := g.Kontakte.CorrectShared(ctx, uid, []caldav.Korrektur{{Prop: "N", AltName: &caldav.Namensteile{Vorname: given, Nachname: family}, NeuName: &caldav.Namensteile{Vorname: ng, Nachname: nf}}})
+	// one name 1:1, never half of one (field bug 2026-11-30; Namen-Entwurf 2026-11-30): Immich's first and last
+	// name over the card's other parts, its Zusatz and phonetic parts kept, FN made of them
+	nt := alt
+	nt.Vorname, nt.Nachname, nt.Weitere, nt.Praefix, nt.Anzeige, nt.Zeile, nt.Version = ng, nf, "", "", "", 0, ""
+	done, err := g.Kontakte.CorrectShared(ctx, uid, []caldav.Korrektur{{Prop: "N", AltTeile: &alt, NeuTeile: &nt}})
 	if err != nil || slices.Contains(done, false) {
 		return k, z, 1, err
 	}

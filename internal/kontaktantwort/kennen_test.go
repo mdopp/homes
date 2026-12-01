@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 func eigene() []caldav.Contact {
@@ -105,10 +106,11 @@ func TestAufraeumen(t *testing.T) {
 	}
 	as := got["tm"].Aenderungen()
 	kurz := func(a Aenderung) [3]string { return [3]string{a.Art, a.Vorher, a.Nachher} }
-	if len(as) != 3 || kurz(as[0]) != [3]string{"nachname", "Müller Kita", "Müller"} || kurz(as[1]) != [3]string{ArtZusatz, "", "Kita"} || kurz(as[2]) != [3]string{ArtGruppe, "", "Kita"} {
+	// one name 1:1, the Zusatz its suffix (Namen-Entwurf 2026-11-30), then the group
+	if len(as) != 2 || kurz(as[0]) != [3]string{ArtName, "Thomas Müller Kita", "Thomas Müller"} || *as[0].NachherTeile != (namen.Name{Vorname: "Thomas", Nachname: "Müller", Suffix: "Kita"}) || kurz(as[1]) != [3]string{ArtGruppe, "", "Kita"} {
 		t.Fatalf("%+v", as)
 	}
-	if as := got["alex"].Aenderungen(); len(as) != 2 || kurz(as[0]) != [3]string{"vorname", "Alex (Griche Haren)", "Alex"} || kurz(as[1]) != [3]string{ArtZusatz, "", "Griche Haren"} {
+	if as := got["alex"].Aenderungen(); len(as) != 1 || kurz(as[0]) != [3]string{ArtName, "Alex (Griche Haren)", "Alex"} || as[0].NachherTeile.Suffix != "Griche Haren" {
 		t.Fatalf("no group for a Zusatz nobody shares: %+v", as)
 	}
 	// the screenshot's own: a surname alone, or with an unshared parenthesis
@@ -161,7 +163,7 @@ func TestAufraeumenBemerkungUndNurDieAenderung(t *testing.T) {
 		}
 		return out
 	}
-	if got := strings.Join(kurz(b.Aenderungen()), " | "); got != "nachname:Block, Lasertag OS aber wann?>Block | zusatz:> | notiz:>Lasertag OS aber wann?" {
+	if got := strings.Join(kurz(b.Aenderungen()), " | "); got != "name:Alexander Block, Lasertag OS aber wann?>Alexander Block | notiz:>Lasertag OS aber wann?" {
 		t.Errorf("%s", got)
 	}
 	if g.Zusatz != "Renegades" || g.Notiz != "" || slices.Contains(g.GruppenNachher(), "My Contacts") {
@@ -170,12 +172,12 @@ func TestAufraeumenBemerkungUndNurDieAenderung(t *testing.T) {
 	if dazu, weg := g.GruppenAenderung(); len(dazu)+len(weg) != 0 {
 		t.Errorf("no group changes: %v %v", dazu, weg)
 	}
-	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "nachname:Ginten, Renegades>Ginten | zusatz:>Renegades" {
+	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "name:Alexander Ginten, Renegades>Alexander Ginten" {
 		t.Errorf("%s", got)
 	}
 	// Anpassen: all her groups after; one taken away, one added, never the phone's own
 	g.Gruppen = []string{"renegades", "Kicker"}
-	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "nachname:Ginten, Renegades>Ginten | zusatz:>Renegades | gruppe:TFC OS Renegades ORGAGRUPPE> | gruppe:TFC OS Renegades> | gruppe:>Kicker" {
+	if got := strings.Join(kurz(g.Aenderungen()), " | "); got != "name:Alexander Ginten, Renegades>Alexander Ginten | gruppe:TFC OS Renegades ORGAGRUPPE> | gruppe:TFC OS Renegades> | gruppe:>Kicker" {
 		t.Errorf("%s", got)
 	}
 	if (Vorschlag{Contact: g.Contact, Vorname: "Alexander", Nachname: "Ginten, Renegades"}).Aendert() {
