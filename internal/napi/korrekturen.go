@@ -9,6 +9,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // Kontakt prüfen lassen (owner 2026-11-07): the corrections of a person's
@@ -19,6 +20,9 @@ import (
 // person's (Whoami), never the request's.
 
 const saysKeineKorrektur = "Diese Korrektur wartet nicht mehr auf das Handy."
+
+// korrekturBytes is how long the phone's report may be: the contact's card with its picture.
+const korrekturBytes = 1 << 20
 
 type korrekturen struct {
 	store  *kontaktantwort.Store
@@ -50,7 +54,8 @@ func (k *korrekturen) person(w http.ResponseWriter, r *http.Request) (string, bo
 	return person, true
 }
 
-// GET /napi/kontakte/korrekturen → {korrekturen: [{id, uid, name, aenderungen: [{nr, art, vorher, nachher, …}]}]}; strasse: the street line
+// GET /napi/kontakte/korrekturen → {korrekturen: [{id, uid, name, aenderungen: [{nr, art, vorher, nachher, …}]}]}; strasse: the street line;
+// a name 1:1 (art name) vorher_teile and nachher_teile (namen.Name, Namen-Entwurf 2026-11-30)
 func (k *korrekturen) list(w http.ResponseWriter, r *http.Request) {
 	person, ok := k.person(w, r)
 	if !ok {
@@ -82,7 +87,7 @@ func korrekturVon(f kontaktantwort.Frage) korrektur {
 			a = name
 		}
 		if a.Stand == kontaktantwort.Angenommen {
-			a.Hinweise, a.Stand, a.AmHandy, a.VorherAdresse, a.NachherAdresse = nil, "", nil, a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
+			a.Hinweise, a.Stand, a.AmHandy, a.AmHandyTeile, a.VorherAdresse, a.NachherAdresse = nil, "", nil, nil, a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
 			kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
 		}
 	}
@@ -90,8 +95,11 @@ func korrekturVon(f kontaktantwort.Frage) korrektur {
 }
 
 // POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…], abweichend?: [{nr, name: {vorname,
-// nachname, zusatz, anzeige}}]}: the phone wrote these; every other accepted change of it it could
-// not, a whole name it did not write because it had another one: that one (field bug 2026-11-30).
+// nachname, zusatz, anzeige}}], namen?: [{nr, name: {praefix, vorname, weitere, nachname, suffix,
+// anzeige, phon_*, zeile, version}}], karte?: "BEGIN:VCARD…"}: the phone wrote these; every other
+// accepted change of it it could not, a whole name it did not write because it had another one:
+// that one (field bug 2026-11-30; namen its name row 1:1, Namen-Entwurf 2026-11-30). karte is the
+// contact as the app's export has it after the run: it goes into the mirror as it is.
 func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 	person, ok := k.person(w, r)
 	if !ok {
@@ -103,16 +111,24 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 			Nr   int                       `json:"nr"`
 			Name kontaktantwort.GanzerName `json:"name"`
 		} `json:"abweichend"`
+		Namen []struct {
+			Nr   int        `json:"nr"`
+			Name namen.Name `json:"name"`
+		} `json:"namen"`
+		Karte string `json:"karte"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, korrekturBytes)).Decode(&body); err != nil {
 		fehler(w, http.StatusBadRequest, "Die Antwort des Handys war nicht lesbar. Aktualisiere die Homes-App.")
 		return
 	}
-	abweichend := map[int]kontaktantwort.GanzerName{}
+	abweichend, zeilen := map[int]kontaktantwort.GanzerName{}, map[int]namen.Name{}
 	for _, a := range body.Abweichend {
 		abweichend[a.Nr] = a.Name
 	}
-	f, err := k.store.VomHandy(r.PathValue("id"), person, body.Geschrieben, abweichend)
+	for _, n := range body.Namen {
+		zeilen[n.Nr] = n.Name
+	}
+	f, err := k.store.VomHandyMit(r.PathValue("id"), person, body.Geschrieben, abweichend, zeilen)
 	if errors.Is(err, kontaktantwort.ErrWeg) {
 		fehler(w, http.StatusNotFound, saysKeineKorrektur)
 		return
@@ -123,7 +139,7 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("homes: korrektur %s: the phone wrote %d", f.ID, len(body.Geschrieben))
-	if err := kontaktantwort.Spiegeln(r.Context(), k.dav, person, f); err != nil { // field bug 2026-11-30
+	if err := kontaktantwort.Spiegeln(r.Context(), k.dav, person, f, body.Karte); err != nil { // field bug 2026-11-30
 		log.Printf("homes: korrektur %s: the mirror is left to the next backup: %v", f.ID, err)
 	}
 	answer(w, http.StatusOK, map[string]bool{"ok": true})

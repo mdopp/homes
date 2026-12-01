@@ -154,7 +154,7 @@ const (
 // FelderVon are a card's fields. A card without N (Homes' own write FN
 // only) is split: the last word the last name.
 func FelderVon(ct caldav.Contact) Felder {
-	f := Felder{Vorname: eineZeile(ct.Given), Nachname: eineZeile(ct.Family), Firma: eineZeile(ct.Company), Position: eineZeile(ct.Title)}
+	f := Felder{Vorname: eineZeile(ct.Given + " " + ct.Teile.Weitere), Nachname: eineZeile(ct.Family), Firma: eineZeile(ct.Company), Position: eineZeile(ct.Title)}
 	if fn := eineZeile(ct.Name); fn != "" && fn != eineZeile(ct.Company) && (f.Vorname == "" || f.Nachname == "" || fn != f.Vorname+" "+f.Nachname || unpaarig(f.Vorname) || unpaarig(f.Nachname)) {
 		f.Anzeige = fn
 	}
@@ -267,6 +267,11 @@ type Aenderung struct {
 	NachherName *GanzerName `json:"nachher_name,omitempty"`
 	Erzwingen   bool        `json:"erzwingen,omitempty"`
 	AmHandy     *GanzerName `json:"am_handy,omitempty"`
+	// A name 1:1 (namen.Name, Namen-Entwurf 2026-11-30): before as the phone had it (its row and
+	// version), after; AmHandyTeile is the row as the phone has it instead when it did not write it.
+	VorherTeile  *namen.Name `json:"vorher_teile,omitempty"`
+	NachherTeile *namen.Name `json:"nachher_teile,omitempty"`
+	AmHandyTeile *namen.Name `json:"am_handy_teile,omitempty"`
 }
 
 // Entfernen says whether the change takes a field away (owner 2026-11-08:
@@ -409,7 +414,11 @@ func Korrekturen(f Frage) ([]caldav.Korrektur, [][]int) {
 	var ks []caldav.Korrektur
 	var nr [][]int
 	name, teile, _ := f.Namensaenderung(Angenommen)
-	if len(teile) > 0 { // one whole name, never half of one (field bug 2026-11-30)
+	switch { // one whole name, never half of one (field bug 2026-11-30)
+	case len(teile) > 0 && name.NachherTeile != nil:
+		ks = append(ks, caldav.Korrektur{Prop: "N", AltTeile: name.VorherTeile, NeuTeile: name.NachherTeile, Immer: name.Erzwingen})
+		nr = append(nr, teile)
+	case len(teile) > 0:
 		ks = append(ks, caldav.Korrektur{Prop: "N", AltName: name.VorherName.dav(), NeuName: name.NachherName.dav(), Immer: name.Erzwingen})
 		nr = append(nr, teile)
 	}

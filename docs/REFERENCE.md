@@ -2070,7 +2070,17 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   changed field by field — an older answer's `vorname`/`nachname`, and a
   `zusatz` with them — goes as one `name` numbered as its first part,
   and that number counts for every part; `vorname`/`nachname` are no
-  longer sent. The vectors both sides hold to are
+  longer sent. Since the name redesign (Namen-Entwurf 2026-11-30, owner
+  „Ja“; additive, the folded fields above stay until the app reads these):
+  a `name` may carry `vorher_teile` → `nachher_teile` instead, each the
+  name 1:1 as Android's StructuredName row keeps it (`namen.Name`:
+  `{praefix, vorname, weitere, nachname, suffix, anzeige, phon_vorname,
+  phon_weitere, phon_nachname, zeile, version}`, nothing folded;
+  `zeile`/`version` the row's `Data._ID` and `DATA_VERSION` as the
+  mirror's `X-HOMES-NAMENSZEILE` said; `anzeige` `""` after: Android makes
+  the display name of the parts). Homes' mirror reads N's five parts and
+  FN 1:1 (`caldav.Contact.Teile`), the phonetic parts as
+  `X-PHONETIC-FIRST-NAME`/`-MIDDLE-NAME`/`-LAST-NAME`. The vectors both sides hold to are
   `internal/kontaktantwort/testdata/namen.json`, their phone rows measured
   on Android's real contacts provider, `testdata/android-split.json`)
   (**paused since 2026-11-30**, owner „Ja, alle“: Homes split display
@@ -2108,11 +2118,18 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `{strasse, plz, ort, land}` with `strasse` the street line, number and
   all (before: the phone's own line), a photo's `bild` a JPEG of at most
   512 px (base64), a note's `nachher` the text to add below the note. `POST /napi/kontakte/korrekturen/<id>` `{geschrieben:
-  [nr…], abweichend?: [{nr, name: {vorname, nachname, zusatz, anzeige}}]}`:
+  [nr…], abweichend?: [{nr, name: {vorname, nachname, zusatz, anzeige}}],
+  namen?: [{nr, name: {praefix, vorname, weitere, nachname, suffix,
+  anzeige, phon_*, zeile, version}}], karte?: "BEGIN:VCARD…"}` (at most 1 MB):
   those written, every other one of it not (404 when nothing of
   it waits); `abweichend` a whole name not written because the phone has
   another one: that one, which the contact's page says with „Trotzdem so
-  eintragen“ and „Anpassen“. What it wrote Homes writes into its mirror card in
+  eintragen“ and „Anpassen“; `namen` (since 2026-11-30, additive) a name of
+  it not written: its row as the phone has it now, 1:1. `karte` (since
+  2026-11-30, additive) is the contact as the app's export has it after the
+  run: Homes puts that card into the mirror as the backup would
+  (`caldav.Client.MirrorCard`, its hash the card's), so the next backup
+  finds it unchanged; without it, what it wrote Homes writes into its mirror card in
   `/<person>/handy-kontakte/` too (field bug 2026-11-30,
   `kontaktantwort.Spiegeln`: the pages read the mirror, and the app's
   backup may never run): every kind, the Über as `RELATED;TYPE=x-referred-by`,

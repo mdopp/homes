@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // Just enough vCard (RFC 6350, and the 3.0 cards phones still write) for
@@ -17,10 +19,13 @@ import (
 type Contact struct {
 	UID  string
 	Name string // FN
-	// Given and Family are N's first two parts; Company is ORG's first,
-	// Title TITLE (Kontakt prüfen lassen edits them)
+	// Given and Family are N's given and family name, as they are (nothing folded); Company is
+	// ORG's first, Title TITLE (Kontakt prüfen lassen edits them)
 	Given, Family, Company, Title string
-	Rev                           string // REV as written: when the card last changed
+	// Teile is the name 1:1 (namen.Name, Namen-Entwurf 2026-11-30): N's five parts, FN, the
+	// phonetic parts and the phone's name row (X-HOMES-NAMENSZEILE).
+	Teile namen.Name
+	Rev   string // REV as written: when the card last changed
 	// Nicknames are NICKNAME's values, every line's list (owner 2026-11-29:
 	// „Spitznamen“, any number); Profile the gamer tags and profiles
 	// (profil.go: X-SOCIALPROFILE, IMPP read too).
@@ -244,6 +249,9 @@ func Contacts(root *Component) []Contact {
 				ct.UID = v
 			case "FN":
 				ct.Name = v
+				ct.Teile.Anzeige = strings.TrimSpace(v)
+			case "X-PHONETIC-FIRST-NAME", "X-PHONETIC-MIDDLE-NAME", "X-PHONETIC-LAST-NAME", "X-HOMES-NAMENSZEILE":
+				nameLesen(&ct.Teile, propName(p.Name), p.Value)
 			case "NICKNAME", "X-SOCIALPROFILE", "IMPP":
 				ct.spitz(p)
 			case "REV":
@@ -253,8 +261,8 @@ func Contacts(root *Component) []Contact {
 				ct.Company = strings.TrimSpace(parts(p.Value)[0])
 			case "N":
 				n := append(parts(p.Value), "", "", "", "", "")
-				// the additional names are part of the first name (field bug 2026-11-30: as Namensteile reads and writes it)
-				ct.Family, ct.Given, ct.Suffix = strings.TrimSpace(n[0]), strings.Join(strings.Fields(n[1]+" "+n[2]), " "), einzeilig(n[4])
+				ct.Teile.Nachname, ct.Teile.Vorname, ct.Teile.Weitere, ct.Teile.Praefix, ct.Teile.Suffix = n[0], n[1], n[2], n[3], n[4]
+				ct.Family, ct.Given, ct.Suffix = strings.TrimSpace(n[0]), strings.TrimSpace(n[1]), einzeilig(n[4])
 			case "TITLE":
 				ct.Title = strings.TrimSpace(v)
 			case "TEL":

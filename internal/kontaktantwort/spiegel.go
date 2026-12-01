@@ -15,7 +15,16 @@ import (
 // pages read the mirror). Only onto the card that still has every value the changes were made
 // against, all or none: else caldav.ErrAbweichend, the card left to the next backup. Nothing
 // written is no error.
-func Spiegeln(ctx context.Context, dav *caldav.Client, wer string, f Frage) error {
+//
+// karte is the card the phone sent after it wrote (its export of that one contact, Namen-Entwurf
+// 2026-11-30): that card itself goes into the mirror, as the next backup would bring it, so the
+// backup then finds nothing changed; "" (an older app) or a card of another UID: the changes.
+func Spiegeln(ctx context.Context, dav *caldav.Client, wer string, f Frage, karte string) error {
+	if dav != nil && f.Buch == Privat && f.UID != "" && karte != "" {
+		if cs, err := caldav.SplitCards(karte); err == nil && len(cs) == 1 && cs[0].UID == f.UID {
+			return dav.MirrorCard(ctx, "/"+url.PathEscape(wer)+"/"+caldav.HandyBuch+"/", cs[0])
+		}
+	}
 	g := f
 	g.Aenderungen = make([]Aenderung, len(f.Aenderungen))
 	var ks []caldav.Korrektur
