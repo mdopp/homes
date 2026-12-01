@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
 // Handy-Kontakte (laib ADR 0029): the Homes app sends all of a person's
@@ -44,6 +45,7 @@ type kontakte struct {
 	whoami func(string) (string, bool)
 	mu     sync.Mutex
 	busy   map[string]bool
+	stand  *kontaktantwort.Store // when the mirror got the phone's cards (the pages' „Stand vom …“); nil: not kept
 }
 
 // POST /napi/kontakte, text/vcard: all the phone's contacts →
@@ -114,5 +116,8 @@ func (k *kontakte) post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("homes: kontakte: %s: %d cards, %d new, %d changed, %d removed", person, m.Kontakte, m.Neu, m.Geaendert, m.Entfernt)
+	if k.stand != nil {
+		k.stand.Gespiegelt(person, "")
+	}
 	answer(w, http.StatusOK, m)
 }

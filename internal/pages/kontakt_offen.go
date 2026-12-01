@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"slices"
@@ -77,7 +78,7 @@ func kontaktPost(w http.ResponseWriter, r *http.Request, cfg StartConfig, nurZei
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	r.ParseForm()
 	switch { // Kennengelernt and Namen aufräumen (owner 2026-11-29), one's own contacts
-	case r.PostForm.Has("name-konflikt"): // a name the phone did not write: both names, one tap (Namen-Entwurf 2026-11-30)
+	case r.PostForm.Has("name-konflikt") || r.PostForm.Has("wert-konflikt"): // the phone has another name or value: both, one tap (Namen-Entwurf 2026-11-30, owner 2026-12-01)
 		e.said, e.problem = konfliktSetzen(r, cfg)
 		return e, true
 	case r.PostForm.Has("kennen"):
@@ -117,12 +118,17 @@ func kontaktOffen(b *strings.Builder, r *http.Request, cfg StartConfig, buch, ui
 		}
 	}
 	b.WriteString(werGesagtZeile(r, e.said, e.problem, action) + pruefenStyle + dieselbeStyle + werKarten(r, cfg, werDann(r, cfg, e.problem), nil, action))
-	if buch == kontaktantwort.Privat && cfg.pruefenAn() { // a name held (Schutz 2026-11-30)
+	if buch == kontaktantwort.Privat && cfg.pruefenAn() && !kontaktantwort.NamenAnsTelefon { // a name held (HOMES_NAMEN_ANS_TELEFON=aus)
 		if n, ok := cfg.Antworten.NameGehalten(r.Header.Get("Remote-User"), uid); ok {
 			b.WriteString(namenPauseZeile(r, n))
 		}
 	}
-	if antwort != nil {
+	switch {
+	case antwort != nil && antwort.Alt(): // from before the name redesign (owner 2026-12-01): one line, the details on a tap
+		b.WriteString(`<details class=aelter><summary>` + html.EscapeString(aelterZeile(r, *antwort)) + `</summary>` + amHandy(r, *antwort))
+		antwortFelder(b, *antwort, action)
+		b.WriteString(`</details>`)
+	case antwort != nil:
 		b.WriteString("<h2>" + wort(texte.KontaktAntwort) + "</h2>" + amHandy(r, *antwort))
 		antwortFelder(b, *antwort, action)
 	}
@@ -130,6 +136,39 @@ func kontaktOffen(b *strings.Builder, r *http.Request, cfg StartConfig, buch, ui
 	for i, p := range paare {
 		b.WriteString(map[bool]string{true: "<h2>" + wort(texte.Dieselbe) + "</h2>"}[i == 0] + paarKarte(cfg, p, action))
 	}
+}
+
+// aelterZeile is the one line of an answer from before the name redesign: „Ältere Antwort vom 30.11. – erledigt“.
+func aelterZeile(r *http.Request, f kontaktantwort.Frage) string {
+	am := f.Am
+	if f.Beantwortet != nil {
+		am = *f.Beantwortet
+	}
+	id := texte.AntwortAelter
+	if f.ZuPruefen() {
+		id = texte.AntwortAelterOffen
+	}
+	return fmt.Sprintf(texte.Von(r).T(id), am.Local().Format("02.01."))
+}
+
+// kartenZeile says how fresh the viewer's contact uid's page is (owner 2026-12-01): with the phone's
+// app online it is asked for the card now — „aktualisiert gerade …“, the page follows when it comes
+// (KarteLive), and says how old it is if nothing came; else „Stand vom …“, one muted line. "" fresh.
+func kartenZeile(r *http.Request, cfg StartConfig, uid string) string {
+	wer := r.Header.Get("Remote-User")
+	if !cfg.pruefenAn() || wer == "" || uid == "" {
+		return ""
+	}
+	sp, st := texte.Von(r), cfg.Antworten.KarteHolen(wer, uid)
+	switch {
+	case st.Frisch:
+		return ""
+	case st.Gefragt:
+		return `<p class="k karte-stand" role=status data-karte="` + kontaktantwort.KarteLive(wer, uid) + `">` + html.EscapeString(sp.T(texte.KarteAktualisiert)) + `</p>` + liveRefresh("seite", 5)
+	case st.Am.IsZero():
+		return `<p class="k karte-stand">` + html.EscapeString(sp.T(texte.KarteStandSicherung)) + `</p>`
+	}
+	return `<p class="k karte-stand">` + html.EscapeString(fmt.Sprintf(sp.T(texte.KarteStand), st.Am.Local().Format("02.01., 15:04"))) + `</p>`
 }
 
 // KorrekturLive is the pages' push id of answer id while its way to the

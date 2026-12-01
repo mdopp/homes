@@ -124,7 +124,11 @@ func kontaktSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, ct ca
 			knopf = ""
 		}
 	}
-	b.WriteString(kontakteStyle + fehltStyle + "<h1>" + html.EscapeString(name) + "</h1>" + spitzZeile(r, ct) + karte + "<div class=oben>" + spruenge + knopf + "</div>")
+	stand := ""
+	if buch == kontaktantwort.Privat && seg != "" { // how fresh the phone's card is, asked for while its app is online (owner 2026-12-01)
+		stand = kartenZeile(r, cfg, ct.UID)
+	}
+	b.WriteString(kontakteStyle + fehltStyle + "<h1>" + html.EscapeString(name) + "</h1>" + stand + spitzZeile(r, ct) + karte + "<div class=oben>" + spruenge + knopf + "</div>")
 	c := cards.Card{Title: "Kontakt"}
 	if org := trimRunes(oneLine(ct.Org), 120); org != "" && org != name {
 		c.Add(org, "")

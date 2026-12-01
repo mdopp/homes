@@ -169,8 +169,9 @@ func main() {
 	// each module's setup a task for Anna (owner 2026-11-04): the Homes app, Audiobookshelf, Immich, Jellyfin; none ticked yet
 	cfg.Einrichtung = &einrichten.Quellen{Module: cfg.Module, Haken: einrichten.Open(dir), HomesApp: einrichten.App("Homes", "cloud.dopp.homes", "https://homes.example",
 		"https://github.com/mdopp/homes-android#readme", "schritt.homes-android", "schritt.homes", "schritt.homes-iphone"), Adresse: "https://homes.example"}
-	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)} // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
-	kontaktantwort.NamenAnsTelefon = true                                                 // the way names go, for e2e/; the box holds them (Schutz 2026-11-30)
+	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)}                   // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
+	cfg.Antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })         // the page follows the phone's report, as on the box
+	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	mux := http.NewServeMux()
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
 	mux.HandleFunc("/schrift/", pages.Font()) // Geist, as on the box: the pictures and the layout gate in the family's font

@@ -120,6 +120,9 @@ type Store struct {
 	Rand io.Reader        // the tests'; default crypto/rand
 	mu   sync.Mutex
 	obs  []func(Frage) // Beobachten's
+	// the mirror's freshness and the pages' asks for a card (frisch.go)
+	kOnce sync.Once
+	kart  *karten
 }
 
 // Beobachten has fn told each answer whose way to the phone changed (field

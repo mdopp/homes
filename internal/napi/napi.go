@@ -183,6 +183,7 @@ func Handler(c Config) http.Handler {
 				lv.korrekturOut(f.Wer, f.ID)
 			}
 		})
+		c.Antworten.Rufen(lv.karteOut) // a contact's page opened: its card fresh from the phone (owner 2026-12-01)
 	}
 	mux.HandleFunc("GET /napi/portal/events", auth(lv.events))
 	if c.HA != nil { // what the stream watches, from Home Assistant
@@ -240,7 +241,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 	c.Sicherung.routes(gs, c.Whoami)                 // the phone's message backups (haus#207)
 	gs.add("notizen", "POST /napi/merken", c.merken) // Share → Homes (haus#120)
 	// the phone's contacts, mirrored into the person's Handy-Kontakte (laib ADR 0029)
-	gs.add("kontakte", "POST /napi/kontakte", (&kontakte{dav: c.Haushalt.Contacts, whoami: c.Whoami, busy: map[string]bool{}}).post)
+	gs.add("kontakte", "POST /napi/kontakte", (&kontakte{dav: c.Haushalt.Contacts, whoami: c.Whoami, busy: map[string]bool{}, stand: c.Antworten}).post)
 	(&korrekturen{store: c.Antworten, dav: c.Haushalt.Contacts, whoami: c.Whoami}).routes(gs)                                                                               // what the person took of their contacts' answers, for the phone
 	(&fragen{dav: c.Haushalt.Contacts, store: c.Antworten, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // a shared vCard asked (2026-11-28)
 	(&teilenAPI{store: c.Teilen, antworten: c.Antworten, dav: c.Haushalt.Contacts, basis: c.KontaktURL, land: c.Haushalt.PhoneCountry, whoami: c.Whoami}).routes(gs)        // Kontakt austauschen (2026-11-28)

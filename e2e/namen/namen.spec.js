@@ -177,6 +177,8 @@ for (const fall of FAELLE) {
       const vorher = t.anlegen(fall.telefon);
       t.hochladen();
       const uid = uidVon(vorher);
+      // changed on the phone after its last backup (owner 2026-12-01): the mirror is stale from here on
+      if (fall.vorLink) t.aendern(fall.vorLink.roh, fall.vorLink.werte, fall.vorLink.firma);
       expect(uid, 'the phone exports the contact').toBeTruthy();
       // 3: the link, as the app's „Daten erfragen“ asks for it
       const r = await request.post('/napi/kontakte/fragen', { ...app, data: { uid } });
@@ -184,7 +186,7 @@ for (const fall of FAELLE) {
       const { link } = await r.json();
       // 4: the guest
       await gast(browser, link, fall, vorher, pruefe, FAELLE.indexOf(fall));
-      if (fall.dazwischen) t.aendern(fall.dazwischen.roh, fall.dazwischen.werte);
+      if (fall.dazwischen) t.aendern(fall.dazwischen.roh, fall.dazwischen.werte, fall.dazwischen.firma);
       // 5–6: the owner decides, the phone writes
       await besitzer(page, uid);
       if (fall.halb) {
@@ -204,10 +206,21 @@ for (const fall of FAELLE) {
         }
       }
       t.korrigieren();
-      if (fall.dazwischen) {
+      const konflikt = fall.konflikt || fall.dazwischen;
+      if (fall.konflikt) { // checked fresh before it wrote: the phone keeps what it has
+        const st = t.lesen();
+        const k = fall.konflikt;
+        if (k.telefon) pruefe('telefon', 'frisch geprüft: nichts Falsches geschrieben', teile(zeileDer(st)?.name, Object.keys(k.telefon)), teile(k.telefon, Object.keys(k.telefon)));
+        if (k.firma) pruefe('telefon', 'frisch geprüft: die Firma nicht überschrieben', nfc(st.firma), nfc(k.firma));
+      }
+      if (fall.keinKonflikt) {
+        await page.goto(`/kontakte/privat/${encodeURIComponent(uid)}`);
+        pruefe('seite', 'kein Konflikt: nichts zu entscheiden', await page.getByRole('button', { name: / (eintragen|lassen)$/ }).count(), 0);
+      }
+      if (konflikt) {
         await page.goto(`/kontakte/privat/${encodeURIComponent(uid)}`);
         const text = nfc(await page.locator('body').innerText()) || '';
-        const { jetzt, gast: b } = fall.dazwischen;
+        const { jetzt, gast: b } = konflikt;
         pruefe('seite', 'Konflikt: zeigt beide Namen', [text.includes(jetzt), text.includes(b)], [true, true]);
         const eintragen = page.getByRole('button', { name: `${b} eintragen` });
         const zwei = (await eintragen.count()) > 0 && (await page.getByRole('button', { name: `${jetzt} lassen` }).count()) > 0;
@@ -223,6 +236,11 @@ for (const fall of FAELLE) {
       const nachher = t.lesen();
       pruefeTelefon(fall, vorher, nachher, pruefe);
       await pruefeSpiegel(request, uid, nachher, pruefe);
+      if (fall.firma) {
+        pruefe('telefon', 'die Firma', nfc(nachher.firma), nfc(fall.firma));
+        const k = (await spiegel(request)).find((c) => c.UID === uid);
+        pruefe('spiegel', 'ORG = die Firma', nfc((k?.ORG ?? '').split(/(?<!\\);/)[0]), nfc(fall.firma));
+      }
       await page.goto(`/kontakte/privat/${encodeURIComponent(uid)}`); // the contact as Homes knows it
       pruefe('seite', 'der Name auf Homes\' Kontaktseite', nfc((await page.locator('h1').first().innerText().catch(() => '')).trim()), nfc(fall.seite));
       // 8: the next export changes nothing, and the UID stayed
@@ -240,3 +258,49 @@ for (const fall of FAELLE) {
     }
   });
 }
+
+// „Seite frisch“ (owner 2026-12-01): the phone changed the contact after its last backup; its page in Homes says how old
+// its card is while no app listens („Stand vom …“), and opened while the app's live stream is open it asks the phone,
+// says „aktualisiert gerade …“ and shows the fresh card when it comes — without a reload.
+test('seite-frisch', async ({ page, request }) => {
+  const ergebnis = { id: 'seite-frisch', was: 'Seite frisch: die Kontaktseite holt die Karte vom Telefon, „Stand vom …“ ohne Verbindung', erwartetRot: null, pruefungen: [] };
+  const pruefe = (ort, was, ist, soll) => {
+    ergebnis.pruefungen.push({ ort, was, ok: JSON.stringify(ist) === JSON.stringify(soll), ist, soll });
+    expect.soft(ist, `${ort}: ${was}`).toEqual(soll);
+  };
+  const t = new Telefon('seite-frisch');
+  const h1 = async () => nfc((await page.locator('h1').first().innerText().catch(() => '')).trim());
+  try {
+    const vorher = t.anlegen({ roh: [{ name: { vorname: 'Anna', nachname: 'Berg' } }] });
+    t.hochladen();
+    const uid = uidVon(vorher);
+    expect(uid, 'the phone exports the contact').toBeTruthy();
+    t.aendern(0, { nachname: 'Bergmann', anzeige: null });
+    const pfad = `/kontakte/privat/${encodeURIComponent(uid)}`;
+    await page.goto(pfad);
+    const ohne = nfc(await page.locator('body').innerText()) || '';
+    pruefe('seite', 'ohne Verbindung: „Stand vom …“, eine Zeile', (ohne.match(/Stand vom \d\d\.\d\d\., \d\d:\d\d/) || [null])[0] !== null, true);
+    pruefe('seite', 'ohne Verbindung: der Name der letzten Sicherung', await h1(), 'Anna Berg');
+    const strom = t.strom(90);
+    let gesehen = false;
+    for (let i = 0; i < 40 && !gesehen; i++) {
+      await page.goto(pfad);
+      if ((nfc(await page.locator('body').innerText()) || '').includes('aktualisiert gerade')) gesehen = true;
+      else if ((await h1()) === 'Anna Bergmann') break;
+      else await page.waitForTimeout(1500);
+    }
+    pruefe('seite', '„aktualisiert gerade …“, solange die Karte kommt', gesehen, true);
+    await expect(page.locator('h1').first()).toHaveText('Anna Bergmann', { timeout: 30_000 }).catch(() => {});
+    pruefe('seite', 'die frische Karte, ohne neu zu laden', await h1(), 'Anna Bergmann');
+    pruefe('seite', 'danach kein „aktualisiert gerade …“ mehr', (nfc(await page.locator('body').innerText()) || '').includes('aktualisiert gerade'), false);
+    const nach = await strom;
+    pruefe('telefon', 'eine Karte geschickt', nach.karten, 1);
+    await pruefeSpiegel(request, uid, t.lesen(), pruefe);
+  } catch (err) {
+    ergebnis.abbruch = String(err).slice(0, 500);
+    throw err;
+  } finally {
+    fs.writeFileSync(path.join(AUS, 'seite-frisch.json'), JSON.stringify(ergebnis, null, 1));
+    t.weg();
+  }
+});

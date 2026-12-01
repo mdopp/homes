@@ -316,6 +316,9 @@ type Aenderung struct {
 	VorherTeile  *namen.Name `json:"vorher_teile,omitempty"`
 	NachherTeile *namen.Name `json:"nachher_teile,omitempty"`
 	AmHandyTeile *namen.Name `json:"am_handy_teile,omitempty"`
+	// What the phone has instead of a value's before, its fresh card checked before it wrote
+	// (frisch.go, owner 2026-12-01): the conflict's „A“; nil none.
+	AmHandyWert *string `json:"am_handy_wert,omitempty"`
 }
 
 // Entfernen says whether the change takes a field away (owner 2026-11-08:

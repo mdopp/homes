@@ -1788,6 +1788,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Immich); the app then fetches `GET /napi/kontakte/korrekturen` and
   writes it at once. No data rides along; a frame lost is caught up when
   the stream opens. The app holds it only while the screen is on.
+  `karte` (`{uid}`, owner 2026-12-01): to the streams of a person's
+  devices only, when they opened that contact's page in Homes; the app
+  sends that one card as its export has it now, `POST
+  /napi/kontakte/karte`. A frame lost: the page says „Stand vom …“.
 - `GET /napi/portal/start/addable` is what the device picker and the
   app-icon menu read: the actuators (`light|switch|cover|climate|media_player|lock`;
   the camera widget, its snapshot route and the entity history are gone,
@@ -2097,25 +2101,19 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   N's five parts and FN 1:1 (`caldav.Contact.Teile`), the phonetic parts
   as `X-PHONETIC-FIRST-NAME`/`-MIDDLE-NAME`/`-LAST-NAME`; what Android
   stores for a name is measured, `testdata/android-split.json`)
-  (**paused since 2026-11-30**, owner „Ja, alle“: Homes split display
-  names like „Björn Würfel (Geb. Siebrands)“ wrongly, so until the
-  redesign no name change goes to the phone. While
-  `HOMES_NAMEN_ANS_TELEFON` is not `an` (the default;
-  `kontaktantwort.NamenAnsTelefon`, `internal/kontaktantwort/sperre.go`)
-  no `name`, `vorname`, `nachname` or changed `zusatz` is served here
-  or written by the phone's report: one still waiting is held (kept, not
-  sent, not deleted), a review's taken name is kept as `angehalten`, and
-  Kontakt fragen, Kontakt austauschen, Name reparieren, Trotzdem so
-  eintragen, Anpassen, Kennengelernt's Zusatz and Immich's renames keep
-  no name for the phone. Where the decision was made the page says
+  (paused from 2026-11-30 to 2026-12-01, owner „Ja, alle“, lifted with
+  „Leg los“: `HOMES_NAMEN_ANS_TELEFON=aus` holds names again —
+  `kontaktantwort.NamenAnsTelefon`, `internal/kontaktantwort/sperre.go` —
+  then no `name` is served here or written by the phone's report, a
+  review's taken name is kept as `angehalten`, and the page says
   „Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon
-  selbst ändern: <Vorname> / <Nachname>“, and so does the contact's page
-  while one is held; everything else of the same decision goes as before.
-  Namen aufräumen hides its name-changing rows behind that line, folded
-  open with each contact's name to set; the archive's Telefonbuch packet
-  answers a changed `zusatz` `fehler`. The guest form shows the name as
-  the phone has it and never splits a display name, paused or not (see
-  Kontakt prüfen lassen); fields left as they were change nothing)
+  selbst ändern: <Vorname> / <Nachname>“. A name kept `angehalten` during
+  the pause is not sent when it is lifted: it comes back to its owner as a
+  conflict, *B eintragen* / *A lassen*. An answer from before the name
+  redesign — a name in the old form, or decided before homes#433 went live
+  (`kontaktantwort.NamenModellSeit`) — is one line on the contact's page,
+  „Ältere Antwort vom 30.11. – erledigt“, its details on a tap; its names
+  are never sent nor shown as current)
   (`ueber`, `gruppe`, `zusatz` since 2026-11-29: the person one met them
   through, before → after; one group added or taken away; the Zusatz
   before → after — the owner's own notes, decided on their contact's page)
@@ -2145,7 +2143,28 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   backup may never run): every kind, the Über as `RELATED;TYPE=x-referred-by`,
   a relation as `RELATED` with its vCard TYPE; only onto a card that still
   has every value the change was made against, all or none, else it is
-  left to the next backup and logged. Module `kontakte`. Homes' own changes come the same way
+  left to the next backup and logged. **Fresh before write** (owner
+  2026-12-01, „Leg los“): before the app writes a correction of a contact
+  it has, it sends that contact's card as its export has it now, `POST
+  /napi/kontakte/korrekturen/<id>/frisch` `{karte: "BEGIN:VCARD…"}` (at
+  most 1 MB) → `{korrektur: {id, uid, name, aenderungen}}`, the same shape
+  as one of the list's: Homes puts the card into the mirror and checks each
+  change again against it (`kontaktantwort.Store.Frisch`, `Passt`) — still
+  right when the value it was made against is there, or what it writes is
+  there already (a name: the same five parts, or its row's version) — and
+  answers what is still to write; the app writes that and reports as
+  above. A change no longer right is not in it: it is `uebersprungen`
+  with what the phone has (`am_handy_teile`, `am_handy_wert`, never sent
+  to the phone) and waits on the contact's page as a conflict, both names
+  or both values, one tap each way. 404 when nothing of it waits, 400 for a
+  card that is not one readable vCard, 409 for another contact's.
+  `POST /napi/kontakte/karte` `{karte}` → `{ok}`: one card as the phone
+  has it now, into the mirror (503 without Radicale), sent on the live
+  stream's `karte` frame `{uid}`: the owner opened that contact's page while
+  a device of theirs listens; the page says „aktualisiert gerade …“ and
+  follows the card (`kontaktantwort.KarteLive`), and says „Stand vom
+  <time>“ (the last backup or card) when no device listens or nothing came
+  within 20 s. Module `kontakte`. Homes' own changes come the same way
   (owner 2026-11-09, „App erweitern“; for the Immich key's owner): a
   contact whose Immich person was renamed gets its name 1:1 (`name`, once;
   `zuordnung.handy`), and `uid` `""` is a **new contact** of a

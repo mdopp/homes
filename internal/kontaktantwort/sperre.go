@@ -16,9 +16,14 @@ import (
 // (FuersTelefon, NameFuersTelefon and Handy leave it out, a review's becomes Angehalten), one
 // still waiting is held (never served, never written, not deleted), and the page says what to
 // change on the phone by hand. Everything else of the same decision goes as before.
+//
+// Lifted (owner 2026-12-01, „Leg los“): names go to the phone again, 1:1 (name.go) and checked
+// against the phone's fresh card before it writes (frisch.go). A name held during the pause is not
+// sent by itself: it comes back to its owner as a conflict (konflikt.go, decision 5).
 
-// NamenAnsTelefon lifts the pause (HOMES_NAMEN_ANS_TELEFON=an); off by default.
-var NamenAnsTelefon = os.Getenv("HOMES_NAMEN_ANS_TELEFON") == "an"
+// NamenAnsTelefon says whether names go to the phone: on unless HOMES_NAMEN_ANS_TELEFON=aus, which
+// holds them again as during the pause.
+var NamenAnsTelefon = os.Getenv("HOMES_NAMEN_ANS_TELEFON") != "aus"
 
 // Angehalten is a name taken while names do not go to the phone: never sent; changed by hand.
 const Angehalten = "angehalten"

@@ -273,6 +273,7 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.Handle(pages.LivePath, live)
 	if s.antworten != nil { // a correction on its way to the phone, and the phone's report (field bug 2026-11-29)
 		s.antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })
+		s.antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // a contact's card fresh from the phone (owner 2026-12-01)
 	}
 	if s.gesehen != nil { // haus#152: the film and book wish list, told like the other lists
 		s.gesehen.Changed = func(r caldav.ListRef) { live.Tell(pages.ListeLive(r)) }
