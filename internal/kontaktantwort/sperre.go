@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -65,6 +66,8 @@ func Ziel(vorher Felder, as []Aenderung) (GanzerName, bool) {
 		switch {
 		case !namensAenderung(a):
 			continue
+		case a.NachherTeile != nil: // as its fields are set by hand: the further given names with the first
+			n = GanzVon(*a.NachherTeile)
 		case a.NachherName != nil:
 			n = *a.NachherName
 		case a.Art == "vorname":
@@ -123,4 +126,25 @@ func (n GanzerName) Felder() string {
 		return t + " (" + *n.Zusatz + ")"
 	}
 	return t
+}
+
+// GanzVon is t as a whole name of the pages that still say one folded (the further given names with
+// the first; until the conflict page, Namen-Entwurf PR 7).
+func GanzVon(t namen.Name) GanzerName {
+	z := t.Suffix
+	return GanzerName{Vorname: namen.Form(t.Vorname + " " + t.Weitere), Nachname: t.Nachname, Zusatz: &z}.mitAnzeige()
+}
+
+// MitGanzem is a with a name 1:1 also as whole names (GanzVon), for those pages; the phone never gets them.
+func MitGanzem(a Aenderung) Aenderung {
+	for _, p := range []struct {
+		t  *namen.Name
+		gn **GanzerName
+	}{{a.VorherTeile, &a.VorherName}, {a.NachherTeile, &a.NachherName}, {a.AmHandyTeile, &a.AmHandy}} {
+		if p.t != nil && *p.gn == nil {
+			g := GanzVon(*p.t)
+			*p.gn = &g
+		}
+	}
+	return a
 }

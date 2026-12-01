@@ -112,7 +112,7 @@ func TestKontaktPruefenFromTheLinkToTheAddressBook(t *testing.T) {
 	}
 	mustContain(t, body, "Stimmen deine Kontaktdaten?", `name=vorname value="Anna"`, `name=nachname value="Beispiel"`,
 		`value="+49 151 23456789"`, `<option value=mobil selected>`, `value="anna@example.org"`, `name=firma value="Bäckerei"`,
-		`action="/`+token+`"`, "Alles stimmt so", "Änderungen senden")
+		`action="/`+token+`"`, ">Stimmt so</button>", "Änderungen senden", "So steht dein Name bisher: Anna Beispiel", ">Ändern</button>")
 	mustNotContain(t, body, "DE00", "Oma", "/kontakte", "/start", "Abmelden", "<nav")
 	for k, want := range map[string]string{"Referrer-Policy": "no-referrer", "Cache-Control": "no-store", "X-Frame-Options": "DENY"} {
 		if got := rec.Header().Get(k); got != want {
@@ -161,8 +161,8 @@ func TestKontaktPruefenFromTheLinkToTheAddressBook(t *testing.T) {
 	mustContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family", nil).Body.String(), `<a href=/kontakte aria-current=page>Haushalt</a>`,
 		`<a href="/kontakte/h1">Anna Beispiel <span class=anzahl aria-label="1 offen">1</span></a>`)
 	body = frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family", nil).Body.String()
-	mustContain(t, body, `<a href=/kontakte>Kontakte</a> › <span>Anna Beispiel</span></nav>`, "<h1>Anna Beispiel</h1>", "<h2>Antwort auf deinen Link</h2>", "Nachname",
-		`<span class=vorher>Beispiel</span> → <span class=nachher>Muster</span>`,
+	mustContain(t, body, `<a href=/kontakte>Kontakte</a> › <span>Anna Beispiel</span></nav>`, "<h1>Anna Beispiel</h1>", "<h2>Antwort auf deinen Link</h2>", "<span class=art>Name</span>",
+		`<span class=vorher>Anna Beispiel</span> → <span class=nachher>Anna Muster</span>`,
 		`<span class=vorher>+49 151 23456789 (mobil)</span> → <span class=nachher>+49 151 99999999 (mobil)</span>`,
 		`0711 1234567 (geschäftlich)</span> <span class=k>(neu)`, "Neuer Weg 2, 12345 Stadt, Deutschland", "12.04.", "Inhaberin",
 		`<form method=post action="/kontakte/h1"><input type=hidden name=id value="`+id+`">`, "Ausgewählte übernehmen", "Alle übernehmen", "Verwerfen")
@@ -376,7 +376,7 @@ func TestWhoMayStartAndWhereAHandyKontaktGoes(t *testing.T) {
 	mustContain(t, list, `<a href=/kontakte/privat aria-current=page>Meine</a>`, `<a href="/kontakte/privat/3789r1-2B4D">Oma &lt;b&gt;Hilde&lt;/b&gt;</a>`,
 		`<form method=post action=/kontakte/pruefen class=teilen data-teilen><input type=hidden name=buch value=privat><input type=hidden name=uid value="3789r1-2B4D"><button aria-label="Daten von Oma &lt;b&gt;Hilde&lt;/b&gt; prüfen lassen"`)
 	seite := frag(MeineKontakte(cfg), "GET", "/kontakte/privat/3789r1-2B4D", "anna", "family", nil).Body.String() // her own: what it lacks, and asking (owner 2026-11-28)
-	mustContain(t, seite, `<a href=/kontakte>Kontakte</a> › <a href="/kontakte/privat">Meine</a> › <span>Oma &lt;b&gt;Hilde&lt;/b&gt;</span></nav>`, ">Oma selbst fragen</button>", "0711 445566")
+	mustContain(t, seite, `<a href=/kontakte>Kontakte</a> › <a href="/kontakte/privat">Meine</a> › <span>Oma &lt;b&gt;Hilde&lt;/b&gt;</span></nav>`, ">Oma &lt;b&gt;Hilde&lt;/b&gt; selbst fragen</button>", "0711 445566")
 	mustNotContain(t, seite, "Fotos") // not the Immich key's owner
 	token := startLink(t, cfg, "privat", "3789r1-2B4D", "family")
 	frag(KontaktServer(cfg), "POST", "/"+token, "", "", url.Values{"vorname": {"Hilde"}, "nachname": {"Oma"}, "tel": {"0711 445577"}, "tel-art": {"privat"}, "aktion": {"senden"}})

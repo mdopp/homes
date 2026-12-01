@@ -720,9 +720,15 @@ const (
 	// Keine Namen ans Telefon (Schutz 2026-11-30, owner „Ja, alle“; kontaktantwort.NamenAnsTelefon)
 	NamenPause           ID = "namen.pause"            // then „Vorname / Nachname“
 	NamenPauseAufraeumen ID = "namen.pause-aufraeumen" // Namen aufräumen's hidden rows: how many
-	NamenSoBei           ID = "namen.so-bei"           // the guest form's names left empty: who has it how
+	NamenSoBei           ID = "namen.so-bei"           // the guest form: the name as the phone shows it, and who has it
 	NamenSoBisher        ID = "namen.so-bisher"        // the same, a link without a sender's first name
 	NameKaputtPause      ID = "name.kaputt-pause"      // Name reparieren while names wait
+	// The guest form's name (Namen-Entwurf 2026-11-30, owner „Ja“)
+	NameAendern ID = "name.aendern" // opens the name's fields
+	NameBisher  ID = "name.bisher"  // above the empty fields of a name known by its display name alone
+	NameTitel   ID = "name.titel"   // the prefix's field
+	NameWeitere ID = "name.weitere" // the further given names' field
+	NameNeuSo   ID = "name.neu-so"  // below the fields: how the name will read
 )
 
 var de = map[ID]string{
@@ -1524,7 +1530,7 @@ var de = map[ID]string{
 	"frage.land":                 "Land",
 	"frage.geburtstag":           "Tag, Monat, Jahr (TT.MM.JJJJ)",
 	"frage.senden":               "Änderungen senden",
-	"frage.stimmt":               "Alles stimmt so",
+	"frage.stimmt":               "Stimmt so",
 	"frage.sendet":               "Wird gesendet …",
 	"frage.bis":                  "Der Link gilt bis %s und nur einmal.",
 	"frage.danke":                "Danke!",
@@ -1692,8 +1698,13 @@ var de = map[ID]string{
 	"name.laeuft":                "Speichert …",
 	"namen.pause":                "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern:",
 	"namen.pause-aufraeumen":     "Namen ändert Homes gerade nicht auf deinem Telefon – %d Vorschläge warten darauf. Bitte im Telefon selbst ändern:",
-	"namen.so-bei":               "So steht es bei %s: %s",
-	"namen.so-bisher":            "So steht es bisher: %s",
+	"namen.so-bei":               "So steht dein Name bei %s: %s",
+	"namen.so-bisher":            "So steht dein Name bisher: %s",
+	"name.aendern":               "Ändern",
+	"name.bisher":                "Bisher: %s",
+	"name.titel":                 "Titel",
+	"name.weitere":               "Weitere Vornamen",
+	"name.neu-so":                "So steht er danach:",
 	"name.kaputt-pause":          "Dieser Name sieht kaputt aus: „%s“.",
 }
 

@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -69,7 +70,7 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	os.WriteFile(filepath.Join(ledger, "whatsapp.jsonl"), []byte(whatsapp), 0o600)
 	os.WriteFile(filepath.Join(ledger, "sms.jsonl"), []byte(line("sms-2026.xml.age", 120000, 3*time.Hour)), 0o600)
 	dav.AddAddressBook("/anna/handy-kontakte/", "Handy-Kontakte")
-	for i, n := range []string{"Oma Hilde\r\nBDAY:1941-03-08", "Opa Karl", "Kita Sonnenschein"} {
+	for i, n := range []string{"Oma Hilde\r\nN:Hilde;Oma;;;\r\nBDAY:1941-03-08", "Opa Karl\r\nN:Karl;Opa;;;", "Kita Sonnenschein"} { // a person's name in its parts, as a phone writes it
 		dav.Put("/anna/handy-kontakte/k"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k"+strconv.Itoa(i)+"\r\nFN:"+n+"\r\nEND:VCARD\r\n")
 	}
 	// a name that carries where one knows the person from: Namen aufräumen (owner 2026-11-29, 2026-11-30)
@@ -107,6 +108,9 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 		}
 		if i == 0 { // a contact's relations (owner 2026-11-09): one as an iPhone writes it
 			card += "item1.X-ABRELATEDNAMES:Ben Beispiel\r\nitem1.X-ABLabel:_$!<Partner>!$_\r\n"
+		}
+		if n := strings.Fields(k[0]); i == 0 || i == 2 || i == 6 { // a person's name in its parts, as a phone writes it (Namen-Entwurf 2026-11-30)
+			card += "N:" + n[1] + ";" + n[0] + ";;;\r\n"
 		}
 		if i == 1 { // Kontakt prüfen lassen (owner 2026-11-08): an address with its number first, as the owner found one
 			card += "N:Beispiel;Ben;;;\r\nEMAIL;TYPE=HOME:ben@example.org\r\nADR;TYPE=HOME:;;7 Gartenstraße;Stuttgart;;70173;Deutschland\r\n"

@@ -169,7 +169,7 @@ func TestKontakteFragenAmbiguous(t *testing.T) {
 	if code, out, raw := frage(t, h, "m1", `{"name":"Dora Beispiel","telefon":["+49 711 445566"]}`); code != 200 || out.Kontakt != "Dora Beispiel" {
 		t.Errorf("narrowed by name: %d %s", code, raw)
 	}
-	if code, out, raw := frage(t, h, "m1", `{"name":"Beispiel","telefon":["+49 711 445566"],"uid":"d"}`); code != 200 || out.Kontakt != "Dora Beispiel" || out.Vorname != "Dora" || out.Wo != "haushalt" {
+	if code, out, raw := frage(t, h, "m1", `{"name":"Beispiel","telefon":["+49 711 445566"],"uid":"d"}`); code != 200 || out.Kontakt != "Dora Beispiel" || out.Vorname != "Dora Beispiel" || out.Wo != "haushalt" { // a card of FN alone: never split
 		t.Errorf("chosen: %d %s", code, raw)
 	}
 	code, out, raw = frage(t, h, "m1", `{"name":"Ohne","telefon":["0221 112233"]}`)

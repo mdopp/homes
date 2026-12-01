@@ -36,7 +36,8 @@ func Formfehler(vorher, nachher Felder, land string) map[string]string {
 			out[key] = msg
 		}
 	}
-	for key, v := range map[string][2]string{"vorname": {vorher.Vorname, nachher.Vorname}, "nachname": {vorher.Nachname, nachher.Nachname}} {
+	for key, v := range map[string][2]string{"vorname": {vorher.Vorname, nachher.Vorname}, "nachname": {vorher.Nachname, nachher.Nachname},
+		"weitere": {vorher.Weitere, nachher.Weitere}, "praefix": {vorher.Praefix, nachher.Praefix}} {
 		if v[1] != "" && v[1] != v[0] && !nameForm.MatchString(v[1]) {
 			falsch(key, "Ein Name hat nur Buchstaben, Leerzeichen, Punkte, Bindestriche und Apostrophe.")
 		}

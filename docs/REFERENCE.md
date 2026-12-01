@@ -616,7 +616,20 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     the next tap. The link: 32 random bytes, base64url,
     `https://kontakt.<domain>/<token>`. Homes keeps only its SHA-256; a new link for the same
     contact retires the open one. The fields (owner 2026-11-07 and
-    2026-11-08): first and last name; numbers with their kind (mobil,
+    2026-11-08): the name (since the name redesign, Namen-Entwurf
+    2026-11-30, owner „Ja“: a card's name as the phone shows it,
+    *So steht dein Name bei <first name of who sent it>: …* — its display
+    name when the parts are not it or have half a bracket, else its parts,
+    never a split of the display name and never the owner's Zusatz, the
+    suffix — and *Ändern*, which opens Vorname and Nachname, and *Titel*
+    and *Weitere Vornamen* where the phone has them, filled with the real
+    parts, or empty under *Bisher: …* for a name known by its display name
+    alone; below them, live, *So steht er danach:*; without the script
+    *Ändern* sends the form back with them open. What is sent is one change
+    `name` of the whole name 1:1, `vorher_teile` → `nachher_teile`, the
+    Zusatz and the phonetic parts kept, the display name left to the phone;
+    unchanged fields are none. A new person's form keeps the two fields
+    Vorname and Nachname); numbers with their kind (mobil,
     privat, geschäftlich, andere) and the *Haupt-Nummer*; e-mail
     addresses with theirs (privat, geschäftlich, andere) and the
     *Haupt-Adresse* (vCard `PREF=1`, in 3.0 `TYPE=PREF`, both ways);
@@ -741,7 +754,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     (`kontaktantwort.FristNeu`), and several may be open. Its public page
     is the same form, empty and titled *Trag deine Kontaktdaten ein*
     (*Damit dich <first name of who sent it, else „der Haushalt“> im
-    Adressbuch hat …*), without *Alles stimmt so* and with *Angaben
+    Adressbuch hat …*), without *Stimmt so* and with *Angaben
     senden*; every field is optional except a first or last name (*Trag
     deinen Vor- oder Nachnamen ein.* beside it); the same forms, checks,
     limits and rate brakes apply, except that many fields at once are no
@@ -2099,10 +2112,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   while one is held; everything else of the same decision goes as before.
   Namen aufräumen hides its name-changing rows behind that line, folded
   open with each contact's name to set; the archive's Telefonbuch packet
-  answers a changed `zusatz` `fehler`. The guest form (Kontakt fragen,
-  Kontakt austauschen) leaves Vorname and Nachname empty, with „So steht
-  es bei <Name>: <FN>“ above them, unless the card's N has both parts and
-  its FN is exactly „given family“; left empty, the name stays as it was)
+  answers a changed `zusatz` `fehler`. The guest form shows the name as
+  the phone has it and never splits a display name, paused or not (see
+  Kontakt prüfen lassen); fields left as they were change nothing)
   (`ueber`, `gruppe`, `zusatz` since 2026-11-29: the person one met them
   through, before → after; one group added or taken away; the Zusatz
   before → after — the owner's own notes, decided on their contact's page)

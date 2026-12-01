@@ -84,10 +84,17 @@ func spitzZeile(r *http.Request, ct caldav.Contact) string {
 	return `<ul class=spitz aria-label="` + html.EscapeString(texte.Von(r).T(texte.KontaktSpitznamen)) + `">` + b.String() + `</ul>`
 }
 
-// kontaktName is a contact's name as the family reads it.
+// kontaktTitel is a contact's name as its page's heading says it (Namen-Entwurf 2026-11-30): as the
+// phone shows it, never split, the owner's Zusatz apart (namen.Name.Text); else its company.
+func kontaktTitel(ct caldav.Contact) string {
+	return cmp.Or(trimRunes(oneLine(kontaktantwort.TeileVon(ct).Text()), 120), trimRunes(oneLine(ct.Name), 120), trimRunes(oneLine(ct.Org), 120), "(ohne Namen)")
+}
+
+// kontaktName is a contact's name as a list reads it: its heading, the Zusatz after it (owner
+// 2026-11-29): „Thomas Müller (Kita)“.
 func kontaktName(ct caldav.Contact) string {
-	n := cmp.Or(trimRunes(oneLine(ct.Name), 120), trimRunes(oneLine(ct.Org), 120), "(ohne Namen)")
-	if z := trimRunes(oneLine(ct.Suffix), 40); z != "" && !strings.Contains(n, z) { // the Zusatz (owner 2026-11-29): „Thomas Müller (Kita)“
+	n := kontaktTitel(ct)
+	if z := trimRunes(oneLine(ct.Suffix), 40); z != "" && !strings.Contains(n, z) {
 		n += " (" + z + ")"
 	}
 	return n
@@ -105,7 +112,7 @@ func kontaktPfad(buch, uid string) string {
 // top, what waits about it (kontaktOffen), its fields and gruppenTeil (kontaktGruppen); seg its list
 // ("" a contact no longer in its book). What it lacks comes first (fehltKarte), its button instead.
 func kontaktSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, ct caldav.Contact, buch, seg, spruenge, gruppenTeil string, e entschieden) {
-	name := kontaktName(ct)
+	name := kontaktTitel(ct)
 	weg := []string{name}
 	if buch == kontaktantwort.Privat {
 		weg = []string{texte.Von(r).T(texte.KontakteMeine), MeineKontaktePath, name}

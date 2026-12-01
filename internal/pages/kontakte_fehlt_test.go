@@ -49,7 +49,7 @@ func TestKontaktSaysWhatItLacksAtTheTopPerViewer(t *testing.T) {
 func TestKontaktSaysWhatItLacksOnTheOwnHandyKontakt(t *testing.T) {
 	cfg := fehltCfg(t)
 	own := frag(MeineKontakte(cfg), "GET", "/kontakte/privat/3789r1-2B4D", "anna", "family", nil).Body.String()
-	mustContain(t, own, `<p>Bei Oma fehlen Mobilnummer, E-Mail, Adresse und Geburtstag.</p>`, `<input type=hidden name=buch value=privat>`, ">Oma selbst fragen</button>")
+	mustContain(t, own, `<p>Bei Oma &lt;b&gt;Hilde&lt;/b&gt; fehlen Mobilnummer, E-Mail, Adresse und Geburtstag.</p>`, `<input type=hidden name=buch value=privat>`, ">Oma &lt;b&gt;Hilde&lt;/b&gt; selbst fragen</button>") // known by its display name alone: never split
 	for _, v := range []struct{ user, groups string }{{"ben", "family"}, {"mdopp", "family,admins"}} {
 		if rec := frag(MeineKontakte(cfg), "GET", "/kontakte/privat/3789r1-2B4D", v.user, v.groups, nil); rec.Code != 404 && !strings.Contains(rec.Header().Get("Location"), KontaktePath) {
 			t.Errorf("%s reaches anna's Handy-Kontakt: %d", v.user, rec.Code)
