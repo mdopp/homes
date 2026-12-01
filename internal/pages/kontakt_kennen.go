@@ -114,6 +114,9 @@ func kennenWartet(r *http.Request, cfg StartConfig, uid string) string {
 // kennenText is one change as the page says it: „Zusatz Kita“, „ohne Gruppe Yoga“.
 func kennenText(r *http.Request, a kontaktantwort.Aenderung) string {
 	sp := texte.Von(r)
+	if v, n := a.VorherTeile, a.NachherTeile; a.Art == kontaktantwort.ArtName && v != nil && n != nil && v.Suffix != n.Suffix && v.Text() == n.Text() {
+		a = kontaktantwort.Aenderung{Art: kontaktantwort.ArtZusatz, Vorher: v.Suffix, Nachher: n.Suffix} // the Zusatz, the name's suffix (Namen-Entwurf 2026-11-30)
+	}
 	wort := artText[a.Art]
 	if wort == "" {
 		return a.Nachher
@@ -159,8 +162,8 @@ func kennenAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 		if !kontaktantwort.Zusatzform(z) {
 			return "", sp.T(texte.KennenZusatzForm)
 		}
-		if z != ct.Suffix {
-			as = append(as, kontaktantwort.Aenderung{Art: kontaktantwort.ArtZusatz, Vorher: ct.Suffix, Nachher: z})
+		if z != ct.Suffix { // the name's suffix: one change of the name 1:1 (Namen-Entwurf 2026-11-30)
+			as = append(as, kontaktantwort.ZusatzAenderung(ct, z))
 		}
 	}
 	if len(as) == 0 {

@@ -80,9 +80,6 @@ func TestNamenPauseKeepsNoNameForThePhone(t *testing.T) {
 	if err != nil || len(g.Aenderungen) != 2 || g.Aenderungen[0].Art != ArtZusatz || g.Aenderungen[1].Art != ArtGruppe {
 		t.Fatalf("a name and a group: %+v %v", g.Aenderungen, err)
 	}
-	if _, err := s.NameFuersTelefon("anna", "k2", NameVon(ct), GanzerName{Vorname: "Thomas"}, true); !errors.Is(err, ErrNamen) {
-		t.Fatalf("Name reparieren: %v", err)
-	}
 	vorFotos := len(s.FuersHandy("anna"))
 	s.Handy("anna", gesichter.HandyAenderung{UID: "k3", AltVorname: "Juli", Vorname: "Julia", Nachname: "Huesmann"}) // Immich's rename: nothing
 	if fh := s.FuersHandy("anna"); len(fh) != vorFotos {
@@ -101,18 +98,23 @@ func TestNamenPauseKeepsNoNameForThePhone(t *testing.T) {
 func TestNamenPauseHoldsWhatWaits(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	s := store(t, &now)
-	ct := caldav.Contact{UID: "k1", Name: "Thomas - Kita", Given: "Thomas", Family: "- Kita"}
-	nurName, _ := s.FuersTelefon("anna", ct, []Aenderung{{Art: "nachname", Vorher: "- Kita", Nachher: ""}})
-	mit, _ := s.FuersTelefon("anna", ct, []Aenderung{{Art: "nachname", Vorher: "- Kita", Nachher: ""}, {Art: ArtZusatz, Nachher: "Kita"}, {Art: ArtGruppe, Nachher: "Kita"}})
+	v := namen.Name{Vorname: "Thomas", Nachname: "- Kita", Anzeige: "Thomas - Kita"}
+	ct := caldav.Contact{UID: "k1", Name: "Thomas - Kita", Given: "Thomas", Family: "- Kita", Teile: v}
+	n := namen.Name{Vorname: "Thomas", Suffix: "Kita"}
+	name := func() Aenderung {
+		return Aenderung{Art: ArtName, Vorher: v.Text(), Nachher: n.Text(), VorherTeile: &v, NachherTeile: &n}
+	}
+	nurName, _ := s.FuersTelefon("anna", ct, []Aenderung{name()})
+	mit, _ := s.FuersTelefon("anna", ct, []Aenderung{name(), {Art: ArtGruppe, Nachher: "Kita"}})
 	namenPause(t)
-	if fh := s.FuersHandy("anna"); len(fh) != 1 || fh[0].ID != mit.ID || !fh[0].Gehalten(0) || !fh[0].Gehalten(1) || fh[0].Gehalten(2) {
+	if fh := s.FuersHandy("anna"); len(fh) != 1 || fh[0].ID != mit.ID || !fh[0].Gehalten(0) || fh[0].Gehalten(1) {
 		t.Fatalf("waiting: %+v", fh)
 	}
-	if _, err := s.VomHandy(mit.ID, "anna", []int{2}, nil); err != nil {
+	if _, err := s.VomHandy(mit.ID, "anna", []int{1}, nil); err != nil {
 		t.Fatal(err)
 	}
 	f, err := s.Eine(mit.ID, "anna")
-	if err != nil || f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Angenommen || f.Aenderungen[2].Stand != Uebernommen {
+	if err != nil || f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Uebernommen {
 		t.Fatalf("after the report: %+v %v", f.Aenderungen, err)
 	}
 	if g, ok := s.NameGehalten("anna", "k1"); !ok || g.Felder() != "Thomas / – (Kita)" {

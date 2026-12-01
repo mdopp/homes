@@ -496,15 +496,21 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `GET /napi/kontakte/korrekturen` with `art` `ueber`, `gruppe`,
     `zusatz`); until the phone wrote it the page says *Dein Telefon trägt
     es ein: …*.
-  - A name is one unit (field bug 2026-11-30, „Namen halb übernommen“,
-    `kontakt_name.go`): a whole name the phone did not write says what the
-    phone has instead (*Dein Telefon hat den Namen nicht geändert: dort
-    steht „…“, nicht „…“.*) with *Trotzdem so eintragen* (one tap, written
-    whatever the phone has) and *Anpassen* (Vorname, Nachname, Zusatz,
-    prefilled); a name that looks broken (a bracket without its other
-    half, the last name inside the first) offers *Name reparieren*, the
-    same fields prefilled with a suggestion. Each goes to the phone as one
-    whole name (`kontaktantwort.NameFuersTelefon`) and the page follows it.
+  - A name the phone did not write (Namen-Entwurf 2026-11-30, owner „Ja“,
+    decisions 4 and 5; `kontakt_name.go`, `kontaktantwort/konflikt.go`):
+    one's own contact's page shows both names, *Auf deinem Telefon steht
+    jetzt: A. <Name> hat geschrieben: B.* (Homes' own change: *Eingetragen
+    werden sollte: B.*), and one tap each way: *B eintragen* (the change
+    goes to the phone again, made against A, the row the phone reported)
+    and *A lassen*. Nothing is written by itself; *Trotzdem so eintragen*,
+    *Anpassen* and *Name reparieren* are these two buttons now. A name in
+    the form before the redesign (field by field, folded, or a Zusatz on
+    its own) still waiting is never sent: it comes here too (*… von vor
+    dem Umbau der Namen – bitte noch einmal ansehen.*). While names do not
+    go to the phone the block has the line to set it by hand instead of
+    the buttons. The Zusatz set here (Kennengelernt) is the name's suffix,
+    one change of the name 1:1 (`kontaktantwort.ZusatzAenderung`), as is
+    a suggestion of Namen aufräumen and Immich's rename.
   - *Namen aufräumen* (`/kontakte/privat/aufraeumen`, owner 2026-11-29):
     one's own contacts whose name carries a Zusatz, conservatively (field
     bug 2026-11-29: surnames were proposed as groups) — a trailing

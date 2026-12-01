@@ -30,6 +30,7 @@ const maxNeu = 20 // new contacts one run asks for
 type HandyAenderung struct {
 	UID                     string
 	AltVorname, AltNachname string
+	Alt                     *namen.Name // the card's name 1:1 (Namen-Entwurf 2026-11-30); nil: AltVorname, AltNachname
 	Vorname, Nachname       string
 	Bild                    []byte
 	Mit, Art, Label         string

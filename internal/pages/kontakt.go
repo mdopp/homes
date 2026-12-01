@@ -150,10 +150,10 @@ func kontaktSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, ct ca
 	if r.URL.Query().Has("weiter") { // from the task „Personen in Immich prüfen“: on to the next contact
 		b.WriteString(`<p class=weiter><a href="` + DieselbePath + `">` + wort(texte.DieselbeWeiter) + `</a></p>`)
 	}
-	kontaktOffen(b, r, cfg, buch, ct.UID, name, r.URL.RequestURI(), e) // what waits first, the card after
-	if buch == kontaktantwort.Privat && seg != "" {
-		b.WriteString(nameReparieren(r, cfg, ct, r.URL.RequestURI()))
+	if buch == kontaktantwort.Privat && seg != "" { // a name the phone did not write: both, one tap (Namen-Entwurf 2026-11-30)
+		b.WriteString(namensKonflikte(r, cfg, ct, r.URL.RequestURI()))
 	}
+	kontaktOffen(b, r, cfg, buch, ct.UID, name, r.URL.RequestURI(), e) // what waits first, the card after
 	b.WriteString(c.HTML() + gruppenTeil + netzImArchiv(r, cfg) + netzBeziehungen(r, cfg, buch, ct.UID) + familieLink(r, cfg, buch, ct.UID))
 	writePage(w, http.StatusOK, b)
 }

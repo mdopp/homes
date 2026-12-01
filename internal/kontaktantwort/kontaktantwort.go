@@ -405,8 +405,8 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 	if a.UID == "" {
 		vorher = Felder{Vorname: a.Vorname, Nachname: a.Nachname}
 	}
-	alt, neu := GanzerName{Vorname: a.AltVorname, Nachname: a.AltNachname}.mitAnzeige(), GanzerName{Vorname: a.Vorname, Nachname: a.Nachname}.mitAnzeige()
-	as := []Aenderung{{Art: ArtName, Vorher: alt.Anzeige, Nachher: neu.Anzeige, VorherName: &alt, NachherName: &neu, Stand: Angenommen}} // one whole name (field bug 2026-11-30)
+	alt, neu := immichName(a)
+	as := []Aenderung{{Art: ArtName, Vorher: alt.Text(), Nachher: neu.Text(), VorherTeile: &alt, NachherTeile: &neu, Stand: Angenommen}} // one name 1:1 (Namen-Entwurf 2026-11-30)
 	if len(a.Bild) > 0 {
 		as = append(as, Aenderung{Art: "foto", Bild: a.Bild, Stand: Angenommen})
 	}
@@ -430,6 +430,23 @@ func (s *Store) Handy(wer string, a gesichter.HandyAenderung) error {
 	})
 	s.melden(f, err)
 	return err
+}
+
+// immichName is a's name 1:1 before and after (Namen-Entwurf 2026-11-30): the card's as it is (Alt;
+// else its first and last name), and Immich's first and last name over its other parts — the
+// Zusatz and the phonetic parts stay, the further given names and the title are in Immich's;
+// a new contact's from nothing.
+func immichName(a gesichter.HandyAenderung) (namen.Name, namen.Name) {
+	alt := namen.Name{Vorname: a.AltVorname, Nachname: a.AltNachname}
+	if a.Alt != nil {
+		alt = *a.Alt
+	}
+	if a.UID == "" {
+		alt = namen.Name{}
+	}
+	neu := alt
+	neu.Vorname, neu.Nachname, neu.Weitere, neu.Praefix, neu.Anzeige, neu.Zeile, neu.Version = a.Vorname, a.Nachname, "", "", "", 0, ""
+	return alt, neu
 }
 
 // FuersHandy are wer's accepted changes of their Handy-Kontakte that the

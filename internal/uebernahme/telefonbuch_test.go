@@ -102,6 +102,10 @@ func (tt *telefonbuchTest) waits(wer string) []string {
 	var out []string
 	for _, f := range tt.an.FuersHandy(wer) {
 		for _, a := range f.Aenderungen {
+			if a.Art == kontaktantwort.ArtName && a.NachherTeile != nil { // a Zusatz is the name's suffix (Namen-Entwurf 2026-11-30)
+				out = append(out, f.UID+" zusatz "+a.VorherTeile.Suffix+">"+a.NachherTeile.Suffix)
+				continue
+			}
 			out = append(out, f.UID+" "+a.Art+" "+a.Vorher+">"+a.Nachher)
 		}
 	}

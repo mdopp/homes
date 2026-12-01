@@ -164,18 +164,12 @@ func (v Vorschlag) GruppenAenderung() (dazu, weg []string) {
 	return dazu, weg
 }
 
-// Aenderungen are the changes v takes: the names that change, the Zusatz (always: it marks the
-// change as Namen aufräumen's), the groups taken away and added, the note.
+// Aenderungen are the changes v takes: the name 1:1 with its Zusatz as its suffix (always: it marks
+// the change as Namen aufräumen's; Namen-Entwurf 2026-11-30), the groups taken away and added, the note.
 func (v Vorschlag) Aenderungen() []Aenderung {
-	var as []Aenderung
-	alt := Gefaltet(v.Contact)
-	if v.Vorname != alt.Vorname {
-		as = append(as, Aenderung{Art: "vorname", Vorher: alt.Vorname, Nachher: v.Vorname})
-	}
-	if v.Nachname != alt.Nachname {
-		as = append(as, Aenderung{Art: "nachname", Vorher: alt.Nachname, Nachher: v.Nachname})
-	}
-	as = append(as, Aenderung{Art: ArtZusatz, Vorher: v.Suffix, Nachher: v.Zusatz})
+	alt := TeileVon(v.Contact)
+	neu := namen.Name{Vorname: v.Vorname, Nachname: v.Nachname, Suffix: v.Zusatz, PhonVorname: alt.PhonVorname, PhonWeitere: alt.PhonWeitere, PhonNachname: alt.PhonNachname}
+	as := []Aenderung{{Art: ArtName, Vorher: alt.Text(), Nachher: neu.Text(), VorherTeile: &alt, NachherTeile: &neu}}
 	dazu, weg := v.GruppenAenderung()
 	for _, g := range weg {
 		as = append(as, Aenderung{Art: ArtGruppe, Vorher: g})
@@ -210,7 +204,12 @@ func FelderGefaltet(ct caldav.Contact) Felder {
 
 // Aendert says whether v changes anything at all (Anpassen may set it back to the card as it is).
 func (v Vorschlag) Aendert() bool {
-	return slices.ContainsFunc(v.Aenderungen(), func(a Aenderung) bool { return a.Vorher != a.Nachher })
+	return slices.ContainsFunc(v.Aenderungen(), func(a Aenderung) bool {
+		if a.NachherTeile != nil {
+			return !a.NachherTeile.Gleich(*a.VorherTeile) || a.VorherTeile.NurAnzeige() && a.Vorher != a.Nachher
+		}
+		return a.Vorher != a.Nachher
+	})
 }
 
 // GrenzeNotiz is how long a note from Namen aufräumen may be.

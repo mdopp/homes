@@ -126,7 +126,11 @@ func (t *Telefonbuch) nehmen(wer string, zs []TelefonbuchZeile, eigene []caldav.
 	for j, is := range je {
 		var as []kontaktantwort.Aenderung
 		for _, i := range is {
-			as = append(as, kontaktantwort.Aenderung{Art: zs[i].Art, Vorher: zs[i].Vorher, Nachher: zs[i].Nachher})
+			a := kontaktantwort.Aenderung{Art: zs[i].Art, Vorher: zs[i].Vorher, Nachher: zs[i].Nachher}
+			if a.Art == kontaktantwort.ArtZusatz { // the name's suffix: one change of the name 1:1 (Namen-Entwurf 2026-11-30)
+				a = kontaktantwort.ZusatzAenderung(eigene[j], zs[i].Nachher)
+			}
+			as = append(as, a)
 		}
 		if _, err := t.Handy.FuersTelefon(wer, eigene[j], as); err != nil {
 			log.Printf("homes: telefonbuch: a correction for %s not kept: %v", wer, err)
@@ -154,7 +158,7 @@ func (t *Telefonbuch) stand(wer string, z TelefonbuchZeile, ct caldav.Contact, a
 	}
 	for _, f := range wartet {
 		if f.UID == ct.UID && slices.ContainsFunc(f.Aenderungen, func(a kontaktantwort.Aenderung) bool {
-			return a.Stand == kontaktantwort.Angenommen && a.Art == z.Art && (z.Art != kontaktantwort.ArtGruppe || strings.EqualFold(a.Vorher+a.Nachher, z.Vorher+z.Nachher))
+			return a.Stand == kontaktantwort.Angenommen && (a.Art == z.Art || alsName(a, z.Art)) && (z.Art != kontaktantwort.ArtGruppe || strings.EqualFold(a.Vorher+a.Nachher, z.Vorher+z.Nachher))
 		}) {
 			return Wartet
 		}
@@ -189,10 +193,19 @@ func gueltig(z TelefonbuchZeile, ct caldav.Contact, all []caldav.Contact) bool {
 	return false
 }
 
-// gleich says whether a is the change art vorher → nachher (a group by its name, in any case).
+// gleich says whether a is the change art vorher → nachher (a group by its name, in any case; a
+// Zusatz as the suffix of a name 1:1, Namen-Entwurf 2026-11-30).
 func gleich(a kontaktantwort.Aenderung, art, vorher, nachher string) bool {
-	if art == kontaktantwort.ArtGruppe {
+	switch {
+	case art == kontaktantwort.ArtGruppe:
 		return a.Art == art && strings.EqualFold(a.Vorher, vorher) && strings.EqualFold(a.Nachher, nachher)
+	case alsName(a, art):
+		return a.VorherTeile.Suffix == vorher && a.NachherTeile.Suffix == nachher
 	}
 	return a.Art == art && a.Vorher == vorher && a.Nachher == nachher
+}
+
+// alsName says whether a carries a Zusatz (art) as the suffix of a name 1:1.
+func alsName(a kontaktantwort.Aenderung, art string) bool {
+	return art == kontaktantwort.ArtZusatz && a.Art == kontaktantwort.ArtName && a.VorherTeile != nil && a.NachherTeile != nil && a.VorherTeile.Suffix != a.NachherTeile.Suffix
 }

@@ -67,10 +67,10 @@ func TestKennenAendernFuersTelefon(t *testing.T) {
 	var got []string
 	for _, f := range ws {
 		for _, a := range f.Aenderungen {
-			got = append(got, a.Art+":"+a.Vorher+">"+a.Nachher)
+			got = append(got, wartetText(a))
 		}
 	}
-	if strings.Join(got, " ") != "zusatz:>Kita gruppe:Kita> ueber:Björn Beispiel>Anna (Yoga)" {
+	if strings.Join(got, " ") != "name:Thomas Kita>Thomas Kita [Kita] gruppe:Kita> ueber:Björn Beispiel>Anna (Yoga)" { // the Zusatz the name's suffix (Namen-Entwurf 2026-11-30)
 		t.Fatalf("%v", got)
 	}
 	if len(cfg.Antworten.FuersHandy("ben")) != 0 {
@@ -114,9 +114,9 @@ func TestAufraeumenJeBetrachter(t *testing.T) {
 	}
 	var arten []string
 	for _, a := range ws[0].Aenderungen {
-		arten = append(arten, a.Art+":"+a.Nachher)
+		arten = append(arten, wartetText(kontaktantwort.Aenderung{Art: a.Art, Nachher: a.Nachher, NachherTeile: a.NachherTeile}))
 	}
-	if strings.Join(arten, " ") != "nachname: "+kontaktantwort.ArtZusatz+":Kita "+kontaktantwort.ArtGruppe+":Kita" {
+	if strings.Join(arten, " ") != "name:>Zoe [Kita] "+kontaktantwort.ArtGruppe+":>Kita" {
 		t.Fatalf("%v", arten)
 	}
 }

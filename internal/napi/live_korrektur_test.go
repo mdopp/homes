@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // Field bug 2026-11-29: a correction of one's own contacts taken on the page
@@ -42,7 +43,7 @@ func TestATakenCorrectionIsAFrameToThePersonsPhonesOnly(t *testing.T) {
 			}
 		}
 	}
-	vorher := kontaktantwort.Felder{Vorname: "Oma", Nachname: "Hilde"}
+	vorher := kontaktantwort.Felder{Vorname: "Oma", Nachname: "Hilde", Teile: &namen.Name{Vorname: "Oma", Nachname: "Hilde", Anzeige: "Oma Hilde"}} // a card's name 1:1
 	nachher := kontaktantwort.Felder{Vorname: "Oma", Nachname: "Hilde-Maria"}
 	decide := func(wer, buch string, nimm []int) kontaktantwort.Frage {
 		token, f, err := store.Neu(wer, "", buch, "k1", vorher)

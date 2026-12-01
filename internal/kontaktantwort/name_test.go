@@ -168,6 +168,12 @@ func TestNamenGolden(t *testing.T) {
 
 // gleicherName says whether a and b are the same name, part by part, the Zusatz by its value.
 func gleicherName(a, b GanzerName) bool {
+	deref := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
 	return a.Vorname == b.Vorname && a.Nachname == b.Nachname && deref(a.Zusatz) == deref(b.Zusatz) && a.Anzeige == b.Anzeige
 }
 
@@ -253,43 +259,46 @@ func mustParse(t *testing.T, card string) *caldav.Component {
 	return c
 }
 
-// An answer still waiting with the name field by field (made before this change) goes to the
-// phone as one whole name; the phone's report of its number covers every part; what the phone
-// has instead is kept on each part and said again as one.
-func TestNameFeldweiseWirdEins(t *testing.T) {
+// Namen-Entwurf 2026-11-30, decision 5: a name in the old form — field by field, folded, or a Zusatz
+// on its own — still waiting is never sent any more: it comes back to its owner, who sees what the
+// phone has and what it would write and decides once: „eintragen“ sends it 1:1 against what the
+// phone has now, „lassen“ ends it. The rest of the answer goes on as before.
+func TestAltesFormatKommtZurueck(t *testing.T) {
 	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
 	s := store(t, &now)
 	ct := caldav.Contact{UID: "k1", Given: "Björn Würfel", Family: "Siebrands)"}
 	as := []Aenderung{{Art: "vorname", Vorher: "Björn Würfel", Nachher: "Björn"}, {Art: "telefon", Nachher: "0171 1"}, {Art: "nachname", Vorher: "Siebrands)", Nachher: "Würfel geb. Siebrands"}}
-	for _, fall := range []string{"geschrieben", "abweichend"} {
+	for _, ende := range []string{"eintragen", "lassen"} {
 		f, err := s.FuersTelefon("anna", ct, as)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, teile, ok := f.Namensaenderung(Angenommen)
-		if !ok || !slices.Equal(teile, []int{0, 2}) || a.VorherName.Text() != "Björn Würfel Siebrands)" || a.NachherName.Text() != "Björn Würfel geb. Siebrands" {
-			t.Fatalf("%s: %+v %v", fall, a, teile)
+		if !f.Gehalten(0) || f.Gehalten(1) || !f.Gehalten(2) || !slices.Equal(f.Konflikt(), []int{0, 2}) {
+			t.Fatalf("%s: the old form is held for its owner: %v", ende, f.Konflikt())
 		}
-		var g []int
-		ab := map[int]GanzerName{0: {Vorname: "Björn", Nachname: "(Siebrands)"}}
-		if fall == "geschrieben" {
-			g, ab = []int{0, 1}, nil
+		f, _ = s.VomHandy(f.ID, "anna", []int{1}, nil) // the number written, the names left as they are
+		if f.Aenderungen[0].Stand != Angenommen || f.Aenderungen[1].Stand != Uebernommen || len(s.Konflikte("anna", "k1")) != 1 || len(s.Konflikte("ben", "k1")) != 0 {
+			t.Fatalf("%s: after the report: %+v", ende, f.Aenderungen)
 		}
-		f, err = s.VomHandy(f.ID, "anna", g, ab)
-		if err != nil {
-			t.Fatal(err)
+		jetzt := namen.Name{Vorname: "Björn", Weitere: "Würfel", Nachname: "(Siebrands)", Anzeige: "Björn Würfel (Siebrands)", Zeile: 7, Version: "2"}
+		v, n, ok := f.KonfliktNamen(jetzt)
+		if !ok || v != jetzt || n != (namen.Name{Vorname: "Björn", Nachname: "Würfel geb. Siebrands"}) {
+			t.Fatalf("%s: both names: %+v → %+v", ende, v, n)
 		}
-		st := []string{f.Aenderungen[0].Stand, f.Aenderungen[2].Stand}
-		switch fall {
-		case "geschrieben":
-			if !slices.Equal(st, []string{Uebernommen, Uebernommen}) {
-				t.Errorf("written: %v", st)
+		if ende == "lassen" {
+			f, _ = s.NameLassen(f.ID, "anna")
+			if f.Aenderungen[0].Stand != Abgelehnt || f.Aenderungen[2].Stand != Abgelehnt || len(f.Konflikt()) != 0 || f.WartetAufsHandy() {
+				t.Fatalf("lassen: %+v", f.Aenderungen)
 			}
-		case "abweichend":
-			n, _, ok := f.Namensaenderung(Uebersprungen)
-			if !slices.Equal(st, []string{Uebersprungen, Uebersprungen}) || !ok || n.AmHandy == nil || n.AmHandy.Text() != "Björn (Siebrands)" {
-				t.Errorf("not written: %v %+v", st, n.AmHandy)
-			}
+			continue
+		}
+		if _, err := s.NameNochmal(f.ID, "ben", jetzt); err != ErrWeg {
+			t.Errorf("ben decides anna's: %v", err)
+		}
+		f, _ = s.NameNochmal(f.ID, "anna", jetzt)
+		neu := f.Aenderungen[len(f.Aenderungen)-1]
+		if len(f.Konflikt()) != 0 || !f.WartetAufsHandy() || neu.Art != ArtName || *neu.VorherTeile != jetzt || neu.NachherTeile.Nachname != "Würfel geb. Siebrands" || neu.Stand != Angenommen {
+			t.Fatalf("eintragen: %+v", f.Aenderungen)
 		}
 	}
 }
@@ -304,56 +313,5 @@ func TestNameDesFeldfehlers(t *testing.T) {
 	a, teile, ok := f.Namensaenderung(Uebersprungen)
 	if !ok || !slices.Equal(teile, []int{1}) || a.VorherName.Text() != "Björn Siebrands)" || a.NachherName.Text() != "Björn Würfel geb. Siebrands" {
 		t.Fatalf("%+v %v", a, teile)
-	}
-}
-
-// „Trotzdem so eintragen“ and „Anpassen“ are one whole name for the phone, followed on the page
-// (AmHandy); a second one of the same contact replaces the first; another person's is not hers.
-func TestNameFuersTelefon(t *testing.T) {
-	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
-	s := store(t, &now)
-	z := ""
-	vorher, nachher := GanzerName{Vorname: "Björn", Nachname: "(Siebrands)"}, GanzerName{Vorname: "Björn", Nachname: "Würfel geb. Siebrands", Zusatz: &z}
-	if _, err := s.NameFuersTelefon("anna", "k1", vorher, nachher, false); err != nil {
-		t.Fatal(err)
-	}
-	f, err := s.NameFuersTelefon("anna", "k1", vorher, nachher, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fh := s.FuersHandy("anna")
-	if len(fh) != 1 || fh[0].ID != f.ID || !fh[0].Aenderungen[0].Erzwingen || fh[0].Aenderungen[0].Nachher != "Björn Würfel geb. Siebrands" {
-		t.Fatalf("%+v", fh)
-	}
-	if am, ok := s.AmHandy("anna", "k1"); !ok || am.ID != f.ID {
-		t.Error("the contact's page does not follow it")
-	}
-	if _, ok := s.AmHandy("ben", "k1"); ok || len(s.FuersHandy("ben")) != 0 {
-		t.Error("ben gets anna's")
-	}
-	if _, err := s.NameFuersTelefon("anna", "k1", vorher, GanzerName{}, false); err != ErrWeg {
-		t.Errorf("an empty name: %v", err)
-	}
-}
-
-func TestNameKaputtUndVorschlag(t *testing.T) {
-	for _, c := range []struct {
-		ct     caldav.Contact
-		kaputt bool
-		wie    string
-	}{
-		{caldav.Contact{Name: "Björn Siebrands)", Given: "Björn", Family: "Siebrands)"}, true, "Björn Siebrands"},
-		{caldav.Contact{Name: "Björn Würfel (Siebrands)", Given: "Björn Würfel", Family: "Siebrands)"}, true, "Björn Würfel (Siebrands)"},
-		{caldav.Contact{Name: "Björn Würfel Würfel", Given: "Björn Würfel", Family: "Würfel"}, true, "Björn Würfel Würfel"},
-		{caldav.Contact{Name: "Thomas Müller (Kita)", Given: "Thomas", Family: "Müller", Suffix: "Kita"}, false, ""},
-		{caldav.Contact{Name: "Anna (Yoga)", Given: "Anna (Yoga)"}, false, ""},
-		{caldav.Contact{Name: "Maria Schmidt geb. Weber", Given: "Maria", Family: "Schmidt geb. Weber"}, false, ""},
-	} {
-		if NameKaputt(c.ct) != c.kaputt {
-			t.Errorf("%q kaputt: %v", c.ct.Name, !c.kaputt)
-		}
-		if v := NameVorschlag(c.ct).Text(); c.kaputt && v != c.wie {
-			t.Errorf("%q: suggested %q, want %q", c.ct.Name, v, c.wie)
-		}
 	}
 }
