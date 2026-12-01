@@ -64,7 +64,7 @@ func listenName(vorname, nachname, zusatz string) string {
 // Zusatz, each group added or taken away (owner 2026-11-30: only the change, never the groups she
 // has), and the note a remark becomes.
 func aufraeumenFelder(v kontaktantwort.Vorschlag) []feld {
-	alt := kontaktantwort.FelderVon(v.Contact)
+	alt := kontaktantwort.Gefaltet(v.Contact)
 	if v.Given == "" && v.Family == "" { // a card of FN alone: the split is Homes', not a field the phone shows
 		alt.Vorname, alt.Nachname = "", ""
 	}

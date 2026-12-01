@@ -25,6 +25,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -252,9 +253,6 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 		return false
 	}
 	st, nachher, code, problem := frageGeprueft(w, r, f.Vorher, cfg.PhoneCountry, now)
-	if code == 0 && !f.Neu && namenLeer(f) && nachher.Vorname+nachher.Nachname == "" { // left empty: as it was (Schutz 2026-11-30)
-		nachher.Vorname, nachher.Nachname = f.Vorher.Vorname, f.Vorher.Nachname
-	}
 	if code == 0 && f.Neu && strings.TrimSpace(nachher.Vorname+nachher.Nachname) == "" { // a new card needs a name
 		st.fehler["vorname"], code, problem = texte.T(texte.FrageNeuOhneName), http.StatusOK, texte.Von(r).T(texte.FrageFehler)
 	}
@@ -371,7 +369,8 @@ func frageGeprueft(w http.ResponseWriter, r *http.Request, vorher kontaktantwort
 	}
 	spitz := spitzSchritt(r.PostForm) // a nickname's or a tag's step without the script
 	st, nachher := frageNachher(r, vorher, now)
-	if st.spitz = spitz; spitz || r.PostForm.Get("loeschen")+r.PostForm.Get("zurueck") != "" {
+	st.nameAuf = r.PostForm.Get("aktion") == "name-aendern" || nameGeaendert(vorher, nachher) // „Ändern“ without the script: the fields open
+	if st.spitz = spitz; spitz || r.PostForm.Get("loeschen")+r.PostForm.Get("zurueck") != "" || r.PostForm.Get("aktion") == "name-aendern" {
 		return st, nachher, http.StatusOK, ""
 	}
 	var err error
@@ -394,10 +393,17 @@ func frageGeprueft(w http.ResponseWriter, r *http.Request, vorher kontaktantwort
 // ticked to go („tel.0“, „mail.1“, „adr.0“), what is wrong where, and
 // whether a step of the nicknames' part was sent (it shows open).
 type frageStand struct {
-	f      kontaktantwort.Felder
-	weg    map[string]bool
-	fehler map[string]string
-	spitz  bool
+	f       kontaktantwort.Felder
+	weg     map[string]bool
+	fehler  map[string]string
+	spitz   bool
+	nameAuf bool // the name's fields open (Namen-Entwurf 2026-11-30: „Ändern“)
+}
+
+// nameGeaendert says whether the form sent a name other than the card's: its fields shown open again.
+func nameGeaendert(vorher, nachher kontaktantwort.Felder) bool {
+	return len(kontaktantwort.Vergleich(kontaktantwort.Felder{Teile: vorher.Teile, Vorname: vorher.Vorname, Nachname: vorher.Nachname},
+		kontaktantwort.Felder{Vorname: nachher.Vorname, Nachname: nachher.Nachname, Weitere: nachher.Weitere, Praefix: nachher.Praefix})) > 0
 }
 
 // frageNachher is the form as it is shown again and as the answer: the
@@ -405,7 +411,8 @@ type frageStand struct {
 // empty; the birthday's error when it is no day.
 func frageNachher(r *http.Request, vorher kontaktantwort.Felder, now time.Time) (frageStand, kontaktantwort.Felder) {
 	pf := r.PostForm
-	f := kontaktantwort.Felder{Vorname: pf.Get("vorname"), Nachname: pf.Get("nachname"), Firma: pf.Get("firma"), Position: pf.Get("position"), Nachricht: pf.Get("nachricht")}
+	f := kontaktantwort.Felder{Vorname: pf.Get("vorname"), Nachname: pf.Get("nachname"), Weitere: pf.Get("weitere"), Praefix: pf.Get("praefix"),
+		Firma: pf.Get("firma"), Position: pf.Get("position"), Nachricht: pf.Get("nachricht")}
 	tel, art, haupt := pf["tel"], pf["tel-art"], pf.Get("tel-haupt")
 	for i := range min(len(tel), kontaktantwort.GrenzeJeArt) {
 		f.Telefone = append(f.Telefone, kontaktantwort.Telefon{Nummer: tel[i], Art: at(art, i), Haupt: haupt == strconv.Itoa(i)})
@@ -512,18 +519,12 @@ func frageForm(action string, fr kontaktantwort.Frage, st frageStand, problem st
 	b.WriteString(`<p>` + hinweis + `</p>` + gesagt("", problem))
 	b.WriteString(`<form method=post enctype=multipart/form-data action="` + html.EscapeString(action) + `" data-plz="` + html.EscapeString(plzMuster()) + `">`)
 	auf(texte.T(texte.ArtName))
-	if namenLeer(fr) { // Schutz 2026-11-30: never a split of the display name
-		if f.Vorname == alt.Vorname && f.Nachname == alt.Nachname {
-			f.Vorname, f.Nachname = "", ""
-		}
-		so := fmt.Sprintf(texte.T(texte.NamenSoBisher), alt.Anzeige)
-		if fr.Von != "" {
-			so = fmt.Sprintf(texte.T(texte.NamenSoBei), fr.Von, alt.Anzeige)
-		}
-		b.WriteString(`<p class=k>` + html.EscapeString(so) + `</p>`)
+	if alt.Teile != nil && !fr.Neu { // a card's name: as it stands, „Ändern“ opens its fields (Namen-Entwurf 2026-11-30)
+		nameTeil(w, fr, *alt.Teile, st.nameAuf || slices.ContainsFunc([]string{"vorname", "nachname", "weitere", "praefix"}, func(k string) bool { return st.fehler[k] != "" }), muster)
+	} else {
+		in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `maxlength=200 autocomplete=given-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
+		in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `maxlength=200 autocomplete=family-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	}
-	in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `maxlength=200 autocomplete=given-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
-	in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `maxlength=200 autocomplete=family-name `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
 	zu()
 	w.werte(telListe(f, len(alt.Telefone), muster(kontaktantwort.MusterNummer, texte.FrageNummerForm)))
 	w.werte(mailListe(f, len(alt.Mails)))
@@ -569,10 +570,32 @@ func frageTitel(f kontaktantwort.Frage) string {
 	return wort(map[bool]texte.ID{false: texte.FrageTitel, true: texte.FrageNeuTitel}[f.Neu && !f.Vorgefuellt()])
 }
 
-// namenLeer says whether f's form leaves the names empty (Schutz 2026-11-30): names do not go to
-// the phone, and the card's display name is not its N read as „given family“ (Felder.Anzeige).
-func namenLeer(f kontaktantwort.Frage) bool {
-	return !kontaktantwort.NamenAnsTelefon && f.Vorher.Anzeige != ""
+// nameTeil is a card's name on the form (Namen-Entwurf 2026-11-30, owner „Ja“): „So steht dein Name
+// bei <Von>: <name>“ as the phone shows it, never a split of it, and „Ändern“, which opens its fields —
+// Vorname and Nachname, and Titel and Weitere Vornamen where the phone has them — filled with its
+// real parts; a name known by its display name alone opens them empty, „Bisher: …“ above them.
+// Below them, live, how the name will read. The owner's Zusatz (the suffix) is never on this form.
+func nameTeil(w *formular, fr kontaktantwort.Frage, t namen.Name, auf bool, muster func(string, texte.ID) string) {
+	b, f := &w.b, w.st.f
+	so := fmt.Sprintf(texte.T(texte.NamenSoBisher), t.Text())
+	if fr.Von != "" {
+		so = fmt.Sprintf(texte.T(texte.NamenSoBei), fr.Von, t.Text())
+	}
+	b.WriteString(`<p class=name-so>` + html.EscapeString(so) + `</p><button type=submit name=aktion value=name-aendern class="zweit name-aendern" formnovalidate` +
+		map[bool]string{true: " hidden"}[auf] + `>` + wort(texte.NameAendern) + `</button><div class=name-felder` + map[bool]string{false: " hidden"}[auf] + `>`)
+	if t.NurAnzeige() {
+		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(texte.T(texte.NameBisher), t.Text())) + `</p>`)
+	}
+	form := `maxlength=200 ` + muster(kontaktantwort.MusterName, texte.FrageNameForm)
+	if kontaktantwort.NameFeld(t, "praefix") {
+		w.in("praefix", "praefix", texte.T(texte.NameTitel), f.Praefix, `maxlength=60 autocomplete=honorific-prefix `+muster(kontaktantwort.MusterName, texte.FrageNameForm))
+	}
+	w.in("vorname", "vorname", texte.T(texte.ArtVorname), f.Vorname, `autocomplete=given-name `+form)
+	if kontaktantwort.NameFeld(t, "weitere") {
+		w.in("weitere", "weitere", texte.T(texte.NameWeitere), f.Weitere, `autocomplete=additional-name `+form)
+	}
+	w.in("nachname", "nachname", texte.T(texte.ArtNachname), f.Nachname, `autocomplete=family-name `+form)
+	b.WriteString(`<p class=k>` + wort(texte.NameNeuSo) + ` <output class=name-neu></output></p></div>`)
 }
 
 // frageVon is who sent a new person's link, as its page names them: their first name, else the household.
@@ -634,6 +657,13 @@ x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawI
 .catch(function(){el.value='';el.setCustomValidity(el.getAttribute('data-fehler'));zeig(el);el.setCustomValidity('')})
 .then(function(){bs.forEach(function(b){b.disabled=false})})}})()`
 
+// nameScript is the name's „Ändern“ (Namen-Entwurf 2026-11-30): it opens the fields in place
+// (without the script the form comes back with them open), and below them, live, how the name reads.
+const nameScript = `(function(){var f=document.querySelector('form'),k=f&&f.querySelector('.name-aendern');if(!k)return;
+function neu(){var o=f.querySelector('.name-neu');if(o)o.textContent=['praefix','vorname','weitere','nachname'].map(function(n){var x=f.querySelector('[name='+n+']');return x?x.value.trim():''}).filter(Boolean).join(' ')}
+k.addEventListener('click',function(e){e.preventDefault();var d=f.querySelector('.name-felder');d.hidden=false;k.hidden=true;var x=d.querySelector('input');if(x)x.focus();neu()});
+f.addEventListener('input',function(e){if(/^(praefix|vorname|weitere|nachname)$/.test(e.target.name))neu()},true);neu()})()`
+
 var musterAttr = regexp.MustCompile(`pattern="([^"]*)"`)
 
 // eigenesMuster is extra without its pattern when value, the card's own, has not that form:
@@ -659,7 +689,7 @@ func frageSeite(w http.ResponseWriter, code int, nonce, title, body string) {
 	var b strings.Builder
 	b.WriteString(`<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark">` +
 		`<meta name=robots content="noindex,nofollow"><title>` + title + `</title>` + frageStyle + `<main><h1>` + title + `</h1>` + body + `</main>` +
-		`<script nonce="` + nonce + `">` + frageScript + ";" + zeilenScript + ";" + spitzScript + `</script>`)
+		`<script nonce="` + nonce + `">` + frageScript + ";" + zeilenScript + ";" + spitzScript + ";" + nameScript + `</script>`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write([]byte(b.String()))
@@ -680,4 +710,4 @@ label.wahl input{display:inline;width:20px;height:20px;margin:0;padding:0}
 .nummer{display:grid;grid-template-columns:1fr 9rem;gap:10px}.tag{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px}
 .knoepfe{display:flex;flex-direction:column;gap:10px;margin-top:20px}
 button{min-height:48px;padding:0 18px;font:inherit;font-weight:600;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink)}button.zweit{background:var(--card);color:var(--ink);border:1px solid var(--edge)}
-button[disabled]{opacity:.6}.achtung{padding:12px 14px;border-radius:12px;border:1px solid var(--warn);color:var(--warn);margin:0 0 14px}.achtung p{margin:0}</style>`
+button[disabled]{opacity:.6}.name-so{font-weight:600;margin:0 0 10px}.name-aendern{margin:0 0 4px}.name-felder>p{margin:8px 0 0}.achtung{padding:12px 14px;border-radius:12px;border:1px solid var(--warn);color:var(--warn);margin:0 0 14px}.achtung p{margin:0}</style>`

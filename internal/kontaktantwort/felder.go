@@ -129,18 +129,57 @@ type Felder struct {
 	Profile    []Profil  `json:"profile,omitempty"`    // gamer tags and profiles, each on its platform
 	Foto       []byte    `json:"-"`                    // an answer's photo, a JPEG Foto made
 	Nachricht  string    `json:"-"`                    // an answer's message
-	// Anzeige is the card's display name when its N has not both parts, FN is not exactly „given
-	// family“, or a part has a bracket without its other half (Schutz 2026-11-30): the guest form
-	// shows it, never a split of it.
-	Anzeige string `json:"anzeige,omitempty"`
+	// The name 1:1 (Namen-Entwurf 2026-11-30): Teile is a card's name as the phone has it, which the
+	// form shows as it stands („So steht dein Name bei …“); Weitere and Praefix are the fields the
+	// form shows beside Vorname and Nachname where the phone has them (NameFeld). Teile nil: no card
+	// (a new person's), the two fields alone.
+	Weitere string      `json:"weitere,omitempty"`
+	Praefix string      `json:"praefix,omitempty"`
+	Teile   *namen.Name `json:"teile,omitempty"`
 }
 
-// Name is the name as a list shows it: first and last, else the company.
+// Name is the name as a list shows it: a card's as its Text, else first and last, else the company.
 func (f Felder) Name() string {
+	if f.Teile != nil && f.Teile.Text() != "" {
+		return f.Teile.Text()
+	}
 	if n := strings.TrimSpace(f.Vorname + " " + f.Nachname); n != "" {
 		return n
 	}
 	return f.Firma
+}
+
+// NameFeld says whether the form shows the field feld (weitere, praefix) of the name t: where the
+// phone has it and the name is not known by its display name alone (Namen-Entwurf 2026-11-30,
+// decision 3). The suffix — the owner's Zusatz — never.
+func NameFeld(t namen.Name, feld string) bool {
+	v := map[string]string{"weitere": t.Weitere, "praefix": t.Praefix}[feld]
+	return !t.NurAnzeige() && strings.TrimSpace(v) != ""
+}
+
+// teileAenderung is the guest's name as one change of v, the name as the phone has it (Namen-Entwurf
+// 2026-11-30): the fields they were shown over v's parts; the suffix (the owner's Zusatz) and the
+// phonetic parts stay, the display name is left to the phone. A name known by its display name
+// alone starts from empty fields: what is typed is the whole name then. Nothing typed, or the same
+// name: none.
+func teileAenderung(v namen.Name, n Felder) (Aenderung, bool) {
+	if namen.Form(n.Vorname+n.Nachname+n.Weitere+n.Praefix) == "" {
+		return Aenderung{}, false
+	}
+	neu := namen.Name{Vorname: n.Vorname, Nachname: n.Nachname, Suffix: v.Suffix, PhonVorname: v.PhonVorname, PhonWeitere: v.PhonWeitere, PhonNachname: v.PhonNachname}
+	if !v.NurAnzeige() {
+		neu.Weitere, neu.Praefix = v.Weitere, v.Praefix
+	}
+	if NameFeld(v, "weitere") {
+		neu.Weitere = n.Weitere
+	}
+	if NameFeld(v, "praefix") {
+		neu.Praefix = n.Praefix
+	}
+	if neu.Gleich(v) {
+		return Aenderung{}, false
+	}
+	return Aenderung{Art: ArtName, Vorher: v.Text(), Nachher: neu.Text(), VorherTeile: &v, NachherTeile: &neu}, true
 }
 
 // Grenze is how many of each kind an answer may hold, how long a value,
@@ -151,17 +190,22 @@ const (
 	GrenzeNachricht = 1000
 )
 
+// TeileVon is ct's name 1:1: as the card has it (caldav.Contact.Teile), or for a contact made in
+// Homes without them its given and family name, its Zusatz and its FN.
+func TeileVon(ct caldav.Contact) namen.Name {
+	if ct.Teile != (namen.Name{}) {
+		return ct.Teile
+	}
+	return namen.Name{Vorname: ct.Given, Nachname: ct.Family, Suffix: ct.Suffix, Anzeige: ct.Name}
+}
+
 // FelderVon are a card's fields. A card without N (Homes' own write FN
 // only) is split: the last word the last name.
 func FelderVon(ct caldav.Contact) Felder {
-	f := Felder{Vorname: eineZeile(ct.Given + " " + ct.Teile.Weitere), Nachname: eineZeile(ct.Family), Firma: eineZeile(ct.Company), Position: eineZeile(ct.Title)}
-	if fn := eineZeile(ct.Name); fn != "" && fn != eineZeile(ct.Company) && (f.Vorname == "" || f.Nachname == "" || fn != f.Vorname+" "+f.Nachname || unpaarig(f.Vorname) || unpaarig(f.Nachname)) {
-		f.Anzeige = fn
-	}
-	if f.Vorname == "" && f.Nachname == "" && eineZeile(ct.Name) != eineZeile(ct.Company) {
-		if ws := strings.Fields(eineZeile(ct.Name)); len(ws) > 0 {
-			f.Vorname, f.Nachname = strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]
-		}
+	t := TeileVon(ct)
+	f := Felder{Firma: eineZeile(ct.Company), Position: eineZeile(ct.Title), Teile: &t}
+	if !t.NurAnzeige() { // the parts as they are; a name known by its display name alone is never split (Namen-Entwurf 2026-11-30)
+		f.Vorname, f.Nachname, f.Weitere, f.Praefix = eineZeile(t.Vorname), eineZeile(t.Nachname), eineZeile(t.Weitere), eineZeile(t.Praefix)
 	}
 	for i, p := range ct.Phones {
 		if p = eineZeile(p); p != "" {
@@ -203,7 +247,7 @@ func eineZeile(s string) string {
 // and cut to its length, each list cut to GrenzeJeArt, a kind one of its
 // kinds, one main one of each list at most, the message cut to its length.
 func Sauber(f Felder) Felder {
-	out := Felder{Vorname: eineZeile(f.Vorname), Nachname: eineZeile(f.Nachname), Geburtstag: strings.TrimSpace(f.Geburtstag),
+	out := Felder{Vorname: eineZeile(f.Vorname), Nachname: eineZeile(f.Nachname), Weitere: eineZeile(f.Weitere), Praefix: eineZeile(f.Praefix), Teile: f.Teile, Geburtstag: strings.TrimSpace(f.Geburtstag),
 		Firma: eineZeile(f.Firma), Position: eineZeile(f.Position), Foto: f.Foto, Nachricht: nachricht(f.Nachricht)}
 	haupt := false
 	for _, t := range f.Telefone[:min(len(f.Telefone), GrenzeJeArt)] {
@@ -294,8 +338,14 @@ func Vergleich(vorher, nachher Felder) []Aenderung {
 			out = append(out, Aenderung{Art: art, Vorher: v, Nachher: n})
 		}
 	}
-	einzeln("vorname", vorher.Vorname, nachher.Vorname, vorher.Nachname != "" || nachher.Nachname != "")
-	einzeln("nachname", vorher.Nachname, nachher.Nachname, vorher.Vorname != "" || nachher.Vorname != "")
+	if vorher.Teile != nil { // a card's name: one change, 1:1 (Namen-Entwurf 2026-11-30)
+		if a, ok := teileAenderung(*vorher.Teile, nachher); ok {
+			out = append(out, a)
+		}
+	} else {
+		einzeln("vorname", vorher.Vorname, nachher.Vorname, vorher.Nachname != "" || nachher.Nachname != "")
+		einzeln("nachname", vorher.Nachname, nachher.Nachname, vorher.Vorname != "" || nachher.Vorname != "")
+	}
 	out = append(out, telefone(vorher.Telefone, nachher.Telefone)...)
 	out = append(out, mails(vorher.Mails, nachher.Mails)...)
 	out = append(out, adressen(vorher.Adressen, nachher.Adressen)...)

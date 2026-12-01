@@ -225,7 +225,7 @@ func antwortEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 }
 
 // artText is a field's name as the review says it.
-var artText = map[string]texte.ID{"vorname": texte.ArtVorname, "nachname": texte.ArtNachname, "telefon": texte.ArtTelefon, "mail": texte.ArtMail,
+var artText = map[string]texte.ID{kontaktantwort.ArtName: texte.ArtName, "vorname": texte.ArtVorname, "nachname": texte.ArtNachname, "telefon": texte.ArtTelefon, "mail": texte.ArtMail,
 	"adresse": texte.ArtAdresse, "geburtstag": texte.ArtGeburtstag, "firma": texte.ArtFirma, "position": texte.ArtPosition, "foto": texte.ArtFoto,
 	"notiz": texte.ArtNotiz, "spitzname": texte.ArtSpitzname, "profil": texte.ArtProfil,
 	kontaktantwort.ArtUeber: texte.KennenUeber, kontaktantwort.ArtGruppe: texte.KennenGruppe, kontaktantwort.ArtZusatz: texte.KennenZusatz} // Kennengelernt's (owner 2026-11-29), one word per field everywhere

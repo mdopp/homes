@@ -9,6 +9,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/gesichter"
+	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -126,22 +127,23 @@ func TestNamenPauseHoldsWhatWaits(t *testing.T) {
 	}
 }
 
-// The guest form's prefill (Schutz 2026-11-30): a card's display name is kept as Anzeige unless
-// its N has both parts, its FN is exactly „given family“ and no part has half a bracket.
-func TestFelderAnzeige(t *testing.T) {
+// The guest form's prefill (Namen-Entwurf 2026-11-30): a card's name as it is (Teile), its fields
+// its real parts — empty for a name known by its display name alone, never a split of it.
+func TestFelderVonTeile(t *testing.T) {
 	for _, c := range []struct {
-		ct   caldav.Contact
-		want string
+		teile           namen.Name
+		vor, nach, weit string
 	}{
-		{caldav.Contact{Name: "Erika Muster", Given: "Erika", Family: "Muster"}, ""},
-		{caldav.Contact{Name: "Björn Würfel (Geb. Siebrands)", Given: "Björn Würfel (Geb.", Family: "Siebrands)"}, "Björn Würfel (Geb. Siebrands)"},
-		{caldav.Contact{Name: "Björn Würfel", Given: "Björn", Family: "Siebrands"}, "Björn Würfel"},
-		{caldav.Contact{Name: "Oma Hilde"}, "Oma Hilde"},
-		{caldav.Contact{Name: "Anna", Given: "Anna"}, "Anna"},
-		{caldav.Contact{Name: "ACME", Company: "ACME"}, ""},
+		{namen.Name{Vorname: "Erika", Nachname: "Muster", Anzeige: "Erika Muster"}, "Erika", "Muster", ""},
+		{namen.Name{Vorname: "Björn Würfel", Weitere: "(Geb.", Nachname: "Siebrands)", Anzeige: "Björn Würfel (Geb. Siebrands)"}, "", "", ""},
+		{namen.Name{Vorname: "Hans", Weitere: "Peter", Nachname: "Meier", Anzeige: "Hans Peter Meier"}, "Hans", "Meier", "Peter"},
+		{namen.Name{Vorname: "Tom", Nachname: "Kraus", Anzeige: "Kraus, Tom"}, "", "", ""},
+		{namen.Name{Anzeige: "Oma Hilde"}, "", "", ""},
+		{namen.Name{Vorname: "Anna", Anzeige: "Anna"}, "Anna", "", ""},
 	} {
-		if got := FelderVon(c.ct).Anzeige; got != c.want {
-			t.Errorf("%+v: %q, want %q", c.ct, got, c.want)
+		f := FelderVon(caldav.Contact{Name: c.teile.Anzeige, Teile: c.teile})
+		if f.Vorname != c.vor || f.Nachname != c.nach || f.Weitere != c.weit || f.Teile == nil || *f.Teile != c.teile {
+			t.Errorf("%+v: %q %q %q %+v", c.teile, f.Vorname, f.Nachname, f.Weitere, f.Teile)
 		}
 	}
 }

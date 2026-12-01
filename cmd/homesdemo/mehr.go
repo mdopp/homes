@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -107,6 +108,9 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 		}
 		if i == 0 { // a contact's relations (owner 2026-11-09): one as an iPhone writes it
 			card += "item1.X-ABRELATEDNAMES:Ben Beispiel\r\nitem1.X-ABLabel:_$!<Partner>!$_\r\n"
+		}
+		if n := strings.Fields(k[0]); i == 0 || i == 2 || i == 6 { // a person's name in its parts, as a phone writes it (Namen-Entwurf 2026-11-30)
+			card += "N:" + n[1] + ";" + n[0] + ";;;\r\n"
 		}
 		if i == 1 { // Kontakt prüfen lassen (owner 2026-11-08): an address with its number first, as the owner found one
 			card += "N:Beispiel;Ben;;;\r\nEMAIL;TYPE=HOME:ben@example.org\r\nADR;TYPE=HOME:;;7 Gartenstraße;Stuttgart;;70173;Deutschland\r\n"

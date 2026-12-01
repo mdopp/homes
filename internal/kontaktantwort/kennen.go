@@ -102,7 +102,7 @@ func (s *Store) FuersTelefon(wer string, ct caldav.Contact, as []Aenderung) (Fra
 	for i := range as {
 		as[i].Stand = Angenommen
 	}
-	f := Frage{ID: hex.EncodeToString(id), Wer: wer, Buch: Privat, UID: ct.UID, Vorher: FelderVon(ct), Am: now, Bis: now, Beantwortet: &now, Entschieden: &now, Aenderungen: as}
+	f := Frage{ID: hex.EncodeToString(id), Wer: wer, Buch: Privat, UID: ct.UID, Vorher: FelderGefaltet(ct), Am: now, Bis: now, Beantwortet: &now, Entschieden: &now, Aenderungen: as}
 	err = s.change(func(all []Frage) ([]Frage, error) { return append(all, f), nil })
 	s.melden(f, err)
 	return f, err
@@ -168,7 +168,7 @@ func (v Vorschlag) GruppenAenderung() (dazu, weg []string) {
 // change as Namen aufräumen's), the groups taken away and added, the note.
 func (v Vorschlag) Aenderungen() []Aenderung {
 	var as []Aenderung
-	alt := FelderVon(v.Contact)
+	alt := Gefaltet(v.Contact)
 	if v.Vorname != alt.Vorname {
 		as = append(as, Aenderung{Art: "vorname", Vorher: alt.Vorname, Nachher: v.Vorname})
 	}
@@ -187,6 +187,25 @@ func (v Vorschlag) Aenderungen() []Aenderung {
 		as = append(as, Aenderung{Art: "notiz", Nachher: v.Notiz})
 	}
 	return as
+}
+
+// Gefaltet is ct's first and last name as Namen aufräumen has read them so far: the further given
+// names in the first, a card without N its FN split at its last word. Until Namen aufräumen
+// suggests a name 1:1 (Namen-Entwurf PR 7).
+func Gefaltet(ct caldav.Contact) Felder {
+	f := Felder{Vorname: eineZeile(ct.Given + " " + ct.Teile.Weitere), Nachname: eineZeile(ct.Family)}
+	if ws := strings.Fields(eineZeile(ct.Name)); f.Vorname+f.Nachname == "" && len(ws) > 0 && eineZeile(ct.Name) != eineZeile(ct.Company) {
+		f.Vorname, f.Nachname = strings.Join(ws[:len(ws)-1], " "), ws[len(ws)-1]
+	}
+	return f
+}
+
+// FelderGefaltet are ct's fields with its first and last name as Gefaltet reads them, no name 1:1:
+// a new person's answer merged into a card (Ergaenzung, NeuAnlegen) changes them field by field.
+func FelderGefaltet(ct caldav.Contact) Felder {
+	f, g := FelderVon(ct), Gefaltet(ct)
+	f.Vorname, f.Nachname, f.Weitere, f.Praefix, f.Teile = g.Vorname, g.Nachname, "", "", nil
+	return f
 }
 
 // Aendert says whether v changes anything at all (Anpassen may set it back to the card as it is).

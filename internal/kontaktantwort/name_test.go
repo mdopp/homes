@@ -184,59 +184,61 @@ func nameAus(t *testing.T, card string) GanzerName {
 	return GanzerName{}
 }
 
-// Real-world shapes through the whole of Homes' path: the card as the phone's backup left it, the
-// fields the link shows (FelderVon), the answer (Vergleich), taken field by field, one whole name
-// (Namensaenderung, Korrekturen) written into that card or not at all — never half of it.
+// Real-world shapes through the whole of Homes' path (Namen-Entwurf 2026-11-30): the card as the
+// phone's backup left it, the fields the link shows (FelderVon: its real parts, or empty for a name
+// known by its display name alone), the answer (Vergleich: one change of the name 1:1), written into
+// that card (Korrekturen) or not at all — never half of it, never folded.
 func TestNameAlsGanzesDurchHomes(t *testing.T) {
 	for _, c := range []struct {
-		was, karte          string
-		vorname, nachname   string
-		wantN               string // "" not written
-		wantFN, wantVorher  string
-		nurVorname, ohneNeu bool
+		was, karte                          string
+		vorname, weitere, nachname          string
+		wantFelder                          [3]string // the fields as the form fills them: vorname, weitere, nachname
+		wantN, wantFN, wantVorher, wantNach string
 	}{
-		{was: "the field bug's card", karte: "FN:Björn Würfel (Siebrands)\r\nN:Siebrands);Björn Würfel;;;", vorname: "Björn", nachname: "Würfel geb. Siebrands",
-			wantN: "N:Würfel geb. Siebrands;Björn;;;", wantFN: "Björn Würfel geb. Siebrands", wantVorher: "Björn Würfel Siebrands)"},
-		{was: "only a display name, Homes splits it", karte: "FN:Björn Würfel (Siebrands)", vorname: "Björn", nachname: "Würfel geb. Siebrands",
-			wantN: "N:Würfel geb. Siebrands;Björn;;;", wantFN: "Björn Würfel geb. Siebrands", wantVorher: "Björn Würfel (Siebrands)"},
-		{was: "the first name alone taken keeps the last name before", karte: "FN:Björn Würfel (Siebrands)\r\nN:Siebrands);Björn Würfel;;;", vorname: "Björn", nachname: "Würfel geb. Siebrands", nurVorname: true,
-			wantN: "N:Siebrands);Björn;;;", wantFN: "Björn Siebrands)", wantVorher: "Björn Würfel Siebrands)"},
+		{was: "the field bug's card: known by its display name alone", karte: "FN:Björn Würfel (Siebrands)\r\nN:Siebrands);Björn Würfel;;;", vorname: "Björn", nachname: "Würfel geb. Siebrands",
+			wantN: "N:Würfel geb. Siebrands;Björn;;;", wantFN: "Björn Würfel geb. Siebrands", wantVorher: "Björn Würfel (Siebrands)", wantNach: "Björn Würfel geb. Siebrands"},
+		{was: "only a display name, nobody splits it", karte: "FN:Björn Würfel (Siebrands)", vorname: "Björn", nachname: "Würfel geb. Siebrands",
+			wantN: "N:Würfel geb. Siebrands;Björn;;;", wantFN: "Björn Würfel geb. Siebrands", wantVorher: "Björn Würfel (Siebrands)", wantNach: "Björn Würfel geb. Siebrands"},
 		{was: "umlauts decomposed on the card", karte: "FN:Bjo\u0308rn Mu\u0308ller\r\nN:Mu\u0308ller;Bjo\u0308rn;;;", vorname: "Björn", nachname: "Müller-Lüdenscheidt",
-			wantN: "N:Müller-Lüdenscheidt;Björn;;;", wantFN: "Björn Müller-Lüdenscheidt", wantVorher: "Björn Müller"},
-		{was: "a middle name in its own part", karte: "FN:Hans Peter Meier\r\nN:Meier;Hans;Peter;;", vorname: "Hans-Peter", nachname: "Meier",
-			wantN: "N:Meier;Hans-Peter;;;", wantFN: "Hans-Peter Meier", wantVorher: "Hans Peter Meier"},
+			wantFelder: [3]string{"Bjo\u0308rn", "", "Mu\u0308ller"}, wantN: "N:Müller-Lüdenscheidt;Björn;;;", wantFN: "Björn Müller-Lüdenscheidt", wantVorher: "Björn Müller", wantNach: "Björn Müller-Lüdenscheidt"},
+		{was: "a middle name in its own part, its own field", karte: "FN:Hans Peter Meier\r\nN:Meier;Hans;Peter;;", vorname: "Hans-Peter", nachname: "Meier",
+			wantFelder: [3]string{"Hans", "Peter", "Meier"}, wantN: "N:Meier;Hans-Peter;;;", wantFN: "Hans-Peter Meier", wantVorher: "Hans Peter Meier", wantNach: "Hans-Peter Meier"},
+		{was: "the middle name kept", karte: "FN:Hans Peter Meier\r\nN:Meier;Hans;Peter;;", vorname: "Hans", weitere: "Peter", nachname: "Meyer",
+			wantFelder: [3]string{"Hans", "Peter", "Meier"}, wantN: "N:Meyer;Hans;Peter;;", wantFN: "Hans Peter Meyer", wantVorher: "Hans Peter Meier", wantNach: "Hans Peter Meyer"},
 		{was: "geb. in the last name", karte: "FN:Maria Schmidt geb. Weber\r\nN:Schmidt geb. Weber;Maria;;;", vorname: "Maria", nachname: "Weber",
-			wantN: "N:Weber;Maria;;;", wantFN: "Maria Weber", wantVorher: "Maria Schmidt geb. Weber"},
-		{was: "a Zusatz stays", karte: "FN:Thomas Müller (Kita)\r\nN:Müller;Thomas;;;Kita", vorname: "Tom", nachname: "Müller",
-			wantN: "N:Müller;Tom;;;Kita", wantFN: "Tom Müller (Kita)", wantVorher: "Thomas Müller"},
+			wantFelder: [3]string{"Maria", "", "Schmidt geb. Weber"}, wantN: "N:Weber;Maria;;;", wantFN: "Maria Weber", wantVorher: "Maria Schmidt geb. Weber", wantNach: "Maria Weber"},
+		{was: "a Zusatz stays, never on the form", karte: "FN:Thomas Müller (Kita)\r\nN:Müller;Thomas;;;Kita", vorname: "Tom", nachname: "Müller",
+			wantFelder: [3]string{"Thomas", "", "Müller"}, wantN: "N:Müller;Tom;;;Kita", wantFN: "Tom Müller (Kita)", wantVorher: "Thomas Müller", wantNach: "Tom Müller"},
+		{was: "Android's „, Jr.“ is a clean name", karte: "FN:Karl Weiß\\, Jr.\r\nN:Weiß;Karl;;;Jr.", vorname: "Karl", nachname: "Weiss",
+			wantFelder: [3]string{"Karl", "", "Weiß"}, wantN: "N:Weiss;Karl;;;Jr.", wantFN: "Karl Weiss (Jr.)", wantVorher: "Karl Weiß", wantNach: "Karl Weiss"},
 	} {
 		t.Run(c.was, func(t *testing.T) {
 			card := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x\r\n" + c.karte + "\r\nEND:VCARD\r\n"
 			cts := caldav.Contacts(mustParse(t, card))
 			vorher := FelderVon(cts[0])
+			if got := [3]string{vorher.Vorname, vorher.Weitere, vorher.Nachname}; got != c.wantFelder {
+				t.Errorf("the form's fields %q, want %q", got, c.wantFelder)
+			}
 			nachher := vorher
-			nachher.Vorname, nachher.Nachname = c.vorname, c.nachname
+			nachher.Vorname, nachher.Weitere, nachher.Nachname = c.vorname, c.weitere, c.nachname
 			as := Vergleich(vorher, nachher)
-			for i := range as {
-				as[i].Stand = Angenommen
-				if c.nurVorname && as[i].Art == "nachname" {
-					as[i].Stand = Abgelehnt
-				}
+			if len(as) != 1 || as[0].Art != ArtName || as[0].VorherTeile == nil || as[0].NachherTeile == nil || as[0].Vorher != namen.Form(c.wantVorher) || as[0].Nachher != c.wantNach {
+				t.Fatalf("one change of the whole name: %+v", as)
 			}
+			as[0].Stand = Angenommen
 			f := Frage{Vorher: vorher, Aenderungen: as}
-			a, teile, ok := f.Namensaenderung(Angenommen)
-			if !ok || a.Art != ArtName || a.VorherName.Text() != namen.Form(c.wantVorher) && !strings.Contains(c.wantVorher, ")") {
-				t.Fatalf("the whole name: %+v %v", a, teile)
-			}
 			ks, _ := Korrekturen(f)
 			out, done := caldav.Corrected(card, "x", ks, "20261130T000000Z")
-			if !done[0] || !strings.Contains(out, c.wantN+"\r\n") || !strings.Contains(out, "FN:"+c.wantFN+"\r\n") {
+			if !done[0] || !strings.Contains(out, c.wantN+"\r\n") || !strings.Contains(out, "FN:"+caldav.EscapeText(c.wantFN)+"\r\n") {
 				t.Fatalf("written %v:\n%s", done, out)
 			}
-			// the same change against a card whose last name changed meanwhile: nothing, not the first name either
-			anders := strings.ReplaceAll(card, vorher.Nachname, vorher.Nachname+"X")
+			// the same change against a card whose name changed meanwhile: nothing
+			anders := strings.Replace(card, "\r\nN:", "\r\nN:X", 1)
+			if !strings.Contains(card, "\r\nN:") {
+				anders = strings.Replace(card, "\r\nEND:VCARD", "\r\nN:X;;;;\r\nEND:VCARD", 1)
+			}
 			if out, done := caldav.Corrected(anders, "x", ks, "20261130T000000Z"); done[0] || out != anders {
-				t.Errorf("half a name written:\n%s", out)
+				t.Errorf("written over another name:\n%s", out)
 			}
 		})
 	}

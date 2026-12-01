@@ -1654,6 +1654,7 @@ test('Kontakt prüfen lassen: formats, address, removal, photo, message', async 
   await k.getByRole('button', { name: 'Neue Nummer' }).click();
   await k.getByRole('button', { name: 'Neue E-Mail' }).click();
   await k.locator('[data-liste=adr] .wert').first().click();
+  await k.getByRole('button', { name: 'Ändern', exact: true }).click(); // the name as it stands, its fields behind „Ändern“ (Namen-Entwurf 2026-11-30)
   await k.locator('input[name=vorname]').fill('Ben2');
   await feld(k, 'tel').nth(1).fill('0171 12x');
   await feld(k, 'mail').nth(1).fill('ben@');
@@ -1897,7 +1898,7 @@ test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', a
   await person.goto(link);
   await expect(person.getByRole('heading', { name: 'Trag deine Kontaktdaten ein' })).toBeVisible();
   await expect(person.locator('input[name=vorname]')).toHaveValue('');
-  await expect(person.getByRole('button', { name: 'Alles stimmt so' })).toHaveCount(0);
+  await expect(person.getByRole('button', { name: 'Stimmt so' })).toHaveCount(0);
   expect(await person.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await bild(person, info, 'kontakt-eintragen-360.png', { fullPage: true });
   // no name: said beside the field, nothing kept

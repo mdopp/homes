@@ -88,7 +88,7 @@ func (s *Store) InsHandy(f Frage, ct *caldav.Contact, alle bool, nimm []int) (Fr
 	}
 	uid, vorher, g := "", Felder{}, f
 	if ct != nil {
-		uid, vorher, g.Aenderungen = ct.UID, FelderVon(*ct), append([]Aenderung{}, Ergaenzung(f, *ct)...) // none new: still decided, as against that card
+		uid, vorher, g.Aenderungen = ct.UID, FelderGefaltet(*ct), append([]Aenderung{}, Ergaenzung(f, *ct)...) // none new: still decided, as against that card
 	}
 	stand := Stand(g, alle, nimm)
 	if ct == nil {
@@ -319,7 +319,7 @@ func mobilNummer(k string) bool {
 // numbers, e-mail addresses and addresses the card lacks, the birthday, company and position it
 // gives, the photo and the message; each with what the checks found about its value.
 func Ergaenzung(f Frage, ct caldav.Contact) []Aenderung {
-	vorher, n := FelderVon(ct), f.Eingetragen()
+	vorher, n := FelderGefaltet(ct), f.Eingetragen()
 	nachher := vorher
 	nachher.Vorname, nachher.Nachname = cmp.Or(n.Vorname, vorher.Vorname), cmp.Or(n.Nachname, vorher.Nachname)
 	nachher.Telefone = append(slices.Clone(vorher.Telefone), n.Telefone...)
@@ -366,7 +366,7 @@ func NeuAnlegen(ctx context.Context, dav *caldav.Client, f Frage, stand []string
 	if _, err := dav.PutContact(ctx, ct); err != nil {
 		return "", nil, err
 	}
-	karte := Frage{Buch: Haushalt, UID: ct.UID, Aenderungen: Vergleich(FelderVon(ct), want)}
+	karte := Frage{Buch: Haushalt, UID: ct.UID, Aenderungen: Vergleich(FelderGefaltet(ct), want)}
 	alle := Stand(karte, false, nil)
 	for i := range alle {
 		alle[i] = Angenommen

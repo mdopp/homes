@@ -43,7 +43,10 @@ func TestTheAddressOfACardBothWays(t *testing.T) {
 	if a := f.Adressen[0]; a.Strasse != "Hauptstraße" || a.Hausnummer != "5" || a.Wie != "5 Hauptstraße" {
 		t.Fatalf("read %+v", a)
 	}
-	form := Sauber(Felder{Vorname: "A", Nachname: "B", Adressen: []Adresse{{Strasse: "Hauptstraße", Hausnummer: "5", PLZ: "12345", Ort: "Stadt"}}})
+	form := Sauber(Felder{Adressen: []Adresse{{Strasse: "Hauptstraße", Hausnummer: "5", PLZ: "12345", Ort: "Stadt"}}}) // „A B“ has no N: its fields stay empty
+	if f.Vorname+f.Nachname != "" || f.Teile == nil || f.Teile.Text() != "A B" {
+		t.Fatalf("a name known by its display name alone is never split: %+v", f)
+	}
 	if as := Vergleich(f, form); len(as) != 0 {
 		t.Errorf("nothing changed, yet %+v", as)
 	}

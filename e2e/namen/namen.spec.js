@@ -23,6 +23,13 @@ const TEILE = ['praefix', 'vorname', 'weitere', 'nachname', 'suffix'];
 const nfc = (s) => (s == null || s === '' ? null : String(s).normalize('NFC'));
 const leer = (s) => nfc(s) ?? '';
 
+// ohneZusatz is the display name a without the suffix s as Android or Homes put it after the name.
+function ohneZusatz(a, s) {
+  if (!a || !s) return a;
+  for (const t of [`, ${s}`, ` (${s})`, ` ${s}`]) if (a.endsWith(t)) return a.slice(0, -t.length);
+  return a;
+}
+
 // teile picks keys of a name row, empty as null, NFC.
 function teile(z, keys) {
   const o = {};
@@ -75,7 +82,10 @@ async function gast(browser, link, fall, vorher, pruefe, nr) {
     const text = nfc(await g.locator('main').innerText()) || '';
     const wert = async (n) => (await g.locator(`input[name=${n}]`).count() ? nfc(await g.locator(`input[name=${n}]`).first().inputValue()) : null);
     const gezeigt = { text: text.slice(0, 160), vorname: await wert('vorname'), nachname: await wert('nachname') };
-    const anzeige = nfc(zeileDer(vorher)?.name?.anzeige ?? vorher?.kontakt?.anzeige); // the row's display name (Anhang B: DISPLAY_NAME → FN → „So steht es“)
+    // the row's display name (Anhang B: DISPLAY_NAME → FN → „So steht es“), the owner's Zusatz — the suffix, Anhang B: „Gastformular: nie“ —
+    // aside as Android composes it („…, Kita“) or Homes did („… (Kita)“): one check cannot ask for „Thomas Müller, Kita“ and never „Kita“
+    const z = zeileDer(vorher)?.name;
+    const anzeige = z ? ohneZusatz(nfc(z.anzeige), nfc(z.suffix)) : nfc(vorher?.kontakt?.anzeige);
     pruefe('formular', 'zeigt den Namen, wie er auf dem Telefon steht', text.includes(anzeige) ? anzeige : gezeigt, anzeige);
     const nie = fall.gast.nieImFormular;
     if (nie) {

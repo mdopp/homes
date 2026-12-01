@@ -9,6 +9,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 // The tests of the way names go to the phone run with it lifted; the pause's own tests
@@ -48,7 +49,7 @@ func TestNamenPauseKontaktFragen(t *testing.T) {
 
 	token := startLink(t, cfg, "privat", "3789r1-2B4D", "family")
 	form := frag(KontaktServer(cfg), "GET", "/"+token, "", "", nil).Body.String()
-	mustContain(t, form, "So steht es bisher: Oma &lt;b&gt;Hilde&lt;/b&gt;", `name=vorname value=""`, `name=nachname value=""`)
+	mustContain(t, form, "So steht dein Name bisher: Oma &lt;b&gt;Hilde&lt;/b&gt;", `name=vorname value=""`, `name=nachname value=""`)
 	frag(KontaktServer(cfg), "POST", "/"+token, "", "", url.Values{"vorname": {""}, "nachname": {""}, "tel": {"0711 445577"}, "tel-art": {"privat"}, "aktion": {"senden"}})
 	if f := cfg.Antworten.ZuPruefen("anna"); len(f) != 1 || len(f[0].Aenderungen) != 1 || f[0].Aenderungen[0].Art != "telefon" {
 		t.Fatalf("names left empty changed them: %+v", f)
@@ -65,7 +66,7 @@ func TestNamenPauseKontaktFragen(t *testing.T) {
 		mustNotContain(t, seite(v[0], v[1]), "Namen ändert Homes", "Meier")
 	}
 	ws := cfg.Antworten.FuersHandy("anna")
-	if len(ws) != 1 || ws[0].Aenderungen[0].Stand != kontaktantwort.Angehalten || ws[0].Gehalten(2) || !ws[0].Gehalten(0) {
+	if len(ws) != 1 || ws[0].Aenderungen[0].Stand != kontaktantwort.Angehalten || ws[0].Gehalten(1) || !ws[0].Gehalten(0) { // one name 1:1, then the number
 		t.Fatalf("for the phone: %+v", ws)
 	}
 }
@@ -149,25 +150,78 @@ func TestNamenPauseAufraeumen(t *testing.T) {
 	}
 }
 
-// Schutz 2026-11-30, the guest form's prefill: a card's N with both parts and FN exactly „given
-// family“ fills the names; any other leaves them empty with how the sender's card has it; lifted,
-// the names are filled as before.
-func TestNamenPauseGuestFormPrefill(t *testing.T) {
-	namenPause(t)
+// Namen-Entwurf 2026-11-30 (owner „Ja“), the guest form's name: „So steht dein Name bei <Von>: …“
+// as the phone shows it, „Ändern“ opening its fields — a name known by its display name alone with
+// them empty and „Bisher: …“, never a split of it; a clean one with its real parts, Titel and Weitere
+// Vornamen only where the phone has them. The owner's Zusatz is never on it. Paused or not.
+func TestGastformularName(t *testing.T) {
 	form := func(ct caldav.Contact) string {
 		vorher := kontaktantwort.FelderVon(ct)
 		return frageForm("/t", kontaktantwort.Frage{Von: "Michael", Vorher: vorher}, frageStand{f: kontaktantwort.Sauber(vorher)}, "")
 	}
-	kaputt := caldav.Contact{UID: "b", Name: "Björn Würfel (Geb. Siebrands)", Given: "Björn Würfel (Geb.", Family: "Siebrands)"}
-	body := form(kaputt)
-	mustContain(t, body, "So steht es bei Michael: Björn Würfel (Geb. Siebrands)", `name=vorname value=""`, `name=nachname value=""`)
-	mustNotContain(t, body, "Siebrands)\"")
-	body = form(caldav.Contact{UID: "e", Name: "Erika Muster", Given: "Erika", Family: "Muster"})
-	mustContain(t, body, `name=vorname value="Erika"`, `name=nachname value="Muster"`)
-	mustNotContain(t, body, "So steht es")
-	mustContain(t, form(caldav.Contact{UID: "o", Name: "Oma Hilde"}), "So steht es bei Michael: Oma Hilde", `name=vorname value=""`)
-	kontaktantwort.NamenAnsTelefon = true
-	mustContain(t, form(kaputt), `name=vorname value="Björn Würfel (Geb."`)
+	kaputt := caldav.Contact{UID: "b", Name: "Björn Würfel (Geb. Siebrands)", Teile: namen.Name{Vorname: "Björn Würfel", Weitere: "(Geb.", Nachname: "Siebrands)", Anzeige: "Björn Würfel (Geb. Siebrands)"}}
+	for _, an := range []bool{false, true} {
+		kontaktantwort.NamenAnsTelefon = an
+		body := form(kaputt)
+		mustContain(t, body, "So steht dein Name bei Michael: Björn Würfel (Geb. Siebrands)", ">Ändern</button>", "Bisher: Björn Würfel (Geb. Siebrands)", `name=vorname value=""`, `name=nachname value=""`)
+		mustNotContain(t, body, "Siebrands)\"", `name=weitere`, "(Geb.\"")
+	}
+	t.Cleanup(func() { kontaktantwort.NamenAnsTelefon = true })
+	body := form(caldav.Contact{UID: "e", Name: "Dr. Hans Peter Meier", Teile: namen.Name{Praefix: "Dr.", Vorname: "Hans", Weitere: "Peter", Nachname: "Meier", Anzeige: "Dr. Hans Peter Meier"}})
+	mustContain(t, body, "So steht dein Name bei Michael: Dr. Hans Peter Meier", `name=praefix value="Dr."`, `name=vorname value="Hans"`, `name=weitere value="Peter"`, `name=nachname value="Meier"`, ">Titel<", ">Weitere Vornamen<")
+	mustNotContain(t, body, "Bisher:")
+	body = form(caldav.Contact{UID: "k", Name: "Thomas Müller, Kita", Teile: namen.Name{Vorname: "Thomas", Nachname: "Müller", Suffix: "Kita", Anzeige: "Thomas Müller, Kita"}})
+	mustContain(t, body, "So steht dein Name bei Michael: Thomas Müller<", `name=vorname value="Thomas"`)
+	mustNotContain(t, body, "Kita", `name=praefix`, `name=weitere`)
+	mustContain(t, form(caldav.Contact{UID: "o", Name: "Oma Hilde"}), "So steht dein Name bei Michael: Oma Hilde", `name=vorname value=""`)
+}
+
+// Namen-Entwurf 2026-11-30, the guest's answer: „Ändern“ without the script brings the form back
+// with the fields open and keeps nothing; the fields as they were change nothing; one part changed
+// is one change of the whole name 1:1 — the name before as the phone has it, with its row — and the
+// Zusatz stays in it; the owner's review says it as one line.
+func TestGastformularNameAntwort(t *testing.T) {
+	cfg, dav := pruefenCfg(t)
+	dav.Put("/anna/handy-kontakte/k2.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:lk-hans\r\nFN:Hans Peter Meier\\, Kita\r\nN:Meier;Hans;Peter;;Kita\r\n"+
+		"X-HOMES-NAMENSZEILE:42;3\r\nTEL;TYPE=CELL:+49 171 1234567\r\nEND:VCARD\r\n")
+	pub := KontaktServer(cfg)
+	feld := url.Values{"vorname": {"Hans"}, "weitere": {"Peter"}, "nachname": {"Meier"}, "tel": {"+49 171 1234567"}, "tel-art": {"mobil"}}
+	mit := func(k, v string) url.Values {
+		f := url.Values{}
+		for x, y := range feld {
+			f[x] = y
+		}
+		f.Set(k, v)
+		return f
+	}
+	token := startLink(t, cfg, "privat", "lk-hans", "family")
+	body := frag(pub, "POST", "/"+token, "", "", mit("aktion", "name-aendern")).Body.String()
+	mustContain(t, body, `<div class=name-felder>`, `name=weitere value="Peter"`, ">Weitere Vornamen<")
+	mustNotContain(t, body, "Danke", "Kita")
+	if len(cfg.Antworten.ZuPruefen("anna")) != 0 {
+		t.Fatal("„Ändern“ kept an answer")
+	}
+	frag(pub, "POST", "/"+token, "", "", mit("aktion", "stimmt"))
+	if f := cfg.Antworten.ZuPruefen("anna"); len(f) != 1 || len(f[0].Aenderungen) != 0 || !f[0].Bestaetigt {
+		t.Fatalf("the fields as they were: %+v", f)
+	} else {
+		antworteAuf(cfg, "/kontakte/privat/lk-hans", f[0].ID, url.Values{"aktion": {"alle"}})
+	}
+	token = startLink(t, cfg, "privat", "lk-hans", "family")
+	frag(pub, "POST", "/"+token, "", "", mit("nachname", "Meyer"))
+	open := cfg.Antworten.ZuPruefen("anna")
+	if len(open) != 1 {
+		t.Fatalf("open: %+v", open)
+	}
+	as := open[0].Aenderungen
+	if len(as) != 1 || as[0].Art != kontaktantwort.ArtName || as[0].Vorher != "Hans Peter Meier" || as[0].Nachher != "Hans Peter Meyer" {
+		t.Fatalf("one change of the whole name: %+v", as)
+	}
+	if v, n := as[0].VorherTeile, as[0].NachherTeile; v == nil || n == nil || v.Zeile != 42 || v.Version != "3" || n.Weitere != "Peter" || n.Suffix != "Kita" || n.Anzeige != "" || n.Zeile != 0 {
+		t.Fatalf("1:1: %+v → %+v", v, n)
+	}
+	seite := frag(MeineKontakte(cfg), "GET", "/kontakte/privat/lk-hans", "anna", "family", nil).Body.String()
+	mustContain(t, seite, "<h1>Hans Peter Meier</h1>", "<span class=art>Name</span>", `<span class=vorher>Hans Peter Meier</span> → <span class=nachher>Hans Peter Meyer</span>`)
 }
 
 // Schutz 2026-11-30, a new person's answer merged into one's own card (the arrival card, as the

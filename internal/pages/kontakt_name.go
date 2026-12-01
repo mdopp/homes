@@ -29,6 +29,7 @@ func nameNicht(r *http.Request, f kontaktantwort.Frage, action string) string {
 	if !ok || f.Buch != kontaktantwort.Privat || f.UID == "" {
 		return ""
 	}
+	a = kontaktantwort.MitGanzem(a)
 	sp, esc := texte.Von(r), html.EscapeString
 	satz, n := sp.T(texte.NameUnbekannt), *a.NachherName // the fields: the name as it should be
 	if a.AmHandy != nil {
@@ -118,6 +119,7 @@ func nameSetzen(r *http.Request, cfg StartConfig) (said, problem string) {
 		if err != nil || !ok || f.UID != ct.UID {
 			return "", sp.T(texte.AntwortWeg)
 		}
+		a = kontaktantwort.MitGanzem(a)
 		vorher, nachher = *a.VorherName, *a.NachherName
 		if a.AmHandy != nil {
 			vorher = *a.AmHandy

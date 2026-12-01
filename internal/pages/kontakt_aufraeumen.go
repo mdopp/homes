@@ -49,7 +49,7 @@ func aufraeumenVorschlaege(r *http.Request, cfg StartConfig, all []caldav.Contac
 // aufraeumenNamen says whether v changes a name while names do not go to the phone (Schutz
 // 2026-11-30): its row is hidden behind aufraeumenPause.
 func aufraeumenNamen(v kontaktantwort.Vorschlag) bool {
-	_, ok := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen())
+	_, ok := kontaktantwort.Ziel(kontaktantwort.Gefaltet(v.Contact), v.Aenderungen())
 	return ok && !kontaktantwort.NamenAnsTelefon
 }
 
@@ -69,7 +69,7 @@ func aufraeumenPause(r *http.Request, cfg StartConfig, all []caldav.Contact) str
 	}
 	var b strings.Builder
 	for _, v := range vs {
-		ziel, _ := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen())
+		ziel, _ := kontaktantwort.Ziel(kontaktantwort.Gefaltet(v.Contact), v.Aenderungen())
 		b.WriteString(`<li>` + esc(kontaktName(v.Contact)) + `: ` + esc(ziel.Felder()) + `</li>`)
 	}
 	return `<details class=namen-pause><summary>` + esc(fmt.Sprintf(sp.T(texte.NamenPauseAufraeumen), len(vs))) + `</summary><ul>` + b.String() + `</ul></details>`
@@ -306,7 +306,7 @@ func aufraeumenAnpassen(r *http.Request, cfg StartConfig, all []caldav.Contact) 
 		return "", sp.T(texte.KennenFehler)
 	}
 	pause := "" // Schutz 2026-11-30: a name she set goes nowhere; the rest goes
-	if n, ok := kontaktantwort.Ziel(kontaktantwort.FelderVon(v.Contact), v.Aenderungen()); ok && !kontaktantwort.NamenAnsTelefon {
+	if n, ok := kontaktantwort.Ziel(kontaktantwort.Gefaltet(v.Contact), v.Aenderungen()); ok && !kontaktantwort.NamenAnsTelefon {
 		pause = kontaktantwort.NamenPause(sp, n)
 	}
 	if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); errors.Is(err, kontaktantwort.ErrNamen) {

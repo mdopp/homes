@@ -90,7 +90,7 @@ func (f Frage) Namensaenderung(stand string) (Aenderung, []int, bool) {
 
 // NameVon is ct's name as its card has it: N's first and last name, its Zusatz.
 func NameVon(ct caldav.Contact) GanzerName {
-	f := FelderVon(ct)
+	f := Gefaltet(ct)
 	z := ct.Suffix
 	return GanzerName{Vorname: f.Vorname, Nachname: f.Nachname, Zusatz: &z}.mitAnzeige()
 }
