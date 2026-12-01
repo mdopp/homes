@@ -70,7 +70,7 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	os.WriteFile(filepath.Join(ledger, "whatsapp.jsonl"), []byte(whatsapp), 0o600)
 	os.WriteFile(filepath.Join(ledger, "sms.jsonl"), []byte(line("sms-2026.xml.age", 120000, 3*time.Hour)), 0o600)
 	dav.AddAddressBook("/anna/handy-kontakte/", "Handy-Kontakte")
-	for i, n := range []string{"Oma Hilde\r\nBDAY:1941-03-08", "Opa Karl", "Kita Sonnenschein"} {
+	for i, n := range []string{"Oma Hilde\r\nN:Hilde;Oma;;;\r\nBDAY:1941-03-08", "Opa Karl\r\nN:Karl;Opa;;;", "Kita Sonnenschein"} { // a person's name in its parts, as a phone writes it
 		dav.Put("/anna/handy-kontakte/k"+strconv.Itoa(i)+".vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k"+strconv.Itoa(i)+"\r\nFN:"+n+"\r\nEND:VCARD\r\n")
 	}
 	// a name that carries where one knows the person from: Namen aufräumen (owner 2026-11-29, 2026-11-30)
