@@ -208,7 +208,8 @@ budget pages 24522 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (napi 5,758 -> 5,776; 5,775 used, the minimum): korrekturen.go: a name changed field by field goes as one (art name), the phone's report of what it has instead (abweichend)
 # 2026-11-30, Schutz 2026-11-30 (keine Namen ans Telefon bis zum Umbau), owner approved „Ja, alle“ (napi 5,776 -> 5,785; 5,784 used, the minimum): korrekturen.go serves no held name, teilen.go's „namen“ line
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (napi 5,785 -> 5,801; 5,800 used, the minimum): korrekturen.go: the phone's report takes namen (a name's row as the phone has it, 1:1) and karte (the contact's card after the run), up to 1 MB
-budget napi 5801 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (napi 5,801 -> 5,783; 5,782 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
+budget napi 5783 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -330,7 +331,8 @@ budget cmd 1766 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-30, field bug 2026-11-30 (Passt übernahm scheinbar nichts), owner approved 2026-11-30 „Passt“ (connectors 17,598 -> 17,673; 17,672 used, the minimum): caldav: CorrectInBook (a card of a book, all or none, ErrAbweichend; CorrectShared shares its loop), N's suffix and the Über (korrigiertUeber) as corrections
 # 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (connectors 17,673 -> 17,759; 17,758 used, the minimum): caldav: a whole name as one correction (N, Namensteile, korrigiertGanzerName: all parts or none, NFC-compared), N's additional names part of the first name
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (connectors 17,759 -> 17,897; 17,896 used, the minimum): caldav/name.go: a contact's name 1:1 (Contact.Teile: N's five parts unfolded, FN, X-PHONETIC-*, X-HOMES-NAMENSZEILE), a correction of N 1:1 (korrigiertTeile, AnzeigeVon), one card the phone sent into the mirror as the backup would (MirrorCard)
-budget connectors 17897 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (connectors 17,897 -> 17,777; 17,776 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
+budget connectors 17777 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -438,7 +440,8 @@ budget connectors 17897 $connectors   # one client per service, with its fake: 1
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (household 21,193 -> 21,201; 21,200 used, the minimum): kontaktantwort: Aenderung.VorherTeile/NachherTeile/AmHandyTeile, VomHandyMit (the phone's row), Spiegeln with the phone's card (into the mirror as it is)
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (household 21,201 -> 21,295; 21,294 used, the minimum): kontaktantwort: the guest's name as one change 1:1 (teileAenderung, NameFeld, Felder.Teile/Weitere/Praefix, TeileVon); the old reading kept where Namen aufräumen, Name reparieren and a new person's merge still need it until PR 7/8 (Gefaltet, FelderGefaltet, GanzVon, MitGanzem)
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (household 21,295 -> 21,376; 21,375 used, the minimum): kontaktantwort/konflikt.go: a name the phone did not write, and one in the form before the redesign, back to its owner (Konflikt, KonfliktNamen, Konflikte, NameNochmal, NameLassen, AltesFormat held, ZusatzAenderung); Namen aufräumen, Immich and Kennengelernt's Zusatz as a name 1:1; NameFuersTelefon, NameKaputt, NameVorschlag gone
-budget household 21376 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (household 21,376 -> 21,327; 21,326 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
+budget household 21327 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

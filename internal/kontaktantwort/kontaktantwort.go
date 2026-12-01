@@ -93,6 +93,8 @@ func (f Frage) Name() string {
 			n.Vorname = a.Nachher
 		case a.Art == "nachname":
 			n.Nachname = a.Nachher
+		case a.Art == ArtName && a.NachherTeile != nil: // a new contact on the phone (InsHandy)
+			n.Teile = a.NachherTeile
 		}
 	}
 	return n.Name()
@@ -461,19 +463,12 @@ func (s *Store) FuersHandy(wer string) []Frage {
 	return out
 }
 
-// VomHandy keeps what wer's phone wrote of answer id: the numbers of the
-// changes it wrote; every other accepted one it could not (the field had
-// changed, or the contact is not on the phone). A whole name is the number
-// of its first part (Namensaenderung) and counts for all of them; abweichend
-// is, by that number, the name the phone had instead. A name held (Gehalten)
-// stays as it was. ErrWeg when nothing waits.
-func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]GanzerName) (Frage, error) {
-	return s.VomHandyMit(id, wer, geschrieben, abweichend, nil)
-}
-
-// VomHandyMit is VomHandy with, by the number of a whole name the phone did not write, its name row
-// as it is now, 1:1 (Namen-Entwurf 2026-11-30: the page shows both names, the owner taps once).
-func (s *Store) VomHandyMit(id, wer string, geschrieben []int, abweichend map[int]GanzerName, zeilen map[int]namen.Name) (Frage, error) {
+// VomHandy keeps what wer's phone wrote of answer id: the numbers of the changes it wrote; every
+// other accepted one it could not (the field had changed, or the contact is not on the phone). Of
+// a name 1:1 it did not write, zeilen has by its number the row as the phone has it now
+// (Namen-Entwurf 2026-11-30: the page shows both names, the owner taps once). A name held
+// (Gehalten) stays as it was. ErrWeg when nothing waits.
+func (s *Store) VomHandy(id, wer string, geschrieben []int, zeilen map[int]namen.Name) (Frage, error) {
 	var f Frage
 	err := s.change(func(all []Frage) ([]Frage, error) {
 		i := slices.IndexFunc(all, func(f Frage) bool { return f.ID == id && f.Wer == wer && f.WartetAufsHandy() })
@@ -481,7 +476,6 @@ func (s *Store) VomHandyMit(id, wer string, geschrieben []int, abweichend map[in
 			return nil, ErrWeg
 		}
 		now := s.now()
-		_, teile, _ := all[i].Namensaenderung(Angenommen)
 		var gehalten []int
 		for j := range all[i].Aenderungen {
 			if all[i].Gehalten(j) {
@@ -492,18 +486,11 @@ func (s *Store) VomHandyMit(id, wer string, geschrieben []int, abweichend map[in
 			if a.Stand != Angenommen || slices.Contains(gehalten, j) { // a held name stays as it is (sperre.go)
 				continue
 			}
-			nr := j
-			if slices.Contains(teile, j) {
-				nr = teile[0]
-			}
 			all[i].Aenderungen[j].Stand = Uebersprungen
-			if slices.Contains(geschrieben, nr) {
+			if slices.Contains(geschrieben, j) {
 				all[i].Aenderungen[j].Stand = Uebernommen
-			} else if z, ok := zeilen[nr]; ok && slices.Contains(teile, j) {
+			} else if z, ok := zeilen[j]; ok && a.Art == ArtName {
 				all[i].Aenderungen[j].AmHandyTeile = &z
-			} else if n, ok := abweichend[nr]; ok && slices.Contains(teile, j) {
-				n = n.mitAnzeige()
-				all[i].Aenderungen[j].AmHandy = &n
 			}
 		}
 		all[i].Handy = &now

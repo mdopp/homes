@@ -1,7 +1,6 @@
 package kontaktantwort
 
 import (
-	"cmp"
 	"errors"
 	"os"
 	"slices"
@@ -57,38 +56,47 @@ func (f Frage) Gehalten(i int) bool {
 }
 
 // NameGehalten is the name f's held changes (Gehalten) would have given the phone; false none.
-func (f Frage) NameGehalten() (GanzerName, bool) {
+func (f Frage) NameGehalten() (namen.Name, bool) {
 	var as []Aenderung
 	for i, a := range f.Aenderungen {
 		if f.Gehalten(i) {
 			as = append(as, a)
 		}
 	}
-	return Ziel(f.Vorher, as)
+	vorher := namen.Name{Vorname: f.Vorher.Vorname, Nachname: f.Vorher.Nachname}
+	if f.Vorher.Teile != nil {
+		vorher = *f.Vorher.Teile
+	}
+	return Ziel(vorher, as)
 }
 
-// Ziel is the name the name changes of as make of vorher's; false when none changes it.
-func Ziel(vorher Felder, as []Aenderung) (GanzerName, bool) {
-	n, ok := GanzerName{Vorname: vorher.Vorname, Nachname: vorher.Nachname}, false
+// Ziel is the name the name changes of as make of vorher: a name 1:1 its name after; one in the old
+// form (AltesFormat) its first and last name — the further given names in them — and its Zusatz
+// over vorher's other parts. false when none changes it.
+func Ziel(vorher namen.Name, as []Aenderung) (namen.Name, bool) {
+	n, ok := vorher, false
 	for _, a := range as {
 		switch {
 		case !namensAenderung(a):
 			continue
-		case a.NachherTeile != nil: // as its fields are set by hand: the further given names with the first
-			n = GanzVon(*a.NachherTeile)
+		case a.NachherTeile != nil:
+			n = *a.NachherTeile
 		case a.NachherName != nil:
-			n = *a.NachherName
+			n.Vorname, n.Weitere, n.Nachname = a.NachherName.Vorname, "", a.NachherName.Nachname
+			if a.NachherName.Zusatz != nil {
+				n.Suffix = *a.NachherName.Zusatz
+			}
 		case a.Art == "vorname":
-			n.Vorname = a.Nachher
+			n.Vorname, n.Weitere = a.Nachher, ""
 		case a.Art == "nachname":
 			n.Nachname = a.Nachher
 		case a.Art == ArtZusatz:
-			z := a.Nachher
-			n.Zusatz = &z
+			n.Suffix = a.Nachher
 		}
 		ok = true
 	}
-	return n.mitAnzeige(), ok
+	n.Anzeige, n.Zeile, n.Version = "", 0, ""
+	return n, ok
 }
 
 // ohneNamen is a copy of as without the changes of a name while names do not go to the phone;
@@ -106,8 +114,8 @@ func ohneNamen(as []Aenderung) ([]Aenderung, error) {
 
 // NameGehalten is the newest name held (Frage.NameGehalten) for wer's own Handy-Kontakt uid,
 // for its page to say; false none.
-func (s *Store) NameGehalten(wer, uid string) (GanzerName, bool) {
-	var out GanzerName
+func (s *Store) NameGehalten(wer, uid string) (namen.Name, bool) {
+	var out namen.Name
 	var am time.Time
 	da := false
 	for _, f := range s.read() {
@@ -122,23 +130,7 @@ func (s *Store) NameGehalten(wer, uid string) (GanzerName, bool) {
 }
 
 // NamenPause is the line said where a name would have gone to the phone: that it does not, and
-// what to set there by hand (Felder).
-func NamenPause(sp texte.Sprache, n GanzerName) string {
-	return sp.T(texte.NamenPause) + " " + n.Felder()
-}
-
-// Felder is n as its fields are set by hand: „Vorname / Nachname“ („–“ an empty one), a Zusatz in brackets.
-func (n GanzerName) Felder() string {
-	t := cmp.Or(n.Vorname, "–") + " / " + cmp.Or(n.Nachname, "–")
-	if n.Zusatz != nil && *n.Zusatz != "" {
-		return t + " (" + *n.Zusatz + ")"
-	}
-	return t
-}
-
-// GanzVon is t as a whole name of the pages that still say one folded (the further given names with
-// the first; until the conflict page, Namen-Entwurf PR 7).
-func GanzVon(t namen.Name) GanzerName {
-	z := t.Suffix
-	return GanzerName{Vorname: namen.Form(t.Vorname + " " + t.Weitere), Nachname: t.Nachname, Zusatz: &z}.mitAnzeige()
+// what to set there by hand (HandFelder).
+func NamenPause(sp texte.Sprache, n namen.Name) string {
+	return sp.T(texte.NamenPause) + " " + HandFelder(n)
 }

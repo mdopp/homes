@@ -105,7 +105,7 @@ func TestKandidatenUndErgaenzung(t *testing.T) {
 	for _, a := range as {
 		arten = append(arten, a.Art+":"+a.Vorher+">"+a.Nachher)
 	}
-	if got := strings.Join(arten, " "); got != "nachname:Beispiel>Muster telefon:>0711 445566 mail:>erika@example.org geburtstag:>--04-12" {
+	if got := strings.Join(arten, " "); got != "name:Erika Beispiel>Erika Muster telefon:>0711 445566 mail:>erika@example.org geburtstag:>--04-12" { // the name 1:1 (Namen-Entwurf 2026-11-30)
 		t.Errorf("the changes of Erika Beispiel: %s", got)
 	}
 }
@@ -194,7 +194,7 @@ func TestInsHandy(t *testing.T) {
 	for _, a := range done.Aenderungen {
 		st = append(st, a.Art+"="+a.Stand)
 	}
-	if got := strings.Join(st, " "); got != "vorname=angenommen nachname=angenommen telefon=angenommen notiz=abgelehnt" {
+	if got := strings.Join(st, " "); got != "name=angenommen telefon=angenommen notiz=abgelehnt" { // a new contact's name 1:1, from nothing (Namen-Entwurf 2026-11-30)
 		t.Errorf("as new: %s", got)
 	}
 	if len(s.FuersHandy("mdopp")) != 1 || len(s.FuersHandy("petra")) != 0 {

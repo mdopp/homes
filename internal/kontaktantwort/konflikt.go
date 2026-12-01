@@ -60,12 +60,7 @@ func (f Frage) KonfliktNamen(jetzt namen.Name) (namen.Name, namen.Name, bool) {
 	for _, i := range nr {
 		as = append(as, f.Aenderungen[i])
 	}
-	g, _ := Ziel(Gefaltet(caldav.Contact{Given: jetzt.Vorname, Family: jetzt.Nachname, Teile: jetzt}), as)
-	neu := jetzt
-	neu.Vorname, neu.Nachname, neu.Weitere, neu.Anzeige, neu.Zeile, neu.Version = g.Vorname, g.Nachname, "", "", 0, ""
-	if g.Zusatz != nil {
-		neu.Suffix = *g.Zusatz
-	}
+	neu, _ := Ziel(jetzt, as)
 	return jetzt, neu, true
 }
 

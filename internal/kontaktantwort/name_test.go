@@ -18,49 +18,9 @@ import (
 // matched; the phone's answer was a fake, never a phone whose name row differed from Homes'
 // mirror. These hold a name as one unit against the shapes names have in the field.
 
-// goldenFall is one case of testdata/namen.json, the vectors homes-android pins a copy of. Its
-// phone row is measured, not written here: Telefon names a shape of testdata/android-split.json
-// (what Android's contacts provider stored, homes-android LiveE2ENamenMessung), "" none.
-type goldenFall struct {
-	Was         string       `json:"was"`
-	Telefon     string       `json:"telefon"`
-	zeile       *goldenZeile // the measured row Telefon names
-	Vorher      GanzerName   `json:"vorher"`
-	Nachher     GanzerName   `json:"nachher"`
-	Erzwingen   bool         `json:"erzwingen"`
-	Geschrieben bool         `json:"geschrieben"`
-	Danach      *GanzerName  `json:"danach"`
-	AmHandy     *GanzerName  `json:"am_handy"`
-}
-
-// goldenZeile is the phone's StructuredName row.
+// goldenZeile is the phone's StructuredName row as the measurement keeps it.
 type goldenZeile struct {
 	Vorname, Weitere, Nachname, Zusatz string
-}
-
-func golden(t *testing.T) []goldenFall {
-	t.Helper()
-	b, err := os.ReadFile("testdata/namen.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc struct {
-		Faelle []goldenFall `json:"faelle"`
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if len(doc.Faelle) < 10 {
-		t.Fatalf("only %d cases", len(doc.Faelle))
-	}
-	gemessen := androidSplit(t)
-	for i, g := range doc.Faelle {
-		if g.Telefon == "" {
-			continue
-		}
-		doc.Faelle[i].zeile = gemessen.zeile(t, g.Was, g.Telefon)
-	}
-	return doc.Faelle
 }
 
 // gemessen is testdata/android-split.json: what Android stored for each shape of a name, measured.
@@ -125,69 +85,9 @@ func TestAndroidSplitGemessen(t *testing.T) {
 			t.Errorf("API %d not measured", api)
 		}
 	}
-	if n := len(golden(t)); n == 0 { // each vector's row is checked as it is read: measured, and alike everywhere
-		t.Fatal("no vectors")
+	for _, ref := range []string{"anzeige-geb-klammer", "anzeige-klammer", "teile-weitere", "teile-zusatz", "schreiben-feldweise-alt@1"} {
+		androidSplit(t).zeile(t, ref, ref) // measured, and stored alike on each
 	}
-}
-
-// The golden vectors through Homes' own writer of a whole name (a Haushalts-Kontakt, the phone's
-// mirror): a card whose N is the phone's row, the change as Korrekturen makes it, the card after.
-func TestNamenGolden(t *testing.T) {
-	for _, g := range golden(t) {
-		t.Run(g.Was, func(t *testing.T) {
-			if g.zeile == nil {
-				return // a new contact: only the phone makes one (the app's half of the vectors)
-			}
-			z := g.zeile
-			anzeige := caldav.Namensteile{Vorname: z.Vorname + " " + z.Weitere, Nachname: z.Nachname, Zusatz: &z.Zusatz}.Anzeige("")
-			n := strings.Join([]string{z.Nachname, z.Vorname, z.Weitere, "", z.Zusatz}, ";")
-			card := "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x\r\nFN:" + anzeige + "\r\nN:" + n + "\r\nEND:VCARD\r\n"
-			v, nn := g.Vorher, g.Nachher
-			f := Frage{Vorher: Felder{Vorname: v.Vorname, Nachname: v.Nachname},
-				Aenderungen: []Aenderung{{Art: ArtName, VorherName: &v, NachherName: &nn, Erzwingen: g.Erzwingen, Stand: Angenommen}}}
-			ks, nr := Korrekturen(f)
-			if len(ks) != 1 || ks[0].Prop != "N" || len(nr) != 1 {
-				t.Fatalf("not one whole name: %+v", ks)
-			}
-			out, done := caldav.Corrected(card, "x", ks, "20261130T000000Z")
-			if done[0] != g.Geschrieben {
-				t.Fatalf("written %v, want %v:\n%s", done[0], g.Geschrieben, out)
-			}
-			got := nameAus(t, out)
-			switch {
-			case g.Geschrieben && (!gleicherName(got.mitAnzeige(), *g.Danach) || !strings.Contains(out, "FN:"+g.Danach.Anzeige+"\r\n")):
-				t.Errorf("after: %+v, want %+v:\n%s", got, *g.Danach, out)
-			case !g.Geschrieben && out != card:
-				t.Errorf("a name not written changed the card:\n%s", out)
-			case !g.Geschrieben && !gleicherName(got.mitAnzeige(), *g.AmHandy):
-				t.Errorf("what the phone has: %+v, want %+v", got.mitAnzeige(), *g.AmHandy)
-			}
-		})
-	}
-}
-
-// gleicherName says whether a and b are the same name, part by part, the Zusatz by its value.
-func gleicherName(a, b GanzerName) bool {
-	deref := func(s *string) string {
-		if s == nil {
-			return ""
-		}
-		return *s
-	}
-	return a.Vorname == b.Vorname && a.Nachname == b.Nachname && deref(a.Zusatz) == deref(b.Zusatz) && a.Anzeige == b.Anzeige
-}
-
-// nameAus is the N of the card text as a whole name, its additional names folded into the first.
-func nameAus(t *testing.T, card string) GanzerName {
-	t.Helper()
-	for _, l := range strings.Split(card, "\r\n") {
-		if v, ok := strings.CutPrefix(l, "N:"); ok {
-			p := caldav.NamensteileVon(v)
-			return GanzerName{Vorname: p.Vorname, Nachname: p.Nachname, Zusatz: p.Zusatz}
-		}
-	}
-	t.Fatalf("no N in\n%s", card)
-	return GanzerName{}
 }
 
 // Real-world shapes through the whole of Homes' path (Namen-Entwurf 2026-11-30): the card as the
@@ -300,18 +200,5 @@ func TestAltesFormatKommtZurueck(t *testing.T) {
 		if len(f.Konflikt()) != 0 || !f.WartetAufsHandy() || neu.Art != ArtName || *neu.VorherTeile != jetzt || neu.NachherTeile.Nachname != "Würfel geb. Siebrands" || neu.Stand != Angenommen {
 			t.Fatalf("eintragen: %+v", f.Aenderungen)
 		}
-	}
-}
-
-// The field bug's own answer, decided before names went whole: the first name written, the last
-// not. What is not written is the whole name as it should be, with the first name the phone has.
-func TestNameDesFeldfehlers(t *testing.T) {
-	f := Frage{Buch: Privat, UID: "k1", Vorher: Felder{Vorname: "Björn Würfel", Nachname: "Siebrands)"}, Aenderungen: []Aenderung{
-		{Art: "vorname", Vorher: "Björn Würfel", Nachher: "Björn", Stand: Uebernommen},
-		{Art: "nachname", Vorher: "Siebrands)", Nachher: "Würfel geb. Siebrands", Stand: Uebersprungen},
-	}}
-	a, teile, ok := f.Namensaenderung(Uebersprungen)
-	if !ok || !slices.Equal(teile, []int{1}) || a.VorherName.Text() != "Björn Siebrands)" || a.NachherName.Text() != "Björn Würfel geb. Siebrands" {
-		t.Fatalf("%+v %v", a, teile)
 	}
 }

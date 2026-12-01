@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mdopp/homes/internal/namen"
 )
 
 const korrekturCard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k1\r\nFN:Anna Beispiel\r\nN:Beispiel;Anna;;;\r\n" +
@@ -68,7 +70,7 @@ func TestCorrectedAddsAndRemovesOneGroup(t *testing.T) {
 
 func TestCorrectedChangesOnlyTheLinesOfTheTakenFields(t *testing.T) {
 	ks := []Korrektur{
-		{Prop: "N-FAMILY", Alt: "Beispiel", Neu: "Muster"},
+		{Prop: "N", AltTeile: &namen.Name{Vorname: "Anna", Nachname: "Beispiel"}, NeuTeile: &namen.Name{Vorname: "Anna", Nachname: "Muster"}},
 		{Prop: "TEL", Alt: "+49 151 23456789", Neu: "+49 151 99999999", Art: "geschaeftlich"}, // the stored one written with spaces
 		{Prop: "TEL", Alt: "0711 123", Neu: ""},
 		{Prop: "EMAIL", Alt: "", Neu: "anna@muster.example"},
@@ -105,7 +107,8 @@ func TestCorrectedChangesOnlyTheLinesOfTheTakenFields(t *testing.T) {
 func TestCorrectSharedWritesOverTheVersionItRead(t *testing.T) {
 	fake, c := schreibFake(t)
 	ctx := context.Background()
-	done, err := c.CorrectShared(ctx, "oma", []Korrektur{{Prop: "TEL", Alt: "+49 170 1", Neu: "+49 170 2"}, {Prop: "N-GIVEN", Alt: "Opa", Neu: "X"}, {Prop: "N-GIVEN", Alt: "Oma", Neu: "Omi"}})
+	done, err := c.CorrectShared(ctx, "oma", []Korrektur{{Prop: "TEL", Alt: "+49 170 1", Neu: "+49 170 2"},
+		{Prop: "N", AltTeile: &namen.Name{Vorname: "Opa"}, NeuTeile: &namen.Name{Vorname: "X"}}, {Prop: "N", AltTeile: &namen.Name{Anzeige: "Oma Erna"}, NeuTeile: &namen.Name{Vorname: "Omi", Nachname: "Erna"}}})
 	if err != nil || !slices.Equal(done, []bool{true, false, true}) {
 		t.Fatalf("CorrectShared = %v, %v", done, err)
 	}

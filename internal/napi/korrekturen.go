@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"slices"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
@@ -70,36 +69,26 @@ func (k *korrekturen) list(w http.ResponseWriter, r *http.Request) {
 	answer(w, http.StatusOK, map[string]any{"korrekturen": out})
 }
 
-// korrekturVon is f's accepted changes as the phone writes them; a name changed field by field
-// goes as one whole name (art name, field bug 2026-11-30), numbered as its first part. A name
-// held (Schutz 2026-11-30, kontaktantwort.Frage.Gehalten) does not go.
+// korrekturVon is f's accepted changes as the phone writes them; a name 1:1 (art name,
+// vorher_teile → nachher_teile). A name held (Schutz 2026-11-30, kontaktantwort.Frage.Gehalten) does
+// not go, nor one in the form before the redesign (Namen-Entwurf 2026-11-30: its owner looks at it again).
 func korrekturVon(f kontaktantwort.Frage) korrektur {
 	kr := korrektur{ID: f.ID, UID: f.UID, Name: f.Name()}
-	name, teile, _ := f.Namensaenderung(kontaktantwort.Angenommen)
 	for i, a := range f.Aenderungen {
-		if f.Gehalten(i) {
+		if f.Gehalten(i) || a.Stand != kontaktantwort.Angenommen {
 			continue
 		}
-		if slices.Contains(teile, i) {
-			if i != teile[0] {
-				continue
-			}
-			a = name
-		}
-		if a.Stand == kontaktantwort.Angenommen {
-			a.Hinweise, a.Stand, a.AmHandy, a.AmHandyTeile, a.VorherAdresse, a.NachherAdresse = nil, "", nil, nil, a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
-			kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
-		}
+		a.Hinweise, a.Stand, a.AmHandyTeile, a.VorherAdresse, a.NachherAdresse = nil, "", nil, a.VorherAdresse.Zeilenweise(true), a.NachherAdresse.Zeilenweise(false)
+		kr.Aenderungen = append(kr.Aenderungen, korrekturAenderung{Nr: i, Aenderung: a})
 	}
 	return kr
 }
 
-// POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…], abweichend?: [{nr, name: {vorname,
-// nachname, zusatz, anzeige}}], namen?: [{nr, name: {praefix, vorname, weitere, nachname, suffix,
-// anzeige, phon_*, zeile, version}}], karte?: "BEGIN:VCARD…"}: the phone wrote these; every other
-// accepted change of it it could not, a whole name it did not write because it had another one:
-// that one (field bug 2026-11-30; namen its name row 1:1, Namen-Entwurf 2026-11-30). karte is the
-// contact as the app's export has it after the run: it goes into the mirror as it is.
+// POST /napi/kontakte/korrekturen/{id}, {geschrieben: [nr…], namen?: [{nr, name: {praefix, vorname,
+// weitere, nachname, suffix, anzeige, phon_*, zeile, version}}], karte?: "BEGIN:VCARD…"}: the phone
+// wrote these; every other accepted change of it it could not, a name 1:1 not written: its row as
+// the phone has it now (Namen-Entwurf 2026-11-30). karte is the contact as the app's export has it
+// after the run: it goes into the mirror as it is.
 func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 	person, ok := k.person(w, r)
 	if !ok {
@@ -107,11 +96,7 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Geschrieben []int `json:"geschrieben"`
-		Abweichend  []struct {
-			Nr   int                       `json:"nr"`
-			Name kontaktantwort.GanzerName `json:"name"`
-		} `json:"abweichend"`
-		Namen []struct {
+		Namen       []struct {
 			Nr   int        `json:"nr"`
 			Name namen.Name `json:"name"`
 		} `json:"namen"`
@@ -121,14 +106,11 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 		fehler(w, http.StatusBadRequest, "Die Antwort des Handys war nicht lesbar. Aktualisiere die Homes-App.")
 		return
 	}
-	abweichend, zeilen := map[int]kontaktantwort.GanzerName{}, map[int]namen.Name{}
-	for _, a := range body.Abweichend {
-		abweichend[a.Nr] = a.Name
-	}
+	zeilen := map[int]namen.Name{}
 	for _, n := range body.Namen {
 		zeilen[n.Nr] = n.Name
 	}
-	f, err := k.store.VomHandyMit(r.PathValue("id"), person, body.Geschrieben, abweichend, zeilen)
+	f, err := k.store.VomHandy(r.PathValue("id"), person, body.Geschrieben, zeilen)
 	if errors.Is(err, kontaktantwort.ErrWeg) {
 		fehler(w, http.StatusNotFound, saysKeineKorrektur)
 		return

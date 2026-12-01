@@ -305,12 +305,12 @@ type Aenderung struct {
 	Bild           []byte   `json:"bild,omitempty"`     // a JPEG of at most FotoKante pixels
 	Hinweise       []string `json:"hinweise,omitempty"` // what the checks found
 	Stand          string   `json:"stand,omitempty"`
-	// A whole name (ArtName, name.go): before and after; Erzwingen writes it whatever the phone
-	// has; AmHandy is the name the phone had instead when it did not write it.
-	VorherName  *GanzerName `json:"vorher_name,omitempty"`
-	NachherName *GanzerName `json:"nachher_name,omitempty"`
-	Erzwingen   bool        `json:"erzwingen,omitempty"`
-	AmHandy     *GanzerName `json:"am_handy,omitempty"`
+	// A whole name as answers stored it before the redesign (name.go: read, never made, never
+	// sent); Erzwingen writes a name whatever the phone has.
+	VorherName  *altName `json:"vorher_name,omitempty"`
+	NachherName *altName `json:"nachher_name,omitempty"`
+	Erzwingen   bool     `json:"erzwingen,omitempty"`
+	AmHandy     *altName `json:"am_handy,omitempty"`
 	// A name 1:1 (namen.Name, Namen-Entwurf 2026-11-30): before as the phone had it (its row and
 	// version), after; AmHandyTeile is the row as the phone has it instead when it did not write it.
 	VorherTeile  *namen.Name `json:"vorher_teile,omitempty"`
@@ -452,10 +452,11 @@ func ziffern(s string) string {
 // nummer is a number as compared: 0171 … and +49 171 … are one, an autofill's other form no new one (owner 2026-11-11).
 func nummer(s string) string { return caldav.Telefon(s, "") }
 
-// davProp is each kind's vCard property.
-var davProp = map[string]string{"vorname": "N-GIVEN", "nachname": "N-FAMILY", "telefon": "TEL", "mail": "EMAIL", "adresse": "ADR",
+// davProp is each kind's vCard property; a name (ArtName) is N 1:1 (Korrekturen). A name in the old
+// form (AltesFormat) has none: it is written nowhere.
+var davProp = map[string]string{"telefon": "TEL", "mail": "EMAIL", "adresse": "ADR",
 	"geburtstag": "BDAY", "firma": "ORG", "position": "TITLE", "foto": "PHOTO", "notiz": "NOTE", "spitzname": "NICKNAME", "profil": "X-SOCIALPROFILE",
-	ArtZusatz: "N-SUFFIX", ArtGruppe: "CATEGORIES", ArtUeber: "UEBER"} // the last three only a phone's (FuersTelefon), and its mirror (Spiegeln)
+	ArtGruppe: "CATEGORIES", ArtUeber: "UEBER"} // the last two only a phone's (FuersTelefon), and its mirror (Spiegeln)
 
 // Korrekturen are the accepted changes as Radicale writes them, and the
 // numbers of each among f's changes (a whole name's are several). A number's or address's kind goes
@@ -463,17 +464,12 @@ var davProp = map[string]string{"vorname": "N-GIVEN", "nachname": "N-FAMILY", "t
 func Korrekturen(f Frage) ([]caldav.Korrektur, [][]int) {
 	var ks []caldav.Korrektur
 	var nr [][]int
-	name, teile, _ := f.Namensaenderung(Angenommen)
-	switch { // one whole name, never half of one (field bug 2026-11-30)
-	case len(teile) > 0 && name.NachherTeile != nil:
+	if name, i, ok := f.Namensaenderung(Angenommen); ok { // one whole name 1:1, never half of one
 		ks = append(ks, caldav.Korrektur{Prop: "N", AltTeile: name.VorherTeile, NeuTeile: name.NachherTeile, Immer: name.Erzwingen})
-		nr = append(nr, teile)
-	case len(teile) > 0:
-		ks = append(ks, caldav.Korrektur{Prop: "N", AltName: name.VorherName.dav(), NeuName: name.NachherName.dav(), Immer: name.Erzwingen})
-		nr = append(nr, teile)
+		nr = append(nr, []int{i})
 	}
 	for i, a := range f.Aenderungen {
-		if a.Stand != Angenommen || davProp[a.Art] == "" || slices.Contains(teile, i) { // a relation only goes to the phone (Store.Handy)
+		if a.Stand != Angenommen || davProp[a.Art] == "" { // a relation only goes to the phone (Store.Handy)
 			continue
 		}
 		k := caldav.Korrektur{Prop: davProp[a.Art], Alt: a.Vorher, Neu: a.Nachher, Bild: a.Bild}

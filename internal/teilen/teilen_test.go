@@ -135,12 +135,12 @@ func TestFieldsHeldToTheirShape(t *testing.T) {
 // The .vcf holds the released fields only, the name always (FN needs one), each value escaped.
 func TestVCardOnlyReleasedFields(t *testing.T) {
 	got := Karte{Mobil: "+49 170 1234567", Geburtstag: "1990-04-01"}.VCard("Michael")
-	want := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Michael\r\nN:;Michael;;;\r\nTEL;TYPE=CELL:+49 170 1234567\r\nBDAY:1990-04-01\r\nEND:VCARD\r\n"
+	want := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Michael\r\nN:;;;;\r\nTEL;TYPE=CELL:+49 170 1234567\r\nBDAY:1990-04-01\r\nEND:VCARD\r\n"
 	if got != want {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
 	}
 	got = Karte{Name: "Michael Dopp", Mail: "m@example.org", Adresse: "Gartenstraße 7\n70173 Stuttgart", Firma: "Dopp, GmbH"}.VCard("Michael")
-	for _, w := range []string{"FN:Michael Dopp\r\n", "N:Dopp;Michael;;;\r\n", "EMAIL;TYPE=INTERNET:m@example.org\r\n", `ADR:;;Gartenstraße 7\, 70173 Stuttgart;;;;` + "\r\n", `ORG:Dopp\, GmbH` + "\r\n"} {
+	for _, w := range []string{"FN:Michael Dopp\r\n", "N:;;;;\r\n" /* never split at a space, Namen-Entwurf 2026-11-30 */, "EMAIL;TYPE=INTERNET:m@example.org\r\n", `ADR:;;Gartenstraße 7\, 70173 Stuttgart;;;;` + "\r\n", `ORG:Dopp\, GmbH` + "\r\n"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("no %q in\n%s", w, got)
 		}

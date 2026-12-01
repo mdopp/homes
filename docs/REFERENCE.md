@@ -2079,29 +2079,24 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Handy-Kontakte not yet written; `uid` is the lookup key the app sent
   with `POST /napi/kontakte`; `art` is
   `name|telefon|mail|adresse|geburtstag|firma|position|spitzname|profil|ueber|gruppe|zusatz|foto|notiz`
-  (`name` since 2026-11-30, field bug „Namen halb übernommen“: a whole
-  name, `vorher_name` → `nachher_name`, each `{vorname, nachname,
-  zusatz?, anzeige}`, `zusatz` absent: the phone's own Zusatz is neither
-  compared nor changed; `vorname` holds any further given names; `erzwingen`
-  true: written whatever the phone has („Trotzdem so eintragen“). The app
-  writes all of it in one batch or none, where its name row still is
-  `vorher_name` compared trimmed, NFC and with single spaces. A name
-  changed field by field — an older answer's `vorname`/`nachname`, and a
-  `zusatz` with them — goes as one `name` numbered as its first part,
-  and that number counts for every part; `vorname`/`nachname` are no
-  longer sent. Since the name redesign (Namen-Entwurf 2026-11-30, owner
-  „Ja“; additive, the folded fields above stay until the app reads these):
-  a `name` may carry `vorher_teile` → `nachher_teile` instead, each the
-  name 1:1 as Android's StructuredName row keeps it (`namen.Name`:
+  (`name`: one whole name 1:1 since the name redesign — Namen-Entwurf
+  2026-11-30, owner „Ja“ — `vorher_teile` → `nachher_teile`, each the name
+  exactly as Android's StructuredName row keeps it (`namen.Name`:
   `{praefix, vorname, weitere, nachname, suffix, anzeige, phon_vorname,
-  phon_weitere, phon_nachname, zeile, version}`, nothing folded;
-  `zeile`/`version` the row's `Data._ID` and `DATA_VERSION` as the
-  mirror's `X-HOMES-NAMENSZEILE` said; `anzeige` `""` after: Android makes
-  the display name of the parts). Homes' mirror reads N's five parts and
-  FN 1:1 (`caldav.Contact.Teile`), the phonetic parts as
-  `X-PHONETIC-FIRST-NAME`/`-MIDDLE-NAME`/`-LAST-NAME`. The vectors both sides hold to are
-  `internal/kontaktantwort/testdata/namen.json`, their phone rows measured
-  on Android's real contacts provider, `testdata/android-split.json`)
+  phon_weitere, phon_nachname, zeile, version}`, nothing folded and nothing
+  read out of a display name; `zeile`/`version` the row's `Data._ID` and
+  `DATA_VERSION` as the mirror's `X-HOMES-NAMENSZEILE` said; `anzeige` `""`
+  after: Android makes the display name of the parts; the Zusatz is the
+  `suffix`, no change of its own; `erzwingen` true: written whatever the
+  phone has). The app writes only the row it names, all of it or nothing,
+  where the row still has that version or the same five parts (trimmed,
+  NFC, single spaces). A name in the form before the redesign — field by
+  field (`vorname`, `nachname`, `zusatz`) or folded (`vorher_name`) —
+  is no longer sent or written anywhere: it comes back to its owner on
+  the contact's page (`kontaktantwort/konflikt.go`). Homes' mirror reads
+  N's five parts and FN 1:1 (`caldav.Contact.Teile`), the phonetic parts
+  as `X-PHONETIC-FIRST-NAME`/`-MIDDLE-NAME`/`-LAST-NAME`; what Android
+  stores for a name is measured, `testdata/android-split.json`)
   (**paused since 2026-11-30**, owner „Ja, alle“: Homes split display
   names like „Björn Würfel (Geb. Siebrands)“ wrongly, so until the
   redesign no name change goes to the phone. While
@@ -2136,15 +2131,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `{strasse, plz, ort, land}` with `strasse` the street line, number and
   all (before: the phone's own line), a photo's `bild` a JPEG of at most
   512 px (base64), a note's `nachher` the text to add below the note. `POST /napi/kontakte/korrekturen/<id>` `{geschrieben:
-  [nr…], abweichend?: [{nr, name: {vorname, nachname, zusatz, anzeige}}],
-  namen?: [{nr, name: {praefix, vorname, weitere, nachname, suffix,
+  [nr…], namen?: [{nr, name: {praefix, vorname, weitere, nachname, suffix,
   anzeige, phon_*, zeile, version}}], karte?: "BEGIN:VCARD…"}` (at most 1 MB):
   those written, every other one of it not (404 when nothing of
-  it waits); `abweichend` a whole name not written because the phone has
-  another one: that one, which the contact's page says with „Trotzdem so
-  eintragen“ and „Anpassen“; `namen` (since 2026-11-30, additive) a name of
-  it not written: its row as the phone has it now, 1:1. `karte` (since
-  2026-11-30, additive) is the contact as the app's export has it after the
+  it waits); `namen` a name of it not written: its row as the phone has
+  it now, 1:1, which the contact's page shows beside the name to be
+  written (*B eintragen* / *A lassen*). `karte` is the contact as the app's export has it after the
   run: Homes puts that card into the mirror as the backup would
   (`caldav.Client.MirrorCard`, its hash the card's), so the next backup
   finds it unchanged; without it, what it wrote Homes writes into its mirror card in
@@ -2155,8 +2147,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   has every value the change was made against, all or none, else it is
   left to the next backup and logged. Module `kontakte`. Homes' own changes come the same way
   (owner 2026-11-09, „App erweitern“; for the Immich key's owner): a
-  contact whose Immich person was renamed gets `vorname`/`nachname`
-  (once; `zuordnung.handy`), and `uid` `""` is a **new contact** of a
+  contact whose Immich person was renamed gets its name 1:1 (`name`, once;
+  `zuordnung.handy`), and `uid` `""` is a **new contact** of a
   person newly named in Immich that no contact has: `name` its name,
   `vorname`, `nachname` (`vorher` empty) and the face as `foto`. The app
   makes it in the owner's phone and reports it like any; the next
