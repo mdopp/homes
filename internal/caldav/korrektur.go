@@ -31,8 +31,9 @@ import (
 // only one, PREF=1 or in vCard 3.0 TYPE=PREF). Land is the household's
 // calling code a TEL is compared in (Telefon; "" is 49).
 //
-// Prop N is a whole name (field bug 2026-11-30: never half of one): AltName before, NeuName after,
-// all its parts written or none; Immer writes it whatever the card has (the owner's „Trotzdem so
+// Prop N is a whole name (field bug 2026-11-30: never half of one): AltTeile before, NeuTeile
+// after, 1:1 (namen.Name, korrigiertTeile; AltName and NeuName the folded form before it), all its
+// parts written or none; Immer writes it whatever the card has (the owner's „Trotzdem so
 // eintragen“, or the mirror of what the phone wrote).
 type Korrektur struct {
 	Prop             string
@@ -43,6 +44,8 @@ type Korrektur struct {
 	AltAdr, NeuAdr   *Address
 	Bild             []byte
 	AltName, NeuName *Namensteile
+	AltTeile         *namen.Name
+	NeuTeile         *namen.Name
 	Immer            bool
 }
 
@@ -177,6 +180,9 @@ func korrigiert(body []string, k Korrektur) ([]string, bool) {
 	case "N-GIVEN", "N-FAMILY", "N-SUFFIX":
 		return korrigiertName(body, k)
 	case "N":
+		if k.NeuTeile != nil {
+			return korrigiertTeile(body, k)
+		}
 		return korrigiertGanzerName(body, k)
 	case "BDAY":
 		i := find(body, "BDAY", func(Prop) bool { return true })

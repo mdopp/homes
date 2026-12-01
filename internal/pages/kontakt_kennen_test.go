@@ -155,7 +155,7 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = kontaktantwort.Spiegeln(context.Background(), dav, "anna", f)
+			err = kontaktantwort.Spiegeln(context.Background(), dav, "anna", f, "")
 			page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
 			karte := kennenKarte(t, cfg, "z")
 			switch fall {

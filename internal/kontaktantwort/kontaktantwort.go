@@ -31,6 +31,7 @@ import (
 
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/namen"
 )
 
 const (
@@ -450,6 +451,12 @@ func (s *Store) FuersHandy(wer string) []Frage {
 // is, by that number, the name the phone had instead. A name held (Gehalten)
 // stays as it was. ErrWeg when nothing waits.
 func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]GanzerName) (Frage, error) {
+	return s.VomHandyMit(id, wer, geschrieben, abweichend, nil)
+}
+
+// VomHandyMit is VomHandy with, by the number of a whole name the phone did not write, its name row
+// as it is now, 1:1 (Namen-Entwurf 2026-11-30: the page shows both names, the owner taps once).
+func (s *Store) VomHandyMit(id, wer string, geschrieben []int, abweichend map[int]GanzerName, zeilen map[int]namen.Name) (Frage, error) {
 	var f Frage
 	err := s.change(func(all []Frage) ([]Frage, error) {
 		i := slices.IndexFunc(all, func(f Frage) bool { return f.ID == id && f.Wer == wer && f.WartetAufsHandy() })
@@ -475,6 +482,8 @@ func (s *Store) VomHandy(id, wer string, geschrieben []int, abweichend map[int]G
 			all[i].Aenderungen[j].Stand = Uebersprungen
 			if slices.Contains(geschrieben, nr) {
 				all[i].Aenderungen[j].Stand = Uebernommen
+			} else if z, ok := zeilen[nr]; ok && slices.Contains(teile, j) {
+				all[i].Aenderungen[j].AmHandyTeile = &z
 			} else if n, ok := abweichend[nr]; ok && slices.Contains(teile, j) {
 				n = n.mitAnzeige()
 				all[i].Aenderungen[j].AmHandy = &n

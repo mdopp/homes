@@ -65,7 +65,7 @@ func (f Frage) Namensaenderung(stand string) (Aenderung, []int, bool) {
 		case stand == Uebersprungen && a.Stand == Uebernommen && a.Art == "nachname":
 			vorher.Nachname, nachher.Nachname = a.Nachher, a.Nachher
 		case a.Stand != stand:
-		case a.Art == ArtName && a.VorherName != nil && a.NachherName != nil:
+		case a.Art == ArtName && (a.NachherTeile != nil || a.VorherName != nil && a.NachherName != nil):
 			return a, []int{i}, true
 		case a.Art == "vorname":
 			vorher.Vorname, nachher.Vorname, nr = a.Vorher, a.Nachher, append(nr, i)
@@ -107,26 +107,7 @@ func NameKaputt(ct caldav.Contact) bool {
 }
 
 // unpaarig says whether s has a bracket without its other half.
-func unpaarig(s string) bool {
-	for _, p := range []string{"()", "[]"} {
-		tiefe := 0
-		for _, r := range s {
-			switch r {
-			case rune(p[0]):
-				tiefe++
-			case rune(p[1]):
-				tiefe--
-			}
-			if tiefe < 0 {
-				return true
-			}
-		}
-		if tiefe != 0 {
-			return true
-		}
-	}
-	return false
-}
+func unpaarig(s string) bool { return namen.Unpaarig(s) }
 
 // NameVorschlag is the name „Name reparieren“ suggests for ct: its words without stray brackets,
 // a word in brackets after the name as its Zusatz, the last other word the last name.
