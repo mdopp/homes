@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/reitti"
+	"github.com/mdopp/homes/internal/telefon"
 )
 
 // fakeLaib answers tools/call per verb with canned text and records calls.
@@ -254,8 +255,10 @@ func TestEveryNapiRouteWantsADevice(t *testing.T) {
 	h := Handler(Config{Laib: &laib.Client{URL: lb.URL, Token: "ops"}, Validate: StaticValidator([]string{"dev1"}),
 		HA:        &ha.Client{URL: dead, Token: "ha"},
 		Haushalt:  haushalt.Config{Calendar: dav, Contacts: dav, Documents: &paperless.Client{URL: dead, Token: "pl"}, Notes: nd},
-		UploadDir: t.TempDir(), MusicInbox: t.TempDir(), Sicherung: NewSicherung(t.TempDir(), t.TempDir()), Reitti: &reitti.Reitti{URL: dead, Dir: t.TempDir()}})
+		UploadDir: t.TempDir(), MusicInbox: t.TempDir(), Sicherung: NewSicherung(t.TempDir(), t.TempDir()), Reitti: &reitti.Reitti{URL: dead, Dir: t.TempDir()},
+		Messen: messenStore(t), Geraet: func(string) (telefon.Geraet, bool) { return telefon.Geraet{}, false }})
 	routes := map[string]bool{"POST /napi/musik": true,
+		"GET /napi/messen": true, "POST /napi/messen/{id}/antwort": true, "POST /napi/messen/{id}/ergebnis": true,
 		"GET /napi/assistent": true, "GET /napi/whoami": true, "GET /napi/box/home": true,
 		"POST /napi/ha/call": true, "GET /napi/portal/state": true, "GET /napi/portal/energy": true,
 		"GET /napi/portal/active": true, "GET /napi/portal/start/addable": true, "GET /napi/portal/favorites": true,

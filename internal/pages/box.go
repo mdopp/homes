@@ -17,6 +17,7 @@ import (
 
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/werkstatt"
 )
@@ -60,6 +61,7 @@ var boxPages = []boxPage{
 	{"/box/personen", "Haushalt", "Personen"},
 	{"/box/nutzung", "Haushalt", "Nutzung"},
 	{moduleBoxPath, "Haushalt", "Was Homes kann"}, // ADR 0001 H7: every module, its backend, its wish, its switch
+	{messungenPath, "Haushalt", "Messungen"},      // ADR 0006: what the phones measured for Laib's hands
 }
 
 // boxPageOf is the page a path shows; a POST's answer shows the page its
@@ -69,7 +71,7 @@ func boxPageOf(path string, cfg BoxConfig) (boxPage, bool) {
 		path = "/box/personen"
 	}
 	for _, p := range boxPages {
-		if p.path == path && (p.path != "/box/nutzung" || cfg.Family.Usage != nil) && (p.path != moduleBoxPath || cfg.Family.Module != nil) {
+		if p.path == path && (p.path != "/box/nutzung" || cfg.Family.Usage != nil) && (p.path != moduleBoxPath || cfg.Family.Module != nil) && (p.path != messungenPath || cfg.Messen != nil) {
 			return p, true
 		}
 	}
@@ -99,6 +101,7 @@ type BoxConfig struct {
 	Family  StartConfig        // what this box has, and Usage: the "Was wird genutzt" card (haus#50); nil Usage, no card
 	Voice   *usage.Voice       // the voice control's counting, to say when HA refuses it
 	Devices *devices.Store     // the paired phones, Haushalt's row Geräte; nil, no row
+	Messen  *messen.Store      // what the phones measured for Laib's hands (ADR 0006); nil, no row
 }
 
 // BoxPage is the Box page with all its cards.
@@ -180,6 +183,8 @@ func boxPart(ctx context.Context, r *http.Request, cfg BoxConfig, part string, i
 		return moduleCard(ctx, cfg.Family)
 	case "werkstatt":
 		return werkstattCard(ctx, cfg.Tickets)
+	case "messungen":
+		return messungenCard(cfg.Messen, familyLoc(cfg.Family))
 	}
 	return ""
 }

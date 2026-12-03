@@ -2841,6 +2841,47 @@ Kalender.
   (`pi:ready`) and what waits for Claude (`needs-claude`), read-only and
   linked. Public GitHub API, no token, cached for 5 minutes. Unset: no card.
 
+## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
+
+A Laib hand that may measure (`claude`, `human`) asks one phone for one
+measurement with `laib messen <person-oder-geraet> <art> [<ziel>]
+[--port N] [--tls] [--kopf] [--zeit 10m]`; laib-haushalt files it here,
+the person's phone asks her, measures and answers, and laib-haushalt reads
+the result back. The kinds (`ping`, `tcp`, `dns`, `mdns`, `http`, `ipp`,
+`netinfo`), the targets (LAN, the box's names and the Internet, one target
+and one port at a time, 30 per 10 minutes per phone, no body, no
+credentials) and the result's keys are ADR 0006 §2–§3; `internal/messen`
+holds them (`Pruefe`, `IstLan`, `Beschreibung`).
+
+- **`/intern/messen`** (Homes' own port, refused through Caddy:
+  `X-Homes-Proxy`, `X-Forwarded-*`, `Remote-User`; `Authorization: Bearer
+  <HOMES_MESSEN_TOKEN>`):
+  - `POST /intern/messen` `{an, art, ziel?, port?, tls?, kopf?, von,
+    sekunden}` → 201 `{id, beschreibung, an}`; 400 `{grund}` a rule broken,
+    404 `{grund}` nobody with a paired phone by that name (a person's login
+    or a device's id), 429 `{grund}` the 31st in 10 minutes;
+  - `GET /intern/messen/{id}?warten=<s>` → `{id, status, geraet,
+    beschreibung, ergebnis}`, held up to `warten` seconds (at most 60) until
+    `status` is `abgelehnt`, `gemessen` or `abgelaufen`.
+- **`/napi/messen`** (the device's bearer; the person is the device's):
+  - `GET /napi/messen` → `{messungen: [{id, art, ziel, port, tls, kopf,
+    beschreibung, von, bis_ms}]}`, what waits for this device;
+  - `POST /napi/messen/{id}/antwort` `{erlaubt}` → `{ok}`; 409 `{fehler}`
+    another phone took it or it expired, 404 not this device's;
+  - `POST /napi/messen/{id}/ergebnis` `{ok, zusammenfassung, ms, fehler?,
+    daten}` (at most 16 KB) → `{ok}`, only from the device that said yes;
+    `daten.koerper` is dropped unless the target is LAN (`IstLan`).
+  - The live stream's `messung` frame `{"id"}` goes to the person's streams
+    when a request is filed.
+- **Box → Haushalt → Messungen** (`/box/messungen`, admins only): the
+  newest 50 — when, whose phone, who asked, the sentence, the state
+  (wartet bis …, erlaubt, abgelehnt, gemessen with the summary, failed
+  with its reason, abgelaufen).
+- **`HOMES_DATA/messungen.json`** (0600): the newest 200 requests of the
+  last 30 days with their results.
+- **homesdemo:** `/demo/messen?art=…&ziel=…&port=…` files one for anna's
+  phone (bearer `demo`), `/demo/messen/<id>` reads it back.
+
 ## Einkauf (haus#118)
 
 `GET /einkauf`, a pill under Haushalt, with Radicale. The household's one

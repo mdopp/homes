@@ -44,6 +44,7 @@ import (
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/napi"
@@ -116,6 +117,7 @@ type site struct {
 	zuordnen                 *zuordnen       // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil without the Haushalt bearer
 	plugins                  *plugin.Plugins // the programs Laib registered (homes ADR 0003, HOMES_PLUGIN_*), what Homes keeps of them in HOMES_DATA
 	appSHA                   string          // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
+	messen                   *messen.Intern  // laib-haushalt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
 }
 
 // routes is Homes' whole surface: /napi for the app, /mcp/haushalt for the
@@ -149,6 +151,10 @@ func routes(s site) http.Handler {
 	}
 	if s.zuordnen != nil { // what Dokumente could not give anyone, posted from the box (zuordnen.go)
 		mux.Handle(zuordnenPfad, s.zuordnen)
+	}
+	if s.messen != nil { // laib-haushalt files a measurement and reads it back (ADR 0006), like zuordnen never through Caddy
+		mux.Handle(messen.Pfad, s.messen)
+		mux.Handle(messen.Pfad+"/", s.messen)
 	}
 	mux.Handle(pages.AssetLinksPath, pages.RequireProxy(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
 	// counted behind the proxy secret: only what Caddy let through is a page view (haus#50)
@@ -309,7 +315,7 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.HandleFunc("/abmelden", pages.Abmelden(s.publicURL))                 // Authelia's logout, back to Homes (haus#61)
 	pagesMux.HandleFunc("/schrift/", pages.Font())                                // Geist, from Homes itself (haus#35)
 	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol())                         // the icon and the web app manifest (owner 2026-11-02)
-	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Family: family, Voice: s.voice, Devices: s.store}
+	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)
 	pagesMux.HandleFunc("/box", box)
 	pagesMux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))    // the card "Person einladen", admins only (haus#56)
@@ -592,6 +598,7 @@ func main() {
 	st.napi.Einrichtung = einrichtung(st, devices.Gekoppelt(store), jellyfin.KeyFromEnv())
 	umbenennenStart(ctx, umbenennen{dir: dataDir, konto: os.Getenv("HOMES_RADICALE_USER"), views: st.views, korb: &papierkorb.Korb{Dir: dataDir},
 		karten: st.hh.Contacts, zaehler: counter}) // what is stored under Haus' names, once (laib#1021)
+	messenAnschliessen(&st)
 	tagsAnschliessen(ctx, st)
 	telefoneAnschliessen(ctx, &st)
 	// the counter stops only once the server has: a page is counted after
