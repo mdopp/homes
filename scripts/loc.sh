@@ -26,7 +26,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote caldav discogs ha immich jellyfin judge laib musicbrainz paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
-household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
+household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -169,7 +169,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (pages 24,510 -> 24,549; 24,548 used, the minimum): kontakt_frage.go: the guest form's name as the phone shows it („So steht dein Name bei …“), „Ändern“ opening its fields (Titel and Weitere Vornamen where the phone has them, empty with „Bisher: …“ for a name known by its display name alone), live how it reads, never the owner's Zusatz; kontakt.go: the contact's heading as the phone shows its name, the Zusatz apart; the review's „Name“
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (pages 24,549 -> 24,522; 24,521 used, the minimum): kontakt_name.go, „Trotzdem so eintragen“, „Anpassen“ and „Name reparieren“ are the conflict's two buttons
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (pages 24,522 -> 24,630; 24,629 used, the minimum): pages/kontakt_name.go: a value the phone's fresh card no longer had, both values and one tap (wertKonflikt, wertSetzen), the name's and the value's conflict split; kontakt_offen.go: „Ältere Antwort vom … – erledigt“ folded (aelterZeile), how fresh a contact's page is („aktualisiert gerade …“ / „Stand vom …“, kartenZeile)
-budget pages 24630 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (pages 24,630 -> 24,682; 24,681 used, the minimum): box_messungen.go: Box → Haushalt → „Messungen“, each state of a request; its row on Haushalt and its tab entry (box.go, box_haushalt.go)
+budget pages 24682 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -211,7 +212,8 @@ budget pages 24630 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (napi 5,785 -> 5,801; 5,800 used, the minimum): korrekturen.go: the phone's report takes namen (a name's row as the phone has it, 1:1) and karte (the contact's card after the run), up to 1 MB
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (napi 5,801 -> 5,783; 5,782 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (napi 5,783 -> 5,893; 5,892 used, the minimum): korrekturen.go: POST /napi/kontakte/korrekturen/{id}/frisch (the card first, what is still right back) and POST /napi/kontakte/karte; live.go: the karte frame (karteOut, out counts its streams); kontakte.go: when the mirror got the backup
-budget napi 5893 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (napi 5,893 -> 6,017; 6,016 used, the minimum): messen.go: GET /napi/messen, POST /napi/messen/{id}/antwort and /ergebnis for the device's person; live.go's messung frame; the stream knows its person always
+budget napi 6017 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -248,7 +250,8 @@ budget napi 5893 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,760 -> 1,762; 1,761 used, the minimum): the archive card's page and its live part
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,762 -> 1,766; 1,765 used, the minimum): the archive's move wired to her book „Familie“
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (cmd 1,766 -> 1,767; 1,766 used, the minimum): main.go: the pages follow a card fresh from the phone (KartenBeobachten → KarteLive)
-budget cmd 1767 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (cmd 1,767 -> 1,815; 1,814 used, the minimum): messen.go: the queue opened with HOMES_MESSEN_TOKEN, /intern/messen mounted, a device's person and id behind a name
+budget cmd 1815 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -445,7 +448,8 @@ budget connectors 17777 $connectors   # one client per service, with its fake: 1
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (household 21,295 -> 21,376; 21,375 used, the minimum): kontaktantwort/konflikt.go: a name the phone did not write, and one in the form before the redesign, back to its owner (Konflikt, KonfliktNamen, Konflikte, NameNochmal, NameLassen, AltesFormat held, ZusatzAenderung); Namen aufräumen, Immich and Kennengelernt's Zusatz as a name 1:1; NameFuersTelefon, NameKaputt, NameVorschlag gone
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (household 21,376 -> 21,327; 21,326 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (household 21,327 -> 21,666; 21,665 used, the minimum): kontaktantwort/frisch.go: Store.Frisch and Passt (each change checked against the phone's card before it writes), the pages' asks for a card and the mirror's freshness (Rufen, KarteHolen, Gespiegelt, KarteLive), Frage.Alt; konflikt.go: a value's conflict (WertNochmal, WertLassen), a name held in the pause back to its owner
-budget household 21666 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (household 21,666 -> 22,197; 22,196 used, the minimum): internal/messen: the queue (messungen.json, 0600, 200 newest, 30 days), the kinds and target rules of ADR 0006 §2–§3 (Pruefe, IstLan), the sentence per request, first phone takes it, 30 per 10 minutes, expiry, the long poll; /intern/messen for laib-haushalt
+budget household 22197 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

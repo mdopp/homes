@@ -28,6 +28,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/papierkorb"
@@ -106,6 +107,9 @@ type Config struct {
 	// Einrichtung: each person's setup tasks (einrichtung.go); nil = 404
 	Einrichtung *einrichten.Quellen
 	Eigen       func(uid string, k *modul.Kann) // what /napi/kann adds for the device's person: Dein Archiv, the Dokumente-Adresse
+	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
+	// messung frame on the stream; nil = no /napi/messen
+	Messen *messen.Store
 }
 
 // refreshed is the event a /napi request counts as: its pattern's path,
@@ -176,8 +180,8 @@ func Handler(c Config) http.Handler {
 	if dav := c.Konto; dav != nil {
 		lv.shared, lv.sharedEvery = dav.FamilyVersions, c.SharedEvery
 	}
+	lv.whoami = c.Whoami    // a stream's person, for her korrektur and messung frames
 	if c.Antworten != nil { // a correction of one's own contacts waiting for the phone: its frame (field bug 2026-11-29)
-		lv.whoami = c.Whoami
 		c.Antworten.Beobachten(func(f kontaktantwort.Frage) {
 			if f.WartetAufsHandy() {
 				lv.korrekturOut(f.Wer, f.ID)
@@ -185,6 +189,10 @@ func Handler(c Config) http.Handler {
 		})
 		c.Antworten.Rufen(lv.karteOut) // a contact's page opened: its card fresh from the phone (owner 2026-12-01)
 	}
+	if c.Messen != nil { // a request for the person's phone wakes the running app (ADR 0006 §5)
+		c.Messen.Gemeldet = lv.messungOut
+	}
+	(&messenAPI{store: c.Messen, geraet: c.Geraet}).routes(mux, auth)
 	mux.HandleFunc("GET /napi/portal/events", auth(lv.events))
 	if c.HA != nil { // what the stream watches, from Home Assistant
 		mux.HandleFunc("POST /napi/portal/watch", auth(lv.watch))

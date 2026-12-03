@@ -49,6 +49,9 @@ func haushaltCard(ctx context.Context, cfg BoxConfig) string {
 		an := len(slices.DeleteFunc(m.Module(), func(x modul.Modul) bool { return !x.An() }))
 		c.AddLink("Module", fmt.Sprintf(texte.T("haushalt.module"), an, alle), moduleBoxPath)
 	}
+	if cfg.Messen != nil {
+		c.AddLink(texte.T("messungen.titel"), fmt.Sprintf(texte.T("messungen.zeile"), len(cfg.Messen.Letzte(1000))), messungenPath)
+	}
 	if u := cfg.Family.Usage; u != nil {
 		c.AddLink("Nutzung", fmt.Sprintf(texte.T("haushalt.nutzung"), u.Started.In(familyLoc(cfg.Family)).Format("02.01.")), "/box/nutzung")
 	}

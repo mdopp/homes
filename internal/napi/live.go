@@ -17,6 +17,7 @@ import (
 
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/messen"
 )
 
 // The realtime stream (haus#10): each paired device tells Homes which
@@ -556,6 +557,13 @@ func (l *live) out(event string, payload map[string]string, person string) int {
 		}
 	}
 	return n
+}
+
+// messungOut is one messung frame {"id"} to the streams of the request's
+// person (ADR 0006 §5): a running app fetches what waits for it. Lost, the
+// app asks again when its stream opens and when it comes to the front.
+func (l *live) messungOut(a messen.Anfrage) {
+	l.out("messung", map[string]string{"id": a.ID}, a.An)
 }
 
 // korrekturOut is one korrektur frame {"id"} to the streams of person's

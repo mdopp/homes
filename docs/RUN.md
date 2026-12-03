@@ -13,7 +13,7 @@ HOMES_HA_URL=http://host.containers.internal:8123 HOMES_HA_TOKEN=<a long-lived H
 HOMES_ENERGY_FLOW=pv=sensor.…,house=sensor.…,grid=sensor.…,battery=sensor.… HOMES_ENERGY_TOTALS=PV-Erzeugung=sensor.…,… \
 HOMES_ENERGY_STATS=bezug=sensor.…,einspeisung=sensor.…,solar=sensor.… \
 HOMES_HA_PUBLIC_URL=https://home.<domain> HOMES_COVER_INVERTED=cover.…,… HOMES_RADICALE_PUBLIC_URL=https://caldav.<domain> \
-HOMES_HAUSHALT_TOKEN=<the Bote's bearer> TZ=Europe/Berlin \
+HOMES_HAUSHALT_TOKEN=<the Bote's bearer> HOMES_MESSEN_TOKEN=<laib-haushalt's bearer for /intern/messen> TZ=Europe/Berlin \
 HOMES_RADICALE_URL=http://host.containers.internal:5232 HOMES_RADICALE_USER=<service account> HOMES_RADICALE_PASSWORD=<its password> \
 HOMES_PAPERLESS_URL=http://host.containers.internal:8000 HOMES_PAPERLESS_TOKEN=<a Paperless API token> \
 HOMES_PAPERLESS_PUBLIC_URL=https://paperless.<domain> HOMES_PAPERLESS_LAN_ONLY=true HOMES_DOCUMENTS_MAIL=dokumente@<domain> HOMES_NOTES_DIR=/notes \
@@ -28,6 +28,11 @@ HOMES_IMMICH_URL=http://host.containers.internal:2283 HOMES_IMMICH_KEY=<an API k
 
 HOMES_USAGE_URL=http://host.containers.internal:8094 HOMES_USAGE_TOKEN=<usage-metrics' USAGE_METRICS_TOKEN> ./homes
 ```
+
+`HOMES_MESSEN_TOKEN` is the bearer laib-haushalt files a measurement with
+(`laib messen`, [ADR 0006](adr/0006-das-telefon-misst-fuer-die-werkstatt.md)):
+unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
+`messungen.json`, and Box → Haushalt has no row „Messungen“.
 
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves

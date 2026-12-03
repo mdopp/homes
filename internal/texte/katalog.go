@@ -1382,6 +1382,18 @@ var de = map[ID]string{
 	"box.inbox-stumm":      "Laibs Inbox antwortet gerade nicht: ob Entscheidungen warten, ist offen.",
 	"operator.alle-gut":    "Alle Skills liefen zuletzt gut.",
 	"operator.alle-zeigen": "Alle Skills zeigen",
+	// Box → Haushalt → Messungen: what the phones measured for Laib's hands (homes ADR 0006)
+	"messungen.titel":      "Messungen",
+	"messungen.karte":      "Was die Telefone für die Werkstatt gemessen haben",
+	"messungen.zeile":      "%d in den letzten 30 Tagen",
+	"messungen.leer":       "Noch keine Messung. Die Werkstatt fragt mit laib messen ein Telefon, und die Person sagt dort Ja oder Nein.",
+	"messungen.von":        "gefragt von %s",
+	"messungen.wartet-bis": "wartet auf Ja oder Nein bis %s",
+	"messungen.erlaubt":    "erlaubt, misst …",
+	"messungen.abgelehnt":  "abgelehnt",
+	"messungen.gemessen":   "gemessen",
+	"messungen.abgelaufen": "abgelaufen, niemand hat geantwortet",
+	"messungen.wartet":     "wartet",
 	// Box → Haushalt: the five rows and their state (owner 2026-11-06)
 	"haushalt.karte":         "Was zum Haushalt gehört",
 	"haushalt.einladen":      "Jemanden einladen",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"image"
@@ -28,11 +29,13 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/immich"
 	"github.com/mdopp/homes/internal/immich/immichfake"
+	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/teilen"
+	"github.com/mdopp/homes/internal/telefon"
 )
 
 // mehrSeiten mounts the Mehr pages the demo had left out (the Mehr audit,
@@ -148,7 +151,11 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	cfg.Teilen = &teilen.Store{}
 	admins := &einrichten.Quellen{Admins: einrichten.OpenAdmins(dir)}
 	admins.SahAdmin("anna", true)
+	messungen := demoMessen(mux, dir)
 	api := napi.Handler(napi.Config{Validate: func(_ context.Context, b string) bool { return b == "demo" }, Whoami: func(string) (string, bool) { return "anna", true },
+		Messen: messungen, Geraet: func(string) (telefon.Geraet, bool) {
+			return telefon.Geraet{ID: "demo", Name: "Demo-Telefon", Person: "anna"}, true
+		},
 		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"}})
 	mux.Handle("/napi/teilen", api)
 	mux.Handle("/napi/teilen/", api)
@@ -158,6 +165,8 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	mux.Handle("/napi/kontakte/fragen", api)       // Kontakte fragen
 	mux.Handle("/napi/kontakte/karte", api)        // a contact's card fresh from the phone, asked by the stream's karte frame (owner 2026-12-01)
 	mux.Handle("/napi/portal/events", api)         // the stream: korrektur and karte frames for the phone (e2e/namen: „Seite frisch“)
+	mux.Handle("/napi/messen", api)                // Das Telefon misst (ADR 0006): what waits for the phone, its answer and result
+	mux.Handle("/napi/messen/", api)
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
 	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
 	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))
@@ -166,7 +175,7 @@ func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, 
 	mux.HandleFunc(pages.KontakteGruppenPath, pages.KontakteGruppen(cfg))
 	mux.HandleFunc(cards.ContactPages, pages.Kontakt(cfg))
 	mux.HandleFunc("/netzlaufwerk", pages.Netzlaufwerk(cfg))
-	boxCfg := pages.BoxConfig{Laib: cfg.Laib, LaibURL: cfg.LaibURL, Family: cfg, Devices: phones}
+	boxCfg := pages.BoxConfig{Laib: cfg.Laib, LaibURL: cfg.LaibURL, Family: cfg, Devices: phones, Messen: messungen}
 	mux.HandleFunc("/box", pages.BoxPage(boxCfg))
 	mux.HandleFunc("/box/", pages.BoxPage(boxCfg))
 	mux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))
@@ -341,4 +350,38 @@ func demoFamilie(f *familie.Familie) {
 			log.Printf("homesdemo: familie %s %s: %v", z.x, z.y, err)
 		}
 	}
+}
+
+// demoMessen is the queue of homes ADR 0006 as Laib would fill it: /demo/messen?art=tcp&ziel=…&port=…
+// (&tls=1, &kopf=1, &sekunden=…) files one for anna's phone, as laib-haushalt does, and answers
+// {id, beschreibung}; /demo/messen/<id> answers it as it stands, the way laib messen reads it back.
+func demoMessen(mux *http.ServeMux, dir string) *messen.Store {
+	s, err := messen.Open(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.Domain = "example.org"
+	mux.HandleFunc("/demo/messen", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		port, _ := strconv.Atoi(q.Get("port"))
+		sek, _ := strconv.Atoi(q.Get("sekunden"))
+		a, err := s.Neu("anna", "", "claude:demo", q.Get("art"), q.Get("ziel"), port, q.Get("tls") == "1", q.Get("kopf") == "1", time.Duration(sek)*time.Second)
+		w.Header().Set("Content-Type", "application/json")
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"grund": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"id": a.ID, "beschreibung": a.Beschreibung})
+	})
+	mux.HandleFunc("/demo/messen/", func(w http.ResponseWriter, r *http.Request) {
+		a, ok := s.Eine(strings.TrimPrefix(r.URL.Path, "/demo/messen/"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"id": a.ID, "status": a.Status, "geraet": a.GeraetName, "ergebnis": a.Ergebnis})
+	})
+	return s
 }
