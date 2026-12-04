@@ -171,14 +171,14 @@ POST /napi/standort/import → POST /napi/standort/import
 HEAD /napi/standort/import/x1 → HEAD /napi/standort/import/{id}
 PATCH /napi/standort/import/x1 → PATCH /napi/standort/import/{id}
 GET /napi/standort/import/x1 → GET /napi/standort/import/{id}
-GET /napi/auftraege → GET /napi/auftraege
-POST /napi/auftraege → POST /napi/auftraege
-POST /napi/auftraege/diktat → POST /napi/auftraege/diktat
-GET /napi/auftraege/t_1 → GET /napi/auftraege/{id}
-POST /napi/auftraege/t_1/nachricht → POST /napi/auftraege/{id}/nachricht
-POST /napi/auftraege/t_1/anhang → POST /napi/auftraege/{id}/anhang
-GET /napi/auftraege/t_1/anhang/a1 → GET /napi/auftraege/{id}/anhang/{aid}
-POST /napi/auftraege/t_1/arbeiter → POST /napi/auftraege/{id}/arbeiter
+GET /napi/auftraege → /napi/
+POST /napi/auftraege → /napi/
+POST /napi/auftraege/diktat → /napi/
+GET /napi/auftraege/t_1 → /napi/
+POST /napi/auftraege/t_1/nachricht → /napi/
+POST /napi/auftraege/t_1/anhang → /napi/
+GET /napi/auftraege/t_1/anhang/a1 → /napi/
+POST /napi/auftraege/t_1/arbeiter → /napi/
 DELETE /napi/auftraege/t_1 → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/

@@ -3,13 +3,18 @@ package napi
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/brett/brettfake"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
@@ -18,22 +23,31 @@ import (
 	"github.com/mdopp/homes/internal/modul"
 )
 
-// laib ADR 0038 §4, the app's Aufträge: dev1 anna (another person), devM
-// michael (the owner, an admin), devP petra (an admin who is not the owner).
-func brett(t *testing.T, tune func(*Config)) (*laibfake.Laib, *hafake.HA, http.Handler) {
+// laib ADR 0038 §4, the app's Aufträge, against the board's door (brettfake:
+// Hermes' own answers, the door's nine routes): dev1 anna (another person),
+// devM michael (the owner, an admin), devP petra (an admin who is not the owner).
+func brettHaus(t *testing.T, tune func(*Config)) (*brettfake.Brett, *laibfake.Laib, *hafake.HA, http.Handler) {
 	t.Helper()
+	bf := brettfake.New()
+	bsrv := bf.Server()
+	t.Cleanup(bsrv.Close)
 	lf := laibfake.New()
-	srv := lf.Server()
-	t.Cleanup(srv.Close)
-	lf.Karte(map[string]any{"id": "t_1", "titel": "Weltraumspiel", "stand": "rueckfrage", "art": "auftrag", "arbeiter": "qwen",
-		"aktualisiert": "2026-12-04T10:00:00Z", "kontext": map[string]any{"benutzt": 12000, "fenster": 32000, "verdichtet_um": nil}, "link": nil},
-		map[string]any{"von": "arbeiter", "name": "Qwen 4", "zeit": "2026-12-04T10:00:00Z", "text": "Welche Farbe?", "anhaenge": []any{}, "wahl": []string{"Blau", "Rot"}})
+	lsrv := lf.Server()
+	t.Cleanup(lsrv.Close)
+	lf.Aufgaben([]map[string]any{
+		{"id": 4, "titel": "Strato-Eintrag für apps anlegen", "seit": "2026-12-05", "fuer": "admins"},
+		{"id": 5, "titel": "Später", "seit": "2026-12-01", "erinnern": "2099-01-01", "fuer": "admins"},
+		{"id": 6, "titel": "Schon erledigt", "seit": "2026-12-01", "erledigt": map[string]any{"am": "2026-12-02", "von": "michael"}},
+	}, nil)
+	lf.Offen = []map[string]any{{"id": 7, "actor": "claude", "reason": "Seite weltraum veröffentlichen", "tier": "apply", "status": "open", "created": "2026-12-06T08:00:00Z", "class": "values"}}
 	q := &einrichten.Quellen{Admins: einrichten.OpenAdmins(t.TempDir())}
 	q.SahAdmin("michael", true)
 	q.SahAdmin("petra", true)
 	q.SahAdmin("anna", false)
 	fake, h := houseWith(t, func(c *Config) {
-		c.Laib = &laib.Client{URL: srv.URL, Token: "homes"}
+		c.Brett = &brett.Client{URL: bsrv.URL, Key: brettfake.Key}
+		c.Laib = &laib.Client{URL: lsrv.URL, Token: "homes"}
+		c.LaibURL = "https://laib.example/"
 		c.Einrichtung = q
 		c.STT = ha.STT{Provider: "stt.faster_whisper"}
 		c.Whoami = func(b string) (string, bool) {
@@ -45,24 +59,24 @@ func brett(t *testing.T, tune func(*Config)) (*laibfake.Laib, *hafake.HA, http.H
 			tune(c)
 		}
 	})
-	return lf, fake, h
+	return bf, lf, fake, h
 }
 
 var auftragWege = []struct{ method, path, body string }{
 	{"GET", "/napi/auftraege", ""},
 	{"POST", "/napi/auftraege", `{"titel":"Neu","text":"x"}`},
-	{"GET", "/napi/auftraege/t_1", ""},
-	{"POST", "/napi/auftraege/t_1/nachricht", `{"text":"Blau bitte"}`},
-	{"POST", "/napi/auftraege/t_1/anhang", ""},
-	{"GET", "/napi/auftraege/t_1/anhang/a1", ""},
-	{"POST", "/napi/auftraege/t_1/arbeiter", `{"auf":"claude"}`},
+	{"GET", "/napi/auftraege/" + brettfake.Frage, ""},
+	{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"Blau bitte"}`},
+	{"POST", "/napi/auftraege/" + brettfake.Frage + "/anhang", ""},
+	{"GET", "/napi/auftraege/" + brettfake.Frage + "/anhang/1", ""},
+	{"POST", "/napi/auftraege/" + brettfake.Frage + "/arbeiter", `{"auf":"claude"}`},
 	{"POST", "/napi/auftraege/diktat", ""},
 }
 
-// Per viewer: another person gets 403 in words on every path and Laib is
-// never asked; a stranger's device 401.
+// Per viewer: another person gets 403 in words on every path and the
+// board is never asked; a stranger's device 401.
 func TestAuftraegeOnlyForAdmins(t *testing.T) {
-	lf, _, h := brett(t, nil)
+	bf, _, _, h := brettHaus(t, nil)
 	for _, p := range auftragWege {
 		if code, body := raw(t, h, p.method, p.path, "dev1", p.body); code != http.StatusForbidden || reply(t, body)["fehler"] != saysNurAdmins {
 			t.Errorf("anna %s %s: %d %s", p.method, p.path, code, body)
@@ -71,124 +85,296 @@ func TestAuftraegeOnlyForAdmins(t *testing.T) {
 			t.Errorf("no device %s %s: %d", p.method, p.path, code)
 		}
 	}
-	if n := len(lf.Auftraege()); n != 0 {
-		t.Errorf("laib_auftrag was called %d times for a non-admin", n)
+	if n := bf.Anfragen(); len(n) != 0 {
+		t.Errorf("the board was asked for a non-admin: %v", n)
 	}
 }
 
-// The owner and another admin see the board as the door gives it: the
-// list, a card with its thread and choices; a message, a choice, a new card.
-func TestAuftraegePassTheBoardThrough(t *testing.T) {
+func karten(t *testing.T, body string) map[string]map[string]any {
+	t.Helper()
+	var out struct{ Karten []map[string]any }
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("not the list: %s", body)
+	}
+	m := map[string]map[string]any{}
+	for _, k := range out.Karten {
+		m[k["id"].(string)] = k
+	}
+	return m
+}
+
+// The owner and another admin see the board in the app's words: Hermes'
+// blocked card with choices is a question, the Claude card that said
+// „gescheitert“ is blocked, the done one finished; each with its gauge
+// and its worker; today's open Box-Aufgabe and the open proposal as links
+// to Laib, decided there; newest first.
+func TestAuftraegeListe(t *testing.T) {
 	for _, admin := range []string{"devM", "devP"} {
-		lf, _, h := brett(t, nil)
+		_, _, _, h := brettHaus(t, nil)
 		code, body := raw(t, h, "GET", "/napi/auftraege", admin, "")
-		if code != 200 || !strings.Contains(body, `"titel":"Weltraumspiel"`) || !strings.Contains(body, `"kontext":{"benutzt":12000,"fenster":32000,"verdichtet_um":null}`) {
-			t.Fatalf("%s liste: %d %s", admin, code, body)
+		if code != 200 {
+			t.Fatalf("%s: %d %s", admin, code, body)
 		}
-		code, body = raw(t, h, "GET", "/napi/auftraege/t_1", admin, "")
-		if code != 200 || !strings.Contains(body, `"wahl":["Blau","Rot"]`) || !strings.Contains(body, `"verlauf":[`) {
-			t.Fatalf("%s zeige: %d %s", admin, code, body)
+		k := karten(t, body)
+		frage, kaputt, fertig := k[brettfake.Frage], k[brettfake.Gescheitert], k[brettfake.Fertig]
+		if frage["stand"] != "rueckfrage" || frage["arbeiter"] != "qwen" || frage["art"] != "auftrag" || frage["titel"] != "Bau ein Weltraumspiel" {
+			t.Errorf("%s the question: %v", admin, frage)
 		}
-		if code, body = raw(t, h, "POST", "/napi/auftraege/t_1/nachricht", admin, `{"wahl":"Blau"}`); code != 200 {
-			t.Fatalf("%s wahl: %d %s", admin, code, body)
+		if g := frage["kontext"].(map[string]any); g["benutzt"] != 12000.0 || g["fenster"] != 32000.0 || g["verdichtet_um"] != nil {
+			t.Errorf("%s the gauge: %v", admin, g)
 		}
-		if code, body = raw(t, h, "POST", "/napi/auftraege/t_1/nachricht", admin, `{"text":"Und schnell"}`); code != 200 {
-			t.Fatalf("%s text: %d %s", admin, code, body)
+		if kaputt["stand"] != "blockiert" || kaputt["arbeiter"] != "claude" || kaputt["kontext"].(map[string]any)["verdichtet_um"] != "2026-12-04T10:00:00Z" {
+			t.Errorf("%s the failed card: %v", admin, kaputt)
 		}
-		if code, body = raw(t, h, "POST", "/napi/auftraege", admin, `{"titel":"Druckerseite","text":"Eine Seite für den Drucker"}`); code != 200 || !strings.Contains(body, `"id":"t_101"`) {
-			t.Fatalf("%s neu: %d %s", admin, code, body)
+		if fertig["stand"] != "fertig" || fertig["link"] != nil || strings.Contains(body, `"verlauf"`) {
+			t.Errorf("%s the finished card or a thread in the list: %v", admin, fertig)
 		}
-		calls := lf.Auftraege()
-		want := []string{"liste", "zeige", "antworte", "schreibe", "neu"}
-		for i, c := range calls {
-			if c["action"] != want[i] {
-				t.Errorf("%s call %d: %v, want %s", admin, i, c, want[i])
-			}
+		if a := k["aufgabe-4"]; a["art"] != "box-aufgabe" || a["link"] != "https://laib.example/#aufgabe-4" || a["titel"] != "Strato-Eintrag für apps anlegen" {
+			t.Errorf("%s the Box-Aufgabe: %v", admin, a)
 		}
-		if calls[2]["wahl"] != "Blau" || calls[3]["text"] != "Und schnell" || calls[4]["titel"] != "Druckerseite" {
-			t.Errorf("%s: the calls' fields: %v", admin, calls)
+		if k["aufgabe-5"] != nil || k["aufgabe-6"] != nil {
+			t.Errorf("%s a later or a done Box-Aufgabe is listed: %s", admin, body)
+		}
+		if f := k["freigabe-7"]; f["art"] != "freigabe" || f["link"] != "https://laib.example/inbox#7" || f["titel"] != "Seite weltraum veröffentlichen" {
+			t.Errorf("%s the proposal: %v", admin, f)
+		}
+		if i, j := strings.Index(body, `"freigabe-7"`), strings.Index(body, `"aufgabe-4"`); i < 0 || j < i {
+			t.Errorf("%s not newest first: %s", admin, body)
+		}
+		if len(k) != 5 {
+			t.Errorf("%s: %d entries: %s", admin, len(k), body)
 		}
 	}
 }
 
-// Nothing empty goes to the board; a worker is qwen or claude, and the
-// board's answer says the effect.
+// Without Laib's answer the board's cards still come; Laib decides
+// nothing here and is not needed for them.
+func TestAuftraegeListeOhneLaib(t *testing.T) {
+	for _, l := range []*laib.Client{nil, {URL: "http://127.0.0.1:1", Token: "homes"}} {
+		_, _, _, h := brettHaus(t, func(c *Config) { c.Laib = l })
+		code, body := raw(t, h, "GET", "/napi/auftraege", "devM", "")
+		if k := karten(t, body); code != 200 || len(k) != 3 || k[brettfake.Frage] == nil {
+			t.Errorf("laib %v: %d %s", l, code, body)
+		}
+	}
+}
+
+func verlauf(t *testing.T, body string) (map[string]any, []map[string]any) {
+	t.Helper()
+	var k map[string]any
+	if err := json.Unmarshal([]byte(body), &k); err != nil {
+		t.Fatalf("not a card: %s", body)
+	}
+	var v []map[string]any
+	for _, e := range k["verlauf"].([]any) {
+		v = append(v, e.(map[string]any))
+	}
+	return k, v
+}
+
+// A card's thread from Hermes' own answer, as it came: the wish, the
+// worker's question with its choices, the sketch the admin sent after it.
+func TestAuftraegeZeige(t *testing.T) {
+	_, _, _, h := brettHaus(t, nil)
+	code, body := raw(t, h, "GET", "/napi/auftraege/"+brettfake.Frage, "devP", "")
+	k, v := verlauf(t, body)
+	if code != 200 || k["stand"] != "rueckfrage" || len(v) != 3 {
+		t.Fatalf("the question: %d %s", code, body)
+	}
+	if v[0]["von"] != "du" || v[0]["text"] != "mit Sternen und Asteroiden" || v[0]["zeit"] != brett.Zeit(int64(brettfake.Probe("task-frage")["task"].(map[string]any)["created_at"].(float64))) {
+		t.Errorf("the wish: %v", v[0])
+	}
+	if v[1]["von"] != "arbeiter" || v[1]["name"] != "Qwen 4" || v[1]["text"] != "Welche Farbe sollen die Sterne haben?" || len(v[1]["wahl"].([]any)) != 2 {
+		t.Errorf("the question's line: %v", v[1])
+	}
+	an := v[2]["anhaenge"].([]any)[0].(map[string]any)
+	if v[2]["von"] != "du" || v[2]["wahl"] != nil || an["name"] != "skizze.png" || an["typ"] != "image/png" || an["id"] != "1" || an["groesse"] != 12.0 {
+		t.Errorf("the sketch sent after it: %v", v[2])
+	}
+	_, body = raw(t, h, "GET", "/napi/auftraege/"+brettfake.Gescheitert, "devM", "")
+	k, v = verlauf(t, body)
+	if k["stand"] != "blockiert" || len(v) != 4 || v[1]["von"] != "du" || v[2]["name"] != "Claude" || v[3]["wahl"] != nil {
+		t.Errorf("the failed card: %s", body)
+	}
+	_, body = raw(t, h, "GET", "/napi/auftraege/"+brettfake.Fertig, "devM", "")
+	k, v = verlauf(t, body)
+	if k["stand"] != "fertig" || v[len(v)-1]["text"] != "Die Liste liegt im Drucker." || k["kontext"].(map[string]any)["benutzt"] != 3000.0 {
+		t.Errorf("the finished card: %s", body)
+	}
+}
+
+// A new card, a line and a choice reach the board as the admin gave them;
+// an answered question goes back to its worker, a card that did not ask
+// keeps its place; the other lane says what it means.
+func TestAuftraegeSchreiben(t *testing.T) {
+	bf, _, _, h := brettHaus(t, nil)
+	code, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"  Druckerseite \n bitte ","text":"Eine Seite für den Drucker"}`)
+	id, _ := reply(t, body)["id"].(string)
+	if code != 200 || bf.Show(id) == nil {
+		t.Fatalf("neu: %d %s", code, body)
+	}
+	if tk := bf.Show(id)["task"].(map[string]any); tk["title"] != "Druckerseite bitte" || tk["assignee"] != "qwen" || tk["body"] != "Eine Seite für den Drucker" {
+		t.Errorf("the new card: %v", tk)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/nachricht", "devM", `{"wahl":"Blau"}`)
+	if r := reply(t, body); code != 200 || r["geweckt"] != true {
+		t.Fatalf("wahl: %d %s", code, body)
+	}
+	s := bf.Show(brettfake.Frage)
+	if c := s["comments"].([]any); len(c) != 1 || c[0].(map[string]any)["body"] != "Blau" || c[0].(map[string]any)["author"] != "du" || s["task"].(map[string]any)["status"] != "ready" {
+		t.Errorf("the answer on the card: %v", s)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Fertig+"/nachricht", "devP", `{"text":"Danke!"}`)
+	if r := reply(t, body); code != 200 || r["geweckt"] != false {
+		t.Errorf("a line on a finished card: %d %s", code, body)
+	}
+	if st := bf.Show(brettfake.Fertig)["task"].(map[string]any)["status"]; st != "done" {
+		t.Errorf("a line moved a finished card: %v", st)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/arbeiter", "devM", `{"auf":"claude"}`)
+	if code != 200 || reply(t, body)["message"] != brett.Effekt["claude"] || bf.Show(brettfake.Frage)["task"].(map[string]any)["assignee"] != "claude" {
+		t.Errorf("arbeiter: %d %s", code, body)
+	}
+}
+
+// Nothing empty, too long or of an unknown worker goes to the board; an id
+// that cannot be the board's is „gibt es nicht“ without asking.
 func TestAuftraegeRefuseInWords(t *testing.T) {
-	lf, _, h := brett(t, nil)
-	for _, p := range []struct{ method, path, body string }{
-		{"POST", "/napi/auftraege", `{"titel":" ","text":"x"}`},
-		{"POST", "/napi/auftraege", `kein json`},
-		{"POST", "/napi/auftraege/t_1/nachricht", `{"text":"  "}`},
-		{"POST", "/napi/auftraege/t_1/arbeiter", `{"auf":"gpt"}`},
+	bf, _, _, h := brettHaus(t, nil)
+	for _, p := range []struct {
+		method, path, body string
+		code               int
+	}{
+		{"POST", "/napi/auftraege", `{"titel":" ","text":"x"}`, 400},
+		{"POST", "/napi/auftraege", `kein json`, 400},
+		{"POST", "/napi/auftraege", `{"titel":"` + strings.Repeat("x", 201) + `"}`, 400},
+		{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"  "}`, 400},
+		{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"` + strings.Repeat("x", 20001) + `"}`, 400},
+		{"POST", "/napi/auftraege/" + brettfake.Frage + "/arbeiter", `{"auf":"gpt"}`, 400},
+		{"GET", "/napi/auftraege/t.1", "", 404},
+		{"POST", "/napi/auftraege/" + url.PathEscape("../boards") + "/nachricht", `{"text":"x"}`, 404},
 	} {
-		if code, body := raw(t, h, p.method, p.path, "devM", p.body); code != http.StatusBadRequest || reply(t, body)["fehler"] == "" {
-			t.Errorf("%s %s %s: %d %s", p.method, p.path, p.body, code, body)
+		if code, body := raw(t, h, p.method, p.path, "devM", p.body); code != p.code || reply(t, body)["fehler"] == "" {
+			t.Errorf("%s %s %.40s: %d %s", p.method, p.path, p.body, code, body)
 		}
 	}
-	if n := len(lf.Auftraege()); n != 0 {
-		t.Errorf("an empty call reached the board: %v", lf.Auftraege())
-	}
-	code, body := raw(t, h, "POST", "/napi/auftraege/t_1/arbeiter", "devM", `{"auf":"claude"}`)
-	if code != 200 || reply(t, body)["message"] != "Claude: die Aufgabe verlässt das Haus." {
-		t.Fatalf("arbeiter: %d %s", code, body)
-	}
-	code, body = raw(t, h, "GET", "/napi/auftraege/t_9", "devM", "")
-	if code != http.StatusUnprocessableEntity || !strings.Contains(reply(t, body)["fehler"].(string), "gibt es nicht") {
-		t.Fatalf("the board's refusal: %d %s", code, body)
+	if n := bf.Anfragen(); len(n) != 0 {
+		t.Errorf("a refused call reached the board: %v", n)
 	}
 }
 
-// A Laib without the board, one that refuses, one that does not answer,
-// one too slow: each a sentence, never a raw error.
-func TestAuftraegeFailInWords(t *testing.T) {
-	lf, _, h := brett(t, nil)
-	lf.OhneBrett = true
-	if code, body := raw(t, h, "GET", "/napi/auftraege", "devM", ""); code != http.StatusServiceUnavailable || reply(t, body)["fehler"] != saysKeinBrett {
-		t.Errorf("no board: %d %s", code, body)
+// Every way the board can fail is a German sentence with the next step,
+// never Hermes' own words: unreachable, too slow, an error of Hermes, the
+// key refused, the board not made yet, a card that is gone.
+func TestAuftraegeBrettFehler(t *testing.T) {
+	cases := []struct {
+		name  string
+		cfg   func(*Config)
+		board func(*brettfake.Brett)
+		path  string
+		code  int
+		satz  string
+	}{
+		{"unreachable", func(c *Config) { c.Brett.URL = "http://127.0.0.1:1" }, nil, "/napi/auftraege", 502, saysBrettWeg},
+		{"hermes 500", nil, func(b *brettfake.Brett) { b.Status = 500 }, "/napi/auftraege", 502, saysBrettWeg},
+		{"hermes 500 card", nil, func(b *brettfake.Brett) { b.Status = 500 }, "/napi/auftraege/" + brettfake.Frage, 502, saysBrettWeg},
+		{"hermes 400", nil, func(b *brettfake.Brett) { b.Status = 400 }, "/napi/auftraege/" + brettfake.Frage, 409, saysBrettNein},
+		{"key refused", func(c *Config) { c.Brett.Key = "alt" }, nil, "/napi/auftraege", 502, saysBrettZu},
+		{"no board yet", nil, func(b *brettfake.Brett) { b.OhneHaus = true }, "/napi/auftraege", 503, saysKeinBrett},
+		{"card gone", nil, nil, "/napi/auftraege/t_weg", 404, saysAuftragWeg},
+		{"file gone", nil, nil, "/napi/auftraege/" + brettfake.Frage + "/anhang/99", 404, saysAnhangWeg},
 	}
-	lf.OhneBrett, lf.Kaputt = false, true
-	if code, body := raw(t, h, "GET", "/napi/auftraege", "devM", ""); code != http.StatusUnprocessableEntity || !strings.Contains(body, "antwortet gerade nicht") {
-		t.Errorf("board down: %d %s", code, body)
+	for _, c := range cases {
+		bf, _, _, h := brettHaus(t, c.cfg)
+		if c.board != nil {
+			c.board(bf)
+		}
+		code, body := raw(t, h, "GET", c.path, "devM", "")
+		if code != c.code || reply(t, body)["fehler"] != c.satz {
+			t.Errorf("%s: %d %s", c.name, code, body)
+		}
+		if strings.Contains(body, "Hermes") || strings.Contains(body, "not found") || strings.Contains(body, "detail") {
+			t.Errorf("%s: raw words reached the app: %s", c.name, body)
+		}
 	}
-	_, _, h = brett(t, func(c *Config) { c.Laib = &laib.Client{URL: "http://127.0.0.1:1", Token: "homes"} })
-	if code, body := raw(t, h, "GET", "/napi/auftraege", "devM", ""); code != http.StatusBadGateway || reply(t, body)["fehler"] != saysBrettWeg {
-		t.Errorf("laib away: %d %s", code, body)
-	}
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { time.Sleep(300 * time.Millisecond) }))
-	t.Cleanup(slow.Close)
+	bf, _, _, h := brettHaus(t, nil)
+	bf.Langsam = 300 * time.Millisecond
 	old := auftragWait
 	auftragWait = 50 * time.Millisecond
 	t.Cleanup(func() { auftragWait = old })
-	_, _, h = brett(t, func(c *Config) { c.Laib = &laib.Client{URL: slow.URL, Token: "homes"} })
-	if code, body := raw(t, h, "GET", "/napi/auftraege", "devM", ""); code != http.StatusGatewayTimeout || reply(t, body)["fehler"] != saysBrettLangsam {
-		t.Errorf("laib slow: %d %s", code, body)
+	for _, p := range auftragWege[:4] {
+		if code, body := raw(t, h, p.method, p.path, "devM", p.body); code != http.StatusGatewayTimeout || reply(t, body)["fehler"] != saysBrettLangsam {
+			t.Errorf("slow %s %s: %d %s", p.method, p.path, code, body)
+		}
+	}
+}
+
+// Homes asks the door only what the door has: whatever the app sends,
+// every request is one of its nine routes, on the board haus.
+func TestAuftraegeNurDieWegeDerTuer(t *testing.T) {
+	bf, _, _, h := brettHaus(t, nil)
+	for _, id := range []string{brettfake.Frage, brettfake.Gescheitert, "t_weg", url.PathEscape("t_1/../../dispatch"), url.PathEscape("t_1?board=anders"), "t_1%3Fboard%3Danders"} {
+		for _, p := range auftragWege {
+			raw(t, h, p.method, strings.ReplaceAll(p.path, brettfake.Frage, id), "devM", p.body)
+		}
+		for _, aid := range []string{"1", "99", "1%3Fboard%3Danders", url.PathEscape("../tasks")} {
+			raw(t, h, "GET", "/napi/auftraege/"+id+"/anhang/"+aid, "devM", "")
+		}
+		raw(t, h, "POST", "/napi/auftraege/"+id+"/arbeiter", "devM", `{"auf":"qwen"}`)
+	}
+	anhangHoch(t, h, "/napi/auftraege/"+brettfake.Frage+"/anhang", "a.txt", "text/plain", []byte("x"))
+	erlaubt := regexp.MustCompile(`^(GET /api/plugins/kanban/board|GET /api/plugins/kanban/tasks/[A-Za-z0-9_-]+(/attachments)?|POST /api/plugins/kanban/tasks(/[A-Za-z0-9_-]+/(comments|attachments|reassign))?|PATCH /api/plugins/kanban/tasks/[A-Za-z0-9_-]+|GET /api/plugins/kanban/attachments/[0-9]+)$`)
+	asked := bf.Anfragen()
+	if len(asked) < 20 {
+		t.Fatalf("the board was hardly asked: %v", asked)
+	}
+	for _, a := range asked {
+		if !erlaubt.MatchString(a) {
+			t.Errorf("not a route of the door: %s", a)
+		}
+	}
+	if f := bf.Fremd(); len(f) != 0 {
+		t.Errorf("the door refused routes Homes asked: %v", f)
 	}
 }
 
 // An attachment goes onto the card as the file was, and comes back as the
-// board holds it, its type kept (an SVG stays an SVG).
+// board holds it, its type kept (an SVG stays an SVG); a file of another
+// card is not this card's.
 func TestAuftraegeAttachments(t *testing.T) {
-	lf, _, h := brett(t, nil)
+	bf, _, _, h := brettHaus(t, nil)
 	svg := `<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>`
-	code, body := anhangHoch(t, h, "/napi/auftraege/t_1/anhang", "skizze.svg", "image/svg+xml", []byte(svg))
-	if code != 200 || reply(t, body)["id"] != "a1" {
+	code, body := anhangHoch(t, h, "/napi/auftraege/"+brettfake.Gescheitert+"/anhang", "skizze.svg", "image/svg+xml", []byte(svg))
+	r := reply(t, body)
+	if code != 200 || r["name"] != "skizze.svg" || r["typ"] != "image/svg+xml" || r["groesse"] != float64(len(svg)) {
 		t.Fatalf("haenge-an: %d %s", code, body)
 	}
-	if c := lf.Auftraege()[0]; c["name"] != "skizze.svg" || c["typ"] != "image/svg+xml" {
-		t.Errorf("haenge-an's fields: %v", c)
+	aid := r["id"].(string)
+	got := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		req.Header.Set("Authorization", "Bearer devM")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
 	}
-	req := httptest.NewRequest("GET", "/napi/auftraege/t_1/anhang/a1", nil)
-	req.Header.Set("Authorization", "Bearer devM")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != 200 || rec.Body.String() != svg || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+	rec := got("/napi/auftraege/" + brettfake.Gescheitert + "/anhang/" + aid)
+	if rec.Code != 200 || rec.Body.String() != svg || rec.Header().Get("X-Content-Type-Options") != "nosniff" || rec.Header().Get("Content-Type") != "image/svg+xml" {
 		t.Fatalf("anhang: %d %q %v", rec.Code, rec.Body, rec.Header())
 	}
-	if code, body := anhangHoch(t, h, "/napi/auftraege/t_1/anhang", "", "", nil); code != http.StatusBadRequest || reply(t, body)["fehler"] != saysAnhangFehlt {
+	if rec := got("/napi/auftraege/" + brettfake.Frage + "/anhang/" + aid); rec.Code != http.StatusNotFound || reply(t, rec.Body.String())["fehler"] != saysAnhangWeg {
+		t.Errorf("another card's file: %d %s", rec.Code, rec.Body)
+	}
+	if rec := got("/napi/auftraege/" + brettfake.Frage + "/anhang/1"); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("the pinned sketch: %d %v", rec.Code, rec.Header())
+	}
+	if code, body := anhangHoch(t, h, "/napi/auftraege/"+brettfake.Frage+"/anhang", "", "", nil); code != http.StatusBadRequest || reply(t, body)["fehler"] != saysAnhangFehlt {
 		t.Errorf("no file: %d %s", code, body)
 	}
-	if code, body := anhangHoch(t, h, "/napi/auftraege/t_1/anhang", "gross.bin", "application/octet-stream", make([]byte, maxAnhang+1)); code != http.StatusRequestEntityTooLarge || reply(t, body)["fehler"] != saysAnhangZuGross {
+	if code, body := anhangHoch(t, h, "/napi/auftraege/"+brettfake.Frage+"/anhang", "gross.bin", "application/octet-stream", make([]byte, maxAnhang+1)); code != http.StatusRequestEntityTooLarge || reply(t, body)["fehler"] != saysAnhangZuGross {
 		t.Errorf("too big: %d %s", code, body)
+	}
+	if n := len(bf.Show(brettfake.Frage)["attachments"].([]any)); n != 1 {
+		t.Errorf("a refused file reached the card: %d", n)
 	}
 }
 
@@ -231,7 +417,7 @@ func wavOf(samples int) []byte {
 // The dictation: Whisper on the box through HA, the words back; nothing
 // heard, an unreadable recording, no speech-to-text: each a sentence.
 func TestAuftraegeDiktat(t *testing.T) {
-	lf, fake, h := brett(t, nil)
+	bf, _, fake, h := brettHaus(t, nil)
 	fake.SetSTT("stt.faster_whisper", "Mach den Hintergrund blau")
 	code, body := raw(t, h, "POST", "/napi/auftraege/diktat", "devP", string(wavOf(1600)))
 	if code != 200 || reply(t, body)["text"] != "Mach den Hintergrund blau" {
@@ -247,10 +433,10 @@ func TestAuftraegeDiktat(t *testing.T) {
 	if code, body = raw(t, h, "POST", "/napi/auftraege/diktat", "devM", string(wavOf(1600))); code != http.StatusUnprocessableEntity || reply(t, body)["fehler"] != saysDiktatLeer {
 		t.Errorf("nothing heard: %d %s", code, body)
 	}
-	if len(lf.Auftraege()) != 0 {
-		t.Error("the dictation went to the board")
+	if n := bf.Anfragen(); len(n) != 0 {
+		t.Errorf("the dictation went to the board: %v", n)
 	}
-	_, _, h = brett(t, func(c *Config) { c.STT = ha.STT{} })
+	_, _, _, h = brettHaus(t, func(c *Config) { c.STT = ha.STT{} })
 	if code, body = raw(t, h, "POST", "/napi/auftraege/diktat", "devM", string(wavOf(1600))); code != http.StatusServiceUnavailable || reply(t, body)["fehler"] != saysKeinDiktat {
 		t.Errorf("no speech-to-text: %d %s", code, body)
 	}
@@ -260,7 +446,7 @@ func TestAuftraegeDiktat(t *testing.T) {
 // to nobody, and the paths are the surface's 404.
 func TestAuftraegeInKannPerViewer(t *testing.T) {
 	for _, aus := range []bool{false, true} {
-		_, _, h := brett(t, func(c *Config) { c.Module = kannListe(t); c.OhneAuftraege = aus })
+		_, _, _, h := brettHaus(t, func(c *Config) { c.Module = kannListe(t); c.OhneAuftraege = aus })
 		for dev, want := range map[string]bool{"devM": !aus, "devP": !aus, "dev1": false} {
 			_, body := raw(t, h, "GET", "/napi/kann", dev, "")
 			if got := strings.Contains(body, `"mehr":["auftraege"]}}`); got != want {

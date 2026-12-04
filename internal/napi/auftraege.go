@@ -1,47 +1,62 @@
 package napi
 
 import (
+	"cmp"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"log"
 	"mime"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
 )
 
 // auftraege are the app's Aufträge (laib ADR 0038 §4), admins only: the
-// cards of the Auftragsbrett, passed through. Each route is one
-// laib_auftrag call and answers the door's JSON as it is; Homes keeps no
-// state and no logic of a card (no status, no routing, no worker choice).
-// The dictation is the one route without Laib: speech to text through
-// Home Assistant's speech-to-text (Whisper on the box), the recording
-// never kept.
+// cards of the Auftragsbrett, from Hermes' own Kanban API behind its door
+// in the bote pod (internal/brett), never through Laib (owner 2026-12-04:
+// „Laib muss sicher und stabil sein“). Each route is one or two calls of
+// the door; Homes keeps no state of a card and decides nothing of it (no
+// routing, no worker choice): it says the board in the app's words. The
+// list adds today's Box-Aufgaben and the open proposals, read with the
+// homes hand as everywhere in Homes, as links to Laib where they are
+// decided. The dictation is the one route without the board: speech to
+// text through Home Assistant (Whisper on the box), the recording never kept.
 type auftraege struct {
-	laib   *laib.Client
-	whoami func(string) (string, bool)
-	admin  func(string) bool
-	ha     *ha.Client
-	stt    ha.STT
+	brett   *brett.Client
+	laib    *laib.Client // the Box-Aufgaben and proposals in the list; nil: the cards only
+	laibURL string       // where those are decided
+	whoami  func(string) (string, bool)
+	admin   func(string) bool
+	ha      *ha.Client
+	stt     ha.STT
 }
 
-// auftragWait is how long one laib_auftrag call may take (a 25 MB attachment
-// included); diktatWait how long Whisper may take for a few minutes of speech.
+// auftragWait is how long a route may wait for the board (a 25 MB
+// attachment included); diktatWait how long Whisper may take for a few
+// minutes of speech.
 var auftragWait, diktatWait = 30 * time.Second, 90 * time.Second
 
-// The answers a person reads, as {"fehler":…} like the door's own.
+// The answers a person reads, as {"fehler":…}.
 const (
 	saysNurAdmins      = "Aufträge gibt es nur für die Admins der Box."
-	saysKeinBrett      = "Das Auftragsbrett gibt es auf dieser Box noch nicht: Laib kennt es erst nach seinem nächsten Update."
+	saysKeinBrett      = "Das Auftragsbrett ist noch nicht eingerichtet: die Werkstatt legt es bei ihrem nächsten Start an. Versuch es später noch einmal."
 	saysBrettLangsam   = "Das Auftragsbrett hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal."
-	saysBrettWeg       = "Die Box antwortet gerade nicht. Versuch es gleich noch einmal; hilft das nicht, sieh auf Laibs Seite nach."
+	saysBrettWeg       = "Das Auftragsbrett antwortet gerade nicht. Versuch es gleich noch einmal; hilft das nicht, sieh auf Laibs Seite nach, ob der Bote läuft."
+	saysBrettZu        = "Das Auftragsbrett lässt Homes gerade nicht hinein. Sieh auf Laibs Seite nach, ob der Bote läuft; nach seinem nächsten Start geht es wieder."
+	saysBrettNein      = "Das Auftragsbrett hat das nicht angenommen. Lade den Auftrag neu und versuch es noch einmal."
+	saysAuftragWeg     = "Diesen Auftrag gibt es auf dem Brett nicht (mehr). Lade die Liste neu."
+	saysAnhangWeg      = "Diese Datei hat der Auftrag nicht. Öffne den Auftrag neu."
 	saysAuftragLeer    = "Schreib etwas hinein, bevor du es schickst."
+	saysAuftragLang    = "Das ist zu lang: der Titel höchstens 200 Zeichen, der Text höchstens 20.000."
 	saysAnhangFehlt    = "Es kam keine Datei an. Wähle sie noch einmal aus."
 	saysAnhangZuGross  = "Die Datei ist zu groß: höchstens 25 MB."
 	saysArbeiterUnbek  = "Diesen Arbeiter gibt es nicht: qwen oder claude."
@@ -50,33 +65,46 @@ const (
 	saysDiktatZuLang   = "Die Aufnahme ist zu lang: höchstens vier Minuten am Stück."
 	saysDiktatLeer     = "Nichts verstanden. Sprich etwas näher am Telefon und versuch es noch einmal."
 	saysDiktatSchweigt = "Die Spracherkennung antwortet gerade nicht. Tipp es lieber ein."
-	maxAnhang          = 25 << 20
+	maxAnhang          = brett.MaxAnhang
 	maxDiktat          = 8 << 20 // 16 kHz, 16 bit, mono: about four minutes
 	auftragFeldGrenze  = 64 << 10
+	maxTitel, maxText  = 200, 20000
 )
 
 func (a *auftraege) routes(gs gruppen) {
-	gs.add("auftraege", "GET /napi/auftraege", a.nur(func(w http.ResponseWriter, r *http.Request) { a.tue(w, r, "liste", nil) }))
-	gs.add("auftraege", "POST /napi/auftraege", a.nur(a.neu))
+	gs.add("auftraege", "GET /napi/auftraege", a.nur(brettZeit(a.liste)))
+	gs.add("auftraege", "POST /napi/auftraege", a.nur(brettZeit(a.neu)))
 	gs.add("auftraege", "POST /napi/auftraege/diktat", a.nur(a.diktat))
-	gs.add("auftraege", "GET /napi/auftraege/{id}", a.nur(func(w http.ResponseWriter, r *http.Request) {
-		a.tue(w, r, "zeige", map[string]any{"id": r.PathValue("id")})
-	}))
-	gs.add("auftraege", "POST /napi/auftraege/{id}/nachricht", a.nur(a.nachricht))
-	gs.add("auftraege", "POST /napi/auftraege/{id}/anhang", a.nur(a.anhaengen))
-	gs.add("auftraege", "GET /napi/auftraege/{id}/anhang/{aid}", a.nur(a.anhang))
-	gs.add("auftraege", "POST /napi/auftraege/{id}/arbeiter", a.nur(a.arbeiter))
+	gs.add("auftraege", "GET /napi/auftraege/{id}", a.nur(brettZeit(a.zeige)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/nachricht", a.nur(brettZeit(a.nachricht)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/anhang", a.nur(brettZeit(a.anhaengen)))
+	gs.add("auftraege", "GET /napi/auftraege/{id}/anhang/{aid}", a.nur(brettZeit(a.anhang)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/arbeiter", a.nur(brettZeit(a.arbeiter)))
 }
 
 // nur lets only an admin's device through (ADR 0038 §2: build orders only
-// from the box's admins); everyone else gets 403 in words.
+// from the box's admins); everyone else gets 403 in words. A card's id
+// that cannot be the board's is the board's „gibt es nicht“, asked nowhere.
 func (a *auftraege) nur(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if p := personOf(r, a.whoami); p == "" || a.admin == nil || !a.admin(p) {
 			sagFehler(w, http.StatusForbidden, saysNurAdmins)
 			return
 		}
+		if id := r.PathValue("id"); id != "" && !brett.GueltigeID(id) {
+			sagFehler(w, http.StatusNotFound, saysAuftragWeg)
+			return
+		}
 		next(w, r)
+	}
+}
+
+// brettZeit is a route of the board, within auftragWait.
+func brettZeit(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), auftragWait)
+		defer cancel()
+		next(w, r.WithContext(ctx))
 	}
 }
 
@@ -85,35 +113,116 @@ func sagFehler(w http.ResponseWriter, code int, satz string) {
 	answer(w, code, map[string]string{"fehler": satz})
 }
 
-// ruf is one laib_auftrag call within auftragWait, its error in words.
-func (a *auftraege) ruf(w http.ResponseWriter, r *http.Request, verb string, felder map[string]any) (json.RawMessage, bool) {
-	ctx, cancel := context.WithTimeout(r.Context(), auftragWait)
-	defer cancel()
-	out, err := a.laib.Auftrag(ctx, verb, felder)
-	var nein *laib.AuftragFehler
-	switch {
-	case err == nil:
-		return out, true
-	case errors.As(err, &nein):
-		sagFehler(w, http.StatusUnprocessableEntity, nein.Satz)
-	case errors.Is(err, laib.ErrNoTool):
-		sagFehler(w, http.StatusServiceUnavailable, saysKeinBrett)
-	case errors.Is(err, context.DeadlineExceeded):
-		sagFehler(w, http.StatusGatewayTimeout, saysBrettLangsam)
-	default:
-		log.Printf("homes: auftraege %s: %v", verb, err)
-		sagFehler(w, http.StatusBadGateway, saysBrettWeg)
-	}
-	return nil, false
+func sag(w http.ResponseWriter, v any) {
+	w.Header().Set("Cache-Control", "no-store")
+	answer(w, http.StatusOK, v)
 }
 
-// tue is one call whose answer goes to the app as the door gave it.
-func (a *auftraege) tue(w http.ResponseWriter, r *http.Request, verb string, felder map[string]any) {
-	if out, ok := a.ruf(w, r, verb, felder); ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(append(out, '\n'))
+// gescheitert says a failed call of the board in words: Hermes' own (English,
+// raw) go to the log only.
+func gescheitert(w http.ResponseWriter, was string, err error) {
+	code, satz := http.StatusBadGateway, saysBrettWeg
+	switch st := brett.Status(err); {
+	case errors.Is(err, context.DeadlineExceeded):
+		code, satz = http.StatusGatewayTimeout, saysBrettLangsam
+	case errors.Is(err, brett.ErrID):
+		code, satz = http.StatusNotFound, saysAnhangWeg
+	case brett.KeinBrett(err):
+		code, satz = http.StatusServiceUnavailable, saysKeinBrett
+	case st == http.StatusNotFound:
+		code, satz = http.StatusNotFound, saysAuftragWeg
+	case st == http.StatusRequestEntityTooLarge:
+		code, satz = http.StatusRequestEntityTooLarge, saysAnhangZuGross
+	case st == http.StatusUnauthorized || st == http.StatusForbidden:
+		satz = saysBrettZu
+	case st == http.StatusConflict || st == http.StatusBadRequest || st == http.StatusUnprocessableEntity:
+		code, satz = http.StatusConflict, saysBrettNein
 	}
+	log.Printf("homes: auftraege %s: %v", was, err)
+	sagFehler(w, code, satz)
+}
+
+// liste: the board's cards, today's Box-Aufgaben and the open proposals,
+// newest first. A card the board does not settle in its own view (a
+// question or a failure, the context gauge) is read whole, in parallel;
+// one that cannot be read stays as the board listed it.
+func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var extra []brett.Karte
+	done := make(chan struct{})
+	go func() { extra = a.ausLaib(ctx, personOf(r, a.whoami)); close(done) }()
+	b, err := a.brett.Board(ctx)
+	if err != nil {
+		<-done
+		gescheitert(w, "board", err)
+		return
+	}
+	karten := b.Karten()
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 6)
+	for i := range karten {
+		if karten[i].Stand == "fertig" || karten[i].Stand == "archiviert" {
+			continue
+		}
+		wg.Add(1)
+		go func(k *brett.Karte) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			if s, err := a.brett.Task(ctx, k.ID); err == nil {
+				ganz := s.Karte()
+				ganz.Verlauf = nil
+				*k = ganz
+			}
+		}(&karten[i])
+	}
+	wg.Wait()
+	<-done
+	karten = append(karten, extra...)
+	slices.SortStableFunc(karten, func(x, y brett.Karte) int { return strings.Compare(y.Aktualisiert, x.Aktualisiert) })
+	sag(w, map[string]any{"karten": karten})
+}
+
+// ausLaib are the open Box-Aufgaben due today and the open proposals, as
+// links to Laib (no approve or deny in Homes, haus#1); without Laib, or
+// when it does not answer, none: the board's cards still come.
+func (a *auftraege) ausLaib(ctx context.Context, person string) []brett.Karte {
+	out := []brett.Karte{}
+	if a.laib == nil {
+		return out
+	}
+	base := strings.TrimRight(a.laibURL, "/")
+	link := func(s string) *string { return &s }
+	if auf, err := a.laib.MeineAufgaben(ctx, person); err != nil {
+		log.Printf("homes: auftraege: the Box-Aufgaben: %v", err)
+	} else {
+		heute := time.Now().Format(time.DateOnly)
+		for _, t := range auf.Aufgaben {
+			if t.Erledigt == nil && (t.Erinnern == "" || t.Erinnern <= heute) {
+				out = append(out, brett.Karte{ID: "aufgabe-" + strconv.Itoa(t.ID), Titel: t.Titel, Stand: "rueckfrage", Art: "box-aufgabe",
+					Aktualisiert: cmp.Or(t.Seit, "1970-01-01") + "T00:00:00Z", Link: link(base + "/#aufgabe-" + strconv.Itoa(t.ID))})
+			}
+		}
+	}
+	offen, err := a.laib.Inbox(ctx)
+	if err != nil {
+		log.Printf("homes: auftraege: the Inbox: %v", err)
+	}
+	for _, p := range offen {
+		out = append(out, brett.Karte{ID: "freigabe-" + strconv.Itoa(p.ID), Titel: cmp.Or(p.Reason, "Freigabe #"+strconv.Itoa(p.ID)), Stand: "rueckfrage", Art: "freigabe",
+			Aktualisiert: p.Created.UTC().Format(time.RFC3339), Link: link(base + "/inbox#" + strconv.Itoa(p.ID))})
+	}
+	return out
+}
+
+// zeige: one card with its thread.
+func (a *auftraege) zeige(w http.ResponseWriter, r *http.Request) {
+	s, err := a.brett.Task(r.Context(), r.PathValue("id"))
+	if err != nil {
+		gescheitert(w, "task", err)
+		return
+	}
+	sag(w, s.Karte())
 }
 
 // lies is the body's JSON object of strings; false has answered 400.
@@ -126,55 +235,80 @@ func lies(w http.ResponseWriter, r *http.Request) (map[string]string, bool) {
 	return body, true
 }
 
-// POST /napi/auftraege {titel, text}: a new card, filed by the admin (the
-// board gives it its worker).
+// POST /napi/auftraege {titel, text}: a new card from the admin, for Qwen
+// on the box first (ADR 0038 §3); {"id"}.
 func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
 	body, ok := lies(w, r)
 	if !ok {
 		return
 	}
-	titel, text := strings.TrimSpace(body["titel"]), strings.TrimSpace(body["text"])
-	if titel == "" {
+	titel, text := strings.Join(strings.Fields(body["titel"]), " "), strings.TrimSpace(body["text"])
+	switch {
+	case titel == "":
 		sagFehler(w, http.StatusBadRequest, saysAuftragLeer)
 		return
+	case len([]rune(titel)) > maxTitel || len([]rune(text)) > maxText:
+		sagFehler(w, http.StatusBadRequest, saysAuftragLang)
+		return
 	}
-	a.tue(w, r, "neu", map[string]any{"titel": titel, "text": text})
+	id, err := a.brett.Neu(r.Context(), titel, text, "qwen")
+	if err != nil {
+		gescheitert(w, "neu", err)
+		return
+	}
+	sag(w, map[string]string{"id": id})
 }
 
-// POST /napi/auftraege/{id}/nachricht {text} or {wahl}: the admin's
-// message, or the choice button he tapped, as he gave it.
+// POST /napi/auftraege/{id}/nachricht {text} or {wahl}: the admin's line,
+// or the choice he tapped, as he gave it; a card that asked goes back to
+// its worker ({"id", "geweckt"}).
 func (a *auftraege) nachricht(w http.ResponseWriter, r *http.Request) {
 	body, ok := lies(w, r)
 	if !ok {
 		return
 	}
-	id := r.PathValue("id")
+	id, text := r.PathValue("id"), cmp.Or(strings.TrimSpace(body["wahl"]), strings.TrimSpace(body["text"]))
 	switch {
-	case strings.TrimSpace(body["wahl"]) != "":
-		a.tue(w, r, "antworte", map[string]any{"id": id, "wahl": body["wahl"]})
-	case strings.TrimSpace(body["text"]) != "":
-		a.tue(w, r, "schreibe", map[string]any{"id": id, "text": body["text"]})
-	default:
+	case text == "":
 		sagFehler(w, http.StatusBadRequest, saysAuftragLeer)
+		return
+	case len([]rune(text)) > maxText:
+		sagFehler(w, http.StatusBadRequest, saysAuftragLang)
+		return
 	}
+	if err := a.brett.Schreibe(r.Context(), id, text); err != nil {
+		gescheitert(w, "schreibe", err)
+		return
+	}
+	geweckt, err := a.brett.Weiter(r.Context(), id)
+	if err != nil { // the line is on the card; the worker takes it up at its next look (the Claude lane wakes itself)
+		log.Printf("homes: auftraege weiter %s: %v", id, err)
+	}
+	sag(w, map[string]any{"id": id, "geweckt": geweckt})
 }
 
-// POST /napi/auftraege/{id}/arbeiter {auf}: qwen or claude; the board's
-// answer says the effect.
+// POST /napi/auftraege/{id}/arbeiter {auf}: qwen or claude, a running card
+// released first; the answer says what that means for the house.
 func (a *auftraege) arbeiter(w http.ResponseWriter, r *http.Request) {
 	body, ok := lies(w, r)
 	if !ok {
 		return
 	}
-	if auf := body["auf"]; auf != "qwen" && auf != "claude" {
+	auf := body["auf"]
+	if !slices.Contains(brett.Lanes, auf) {
 		sagFehler(w, http.StatusBadRequest, saysArbeiterUnbek)
 		return
 	}
-	a.tue(w, r, "arbeiter", map[string]any{"id": r.PathValue("id"), "auf": body["auf"]})
+	id := r.PathValue("id")
+	if err := a.brett.Umhaengen(r.Context(), id, auf); err != nil {
+		gescheitert(w, "umhaengen", err)
+		return
+	}
+	sag(w, map[string]string{"id": id, "arbeiter": auf, "message": brett.Effekt[auf]})
 }
 
 // POST /napi/auftraege/{id}/anhang, multipart with one file "datei": a
-// photo, a screenshot, a sketch or any file, ≤ 25 MB, onto the card.
+// photo, a screenshot, a sketch or any file, ≤ 25 MB, onto the card as his.
 func (a *auftraege) anhaengen(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxAnhang+1<<20)
 	f, h, err := r.FormFile("datei")
@@ -189,7 +323,7 @@ func (a *auftraege) anhaengen(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxAnhang+1))
-	if err != nil || len(data) == 0 {
+	if err != nil || len(data) == 0 || strings.TrimSpace(h.Filename) == "" {
 		sagFehler(w, http.StatusBadRequest, saysAnhangFehlt)
 		return
 	}
@@ -201,23 +335,32 @@ func (a *auftraege) anhaengen(w http.ResponseWriter, r *http.Request) {
 	if _, _, err := mime.ParseMediaType(typ); err != nil {
 		typ = http.DetectContentType(data)
 	}
-	a.tue(w, r, "haenge-an", map[string]any{"id": r.PathValue("id"), "name": h.Filename, "typ": typ,
-		"stdin": base64.StdEncoding.EncodeToString(data)})
-}
-
-// GET /napi/auftraege/{id}/anhang/{aid}: one attachment's bytes, as the
-// board holds it (an SVG stays an SVG; the app draws it).
-func (a *auftraege) anhang(w http.ResponseWriter, r *http.Request) {
-	out, ok := a.ruf(w, r, "anhang", map[string]any{"id": r.PathValue("id"), "anhang": r.PathValue("aid")})
-	if !ok {
+	att, err := a.brett.Haenge(r.Context(), r.PathValue("id"), h.Filename, typ, data)
+	if err != nil {
+		gescheitert(w, "haenge", err)
 		return
 	}
-	var an struct{ Name, Typ, Daten string }
-	err := json.Unmarshal(out, &an)
-	data, err2 := base64.StdEncoding.DecodeString(an.Daten)
-	if err = errors.Join(err, err2); err != nil {
-		log.Printf("homes: auftraege anhang: %v", err)
-		sagFehler(w, http.StatusBadGateway, saysBrettWeg)
+	an := att.Anhang()
+	sag(w, map[string]any{"id": an.ID, "name": an.Name, "typ": an.Typ, "groesse": an.Groesse})
+}
+
+// GET /napi/auftraege/{id}/anhang/{aid}: one file of this card, as the
+// board holds it (an SVG stays an SVG; the app draws it).
+func (a *auftraege) anhang(w http.ResponseWriter, r *http.Request) {
+	files, err := a.brett.Anhaenge(r.Context(), r.PathValue("id"))
+	if err != nil {
+		gescheitert(w, "anhaenge", err)
+		return
+	}
+	i := slices.IndexFunc(files, func(f brett.Attachment) bool { return f.Anhang().ID == r.PathValue("aid") })
+	if i < 0 {
+		sagFehler(w, http.StatusNotFound, saysAnhangWeg)
+		return
+	}
+	an := files[i].Anhang()
+	data, err := a.brett.Datei(r.Context(), an.ID)
+	if err != nil {
+		gescheitert(w, "datei", err)
 		return
 	}
 	if _, _, err := mime.ParseMediaType(an.Typ); err != nil {

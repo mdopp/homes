@@ -13,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/bote"
+	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einkauf"
@@ -54,6 +55,7 @@ func leafSite(t *testing.T) site {
 	s.musik, s.napi.UploadDir, s.docsMail = t.TempDir(), t.TempDir(), "scan@example.org"
 	// H6: the Bote with the house's Signal number, the counts
 	s.bote, s.boteSignal = &bote.Client{URL: "http://127.0.0.1:1/v1", Key: "k"}, "+49 170 1234567"
+	s.napi.Brett = &brett.Client{URL: "http://127.0.0.1:1", Key: "k"} // and its door to the Auftragsbrett
 	s.usage = usage.New("http://127.0.0.1:1", "u")
 	return s
 }

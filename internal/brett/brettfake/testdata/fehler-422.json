@@ -1,0 +1,16 @@
+{
+ "detail": [
+  {
+   "type": "literal_error",
+   "loc": [
+    "body",
+    "assignee"
+   ],
+   "msg": "Input should be 'qwen' or 'claude'",
+   "input": "default",
+   "ctx": {
+    "expected": "'qwen' or 'claude'"
+   }
+  }
+ ]
+}

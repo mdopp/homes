@@ -2890,15 +2890,20 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
 ## Aufträge: the Auftragsbrett in the app (laib ADR 0038 §4, owner 2026-12-04)
 
 The app's „Aufträge“ screen (homes-android, admins only) lists the cards of
-the Auftragsbrett (Hermes Kanban in the Werkstatt) and the box's own
-Box-Aufgaben and open Inbox proposals, opens one as a chat, and sends a
-message, a choice, an attachment, a sketch or a dictation. Homes is thin
-here: every route but the dictation is **one `laib_auftrag` call**
-(`internal/laib`, `Client.Auftrag`) and answers the door's JSON **as it
-is**; Homes keeps no state and no logic of a card (no status, no routing,
-no worker choice, no approve or deny: a `freigabe` card's `link` is the
-Inbox). Module `auftraege` (ADR 0001 §7; `HOMES_MODULE_AUS=auftraege`
-switches it off), on wherever Homes has Laib.
+the Auftragsbrett (Hermes Kanban, board `haus`) and the box's own open
+Box-Aufgaben and Inbox proposals, opens one as a chat, and sends a
+message, a choice, an attachment, a sketch or a dictation. Homes reaches
+the board **without Laib** (owner 2026-12-04: „Laib muss sicher und stabil
+sein“): through the Bote's door `bote-brett` (laib `templates/bote`),
+Hermes' own Kanban API with nine routes and nothing else, on the box's
+inside only (`HOMES_BRETT_URL`, `http://host.containers.internal:8647`;
+`HOMES_BRETT_KEY`, the Bote's generated `BOTE_BRETT_KEY`, as a bearer).
+`internal/brett` is the client and turns Hermes' JSON into the contract
+(`karte.go`); Homes keeps no state of a card. Box-Aufgaben and proposals
+are read from Laib (`laib_aufgabe` list, `laib_inbox`) and link there:
+Homes decides nothing (a `freigabe` card's `link` is the Inbox). Module
+`auftraege` (ADR 0001 §7; backend `bote`): on when both `HOMES_BRETT_*`
+are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 
 - **Who:** an admin's device only (the person behind the bearer was an
   admin when Homes last saw her, `einrichten.Quellen.IstAdmin`); anyone
@@ -2906,40 +2911,61 @@ switches it off), on wherever Homes has Laib.
   and Laib is not asked. `GET /napi/kann` puts `auftraege` in `app.mehr`
   for an admin's device only: the app shows the screen and enables its
   share target „An einen Auftrag“ by that key.
-- **The door's call:** `laib_auftrag` with `{"action": <verb>, …}`, the
-  verbs and fields of the contract (`liste`; `zeige` `id`; `anhang` `id`,
-  `anhang`; `neu` `titel`, `text`; `schreibe` `id`, `text`; `antworte`
-  `id`, `wahl`; `haenge-an` `id`, `name`, `typ`, `stdin` (the bytes,
-  base64); `arbeiter` `id`, `auf`).
-- **Routes** (each answers the door's JSON; the shapes are laib's):
-  - `GET /napi/auftraege` → `liste`: `{"karten":[{id, titel, stand, art,
-    arbeiter, aktualisiert, kontext, link}]}`;
-  - `GET /napi/auftraege/{id}` → `zeige`: the card and its `verlauf`
-    (`von`, `name`, `zeit`, `text`, `anhaenge`, `wahl`);
-  - `POST /napi/auftraege` `{titel, text}` → `neu`: `{"id"}`; an empty
-    `titel` is 400;
-  - `POST /napi/auftraege/{id}/nachricht` `{text}` → `schreibe`, or
-    `{wahl}` (a choice button) → `antworte`; nothing in it is 400;
+- **The door's routes** (under `/api/plugins/kanban`, board `haus`
+  only; the door sets the author `du` itself): `GET /board`, `GET
+  /tasks/{id}`, `POST /tasks` (`title`, `body`, `assignee`), `PATCH
+  /tasks/{id}` (`{"status":"ready"}`, a blocked card only, 409
+  otherwise), `POST /tasks/{id}/comments`, `GET`/`POST
+  /tasks/{id}/attachments`, `GET /attachments/{aid}`, `POST
+  /tasks/{id}/reassign`. A card id is `[A-Za-z0-9_-]{1,64}`, a file id
+  digits; anything else is 404 here and never sent.
+- **Stand** from Hermes' status: running `laeuft`; blocked `rueckfrage`,
+  or `blockiert` after the dispatcher's failure or a run that said
+  `gescheitert`; review `pruefung`; done `fertig`; archived `archiviert`;
+  the rest `bereit`. The gauge (`kontext`) and a question's choices
+  (`wahl`) come from the runs' metadata, the last run's word counts.
+- **Routes:**
+  - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
+    for its gauge and word): `{"karten":[{id, titel, stand, art,
+    arbeiter, aktualisiert, kontext, link}]}`, newest first, with the
+    Box-Aufgaben due today (`art: box-aufgabe`, `link` Laib's
+    `/#aufgabe-N`) and the open proposals (`art: freigabe`, `link`
+    `/inbox#N`); without Laib's answer the board's cards still come;
+  - `GET /napi/auftraege/{id}` → the card and its `verlauf` (`von`,
+    `name`, `zeit`, `text`, `anhaenge`, `wahl`): the wish, the comments,
+    the runs' summaries and the files, oldest first;
+  - `POST /napi/auftraege` `{titel, text}` → a card for `qwen`: `{"id"}`;
+    an empty `titel`, one over 200 or a `text` over 20000 characters is 400;
+  - `POST /napi/auftraege/{id}/nachricht` `{text}` or `{wahl}` (a choice
+    button) → a comment, then the card back to its worker if it was
+    blocked: `{"id", "geweckt"}`; nothing in it is 400;
   - `POST /napi/auftraege/{id}/anhang`, multipart with one file `datei`
-    (≤ 25 MB, its type as sent, else sniffed) → `haenge-an`; 413 over it;
-  - `GET /napi/auftraege/{id}/anhang/{aid}` → `anhang`: the bytes, with the
-    board's `typ` as `Content-Type` (an SVG stays `image/svg+xml`; the app
-    draws it), `nosniff`, not cached;
-  - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` →
-    `arbeiter`; the board's answer says the effect (`message`); another worker is 400;
+    (≤ 25 MB, its type as sent, else sniffed) → `{"id", "name", "typ",
+    "groesse"}`; 413 over it;
+  - `GET /napi/auftraege/{id}/anhang/{aid}` → the bytes of one of this
+    card's files, with its `typ` as `Content-Type` (an SVG stays
+    `image/svg+xml`; the app draws it), `nosniff`, not cached; another
+    card's file is 404;
+  - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` → the
+    card to that lane (a running one released first); `message` says the
+    effect (ADR 0038 §4); another worker is 400;
   - `POST /napi/auftraege/diktat`, a 16-bit mono PCM WAV (≤ 8 MB, about
     four minutes at 16 kHz) → `{"text"}` through Home Assistant's
     speech-to-text (`HOMES_STT_PROVIDER`, Whisper on the box, as the
     Sprechen field's microphone; `ha.STT`). Neither the recording nor the
     words are kept or counted. 503 without a provider or HA, 422 nothing
     heard, 400 not such a WAV, 413 too long, 504 after 90 s.
-- **Errors** are `{"fehler": "<German sentence with the next step>"}`:
-  the board's own refusal 422 as it said it; 503 a Laib without
-  `laib_auftrag` („… erst nach seinem nächsten Update“); 502 Laib does not
-  answer; 504 after 30 s.
-- **Tests:** `internal/napi/auftraege_test.go` against `laibfake`'s board
-  (`Laib.Karte`, `Laib.Auftraege`, `OhneBrett`, `Kaputt`), per viewer:
-  the owner, another admin, another person.
+- **Errors** are `{"fehler": "<German sentence with the next step>"}`,
+  never Hermes' words (those go to the log): 502 the board does not
+  answer or fails, 502 the key refused, 503 the board `haus` not made
+  yet, 504 after 30 s, 404 a card or file that is gone, 409 the board
+  refused the change, 413 a file over 25 MB.
+- **Tests:** `internal/brett` maps Hermes' own answers (pinned in
+  `internal/brett/brettfake/testdata`, written through the door against
+  Hermes v0.22.2); `internal/napi/auftraege_test.go` against `brettfake`
+  (the door's nine routes; any other is recorded as foreign), per
+  viewer: the owner, another admin, another person; every failure state,
+  and that whatever the app sends, Homes asks only the door's routes.
 
 ## Einkauf (haus#118)
 

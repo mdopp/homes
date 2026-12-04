@@ -22,24 +22,22 @@ import (
 
 // Laib is the fake. Ohne: an older Laib, no wish verb.
 type Laib struct {
-	mu        sync.Mutex
-	je        map[string]map[string]any // modul → its wish, as laib_wish stand answers it
-	next      int
-	Ohne      bool
-	Kaputt    bool              // laib_wish answers an error
-	Warte     time.Duration     // laib_wish waits this long first
-	Gefragt   []string          // the stand questions, in order
-	Erledigt  []int             // the Box-Aufgaben ticked off
-	liste     []map[string]any  // laib_aufgabe list's tasks (Aufgaben), a person's for that person only; nil: not faked
-	keys      []map[string]any  // and its schluessel
-	Modul     []string          // laib_module's proposals: "<liste>|<grund>" (laib#1036)
-	status    map[string]string // laib_status: a service's own status (its JSON)
-	Gesagt    []string          // laib_tell's lines: "<person>: <text>"
-	Scans     []map[string]any  // laib_scan's orders, their arguments
-	OhneScan  bool              // laib_scan answers that the box has no scan service
-	OhneBrett bool              // no laib_auftrag: a Laib before the Auftragsbrett (laib ADR 0038)
-	brett     *brett            // laib_auftrag's board (auftrag.go)
-	auftraege []map[string]any  // laib_auftrag's calls
+	mu       sync.Mutex
+	je       map[string]map[string]any // modul → its wish, as laib_wish stand answers it
+	next     int
+	Ohne     bool
+	Kaputt   bool              // laib_wish answers an error
+	Warte    time.Duration     // laib_wish waits this long first
+	Gefragt  []string          // the stand questions, in order
+	Erledigt []int             // the Box-Aufgaben ticked off
+	liste    []map[string]any  // laib_aufgabe list's tasks (Aufgaben), a person's for that person only; nil: not faked
+	keys     []map[string]any  // and its schluessel
+	Modul    []string          // laib_module's proposals: "<liste>|<grund>" (laib#1036)
+	status   map[string]string // laib_status: a service's own status (its JSON)
+	Gesagt   []string          // laib_tell's lines: "<person>: <text>"
+	Scans    []map[string]any  // laib_scan's orders, their arguments
+	OhneScan bool              // laib_scan answers that the box has no scan service
+	Offen    []map[string]any  // laib_inbox's open proposals, as Laib's JSON has them; nil: not faked
 }
 
 // Gesagte are the lines told so far.
@@ -170,8 +168,11 @@ func (f *Laib) Antwort(name string, args map[string]any) (text string, isErr, ok
 		}
 		f.Scans = append(f.Scans, args)
 		return `{"message":"Stapel angenommen"}`, false, true
-	case name == "laib_auftrag" && !f.OhneBrett:
-		return f.auftrag(args)
+	case name == "laib_inbox" && f.Offen != nil:
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		b, _ := json.Marshal(f.Offen)
+		return string(b), false, true
 	case name == "laib_status":
 		f.mu.Lock()
 		defer f.mu.Unlock()

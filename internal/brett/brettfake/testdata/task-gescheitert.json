@@ -1,0 +1,172 @@
+{
+ "task": {
+  "id": "t_d838041f",
+  "title": "Druckerseite",
+  "body": "Eine Seite für den Drucker",
+  "assignee": "claude",
+  "status": "blocked",
+  "priority": 0,
+  "created_by": "dashboard",
+  "created_at": 1796418130,
+  "started_at": 1796418132,
+  "completed_at": null,
+  "workspace_kind": "scratch",
+  "workspace_path": null,
+  "claim_lock": null,
+  "claim_expires": null,
+  "tenant": null,
+  "branch_name": null,
+  "project_id": null,
+  "result": null,
+  "idempotency_key": null,
+  "consecutive_failures": 0,
+  "worker_pid": null,
+  "last_failure_error": null,
+  "max_runtime_seconds": null,
+  "last_heartbeat_at": null,
+  "current_run_id": null,
+  "workflow_template_id": null,
+  "current_step_key": null,
+  "skills": null,
+  "model_override": null,
+  "provider_override": null,
+  "reasoning_effort": null,
+  "max_retries": null,
+  "goal_mode": false,
+  "goal_max_turns": null,
+  "session_id": null,
+  "block_kind": "capability",
+  "block_recurrences": 1,
+  "completion_contract": "local-only",
+  "age": {
+   "created_age_seconds": 4,
+   "started_age_seconds": 2,
+   "time_to_complete_seconds": null
+  },
+  "latest_summary": "gescheitert: Drucker antwortet nicht",
+  "current_run_started_at": null
+ },
+ "comments": [
+  {
+   "id": 1,
+   "task_id": "t_d838041f",
+   "author": "du",
+   "body": "Bitte mit großem Knopf",
+   "created_at": 1796418131
+  },
+  {
+   "id": 2,
+   "task_id": "t_d838041f",
+   "author": "claude",
+   "body": "Der Drucker antwortet nicht: ich komme nicht an seine Seite. Nächster Schritt: Drucker einschalten, dann hier antworten.",
+   "created_at": 1796418133
+  }
+ ],
+ "events": [
+  {
+   "id": 5,
+   "task_id": "t_d838041f",
+   "kind": "created",
+   "payload": {
+    "assignee": "claude",
+    "status": "ready",
+    "parents": [],
+    "creator_task_id": null,
+    "tenant": null,
+    "workspace_kind": "scratch",
+    "workspace_path": null,
+    "branch_name": null,
+    "project_id": null,
+    "skills": null,
+    "goal_mode": null,
+    "model_override": null,
+    "provider_override": null
+   },
+   "created_at": 1796418130,
+   "run_id": null
+  },
+  {
+   "id": 6,
+   "task_id": "t_d838041f",
+   "kind": "commented",
+   "payload": {
+    "author": "du",
+    "len": 22
+   },
+   "created_at": 1796418131,
+   "run_id": null
+  },
+  {
+   "id": 7,
+   "task_id": "t_d838041f",
+   "kind": "claimed",
+   "payload": {
+    "lock": "5d4de5c6be20:1282943",
+    "expires": 1796418732,
+    "run_id": 2
+   },
+   "created_at": 1796418132,
+   "run_id": 2
+  },
+  {
+   "id": 8,
+   "task_id": "t_d838041f",
+   "kind": "commented",
+   "payload": {
+    "author": "claude",
+    "len": 120
+   },
+   "created_at": 1796418133,
+   "run_id": null
+  },
+  {
+   "id": 9,
+   "task_id": "t_d838041f",
+   "kind": "blocked",
+   "payload": {
+    "reason": "gescheitert: Drucker antwortet nicht",
+    "kind": "capability",
+    "recurrences": 1,
+    "source_status": "ready"
+   },
+   "created_at": 1796418134,
+   "run_id": 2
+  }
+ ],
+ "attachments": [],
+ "links": {
+  "parents": [],
+  "children": []
+ },
+ "link_tasks": [],
+ "child_results": [],
+ "runs": [
+  {
+   "id": 2,
+   "task_id": "t_d838041f",
+   "profile": "claude",
+   "step_key": null,
+   "status": "blocked",
+   "claim_lock": "5d4de5c6be20:1282943",
+   "claim_expires": null,
+   "worker_pid": null,
+   "max_runtime_seconds": null,
+   "last_heartbeat_at": null,
+   "started_at": 1796418132,
+   "ended_at": 1796418134,
+   "outcome": "blocked",
+   "summary": "gescheitert: Drucker antwortet nicht",
+   "metadata": {
+    "ergebnis": "gescheitert",
+    "kontext": {
+     "benutzt": 80000,
+     "fenster": 200000,
+     "verdichtet_um": "2026-12-04T10:00:00Z"
+    },
+    "sitzung": "s-1",
+    "arbeiter": "claude"
+   },
+   "error": null
+  }
+ ]
+}
