@@ -96,7 +96,7 @@ const (
 // Pruefen is the form's three fields trimmed to one line each (the message
 // keeps its lines), and what is wrong with them.
 func Pruefen(name, kontakt, nachricht string) (Anfrage, Fehler) {
-	a := Anfrage{Name: zeile(name), Kontakt: zeile(kontakt), Nachricht: strings.TrimSpace(nachricht)}
+	a := Anfrage{Name: zeile(name), Kontakt: zeile(kontakt), Nachricht: strings.TrimSpace(strings.Map(lesbar, namen.Sichtbar(nachricht)))}
 	switch {
 	case a.Name == "" || utf8.RuneCountInString(a.Name) > MaxName:
 		return a, OhneName
@@ -108,7 +108,18 @@ func Pruefen(name, kontakt, nachricht string) (Anfrage, Fehler) {
 	return a, ""
 }
 
-func zeile(s string) string { return strings.Join(strings.Fields(s), " ") }
+func zeile(s string) string {
+	return strings.Join(strings.Fields(strings.Map(lesbar, namen.Sichtbar(s))), " ")
+}
+
+// lesbar drops a control character but the line break and the tab; with namen.Sichtbar, what
+// reaches the admin's Signal (laib tell, laib#1360) is what a stranger typed, nothing hidden.
+func lesbar(r rune) rune {
+	if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f {
+		return -1
+	}
+	return r
+}
 
 // Annehmen keeps a (checked by Pruefen) from address, or answers ErrZuViele
 // when that address sent one within ProAdresse or everyone sent ProTag today.

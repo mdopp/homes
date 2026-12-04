@@ -561,6 +561,8 @@ type Scan struct {
 	Scanner bool    `json:"scanner"` // a SANE scanner: „Stapel scannen“ is there
 	Eingang string  `json:"eingang"` // the inbox folder on the share, scan-eingang
 	Stapel  string  `json:"stapel"`
+	Person  string  `json:"person"` // who started Stapel (a weiter keeps a „nur für mich“ stack theirs)
+	Fuer    string  `json:"fuer"`   // Stapel's: haushalt | person
 	Letzte  []Stack `json:"letzte"` // the last stacks, newest first
 	// the scanner's setup (laib#571), kept until the next search or check
 	Suche    ScanSuche    `json:"suche"`

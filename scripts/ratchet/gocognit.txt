@@ -41,7 +41,7 @@
 35 internal/pages/energie_prognose.go: pages.schaetze
 81 internal/pages/energie_verlauf.go: pages.energyChart
 56 internal/pages/kalender.go: pages.Kalender
-48 internal/pages/kalender_verwalten.go: pages.KalenderAendern
+47 internal/pages/kalender_verwalten.go: pages.KalenderAendern
 37 internal/pages/kalender_verwalten.go: pages.KalenderHinzufuegen
 41 internal/pages/netzlaufwerk.go: pages.Netzlaufwerk
 75 internal/pages/notizen.go: pages.Notizen

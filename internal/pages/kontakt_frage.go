@@ -286,7 +286,7 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 // glaube ich sollte eine Review-Nachricht bekommen“; Signal the one channel, the app no new kind):
 // one short line, the name and the address — a new person's arrival card (kontakt_ankunft.go), else
 // the contact's page; it stays on Deine Aufgaben either way. The name is the answer's, kept as Sauber
-// keeps it (one line, nothing invisible); a failure is logged, never the name.
+// keeps it (one line, nothing invisible), cut to 80 characters (laib#1360); a failure is logged, never the name.
 func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwort.Felder) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -294,7 +294,7 @@ func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwo
 	if f.Neu {
 		pfad, satz = AntwortenPath+"/"+f.ID, texte.AntwortMeldungNeu
 	}
-	name := cmp.Or(nachher.Name(), f.Vorher.Name(), texte.T(texte.AntwortMeldungJemand))
+	name := trimRunes(cmp.Or(nachher.Name(), f.Vorher.Name(), texte.T(texte.AntwortMeldungJemand)), 80)
 	if err := cfg.Laib.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(satz), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
 		log.Printf("homes: kontakt-frage %s: telling its owner: %v", f.ID, err)
 	}

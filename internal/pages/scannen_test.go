@@ -28,6 +28,7 @@ type scanLaib struct {
 	unset  bool   // "Der Dienst scan ist nicht eingerichtet."
 	old    bool   // no laib_scan for homes
 	refuse string // an order's refusal, a tool error
+	silent bool   // the status cannot be read, an order still can
 }
 
 func (f *scanLaib) client(t *testing.T) *laib.Client {
@@ -47,6 +48,8 @@ func (f *scanLaib) client(t *testing.T) *laib.Client {
 			text, isErr = "homes may not scan: policy.yml limits it to status, inbox", true
 		case f.unset && req.Params.Args["action"] != "einrichten":
 			text, isErr = "laib: Der Dienst scan ist nicht eingerichtet.", true
+		case req.Params.Args["action"] == "status" && f.silent:
+			text, isErr = "laib: scan: the status file is not readable", true
 		case req.Params.Args["action"] == "status":
 			b, _ := json.Marshal(f.status)
 			text = string(b)
@@ -842,5 +845,66 @@ func TestScannenOwnPrivateStackSharedOrPaperlessAway(t *testing.T) {
 	got = shownStacks(req, StartConfig{Docs: &paperless.Client{URL: "http://127.0.0.1:1", Token: "pl"}}, all)
 	if len(got) != 1 || !got[0].hidden() || got[0].gone || len(got[0].docs) != 0 || got[0].line() != "Nur für dich: 2 Dokumente" {
 		t.Fatalf("Paperless away: %+v", got)
+	}
+}
+
+// The 2026-12-04 audit (laib#1368, owner yes): any member could go on with, finish or drop another's
+// stack waiting for the rest. A „nur für mich“ stack is its starter's alone, as its documents are:
+// one test per viewer — its starter sees Weiter, Abschließen and Verwerfen and her orders pass; another
+// person, and an admin who is not its starter (who does not see the stack in the list either,
+// TestScannenPrivateStackPerViewer), see why not instead of the buttons, and their posts are
+// refused with it, 403, nothing ordered. A household stack stays anyone's at home (the scan hands
+// it to whoever goes on); a status that cannot be read refuses with the plain sentence.
+func TestScannenWaitingStackPerViewer(t *testing.T) {
+	privat := map[string]any{"zustand": "wartet-auf-rest", "einzug": "wartet-auf-rest", "blatt": 6, "scanner": true, "stapel": "2026-12-04T09-00-00", "person": "mdopp", "fuer": "person"}
+	viewers := []struct {
+		user, groups string
+		may          bool
+	}{{"mdopp", "family", true}, {"Mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "family,admins", false}}
+	for _, v := range viewers {
+		f := &scanLaib{status: privat}
+		_, cfg := dokumente(t)
+		cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return startNow(t) }
+		body := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-User": v.user, "Remote-Groups": v.groups}).Body.String()
+		buttons := []string{"value=weiter>", "value=abschliessen>", "value=verwerfen>"}
+		if v.may {
+			mustContain(t, body, buttons...)
+			mustNotContain(t, body, html.EscapeString(saysStackOthers))
+		} else {
+			mustContain(t, body, html.EscapeString(saysStackOthers), "Nach Blatt 6 abgebrochen")
+			mustNotContain(t, body, append(buttons, "mdopp", "Mdopp")...)
+		}
+		h := Scannen(cfg)
+		for _, do := range []string{"weiter", "abschliessen", "verwerfen"} {
+			rec := post(t, h, "/scannen", url.Values{"tun": {do}}, v.user, map[string]string{"Remote-Groups": v.groups})
+			switch {
+			case v.may && rec.Code != http.StatusSeeOther:
+				t.Errorf("%s %s: %d", v.user, do, rec.Code)
+			case !v.may && (rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), html.EscapeString(saysStackOthers))):
+				t.Errorf("%s %s: %d\n%s", v.user, do, rec.Code, rec.Body.String())
+			}
+		}
+		if want := map[bool]int{true: 3, false: 0}[v.may]; len(f.orders) != want {
+			t.Errorf("%s: %d orders reached Laib, want %d: %v", v.user, len(f.orders), want, f.orders)
+		}
+	}
+	// a household stack: anyone at home goes on with it
+	f := &scanLaib{status: map[string]any{"zustand": "wartet-auf-rest", "blatt": 2, "scanner": true, "person": "mdopp", "fuer": "haushalt"}}
+	_, cfg := dokumente(t)
+	cfg.Laib = f.client(t)
+	if rec := post(t, Scannen(cfg), "/scannen", url.Values{"tun": {"verwerfen"}}, "anna", map[string]string{"Remote-Groups": "family"}); rec.Code != http.StatusSeeOther || len(f.orders) != 1 {
+		t.Errorf("household stack: %d, orders %v", rec.Code, f.orders)
+	}
+	mustContain(t, scanPage(t, f, "family"), "value=verwerfen>")
+	// whose it is cannot be read: the plain sentence, 502, nothing ordered; a new stack does not ask
+	f = &scanLaib{status: privat, silent: true}
+	cfg.Laib = f.client(t)
+	rec := post(t, Scannen(cfg), "/scannen", url.Values{"tun": {"weiter"}}, "mdopp", nil)
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), saysScanNotDone) || len(f.orders) != 0 {
+		t.Errorf("status unreadable: %d, orders %v", rec.Code, f.orders)
+	}
+	mustNotLeak(t, rec.Body.String(), "status file")
+	if rec := post(t, Scannen(cfg), "/scannen", url.Values{"tun": {"start"}}, "anna", nil); rec.Code != http.StatusSeeOther || len(f.orders) != 1 {
+		t.Errorf("start: %d, orders %v", rec.Code, f.orders)
 	}
 }
