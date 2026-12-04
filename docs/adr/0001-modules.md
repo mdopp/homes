@@ -403,6 +403,7 @@ module: `LAIB_URL`, `LAIB_TOKEN`, `LAIB_PUBLIC_URL`, `LAIB_DOMAIN`,
 | `netzlaufwerk` | Netzlaufwerk | file-share (Samba) | `HOMES_SAMBA_DIR`, `HOMES_SAMBA_HOST` | `/netzlaufwerk` · Mehr | – | – | – |
 | `werkstatt` | Werkstatt | GitHub (admins) | `HOMES_WERKSTATT_REPOS`; opt. `HOMES_GITHUB_API` | the card on Box | – | – | – |
 | `nutzung` | Was wird genutzt | usage-metrics (admins) | `HOMES_USAGE_URL`, `HOMES_USAGE_TOKEN` | Box's „Was wird genutzt“ | – | counts `/napi` | – |
+| `auftraege` | Aufträge | Laib's `laib_auftrag`, the Auftragsbrett (admins; laib ADR 0038 §4) | – (the dictation hears through `sprechen`'s `HOMES_STT_PROVIDER`, `HOMES_STT_LANGUAGE` and `geraete`' HA) | – | – | `auftraege`, `auftraege/{diktat,<id>,<id>/{nachricht,anhang,anhang/<aid>,arbeiter}}` (an admin's device; 403 otherwise) | mehr `auftraege` (per person: only to an admin's device) |
 | `fotos` | Fotos | immich (a link only, on while Laib runs it) | – | `/einrichten/fotos` | – | – | the Immich app's setup |
 | `passwoerter` | Passwörter | vaultwarden (a link only) | – | `/einrichten/passwoerter` | – | – | the Bitwarden app's setup |
 | `filme` | Filme und Musik | media (a link only) | – | `/einrichten/filme` | – | – | the Jellyfin app's setup |

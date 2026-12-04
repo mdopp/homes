@@ -1,0 +1,36 @@
+package pages
+
+import (
+	"html"
+	"net/http"
+	"regexp"
+
+	"github.com/mdopp/homes/internal/app"
+)
+
+// AuftragPath is a card's link outside the app (laib ADR 0038 §2): the
+// Bote's nudge on Signal carries <HOMES_PUBLIC_URL>/auftraege/<id>. A
+// phone with the Homes app opens the app's card (an App Link, as a tag's);
+// a browser lands here and is only led to the app: there is no web page
+// for the Aufträge (ADR 0038 §4).
+const AuftragPath = "/auftraege/{id}"
+
+var auftragID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// Auftrag says the card opens in the app, its button the app's deep link.
+func Auftrag(cfg StartConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		switch {
+		case !cfg.Auftraege || !auftragID.MatchString(id):
+			missing{http.StatusNotFound, "Diesen Auftrag kennt Homes nicht.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+		case !isAdmin(r):
+			missing{http.StatusForbidden, "Aufträge gibt es nur für die Admins der Box.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+		default:
+			b := familyHead(r, cfg, "Aufträge", "Start")
+			b.WriteString("<h1>Auftrag " + html.EscapeString(id) + "</h1><p>Aufträge öffnen sich in der Homes-App.</p>" +
+				`<p><a class=knopf href="` + html.EscapeString(app.Scheme+"://auftrag/"+id) + `">In der Homes-App öffnen</a></p>`)
+			writePage(w, http.StatusOK, b)
+		}
+	}
+}

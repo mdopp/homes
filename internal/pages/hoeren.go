@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,13 +14,9 @@ import (
 
 // STT is the speech-to-text the Sprechen field's microphone uses (haus#63):
 // Home Assistant's, through Homes, so a sentence spoken into the field is
-// heard by Whisper on the box, never by a browser's cloud. Provider is
-// HA's provider (HOMES_STT_PROVIDER, e.g. stt.faster_whisper), Language as
-// that provider names it (HOMES_STT_LANGUAGE, default de). No provider, or
+// heard by Whisper on the box, never by a browser's cloud. No provider, or
 // no HA: no microphone.
-type STT struct {
-	Provider, Language string
-}
+type STT = ha.STT
 
 // HoerenPath is where the field's microphone sends what it recorded.
 const HoerenPath = "/sprechen/hoeren"
@@ -43,7 +38,7 @@ const (
 
 // canHear says whether the field gets a microphone.
 func canHear(cfg StartConfig) bool {
-	return cfg.HA != nil && cfg.STT.Provider != "" && ha.STTProviderRE.MatchString(cfg.STT.Provider)
+	return cfg.STT.Hoert(cfg.HA)
 }
 
 // micButton is the microphone beside the field: hidden until the page's
@@ -82,18 +77,14 @@ func Hoeren(cfg StartConfig) http.HandlerFunc {
 			heard(w, http.StatusBadRequest, "", saysBadSpeech)
 			return
 		}
-		rate, ok := wavRate(speech)
+		rate, ok := ha.WAVRate(speech)
 		if !ok {
 			heard(w, http.StatusBadRequest, "", saysBadSpeech)
 			return
 		}
-		lang := cfg.STT.Language
-		if lang == "" {
-			lang = "de"
-		}
 		ctx, cancel := context.WithTimeout(r.Context(), sttWait)
 		defer cancel()
-		text, err := cfg.HA.Transcribe(ctx, cfg.STT.Provider, lang, rate, speech)
+		text, err := cfg.HA.Transcribe(ctx, cfg.STT.Provider, cfg.STT.Sprache(), rate, speech)
 		switch {
 		case errors.Is(err, ha.ErrNotUnderstood):
 			heard(w, http.StatusOK, "", saysNotHeard)
@@ -117,35 +108,4 @@ func heard(w http.ResponseWriter, code int, text, says string) {
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "text": text})
-}
-
-// wavRate reads a WAV's header: 16-bit mono PCM with some sound, at a rate
-// speech-to-text takes (8–48 kHz). Anything else is not a recording of the
-// page's.
-func wavRate(b []byte) (int, bool) {
-	if len(b) < 44 || string(b[0:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
-		return 0, false
-	}
-	rate, pcm := 0, false
-	for off := 12; off+8 <= len(b); {
-		id, size := string(b[off:off+4]), int(binary.LittleEndian.Uint32(b[off+4:off+8]))
-		body := off + 8
-		switch id {
-		case "fmt ":
-			if size < 16 || body+size > len(b) {
-				return 0, false
-			}
-			format, channels := binary.LittleEndian.Uint16(b[body:]), binary.LittleEndian.Uint16(b[body+2:])
-			rate = int(binary.LittleEndian.Uint32(b[body+4:]))
-			bits := binary.LittleEndian.Uint16(b[body+14:])
-			pcm = format == 1 && channels == 1 && bits == 16 && rate >= 8000 && rate <= 48000
-		case "data":
-			return rate, pcm && size > 0 && body+size <= len(b)
-		}
-		if size < 0 || size > len(b) {
-			return 0, false
-		}
-		off = body + size + size%2
-	}
-	return 0, false
 }

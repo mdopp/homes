@@ -36,6 +36,9 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 	if uid, ok := c.uid(r); ok && c.Eigen != nil { // the person's own (Dein Archiv, the Dokumente-Adresse): the ETag is theirs too
 		c.Eigen(uid, &k)
 	}
+	if uid, ok := c.uid(r); ok && c.Laib != nil && !c.OhneAuftraege && c.Einrichtung.IstAdmin(uid) { // the Aufträge, an admin's only (laib ADR 0038 §4)
+		k.MehrDazu("auftraege")
+	}
 	body, err := json.Marshal(k)
 	if err != nil {
 		fail(w, err)

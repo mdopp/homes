@@ -75,7 +75,7 @@ func switched(t *testing.T, s site, aus string) (site, *modul.Liste) {
 // has it an:false, warum aus; every other leaf module is as before.
 func TestEachLeafModuleOff(t *testing.T) {
 	leaves := []string{"werkstatt", "netzlaufwerk", "podcasts", "gesehen", "standort", "sicherung",
-		"dokumente", "notizen", "musik", "einkauf", "kalender", "kontakte", "konto", "familie", "geraete", "energie", "sprechen", "nutzung"}
+		"dokumente", "notizen", "musik", "einkauf", "kalender", "kontakte", "konto", "familie", "geraete", "energie", "sprechen", "nutzung", "auftraege"}
 	// what each serves while on, and what it answers off: a path and a word on it
 	type probe struct{ path, on, off string }
 	const wunschliste = "/einkauf?liste=liste-musik" // the Haushalt pills: served with einkauf or musik on
@@ -111,6 +111,8 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"energie":  {{"/start", `href=/energie`, `!href=/energie`}, {"/energie", "#200", "#404"}, {"napi:/napi/portal/energy", "#200", "#404"}},
 		"sprechen": {{"/start", "action=/sprechen", "!action=/sprechen"}, {"/willkommen", "App „Signal“", "!App „Signal“"}},
 		"nutzung":  {{"/box/nutzung", "box-genutzt", "!box-genutzt"}},
+		// laib ADR 0038 §4: anna is no admin here, so on is her 403, off the surface's 404
+		"auftraege": {{"napi:/napi/auftraege", "#403", "#404"}, {"/auftraege/t_1", "cloud.dopp.homes://auftrag/t_1", "#404"}},
 	}
 	check := func(t *testing.T, s site, p probe, want string) {
 		t.Helper()

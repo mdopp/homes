@@ -55,8 +55,9 @@ import (
 // Notizen). A nil backend is not configured, and no page says anything
 // about it.
 type StartConfig struct {
-	Laib   *laib.Client
-	Module *modul.Liste // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
+	Laib      *laib.Client
+	Auftraege bool         // the Aufträge are on (laib ADR 0038): a card's link leads to the app
+	Module    *modul.Liste // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
 	// Einrichtung: each person's setup tasks, one per module with its own app (owner 2026-11-04); nil: none
 	Einrichtung *einrichten.Quellen
 	Witness     *schalter.Witness // who switched what, into the log and Laib's journal (haus#89); nil: the log only

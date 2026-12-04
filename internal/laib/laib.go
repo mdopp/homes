@@ -190,7 +190,7 @@ func (c *Client) call(ctx context.Context, verb string, arguments any) (string, 
 		return "", fmt.Errorf("laib: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxReply))
 	if resp.StatusCode != 200 {
 		return "", fmt.Errorf("laib: %s: %s", resp.Status, strings.TrimSpace(string(raw)))
 	}

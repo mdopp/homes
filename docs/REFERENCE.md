@@ -2887,6 +2887,60 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
 - **homesdemo:** `/demo/messen?art=…&ziel=…&port=…` files one for anna's
   phone (bearer `demo`), `/demo/messen/<id>` reads it back.
 
+## Aufträge: the Auftragsbrett in the app (laib ADR 0038 §4, owner 2026-12-04)
+
+The app's „Aufträge“ screen (homes-android, admins only) lists the cards of
+the Auftragsbrett (Hermes Kanban in the Werkstatt) and the box's own
+Box-Aufgaben and open Inbox proposals, opens one as a chat, and sends a
+message, a choice, an attachment, a sketch or a dictation. Homes is thin
+here: every route but the dictation is **one `laib_auftrag` call**
+(`internal/laib`, `Client.Auftrag`) and answers the door's JSON **as it
+is**; Homes keeps no state and no logic of a card (no status, no routing,
+no worker choice, no approve or deny: a `freigabe` card's `link` is the
+Inbox). Module `auftraege` (ADR 0001 §7; `HOMES_MODULE_AUS=auftraege`
+switches it off), on wherever Homes has Laib.
+
+- **Who:** an admin's device only (the person behind the bearer was an
+  admin when Homes last saw her, `einrichten.Quellen.IstAdmin`); anyone
+  else gets 403 `{"fehler":"Aufträge gibt es nur für die Admins der Box."}`
+  and Laib is not asked. `GET /napi/kann` puts `auftraege` in `app.mehr`
+  for an admin's device only: the app shows the screen and enables its
+  share target „An einen Auftrag“ by that key.
+- **The door's call:** `laib_auftrag` with `{"action": <verb>, …}`, the
+  verbs and fields of the contract (`liste`; `zeige` `id`; `anhang` `id`,
+  `anhang`; `neu` `titel`, `text`; `schreibe` `id`, `text`; `antworte`
+  `id`, `wahl`; `haenge-an` `id`, `name`, `typ`, `stdin` (the bytes,
+  base64); `arbeiter` `id`, `auf`).
+- **Routes** (each answers the door's JSON; the shapes are laib's):
+  - `GET /napi/auftraege` → `liste`: `{"karten":[{id, titel, stand, art,
+    arbeiter, aktualisiert, kontext, link}]}`;
+  - `GET /napi/auftraege/{id}` → `zeige`: the card and its `verlauf`
+    (`von`, `name`, `zeit`, `text`, `anhaenge`, `wahl`);
+  - `POST /napi/auftraege` `{titel, text}` → `neu`: `{"id"}`; an empty
+    `titel` is 400;
+  - `POST /napi/auftraege/{id}/nachricht` `{text}` → `schreibe`, or
+    `{wahl}` (a choice button) → `antworte`; nothing in it is 400;
+  - `POST /napi/auftraege/{id}/anhang`, multipart with one file `datei`
+    (≤ 25 MB, its type as sent, else sniffed) → `haenge-an`; 413 over it;
+  - `GET /napi/auftraege/{id}/anhang/{aid}` → `anhang`: the bytes, with the
+    board's `typ` as `Content-Type` (an SVG stays `image/svg+xml`; the app
+    draws it), `nosniff`, not cached;
+  - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` →
+    `arbeiter`; the board's answer says the effect (`message`); another worker is 400;
+  - `POST /napi/auftraege/diktat`, a 16-bit mono PCM WAV (≤ 8 MB, about
+    four minutes at 16 kHz) → `{"text"}` through Home Assistant's
+    speech-to-text (`HOMES_STT_PROVIDER`, Whisper on the box, as the
+    Sprechen field's microphone; `ha.STT`). Neither the recording nor the
+    words are kept or counted. 503 without a provider or HA, 422 nothing
+    heard, 400 not such a WAV, 413 too long, 504 after 90 s.
+- **Errors** are `{"fehler": "<German sentence with the next step>"}`:
+  the board's own refusal 422 as it said it; 503 a Laib without
+  `laib_auftrag` („… erst nach seinem nächsten Update“); 502 Laib does not
+  answer; 504 after 30 s.
+- **Tests:** `internal/napi/auftraege_test.go` against `laibfake`'s board
+  (`Laib.Karte`, `Laib.Auftraege`, `OhneBrett`, `Kaputt`), per viewer:
+  the owner, another admin, another person.
+
 ## Einkauf (haus#118)
 
 `GET /einkauf`, a pill under Haushalt, with Radicale. The household's one
