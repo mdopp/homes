@@ -17,10 +17,10 @@ import (
 // aktuelle Wakeword ist“): the word each voice satellite listens for, as
 // the device itself reports it in Home Assistant — its wake-word select, a
 // Voice PE's „… Aktivierungswort“ (ha.Registry.WakeWords). Every speaker
-// is to listen for „Okay Nabu“ (assistent.Wake, owner 2026-12-04): a Voice
-// PE's own default, and Laib selects it. It stands in only where no device
-// reports a word, and the page says so. Where a device still listens for
-// another word, the page says that too, and that Laib selects „Okay Nabu“.
+// is to listen for the box's word (assistent.Wake(), box.yml wakeword), and
+// Laib selects it. It stands in only where no device reports a word, and the
+// page says so. Where a device still listens for another word, the page says
+// that too, and that Laib selects the box's word.
 const AktivierungswortPath = "/aktivierungswort"
 
 // Aktivierungswort is the page: the word each speaker listens for. Only on
@@ -126,10 +126,10 @@ const (
 )
 
 // wakeCard is the Aktivierungswort page's card: each device's own word
-// first, „Okay Nabu“ where none tells.
+// first, the box's word where none tells.
 func wakeCard(l wakeLook) cards.Card {
 	c := cards.Card{Title: saysWakeTitle}
-	phrase := assistent.Wake
+	phrase := assistent.Wake()
 	switch {
 	case !l.seen:
 		c.Add(quoted(phrase), saysWakeUnseen)
@@ -182,7 +182,7 @@ func wakeLine(l wakeLook) string {
 	case answering: // they differ: the page says which
 		how = "Am Lautsprecher sagst du zuerst sein Aktivierungswort, dann deine Frage."
 	default:
-		how = "Am Lautsprecher sagst du zuerst " + html.EscapeString(quoted(assistent.Wake)) + ", dann deine Frage."
+		how = "Am Lautsprecher sagst du zuerst " + html.EscapeString(quoted(assistent.Wake())) + ", dann deine Frage."
 	}
 	return "<p class=\"k lautsprecher\">" + how + ` <a href="` + AktivierungswortPath + `">Aktivierungswort</a></p>`
 }

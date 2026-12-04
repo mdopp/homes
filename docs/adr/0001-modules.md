@@ -378,7 +378,8 @@ means `HOMES_RADICALE_URL`, `_USER`, `_PASSWORD` (+ `_CALENDAR`,
 `_ADDRESSBOOK`, `_PUBLIC_URL` where named). Core variables, not in a
 module: `LAIB_URL`, `LAIB_TOKEN`, `LAIB_PUBLIC_URL`, `LAIB_DOMAIN`,
 `HOMES_PROXY_SECRET`, `HOMES_DATA`, `HOMES_LISTEN`, `HOMES_PUBLIC_URL`,
-`HOMES_ASSISTANT`, `HOMES_HAUSHALT_TOKEN`, `HOMES_PHONE_COUNTRY`, `TZ`, and
+`HOMES_ASSISTANT`, `HOMES_WAKEWORD` (the wake word as said, box.yml
+`wakeword:`, laib ADR 0030 2026-12-04), `HOMES_HAUSHALT_TOKEN`, `HOMES_PHONE_COUNTRY`, `TZ`, and
 `HOMES_APP_SHA256` (the app's signing certificates for its App Link,
 `/.well-known/assetlinks.json`, homes ADR 0004 §5: the app's, no module's).
 

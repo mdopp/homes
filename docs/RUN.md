@@ -5,7 +5,7 @@ On a Laib box the `homes` template does all of this; this page is for running it
 ```
 LAIB_URL=http://host.containers.internal:5900 LAIB_TOKEN=<the homes hand's token, minted on laib add homes> \
 HOMES_PROXY_SECRET=<what Caddy sends as X-Homes-Proxy> LAIB_PUBLIC_URL=https://laib.<domain> \
-HOMES_LISTEN=0.0.0.0:8650 HOMES_ASSISTANT=Homes \
+HOMES_LISTEN=0.0.0.0:8650 HOMES_ASSISTANT=Homes HOMES_WAKEWORD="Okay Nabu" \
 HOMES_KONTAKT_LISTEN=0.0.0.0:8652 HOMES_KONTAKT_URL=https://kontakt.<domain> \
 HOMES_TEASER_HOST=<domain> HOMES_TEASER_PERSON=<box.yml notify.person> \
 HOMES_APP_SHA256=<the Homes app's signing certificate SHA-256, AB:CD:…; comma-separated for several> \
@@ -28,6 +28,12 @@ HOMES_IMMICH_URL=http://host.containers.internal:2283 HOMES_IMMICH_KEY=<an API k
 
 HOMES_USAGE_URL=http://host.containers.internal:8094 HOMES_USAGE_TOKEN=<usage-metrics' USAGE_METRICS_TOKEN> ./homes
 ```
+
+`HOMES_ASSISTANT` is the assistant's name and `HOMES_WAKEWORD` the wake word
+as the family says it („Okay Nabu“, „Hey Jarvis“ or „Hey Mycroft“), both
+from Laib's box.yml (`assistant:`, `wakeword:`; laib ADR 0030); unset, *Homes*
+and *Okay Nabu*. The wake word is said on the Aktivierungswort page and in
+Sprechen's line on the speakers.
 
 `HOMES_MESSEN_TOKEN` is the bearer laib-haushalt files a measurement with
 (`laib messen`, [ADR 0006](adr/0006-das-telefon-misst-fuer-die-werkstatt.md)):

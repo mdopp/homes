@@ -489,8 +489,8 @@ func host(u string) string { return strings.TrimPrefix(u, "http://") }
 // named sets the assistant's name for one test, as Laib's HOMES_ASSISTANT would.
 func named(t *testing.T, name string) {
 	t.Helper()
-	assistent.Set(name)
-	t.Cleanup(func() { assistent.Set("") })
+	assistent.Set(name, "")
+	t.Cleanup(func() { assistent.Set("", "") })
 }
 
 // owner 2026-11-09: a cover's ▲ ■ ▼ (z-index 2) showed above the bottom menu; the menu stays on top
