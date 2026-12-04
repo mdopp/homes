@@ -17,10 +17,10 @@ import (
 // aktuelle Wakeword ist“): the word each voice satellite listens for, as
 // the device itself reports it in Home Assistant — its wake-word select, a
 // Voice PE's „… Aktivierungswort“ (ha.Registry.WakeWords). Every speaker
-// is to listen for „Hey Mycroft“ (assistent.Wake): a Voice PE offers it out
-// of the box and Laib selects it. It stands in only where no device reports
-// a word, and the page says so. Where a device still listens for another
-// word, the page says that too, and that Laib selects „Hey Mycroft“.
+// is to listen for „Okay Nabu“ (assistent.Wake, owner 2026-12-04): a Voice
+// PE's own default, and Laib selects it. It stands in only where no device
+// reports a word, and the page says so. Where a device still listens for
+// another word, the page says that too, and that Laib selects „Okay Nabu“.
 const AktivierungswortPath = "/aktivierungswort"
 
 // Aktivierungswort is the page: the word each speaker listens for. Only on
@@ -126,7 +126,7 @@ const (
 )
 
 // wakeCard is the Aktivierungswort page's card: each device's own word
-// first, „Hey Mycroft“ where none tells.
+// first, „Okay Nabu“ where none tells.
 func wakeCard(l wakeLook) cards.Card {
 	c := cards.Card{Title: saysWakeTitle}
 	phrase := assistent.Wake

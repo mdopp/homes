@@ -2792,11 +2792,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 - The Aktivierungswort page (owner 2026-10-30): `GET /aktivierungswort`,
   only with Home Assistant. The word each voice satellite listens for, as
   the device reports it (its wake-word select, a Voice PE's
-  *… Aktivierungswort*). Every speaker is to listen for *„Hey Mycroft“*
-  (openWakeWord's pretrained `hey_mycroft`, which a Voice PE offers out
-  of the box; Laib selects it, nothing is trained). A device on another
-  word gets *„Hey Mycroft“ wird noch ausgewählt*, with the word it hears
-  until then; no device in HA, or HA not answering, says „Hey Mycroft“ as
+  *… Aktivierungswort*). Every speaker is to listen for *„Okay Nabu“*
+  (`okay_nabu`, a Voice PE's own default; Laib selects it, nothing is
+  trained; owner 2026-12-04: the previous word woke the only speaker 4×
+  in 3 days on its least sensitive setting, all false alarms). A device
+  on another word gets *„Okay Nabu“ wird noch ausgewählt*, with the word
+  it hears until then; no device in HA, or HA not answering, says „Okay Nabu“ as
   what is set. Sprechen says the word in one line with a link there.
 
 - A tag's page (ADR 0004 §5, §8): `GET /tag/<id>`, only with Home
