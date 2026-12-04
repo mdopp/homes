@@ -3,6 +3,7 @@ package pages
 import (
 	"bytes"
 	"encoding/json"
+	"html"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -167,7 +168,7 @@ func TestGoogleVerbindenHandsTheAddressToLaibOnce(t *testing.T) {
 
 func TestFeiertageForTheFamilyFromTheList(t *testing.T) {
 	_, cfg, l := kalenderBox(t)
-	rec := post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"feiertage"}, "land": {"BY"}, "fuer": {"familie"}}, "anna", nil)
+	rec := post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"feiertage"}, "land": {"BY"}, "fuer": {"familie"}}, "anna", map[string]string{"Remote-Groups": "family,admins"})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("%d", rec.Code)
 	}
@@ -256,11 +257,11 @@ func TestKalenderAbstandIsChosenAndChanged(t *testing.T) {
 		"Müllabfuhr</strong> <span class=k>abonniert, nur lesen · verbunden seit", "· abgeglichen monatlich",
 		`<button name=tu value=abstand data-laeuft="Speichert …">Abstand ändern</button>`)
 
-	post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"feiertage"}, "land": {"NI"}, "abstand": {"7d"}}, "anna", nil)
+	post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"feiertage"}, "land": {"NI"}, "abstand": {"7d"}, "fuer": {"ich"}}, "anna", nil)
 	if c := l.calls[len(l.calls)-1]; c["every"] != "7d" {
 		t.Fatalf("subscribe %v", c)
 	}
-	post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"schulferien"}, "land": {"NI"}, "abstand": {"5s"}}, "anna", nil)
+	post(t, KalenderHinzufuegen(cfg), kalenderAdd, url.Values{"weg": {"abo"}, "vorlage": {"schulferien"}, "land": {"NI"}, "abstand": {"5s"}, "fuer": {"ich"}}, "anna", nil)
 	if _, set := l.calls[len(l.calls)-1]["every"]; set {
 		t.Fatalf("an interval not offered went to laib: %v", l.calls[len(l.calls)-1])
 	}
@@ -352,4 +353,89 @@ func TestEintragVomHandyRueckgaengig(t *testing.T) {
 	if fake.Objects()["/homes/haushalt/abend.ics"] != ics || len(cfg.Papierkorb.Liste("")) != 0 {
 		t.Fatalf("not back: %v", fake.Objects())
 	}
+}
+
+// The 2026-12-04 audit (laib#1363, owner yes): any member could add, re-time or disconnect the
+// family account's subscriptions. The rule, from how they are kept (laib DATA.md: homes/abo-* is
+// the household's, every user reads it, kalender writes it, laib records no one who added it): a
+// subscription in a person's own home is hers alone, the family account's an admin's. One test per
+// viewer — anna (her own subscription, no admin), carla (another, no admin), ben (an admin who owns
+// neither): what the page offers, what a post does, and that a refused one never reaches laib.
+func TestKalenderAboPerViewer(t *testing.T) {
+	fake, cfg, l := kalenderBox(t)
+	fake.AddCalendar("/homes/abo-feiertage-bayern/", "Feiertage Bayern")
+	l.abos = append(l.abos, map[string]any{"person": "homes", "name": "feiertage-bayern", "kind": "abo", "title": "Feiertage Bayern", "since": "2026-10-01T08:00:00Z"},
+		map[string]any{"person": "homes", "name": "muell-neu", "kind": "abo", "title": "Müll neu", "since": "2026-10-14T08:00:00Z"}) // connected, not mirrored yet
+	family, own := "/homes/abo-feiertage-bayern/", "/anna/abo-muell/"
+	calls := func() int {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		n := 0
+		for _, c := range l.calls {
+			if c["action"] != "list" {
+				n++
+			}
+		}
+		return n
+	}
+	for _, v := range []struct {
+		user, groups string
+		admin, owner bool
+	}{{"anna", "family", false, true}, {"carla", "family", false, false}, {"ben", "family,admins", true, false}} {
+		fake.AddPrincipal(v.user)
+		_, body, _ := familyPageAs(t, KalenderVerwalten, cfg, "GET", kalenderVerwalten, v.user, v.groups)
+		row := body[strings.Index(body, "Feiertage Bayern</strong>"):]
+		row = row[:strings.Index(row, "</li>")]
+		pending := body[strings.Index(body, "Müll neu</strong>"):]
+		pending = pending[:strings.Index(pending, "</li>")]
+		add := body[strings.Index(body, "Öffentlichen Kalender abonnieren"):]
+		if v.admin {
+			mustContain(t, row, "value=abstand", "value=trennen")
+			mustContain(t, pending, "value=trennen")
+			mustContain(t, add, "name=fuer value=familie checked")
+			mustNotContain(t, row, html.EscapeString(saysAboAdmins))
+		} else {
+			mustContain(t, row, html.EscapeString(saysAboAdmins), "value=farbe")
+			mustNotContain(t, row, "value=abstand", "value=trennen")
+			mustNotContain(t, pending, "value=trennen", "<form")
+			mustContain(t, add, "<input type=hidden name=fuer value=ich>", saysAboAdmins)
+			mustNotContain(t, add[:strings.Index(add, "Neuen Kalender anlegen")], "value=familie")
+		}
+		n := calls()
+		as := map[string]string{"Remote-Groups": v.groups}
+		for _, form := range []url.Values{
+			{"kalender": {family}, "tu": {"abstand"}, "abstand": {"7d"}},
+			{"weg": {"abo"}, "vorlage": {"schulferien"}, "land": {"BY"}, "fuer": {"familie"}},
+			{"kalender": {family}, "tu": {"trennen"}},
+		} {
+			h := KalenderAendern(cfg)
+			if form.Has("weg") {
+				h = KalenderHinzufuegen(cfg)
+			}
+			rec := post(t, h, "/", form, v.user, as)
+			want := map[bool]string{true: "?gesagt=" + map[string]string{"abstand": "abstand", "trennen": "getrennt", "": "verbunden"}[form.Get("tu")], false: "?gesagt=nur-admins"}[v.admin]
+			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != kalenderVerwalten+want {
+				t.Errorf("%s %v: %d %q", v.user, form, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+		if got, want := calls()-n, map[bool]int{true: 3, false: 0}[v.admin]; got != want {
+			t.Errorf("%s: %d calls reached laib, want %d", v.user, got, want)
+		}
+		if v.admin { // what ben disconnected, for the next viewer
+			l.abos = append(l.abos, map[string]any{"person": "homes", "name": "feiertage-bayern", "kind": "abo", "title": "Feiertage Bayern", "since": "2026-10-01T08:00:00Z"})
+		}
+		// anna's own: hers alone, an admin's neither
+		n = calls()
+		rec := post(t, KalenderAendern(cfg), kalenderChange, url.Values{"kalender": {own}, "tu": {"trennen"}}, v.user, as)
+		if v.owner != (rec.Code == http.StatusSeeOther && rec.Header().Get("Location") == kalenderVerwalten+"?gesagt=getrennt") ||
+			!v.owner && (rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Diesen Kalender änderst du hier nicht.")) {
+			t.Errorf("%s disconnects anna's own: %d %q", v.user, rec.Code, rec.Header().Get("Location"))
+		}
+		if got := calls() - n; got != map[bool]int{true: 1, false: 0}[v.owner] {
+			t.Errorf("%s on anna's own: %d calls", v.user, got)
+		}
+	}
+	// the sentence is on the page where it was said
+	_, body, _ := familyPage(t, KalenderVerwalten, cfg, "GET", kalenderVerwalten+"?gesagt=nur-admins", "family")
+	mustContain(t, body, `<p class=gesagt role=status>`+html.EscapeString(saysAboAdmins)+"</p>")
 }

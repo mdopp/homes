@@ -35,6 +35,7 @@ const (
 	saysPhoneHow  = "Auf dem Telefon: DAVx⁵ (Android) oder Einstellungen → Kalender → Accounts (iPhone) → Konto hinzufügen → CalDAV, diese Adresse, Anmeldung wie bei Homes."
 	saysBookHow   = "Genauso für die Kontakte: in DAVx⁵ dasselbe Konto, beim iPhone ein CardDAV-Account mit dieser Adresse."
 	saysNoLaibCal = "Kalender verbinden geht auf dieser Box noch nicht: Laib kann es hier noch nicht (laib calendar, laib#495)."
+	saysAboAdmins = "Einen Kalender für die ganze Familie abonniert, ändert oder trennt ein Admin. Nur für dich kannst du ihn selbst abonnieren."
 )
 
 // what the page says after a change: a fixed sentence per outcome, so the
@@ -54,6 +55,7 @@ var kalenderSaid = map[string]string{
 	"gibt-es-schon":   "Einen Kalender mit diesem Namen gibt es schon.",
 	"nicht-moeglich":  "Das ging gerade nicht. Später noch einmal versuchen; geht es dann wieder nicht, Bescheid sagen, wer die Box betreut.",
 	"kein-laib":       saysNoLaibCal,
+	"nur-admins":      saysAboAdmins,
 }
 
 // everyChoices is "Wie oft abgleichen?" (laib#619, haus#96): laib's
@@ -187,13 +189,13 @@ func KalenderVerwalten(cfg StartConfig) http.HandlerFunc {
 		seen := map[string]bool{}
 		for _, k := range cals {
 			seen[k.Path] = true
-			b.WriteString(calendarRow(cfg, k, view, aboFor(abos, k.Path), now, loc))
+			b.WriteString(calendarRow(r, cfg, k, view, aboFor(abos, k.Path), now, loc))
 		}
 		for _, a := range abos { // connected, not mirrored yet
 			p := aboPath(a)
 			if !seen[p] && (a.Person == me || a.Person == cfg.Calendar.User) {
 				b.WriteString("<li><div><strong>" + html.EscapeString(cmpOr(a.Title, a.Name)) + "</strong> <span class=k>verbunden " + sinceWords(a.Since, now, loc) + ", wird gerade zum ersten Mal abgeglichen</span></div>" +
-					changeForm(p, "", "<button name=tu value=trennen data-laeuft=\"Trennt …\">Trennen</button>") + "</li>")
+					map[bool]string{true: changeForm(p, "", "<button name=tu value=trennen data-laeuft=\"Trennt …\">Trennen</button>")}[mayAbo(r, cfg, a.Person)] + "</li>")
 			}
 		}
 		b.WriteString("</ul></section>")
@@ -203,7 +205,7 @@ func KalenderVerwalten(cfg StartConfig) http.HandlerFunc {
 			b.WriteString("<details class=adresse><summary>Haushalts-Kontakte fürs Telefon</summary>" + copyField(radicale.href("/"+cfg.Calendar.User+"/haushalt-kontakte/")) + "<p class=k>" + saysBookHow + "</p></details>")
 		}
 		b.WriteString(kalenderKorb(cfg, me, ""))
-		b.WriteString(addCard(cfg.Laib != nil && !errors.Is(aboErr, laib.ErrNoTool)))
+		b.WriteString(addCard(cfg.Laib != nil && !errors.Is(aboErr, laib.ErrNoTool), mayAbo(r, cfg, cfg.Calendar.User)))
 		writePage(w, http.StatusOK, b)
 	}
 }
@@ -258,7 +260,7 @@ func agoWords(t, now time.Time) string {
 
 // calendarRow is one calendar: its name and colour, where it comes from,
 // and what the person may do with it.
-func calendarRow(cfg StartConfig, k caldav.Calendar, view ansicht.One, abo *laib.Abo, now time.Time, loc *time.Location) string {
+func calendarRow(r *http.Request, cfg StartConfig, k caldav.Calendar, view ansicht.One, abo *laib.Abo, now time.Time, loc *time.Location) string {
 	var b strings.Builder
 	b.WriteString("<li><div>")
 	if c := view.Color(k.Path); c != "" {
@@ -315,6 +317,8 @@ func calendarRow(cfg StartConfig, k caldav.Calendar, view ansicht.One, abo *laib
 		actions.WriteString("<button name=tu value=ein data-laeuft=\"Blendet ein …\">Einblenden</button>")
 	}
 	switch {
+	case k.ReadOnly() && abo != nil && !mayAbo(r, cfg, abo.Person):
+		actions.WriteString("<span class=k>" + html.EscapeString(saysAboAdmins) + "</span>")
 	case k.ReadOnly() && abo != nil:
 		actions.WriteString("<label>Abgleichen " + everySelect(everyOf(*abo)) + "</label><button name=tu value=abstand data-laeuft=\"Speichert …\">Abstand ändern</button>")
 		actions.WriteString("<details><summary>Trennen…</summary><button name=tu value=trennen data-laeuft=\"Trennt …\">Ja, „" + html.EscapeString(k.Name) + "“ trennen</button></details>")
@@ -338,7 +342,7 @@ func copyField(addr string) string {
 }
 
 // addCard is "Kalender hinzufügen", three ways; without laib's tool only the new calendar.
-func addCard(canSubscribe bool) string {
+func addCard(canSubscribe, forFamily bool) string {
 	var b strings.Builder
 	b.WriteString("<section class=karte aria-labelledby=k-neu><h2 id=k-neu>Kalender hinzufügen</h2>")
 	if canSubscribe {
@@ -352,7 +356,7 @@ func addCard(canSubscribe bool) string {
 			b.WriteString(`<option value="` + l.Code + `">` + l.Name + "</option>")
 		}
 		b.WriteString("</select></label><label>Eigene Adresse <input name=adresse type=url autocomplete=off spellcheck=false placeholder='https://… oder webcal://…'></label>" +
-			"<label>Name <input name=name maxlength=60 placeholder='leer: Feiertage bzw. Schulferien'></label>" + forWhom() +
+			"<label>Name <input name=name maxlength=60 placeholder='leer: Feiertage bzw. Schulferien'></label>" + map[bool]string{true: forWhom(), false: "<input type=hidden name=fuer value=ich><p class=k>" + saysAboAdmins + "</p>"}[forFamily] +
 			"<label>Wie oft abgleichen? " + everySelect("30d") + "</label><button data-laeuft=\"Abonniert …\">Abonnieren</button></form></details>")
 	} else {
 		b.WriteString("<p class=k>" + saysNoLaibCal + "</p>")
@@ -396,6 +400,8 @@ func said(w http.ResponseWriter, r *http.Request, key string) {
 // laibSaid is laib's refusal as a key of kalenderSaid; the address is in none.
 func laibSaid(err error) string {
 	switch {
+	case errors.Is(err, errNurAdmins):
+		return "nur-admins"
 	case errors.Is(err, laib.ErrNoTool):
 		return "kein-laib"
 	case strings.Contains(err.Error(), "Geheime Adresse"):
@@ -404,6 +410,25 @@ func laibSaid(err error) string {
 		return "keine-adresse"
 	}
 	return "nicht-moeglich"
+}
+
+// mayAbo: the viewer adds, re-times or disconnects a subscription in owner's home (2026-12-04 audit, laib#1363):
+// her own is hers alone; the family account's (homes/abo-*, laib DATA.md) is the household's, and laib
+// keeps no one who added it, so it is an admin's.
+func mayAbo(r *http.Request, cfg StartConfig, owner string) bool {
+	return owner == r.Header.Get("Remote-User") || owner == cfg.Calendar.User && isAdmin(r)
+}
+
+// errNurAdmins is a change to the family's subscriptions by a person who is no admin (mayAbo).
+var errNurAdmins = errors.New("kalender: the family account's subscriptions are an admin's")
+
+// aboCall is laib's calendar call for a subscription in owner's home, errNurAdmins when the viewer may not.
+func aboCall(r *http.Request, cfg StartConfig, owner string, call func(context.Context) (laib.Abos, error)) error {
+	if !mayAbo(r, cfg, owner) {
+		return errNurAdmins
+	}
+	_, err := call(r.Context())
+	return err
 }
 
 // KalenderHinzufuegen takes the three forms of "Kalender hinzufügen".
@@ -453,7 +478,9 @@ func KalenderHinzufuegen(cfg StartConfig) http.HandlerFunc {
 			if !validEvery(every) {
 				every = "" // laib's default for its kind
 			}
-			_, err := cfg.Laib.CalendarSubscribe(r.Context(), laib.Abo{Person: owner, Name: slug, Kind: kind, Title: title, Every: every}, address)
+			err := aboCall(r, cfg, owner, func(ctx context.Context) (laib.Abos, error) {
+				return cfg.Laib.CalendarSubscribe(ctx, laib.Abo{Person: owner, Name: slug, Kind: kind, Title: title, Every: every}, address)
+			})
 			if err != nil {
 				log.Printf("homes: kalender: %s verbindet %s %s/%s: %v", me, kind, owner, slug, err) // laib's errors carry no address
 				said(w, r, laibSaid(err))
@@ -511,7 +538,8 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 		}
 		parts := strings.Split(strings.Trim(path, "/"), "/") // owner, calendar
 		owner, name := parts[0], parts[len(parts)-1]
-		switch tu := r.PostForm.Get("tu"); tu {
+		tu, abo := r.PostForm.Get("tu"), strings.HasPrefix(name, "google-") || strings.HasPrefix(name, "abo-")
+		switch tu {
 		case "farbe", "aus", "ein":
 			hide := tu == "aus"
 			var h *bool
@@ -529,11 +557,13 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 			said(w, r, "gespeichert")
 		case "abstand":
 			every := r.PostForm.Get("abstand")
-			if cfg.Laib == nil || !validEvery(every) || (!strings.HasPrefix(name, "google-") && !strings.HasPrefix(name, "abo-")) {
+			if cfg.Laib == nil || !validEvery(every) || !abo {
 				http.Error(w, "Das ist kein verbundener Kalender oder kein Abstand.", http.StatusBadRequest)
 				return
 			}
-			if _, err := cfg.Laib.CalendarEvery(r.Context(), owner, name[strings.Index(name, "-")+1:], every); err != nil {
+			if err := aboCall(r, cfg, owner, func(ctx context.Context) (laib.Abos, error) {
+				return cfg.Laib.CalendarEvery(ctx, owner, name[strings.Index(name, "-")+1:], every)
+			}); err != nil {
 				log.Printf("homes: kalender: %s abstand %s: %v", me, path, err)
 				said(w, r, laibSaid(err))
 				return
@@ -541,11 +571,13 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 			log.Printf("homes: kalender: %s abstand %s %s", me, path, every)
 			said(w, r, "abstand")
 		case "trennen":
-			if cfg.Laib == nil || (!strings.HasPrefix(name, "google-") && !strings.HasPrefix(name, "abo-")) {
+			if cfg.Laib == nil || !abo {
 				http.Error(w, "Das ist kein verbundener Kalender.", http.StatusBadRequest)
 				return
 			}
-			_, err := cfg.Laib.CalendarUnsubscribe(r.Context(), owner, name[strings.Index(name, "-")+1:])
+			err := aboCall(r, cfg, owner, func(ctx context.Context) (laib.Abos, error) {
+				return cfg.Laib.CalendarUnsubscribe(ctx, owner, name[strings.Index(name, "-")+1:])
+			})
 			if err != nil {
 				log.Printf("homes: kalender: %s trennt %s: %v", me, path, err)
 				said(w, r, laibSaid(err))

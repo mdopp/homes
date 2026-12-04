@@ -453,3 +453,58 @@ func TestZugangAblehnenFails(t *testing.T) {
 		t.Errorf("%d %q", rec.Code, rec.Body.String())
 	}
 }
+
+// laib#1360 (the 2026-12-04 audit, owner yes): every public form that ends in laib tell, as an
+// anonymous caller sends it. The recipient is the server's alone (the teaser's notify person, a
+// link's owner): no field a caller adds names another; one message per request the throttle let
+// through, none for a used link; what reaches tell is cut to its size and holds nothing invisible
+// (a bidi override, a zero-width space, a terminal escape), so the text the owner reads on Signal is
+// the text that was typed.
+func TestOeffentlichesTellAnonym(t *testing.T) {
+	cfg, told := teaserCfg(t)
+	warte := func(n int) []string {
+		t.Helper()
+		for range 150 {
+			if got := told(); len(got) >= n {
+				return got
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("told %q, want %d", told(), n)
+		return nil
+	}
+	pub := KontaktServer(cfg)
+	// the teaser: a target in the form changes nothing; what is invisible goes
+	f := anfrage("Oma\u202eadmin\u200b Hilde", "0711\x1b[2J 1", "Hallo\u202e\x00 du\u2066")
+	for _, k := range []string{"person", "an", "wer", "to", "empfaenger"} {
+		f.Set(k, "ben")
+	}
+	if rec := zugangPost(pub, "192.168.178.30", f); rec.Code != 200 {
+		t.Fatalf("teaser: %d", rec.Code)
+	}
+	if got := warte(1)[0]; got != "mama: Zugangsanfrage von Omaadmin Hilde (0711[2J 1): Hallo du" {
+		t.Errorf("teaser told %q", got)
+	}
+	if rec := zugangPost(pub, "192.168.178.30", anfrage("Oma", "0711 1", "")); rec.Code != 429 {
+		t.Errorf("a second within the hour: %d", rec.Code)
+	}
+	// a contact link: its owner alone, once, the name cut
+	cfg.TeaserHost = ""
+	pub = KontaktServer(cfg)
+	token := einladenLink(t, cfg)
+	answer := url.Values{"vorname": {strings.Repeat("E", 200)}, "nachname": {"\u202e" + strings.Repeat("M", 200)}, "aktion": {"senden"}, "wer": {"ben"}, "person": {"ben"}}
+	if rec := frag(pub, "POST", "/"+token, "", "", answer); !strings.Contains(rec.Body.String(), "Danke") {
+		t.Fatalf("not answered:\n%s", rec.Body.String())
+	}
+	got := warte(2)[1]
+	if !strings.HasPrefix(got, "anna: "+strings.Repeat("E", 80)+"… hat sich eingetragen. https://www.example.org/kontakte/antworten/") || strings.Contains(got, "\u202e") {
+		t.Errorf("link told %q", got)
+	}
+	if rec := frag(pub, "POST", "/"+token, "", "", answer); rec.Code != 404 {
+		t.Errorf("the used link again: %d", rec.Code)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := len(told()); n != 2 {
+		t.Errorf("told %d times, want 2: %q", n, told())
+	}
+}

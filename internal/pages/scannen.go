@@ -40,6 +40,7 @@ const (
 	saysNotFound     = "Kein Scanner gefunden. Ist er an, am Server eingesteckt oder im selben Netz? Sonst unten den Gerätenamen von Hand eintragen, etwa epson2:net:192.168.178.87 für einen Scanner im Netz."
 	saysOrderLate    = "Laib hat den Auftrag angenommen, aber nach %s kein Ergebnis gemeldet. Noch einmal versuchen; sonst weiß laib diag mehr."
 	saysStackRefused = "Die Box hat den Stapel nicht angenommen; den Grund schickt sie dir als Nachricht."
+	saysStackOthers  = "Am Scanner wartet ein Stapel, den jemand nur für sich begonnen hat: Weiter, Abschließen oder Verwerfen kann nur diese Person."
 	saysStackLate    = "Der Scanner hat nach 30 Sekunden nicht angefangen. Liegt der Stapel im Einzug und ist der Scanner an? Konnte die Box den Stapel nicht annehmen, schickt sie dir den Grund als Nachricht. Dann noch einmal „Stapel scannen“."
 	maxStacks        = 5
 )
@@ -131,9 +132,8 @@ func Scannen(cfg StartConfig) http.HandlerFunc {
 		if do == "start" && r.PostForm.Get("fuer") == "mich" && person != "" {
 			fuer = person // only for them; the household's is the default and not sent
 		}
-		if _, err := cfg.Laib.ScanOrder(r.Context(), do, person, fuer); err != nil {
-			log.Printf("homes: scannen: %s: %v", do, err)
-			writeDokumente(w, r, cfg, http.StatusBadGateway, "", "", saysScanNotDone)
+		if code, say := passOn(r, cfg, do, person, fuer); say != "" {
+			writeDokumente(w, r, cfg, code, "", "", say)
 			return
 		}
 		to := DokumentePath
@@ -146,6 +146,32 @@ func Scannen(cfg StartConfig) http.HandlerFunc {
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther)
 	}
+}
+
+// passOn passes the order on, with the status and the sentence when it did not. A stack waiting for
+// the rest is anyone's when it is the household's, its starter's alone when it is „nur für mich“, as
+// its documents are, an admin's neither (the 2026-12-04 audit, laib#1368).
+func passOn(r *http.Request, cfg StartConfig, do, person, fuer string) (int, string) {
+	if do != "start" && scanDoes[do] {
+		st, err := cfg.Laib.ScanStatus(r.Context())
+		switch {
+		case err != nil:
+			log.Printf("homes: scannen: whose stack waits: %v", err)
+			return http.StatusBadGateway, saysScanNotDone
+		case notYours(r, st):
+			return http.StatusForbidden, saysStackOthers
+		}
+	}
+	if _, err := cfg.Laib.ScanOrder(r.Context(), do, person, fuer); err != nil {
+		log.Printf("homes: scannen: %s: %v", do, err)
+		return http.StatusBadGateway, saysScanNotDone
+	}
+	return 0, ""
+}
+
+// notYours is a stack waiting „nur für“ another than the viewer.
+func notYours(r *http.Request, st laib.Scan) bool {
+	return st.Fuer == "person" && !stackMine(r, laib.Stack{Fuer: st.Fuer, Person: st.Person})
 }
 
 // scanEinrichten proposes the scanner (laib#571), or without the service
@@ -429,6 +455,8 @@ func scanSection(r *http.Request, cfg StartConfig, s scanning) string {
 	order := scanButton
 	switch {
 	case s.order.stackWaits():
+	case (st.Zustand == "wartet-auf-rest" || st.Einzug == "wartet-auf-rest") && notYours(r, st):
+		b.WriteString(`<p class=k>` + html.EscapeString(saysStackOthers) + `</p>`)
 	case st.Zustand == "wartet-auf-rest" || st.Einzug == "wartet-auf-rest":
 		b.WriteString(`<div class=knoepfe>` + order("Weiter", "weiter") + order("Abschließen", "abschliessen") + order("Verwerfen", "verwerfen") + `</div>`)
 	case st.Scanner && st.Einzug == "frei": // the scanner is free while earlier stacks are split (mdopp/dokumente#14)
