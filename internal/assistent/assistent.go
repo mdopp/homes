@@ -10,9 +10,9 @@ import "strings"
 // Default is the name when Laib sets none.
 const Default = "Homes"
 
-// Wake is the phrase every voice satellite listens for: openWakeWord's
-// pretrained hey_mycroft, which a Voice PE offers out of the box.
-const Wake = "Hey Mycroft"
+// Wake is the phrase every voice satellite listens for: okay_nabu, a Voice PE's
+// own default (owner 2026-12-04: the old word woke it falsely 4× in 3 days).
+const Wake = "Okay Nabu"
 
 var name = Default
 

@@ -778,7 +778,7 @@ test('ticking a setup by hand shrinks the counter in place', async ({ page }) =>
   await expect(page.locator('section[aria-labelledby=karte-erledigt]')).toContainText('Filme und Musik auf dem Handy einrichten');
 });
 
-// owner 2026-10-30: the wake word the speaker reports, and „Hey Mycroft“ Laib selects
+// owner 2026-10-30: the wake word the speaker reports, and „Okay Nabu“ Laib selects (2026-12-04)
 test("Mehr's Deine-Aufgaben card fills itself after the page", async ({ page, request }) => {
   await request.get('/demo/laib?ms=1500');
   await page.goto('/mehr');
@@ -805,9 +805,9 @@ test("Mehr's Deine-Aufgaben card says so when Laib does not answer", async ({ pa
 test('Aktivierungswort shows the wake word the speaker listens for', async ({ page }) => {
   await page.goto('/aktivierungswort');
   const card = page.locator('section[aria-labelledby=karte-aktivierungswort]');
-  await expect(card).toContainText('„Okay Nabu“');
+  await expect(card).toContainText('„Hey Jarvis“');
   await expect(card).toContainText('Lautsprecher „Voice PE“ · Küche');
-  await expect(card).toContainText('„Hey Mycroft“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf „Okay Nabu“.');
+  await expect(card).toContainText('„Okay Nabu“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf „Hey Jarvis“.');
 });
 
 // Standortverlauf once connected (owner 2026-11-04: „Ab dem Moment der

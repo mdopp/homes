@@ -83,10 +83,10 @@ func main() {
 			// Anna's favourites on Start, the app's preview of the tiles (homes-android#245)
 			{"entity_id": "light.buero", "area_id": "buero"}, {"entity_id": "cover.esszimmer", "area_id": "esszimmer"},
 			{"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"}, {"entity_id": "cover.garage", "area_id": "garage"}, {"entity_id": "lock.haustuer", "area_id": "flur"},
-			// a Voice PE still on its factory word: the Aktivierungswort page says Laib selects „Hey Mycroft“ (owner 2026-10-30)
+			// a Voice PE still on another word: the Aktivierungswort page says Laib selects „Okay Nabu“ (owner 2026-10-30, 2026-12-04)
 			{"entity_id": "select.voice_pe_aktivierungswort", "area_id": "kueche", "translation_key": "wake_word", "entity_category": "config"},
 		})
-	fake.Set("select.voice_pe_aktivierungswort", "Okay Nabu", map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis", "Hey Mycroft"}})
+	fake.Set("select.voice_pe_aktivierungswort", "Hey Jarvis", map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis"}})
 	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flurlicht"})
 	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht", "brightness": 153, "supported_color_modes": []string{"brightness"}, "color_mode": "brightness"})
 	fake.Set("switch.kaffee", "off", map[string]any{"friendly_name": "Kaffeemaschine"})

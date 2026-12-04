@@ -16,7 +16,7 @@ func voicePE(fake *hafake.HA, word string) {
 		{"entity_id": "select.voice_pe_aktivierungswort", "area_id": "kueche", "translation_key": "wake_word", "entity_category": "config"},
 		{"entity_id": "select.voice_pe_assistent", "area_id": "kueche", "translation_key": "pipeline", "entity_category": "config"},
 	})
-	fake.Set("select.voice_pe_aktivierungswort", word, map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis", "Hey Mycroft"}})
+	fake.Set("select.voice_pe_aktivierungswort", word, map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis"}})
 	fake.Set("select.voice_pe_assistent", "Homes", map[string]any{"friendly_name": "Voice PE Assistent"})
 }
 
@@ -32,12 +32,12 @@ func talkWithHA(t *testing.T, cfg StartConfig) string {
 }
 
 // owner 2026-10-30: „Kannst du auf Homes darstellen, was das aktuelle Wakeword
-// ist“ — the word the device reports comes first; „Hey Mycroft“, which the
+// ist“ — the word the device reports comes first; „Okay Nabu“, which the
 // device offers and Laib selects, is said as still to be chosen, with what
 // works until then.
 func TestWakeWordAsTheDeviceReportsIt(t *testing.T) {
 	fake, hc := house(t)
-	voicePE(fake, "Okay Nabu")
+	voicePE(fake, "Hey Jarvis")
 	cfg := StartConfig{HA: hc}
 
 	code, body, _ := familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
@@ -45,22 +45,22 @@ func TestWakeWordAsTheDeviceReportsIt(t *testing.T) {
 		t.Fatalf("→ %d", code)
 	}
 	mustContain(t, body, "<title>Aktivierungswort · Homes</title>", "<h2 id=karte-aktivierungswort>Aktivierungswort</h2>", "So meldet es der Lautsprecher selbst.",
-		"„Okay Nabu“", "Lautsprecher „Voice PE“ · Küche",
-		"„Hey Mycroft“ wird noch ausgewählt", "„Hey Mycroft“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf „Okay Nabu“.")
+		"„Hey Jarvis“", "Lautsprecher „Voice PE“ · Küche",
+		"„Okay Nabu“ wird noch ausgewählt", "„Okay Nabu“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf „Hey Jarvis“.")
 	mustNotContain(t, body, "Einsprechen", "Aufnahme", "aufgespielt", "beibringen")
 	if strings.Contains(body, "„Homes“ ·") || strings.Contains(body, "Voice PE Assistent") {
 		t.Errorf("the pipeline select is no wake word:\n%s", body)
 	}
-	mustContain(t, talkWithHA(t, cfg), `Am Lautsprecher sagst du zuerst „Okay Nabu“, dann deine Frage. <a href="/aktivierungswort">Aktivierungswort</a>`)
+	mustContain(t, talkWithHA(t, cfg), `Am Lautsprecher sagst du zuerst „Hey Jarvis“, dann deine Frage. <a href="/aktivierungswort">Aktivierungswort</a>`)
 
 	// once Laib selected it on the device, that is all there is to say
-	fake.Set("select.voice_pe_aktivierungswort", "Hey Mycroft", map[string]any{"friendly_name": "Voice PE Aktivierungswort"})
+	fake.Set("select.voice_pe_aktivierungswort", "Okay Nabu", map[string]any{"friendly_name": "Voice PE Aktivierungswort"})
 	_, body, _ = familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
-	mustContain(t, body, "„Hey Mycroft“ <span class=k>Lautsprecher „Voice PE“ · Küche</span>")
-	if strings.Contains(body, "ausgewählt") || strings.Contains(body, "Okay Nabu") {
+	mustContain(t, body, "„Okay Nabu“ <span class=k>Lautsprecher „Voice PE“ · Küche</span>")
+	if strings.Contains(body, "ausgewählt") || strings.Contains(body, "Hey Jarvis") {
 		t.Errorf("the device has the phrase, nothing to choose:\n%s", body)
 	}
-	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Hey Mycroft“, dann deine Frage.")
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Okay Nabu“, dann deine Frage.")
 
 	// a POST changes nothing: the page only shows
 	if code, _, _ := familyPage(t, Aktivierungswort, cfg, "POST", AktivierungswortPath, "family"); code != http.StatusMethodNotAllowed {
@@ -69,7 +69,7 @@ func TestWakeWordAsTheDeviceReportsIt(t *testing.T) {
 }
 
 // A device HA has no word from, two devices that differ, none at all: each
-// is said, and „Hey Mycroft“ stands in as what is set.
+// is said, and „Okay Nabu“ stands in as what is set.
 func TestWakeWordWhenTheDevicesDoNotTell(t *testing.T) {
 	fake, hc := house(t)
 	voicePE(fake, "unavailable")
@@ -79,11 +79,11 @@ func TestWakeWordWhenTheDevicesDoNotTell(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("→ %d", code)
 	}
-	mustContain(t, body, "Lautsprecher „Voice PE“ · Küche <span class=k>antwortet gerade nicht; eingestellt ist „Hey Mycroft“</span>")
+	mustContain(t, body, "Lautsprecher „Voice PE“ · Küche <span class=k>antwortet gerade nicht; eingestellt ist „Okay Nabu“</span>")
 	if strings.Contains(body, "ausgewählt") {
 		t.Errorf("nothing heard instead:\n%s", body)
 	}
-	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Hey Mycroft“, dann deine Frage.")
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Okay Nabu“, dann deine Frage.")
 
 	// two that differ: each with its own; Sprechen points to the page
 	fake.SetRegistries(nil, nil, []map[string]any{
@@ -95,7 +95,7 @@ func TestWakeWordWhenTheDevicesDoNotTell(t *testing.T) {
 	cfg.HA = freshClient(fake)
 	_, body, _ = familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
 	mustContain(t, body, "„Hey Jarvis“ <span class=k>Lautsprecher „Bad“</span>", "„Okay Nabu“ <span class=k>Lautsprecher „Voice PE“</span>",
-		"„Hey Mycroft“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf das Wort oben.")
+		"„Okay Nabu“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf das Wort oben.")
 	before(t, body, "Hey Jarvis", "Okay Nabu")
 	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst sein Aktivierungswort, dann deine Frage. <a href=\"/aktivierungswort\">")
 
@@ -103,26 +103,26 @@ func TestWakeWordWhenTheDevicesDoNotTell(t *testing.T) {
 	fake.SetRegistries(nil, nil, []map[string]any{{"entity_id": "light.k"}})
 	cfg.HA = freshClient(fake)
 	_, body, _ = familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
-	mustContain(t, body, "„Hey Mycroft“ <span class=k>So ist es eingestellt. Kein Lautsprecher in Home Assistant meldet ein Aktivierungswort.</span>")
+	mustContain(t, body, "„Okay Nabu“ <span class=k>So ist es eingestellt. Kein Lautsprecher in Home Assistant meldet ein Aktivierungswort.</span>")
 }
 
-// HA not answering costs the device's word, not the page: „Hey Mycroft“ as
+// HA not answering costs the device's word, not the page: „Okay Nabu“ as
 // set, and that Homes cannot see the rest. Without HA there is no page and
 // no line: no speaker Homes could know of.
 func TestWakeWordWithoutHomeAssistant(t *testing.T) {
 	fake, hc := house(t)
-	voicePE(fake, "Okay Nabu")
+	voicePE(fake, "Hey Jarvis")
 	fake.Down(true)
 	cfg := StartConfig{HA: hc}
 	code, body, _ := familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
 	if code != http.StatusOK {
 		t.Fatalf("HA down → %d", code)
 	}
-	mustContain(t, body, "„Hey Mycroft“ <span class=k>So ist es eingestellt. Was der Lautsprecher gerade hört, kann Homes im Moment nicht sehen.</span>")
-	if strings.Contains(body, "Okay Nabu") {
+	mustContain(t, body, "„Okay Nabu“ <span class=k>So ist es eingestellt. Was der Lautsprecher gerade hört, kann Homes im Moment nicht sehen.</span>")
+	if strings.Contains(body, "Hey Jarvis") {
 		t.Errorf("nothing heard from HA:\n%s", body)
 	}
-	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Hey Mycroft“, dann deine Frage.")
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Okay Nabu“, dann deine Frage.")
 
 	if code, _, _ := familyPage(t, Aktivierungswort, StartConfig{}, "GET", AktivierungswortPath, "family"); code != http.StatusNotFound {
 		t.Errorf("no HA → %d", code)
