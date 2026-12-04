@@ -202,7 +202,7 @@ func (a *auftraege) anhaengen(w http.ResponseWriter, r *http.Request) {
 		typ = http.DetectContentType(data)
 	}
 	a.tue(w, r, "haenge-an", map[string]any{"id": r.PathValue("id"), "name": h.Filename, "typ": typ,
-		"daten": base64.StdEncoding.EncodeToString(data)})
+		"stdin": base64.StdEncoding.EncodeToString(data)})
 }
 
 // GET /napi/auftraege/{id}/anhang/{aid}: one attachment's bytes, as the

@@ -2905,7 +2905,7 @@ switches it off), on wherever Homes has Laib.
 - **The door's call:** `laib_auftrag` with `{"action": <verb>, …}`, the
   verbs and fields of the contract (`liste`; `zeige` `id`; `anhang` `id`,
   `anhang`; `neu` `titel`, `text`; `schreibe` `id`, `text`; `antworte`
-  `id`, `wahl`; `haenge-an` `id`, `name`, `typ`, `daten` (the bytes,
+  `id`, `wahl`; `haenge-an` `id`, `name`, `typ`, `stdin` (the bytes,
   base64); `arbeiter` `id`, `auf`).
 - **Routes** (each answers the door's JSON; the shapes are laib's):
   - `GET /napi/auftraege` → `liste`: `{"karten":[{id, titel, stand, art,
@@ -2922,7 +2922,7 @@ switches it off), on wherever Homes has Laib.
     board's `typ` as `Content-Type` (an SVG stays `image/svg+xml`; the app
     draws it), `nosniff`, not cached;
   - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` →
-    `arbeiter`; the board's answer says the effect; another worker is 400;
+    `arbeiter`; the board's answer says the effect (`message`); another worker is 400;
   - `POST /napi/auftraege/diktat`, a 16-bit mono PCM WAV (≤ 8 MB, about
     four minutes at 16 kHz) → `{"text"}` through Home Assistant's
     speech-to-text (`HOMES_STT_PROVIDER`, Whisper on the box, as the

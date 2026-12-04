@@ -129,7 +129,7 @@ func TestAuftraegeRefuseInWords(t *testing.T) {
 		t.Errorf("an empty call reached the board: %v", lf.Auftraege())
 	}
 	code, body := raw(t, h, "POST", "/napi/auftraege/t_1/arbeiter", "devM", `{"auf":"claude"}`)
-	if code != 200 || reply(t, body)["wirkung"] != "Claude: die Aufgabe verlässt das Haus." {
+	if code != 200 || reply(t, body)["message"] != "Claude: die Aufgabe verlässt das Haus." {
 		t.Fatalf("arbeiter: %d %s", code, body)
 	}
 	code, body = raw(t, h, "GET", "/napi/auftraege/t_9", "devM", "")

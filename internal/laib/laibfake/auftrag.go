@@ -94,7 +94,7 @@ func (f *Laib) auftrag(args map[string]any) (string, bool, bool) {
 	case "antworte":
 		sag(str("wahl"), []any{})
 	case "haenge-an":
-		data, err := base64.StdEncoding.DecodeString(str("daten"))
+		data, err := base64.StdEncoding.DecodeString(str("stdin"))
 		if err != nil {
 			return `{"fehler":"Der Anhang ließ sich nicht lesen."}`, true, true
 		}
@@ -104,8 +104,8 @@ func (f *Laib) auftrag(args map[string]any) (string, bool, bool) {
 		return jsonOf(map[string]any{"id": aid}), false, true
 	case "arbeiter":
 		karte["arbeiter"] = str("auf")
-		wirkung := map[string]string{"qwen": "Qwen 4 belegt die Grafikkarte: Sprache langsamer.", "claude": "Claude: die Aufgabe verlässt das Haus."}[str("auf")]
-		return jsonOf(map[string]any{"id": id, "arbeiter": str("auf"), "wirkung": wirkung}), false, true
+		message := map[string]string{"qwen": "Qwen 4 belegt die Grafikkarte: Sprache langsamer.", "claude": "Claude: die Aufgabe verlässt das Haus."}[str("auf")]
+		return jsonOf(map[string]any{"id": id, "arbeiter": str("auf"), "message": message}), false, true
 	default:
 		return `{"fehler":"Das kann das Auftragsbrett nicht."}`, true, true
 	}
