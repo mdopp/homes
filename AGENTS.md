@@ -56,10 +56,10 @@ finished.
 whole box, set once in Laib (box.yml `assistant:` → `HOMES_ASSISTANT`,
 *Homes* by default; `internal/assistent`). Family pages wear the house's
 palette; the name appears where a sentence says how to address it („Sag
-Homes: Merk dir …“, owner 2026-10-24). Every speaker wakes on „Okay
-Nabu“ (owner 2026-12-04: the previous word woke the only speaker 4× in
-3 days on its least sensitive setting, all false alarms); nothing trains
-a wake word.
+Homes: Merk dir …“, owner 2026-10-24). Every speaker wakes on the box's
+wake word, also set once in Laib (box.yml `wakeword:` → `HOMES_WAKEWORD`,
+*Okay Nabu* by default; owner 2026-12-04: „Hey Mycroft“ woke the only
+speaker 4× in 3 days, all false alarms); nothing trains a wake word.
 
 **Scripts are welcome (owner, 2026-10-24).** Use them wherever they make
 Homes better to use — the pressed button's "Speichert …" (`pressScript`),

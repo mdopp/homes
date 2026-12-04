@@ -13,7 +13,8 @@ Homes renders and decides nothing; Laib acts; the Bote is who you talk to,
 and messages to people go through their chat channel, not the app (laib ADR
 0014, 0016, 0022). The assistant has one name for the whole box, set once in
 Laib (box.yml `assistant:`, reaching Homes as `HOMES_ASSISTANT`; *Homes*
-without it). The
+without it), and so has the wake word (box.yml `wakeword:`, as
+`HOMES_WAKEWORD`; *Okay Nabu* without it). The
 app's names (scheme `cloud.dopp.homes`, token prefix
 `homes_device_`, the Box key under `/napi/box`) live in `internal/app`; a
 `/napi` path wants a paired device (`Authorization: Bearer homes_device_…`,
@@ -2792,13 +2793,16 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 - The Aktivierungswort page (owner 2026-10-30): `GET /aktivierungswort`,
   only with Home Assistant. The word each voice satellite listens for, as
   the device reports it (its wake-word select, a Voice PE's
-  *… Aktivierungswort*). Every speaker is to listen for *„Okay Nabu“*
-  (`okay_nabu`, a Voice PE's own default; Laib selects it, nothing is
-  trained; owner 2026-12-04: the previous word woke the only speaker 4×
-  in 3 days on its least sensitive setting, all false alarms). A device
-  on another word gets *„Okay Nabu“ wird noch ausgewählt*, with the word
-  it hears until then; no device in HA, or HA not answering, says „Okay Nabu“ as
-  what is set. Sprechen says the word in one line with a link there.
+  *… Aktivierungswort*). Every speaker is to listen for the box's word:
+  box.yml `wakeword:` in Laib (laib ADR 0030, amended 2026-12-04;
+  `okay_nabu`, `hey_jarvis` or `hey_mycroft`), reaching Homes as
+  `HOMES_WAKEWORD` in its spoken form, *„Okay Nabu“* without it (a Voice
+  PE's own default; owner 2026-12-04: „Hey Mycroft“ woke the only speaker
+  4× in 3 days on its least sensitive setting, all false alarms). Laib
+  selects it, nothing is trained. A device on another word gets *„<the
+  box's word>“ wird noch ausgewählt*, with the word it hears until then;
+  no device in HA, or HA not answering, says the box's word as what is
+  set. Sprechen says the word in one line with a link there.
 
 - A tag's page (ADR 0004 §5, §8): `GET /tag/<id>`, only with Home
   Assistant, behind the login as every family page — the address a new

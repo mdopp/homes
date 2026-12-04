@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 )
@@ -134,3 +135,32 @@ func TestWakeWordWithoutHomeAssistant(t *testing.T) {
 
 // freshClient is a client with an empty registry cache, so a changed registry is read.
 func freshClient(f *hafake.HA) *ha.Client { return &ha.Client{URL: f.URL, Token: "ha-token"} }
+
+// laib ADR 0030 (2026-12-04): the wake word is a box setting (box.yml
+// wakeword → HOMES_WAKEWORD). The page and Sprechen say the box's word, a
+// device still on „Okay Nabu“ hears that until Laib has moved it, and with no
+// device the box's word stands in.
+func TestWakeWordIsTheBoxSetting(t *testing.T) {
+	assistent.Set("", "Hey Jarvis")
+	t.Cleanup(func() { assistent.Set("", "") })
+	fake, hc := house(t)
+	voicePE(fake, "Okay Nabu")
+	cfg := StartConfig{HA: hc}
+
+	_, body, _ := familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
+	mustContain(t, body, "„Okay Nabu“ <span class=k>Lautsprecher „Voice PE“ · Küche</span>",
+		"„Hey Jarvis“ wird noch ausgewählt", "„Hey Jarvis“ kann der Lautsprecher schon, Laib wählt es für ihn aus. Bis dahin hört er auf „Okay Nabu“.")
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Okay Nabu“, dann deine Frage.")
+
+	fake.Set("select.voice_pe_aktivierungswort", "Hey Jarvis", map[string]any{"friendly_name": "Voice PE Aktivierungswort"})
+	_, body, _ = familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
+	mustNotContain(t, body, "ausgewählt", "Okay Nabu")
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Hey Jarvis“, dann deine Frage.")
+
+	fake.SetRegistries(nil, nil, []map[string]any{{"entity_id": "light.k"}})
+	cfg.HA = freshClient(fake)
+	_, body, _ = familyPage(t, Aktivierungswort, cfg, "GET", AktivierungswortPath, "family")
+	mustContain(t, body, "„Hey Jarvis“ <span class=k>So ist es eingestellt. Kein Lautsprecher in Home Assistant meldet ein Aktivierungswort.</span>")
+	fake.Down(true)
+	mustContain(t, talkWithHA(t, cfg), "Am Lautsprecher sagst du zuerst „Hey Jarvis“, dann deine Frage.")
+}

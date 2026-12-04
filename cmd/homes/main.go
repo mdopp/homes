@@ -483,8 +483,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("homes: devices: %v", err)
 	}
-	assistent.Set(os.Getenv("HOMES_ASSISTANT"))                          // the name, from Laib's box.yml assistant:; "Homes" without it
-	cfg := napi.Config{Laib: ops, Witness: &schalter.Witness{Laib: ops}} // who switched what (haus#89)
+	assistent.Set(os.Getenv("HOMES_ASSISTANT"), os.Getenv("HOMES_WAKEWORD")) // box.yml assistant: and wakeword: (said); "Homes", "Okay Nabu" without
+	cfg := napi.Config{Laib: ops, Witness: &schalter.Witness{Laib: ops}}     // who switched what (haus#89)
 	cfg.Whoami = func(b string) (string, bool) {
 		d, ok := store.Lookup(b)
 		return d.UID, ok

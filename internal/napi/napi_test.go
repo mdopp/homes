@@ -155,9 +155,9 @@ func TestTheAppReadsTheAssistantsName(t *testing.T) {
 	lb := fakeLaib(t, &calls)
 	defer lb.Close()
 	h := Handler(Config{Laib: &laib.Client{URL: lb.URL, Token: "ops"}, Validate: StaticValidator([]string{"dev1"})})
-	t.Cleanup(func() { assistent.Set("") })
+	t.Cleanup(func() { assistent.Set("", "") })
 	for set, want := range map[string]string{"": "Homes", "Ada": "Ada"} {
-		assistent.Set(set)
+		assistent.Set(set, "")
 		code, p := get(t, h, "GET", "/napi/assistent", "dev1", "")
 		if code != 200 || p["name"] != want || len(p) != 1 {
 			t.Fatalf("set %q: %d %v, want {name: %s}", set, code, p, want)
