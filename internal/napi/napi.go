@@ -107,6 +107,11 @@ type Config struct {
 	// Einrichtung: each person's setup tasks (einrichtung.go); nil = 404
 	Einrichtung *einrichten.Quellen
 	Eigen       func(uid string, k *modul.Kann) // what /napi/kann adds for the device's person: Dein Archiv, the Dokumente-Adresse
+	// OhneAuftraege: the Aufträge are switched off (ADR 0001, laib ADR 0038):
+	// no /napi/auftraege, no „auftraege“ in an admin's /napi/kann
+	OhneAuftraege bool
+	// STT: Home Assistant's speech-to-text, the Aufträge' dictation; no provider, none
+	STT ha.STT
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -257,6 +262,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 	(&gemeinsam{dav: c.Konto, korb: c.Papierkorb, whoami: c.Whoami, hh: c.Haushalt, now: c.Now}).routes(gs)
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
 	(&standort{r: c.Reitti, whoami: c.Whoami}).routes(gs)
+	if c.Laib != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4)
+		(&auftraege{laib: c.Laib, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT}).routes(gs)
+	}
 	return gs
 }
 

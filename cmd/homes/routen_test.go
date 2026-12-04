@@ -29,6 +29,9 @@ var napiProben = []string{
 	"HEAD /napi/sicherung/letzte/whatsapp/a/b.jpg", "POST /napi/merken", "POST /napi/kontakte", "GET /napi/gemeinsam/kontakte",
 	"GET /napi/gemeinsam/kalender", "GET /napi/standort", "POST /napi/standort", "POST /napi/standort/import",
 	"HEAD /napi/standort/import/x1", "PATCH /napi/standort/import/x1", "GET /napi/standort/import/x1",
+	"GET /napi/auftraege", "POST /napi/auftraege", "POST /napi/auftraege/diktat", "GET /napi/auftraege/t_1",
+	"POST /napi/auftraege/t_1/nachricht", "POST /napi/auftraege/t_1/anhang", "GET /napi/auftraege/t_1/anhang/a1",
+	"POST /napi/auftraege/t_1/arbeiter", "DELETE /napi/auftraege/t_1",
 	"GET /napi/gibtsnicht", "DELETE /napi/kann", "GET /napi/upload", "GET /napi/ha/call",
 }
 
@@ -165,7 +168,7 @@ var seitenProben = []string{
 	"/kontakte/x1", "/notizen", "/notizen/x1.md", "/dokumente", "/dokumente/x1", "/scannen", "/scannen/trennblatt",
 	"/einkauf", "/einkauf/rezepte", "/musik", "/musik/bild", "/discogs", "/discogs/zurueck", "/platte",
 	"/platte/bild", "/podcasts", "/gesehen", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
-	"/sprechen", "/sprechen/hoeren", "/zusammen", "/gibtsnicht", "/kalender/gibtsnicht",
+	"/sprechen", "/sprechen/hoeren", "/zusammen", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege",
 }
 
 // TestThePageRoutesAreAsTheyWere locks which pattern answers each page

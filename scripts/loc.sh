@@ -170,7 +170,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (pages 24,549 -> 24,522; 24,521 used, the minimum): kontakt_name.go, „Trotzdem so eintragen“, „Anpassen“ and „Name reparieren“ are the conflict's two buttons
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (pages 24,522 -> 24,630; 24,629 used, the minimum): pages/kontakt_name.go: a value the phone's fresh card no longer had, both values and one tap (wertKonflikt, wertSetzen), the name's and the value's conflict split; kontakt_offen.go: „Ältere Antwort vom … – erledigt“ folded (aelterZeile), how fresh a contact's page is („aktualisiert gerade …“ / „Stand vom …“, kartenZeile)
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (pages 24,630 -> 24,682; 24,681 used, the minimum): box_messungen.go: Box → Haushalt → „Messungen“, each state of a request; its row on Haushalt and its tab entry (box.go, box_haushalt.go)
-budget pages 24682 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-04, laib ADR 0038 stage 1 piece D, lowered, no approval needed (pages 24,682 -> 24,680; 24,679 used, the minimum): the WAV check and STT moved to ha (-55); auftrag.go, a card's link from Signal led to the app (+38)
+budget pages 24680 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -213,7 +214,9 @@ budget pages 24682 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (napi 5,801 -> 5,783; 5,782 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (napi 5,783 -> 5,893; 5,892 used, the minimum): korrekturen.go: POST /napi/kontakte/korrekturen/{id}/frisch (the card first, what is still right back) and POST /napi/kontakte/karte; live.go: the karte frame (karteOut, out counts its streams); kontakte.go: when the mirror got the backup
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (napi 5,893 -> 6,017; 6,016 used, the minimum): messen.go: GET /napi/messen, POST /napi/messen/{id}/antwort and /ergebnis for the device's person; live.go's messung frame; the stream knows its person always
-budget napi 6017 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approval PENDING (napi 6,017 -> 6,295; 6,294 used, the minimum): auftraege.go: /napi/auftraege, one laib_auftrag call per route passed through as the door
+# answers it, admins only (403 in words), the attachment up (multipart, 25 MB) and down (its type kept), the dictation through HA's speech-to-text, each failure a German sentence; kann: auftraege for an admin's device
+budget napi 6295 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -251,7 +254,8 @@ budget napi 6017 internal/napi        # the app's widgets' and share sheet's API
 # 2026-11-29, owner 2026-11-29 (ADR 0005: Archiv veröffentlicht, Homes übernimmt), approved (cmd 1,762 -> 1,766; 1,765 used, the minimum): the archive's move wired to her book „Familie“
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (cmd 1,766 -> 1,767; 1,766 used, the minimum): main.go: the pages follow a card fresh from the phone (KartenBeobachten → KarteLive)
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (cmd 1,767 -> 1,815; 1,814 used, the minimum): messen.go: the queue opened with HOMES_MESSEN_TOKEN, /intern/messen mounted, a device's person and id behind a name
-budget cmd 1815 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approval PENDING (cmd 1,815 -> 1,819; 1,818 used, the minimum): the module auftraege, off with HOMES_MODULE_AUS, the dictation's STT and the link page's switch wired
+budget cmd 1819 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -338,7 +342,9 @@ budget cmd 1815 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (connectors 17,673 -> 17,759; 17,758 used, the minimum): caldav: a whole name as one correction (N, Namensteile, korrigiertGanzerName: all parts or none, NFC-compared), N's additional names part of the first name
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (connectors 17,759 -> 17,897; 17,896 used, the minimum): caldav/name.go: a contact's name 1:1 (Contact.Teile: N's five parts unfolded, FN, X-PHONETIC-*, X-HOMES-NAMENSZEILE), a correction of N 1:1 (korrigiertTeile, AnzeigeVon), one card the phone sent into the mirror as the backup would (MirrorCard)
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), lowered, no approval needed (connectors 17,897 -> 17,777; 17,776 used, the minimum): the folded name and the per-field name writers gone (GanzerName, Namensteile, N-GIVEN/N-FAMILY/N-SUFFIX, abweichend)
-budget connectors 17777 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approval PENDING (connectors 17,777 -> 18,016; 18,015 used, the minimum): laib/auftrag.go (Client.Auftrag, the door's refusal as AuftragFehler, a 40 MB answer for a 25 MB attachment);
+# laibfake/auftrag.go, the board for the tests (cards, thread, attachments, refusals); ha/stt.go, the speech-to-text's settings and the WAV check moved from pages (pages -55) to serve the dictation too
+budget connectors 18016 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

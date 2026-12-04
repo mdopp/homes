@@ -40,10 +40,10 @@ var radicale = []string{"HOMES_RADICALE_URL", "HOMES_RADICALE_USER", "HOMES_RADI
 // missing (fehlt). An off module keeps its entries and offers: they are
 // what its trace names (ADR 0001 §10), never served.
 func bau(m modul.Modul, an bool, grund string) modul.Modul {
-	m.Titel = texte.Titel(m.Name)                           // the one table of words (internal/texte)
-	m.Nav = pages.Nav(m.Name)                               // its entries in the family's selection (ADR 0001 H6)
-	m.Admins = m.Name == "werkstatt" || m.Name == "nutzung" // their trace is on the Box page (ADR 0001 §10)
-	m.Oeffnen = slices.Contains(oeffnen, m.Name)            // the app's „Öffnen“, from Homes (owner 2026-11-07)
+	m.Titel = texte.Titel(m.Name)                                                    // the one table of words (internal/texte)
+	m.Nav = pages.Nav(m.Name)                                                        // its entries in the family's selection (ADR 0001 H6)
+	m.Admins = m.Name == "werkstatt" || m.Name == "nutzung" || m.Name == "auftraege" // their trace is on the Box page (ADR 0001 §10)
+	m.Oeffnen = slices.Contains(oeffnen, m.Name)                                     // the app's „Öffnen“, from Homes (owner 2026-11-07)
 	if !an {
 		m.Warum, m.Grund = modul.Fehlt, grund
 	}
@@ -125,6 +125,8 @@ func katalog(s site) []modul.Modul {
 			s.samba != nil, "Auf dieser Box gibt es kein Netzlaufwerk."),
 		bau(modul.Modul{Name: "werkstatt", Env: []string{"HOMES_WERKSTATT_REPOS", "HOMES_GITHUB_API"}},
 			s.tickets != nil, "Für diese Box ist keine Werkstatt eingetragen."),
+		bau(modul.Modul{Name: "auftraege"}, // the Auftragsbrett's cards in the app, admins only, through Laib (laib ADR 0038 §4)
+			n.Laib != nil, "Für diese Box ist kein Laib eingetragen."),
 		bau(modul.Modul{Name: "nutzung", Backend: "usage-metrics",
 			Env: []string{"HOMES_USAGE_URL", "HOMES_USAGE_TOKEN"}},
 			s.usage != nil, "Auf dieser Box läuft kein usage-metrics."),
@@ -274,10 +276,11 @@ var schaltbar = map[string]func(*site){
 	// H6: the house, its energy, the Sprechen field, the counts. With
 	// geraete off Homes speaks no HA: the house paths, the microphone (HA's
 	// speech-to-text) and the voice counts go; the event stream stays (core)
-	"geraete":  func(s *site) { s.napi.HA, s.voice = nil, nil },
-	"energie":  func(s *site) { s.napi.OhneEnergie = true },
-	"sprechen": func(s *site) { s.bote, s.boteSignal = nil, "" },
-	"nutzung":  func(s *site) { s.usage, s.voice = nil, nil },
+	"geraete":   func(s *site) { s.napi.HA, s.voice = nil, nil },
+	"energie":   func(s *site) { s.napi.OhneEnergie = true },
+	"sprechen":  func(s *site) { s.bote, s.boteSignal = nil, "" },
+	"nutzung":   func(s *site) { s.usage, s.voice = nil, nil },
+	"auftraege": func(s *site) { s.napi.OhneAuftraege = true },
 	// the services Homes only leads to: off, their setup and task are gone, nothing else knew of them
 	"fotos": func(*site) {}, "passwoerter": func(*site) {}, "filme": func(*site) {}, "hoerbuecher": func(*site) {},
 }

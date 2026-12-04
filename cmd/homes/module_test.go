@@ -94,10 +94,10 @@ func TestTheCatalogBuilds(t *testing.T) {
 	for _, m := range katalog(site{dienste: map[string]bool{}}) {
 		names[m.Name] = true
 	}
-	if len(names) != 22 { // familie since homes ADR 0005 §2
-		t.Errorf("the catalog has %d modules, ADR 0001 §7 lists 22", len(names))
+	if len(names) != 23 { // familie since homes ADR 0005 §2, auftraege since laib ADR 0038
+		t.Errorf("the catalog has %d modules, ADR 0001 §7 lists 23", len(names))
 	}
-	if n := len(katalog(site{})); n != 18 { // Laib silent: the four link modules wait (dienstePflegen)
+	if n := len(katalog(site{})); n != 19 { // Laib silent: the four link modules wait (dienstePflegen)
 		t.Errorf("Laib silent, %d modules", n)
 	}
 }
