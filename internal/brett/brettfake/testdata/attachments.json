@@ -1,0 +1,24 @@
+{
+ "attachments": [
+  {
+   "id": 1,
+   "task_id": "t_ecb2a712",
+   "filename": "skizze.png",
+   "content_type": "image/png",
+   "size": 12,
+   "uploaded_by": "du",
+   "stored_path": "/auftragsbrett/kanban/boards/haus/attachments/t_ecb2a712/skizze.png",
+   "created_at": 1796418130
+  },
+  {
+   "id": 2,
+   "task_id": "t_ecb2a712",
+   "filename": "notiz.txt",
+   "content_type": "text/plain",
+   "size": 5,
+   "uploaded_by": "du",
+   "stored_path": "/auftragsbrett/kanban/boards/haus/attachments/t_ecb2a712/notiz.txt",
+   "created_at": 1796418137
+  }
+ ]
+}

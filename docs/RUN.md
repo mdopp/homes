@@ -20,6 +20,7 @@ HOMES_PAPERLESS_PUBLIC_URL=https://paperless.<domain> HOMES_PAPERLESS_LAN_ONLY=t
 HOMES_QMD_URL=http://127.0.0.1:8181 HOMES_QMD_DOCUMENTS=dokumente HOMES_DOCUMENTS_DIR=/dokumente HOMES_UPLOAD_DIR=/consume \
 HOMES_LLM_URL=http://host.containers.internal:11435/v1 HOMES_LLM_MODEL=gemma-4-e4b HOMES_LLM_KEY=<the model key> \
 HOMES_BOTE_URL=http://host.containers.internal:8642/v1 HOMES_BOTE_KEY=<the Bote's API_SERVER_KEY> \
+HOMES_BRETT_URL=http://host.containers.internal:8647 HOMES_BRETT_KEY=<the Bote's BOTE_BRETT_KEY, the Auftragsbrett's door> \
 HOMES_STT_PROVIDER=stt.faster_whisper HOMES_STT_LANGUAGE=de \
 HOMES_SAMBA_DIR=/samba-accounts HOMES_SAMBA_HOST=<the box's LAN address> \
 HOMES_ARCHIV_DIR=/archiv-eingang \

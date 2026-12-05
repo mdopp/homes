@@ -1,0 +1,379 @@
+// Package brettfake is the Auftragsbrett's door (laib templates/bote
+// bote-brett) for Homes' tests: the same nine routes of Hermes' Kanban
+// API and nothing else, the board haus only, the same bearer and the same
+// refusals. Its cards are Hermes' own answers, pinned in testdata/ from
+// the door against Hermes v0.22.2 (laib templates/bote/tests/
+// test_brett_tuer.py writes them with BRETT_PROBEN), and what it makes is
+// shaped after them. Every request is kept: a test sees each route Homes
+// asked, and Fremd those the door does not have.
+package brettfake
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed testdata/*.json
+var proben embed.FS
+
+// Key is the fake's bearer.
+const Key = "brett-key"
+
+const prefix = "/api/plugins/kanban"
+
+// The cards the pinned answers hold: a question with choices and a file,
+// a Claude card that failed, a finished one.
+const (
+	Frage       = "t_ecb2a712"
+	Gescheitert = "t_d838041f"
+	Fertig      = "t_32576781"
+)
+
+// Probe is one pinned answer of the door, decoded.
+func Probe(name string) map[string]any {
+	b, err := proben.ReadFile("testdata/" + name + ".json")
+	if err != nil {
+		panic(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		panic(err)
+	}
+	return m
+}
+
+// Brett is the board and the requests it got.
+type Brett struct {
+	mu       sync.Mutex
+	shows    map[string]map[string]any // a card's GET /tasks/{id}, as Hermes answers it
+	order    []string
+	bytes    map[int64][]byte
+	nextFile int64
+	next     int
+	anfragen []string
+	fremd    []string
+
+	Status   int           // every request answers this status with Hermes' detail; 0: none
+	Langsam  time.Duration // every answer waits this long
+	OhneHaus bool          // the board haus does not exist yet
+}
+
+// New is the board with the pinned cards.
+func New() *Brett {
+	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1}
+	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig"} {
+		s := Probe(n)
+		id := s["task"].(map[string]any)["id"].(string)
+		b.shows[id] = s
+		b.order = append(b.order, id)
+		for _, a := range s["attachments"].([]any) {
+			b.bytes[num(a.(map[string]any)["id"])] = []byte("\x89PNG\r\n\x1a\nbild")
+		}
+	}
+	return b
+}
+
+// Server serves the door.
+func (b *Brett) Server() *httptest.Server { return httptest.NewServer(b) }
+
+// Anfragen are the requests so far, "METHOD path?query".
+func (b *Brett) Anfragen() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.anfragen)
+}
+
+// Fremd are the requests for a route the door does not have.
+func (b *Brett) Fremd() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.fremd)
+}
+
+// Show is a card as GET /tasks/{id} answers it now; nil without it.
+func (b *Brett) Show(id string) map[string]any {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.shows[id]
+}
+
+// num is an id as JSON decoded it (float64) or as the fake made it (int64).
+func num(v any) int64 {
+	switch n := v.(type) {
+	case float64:
+		return int64(n)
+	case int64:
+		return n
+	}
+	return -1
+}
+
+func task(s map[string]any) map[string]any { return s["task"].(map[string]any) }
+
+func sag(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func detail(w http.ResponseWriter, code int, d string) { sag(w, code, map[string]any{"detail": d}) }
+
+// route is one of the door's nine, and its handler.
+type route struct {
+	method, path string // path with {id} for one segment
+	h            func(b *Brett, w http.ResponseWriter, r *http.Request, id string)
+}
+
+var routes = []route{
+	{"GET", "/board", (*Brett).board},
+	{"GET", "/tasks/{id}", (*Brett).get},
+	{"POST", "/tasks", (*Brett).create},
+	{"PATCH", "/tasks/{id}", (*Brett).unblock},
+	{"POST", "/tasks/{id}/comments", (*Brett).comment},
+	{"GET", "/tasks/{id}/attachments", (*Brett).files},
+	{"POST", "/tasks/{id}/attachments", (*Brett).attach},
+	{"GET", "/attachments/{id}", (*Brett).download},
+	{"POST", "/tasks/{id}/reassign", (*Brett).reassign},
+}
+
+func match(pattern, path string) (string, bool) {
+	ps, xs := strings.Split(pattern, "/"), strings.Split(path, "/")
+	if len(ps) != len(xs) {
+		return "", false
+	}
+	id := ""
+	for i := range ps {
+		switch {
+		case ps[i] == "{id}" && xs[i] != "":
+			id = xs[i]
+		case ps[i] != xs[i]:
+			return "", false
+		}
+	}
+	return id, true
+}
+
+func (b *Brett) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b.mu.Lock()
+	b.anfragen = append(b.anfragen, r.Method+" "+r.URL.RequestURI())
+	status, langsam, ohne := b.Status, b.Langsam, b.OhneHaus
+	b.mu.Unlock()
+	if langsam > 0 {
+		select {
+		case <-time.After(langsam):
+		case <-r.Context().Done():
+			return
+		}
+	}
+	switch {
+	case r.Header.Get("Authorization") != "Bearer "+Key:
+		sag(w, http.StatusUnauthorized, Probe("fehler-401"))
+		return
+	case r.URL.Query().Has("board") && r.URL.Query().Get("board") != "haus":
+		detail(w, http.StatusForbidden, "only the board 'haus'")
+		return
+	}
+	for _, rt := range routes {
+		if id, ok := match(prefix+rt.path, r.URL.EscapedPath()); ok && r.Method == rt.method {
+			switch {
+			case status != 0:
+				detail(w, status, "something went wrong in Hermes")
+			case ohne:
+				detail(w, http.StatusNotFound, "board 'haus' does not exist")
+			default:
+				b.mu.Lock()
+				defer b.mu.Unlock()
+				rt.h(b, w, r, id)
+			}
+			return
+		}
+	}
+	b.mu.Lock()
+	b.fremd = append(b.fremd, r.Method+" "+r.URL.RequestURI())
+	b.mu.Unlock()
+	detail(w, http.StatusNotFound, "Not Found")
+}
+
+// strict reads a JSON body whose fields are all in allowed, as the door's pydantic models do (422 otherwise).
+func strict(w http.ResponseWriter, r *http.Request, allowed ...string) (map[string]any, bool) {
+	var m map[string]any
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&m); err != nil {
+		detail(w, http.StatusUnprocessableEntity, "body is not JSON")
+		return nil, false
+	}
+	for k := range m {
+		if !slices.Contains(allowed, k) {
+			sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+			return nil, false
+		}
+	}
+	return m, true
+}
+
+func (b *Brett) show(w http.ResponseWriter, id string) map[string]any {
+	s := b.shows[id]
+	if s == nil {
+		detail(w, http.StatusNotFound, "task "+id+" not found")
+	}
+	return s
+}
+
+func (b *Brett) board(w http.ResponseWriter, r *http.Request, _ string) {
+	out := Probe("board")
+	cols := map[string][]any{}
+	for _, id := range b.order {
+		t := task(b.shows[id])
+		cols[t["status"].(string)] = append(cols[t["status"].(string)], t)
+	}
+	for _, c := range out["columns"].([]any) {
+		col := c.(map[string]any)
+		col["tasks"] = append([]any{}, cols[col["name"].(string)]...)
+	}
+	sag(w, http.StatusOK, out)
+}
+
+func (b *Brett) get(w http.ResponseWriter, r *http.Request, id string) {
+	if s := b.show(w, id); s != nil {
+		sag(w, http.StatusOK, s)
+	}
+}
+
+func lane(v any) bool { return v == "qwen" || v == "claude" }
+
+func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
+	in, ok := strict(w, r, "title", "body", "assignee")
+	if !ok {
+		return
+	}
+	title, _ := in["title"].(string)
+	if in["assignee"] == nil {
+		in["assignee"] = "qwen"
+	}
+	if title == "" || !lane(in["assignee"]) {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	s := Probe("task-created")
+	t := task(s)
+	id := fmt.Sprintf("t_neu%04d", b.next)
+	b.next++
+	now := time.Now().Unix()
+	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"] = id, title, in["body"], in["assignee"], now, nil
+	b.shows[id] = map[string]any{"task": t, "comments": []any{}, "events": []any{}, "attachments": []any{}, "runs": []any{},
+		"links": map[string]any{"parents": []any{}, "children": []any{}}, "link_tasks": []any{}, "child_results": []any{}}
+	b.order = append(b.order, id)
+	sag(w, http.StatusOK, s)
+}
+
+func (b *Brett) unblock(w http.ResponseWriter, r *http.Request, id string) {
+	in, ok := strict(w, r, "status")
+	if !ok {
+		return
+	}
+	if in["status"] != "ready" {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	if st := task(s)["status"]; st != "blocked" {
+		detail(w, http.StatusConflict, fmt.Sprintf("task %s is %s, not blocked", id, st))
+		return
+	}
+	task(s)["status"] = "ready"
+	sag(w, http.StatusOK, map[string]any{"task": task(s)})
+}
+
+func (b *Brett) comment(w http.ResponseWriter, r *http.Request, id string) {
+	in, ok := strict(w, r, "body")
+	if !ok {
+		return
+	}
+	body, _ := in["body"].(string)
+	if strings.TrimSpace(body) == "" {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	s["comments"] = append(s["comments"].([]any), map[string]any{"id": len(s["comments"].([]any)) + 1, "task_id": id, "author": "du", "body": body, "created_at": time.Now().Unix()})
+	sag(w, http.StatusOK, Probe("comment"))
+}
+
+func (b *Brett) files(w http.ResponseWriter, r *http.Request, id string) {
+	if s := b.show(w, id); s != nil {
+		sag(w, http.StatusOK, map[string]any{"attachments": s["attachments"]})
+	}
+}
+
+func (b *Brett) attach(w http.ResponseWriter, r *http.Request, id string) {
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	f, h, err := r.FormFile("file")
+	if err != nil || len(r.MultipartForm.Value) > 0 {
+		detail(w, http.StatusUnprocessableEntity, "file is required, nothing else")
+		return
+	}
+	data, _ := io.ReadAll(io.LimitReader(f, 25<<20+1))
+	if len(data) > 25<<20 {
+		detail(w, http.StatusRequestEntityTooLarge, "attachment exceeds 25 MB limit")
+		return
+	}
+	att := Probe("attachment-uploaded")["attachment"].(map[string]any)
+	b.nextFile++
+	att["id"], att["task_id"], att["filename"], att["content_type"], att["size"], att["created_at"] = b.nextFile, id, h.Filename, h.Header.Get("Content-Type"), len(data), time.Now().Unix()
+	att["stored_path"] = "/auftragsbrett/kanban/boards/haus/attachments/" + id + "/" + h.Filename
+	b.bytes[b.nextFile] = data
+	s["attachments"] = append(s["attachments"].([]any), att)
+	sag(w, http.StatusOK, map[string]any{"attachment": att})
+}
+
+func (b *Brett) download(w http.ResponseWriter, r *http.Request, aid string) {
+	n, err := strconv.ParseInt(aid, 10, 64)
+	if err != nil {
+		detail(w, http.StatusUnprocessableEntity, "attachment_id is not an integer")
+		return
+	}
+	for _, s := range b.shows {
+		for _, a := range s["attachments"].([]any) {
+			if att := a.(map[string]any); num(att["id"]) == n {
+				w.Header().Set("Content-Type", fmt.Sprint(att["content_type"]))
+				w.Write(b.bytes[n])
+				return
+			}
+		}
+	}
+	detail(w, http.StatusNotFound, "attachment not found")
+}
+
+func (b *Brett) reassign(w http.ResponseWriter, r *http.Request, id string) {
+	in, ok := strict(w, r, "profile")
+	if !ok {
+		return
+	}
+	if !lane(in["profile"]) {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	task(s)["assignee"] = in["profile"]
+	sag(w, http.StatusOK, map[string]any{"ok": true, "task_id": id, "assignee": in["profile"]})
+}

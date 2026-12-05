@@ -1,0 +1,251 @@
+package brett
+
+import (
+	"encoding/json"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Hermes' JSON (plugin_api.py's _task_dict, asdict of its Run, Comment and
+// _attachment_dict, v0.22.2), the fields Homes reads; times are Unix seconds.
+type (
+	Task struct {
+		ID               string  `json:"id"`
+		Title            string  `json:"title"`
+		Body             *string `json:"body"`
+		Assignee         *string `json:"assignee"`
+		Status           string  `json:"status"`
+		LastFailureError *string `json:"last_failure_error"`
+		CreatedAt        int64   `json:"created_at"`
+		StartedAt        *int64  `json:"started_at"`
+		CompletedAt      *int64  `json:"completed_at"`
+	}
+	Run struct {
+		ID       int             `json:"id"`
+		Profile  *string         `json:"profile"`
+		Summary  *string         `json:"summary"`
+		EndedAt  *int64          `json:"ended_at"`
+		Metadata json.RawMessage `json:"metadata"`
+	}
+	Comment struct {
+		Author    string `json:"author"`
+		Body      string `json:"body"`
+		CreatedAt int64  `json:"created_at"`
+	}
+	Attachment struct {
+		ID          int64   `json:"id"`
+		Filename    string  `json:"filename"`
+		ContentType *string `json:"content_type"`
+		Size        int64   `json:"size"`
+		UploadedBy  *string `json:"uploaded_by"`
+		CreatedAt   int64   `json:"created_at"`
+	}
+	// Show is GET /tasks/{id}.
+	Show struct {
+		Task        Task         `json:"task"`
+		Comments    []Comment    `json:"comments"`
+		Runs        []Run        `json:"runs"`
+		Attachments []Attachment `json:"attachments"`
+	}
+	// Board is GET /board.
+	Board struct {
+		Columns []struct {
+			Name  string `json:"name"`
+			Tasks []Task `json:"tasks"`
+		} `json:"columns"`
+	}
+)
+
+// The app's contract (laib ADR 0038 stage 1; homes-android
+// auftraege/AuftraegeClient.kt): a card of the board, a Box-Aufgabe or an
+// open proposal, and a card's thread.
+type (
+	Karte struct {
+		ID           string    `json:"id"`
+		Titel        string    `json:"titel"`
+		Stand        string    `json:"stand"` // bereit | laeuft | rueckfrage | pruefung | fertig | blockiert | archiviert
+		Art          string    `json:"art"`   // auftrag | box-aufgabe | freigabe
+		Arbeiter     *string   `json:"arbeiter"`
+		Aktualisiert string    `json:"aktualisiert"`
+		Kontext      *Kontext  `json:"kontext"`
+		Link         *string   `json:"link"`
+		Verlauf      []Eintrag `json:"verlauf,omitempty"`
+	}
+	// Kontext is how full the card's context is, as its last worker reported it.
+	Kontext struct {
+		Benutzt      int64   `json:"benutzt"`
+		Fenster      int64   `json:"fenster"`
+		VerdichtetUm *string `json:"verdichtet_um"`
+	}
+	Eintrag struct {
+		Von      string   `json:"von"` // du | arbeiter | bote | laib
+		Name     string   `json:"name"`
+		Zeit     string   `json:"zeit"`
+		Text     string   `json:"text"`
+		Anhaenge []Anhang `json:"anhaenge"`
+		Wahl     []string `json:"wahl"`
+	}
+	Anhang struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Typ     string `json:"typ"`
+		Groesse int64  `json:"groesse"`
+	}
+)
+
+// Effekt is what a lane means for the house (ADR 0038 §4), said when a card changes lane.
+var Effekt = map[string]string{
+	"qwen":   "Qwen 4 arbeitet jetzt daran, auf der Box: es belegt die Grafikkarte, die Sprache antwortet solange langsamer.",
+	"claude": "Claude arbeitet jetzt daran: die Aufgabe verlässt das Haus und geht über das Abo an Anthropic.",
+}
+
+// Zeit is a Unix time as the contract's ISO 8601, "" for none.
+func Zeit(t int64) string {
+	if t <= 0 {
+		return ""
+	}
+	return time.Unix(t, 0).UTC().Format(time.RFC3339)
+}
+
+func or0(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// stand is a Hermes status in the contract's words; a block the dispatcher
+// set after failures is blockiert, a worker's block a question to you.
+func stand(t Task) string {
+	switch t.Status {
+	case "running":
+		return "laeuft"
+	case "blocked":
+		if str(t.LastFailureError) != "" {
+			return "blockiert"
+		}
+		return "rueckfrage"
+	case "review":
+		return "pruefung"
+	case "done":
+		return "fertig"
+	case "archived":
+		return "archiviert"
+	}
+	return "bereit" // triage, todo, scheduled, ready
+}
+
+// Aus is the card as the list shows it, from the board's view of it.
+func Aus(t Task) Karte {
+	k := Karte{ID: t.ID, Titel: t.Title, Stand: stand(t), Art: "auftrag",
+		Aktualisiert: Zeit(max(t.CreatedAt, or0(t.StartedAt), or0(t.CompletedAt)))}
+	if a := str(t.Assignee); slices.Contains(Lanes, a) {
+		k.Arbeiter = &a
+	}
+	return k
+}
+
+// Karten are the board's cards, in its columns' order.
+func (b Board) Karten() []Karte {
+	out := []Karte{}
+	for _, col := range b.Columns {
+		for _, t := range col.Tasks {
+			out = append(out, Aus(t))
+		}
+	}
+	return out
+}
+
+// Wer is who wrote a line: the owner (du; the dashboard is a person at it),
+// the Bote, Laib or a worker by its lane.
+func Wer(author string) (von, name string) {
+	switch author {
+	case "du", "user", "dashboard", "":
+		return "du", "Du"
+	case "bote", "laib":
+		return author, strings.ToUpper(author[:1]) + author[1:]
+	case "qwen":
+		return "arbeiter", "Qwen 4"
+	case "claude":
+		return "arbeiter", "Claude"
+	}
+	return "arbeiter", author
+}
+
+// lauf is what the last run said: its choices, its word (frage,
+// gescheitert, the Claude lane's), the context gauge of the last run that
+// reported one.
+type lauf struct {
+	wahl     []string
+	ergebnis string
+	kontext  *Kontext
+}
+
+func laeufe(runs []Run) lauf {
+	var l lauf
+	runs = slices.Clone(runs)
+	slices.SortFunc(runs, func(a, b Run) int { return a.ID - b.ID })
+	for _, r := range runs {
+		var m struct {
+			Wahl     []string `json:"wahl"`
+			Ergebnis string   `json:"ergebnis"`
+			Kontext  *Kontext `json:"kontext"`
+		}
+		_ = json.Unmarshal(r.Metadata, &m) // a run without metadata, or another shape, says nothing
+		l.wahl, l.ergebnis = m.Wahl, m.Ergebnis
+		if m.Kontext != nil && m.Kontext.Fenster > 0 {
+			l.kontext = m.Kontext
+		}
+	}
+	return l
+}
+
+// Karte is the card with its thread, oldest first: the wish, the
+// comments, the workers' summaries and the files; a question's choices on
+// the worker's last line.
+func (s Show) Karte() Karte {
+	k := Aus(s.Task)
+	l := laeufe(s.Runs)
+	k.Kontext = l.kontext
+	if k.Stand == "rueckfrage" && l.ergebnis == "gescheitert" || k.Stand == "blockiert" && l.ergebnis == "frage" {
+		k.Stand = map[string]string{"gescheitert": "blockiert", "frage": "rueckfrage"}[l.ergebnis] // the worker's own word (laib#1349)
+	}
+	v := []Eintrag{{Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}}}
+	for _, c := range s.Comments {
+		von, name := Wer(c.Author)
+		v = append(v, Eintrag{Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: c.Body, Anhaenge: []Anhang{}})
+	}
+	for _, r := range s.Runs {
+		if str(r.Summary) != "" {
+			_, name := Wer(str(r.Profile))
+			v = append(v, Eintrag{Von: "arbeiter", Name: name, Zeit: Zeit(or0(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
+		}
+	}
+	for _, f := range s.Attachments {
+		von, name := Wer(str(f.UploadedBy))
+		v = append(v, Eintrag{Von: von, Name: name, Zeit: Zeit(f.CreatedAt), Anhaenge: []Anhang{f.Anhang()}})
+	}
+	slices.SortStableFunc(v, func(a, b Eintrag) int { return strings.Compare(a.Zeit, b.Zeit) })
+	for i := len(v) - 1; k.Stand == "rueckfrage" && len(l.wahl) > 0 && i >= 0; i-- {
+		if v[i].Von == "arbeiter" {
+			v[i].Wahl = l.wahl
+			break
+		}
+	}
+	k.Verlauf = v
+	return k
+}
+
+// Anhang is the file as the contract names it.
+func (f Attachment) Anhang() Anhang {
+	return Anhang{ID: strconv.FormatInt(f.ID, 10), Name: f.Filename, Typ: str(f.ContentType), Groesse: f.Size}
+}

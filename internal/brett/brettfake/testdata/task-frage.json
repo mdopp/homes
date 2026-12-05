@@ -1,0 +1,160 @@
+{
+ "task": {
+  "id": "t_ecb2a712",
+  "title": "Bau ein Weltraumspiel",
+  "body": "mit Sternen und Asteroiden",
+  "assignee": "qwen",
+  "status": "blocked",
+  "priority": 0,
+  "created_by": "dashboard",
+  "created_at": 1796418127,
+  "started_at": 1796418128,
+  "completed_at": null,
+  "workspace_kind": "scratch",
+  "workspace_path": null,
+  "claim_lock": null,
+  "claim_expires": null,
+  "tenant": null,
+  "branch_name": null,
+  "project_id": null,
+  "result": null,
+  "idempotency_key": null,
+  "consecutive_failures": 0,
+  "worker_pid": null,
+  "last_failure_error": null,
+  "max_runtime_seconds": null,
+  "last_heartbeat_at": null,
+  "current_run_id": null,
+  "workflow_template_id": null,
+  "current_step_key": null,
+  "skills": null,
+  "model_override": null,
+  "provider_override": null,
+  "reasoning_effort": null,
+  "max_retries": null,
+  "goal_mode": false,
+  "goal_max_turns": null,
+  "session_id": null,
+  "block_kind": "needs_input",
+  "block_recurrences": 1,
+  "completion_contract": "local-only",
+  "age": {
+   "created_age_seconds": 3,
+   "started_age_seconds": 2,
+   "time_to_complete_seconds": null
+  },
+  "latest_summary": "Welche Farbe sollen die Sterne haben?",
+  "current_run_started_at": null
+ },
+ "comments": [],
+ "events": [
+  {
+   "id": 1,
+   "task_id": "t_ecb2a712",
+   "kind": "created",
+   "payload": {
+    "assignee": "qwen",
+    "status": "ready",
+    "parents": [],
+    "creator_task_id": null,
+    "tenant": null,
+    "workspace_kind": "scratch",
+    "workspace_path": null,
+    "branch_name": null,
+    "project_id": null,
+    "skills": null,
+    "goal_mode": null,
+    "model_override": null,
+    "provider_override": null
+   },
+   "created_at": 1796418127,
+   "run_id": null
+  },
+  {
+   "id": 2,
+   "task_id": "t_ecb2a712",
+   "kind": "claimed",
+   "payload": {
+    "lock": "5d4de5c6be20:1282943",
+    "expires": 1796418728,
+    "run_id": 1
+   },
+   "created_at": 1796418128,
+   "run_id": 1
+  },
+  {
+   "id": 3,
+   "task_id": "t_ecb2a712",
+   "kind": "blocked",
+   "payload": {
+    "reason": "Welche Farbe sollen die Sterne haben?",
+    "kind": "needs_input",
+    "recurrences": 1,
+    "source_status": "ready"
+   },
+   "created_at": 1796418129,
+   "run_id": 1
+  },
+  {
+   "id": 4,
+   "task_id": "t_ecb2a712",
+   "kind": "attached",
+   "payload": {
+    "filename": "skizze.png",
+    "size": 12,
+    "by": "du"
+   },
+   "created_at": 1796418130,
+   "run_id": null
+  }
+ ],
+ "attachments": [
+  {
+   "id": 1,
+   "task_id": "t_ecb2a712",
+   "filename": "skizze.png",
+   "content_type": "image/png",
+   "size": 12,
+   "uploaded_by": "du",
+   "stored_path": "/auftragsbrett/kanban/boards/haus/attachments/t_ecb2a712/skizze.png",
+   "created_at": 1796418130
+  }
+ ],
+ "links": {
+  "parents": [],
+  "children": []
+ },
+ "link_tasks": [],
+ "child_results": [],
+ "runs": [
+  {
+   "id": 1,
+   "task_id": "t_ecb2a712",
+   "profile": "qwen",
+   "step_key": null,
+   "status": "blocked",
+   "claim_lock": "5d4de5c6be20:1282943",
+   "claim_expires": null,
+   "worker_pid": null,
+   "max_runtime_seconds": null,
+   "last_heartbeat_at": null,
+   "started_at": 1796418128,
+   "ended_at": 1796418129,
+   "outcome": "blocked",
+   "summary": "Welche Farbe sollen die Sterne haben?",
+   "metadata": {
+    "wahl": [
+     "Blau",
+     "Rot"
+    ],
+    "ergebnis": "frage",
+    "kontext": {
+     "benutzt": 12000,
+     "fenster": 32000,
+     "verdichtet_um": null
+    }
+   },
+   "error": null
+  }
+ ]
+}

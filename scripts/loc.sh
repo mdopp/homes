@@ -24,7 +24,7 @@ set -e
 cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
-connectors=$(p abs bote caldav discogs ha immich jellyfin judge laib musicbrainz paperless plugin qmd reitti samba werkstatt)
+connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
 household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
 
@@ -217,7 +217,8 @@ budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (napi 5,893 -> 6,017; 6,016 used, the minimum): messen.go: GET /napi/messen, POST /napi/messen/{id}/antwort and /ergebnis for the device's person; live.go's messung frame; the stream knows its person always
 # 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (napi 6,017 -> 6,295; 6,294 used, the minimum): auftraege.go: /napi/auftraege, one laib_auftrag call per route passed through as the door
 # answers it, admins only (403 in words), the attachment up (multipart, 25 MB) and down (its type kept), the dictation through HA's speech-to-text, each failure a German sentence; kann: auftraege for an admin's device
-budget napi 6295 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“, Homes reaches the board without Laib), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (napi 6,295 -> 6,444; 6,443 used, the minimum): auftraege.go speaks the Bote's door through internal/brett, every failure in German, the Box-Aufgaben and proposals read from Laib
+budget napi 6444 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -256,7 +257,8 @@ budget napi 6295 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (cmd 1,766 -> 1,767; 1,766 used, the minimum): main.go: the pages follow a card fresh from the phone (KartenBeobachten → KarteLive)
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (cmd 1,767 -> 1,815; 1,814 used, the minimum): messen.go: the queue opened with HOMES_MESSEN_TOKEN, /intern/messen mounted, a device's person and id behind a name
 # 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (cmd 1,815 -> 1,819; 1,818 used, the minimum): the module auftraege, off with HOMES_MODULE_AUS, the dictation's STT and the link page's switch wired
-budget cmd 1819 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (cmd 1,819 -> 1,821; 1,820 used, the minimum): main.go and module.go: the module auftraege on HOMES_BRETT_URL and HOMES_BRETT_KEY
+budget cmd 1821 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -346,7 +348,8 @@ budget cmd 1819 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (connectors 17,777 -> 18,016; 18,015 used, the minimum): laib/auftrag.go (Client.Auftrag, the door's refusal as AuftragFehler, a 40 MB answer for a 25 MB attachment);
 # laibfake/auftrag.go, the board for the tests (cards, thread, attachments, refusals); ha/stt.go, the speech-to-text's settings and the WAV check moved from pages (pages -55) to serve the dictation too
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,016 -> 18,018; 18,017 used, the minimum): laib.Scan reads whose the waiting stack is (person, fuer), for scannen.go
-budget connectors 18018 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (connectors 18,018 -> 18,783; 18,782 used, the minimum): internal/brett, the client of the Bote's door and Hermes' JSON to the app's contract, and brettfake, the door's nine routes on Hermes' own answers; laib's Client.Auftrag and laibfake's board gone
+budget connectors 18783 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

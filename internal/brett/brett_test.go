@@ -1,0 +1,200 @@
+package brett
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/mdopp/homes/internal/brett/brettfake"
+)
+
+// probe decodes one of Hermes' own answers (brettfake/testdata, written by
+// the door against Hermes v0.22.2) into Homes' reading of it.
+func probe(t *testing.T, name string, v any) {
+	t.Helper()
+	b, err := os.ReadFile("brettfake/testdata/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, v); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+}
+
+// The board's columns become the list's cards in the contract's words.
+func TestKartenFromHermesBoard(t *testing.T) {
+	var b Board
+	probe(t, "board", &b)
+	k := b.Karten()
+	if len(k) != 3 {
+		t.Fatalf("cards: %+v", k)
+	}
+	got := map[string]Karte{}
+	for _, c := range k {
+		got[c.ID] = c
+	}
+	if c := got[brettfake.Frage]; c.Stand != "rueckfrage" || *c.Arbeiter != "qwen" || c.Art != "auftrag" || c.Titel != "Bau ein Weltraumspiel" || c.Kontext != nil || c.Link != nil {
+		t.Errorf("the question in the list: %+v", c)
+	}
+	if c := got[brettfake.Gescheitert]; c.Stand != "rueckfrage" || *c.Arbeiter != "claude" {
+		t.Errorf("the failed card as the board alone says it (its run says gescheitert): %+v", c)
+	}
+	if c := got[brettfake.Fertig]; c.Stand != "fertig" || c.Aktualisiert == "" {
+		t.Errorf("the finished card: %+v", c)
+	}
+}
+
+// Every Hermes status has its word; a dispatcher's failure is blockiert.
+func TestStand(t *testing.T) {
+	fail := "spawn failed"
+	for status, want := range map[string]string{"triage": "bereit", "todo": "bereit", "scheduled": "bereit", "ready": "bereit", "running": "laeuft",
+		"blocked": "rueckfrage", "review": "pruefung", "done": "fertig", "archived": "archiviert", "neu-in-hermes": "bereit"} {
+		if got := stand(Task{Status: status}); got != want {
+			t.Errorf("%s: %s, want %s", status, got, want)
+		}
+	}
+	if got := stand(Task{Status: "blocked", LastFailureError: &fail}); got != "blockiert" {
+		t.Errorf("a dispatcher's block: %s", got)
+	}
+	other := "default"
+	if k := Aus(Task{ID: "t_1", Status: "ready", Assignee: &other}); k.Arbeiter != nil {
+		t.Errorf("a lane the contract does not know: %v", *k.Arbeiter)
+	}
+}
+
+// A card's thread from Hermes' answer: the question's choices on the
+// worker's line, the failure the Claude lane said, the finished summary;
+// the gauge from the last run that reported one.
+func TestKarteFromHermesTask(t *testing.T) {
+	var s Show
+	probe(t, "task-frage", &s)
+	k := s.Karte()
+	if k.Stand != "rueckfrage" || k.Kontext == nil || k.Kontext.Benutzt != 12000 || k.Kontext.Fenster != 32000 || k.Kontext.VerdichtetUm != nil {
+		t.Fatalf("the question: %+v", k)
+	}
+	v := k.Verlauf
+	if len(v) != 3 || v[0].Von != "du" || v[0].Text != "mit Sternen und Asteroiden" || v[0].Zeit != Zeit(s.Task.CreatedAt) {
+		t.Fatalf("the thread: %+v", v)
+	}
+	if v[1].Von != "arbeiter" || v[1].Name != "Qwen 4" || !slices.Equal(v[1].Wahl, []string{"Blau", "Rot"}) {
+		t.Errorf("the question's line: %+v", v[1])
+	}
+	if v[2].Von != "du" || len(v[2].Anhaenge) != 1 || v[2].Anhaenge[0] != (Anhang{ID: "1", Name: "skizze.png", Typ: "image/png", Groesse: 12}) || v[2].Wahl != nil {
+		t.Errorf("the sketch: %+v", v[2])
+	}
+	for _, e := range v {
+		if e.Anhaenge == nil {
+			t.Errorf("anhaenge must be a list, not null: %+v", e)
+		}
+	}
+
+	probe(t, "task-gescheitert", &s)
+	k = s.Karte()
+	if k.Stand != "blockiert" || *k.Arbeiter != "claude" || k.Kontext.Fenster != 200000 || *k.Kontext.VerdichtetUm != "2026-12-04T10:00:00Z" {
+		t.Errorf("the failed card: %+v", k)
+	}
+	if names := []string{k.Verlauf[1].Name, k.Verlauf[2].Name, k.Verlauf[3].Name}; !slices.Equal(names, []string{"Du", "Claude", "Claude"}) || k.Verlauf[3].Wahl != nil {
+		t.Errorf("the failed card's thread: %+v", k.Verlauf)
+	}
+
+	probe(t, "task-fertig", &s)
+	k = s.Karte()
+	if last := k.Verlauf[len(k.Verlauf)-1]; k.Stand != "fertig" || last.Text != "Die Liste liegt im Drucker." || last.Name != "Qwen 4" || k.Kontext.Benutzt != 3000 {
+		t.Errorf("the finished card: %+v", k)
+	}
+	// the contract's JSON: verlauf on a card, never on a list's card
+	b, _ := json.Marshal(Aus(s.Task))
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	if _, ok := m["verlauf"]; ok || m["kontext"] != nil || m["link"] != nil {
+		t.Errorf("a list card: %s", b)
+	}
+}
+
+// A worker that blocked after a question with another run that failed:
+// only the last run's word counts.
+func TestLetzterLaufZaehlt(t *testing.T) {
+	q, f := json.RawMessage(`{"ergebnis":"frage","wahl":["A","B"]}`), json.RawMessage(`{"ergebnis":"gescheitert"}`)
+	s := Show{Task: Task{ID: "t_1", Status: "blocked"}, Runs: []Run{{ID: 2, Metadata: f}, {ID: 1, Metadata: q}}}
+	if k := s.Karte(); k.Stand != "blockiert" {
+		t.Errorf("the later run failed: %s", k.Stand)
+	}
+	s.Runs = []Run{{ID: 1, Metadata: f}, {ID: 2, Metadata: json.RawMessage(`null`)}}
+	if k := s.Karte(); k.Stand != "rueckfrage" {
+		t.Errorf("a run that said nothing: %s", k.Stand)
+	}
+}
+
+func TestWer(t *testing.T) {
+	for author, want := range map[string][2]string{"du": {"du", "Du"}, "dashboard": {"du", "Du"}, "": {"du", "Du"}, "bote": {"bote", "Bote"},
+		"laib": {"laib", "Laib"}, "qwen": {"arbeiter", "Qwen 4"}, "claude": {"arbeiter", "Claude"}, "default": {"arbeiter", "default"}} {
+		if von, name := Wer(author); von != want[0] || name != want[1] {
+			t.Errorf("%q: %s %s", author, von, name)
+		}
+	}
+}
+
+// The client against the door: what it sends, what a refusal is, and an id
+// that cannot be the board's is never sent.
+func TestClient(t *testing.T) {
+	bf := brettfake.New()
+	srv := bf.Server()
+	defer srv.Close()
+	c := &Client{URL: srv.URL, Key: brettfake.Key}
+	ctx := context.Background()
+	if _, err := c.Task(ctx, "t_weg"); Status(err) != http.StatusNotFound || KeinBrett(err) {
+		t.Errorf("a card that is gone: %v", err)
+	}
+	if ok, err := c.Weiter(ctx, brettfake.Fertig); ok || err != nil {
+		t.Errorf("a finished card is not woken: %v %v", ok, err)
+	}
+	if ok, err := c.Weiter(ctx, brettfake.Frage); !ok || err != nil {
+		t.Errorf("a question is woken: %v %v", ok, err)
+	}
+	for _, id := range []string{"../boards", "t_1?board=x", "", "t_1/comments"} {
+		if _, err := c.Task(ctx, id); !errors.Is(err, ErrID) {
+			t.Errorf("%q: %v", id, err)
+		}
+	}
+	if _, err := c.Datei(ctx, "1?board=x"); !errors.Is(err, ErrID) {
+		t.Errorf("a file id: %v", err)
+	}
+	a, err := c.Haenge(ctx, brettfake.Frage, "zei\"le\n.txt", "text/plain", []byte("x"))
+	if err != nil || a.Filename != "zei_le_.txt" {
+		t.Errorf("a name on one line: %+v %v", a, err)
+	}
+	bf.OhneHaus = true
+	if _, err := c.Board(ctx); !KeinBrett(err) {
+		t.Errorf("no board yet: %v", err)
+	}
+	c.Key = "alt"
+	if _, err := c.Board(ctx); Status(err) != http.StatusUnauthorized {
+		t.Errorf("a refused key: %v", err)
+	}
+	if f := bf.Fremd(); len(f) != 0 {
+		t.Errorf("routes the door does not have: %v", f)
+	}
+}
+
+func TestFromEnv(t *testing.T) {
+	for _, c := range []struct {
+		url, key string
+		on       bool
+	}{
+		{"http://host.containers.internal:8647", "k", true},
+		{"http://host.containers.internal:8647/", "k", true},
+		{"http://host.containers.internal:8647", "", false},
+		{"", "k", false},
+		{"host:8647", "k", false},
+	} {
+		t.Setenv("HOMES_BRETT_URL", c.url)
+		t.Setenv("HOMES_BRETT_KEY", c.key)
+		if got := FromEnv(); (got != nil) != c.on || got != nil && got.URL != "http://host.containers.internal:8647" {
+			t.Errorf("%q %q: %+v", c.url, c.key, got)
+		}
+	}
+}

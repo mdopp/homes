@@ -20,6 +20,7 @@ import (
 
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/assistent"
+	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/energie"
@@ -107,6 +108,11 @@ type Config struct {
 	// Einrichtung: each person's setup tasks (einrichtung.go); nil = 404
 	Einrichtung *einrichten.Quellen
 	Eigen       func(uid string, k *modul.Kann) // what /napi/kann adds for the device's person: Dein Archiv, the Dokumente-Adresse
+	// Brett: the Auftragsbrett's door in the bote pod (HOMES_BRETT_URL,
+	// HOMES_BRETT_KEY; laib ADR 0038 §4); nil: no /napi/auftraege
+	Brett *brett.Client
+	// LaibURL: Laib's page, where the list's Box-Aufgaben and proposals link
+	LaibURL string
 	// OhneAuftraege: the Aufträge are switched off (ADR 0001, laib ADR 0038):
 	// no /napi/auftraege, no „auftraege“ in an admin's /napi/kann
 	OhneAuftraege bool
@@ -262,8 +268,8 @@ func Gruppen(c Config) map[string][]modul.Route {
 	(&gemeinsam{dav: c.Konto, korb: c.Papierkorb, whoami: c.Whoami, hh: c.Haushalt, now: c.Now}).routes(gs)
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
 	(&standort{r: c.Reitti, whoami: c.Whoami}).routes(gs)
-	if c.Laib != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4)
-		(&auftraege{laib: c.Laib, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT}).routes(gs)
+	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
+		(&auftraege{brett: c.Brett, laib: c.Laib, laibURL: c.LaibURL, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT}).routes(gs)
 	}
 	return gs
 }

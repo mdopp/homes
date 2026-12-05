@@ -1,0 +1,130 @@
+{
+ "task": {
+  "id": "t_32576781",
+  "title": "Einkaufsliste drucken",
+  "body": "",
+  "assignee": "qwen",
+  "status": "done",
+  "priority": 0,
+  "created_by": "dashboard",
+  "created_at": 1796418136,
+  "started_at": 1796418136,
+  "completed_at": 1796418137,
+  "workspace_kind": "scratch",
+  "workspace_path": null,
+  "claim_lock": null,
+  "claim_expires": null,
+  "tenant": null,
+  "branch_name": null,
+  "project_id": null,
+  "result": null,
+  "idempotency_key": null,
+  "consecutive_failures": 0,
+  "worker_pid": null,
+  "last_failure_error": null,
+  "max_runtime_seconds": null,
+  "last_heartbeat_at": null,
+  "current_run_id": null,
+  "workflow_template_id": null,
+  "current_step_key": null,
+  "skills": null,
+  "model_override": null,
+  "provider_override": null,
+  "reasoning_effort": null,
+  "max_retries": null,
+  "goal_mode": false,
+  "goal_max_turns": null,
+  "session_id": null,
+  "block_kind": null,
+  "block_recurrences": 0,
+  "completion_contract": "local-only",
+  "age": {
+   "created_age_seconds": 1,
+   "started_age_seconds": 1,
+   "time_to_complete_seconds": 1
+  },
+  "latest_summary": "Die Liste liegt im Drucker.",
+  "current_run_started_at": null
+ },
+ "comments": [],
+ "events": [
+  {
+   "id": 10,
+   "task_id": "t_32576781",
+   "kind": "created",
+   "payload": {
+    "assignee": "qwen",
+    "status": "ready",
+    "parents": [],
+    "creator_task_id": null,
+    "tenant": null,
+    "workspace_kind": "scratch",
+    "workspace_path": null,
+    "branch_name": null,
+    "project_id": null,
+    "skills": null,
+    "goal_mode": null,
+    "model_override": null,
+    "provider_override": null
+   },
+   "created_at": 1796418136,
+   "run_id": null
+  },
+  {
+   "id": 11,
+   "task_id": "t_32576781",
+   "kind": "claimed",
+   "payload": {
+    "lock": "5d4de5c6be20:1282943",
+    "expires": 1796418736,
+    "run_id": 3
+   },
+   "created_at": 1796418136,
+   "run_id": 3
+  },
+  {
+   "id": 12,
+   "task_id": "t_32576781",
+   "kind": "completed",
+   "payload": {
+    "result_len": 0,
+    "summary": "Die Liste liegt im Drucker."
+   },
+   "created_at": 1796418137,
+   "run_id": 3
+  }
+ ],
+ "attachments": [],
+ "links": {
+  "parents": [],
+  "children": []
+ },
+ "link_tasks": [],
+ "child_results": [],
+ "runs": [
+  {
+   "id": 3,
+   "task_id": "t_32576781",
+   "profile": "qwen",
+   "step_key": null,
+   "status": "done",
+   "claim_lock": "5d4de5c6be20:1282943",
+   "claim_expires": null,
+   "worker_pid": null,
+   "max_runtime_seconds": null,
+   "last_heartbeat_at": null,
+   "started_at": 1796418136,
+   "ended_at": 1796418137,
+   "outcome": "completed",
+   "summary": "Die Liste liegt im Drucker.",
+   "metadata": {
+    "kontext": {
+     "benutzt": 3000,
+     "fenster": 32000,
+     "verdichtet_um": null
+    }
+   },
+   "error": null
+  }
+ ]
+}

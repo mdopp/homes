@@ -125,8 +125,8 @@ func katalog(s site) []modul.Modul {
 			s.samba != nil, "Auf dieser Box gibt es kein Netzlaufwerk."),
 		bau(modul.Modul{Name: "werkstatt", Env: []string{"HOMES_WERKSTATT_REPOS", "HOMES_GITHUB_API"}},
 			s.tickets != nil, "Für diese Box ist keine Werkstatt eingetragen."),
-		bau(modul.Modul{Name: "auftraege"}, // the Auftragsbrett's cards in the app, admins only, through Laib (laib ADR 0038 §4)
-			n.Laib != nil, "Für diese Box ist kein Laib eingetragen."),
+		bau(modul.Modul{Name: "auftraege", Backend: "bote", Env: []string{"HOMES_BRETT_URL", "HOMES_BRETT_KEY"}}, // the Auftragsbrett's cards in the app, admins only, through the Bote's door (laib ADR 0038 §4)
+			n.Brett != nil, "Auf dieser Box läuft kein Bote."),
 		bau(modul.Modul{Name: "nutzung", Backend: "usage-metrics",
 			Env: []string{"HOMES_USAGE_URL", "HOMES_USAGE_TOKEN"}},
 			s.usage != nil, "Auf dieser Box läuft kein usage-metrics."),
