@@ -1,0 +1,79 @@
+{
+ "data": [
+  {
+   "allowed_in_mode": true,
+   "ctx": 131072,
+   "household": true,
+   "id": "qwen3.6-35b-a3b",
+   "label": "Qwen 3.6 35B-A3B",
+   "short": "Qwen 3.6",
+   "window": null
+  },
+  {
+   "allowed_in_mode": false,
+   "ctx": 32768,
+   "household": false,
+   "id": "gemma-4-e4b",
+   "label": "Gemma 4 E4B",
+   "short": "Gemma 4 E4B",
+   "window": {
+    "label": "geteilt",
+    "name": "shared",
+    "stops": [],
+    "voice": "gpu"
+   }
+  },
+  {
+   "allowed_in_mode": false,
+   "ctx": 131072,
+   "household": false,
+   "id": "gemma-4-12b",
+   "label": "Gemma 4 12B",
+   "short": "Gemma 4 12B",
+   "window": {
+    "label": "geteilt",
+    "name": "shared",
+    "stops": [],
+    "voice": "gpu"
+   }
+  },
+  {
+   "allowed_in_mode": false,
+   "ctx": 81920,
+   "household": false,
+   "id": "qwen3.8-27b",
+   "label": "Qwen 3.8 27B",
+   "object": "model",
+   "short": "Qwen 3.8 27B",
+   "window": {
+    "label": "alle Modelle",
+    "name": "full",
+    "stops": [
+     "model/embed",
+     "voice/whisper"
+    ],
+    "voice": "cpu"
+   }
+  },
+  {
+   "allowed_in_mode": false,
+   "ctx": 32768,
+   "household": false,
+   "id": "qwen4-35b-a3b",
+   "label": "Qwen 4 35B-A3B (Test)",
+   "object": "model",
+   "short": "Qwen 4",
+   "window": {
+    "label": "alle Modelle",
+    "name": "full",
+    "stops": [
+     "model/embed",
+     "voice/whisper"
+    ],
+    "voice": "cpu"
+   }
+  }
+ ],
+ "mode": "haushalt",
+ "object": "list"
+}

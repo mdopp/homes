@@ -241,6 +241,19 @@ func (c *Client) Umhaengen(ctx context.Context, id, lane string) error {
 	return c.call(ctx, http.MethodPost, p+"/reassign", map[string]string{"profile": lane}, nil)
 }
 
+// Modell is PATCH /tasks/{id} {"model_override": m}: the card's model,
+// one of llama's or claude (the other lane); the door refuses any other
+// (422, a German sentence) and changes nothing while llama is silent (503).
+func (c *Client) Modell(ctx context.Context, id, m string) (Show, error) {
+	var s Show
+	p, err := task(id)
+	if err != nil {
+		return s, err
+	}
+	err = c.call(ctx, http.MethodPatch, p, map[string]string{"model_override": m}, &s)
+	return s, err
+}
+
 // Anhaenge is GET /tasks/{id}/attachments.
 func (c *Client) Anhaenge(ctx context.Context, id string) ([]Attachment, error) {
 	var out struct {

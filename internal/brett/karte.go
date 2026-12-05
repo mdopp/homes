@@ -18,6 +18,7 @@ type (
 		Assignee         *string `json:"assignee"`
 		Status           string  `json:"status"`
 		LastFailureError *string `json:"last_failure_error"`
+		ModelOverride    *string `json:"model_override"`
 		CreatedAt        int64   `json:"created_at"`
 		StartedAt        *int64  `json:"started_at"`
 		CompletedAt      *int64  `json:"completed_at"`
@@ -70,6 +71,8 @@ type (
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
 		Kontext      *Kontext  `json:"kontext"`
+		Modell       *string   `json:"modell"`      // the card's model: one of llama's presets, claude, or null before its first run
+		ModellName   *string   `json:"modell_name"` // its short name (Qwen 4), from llama's catalogue
 		Link         *string   `json:"link"`
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
@@ -150,6 +153,12 @@ func Aus(t Task) Karte {
 		Aktualisiert: Zeit(max(t.CreatedAt, or0(t.StartedAt), or0(t.CompletedAt)))}
 	if a := str(t.Assignee); slices.Contains(Lanes, a) {
 		k.Arbeiter = &a
+	}
+	switch m := str(t.ModelOverride); {
+	case str(t.Assignee) == "claude":
+		k.Modell = new("claude")
+	case m != "":
+		k.Modell = &m
 	}
 	return k
 }

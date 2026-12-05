@@ -43,6 +43,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/messen"
@@ -589,6 +590,7 @@ func main() {
 		appSHA: os.Getenv("HOMES_APP_SHA256")}
 	st.napi.STT = st.stt                                      // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Brett, st.napi.LaibURL = brett.FromEnv(), laibURL // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
+	st.napi.Katalog = judge.KatalogFromEnv()                  // a card's model: llama's own list (laib ADR 0038, amendment 2026-12-05)
 	st.zuordnen = openZuordnen(filepath.Join(dataDir, "zuordnen.json"), hh.Token)
 	st.plugins = plugin.Open(plugin.FromEnv(os.Environ()), filepath.Join(dataDir, "plugins.json"))
 	st.napi.Antworten, st.napi.KontaktURL = st.antworten, st.kontaktURL // the phone's accepted corrections of its own contacts; the links it asks for
