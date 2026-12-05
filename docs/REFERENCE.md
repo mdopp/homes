@@ -2927,7 +2927,7 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
-    arbeiter, aktualisiert, kontext, link}]}`, newest first, with the
+    arbeiter, aktualisiert, kontext, modell, modell_name, link}]}`, newest first, with the
     Box-Aufgaben due today (`art: box-aufgabe`, `link` Laib's
     `/#aufgabe-N`) and the open proposals (`art: freigabe`, `link`
     `/inbox#N`); without Laib's answer the board's cards still come;
@@ -2949,6 +2949,26 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` → the
     card to that lane (a running one released first); `message` says the
     effect (ADR 0038 §4); another worker is 400;
+  - `GET /napi/auftraege/modelle` → `{"modelle":[{id, name, label,
+    zeile, fenster, box}], "hinweis"}`: every model the box's llama lists
+    now (its proxy's `/v1/models`, laib-lease's catalogue, read with
+    `HOMES_LLM_URL`, no key; the household's first), each with its short
+    `name` for the chip, its context `fenster` in tokens and one German
+    `zeile` („82k Kontext · belegt die Grafikkarte allein — Sprache
+    solange langsamer“, from the window its lease opens), then `claude`
+    („Claude Code — die Aufgabe verlässt das Haus“, `box: false`). No
+    list of models in Homes or the app (laib ADR 0038, amendment
+    2026-12-05). Without llama's answer only `claude`, and `hinweis` says
+    why;
+  - `POST /napi/auftraege/{id}/modell` `{modell}` → the card's model: one
+    of those ids, through the door's `PATCH /tasks/{id}
+    {"model_override"}` (which checks llama's list again; `claude` moves
+    the card to the Claude lane, a box model back to `qwen`): `{"id",
+    "modell", "modell_name", "arbeiter", "message"}`, `message` the
+    effect in one sentence. A model llama does not list is 400 (also when
+    the door refuses it), 503 while llama is silent (Claude still goes).
+    A card's `modell` is `null` until its first run writes the lane's;
+    `modell_name` is the catalogue's short name;
   - `POST /napi/auftraege/diktat`, a 16-bit mono PCM WAV (≤ 8 MB, about
     four minutes at 16 kHz) → `{"text"}` through Home Assistant's
     speech-to-text (`HOMES_STT_PROVIDER`, Whisper on the box, as the

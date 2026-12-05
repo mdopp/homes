@@ -17,6 +17,7 @@ import (
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/laib"
 )
 
@@ -38,6 +39,7 @@ type auftraege struct {
 	admin   func(string) bool
 	ha      *ha.Client
 	stt     ha.STT
+	katalog *judge.Katalog // llama's models for a card (the proxy's /v1/models); nil: Claude only
 }
 
 // auftragWait is how long a route may wait for the board (a 25 MB
@@ -80,6 +82,8 @@ func (a *auftraege) routes(gs gruppen) {
 	gs.add("auftraege", "POST /napi/auftraege/{id}/anhang", a.nur(brettZeit(a.anhaengen)))
 	gs.add("auftraege", "GET /napi/auftraege/{id}/anhang/{aid}", a.nur(brettZeit(a.anhang)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/arbeiter", a.nur(brettZeit(a.arbeiter)))
+	gs.add("auftraege", "GET /napi/auftraege/modelle", a.nur(brettZeit(a.modellListe)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/modell", a.nur(brettZeit(a.modell)))
 }
 
 // nur lets only an admin's device through (ADR 0038 §2: build orders only
@@ -178,6 +182,11 @@ func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 	}
 	wg.Wait()
 	<-done
+	ptrs := make([]*brett.Karte, len(karten))
+	for i := range karten {
+		ptrs[i] = &karten[i]
+	}
+	a.benennen(ctx, ptrs...)
 	karten = append(karten, extra...)
 	slices.SortStableFunc(karten, func(x, y brett.Karte) int { return strings.Compare(y.Aktualisiert, x.Aktualisiert) })
 	sag(w, map[string]any{"karten": karten})
@@ -222,7 +231,9 @@ func (a *auftraege) zeige(w http.ResponseWriter, r *http.Request) {
 		gescheitert(w, "task", err)
 		return
 	}
-	sag(w, s.Karte())
+	k := s.Karte()
+	a.benennen(r.Context(), &k)
+	sag(w, k)
 }
 
 // lies is the body's JSON object of strings; false has answered 400.

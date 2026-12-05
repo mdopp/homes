@@ -65,11 +65,17 @@ type Brett struct {
 	Status   int           // every request answers this status with Hermes' detail; 0: none
 	Langsam  time.Duration // every answer waits this long
 	OhneHaus bool          // the board haus does not exist yet
+	// Modelle is llama's list as the door asks it for a card's model; nil:
+	// llama does not answer (503, nothing changes).
+	Modelle []string
 }
+
+// BoxModelle is the box's presets as laib's presets.json has them.
+var BoxModelle = []string{"qwen3.6-35b-a3b", "gemma-4-e4b", "gemma-4-12b", "qwen3.8-27b", "qwen4-35b-a3b"}
 
 // New is the board with the pinned cards.
 func New() *Brett {
-	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1}
+	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1, Modelle: slices.Clone(BoxModelle)}
 	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig"} {
 		s := Probe(n)
 		id := s["task"].(map[string]any)["id"].(string)
@@ -137,7 +143,7 @@ var routes = []route{
 	{"GET", "/board", (*Brett).board},
 	{"GET", "/tasks/{id}", (*Brett).get},
 	{"POST", "/tasks", (*Brett).create},
-	{"PATCH", "/tasks/{id}", (*Brett).unblock},
+	{"PATCH", "/tasks/{id}", (*Brett).patch},
 	{"POST", "/tasks/{id}/comments", (*Brett).comment},
 	{"GET", "/tasks/{id}/attachments", (*Brett).files},
 	{"POST", "/tasks/{id}/attachments", (*Brett).attach},
@@ -274,11 +280,48 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 	sag(w, http.StatusOK, s)
 }
 
-func (b *Brett) unblock(w http.ResponseWriter, r *http.Request, id string) {
-	in, ok := strict(w, r, "status")
+// patch is the door's PATCH: {"status":"ready"} (unblock) or {"model_override": m} (the card's model), never both.
+func (b *Brett) patch(w http.ResponseWriter, r *http.Request, id string) {
+	in, ok := strict(w, r, "status", "model_override")
 	if !ok {
 		return
 	}
+	if m, set := in["model_override"]; set {
+		if len(in) != 1 {
+			sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+			return
+		}
+		b.modell(w, id, m)
+		return
+	}
+	b.unblock(w, in, id)
+}
+
+// modell is the door's set_model: a model llama lists, or claude (the other lane).
+func (b *Brett) modell(w http.ResponseWriter, id string, v any) {
+	m, _ := v.(string)
+	m = strings.TrimSpace(m)
+	switch {
+	case b.Modelle == nil:
+		detail(w, http.StatusServiceUnavailable, "Die Modelle der Box sind gerade nicht zu sehen: das Sprachmodell antwortet nicht.")
+		return
+	case m != "claude" && !slices.Contains(b.Modelle, m):
+		detail(w, http.StatusUnprocessableEntity, "Das Modell „"+m+"“ hat die Box nicht. Sie hat: "+strings.Join(b.Modelle, ", ")+" – oder Claude.")
+		return
+	}
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	if m == "claude" {
+		task(s)["model_override"], task(s)["assignee"] = nil, "claude"
+	} else {
+		task(s)["model_override"], task(s)["assignee"] = m, "qwen"
+	}
+	sag(w, http.StatusOK, s)
+}
+
+func (b *Brett) unblock(w http.ResponseWriter, in map[string]any, id string) {
 	if in["status"] != "ready" {
 		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
 		return

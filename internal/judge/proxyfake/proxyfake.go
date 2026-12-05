@@ -1,6 +1,8 @@
 // Package proxyfake is a fake of Laib's model proxy for tests (haus#13):
 // GET /api/model-lease answers the lease as laib's contract has it (ADR
-// 0011: state, model — the window —, alias, holder), and POST
+// 0011: state, model — the window —, alias, holder), GET /v1/models
+// laib-lease's catalogue of the box's presets as laib's presets.json
+// gives it (testdata/modelle.json, written by laib-lease itself), and POST
 // /v1/chat/completions answers an OpenAI chat completion whose content is
 // Content. Anything else — taking or giving back the lease, loading a
 // model — is recorded and answered 405, so a test can say it never
@@ -8,6 +10,7 @@
 package proxyfake
 
 import (
+	_ "embed"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +18,11 @@ import (
 	"sync"
 	"time"
 )
+
+// Katalog is laib-lease's /v1/models with laib's presets.json (laib ADR 0038, amendment 2026-12-05).
+//
+//go:embed testdata/modelle.json
+var Katalog []byte
 
 // Lease is what GET /api/model-lease answers.
 type Lease struct {
@@ -46,12 +54,14 @@ type Server struct {
 	Status int
 	// Hang holds every chat completion that long.
 	Hang time.Duration
+	// Modelle is GET /v1/models' body; nil: the catalogue answers 503.
+	Modelle []byte
 }
 
 // New starts a fake whose lease is the household model, loaded and ready
 // in the shared window, and whose model keeps the first two hits.
 func New(model string) *Server {
-	s := &Server{Lease: Lease{State: "ready", Model: "shared", Alias: model, Holder: "chronicle"}, Content: `{"ids":[1,2]}`}
+	s := &Server{Lease: Lease{State: "ready", Model: "shared", Alias: model, Holder: "chronicle"}, Content: `{"ids":[1,2]}`, Modelle: Katalog}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
 }
@@ -81,13 +91,19 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"), Body: body})
-	lease, content, status, hang := s.Lease, s.Content, s.Status, s.Hang
+	lease, content, status, hang, modelle := s.Lease, s.Content, s.Status, s.Hang, s.Modelle
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/model-lease":
 		json.NewEncoder(w).Encode(map[string]any{"state": lease.State, "model": lease.Model, "alias": lease.Alias, "holder": lease.Holder,
 			"expires_at": nil, "last_renewed_at": nil, "renew_after": nil, "retry_after": 30})
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
+		if modelle == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Write(modelle)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
 		if hang > 0 {
 			select {
