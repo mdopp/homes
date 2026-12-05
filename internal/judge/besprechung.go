@@ -1,0 +1,161 @@
+package judge
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+)
+
+// Besprechung (laib ADR 0038, amendment „Besprechung als Normalfall“, owner
+// 2026-12-05): before a card goes to its worker, the household model talks
+// it through with the admin — it asks back, proposes, sees the pictures —
+// and keeps the card's brief current. One chat completion per answer,
+// held to a schema; no tools, no memory, no lease: the household model
+// shares the GPU, so it answers now or says why it cannot.
+
+// Zeile is one line of the talk, oldest first.
+type Zeile struct {
+	Wer, Text string // Wer: "du" (the admin) or the assistant's name
+}
+
+// Anblick is a picture on the card, by its name.
+type Anblick struct {
+	Name string
+	Bild
+}
+
+// Gespraech is a card in Besprechung as the household model reads it.
+type Gespraech struct {
+	Assistent string    // the box's assistant's name: the model speaks as it
+	Titel     string    // the card's title
+	Brief     string    // the brief now (Was / Fertig, wenn / Grenzen)
+	Zeilen    []Zeile   // the talk so far; the last is the admin's
+	Bilder    []Anblick // the card's pictures, the newest few
+	Dateien   []string  // the other files: a name, or a small text file's name and words
+}
+
+// Besprochen is the household model's answer: its line and the brief.
+type Besprochen struct {
+	Antwort    string `json:"antwort"`
+	Was        string `json:"was"`
+	FertigWenn string `json:"fertig_wenn"`
+	Grenzen    string `json:"grenzen"`
+}
+
+const besprechungSystem = "Du bist %s, das Sprachmodell dieses Haushalts. Du besprichst mit dem Admin der Box einen Auftrag für die Werkstatt, " +
+	"bevor er losgeht. Die Werkstatt (ein anderes Modell oder Claude) bekommt danach nur den Brief und die Anhänge, nicht dieses Gespräch. " +
+	"Antworte kurz, auf Deutsch, in ganzen Sätzen: frag nach, was für den Auftrag fehlt (höchstens zwei Fragen auf einmal), " +
+	"oder schlag etwas vor. Halte den Brief aktuell: was (der Auftrag in ein bis drei Sätzen), fertig_wenn (woran man prüfbar sieht, " +
+	"dass er fertig ist), grenzen (was nicht passieren oder nicht dazugehören darf; leer, wenn nichts gesagt ist). " +
+	"Schreib in den Brief nur, was der Admin gesagt, gezeigt oder dir bestätigt hat. Ist der Brief vollständig, sag das und dass er mit „Los“ starten kann. " +
+	"Du änderst nichts selbst und versprichst nichts, was die Werkstatt tun wird. Antworte nur mit JSON."
+
+func besprechungText(g Gespraech) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Auftrag: %s\n\nBrief bisher:\n%s\n", g.Titel, cmpOr(g.Brief, "(noch leer)"))
+	if len(g.Dateien) > 0 {
+		b.WriteString("\nAnhänge außer Bildern:\n" + strings.Join(g.Dateien, "\n") + "\n")
+	}
+	b.WriteString("\nGespräch:\n")
+	for _, z := range g.Zeilen {
+		fmt.Fprintf(&b, "%s: %s\n", z.Wer, z.Text)
+	}
+	fmt.Fprintf(&b, "\nAntworte dem Admin als %s und gib den Brief zurück, als JSON: {\"antwort\", \"was\", \"fertig_wenn\", \"grenzen\"}", g.Assistent)
+	return b.String()
+}
+
+func cmpOr(s, alt string) string {
+	if strings.TrimSpace(s) == "" {
+		return alt
+	}
+	return s
+}
+
+// imHaus says whether the household model may answer now without taking
+// anything: no window held, or the household model is the one loaded or one
+// the window allows. Else who holds the GPU (NotLoaded).
+func (c *Client) imHaus(ctx context.Context) error {
+	raw, err := c.do(ctx, http.MethodGet, strings.TrimSuffix(c.URL, "/v1")+"/api/model-lease", "", nil)
+	if err != nil {
+		return err
+	}
+	var l struct {
+		State   string   `json:"state"`
+		Alias   string   `json:"alias"`
+		Holder  string   `json:"holder"`
+		Until   string   `json:"until"`
+		Allowed []string `json:"allowed"`
+	}
+	if err := json.Unmarshal(raw, &l); err != nil {
+		return fmt.Errorf("judge: the lease: %w", err)
+	}
+	if l.State == "none" || l.Alias == c.Model || slices.Contains(l.Allowed, c.Model) {
+		return nil
+	}
+	return &NotLoaded{State: l.State, Alias: l.Alias, Holder: l.Holder, Until: l.Until}
+}
+
+// Besprich asks the household model for its answer to the talk and the
+// brief now. With pictures first; a model that refuses them (400: no vision
+// part) is asked again with their names only. An answer that is not the
+// schema's, or an empty line, is an error.
+func (c *Client) Besprich(ctx context.Context, g Gespraech) (Besprochen, error) {
+	if err := c.imHaus(ctx); err != nil {
+		return Besprochen{}, err
+	}
+	out, err := c.besprich(ctx, g, true)
+	if err != nil && len(g.Bilder) > 0 && strings.Contains(err.Error(), "HTTP 400") {
+		for _, b := range g.Bilder {
+			g.Dateien = append(g.Dateien, b.Name+" (ein Bild, das du nicht sehen kannst)")
+		}
+		out, err = c.besprich(ctx, g, false)
+	}
+	return out, err
+}
+
+func (c *Client) besprich(ctx context.Context, g Gespraech, bilder bool) (Besprochen, error) {
+	text := map[string]any{"type": "text", "text": besprechungText(g)}
+	inhalt := []map[string]any{text}
+	if bilder {
+		for _, b := range g.Bilder {
+			inhalt = append(inhalt, map[string]any{"type": "image_url", "image_url": map[string]any{
+				"url": "data:" + b.Type + ";base64," + base64.StdEncoding.EncodeToString(b.Data)}})
+		}
+	}
+	feld := func(n int) map[string]any { return map[string]any{"type": "string", "maxLength": n} }
+	schema := map[string]any{"type": "object", "additionalProperties": false, "required": []string{"antwort", "was", "fertig_wenn", "grenzen"},
+		"properties": map[string]any{"antwort": feld(1500), "was": feld(1500), "fertig_wenn": feld(800), "grenzen": feld(800)}}
+	body, err := json.Marshal(map[string]any{
+		"model": c.Model, "temperature": 0.3, "max_tokens": 1500,
+		"messages": []map[string]any{{"role": "system", "content": fmt.Sprintf(besprechungSystem, g.Assistent)},
+			{"role": "user", "content": inhalt}},
+		"response_format":      map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "besprechung", "schema": schema}},
+		"chat_template_kwargs": map[string]any{"enable_thinking": false},
+	})
+	if err != nil {
+		return Besprochen{}, err
+	}
+	raw, err := c.do(ctx, http.MethodPost, c.URL+"/chat/completions", c.Key, body)
+	if err != nil {
+		return Besprochen{}, err
+	}
+	var ans struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
+		return Besprochen{}, fmt.Errorf("judge: not a chat completion: %v", err)
+	}
+	var b Besprochen
+	if err := json.Unmarshal([]byte(ans.Choices[0].Message.Content), &b); err != nil || strings.TrimSpace(b.Antwort) == "" {
+		return Besprochen{}, fmt.Errorf("judge: the answer is no Besprechung: %q", cut(ans.Choices[0].Message.Content))
+	}
+	return b, nil
+}

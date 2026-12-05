@@ -59,7 +59,7 @@ func TestAuftraegeModelle(t *testing.T) {
 			"gemma-4-12b":     {Name: "Gemma 4 12B", Zeile: "131k Kontext · teilt die Grafikkarte mit der Sprache", Box: true},
 			"qwen3.8-27b":     {Name: "Qwen 3.8 27B", Zeile: "82k Kontext · belegt die Grafikkarte allein — Sprache solange langsamer", Box: true},
 			"qwen4-35b-a3b":   {Name: "Qwen 4", Zeile: "33k Kontext · belegt die Grafikkarte allein — Sprache solange langsamer", Box: true},
-			"claude":          {Name: "Claude", Zeile: "Claude Code — die Aufgabe verlässt das Haus"},
+			"claude":          {Name: "Claude", Zeile: "Verlässt das Haus · über das Abo bei Anthropic"},
 		}
 		for _, m := range ms {
 			w, ok := want[m.ID]

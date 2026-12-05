@@ -191,12 +191,14 @@ func (c *Client) Task(ctx context.Context, id string) (Show, error) {
 	return s, err
 }
 
-// Neu is POST /tasks: a card for lane, its id.
-func (c *Client) Neu(ctx context.Context, titel, text, lane string) (string, error) {
+// Neu is POST /tasks: a card for lane, its id; besprechung files it in
+// Hermes' triage (laib ADR 0038, amendment „Besprechung“), never dispatched
+// until Los.
+func (c *Client) Neu(ctx context.Context, titel, text, lane string, besprechung bool) (string, error) {
 	var out struct {
 		Task Task `json:"task"`
 	}
-	in := map[string]string{"title": titel, "assignee": lane}
+	in := map[string]any{"title": titel, "assignee": lane, "triage": besprechung}
 	if text != "" {
 		in["body"] = text
 	}
@@ -218,27 +220,39 @@ func (c *Client) Schreibe(ctx context.Context, id, text string) error {
 	return c.call(ctx, http.MethodPost, p+"/comments", map[string]string{"body": text}, nil)
 }
 
-// Weiter is PATCH /tasks/{id} {"status":"ready"}: a blocked card back to
-// its worker. false: it was not blocked (the door's 409), nothing changed.
-func (c *Client) Weiter(ctx context.Context, id string) (bool, error) {
-	p, err := task(id)
-	if err != nil {
-		return false, err
-	}
-	err = c.call(ctx, http.MethodPatch, p, map[string]string{"status": "ready"}, nil)
-	if Status(err) == http.StatusConflict {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-// Umhaengen is POST /tasks/{id}/reassign: the card to lane, a running one released first.
-func (c *Client) Umhaengen(ctx context.Context, id, lane string) error {
+// Hausmodell is the household model's line in a Besprechung: a comment by
+// „hausmodell“, which the door takes only on a triage card (409 otherwise).
+func (c *Client) Hausmodell(ctx context.Context, id, text string) error {
 	p, err := task(id)
 	if err != nil {
 		return err
 	}
-	return c.call(ctx, http.MethodPost, p+"/reassign", map[string]string{"profile": lane}, nil)
+	return c.call(ctx, http.MethodPost, p+"/comments", map[string]string{"body": text, "author": Hausmodell}, nil)
+}
+
+// Brief is PATCH /tasks/{id} {"body": …}: the card's brief, which the door
+// writes only in Besprechung (409: the card is at work, nothing changed).
+func (c *Client) Brief(ctx context.Context, id string, b Brief) error {
+	p, err := task(id)
+	if err != nil {
+		return err
+	}
+	return c.call(ctx, http.MethodPatch, p, map[string]string{"body": b.Text()}, nil)
+}
+
+// Stand is PATCH /tasks/{id} {"status": s}: "ready" from triage is „Los“
+// (from blocked a question answered), "triage" from ready, running or
+// blocked is „Anhalten“. false: the door's 409, the card was elsewhere.
+func (c *Client) Stand(ctx context.Context, id, s string) (bool, error) {
+	p, err := task(id)
+	if err != nil {
+		return false, err
+	}
+	err = c.call(ctx, http.MethodPatch, p, map[string]string{"status": s}, nil)
+	if Status(err) == http.StatusConflict {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Modell is PATCH /tasks/{id} {"model_override": m}: the card's model,

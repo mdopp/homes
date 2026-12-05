@@ -37,7 +37,7 @@ type modellWahl struct {
 	Box     bool   `json:"box"`     // runs on the box; false: the task leaves the house
 }
 
-var claudeWahl = modellWahl{ID: claudeID, Name: "Claude", Label: "Claude Code", Zeile: "Claude Code — die Aufgabe verlässt das Haus"}
+var claudeWahl = modellWahl{ID: claudeID, Name: "Claude", Label: "Claude Code", Zeile: "Verlässt das Haus · über das Abo bei Anthropic"}
 
 // tausend is a token count as people read it: 131072 → 131k.
 func tausend(n int64) string { return fmt.Sprintf("%dk", (n+500)/1000) }

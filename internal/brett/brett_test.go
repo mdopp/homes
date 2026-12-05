@@ -51,7 +51,7 @@ func TestKartenFromHermesBoard(t *testing.T) {
 // Every Hermes status has its word; a dispatcher's failure is blockiert.
 func TestStand(t *testing.T) {
 	fail := "spawn failed"
-	for status, want := range map[string]string{"triage": "bereit", "todo": "bereit", "scheduled": "bereit", "ready": "bereit", "running": "laeuft",
+	for status, want := range map[string]string{"triage": "besprechung", "todo": "bereit", "scheduled": "bereit", "ready": "bereit", "running": "laeuft",
 		"blocked": "rueckfrage", "review": "pruefung", "done": "fertig", "archived": "archiviert", "neu-in-hermes": "bereit"} {
 		if got := stand(Task{Status: status}); got != want {
 			t.Errorf("%s: %s, want %s", status, got, want)
@@ -131,7 +131,7 @@ func TestLetzterLaufZaehlt(t *testing.T) {
 
 func TestWer(t *testing.T) {
 	for author, want := range map[string][2]string{"du": {"du", "Du"}, "dashboard": {"du", "Du"}, "": {"du", "Du"}, "bote": {"bote", "Bote"},
-		"laib": {"laib", "Laib"}, "qwen": {"arbeiter", "Qwen 4"}, "claude": {"arbeiter", "Claude"}, "default": {"arbeiter", "default"}} {
+		"laib": {"laib", "Laib"}, "hausmodell": {"hausmodell", "Homes"}, "qwen": {"arbeiter", "Qwen 4"}, "claude": {"arbeiter", "Claude"}, "default": {"arbeiter", "default"}} {
 		if von, name := Wer(author); von != want[0] || name != want[1] {
 			t.Errorf("%q: %s %s", author, von, name)
 		}
@@ -149,10 +149,10 @@ func TestClient(t *testing.T) {
 	if _, err := c.Task(ctx, "t_weg"); Status(err) != http.StatusNotFound || KeinBrett(err) {
 		t.Errorf("a card that is gone: %v", err)
 	}
-	if ok, err := c.Weiter(ctx, brettfake.Fertig); ok || err != nil {
+	if ok, err := c.Stand(ctx, brettfake.Fertig, "ready"); ok || err != nil {
 		t.Errorf("a finished card is not woken: %v %v", ok, err)
 	}
-	if ok, err := c.Weiter(ctx, brettfake.Frage); !ok || err != nil {
+	if ok, err := c.Stand(ctx, brettfake.Frage, "ready"); !ok || err != nil {
 		t.Errorf("a question is woken: %v %v", ok, err)
 	}
 	for _, id := range []string{"../boards", "t_1?board=x", "", "t_1/comments"} {
@@ -196,5 +196,47 @@ func TestFromEnv(t *testing.T) {
 		if got := FromEnv(); (got != nil) != c.on || got != nil && got.URL != "http://host.containers.internal:8647" {
 			t.Errorf("%q %q: %+v", c.url, c.key, got)
 		}
+	}
+}
+
+// The brief is the card's body in three labelled parts (laib ADR 0038,
+// amendment „Besprechung“): read back as written, a part over several
+// lines, an empty part left out; a body that is no brief is none.
+func TestBrief(t *testing.T) {
+	b := Brief{Was: "Ein Weltraumspiel.\nMit Sternen.", FertigWenn: "es unter apps.example.org/space läuft.", Grenzen: ""}
+	text := b.Text()
+	if text != "Was: Ein Weltraumspiel.\nMit Sternen.\nFertig, wenn: es unter apps.example.org/space läuft." {
+		t.Errorf("the body: %q", text)
+	}
+	if got, ok := BriefAus(text); !ok || got != b {
+		t.Errorf("read back: %+v %v", got, ok)
+	}
+	for _, body := range []string{"", "Bau ein Weltraumspiel\n\nWas: nicht oben", "(von michael über Signal)"} {
+		if _, ok := BriefAus(body); ok {
+			t.Errorf("%q is no brief", body)
+		}
+	}
+}
+
+// A card in Besprechung (Hermes' triage, the door's pinned answer): its
+// brief above the thread, not a line of it; the owner's wish and the
+// household model's line in the thread; a card filed „sofort“ keeps its
+// body as the owner's first line and has no brief.
+func TestBesprechung(t *testing.T) {
+	var s Show
+	raw, _ := json.Marshal(brettfake.Probe("task-besprechung"))
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	k := s.Karte()
+	if k.Stand != "besprechung" || k.Brief == nil || k.Brief.Was != "Ein Weltraumspiel mit Sternen." || k.Brief.Grenzen != "keine Werbung." {
+		t.Fatalf("the card: %s %+v", k.Stand, k.Brief)
+	}
+	if len(k.Verlauf) != 2 || k.Verlauf[0].Von != "du" || k.Verlauf[1].Von != Hausmodell || k.Verlauf[1].Name != "Homes" {
+		t.Errorf("the thread: %+v", k.Verlauf)
+	}
+	s.Task.Body, s.Task.Status = new("Bau ein Weltraumspiel"), "ready"
+	if k := s.Karte(); k.Brief != nil || k.Stand != "bereit" || k.Verlauf[0].Text != "Bau ein Weltraumspiel" {
+		t.Errorf("a card filed sofort: %+v", k)
 	}
 }

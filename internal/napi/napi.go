@@ -115,6 +115,10 @@ type Config struct {
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
 	// laib ADR 0038 amendment 2026-12-05); nil: a card can go to Claude only.
 	Katalog *judge.Katalog
+	// Hausmodell: the household model behind the proxy (HOMES_LLM_URL,
+	// _MODEL, _KEY), which talks a card through in Besprechung (laib ADR
+	// 0038, amendment 2026-12-05); nil: it says on the card that it cannot.
+	Hausmodell *judge.Client
 	// LaibURL: Laib's page, where the list's Box-Aufgaben and proposals link
 	LaibURL string
 	// OhneAuftraege: the Aufträge are switched off (ADR 0001, laib ADR 0038):
@@ -273,7 +277,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
 	(&standort{r: c.Reitti, whoami: c.Whoami}).routes(gs)
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
-		(&auftraege{brett: c.Brett, laib: c.Laib, laibURL: c.LaibURL, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog}).routes(gs)
+		(&auftraege{brett: c.Brett, laib: c.Laib, laibURL: c.LaibURL, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{}}).routes(gs)
 	}
 	return gs
 }

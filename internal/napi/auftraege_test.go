@@ -69,7 +69,9 @@ var auftragWege = []struct{ method, path, body string }{
 	{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"Blau bitte"}`},
 	{"POST", "/napi/auftraege/" + brettfake.Frage + "/anhang", ""},
 	{"GET", "/napi/auftraege/" + brettfake.Frage + "/anhang/1", ""},
-	{"POST", "/napi/auftraege/" + brettfake.Frage + "/arbeiter", `{"auf":"claude"}`},
+	{"POST", "/napi/auftraege/" + brettfake.Besprechung + "/los", ""},
+	{"POST", "/napi/auftraege/" + brettfake.Frage + "/anhalten", ""},
+	{"POST", "/napi/auftraege/" + brettfake.Besprechung + "/brief", `{"was":"Ein Spiel"}`},
 	{"POST", "/napi/auftraege/diktat", ""},
 	{"GET", "/napi/auftraege/modelle", ""},
 	{"POST", "/napi/auftraege/" + brettfake.Frage + "/modell", `{"modell":"claude"}`},
@@ -143,7 +145,10 @@ func TestAuftraegeListe(t *testing.T) {
 		if i, j := strings.Index(body, `"freigabe-7"`), strings.Index(body, `"aufgabe-4"`); i < 0 || j < i {
 			t.Errorf("%s not newest first: %s", admin, body)
 		}
-		if len(k) != 5 {
+		if b := k[brettfake.Besprechung]; b["stand"] != "besprechung" || b["brief"].(map[string]any)["fertig_wenn"] != "es unter apps.example.org/space läuft." || b["antwortet"] != false {
+			t.Errorf("%s the card in Besprechung: %v", admin, b)
+		}
+		if len(k) != 6 {
 			t.Errorf("%s: %d entries: %s", admin, len(k), body)
 		}
 	}
@@ -155,7 +160,7 @@ func TestAuftraegeListeOhneLaib(t *testing.T) {
 	for _, l := range []*laib.Client{nil, {URL: "http://127.0.0.1:1", Token: "homes"}} {
 		_, _, _, h := brettHaus(t, func(c *Config) { c.Laib = l })
 		code, body := raw(t, h, "GET", "/napi/auftraege", "devM", "")
-		if k := karten(t, body); code != 200 || len(k) != 3 || k[brettfake.Frage] == nil {
+		if k := karten(t, body); code != 200 || len(k) != 4 || k[brettfake.Frage] == nil {
 			t.Errorf("laib %v: %d %s", l, code, body)
 		}
 	}
@@ -215,8 +220,17 @@ func TestAuftraegeSchreiben(t *testing.T) {
 	if code != 200 || bf.Show(id) == nil {
 		t.Fatalf("neu: %d %s", code, body)
 	}
-	if tk := bf.Show(id)["task"].(map[string]any); tk["title"] != "Druckerseite bitte" || tk["assignee"] != "qwen" || tk["body"] != "Eine Seite für den Drucker" {
+	// in Besprechung (laib ADR 0038, amendment 2026-12-05): his words the brief's „Was“ and his first line
+	if tk := bf.Show(id)["task"].(map[string]any); tk["title"] != "Druckerseite bitte" || tk["assignee"] != "qwen" || tk["body"] != "Was: Eine Seite für den Drucker" || tk["status"] != "triage" {
 		t.Errorf("the new card: %v", tk)
+	}
+	if c := bf.Show(id)["comments"].([]any); len(c) < 1 || c[0].(map[string]any)["author"] != "du" || c[0].(map[string]any)["body"] != "Eine Seite für den Drucker" {
+		t.Errorf("his wish is not his first line: %v", c)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege", "devP", `{"titel":"Drucker","text":"Druck die Seite","sofort":true}`)
+	sofort, _ := reply(t, body)["id"].(string)
+	if tk := bf.Show(sofort)["task"].(map[string]any); code != 200 || tk["status"] != "ready" || tk["body"] != "Druck die Seite" {
+		t.Errorf("sofort: %d %s %v", code, body, tk)
 	}
 	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/nachricht", "devM", `{"wahl":"Blau"}`)
 	if r := reply(t, body); code != 200 || r["geweckt"] != true {
@@ -233,9 +247,8 @@ func TestAuftraegeSchreiben(t *testing.T) {
 	if st := bf.Show(brettfake.Fertig)["task"].(map[string]any)["status"]; st != "done" {
 		t.Errorf("a line moved a finished card: %v", st)
 	}
-	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/arbeiter", "devM", `{"auf":"claude"}`)
-	if code != 200 || reply(t, body)["message"] != brett.Effekt["claude"] || bf.Show(brettfake.Frage)["task"].(map[string]any)["assignee"] != "claude" {
-		t.Errorf("arbeiter: %d %s", code, body)
+	if code, _ := raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/arbeiter", "devM", `{"auf":"claude"}`); code != http.StatusNotFound {
+		t.Errorf("the unused /arbeiter is still there: %d", code)
 	}
 }
 
@@ -252,7 +265,8 @@ func TestAuftraegeRefuseInWords(t *testing.T) {
 		{"POST", "/napi/auftraege", `{"titel":"` + strings.Repeat("x", 201) + `"}`, 400},
 		{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"  "}`, 400},
 		{"POST", "/napi/auftraege/" + brettfake.Frage + "/nachricht", `{"text":"` + strings.Repeat("x", 20001) + `"}`, 400},
-		{"POST", "/napi/auftraege/" + brettfake.Frage + "/arbeiter", `{"auf":"gpt"}`, 400},
+		{"POST", "/napi/auftraege/" + brettfake.Besprechung + "/brief", `{"was":" ","grenzen":"keine"}`, 400},
+		{"POST", "/napi/auftraege/" + brettfake.Besprechung + "/brief", `{"was":"` + strings.Repeat("x", 20001) + `"}`, 400},
 		{"GET", "/napi/auftraege/t.1", "", 404},
 		{"POST", "/napi/auftraege/" + url.PathEscape("../boards") + "/nachricht", `{"text":"x"}`, 404},
 	} {
@@ -322,10 +336,9 @@ func TestAuftraegeNurDieWegeDerTuer(t *testing.T) {
 		for _, aid := range []string{"1", "99", "1%3Fboard%3Danders", url.PathEscape("../tasks")} {
 			raw(t, h, "GET", "/napi/auftraege/"+id+"/anhang/"+aid, "devM", "")
 		}
-		raw(t, h, "POST", "/napi/auftraege/"+id+"/arbeiter", "devM", `{"auf":"qwen"}`)
 	}
 	anhangHoch(t, h, "/napi/auftraege/"+brettfake.Frage+"/anhang", "a.txt", "text/plain", []byte("x"))
-	erlaubt := regexp.MustCompile(`^(GET /api/plugins/kanban/board|GET /api/plugins/kanban/tasks/[A-Za-z0-9_-]+(/attachments)?|POST /api/plugins/kanban/tasks(/[A-Za-z0-9_-]+/(comments|attachments|reassign))?|PATCH /api/plugins/kanban/tasks/[A-Za-z0-9_-]+|GET /api/plugins/kanban/attachments/[0-9]+)$`)
+	erlaubt := regexp.MustCompile(`^(GET /api/plugins/kanban/board|GET /api/plugins/kanban/tasks/[A-Za-z0-9_-]+(/attachments)?|POST /api/plugins/kanban/tasks(/[A-Za-z0-9_-]+/(comments|attachments))?|PATCH /api/plugins/kanban/tasks/[A-Za-z0-9_-]+|GET /api/plugins/kanban/attachments/[0-9]+)$`)
 	asked := bf.Anfragen()
 	if len(asked) < 20 {
 		t.Fatalf("the board was hardly asked: %v", asked)

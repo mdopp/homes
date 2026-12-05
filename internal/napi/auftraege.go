@@ -40,6 +40,8 @@ type auftraege struct {
 	ha      *ha.Client
 	stt     ha.STT
 	katalog *judge.Katalog // llama's models for a card (the proxy's /v1/models); nil: Claude only
+	haus    *judge.Client  // the household model, which talks a card through in Besprechung; nil: it says it cannot
+	laufend *schreibt      // the Besprechung answers being written now
 }
 
 // auftragWait is how long a route may wait for the board (a 25 MB
@@ -61,7 +63,6 @@ const (
 	saysAuftragLang    = "Das ist zu lang: der Titel höchstens 200 Zeichen, der Text höchstens 20.000."
 	saysAnhangFehlt    = "Es kam keine Datei an. Wähle sie noch einmal aus."
 	saysAnhangZuGross  = "Die Datei ist zu groß: höchstens 25 MB."
-	saysArbeiterUnbek  = "Diesen Arbeiter gibt es nicht: qwen oder claude."
 	saysKeinDiktat     = "Diktieren geht auf dieser Box noch nicht: es gibt keine Spracherkennung. Nimm die Diktierfunktion der Tastatur."
 	saysDiktatUnlesbar = "Die Aufnahme ließ sich nicht lesen. Versuch es noch einmal."
 	saysDiktatZuLang   = "Die Aufnahme ist zu lang: höchstens vier Minuten am Stück."
@@ -81,7 +82,9 @@ func (a *auftraege) routes(gs gruppen) {
 	gs.add("auftraege", "POST /napi/auftraege/{id}/nachricht", a.nur(brettZeit(a.nachricht)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/anhang", a.nur(brettZeit(a.anhaengen)))
 	gs.add("auftraege", "GET /napi/auftraege/{id}/anhang/{aid}", a.nur(brettZeit(a.anhang)))
-	gs.add("auftraege", "POST /napi/auftraege/{id}/arbeiter", a.nur(brettZeit(a.arbeiter)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/los", a.nur(brettZeit(a.los)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/anhalten", a.nur(brettZeit(a.anhalten)))
+	gs.add("auftraege", "POST /napi/auftraege/{id}/brief", a.nur(brettZeit(a.brief)))
 	gs.add("auftraege", "GET /napi/auftraege/modelle", a.nur(brettZeit(a.modellListe)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/modell", a.nur(brettZeit(a.modell)))
 }
@@ -175,7 +178,7 @@ func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 			defer func() { <-sem }()
 			if s, err := a.brett.Task(ctx, k.ID); err == nil {
 				ganz := s.Karte()
-				ganz.Verlauf = nil
+				ganz.Verlauf, ganz.Antwortet = nil, a.laufend.jetzt(k.ID)
 				*k = ganz
 			}
 		}(&karten[i])
@@ -224,7 +227,9 @@ func (a *auftraege) ausLaib(ctx context.Context, person string) []brett.Karte {
 	return out
 }
 
-// zeige: one card with its thread.
+// zeige: one card with its thread. A card in Besprechung whose last line
+// is the admin's (filed on Signal, or an answer that was lost) gets the
+// household model's answer now: antwortet says it is being written.
 func (a *auftraege) zeige(w http.ResponseWriter, r *http.Request) {
 	s, err := a.brett.Task(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -232,6 +237,7 @@ func (a *auftraege) zeige(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := s.Karte()
+	k.Antwortet = a.besprechen(s)
 	a.benennen(r.Context(), &k)
 	sag(w, k)
 }
@@ -246,14 +252,21 @@ func lies(w http.ResponseWriter, r *http.Request) (map[string]string, bool) {
 	return body, true
 }
 
-// POST /napi/auftraege {titel, text}: a new card from the admin, for Qwen
-// on the box first (ADR 0038 §3); {"id"}.
+// POST /napi/auftraege {titel, text, sofort}: a new card from the admin,
+// for the box's lane first (ADR 0038 §3), in Besprechung (the amendment of
+// 2026-12-05): his words are its brief's „Was“ and his first line, and the
+// household model answers them at once; sofort files it ready for work.
+// {"id"}.
 func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
-	body, ok := lies(w, r)
-	if !ok {
+	var body struct {
+		Titel, Text string
+		Sofort      bool
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, auftragFeldGrenze)).Decode(&body); err != nil {
+		sagFehler(w, http.StatusBadRequest, saysAuftragLeer)
 		return
 	}
-	titel, text := strings.Join(strings.Fields(body["titel"]), " "), strings.TrimSpace(body["text"])
+	titel, text, sofort := strings.Join(strings.Fields(body.Titel), " "), strings.TrimSpace(body.Text), body.Sofort
 	switch {
 	case titel == "":
 		sagFehler(w, http.StatusBadRequest, saysAuftragLeer)
@@ -262,10 +275,25 @@ func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
 		sagFehler(w, http.StatusBadRequest, saysAuftragLang)
 		return
 	}
-	id, err := a.brett.Neu(r.Context(), titel, text, "qwen")
+	if sofort {
+		id, err := a.brett.Neu(r.Context(), titel, text, "qwen", false)
+		if err != nil {
+			gescheitert(w, "neu", err)
+			return
+		}
+		sag(w, map[string]string{"id": id})
+		return
+	}
+	wunsch := cmp.Or(text, titel)
+	id, err := a.brett.Neu(r.Context(), titel, brett.Brief{Was: wunsch}.Text(), "qwen", true)
 	if err != nil {
 		gescheitert(w, "neu", err)
 		return
+	}
+	if err := a.brett.Schreibe(r.Context(), id, wunsch); err != nil { // the card is there; its wish stays its brief
+		log.Printf("homes: auftraege neu %s: the first line: %v", id, err)
+	} else if s, err := a.brett.Task(r.Context(), id); err == nil {
+		a.besprechen(s)
 	}
 	sag(w, map[string]string{"id": id})
 }
@@ -291,31 +319,16 @@ func (a *auftraege) nachricht(w http.ResponseWriter, r *http.Request) {
 		gescheitert(w, "schreibe", err)
 		return
 	}
-	geweckt, err := a.brett.Weiter(r.Context(), id)
+	s, err := a.brett.Task(r.Context(), id)
+	if err == nil && s.Task.Status == "triage" { // Besprechung: the household model answers, no worker wakes
+		sag(w, map[string]any{"id": id, "geweckt": false, "antwortet": a.besprechen(s)})
+		return
+	}
+	geweckt, err := a.brett.Stand(r.Context(), id, "ready")
 	if err != nil { // the line is on the card; the worker takes it up at its next look (the Claude lane wakes itself)
 		log.Printf("homes: auftraege weiter %s: %v", id, err)
 	}
-	sag(w, map[string]any{"id": id, "geweckt": geweckt})
-}
-
-// POST /napi/auftraege/{id}/arbeiter {auf}: qwen or claude, a running card
-// released first; the answer says what that means for the house.
-func (a *auftraege) arbeiter(w http.ResponseWriter, r *http.Request) {
-	body, ok := lies(w, r)
-	if !ok {
-		return
-	}
-	auf := body["auf"]
-	if !slices.Contains(brett.Lanes, auf) {
-		sagFehler(w, http.StatusBadRequest, saysArbeiterUnbek)
-		return
-	}
-	id := r.PathValue("id")
-	if err := a.brett.Umhaengen(r.Context(), id, auf); err != nil {
-		gescheitert(w, "umhaengen", err)
-		return
-	}
-	sag(w, map[string]string{"id": id, "arbeiter": auf, "message": brett.Effekt[auf]})
+	sag(w, map[string]any{"id": id, "geweckt": geweckt, "antwortet": false})
 }
 
 // POST /napi/auftraege/{id}/anhang, multipart with one file "datei": a
