@@ -486,7 +486,7 @@ const (
 	NeuZurueck           ID = "neu.zurueck"            // back to the candidates
 	NeuNeuTitel          ID = "neu.neu"                // the answer as a new card, after the candidates
 	NeuNeuKeinerTitel    ID = "neu.neu.keiner"         // the same, when there was none
-	AntwortMeldung       ID = "antwort.meldung"        // laib tell to the link's owner: „%s“ the name, „%s“ the review's address
+	AntwortMeldung       ID = "antwort.meldung"        // bote-notify to the link's owner: „%s“ the name, „%s“ the review's address
 	AntwortMeldungJemand ID = "antwort.meldung.jemand" // the name when the answer has none
 	NeuErgaenzen         ID = "neu.ergaenzen"          // „%s“ its name
 	NeuErgaenzt          ID = "neu.ergaenzt"           // „%s“ the name
@@ -536,7 +536,7 @@ const (
 	NeuAngelegtEigen ID = "neu.angelegt.eigen" // „%s“ the name
 	NeuErgaenztEigen ID = "neu.ergaenzt.eigen" // „%s“ the name
 	// Ankunft per Signal, eine Karte (owner 2026-11-28): the sender's Signal line and the arrival card on the page
-	AntwortMeldungNeu ID = "antwort.meldung.neu" // laib tell to the link's sender: „%s“ the name, „%s“ the arrival card's address
+	AntwortMeldungNeu ID = "antwort.meldung.neu" // bote-notify to the link's sender: „%s“ the name, „%s“ the arrival card's address
 	AnkunftTitel      ID = "ankunft.titel"
 	AnkunftGehoert    ID = "ankunft.gehoert" // „%s“ the own card's name
 	AnkunftZusammen   ID = "ankunft.zusammen"
@@ -1387,7 +1387,7 @@ var de = map[ID]string{
 	"messungen.titel":      "Messungen",
 	"messungen.karte":      "Was die Telefone für die Werkstatt gemessen haben",
 	"messungen.zeile":      "%d in den letzten 30 Tagen",
-	"messungen.leer":       "Noch keine Messung. Die Werkstatt fragt mit laib messen ein Telefon, und die Person sagt dort Ja oder Nein.",
+	"messungen.leer":       "Noch keine Messung. Die Werkstatt fragt mit „werkstatt messen“ ein Telefon, und die Person sagt dort Ja oder Nein.",
 	"messungen.von":        "gefragt von %s",
 	"messungen.wartet-bis": "wartet auf Ja oder Nein bis %s",
 	"messungen.erlaubt":    "erlaubt, misst …",

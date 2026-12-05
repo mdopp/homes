@@ -10,12 +10,13 @@ import (
 	"time"
 )
 
-// Pfad is where laib-haushalt files a request and reads it back (ADR 0006
-// §6): Homes' own port on the box, never through Caddy.
+// Pfad is where the Werkstatt files a request and reads it back (ADR 0006
+// §6, its amendment 2026-12-05: `werkstatt messen`, no longer through
+// Laib): Homes' own port on the box, never through Caddy.
 const Pfad = "/intern/messen"
 
-// Intern serves Pfad with the bearer only laib-haushalt holds
-// (HOMES_MESSEN_TOKEN). Wer is the person and device a name stands for:
+// Intern serves Pfad with the bearer only the Werkstatt holds
+// (HOMES_MESSEN_TOKEN, laib#1359). Wer is the person and device a name stands for:
 // a device's id, or a person with a paired phone (device ""); ok false:
 // nobody to ask.
 type Intern struct {
@@ -24,7 +25,8 @@ type Intern struct {
 	Wer   func(name string) (person, geraet string, ok bool)
 }
 
-// anfrageIn is laib-haushalt's request.
+// anfrageIn is the Werkstatt's request; Von names who asked there (a label,
+// shown to the person, never a right).
 type anfrageIn struct {
 	An       string `json:"an"`
 	Art      string `json:"art"`
@@ -46,10 +48,10 @@ func (in *Intern) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	switch {
 	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Remote-User") != "":
-		antwort(w, http.StatusForbidden, map[string]string{"grund": "nur von der Box, nicht über die öffentliche Route"})
+		antwort(w, http.StatusForbidden, map[string]string{"grund": "Nur von der Box, nicht über die öffentliche Route."})
 		return
 	case in.Token == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(in.Token)) != 1:
-		antwort(w, http.StatusUnauthorized, map[string]string{"grund": "nur laib-haushalt fragt hier"})
+		antwort(w, http.StatusUnauthorized, map[string]string{"grund": "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."})
 		return
 	}
 	if id, ok := strings.CutPrefix(r.URL.Path, Pfad+"/"); ok && r.Method == http.MethodGet {

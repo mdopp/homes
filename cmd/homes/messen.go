@@ -12,9 +12,9 @@ import (
 
 // messenAnschliessen is Das Telefon misst für die Werkstatt (homes ADR
 // 0006): the queue in HOMES_DATA, the app's /napi/messen with the device
-// behind its bearer, and /intern/messen for laib-haushalt with
-// HOMES_MESSEN_TOKEN — without the bearer no Laib can ask, and nothing is
-// served.
+// behind its bearer, and /intern/messen for the Werkstatt with
+// HOMES_MESSEN_TOKEN (laib#1359: its own key, no longer through Laib) —
+// without the bearer nobody can ask, and nothing is served.
 func messenAnschliessen(st *site) {
 	tok := os.Getenv("HOMES_MESSEN_TOKEN")
 	if tok == "" {

@@ -239,7 +239,7 @@ func TestKontaktNeuKandidatenRanked(t *testing.T) {
 }
 
 // The review message (owner 2026-11-28; Signal the one channel, one short line): an answer arrives
-// and the link's owner is told over Laib with the name and the address — a new person's own page, a card's answer its contact page; Laib
+// and the link's owner is told through bote-notify with the name and the address — a new person's own page, a card's answer its contact page; Laib
 // failing or missing keeps the answer and its task all the same.
 func TestKontaktAntwortMeldung(t *testing.T) {
 	cfg, told := teaserCfg(t)

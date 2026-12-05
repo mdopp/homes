@@ -51,6 +51,7 @@ import (
 	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/netz"
+	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
@@ -113,13 +114,14 @@ type site struct {
 	antworten                 *kontaktantwort.Store        // Kontakt prüfen lassen (owner 2026-11-07): the links and answers, in HOMES_DATA
 	kontaktURL                string                       // the public page's host (HOMES_KONTAKT_URL, https://kontakt.<domain>); "", no links
 	// the teaser on the domain itself (owner 2026-11-08): its Host on the public listener (HOMES_TEASER_HOST; "", none),
-	// whom Laib tells of a request (HOMES_TEASER_PERSON, box.yml notify.person) and the requests, in HOMES_DATA
+	// whom bote-notify tells of a request (HOMES_TEASER_PERSON, box.yml notify.person) and the requests, in HOMES_DATA
 	teaserHost, teaserPerson string
 	zugang                   *zugang.Store
 	zuordnen                 *zuordnen       // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil without the Haushalt bearer
 	plugins                  *plugin.Plugins // the programs Laib registered (homes ADR 0003, HOMES_PLUGIN_*), what Homes keeps of them in HOMES_DATA
 	appSHA                   string          // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
-	messen                   *messen.Intern  // laib-haushalt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
+	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
+	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
 }
 
 // routes is Homes' whole surface: /napi for the app, /mcp/haushalt for the
@@ -154,7 +156,7 @@ func routes(s site) http.Handler {
 	if s.zuordnen != nil { // what Dokumente could not give anyone, posted from the box (zuordnen.go)
 		mux.Handle(zuordnenPfad, s.zuordnen)
 	}
-	if s.messen != nil { // laib-haushalt files a measurement and reads it back (ADR 0006), like zuordnen never through Caddy
+	if s.messen != nil { // the Werkstatt files a measurement and reads it back (ADR 0006), like zuordnen never through Caddy
 		mux.Handle(messen.Pfad, s.messen)
 		mux.Handle(messen.Pfad+"/", s.messen)
 	}
@@ -177,7 +179,7 @@ func kontaktServer(ctx context.Context, st site) {
 		return
 	}
 	cfg := pages.StartConfig{Antworten: st.antworten, Teilen: st.napi.Teilen, DNS: net.DefaultResolver, PhoneCountry: st.hh.PhoneCountry, KontaktURL: st.kontaktURL,
-		TeaserHost: st.teaserHost, TeaserPerson: st.teaserPerson, Zugang: st.zugang, Laib: st.ops, PublicURL: st.publicURL}
+		TeaserHost: st.teaserHost, TeaserPerson: st.teaserPerson, Zugang: st.zugang, Notify: st.notify, PublicURL: st.publicURL}
 	srv := &http.Server{Addr: addr, Handler: pages.KontaktServer(cfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,
 		WriteTimeout: 20 * time.Second, MaxHeaderBytes: 8 << 10}
 	go func() {
@@ -350,13 +352,13 @@ func musicInbox() string {
 const episodeEvery = 15 * time.Minute
 
 // tellNewEpisodes looks for new episodes every episodeEvery and tells each
-// to who subscribed, through Laib's tell (laib#676) — only once Laib has
-// the verb, so no episode is taken as told before anyone could be.
+// to who subscribed, through bote-notify (laib#1360) — only with it, so no
+// episode is taken as told before anyone could be.
 // tickWishes looks every wishEvery whether a wish on the music wish list
 // has arrived in the music (with Jellyfin), moves it on and tells who
 // wished it; and looks up again where a wish is that MusicBrainz did not
 // answer for.
-func tickWishes(ctx context.Context, w *einkauf.Wuensche, l *laib.Client) {
+func tickWishes(ctx context.Context, w *einkauf.Wuensche, n *notify.Client) {
 	t := time.NewTicker(wishEvery)
 	defer t.Stop()
 	for {
@@ -372,13 +374,8 @@ func tickWishes(ctx context.Context, w *einkauf.Wuensche, l *laib.Client) {
 			if d.Person == "" {
 				continue
 			}
-			if l == nil {
-				continue
-			}
-			if ok, _ := l.Takes(ctx, "tell", "person"); ok {
-				if err := l.Tell(ctx, d.Person, d.Satz); err != nil {
-					log.Printf("homes: musikwunsch: telling %s: %v", d.Person, err)
-				}
+			if err := n.Tell(ctx, d.Person, d.Satz); err != nil {
+				log.Printf("homes: musikwunsch: telling %s: %v", d.Person, err)
 			}
 		}
 		select {
@@ -392,7 +389,7 @@ func tickWishes(ctx context.Context, w *einkauf.Wuensche, l *laib.Client) {
 // wishEvery is how often the music is asked for the wishes.
 const wishEvery = 15 * time.Minute
 
-func tellNewEpisodes(ctx context.Context, pods *podcasts.Service, l *laib.Client) {
+func tellNewEpisodes(ctx context.Context, pods *podcasts.Service, n *notify.Client) {
 	t := time.NewTicker(episodeEvery)
 	defer t.Stop()
 	said := false
@@ -400,18 +397,18 @@ func tellNewEpisodes(ctx context.Context, pods *podcasts.Service, l *laib.Client
 		if err := pods.Nachladen(ctx); err != nil { // a subscription with no episode yet
 			log.Printf("homes: podcasts: fetching the first episodes: %v", err)
 		}
-		if ok, _ := l.Takes(ctx, "tell", "person"); ok {
+		if n != nil {
 			msgs, err := pods.Neue(ctx)
 			if err != nil {
 				log.Printf("homes: podcasts: looking for new episodes: %v", err)
 			}
 			for _, m := range msgs {
-				if err := l.Tell(ctx, m.Person, m.Text); err != nil {
+				if err := n.Tell(ctx, m.Person, m.Text); err != nil {
 					log.Printf("homes: podcasts: telling %s: %v", m.Person, err)
 				}
 			}
 		} else if !said {
-			log.Printf("homes: podcasts: laib has no tell yet (laib#676): new episodes are not told")
+			log.Printf("homes: podcasts: no bote-notify (HOMES_NOTIFY_KEY): new episodes are not told")
 			said = true
 		}
 		select {
@@ -497,7 +494,8 @@ func main() {
 	if cfg.HA, err = ha.FromEnv(); err != nil { // the house paths and the event stream from HA; unset, 404
 		log.Fatalf("homes: %v", err)
 	}
-	cfg.Tags = tagDienst(cfg.HA, ops, dataDir) // what a tag does (ADR 0004 §4, §8)
+	nt := notify.FromEnv()                         // a message to one person, through bote-notify itself (laib#1360)
+	cfg.Tags = tagDienst(cfg.HA, ops, nt, dataDir) // what a tag does (ADR 0004 §4, §8)
 	if cfg.Energy, err = energie.FromEnv(); err != nil {
 		log.Fatalf("homes: %v", err)
 	}
@@ -577,7 +575,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: log.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), favorites: cfg.Favorites, bote: b, podcasts: pods, gesehen: gs,
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
@@ -720,7 +718,7 @@ func telefoneAnschliessen(ctx context.Context, st *site) {
 
 // tagDienst is what a tag does with HA (ADR 0004 §4, §8); nil without
 // HA. A file Homes cannot read stops it rather than forget what the tags do.
-func tagDienst(h *ha.Client, l *laib.Client, dir string) *tagaktion.Dienst {
+func tagDienst(h *ha.Client, l *laib.Client, n *notify.Client, dir string) *tagaktion.Dienst {
 	if h == nil {
 		return nil
 	}
@@ -728,5 +726,5 @@ func tagDienst(h *ha.Client, l *laib.Client, dir string) *tagaktion.Dienst {
 	if err != nil {
 		log.Fatalf("homes: tag-aktionen: %v", err)
 	}
-	return &tagaktion.Dienst{HA: h, Laib: l, Store: s, Dir: dir, PublicURL: os.Getenv("HOMES_PUBLIC_URL")}
+	return &tagaktion.Dienst{HA: h, Laib: l, Notify: n, Store: s, Dir: dir, PublicURL: os.Getenv("HOMES_PUBLIC_URL")}
 }

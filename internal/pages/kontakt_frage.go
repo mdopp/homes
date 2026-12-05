@@ -276,13 +276,13 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 		return false
 	}
 	log.Printf("homes: kontakt-frage %s answered: %d changes", f.ID, len(as))
-	if cfg.Laib != nil && cfg.PublicURL != "" {
+	if cfg.PublicURL != "" {
 		go antwortMelden(cfg, f, nachher)
 	}
 	return true
 }
 
-// antwortMelden tells the link's owner over Laib that the answer to f waits (owner 2026-11-28: „Ich
+// antwortMelden tells the link's owner through bote-notify (laib#1360) that the answer to f waits (owner 2026-11-28: „Ich
 // glaube ich sollte eine Review-Nachricht bekommen“; Signal the one channel, the app no new kind):
 // one short line, the name and the address — a new person's arrival card (kontakt_ankunft.go), else
 // the contact's page; it stays on Deine Aufgaben either way. The name is the answer's, kept as Sauber
@@ -295,7 +295,7 @@ func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwo
 		pfad, satz = AntwortenPath+"/"+f.ID, texte.AntwortMeldungNeu
 	}
 	name := trimRunes(cmp.Or(nachher.Name(), f.Vorher.Name(), texte.T(texte.AntwortMeldungJemand)), 80)
-	if err := cfg.Laib.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(satz), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
+	if err := cfg.Notify.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(satz), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
 		log.Printf("homes: kontakt-frage %s: telling its owner: %v", f.ID, err)
 	}
 }

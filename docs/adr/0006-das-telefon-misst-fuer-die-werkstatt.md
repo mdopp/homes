@@ -165,17 +165,47 @@ a public site. Homes keeps it for the admins' page and hands it to the
 asking hand; Laib's journal keeps the request and its one-line outcome.
 laib `docs/DATA.md` flow 36.
 
+## Amendment 2026-12-05: the Werkstatt asks Homes itself
+
+The owner, 2026-12-04: „Laib muss sicher und stabil sein“ — what does not
+change the box does not belong in Laib. The audit of that day (laib#1368)
+found `laib messen` to be a relay: it filed the request with Homes and
+read it back, holding a kernel MCP call for up to 12 minutes and
+`HOMES_MESSEN_TOKEN` in laib-haushalt. The owner said yes to moving it out
+(laib#1359).
+
+- **§1:** the verb is the Werkstatt's own command, `werkstatt messen`,
+  with the same arguments and the same answers (`{id, an, status,
+  beschreibung, geraet, ergebnis, message}`, exit 0 only when measured).
+  It calls `/intern/messen` on Homes' host port itself.
+- **§4, §6:** `HOMES_MESSEN_TOKEN` is the Werkstatt's key; Laib renders
+  it into the Werkstatt's dev container only, not into laib-haushalt, the
+  Bote, Homes' other callers or the Werkstatt's lanes. Who may ask is
+  who holds that key; `von` is the Werkstatt's label for who asked there
+  (a session's name), shown to the person, never a right. Refused
+  without the key or with another (401, „Nur die Werkstatt fragt hier,
+  mit ihrem Schlüssel.“), through Caddy (403), past 30 in 10 minutes
+  (429).
+- **What stays in Homes, unchanged:** §3's rules (checked again here
+  whoever asks — one target, no list, range, prefix length or `*`), the
+  30 per 10 minutes per phone, the person's yes on her phone every time,
+  `messungen.json` and the admins' page. Laib's journal no longer holds
+  a line per request; Homes' `messungen.json` and its Box page are the
+  record (§7).
+
 ## Consequences
 
 - The Werkstatt can ask „what does the phone see?“ directly; the printer
-  hunt is one `laib messen michael ipp ipp://drucker.local/ipp/print`.
+  hunt is one `werkstatt messen michael ipp ipp://drucker.local/ipp/print`
+  (`laib messen` until the 2026-12-05 amendment).
 - A phone is a measuring instrument for the box only with its person's
   tap each time (or her 10 minutes). Without a running app, nothing.
 - The app grows its first diagnostic (laib ADR 0022 amendment): a fourth
   notification (the consent question and its result, channel
   `messung`), no new service, job, alarm or poll.
 - Homes keeps a new file, `messungen.json`, and holds a new bearer,
-  `HOMES_MESSEN_TOKEN`; laib renders it into laib-haushalt only.
+  `HOMES_MESSEN_TOKEN`; laib renders it into the Werkstatt only (laib-haushalt
+  until the 2026-12-05 amendment).
 - Measuring public hosts from a family phone is allowed by the owner's
   decision. It is bounded by one target per request, 30 per 10 minutes,
   no bodies kept and the person's tap.

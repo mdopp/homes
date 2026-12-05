@@ -27,7 +27,7 @@ func tagSeiten(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA, dir s
 		log.Fatal(err)
 	}
 	store.Setze("homes-5ca11e000001", tagaktion.ScannerFragen)
-	cfg.Tags = &tagaktion.Dienst{HA: cfg.HA, Laib: cfg.Laib, Store: store, Bote: cfg.Bote, PublicURL: cfg.PublicURL, Dir: dir,
+	cfg.Tags = &tagaktion.Dienst{HA: cfg.HA, Laib: cfg.Laib, Notify: cfg.Notify, Store: store, Bote: cfg.Bote, PublicURL: cfg.PublicURL, Dir: dir,
 		Admins: func() []string { return []string{"anna"} }}
 	mux.HandleFunc(pages.TagPath, pages.Tag(cfg))
 	mux.HandleFunc(pages.TagFreigabePath, pages.TagFreigabe(cfg))

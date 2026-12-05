@@ -9,6 +9,8 @@ import (
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
+	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/tagaktion"
 )
 
@@ -19,11 +21,13 @@ const nachtID = "1700000000001"
 
 // tagAutomationen: dev1 anna, dev2 ben (other people), devM michael (the
 // owner, an admin), devP petra (an admin who is not the owner).
-func tagAutomationen(t *testing.T) (*laibfake.Laib, http.Handler, func(string) map[string]any) {
+func tagAutomationen(t *testing.T) (*notifyfake.Fake, http.Handler, func(string) map[string]any) {
 	t.Helper()
 	lf := laibfake.New()
 	srv := lf.Server()
 	t.Cleanup(srv.Close)
+	sagt := notifyfake.New("n")
+	t.Cleanup(sagt.Close)
 	dir := t.TempDir()
 	store, _ := tagaktion.Open(dir)
 	q := &einrichten.Quellen{Admins: einrichten.OpenAdmins(dir)}
@@ -33,7 +37,7 @@ func tagAutomationen(t *testing.T) (*laibfake.Laib, http.Handler, func(string) m
 	fake, h := houseWith(t, func(c *Config) {
 		c.Laib = &laib.Client{URL: srv.URL, Token: "ops"}
 		c.Einrichtung = q
-		c.Tags = &tagaktion.Dienst{HA: c.HA, Laib: c.Laib, Store: store, Dir: dir, PublicURL: "https://www.example.org", Admins: q.AdminListe, LaufWarte: 300 * time.Millisecond}
+		c.Tags = &tagaktion.Dienst{HA: c.HA, Laib: c.Laib, Notify: &notify.Client{URL: sagt.URL(), Key: "n"}, Store: store, Dir: dir, PublicURL: "https://www.example.org", Admins: q.AdminListe, LaufWarte: 300 * time.Millisecond}
 		c.Whoami = func(b string) (string, bool) {
 			p, ok := map[string]string{"dev1": "anna", "dev2": "ben", "devM": "michael", "devP": "petra"}[b]
 			return p, ok
@@ -44,7 +48,7 @@ func tagAutomationen(t *testing.T) (*laibfake.Laib, http.Handler, func(string) m
 	fake.AddAutomation(nachtID, "Gute Nacht", map[string]any{"id": nachtID, "alias": "Gute Nacht", "triggers": []any{}, "actions": []any{}})
 	fake.AddAutomation("1700000000002", "Flurlicht", map[string]any{"id": "1700000000002", "alias": "Flurlicht",
 		"triggers": []any{map[string]any{"trigger": "tag", "tag_id": "homes-b0e70e000001"}}})
-	return lf, h, func(id string) map[string]any { return fake.AutomationConfig(id) }
+	return sagt, h, func(id string) map[string]any { return fake.AutomationConfig(id) }
 }
 
 func TestTheTagsListTheirAutomations(t *testing.T) {
@@ -83,7 +87,7 @@ func TestVerbindenPerViewer(t *testing.T) {
 			t.Fatalf("loesen: %d %s", code, body)
 		}
 	}
-	lf, h, cfg := tagAutomationen(t)
+	sagt, h, cfg := tagAutomationen(t)
 	code, body := raw(t, h, "POST", "/napi/ausloeser/tag/homes-b0e70e000001/verbinden", "dev1", `{"automation":"`+nachtID+`"}`)
 	if m := reply(t, body); code != 200 || m["freigabe_noetig"] != true {
 		t.Fatalf("anna's preview: %s", body)
@@ -94,8 +98,8 @@ func TestVerbindenPerViewer(t *testing.T) {
 	if code != 200 || m["wartet"] != true || id == "" || len(cfg(nachtID)["triggers"].([]any)) != 0 {
 		t.Fatalf("anna: %d %s", code, body)
 	}
-	if len(lf.Gesagte()) != 2 {
-		t.Fatalf("the admins told: %v", lf.Gesagte())
+	if len(sagt.Sent()) != 2 {
+		t.Fatalf("the admins told: %v", sagt.Sent())
 	}
 	for dev, want := range map[string]int{"dev1": 200, "devM": 200, "devP": 200, "dev2": 404} {
 		code, body := raw(t, h, "GET", "/napi/ausloeser/freigabe/"+id, dev, "")

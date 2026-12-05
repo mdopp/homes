@@ -13,6 +13,8 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
+	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/tagaktion"
 )
 
@@ -26,6 +28,7 @@ type tagRig struct {
 	ha   *hafake.HA
 	laib *laibfake.Laib
 	bote *botefake.Server
+	sagt *notifyfake.Fake
 	cfg  StartConfig
 }
 
@@ -37,14 +40,16 @@ func newTagRig(t *testing.T) *tagRig {
 	t.Cleanup(srv.Close)
 	b := botefake.New("k")
 	t.Cleanup(b.Close)
+	sagt := notifyfake.New("n")
+	t.Cleanup(sagt.Close)
 	dir := t.TempDir()
 	store, _ := tagaktion.Open(dir)
-	d := &tagaktion.Dienst{HA: hc, Laib: &laib.Client{URL: srv.URL, Token: "x"}, Store: store, Bote: &bote.Client{URL: b.Base(), Key: "k"},
+	d := &tagaktion.Dienst{HA: hc, Laib: &laib.Client{URL: srv.URL, Token: "x"}, Notify: &notify.Client{URL: sagt.URL(), Key: "n"}, Store: store, Bote: &bote.Client{URL: b.Base(), Key: "k"},
 		PublicURL: "https://www.box.test", Dir: dir, LaufWarte: 300 * time.Millisecond, Admins: func() []string { return []string{"michael", "petra"} }}
 	fake.AddTag(tagBuero, "Bürotür")
 	fake.AddAutomation("1700000000001", "Gute Nacht", map[string]any{"id": "1700000000001", "alias": "Gute Nacht", "triggers": []any{}})
 	fake.AddAutomation("1700000000002", "Flurlicht", map[string]any{"id": "1700000000002", "triggers": []any{map[string]any{"trigger": "tag", "tag_id": tagBuero}}})
-	return &tagRig{fake, lf, b, StartConfig{HA: hc, Tags: d, PublicURL: "https://www.box.test"}}
+	return &tagRig{fake, lf, b, sagt, StartConfig{HA: hc, Tags: d, PublicURL: "https://www.box.test"}}
 }
 
 var tagViewers = map[string]map[string]string{
@@ -157,8 +162,8 @@ func TestAPersonsWishWaitsAndTheFirstAdminAnswers(t *testing.T) {
 	id := strings.TrimPrefix(loc, TagPath+tagBuero+"?freigabe=")
 	mustContain(t, tagGet(t, Tag(r.cfg), loc, "anna").Body.String(), "<div hidden data-auffrischen=10></div>", "Wartet auf Freigabe: Anna möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden.")
 	mustNotContain(t, tagGet(t, Tag(r.cfg), loc, "ben").Body.String(), "Wartet auf Freigabe")
-	if len(r.laib.Gesagte()) != 2 || !strings.Contains(r.laib.Gesagte()[0], "Freigeben: https://www.box.test/tag/freigabe/"+id) {
-		t.Fatalf("told: %v", r.laib.Gesagte())
+	if len(r.sagt.Sent()) != 2 || !strings.Contains(r.sagt.Sent()[0], "Freigeben: https://www.box.test/tag/freigabe/"+id) {
+		t.Fatalf("told: %v", r.sagt.Sent())
 	}
 	h := TagFreigabe(r.cfg)
 	for user, want := range map[string][]string{

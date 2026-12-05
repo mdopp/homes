@@ -353,8 +353,8 @@ func demoFamilie(f *familie.Familie) {
 }
 
 // demoMessen is the queue of homes ADR 0006 as Laib would fill it: /demo/messen?art=tcp&ziel=…&port=…
-// (&tls=1, &kopf=1, &sekunden=…) files one for anna's phone, as laib-haushalt does, and answers
-// {id, beschreibung}; /demo/messen/<id> answers it as it stands, the way laib messen reads it back.
+// (&tls=1, &kopf=1, &sekunden=…) files one for anna's phone, as the Werkstatt does, and answers
+// {id, beschreibung}; /demo/messen/<id> answers it as it stands, the way werkstatt messen reads it back.
 func demoMessen(mux *http.ServeMux, dir string) *messen.Store {
 	s, err := messen.Open(dir)
 	if err != nil {

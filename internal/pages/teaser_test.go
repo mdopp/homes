@@ -2,7 +2,6 @@ package pages
 
 import (
 	"bytes"
-	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -11,42 +10,26 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
 // teaserCfg is the public listener with both hosts: the teaser on
-// box.example.org, Kontakt prüfen lassen on kontakt.example.org, Laib's
-// tell recorded, the clock held.
+// box.example.org, Kontakt prüfen lassen on kontakt.example.org,
+// bote-notify's messages recorded (laib#1360), the clock held.
 func teaserCfg(t *testing.T) (StartConfig, func() []string) {
 	t.Helper()
 	cfg, _ := pruefenCfg(t)
-	var told []string
-	var mu sync.Mutex
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Params struct {
-				Name string         `json:"name"`
-				Args map[string]any `json:"arguments"`
-			} `json:"params"`
-		}
-		json.NewDecoder(r.Body).Decode(&req)
-		if req.Params.Name == "laib_tell" {
-			mu.Lock()
-			told = append(told, req.Params.Args["person"].(string)+": "+req.Params.Args["text"].(string))
-			mu.Unlock()
-		}
-		json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{"content": []map[string]string{{"text": `{"sent":true}`}}}})
-	}))
-	t.Cleanup(srv.Close)
-	cfg.Laib = &laib.Client{URL: srv.URL, Token: "t"}
+	sagt := notifyfake.New("n")
+	t.Cleanup(sagt.Close)
+	cfg.Notify = &notify.Client{URL: sagt.URL(), Key: "n"}
 	cfg.TeaserHost, cfg.TeaserPerson, cfg.PublicURL = "box.example.org", "mama", "https://www.example.org"
 	cfg.Zugang = &zugang.Store{Path: filepath.Join(t.TempDir(), zugang.Datei), Now: cfg.Now}
-	return cfg, func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), told...) }
+	return cfg, sagt.Sent
 }
 
 // zugang posts the form from ip as a browser on the teaser host does.
@@ -454,7 +437,7 @@ func TestZugangAblehnenFails(t *testing.T) {
 	}
 }
 
-// laib#1360 (the 2026-12-04 audit, owner yes): every public form that ends in laib tell, as an
+// laib#1360 (the 2026-12-04 audit, owner yes): every public form that ends in a message (bote-notify since the move out of Laib), as an
 // anonymous caller sends it. The recipient is the server's alone (the teaser's notify person, a
 // link's owner): no field a caller adds names another; one message per request the throttle let
 // through, none for a used link; what reaches tell is cut to its size and holds nothing invisible
