@@ -24,7 +24,7 @@ set -e
 cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
-connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz paperless plugin qmd reitti samba werkstatt)
+connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
 household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
 
@@ -172,7 +172,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (pages 24,630 -> 24,682; 24,681 used, the minimum): box_messungen.go: Box → Haushalt → „Messungen“, each state of a request; its row on Haushalt and its tab entry (box.go, box_haushalt.go)
 # 2026-12-04, laib ADR 0038 stage 1 piece D, lowered, no approval needed (pages 24,682 -> 24,680; 24,679 used, the minimum): the WAV check and STT moved to ha (-55); auftrag.go, a card's link from Signal led to the app (+38)
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,680 -> 24,740; 24,739 used, the minimum): scannen.go: a waiting „nur für mich“ stack goes on, ends or is dropped by its starter alone (passOn reads whose it is, notYours, the page's sentence instead of the buttons); kalender_verwalten.go: the family account's subscriptions are added, re-timed and disconnected by an admin (mayAbo, aboCall in front of each laib calendar call, the page offers them only so); kontakt_frage.go: the name in a link answer's message cut to 80
-budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,740 -> 24,743; 24,742 used, the minimum): StartConfig.Notify, its import, the teaser's and a link answer's message through bote-notify
+budget pages 24743 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -355,7 +356,8 @@ budget cmd 1824 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (connectors 18,018 -> 18,783; 18,782 used, the minimum): internal/brett, the client of the Bote's door and Hermes' JSON to the app's contract, and brettfake, the door's nine routes on Hermes' own answers; laib's Client.Auftrag and laibfake's board gone
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,783 -> 18,958; 18,957 used, the minimum): judge/modelle.go reads llama's catalogue (the proxy's /v1/models, no key), proxyfake serves laib-lease's own answer, brett's PATCH for a card's model and brettfake's check against llama's list
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,958 -> 19,247; 19,246 used, the minimum): judge/besprechung.go (the household model's answer held to a schema, the pictures, the lease looked at, never taken), brett's brief, Los, Anhalten and the household model's line, brettfake's triage, brief and author, its Show a copy under the lock
-budget connectors 19247 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 19,247 -> 19,414 on top of the Besprechung, the minimum): internal/notify, Homes' own client of bote-notify (person, length, control characters, every answer a German sentence), and notifyfake; laib.Client.Tell gone
+budget connectors 19414 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -467,7 +469,8 @@ budget connectors 19247 $connectors   # one client per service, with its fake: 1
 # 2026-12-01, owner 2026-12-01 (frisch vor dem Schreiben, Sperre aufheben), owner approved 2026-12-01 „Ja“ (household 21,327 -> 21,666; 21,665 used, the minimum): kontaktantwort/frisch.go: Store.Frisch and Passt (each change checked against the phone's card before it writes), the pages' asks for a card and the mirror's freshness (Rufen, KarteHolen, Gespiegelt, KarteLive), Frage.Alt; konflikt.go: a value's conflict (WertNochmal, WertLassen), a name held in the pause back to its owner
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (household 21,666 -> 22,197; 22,196 used, the minimum): internal/messen: the queue (messungen.json, 0600, 200 newest, 30 days), the kinds and target rules of ADR 0006 §2–§3 (Pruefe, IstLan), the sentence per request, first phone takes it, 30 per 10 minutes, expiry, the long poll; /intern/messen for laib-haushalt
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (household 22,197 -> 22,208; 22,207 used, the minimum): zugang.Pruefen drops control and invisible characters (lesbar), so what the public teaser's request sends to Signal over laib tell is what was typed
-budget household 22208 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (household 22,208 -> 22,210; 22,209 used, the minimum): tagaktion.Dienst.Notify and its import, a wish told through bote-notify
+budget household 22210 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

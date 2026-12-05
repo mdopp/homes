@@ -113,7 +113,7 @@ func zeile(s string) string {
 }
 
 // lesbar drops a control character but the line break and the tab; with namen.Sichtbar, what
-// reaches the admin's Signal (laib tell, laib#1360) is what a stranger typed, nothing hidden.
+// reaches the admin's Signal (bote-notify, laib#1360) is what a stranger typed, nothing hidden.
 func lesbar(r rune) rune {
 	if r < 0x20 && r != '\n' && r != '\t' || r == 0x7f {
 		return -1

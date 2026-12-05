@@ -13,13 +13,14 @@ HOMES_HA_URL=http://host.containers.internal:8123 HOMES_HA_TOKEN=<a long-lived H
 HOMES_ENERGY_FLOW=pv=sensor.…,house=sensor.…,grid=sensor.…,battery=sensor.… HOMES_ENERGY_TOTALS=PV-Erzeugung=sensor.…,… \
 HOMES_ENERGY_STATS=bezug=sensor.…,einspeisung=sensor.…,solar=sensor.… \
 HOMES_HA_PUBLIC_URL=https://home.<domain> HOMES_COVER_INVERTED=cover.…,… HOMES_RADICALE_PUBLIC_URL=https://caldav.<domain> \
-HOMES_HAUSHALT_TOKEN=<the Bote's bearer> HOMES_MESSEN_TOKEN=<laib-haushalt's bearer for /intern/messen> TZ=Europe/Berlin \
+HOMES_HAUSHALT_TOKEN=<the Bote's bearer> HOMES_MESSEN_TOKEN=<the Werkstatt's bearer for /intern/messen> TZ=Europe/Berlin \
 HOMES_RADICALE_URL=http://host.containers.internal:5232 HOMES_RADICALE_USER=<service account> HOMES_RADICALE_PASSWORD=<its password> \
 HOMES_PAPERLESS_URL=http://host.containers.internal:8000 HOMES_PAPERLESS_TOKEN=<a Paperless API token> \
 HOMES_PAPERLESS_PUBLIC_URL=https://paperless.<domain> HOMES_PAPERLESS_LAN_ONLY=true HOMES_DOCUMENTS_MAIL=dokumente@<domain> HOMES_NOTES_DIR=/notes \
 HOMES_QMD_URL=http://127.0.0.1:8181 HOMES_QMD_DOCUMENTS=dokumente HOMES_DOCUMENTS_DIR=/dokumente HOMES_UPLOAD_DIR=/consume \
 HOMES_LLM_URL=http://host.containers.internal:11435/v1 HOMES_LLM_MODEL=gemma-4-e4b HOMES_LLM_KEY=<the model key> \
 HOMES_BOTE_URL=http://host.containers.internal:8642/v1 HOMES_BOTE_KEY=<the Bote's API_SERVER_KEY> \
+HOMES_NOTIFY_URL=http://host.containers.internal:8645 HOMES_NOTIFY_KEY=<the Bote's BOTE_NOTIFY_TOKEN> \
 HOMES_BRETT_URL=http://host.containers.internal:8647 HOMES_BRETT_KEY=<the Bote's BOTE_BRETT_KEY, the Auftragsbrett's door> \
 HOMES_STT_PROVIDER=stt.faster_whisper HOMES_STT_LANGUAGE=de \
 HOMES_SAMBA_DIR=/samba-accounts HOMES_SAMBA_HOST=<the box's LAN address> \
@@ -30,14 +31,25 @@ HOMES_IMMICH_URL=http://host.containers.internal:2283 HOMES_IMMICH_KEY=<an API k
 HOMES_USAGE_URL=http://host.containers.internal:8094 HOMES_USAGE_TOKEN=<usage-metrics' USAGE_METRICS_TOKEN> ./homes
 ```
 
+`HOMES_NOTIFY_URL` and `HOMES_NOTIFY_KEY` are the Bote's bote-notify, its base
+and bearer (`BOTE_NOTIFY_TOKEN`; laib#1360): Homes posts one message to one
+person of box.yml people itself — a *Zugang anfragen* request, a contact
+link's answer, a tag's wish to the admins and its outcome, a new podcast
+episode, a music wish that arrived. A text is at most 1000 characters,
+control characters are dropped, the person is a login; bote-notify takes her
+first reachable channel and limits how many a minute. Unset (no Bote), no
+message goes out: the log says so once per kind, and what waited stays on
+its page (the admins' Start, Deine Aufgaben).
+
 `HOMES_ASSISTANT` is the assistant's name and `HOMES_WAKEWORD` the wake word
 as the family says it („Okay Nabu“, „Hey Jarvis“ or „Hey Mycroft“), both
 from Laib's box.yml (`assistant:`, `wakeword:`; laib ADR 0030); unset, *Homes*
 and *Okay Nabu*. The wake word is said on the Aktivierungswort page and in
 Sprechen's line on the speakers.
 
-`HOMES_MESSEN_TOKEN` is the bearer laib-haushalt files a measurement with
-(`laib messen`, [ADR 0006](adr/0006-das-telefon-misst-fuer-die-werkstatt.md)):
+`HOMES_MESSEN_TOKEN` is the bearer the Werkstatt files a measurement with
+(`werkstatt messen`, [ADR 0006](adr/0006-das-telefon-misst-fuer-die-werkstatt.md),
+its amendment 2026-12-05, laib#1359): only that key is answered;
 unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 `messungen.json`, and Box → Haushalt has no row „Messungen“.
 
@@ -61,7 +73,7 @@ back to its owner as a conflict, never sent by itself.
 `HOMES_TEASER_HOST` puts the teaser for visitors without an account
 on the same listener for that Host (Laib's route on the domain itself,
 auth none); unset, the listener is Kontakt prüfen lassen's alone, on any
-Host. `HOMES_TEASER_PERSON` is whom Laib tells of a *Zugang anfragen*
+Host. `HOMES_TEASER_PERSON` is whom Homes tells of a *Zugang anfragen*
 request (box.yml `notify.person`); unset, nobody, the request still waits
 on the admins' Start. `HOMES_APP_SHA256` is the Homes app's signing
 certificate fingerprint (SHA-256, with or without colons; several

@@ -24,7 +24,7 @@ import (
 // trusts no header. The page is teaser.html, a file of its own so a word is
 // changed without touching code; Homes wraps it, fills the login link and
 // swaps the form for its thanks. A request is kept (zugang.Store), told to
-// the box's notify person over Laib, and shown to the admins on Start; only
+// the box's notify person through bote-notify, and shown to the admins on Start; only
 // from the house's own network (owner 2026-11-12, after spam).
 
 //go:embed teaser.html
@@ -116,13 +116,14 @@ func zugangAnfragen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	log.Printf("homes: zugang: request %s kept", a.ID)
-	if cfg.Laib != nil && cfg.TeaserPerson != "" {
+	if cfg.TeaserPerson != "" {
 		go zugangMelden(cfg, a)
 	}
 	teaserSeite(w, http.StatusOK, cfg, teaserDanke())
 }
 
-// zugangMelden tells the notify person (box.yml notify.person, HOMES_TEASER_PERSON) over Laib.
+// zugangMelden tells the notify person (box.yml notify.person, HOMES_TEASER_PERSON) through
+// bote-notify (laib#1360); without the Bote, or refused, it is logged and the request waits on /zugang.
 func zugangMelden(cfg StartConfig, a zugang.Anfrage) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -130,7 +131,7 @@ func zugangMelden(cfg StartConfig, a zugang.Anfrage) {
 	if a.Nachricht != "" {
 		text = ": " + a.Nachricht
 	}
-	if err := cfg.Laib.Tell(ctx, cfg.TeaserPerson, fmt.Sprintf(texte.T(texte.ZugangMeldung), a.Name, a.Kontakt, text)); err != nil {
+	if err := cfg.Notify.Tell(ctx, cfg.TeaserPerson, fmt.Sprintf(texte.T(texte.ZugangMeldung), a.Name, a.Kontakt, text)); err != nil {
 		log.Printf("homes: zugang: telling %s about request %s: %v", cfg.TeaserPerson, a.ID, err)
 	}
 }

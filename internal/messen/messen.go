@@ -1,8 +1,9 @@
-// Package messen is the queue of measurements a phone makes for Laib's
-// hands (homes ADR 0006, owner 2026-12-03: „Baue es, aber nicht nur auf
-// die Box, sondern auch das Internet.“): laib-haushalt files a request
+// Package messen is the queue of measurements a phone makes for the
+// Werkstatt (homes ADR 0006, owner 2026-12-03: „Baue es, aber nicht nur auf
+// die Box, sondern auch das Internet.“): the Werkstatt files a request
 // at /intern/messen, the person's phone fetches it at /napi/messen, asks
-// her, measures and posts the result, and laib-haushalt reads it back.
+// her, measures and posts the result, and the Werkstatt reads it back
+// (`werkstatt messen`; Laib is out of the way since laib#1359).
 // The kinds are a fixed list and each request is one target (§2, §3).
 // The requests live in HOMES_DATA/messungen.json (0600), the newest 200,
 // none older than 30 days.
@@ -57,7 +58,7 @@ type Anfrage struct {
 	Geraet       string    `json:"geraet,omitempty"`   // one device of hers, "" any
 	Genommen     string    `json:"genommen,omitempty"` // the device that answered
 	GeraetName   string    `json:"geraetName,omitempty"`
-	Von          string    `json:"von"` // Laib's actor that asked
+	Von          string    `json:"von"` // who asked in the Werkstatt, as it says
 	Art          string    `json:"art"`
 	Ziel         string    `json:"ziel,omitempty"`
 	Port         int       `json:"port,omitempty"`

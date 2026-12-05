@@ -56,6 +56,9 @@ func TestPruefeHoldsTheRules(t *testing.T) {
 		{"tcp", "drucker.local", 70000, false, false, "1 bis 65535"},
 		{"tcp", "192.168.1.0/24", 80, false, false, "keine Liste"},
 		{"tcp", "192.168.1.1-254", 80, false, false, "keine Liste"},
+		{"ping", "192.168.1.1/32", 0, false, false, "kein Bereich"}, // laib#1359: a prefix length is a range, even /32
+		{"ping", "fd00::/64", 0, false, false, "kein Bereich"},
+		{"tcp", "[fd00::1]/128", 80, false, false, "kein Bereich"},
 		{"ping", "*.local", 0, false, false, "kein *"},
 		{"ping", "a.local,b.local", 0, false, false, "keine Liste"},
 		{"ping", "127.0.0.1", 0, false, false, "das Telefon selbst"},
@@ -221,7 +224,7 @@ func TestWarteWakesOnTheAnswer(t *testing.T) {
 	}
 }
 
-// /intern/messen: only laib-haushalt's bearer, never through Caddy; the
+// /intern/messen: only the Werkstatt's bearer, never through Caddy; the
 // answers are the states of §6.
 func TestInternFilesAndReadsBack(t *testing.T) {
 	s, _ := neuerStore(t)
@@ -283,5 +286,98 @@ func TestInternFilesAndReadsBack(t *testing.T) {
 	}
 	if w := post(ok); w.Code != http.StatusTooManyRequests {
 		t.Errorf("past 30: %d", w.Code)
+	}
+}
+
+// laib#1359: the Werkstatt calls /intern/messen itself, with its own key.
+// Every refusal says why in one German sentence; Homes alone holds the
+// limit and the person's yes, whoever asks.
+func TestInternNurDieWerkstatt(t *testing.T) {
+	s, _ := neuerStore(t)
+	s.Now = time.Now
+	wer := func(n string) (string, string, bool) { return "anna", "", n == "anna" }
+	ruf := func(in *Intern, method, path, body string, h ...string) (int, string) {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		for i := 0; i+1 < len(h); i += 2 {
+			r.Header.Set(h[i], h[i+1])
+		}
+		w := httptest.NewRecorder()
+		in.ServeHTTP(w, r)
+		var a struct{ Grund string }
+		json.Unmarshal(w.Body.Bytes(), &a)
+		return w.Code, a.Grund
+	}
+	ok := `{"an":"anna","art":"ping","ziel":"drucker.local","von":"werkstatt","sekunden":60}`
+	key := []string{"Authorization", "Bearer werkstatt-geheim"}
+	for _, c := range []struct {
+		name  string
+		token string
+		h     []string
+		code  int
+		grund string
+	}{
+		{"no token configured", "", key, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
+		{"no bearer", "werkstatt-geheim", nil, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
+		{"wrong bearer", "werkstatt-geheim", []string{"Authorization", "Bearer falsch"}, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
+		{"a prefix of the key", "werkstatt-geheim", []string{"Authorization", "Bearer werkstatt"}, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
+		{"through Caddy", "werkstatt-geheim", append([]string{"X-Forwarded-For", "203.0.113.9"}, key...), 403, "Nur von der Box, nicht über die öffentliche Route."},
+		{"a logged-in person", "werkstatt-geheim", append([]string{"Remote-User", "anna"}, key...), 403, "Nur von der Box, nicht über die öffentliche Route."},
+	} {
+		in := &Intern{Token: c.token, Store: s, Wer: wer}
+		if code, grund := ruf(in, "POST", Pfad, ok, c.h...); code != c.code || grund != c.grund {
+			t.Errorf("%s: %d %q, want %d %q", c.name, code, grund, c.code, c.grund)
+		}
+		if code, _ := ruf(in, "GET", Pfad+"/1", "", c.h...); code != c.code {
+			t.Errorf("%s: reading back answered %d", c.name, code)
+		}
+	}
+	if n := len(s.Offen("anna", "")); n != 0 {
+		t.Fatalf("a refused request was filed: %d", n)
+	}
+
+	in := &Intern{Token: "werkstatt-geheim", Store: s, Wer: wer}
+	neu := func() string {
+		r := httptest.NewRequest("POST", Pfad, strings.NewReader(ok))
+		r.Header.Set(key[0], key[1])
+		w := httptest.NewRecorder()
+		in.ServeHTTP(w, r)
+		var a struct{ ID string }
+		json.Unmarshal(w.Body.Bytes(), &a)
+		if w.Code != http.StatusCreated {
+			t.Fatalf("filed: %d %s", w.Code, w.Body)
+		}
+		return a.ID
+	}
+	stand := func(id string) string {
+		r := httptest.NewRequest("GET", Pfad+"/"+id, nil)
+		r.Header.Set(key[0], key[1])
+		w := httptest.NewRecorder()
+		in.ServeHTTP(w, r)
+		var a struct{ Status string }
+		json.Unmarshal(w.Body.Bytes(), &a)
+		return a.Status
+	}
+	// the person's yes is hers: until she answers it waits; a no is final
+	id := neu()
+	if got := stand(id); got != Wartet {
+		t.Errorf("before her answer: %s", got)
+	}
+	s.Antworte(id, "anna", "dev-1", "Pixel", false)
+	if got := stand(id); got != Abgelehnt {
+		t.Errorf("after her no: %s", got)
+	}
+	id = neu()
+	s.Antworte(id, "anna", "dev-1", "Pixel", true)
+	s.Ergebnis(id, "anna", "dev-1", Ergebnis{OK: true, Zusammenfassung: "erreichbar"})
+	if got := stand(id); got != Gemessen {
+		t.Errorf("after her yes and the result: %s", got)
+	}
+	// the limit is Homes': 30 in 10 minutes, then the sentence
+	for range ProFenster - 2 {
+		neu()
+	}
+	code, grund := ruf(in, "POST", Pfad, ok, key...)
+	if code != http.StatusTooManyRequests || grund != "Höchstens 30 Messungen in 10 Minuten je Telefon; später noch einmal." {
+		t.Errorf("the 31st: %d %q", code, grund)
 	}
 }

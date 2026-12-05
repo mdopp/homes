@@ -15,6 +15,8 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
+	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/notify/notifyfake"
 )
 
 // ADR 0004 §8: a tag's automations, linked and loosed through HA's config
@@ -27,6 +29,7 @@ type rig struct {
 	ha   *hafake.HA
 	laib *laibfake.Laib
 	bote *botefake.Server
+	sagt *notifyfake.Fake // bote-notify: who was told what (laib#1360)
 	d    *Dienst
 	now  time.Time
 }
@@ -47,6 +50,8 @@ func newRig(t *testing.T) *rig {
 	r := &rig{ha: hafake.New("t"), laib: laibfake.New(), bote: botefake.New("k"), now: time.Date(2026, 11, 26, 20, 0, 0, 0, time.UTC)}
 	t.Cleanup(r.ha.Close)
 	t.Cleanup(r.bote.Close)
+	r.sagt = notifyfake.New("n")
+	t.Cleanup(r.sagt.Close)
 	srv := r.laib.Server()
 	t.Cleanup(srv.Close)
 	dir := t.TempDir()
@@ -54,7 +59,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.d = &Dienst{HA: &ha.Client{URL: r.ha.URL, Token: "t"}, Laib: &laib.Client{URL: srv.URL, Token: "x"}, Store: store,
+	r.d = &Dienst{HA: &ha.Client{URL: r.ha.URL, Token: "t"}, Laib: &laib.Client{URL: srv.URL, Token: "x"}, Notify: &notify.Client{URL: r.sagt.URL(), Key: "n"}, Store: store,
 		Bote: &bote.Client{URL: r.bote.Base(), Key: "k"}, PublicURL: "https://www.example.org", Dir: dir,
 		Admins: func() []string { return []string{"michael", "petra"} }, Now: func() time.Time { return r.now }, LaufWarte: 300 * time.Millisecond}
 	r.ha.AddTag(buero, "Bürotür")
@@ -135,8 +140,8 @@ func TestAnAdminLinksAfterConfirmingAndLoesenRestoresExactly(t *testing.T) {
 		if err != nil || got.Satz != "Gelöst: ‚Gute Nacht‘ ist wieder genau wie vorher." || !reflect.DeepEqual(r.ha.AutomationConfig("1700000000001"), gutenacht()) {
 			t.Fatalf("loesen: %+v %v %v", got, err, r.ha.AutomationConfig("1700000000001"))
 		}
-		if len(r.laib.Gesagte()) != 0 {
-			t.Fatalf("an admin's own change told someone: %v", r.laib.Gesagte())
+		if len(r.sagt.Sent()) != 0 {
+			t.Fatalf("an admin's own change told someone: %v", r.sagt.Sent())
 		}
 	}
 }
@@ -200,7 +205,7 @@ func TestAnotherPersonsChangeWaitsForTheFirstAdmin(t *testing.T) {
 		t.Fatal("written before Freigeben")
 	}
 	line := "Anna möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden. Freigeben: https://www.example.org/tag/freigabe/" + got.Freigabe
-	if s := r.laib.Gesagte(); !reflect.DeepEqual(s, []string{"michael: " + line, "petra: " + line}) {
+	if s := r.sagt.Sent(); !reflect.DeepEqual(s, []string{"michael: " + line, "petra: " + line}) {
 		t.Fatalf("told: %v", s)
 	}
 	if o := r.d.Offen(); len(o) != 1 || o[0].ID != got.Freigabe {
@@ -221,7 +226,7 @@ func TestAnotherPersonsChangeWaitsForTheFirstAdmin(t *testing.T) {
 	}
 	_, _, err = r.d.Entscheiden(ctx, got.Freigabe, michael, false)
 	neinIst(t, err, http.StatusConflict, "schon entschieden")
-	s := r.laib.Gesagte()
+	s := r.sagt.Sent()
 	if s[len(s)-1] != "anna: Petra hat deinen Wunsch freigegeben. Verbunden: ‚Bürotür‘ startet jetzt ‚Gute Nacht‘." {
 		t.Fatalf("anna told: %v", s)
 	}
@@ -246,7 +251,7 @@ func TestARefusedWishIsToldAndChangesNothing(t *testing.T) {
 	if !reflect.DeepEqual(r.ha.AutomationConfig("1700000000001"), gutenacht()) {
 		t.Fatal("written")
 	}
-	if s := r.laib.Gesagte(); !strings.HasPrefix(s[len(s)-1], "anna: Michael hat deinen Wunsch nicht freigegeben: ") {
+	if s := r.sagt.Sent(); !strings.HasPrefix(s[len(s)-1], "anna: Michael hat deinen Wunsch nicht freigegeben: ") {
 		t.Fatalf("%v", s)
 	}
 }
@@ -271,13 +276,13 @@ func TestAWishLapsesAfterSevenDays(t *testing.T) {
 	r.d.pflegen(ctx)
 	r.d.pflegen(ctx) // told once
 	n := 0
-	for _, s := range r.laib.Gesagte() {
+	for _, s := range r.sagt.Sent() {
 		if strings.HasPrefix(s, "anna: Dein Wunsch ist nach 7 Tagen") {
 			n++
 		}
 	}
 	if n != 1 {
-		t.Fatalf("anna told %d times: %v", n, r.laib.Gesagte())
+		t.Fatalf("anna told %d times: %v", n, r.sagt.Sent())
 	}
 	r.now = r.now.Add(behalten)
 	r.d.pflegen(ctx)

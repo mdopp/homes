@@ -55,6 +55,8 @@ import (
 	"github.com/mdopp/homes/internal/merken"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
@@ -164,6 +166,10 @@ func main() {
 	cfg := pages.StartConfig{Gesehen: seen, Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
 		RadicalePublicURL: "https://caldav.example", Fetcher: abruf.Fetcher{AllowPrivate: true}}
+	// bote-notify (laib#1360): a teaser's request, a link's answer, a tag's wish told; the demo logs it
+	sagt := notifyfake.New("demo")
+	defer sagt.Close()
+	cfg.Notify = &notify.Client{URL: sagt.URL(), Key: "demo"}
 	// what the box lacks (ADR 0001 §10): Standortverlauf missing, Netzlaufwerk switched off, a wish to Laib
 	cfg.Module = demoModule(false)
 	// each module's setup a task for Anna (owner 2026-11-04): the Homes app, Audiobookshelf, Immich, Jellyfin; none ticked yet

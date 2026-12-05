@@ -329,7 +329,7 @@ After naming, „Was soll ‚<Name>‘ tun?“:
     drafts and writes it with its code (laib `templates/bote` §5).
 - **Who**: everyone in the household may (the owner, 1b). A change by an
   admin is confirmed in place. A change by anyone else waits: Homes tells
-  every admin on their chat channel (`laib tell`, Signal first) „Anna
+  every admin on their chat channel (bote-notify, Signal first; `laib tell` until the 2026-12-05 amendment) „Anna
   möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden“ with the link to the
   decision on Homes (a task in „Deine Aufgaben“, Freigeben / Ablehnen);
   the first admin's answer counts, the person sees „wartet auf
@@ -409,6 +409,32 @@ as Homes' HA user is).
   registration that device is (HA's device registry, read at most once a
   minute); a device Homes did not register names nobody. One
   `trace/list` per automation, kept 10 s; a stopped run is read once.
+
+## Amendment 2026-12-05: the Werkstatt calls the Automat itself, Homes tells through bote-notify itself
+
+The owner, 2026-12-04: „Ist nicht jede Funktion in Laib ein Risiko, jede
+Verbindung? … Laib muss sicher und stabil sein.“ The audit of that day
+(laib#1368) found `laib automat` and `laib tell` to be relays: neither
+changes the box, each passes one service's answer through Laib for a
+client that can ask the service itself. The owner said yes to moving both
+out (laib#1358, laib#1360).
+
+- **§3, automations from the Werkstatt** (laib#1358): no Laib verb any
+  more. The Werkstatt calls the Bote's Automat directly, on its bearer
+  port, with the Automat's key `BOTE_AUTOMAT_TOKEN`, which Laib renders
+  into the Werkstatt only (no other hand, no other service). The tools,
+  the tags and `homes_laden` are the same. Every change still waits for
+  its four-digit code, and the Automat itself sends that code to box.yml
+  `notify.person` through bote-notify — never into the Werkstatt's
+  answer, so the agent cannot know it. §3's „through Laib, not a token
+  of its own“ is replaced: the Werkstatt holds a key, but one that can
+  only read automations and draft changes the owner confirms.
+- **§8, the admins told of a wish** (laib#1360): Homes posts the message
+  to bote-notify itself (`HOMES_NOTIFY_URL`, `HOMES_NOTIFY_KEY` =
+  `BOTE_NOTIFY_TOKEN`), as it already calls the Bote's API; no
+  `laib tell`. The recipients, the text and the 7 days are unchanged.
+  Without the Bote the wish waits on the admins' Deine Aufgaben, and
+  Homes' log says nobody was told.
 
 ## Consequences
 

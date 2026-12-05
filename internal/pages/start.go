@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/plugin"
 
@@ -56,8 +57,9 @@ import (
 // about it.
 type StartConfig struct {
 	Laib      *laib.Client
-	Auftraege bool         // the Aufträge are on (laib ADR 0038): a card's link leads to the app
-	Module    *modul.Liste // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
+	Notify    *notify.Client // bote-notify (laib#1360): the teaser's request and a contact link's answer told to one person; nil: logged, never sent
+	Auftraege bool           // the Aufträge are on (laib ADR 0038): a card's link leads to the app
+	Module    *modul.Liste   // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
 	// Einrichtung: each person's setup tasks, one per module with its own app (owner 2026-11-04); nil: none
 	Einrichtung *einrichten.Quellen
 	Witness     *schalter.Witness // who switched what, into the log and Laib's journal (haus#89); nil: the log only
@@ -145,7 +147,7 @@ type StartConfig struct {
 	Teilen     *teilen.Store // Kontakt austauschen's sessions, shared with /napi/teilen (owner 2026-11-28); nil: /t/ is 404
 	// The teaser on the domain itself (owner 2026-11-08): the Host the
 	// public listener answers it on (HOMES_TEASER_HOST; "": no teaser, and
-	// no Host check), the requests, and whom Laib tells of a new one
+	// no Host check), the requests, and whom bote-notify tells of a new one
 	// (HOMES_TEASER_PERSON, box.yml notify.person; "": nobody)
 	TeaserHost   string
 	TeaserPerson string

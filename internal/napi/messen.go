@@ -10,7 +10,7 @@ import (
 )
 
 // Das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03):
-// what Laib's hands asked this device's person to measure waits here; the
+// what the Werkstatt asked this device's person to measure waits here; the
 // app asks her, says yes or no, measures and posts the result. Only the
 // device's person's requests, never the request's; the result only from
 // the device that said yes.

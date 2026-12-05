@@ -779,10 +779,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     not its owner) and an address that never was get the same 404, *Diese
     Antwort gibt es nicht mehr.* Its owner is also told on Signal (owner
     2026-11-28: one channel for the household's news is Signal; the app
-    gets no new notification kind), over Laib (`laib tell`), as every
+    gets no new notification kind), through bote-notify (`HOMES_NOTIFY_*`, laib#1360), as every
     answer's owner is, in one short line: *<Name> hat sich eingetragen.
     <HOMES_PUBLIC_URL>/kontakte/antworten/<id>* (a card's answer: *<Name>
-    hat die Kontaktdaten geprüft. <its contact page>*; without Laib or
+    hat die Kontaktdaten geprüft. <its contact page>*; without the Bote or
     `HOMES_PUBLIC_URL` nothing is sent, a failure is logged without the
     name; the task stays either way). The address opens in the browser:
     the app's App Links cover only `/tag/homes-…`.
@@ -1924,7 +1924,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `{"ok":true,"satz":"Verbunden: ‚Bürotür‘ startet jetzt ‚Gute Nacht‘."}`.
   Confirmed by anyone else it waits: `{"ok":true,"satz":"Wartet auf
   Freigabe: …","wartet":true,"freigabe":"<id>"}`; every admin is told on
-  their chat channel (`laib tell`) „Anna möchte ‚Bürotür‘ mit ‚Gute
+  their chat channel (bote-notify) „Anna möchte ‚Bürotür‘ mit ‚Gute
   Nacht‘ verbinden. Freigeben: <HOMES_PUBLIC_URL>/tag/freigabe/<id>“ and
   has it on Deine Aufgaben; the first admin's answer counts.
   `GET /napi/ausloeser/freigabe/{id}` (the person who asked, or an admin;
@@ -2848,11 +2848,11 @@ Kalender.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 
-A Laib hand that may measure (`claude`, `human`) asks one phone for one
-measurement with `laib messen <person-oder-geraet> <art> [<ziel>]
-[--port N] [--tls] [--kopf] [--zeit 10m]`; laib-haushalt files it here,
-the person's phone asks her, measures and answers, and laib-haushalt reads
-the result back. The kinds (`ping`, `tcp`, `dns`, `mdns`, `http`, `ipp`,
+The Werkstatt asks one phone for one measurement with `werkstatt messen
+<person-oder-geraet> <art> [<ziel>] [--port N] [--tls] [--kopf] [--zeit
+10m]` (its own key `HOMES_MESSEN_TOKEN`, no longer through Laib: ADR 0006's
+amendment 2026-12-05, laib#1359); it files it here, the person's phone asks
+her, measures and answers, and the Werkstatt reads the result back. The kinds (`ping`, `tcp`, `dns`, `mdns`, `http`, `ipp`,
 `netinfo`), the targets (LAN, the box's names and the Internet, one target
 and one port at a time, 30 per 10 minutes per phone, no body, no
 credentials) and the result's keys are ADR 0006 §2–§3; `internal/messen`
@@ -3071,7 +3071,7 @@ music as files (Bandcamp, Qobuz, 7digital) and the link to listen to.
 With Jellyfin (`HOMES_JELLYFIN_URL`, `HOMES_JELLYFIN_TOKEN`, laib#695) a song
 already in the music is "Hast du schon … auf dem Album …", and every 15
 minutes the open wishes are looked up: one that arrived is ticked off and
-its wisher told (`laib_tell`). Nothing is downloaded from YouTube.
+its wisher told (bote-notify). Nothing is downloaded from YouTube.
 
 Where a wish is to be had comes from MusicBrainz (no key, one request a
 second, in the background after the wish and again hourly when it did not

@@ -14,16 +14,18 @@ import (
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/notify"
 )
 
 // Dienst is what a tag does, one for the app (napi) and the page /tag/<id>.
 type Dienst struct {
 	HA        *ha.Client
-	Laib      *laib.Client // the scan order while HA has no scanner button, and tell; nil: no scanner, nobody told
-	Store     *Store       // which tag does what of Homes' own; nil: every tag reports to HA
-	Bote      *bote.Client // a new automation by a sentence (§8); nil: none
-	PublicURL string       // HOMES_PUBLIC_URL: the tag's address, the links in a wish
-	Dir       string       // HOMES_DATA: the configs kept for Lösen, the wishes waiting
+	Laib      *laib.Client   // the scan order while HA has no scanner button; nil: no scanner
+	Notify    *notify.Client // a wish told to the admins (laib#1360); nil: nobody told, the wish waits on their tasks
+	Store     *Store         // which tag does what of Homes' own; nil: every tag reports to HA
+	Bote      *bote.Client   // a new automation by a sentence (§8); nil: none
+	PublicURL string         // HOMES_PUBLIC_URL: the tag's address, the links in a wish
+	Dir       string         // HOMES_DATA: the configs kept for Lösen, the wishes waiting
 	Admins    func() []string
 	Now       func() time.Time
 	LaufWarte time.Duration // how long a report waits for its automations' runs (§9); 0: 4 s
