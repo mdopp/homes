@@ -219,7 +219,8 @@ budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
 # answers it, admins only (403 in words), the attachment up (multipart, 25 MB) and down (its type kept), the dictation through HA's speech-to-text, each failure a German sentence; kann: auftraege for an admin's device
 # 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“, Homes reaches the board without Laib), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (napi 6,295 -> 6,444; 6,443 used, the minimum): auftraege.go speaks the Bote's door through internal/brett, every failure in German, the Box-Aufgaben and proposals read from Laib
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 (owner: „ich kann auch andere Modelle, die llama anbietet, auswählen, richtig?“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,444 -> 6,632; 6,631 used, the minimum): auftraege_modell.go: GET /napi/auftraege/modelle (llama's catalogue, each model's line in German, Claude) and POST /napi/auftraege/{id}/modell through the door, every refusal in words; the cards carry their model's name
-budget napi 6632 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,632 -> 6,913; 6,912 used, the minimum): auftraege_besprechung.go: the household model's answer in the background (its line, the brief, the sentence why not), /los, /anhalten, /brief; /arbeiter gone
+budget napi 6913 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -260,7 +261,8 @@ budget napi 6632 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-04, laib ADR 0038 stage 1 piece D (owner 2026-12-04: the Aufträge in the Homes app, Homes thin), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (cmd 1,815 -> 1,819; 1,818 used, the minimum): the module auftraege, off with HOMES_MODULE_AUS, the dictation's STT and the link page's switch wired
 # 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (cmd 1,819 -> 1,821; 1,820 used, the minimum): main.go and module.go: the module auftraege on HOMES_BRETT_URL and HOMES_BRETT_KEY
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,821 -> 1,823; 1,822 used, the minimum): llama's catalogue wired into napi
-budget cmd 1823 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,823 -> 1,824; 1,823 used, the minimum): the household model wired into napi for the Besprechung
+budget cmd 1824 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -352,7 +354,8 @@ budget cmd 1823 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,016 -> 18,018; 18,017 used, the minimum): laib.Scan reads whose the waiting stack is (person, fuer), for scannen.go
 # 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (connectors 18,018 -> 18,783; 18,782 used, the minimum): internal/brett, the client of the Bote's door and Hermes' JSON to the app's contract, and brettfake, the door's nine routes on Hermes' own answers; laib's Client.Auftrag and laibfake's board gone
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,783 -> 18,958; 18,957 used, the minimum): judge/modelle.go reads llama's catalogue (the proxy's /v1/models, no key), proxyfake serves laib-lease's own answer, brett's PATCH for a card's model and brettfake's check against llama's list
-budget connectors 18958 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 18,958 -> 19,247; 19,246 used, the minimum): judge/besprechung.go (the household model's answer held to a schema, the pictures, the lease looked at, never taken), brett's brief, Los, Anhalten and the household model's line, brettfake's triage, brief and author, its Show a copy under the lock
+budget connectors 19247 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

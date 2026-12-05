@@ -31,11 +31,13 @@ const Key = "brett-key"
 const prefix = "/api/plugins/kanban"
 
 // The cards the pinned answers hold: a question with choices and a file,
-// a Claude card that failed, a finished one.
+// a Claude card that failed, a finished one, one in Besprechung with its
+// brief, the owner's line and the household model's.
 const (
 	Frage       = "t_ecb2a712"
 	Gescheitert = "t_d838041f"
 	Fertig      = "t_32576781"
+	Besprechung = "t_cf9f0601"
 )
 
 // Probe is one pinned answer of the door, decoded.
@@ -76,7 +78,7 @@ var BoxModelle = []string{"qwen3.6-35b-a3b", "gemma-4-e4b", "gemma-4-12b", "qwen
 // New is the board with the pinned cards.
 func New() *Brett {
 	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1, Modelle: slices.Clone(BoxModelle)}
-	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig"} {
+	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig", "task-besprechung"} {
 		s := Probe(n)
 		id := s["task"].(map[string]any)["id"].(string)
 		b.shows[id] = s
@@ -106,10 +108,18 @@ func (b *Brett) Fremd() []string {
 }
 
 // Show is a card as GET /tasks/{id} answers it now; nil without it.
+// Show is a copy of the card as the board holds it now (nil: no such
+// card), safe to read while Homes still writes to it.
 func (b *Brett) Show(id string) map[string]any {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.shows[id]
+	if b.shows[id] == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(b.shows[id])
+	var out map[string]any
+	json.Unmarshal(raw, &out)
+	return out
 }
 
 // num is an id as JSON decoded it (float64) or as the fake made it (int64).
@@ -256,11 +266,15 @@ func (b *Brett) get(w http.ResponseWriter, r *http.Request, id string) {
 func lane(v any) bool { return v == "qwen" || v == "claude" }
 
 func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
-	in, ok := strict(w, r, "title", "body", "assignee")
+	in, ok := strict(w, r, "title", "body", "assignee", "triage")
 	if !ok {
 		return
 	}
 	title, _ := in["title"].(string)
+	status := "ready"
+	if in["triage"] == true {
+		status = "triage"
+	}
 	if in["assignee"] == nil {
 		in["assignee"] = "qwen"
 	}
@@ -273,28 +287,53 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 	id := fmt.Sprintf("t_neu%04d", b.next)
 	b.next++
 	now := time.Now().Unix()
-	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"] = id, title, in["body"], in["assignee"], now, nil
+	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"], t["status"] = id, title, in["body"], in["assignee"], now, nil, status
 	b.shows[id] = map[string]any{"task": t, "comments": []any{}, "events": []any{}, "attachments": []any{}, "runs": []any{},
 		"links": map[string]any{"parents": []any{}, "children": []any{}}, "link_tasks": []any{}, "child_results": []any{}}
 	b.order = append(b.order, id)
 	sag(w, http.StatusOK, s)
 }
 
-// patch is the door's PATCH: {"status":"ready"} (unblock) or {"model_override": m} (the card's model), never both.
+// patch is the door's PATCH, one field: {"status":"ready"} (unblock, „Los“),
+// {"status":"triage"} („Anhalten“), {"body": brief} (in Besprechung) or
+// {"model_override": m} (the card's model).
 func (b *Brett) patch(w http.ResponseWriter, r *http.Request, id string) {
-	in, ok := strict(w, r, "status", "model_override")
+	in, ok := strict(w, r, "status", "model_override", "body")
 	if !ok {
 		return
 	}
+	if len(in) != 1 {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
 	if m, set := in["model_override"]; set {
-		if len(in) != 1 {
-			sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
-			return
-		}
 		b.modell(w, id, m)
 		return
 	}
+	if body, set := in["body"]; set {
+		b.brief(w, id, body)
+		return
+	}
 	b.unblock(w, in, id)
+}
+
+// brief is the door's: the card's body, only on a triage card.
+func (b *Brett) brief(w http.ResponseWriter, id string, v any) {
+	body, _ := v.(string)
+	if strings.TrimSpace(body) == "" {
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	s := b.show(w, id)
+	if s == nil {
+		return
+	}
+	if st := task(s)["status"]; st != "triage" {
+		detail(w, http.StatusConflict, fmt.Sprintf("task %s is not in triage: its brief is fixed", id))
+		return
+	}
+	task(s)["body"] = body
+	sag(w, http.StatusOK, map[string]any{"task": task(s)})
 }
 
 // modell is the door's set_model: a model llama lists, or claude (the other lane).
@@ -321,8 +360,10 @@ func (b *Brett) modell(w http.ResponseWriter, id string, v any) {
 	sag(w, http.StatusOK, s)
 }
 
+// unblock is the door's status move: to ready from blocked or triage, to triage from ready, todo, running or blocked.
 func (b *Brett) unblock(w http.ResponseWriter, in map[string]any, id string) {
-	if in["status"] != "ready" {
+	von := map[any][]string{"ready": {"blocked", "triage"}, "triage": {"ready", "todo", "running", "blocked"}}[in["status"]]
+	if von == nil {
 		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
 		return
 	}
@@ -330,21 +371,25 @@ func (b *Brett) unblock(w http.ResponseWriter, in map[string]any, id string) {
 	if s == nil {
 		return
 	}
-	if st := task(s)["status"]; st != "blocked" {
-		detail(w, http.StatusConflict, fmt.Sprintf("task %s is %s, not blocked", id, st))
+	if st, _ := task(s)["status"].(string); !slices.Contains(von, st) {
+		detail(w, http.StatusConflict, fmt.Sprintf("task %s is %s", id, st))
 		return
 	}
-	task(s)["status"] = "ready"
+	task(s)["status"] = in["status"]
 	sag(w, http.StatusOK, map[string]any{"task": task(s)})
 }
 
 func (b *Brett) comment(w http.ResponseWriter, r *http.Request, id string) {
-	in, ok := strict(w, r, "body")
+	in, ok := strict(w, r, "body", "author")
 	if !ok {
 		return
 	}
 	body, _ := in["body"].(string)
-	if strings.TrimSpace(body) == "" {
+	author, _ := in["author"].(string)
+	if in["author"] == nil {
+		author = "du"
+	}
+	if strings.TrimSpace(body) == "" || (author != "du" && author != "hausmodell") {
 		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
 		return
 	}
@@ -352,7 +397,11 @@ func (b *Brett) comment(w http.ResponseWriter, r *http.Request, id string) {
 	if s == nil {
 		return
 	}
-	s["comments"] = append(s["comments"].([]any), map[string]any{"id": len(s["comments"].([]any)) + 1, "task_id": id, "author": "du", "body": body, "created_at": time.Now().Unix()})
+	if author != "du" && task(s)["status"] != "triage" {
+		detail(w, http.StatusConflict, fmt.Sprintf("task %s is not in triage: the household model talks only there", id))
+		return
+	}
+	s["comments"] = append(s["comments"].([]any), map[string]any{"id": len(s["comments"].([]any)) + 1, "task_id": id, "author": author, "body": body, "created_at": time.Now().Unix()})
 	sag(w, http.StatusOK, Probe("comment"))
 }
 

@@ -1,0 +1,171 @@
+{
+ "task": {
+  "id": "t_cf9f0601",
+  "title": "Bau ein Weltraumspiel",
+  "body": "Was: Ein Weltraumspiel mit Sternen.\nFertig, wenn: es unter apps.example.org/space läuft.\nGrenzen: keine Werbung.",
+  "assignee": "qwen",
+  "status": "triage",
+  "priority": 0,
+  "created_by": "dashboard",
+  "created_at": 1796470464,
+  "started_at": null,
+  "completed_at": null,
+  "workspace_kind": "scratch",
+  "workspace_path": null,
+  "claim_lock": null,
+  "claim_expires": null,
+  "tenant": null,
+  "branch_name": null,
+  "project_id": null,
+  "result": null,
+  "idempotency_key": null,
+  "consecutive_failures": 0,
+  "worker_pid": null,
+  "last_failure_error": null,
+  "max_runtime_seconds": null,
+  "last_heartbeat_at": null,
+  "current_run_id": null,
+  "workflow_template_id": null,
+  "current_step_key": null,
+  "skills": null,
+  "model_override": null,
+  "provider_override": null,
+  "reasoning_effort": null,
+  "max_retries": null,
+  "goal_mode": false,
+  "goal_max_turns": null,
+  "session_id": null,
+  "block_kind": null,
+  "block_recurrences": 0,
+  "completion_contract": "local-only",
+  "age": {
+   "created_age_seconds": 1,
+   "started_age_seconds": null,
+   "time_to_complete_seconds": null
+  },
+  "latest_summary": null,
+  "current_run_started_at": null,
+  "diagnostics": [
+   {
+    "kind": "triage_aux_unavailable",
+    "severity": "warning",
+    "title": "Triage decomposer has no usable model",
+    "detail": "This task is still in triage and no working auxiliary model is visible to the dispatcher. Auto-decompose is on, so the dispatcher needs auxiliary.kanban_decomposer (with auxiliary.triage_specifier as a fallback for non-fan-out tasks). The default slot uses `provider: auto` which falls back to the main model, but no main model is configured either. Configure the slot directly or set a main model so the auto fallback can take over.",
+    "actions": [
+     {
+      "kind": "cli_hint",
+      "label": "Configure auxiliary.kanban_decomposer",
+      "payload": {
+       "command": "hermes config set auxiliary.kanban_decomposer.provider auto"
+      },
+      "suggested": true
+     },
+     {
+      "kind": "cli_hint",
+      "label": "Or configure fallback auxiliary.triage_specifier",
+      "payload": {
+       "command": "hermes config set auxiliary.triage_specifier.provider auto"
+      },
+      "suggested": false
+     }
+    ],
+    "first_seen_at": 1796470465,
+    "last_seen_at": 1796470465,
+    "count": 1,
+    "run_id": null,
+    "data": {
+     "task_id": "t_cf9f0601",
+     "auto_decompose": true,
+     "primary_slot": "auxiliary.kanban_decomposer",
+     "main_model_visible": false
+    }
+   }
+  ],
+  "warnings": {
+   "count": 1,
+   "kinds": {
+    "triage_aux_unavailable": 1
+   },
+   "latest_at": 1796470465,
+   "highest_severity": "warning"
+  }
+ },
+ "comments": [
+  {
+   "id": 1,
+   "task_id": "t_cf9f0601",
+   "author": "du",
+   "body": "Bau ein Weltraumspiel mit Sternen",
+   "created_at": 1796470464
+  },
+  {
+   "id": 2,
+   "task_id": "t_cf9f0601",
+   "author": "hausmodell",
+   "body": "Gern. Welche Farbe?",
+   "created_at": 1796470464
+  }
+ ],
+ "events": [
+  {
+   "id": 1,
+   "task_id": "t_cf9f0601",
+   "kind": "created",
+   "payload": {
+    "assignee": "qwen",
+    "status": "triage",
+    "parents": [],
+    "creator_task_id": null,
+    "tenant": null,
+    "workspace_kind": "scratch",
+    "workspace_path": null,
+    "branch_name": null,
+    "project_id": null,
+    "skills": null,
+    "goal_mode": null,
+    "model_override": null,
+    "provider_override": null
+   },
+   "created_at": 1796470464,
+   "run_id": null
+  },
+  {
+   "id": 2,
+   "task_id": "t_cf9f0601",
+   "kind": "commented",
+   "payload": {
+    "author": "du",
+    "len": 33
+   },
+   "created_at": 1796470464,
+   "run_id": null
+  },
+  {
+   "id": 3,
+   "task_id": "t_cf9f0601",
+   "kind": "commented",
+   "payload": {
+    "author": "hausmodell",
+    "len": 19
+   },
+   "created_at": 1796470464,
+   "run_id": null
+  },
+  {
+   "id": 4,
+   "task_id": "t_cf9f0601",
+   "kind": "edited",
+   "payload": null,
+   "created_at": 1796470464,
+   "run_id": null
+  }
+ ],
+ "attachments": [],
+ "links": {
+  "parents": [],
+  "children": []
+ },
+ "link_tasks": [],
+ "child_results": [],
+ "runs": []
+}

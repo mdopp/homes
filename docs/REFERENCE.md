@@ -2913,32 +2913,80 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   share target „An einen Auftrag“ by that key.
 - **The door's routes** (under `/api/plugins/kanban`, board `haus`
   only; the door sets the author `du` itself): `GET /board`, `GET
-  /tasks/{id}`, `POST /tasks` (`title`, `body`, `assignee`), `PATCH
-  /tasks/{id}` (`{"status":"ready"}`, a blocked card only, 409
-  otherwise), `POST /tasks/{id}/comments`, `GET`/`POST
-  /tasks/{id}/attachments`, `GET /attachments/{aid}`, `POST
-  /tasks/{id}/reassign`. A card id is `[A-Za-z0-9_-]{1,64}`, a file id
+  /tasks/{id}`, `POST /tasks` (`title`, `body`, `assignee`, `triage`),
+  `PATCH /tasks/{id}` with one field: `{"status":"ready"}` (a blocked or
+  triage card), `{"status":"triage"}` (a ready, running or blocked one),
+  `{"body"}` (a triage card's brief) or `{"model_override"}`, 409 from
+  any other status; `POST /tasks/{id}/comments` (`body`, `author` `du`
+  or `hausmodell`, the latter on a triage card only), `GET`/`POST
+  /tasks/{id}/attachments`, `GET /attachments/{aid}`. A card id is `[A-Za-z0-9_-]{1,64}`, a file id
   digits; anything else is 404 here and never sent.
-- **Stand** from Hermes' status: running `laeuft`; blocked `rueckfrage`,
+- **Besprechung** (laib ADR 0038, amendment „Besprechung als Normalfall“,
+  owner 2026-12-05): a new card waits in Hermes' `triage` (`stand`
+  `besprechung`), never dispatched, until „Los“. Meanwhile the household
+  model (`HOMES_LLM_URL`, `_MODEL`, `_KEY`, the model proxy: no tools, no
+  memory, no lease — it shares the GPU and answers now or says why not)
+  talks it through: after each line of the admin's it reads the title,
+  the brief, the talk, the newest three pictures (a model without vision
+  gets their names) and the other files (a text file under 8 KB with its
+  words), answers held to a schema `{antwort, was, fertig_wenn,
+  grenzen}`, and Homes writes its line as a comment by `hausmodell` and
+  the brief as the card's body („Was: …“ / „Fertig, wenn: …“ /
+  „Grenzen: …“). The worker's task after „Los“ is the brief and the
+  files; the talk stays for reference. The answer runs after the request
+  (up to 120 s); `antwortet` says it is being written (Homes' memory, one
+  at a time per card). A card whose last line is the admin's (filed on
+  Signal) is answered when the app opens it. When the model cannot, its
+  line says why in German with the next step (no model on the box, the
+  GPU held by someone else without room for it — who and until when —,
+  no usable answer), so a card never waits for an answer.
+- **Stand** from Hermes' status: triage `besprechung`; running `laeuft`; blocked `rueckfrage`,
   or `blockiert` after the dispatcher's failure or a run that said
   `gescheitert`; review `pruefung`; done `fertig`; archived `archiviert`;
-  the rest `bereit`. The gauge (`kontext`) and a question's choices
+  the rest (todo, scheduled, ready) `bereit`. `brief` is `{was,
+  fertig_wenn, grenzen}` when the card's body is one (its first line
+  „Was:“), else `null` (a card filed „sofort“: its body is the first
+  line of the `verlauf`); `antwortet` a bool. The gauge (`kontext`) and a question's choices
   (`wahl`) come from the runs' metadata, the last run's word counts.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
-    arbeiter, aktualisiert, kontext, modell, modell_name, link}]}`, newest first, with the
+    arbeiter, aktualisiert, kontext, modell, modell_name, link, brief,
+    antwortet}]}`, newest first, with the
     Box-Aufgaben due today (`art: box-aufgabe`, `link` Laib's
     `/#aufgabe-N`) and the open proposals (`art: freigabe`, `link`
     `/inbox#N`); without Laib's answer the board's cards still come;
-  - `GET /napi/auftraege/{id}` → the card and its `verlauf` (`von`,
-    `name`, `zeit`, `text`, `anhaenge`, `wahl`): the wish, the comments,
-    the runs' summaries and the files, oldest first;
-  - `POST /napi/auftraege` `{titel, text}` → a card for `qwen`: `{"id"}`;
-    an empty `titel`, one over 200 or a `text` over 20000 characters is 400;
+  - `GET /napi/auftraege/{id}` → the card and its `verlauf` (`von` `du`,
+    `arbeiter`, `hausmodell` — `name` the assistant's, *Homes* by
+    default —, `bote` or `laib`; `name`, `zeit`, `text`, `anhaenge`,
+    `wahl`): the comments, the runs' summaries and the files, oldest
+    first, a card without a brief its body first; a Besprechung card
+    waiting for the household model starts its answer (`antwortet`);
+  - `POST /napi/auftraege` `{titel, text, sofort}` → a card for `qwen`:
+    `{"id"}`. Without `sofort` it is in Besprechung, its brief „Was:
+    <text>“ (the title when there is no text), the text the admin's first
+    line, and the household model answers at once; `sofort: true` (the
+    app's long-press on send) files it ready, the text its body, as
+    before. An empty `titel`, one over 200 or a `text` over 20000
+    characters is 400;
   - `POST /napi/auftraege/{id}/nachricht` `{text}` or `{wahl}` (a choice
-    button) → a comment, then the card back to its worker if it was
-    blocked: `{"id", "geweckt"}`; nothing in it is 400;
+    button) → a comment; in Besprechung the household model answers
+    (`antwortet: true`) and no worker wakes, otherwise the card goes back
+    to its worker if it was blocked: `{"id", "geweckt", "antwortet"}`;
+    nothing in it is 400;
+  - `POST /napi/auftraege/{id}/los` → Besprechung over: the card to its
+    worker (triage → ready): `{"id", "stand": "bereit"}`; a card not in
+    Besprechung is 409 „Dieser Auftrag ist nicht mehr in Besprechung …“
+    (a question is answered with a line, not with Los);
+  - `POST /napi/auftraege/{id}/anhalten` → a ready, running or asking
+    card back into Besprechung (→ triage; its run ends, the claim is
+    released, the Werkstatt's worker or Claude stops and gives the GPU
+    back): `{"id", "stand": "besprechung"}`; a finished or failed card
+    is 409;
+  - `POST /napi/auftraege/{id}/brief` `{was, fertig_wenn, grenzen}` → the
+    admin's own brief, only in Besprechung: `{"id", "brief"}`; an empty
+    `was` or over 20000 characters is 400, a card at work 409 „Den Brief
+    kannst du nur in der Besprechung ändern …“;
   - `POST /napi/auftraege/{id}/anhang`, multipart with one file `datei`
     (≤ 25 MB, its type as sent, else sniffed) → `{"id", "name", "typ",
     "groesse"}`; 413 over it;
@@ -2946,9 +2994,6 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     card's files, with its `typ` as `Content-Type` (an SVG stays
     `image/svg+xml`; the app draws it), `nosniff`, not cached; another
     card's file is 404;
-  - `POST /napi/auftraege/{id}/arbeiter` `{auf: "qwen"|"claude"}` → the
-    card to that lane (a running one released first); `message` says the
-    effect (ADR 0038 §4); another worker is 400;
   - `GET /napi/auftraege/modelle` → `{"modelle":[{id, name, label,
     zeile, fenster, box}], "hinweis"}`: every model the box's llama lists
     now (its proxy's `/v1/models`, laib-lease's catalogue, read with
@@ -2956,7 +3001,7 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     `name` for the chip, its context `fenster` in tokens and one German
     `zeile` („82k Kontext · belegt die Grafikkarte allein — Sprache
     solange langsamer“, from the window its lease opens), then `claude`
-    („Claude Code — die Aufgabe verlässt das Haus“, `box: false`). No
+    („Verlässt das Haus · über das Abo bei Anthropic“, `box: false`). No
     list of models in Homes or the app (laib ADR 0038, amendment
     2026-12-05). Without llama's answer only `claude`, and `hinweis` says
     why;
@@ -2983,9 +3028,13 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 - **Tests:** `internal/brett` maps Hermes' own answers (pinned in
   `internal/brett/brettfake/testdata`, written through the door against
   Hermes v0.22.2); `internal/napi/auftraege_test.go` against `brettfake`
-  (the door's nine routes; any other is recorded as foreign), per
+  (the door's routes; any other is recorded as foreign), per
   viewer: the owner, another admin, another person; every failure state,
-  and that whatever the app sends, Homes asks only the door's routes.
+  and that whatever the app sends, Homes asks only the door's routes;
+  `auftraege_besprechung_test.go` against `brettfake` and `proxyfake`:
+  the household model's line and brief, an answer when a Signal card is
+  opened, every reason it cannot answer, Los, Anhalten and the brief with
+  their refusals, per admin.
 
 ## Einkauf (haus#118)
 

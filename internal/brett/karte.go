@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/assistent"
 )
 
 // Hermes' JSON (plugin_api.py's _task_dict, asdict of its Run, Comment and
@@ -66,7 +68,7 @@ type (
 	Karte struct {
 		ID           string    `json:"id"`
 		Titel        string    `json:"titel"`
-		Stand        string    `json:"stand"` // bereit | laeuft | rueckfrage | pruefung | fertig | blockiert | archiviert
+		Stand        string    `json:"stand"` // besprechung | bereit | laeuft | rueckfrage | pruefung | fertig | blockiert | archiviert
 		Art          string    `json:"art"`   // auftrag | box-aufgabe | freigabe
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
@@ -74,7 +76,16 @@ type (
 		Modell       *string   `json:"modell"`      // the card's model: one of llama's presets, claude, or null before its first run
 		ModellName   *string   `json:"modell_name"` // its short name (Qwen 4), from llama's catalogue
 		Link         *string   `json:"link"`
+		Brief        *Brief    `json:"brief"`     // the card's body as its brief; null when it is none (a card filed „sofort“)
+		Antwortet    bool      `json:"antwortet"` // the household model is writing its answer now (Homes says it, not the board)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
+	}
+	// Brief is what a worker gets after „Los“ (laib ADR 0038, amendment
+	// „Besprechung“): the card's body in three labelled parts.
+	Brief struct {
+		Was        string `json:"was"`
+		FertigWenn string `json:"fertig_wenn"`
+		Grenzen    string `json:"grenzen"`
 	}
 	// Kontext is how full the card's context is, as its last worker reported it.
 	Kontext struct {
@@ -83,7 +94,7 @@ type (
 		VerdichtetUm *string `json:"verdichtet_um"`
 	}
 	Eintrag struct {
-		Von      string   `json:"von"` // du | arbeiter | bote | laib
+		Von      string   `json:"von"` // du | arbeiter | hausmodell | bote | laib
 		Name     string   `json:"name"`
 		Zeit     string   `json:"zeit"`
 		Text     string   `json:"text"`
@@ -102,6 +113,50 @@ type (
 var Effekt = map[string]string{
 	"qwen":   "Qwen 4 arbeitet jetzt daran, auf der Box: es belegt die Grafikkarte, die Sprache antwortet solange langsamer.",
 	"claude": "Claude arbeitet jetzt daran: die Aufgabe verlässt das Haus und geht über das Abo an Anthropic.",
+}
+
+// Hausmodell is the board's author of the household model's lines in a Besprechung.
+const Hausmodell = "hausmodell"
+
+// The brief's labels, as the card's body carries them (one line each, a
+// part may run on over the lines after it).
+const (
+	labelWas        = "Was:"
+	labelFertigWenn = "Fertig, wenn:"
+	labelGrenzen    = "Grenzen:"
+)
+
+// Text is the brief as the card's body: the three labels, an empty part left out.
+func (b Brief) Text() string {
+	var out []string
+	for _, p := range [][2]string{{labelWas, b.Was}, {labelFertigWenn, b.FertigWenn}, {labelGrenzen, b.Grenzen}} {
+		if v := strings.TrimSpace(p[1]); v != "" {
+			out = append(out, p[0]+" "+v)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// BriefAus reads a card's body as its brief; false when it is none (its
+// first line names no label: a wish filed „sofort“, a card from before).
+func BriefAus(body string) (Brief, bool) {
+	var b Brief
+	var ziel *string
+	for i, line := range strings.Split(strings.TrimSpace(body), "\n") {
+		t := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(t, labelWas):
+			ziel, t = &b.Was, strings.TrimPrefix(t, labelWas)
+		case strings.HasPrefix(t, labelFertigWenn):
+			ziel, t = &b.FertigWenn, strings.TrimPrefix(t, labelFertigWenn)
+		case strings.HasPrefix(t, labelGrenzen):
+			ziel, t = &b.Grenzen, strings.TrimPrefix(t, labelGrenzen)
+		case i == 0:
+			return Brief{}, false
+		}
+		*ziel = strings.TrimSpace(strings.TrimSpace(*ziel) + "\n" + strings.TrimSpace(t))
+	}
+	return b, true
 }
 
 // Zeit is a Unix time as the contract's ISO 8601, "" for none.
@@ -130,6 +185,8 @@ func str(p *string) string {
 // set after failures is blockiert, a worker's block a question to you.
 func stand(t Task) string {
 	switch t.Status {
+	case "triage":
+		return "besprechung" // laib ADR 0038, amendment „Besprechung“: never dispatched until Los
 	case "running":
 		return "laeuft"
 	case "blocked":
@@ -144,13 +201,16 @@ func stand(t Task) string {
 	case "archived":
 		return "archiviert"
 	}
-	return "bereit" // triage, todo, scheduled, ready
+	return "bereit" // todo, scheduled, ready
 }
 
 // Aus is the card as the list shows it, from the board's view of it.
 func Aus(t Task) Karte {
 	k := Karte{ID: t.ID, Titel: t.Title, Stand: stand(t), Art: "auftrag",
 		Aktualisiert: Zeit(max(t.CreatedAt, or0(t.StartedAt), or0(t.CompletedAt)))}
+	if b, ok := BriefAus(str(t.Body)); ok {
+		k.Brief = &b
+	}
 	if a := str(t.Assignee); slices.Contains(Lanes, a) {
 		k.Arbeiter = &a
 	}
@@ -180,6 +240,8 @@ func Wer(author string) (von, name string) {
 	switch author {
 	case "du", "user", "dashboard", "":
 		return "du", "Du"
+	case Hausmodell: // the household model in a Besprechung speaks as the box's assistant
+		return Hausmodell, assistent.Name()
 	case "bote", "laib":
 		return author, strings.ToUpper(author[:1]) + author[1:]
 	case "qwen":
@@ -228,7 +290,10 @@ func (s Show) Karte() Karte {
 	if k.Stand == "rueckfrage" && l.ergebnis == "gescheitert" || k.Stand == "blockiert" && l.ergebnis == "frage" {
 		k.Stand = map[string]string{"gescheitert": "blockiert", "frage": "rueckfrage"}[l.ergebnis] // the worker's own word (laib#1349)
 	}
-	v := []Eintrag{{Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}}}
+	v := []Eintrag{}
+	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
+		v = append(v, Eintrag{Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}})
+	}
 	for _, c := range s.Comments {
 		von, name := Wer(c.Author)
 		v = append(v, Eintrag{Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: c.Body, Anhaenge: []Anhang{}})
