@@ -57,9 +57,8 @@ var Katalog = []Bereich{
 	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: Mehr, Pfad: "/podcasts"},
 	{ID: "gesehen", Wort: "modul.gesehen", Icon: "gesehen", Modul: "gesehen", Ort: Mehr, Pfad: "/gesehen", Wer: Angemeldet},
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: Mehr, Pfad: "/musik", App: true},
-	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Mehr, Pfad: "/zusammen"}, // owner 2026-11-05
-	// every source of the person's data with its last arrival (homes#342), theirs only
-	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Mehr, Pfad: "/meine-daten", Wer: Angemeldet},
+	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Mehr, Pfad: "/zusammen"},                                   // owner 2026-11-05
+	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Mehr, Pfad: "/meine-daten", Wer: Angemeldet},            // every source of the person's data, theirs only (homes#342)
 	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet}, // the doing, from Meine Daten and the phone
 	{ID: "standort", Wort: "modul.standort", Icon: "standort", Modul: "standort", Ort: Mehr, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "netzlaufwerk", Wort: "modul.netzlaufwerk", Icon: "netzlaufwerk", Modul: "netzlaufwerk", Ort: Mehr, Pfad: "/netzlaufwerk", Wer: Angemeldet},
