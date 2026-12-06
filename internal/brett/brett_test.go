@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -45,6 +46,22 @@ func TestKartenFromHermesBoard(t *testing.T) {
 	}
 	if c := got[brettfake.Fertig]; c.Stand != "fertig" || c.Aktualisiert == "" {
 		t.Errorf("the finished card: %+v", c)
+	}
+}
+
+// The door's board with its archived column (laib Ablauf L-102): the done
+// card and the model test's archived one are cards of the list, in the
+// app's words for „Erledigt (n)“.
+func TestKartenWithTheArchive(t *testing.T) {
+	var b Board
+	probe(t, "board-erledigt", &b)
+	got := map[string]string{}
+	for _, c := range b.Karten() {
+		got[c.Titel] = c.Stand
+	}
+	want := map[string]string{"Offen": "bereit", "Fertig": "fertig", "Modelltest: frisch": "archiviert"}
+	if !maps.Equal(got, want) {
+		t.Errorf("the board with its archive: %v, want %v", got, want)
 	}
 }
 

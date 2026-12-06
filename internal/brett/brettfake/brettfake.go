@@ -32,12 +32,14 @@ const prefix = "/api/plugins/kanban"
 
 // The cards the pinned answers hold: a question with choices and a file,
 // a Claude card that failed, a finished one, one in Besprechung with its
-// brief, the owner's line and the household model's.
+// brief, the owner's line and the household model's, and a model test's
+// card, done and archived as werkstatt modelltest leaves it.
 const (
 	Frage       = "t_ecb2a712"
 	Gescheitert = "t_d838041f"
 	Fertig      = "t_32576781"
 	Besprechung = "t_cf9f0601"
+	Archiviert  = "t_bd4ff55a"
 )
 
 // Probe is one pinned answer of the door, decoded.
@@ -78,7 +80,7 @@ var BoxModelle = []string{"qwen3.6-35b-a3b", "gemma-4-e4b", "gemma-4-12b", "qwen
 // New is the board with the pinned cards.
 func New() *Brett {
 	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1, Modelle: slices.Clone(BoxModelle)}
-	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig", "task-besprechung"} {
+	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig", "task-besprechung", "task-archiviert"} {
 		s := Probe(n)
 		id := s["task"].(map[string]any)["id"].(string)
 		b.shows[id] = s
@@ -243,8 +245,11 @@ func (b *Brett) show(w http.ResponseWriter, id string) map[string]any {
 	return s
 }
 
+// board is the door's GET /board: Hermes' columns with `archived`, which the
+// door keeps for the cards changed in its last 14 days (laib Ablauf L-102);
+// the fake's archived card is one of those.
 func (b *Brett) board(w http.ResponseWriter, r *http.Request, _ string) {
-	out := Probe("board")
+	out := Probe("board-erledigt")
 	cols := map[string][]any{}
 	for _, id := range b.order {
 		t := task(b.shows[id])

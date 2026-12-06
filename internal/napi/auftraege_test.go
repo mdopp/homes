@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,10 +112,12 @@ func karten(t *testing.T, body string) map[string]map[string]any {
 // blocked card with choices is a question, the Claude card that said
 // „gescheitert“ is blocked, the done one finished; each with its gauge
 // and its worker; today's open Box-Aufgabe and the open proposal as links
-// to Laib, decided there; newest first.
+// to Laib, decided there; newest first. A model test's card, archived
+// after scoring, is listed as archiviert (the app's „Erledigt (n)“, owner
+// bug 2026-12-06), read from the board alone.
 func TestAuftraegeListe(t *testing.T) {
 	for _, admin := range []string{"devM", "devP"} {
-		_, _, _, h := brettHaus(t, nil)
+		bf, _, _, h := brettHaus(t, nil)
 		code, body := raw(t, h, "GET", "/napi/auftraege", admin, "")
 		if code != 200 {
 			t.Fatalf("%s: %d %s", admin, code, body)
@@ -148,7 +151,16 @@ func TestAuftraegeListe(t *testing.T) {
 		if b := k[brettfake.Besprechung]; b["stand"] != "besprechung" || b["brief"].(map[string]any)["fertig_wenn"] != "es unter apps.example.org/space läuft." || b["antwortet"] != false {
 			t.Errorf("%s the card in Besprechung: %v", admin, b)
 		}
-		if len(k) != 6 {
+		if a := k[brettfake.Archiviert]; a["stand"] != "archiviert" || a["titel"] != "Modelltest: frisch" || a["arbeiter"] != "qwen" || a["art"] != "auftrag" {
+			t.Errorf("%s the model test's archived card: %v", admin, a)
+		}
+		if i, j := strings.Index(body, `"`+brettfake.Archiviert+`"`), strings.Index(body, `"`+brettfake.Fertig+`"`); i < 0 || j < i {
+			t.Errorf("%s the done cards not newest first: %s", admin, body)
+		}
+		if slices.Contains(bf.Anfragen(), "GET /api/plugins/kanban/tasks/"+brettfake.Archiviert) {
+			t.Errorf("%s an archived card was read whole for the list: %v", admin, bf.Anfragen())
+		}
+		if len(k) != 7 {
 			t.Errorf("%s: %d entries: %s", admin, len(k), body)
 		}
 	}
@@ -160,7 +172,7 @@ func TestAuftraegeListeOhneLaib(t *testing.T) {
 	for _, l := range []*laib.Client{nil, {URL: "http://127.0.0.1:1", Token: "homes"}} {
 		_, _, _, h := brettHaus(t, func(c *Config) { c.Laib = l })
 		code, body := raw(t, h, "GET", "/napi/auftraege", "devM", "")
-		if k := karten(t, body); code != 200 || len(k) != 4 || k[brettfake.Frage] == nil {
+		if k := karten(t, body); code != 200 || len(k) != 5 || k[brettfake.Frage] == nil {
 			t.Errorf("laib %v: %d %s", l, code, body)
 		}
 	}

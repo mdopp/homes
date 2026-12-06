@@ -173,7 +173,9 @@ func task(id string) (string, error) {
 	return "/tasks/" + url.PathEscape(id), nil
 }
 
-// Board is GET /board: every card, by column, archived ones left out.
+// Board is GET /board: every card, by column; archived ones only while
+// they changed in the last 14 days (the door keeps them for the app's
+// „Erledigt“, laib Ablauf L-102).
 func (c *Client) Board(ctx context.Context) (Board, error) {
 	var b Board
 	err := c.call(ctx, http.MethodGet, "/board", nil, &b)

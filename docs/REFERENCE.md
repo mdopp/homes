@@ -2952,7 +2952,10 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
     arbeiter, aktualisiert, kontext, modell, modell_name, link, brief,
-    antwortet}]}`, newest first, with the
+    antwortet}]}`, newest first; done cards (`fertig`) and those
+    archived in the last 14 days (`archiviert`, a model test's too: the
+    door keeps them, laib Ablauf L-102) come with the rest, for the
+    app's „Erledigt (n)“; with the
     Box-Aufgaben due today (`art: box-aufgabe`, `link` Laib's
     `/#aufgabe-N`) and the open proposals (`art: freigabe`, `link`
     `/inbox#N`); without Laib's answer the board's cards still come;
