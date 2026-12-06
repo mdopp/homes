@@ -1,0 +1,132 @@
+{
+ "task": {
+  "id": "t_bd4ff55a",
+  "title": "Modelltest: frisch",
+  "body": "Ein Auftrag des Modelltests",
+  "assignee": "qwen",
+  "status": "archived",
+  "priority": -1,
+  "created_by": "modelltest",
+  "created_at": 1796552159,
+  "started_at": 1796552159,
+  "completed_at": 1796552159,
+  "workspace_kind": "scratch",
+  "workspace_path": null,
+  "claim_lock": null,
+  "claim_expires": null,
+  "tenant": null,
+  "branch_name": null,
+  "project_id": null,
+  "result": "erledigt",
+  "idempotency_key": null,
+  "consecutive_failures": 0,
+  "worker_pid": null,
+  "last_failure_error": null,
+  "max_runtime_seconds": null,
+  "last_heartbeat_at": null,
+  "current_run_id": null,
+  "workflow_template_id": null,
+  "current_step_key": null,
+  "skills": null,
+  "model_override": null,
+  "provider_override": null,
+  "reasoning_effort": null,
+  "max_retries": null,
+  "goal_mode": false,
+  "goal_max_turns": null,
+  "session_id": null,
+  "block_kind": null,
+  "block_recurrences": 0,
+  "completion_contract": "local-only",
+  "age": {
+   "created_age_seconds": 0,
+   "started_age_seconds": 0,
+   "time_to_complete_seconds": 0
+  },
+  "latest_summary": "Fertig.",
+  "current_run_started_at": null
+ },
+ "comments": [],
+ "events": [
+  {
+   "id": 3,
+   "task_id": "t_bd4ff55a",
+   "kind": "created",
+   "payload": {
+    "assignee": "qwen",
+    "status": "ready",
+    "parents": [],
+    "creator_task_id": null,
+    "tenant": null,
+    "workspace_kind": "scratch",
+    "workspace_path": null,
+    "branch_name": null,
+    "project_id": null,
+    "skills": null,
+    "goal_mode": null,
+    "model_override": null,
+    "provider_override": null
+   },
+   "created_at": 1796552159,
+   "run_id": null
+  },
+  {
+   "id": 7,
+   "task_id": "t_bd4ff55a",
+   "kind": "claimed",
+   "payload": {
+    "lock": "51d4b3faab2a:110049",
+    "expires": 1796552759,
+    "run_id": 2
+   },
+   "created_at": 1796552159,
+   "run_id": 2
+  },
+  {
+   "id": 8,
+   "task_id": "t_bd4ff55a",
+   "kind": "completed",
+   "payload": {
+    "result_len": 8,
+    "summary": "Fertig."
+   },
+   "created_at": 1796552159,
+   "run_id": 2
+  },
+  {
+   "id": 11,
+   "task_id": "t_bd4ff55a",
+   "kind": "archived",
+   "payload": null,
+   "created_at": 1796552159,
+   "run_id": null
+  }
+ ],
+ "attachments": [],
+ "links": {
+  "parents": [],
+  "children": []
+ },
+ "link_tasks": [],
+ "child_results": [],
+ "runs": [
+  {
+   "id": 2,
+   "task_id": "t_bd4ff55a",
+   "profile": "qwen",
+   "step_key": null,
+   "status": "done",
+   "claim_lock": "51d4b3faab2a:110049",
+   "claim_expires": null,
+   "worker_pid": null,
+   "max_runtime_seconds": null,
+   "last_heartbeat_at": null,
+   "started_at": 1796552159,
+   "ended_at": 1796552159,
+   "outcome": "completed",
+   "summary": "Fertig.",
+   "metadata": null,
+   "error": null
+  }
+ ]
+}

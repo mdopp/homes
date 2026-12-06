@@ -1,0 +1,209 @@
+{
+ "columns": [
+  {
+   "name": "triage",
+   "tasks": []
+  },
+  {
+   "name": "todo",
+   "tasks": []
+  },
+  {
+   "name": "scheduled",
+   "tasks": []
+  },
+  {
+   "name": "ready",
+   "tasks": [
+    {
+     "id": "t_992a55ba",
+     "title": "Offen",
+     "body": "mit Sternen",
+     "assignee": "qwen",
+     "status": "ready",
+     "priority": 0,
+     "created_by": "dashboard",
+     "created_at": 1796552159,
+     "started_at": null,
+     "completed_at": null,
+     "workspace_kind": "scratch",
+     "workspace_path": null,
+     "claim_lock": null,
+     "claim_expires": null,
+     "tenant": null,
+     "branch_name": null,
+     "project_id": null,
+     "result": null,
+     "idempotency_key": null,
+     "consecutive_failures": 0,
+     "worker_pid": null,
+     "last_failure_error": null,
+     "max_runtime_seconds": null,
+     "last_heartbeat_at": null,
+     "current_run_id": null,
+     "workflow_template_id": null,
+     "current_step_key": null,
+     "skills": null,
+     "model_override": null,
+     "provider_override": null,
+     "reasoning_effort": null,
+     "max_retries": null,
+     "goal_mode": false,
+     "goal_max_turns": null,
+     "session_id": null,
+     "block_kind": null,
+     "block_recurrences": 0,
+     "completion_contract": "local-only",
+     "age": {
+      "created_age_seconds": 0,
+      "started_age_seconds": null,
+      "time_to_complete_seconds": null
+     },
+     "latest_summary": null,
+     "current_run_started_at": null,
+     "link_counts": {
+      "parents": 0,
+      "children": 0
+     },
+     "comment_count": 0,
+     "progress": null
+    }
+   ]
+  },
+  {
+   "name": "running",
+   "tasks": []
+  },
+  {
+   "name": "blocked",
+   "tasks": []
+  },
+  {
+   "name": "review",
+   "tasks": []
+  },
+  {
+   "name": "done",
+   "tasks": [
+    {
+     "id": "t_52b8fd9f",
+     "title": "Fertig",
+     "body": "mit Sternen",
+     "assignee": "qwen",
+     "status": "done",
+     "priority": 0,
+     "created_by": "dashboard",
+     "created_at": 1796552159,
+     "started_at": 1796552159,
+     "completed_at": 1796552159,
+     "workspace_kind": "scratch",
+     "workspace_path": null,
+     "claim_lock": null,
+     "claim_expires": null,
+     "tenant": null,
+     "branch_name": null,
+     "project_id": null,
+     "result": "erledigt",
+     "idempotency_key": null,
+     "consecutive_failures": 0,
+     "worker_pid": null,
+     "last_failure_error": null,
+     "max_runtime_seconds": null,
+     "last_heartbeat_at": null,
+     "current_run_id": null,
+     "workflow_template_id": null,
+     "current_step_key": null,
+     "skills": null,
+     "model_override": null,
+     "provider_override": null,
+     "reasoning_effort": null,
+     "max_retries": null,
+     "goal_mode": false,
+     "goal_max_turns": null,
+     "session_id": null,
+     "block_kind": null,
+     "block_recurrences": 0,
+     "completion_contract": "local-only",
+     "age": {
+      "created_age_seconds": 0,
+      "started_age_seconds": 0,
+      "time_to_complete_seconds": 0
+     },
+     "latest_summary": "Fertig.",
+     "current_run_started_at": null,
+     "link_counts": {
+      "parents": 0,
+      "children": 0
+     },
+     "comment_count": 0,
+     "progress": null
+    }
+   ]
+  },
+  {
+   "name": "archived",
+   "tasks": [
+    {
+     "id": "t_bd4ff55a",
+     "title": "Modelltest: frisch",
+     "body": "Ein Auftrag des Modelltests",
+     "assignee": "qwen",
+     "status": "archived",
+     "priority": -1,
+     "created_by": "modelltest",
+     "created_at": 1796552159,
+     "started_at": 1796552159,
+     "completed_at": 1796552159,
+     "workspace_kind": "scratch",
+     "workspace_path": null,
+     "claim_lock": null,
+     "claim_expires": null,
+     "tenant": null,
+     "branch_name": null,
+     "project_id": null,
+     "result": "erledigt",
+     "idempotency_key": null,
+     "consecutive_failures": 0,
+     "worker_pid": null,
+     "last_failure_error": null,
+     "max_runtime_seconds": null,
+     "last_heartbeat_at": null,
+     "current_run_id": null,
+     "workflow_template_id": null,
+     "current_step_key": null,
+     "skills": null,
+     "model_override": null,
+     "provider_override": null,
+     "reasoning_effort": null,
+     "max_retries": null,
+     "goal_mode": false,
+     "goal_max_turns": null,
+     "session_id": null,
+     "block_kind": null,
+     "block_recurrences": 0,
+     "completion_contract": "local-only",
+     "age": {
+      "created_age_seconds": 0,
+      "started_age_seconds": 0,
+      "time_to_complete_seconds": 0
+     },
+     "latest_summary": "Fertig.",
+     "current_run_started_at": null,
+     "link_counts": {
+      "parents": 0,
+      "children": 0
+     },
+     "comment_count": 0,
+     "progress": null
+    }
+   ]
+  }
+ ],
+ "tenants": [],
+ "assignees": [
+  "default",
+  "qwen"
+ ],
+ "latest_event_id": 12,
+ "now": 1796552159
+}
