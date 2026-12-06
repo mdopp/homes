@@ -102,14 +102,14 @@ func Trennblatt(cfg StartConfig) http.HandlerFunc {
 
 // separatorStyle: on screen the sheets as white pages under a bar; in
 // print only the sheets, one per A4 page, black on white.
-const separatorStyle = `<style>body{margin:0;background:var(--bg);color:var(--ink);font-family:Geist,system-ui,sans-serif}
+const separatorStyle = `<style>body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)}
 .leiste{position:sticky;top:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .leiste p{flex:1;margin:0}.leiste .k{color:var(--muted)}.leiste a{color:var(--accent);min-height:44px;display:flex;align-items:center}
 .leiste button{min-height:44px;padding:0 20px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600}
 .blaetter{padding:16px}
 .blatt{box-sizing:border-box;width:210mm;height:296mm;overflow:hidden;margin:0 auto;padding:60mm 0 0;background:#fff;color:#000;text-align:center;page-break-after:always;break-after:page}
 .blatt:last-child{page-break-after:auto;break-after:auto}
-.blatt svg{display:block;margin:0 auto}.blatt .code{margin:6mm 0 0;font:600 8mm/1 Geist,system-ui,sans-serif;letter-spacing:.1em}.blatt .wozu{margin:20mm 15mm 0;font:400 6mm/1.3 Geist,system-ui,sans-serif}
+.blatt svg{display:block;margin:0 auto}.blatt .code{margin:6mm 0 0;font:600 8mm/1 var(--font);letter-spacing:.1em}.blatt .wozu{margin:20mm 15mm 0;font:400 6mm/1.3 var(--font)}
 @media screen{.blatt{max-width:100%;height:auto;aspect-ratio:210/297;padding-top:20%;margin-bottom:16px;border-radius:4px}.blatt svg{max-width:90%;height:auto}}
 @media print{.leiste{display:none}body{background:#fff}.blaetter{padding:0}}
 @page{size:A4;margin:0}</style>`

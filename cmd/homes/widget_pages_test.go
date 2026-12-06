@@ -21,7 +21,6 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/notes"
-	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/paperless/paperlessfake"
 )
@@ -420,9 +419,6 @@ func TestPinAndSwitchThroughTheRoutes(t *testing.T) {
 	}
 	if c := fake.Calls(); len(c) != 1 || c[0].Domain != "light" || c[0].Service != "turn_off" || c[0].Data["entity_id"] != "light.decke" {
 		t.Fatalf("HA got %+v", c)
-	}
-	if rec := page(h, pages.FontPath); rec.Code != 200 || rec.Header().Get("Content-Type") != "font/woff2" {
-		t.Fatalf("the font → %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }
 

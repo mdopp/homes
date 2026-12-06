@@ -129,9 +129,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   and homes-android's `colors.xml`: ground `#070709`, cards `#14141A`,
   orange `#F97316` for what you can do, amber `#FFC107` for what is on,
   green and red only for a state, never alone), dark or light as the phone
-  is, Geist served by Homes itself at `/schrift/…woff2` (OFL, vendored in
-  `internal/pages/schrift`; no request to Google, the phone's own font
-  when it does not load), Homes' icon under `/symbol/` (the terminal prompt
+  is, the phone's own font (gestaltung's `--font`, the system stack, as
+  in the app; owner 2026-12-06 „Schrift: Systemschrift“; no font is
+  fetched), Homes' icon under `/symbol/` (the terminal prompt
   inside a green house, the app's mark; `internal/pages/symbol/icon.svg`
   is the master, `tools/icons` renders the favicon, the touch icon and the
   web app manifest's icons from it), and the way between the pages (owner

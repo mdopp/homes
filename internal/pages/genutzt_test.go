@@ -82,7 +82,7 @@ func TestPageViewsPerPage(t *testing.T) {
 	h := Counted(c, pagesLike(map[string]int{"/gibtsnicht": 404, "/notizen": 302}, nil))
 	for _, p := range []string{"/start", "/start", "/raeume", "/raeume/light.flur", "/energie", "/kalender",
 		"/kalender/erinnerung/abc", "/kontakte/x", "/dokumente/12", "/notizen/einkauf.md", "/sprechen", "/box", "/box/geraete", "/pair-device",
-		"/gibtsnicht", "/notizen", "/schrift/geist-1b5ebf.woff2", "/healthz", "/einkauf", "/musik", "/musik/stand", "/daten-sichern",
+		"/gibtsnicht", "/notizen", "/healthz", "/einkauf", "/musik", "/musik/stand", "/daten-sichern",
 		"/kalender/verwalten", "/box/einladen", "/live", "/abmelden"} {
 		serve(h, "GET", p, "anna")
 	}
