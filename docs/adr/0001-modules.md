@@ -752,6 +752,15 @@ phones on Box → Haushalt.
   page say „Geräte“ (the page's heading already did; „Räume“ is only the
   internal key of a device's page).
 
+- **The app's overview is the reference** (owner 2026-12-06: „das
+  Aufräumen auf der App war sehr wichtig und es muss genau so clean
+  bleiben. Die Webseite sollte genau so clean werden.“): the areas with
+  `app` are exactly the tiles the app showed before the catalog, in its
+  order (Rezepte, Dokumente, Musik, Standortverlauf, Auslöser, Aufträge,
+  Kontakt austauschen, Dein Archiv, Homes); the catalog adds nothing to
+  the app. Where the web and the app differ, the web takes the app's
+  names and order.
+
 Not changed: the module list itself (§1), `HOMES_MODULE_AUS`, the traces
 (§10), and the pictures' drawing — the web keeps its SVG paths and the app
 its drawables, joined by the icon key; one shared set of pictures is a

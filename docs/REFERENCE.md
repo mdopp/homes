@@ -1677,7 +1677,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   ```json
   "bereiche": [
     {"id": "start", "name": "Start", "icon": "start", "ort": "leiste", "pfad": "/start", "app": false, "nur_telefon": false},
-    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "leiste", "pfad": "/energie", "app": true, "nur_telefon": false},
+    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "leiste", "pfad": "/energie", "app": false, "nur_telefon": false},
     {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "mehr", "pfad": "/dokumente", "app": true, "nur_telefon": false},
     {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "app": true, "nur_telefon": true},
     {"id": "homes", "name": "Homes", "icon": "homes", "pfad": "/start", "app": true, "nur_telefon": false}
@@ -1692,7 +1692,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   the core's, always there), `ort` where the web lists it (`leiste`,
   `haushalt`, `mehr`; absent: reached from another page, or the phone's
   own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
-  the app's „Alles auf einen Blick“ shows it, and `nur_telefon` a screen
+  the app's „Alles auf einen Blick“ shows it (exactly the tiles it showed
+  before, in its order: Rezepte, Dokumente, Musik, Standortverlauf,
+  Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Homes; owner
+  2026-12-06: the app's overview is the reference), and `nur_telefon` a screen
   of the app's own with no page (an app that does not know the id leaves
   it out). An area is in the list while its module is on, an admins'
   (`box`, `auftraege`) only for an admin's device, and one that stands for
