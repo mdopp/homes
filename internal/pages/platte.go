@@ -37,7 +37,7 @@ var platteWait = 90 * time.Second
 func Platte(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if cfg.Discogs == nil {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
 		rg, connected := cfg.Discogs.For(r.Header.Get("Remote-User"))
@@ -50,7 +50,7 @@ func Platte(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		if r.URL.Path != PlattePath {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -235,7 +235,7 @@ const platteStyle = `<style>.karte form.platte-form{display:block}.platte-form .
 // writePlatte is the page: what was just done, what the photos said, the
 // releases to choose from, and the form for the (next) record.
 func writePlatte(w http.ResponseWriter, r *http.Request, cfg StartConfig, said string, notes []string, ts []discogs.Treffer, h discogs.Hinweise) {
-	b := familyHead(r, cfg, "Platte erfassen", "Platte erfassen")
+	b := familyHead(r, cfg, "Platte erfassen")
 	b.WriteString(platteStyle + "<h1>Platte erfassen</h1><p class=k>" + html.EscapeString(saysPlatteHow) + "</p>")
 	if _, ok := cfg.Discogs.For(r.Header.Get("Remote-User")); !ok {
 		b.WriteString("<div class=\"achtung selbst\" role=status><p>" + html.EscapeString(saysDiscogsFirst) + "</p></div><p class=wege><a class=knopf href=" + DiscogsPath + ">Discogs verbinden</a></p>")

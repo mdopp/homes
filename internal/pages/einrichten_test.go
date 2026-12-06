@@ -38,26 +38,20 @@ func TestTheCounterIsTheOpenTasks(t *testing.T) {
 	if n := strings.Count(open[:strings.Index(open, "</section>")], "<li>"); n != 2 {
 		t.Errorf("%d open rows, the counter says 2", n)
 	}
-	nav := familyNav(httptest.NewRequest("GET", "/start", nil), cfg, "Start")
-	mustNotContain(t, nav, "anzahl") // no one signed in: no counter
-	req := httptest.NewRequest("GET", "/start", nil)
-	req.Header.Set("Remote-User", "anna")
-	nav = familyNav(req, cfg, "Start")
-	mustContain(t, nav, `Mehr <span class=anzahl aria-label="2 offen">2</span></a>`, `Aufgaben <span class=anzahl aria-label="2 offen">2</span></a>`)
-	_, body, _ = familyPage(t, Mehr, cfg, "GET", "/mehr", "family")
-	mustContain(t, body, "2 offen · "+mehrSays["Deine Aufgaben"])
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family") // Start's line counts the same (owner 2026-12-06)
+	mustContain(t, body, `<span class=zahl>2 Aufgaben offen</span>`)
 
 	if rec := tick(t, cfg, "fotos", "/aufgaben"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/aufgaben" {
 		t.Fatalf("tick: %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	_, body, _ = familyPage(t, DeineAufgaben, cfg, "GET", "/aufgaben", "family")
 	mustContain(t, body, `<span class=anzahl aria-label="1 offen">1</span></h1>`, "Noch einmal: Mit der App „Immich“.")
-	nav = familyNav(req, cfg, "Start")
-	mustContain(t, nav, `Mehr <span class=anzahl aria-label="1 offen">1</span></a>`)
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	mustContain(t, body, `<span class=zahl>1 Aufgabe offen</span>`)
 
 	tick(t, cfg, "podcasts", "/podcasts")
-	nav = familyNav(req, cfg, "Start")
-	mustNotContain(t, nav, "anzahl")
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	mustNotContain(t, body, "aufgaben-zeile")
 }
 
 // The person's tick: from Homes' own page only, back where it was

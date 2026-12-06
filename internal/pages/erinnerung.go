@@ -41,7 +41,7 @@ func Erinnerung(cfg StartConfig) http.HandlerFunc {
 			}
 			now, loc := cfg.clock()
 			title := summary(t.Summary)
-			b := familyHead(r, cfg, title, "Kalender")
+			b := familyHead(r, cfg, title)
 			b.WriteString("<h1>" + html.EscapeString(title) + "</h1>")
 			c := cards.Card{Title: "Erinnerung"}
 			switch {

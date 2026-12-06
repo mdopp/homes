@@ -197,7 +197,7 @@ const dokStyle = `<style>.lead{color:var(--muted)}.ablegen{margin:18px 0 0}.able
 
 func writeDokumente(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, see, problem string) {
 	scan := readScan(r, cfg)
-	b := familyHead(r, cfg, "Dokumente", "Dokumente")
+	b := familyHead(r, cfg, "Dokumente")
 	if scan.moving() {
 		b.WriteString(refreshEvery(scan.refresh())) // the scan moves on by itself; the page follows in place
 	}

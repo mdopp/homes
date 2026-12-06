@@ -1,16 +1,12 @@
 package pages
 
 import (
-	"html"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
 )
-
-// saysNurImHaus is the owner's sentence (2026-10-28) for a backup with one place only.
-const saysNurImHaus = "Gesichert, aber nur hier im Haus. Die Kopie außer Haus fehlt noch."
 
 // adminOnlyService are the services the family does not use itself: one of
 // them red is the admins' (Box), not a line on the family's Start (haus#173).
@@ -41,65 +37,6 @@ func when(t time.Time) string {
 		return "gestern " + t.Format("15:04")
 	}
 	return t.Format("02.01. 15:04")
-}
-
-// boxAchtung is the box in the family's words on Start (haus#35, owner
-// decision 2026-10-15), only when something is wrong (owner 2026-11-07:
-// all well says nothing): a service the family uses down, or the data not
-// backed up, saying what it means and that someone is on it — amber
-// (selbst) when the box mends it itself, red (hilfe) only when a person is
-// needed: nobody automatic is on it, or the data is not backed up. The
-// admin's words (services, places, the Operator) stay on /box.
-func boxAchtung(ready laib.Readiness, rows []laib.Service, now time.Time, loc *time.Location) string {
-	var wrong []string
-	var down []string
-	for _, s := range rows {
-		if s.State == "rot" && !adminOnlyService[s.Name] { // haus#173: what the family uses
-			down = append(down, familyLabel(s))
-		}
-	}
-	if len(down) > 0 {
-		wrong = append(wrong, "Gerade nicht erreichbar: "+andList(down)+".")
-	}
-	if len(ready.Problems) > 0 && len(down) == 0 { // red beyond one service: disk, firewall … (laib#856)
-		wrong = append(wrong, "An der Box stimmt gerade etwas nicht.")
-	}
-	at, _ := time.Parse(time.RFC3339, ready.LastBackup.At)
-	saved, unsaved := "", false
-	switch {
-	case !ready.LastBackup.OK || ready.LastBackup.Repos < 1 || at.IsZero():
-		wrong, unsaved = append(wrong, "Eure Daten sind noch nicht gesichert."), true
-	case now.Sub(at) > 72*time.Hour:
-		wrong, unsaved = append(wrong, "Eure Daten sind seit "+strconv.Itoa(int(now.Sub(at)/(24*time.Hour)))+" Tagen nicht gesichert."), true
-	case ready.LastBackup.OnlyOnDataDisk || ready.LastBackup.Repos < 2:
-		// haus#173, the owner 2026-10-28: one place is not „gesichert“ — the copy off the box is missing
-		saved = saysNurImHaus
-	default:
-		saved = "Eure Daten sind " + backupWords(at, now, loc) + " gesichert."
-	}
-	if len(wrong) == 0 {
-		return ""
-	}
-	who, kind := "Wer die Box betreut, weiß Bescheid.", "hilfe"
-	switch {
-	case ready.OperatorWork.Incident != "": // the Operator is on it now (laib#856)
-		who = "Die Box kümmert sich gerade darum."
-		if !unsaved {
-			kind = "selbst"
-		}
-	case ready.Operator == "läuft" || ready.Operator == "startet":
-		who = "Die Box versucht, das selbst zu beheben."
-		if !unsaved {
-			kind = "selbst"
-		}
-	}
-	var b strings.Builder
-	b.WriteString("<section class=\"achtung " + kind + "\" role=status aria-label=\"Die Box\"><p>" + html.EscapeString(strings.Join(wrong, " ")) + "</p><p>" + who + "</p>")
-	if saved != "" {
-		b.WriteString("<p>" + saved + "</p>")
-	}
-	b.WriteString("</section>")
-	return b.String()
 }
 
 // backupWords says when the last backup was, the way the family says it:

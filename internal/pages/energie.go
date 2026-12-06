@@ -47,7 +47,7 @@ func Energie(cfg StartConfig) http.HandlerFunc {
 		fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
 			func(ctx context.Context) { prefs, prefErr = cfg.HA.EnergyPrefs(ctx) }) // the chosen bar's battery and devices
 		logErrs("energie", map[string]error{"home assistant": haErr, "energy dashboard": prefErr})
-		b := familyHead(r, cfg, "Energie", "Energie")
+		b := familyHead(r, cfg, "Energie")
 		b.WriteString(refreshEvery(60)) // Jetzt follows the sun; the history is HA's statistics, not every second
 		b.WriteString("<h1>Energie</h1>")
 		if haErr != nil {

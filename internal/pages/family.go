@@ -61,8 +61,8 @@ var gestaltungCSS = regexp.MustCompile(`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/\n?`).Repl
 var frame = `<style>@font-face{font-family:Geist;src:url(` + FontPath + `) format("woff2");font-weight:100 900;font-display:swap}
 ` + gestaltungCSS + `
 *{box-sizing:border-box}html{background:var(--bg)}
-body{margin:0 auto;max-width:40rem;padding:0 16px calc(88px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-h1{font-size:1.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:22px 0 2px;overflow-wrap:anywhere}.datum{margin:0;color:var(--muted);font-size:.9rem}.marke{display:flex;align-items:center;gap:14px;margin:22px 0 10px}.marke svg{width:52px;height:52px;flex:none}.marke h1{margin:0}.marke .claim{margin:2px 0 0;color:var(--muted);font-size:.95rem}.karte.im-haus li a{display:inline;color:var(--accent)}.karte.im-haus li a::after{display:none}
+body{margin:0 auto;max-width:40rem;padding:0 16px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1{font-size:1.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:22px 0 2px;overflow-wrap:anywhere}.marke{display:flex;align-items:center;gap:14px;margin:22px 0 10px}.marke svg{width:52px;height:52px;flex:none}.marke h1{margin:0}.marke .claim{margin:2px 0 0;color:var(--muted);font-size:.95rem}
 p{margin:12px 0}a{color:var(--accent)}.k{color:var(--muted)}
 button{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:0;border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}
 input:is(:not([type]),[type=text],[type=url],[type=email],[type=tel],[type=password],[type=number],[type=search]),select,textarea{max-width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 14px;min-height:44px}
@@ -86,29 +86,22 @@ div.gut{display:flex;gap:8px;align-items:flex-start;margin:16px 0 0;padding:12px
 .zustand{display:flex;gap:8px;margin:14px 2px 0;color:var(--muted)}.ruhig{display:flex;gap:8px;align-items:flex-start;margin:26px 2px 0;color:var(--muted);font-size:.8rem}.punkt{width:8px;height:8px;margin-top:.45em;border-radius:50%;background:var(--ok);flex:none}.punkt.grau{background:var(--faint)}.punkt.gelb{background:var(--warn)}
 .weiter-in{margin:18px 2px 0;font-size:.9rem}.weiter-in a{font-weight:600;text-decoration:none}.weiter-in a::after{content:" ↗"}.weiter-in .k{display:block;font-size:.8rem;margin-top:2px}
 summary{padding:10px 0;cursor:pointer}.stern{margin:20px 0 0}.stern p{margin:6px 2px 0;font-size:.85rem}
-.unterseiten{display:flex;gap:8px;margin:22px 0 -8px;overflow-x:auto}.unterseiten a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.9rem;white-space:nowrap}.unterseiten a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weight:600}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs a{flex:1;max-width:7.5rem;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);text-decoration:none;font-size:.72rem}
-.tabs a[aria-current]{color:var(--accent)}.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.tabs .mehr{display:none}
-.anzahl{display:inline-block;min-width:1.5em;padding:0 .4em;border-radius:999px;background:var(--accent);color:var(--bg);font-size:.72rem;font-weight:700;line-height:1.5em;text-align:center;vertical-align:.2em}.tabs a{position:relative}.tabs .anzahl{position:absolute;top:5px;left:calc(50% + 5px)}
-.konto{display:flex;justify-content:flex-end;margin:10px 0 -14px;font-size:.78rem;color:var(--muted)}.konto .wer{font-weight:600}
+.anzahl{display:inline-block;min-width:1.5em;padding:0 .4em;border-radius:999px;background:var(--accent);color:var(--bg);font-size:.72rem;font-weight:700;line-height:1.5em;text-align:center;vertical-align:.2em}
+.zurueck{margin:14px 0 -10px}.zurueck a{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem;font-weight:600;text-decoration:none}
+.konto{margin:32px 2px 0;font-size:.8rem;color:var(--muted)}.konto .wer{font-weight:600;color:var(--ink)}
 button[disabled]{opacity:.55;cursor:default}button.leise{background:none;color:var(--muted);font-weight:400;text-decoration:underline;padding:0 8px}.sprechen .hinweis{margin:8px 4px 0;font-size:.82rem;color:var(--muted)}.sprechen .hinweis:empty{display:none}
 .mikro{width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.mikro[hidden]{display:none}.mikro svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.mikro.an{background:var(--bad-soft);color:var(--bad)}
 .gespraech .denkt{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line);color:var(--muted)}.antwort+.denkt{border-top:0;padding-top:0}.denkt .sek{font-size:.8rem;font-variant-numeric:tabular-nums}
 .laeuft{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:dreht 1s linear infinite}@keyframes dreht{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.laeuft{animation:none;background:var(--accent)}}
-@media (min-width:900px){body{max-width:none;margin:0;padding:0 calc(15rem + 40px) 48px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,32rem));column-gap:24px;align-content:start;align-items:start;justify-content:center}
-body>*{grid-column:1/-1}body>.karte{grid-column:auto}body>.karte.geraete{grid-column:1/-1}.konto{display:none}
-.tabs{top:0;left:auto;right:0;bottom:0;width:15rem;flex-direction:column;justify-content:flex-start;gap:2px;padding:20px 12px;border-top:0;border-left:1px solid var(--line);overflow-y:auto}
-.tabs a{flex:none;max-width:none;min-height:44px;flex-direction:row;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:10px;font-size:.92rem;color:var(--ink)}.tabs a:hover{background:var(--card)}
-.tabs a[aria-current]{background:var(--accent-soft);color:var(--accent);font-weight:600}.tabs .zu-mehr{display:none}.tabs .anzahl{position:static;margin-left:auto}
-.tabs .mehr{display:flex;flex-direction:column;gap:2px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.mehr-titel{margin:0 12px 6px;font-size:.95rem;font-weight:700;color:var(--muted)}.mehr-wer{margin:14px 12px 2px;font-size:.8rem;color:var(--muted)}.mehr-wer .wer{color:var(--ink);font-weight:600}}</style>`
+@media (min-width:900px){body{max-width:none;margin:0;padding:0 40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,32rem));column-gap:24px;align-content:start;align-items:start;justify-content:center}
+body>*{grid-column:1/-1}body>.karte{grid-column:auto}body>.karte:is(.geraete,.bereiche,.jetzt){grid-column:1/-1}}</style>`
 
-// familyHead opens a family page: its title, the frame, the cards' style,
-// the selection (current marks the page) and, small, who is signed in
-// (haus#61, haus#67: Abmelden is under Mehr). The page writes its own h1.
-func familyHead(r *http.Request, cfg StartConfig, title, current string) *strings.Builder {
+// familyHead opens a family page: its title, the frame, the cards' style
+// and, on every page but Start, the way back to Start (owner 2026-12-06: no
+// bar; who is signed in and Abmelden are Start's last line). The page
+// writes its own h1.
+func familyHead(r *http.Request, cfg StartConfig, title string) *strings.Builder {
 	cfg.Gesichter.Merke(r.Header.Get("Remote-User"), r.Header.Get("Remote-Email")) // whose Handy-Kontakte go to Immich
 	cfg.Einrichtung.SahAdmin(r.Header.Get("Remote-User"), isAdmin(r))              // the app's Deine Aufgaben: an admin's rows too (homes#362)
 	b, sp := &strings.Builder{}, texte.Von(r)                                      // the reader's language (owner 2026-11-18)
@@ -119,10 +112,8 @@ func familyHead(r *http.Request, cfg StartConfig, title, current string) *string
 		"<meta name=color-scheme content='dark light'><meta name=theme-color content='" + themeColor + "'><title>" + html.EscapeString(title) + "</title>" + symbolHead)
 	b.WriteString(frame)
 	b.WriteString(cards.Style + homesStyle + homesScript + nachladenScript) // in the head: a page swapped in keeps it
-	b.WriteString(familyNav(r, cfg, current))
-	b.WriteString(konto(r))
-	if tabOf(current) == "Haushalt" {
-		b.WriteString(haushaltNav(r, cfg, current))
+	if title != "Homes" {
+		b.WriteString(zurueckZuStart(r))
 	}
 	return b
 }
@@ -179,7 +170,7 @@ func (n notSet) write(w http.ResponseWriter, r *http.Request, cfg StartConfig, p
 	if tab == "Sprechen" { // Start's field, no tab (haus#12)
 		tab = "Start"
 	}
-	b := familyHead(r, cfg, page, tab)
+	b := familyHead(r, cfg, page)
 	b.WriteString("<h1>" + html.EscapeString(page) + "</h1><p>" + html.EscapeString(n.say) + "</p>")
 	if isAdmin(r) {
 		b.WriteString("<p class=k>" + html.EscapeString(n.admin) + "</p>")
@@ -262,7 +253,7 @@ func (m missing) write(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 	if tab == "Homes" || tab == "Sprechen" { // Sprechen is Start's field, no tab (haus#12)
 		tab = "Start"
 	}
-	b := familyHead(r, cfg, m.page, tab)
+	b := familyHead(r, cfg, m.page)
 	b.WriteString("<h1>" + html.EscapeString(m.page) + "</h1><p>" + html.EscapeString(m.say) + "</p>")
 	b.WriteString("<p><a href=" + m.back + ">" + html.EscapeString(m.backText) + "</a></p>")
 	writePage(w, m.code, b)

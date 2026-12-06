@@ -25,10 +25,10 @@ func TestFamilyPagesCarryTheHomesScript(t *testing.T) {
 		path  string
 		every string // the marker after data-auffrischen=; "": none
 	}{{Start, "/start", "120 data-live=alle"}, {Raeume, "/raeume", "120 data-live=seite"}, {Energie, "/energie", "60"},
-		{Kalender, "/kalender", ""}, {Notizen, "/notizen", ""}, {Mehr, "/mehr", ""}} {
+		{Kalender, "/kalender", ""}, {Notizen, "/notizen", ""}} {
 		_, body, _ := familyPage(t, p.page, all, "GET", p.path, "family")
 		mustContain(t, body, homesScript, homesStyle)
-		before(t, body, homesScript, "<nav")
+		before(t, body, homesScript, "<h1")
 		if p.every != "" {
 			mustContain(t, body, `<div hidden data-auffrischen=`+p.every+`></div>`)
 		} else {

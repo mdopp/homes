@@ -80,7 +80,7 @@ func knownPodcastError(err error) bool { return podcasts.Bekannt(err) }
 // podcasts and their newest episodes.
 func writePodcasts(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, problem, link string) {
 	person := r.Header.Get("Remote-User")
-	b := familyHead(r, cfg, "Podcasts", "Podcasts")
+	b := familyHead(r, cfg, "Podcasts")
 	oben, unten := einrichtenHier(r, cfg, "podcasts") // the Audiobookshelf app, while it is not set up (owner 2026-11-04)
 	b.WriteString(noteStyle + "<h1>Podcasts</h1>" + oben + gesagt(done, problem))
 	mine, err := cfg.Podcasts.Meine(person)

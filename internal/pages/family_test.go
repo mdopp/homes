@@ -15,7 +15,6 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/notes"
-	"github.com/mdopp/homes/internal/texte"
 )
 
 // modulListe is a box's module list with these modules on and their
@@ -68,143 +67,57 @@ func before(t *testing.T, body, a, b string) {
 	}
 }
 
-// barOf is the nav's bar entries, without what Mehr holds.
-func barOf(t *testing.T, body string) string {
-	t.Helper()
-	i, j := strings.Index(body, "<nav class=tabs aria-label=Seiten>"), strings.Index(body, "<div class=mehr>")
-	if i < 0 || j < i {
-		t.Fatalf("no selection with Mehr:\n%s", body)
-	}
-	return body[i:j]
-}
-
-// mehrOf is what Mehr holds in the nav (a wide window shows it open).
-func mehrOf(t *testing.T, body string) string {
-	t.Helper()
-	i := strings.Index(body, "<div class=mehr>")
-	j := strings.Index(body[i:], "</nav>")
-	return body[i : i+j]
-}
-
-// haus#12, haus#35, haus#67, owner 2026-10-24: one selection on every
-// family page, the item pages too. The bar is Start · Geräte · Haushalt ·
-// Energie · Mehr, each with its icon and only when its backend is set;
-// every page is in exactly one: Räume and things are Geräte;
-// Kalender, Einkauf and Notizen Haushalt, with their pills on top; Mehr
-// holds Dokumente (owner 2026-10-27: Dokumente unter Mehr), the settings
-// and, for admins, Box, then who is signed in and Abmelden.
-func TestFamilyTabBar(t *testing.T) {
+// owner 2026-12-06 (Start „wie in der App“): there is no bar, no Haushalt
+// pills and no Mehr on any family page. Every page but Start leads back to
+// Start, where every area is a tile; Start has no way back of its own.
+func TestEveryPageLeadsBackToStart(t *testing.T) {
 	fake, hc := house(t)
 	fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flurlicht"})
 	_, cal := calendar(t)
 	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
 	all := StartConfig{HA: hc, Calendar: cal, Notes: nd, Module: modulListe(t, "geraete", "energie", "kalender", "notizen")}
+	back := `<nav class=zurueck aria-label="Start"><a href=/start>← Start</a></nav>`
 	for _, p := range []struct {
 		page func(StartConfig) http.HandlerFunc
 		path string
-		bar  string
-		pill string // the Haushalt pill marked; "": no pills
-	}{{Start, "/start", "/start", ""}, {Raeume, "/raeume", "/raeume", ""}, {Kalender, "/kalender", "/kalender", "/kalender"},
-		{Energie, "/energie", "/energie", ""}, {Notizen, "/notizen", "/kalender", "/notizen"},
-		{Mehr, "/mehr", "/mehr", ""}, {Ding, "/raeume/light.flur", "/raeume", ""}, {Ding, "/raeume/light.gibtsnicht", "/raeume", ""},
-		{Notizen, "/notizen/einkaufsliste.md", "/kalender", "/notizen"}} {
+	}{{Raeume, "/raeume"}, {Kalender, "/kalender"}, {Energie, "/energie"}, {Notizen, "/notizen"}, {Ding, "/raeume/light.flur"},
+		{Ding, "/raeume/light.gibtsnicht"}, {Notizen, "/notizen/einkaufsliste.md"}, {Elsewhere, "/mehr"}} {
 		code, body, _ := familyPage(t, p.page, all, "GET", p.path, "family")
 		if code != 200 && code != 404 {
 			t.Fatalf("%s → %d", p.path, code)
 		}
-		bar, more := barOf(t, body), mehrOf(t, body)
-		if n := strings.Count(bar, "<a "); n != 5 {
-			t.Errorf("%s: %d entries in the bar, want 5", p.path, n)
-		}
-		mustContain(t, bar, ">Start</a>", ">Geräte</a>", ">Haushalt</a>", ">Energie</a>", ">Mehr</a>", "<svg")
-		before(t, bar, "href=/start", "href=/raeume")
-		before(t, bar, "href=/raeume", "href=/kalender")
-		before(t, bar, "href=/kalender", "href=/energie")
-		before(t, bar, "href=/energie", "href=/mehr")
-		mustNotContain(t, bar, "href=/medien", "href=/notizen", "href=/box", "Abmelden")
-		if !strings.Contains(bar, "href="+p.bar+" aria-current=page>") || strings.Count(bar, "aria-current=page") != 1 {
-			t.Errorf("%s: the bar marks not just %s:\n%s", p.path, p.bar, bar)
-		}
-		mustContain(t, more, ">Mehr</p>", "Angemeldet als <span class=wer>anna</span>", "href=/abmelden>")
-		mustNotContain(t, more, "href=/box", "href=/energie", "href=/medien", "href=/notizen", "href=/dokumente")
-		if p.pill != "" {
-			pills := between(t, body, "<nav class=unterseiten aria-label=Haushalt>", "</nav>")
-			mustContain(t, pills, "<a href=/kalender", ">Kalender</a>", "<a href=/notizen", ">Notizen</a>", "href="+p.pill+" aria-current=page>")
-			before(t, pills, "Kalender", "Notizen")
-		} else {
-			mustNotContain(t, body, "class=unterseiten")
-		}
-		_, body, _ = familyPage(t, p.page, all, "GET", p.path, "family,admins")
-		mustContain(t, mehrOf(t, body), "href=/box")
-		mustNotContain(t, barOf(t, body), "href=/box")
+		mustContain(t, body, back)
+		mustNotContain(t, body, "<nav class=tabs", "class=unterseiten", "class=mehr", "Abmelden")
 	}
-	// Box is under Mehr, for admins
-	_, body, _ := familyPage(t, func(c StartConfig) http.HandlerFunc {
-		return BoxPage(BoxConfig{Laib: fakeLaib(t, allGreen(t), nil), Family: c})
-	}, all, "GET", "/box", "admins")
-	mustContain(t, barOf(t, body), "href=/mehr aria-current=page>")
-	mustContain(t, mehrOf(t, body), "href=/box aria-current=page>")
-	// Haushalt with notes only: the tab leads there, no pills for one page
-	_, body, _ = familyPage(t, Notizen, StartConfig{Notes: nd, Module: modulListe(t, "notizen")}, "GET", "/notizen", "family")
-	mustContain(t, barOf(t, body), "href=/notizen aria-current=page>", "</svg>Haushalt</a>")
-	mustNotContain(t, body, "class=unterseiten")
-	// nothing set: Start and Mehr, and no word about the rest
-	_, body, _ = familyPage(t, Start, StartConfig{}, "GET", "/start", "family")
-	mustContain(t, body, "href=/start aria-current=page>", "href=/mehr>")
-	mustNotContain(t, body, "href=/raeume", "href=/energie", "href=/medien", "href=/kalender", "href=/notizen", "Räume", "Geräte", "Haushalt", "Energie", "Medien", "Kalender", "Notizen")
+	_, body, _ := familyPage(t, Start, all, "GET", "/start", "family")
+	mustNotContain(t, body, "<nav class=zurueck", "<nav class=tabs")
+	tiles := section(t, body, "karte-bereiche")
+	mustContain(t, tiles, `<a href="/kalender">`, `<a href="/notizen">`, `<a href="/energie">`, "<svg")
+	mustNotContain(t, tiles, `href="/raeume"`, `href="/start"`)
+	// in the reader's language
+	req := httptest.NewRequest("GET", "/raeume", nil)
+	req.Header.Set("Accept-Language", "en")
+	mustContain(t, zurueckZuStart(req), ">← Home</a>")
 }
 
-// haus#159, owner 2026-10-27: Dokumente is under Mehr, with its icon and
-// only when the box has documents; the Haushalt pills are Kalender, Einkauf
-// and Notizen, and a box with documents only has no Haushalt tab.
-func TestDokumenteUnderMehr(t *testing.T) {
-	if got := tabOf("Dokumente"); got != "Mehr" {
-		t.Errorf("tabOf(Dokumente) = %q, want Mehr", got)
-	}
-	_, cal := calendar(t)
-	nd := notesDir(t, nil)
+// haus#159: Dokumente is a tile on Start, with its picture, only while the
+// box has documents.
+func TestDokumenteIsATile(t *testing.T) {
 	_, docs := dokumente(t)
 	docs.Module = modulListe(t, "dokumente")
-	all := docs
-	all.Calendar, all.Notes, all.Module = cal, nd, modulListe(t, "kalender", "notizen", "dokumente")
-	// Dokumente marks Mehr and its own entry there, no pills
-	_, body, _ := familyPage(t, Dokumente, all, "GET", "/dokumente", "family")
-	mustContain(t, barOf(t, body), "href=/mehr aria-current=page>")
-	mustNotContain(t, barOf(t, body), "href=/kalender aria-current", "href=/dokumente")
-	more := mehrOf(t, body)
-	mustContain(t, more, "href=/dokumente aria-current=page><svg viewBox=\"0 0 24 24\" aria-hidden=true><", "</svg>Dokumente</a>")
-	mustNotContain(t, more, "aria-hidden=true></svg>Dokumente")
-	mustNotContain(t, body, "class=unterseiten")
-	// Kalender's pills no longer hold Dokumente
-	_, body, _ = familyPage(t, Kalender, all, "GET", "/kalender", "family")
-	pills := between(t, body, "<nav class=unterseiten aria-label=Haushalt>", "</nav>")
-	mustContain(t, pills, ">Kalender</a>", ">Notizen</a>")
-	mustNotContain(t, pills, "Dokumente")
-	mustContain(t, mehrOf(t, body), "href=/dokumente>")
-	// Mehr's page lists it, with its line
-	_, body, _ = familyPage(t, Mehr, all, "GET", "/mehr", "family")
-	mustContain(t, body, mehrSays["Dokumente"])
-	if mehrSays["Dokumente"] == "" {
-		t.Error("Mehr says nothing of Dokumente")
-	}
-	// documents only: no Haushalt tab, Dokumente under Mehr
-	_, body, _ = familyPage(t, Dokumente, docs, "GET", "/dokumente", "family")
-	mustNotContain(t, barOf(t, body), "Haushalt")
-	mustContain(t, mehrOf(t, body), "href=/dokumente aria-current=page>")
-	// no documents: no entry
-	_, body, _ = familyPage(t, Mehr, StartConfig{Calendar: cal}, "GET", "/mehr", "family")
+	_, body, _ := familyPage(t, Start, docs, "GET", "/start", "family")
+	mustContain(t, section(t, body, "karte-bereiche"), `<a href="/dokumente"><svg viewBox="0 0 24 24" aria-hidden=true><path`, "<span class=name>Dokumente</span>")
+	_, body, _ = familyPage(t, Start, StartConfig{}, "GET", "/start", "family")
 	mustNotContain(t, body, "/dokumente")
 }
 
-// haus#67: on the phone the bar is at the bottom; from 900 px it is a list
-// on the right, icon and name, the page marked, Mehr open in it (its own
-// entry the phone's only), and the cards in two columns beside it.
-func TestFamilySelectionOnAWideWindow(t *testing.T) {
+// From 900 px the cards stand in two columns, Deine Geräte, Jetzt and the
+// tiles across both; there is no list on the right any more.
+func TestFamilyPagesOnAWideWindow(t *testing.T) {
 	_, body, _ := familyPage(t, Start, StartConfig{}, "GET", "/start", "family")
-	mustContain(t, body, ".tabs{position:fixed;left:0;right:0;bottom:0;", ".tabs .mehr{display:none}", "@media (min-width:900px){",
-		".tabs{top:0;left:auto;right:0;bottom:0;width:15rem;flex-direction:column;", ".tabs .zu-mehr{display:none}",
-		".tabs .mehr{display:flex;", "grid-template-columns:repeat(2,minmax(0,32rem))", "body>.karte{grid-column:auto}")
-	before(t, body, ".tabs .mehr{display:none}", "@media (min-width:900px){")
+	mustContain(t, body, "@media (min-width:900px){", "grid-template-columns:repeat(2,minmax(0,32rem))", "body>.karte{grid-column:auto}",
+		"body>.karte:is(.geraete,.bereiche,.jetzt){grid-column:1/-1}")
+	mustNotContain(t, body, ".tabs", "15rem")
 }
 
 // laib#418: a page whose backend this box does not have says so, in one
@@ -386,16 +299,17 @@ func TestFamilyPagesDoNotWaitForAHangingBackend(t *testing.T) {
 		page func(StartConfig) http.HandlerFunc
 		path string
 		want string
-	}{{Start, "/start", "<h1>Homes</h1>"}, {Kalender, "/kalender", "<h1>Kalender</h1>"}} {
+		says string
+	}{{Start, "/start", "<h1>Homes</h1>", "<small>antwortet gerade nicht</small>"}, {Kalender, "/kalender", "<h1>Kalender</h1>", "Der Kalender antwortet gerade nicht."}} {
 		began := time.Now()
-		code, body, _ := familyPage(t, p.page, StartConfig{Calendar: cal, Notes: nd}, "GET", p.path, "")
+		code, body, _ := familyPage(t, p.page, StartConfig{Calendar: cal, Notes: nd, Module: kalenderModule(t)}, "GET", p.path, "")
 		if took := time.Since(began); took > 3*time.Second || code != 200 {
 			t.Fatalf("%s: %d after %v", p.path, code, took)
 		}
 		mustContain(t, body, p.want)
-		mustNotContain(t, body, "keine Termine", "Keine Termine", "Erinnerungen", texte.T(texte.StartNichtsHeute))
+		mustNotContain(t, body, "keine Termine", "Keine Termine", "Erinnerungen")
 		// haus#12, haus#33: each page says it, once, in a plain line
-		if n := strings.Count(body, "Der Kalender antwortet gerade nicht."); n != 1 {
+		if n := strings.Count(body, p.says); n != 1 {
 			t.Fatalf("%s: the calendar said %d times:\n%s", p.path, n, body)
 		}
 	}
@@ -459,7 +373,7 @@ func TestItemPagesSayPlainlyWhatDoesNotAnswer(t *testing.T) {
 		if n := strings.Count(body, c.says); n != 1 {
 			t.Errorf("%s says %q %d times, want once:\n%s", c.path, c.says, n, body)
 		}
-		mustContain(t, body, "<h1", "<nav class=tabs", c.back)
+		mustContain(t, body, "<h1", "<nav class=zurueck", c.back)
 		mustNotContain(t, body, "gibt es nicht")
 		mustNotLeak(t, body, c.hidden...)
 		if h.Get("Content-Type") != "text/html; charset=utf-8" {
@@ -491,11 +405,4 @@ func named(t *testing.T, name string) {
 	t.Helper()
 	assistent.Set(name, "")
 	t.Cleanup(func() { assistent.Set("", "") })
-}
-
-// owner 2026-11-09: a cover's ▲ ■ ▼ (z-index 2) showed above the bottom menu; the menu stays on top
-func TestMenueUeberDenKacheln(t *testing.T) {
-	if !strings.Contains(frame, ".tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;") || !strings.Contains(kachelStyle, ".kachel .knoepfe{grid-area:knoepfe;position:relative;z-index:2;") {
-		t.Fatal("the bottom menu must lie above the tiles' buttons")
-	}
 }

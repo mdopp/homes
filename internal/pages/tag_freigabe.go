@@ -49,7 +49,7 @@ func TagFreigabe(cfg StartConfig) http.HandlerFunc {
 }
 
 func tagFreigabeSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, f tagaktion.Freigabe, gut, bote string) {
-	b := familyHead(r, cfg, "Freigabe", "Mehr")
+	b := familyHead(r, cfg, "Freigabe")
 	b.WriteString(`<h1>Freigabe</h1><p>` + html.EscapeString(f.Text) + `</p><p class=k>` + html.EscapeString(f.Vorschau) + `</p>`)
 	switch {
 	case gut != "":

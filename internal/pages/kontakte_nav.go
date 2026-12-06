@@ -19,7 +19,7 @@ import (
 // weg the path below Kontakte, labels and their links in turn, the page
 // itself last.
 func kontakteHead(r *http.Request, cfg StartConfig, title, seg string, weg ...string) *strings.Builder {
-	b := familyHead(r, cfg, title, "Kontakte")
+	b := familyHead(r, cfg, title)
 	b.WriteString(kontakteNavStyle + pruefenScript)
 	meine, fam := meineDa(r, cfg), cfg.Familie != nil && r.Header.Get("Remote-User") != ""
 	if meine || fam {

@@ -1,13 +1,9 @@
 package pages
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +18,9 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/notes"
-	"github.com/mdopp/homes/internal/texte"
 )
 
 func berlin(t *testing.T) *time.Location {
@@ -197,128 +194,64 @@ func familyEvening(t *testing.T) StartConfig {
 		Favorites: favorites(t, `{"anna": ["light.buero", "cover.wohnzimmer", "climate.bad", "light.flur"], "ben": ["light.kueche"]}`)}
 }
 
-// haus#35, owner 2026-11-07 („Rigoros einfach“): Start is Homes' mark,
-// name and claim (owner 2026-11-03) and the day — no admin words, no lead
-// paragraph — then at most four blocks in order: Braucht dich (only when
-// something is open), Deine Geräte, Heute, Im Haus. All well, nothing more:
-// no calm box line, no setup line, no Netzlaufwerk line, no two weeks ahead.
+// owner 2026-12-06 (the web's Start as clean as the app's): Start is
+// Homes' mark, name and claim — no date, no admin words — then modul.Start's
+// sections in the app's order, each only with something to say: Jetzt,
+// Deine Geräte, Deine Aufgaben, Alles auf einen Blick, Gibt es hier noch
+// nicht; then who is signed in. No bar, no Sprechen field, no Heute, no
+// Im Haus, no Braucht dich.
 func TestStartIsHomes(t *testing.T) {
 	named(t, "Ada")
 	code, body := startPage(t, familyEvening(t), "family")
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	mustContain(t, body, "<title>Homes</title>", "<h1>Homes</h1>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<header class=marke><svg", "url(#marke-clip)", "Mittwoch, 14. Oktober", `lang=de`,
-		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "<h2 id=karte-heute>Heute</h2>", "<h2 id=karte-im-haus>Im Haus</h2>")
-	mustNotContain(t, body, "Ada", "karte-braucht-dich", "Heute und demnächst", "Alles in Ordnung", "gesichert", "einzurichten", "Netzlaufwerk",
-		"Alles läuft", "Letzte Sicherung", "Orten", "Letzte Änderung", "Paperless wird installiert", "Operator", "Laib",
-		"Haushalt</h2>", "Jetzt</h2>", "Favoriten</h2>", "Energie</h2>", "Einkaufsliste", "<script>alert", "fonts.googleapis", "fonts.gstatic")
-	if n := strings.Count(body, "<h2 id=karte-"); n > 4 {
-		t.Fatalf("%d blocks on Start, at most four", n)
-	}
+	mustContain(t, body, "<title>Homes</title>", "<h1>Homes</h1>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<header class=marke><svg", "url(#marke-clip)", `lang=de`,
+		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "Anna und Ben da", "class=konto")
+	mustNotContain(t, body, "Ada", "Mittwoch, 14. Oktober", "karte-braucht-dich", "karte-heute", "karte-im-haus", "karte-jetzt", "action=/sprechen",
+		"<nav class=tabs", "<nav class=zurueck", "Alles in Ordnung", "einzurichten", "Alles läuft", "Letzte Sicherung", "Letzte Änderung", "Paperless wird installiert",
+		"Operator", "Laib", "Favoriten</h2>", "<script>alert", "fonts.googleapis", "fonts.gstatic")
 	before(t, body, "<h1>Homes</h1>", "karte-deine-geraete")
-	before(t, body, "karte-deine-geraete", "karte-heute")
-	before(t, body, "karte-heute", "karte-im-haus")
+	before(t, body, "karte-deine-geraete", "Anna und Ben da")
+	before(t, body, "Anna und Ben da", "data-nachladen=\"/start/box\"")
+	before(t, body, "data-nachladen=\"/start/box\"", "karte-bereiche")
+	before(t, body, "karte-bereiche", "class=konto")
 }
 
-// owner 2026-11-07: Im Haus is one line — who is home, the lamps on, what
-// plays — with one action: the lamps off before a player's Pause. The
-// appointments are not "now".
-func TestStartImHaus(t *testing.T) {
+// owner 2026-12-06: who is home stays on the web, and only there — one
+// quiet line under Deine Geräte; nobody home says so; a hidden person and
+// a house without persons say nothing; the house not answering, nothing.
+func TestStartWerIstDa(t *testing.T) {
 	_, body := startPage(t, familyEvening(t), "family")
-	im := section(t, body, "karte-im-haus")
-	mustContain(t, im, "Anna und Ben da · 2 Lichter an · Wohnzimmer spielt",
-		`<form method=post action=/schalten>`, `name=tun value="alle-lichter-aus"`, `>Alle aus</button>`, `name=zurueck value="/start"`)
-	mustNotContain(t, im, "Carla", "Küchenradio", "Deutschlandfunk", "Zahnarzt", "Flurlicht", "Abbey Road", ">Pause</button>", "Bürolicht")
-	if n := strings.Count(im, "<form"); n != 1 {
-		t.Fatalf("%d actions in Im Haus, want one", n)
-	}
-}
+	mustContain(t, body, `<p class="ruhig wer-da"><span class="punkt grau"></span>Anna und Ben da</p>`)
+	mustNotContain(t, body, "Carla da")
 
-// One lamp on is switched off by name; none on says so; then a player
-// that can pause has Pause; one that cannot, nothing to press.
-func TestStartImHausSaysItPlainly(t *testing.T) {
 	fake, hc := house(t)
+	fake.SetRegistries(nil, nil, []map[string]any{{"entity_id": "person.gast", "hidden_by": "user"}})
 	fake.Set("person.anna", "not_home", map[string]any{"friendly_name": "Anna"})
-	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flur"})
-	fake.Set("media_player.wohnzimmer", "idle", map[string]any{"friendly_name": "Wohnzimmer"})
-	_, body := startPage(t, StartConfig{HA: hc}, "")
-	mustContain(t, body, "Niemand zu Hause · Alle Lichter aus")
-	mustNotContain(t, body, "Wohnzimmer", "spielt", "<form")
+	fake.Set("person.gast", "home", map[string]any{"friendly_name": "Gast"})
+	_, body = startPage(t, StartConfig{HA: hc}, "")
+	mustContain(t, body, ">Niemand zu Hause</p>")
+	mustNotContain(t, body, "Gast")
 
-	fake2, hc2 := house(t)
-	fake2.Set("person.anna", "home", map[string]any{"friendly_name": "Anna"})
-	fake2.Set("light.flur", "on", map[string]any{"friendly_name": "Flur"})
-	fake2.Set("media_player.radio", "playing", map[string]any{"friendly_name": "Radio", "media_title": "WDR 2", "supported_features": 1.0})
-	_, body = startPage(t, StartConfig{HA: hc2}, "")
-	mustContain(t, body, "Anna da · Flur an · Radio spielt", `name=geraet value="light.flur"`, `name=tun value="light.turn_off"`, `>Aus</button>`)
-	mustNotContain(t, body, "alle-lichter-aus", ">Pause</button>", "Niemand", "WDR 2")
-
-	fake2.Set("light.flur", "off", map[string]any{"friendly_name": "Flur"})
-	_, body = startPage(t, StartConfig{HA: hc2}, "")
-	mustContain(t, body, "Alle Lichter aus · Radio spielt", `name=geraet value="media_player.radio"`, `>Pause</button>`)
-	fake2.Set("media_player.radio", "playing", map[string]any{"friendly_name": "Radio", "supported_features": 4.0}) // no pause
-	_, body = startPage(t, StartConfig{HA: hc2}, "")
-	mustNotContain(t, section(t, body, "karte-im-haus"), "<form")
-
-	fake3, hc3 := house(t)
 	for _, p := range []string{"Anna", "Ben", "Carla"} {
-		fake3.Set("person."+strings.ToLower(p), "home", map[string]any{"friendly_name": p})
+		fake.Set("person."+strings.ToLower(p), "home", map[string]any{"friendly_name": p})
 	}
-	_, body = startPage(t, StartConfig{HA: hc3}, "")
+	_, body = startPage(t, StartConfig{HA: hc}, "")
 	mustContain(t, body, "Anna, Ben und Carla da")
 
-	// no person entities: nothing said about who is home
-	fake4, hc4 := house(t)
-	fake4.Set("light.flur", "off", map[string]any{"friendly_name": "Flur"})
-	_, body = startPage(t, StartConfig{HA: hc4}, "")
-	mustNotContain(t, body, " da ·", "Niemand")
+	fake2, hc2 := house(t)
+	fake2.Set("light.flur", "off", map[string]any{"friendly_name": "Flur"})
+	_, body = startPage(t, StartConfig{HA: hc2}, "")
+	mustNotContain(t, body, "wer-da", "Niemand")
+	fake.Down(true)
+	_, body = startPage(t, StartConfig{HA: hc}, "")
+	mustNotContain(t, body, "wer-da")
 }
 
-// Many lights on: the count, no names, and Alle aus.
-func TestStartCutsLongLightLists(t *testing.T) {
-	fake, hc := house(t)
-	for _, n := range []string{"A", "B", "C", "D", "E", "F", "G"} {
-		fake.Set("light."+strings.ToLower(n), "on", map[string]any{"friendly_name": "Licht " + n})
-	}
-	_, body := startPage(t, StartConfig{HA: hc}, "")
-	mustContain(t, body, "7 Lichter an", "alle-lichter-aus")
-	mustNotContain(t, body, "Licht A", "Licht G")
-}
-
-// A group (an entity carrying an entity_id list, light groups included)
-// is not a lamp: only real lamps are counted.
-func TestStartCountsLampsNotGroups(t *testing.T) {
-	fake, hc := house(t)
-	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küche"})
-	fake.Set("light.erdgeschoss", "on", map[string]any{"friendly_name": "Erdgeschoss", "entity_id": []any{"light.kueche", "light.flur"}})
-	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flur"})
-	_, body := startPage(t, StartConfig{HA: hc}, "")
-	mustContain(t, body, "Küche an", `name=geraet value="light.kueche"`)
-	mustNotContain(t, body, "2 Lichter an", "Erdgeschoss")
-}
-
-// What HA hides is not counted or named on Start: a hidden lamp is not on,
-// a config LED is no light, a diagnostic player plays nothing.
-func TestStartLeavesOutWhatHAHides(t *testing.T) {
-	fake, hc := house(t)
-	fake.SetRegistries(nil, nil, []map[string]any{
-		{"entity_id": "light.alt", "hidden_by": "user"},
-		{"entity_id": "light.status_led", "entity_category": "config"},
-		{"entity_id": "media_player.diag", "entity_category": "diagnostic"},
-	})
-	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küche"})
-	fake.Set("light.alt", "on", map[string]any{"friendly_name": "Alte Lampe"})
-	fake.Set("light.status_led", "on", map[string]any{"friendly_name": "Status-LED"})
-	fake.Set("media_player.diag", "playing", map[string]any{"friendly_name": "Diagnoseplayer", "media_title": "Test", "supported_features": 1.0})
-	_, body := startPage(t, StartConfig{HA: hc}, "")
-	mustContain(t, body, "Küche an")
-	mustNotContain(t, body, "Alte Lampe", "Status-LED", "Diagnoseplayer", "Lichter an", "spielt")
-}
-
-// haus#35: Deine Geräte — the person's things, in their order, each
-// leading to its own page; a lamp's switch is the tile itself. Ben's are
-// Ben's. (The tiles' shape: kacheln_test.go.)
+// haus#35: Deine Geräte — the person's things, each leading to its own
+// page; a lamp's switch is the tile itself. Ben's are Ben's. (The tiles'
+// shape: kacheln_test.go.)
 func TestStartDeineGeraete(t *testing.T) {
 	_, body := startPage(t, familyEvening(t), "family")
 	g := section(t, body, "karte-deine-geraete")
@@ -336,6 +269,21 @@ func TestStartDeineGeraete(t *testing.T) {
 	g = section(t, body, "karte-deine-geraete")
 	mustContain(t, g, `href="/raeume/light.kueche" style="--n:5">Küche</a>`)
 	mustNotContain(t, g, "Bürolicht", "Rollladen")
+}
+
+// owner 2026-12-06: the app's order — what needs a look first, then what is
+// on, then the rest, each in the person's order (homes-android Jetzt.ordnen).
+func TestStartDeineGeraeteInTheAppsOrder(t *testing.T) {
+	fake, hc := house(t)
+	fake.Set("light.aus", "off", map[string]any{"friendly_name": "Aus-Lampe"})
+	fake.Set("light.an", "on", map[string]any{"friendly_name": "An-Lampe"})
+	fake.Set("lock.tuer", "unlocked", map[string]any{"friendly_name": "Haustür"})
+	fake.Set("light.weg", "unavailable", map[string]any{"friendly_name": "Weg-Lampe"})
+	_, body := startPage(t, StartConfig{HA: hc, Favorites: favorites(t, `{"anna": ["light.aus", "light.an", "lock.tuer", "light.weg"]}`)}, "")
+	g := section(t, body, "karte-deine-geraete")
+	before(t, g, "Weg-Lampe", "An-Lampe")
+	before(t, g, "An-Lampe", "Haustür")
+	before(t, g, "Haustür", "Aus-Lampe")
 }
 
 // Only what a thing's page shows becomes a tile: a thing of a card domain
@@ -370,20 +318,18 @@ func TestStartMeineGeraeteEmptySaysHow(t *testing.T) {
 			t.Errorf("%s: Meine Geräte does not say how it fills:\n%s", name, g)
 		}
 	}
-	for name, c := range map[string]struct {
+	for _, c := range []struct {
 		fav  *favoriten.Store
 		user string
-	}{"no store": {nil, "anna"}, "nobody": {favorites(t, `{"anna": ["light.buero"]}`), ""}} {
+	}{{nil, "anna"}, {favorites(t, `{"anna": ["light.buero"]}`), ""}} {
 		_, body := startPageAs(t, StartConfig{HA: hc, Favorites: c.fav}, c.user, "")
 		mustNotContain(t, body, "Meine Geräte", "☆", "Favoriten")
-		_ = name
 	}
-	// the house not answering and nothing pinned: Im Haus says it; how to
-	// pin, through a Räume that does not answer either, can wait
+	// the house not answering and nothing pinned: Deine Geräte says it, once
 	fake.Down(true)
 	_, body := startPage(t, StartConfig{HA: hc, Favorites: favorites(t, `{"ben": ["light.buero"]}`)}, "")
-	mustContain(t, body, "Licht und Geräte antworten gerade nicht.")
-	mustNotContain(t, body, "karte-deine-geraete", "Tippe unter Geräte", "Favoriten")
+	mustContain(t, section(t, body, "karte-deine-geraete"), "Licht und Geräte antworten gerade nicht. Schalten geht im Moment nicht.")
+	mustNotContain(t, body, "Tippe unter Geräte", "Favoriten")
 	// favorites without the house configured: nothing to draw them from, nothing said
 	for _, content := range []string{`{"anna": ["light.buero"]}`, `{"anna": [`} {
 		_, body := startPage(t, StartConfig{Favorites: favorites(t, content)}, "")
@@ -419,112 +365,130 @@ func TestStartCutsLongFavoriteLists(t *testing.T) {
 	mustNotContain(t, g, "Lampe 13", "Lampe 15")
 }
 
-// owner 2026-11-07: Heute — today and tomorrow only, at most three lines,
-// appointments and reminders together by time, an overdue one first, each
-// leading to its page, then Kalender. Done, past, later and undated things
-// are left out; Notes are not on Start: they have their own tab.
-func TestStartHeute(t *testing.T) {
-	_, body := startPage(t, familyEvening(t), "family")
-	a := section(t, body, "karte-heute")
-	mustContain(t, a,
-		`<time>19:00</time><div><a href="/kalender/erinnerung/muell">Müll rausbringen</a>`,
-		`<time>morgen 08:30</time><div><a href="/kalender">Zahnarzt</a>`, `<a href="/kalender">Kalender →</a>`)
-	mustNotContain(t, a, "Gestern vorbei", "Erledigt schon", "Einkaufsliste", "Geschenk für Oma", "Sa 17.10.", "Ben", "<span class=k>")
-	before(t, a, "Müll rausbringen", "Zahnarzt")
+// tileLine is the line of the tile at href on Start's grid; "" for a tile
+// without one; the test fails without the tile.
+func tileLine(t *testing.T, body, href string) string {
+	t.Helper()
+	g := section(t, body, "karte-bereiche")
+	i := strings.Index(g, `<a href="`+href+`">`)
+	if i < 0 {
+		t.Fatalf("no tile %s:\n%s", href, g)
+	}
+	tile := g[i:]
+	tile = tile[:strings.Index(tile, "</a>")]
+	if j := strings.Index(tile, "<small"); j >= 0 {
+		return tile[j:]
+	}
+	return ""
 }
 
-// The overdue first, at most three, the rest counted on Kalender's link;
-// an undated reminder is not today's.
-func TestStartHeuteOrder(t *testing.T) {
+// kalenderModule is a box with the Kalender module on.
+func kalenderModule(t *testing.T, more ...modul.Modul) *modul.Liste {
+	t.Helper()
+	l, err := modul.Bauen(append([]modul.Modul{{Name: "kalender", Nav: Nav("kalender")}}, more...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+// owner 2026-12-06: Heute moved onto the Kalender tile — the next of today's
+// and tomorrow's appointments and due reminders, an overdue one first;
+// nothing coming, no line; done, past, later and undated left out.
+func TestStartKalenderZeile(t *testing.T) {
+	cfg := familyEvening(t)
+	cfg.Module = kalenderModule(t)
+	_, body := startPage(t, cfg, "family")
+	if got := tileLine(t, body, "/kalender"); got != "<small>19:00 Müll rausbringen</small>" {
+		t.Errorf("Kalender's line: %q", got)
+	}
+
 	dav, cal := calendar(t)
 	dav.Put("/homes/familie/a.ics", todo("a", "Irgendwann", ""))
 	dav.Put("/homes/familie/b.ics", todo("b", "Liegt schon", "DUE:20261013T070000Z\r\n"))
-	dav.Put("/homes/familie/c.ics", todo("c", "Steuer", "DUE:20261030T070000Z\r\n"))
-	dav.Put("/homes/familie/d.ics", todo("d", "Morgen ganz", "DUE;VALUE=DATE:20261015\r\n"))
-	for i, at := range []string{"20261014T120000Z", "20261014T150000Z", "20261015T150000Z", "20261016T150000Z"} {
-		dav.Put(fmt.Sprintf("/homes/familie/e%d.ics", i), event(fmt.Sprintf("e%d", i), at, strings.Replace(at, "T1", "T2", 1), fmt.Sprintf("Termin %d", i)))
+	dav.Put("/homes/familie/e.ics", event("e", "20261014T120000Z", "20261014T130000Z", "Termin"))
+	_, body = startPage(t, StartConfig{Calendar: cal, Module: kalenderModule(t)}, "")
+	if got := tileLine(t, body, "/kalender"); got != "<small>überfällig: Liegt schon</small>" {
+		t.Errorf("the overdue first: %q", got)
 	}
-	_, body := startPage(t, StartConfig{Calendar: cal}, "")
-	a := section(t, body, "karte-heute")
-	mustContain(t, a, "<time>überfällig</time>", "Liegt schon", "<time>14:00</time>", "Termin 0", "<time>17:00</time>", "Termin 1",
-		`<a href="/kalender">Kalender · 2 weitere →</a>`)
-	mustNotContain(t, a, "Steuer", "Termin 2", "Termin 3", "Irgendwann", "Morgen ganz")
-	before(t, a, "Liegt schon", "Termin 0")
+
+	dav2, cal2 := calendar(t)
+	dav2.Put("/homes/familie/s.ics", event("s", "20261020T150000Z", "20261020T160000Z", "Später"))
+	_, body = startPage(t, StartConfig{Calendar: cal2, Module: kalenderModule(t)}, "")
+	if got := tileLine(t, body, "/kalender"); got != "" {
+		t.Errorf("nothing today or tomorrow: %q", got)
+	}
+	mustNotContain(t, body, "Später")
 }
 
-// Nothing today or tomorrow: one quiet line to Kalender, no card.
-func TestStartHeuteEmpty(t *testing.T) {
-	dav, cal := calendar(t)
-	dav.Put("/homes/familie/s.ics", event("s", "20261020T150000Z", "20261020T160000Z", "Später"))
-	_, body := startPage(t, StartConfig{Calendar: cal}, "")
-	mustContain(t, body, `<p class=ruhig><span class="punkt grau"></span><a href=/kalender>`+texte.T(texte.StartNichtsHeute)+`</a></p>`)
-	mustNotContain(t, body, "karte-heute", "Später")
+// owner 2026-12-06: Alles auf einen Blick is every area this box has for
+// the viewer, in the catalog's order, a line each where there is one: the
+// energy on Energie, „Sag Homes …“ on Sprechen (the tile the app shows
+// too); an area the box lacks is a trace under the grid, „Gibt es hier
+// noch nicht“, not a tile.
+func TestStartTilesFromTheCatalog(t *testing.T) {
+	fake, hc := house(t)
+	fake.Set("sensor.pv", "3200", map[string]any{"friendly_name": "PV", "unit_of_measurement": "W", "device_class": "power"})
+	l := kalenderModule(t, modul.Modul{Name: "sprechen", Nav: Nav("sprechen")}, modul.Modul{Name: "energie", Nav: Nav("energie")},
+		modul.Modul{Name: "podcasts", Titel: "Podcasts", Warum: modul.Fehlt, Grund: "Kein Audiobookshelf.", Nav: Nav("podcasts")})
+	_, body := startPage(t, StartConfig{HA: hc, Module: l}, "family")
+	g := section(t, body, "karte-bereiche")
+	mustContain(t, g, `<a href="/kalender">`, `<a href="/energie">`, `<a href="/sprechen">`, `<span class=name>Sprechen</span>`)
+	if got := tileLine(t, body, "/sprechen"); got != "<small>Sag Homes …</small>" {
+		t.Errorf("Sprechen's line: %q", got)
+	}
+	mustNotContain(t, g, `href="/podcasts"`, `href="/raeume"`)
+	before(t, g, `href="/kalender"`, `href="/energie"`)
+	before(t, g, `href="/energie"`, `href="/sprechen"`)
+	mustContain(t, body, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
+	before(t, body, "karte-bereiche", "id=spuren")
 }
 
-// haus#35, owner 2026-10-15 and 2026-11-07: the box on Start is only what is
-// wrong, in the family's words, above the blocks; all well says nothing.
-// Amber when the box mends it itself, red only when a person is needed:
-// nobody automatic on it, or the data not backed up for days. The admin's
-// words stay on /box.
-func TestStartBoxLine(t *testing.T) {
-	loc := berlin(t)
-	immich := map[string]any{"name": "immich", "title": "Immich", "beschreibung": "Fotos"}
-	paperless := map[string]any{"name": "paperless", "title": "Paperless", "beschreibung": "Dokumente"}
-	row := func(s map[string]any, state string) map[string]any {
-		r := map[string]any{"state": state}
-		for k, v := range s {
-			r[k] = v
-		}
-		return r
+// owner 2026-12-06: Jetzt is the app's — at most two hints, only while
+// something wants attention, each with × (shown by its script), the rest
+// waiting hidden; a pinned device's words first, as /napi's achtung. One
+// test per viewer: the hints are the viewer's own things.
+func TestStartJetzt(t *testing.T) {
+	fake, hc := house(t)
+	fake.Set("light.weg", "unavailable", map[string]any{"friendly_name": "Weg-Lampe"})
+	fake.Set("binary_sensor.rauch", "on", map[string]any{"friendly_name": "Rauchmelder", "device_class": "battery"})
+	fake.Set("lock.tuer", "unavailable", map[string]any{"friendly_name": "Haustür"})
+	fake.Set("light.ok", "on", map[string]any{"friendly_name": "Gute Lampe"})
+	cfg := StartConfig{HA: hc, Favorites: favorites(t, `{"anna": ["light.ok", "light.weg", "binary_sensor.rauch", "lock.tuer"], "ben": ["light.ok"], "carla": ["lock.tuer"]}`)}
+	_, body := startPageAs(t, cfg, "anna", "family")
+	j := section(t, body, "karte-jetzt")
+	mustContain(t, j, `<li data-hinweis="geraet:light.weg" data-stand="nicht erreichbar"><a href="/raeume/light.weg">Weg-Lampe: nicht erreichbar</a>`,
+		`data-hinweis="geraet:binary_sensor.rauch"`, `<li data-hinweis="geraet:lock.tuer" data-stand="nicht erreichbar" hidden>`,
+		`<button type=button class=weg hidden aria-label="Ausblenden: Weg-Lampe: nicht erreichbar">×</button>`)
+	mustNotContain(t, j, "Gute Lampe")
+	mustContain(t, body, "homes.jetzt.")
+	before(t, body, "karte-jetzt", "karte-deine-geraete")
+
+	// another person: her things want nothing, no section
+	_, body = startPageAs(t, cfg, "ben", "family")
+	mustNotContain(t, body, "karte-jetzt", "Weg-Lampe")
+	// an admin who is not the owner: her own door, not anna's lamp
+	_, body = startPageAs(t, cfg, "carla", "family,admins")
+	mustContain(t, section(t, body, "karte-jetzt"), "Haustür: nicht erreichbar")
+	mustNotContain(t, body, "Weg-Lampe")
+}
+
+// homes ADR 0006's backup, the phone's: a part that came once and has been
+// quiet for more than two days is a hint in Jetzt, leading to Meine Daten.
+func TestStartJetztSaysAQuietBackup(t *testing.T) {
+	now := startNow(t)
+	data := t.TempDir()
+	os.MkdirAll(filepath.Join(data, "sicherung", "anna"), 0o700)
+	for q, at := range map[string]time.Time{"whatsapp": now.Add(-3*24*time.Hour - time.Hour), "signal": now.Add(-time.Hour)} {
+		os.WriteFile(filepath.Join(data, "sicherung", "anna", q+".jsonl"), []byte(`{"pfad":"x.backup","groesse":2048,"zeit":"`+at.UTC().Format(time.RFC3339)+`"}`+"\n"), 0o600)
 	}
-	ok := []map[string]any{row(immich, "grün"), row(paperless, "grün")}
-	down := []map[string]any{row(immich, "rot"), row(paperless, "rot"), {"name": "media", "title": "Jellyfin", "beschreibung": "Filme, Serien, Musik", "state": "gelb"}}
-	for _, c := range []struct {
-		name  string
-		ready map[string]any
-		rows  []map[string]any
-		top   []string // in the banner above Im Haus; none: nothing about the box
-		kind  string   // the banner's: selbst (amber, the box mends it) or hilfe (red, a person is needed)
-	}{
-		{"all well", allGreen(t), ok, nil, ""},
-		{"two down, the box on it", allGreen(t), down,
-			[]string{"Gerade nicht erreichbar: Immich (Fotos) und Paperless (Dokumente).", "Die Box versucht, das selbst zu beheben.", "Eure Daten sind von gestern Abend gesichert."}, "selbst"},
-		{"down, nobody automatic", readyAt(t, time.Date(2026, 10, 13, 21, 31, 0, 0, loc), "aus"), down[:1],
-			[]string{"Gerade nicht erreichbar: Immich (Fotos).", "Wer die Box betreut, weiß Bescheid."}, "hilfe"},
-		{"no backup for days", readyAt(t, time.Date(2026, 10, 10, 21, 0, 0, 0, loc), "läuft"), ok,
-			[]string{"Eure Daten sind seit 3 Tagen nicht gesichert.", "Die Box versucht, das selbst zu beheben."}, "hilfe"},
-		{"never backed up", readyAt(t, time.Time{}, "fehlt"), ok,
-			[]string{"Eure Daten sind noch nicht gesichert.", "Wer die Box betreut, weiß Bescheid."}, "hilfe"},
-	} {
-		fake, hc := house(t)
-		fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flur"})
-		_, body := startPage(t, StartConfig{Laib: fakeLaib(t, c.ready, c.rows), HA: hc}, "family")
-		for _, w := range c.top {
-			if !strings.Contains(body, w) {
-				t.Errorf("%s: lacks %q:\n%s", c.name, w, body)
-				continue
-			}
-			before(t, body, w, "karte-im-haus")
-		}
-		if c.kind == "" {
-			mustNotContain(t, body, `class="achtung`, "gesichert", "Alles in Ordnung", "class=ruhig")
-		} else {
-			other := map[string]string{"selbst": "hilfe", "hilfe": "selbst"}[c.kind]
-			if !strings.Contains(body, `<section class="achtung `+c.kind+`"`) || strings.Contains(body, `class="achtung `+other+`"`) {
-				t.Errorf("%s: the banner is not %s:\n%s", c.name, c.kind, body)
-			}
-		}
-		mustNotContain(t, body, "Alles läuft", "Letzte Sicherung", "Orten", "Operator", "Admin", "Letzte Änderung", "Rückgängig",
-			"immich", "paperless", "Laib", "rot<", "grün")
-	}
-	// Laib not answering, or not configured: not a word to the family
-	for _, l := range []*laib.Client{brokenLaib(t), nil} {
-		code, body := startPage(t, StartConfig{Laib: l}, "")
-		if code != 200 {
-			t.Fatalf("status %d", code)
-		}
-		mustNotContain(t, body, `class="achtung`, "Box geht", "Die Box", "gesichert", "connection refused", "500", "boom")
-	}
+	s := napi.NewSicherung(t.TempDir(), data)
+	_, body := startPageAs(t, StartConfig{Sicherung: s}, "anna", "family")
+	j := section(t, body, "karte-jetzt")
+	mustContain(t, j, `<a href="/meine-daten">WhatsApp: zuletzt vor 3 Tagen gesichert</a>`)
+	mustNotContain(t, j, "Signal")
+	_, body = startPageAs(t, StartConfig{Sicherung: s}, "ben", "family")
+	mustNotContain(t, body, "karte-jetzt")
 }
 
 // How long ago the backup was, the way the family says it.
@@ -563,44 +527,15 @@ func TestStartSaysPlainlyWhatDoesNotAnswer(t *testing.T) {
 	_, cal := calendar(t)
 	cal.Password = "falsch"
 	fav := favorites(t, `{"anna": ["light.flur"]}`)
-	code, body := startPage(t, StartConfig{HA: hc, Calendar: cal, Favorites: fav, Laib: brokenLaib(t)}, "family")
+	code, body := startPage(t, StartConfig{HA: hc, Calendar: cal, Favorites: fav, Laib: brokenLaib(t), Module: kalenderModule(t)}, "family")
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	mustContain(t, body,
-		"<h2 id=karte-im-haus>Im Haus</h2>", "Licht und Geräte antworten gerade nicht. Schalten geht im Moment nicht.",
-		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "Deine Favoriten sind gerade nicht zu sehen.",
-		"<h2 id=karte-heute>Heute</h2>", "Der Kalender antwortet gerade nicht.")
-	mustNotLeak(t, body, "Flur", "Laib", "favoriten.json", "Alles in Ordnung", "<form", host(hc.URL), host(cal.URL))
-	for _, once := range []string{"Der Kalender antwortet gerade nicht.", "Licht und Geräte antworten gerade nicht."} {
-		if n := strings.Count(body, once); n != 1 {
-			t.Fatalf("%q said %d times", once, n)
-		}
+	mustContain(t, body, "<h2 id=karte-deine-geraete>Deine Geräte</h2>", "Deine Favoriten sind gerade nicht zu sehen.")
+	if got := tileLine(t, body, "/kalender"); got != "<small>antwortet gerade nicht</small>" {
+		t.Errorf("Kalender's line: %q", got)
 	}
-	before(t, body, "karte-heute", "karte-im-haus")
-}
-
-// Only the reminders failing (the appointments read): the appointments,
-// and the plain line, in the same section.
-func TestStartSaysFailingRemindersWithTheAppointments(t *testing.T) {
-	dav, cal := calendar(t)
-	dav.Put("/homes/familie/2.ics", event("2", "20261015T130000Z", "20261015T140000Z", "Zahnarzt"))
-	// in front of the fake: a reminders query answers 500, the rest passes
-	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		if r.Method == "REPORT" && strings.Contains(string(body), `name="VTODO"`) {
-			http.Error(w, "REPORT 500", http.StatusInternalServerError)
-			return
-		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
-		httputil.NewSingleHostReverseProxy(must(url.Parse(dav.URL))).ServeHTTP(w, r)
-	}))
-	t.Cleanup(front.Close)
-	cal.URL = front.URL
-	_, body := startPage(t, StartConfig{Calendar: cal}, "")
-	a := section(t, body, "karte-heute")
-	mustContain(t, a, "Zahnarzt", "morgen 15:00", "Der Kalender antwortet gerade nicht.")
-	mustNotContain(t, body, "REPORT", "500", texte.T(texte.StartNichtsHeute))
+	mustNotLeak(t, body, "Flur", "Laib", "favoriten.json", "Alles in Ordnung", "<form", host(hc.URL), host(cal.URL))
 }
 
 // What is not configured is not mentioned: no HA, no calendar — no
@@ -610,7 +545,89 @@ func TestStartSaysNothingAboutWhatIsNotConfigured(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	mustNotContain(t, body, "Alles in Ordnung", "karte-braucht-dich", "karte-im-haus", "karte-deine-geraete", "karte-heute", "Licht", "Termin", "Erinnerung", "Notiz", "nicht konfiguriert", "HOMES_")
+	mustNotContain(t, body, "Alles in Ordnung", "karte-jetzt", "karte-deine-geraete", "wer-da", "/kalender", "/energie", "Licht", "Termin", "Erinnerung", "Notiz", "nicht konfiguriert", "HOMES_")
+}
+
+// haus#35, owner 2026-10-15, 2026-12-06: the box on Start is only what is
+// wrong, in the family's words, where it belongs: a service the family
+// uses down with nobody automatic on it, or the box wrong beyond one, is a
+// hint in Jetzt (red: a person must act); the box mending it itself only
+// leaves the claim neutral (yellow); the backup is the Meine Daten tile's
+// line, orange while it is not done. The admin's words stay on /box.
+func TestStartBoxOnStart(t *testing.T) {
+	loc := berlin(t)
+	immich := map[string]any{"name": "immich", "title": "Immich", "beschreibung": "Fotos"}
+	paperless := map[string]any{"name": "paperless", "title": "Paperless", "beschreibung": "Dokumente"}
+	row := func(s map[string]any, state string) map[string]any {
+		r := map[string]any{"state": state}
+		for k, v := range s {
+			r[k] = v
+		}
+		return r
+	}
+	ok := []map[string]any{row(immich, "grün"), row(paperless, "grün")}
+	down := []map[string]any{row(immich, "rot"), row(paperless, "rot"), {"name": "media", "title": "Jellyfin", "beschreibung": "Filme, Serien, Musik", "state": "gelb"}}
+	for _, c := range []struct {
+		name  string
+		ready map[string]any
+		rows  []map[string]any
+		hint  string // in Jetzt; "": no section
+		daten string // the Meine Daten tile's line
+	}{
+		{"all well", allGreen(t), ok, "", "<small>Gesichert von gestern Abend</small>"},
+		{"two down, the box on it", allGreen(t), down, "", "<small>Gesichert von gestern Abend</small>"},
+		{"down, nobody automatic", readyAt(t, time.Date(2026, 10, 13, 21, 31, 0, 0, loc), "aus"), down[:1],
+			"<span>Gerade nicht erreichbar: Immich (Fotos). Wer die Box betreut, weiß Bescheid.</span>", "<small>Gesichert von gestern Abend</small>"},
+		{"no backup for days", readyAt(t, time.Date(2026, 10, 10, 21, 0, 0, 0, loc), "läuft"), ok, "", "<small class=warn>Seit 3 Tagen nicht gesichert</small>"},
+		{"never backed up", readyAt(t, time.Time{}, "fehlt"), ok, "", "<small class=warn>Noch nicht gesichert</small>"},
+	} {
+		_, body := startPage(t, StartConfig{Laib: fakeLaib(t, c.ready, c.rows)}, "family")
+		if c.hint == "" {
+			mustNotContain(t, body, "karte-jetzt", "Gerade nicht erreichbar")
+		} else {
+			mustContain(t, section(t, body, "karte-jetzt"), c.hint)
+		}
+		if got := tileLine(t, body, "/meine-daten"); got != c.daten {
+			t.Errorf("%s: Meine Daten %q, want %q", c.name, got, c.daten)
+		}
+		mustNotContain(t, body, `class="achtung`, "Alles läuft", "Letzte Sicherung", "Operator", "Admin", "Letzte Änderung", "Rückgängig",
+			"immich", "paperless", "Laib", "rot<", "grün")
+	}
+	// Laib not answering, or not configured: not a word to the family
+	for _, l := range []*laib.Client{brokenLaib(t), nil} {
+		code, body := startPage(t, StartConfig{Laib: l}, "")
+		if code != 200 {
+			t.Fatalf("status %d", code)
+		}
+		mustNotContain(t, body, "karte-jetzt", "Die Box", "gesichert", "connection refused", "500", "boom")
+	}
+}
+
+// owner 2026-12-06: the admins' Box tile carries the box's red and yellow,
+// the services' and the findings' as /box counts them („Box: 1 rot · 2
+// gelb“ moved here), orange with a red one; it comes after the page with
+// Deine Aufgaben (StartBoxPath reads the findings, Start does not wait).
+// An admin's Jetzt hint leads to /box, the family's leads nowhere and the
+// family gets no Box line.
+func TestStartBoxTileForAdmins(t *testing.T) {
+	rows := []map[string]any{{"name": "immich", "title": "Immich", "state": "rot"}, {"name": "media", "state": "gelb"}, {"name": "paperless", "state": "grün"}}
+	l := fakeLaibWith(t, readyAt(t, time.Date(2026, 10, 13, 21, 31, 0, 0, berlin(t)), "aus"), rows,
+		map[string]string{"laib_befunde": `{"at":"2026-11-06T10:00:00Z","findings":[{"severity":"gelb","probe":"platte","detail":"fast voll"}]}`})
+	cfg := StartConfig{Laib: l}
+	_, body := startPageAs(t, cfg, "carla", "family,admins")
+	if got := tileLine(t, body, "/box"); got != "" {
+		t.Errorf("Box's line before Laib's findings: %q", got)
+	}
+	mustContain(t, section(t, body, "karte-jetzt"), `<a href="/box">Gerade nicht erreichbar: Immich.`)
+	mustContain(t, body, "[data-kachel]") // the script that puts the line on the tile
+	_, frag, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "carla", "family,admins")
+	mustContain(t, frag, `<span hidden data-kachel="/box" data-zeile="1 rot · 2 gelb" data-warn></span>`)
+
+	_, body = startPageAs(t, cfg, "ben", "family")
+	mustNotContain(t, body, `href="/box"`, "1 rot")
+	mustContain(t, section(t, body, "karte-jetzt"), "<span>Gerade nicht erreichbar: Immich.")
+	_, frag, _ = familyPageAs(t, Start, cfg, "GET", StartBoxPath, "ben", "family")
+	mustNotContain(t, frag, "data-kachel")
 }
 
 // haus#35: the family's pages switch Home Assistant things through
@@ -623,13 +640,12 @@ func TestStartDecidesNothing(t *testing.T) {
 	}
 }
 
-// Admins find the Box page from every family page's tab bar; the family
-// does not see the tab.
+// Admins find the Box page as a tile on Start; the family does not see it.
 func TestStartLinksTheBoxForAdmins(t *testing.T) {
 	_, body := startPage(t, StartConfig{}, "admins,family")
-	mustContain(t, body, `href=/box`)
+	mustContain(t, section(t, body, "karte-bereiche"), `<a href="/box">`)
 	_, body = startPage(t, StartConfig{}, "family")
-	mustNotContain(t, body, `href=/box`)
+	mustNotContain(t, body, `href="/box"`, "href=/box")
 }
 
 // haus#12: "/" is Start; every other path Homes does not serve is a 404
@@ -646,7 +662,7 @@ func TestOnlyTheRootLandsOnStart(t *testing.T) {
 			t.Fatalf("%s → %d %q, want 404", p, code, hdr.Get("Location"))
 		}
 		mustContain(t, body, "<title>Nicht gefunden · Homes</title>", "<h1>Nicht gefunden</h1>", "<p>Diese Seite gibt es nicht.</p>",
-			"<p><a href=/start>Zur Startseite</a></p>", "<nav class=tabs")
+			"<p><a href=/start>Zur Startseite</a></p>", "<nav class=zurueck")
 		mustNotContain(t, body, "unbekannt", "download", "<b>x", "aria-current=page")
 	}
 }
@@ -744,43 +760,44 @@ func must[T any](v T, err error) T {
 	return v
 }
 
-// haus#173 (laib#856): one place is not „gesichert“ — said inside the
-// banner when something else is wrong, nothing on its own (owner
-// 2026-11-07: an admin finds it in Braucht dich); red lists only what the
-// family uses; a problem beyond one service is said; an incident being
-// worked is „kümmert sich“
+// haus#173 (laib#856): one place is not „gesichert“ — the Meine Daten
+// tile says „Nur hier im Haus“; red lists only what the family uses; a
+// problem beyond one service is a hint without its detail; an incident
+// being worked is the box's own, no hint.
 func TestStartTellsTheTruthAboutTheBackup(t *testing.T) {
-	line := func(ready map[string]any, rows []map[string]any) string {
-		fake, hc := house(t)
-		fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flur"})
-		_, body := startPage(t, StartConfig{Laib: fakeLaib(t, ready, rows), HA: hc}, "family")
+	page := func(ready map[string]any, rows []map[string]any) string {
+		_, body := startPage(t, StartConfig{Laib: fakeLaib(t, ready, rows)}, "family")
 		return body
 	}
 	ok := []map[string]any{{"name": "immich", "title": "Immich", "beschreibung": "Fotos", "state": "grün"}}
 	red := []map[string]any{{"name": "immich", "title": "Immich", "beschreibung": "Fotos", "state": "rot"}}
+	nobody := func() map[string]any { r := allGreen(t); r["operator"] = "aus"; return r }
 
 	one := allGreen(t)
 	one["lastBackup"].(map[string]any)["repos"] = 1
-	mustNotContain(t, line(one, ok), saysNurImHaus, `class="achtung`)
-	mustContain(t, line(one, red), "Gerade nicht erreichbar: Immich (Fotos).", saysNurImHaus)
-
+	if got := tileLine(t, page(one, ok), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
+		t.Errorf("one place: %q", got)
+	}
 	flag := allGreen(t)
 	flag["lastBackup"].(map[string]any)["onlyOnDataDisk"] = true
-	mustContain(t, line(flag, red), saysNurImHaus)
+	if got := tileLine(t, page(flag, ok), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
+		t.Errorf("only on the data disk: %q", got)
+	}
 
 	// only the admins' services red: Start stays calm
 	adminRed := []map[string]any{{"name": "llama", "title": "Sprachmodell", "state": "rot"}, {"name": "werkstatt", "state": "rot"}}
-	mustNotContain(t, line(allGreen(t), adminRed), "Sprachmodell", "Gerade nicht erreichbar", `class="achtung`)
+	mustNotContain(t, page(nobody(), adminRed), "Sprachmodell", "Gerade nicht erreichbar", "karte-jetzt")
 
 	// a problem beyond one service
-	prob := allGreen(t)
+	prob := nobody()
 	prob["problems"] = []any{map[string]any{"detail": "Datenträger fast voll"}}
-	body := line(prob, ok)
-	mustContain(t, body, "An der Box stimmt gerade etwas nicht.")
+	body := page(prob, ok)
+	mustContain(t, section(t, body, "karte-jetzt"), "An der Box stimmt gerade etwas nicht.")
 	mustNotContain(t, body, "Datenträger")
 
-	// the Operator works an incident: it is on it
-	inc := allGreen(t)
+	// the Operator works an incident: it is on it, no hint
+	inc := nobody()
 	inc["operatorWork"] = map[string]any{"incident": "immich rot"}
-	mustContain(t, line(inc, red), "Gerade nicht erreichbar: Immich (Fotos).", "Die Box kümmert sich gerade darum.")
+	mustNotContain(t, page(inc, red), "karte-jetzt", "Gerade nicht erreichbar")
+	mustContain(t, page(nobody(), red), "Gerade nicht erreichbar: Immich (Fotos).")
 }

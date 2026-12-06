@@ -38,7 +38,7 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		var es []notes.Entry
 		var err error
 		fetch(r, func(ctx context.Context) { es, err = rezepteLesen(ctx, cfg.Notes, q) })
-		b := familyHead(r, cfg, "Rezepte", "Notizen")
+		b := familyHead(r, cfg, "Rezepte")
 		b.WriteString(`<h1>Rezepte</h1><p class=k>Die Rezepte des Haushalts, das neueste zuerst.</p>` +
 			`<form method=get action=` + RezeptePath + ` role=search><input type=search name=q value="` + html.EscapeString(q) +
 			`" placeholder="Rezepte durchsuchen" aria-label="Rezepte durchsuchen"> <button data-laeuft="Sucht …">Suchen</button></form>`)

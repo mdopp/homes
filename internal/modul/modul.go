@@ -13,14 +13,15 @@ import (
 	"sync/atomic"
 )
 
-// Ort is where a module's entry sits in the family's selection.
+// Ort is where a module's entry sits on the web. Since the owner's Start of
+// 2026-12-06 („wie in der App“) there is no bar, no Haushalt pills and no
+// Mehr: an area is a tile of Start's „Alles auf einen Blick“, or reached
+// from another page.
 type Ort uint8
 
 const (
-	Nirgends Ort = iota // no entry: a field, a card or a part of another page
-	Leiste              // a tab of its own in the bar (Geräte, Energie)
-	Haushalt            // a pill under the Haushalt tab (Kalender, Einkauf, Notizen)
-	Mehr                // an entry under Mehr (Dokumente, Podcasts, …)
+	Nirgends Ort = iota // no tile: reached from another page (Geräte from „Deine Geräte“, Aufgaben from its line), or the phone's own
+	Kachel              // a tile of Start's „Alles auf einen Blick“
 )
 
 // Eintrag is one entry of the family's selection.

@@ -6,13 +6,11 @@ import (
 )
 
 // sprechenScript is the Sprechen field's script (haus#63), right after its
-// form; without it the form is a plain post and still works. On /sprechen
-// (data-hier) it sends in the background and shows at once "… denkt nach"
-// with a running indicator and the seconds, then the reply in pieces as it
-// comes, and at the end the exchange as a reload would show it — or, never
-// silence, the line that nobody answers. On Start it hands the sentence to
-// /sprechen (sessionStorage), where the answer has its page. The
-// microphone records in the browser (Web Audio, no browser speech service),
+// form on /sprechen; without it the form is a plain post and still works.
+// It sends in the background and shows at once "… denkt nach" with a
+// running indicator and the seconds, then the reply in pieces as it comes,
+// and at the end the exchange as a reload would show it — or, never
+// silence, the line that nobody answers. The microphone records in the browser (Web Audio, no browser speech service),
 // makes a 16 kHz mono WAV and sends it to Homes (HoerenPath), which asks the
 // box's speech-to-text; the words then go like typed ones. At most 30 s.
 // Its words are not lines the page shows (Counted leaves scripts out).
@@ -21,11 +19,9 @@ var sprechenScript = strings.Replace(sprechenScriptSrc, "STUMM", jsString(saysDo
 const sprechenScriptSrc = `<script>(function(){
 var f=document.currentScript&&document.currentScript.previousElementSibling,me=document.currentScript;
 if(!f||!window.fetch||!window.TextDecoder||!window.JSON)return;
-var i=f.querySelector('input[name=nachricht]'),send=f.querySelector('.senden'),mic=f.querySelector('.mikro'),note=f.querySelector('.hinweis'),here=f.hasAttribute('data-hier'),KEY='homes.sprechen';
+var i=f.querySelector('input[name=nachricht]'),send=f.querySelector('.senden'),mic=f.querySelector('.mikro'),note=f.querySelector('.hinweis');
 function say(t){note.textContent=t||''}
 function busy(on){i.disabled=on;send.disabled=on;if(mic)mic.disabled=on}
-function keep(v){try{if(v==null)sessionStorage.removeItem(KEY);else sessionStorage.setItem(KEY,v);return true}catch(e){return false}}
-function kept(){try{return sessionStorage.getItem(KEY)}catch(e){return null}}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function ask(text){
  var olds=document.querySelectorAll('.gespraech,.vorher');for(var k=0;k<olds.length;k++)olds[k].parentNode.removeChild(olds[k]);
@@ -57,10 +53,8 @@ function ask(text){
 }
 f.addEventListener('submit',function(e){
  var text=i.value.trim();if(!text)return;
- if(here){e.preventDefault();ask(text);return}
- if(keep(text)){e.preventDefault();location.assign('/sprechen')}
+ e.preventDefault();ask(text)
 });
-if(here){var p=kept();if(p){keep(null);i.value=p;ask(p)}}
 var AC=window.AudioContext||window.webkitAudioContext;
 if(!mic||!AC||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
 mic.hidden=false;

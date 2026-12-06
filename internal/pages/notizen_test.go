@@ -130,7 +130,7 @@ func TestNotizShowsItsTextEscaped(t *testing.T) {
 		}
 		mustContain(t, body, "<title>Einkaufsliste · Homes</title>", ">Einkaufsliste</h1>",
 			"Milch<br>Brot", "Käse &lt;b&gt;fett&lt;/b&gt;", "&lt;script&gt;alert(1)&lt;/script&gt;",
-			`href=/notizen`, "href=/notizen aria-current=page>")
+			`href=/notizen`, "<nav class=zurueck")
 		mustNotContain(t, body, "<b>fett", "<script>alert", "# Einkaufsliste")
 		// two paragraphs, the line break inside the first kept
 		if md := body[strings.Index(body, "<div class=notiz-md>"):]; strings.Count(md[:strings.Index(md, "</div>")], "<p>") != 2 {

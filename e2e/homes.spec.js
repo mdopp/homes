@@ -128,7 +128,9 @@ test('a swipe over a card sends nothing; the level opens its sheet', async ({ pa
   await expect(sheet(page, 'Küchenlicht')).toBeHidden();
   await kueche.tap();
   await expect(sheet(page, 'Küchenlicht')).toBeVisible();
-  await page.touchscreen.tap(20, 20);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const h1 = await page.locator('h1').boundingBox(); // outside the sheet and on nothing that acts (top left is „← Start“)
+  await page.touchscreen.tap(h1.x + h1.width - 10, h1.y + h1.height / 2);
   await expect(sheet(page, 'Küchenlicht')).toBeHidden();
 
   // a cover's sheet: Auf, ½, Zu
@@ -250,8 +252,10 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   }).filter(Boolean));
   expect(fit, 'cut names or buttons outside their tile').toEqual([]);
   const wide = await page.evaluate(() => [...document.querySelectorAll('.kachel')].map((k) => Math.round(k.getBoundingClientRect().width)));
-  expect(wide[0], 'Bürolicht, alone before a blind, takes the row').toBe(wide[1]);
-  expect(wide[4], 'Küchenlicht and Haustür share a row').toBeLessThan(wide[1] / 2 + 1);
+  // the app's order (owner 2026-12-06): the blinds and Küchenlicht are on, then Bürolicht, the garage, the door
+  expect(wide[0], 'a blind takes the row').toBe(wide[1]);
+  expect(wide[2], 'Küchenlicht and Bürolicht share a row').toBeLessThan(wide[0] / 2 + 1);
+  expect(wide[5], 'Haustür, left alone, takes the row').toBe(wide[0]);
   await bild(page, info, 'kacheln-360.png', { fullPage: true });
 
   const buero = page.getByRole('switch', { name: 'Bürolicht' });
@@ -381,7 +385,7 @@ test('a note gets a kind and tags and is found by its tag', async ({ page }) => 
   await page.locator('summary', { hasText: 'Neue Notiz' }).click();
   await page.getByLabel('Titel').fill('Lasagne');
   await page.getByLabel('Text', { exact: true }).fill('Nudeln, Tomaten');
-  await page.getByLabel('Art').selectOption('rezept');
+  await page.getByLabel('Art', { exact: true }).selectOption('rezept');
   await page.getByLabel('#kochen').check();
   await page.getByLabel('Weitere Tags, mit Komma getrennt').fill('italienisch');
   await page.getByRole('button', { name: 'Anlegen' }).click();
@@ -562,13 +566,16 @@ test('Dokumente leads with Paperless, then filing, the title after a file', asyn
   await expect(page.locator('.gewaehlt')).toHaveText('brief.pdf');
 });
 
-// Mehr: what a person uses day to day, then what is set up once, then the account in one row.
-test('Mehr lists the everyday pages first, the setup quieter, the account in a row', async ({ page }) => {
-  await page.goto('/mehr');
-  expect(await above(page, '#karte-seiten', '#karte-einrichten')).toBe(true);
-  expect(await above(page, '#karte-einrichten', '#karte-konto')).toBe(true);
-  await expect(page.locator('#karte-einrichten').locator('..')).toContainText('Deine Aufgaben');
-  await expect(page.locator('section[aria-labelledby=karte-konto] li')).toHaveCount(1);
+// owner 2026-12-06: there is no Mehr and no bar; every page leads back to Start, where every area is a tile.
+test('there is no Mehr; a page leads back to Start, Start leads to every area', async ({ page }) => {
+  expect((await page.goto('/mehr')).status()).toBe(404);
+  await page.goto('/raeume');
+  await expect(page.locator('nav.tabs')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Start' }).getByRole('link', { name: '← Start' }).click();
+  await expect(page).toHaveURL(/\/start$/);
+  const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
+  await tiles.getByRole('link', { name: /^Notizen/ }).click();
+  await expect(page).toHaveURL(/\/notizen$/);
 });
 
 test('a film goes on the wish list from Gesehen & Gehört, one the box has does not', async ({ page }) => {
@@ -684,15 +691,13 @@ test('a record photo is searched without a second tap', async ({ page }) => {
 });
 
 // owner 2026-10-27 (a screenshot): on a wide screen the content stood at the left edge; it is centred
-// in the room beside the menu
-test('on a wide screen the content is centred beside the menu', async ({ page }) => {
+test('on a wide screen the content is centred', async ({ page }) => {
   await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto('/start');
   const m = await page.evaluate(() => {
-    const menu = document.querySelector('.tabs').getBoundingClientRect();
     const cards = [...document.querySelectorAll('body > .karte, body > section, body > h1')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
     const left = Math.min(...cards.map((r) => r.left)), right = Math.max(...cards.map((r) => r.right));
-    return { links: left, rechts: menu.left - right };
+    return { links: left, rechts: window.innerWidth - right };
   });
   expect(Math.abs(m.links - m.rechts), JSON.stringify(m)).toBeLessThan(60);
 });
@@ -779,27 +784,32 @@ test('ticking a setup by hand shrinks the counter in place', async ({ page }) =>
 });
 
 // owner 2026-10-30: the wake word the speaker reports, and „Okay Nabu“ Laib selects (2026-12-04)
-test("Mehr's Deine-Aufgaben card fills itself after the page", async ({ page, request }) => {
+// owner 2026-12-06: Start's Deine Aufgaben is one line, Homes' own tasks at once, Laib's part after
+// the page (the decision first); the Box tile's red and yellow come with it.
+test("Start's Deine Aufgaben line fills itself after the page", async ({ page, request }) => {
   await request.get('/demo/laib?ms=1500');
-  await page.goto('/mehr');
+  await page.goto('/start');
   await mark(page);
-  const card = page.locator('section[aria-labelledby=karte-deine-aufgaben]');
-  await expect(card).toContainText('Deine Aufgaben von der Box werden gerade gelesen');
-  await expect(card.getByRole('link', { name: 'Alle Aufgaben' })).toHaveAttribute('href', '/aufgaben');
-  await expect(card.getByRole('link', { name: 'Homes-App koppeln' })).toBeVisible();
-  await expect(card).not.toContainText('werden gerade gelesen');
+  const zeile = page.locator('a.aufgaben-zeile');
+  await expect(zeile).toBeVisible();
+  await expect(zeile).toHaveAttribute('href', '/aufgaben');
+  await expect(zeile.locator('.naechste')).toHaveText('1 Entscheidung wartet', { timeout: 10_000 });
+  await expect(zeile.locator('.zahl')).toHaveClass(/dringend/);
   await expect(page.locator('[data-nachladen]')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Alles auf einen Blick' }).getByRole('link', { name: /^Box/ }).locator('small')).toHaveText(/^1 rot · \d gelb$/);
   expect(await stays(page), 'filled in place').toBe(true);
   await request.get('/demo/laib?ms=0');
 });
 
-test("Mehr's Deine-Aufgaben card says so when Laib does not answer", async ({ page, request }) => {
+test("Start's Deine Aufgaben line stays Homes' own when Laib does not answer", async ({ page, request }) => {
   await request.get('/demo/laib?fehler=1');
-  await page.goto('/mehr');
-  const card = page.locator('section[aria-labelledby=karte-deine-aufgaben]');
-  await expect(card).toContainText('Die Aufgaben von der Box lassen sich gerade nicht lesen.');
-  await expect(card.getByRole('link', { name: 'Alle Aufgaben' })).toHaveAttribute('href', '/aufgaben');
-  await request.get('/demo/laib?ms=0');
+  await page.goto('/start');
+  const zeile = page.locator('a.aufgaben-zeile');
+  await expect(zeile).toBeVisible();
+  await expect(page.locator('[data-nachladen]')).toHaveCount(0);
+  await expect(zeile).not.toContainText('Entscheidung');
+  await expect(page.getByText(/laib|500|Fehler/i)).toHaveCount(0);
+  await request.get('/demo/laib?ms=0&fehler=0');
 });
 
 test('Aktivierungswort shows the wake word the speaker listens for', async ({ page }) => {
@@ -842,7 +852,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // screen, a field to type in has room, a button is big enough for a
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
-  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/mehr', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
+  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
   '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
@@ -1280,46 +1290,57 @@ test('Ist das …? asks on the contact and takes a Nein', async ({ page }, info)
 
 // Pictures of the main pages as a phone shows them, for a look at the
 // run (the CI keeps them).
-for (const path of ['/start', '/raeume', '/energie', '/notizen', '/mehr', '/musik', '/kalender/verwalten', '/kontakte']) {
+for (const path of ['/start', '/raeume', '/energie', '/notizen', '/musik', '/kalender/verwalten', '/kontakte']) {
   test(`picture of ${path}`, async ({ page }, info) => {
     await page.goto(path);
     await bild(page, info, path.slice(1) + '.png', { fullPage: true });
   });
 }
 
-// owner 2026-11-07 („Rigoros einfach“): Start is at most four blocks, each its state and at most one
-// action — Braucht dich (filled after the page from Laib: the box's red and yellow, a decision waiting),
-// the Sprechen field, Deine Geräte, Heute (three lines, today and tomorrow, then Kalender), Im Haus (one line, Energie a link)
-test('Start is four blocks, state first, one action each', async ({ page }) => {
+// owner 2026-12-06 (Start „wie in der App“): Homes' mark, then Deine Geräte in the app's order with
+// who is home under it, Deine Aufgaben as one line, Alles auf einen Blick (a tile per area, a line
+// each), Gibt es hier noch nicht, the account; no bar, no date, no Sprechen field, no Heute, no Im Haus.
+test("Start is the app's start screen", async ({ page }) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/start');
-  const braucht = page.getByRole('region', { name: 'Braucht dich' });
-  await expect(braucht.getByRole('link', { name: /^Box: 1 rot · \d gelb$/ })).toHaveAttribute('href', '/box');
-  await expect(braucht.getByRole('link', { name: '1 Entscheidung wartet' })).toHaveAttribute('href', 'https://laib.example/inbox');
-  const blocks = await page.evaluate(() => [...document.querySelectorAll('section.karte h2')].map((h) => h.textContent));
-  expect(blocks).toEqual(['Braucht dich', 'Deine Geräte', 'Heute', 'Im Haus']);
-  // the chat stays (owner 2026-11-07): one line to type or speak, right on Start, between Braucht dich and Deine Geräte
-  const feld = page.getByRole('textbox', { name: 'Sprechen' });
-  await expect(feld).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const blocks = await page.evaluate(() => [...document.querySelectorAll('section.karte h2, section h2#spuren')].map((h) => h.textContent));
+  expect(blocks).toEqual(['Deine Geräte', 'Alles auf einen Blick', 'Gibt es hier noch nicht']);
   const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
-  expect(await y('#karte-braucht-dich')).toBeLessThan(await y('form.sprechen'));
-  expect(await y('form.sprechen')).toBeLessThan(await y('#karte-deine-geraete'));
-  const zeile = await page.locator('form.sprechen > div').boundingBox();
-  expect(zeile.height, 'the field is one line').toBeLessThan(60);
-  const heute = page.getByRole('region', { name: 'Heute' });
-  await expect(heute.locator('li')).toHaveCount(3);
-  await expect(heute).toContainText('Müll gelb');
-  await expect(heute).not.toContainText('Elternabend');
-  await expect(heute.getByRole('link', { name: /^Kalender/ })).toHaveAttribute('href', '/kalender');
-  const imHaus = page.getByRole('region', { name: 'Im Haus' });
-  await expect(imHaus.locator('li')).toHaveCount(1);
-  await expect(imHaus.getByRole('link', { name: /Dach .* Haus/ })).toHaveAttribute('href', '/energie');
-  await expect(imHaus.locator('form')).toHaveCount(1);
-  for (const gone of ['Heute und demnächst', 'Alles in Ordnung', 'einzurichten', 'Netzlaufwerk']) await expect(page.getByText(gone)).toHaveCount(0);
+  expect(await y('#karte-deine-geraete')).toBeLessThan(await y('a.aufgaben-zeile'));
+  expect(await y('a.aufgaben-zeile')).toBeLessThan(await y('#karte-bereiche'));
+  expect(await y('#karte-bereiche')).toBeLessThan(await y('#spuren'));
+  expect(await y('#spuren')).toBeLessThan(await y('p.konto'));
+  // Deine Geräte: what is on first, as the app orders them
+  const names = await page.locator('section.geraete a.name').allTextContents();
+  expect(names.indexOf('Küchenlicht')).toBeLessThan(names.indexOf('Bürolicht'));
+  const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
+  await expect(tiles.getByRole('link', { name: /^Energie/ })).toContainText(/Dach .* Haus/);
+  await expect(tiles.getByRole('link', { name: /^Sprechen/ })).toHaveAttribute('href', '/sprechen');
+  await expect(tiles.getByRole('link', { name: /^Sprechen/ })).toContainText('Sag Homes …');
+  await expect(tiles.getByRole('link', { name: /^Kalender/ })).toHaveAttribute('href', '/kalender');
+  await expect(page.getByRole('textbox', { name: 'Sprechen' })).toHaveCount(0);
+  for (const gone of ['Braucht dich', 'Heute', 'Im Haus', 'Alles in Ordnung']) await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);
+  await expect(page.locator('.datum')).toHaveCount(0);
+  await expect(page.locator('nav.tabs')).toHaveCount(0);
+  await expect(page.locator('p.konto').getByRole('link', { name: 'Abmelden' })).toHaveAttribute('href', '/abmelden');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/start');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
   expect(wide, 'no sideways scroll at 1280 px').toBe(true);
+});
+
+// owner 2026-12-06: Im Haus' lights moved to Geräte, beside Läuft gerade: „Küchenlicht an · Aus“,
+// switched in place.
+test('Geräte says the lights that are on, and turns them off in place', async ({ page, request }) => {
+  await page.goto('/raeume');
+  await mark(page);
+  const an = page.locator('section.lichter-an');
+  await expect(an).toContainText(/Küchenlicht an|Lichter an/);
+  await an.getByRole('button').click();
+  await expect(page.locator('section.lichter-an')).toHaveCount(0, { timeout: 10_000 });
+  expect(await stays(page)).toBe(true);
+  await request.get('/demo/setze?id=light.kueche&state=on');
 });
 
 // Start at 411 px (owner 2026-11-07, „Rigoros einfach“): the picture the owner compares before and after.
@@ -1382,11 +1403,11 @@ test.describe('light', () => {
 });
 
 // ADR 0001 §10 (owner 2026-11-04: „Keine Funktion soll versteckt werden.“):
-// Mehr ends with what this box lacks, quiet; „Hier anfordern“ answers at
+// Start ends with what this box lacks, quiet; „Hier anfordern“ answers at
 // once and ends with the wish's state, which follows Laib.
 test('what the box lacks is a quiet trace; a wish follows Laib', async ({ page, request }, info) => {
   await request.get('/demo/laib?ms=0&fehler=0');
-  await page.goto('/mehr');
+  await page.goto('/start');
   const card = page.getByRole('region', { name: 'Gibt es hier noch nicht' });
   const standort = card.locator('#spur-standort');
   await expect(standort).toContainText('Standortverlauf');
@@ -1414,17 +1435,17 @@ test('what the box lacks is a quiet trace; a wish follows Laib', async ({ page, 
 
   await request.get('/demo/laib?ms=0&fehler=0');
   await request.get('/demo/wunsch?modul=standort&stand=wartet');
-  await page.goto('/mehr');
+  await page.goto('/start');
   await expect(page.locator('#spur-standort')).toContainText('wartet auf Freigabe');
   await bild(page.locator('#spur-standort'), info, 'spuren-4-wartet.png');
 
   await request.get('/demo/wunsch?modul=standort&stand=eingerichtet');
-  await page.goto('/mehr');
+  await page.goto('/start');
   await expect(page.locator('#spur-standort')).toContainText('wird eingerichtet');
   await bild(page.locator('#spur-standort'), info, 'spuren-5-wird-eingerichtet.png');
 
   await request.get('/demo/wunsch?modul=standort&stand=abgelehnt');
-  await page.goto('/mehr');
+  await page.goto('/start');
   await expect(page.locator('#spur-standort')).toContainText('abgelehnt');
   await expect(page.locator('#spur-standort').getByRole('button', { name: 'Standortverlauf: Hier anfordern' })).toBeVisible();
   await bild(page.getByRole('region', { name: 'Gibt es hier noch nicht' }), info, 'spuren-6-abgelehnt.png');
@@ -1433,7 +1454,7 @@ test('what the box lacks is a quiet trace; a wish follows Laib', async ({ page, 
 test('a wish Laib cannot take is said on the page, the trace stays', async ({ page, request }, info) => {
   await request.get('/demo/laib?ms=0&fehler=0');
   await request.get('/demo/wunsch?modul=standort&stand=abgelehnt'); // offered again, whatever ran before
-  await page.goto('/mehr');
+  await page.goto('/start');
   await mark(page);
   const spur = page.locator('#spur-standort'); // its backend missing in the demo
   await expect(spur.getByRole('button')).toBeVisible();
@@ -1446,14 +1467,14 @@ test('a wish Laib cannot take is said on the page, the trace stays', async ({ pa
   await request.get('/demo/laib?ms=0&fehler=0');
 });
 
-// owner 2026-11-05: „So hängt alles zusammen“, from Mehr; the web fits a 411 px phone in
+// owner 2026-11-05: „So hängt alles zusammen“, a tile on Start; the web fits a 411 px phone in
 // both themes, and each „Das geht“ moment is a tap to the real place
 for (const scheme of ['dark', 'light']) {
   test.describe(`zusammen ${scheme}`, () => {
     test.use({ colorScheme: scheme });
     test(`So hängt alles zusammen at 411 px, ${scheme}`, async ({ page }, info) => {
       await page.setViewportSize({ width: 411, height: 900 });
-      await page.goto('/mehr');
+      await page.goto('/start');
       await page.getByRole('link', { name: /So hängt alles zusammen/ }).first().click();
       await expect(page).toHaveURL(/\/zusammen$/);
       await expect(page.getByRole('img', { name: /Haushalts-Kontakt/ })).toBeVisible();
@@ -1470,7 +1491,7 @@ for (const scheme of ['dark', 'light']) {
       const geht = page.locator('section[aria-labelledby=karte-das-geht] li a');
       await expect(geht).not.toHaveCount(0);
       for (const href of await geht.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
-        expect(href).toMatch(/^(\/(kontakte|kalender|standort|raeume|mehr#spuren)|https:\/\/photos\.example)$/);
+        expect(href).toMatch(/^(\/(kontakte|kalender|standort|raeume|start#spuren)|https:\/\/photos\.example)$/);
       }
       await bild(page, info, `zusammen-411-${scheme}.png`, { fullPage: true });
     });
@@ -2190,7 +2211,7 @@ test("a family member's first day leads to the Homes app and its pairing", async
   await expect(page.getByText('Box → Geräte')).toHaveCount(0);
   await bild(page, info, 'koppeln-familie-411.png', { fullPage: true });
   await page.goto('/start');
-  await expect(page.getByText('Braucht dich').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alles auf einen Blick' })).toBeVisible();
   await bild(page, info, 'start-familie-411.png', { fullPage: true });
   await context.clearCookies();
 });

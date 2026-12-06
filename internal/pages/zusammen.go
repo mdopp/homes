@@ -59,7 +59,7 @@ func Zusammen(cfg StartConfig) http.HandlerFunc {
 		if !showOnly(w, r, z("titel")) {
 			return
 		}
-		b := familyHead(r, cfg, z("titel"), z("titel"))
+		b := familyHead(r, cfg, z("titel"))
 		b.WriteString(zusammenStyle + "<h1>" + html.EscapeString(z("titel")) + "</h1><p class=k>" + html.EscapeString(z("kurz")) + "</p>" + netz(cfg))
 		c := cards.Card{Title: z("geht")}
 		for _, m := range momente {
@@ -71,7 +71,7 @@ func Zusammen(cfg StartConfig) http.HandlerFunc {
 			c.AddLink(z("fotos"), z("fotos.so"), f.Einrichtung.Web)
 		}
 		if len(spurModule(cfg)) > 0 {
-			c.AddLink(z("fehlt"), z("fehlt.so"), mehrPath+"#spuren")
+			c.AddLink(z("fehlt"), z("fehlt.so"), "/start#spuren")
 		}
 		b.WriteString(c.HTML())
 		writePage(w, http.StatusOK, b)

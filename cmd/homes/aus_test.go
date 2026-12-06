@@ -80,38 +80,38 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"dokumente", "notizen", "musik", "einkauf", "kalender", "kontakte", "konto", "familie", "geraete", "energie", "sprechen", "nutzung", "auftraege"}
 	// what each serves while on, and what it answers off: a path and a word on it
 	type probe struct{ path, on, off string }
-	const wunschliste = "/einkauf?liste=liste-musik" // the Haushalt pills: served with einkauf or musik on
+	const kacheln = "/start" // the tiles (owner 2026-12-06: no bar, no pills)
 	probes := map[string][]probe{
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
-		"netzlaufwerk": {{"/mehr", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
-		"podcasts":     {{"/mehr", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
-		"gesehen":      {{"/mehr", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"}},
-		"standort":     {{"/mehr", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
+		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
+		"podcasts":     {{"/start", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
+		"gesehen":      {{"/start", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"}},
+		"standort":     {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung":    {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
 		// H4: the app's paths and the Bote's tools follow (their widgets went, owner 2026-11-27)
-		"dokumente": {{"/mehr", `href="/dokumente"`, `!href="/dokumente"`}, {"/dokumente", "scan@example.org", "Gibt es hier noch nicht"},
+		"dokumente": {{"/start", `href="/dokumente"`, `!href="/dokumente"`}, {"/dokumente", "scan@example.org", "Gibt es hier noch nicht"},
 			{"napi:POST /napi/upload", "#400", "#404"}, {"mcp:", `"dokumente_suchen"`, `!"dokumente_suchen"`}},
-		"notizen": {{wunschliste, `href=/notizen`, `!href=/notizen`}, {"/notizen", "Neue Notiz", "noch nicht eingerichtet"},
+		"notizen": {{kacheln, `href="/notizen"`, `!href="/notizen"`}, {"/notizen", "Neue Notiz", "noch nicht eingerichtet"},
 			{"napi:POST /napi/merken", "#400", "#404"}, {"mcp:", `"notiz_anlegen"`, `!"notiz_anlegen"`}},
-		"musik": {{"/mehr", `href="/musik"`, `!href="/musik"`}, {"/musik", "Auf dem Handy: Lieder", "#404"}, {"/discogs", "#200", "#404"}},
+		"musik": {{"/start", `href="/musik"`, `!href="/musik"`}, {"/musik", "Auf dem Handy: Lieder", "#404"}, {"/discogs", "#200", "#404"}},
 		// the music wish list is musik's: it stays with einkauf off, the other lists go
-		"einkauf": {{wunschliste, `href=/einkauf`, `!href=/einkauf`}, {"/einkauf", "<h1>Einkauf</h1>", "#404"},
+		"einkauf": {{kacheln, `href="/einkauf"`, `!href="/einkauf"`}, {"/einkauf", "<h1>Einkauf</h1>", "#404"},
 			{"/einkauf?liste=liste-musik", "<h1>Musik</h1>", "<h1>Musik</h1>"}, {"/einkauf?liste=liste-musik", "Listen verwalten", "!Listen verwalten"},
 			{"mcp:", `"einkaufsliste_dazu"`, `!"einkaufsliste_dazu"`}},
 		// H5, one Radicale account: each goes alone, the others keep theirs
-		"kalender": {{wunschliste, `href=/kalender`, `!href=/kalender`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
-			{"/start", "<h2 id=karte-heute>", "!<h2 id=karte-heute>"}, {"/kalender/erinnerung/milch-1", "Milch kaufen", "!Milch kaufen"},
+		"kalender": {{kacheln, `href="/kalender"`, `!href="/kalender"`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
+			{"/kalender/erinnerung/milch-1", "Milch kaufen", "!Milch kaufen"},
 			{"mcp:", `"termin_anlegen"`, `!"termin_anlegen"`}},
 		"kontakte": {{"/kontakte/urn:uuid:b", "Bernd Bauer", "!Bernd Bauer"},
 			{"napi:POST /napi/kontakte", "#415", "#503"}, {"mcp:", `"kontakte_suchen"`, `!"kontakte_suchen"`}},
 		"familie": {{"/kontakte", `href=/familie`, `!href=/familie`}, {"/familie", "<h1>Familie</h1>", "!<h1>Familie</h1>"}}, // ADR 0005 §2
 		"konto":   {{"napi:/napi/gemeinsam/kontakte", "#200", "#503"}, {"napi:/napi/gemeinsam/kalender", "#200", "#503"}},
-		// H6: the house, its energy (Braucht geraete), the Sprechen field, the counts
-		"geraete": {{"/start", "Im Haus", "!Im Haus"}, {"/start", `href=/raeume`, `!href=/raeume`}, {"/aktivierungswort", "#200", "#404"},
+		// H6: the house, its energy (Braucht geraete), the Sprechen tile, the counts
+		"geraete": {{"/raeume", "<h1>Geräte</h1>", "!<h1>Geräte</h1>"}, {"/aktivierungswort", "#200", "#404"},
 			{"napi:/napi/portal/state?entity_id=light.decke", "#200", "#404"}, {"napi:POST /napi/ha/call", "#400", "#404"},
 			{"napi:POST /napi/portal/watch", "#200", "#404"}, {"napi:/napi/portal/favorites", "#200", "#404"}},
-		"energie":  {{"/start", `href=/energie`, `!href=/energie`}, {"/energie", "#200", "#404"}, {"napi:/napi/portal/energy", "#200", "#404"}},
-		"sprechen": {{"/start", "action=/sprechen", "!action=/sprechen"}, {"/willkommen", "App „Signal“", "!App „Signal“"}},
+		"energie":  {{"/start", `href="/energie"`, `!href="/energie"`}, {"/energie", "#200", "#404"}, {"napi:/napi/portal/energy", "#200", "#404"}},
+		"sprechen": {{"/start", `href="/sprechen"`, `!href="/sprechen"`}, {"/willkommen", "App „Signal“", "!App „Signal“"}},
 		"nutzung":  {{"/box/nutzung", "box-genutzt", "!box-genutzt"}},
 		// laib ADR 0038 §4: anna is no admin here, so on is her 403, off the surface's 404
 		"auftraege": {{"napi:/napi/auftraege", "#403", "#404"}, {"/auftraege/t_1", "cloud.dopp.homes://auftrag/t_1", "#404"}},

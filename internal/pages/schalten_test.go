@@ -92,17 +92,28 @@ func TestSchaltenSwitchesAndGoesBack(t *testing.T) {
 	}
 }
 
-// "Alle aus" turns off every lamp Start counted as on — not a group, not
-// what HA hides — each by its own call, through the same rule.
+// "Alle aus" turns off every lamp Räume counted as on — not a group, not
+// what HA hides — each by its own call, through the same rule. Räume says
+// them in one line with that button (owner 2026-12-06: moved from Start's
+// Im Haus); one lamp is its own Aus; none, no line.
 func TestSchaltenAllLightsOff(t *testing.T) {
 	fake, cfg := switchHouse(t)
-	rec := post(t, Schalten(cfg), "/schalten", url.Values{"tun": {"alle-lichter-aus"}, "zurueck": {"/start"}}, "anna", nil)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/start" {
+	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
+	mustContain(t, body, `<section class="karte lichter-an" aria-label="2 Lichter an"><ul><li class=tu><div>2 Lichter an</div><form method=post action=/schalten>`,
+		`<input type=hidden name=tun value="alle-lichter-aus"><input type=hidden name=zurueck value="/raeume">`, ">Alle aus</button>")
+	rec := post(t, Schalten(cfg), "/schalten", url.Values{"tun": {"alle-lichter-aus"}, "zurueck": {"/raeume"}}, "anna", nil)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume" {
 		t.Fatalf("→ %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if got, want := calls(fake), []string{"light.turn_off light.buero", "light.turn_off light.kueche"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("HA got %v, want %v", got, want)
 	}
+	fake.Set("light.kueche", "off", nil)
+	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
+	mustContain(t, body, `<div>Bürolicht an</div>`, `<input type=hidden name=geraet value="light.buero"><input type=hidden name=tun value="light.turn_off">`, ">Aus</button>")
+	fake.Set("light.buero", "off", nil)
+	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
+	mustNotContain(t, body, "lichter-an", "Alle aus")
 }
 
 // What a page may switch is narrower than the widgets' rule, never wider:
@@ -237,7 +248,7 @@ func TestSchaltenSaysPlainlyWhenHADoesNotAnswer(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("→ %d", rec.Code)
 	}
-	mustContain(t, body, "Das hat nicht geklappt: Licht und Geräte antworten gerade nicht.", "<p><a href=/raeume/light.buero>Zurück</a></p>", "<nav class=tabs")
+	mustContain(t, body, "Das hat nicht geklappt: Licht und Geräte antworten gerade nicht.", "<p><a href=/raeume/light.buero>Zurück</a></p>", "<nav class=zurueck")
 	mustNotLeak(t, body, "some detail", "service failed", host(cfg.HA.URL))
 	fake.FailCalls(0)
 	fake.Down(true)

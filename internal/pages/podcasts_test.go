@@ -34,7 +34,7 @@ func TestPodcastsPage(t *testing.T) {
 	_, body, _ := familyPage(t, Podcasts, cfg, "GET", PodcastsPath, "family")
 	mustContain(t, body, "<h1>Podcasts</h1>", saysPodcastsHow, `<input type=hidden name=tun value=abonnieren>`)
 	mustNotContain(t, body, "Meine Podcasts", "Neueste Folgen")
-	mustContain(t, mehrOf(t, body), `href=/podcasts aria-current=page>`)
+	mustContain(t, body, `<nav class=zurueck`) // the way back to Start, where its tile is
 
 	rec := post(t, h, PodcastsPath, url.Values{"tun": {"abonnieren"}, "link": {feeds.URL + "/lage"}}, "anna", nil)
 	if rec.Code != 200 {

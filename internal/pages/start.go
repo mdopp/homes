@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/plugin"
@@ -164,7 +165,6 @@ var backendWait = 4 * time.Second
 
 const (
 	maxGeraete = 12 // tiles in Deine Geräte
-	maxHeute   = 3  // lines in Heute (owner 2026-11-07)
 	horizon    = 14 // days ahead on Kalender
 )
 
@@ -190,16 +190,22 @@ func claimWort(sp texte.Sprache, gut bool) string {
 	return sp.T(map[bool]texte.ID{true: texte.StartGut, false: texte.StartClaim}[gut])
 }
 
-// claim closes marke with it as kept; StartBoxPath's answer says it as Laib does now (data-claim), the script swaps it once.
+// claim closes marke with it as kept; StartBoxPath's answer says it as Laib does now (data-claim), the script swaps it once,
+// and a tile's line that came with it (data-kachel: the Box's red and yellow) takes its place on the tile.
 func claim(sp texte.Sprache, gut bool) string {
-	return claimWort(sp, gut) + "</p></div></header><script>(function(){function f(){var m=document.querySelector('[data-claim]'),c=document.querySelector('.marke .claim');if(m&&c){c.textContent=m.getAttribute('data-claim');m.remove()}}f();if(!window.homesClaim&&window.MutationObserver){window.homesClaim=1;new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true})}})()</script>"
+	return claimWort(sp, gut) + "</p></div></header><script>(function(){function f(){var m=document.querySelector('[data-claim]'),c=document.querySelector('.marke .claim');if(m&&c){c.textContent=m.getAttribute('data-claim');m.remove()}" +
+		"document.querySelectorAll('[data-kachel]').forEach(function(k){var a=document.querySelector('.bereiche a[href=\"'+k.getAttribute('data-kachel')+'\"]'),z=k.getAttribute('data-zeile');if(a){var s=a.querySelector('small');if(!z){if(s)s.remove()}else{if(!s)s=a.appendChild(document.createElement('small'));s.textContent=z;s.className=k.hasAttribute('data-warn')?'warn':''}}k.remove()})}f();if(!window.homesClaim&&window.MutationObserver){window.homesClaim=1;new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true})}})()</script>"
 }
 
-// Start is the family's page (haus#12, haus#35; owner 2026-11-07: „Rigoros
-// einfach“, docs/DOMAIN.md Gestaltungsregeln): Homes' mark and the day, then
-// at most four blocks, each its state and at most one action — Braucht dich
-// (only when something is open), the Sprechen field, Deine Geräte, Heute, Im Haus. A backend not
-// configured is not mentioned; one not answering is one plain line, its error in the log.
+// Start is the family's page, as clean as the app's start screen (owner
+// 2026-12-06: „Die Webseite sollte genau so clean werden.“): Homes' mark
+// and the claim, then modul.Start's sections in their one order — Jetzt
+// (at most two hints, each with ×, only while something wants attention),
+// Deine Geräte (the app's order), Deine Aufgaben (one line), Alles auf
+// einen Blick (a tile per area with one line of where it stands) and Gibt
+// es hier noch nicht — and who is signed in. A section without anything to
+// say is not there. A backend not configured is not mentioned; one not
+// answering is one plain line, its error in the log.
 func Start(cfg StartConfig) http.HandlerFunc {
 	var box *boxStatus
 	if cfg.Laib != nil {
@@ -207,8 +213,11 @@ func Start(cfg StartConfig) http.HandlerFunc {
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case StartBoxPath: // Braucht dich with Laib's part, after the page (haus#67)
+		case StartBoxPath: // Deine Aufgaben with Laib's part, after the page (haus#67)
 			startBox(w, r, cfg, box)
+			return
+		case SpurenPath: // the traces with Laib's wishes, after the page (ADR 0001 §10)
+			spuren(w, r, cfg)
 			return
 		case "/start", "":
 		default:
@@ -218,131 +227,112 @@ func Start(cfg StartConfig) http.HandlerFunc {
 		if !showOnly(w, r, "Die Startseite") || firstVisit(w, r, cfg) {
 			return
 		}
-		now, loc := cfg.clock()
-
-		var (
-			kept    *boxRead
-			states  []ha.State
-			haErr   error
-			reg     ha.Registry
-			events  []caldav.Event
-			evErr   error
-			todos   []caldav.Todo
-			todoErr error
-			favs    []string
-			favErr  error
-			reads   []func(context.Context)
-		)
-		person := r.Header.Get("Remote-User")
-		if box != nil { // laib's status as kept, never waited for (haus#67)
-			reads = append(reads, func(context.Context) {
-				if ready, services, err, ok := box.read(boxInline); ok && err == nil {
-					kept = &boxRead{ready, services}
+		s := startLesen(r, cfg, box)
+		b, sp := familyHead(r, cfg, "Homes"), texte.Von(r)
+		b.WriteString(liveRefresh("alle", 120)) // lamps and players by push; the rest every two minutes
+		b.WriteString(marke + claim(sp, s.kept != nil && laib.Gut(s.kept.ready, s.kept.services)))
+		for _, a := range modul.Start {
+			switch a {
+			case "jetzt":
+				b.WriteString(jetzt(r, cfg, s))
+			case "geraete":
+				if s.pins {
+					b.WriteString(deineGeraete(sp, s.favs, s.favErr, s.states, s.haErr, s.reg, s.now.In(s.loc).Format("15:04")))
 				}
-			})
+				b.WriteString(werIstDa(sp, s.states, s.haErr, s.reg)) // the web's own, one quiet line (owner 2026-12-06)
+			case "aufgaben":
+				b.WriteString(aufgabenSpaeter(r, cfg))
+			case "bereiche":
+				b.WriteString(bereicheKarte(r, cfg, s))
+			case "spuren":
+				b.WriteString(spurenKarte(r, cfg)) // what this box lacks, „Hier anfordern“ (ADR 0001 §10)
+			}
 		}
-		if cfg.HA != nil {
-			reads = append(reads,
-				func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
-				// what HA hides stays hidden; until the registry has been read, nothing is
-				func(ctx context.Context) { reg, _ = cfg.HA.CachedRegistry(ctx) })
-		}
-		if cfg.Calendar != nil {
-			reads = append(reads,
-				func(ctx context.Context) { events, evErr = cfg.Calendar.Events(ctx, now, endOfTomorrow(now, loc)) },
-				func(ctx context.Context) { todos, todoErr = cfg.Calendar.OpenTodos(ctx) })
-		}
-		pins := cfg.Favorites != nil && cfg.HA != nil && person != ""
-		if pins {
-			reads = append(reads, func(context.Context) { favs, favErr = cfg.Favorites.For(person) })
-		}
-		fetch(r, reads...)
-		states = cfg.allAsSeen(states) // a cover wired the wrong way round, turned over (haus#64)
-		logErrs("start", map[string]error{"home assistant": haErr, "calendar": evErr, "reminders": todoErr, "favorites": favErr})
-
-		b, sp := familyHead(r, cfg, "Homes", "Start"), texte.Von(r)
-		b.WriteString(liveRefresh("alle", 120)) // lamps and players by push; the day and Braucht dich every two minutes
-		b.WriteString(marke + claim(sp, kept != nil && laib.Gut(kept.ready, kept.services)) + "<p class=datum>" + dateWords(sp, now, loc) + "</p>")
-		b.WriteString(brauchtDichSpaeter(r, cfg, kept))
-		if cfg.Bote != nil { // the chat stays (owner 2026-11-07): one line and the microphone, after what needs you
-			b.WriteString(sprechenField(cfg, false))
-		}
-		if pins {
-			b.WriteString(deineGeraete(sp, favs, favErr, states, haErr, reg, now.In(loc).Format("15:04")))
-		}
-		if cfg.Calendar != nil {
-			b.WriteString(heute(sp, events, evErr, todos, todoErr, now, loc))
-		}
-		if cfg.HA != nil {
-			b.WriteString(imHaus(sp, cfg, states, haErr, reg))
-		}
-		b.WriteString(pluginKarten(cfg, person)) // a plugin's own card, as kept (homes ADR 0003)
+		b.WriteString(kontoZeile(r))
 		writePage(w, http.StatusOK, b)
 	}
 }
 
-// imHaus answers "who is home, and what is on?" in one line (owner
-// 2026-11-07): the people at home, the lamps on, what plays, and the
-// energy now leading to Energie — with one action: the lamps off, else a
-// player's Pause. What HA hides is left out; a group is not a lamp.
-func imHaus(sp texte.Sprache, cfg StartConfig, states []ha.State, haErr error, reg ha.Registry) string {
-	open := "<section class=\"karte im-haus\" aria-labelledby=karte-im-haus><h2 id=karte-im-haus>" + sp.T(texte.ImHaus) + "</h2><ul>"
+// startDaten is what Start read, each backend within backendWait.
+type startDaten struct {
+	now     time.Time
+	loc     *time.Location
+	kept    *boxRead // laib's status as kept, never waited for (haus#67); nil: none yet
+	states  []ha.State
+	haErr   error
+	reg     ha.Registry
+	events  []caldav.Event
+	evErr   error
+	todos   []caldav.Todo
+	todoErr error
+	pins    bool // the person's Deine Geräte can be shown
+	favs    []string
+	favErr  error
+	zeilen  map[string]string // the areas' lines as the app gets them (/napi/einrichtung "bereiche")
+}
+
+// startLesen reads Start's backends side by side.
+func startLesen(r *http.Request, cfg StartConfig, box *boxStatus) startDaten {
+	var s startDaten
+	s.now, s.loc = cfg.clock()
+	var reads []func(context.Context)
+	person := r.Header.Get("Remote-User")
+	if box != nil {
+		reads = append(reads, func(context.Context) {
+			if ready, services, err, ok := box.read(boxInline); ok && err == nil {
+				s.kept = &boxRead{ready, services}
+			}
+		})
+	}
+	if cfg.HA != nil {
+		reads = append(reads,
+			func(ctx context.Context) { s.states, s.haErr = cfg.HA.States(ctx) },
+			// what HA hides stays hidden; until the registry has been read, nothing is
+			func(ctx context.Context) { s.reg, _ = cfg.HA.CachedRegistry(ctx) })
+	}
+	if cfg.Calendar != nil {
+		reads = append(reads,
+			func(ctx context.Context) {
+				s.events, s.evErr = cfg.Calendar.Events(ctx, s.now, endOfTomorrow(s.now, s.loc))
+			},
+			func(ctx context.Context) { s.todos, s.todoErr = cfg.Calendar.OpenTodos(ctx) })
+	}
+	s.pins = cfg.Favorites != nil && cfg.HA != nil && person != ""
+	if s.pins {
+		reads = append(reads, func(context.Context) { s.favs, s.favErr = cfg.Favorites.For(person) })
+	}
+	if cfg.Einrichtung != nil && cfg.Einrichtung.Bereiche != nil && person != "" {
+		reads = append(reads, func(ctx context.Context) { s.zeilen = cfg.Einrichtung.Bereiche(ctx, person) })
+	}
+	fetch(r, reads...)
+	s.states = cfg.allAsSeen(s.states) // a cover wired the wrong way round, turned over (haus#64)
+	logErrs("start", map[string]error{"home assistant": s.haErr, "calendar": s.evErr, "reminders": s.todoErr, "favorites": s.favErr})
+	return s
+}
+
+// werIstDa is who is home, one quiet line under Deine Geräte: the web's
+// alone (owner 2026-12-06: „können wir auf der Webseite lassen“), not the
+// app's; none without a person in HA or without HA.
+func werIstDa(sp texte.Sprache, states []ha.State, haErr error, reg ha.Registry) string {
 	if haErr != nil {
-		return open + "<li>" + saysNoHouse + " " + saysNoSwitching + "</li></ul></section>"
+		return ""
 	}
 	persons := 0
-	var home, plays []string
-	var pause *cards.Action
-	twins := twinPlayers(states, reg)
+	var home []string
 	for _, s := range states {
-		if !shown(s, reg.Hidden) || twins[s.EntityID] {
-			continue
-		}
-		domain, _, _ := strings.Cut(s.EntityID, ".")
-		switch {
-		case domain == "person":
+		if strings.HasPrefix(s.EntityID, "person.") && shown(s, reg.Hidden) {
 			persons++
 			if s.State == "home" {
 				home = append(home, friendly(s))
 			}
-		case domain == "media_player" && s.State == "playing":
-			plays = append(plays, friendly(s))
-			if f, _ := number(s.Attributes["supported_features"]); int64(f)&pauseFeature != 0 && pause == nil {
-				pause = &cards.Action{Label: sp.T(texte.ImHausPause), Entity: s.EntityID, Do: "media_player.media_pause", Back: "/start"}
-			}
 		}
 	}
-	var parts []string
-	if persons > 0 {
-		sort.Strings(home)
-		parts = append(parts, map[bool]string{true: sp.T(texte.ImHausNiemand), false: fmt.Sprintf(sp.T(texte.ImHausDa), andIn(sp, home))}[len(home) == 0])
+	if persons == 0 {
+		return ""
 	}
-	var action *cards.Action
-	switch lamps := litLamps(states, reg.Hidden); len(lamps) {
-	case 0:
-		parts = append(parts, sp.T(texte.ImHausDunkel))
-	case 1:
-		parts = append(parts, fmt.Sprintf(sp.T(texte.ImHausEineAn), friendly(lamps[0])))
-		action = &cards.Action{Label: sp.T(texte.ImHausAus), Entity: lamps[0].EntityID, Do: "light.turn_off", Back: "/start"}
-	default:
-		parts = append(parts, fmt.Sprintf(sp.T(texte.ImHausAn), len(lamps)))
-		action = &cards.Action{Label: sp.T(texte.ImHausAlleAus), Do: allLightsOff, Back: "/start"}
-	}
-	if len(plays) > 0 {
-		sort.Strings(plays)
-		parts = append(parts, fmt.Sprintf(sp.T(map[bool]texte.ID{true: texte.ImHausSpielt, false: texte.ImHausSpielen}[len(plays) == 1]), andIn(sp, plays)))
-	}
-	if action == nil {
-		action = pause
-	}
-	line := html.EscapeString(strings.Join(parts, " · "))
-	if e := energieKurz(cfg, states); e != "" {
-		line += " · <a href=/energie>" + html.EscapeString(e) + "</a>"
-	}
-	if action == nil {
-		return open + "<li>" + line + "</li></ul></section>"
-	}
-	return open + "<li class=tu><div>" + line + "</div>" + action.Form() + "</li></ul></section>"
+	sort.Strings(home)
+	says := map[bool]string{true: sp.T(texte.ImHausNiemand), false: fmt.Sprintf(sp.T(texte.ImHausDa), andIn(sp, home))}[len(home) == 0]
+	return "<p class=\"ruhig wer-da\"><span class=\"punkt grau\"></span>" + html.EscapeString(says) + "</p>"
 }
 
 // pauseFeature is HA's MediaPlayerEntityFeature.PAUSE.
@@ -355,7 +345,7 @@ func shown(s ha.State, hidden map[string]bool) bool {
 	return !group && !hidden[s.EntityID]
 }
 
-// litLamps are the lamps that are on, as Im Haus counts them; "Alle aus"
+// litLamps are the lamps that are on, as Räume counts them; "Alle aus"
 // turns off exactly these.
 func litLamps(states []ha.State, hidden map[string]bool) []ha.State {
 	var out []ha.State
@@ -378,9 +368,10 @@ func andIn(sp texte.Sprache, xs []string) string {
 	return strings.Join(xs[:len(xs)-1], ", ") + " " + sp.T(texte.Und) + " " + xs[len(xs)-1]
 }
 
-// deineGeraete answers "where are my things?": the person's own, in their
-// order, as the app's tiles (kacheln); only a thing of a card domain HA
-// knows and does not hide. None says how to get one.
+// deineGeraete answers "where are my things?": the person's own as the
+// app's tiles (kacheln), in the app's order (owner 2026-12-06): what needs a
+// look, then what is on, then the rest, each in the person's order; only a
+// thing of a card domain HA knows and does not hide. None says how to get one.
 func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, haErr error, reg ha.Registry, stand string) string {
 	c := cards.Card{Title: sp.T(texte.Geraete)}
 	switch {
@@ -391,29 +382,61 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 		c.Add(saysFavsUnseen, "")
 		return c.HTML()
 	case haErr != nil:
-		return "" // Im Haus says the house does not answer; how to pin can wait
+		c.Add(saysNoHouse+" "+saysNoSwitching, "")
+		return c.HTML()
 	}
+	mine := meineGeraete(ids, states, reg)
+	if len(mine) == 0 {
+		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
+		return c.HTML()
+	}
+	slices.SortStableFunc(mine, func(a, b ha.State) int { return geraetRang(sp, a, states, reg) - geraetRang(sp, b, states, reg) })
+	var ks []kachel
+	for _, s := range mine[:min(len(mine), maxGeraete)] {
+		ks = append(ks, geraetKachel(sp, s, states, reg))
+	}
+	return kachelnHTML(sp, ks, len(mine)-maxGeraete, stand)
+}
+
+// meineGeraete are the pinned things HA knows and shows, in the person's order.
+func meineGeraete(ids []string, states []ha.State, reg ha.Registry) []ha.State {
 	byID := make(map[string]ha.State, len(states))
 	for _, s := range states {
 		byID[s.EntityID] = s
 	}
-	var ks []kachel
-	n := 0
+	var out []ha.State
 	for _, id := range ids {
 		s, ok := byID[id]
 		domain, _, _ := strings.Cut(id, ".")
-		if !ok || !cards.Domains[domain] || reg.Hidden[id] {
-			continue
-		}
-		if n++; n <= maxGeraete {
-			ks = append(ks, geraetKachel(sp, s, states, reg))
+		if ok && cards.Domains[domain] && !reg.Hidden[id] {
+			out = append(out, s)
 		}
 	}
-	if n == 0 {
-		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
-		return c.HTML()
+	return out
+}
+
+// geraetRang is a thing's place in Deine Geräte, as the app's (Jetzt.ordnen):
+// 0 it needs a look, 1 it is on, 2 the rest.
+func geraetRang(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) int {
+	switch {
+	case geraetAchtung(sp, s, states, reg) != "":
+		return 0
+	case istAn[s.State]:
+		return 1
 	}
-	return kachelnHTML(sp, ks, n-maxGeraete, stand)
+	return 2
+}
+
+// istAn are the states the app's tile counts as on (Card.isOn).
+var istAn = map[string]bool{"on": true, "open": true, "opening": true, "heat": true, "cool": true, "auto": true, "heat_cool": true, "unlocked": true, "unlocking": true}
+
+// geraetAchtung is why a thing needs a look, as /napi says it to the app:
+// a printer's own words, else geraetewort's; "" for none.
+func geraetAchtung(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) string {
+	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
+		return p.Achtung()
+	}
+	return geraetewort.Achtung(sp, s)
 }
 
 // geraetKachel is a pinned thing's tile; a printer's says Geräte's words
@@ -435,62 +458,41 @@ func capital(s string) string {
 	return string(unicode.ToUpper(r)) + s[n:]
 }
 
-// heute answers "what is today?" (owner 2026-11-07): at most maxHeute
-// lines of today and tomorrow — the appointments and the reminders due, an
-// overdue one first — each leading to its page, then Kalender. Nothing
-// coming is one quiet line.
-func heute(sp texte.Sprache, events []caldav.Event, evErr error, todos []caldav.Todo, todoErr error, now time.Time, loc *time.Location) string {
+// kalenderZeile is the Kalender tile's line (owner 2026-12-06: Heute
+// moved onto the tile): the next of today's and tomorrow's appointments
+// and due reminders, an overdue one first, „14:00 Zahnarzt Anna“; "" for none.
+func kalenderZeile(s startDaten) string {
 	type item struct {
-		at  time.Time
-		row cards.Row
+		at   time.Time
+		says string
 	}
 	var items []item
-	until := endOfTomorrow(now, loc)
-	if evErr == nil {
-		for _, e := range events {
-			when := zeit(e.Start, e.AllDay, now, loc)
-			if !e.AllDay && e.Start.Before(now) {
-				when = "jetzt"
-			}
-			items = append(items, item{e.Start, cards.Row{Text: summary(e.Summary), When: when, Href: "/kalender"}})
+	for _, e := range s.events {
+		when := zeit(e.Start, e.AllDay, s.now, s.loc)
+		if !e.AllDay && e.Start.Before(s.now) {
+			when = "jetzt"
 		}
+		items = append(items, item{e.Start, when + " " + summary(e.Summary)})
 	}
-	if todoErr == nil {
-		for _, t := range todos {
-			if t.Due.IsZero() || !t.Due.Before(until) {
-				continue
-			}
-			row := cards.Row{Text: summary(t.Summary), When: zeit(t.Due, t.DueAllDay, now, loc), Href: "/kalender"}
-			if overdue := dueWords(t, now, loc); strings.HasPrefix(overdue, "überfällig") {
-				row.When = "überfällig"
-			}
-			if uid := strings.TrimSpace(t.UID); uid != "" {
-				row.Href = cards.ReminderPage(uid)
-			}
-			items = append(items, item{t.Due, row})
+	until := endOfTomorrow(s.now, s.loc)
+	for _, t := range s.todos {
+		if t.Due.IsZero() || !t.Due.Before(until) {
+			continue
 		}
-	}
-	failed := evErr != nil || todoErr != nil
-	if len(items) == 0 && !failed {
-		return "<p class=ruhig><span class=\"punkt grau\"></span><a href=/kalender>" + sp.T(texte.StartNichtsHeute) + "</a></p>"
-	}
-	sort.SliceStable(items, func(i, j int) bool { return items[i].at.Before(items[j].at) })
-	kalender := sp.Titel("kalender")
-	c := cards.Card{Title: sp.T(texte.StartHeute), Look: cards.Times, Link: &cards.Link{Href: "/kalender", Text: kalender + " →"}}
-	for i, it := range items {
-		if i == maxHeute {
-			c.Link.Text = fmt.Sprintf(sp.T(texte.StartWeitere), kalender, len(items)-maxHeute) + " →"
-			break
+		when := zeit(t.Due, t.DueAllDay, s.now, s.loc)
+		if strings.HasPrefix(dueWords(t, s.now, s.loc), "überfällig") {
+			when = "überfällig:"
 		}
-		c.Rows = append(c.Rows, it.row)
+		items = append(items, item{t.Due, when + " " + summary(t.Summary)})
 	}
-	if failed {
-		c.Add(saysNoCalendar, "")
+	if len(items) == 0 {
+		return ""
 	}
-	return c.HTML()
+	slices.SortStableFunc(items, func(a, b item) int { return a.at.Compare(b.at) })
+	return items[0].says
 }
 
-// zeit is a line's time in Heute: 14:00 today, morgen 08:30, heute or
+// zeit is a line's time on the Kalender tile: 14:00 today, morgen 08:30, heute or
 // morgen for a whole day.
 func zeit(t time.Time, allDay bool, now time.Time, loc *time.Location) string {
 	day := dayWord(t, now, loc)
@@ -505,7 +507,7 @@ func zeit(t time.Time, allDay bool, now time.Time, loc *time.Location) string {
 	return day + " " + t.In(loc).Format("15:04")
 }
 
-// endOfTomorrow is the midnight after tomorrow, in loc: Heute's end.
+// endOfTomorrow is the midnight after tomorrow, in loc: the Kalender tile's horizon.
 func endOfTomorrow(now time.Time, loc *time.Location) time.Time {
 	y, m, d := now.In(loc).Date()
 	return time.Date(y, m, d+2, 0, 0, 0, 0, loc)
@@ -583,11 +585,4 @@ func dayWord(t, now time.Time, loc *time.Location) string {
 	}
 	t = t.In(loc)
 	return weekdays[t.Weekday()][:2] + " " + t.Format("02.01.")
-}
-
-// dateWords is the day at the top of Start in sp: "Mittwoch, 14. Oktober", "Wednesday, 14 October".
-func dateWords(sp texte.Sprache, now time.Time, loc *time.Location) string {
-	now = now.In(loc)
-	tag, monat := sp.T(texte.ID("tag."+strconv.Itoa(int(now.Weekday())))), sp.T(texte.ID("monat."+strconv.Itoa(int(now.Month()))))
-	return fmt.Sprintf(sp.T(texte.StartDatum), tag, now.Day(), monat)
 }

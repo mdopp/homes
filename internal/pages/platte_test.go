@@ -119,16 +119,20 @@ func TestPlatteErfassen(t *testing.T) {
 
 	_, body, _ := familyPage(t, Platte, cfg, "GET", PlattePath, "family")
 	mustContain(t, body, "<h1>Platte erfassen</h1>", `name=foto accept="image/*" capture=environment multiple`, "BarcodeDetector", `inputmode=numeric`)
-	_, body, _ = familyPage(t, Mehr, cfg, "GET", "/mehr", "family")
-	mustContain(t, body, "Platte erfassen") // a box without Musik: on Mehr itself
-	cfg.MusicInbox = t.TempDir()            // owner 2026-10-26: else under Musik, not on Mehr
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	mustContain(t, body, "Platte erfassen") // a box without Musik: its own tile
+	cfg.MusicInbox = t.TempDir()            // owner 2026-10-26: else under Musik, not a tile
 	cfg.Module = modulListe(t, "musik")
-	_, body, _ = familyPage(t, Mehr, cfg, "GET", "/mehr", "family")
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
 	mustNotContain(t, body, "Platte erfassen", "Discogs-Konto verbinden")
-	mustContain(t, body, `<a href="/musik">Musik</a> <span class=k>Alles einsortiert</span>`) // the Mehr audit: its state, from the inbox
+	if got := tileLine(t, body, "/musik"); got != "<small>Alles einsortiert</small>" { // its state, from the inbox
+		t.Errorf("Musik's line: %q", got)
+	}
 	os.WriteFile(filepath.Join(cfg.MusicInbox, "Amore.mp3"), []byte("x"), 0o644)
-	_, body, _ = familyPage(t, Mehr, cfg, "GET", "/mehr", "family")
-	mustContain(t, body, `<a href="/musik">Musik</a> <span class=k>1 Datei wird einsortiert</span>`)
+	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	if got := tileLine(t, body, "/musik"); got != "<small>1 Datei wird einsortiert</small>" {
+		t.Errorf("Musik's line: %q", got)
+	}
 	_, body, _ = familyPage(t, Musik, cfg, "GET", MusikPath, "family")
 	mustContain(t, body, "<h2 id=m-p>Platten</h2>", `href=/platte>Platte erfassen</a>`, `?liste=liste-musik">Wunschliste · 0</a>`,
 		`</section><p class=ruhig><span class=punkt></span><a href=/discogs>Discogs: verbunden mit „mdopp“</a></p>`)

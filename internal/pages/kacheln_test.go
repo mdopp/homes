@@ -41,9 +41,9 @@ func TestDeineGeraeteAreTheAppsTiles(t *testing.T) {
 		`<p class=hinweis>Tippen schaltet, lange drücken öffnet das Gerät.</p><ul class=kacheln>`)
 	mustNotContain(t, g, "★", "☆", "<b class=zustand>", "balken")
 
-	// a dimmer that is off: alone before a cover, the tile its switch, „aus“ its sheet's button, the dark lamp
+	// a dimmer that is off (after what is on: the app's order), the tile its switch, „aus“ its sheet's button, the dark lamp
 	d := tileOf(t, g, "light.dimmer")
-	mustContain(t, d, `<li class="kachel allein" style="--farbe:var(--muted)"`,
+	mustContain(t, d, `<li class="kachel" style="--farbe:var(--muted)"`,
 		`<span class=flaeche><form method=post action=/schalten><input type=hidden name=geraet value="light.dimmer"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/start"><button class=schalter role=switch aria-checked=false aria-label="Z-Wave-Dimmer"></button></form></span>`,
 		`<button type=button class=stufe popovertarget=regler-light-dimmer aria-haspopup=dialog aria-label="Z-Wave-Dimmer Helligkeit aus, einstellen">aus</button>`,
 		`<div popover id=regler-light-dimmer class=blatt`, bilder["licht-aus"])
@@ -70,19 +70,21 @@ func TestDeineGeraeteAreTheAppsTiles(t *testing.T) {
 		t.Errorf("the garage's question %d times:\n%s", n, gar)
 	}
 
-	// a lamp on and a lock: a pair; the lock leads only to its page
+	// a lamp on; the lock, last and alone, leads only to its page
 	mustContain(t, tileOf(t, g, "light.bambi"), `<li class="kachel aktiv" style="--farbe:var(--warn)"`, ">60 %</button>", bilder["licht-an"])
 	l := tileOf(t, g, "lock.haustuer")
-	mustContain(t, l, `<li class="kachel" style="--farbe:var(--ok)"`, `<a class=name href="/raeume/lock.haustuer" style="--n:7">Haustür</a>`, bilder["schloss-zu"])
+	mustContain(t, l, `<li class="kachel allein" style="--farbe:var(--ok)"`, `<a class=name href="/raeume/lock.haustuer" style="--n:7">Haustür</a>`, bilder["schloss-zu"])
 	mustNotContain(t, l, "flaeche", "<form", "class=worte")
 
-	// the heating says its reading; with the lamp that only switches, a pair
+	// the heating says its reading; the lamp that only switches
 	mustContain(t, tileOf(t, g, "climate.bad"), `<li class="kachel aktiv"`, `<span class=worte>21,5 °C · Soll 23 °C</span>`)
 	mustContain(t, tileOf(t, g, "light.schalter"), `<li class="kachel aktiv"`, `role=switch aria-checked=true aria-label="Stehlampe"`)
 	mustNotContain(t, tileOf(t, g, "light.schalter"), "class=stufe")
 
-	for i, id := range []string{"light.dimmer", "cover.rollo", "cover.garage", "light.bambi", "lock.haustuer", "climate.bad"} {
-		next := []string{"cover.rollo", "cover.garage", "light.bambi", "lock.haustuer", "climate.bad", "light.schalter"}[i]
+	// what is on first, then the rest, each in the person's order (owner 2026-12-06: the app's)
+	order := []string{"cover.rollo", "light.bambi", "climate.bad", "light.schalter", "light.dimmer", "cover.garage", "lock.haustuer"}
+	for i, id := range order[:len(order)-1] {
+		next := order[i+1]
 		before(t, g, `data-seite="/raeume/`+id+`"`, `data-seite="/raeume/`+next+`"`)
 	}
 }

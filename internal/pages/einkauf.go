@@ -397,7 +397,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	}
 	lists = waehlbar(cfg, lists)
 	act := html.EscapeString(listPath(l.Ref))
-	b := familyHead(r, cfg, name, "Einkauf")
+	b := familyHead(r, cfg, name)
 	how := saysEinkaufHow
 	switch {
 	case l.Ref.Personal():
@@ -527,7 +527,7 @@ func writeRezepte(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	if portionen < 0 || portionen > 99 {
 		portionen = 0
 	}
-	b := familyHead(r, cfg, "Zutaten aus Rezepten", "Einkauf")
+	b := familyHead(r, cfg, "Zutaten aus Rezepten")
 	b.WriteString(noteStyle + einkaufStyle + `<h1>Zutaten aus Rezepten</h1>`)
 	if cfg.Notes == nil {
 		b.WriteString("<p class=k>" + html.EscapeString(saysNoRecipes) + "</p>")

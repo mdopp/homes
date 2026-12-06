@@ -56,12 +56,7 @@ func TestOnePlayerPerThing(t *testing.T) {
 	fake, hc := house(t)
 	twinPlayersHouse(t, fake, "playing", "playing")
 
-	_, body, _ := familyPage(t, Start, StartConfig{HA: hc}, "GET", "/start", "family")
-	im := section(t, body, "karte-im-haus")
-	mustContain(t, im, "Küche und TV spielen", `value="media_player.media_pause"`) // one line, one Pause (owner 2026-11-07)
-	mustNotContain(t, im, "media_player.tv_2", "media_player.a_kuche", "Annas Handy", "Tatort")
-
-	_, body, _ = familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
+	_, body, _ := familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
 	if n := strings.Count(body, ">TV</a>"); n != 1 {
 		t.Errorf("%d TV tiles on Räume, want 1", n)
 	}
@@ -69,8 +64,8 @@ func TestOnePlayerPerThing(t *testing.T) {
 
 	// Music Assistant plays, Cast idles: steer Music Assistant's
 	twinPlayersHouse(t, fake, "idle", "playing")
-	_, body, _ = familyPage(t, Start, StartConfig{HA: hc}, "GET", "/start", "family")
-	im = section(t, body, "karte-im-haus")
+	_, body, _ = familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
+	im := section(t, body, "karte-laeuft-gerade")
 	mustContain(t, im, `value="media_player.tv_2"`)
 	mustNotContain(t, im, `value="media_player.tv"`)
 }

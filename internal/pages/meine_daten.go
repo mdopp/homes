@@ -80,7 +80,7 @@ func MeineDaten(cfg StartConfig) http.HandlerFunc {
 			da.row("Auf der Box sind noch "+frei+" frei.", "", false)
 		}
 		wege.items = append(wege.items, meineWege(cfg, person)...)
-		b := familyHead(r, cfg, "Meine Daten", "Meine Daten")
+		b := familyHead(r, cfg, "Meine Daten")
 		b.WriteString(nachrichtenStyle + "<h1>Meine Daten</h1>")
 		for _, c := range []*netzCard{da, wege} {
 			if len(c.items) > 0 {

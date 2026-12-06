@@ -122,7 +122,7 @@ func Standort(cfg StartConfig) http.HandlerFunc {
 func writeStandort(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, said, problem string) {
 	k, verbunden := cfg.Reitti.Konto(r.Header.Get("Remote-User"))
 	reittiURL := AppURL(OnDomain(cfg.Reitti.PublicURL, cfg.PublicURL))
-	b := familyHead(r, cfg, "Standortverlauf", "Standortverlauf")
+	b := familyHead(r, cfg, "Standortverlauf")
 	b.WriteString(netzStyle + keyHintStyle + gekoppeltStyle + "<h1>Standortverlauf</h1>")
 	if verbunden { // connected: the timeline first, the step only while no point came, Trennen last and quiet
 		b.WriteString(gesagt(said, problem))

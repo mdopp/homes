@@ -18,15 +18,16 @@ import (
 )
 
 // What a box lacks leaves a trace (homes ADR 0001 §10, owner 2026-11-04:
-// „Keine Funktion soll versteckt werden.“): Mehr ends with a quiet card,
+// „Keine Funktion soll versteckt werden.“): Start ends with a quiet card
+// under its tiles, as the app's (owner 2026-12-06),
 // one line per module that is off — its title and where it stands — and
 // for a signed-in person „Hier anfordern“, a wish to Laib (laib#1038).
 // Grey, no red, no warning sign: it reads as „gibt es hier noch nicht“.
 // The words are internal/texte's.
 const (
-	SpurenPath    = "/mehr/spuren"    // the card with Laib's wishes, after the page
-	AnfordernPath = "/mehr/anfordern" // POST modul: the wish
-	ModulPages    = "/module/"        // /module/<name>, admins: where a wish's Box-Aufgabe leads
+	SpurenPath    = "/start/spuren"    // the card with Laib's wishes, after the page
+	AnfordernPath = "/start/anfordern" // POST modul: the wish
+	ModulPages    = "/module/"         // /module/<name>, admins: where a wish's Box-Aufgabe leads
 )
 
 // wishWait is how long „Hier anfordern“ waits for Laib to file the wish.
@@ -35,8 +36,8 @@ var wishWait = 20 * time.Second
 const spurenStyle = `<style>.spuren li{color:var(--muted)}.spuren .spur{font-weight:500}.spuren .k{color:var(--muted)}
 .spuren button{min-height:44px;padding:0 14px;background:var(--edge);color:var(--ink);border-radius:12px;font:inherit;font-size:.9rem}</style>`
 
-// spurenKarte is Mehr's card of traces; "" on a box that lacks nothing.
-// Mehr never waits for Laib: with its stand kept (a minute) the card is
+// spurenKarte is Start's card of traces; "" on a box that lacks nothing.
+// Start never waits for Laib: with its stand kept (a minute) the card is
 // whole, else it shows the traces' own words and fills itself from
 // SpurenPath.
 func spurenKarte(r *http.Request, cfg StartConfig) string {
@@ -53,7 +54,7 @@ func spurenKarte(r *http.Request, cfg StartConfig) string {
 	return nachladen(SpurenPath, spurenCard(r, off, modul.Wuensche{}, ""), spurenCard(r, off, modul.Wuensche{}, texte.Von(r).T(texte.SpurenStandNicht)))
 }
 
-// spurModule are the modules whose trace is on Mehr: off, and not the
+// spurModule are the modules whose trace is on Start: off, and not the
 // admins' own (their trace is on the Box page) nor switched off on
 // purpose (never shown to the family).
 func spurModule(cfg StartConfig) []modul.Modul {
@@ -93,7 +94,7 @@ func spurenCard(r *http.Request, off []modul.Modul, ws modul.Wuensche, note stri
 	b.WriteString(spurenStyle + `<section class="karte spuren" aria-labelledby=spuren><h2 id=spuren>` + html.EscapeString(texte.Von(r).T(texte.SpurenTitel)) +
 		`</h2><p class=hinweis>` + html.EscapeString(texte.Von(r).T(texte.SpurenHinweis)) + `</p><ul>`)
 	signedIn, back := r.Header.Get("Remote-User") != "", ""
-	if r.URL.Path != mehrPath && r.URL.Path != SpurenPath { // a module's own page: the wish ends there (modulAus)
+	if r.URL.Path != "/start" && r.URL.Path != SpurenPath { // a module's own page: the wish ends there (modulAus)
 		back = `<input type=hidden name=zurueck value="` + html.EscapeString(r.URL.Path) + `">`
 	}
 	for _, m := range off {
@@ -124,7 +125,7 @@ func wunschVon(ws modul.Wuensche, name string) *modul.Wunsch {
 // spuren answers SpurenPath: the card with Laib's wishes, or with the
 // line that they cannot be read; "" when the box lacks nothing.
 func spuren(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !showOnly(w, r, "Mehr") {
+	if !showOnly(w, r, "Die Startseite") {
 		return
 	}
 	card := ""
@@ -142,7 +143,7 @@ func spuren(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 }
 
 // Anfordern is AnfordernPath: POST modul files the signed-in person's wish
-// for an off module with Laib (laib#1038), then back to Mehr, where the
+// for an off module with Laib (laib#1038), then back to Start, where the
 // trace shows its new state. A refusal is one sentence, said on the page.
 func Anfordern(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +188,7 @@ func Anfordern(cfg StartConfig) http.HandlerFunc {
 			}
 			log.Printf("homes: anfordern %s for %s", m.Name, user)
 		}
-		to := mehrPath + "#spur-" + m.Name
+		to := "/start#spur-" + m.Name
 		if z := r.FormValue("zurueck"); strings.HasPrefix(z, "/") && !strings.HasPrefix(z, "//") && !strings.ContainsAny(z, `\?#`) {
 			to = z // back to the module's own page (modulAus)
 		}
@@ -196,7 +197,7 @@ func Anfordern(cfg StartConfig) http.HandlerFunc {
 }
 
 // modulAus is the page at path of a module this box lacks (the audit, owner 2026-11-04): its
-// trace and „Hier anfordern“, as on Mehr, for an admin the module's page; below path, a 404.
+// trace and „Hier anfordern“, as on Start, for an admin the module's page; below path, a 404.
 func modulAus(w http.ResponseWriter, r *http.Request, cfg StartConfig, name, path string) {
 	if r.URL.Path != path {
 		Elsewhere(cfg)(w, r)
@@ -214,7 +215,7 @@ func modulAus(w http.ResponseWriter, r *http.Request, cfg StartConfig, name, pat
 	if ok {
 		ws, _ = wuensche(r.Context(), cfg)
 	}
-	b := familyHead(r, cfg, m.Titel, m.Titel)
+	b := familyHead(r, cfg, m.Titel)
 	b.WriteString("<h1>" + html.EscapeString(m.Titel) + "</h1>" + spurenCard(r, []modul.Modul{m}, ws, ""))
 	if ok && isAdmin(r) {
 		b.WriteString(`<p class=ruhig><a href="` + ModulPages + name + `">` + html.EscapeString(texte.Von(r).T(texte.ModulSeiteTitel)) + `</a></p>`)
@@ -244,7 +245,7 @@ func ModulSeite(cfg StartConfig) http.HandlerFunc {
 		if !showOnly(w, r, m.Titel) {
 			return
 		}
-		b := familyHead(r, cfg, texte.Von(r).T(texte.ModulSeiteTitel)+": "+m.Titel, "Mehr")
+		b := familyHead(r, cfg, texte.Von(r).T(texte.ModulSeiteTitel)+": "+m.Titel)
 		b.WriteString("<h1>" + html.EscapeString(m.Titel) + "</h1>")
 		if nr := r.URL.Query().Get("vorgeschlagen"); nr != "" {
 			b.WriteString(`<p class=hinweis role=status>` + html.EscapeString(texte.Von(r).T(texte.Vorgeschlagen)) + ` <a href="` +

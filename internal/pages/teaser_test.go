@@ -185,14 +185,14 @@ func TestZugangAnfragen(t *testing.T) {
 	if want := "mama: Zugangsanfrage von Oma Hilde (0711 445566): Ich bin die Oma.\nRuft an."; len(told()) != 1 || told()[0] != want {
 		t.Errorf("told %q, want %q", told(), want)
 	}
-	// Braucht dich for an admin: the row; for the family nothing
+	// Deine Aufgaben for an admin: the row; for the family nothing
 	req = httptest.NewRequest("GET", "/start", nil)
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Remote-Groups", "family,admins")
-	start := brauchtDich(req, cfg, laibTeil{})
+	start := offeneAufgaben(req, cfg)
 	mustContain(t, start, "Zugangsanfrage von Oma Hilde", "0711 445566", `href="/zugang"`)
 	req.Header.Set("Remote-Groups", "family")
-	mustNotContain(t, brauchtDich(req, cfg, laibTeil{}), "Zugangsanfrage")
+	mustNotContain(t, offeneAufgaben(req, cfg), "Zugangsanfrage")
 	// the admins' page, and Erledigt
 	page := Zugang(cfg)
 	if rec := frag(page, "GET", ZugangPath, "anna", "family", nil); rec.Code != 303 {
@@ -208,7 +208,7 @@ func TestZugangAnfragen(t *testing.T) {
 		t.Errorf("still open: %+v", offen)
 	}
 	mustContain(t, frag(page, "GET", ZugangPath+"?getan=erledigt", "anna", "family,admins", nil).Body.String(), "Gerade fragt niemand nach Zugang.", `<p class=getan role=status>Erledigt. Die Anfrage ist von der Startseite.</p>`)
-	mustNotContain(t, brauchtDich(req, cfg, laibTeil{}), "Zugangsanfrage")
+	mustNotContain(t, offeneAufgaben(req, cfg), "Zugangsanfrage")
 }
 
 // One accepted request per address an hour, twenty a day for everyone:
@@ -369,7 +369,7 @@ func TestZugangAblehnen(t *testing.T) {
 	req := httptest.NewRequest("GET", "/start", nil)
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Remote-Groups", "family,admins")
-	mustNotContain(t, brauchtDich(req, cfg, laibTeil{}), "Robertcox")
+	mustNotContain(t, offeneAufgaben(req, cfg), "Robertcox")
 
 	// the sender again, from another address and spelled otherwise: the same answer as anyone's, nothing kept or told
 	want := zugangPost(pub, "192.168.178.40", anfrage("Neu", "neu@example.org", "Hallo")) // a fresh sender, for the answer to compare
@@ -395,7 +395,7 @@ func TestZugangAblehnen(t *testing.T) {
 	if o, _ := cfg.Zugang.Offen(); len(o) != 2 || o[0].Name != "Oma" || o[1].Name != "Neu" {
 		t.Errorf("a refused sender was kept: %+v", o)
 	}
-	mustNotContain(t, brauchtDich(req, cfg, laibTeil{}), "Robertcox")
+	mustNotContain(t, offeneAufgaben(req, cfg), "Robertcox")
 	// the throttle holds for a refused sender as for anyone: the second within the hour from one address is 429
 	if rec := zugangPost(pub, "192.168.178.40", anfrage("Neu", "neu@example.org", "")); rec.Code != 429 {
 		t.Errorf("the fresh sender again: %d", rec.Code)
@@ -490,4 +490,9 @@ func TestOeffentlichesTellAnonym(t *testing.T) {
 	if n := len(told()); n != 2 {
 		t.Errorf("told %d times, want 2: %q", n, told())
 	}
+}
+
+// offeneAufgaben is Deine Aufgaben's open rows as a card, titles and lines.
+func offeneAufgaben(r *http.Request, cfg StartConfig) string {
+	return einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{})))
 }

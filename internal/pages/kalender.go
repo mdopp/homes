@@ -51,7 +51,7 @@ func Kalender(cfg StartConfig) http.HandlerFunc {
 			func(ctx context.Context) { todos, todoErr = cfg.Calendar.OpenTodos(ctx) })
 		logErrs("kalender", map[string]error{"calendar": evErr, "reminders": todoErr, "view": viewErr})
 
-		b := familyHead(r, cfg, "Kalender", "Kalender")
+		b := familyHead(r, cfg, "Kalender")
 		b.WriteString("<h1>Kalender</h1><p class=k>" + texte.Von(r).T(texte.KalenderBearbeiten) + "</p>")
 		if evErr != nil {
 			b.WriteString("<p class=k>" + saysNoCalendar + "</p>")

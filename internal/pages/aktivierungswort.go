@@ -28,13 +28,13 @@ const AktivierungswortPath = "/aktivierungswort"
 func Aktivierungswort(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != AktivierungswortPath || cfg.HA == nil {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
 		if !showOnly(w, r, saysWakeTitle) {
 			return
 		}
-		b := familyHead(r, cfg, saysWakeTitle, saysWakeTitle)
+		b := familyHead(r, cfg, saysWakeTitle)
 		b.WriteString("<h1>" + saysWakeTitle + "</h1>")
 		b.WriteString(wakeCard(lookWake(r, cfg)).HTML())
 		writePage(w, http.StatusOK, b)

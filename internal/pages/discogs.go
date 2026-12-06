@@ -32,14 +32,14 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := r.Header.Get("Remote-User")
 		if user == "" || (r.URL.Path != DiscogsPath && r.URL.Path != DiscogsZurueckPath) {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
 		if cfg.Discogs == nil { // the household's app is not set: say so, and an admin gets the way to its keys
 			if !showOnly(w, r, "Discogs") {
 				return
 			}
-			b := familyHead(r, cfg, "Discogs", "Discogs")
+			b := familyHead(r, cfg, "Discogs")
 			b.WriteString(keyHintStyle + "<h1>Discogs</h1><p class=k>" + html.EscapeString(saysDiscogsHow) + "</p>")
 			b.WriteString(keyHint(r, cfg, "Discogs", saysDiscogsEnables, publicBase(r, cfg)+DiscogsPath, discogsKeys))
 			writePage(w, http.StatusOK, b)
@@ -108,7 +108,7 @@ func publicBase(r *http.Request, cfg StartConfig) string {
 }
 
 func writeDiscogs(w http.ResponseWriter, r *http.Request, cfg StartConfig, said, problem string) {
-	b := familyHead(r, cfg, "Discogs", "Discogs")
+	b := familyHead(r, cfg, "Discogs")
 	b.WriteString(noteStyle + gekoppeltStyle + "<h1>Discogs</h1>")
 	if k, ok := cfg.Discogs.Konto(r.Header.Get("Remote-User")); ok { // connected: Platte erfassen first, Trennen last and quiet
 		b.WriteString(gesagt(said, problem) + vorne(PlattePath, "Platte erfassen") + zustand("", "Verbunden mit „"+k.Name+"“ seit "+dayWords(k.Seit, time.Local)+".") +

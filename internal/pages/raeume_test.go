@@ -215,8 +215,8 @@ func TestRaeumeSwitchesLampsInPlace(t *testing.T) {
 	if n := strings.Count(body, "role=switch"); n != 3 {
 		t.Fatalf("%d switches, want 3 (Deckenlampe, Stehlampe, Kellerlicht):\n%s", n, body)
 	}
-	if n := strings.Count(body, "action=/schalten"); n != 8 {
-		t.Fatalf("%d forms, want 8 (three switches, Deckenlampe's slider and its four steps):\n%s", n, body)
+	if n := strings.Count(body, "action=/schalten"); n != 9 {
+		t.Fatalf("%d forms, want 9 (three switches, Deckenlampe's slider and its four steps, the lit lamp's Aus):\n%s", n, body)
 	}
 	mustNotContain(t, body, `value="cover.`, `value="climate.`, `value="media_player.`, `value="light.eg"`, `value="light.garten"`,
 		"<script>alert")

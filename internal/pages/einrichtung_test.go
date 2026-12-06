@@ -14,33 +14,26 @@ import (
 	"github.com/mdopp/homes/internal/samba/sambafake"
 )
 
-// haus#188 (owner 2026-10-28): what a person sets up once is a task — open
-// ones in Mehr's „Einrichtung“, gone once done; Start's Braucht dich has the
-// first three (homes#362); Deine Aufgaben lists them all, the done ones to do again
+// haus#188 (owner 2026-10-28): what a person sets up once is a task, gone
+// once done; Start's Deine Aufgaben line names the next and counts them
+// (owner 2026-12-06); Deine Aufgaben lists them all, the done ones to do again
 func TestEinrichtungKommtUndGeht(t *testing.T) {
 	fs := sambafake.New(t, map[string]int64{"anna": 0, "ben": 1777777777}, true)
 	dc, _ := discogsFake(t) // anna has connected hers
 	cfg := StartConfig{Samba: &samba.Dir{Path: fs.Dir}, Discogs: dc}
 
-	_, body, _ := familyPage(t, Mehr, cfg, "GET", mehrPath, "family")
-	e := body[strings.Index(body, "<h2 id=karte-deine-aufgaben>Deine Aufgaben</h2>"):]
-	e = e[:strings.Index(e, "</section>")]
-	mustContain(t, e, `<a href="/netzlaufwerk">Netzlaufwerk-Passwort festlegen</a>`)
-	mustNotContain(t, e, "Discogs verbinden", "Stimme", "Aufnahmen") // connected already; nothing trains a wake word any more
 	_, start := startPage(t, cfg, "family")
-	mustContain(t, section(t, start, "karte-braucht-dich"), `<a href="/netzlaufwerk">Netzlaufwerk-Passwort festlegen</a>`)
-	mustNotContain(t, start, "Discogs")
+	mustContain(t, start, `<span class=naechste>Netzlaufwerk-Passwort festlegen</span>`, `<span class=zahl>1 Aufgabe offen</span>`)
+	mustNotContain(t, start, "Discogs verbinden", "Stimme", "Aufnahmen") // connected already; nothing trains a wake word any more
 
 	// the password set: nothing open, nothing on Start
 	if err := cfg.Samba.Set("anna", "ein-gutes-passwort"); err != nil {
 		t.Fatal(err)
 	}
-	_, body, _ = familyPage(t, Mehr, cfg, "GET", mehrPath, "family")
-	mustNotContain(t, body, "karte-deine-aufgaben")
 	_, start = startPage(t, cfg, "family")
-	mustNotContain(t, start, "karte-braucht-dich", "Netzlaufwerk")
+	mustNotContain(t, start, "aufgaben-zeile", "Netzlaufwerk-Passwort")
 
-	_, body, _ = familyPage(t, DeineAufgaben, cfg, "GET", aufgabenPath, "family")
+	_, body, _ := familyPage(t, DeineAufgaben, cfg, "GET", aufgabenPath, "family")
 	mustContain(t, body, "<h1>Deine Aufgaben</h1>", "Alles erledigt.", "<h2 id=karte-erledigt>Erledigt</h2>", "Noch einmal: Damit du die Dateien", `<a href="/discogs">Discogs verbinden</a>`)
 }
 
@@ -73,11 +66,11 @@ func TestEinrichtungMitLaibsAufgaben(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	cfg := StartConfig{Laib: &laib.Client{URL: srv.URL, Token: "t"}, Bote: &bote.Client{}}
-	_, body, _ := familyPage(t, Mehr, cfg, "GET", MehrAufgabenPath, "family") // Mehr's card, after the page
+	_, body, _ := familyPage(t, Start, cfg, "GET", StartBoxPath, "family") // Start's line, after the page
 	if asked["von"] != "anna" || asked["action"] != "list" {
 		t.Errorf("laib asked %v", asked)
 	}
-	mustContain(t, body, `<a href="/aufgaben#aufgabe-7">Strato-Eintrag für fotos setzen</a>`, `<a href="/willkommen">Homes-App koppeln</a>`)
+	mustContain(t, body, `<span class=naechste>Strato-Eintrag für fotos setzen</span>`, `<span class=zahl>2 Aufgaben offen</span>`)
 	mustNotContain(t, body, "RAID prüfen", "Bens Sache", "Alte Aufgabe")
 	_, body, _ = familyPage(t, DeineAufgaben, cfg, "GET", aufgabenPath, "family")
 	mustContain(t, body, `<li id=aufgabe-7><b>Strato-Eintrag für fotos setzen</b>`,

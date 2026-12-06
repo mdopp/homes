@@ -1,7 +1,6 @@
 package pages
 
 import (
-	"html"
 	"net"
 	"net/http"
 	"net/url"
@@ -41,15 +40,4 @@ func logoutURL(publicURL, reqHost string) string {
 	}
 	back := "https://" + host + "/"
 	return "https://auth." + domain + "/logout?rd=" + url.QueryEscape(back)
-}
-
-// konto is the top of every family page (haus#61, haus#67): who is signed
-// in, small, from Authelia's Remote-User. Abmelden, the way to another
-// account, is under Mehr (on a wide window in the list on the right).
-func konto(r *http.Request) string {
-	u := r.Header.Get("Remote-User")
-	if u == "" {
-		return ""
-	}
-	return "<p class=konto><span class=wer>" + html.EscapeString(u) + "</span></p>"
 }

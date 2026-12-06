@@ -38,13 +38,13 @@ import (
 	"github.com/mdopp/homes/internal/telefon"
 )
 
-// mehrSeiten mounts the Mehr pages the demo had left out (the Mehr audit,
+// weitereSeiten mounts the tiles' pages the demo had left out (the Mehr audit,
 // owner 2026-11-04): Meine Daten, Netzlaufwerk, Box with its pages and
 // Adresse, so the browser tests and the pictures cover them. cfg has the
 // demo's Laib (laibFake answers Box's verbs from auditLaib) and Reitti.
 // Anna has backups, a password and contacts; Ben, Clara none (the cookie
 // wer=ben shows another person, in the family only).
-func mehrSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, dir string, phones *devices.Store, archivJetzt func()) {
+func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Server, dir string, phones *devices.Store, archivJetzt func()) {
 	sambaDir := filepath.Join(dir, "samba")
 	os.MkdirAll(sambaDir, 0o755)
 	setSamba := func(gesetzt bool) { // /demo/samba?gesetzt=1: Anna's password is set

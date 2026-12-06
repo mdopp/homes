@@ -34,7 +34,7 @@ func Musik(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case cfg.MusicInbox == "" || r.URL.Path != MusikPath:
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 		case r.Method == http.MethodPost:
 			musikNochmal(w, r, cfg)
 		case showOnly(w, r, "Musik"):
@@ -49,7 +49,7 @@ func writeMusik(w http.ResponseWriter, r *http.Request, cfg StartConfig, said, u
 	ctx, cancel := context.WithTimeout(r.Context(), backendWait)
 	defer cancel()
 	musikKorbLeeren(cfg)
-	b := familyHead(r, cfg, texte.Von(r).Titel("musik"), "Musik")
+	b := familyHead(r, cfg, texte.Von(r).Titel("musik"))
 	b.WriteString(musikStyle + keyHintStyle + "<h1>" + html.EscapeString(texte.Von(r).Titel("musik")) + "</h1>")
 	if said != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p>")

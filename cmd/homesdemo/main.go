@@ -7,7 +7,7 @@
 //
 // /demo/fehler?status=503 makes every switch fail (0: work again);
 // /demo/setze?id=light.flur&state=on changes a state as if someone
-// switched it elsewhere (&dimmbar=1: a lamp HA can dim); /demo/laib?ms=800&fehler=0 makes Mehr's Laib
+// switched it elsewhere (&dimmbar=1: a lamp HA can dim); /demo/laib?ms=800&fehler=0 makes the demo's Laib
 // answer its task list that slowly (or fail), and forgets the kept list.
 package main
 
@@ -226,18 +226,18 @@ func main() {
 	mux.HandleFunc("/notizen", pages.Notizen(cfg))
 	mux.HandleFunc(pages.RezeptePath, pages.Rezepte(cfg)) // the household's recipes (owner 2026-11-27)
 	mux.HandleFunc(cards.NotePages, pages.Notizen(cfg))
-	// Mehr with a Laib whose task list takes a while: the Einrichtung card
-	// fills itself after the page (owner 2026-11-03)
+	// a Laib whose task list takes a while: Start's Aufgaben line fills
+	// itself after the page (owner 2026-11-03)
 	demoLaib := &laibFake{wishes: laibfake.New()}
 	mux.Handle("/demo/laib/mcp", demoLaib)
 	demoAufgaben(demoLaib.wishes)
-	mehr := cfg
-	mehr.Laib = &laib.Client{URL: "http://" + *addr + "/demo/laib", Token: "demo"}
+	mitLaib := cfg
+	mitLaib.Laib = &laib.Client{URL: "http://" + *addr + "/demo/laib", Token: "demo"}
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
 	// Immich red, two yellow, a decision waiting; Anna is an admin
-	start := mehr
+	start := mitLaib
 	start.LaibURL = "https://laib.example"
-	// the Sprechen field on Start and its page, with a Bote and the microphone (owner 2026-11-07: the chat stays)
+	// Sprechen, its tile on Start and its page, with a Bote and the microphone (owner 2026-11-07: the chat stays)
 	boteFake := botefake.New("demo")
 	defer boteFake.Close()
 	start.Bote, start.STT = &bote.Client{URL: boteFake.Base(), Key: boteFake.Key}, pages.STT{Provider: "stt.demo", Language: "de"}
@@ -246,11 +246,9 @@ func main() {
 	mux.HandleFunc(pages.HoerenPath, pages.Hoeren(start))
 	mux.HandleFunc("/start", pages.Start(start))
 	mux.HandleFunc(pages.StartBoxPath, pages.Start(start))
-	mux.HandleFunc("/mehr", pages.Mehr(mehr))
-	mux.HandleFunc(pages.MehrAufgabenPath, pages.Mehr(mehr))
-	mux.HandleFunc(pages.SpurenPath, pages.Mehr(mehr))
-	mux.HandleFunc(pages.AnfordernPath, pages.Anfordern(mehr))
-	mux.HandleFunc(pages.ModulPages, pages.ModulSeite(mehr))
+	mux.HandleFunc(pages.SpurenPath, pages.Start(start))
+	mux.HandleFunc(pages.AnfordernPath, pages.Anfordern(mitLaib))
+	mux.HandleFunc(pages.ModulPages, pages.ModulSeite(mitLaib))
 	// Zugangsanfragen (owner 2026-11-28): a spam request to refuse and Oma's; /demo/zugang starts over.
 	// Only this page has the store: Start stays as the pictures show it.
 	zug := start
@@ -265,12 +263,12 @@ func main() {
 	mux.HandleFunc("/demo/zugang", func(w http.ResponseWriter, r *http.Request) { zugangDemo() })
 	// „So hängt alles zusammen“ on a box with all its threads (owner 2026-11-05: „auch im Bild,
 	// genau wie der Standort“): Standortverlauf on, and Immich for the contacts (no key: Fotos searches)
-	zusammen := mehr
+	zusammen := mitLaib
 	zusammen.Module, zusammen.Gesichter = demoModule(false, "standort"), &gesichter.Gesichter{Web: "https://photos.example", Dir: dir}
 	mux.HandleFunc(pages.ZusammenPath, pages.Zusammen(zusammen))
 	// Musik (owner 2026-11-04: „nur Dateien darstellen“): a file being sorted in, one done, one beets
 	// kept back; /demo/musik?leer=1 empties the inbox and beets' status, ?discogs=0 is Anna without Discogs
-	musikCfg := mehr
+	musikCfg := mitLaib
 	musikCfg.Samba = &samba.Dir{Path: dir}
 	mux.HandleFunc(pages.MusikPath, pages.Musik(musikCfg))
 	mux.HandleFunc("/demo/musik", func(w http.ResponseWriter, r *http.Request) {
@@ -278,7 +276,7 @@ func main() {
 		discogsKonto(r.URL.Query().Get("discogs") != "0")
 	})
 	demoLaib.wishes.Status("beets", laibfake.DemoBeets(inbox, time.Now(), false))
-	seiten := mehr // Daten sichern, Netzlaufwerk, Box, Adresse (the Mehr audit)
+	seiten := mitLaib // Daten sichern, Netzlaufwerk, Box, Adresse (the tiles' pages)
 	seiten.Reitti = standort.Reitti
 	// Meine Daten (homes#342): Anna's archive fetched her mail just before each look at the page, so it
 	// says „heute“ at any hour (at 00:30 „an hour ago“ was „gestern“)
@@ -287,7 +285,7 @@ func main() {
 		demoLaib.wishes.Status("archiv-anna", `{"letztes_paket":{"mail":{"am":"`+time.Now().UTC().Format(time.RFC3339)+`"}}}`)
 	}
 	archivJetzt()
-	mehrSeiten(mux, seiten, dav, dir, store, archivJetzt)
+	weitereSeiten(mux, seiten, dav, dir, store, archivJetzt)
 	// Deine Aufgaben as Anna, the owner and an admin, sees it (homes#362): the decision waiting, a key
 	// the box waits for, the archive's questions, the household's task; ?nur=box the Box-Aufgaben
 	aufgaben := start
@@ -303,17 +301,17 @@ func main() {
 	mux.HandleFunc("/aufgaben", pages.DeineAufgaben(aufgaben))
 	mux.HandleFunc("/demo/wunsch", func(w http.ResponseWriter, r *http.Request) { // a wish moved on in Laib: wartet, abgelehnt, …
 		demoLaib.wishes.Setze(r.URL.Query().Get("modul"), r.URL.Query().Get("stand"), "")
-		mehr.Laib.ForgetWuensche()
+		mitLaib.Laib.ForgetWuensche()
 	})
 	mux.HandleFunc("/demo/laib", func(w http.ResponseWriter, r *http.Request) {
 		ms, _ := strconv.Atoi(r.URL.Query().Get("ms"))
 		demoLaib.set(time.Duration(ms)*time.Millisecond, r.URL.Query().Get("fehler") == "1")
-		mehr.Laib.ForgetAufgaben()
-		mehr.Laib.ForgetWuensche()
+		mitLaib.Laib.ForgetAufgaben()
+		mitLaib.Laib.ForgetWuensche()
 	})
 	mux.HandleFunc("/demo/aufgaben", func(w http.ResponseWriter, r *http.Request) { // the tasks as at the start, none put off
 		demoAufgaben(demoLaib.wishes)
-		mehr.Laib.ForgetAufgaben()
+		mitLaib.Laib.ForgetAufgaben()
 	})
 	mux.HandleFunc(pages.PodcastsPath, pages.Podcasts(cfg))
 	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
@@ -461,7 +459,7 @@ func demoTermine(dav *davfake.Server, now time.Time) {
 	dav.Put("/homes/haushalt/paket.ics", "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:paket\r\nSUMMARY:Paket abholen\r\nDUE;VALUE=DATE:"+day(0)+"\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
 }
 
-// laibFake is Laib's MCP for Mehr: one task for everyone, after delay,
+// laibFake is Laib's MCP for the demo: one task for everyone, after delay,
 // and the modules' wishes (laibfake).
 type laibFake struct {
 	mu     sync.Mutex
@@ -492,7 +490,7 @@ func demoModule(docs bool, an ...string) *modul.Liste {
 		m("kalender", "radicale", "", ""), m("kontakte", "radicale", "", ""), m("familie", "radicale", "", ""), m("einkauf", "radicale", "", ""), m("notizen", "file-share", "", ""),
 		m("musik", "beets", "", ""), m("gesehen", "media", "", ""), m("dokumente", "paperless", "", ""),
 		m("standort", "reitti", modul.Fehlt, "Auf dieser Box läuft kein Reitti."),
-		m("podcasts", "audiobookshelf", "", ""), m("netzlaufwerk", "file-share", modul.Aus, "Auf dieser Box ausgeschaltet."),
+		m("podcasts", "audiobookshelf", "", ""), m("sprechen", "bote", "", ""), m("netzlaufwerk", "file-share", modul.Aus, "Auf dieser Box ausgeschaltet."),
 		m("fotos", "immich", "", ""), m("filme", "media", "", "")})
 	if err != nil {
 		log.Fatal(err)

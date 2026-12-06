@@ -68,7 +68,7 @@ func Notizen(cfg StartConfig) http.HandlerFunc {
 		if docs {
 			field = "Notizen und Dokumente durchsuchen"
 		}
-		b := familyHead(r, cfg, "Notizen", "Notizen")
+		b := familyHead(r, cfg, "Notizen")
 		b.WriteString(noteStyle + "<h1>Notizen</h1><p class=k>" + html.EscapeString(saysNotesHow()) + "</p><p><a href=" + RezeptePath + ">Rezepte</a></p>")
 		if said := noteSaid[r.URL.Query().Get("gesagt")]; said != "" { // haus#183: after a delete, Rückgängig right here
 			b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
@@ -236,7 +236,7 @@ func notePage(w http.ResponseWriter, r *http.Request, cfg StartConfig, ref strin
 		return
 	}
 	title := summary(n.Title)
-	b := familyHead(r, cfg, title, "Notizen")
+	b := familyHead(r, cfg, title)
 	b.WriteString(noteStyle + "<h1>" + html.EscapeString(title) + "</h1>")
 	if said := noteSaid[r.URL.Query().Get("gesagt")]; said != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
@@ -358,7 +358,7 @@ func noteWrite(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			}
 		}
 		if problem != "" {
-			b := familyHead(r, cfg, "Notizen", "Notizen")
+			b := familyHead(r, cfg, "Notizen")
 			b.WriteString(noteStyle + "<h1>Notizen</h1><div class=achtung role=alert><p>" + html.EscapeString(problem) + "</p></div>" + newNoteForm(title, text, art, tags, true))
 			writePage(w, http.StatusBadRequest, b)
 			return
@@ -421,7 +421,7 @@ func noteEdit(w http.ResponseWriter, r *http.Request, cfg StartConfig, ref strin
 		return
 	}
 	title := summary(n.Title)
-	b := familyHead(r, cfg, title, "Notizen")
+	b := familyHead(r, cfg, title)
 	b.WriteString(noteStyle + "<h1>" + html.EscapeString(title) + " bearbeiten</h1>")
 	k, text := notes.SplitKopf(n.Text)
 	if problem != "" {
@@ -600,7 +600,7 @@ func merkenPost(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 				log.Printf("homes: podcast from notizen by %s: %v", r.Header.Get("Remote-User"), err)
 				err = errors.New(saysPodcastsDown)
 			}
-			b := familyHead(r, cfg, "Notizen", "Notizen")
+			b := familyHead(r, cfg, "Notizen")
 			b.WriteString(noteStyle + "<h1>Notizen</h1>" + merkenForm(link, hint, err.Error()))
 			writePage(w, http.StatusBadRequest, b)
 			return
@@ -615,7 +615,7 @@ func merkenPost(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			if errors.Is(err, abruf.ErrNoAnswer) {
 				say = err.Error()
 			}
-			b := familyHead(r, cfg, "Notizen", "Notizen")
+			b := familyHead(r, cfg, "Notizen")
 			b.WriteString(noteStyle + "<h1>Notizen</h1>" + merkenForm(link, hint, say))
 			writePage(w, http.StatusBadRequest, b)
 			return
@@ -630,7 +630,7 @@ func merkenPost(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			log.Printf("homes: merken by %s: %v", r.Header.Get("Remote-User"), err)
 			say = saysNoteNotSaved
 		}
-		b := familyHead(r, cfg, "Notizen", "Notizen")
+		b := familyHead(r, cfg, "Notizen")
 		b.WriteString(noteStyle + "<h1>Notizen</h1>" + merkenForm(link, hint, say))
 		writePage(w, http.StatusBadRequest, b)
 		return

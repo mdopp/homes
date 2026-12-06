@@ -1,7 +1,7 @@
 # Homes in detail
 
 The full reference of what Homes serves: every page, its states and words,
-the `/napi` API the app speaks, and the areas under Mehr. The short version
+the `/napi` API the app speaks, and the areas on Start's tiles. The short version
 is the [README](../README.md); how areas become modules is
 [ADR 0001](adr/0001-modules.md). Issue numbers `haus#…` are this repo's
 issues from before it was renamed (GitHub redirects them).
@@ -25,33 +25,25 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 ## Pages, cards and `/napi` (laib#28)
 
 - `GET /start` — the family's page behind Authelia (haus#12, haus#35;
-  owner 2026-11-07, „Rigoros einfach“, [DOMAIN.md](DOMAIN.md#gestaltungsregeln)):
-  *Homes* and the day, then at most four blocks in this order, each its
-  state and at most one action, and the Sprechen field (below); no lead paragraph, no setup or Netzlaufwerk line, no
-  two-week preview.
-  *Braucht dich*, only while something is open: the first three open rows
-  of *Deine Aufgaben* (below, homes#362), each with its line and its one
-  tap, and *N weitere Aufgaben* to `/aufgaben`; for an admin then
-  *Box: 1 rot · 2 gelb* (the services not green and laib diag's red and
-  yellow findings beyond them, the Übersicht's rule) to /box.
-  For the family a service they use down or the data not backed up is a
-  banner above it (*Gerade nicht erreichbar: Immich (Fotos).*, *Eure Daten
-  sind seit 3 Tagen nicht gesichert.*, who is on it): amber when the box
-  mends it itself, red only when a person is needed. All well says nothing.
-  Start does not wait for Laib (haus#67): the card comes with Homes' own
-  tasks and the status as kept (45 s, at most 5 min), and fills itself
-  from `GET /start/box` (HTML, only the claim's marker when nothing is open; the status, the
-  person's kept Box-Aufgaben and keys, the person's archive's counts, for
-  admins `laib befunde` and `laib inbox`).
-  Laib not answering says nothing to the family, to an admin *Wie es der
-  Box geht, lässt sich gerade nicht sagen.*
-  The claim under *Homes* (owner 2026-11-27) is *Deinem Zuhause geht es
-  gut.* only while Laib says all is well (readiness `bereit`, no problem,
-  every service green: `laib.Gut`; yellow is not well), else *Dein Zuhause,
-  klar im Blick.*: the page says it as the kept status does (neutral with
-  none), and `/start/box`'s answer carries it as Laib says it now
-  (`<span hidden data-claim>`), which the page's script puts in place, one
-  swap; Laib silent, neutral. In the reader's language.
+  owner 2026-12-06: „Die Webseite sollte genau so clean werden“ as the
+  app's start screen, which is the reference, [DOMAIN.md](DOMAIN.md#gestaltungsregeln)):
+  Homes' mark, *Homes* and the claim — no date — then the sections of
+  `modul.Start` in that one order, each only while it has something to say,
+  and last, quiet, *Angemeldet als anna · Abmelden*. The app reads the same
+  order from `GET /napi/start`.
+  *Jetzt*, as the app's (homes-android `ui/Jetzt`): at most two hints, each
+  a line with ×, only while something wants attention, each also in its own
+  area: a pinned device that needs a look (its words, as `/napi`'s
+  `achtung`: *Weg-Lampe: nicht erreichbar*, to its page), the box when a
+  person must act — a service the family uses down or the box wrong beyond
+  one, with nobody automatic on it (*Gerade nicht erreichbar: Immich
+  (Fotos). Wer die Box betreut, weiß Bescheid.*, to /box for an admin;
+  the box mending it itself is only the neutral claim) — and a part of the
+  person's phone backup quiet for more than two days (*WhatsApp: zuletzt
+  vor 3 Tagen gesichert*, to Meine Daten). × keeps the hint's id with what
+  it said in this browser (`localStorage`, `homes.jetzt.<id>`): it comes
+  back when it says something else; the next waiting hint takes its place.
+  Without script the first two show, without ×.
   *Deine Geräte*: the person's own things as the app's tiles (homes-android
   #245, variant A2; laib ADR 0017: favorites go to Homes):
   `HOMES_DATA/favoriten.json`, `{"<Remote-User>": ["light.buero", …]}`,
@@ -74,17 +66,48 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   failing) the tiles grey under *Box nicht erreichbar … Stand 08:14*. None says how
   to get one (*Tippe unter Geräte bei einem Gerät auf ☆,
   dann erscheint es hier.*); no `Remote-User`, no store: no part.
-  *Heute*: today's and tomorrow's appointments and the reminders due by
-  then, by time (overdue first, *überfällig*), at most three one-line
-  rows (*14:00 Zahnarzt*, *morgen Müll gelb*), each leading to its page,
-  then *Kalender →* (*Kalender · 2 weitere →*); nothing is one quiet line
-  *Heute und morgen steht nichts im Kalender.* to Kalender.
-  *Im Haus*: one line — who is home (`person.*`: *Anna und Ben da*), the
-  lamps on (*Flur an*, *3 Lichter an*; a group, any entity with an
-  `entity_id` list, is not a lamp), what plays, and Energie now (*Dach
-  3,2 kW · Haus 800 W · Akku 74 %*, a link to /energie) — with one button:
-  *Aus*/*Alle aus* while a lamp is on, else *Pause* for a player that can.
-  One thing is one row, on Start and Räume alike (haus#83): HA
+  The person's things are ordered as the app orders them
+  (homes-android `Jetzt.ordnen`): what needs a look first, then what is on
+  (on, open, heating, unlocked), then the rest, each in the person's order.
+  Under them one quiet line who is home (`person.*`: *Anna und Ben da*,
+  *Niemand zu Hause*; owner 2026-12-06: the web's only, the app has none).
+  *Deine Aufgaben*: one row as the app's — the next open task (an admin's
+  waiting decision first), the number open (*3 Aufgaben offen*, orange
+  while one is urgent: a decision, a key the box waits for), a tap to
+  `/aufgaben`; none open, no row. Start does not wait for Laib (haus#67):
+  the row comes with Homes' own tasks and the plugins' as kept, and fills
+  itself from `GET /start/box` (HTML: the row, the claim's marker, and for
+  an admin the Box tile's line; the status, the person's kept Box-Aufgaben,
+  for admins `laib befunde` and `laib inbox`). Laib not answering leaves
+  Homes' own.
+  *Alles auf einen Blick*: every area this box has for the viewer as a tile
+  (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
+  four from 600 px), each with one line of where it stands where there is
+  one: Kalender the next of today's and tomorrow's appointments and due
+  reminders (*14:00 Zahnarzt*, *überfällig: Müll*; the calendar not
+  answering, *antwortet gerade nicht*), Energie now (*Dach 3,2 kW · Haus
+  800 W · Akku 74 %*), Meine Daten the box's backup (*Gesichert von gestern
+  Abend*, *Nur hier im Haus gesichert*; orange *Seit 3 Tagen nicht
+  gesichert*, *Noch nicht gesichert*), Sprechen *Sag Homes …* (the field is
+  on `/sprechen`; owner 2026-12-06: a tile, the app shows the same), Box for
+  admins its red and yellow (*1 rot · 2 gelb*, the services not green and
+  laib diag's findings beyond them, the Übersicht's rule; after the page),
+  the app's line for an area (`/napi/einrichtung` "bereiche"), a plugin's
+  own, else Mehr's old line (Musik *1 Datei wird einsortiert*, Netzlaufwerk
+  *Noch kein Passwort*). Then *Gibt es hier noch nicht* (ADR 0001 §10).
+  There is no bar, no Haushalt pills and no Mehr (owner 2026-12-06: „wie in
+  der App“): every other family page starts with *← Start*; `/mehr` is a
+  404. *Im Haus*'s lamps moved to Geräte (`/raeume`), beside *Läuft gerade*:
+  one line, *Küchenlicht an* · *Aus*, *3 Lichter an* · *Alle aus* (a group,
+  any entity with an `entity_id` list, is not a lamp); none on, no line.
+  The claim under *Homes* (owner 2026-11-27) is *Deinem Zuhause geht es
+  gut.* only while Laib says all is well (readiness `bereit`, no problem,
+  every service green: `laib.Gut`; yellow is not well), else *Dein Zuhause,
+  klar im Blick.*: the page says it as the kept status does (neutral with
+  none), and `/start/box`'s answer carries it as Laib says it now
+  (`<span hidden data-claim>`), which the page's script puts in place, one
+  swap; Laib silent, neutral. In the reader's language.
+  One thing is one row, on Start and Geräte alike (haus#83): HA
   devices that share an identifier (dashes and case aside: a Chromecast
   through Cast and through Music Assistant) are twins, shown and steered
   through the one that plays, else the paused one, else not Music
@@ -94,10 +117,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Each part only when its backend is set (`HOMES_HA_URL` + `HOMES_HA_TOKEN`,
   `HOMES_RADICALE_*`); one not set is not mentioned. One not
   answering within 4s is one plain line where its rows would be (*Licht
-  und Geräte antworten gerade nicht. Schalten geht im Moment nicht.*, *Der
-  Kalender antwortet gerade nicht.* once, a line in *Deine Geräte* when its
-  file or HA does not), never its name or its error, which go to Homes'
-  log. The page is always a 200. Cards are one renderer,
+  und Geräte antworten gerade nicht. Schalten geht im Moment nicht.* in
+  *Deine Geräte*, *antwortet gerade nicht* on the Kalender tile), never its
+  name or its error, which go to Homes' log. The page is always a 200. Cards are one renderer,
   `internal/cards` (title, rows, optional link; a list, boxes, tiles or a
   time column; a row may carry one button), for the pages and later the
   widgets' JSON. `/` redirects to `/start`; every other page path Homes
@@ -112,23 +134,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   when it does not load), Homes' icon under `/symbol/` (the terminal prompt
   inside a green house, the app's mark; `internal/pages/symbol/icon.svg`
   is the master, `tools/icons` renders the favicon, the touch icon and the
-  web app manifest's icons from it), and one selection on every family page
-  (haus#67; owner 2026-10-24: every page in exactly one tab, the page named
-  like its tab): on the phone a bar at the bottom, icon and name — Start ·
-  Geräte (`/raeume`: what plays on top as *Läuft gerade* with its buttons
-  and ☆, once; then the rooms) · Haushalt (Kalender, Einkauf, Notizen as pills on top of each;
-  the tab leads to the first this box has) · Energie · Mehr — each only
-  when its backend is set. `GET /mehr` holds Dokumente (owner 2026-10-27:
-  Dokumente unter Mehr, haus#159), the music, Aufgaben, the
-  Netzlaufwerk password, Box for admins, each only when this box has it,
-  and *Konto* with who is signed in and *Abmelden*. Start: *Braucht dich*, the Sprechen
-  field, *Deine Geräte*, *Heute*, *Im Haus* (Energie a link in its line). From 900 px wide the bar is a list on the
-  right, Mehr open in it (its entries, who is signed in, Abmelden; Mehr's
-  own entry is the phone's), the page and its entry marked, and the cards
-  in two columns beside it. At the top of a page only the login, small
-  (haus#61's Abmelden moved under Mehr). The assistant's name stays off the
-  top of the family's pages; it appears where a sentence says how to
-  address it („Sag Homes: Merk dir …“).
+  web app manifest's icons from it), and the way between the pages (owner
+  2026-12-06, „wie in der App“): Start's tiles lead to every area, and
+  every other family page starts with *← Start*; no bar, no pills, no Mehr.
+  Who is signed in and *Abmelden* are Start's last line. From 900 px wide
+  the cards stand in two columns, Jetzt, Deine Geräte and the tiles across
+  both. The assistant's name stays off the top of the family's pages; it
+  appears where a sentence says how to address it („Sag Homes: Merk dir …“).
 - Setup per module (owner 2026-11-04: „die Einrichtung gehört zur
   Funktion, als Aufgabe pro App“). Each module declares its setup in the
   catalog (`modul.Einrichtung`, `cmd/homes/module.go`): the address to
@@ -200,9 +212,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   without a word. For an admin *Alle · Box* above: `/aufgaben?nur=box` is
   the Box-Aufgaben (below, formerly the tab Box → Aufgaben) with
   *Erledigt* and *Später*, a key no task names on top. The number
-  open stands beside its heading, beside *Mehr* in the bar, beside
-  *Aufgaben* in Mehr's list and in its row on `/mehr` — Homes' own, plus
-  Laib's once a page has read Laib's list (never asked for the counter).
+  open stands beside its heading and on Start's *Deine Aufgaben* row.
   `/willkommen`, where the first login lands: „Hallo <Vorname>“, the
   username, and *Deine nächsten Schritte*, the open tasks of Homes' own as
   links (or „Alles eingerichtet.“).
@@ -962,7 +972,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `HOMES_TEASER_PERSON` (box.yml `notify.person`) through Laib's `tell`
     as *Zugangsanfrage von <Name> (<Kontakt>): <Nachricht>*, and the form
     gives way to *Danke, deine Anfrage ist angekommen.* Admins see the
-    open ones on Start's *Braucht dich* and on `GET /zugang`
+    open ones on Deine Aufgaben (Start's row names the next) and on `GET /zugang`
     (*Zugangsanfragen*: name, contact, time, message, *Erledigt* and
     *Ablehnen*; `POST id tun=erledigt` ticks one off, `tun=ablehnen`
     (owner 2026-11-28, after spam) does the same for every open request
@@ -1318,7 +1328,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     rendering, never markup from the file. Outside the folder, hidden or
     missing is a 404. A folder that cannot be read: *Die Notizen lassen
     sich gerade nicht lesen.*, for the list, a search and a note alike.
-  - *Dokumente* (`/dokumente`, under Mehr; haus#68): the ways into
+  - *Dokumente* (`/dokumente`, a tile on Start; haus#68): the ways into
     Paperless, each only when its config is set. *Per E-Mail ablegen*, a
     `mailto:` to `HOMES_DOCUMENTS_MAIL` (one plain address, else no button)
     with the hint that the attachments are filed and the subject becomes
@@ -1606,13 +1616,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   on and with a `web`); it replaces the app's own list, and an app that
   does not read it keeps its list. It is for an app that does not read
   `/napi/kann`'s `bereiche` (below): a module whose area in
-  `modul.Katalog` is in the app's overview and under Mehr on the web. `ziel` and `stand` (owner 2026-11-08:
+  `modul.Katalog` is in the app's overview and a tile on the web's Start. `ziel` and `stand` (owner 2026-11-08:
   „direkter bauen“) are per person and only where Homes has something to
   say: `ziel` is what the app's row opens instead of `web` — for
   `standort`, once the person connected Reitti, Reitti itself
   (`HOMES_REITTI_PUBLIC_URL`), so a tap lands in the timeline, not on the
   page with the token form —, `stand` the one line under the title, the
-  same line Mehr shows for that page (*Zuletzt aufgezeichnet heute 08:40*,
+  same line its tile on Start shows (*Zuletzt aufgezeichnet heute 08:40*,
   *Noch nicht verbunden*; for `musik` *2 Dateien nicht übernommen*, *1
   Datei wird einsortiert*, *Alles einsortiert*). Both absent elsewhere; an
   older app ignores them. The other open rows of *Deine Aufgaben*
@@ -1665,14 +1675,14 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 - The areas, defined once (ADR 0001 §13, owner 2026-12-06):
   `GET /napi/kann` carries `bereiche`, the areas the device's person can
   open on this box, in the one order of `modul.Katalog`
-  (`internal/modul/bereich.go`), which the web's bar, Haushalt pills and
-  Mehr are built from too:
+  (`internal/modul/bereich.go`), which the web's tiles on Start are built
+  from too:
 
   ```json
   "bereiche": [
-    {"id": "start", "name": "Start", "icon": "start", "ort": "leiste", "pfad": "/start", "app": false, "nur_telefon": false},
-    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "leiste", "pfad": "/energie", "app": false, "nur_telefon": false},
-    {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "mehr", "pfad": "/dokumente", "app": true, "nur_telefon": false},
+    {"id": "start", "name": "Start", "icon": "start", "pfad": "/start", "app": false, "nur_telefon": false},
+    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "kachel", "pfad": "/energie", "app": false, "nur_telefon": false},
+    {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "kachel", "pfad": "/dokumente", "app": true, "nur_telefon": false},
     {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "app": true, "nur_telefon": true},
     {"id": "homes", "name": "Homes", "icon": "homes", "pfad": "/start", "app": true, "nur_telefon": false}
   ]
@@ -1683,24 +1693,35 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `ziel` where the id is the module's name), `name` its name in the
   phone's language (`internal/texte`), `icon` the picture's key, the same
   on the web and in the app, `modul` the module that brings it (absent:
-  the core's, always there), `ort` where the web lists it (`leiste`,
-  `haushalt`, `mehr`; absent: reached from another page, or the phone's
-  own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
+  the core's, always there), `ort` where the web lists it (`kachel`:
+  a tile on Start, since 2026-12-06 the only value; absent: reached from
+  another page, or the phone's own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
   the app's „Alles auf einen Blick“ shows it (exactly the tiles it showed
-  before, in its order: Rezepte, Dokumente, Musik, Standortverlauf,
-  Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Homes; owner
+  before, in its order, and Sprechen, owner 2026-12-06: Rezepte,
+  Dokumente, Musik, Standortverlauf, Sprechen, Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Homes; owner
   2026-12-06: the app's overview is the reference), and `nur_telefon` a screen
   of the app's own with no page (an app that does not know the id leaves
   it out). An area is in the list while its module is on, an admins'
   (`box`, `auftraege`) only for an admin's device, and one that stands for
   a key of `app.mehr` (`ausloeser`, `archiv`, `auftraege`) only while that
-  key is there. The ids: `start`, `geraete`, `haushalt`, `energie`,
-  `mehr`, `kalender`, `kontakte`, `familie`, `einkauf`, `notizen`,
-  `dokumente`, `rezepte`, `platte`, `discogs`, `podcasts`, `gesehen`,
-  `musik`, `zusammen`, `meine-daten`, `daten-sichern`, `archiv`,
-  `standort`, `netzlaufwerk`, `aufgaben`, `box`, `ausloeser`, `austausch`,
+  key is there. The ids: `start`, `geraete`, `kalender`, `kontakte`,
+  `familie`, `einkauf`, `notizen`, `rezepte`, `dokumente`, `platte`,
+  `discogs`, `podcasts`, `gesehen`, `musik`, `energie`, `zusammen`,
+  `meine-daten`, `daten-sichern`, `archiv`, `standort`, `sprechen`,
+  `netzlaufwerk`, `aufgaben`, `box`, `ausloeser`, `austausch`,
   `auftraege`, `homes`. A Homes without `bereiche` (an older one): the
   app keeps its own list.
+
+- Start's order, defined once (owner 2026-12-06: the web's Start as clean
+  as the app's): `GET /napi/start` answers `{"abschnitte": ["jetzt",
+  "geraete", "aufgaben", "bereiche", "spuren"]}` (`modul.Start`), the
+  sections of the web's Start in their order — *Jetzt*, *Deine Geräte*,
+  *Deine Aufgaben*, *Alles auf einen Blick*, *Gibt es hier noch nicht* —
+  for the app to draw its start screen by; each section shows only while
+  it has something to say, and the app adds its own rows after the last.
+  An id the app does not know it leaves out; a Homes without the route
+  (404) leaves the app with its own order, which is this one. A device
+  token as every `/napi` path.
 
 - Teilen → Homes → Musik (owner 2026-11-04: songs and ZIPs come from the
   phone by sharing, not by a picker on the page): `POST /napi/musik`,
@@ -1744,7 +1765,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   a paired device. The shapes are the ones the app's `data/ApiClient.kt` parses; no JSON `null` goes out
   (Android reads it as `"null"`). Every card names its thing's page
   (`page`, `/raeume/<entity_id>`).
-- *Energie* (`GET /energie`, under Mehr): *Jetzt* as a flow picture
+- *Energie* (`GET /energie`, a tile on Start): *Jetzt* as a flow picture
   (Solar, Netz, Akku, Haus as nodes; the ways the power takes, as thick
   as they carry, the sun into the house first; Autarkie and
   Eigenverbrauchsquote under it; a leg HA cannot reach drawn muted, never
@@ -2071,9 +2092,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `HOMES_ARCHIV_DIR` (*Das Archiv ist auf dieser Box nicht
   eingerichtet.*). A piece may stall 45 s; parts untouched for seven days
   go (at start and daily). *Daten sichern* is one page with *Meine Daten*
-  since homes#362 (owner 2026-11-12: one entry in Mehr): `/daten-sichern`
+  since homes#362 (owner 2026-11-12: one tile): `/daten-sichern`
   (the app's link) redirects (301) to *Meine Daten*
-  (`/meine-daten`, homes#342, under Mehr for everyone signed in), which says where each source of the
+  (`/meine-daten`, homes#342, a tile on Start for everyone signed in), which says where each source of the
   signed-in person stands, once: per source a dot and one line — current
   (*zuletzt …* with how much), quiet past its threshold (*still seit …* and
   the next step; the threshold is written under each line: two days for
@@ -2089,7 +2110,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   status for Laib (`laib status archiv-<person>`: `letztes_paket`,
   `letzter_import`, `letzter_fehler` — times and the archive's own
   sentence, never content, ADR 0002); each row only while the box has its
-  module. Mehr's own rows no longer say a source's state, and the app's
+  module. The tiles no longer say a source's state, and the app's
   Standortverlauf row says Meine Daten's words. Below
   the cards, while the box has the inbox, what Daten sichern said: the
   way to the Homes app while there is none, *Schlüssel im Archiv eintragen* opens the archive's `/tresor`
@@ -2793,10 +2814,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     a passage missed the answer, not when the note did.
 
 - The Sprechen field (haus#12, laib ADR 0016; owner 2026-11-07: „Die
-  Möglichkeit des Chats soll bleiben!“): on Start after *Braucht dich* and
-  before *Deine Geräte*, compact (one line, the microphone, *Senden*, no
-  label above it), while the Bote is set (no tab of its own: `/sprechen`
-  belongs to Start)
+  Möglichkeit des Chats soll bleiben!“; 2026-12-06: Start has a *Sprechen*
+  tile, *Sag Homes …*, the app the same): on `/sprechen` (one line, the
+  microphone, *Senden*), while the Bote is set
   (`HOMES_BOTE_URL`, the Bote's OpenAI base `http://host.containers.internal:8642/v1`,
   and `HOMES_BOTE_KEY`, Hermes' `API_SERVER_KEY`; laib renders the key only
   with the Bote installed, laib#215: no key, no field, no word about it).
@@ -2885,7 +2905,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   is a row on each admin's Deine Aufgaben, first among the decisions.
 
 - The Netzlaufwerk page (haus#52, laib#296): `/netzlaufwerk`, linked from
-  Mehr, and from Start's *Braucht dich* while a member has no password. Each person sets their own password for the
+  its tile on Start, and from Deine Aufgaben while a member has no password. Each person sets their own password for the
   network drive (Samba): what it is for, how to connect (`\\<HOMES_SAMBA_HOST>\data`,
   `smb://…/data`), that it may equal their family password. An admin sees
   everyone's state, sets a new one for anyone or removes one. Until a person
@@ -3147,7 +3167,7 @@ download is sorted in) → ticked off when all of it is there.
 One Discogs account per person (owner: "es muss doch ein Schlüssel pro
 User sein"), connected through the household's Discogs app ("Joshua";
 its consumer key and secret from laib: `HOMES_DISCOGS_KEY`,
-`HOMES_DISCOGS_SECRET`, laib#696). *Discogs* under Mehr (`/discogs`): "Mit
+`HOMES_DISCOGS_SECRET`, laib#696). *Discogs* (`/discogs`, a tile on a box without a music inbox): "Mit
 Discogs verbinden" sends the person to Discogs, which asks whether the
 app may use their account, and back to `/discogs/zurueck`; Homes keeps
 their token in `discogs-konten.json` (HOMES_DATA, 0600, never shown) for
@@ -3169,7 +3189,7 @@ they match, and only *Das ist sie* adds one to the person's collection.
 
 ## Podcasts (haus#123)
 
-`GET /podcasts`, under Mehr, with Audiobookshelf (`HOMES_ABS_URL`,
+`GET /podcasts`, a tile on Start, with Audiobookshelf (`HOMES_ABS_URL`,
 `HOMES_ABS_TOKEN`: an admin user's API key from laib, laib#676). Anyone in
 the family subscribes by a link — the feed, a website (its
 `<link rel=alternate type=application/rss+xml>`), Apple Podcasts (its id
@@ -3187,7 +3207,7 @@ taken as told unsaid.
 
 ## Musik (haus#107; owner 2026-11-04: „Musik verwalten“)
 
-`GET /musik`, under Mehr, only with laib's music inbox: `HOMES_MUSIC_INBOX`,
+`GET /musik`, a tile on Start, only with laib's music inbox: `HOMES_MUSIC_INBOX`,
 else `/musik-eingang` when it is mounted (laib#639's homes template mounts
 it there; beets sorts it into the music and Jellyfin). Managing the
 household's music, not what is playing, and only its files (owner: „nur
@@ -3238,7 +3258,7 @@ instead (owner 2026-10-24): with `data-live` the script listens on
 `state_changed` subscription to HA while anyone listens, sensors left
 out) and fetches the page in place as soon as a thing on it changes —
 Räume, a thing (`seite`), Start any thing (`alle`); their N=120
-is only the fallback and for the day's calendar and Braucht dich. `data-ganz`
+is only the fallback and for the Kalender tile's line and Deine Aufgaben. `data-ganz`
 leaves a form to the browser.
 
 ## Plugins (homes ADR 0003 §3, homes#375)
@@ -3255,15 +3275,15 @@ at the next start.
 **Contract 1** (`internal/plugin`, example `internal/plugin/testdata/vertrag-v1.json`):
 `GET <url>/homes/v1?person=<login>` with the key in `X-Homes-Plugin-Key`
 answers JSON: `vertrag` (1), `name`, `link` (https), and optionally
-`icon` (a Homes icon name), `zeile` (its line under Mehr), `start`
-(`{titel, zeile, link}`, a card on Start), `aufgaben` (at most 20 of
+`icon` (a Homes icon name), `zeile` (its tile's line on Start), `start`
+(`{titel, zeile, link}`, its `zeile` the tile's line before `zeile`), `aufgaben` (at most 20 of
 `{id, titel, warum, link, art}`, `art` `frage`, `schluessel` or
 `einrichten`; `id` a word, never a name) and `widgets` (at most 8 of
 `{name, titel, wert, link}`, for the app; no page shows them yet).
 `aufgaben` absent means „cannot say now“: Homes keeps the ones handed over
 last, with their text, in `HOMES_DATA/plugins.json` (laib docs/DATA.md),
 and shows them with *Stand: <day>*; an empty list clears them. Homes asks
-on Deine Aufgaben, Braucht dich and the app's list, and every 5 minutes
+on Deine Aufgaben, Start's row and the app's list, and every 5 minutes
 for each person's own plugins, so the tasks arrive while the plugin is
 open even when nobody looks. A plugin that never answered, or answers 404
 (no contract), leaves no trace; one that answered before and is silent

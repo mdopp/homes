@@ -159,7 +159,7 @@ func TestEnergieUnknownPathIsA404(t *testing.T) {
 		if code != 404 {
 			t.Fatalf("%s → %d, want 404", p, code)
 		}
-		mustContain(t, body, "<p>Diese Seite gibt es nicht.</p>", "<p><a href=/energie>Energie</a></p>", "href=/energie aria-current=page>")
+		mustContain(t, body, "<p>Diese Seite gibt es nicht.</p>", "<p><a href=/energie>Energie</a></p>", "<nav class=zurueck")
 		mustNotContain(t, body, "kWh", "karte-")
 	}
 }

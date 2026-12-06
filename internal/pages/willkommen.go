@@ -30,7 +30,7 @@ func Willkommen(cfg StartConfig) http.HandlerFunc {
 		user := r.Header.Get("Remote-User")
 		fetch(r, func(ctx context.Context) { cfg.Einrichtung.Pruefen(ctx, user) })
 		http.SetCookie(w, &http.Cookie{Name: welcomeCookie, Value: "gesehen", Path: "/", MaxAge: 5 * 365 * 24 * 3600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
-		b := familyHead(r, cfg, "Willkommen", "")
+		b := familyHead(r, cfg, "Willkommen")
 		name := user
 		if first := strings.Fields(r.Header.Get("Remote-Name")); len(first) > 0 {
 			name = first[0]

@@ -135,7 +135,7 @@ const netzStyle = `<style>.lead{color:var(--muted)}.feld{margin:14px 0 0}.feld l
 
 func writeNetzlaufwerk(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, problem string) {
 	person := r.Header.Get("Remote-User")
-	b := familyHead(r, cfg, "Netzlaufwerk", "Netzlaufwerk")
+	b := familyHead(r, cfg, "Netzlaufwerk")
 	b.WriteString(netzStyle + gekoppeltStyle + "<h1>Netzlaufwerk</h1>")
 	acc, err := cfg.Samba.Accounts()
 	since, member := acc[person]

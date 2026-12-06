@@ -180,7 +180,7 @@ func TestAPathHomesDoesNotServeIsA404(t *testing.T) {
 			t.Errorf("%s → %d %q, want 404", p, rec.Code, rec.Header().Get("Location"))
 			continue
 		}
-		for _, want := range []string{"<!doctype html>", "<nav class=tabs", "<p>Diese Seite gibt es nicht.</p>", "<p><a href=/start>Zur Startseite</a></p>"} {
+		for _, want := range []string{"<!doctype html>", "<nav class=zurueck", "<p>Diese Seite gibt es nicht.</p>", "<p><a href=/start>Zur Startseite</a></p>"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s: the 404 lacks %q:\n%s", p, want, body)
 			}

@@ -141,8 +141,10 @@ func TestKalenderReminderDueOnADay(t *testing.T) {
 		`<a href="/kalender/erinnerung/c">Freitag</a> <span class=k>Fr 16.10.</span>`)
 	mustNotContain(t, body, "00:00", "überfällig seit heute")
 
-	_, body = startPage(t, StartConfig{Calendar: cal}, "") // Heute: today and tomorrow only
-	mustContain(t, body, "<time>heute</time>", "<time>überfällig</time>")
+	_, body = startPage(t, StartConfig{Calendar: cal, Module: kalenderModule(t)}, "") // the tile: the overdue one first
+	if got := tileLine(t, body, "/kalender"); got != "<small>überfällig: Gestern schon</small>" {
+		t.Errorf("Kalender's line: %q", got)
+	}
 	mustNotContain(t, body, "00:00", "Freitag")
 }
 
