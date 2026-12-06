@@ -30,7 +30,7 @@ import (
 // it has words for, so a page counted here is not shown until it has them.
 var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/energie": "energie",
 	"/kalender": "kalender", KontaktePath: "kontakte", "/notizen": "notizen", "/sprechen": "sprechen", "/box": "box", "/box/geraete": "geraete",
-	"/pair-device": "koppeln", cards.SwitchPath: "schalten", "/mehr": "mehr",
+	"/pair-device": "koppeln", cards.SwitchPath: "schalten",
 	EinkaufPath: "einkauf", EinkaufRezeptePath: "rezepte", MusikPath: "musik", PodcastsPath: "podcasts", GesehenPath: "gesehen",
 	DiscogsPath: "discogs", PlattePath: "platte", DokumentePath: "dokumente", DokumenteSuchePath: "dokumente-suche", ScannenPath: "scannen", TrennblattPath: "trennblatt",
 	AktivierungswortPath: "aktivierungswort", DatenPath: "daten", StandortPath: "standort", "/netzlaufwerk": "netzlaufwerk",
@@ -45,7 +45,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 
 // fragmentPaths are parts of a page fetched after it (haus#67): the plain
 // lines they show count for their page, a view does not.
-var fragmentPaths = map[string]string{StartBoxPath: "start", MehrAufgabenPath: "mehr"}
+var fragmentPaths = map[string]string{StartBoxPath: "start", SpurenPath: "start"}
 
 var pagePrefixes = []struct{ prefix, page string }{ // the first that fits: a longer prefix before the one it is in
 	{AntwortenPath + "/", "antworten"}, {MeineKontaktePath + "/", "meine-kontakte"}, {TagFreigabePath, "tag-freigabe"}, {TagPath, "tag"},

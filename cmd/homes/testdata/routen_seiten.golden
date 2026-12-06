@@ -1,10 +1,9 @@
 == alles
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -66,10 +65,9 @@ GET /auftraege → /
 == fullSite
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -131,10 +129,9 @@ GET /auftraege → /
 == nichts
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -196,10 +193,9 @@ GET /auftraege → /
 == ohne-eingang
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -261,10 +257,9 @@ GET /auftraege → /
 == ohne geraete
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -326,10 +321,9 @@ GET /auftraege → /
 == ohne energie
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -391,10 +385,9 @@ GET /auftraege → /
 == ohne sprechen
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -456,10 +449,9 @@ GET /auftraege → /
 == ohne kalender
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -521,10 +513,9 @@ GET /auftraege → /
 == ohne kontakte
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -586,10 +577,9 @@ GET /auftraege → /
 == ohne familie
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -651,10 +641,9 @@ GET /auftraege → /
 == ohne konto
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -716,10 +705,9 @@ GET /auftraege → /
 == ohne einkauf
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -781,10 +769,9 @@ GET /auftraege → /
 == ohne notizen
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -846,10 +833,9 @@ GET /auftraege → /
 == ohne dokumente
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -911,10 +897,9 @@ GET /auftraege → /
 == ohne musik
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -976,10 +961,9 @@ GET /auftraege → /
 == ohne podcasts
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1041,10 +1025,9 @@ GET /auftraege → /
 == ohne gesehen
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1106,10 +1089,9 @@ GET /auftraege → /
 == ohne sicherung
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1171,10 +1153,9 @@ GET /auftraege → /
 == ohne standort
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1236,10 +1217,9 @@ GET /auftraege → /
 == ohne netzlaufwerk
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1301,10 +1281,9 @@ GET /auftraege → /
 == ohne werkstatt
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1366,10 +1345,9 @@ GET /auftraege → /
 == ohne auftraege
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1431,10 +1409,9 @@ GET /auftraege → /
 == ohne nutzung
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1496,10 +1473,9 @@ GET /auftraege → /
 == ohne fotos
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1561,10 +1537,9 @@ GET /auftraege → /
 == ohne passwoerter
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1626,10 +1601,9 @@ GET /auftraege → /
 == ohne filme
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live
@@ -1691,10 +1665,9 @@ GET /auftraege → /
 == ohne hoerbuecher
 GET /start → /start
 GET /start/box → /start/box
-GET /mehr → /mehr
-GET /mehr/aufgaben → /mehr/aufgaben
-GET /mehr/spuren → /mehr/spuren
-GET /mehr/anfordern → /mehr/anfordern
+GET /start/spuren → /start/spuren
+GET /start/anfordern → /start/anfordern
+GET /mehr → /
 GET /module/podcasts → /module/
 GET /aufgaben → /aufgaben
 GET /live → /live

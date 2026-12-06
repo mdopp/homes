@@ -60,7 +60,7 @@ func TestEinkaufPage(t *testing.T) {
 
 	_, body, _ := familyPage(t, Einkauf, cfg, "GET", EinkaufPath, "family")
 	mustContain(t, body, "<h1>Einkauf</h1>", saysEinkaufEmpty, `data-live=seite`, `<span hidden>`+ListeLive(caldav.Einkauf)+`</span>`,
-		`<input type=hidden name=tun value=dazu>`, `href=/einkauf aria-current=page`)
+		`<input type=hidden name=tun value=dazu>`, "<nav class=zurueck")
 	mustNotContain(t, body, "Abgehakte entfernen", "Zutaten aus Rezepten") // no notes: no recipes
 
 	rec := post(t, h, EinkaufPath, url.Values{"tun": {"dazu"}, "was": {"Milch, 200 g Mehl\n3 Eier"}}, "anna", nil)

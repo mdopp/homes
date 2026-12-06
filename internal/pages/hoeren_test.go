@@ -148,7 +148,7 @@ func TestSprechenSaysItIsThinking(t *testing.T) {
 	named(t, "Ada")
 	_, bc := fakeBote(t)
 	_, body, _ := talkPage(t, Sprechen(StartConfig{Bote: bc}), "anna")
-	mustContain(t, body, `<form method=post action=/sprechen class=sprechen data-ganz data-hier data-wer="Ada" data-denkt="Ada denkt nach …">`,
+	mustContain(t, body, `<form method=post action=/sprechen class=sprechen data-ganz data-wer="Ada" data-denkt="Ada denkt nach …">`,
 		"name=nachricht", "<button class=senden>Senden</button>", "<script>", "'Accept':'text/event-stream'", "el('span','laeuft')", ".laeuft{",
 		jsString(saysDown("")))
 	mustNotContain(t, body, "class=mikro") // no speech-to-text set: no microphone
@@ -210,12 +210,11 @@ func TestHoerenAsksHomeAssistantsSpeechToText(t *testing.T) {
 		heard[0].Content != "format=wav; codec=pcm; sample_rate=16000; bit_rate=16; channel=1; language=de" {
 		t.Fatalf("HA heard %+v", heard)
 	}
-	// the microphone, beside the field, on Start and on /sprechen
+	// the microphone, beside the field on /sprechen (Start has no field since 2026-12-06: a tile leads there)
 	_, bc := fakeBote(t)
 	cfg.Bote = bc
-	_, start := startPage(t, cfg, "family")
 	_, body, _ := talkPage(t, Sprechen(cfg), "anna")
-	for _, page := range []string{start, body} {
+	for _, page := range []string{body} {
 		mustContain(t, page, `<button type=button class=mikro aria-label="Sprechen statt tippen" aria-pressed=false hidden>`, "'"+HoerenPath+"'", "getUserMedia")
 		before(t, page, "name=nachricht", "class=mikro")
 		before(t, page, "class=mikro", "class=senden")

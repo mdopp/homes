@@ -174,7 +174,7 @@ func KalenderVerwalten(cfg StartConfig) http.HandlerFunc {
 			})
 		logErrs("kalender verwalten", map[string]error{"calendars": calErr, "laib calendar": aboErr})
 		now, loc := cfg.clock()
-		b := familyHead(r, cfg, "Deine Kalender", "Kalender")
+		b := familyHead(r, cfg, "Deine Kalender")
 		b.WriteString(kalenderStyle + "<h1>Deine Kalender</h1><p><a href=/kalender>Zurück zum Kalender</a></p>")
 		if said := kalenderSaid[r.URL.Query().Get("gesagt")]; said != "" {
 			b.WriteString("<p class=gesagt role=status>" + html.EscapeString(said) + "</p>")

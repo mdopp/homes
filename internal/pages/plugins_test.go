@@ -24,20 +24,18 @@ func TestPluginEintragOnlyForItsPerson(t *testing.T) {
 		person string
 		sees   bool
 	}{{"anna", false}, {"ben", false}} { // not answered yet: no entry
-		_, body, _ := familyPageAs(t, Mehr, cfg, "GET", "/mehr", c.person, "family")
+		_, body, _ := familyPageAs(t, Start, cfg, "GET", "/start", c.person, "family")
 		mustNotContain(t, body, "archiv.box.test")
 	}
 	cfg.Plugins.Lesen(context.Background(), "anna")
-	_, body, _ := familyPageAs(t, Mehr, cfg, "GET", "/mehr", "anna", "family")
+	_, body, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
 	mustContain(t, body, `href="https://archiv.box.test/tresor"`, ">Archiv<")
-	_, body, _ = familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
-	mustContain(t, body, "href=https://archiv.box.test/tresor>")
-	_, body, _ = familyPageAs(t, Mehr, cfg, "GET", "/mehr", "ben", "family")
+	_, body, _ = familyPageAs(t, Start, cfg, "GET", "/start", "ben", "family")
 	mustNotContain(t, body, "archiv.box.test", ">Archiv<")
 }
 
 // The probe (homes#375 acceptance): a box without the archive registered
-// shows no trace of it — not on Start, Braucht dich, Deine Aufgaben, Mehr
+// shows no trace of it — not on Start, its Aufgaben line, Deine Aufgaben
 // or in the app — even with what Homes kept of it from before, for its
 // own person. The same pages with the archive registered do show it, so
 // the probe can fail.
@@ -50,7 +48,7 @@ func TestOhneArchivKeineSpur(t *testing.T) {
 		for _, p := range []struct {
 			h    func(StartConfig) http.HandlerFunc
 			path string
-		}{{Start, "/start"}, {Start, StartBoxPath}, {DeineAufgaben, aufgabenPath}, {Mehr, mehrPath}, {Mehr, MehrAufgabenPath}} {
+		}{{Start, "/start"}, {Start, StartBoxPath}, {DeineAufgaben, aufgabenPath}} {
 			_, body, _ := familyPageAs(t, p.h, cfg, "GET", p.path, "anna", "family,admins")
 			all.WriteString(body)
 		}

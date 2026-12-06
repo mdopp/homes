@@ -107,7 +107,7 @@ func DokumenteSuche(cfg StartConfig) http.HandlerFunc {
 			}
 			return
 		}
-		b := familyHead(r, cfg, s.titel(), "Dokumente")
+		b := familyHead(r, cfg, s.titel())
 		b.WriteString(dokFindenStyle + `<p class=k><a href=` + DokumentePath + `>‹ ` + texte.Von(r).T("dok.zurueck") + `</a></p><h1>` + html.EscapeString(s.titel()) + "</h1>" +
 			dokSuchForm(s) + `<div id=dsuche-treffer data-fehler="` + html.EscapeString("<p class=k>"+texte.Von(r).T("dok.fehler")+"</p>") + `">` + dokTreffer(r, cfg, s) + "</div>" + dokSucheScript)
 		writePage(w, http.StatusOK, b)

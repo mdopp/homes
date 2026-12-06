@@ -193,7 +193,7 @@ func TestAdresseIsForAdminsOnly(t *testing.T) {
 		t.Fatalf("family: %d %v", code, hdr)
 	}
 	for _, g := range []string{"family", "admins"} { // not on Mehr: under Box
-		_, body, _ = familyPage(t, Mehr, cfg, "GET", "/mehr", g)
+		_, body, _ = familyPage(t, Start, cfg, "GET", "/start", g)
 		mustNotContain(t, body, "href="+adressePath)
 	}
 	rec := post(t, AdresseVorschlagen(cfg), adresseSet, url.Values{"street": {"Musterweg 12"}}, "anna", map[string]string{"Remote-Groups": "family"})

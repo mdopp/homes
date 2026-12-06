@@ -20,7 +20,7 @@ func TestAbgeschaltetNieFuerDieFamilie(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := StartConfig{Module: l}
-	_, body, _ := familyPage(t, Mehr, cfg, "GET", mehrPath, "family")
+	_, body, _ := familyPage(t, Start, cfg, "GET", "/start", "family")
 	mustContain(t, body, `id="spur-standort"`)
 	mustNotContain(t, body, `id="spur-dokumente"`, `value="dokumente"`)
 	if code, _, _ := familyPage(t, Dokumente, cfg, "GET", DokumentePath, "family"); code != http.StatusNotFound {

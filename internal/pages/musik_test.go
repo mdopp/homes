@@ -92,7 +92,7 @@ func TestMusikLeer(t *testing.T) {
 		mustNotContain(t, body, "Netzlaufwerk", "<span hidden data-auffrischen", "Platten")
 	}
 	_, body, _ := familyPage(t, Musik, StartConfig{MusicInbox: t.TempDir(), Module: modulListe(t, "musik")}, "GET", MusikPath, "family")
-	mustContain(t, mehrOf(t, body), `href=/musik aria-current=page>`)
+	mustContain(t, body, `<nav class=zurueck`) // the way back to Start, where its tile is
 	if code, _, _ := familyPage(t, Musik, StartConfig{}, "GET", MusikPath, "family"); code != http.StatusNotFound {
 		t.Errorf("no inbox → %d", code)
 	}

@@ -119,11 +119,10 @@ func TestDeineAufgabenPerViewer(t *testing.T) {
 	mustNotContain(t, ben, "Entscheidung", "Whoami", "Archiv: Postfach", "Im Archiv", "Zweite Platte", "?nur=box")
 	before(t, ben, "Discogs-Schlüssel", "Bens Sache") // a key before setup
 
-	// Start: the first three and how many more
+	// Start: one line, the first and how many (owner 2026-12-06)
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family,admins")
-	c := section(t, start, "karte-braucht-dich")
-	mustContain(t, c, "2 Entscheidungen warten", "Whoami: Post", "Archiv: Postfach", `<a href="/aufgaben">3 weitere Aufgaben</a>`)
-	mustNotContain(t, c, "Zweite Platte")
+	mustContain(t, start, `<span class=naechste>2 Entscheidungen warten</span>`, `<span class="zahl dringend">6 Aufgaben offen</span>`)
+	mustNotContain(t, start, "Whoami", "Zweite Platte")
 }
 
 // The Box filter is the admins' Box-Aufgaben with Erledigt and Später; a
@@ -167,7 +166,7 @@ func TestAppListeIsThePageList(t *testing.T) {
 	if got := names(liste(context.Background(), "anna")); strings.Contains(strings.Join(got, " "), "entscheiden") {
 		t.Fatalf("anna not seen as an admin yet: %v", got)
 	}
-	familyPageAs(t, Mehr, cfg, "GET", mehrPath, "anna", "family,admins") // a page seen with Authelia's admins
+	familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family,admins") // a page seen with Authelia's admins
 	zs := liste(context.Background(), "anna")
 	if got := strings.Join(names(zs), " "); got != "entscheiden schluessel-WHO_MAIL schluessel-ARCHIV_IMAP plugin-archiv-fragen aufgabe-20 aufgabe-23" {
 		t.Fatalf("the owner's rows: %s", got)
@@ -187,7 +186,7 @@ func TestAppListeIsThePageList(t *testing.T) {
 	if got := strings.Join(names(liste(context.Background(), "ben")), " "); got != "aufgabe-25 aufgabe-23 aufgabe-24" {
 		t.Errorf("ben's rows: %s", got)
 	}
-	familyPageAs(t, Mehr, cfg, "GET", mehrPath, "anna", "family") // no longer an admin
+	familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family") // no longer an admin
 	if got := names(liste(context.Background(), "anna")); strings.Contains(strings.Join(got, " "), "entscheiden") {
 		t.Errorf("anna's admin rows stayed: %v", got)
 	}
@@ -241,17 +240,17 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	before(t, offen, "fehlt ein Schlüssel", "Wie steht Ben")
 	before(t, offen, "Wie steht Ben", "Für alle")
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family")
-	mustContain(t, section(t, start, "karte-braucht-dich"), "Im Archiv fehlt ein Schlüssel", "Wie steht Ben zu Clara?")
+	mustContain(t, start, `<span class=naechste>Im Archiv fehlt ein Schlüssel</span>`)
 	if *asked != 3 {
 		t.Fatalf("anna's archive asked %d times for one hand-over and anna's two pages", *asked)
 	}
-	_, mehr, _ := familyPageAs(t, Mehr, cfg, "GET", mehrPath, "anna", "family")
+	_, mehr, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
 	mustContain(t, mehr, `href="https://archiv.box.test/tresor"`, ">Archiv<")
 
 	for _, v := range [][2]string{{"ben", "family"}, {"clara", "family,admins"}} {
 		_, page, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, v[0], v[1])
 		_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, v[0], v[1])
-		_, mehr, _ := familyPageAs(t, Mehr, cfg, "GET", mehrPath, v[0], v[1])
+		_, mehr, _ := familyPageAs(t, Start, cfg, "GET", "/start", v[0], v[1])
 		mustNotContain(t, page+start+mehr, "Im Archiv", "Aufräumen", "/tresor", "Wie steht", ">Archiv<")
 	}
 	cfg.Einrichtung = &einrichten.Quellen{Module: modulListe(t), Admins: einrichten.OpenAdmins(t.TempDir())}
@@ -267,6 +266,6 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	answer = "kaputt" // the archive breaks: what it handed over stays, one quiet line, nothing breaks
 	_, page, _ = familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family")
 	mustContain(t, page, "<p class=k>Archiv antwortet gerade nicht.</p>", "Wie steht Ben zu Clara?", "Stand: gestern")
-	_, mehr, _ = familyPageAs(t, Mehr, cfg, "GET", mehrPath, "anna", "family")
+	_, mehr, _ = familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
 	mustContain(t, mehr, "Archiv antwortet gerade nicht.")
 }

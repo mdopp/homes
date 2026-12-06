@@ -166,7 +166,7 @@ func Telefonbuch(cfg StartConfig) http.HandlerFunc {
 			http.Redirect(w, r, TelefonbuchPath+"?"+telNehmen(r, cfg, vs, err).Encode(), http.StatusSeeOther)
 			return
 		}
-		b := familyHead(r, cfg, "Fürs Telefonbuch", "Kontakte")
+		b := familyHead(r, cfg, "Fürs Telefonbuch")
 		b.WriteString(archivStyle + `<h1>Fürs Telefonbuch</h1>` + telGesagt(r.URL.Query()))
 		if f := archivLiveFehler(r, cfg, err, TelefonbuchPath); f != "" {
 			b.WriteString(`<section class="karte archiv">` + f + `</section>`)

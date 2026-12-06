@@ -51,7 +51,7 @@ func ZuordnenSeite(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		offen, personen := cfg.Zuordnen.Stand()
-		b := familyHead(r, cfg, "Wem gehört dieser Scan?", "Dokumente")
+		b := familyHead(r, cfg, "Wem gehört dieser Scan?")
 		b.WriteString("<h1>Wem gehört dieser Scan?</h1><p class=k>Dokumente konnte nicht erkennen, für wen diese Dokumente sind. Bis du antwortest, sieht sie niemand in der Familie; hier steht nur, was du zum Entscheiden brauchst.</p>")
 		b.WriteString(gesagt(map[bool]string{true: "Gemerkt. Dokumente gibt es beim nächsten Durchgang weiter, spätestens in einer Stunde."}[r.URL.Query().Has("gemerkt")],
 			map[bool]string{true: "Das ging nicht: die Liste hat sich inzwischen geändert. Bitte noch einmal wählen."}[r.URL.Query().Has("nicht")]))

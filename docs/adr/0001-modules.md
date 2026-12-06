@@ -765,3 +765,32 @@ Not changed: the module list itself (§1), `HOMES_MODULE_AUS`, the traces
 (§10), and the pictures' drawing — the web keeps its SVG paths and the app
 its drawables, joined by the icon key; one shared set of pictures is a
 later step.
+
+## 14. Amendment 2026-12-06 — one Start, the app's; no bar and no Mehr
+
+The owner, 2026-12-06, on the approved sketch of the shared Start: „das
+Aufräumen auf der App war sehr wichtig und es muss genau so clean bleiben.
+Die Webseite sollte genau so clean werden.“ The web's bottom bar: „wie in
+der App“; Sprechen: „wie im Web“; who is home: „können wir auf der
+Webseite lassen“.
+
+- **Start is the app's start screen, on both.** Its sections and their
+  one order are `modul.Start` — Jetzt, Deine Geräte, Deine Aufgaben, Alles
+  auf einen Blick, Gibt es hier noch nicht — each only while it has
+  something to say. The web draws them so; the app reads the same list
+  from `GET /napi/start` (a new route, only added: an older Homes answers
+  404 and the app keeps its own order, which is this one).
+- **No bar, no Haushalt pills, no Mehr on the web.** `Ort` is `Kachel` (a
+  tile of Start's „Alles auf einen Blick“) or nowhere; `/napi/kann`'s
+  `ort` is then `kachel` or absent. Every other family page leads back
+  with „← Start“; `/mehr` is a 404 (no compatibility path, owner
+  2026-11-28). What Start's old parts said moved where the sketch says: the
+  day's appointments onto the Kalender tile, the energy onto Energie, the
+  box's backup onto Meine Daten, its red and yellow onto the admins' Box
+  tile, a red box needing a person into Jetzt, the lamps that are on with
+  „Alle aus“ onto Geräte beside „Läuft gerade“, Braucht dich into Deine
+  Aufgaben's one row, who is signed in to Start's last line.
+- **Sprechen is a tile, on both.** The area `sprechen` (module
+  `sprechen`, `/sprechen`, `app`) is a tile on the web and in the app;
+  Start has no field of its own.
+- **Who is home stays the web's**: one quiet line under Deine Geräte.

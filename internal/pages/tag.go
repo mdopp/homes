@@ -133,7 +133,7 @@ func tagKnopf(id, akt string) string {
 func tagSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string, g tagGesagt) {
 	akt := cfg.Tags.Von(id)
 	name := cfg.Tags.Name(r.Context(), id)
-	b := familyHead(r, cfg, "Tag", "Geräte")
+	b := familyHead(r, cfg, "Tag")
 	b.WriteString(tagStyle)
 	b.WriteString(`<h1>` + html.EscapeString(cmp.Or(name, "Unbekannter Tag")) + `</h1>`)
 	if name == "" {

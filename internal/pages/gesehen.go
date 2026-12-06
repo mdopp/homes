@@ -88,7 +88,7 @@ type gesehenForm struct {
 func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, f gesehenForm) {
 	person := r.Header.Get("Remote-User")
 	svc := cfg.Gesehen
-	b := familyHead(r, cfg, "Gesehen & Gehört", "Gesehen & Gehört")
+	b := familyHead(r, cfg, "Gesehen & Gehört")
 	b.WriteString(noteStyle + "<h1>Gesehen &amp; Gehört</h1><p class=k>" + html.EscapeString(saysGesehenHow) + "</p>")
 	b.WriteString(gesagt(f.done, f.problem))
 	if person == "" {

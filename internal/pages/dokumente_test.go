@@ -172,15 +172,15 @@ func TestDokumenteFilesIntoPaperlessInbox(t *testing.T) {
 func TestDokumenteIsInMehrAndTheBareDocumentPathLeadsThere(t *testing.T) {
 	_, cfg := dokumente(t)
 	cfg.Module = modulListe(t, "dokumente")
-	req := httptest.NewRequest("GET", "/mehr", nil)
+	req := httptest.NewRequest("GET", "/start", nil)
 	req.Header.Set("Remote-User", "anna")
 	rec := httptest.NewRecorder()
-	Mehr(cfg).ServeHTTP(rec, req)
+	Start(cfg).ServeHTTP(rec, req)
 	if !strings.Contains(rec.Body.String(), `href="/dokumente"`) && !strings.Contains(rec.Body.String(), "href=/dokumente") {
 		t.Errorf("Mehr lacks Dokumente:\n%s", rec.Body.String())
 	}
 	rec = httptest.NewRecorder()
-	Mehr(StartConfig{}).ServeHTTP(rec, req)
+	Start(StartConfig{}).ServeHTTP(rec, req)
 	if strings.Contains(rec.Body.String(), "/dokumente") {
 		t.Error("Dokumente without any way in")
 	}

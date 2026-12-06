@@ -108,23 +108,10 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		fetch(r, func(ctx context.Context) { cfg.Einrichtung.Pruefen(ctx, user) })
-		b := familyHead(r, cfg, a.Titel, "Deine Aufgaben")
+		b := familyHead(r, cfg, a.Titel)
 		b.WriteString("<h1>" + html.EscapeString(a.Titel) + "</h1>" + einrichtenBlock(r, a))
 		writePage(w, http.StatusOK, b)
 	}
-}
-
-// offeneZahl is how many tasks Deine Aufgaben lists open for the person:
-// Homes' own, and Laib's for them when a page has read Laib's list in the
-// last while (laib.Gemerkt: every page's nav shows it, Laib is not asked).
-func offeneZahl(r *http.Request, cfg StartConfig) int {
-	var l laibTeil
-	if user := r.Header.Get("Remote-User"); cfg.Laib != nil && user != "" {
-		if la, ok := cfg.Laib.Gemerkt(user); ok {
-			l.aufgaben = &la
-		}
-	}
-	return len(offen(aufgabenListe(r, cfg, l)))
 }
 
 // zahl is the counter beside an entry: the open tasks, none at 0.

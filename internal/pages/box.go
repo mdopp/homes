@@ -26,7 +26,7 @@ import (
 // with Box marked in the tab bar, the admin cards' style and Box's own two
 // links. No assistant's name: it appears only where you talk to it.
 func adminHead(r *http.Request, cfg StartConfig, title string) *strings.Builder {
-	b := familyHead(r, cfg, title, "Box")
+	b := familyHead(r, cfg, title)
 	b.WriteString(adminStyle)
 	return b
 }

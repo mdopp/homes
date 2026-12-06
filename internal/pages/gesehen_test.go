@@ -70,7 +70,7 @@ func TestGesehenPage(t *testing.T) {
 		`<input type=radio name=art value=Film checked>`, `data-laeuft="Schaut nach …"`, "Noch nichts gewünscht")
 	before(t, body, "Dark", "Dune")
 	before(t, body, "Krabat", "Momo")
-	mustContain(t, mehrOf(t, body), `href=/gesehen aria-current=page>`)
+	mustContain(t, body, `<nav class=zurueck`) // the way back to Start, where its tile is
 
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "ben", "family")
 	mustContain(t, body, saysJellyfinNone, saysABSNoUser)

@@ -50,13 +50,13 @@ func as(h http.Handler, method, path, user, groups string, form url.Values) *htt
 	return rec
 }
 
-// Mehr ends with what the box lacks (ADR 0001 §10): each off module once,
+// Start ends with what the box lacks (ADR 0001 §10): each off module once,
 // quiet, with „Hier anfordern“ for a signed-in person; the admins'
 // modules are not there; a module that is on has no trace.
-func TestMehrShowsWhatTheBoxLacks(t *testing.T) {
+func TestStartShowsWhatTheBoxLacks(t *testing.T) {
 	fresh, _ := spurSite(t)
 	h := fresh()
-	frag := as(h, "GET", "/mehr/spuren", "anna", "family", nil).Body.String()
+	frag := as(h, "GET", "/start/spuren", "anna", "family", nil).Body.String()
 	for _, want := range []string{"Gibt es hier noch nicht", `id="spur-standort"`, "Standortverlauf</span> <span class=k>auf dieser Box nicht eingerichtet",
 		`name=modul value="standort"`, ">Hier anfordern</button>", "Podcasts"} {
 		if !strings.Contains(frag, want) {
@@ -68,35 +68,35 @@ func TestMehrShowsWhatTheBoxLacks(t *testing.T) {
 			t.Errorf("the traces show %q:\n%s", not, frag)
 		}
 	}
-	if anon := as(h, "GET", "/mehr/spuren", "", "", nil).Body.String(); strings.Contains(anon, "Hier anfordern") || !strings.Contains(anon, "spur-standort") {
+	if anon := as(h, "GET", "/start/spuren", "", "", nil).Body.String(); strings.Contains(anon, "Hier anfordern") || !strings.Contains(anon, "spur-standort") {
 		t.Errorf("signed out: the trace without the button, got:\n%s", anon)
 	}
 	// the page itself never waits for Laib: the card is a place that fills itself
-	if mehr := as(fresh(), "GET", "/mehr", "anna", "family", nil).Body.String(); !strings.Contains(mehr, `data-nachladen="/mehr/spuren"`) || !strings.Contains(mehr, "Standortverlauf") {
-		t.Errorf("Mehr lacks the traces' place")
+	if start := as(fresh(), "GET", "/start", "anna", "family", nil).Body.String(); !strings.Contains(start, `data-nachladen="/start/spuren"`) {
+		t.Errorf("Start lacks the traces' place")
 	}
 }
 
-// „Hier anfordern“ files the wish for the person and leads back to Mehr,
+// „Hier anfordern“ files the wish for the person and leads back to Start,
 // where the trace says angefordert; Laib's states follow; abgelehnt
 // offers it again.
 func TestHierAnfordern(t *testing.T) {
 	fresh, f := spurSite(t)
 	h := fresh()
-	rec := as(h, "POST", "/mehr/anfordern", "anna", "family", url.Values{"modul": {"standort"}})
-	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/mehr") {
+	rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"standort"}})
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/start") {
 		t.Fatalf("anfordern → %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	if f.Stand("standort") != "angefordert" {
 		t.Fatalf("the fake has no wish: %q", f.Stand("standort"))
 	}
-	frag := as(h, "GET", "/mehr/spuren", "anna", "family", nil).Body.String()
+	frag := as(h, "GET", "/start/spuren", "anna", "family", nil).Body.String()
 	if !strings.Contains(frag, "Standortverlauf</span> <span class=k>angefordert") || strings.Contains(frag, `value="standort"`) {
 		t.Errorf("after the wish:\n%s", frag)
 	}
 	for stand, want := range map[string]string{"wartet": "wartet auf Freigabe", "eingerichtet": "wird eingerichtet", "abgelehnt": "abgelehnt"} {
 		f.Setze("standort", stand, "")
-		frag := as(fresh(), "GET", "/mehr/spuren", "anna", "family", nil).Body.String()
+		frag := as(fresh(), "GET", "/start/spuren", "anna", "family", nil).Body.String()
 		if !strings.Contains(frag, "Standortverlauf</span> <span class=k>"+want) {
 			t.Errorf("%s: the trace does not say %q:\n%s", stand, want, frag)
 		}
@@ -107,7 +107,7 @@ func TestHierAnfordern(t *testing.T) {
 }
 
 // A module's own page on a box without it (the audit, owner 2026-11-04):
-// its trace with „Hier anfordern“, as on Mehr, never „Nicht gefunden“ or a
+// its trace with „Hier anfordern“, as on Start, never „Nicht gefunden“ or a
 // setting's name; the wish ends on that page; an admin gets the module's page.
 func TestOffModulePageIsItsTrace(t *testing.T) {
 	fresh, f := spurSite(t)
@@ -128,11 +128,11 @@ func TestOffModulePageIsItsTrace(t *testing.T) {
 	if admin := as(h, "GET", "/standort", "anna", "family,admins", nil).Body.String(); !strings.Contains(admin, `href="/module/standort"`) {
 		t.Errorf("an admin lacks the module's page")
 	}
-	rec := as(h, "POST", "/mehr/anfordern", "anna", "family", url.Values{"modul": {"standort"}, "zurueck": {"/standort"}})
+	rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"standort"}, "zurueck": {"/standort"}})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/standort" || f.Stand("standort") != "angefordert" {
 		t.Errorf("the wish from its page → %d %q, %q", rec.Code, rec.Header().Get("Location"), f.Stand("standort"))
 	}
-	if rec := as(h, "POST", "/mehr/anfordern", "anna", "family", url.Values{"modul": {"podcasts"}, "zurueck": {"//elsewhere.example"}}); rec.Header().Get("Location") != "/mehr#spur-podcasts" {
+	if rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"podcasts"}, "zurueck": {"//elsewhere.example"}}); rec.Header().Get("Location") != "/start#spur-podcasts" {
 		t.Errorf("another site is no way back: %q", rec.Header().Get("Location"))
 	}
 }
@@ -144,13 +144,13 @@ func TestHierAnfordernRefuses(t *testing.T) {
 		name, user, modul string
 		code              int
 	}{{"signed out", "", "standort", 404}, {"a module that is on", "anna", "geraete", 404}, {"unknown", "anna", "gibtsnicht", 404}} {
-		rec := as(h, "POST", "/mehr/anfordern", c.user, "family", url.Values{"modul": {c.modul}})
+		rec := as(h, "POST", "/start/anfordern", c.user, "family", url.Values{"modul": {c.modul}})
 		if rec.Code != c.code || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || rec.Body.Len() < 10 {
 			t.Errorf("%s → %d %q %q", c.name, rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 		}
 	}
 	// another site's form: no Sec-Fetch-Site same-origin
-	req := httptest.NewRequest("POST", "/mehr/anfordern", strings.NewReader("modul=standort"))
+	req := httptest.NewRequest("POST", "/start/anfordern", strings.NewReader("modul=standort"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("X-Homes-Proxy", "geheim")
 	req.Header.Set("Remote-User", "anna")
@@ -161,15 +161,15 @@ func TestHierAnfordernRefuses(t *testing.T) {
 		t.Errorf("a cross-site POST → %d, wish %q", rec.Code, f.Stand("standort"))
 	}
 	f.Kaputt = true
-	if rec := as(h, "POST", "/mehr/anfordern", "anna", "family", url.Values{"modul": {"standort"}}); rec.Code != 502 || !strings.Contains(rec.Body.String(), "nicht aufschreiben") {
+	if rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"standort"}}); rec.Code != 502 || !strings.Contains(rec.Body.String(), "nicht aufschreiben") {
 		t.Errorf("Laib failing → %d %s", rec.Code, rec.Body)
 	}
 	f.Kaputt = false
 	f.Ohne = true
-	if rec := as(fresh(), "POST", "/mehr/anfordern", "anna", "family", url.Values{"modul": {"standort"}}); rec.Code != 503 || !strings.Contains(rec.Body.String(), "keine Anfragen") {
+	if rec := as(fresh(), "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"standort"}}); rec.Code != 503 || !strings.Contains(rec.Body.String(), "keine Anfragen") {
 		t.Errorf("an older Laib → %d %s", rec.Code, rec.Body)
 	}
-	if frag := as(fresh(), "GET", "/mehr/spuren", "anna", "family", nil).Body.String(); strings.Contains(frag, "Hier anfordern") || !strings.Contains(frag, "nicht eingerichtet") {
+	if frag := as(fresh(), "GET", "/start/spuren", "anna", "family", nil).Body.String(); strings.Contains(frag, "Hier anfordern") || !strings.Contains(frag, "nicht eingerichtet") {
 		t.Errorf("an older Laib: no button, the plain words:\n%s", frag)
 	}
 }
@@ -178,7 +178,7 @@ func TestHierAnfordernRefuses(t *testing.T) {
 // line that the wishes cannot be read.
 func TestSpurenWithoutLaib(t *testing.T) {
 	s := kannSite(t) // its Laib is 127.0.0.1:1
-	frag := as(routes(s), "GET", "/mehr/spuren", "anna", "family", nil).Body.String()
+	frag := as(routes(s), "GET", "/start/spuren", "anna", "family", nil).Body.String()
 	if !strings.Contains(frag, "auf dieser Box nicht eingerichtet") || strings.Contains(frag, "Hier anfordern") || !strings.Contains(frag, "lässt sich gerade nicht lesen") {
 		t.Errorf("Laib down:\n%s", frag)
 	}

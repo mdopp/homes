@@ -152,7 +152,7 @@ func Archiv(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		s, ok := archivPlugin(r, cfg, true)
-		b := familyHead(r, cfg, "Dein Archiv", "Meine Daten")
+		b := familyHead(r, cfg, "Dein Archiv")
 		b.WriteString(archivStyle + `<h1>Dein Archiv</h1>`)
 		if !ok {
 			b.WriteString(`<p>Du hast hier kein Archiv, oder es hat noch nicht geantwortet.</p><p><a href="` + MeineDatenPath + `">Zurück zu Meine Daten</a></p>`)

@@ -60,19 +60,14 @@ var errSlow = errors.New("sprechen: no first word within boteWait")
 // sprechenField is the field (haus#12): one line and Senden, posting to
 // Homes itself, and the microphone when Homes can hear (haus#63). Without
 // script it is a plain form; with it, the post goes in the background and
-// the answer comes in pieces on /sprechen (sprechenScript). On Start it
-// carries its name and hands the sentence on to /sprechen; on its own page
-// the heading says it, and the answer shows right there under the assistant's
-// name — which only that page says (haus#35). Compact on Start: no label
-// above it, the field is named for a screen reader (owner 2026-11-07).
-func sprechenField(cfg StartConfig, here bool) string {
+// the answer comes in pieces right there, under the assistant's name —
+// which only this page says (haus#35); the field is named for a screen
+// reader (owner 2026-11-07). Start has no field since 2026-12-06: its
+// Sprechen tile leads here.
+func sprechenField(cfg StartConfig) string {
 	var b strings.Builder
-	b.WriteString("<form method=post action=/sprechen class=sprechen data-ganz") // its own script sends it and says it runs
-	if here {
-		name := html.EscapeString(assistent.Name())
-		b.WriteString(` data-hier data-wer="` + name + `" data-denkt="` + html.EscapeString(saysThinking(assistent.Name())) + `"`)
-	}
-	b.WriteString(">")
+	name := html.EscapeString(assistent.Name()) // its own script sends it and says it runs
+	b.WriteString(`<form method=post action=/sprechen class=sprechen data-ganz data-wer="` + name + `" data-denkt="` + html.EscapeString(saysThinking(assistent.Name())) + `">`)
 	b.WriteString(`<div><input type=text id=nachricht name=nachricht maxlength=1000 required autocomplete=off enterkeyhint=send ` +
 		`placeholder="Eine Frage oder eine Bitte" aria-label=Sprechen>`)
 	if canHear(cfg) {
@@ -129,9 +124,9 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 				return
 			}
 			e, ok := t.get(person)
-			b := familyHead(r, cfg, "Sprechen", "Start")      // no tab of its own: the field is Start's (haus#12)
+			b := familyHead(r, cfg, "Sprechen")               // no tab of its own: the field is Start's (haus#12)
 			oben, unten := einrichtenHier(r, cfg, "sprechen") // Signal, while it is not set up (owner 2026-11-04)
-			b.WriteString("<h1>Sprechen</h1>" + oben + sprechenField(cfg, true))
+			b.WriteString("<h1>Sprechen</h1>" + oben + sprechenField(cfg))
 			if ok {
 				b.WriteString(e.html())
 			} else {

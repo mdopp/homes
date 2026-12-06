@@ -181,6 +181,7 @@ func Handler(c Config) http.Handler {
 	}))
 	mux.HandleFunc("GET /napi/kann", auth(c.kann))                     // what this box can do, for the app (ADR 0001 §2)
 	mux.HandleFunc("POST /napi/kann/anfordern", auth(c.anfordern))     // a wish for what it cannot yet (§10)
+	mux.HandleFunc("GET /napi/start", auth(c.start))                   // Start's sections in their one order (owner 2026-12-06)
 	mux.HandleFunc("GET /napi/einrichtung", auth(c.einrichtung))       // the person's modules and their setup tasks
 	mux.HandleFunc("POST /napi/einrichtung/apps", auth(c.einrichtung)) // the phone's installed apps tick theirs
 	mux.HandleFunc("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {

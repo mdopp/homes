@@ -160,7 +160,7 @@ func TestEveryDeclaredNapiRouteIsServed(t *testing.T) {
 // seitenProben are a request for each page pattern Homes has ever served,
 // and some it never did.
 var seitenProben = []string{
-	"/start", "/start/box", "/mehr", "/mehr/aufgaben", "/mehr/spuren", "/mehr/anfordern", "/module/podcasts", "/aufgaben",
+	"/start", "/start/box", "/start/spuren", "/start/anfordern", "/mehr", "/module/podcasts", "/aufgaben",
 	"/live", "/willkommen", "/adresse", "/adresse/vorschlagen", "/abmelden", "/schrift/geist.woff2", "/symbol/icon.svg",
 	"/box", "/box/einladen", "/box/aufgaben", "/box/geraete", "/box/module", "/pair-device", "/healthz", "/",
 	"/raeume", "/raeume/light.flur", "/medien", "/medien/radio", "/schalten", "/aktivierungswort", "/energie", "/energie/heute",

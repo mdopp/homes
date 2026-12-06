@@ -2,6 +2,8 @@ package pages
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"log"
 	"math"
 	"net/http"
@@ -77,7 +79,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	if haErr == nil && !roomsOK {
 		log.Printf("homes: räume page: home assistant's rooms are not known yet; the cards are left out")
 	}
-	b := familyHead(r, cfg, "Geräte", "Räume")
+	b := familyHead(r, cfg, "Geräte")
 	b.WriteString(liveRefresh("seite", 120))
 	b.WriteString(standardStyle + "<h1>Geräte</h1>") // the tab's name (owner 2026-10-24)
 	if haErr == nil {                                // the way on only while HA answers: a line about it never names it (laib ADR 0021)
@@ -104,6 +106,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 		if len(playing.Rows) > 0 {
 			b.WriteString(playing.HTML()) // what plays first, with its buttons: Medien's card (owner 2026-10-24)
 		}
+		b.WriteString(lichterAn(texte.Von(r), states, reg))
 		standard := standardZeilen(states, reg, isAdmin(r), saved)
 		now, loc := cfg.clock()
 		for _, c := range roomCards(texte.Von(r), states, reg, pinned, playingIDs(playing), printerRows(states, reg, now, loc, cfg.HA)) {
@@ -115,6 +118,27 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 		}
 	}
 	writePage(w, http.StatusOK, b)
+}
+
+// lichterAn is the lamps that are on, in one line with the one button that
+// turns them off — „3 Lichter an · Alle aus“, „Küche an · Aus“ (owner
+// 2026-12-06: Start's Im Haus line moved here, beside Läuft gerade); none
+// on, nothing.
+func lichterAn(sp texte.Sprache, states []ha.State, reg ha.Registry) string {
+	lamps := litLamps(states, reg.Hidden)
+	var says string
+	var a *cards.Action
+	switch len(lamps) {
+	case 0:
+		return ""
+	case 1:
+		says = fmt.Sprintf(sp.T(texte.ImHausEineAn), friendly(lamps[0]))
+		a = &cards.Action{Label: sp.T(texte.ImHausAus), Entity: lamps[0].EntityID, Do: "light.turn_off", Back: "/raeume"}
+	default:
+		says = fmt.Sprintf(sp.T(texte.ImHausAn), len(lamps))
+		a = &cards.Action{Label: sp.T(texte.ImHausAlleAus), Do: allLightsOff, Back: "/raeume"}
+	}
+	return `<section class="karte lichter-an" aria-label="` + html.EscapeString(says) + `"><ul><li class=tu><div>` + html.EscapeString(says) + `</div>` + a.Form() + `</li></ul></section>`
 }
 
 // saysPinWhat is what Räume's ☆ does, once above the rooms.

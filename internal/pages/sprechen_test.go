@@ -41,56 +41,38 @@ func say(t *testing.T, h http.HandlerFunc, user, text string, hdr map[string]str
 	return post(t, h, "/sprechen", url.Values{"nachricht": {text}}, user, hdr)
 }
 
-// haus#12, owner 2026-11-07 („Die Möglichkeit des Chats soll bleiben!“):
-// Start has the Sprechen field, compact — one line and Senden, no label
-// above it — after Braucht dich and before Deine Geräte, posting to Homes
-// itself, a plain form without script (haus#63: with it, the answer has its
-// page). It names no assistant: its name appears where you talk to it
-// (haus#35). Without the Bote there is no field and no word about it.
-func TestStartHasTheSprechenField(t *testing.T) {
+// haus#12, owner 2026-11-07 („Die Möglichkeit des Chats soll bleiben!“),
+// 2026-12-06 („wie im Web“, the app shows the same tile): Sprechen is a
+// tile on Start, „Sag <assistant> …“, leading to /sprechen, where the
+// field and its replies are; Start has no field of its own. Without the
+// Bote there is no tile and no word about it.
+func TestStartHasTheSprechenTile(t *testing.T) {
 	named(t, "Ada")
-	fake, hc := house(t)
-	fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flurlicht"})
 	_, bc := fakeBote(t)
-	_, body := startPage(t, StartConfig{HA: hc, Bote: bc, Favorites: favorites(t, `{"anna": ["light.flur"]}`)}, "family")
-	mustContain(t, body, "<form method=post action=/sprechen class=sprechen data-ganz>", "name=nachricht", "aria-label=Sprechen", "maxlength=1000",
-		"required", "<button class=senden>Senden</button>")
-	before(t, body, "class=datum", "action=/sprechen")
-	before(t, body, "action=/sprechen", "karte-deine-geraete")
-	// the script hands the sentence on to /sprechen; the form works without it
-	mustNotContain(t, body, "Ada", "Bote", "Hermes", "8642", "class=mikro", ">Sprechen</label>")
+	l := modulListe(t, "sprechen")
+	_, body := startPage(t, StartConfig{Bote: bc, Module: l}, "family")
+	if got := tileLine(t, body, "/sprechen"); got != "<small>Sag Ada …</small>" {
+		t.Errorf("Sprechen's line: %q", got)
+	}
+	mustNotContain(t, body, "action=/sprechen", "name=nachricht", "class=mikro", "Bote", "Hermes", "8642")
 
-	_, body = startPage(t, StartConfig{HA: hc}, "family")
+	_, body = startPage(t, StartConfig{}, "family")
 	mustNotContain(t, body, "/sprechen", "Sprechen", "Bote")
 }
 
-// haus#12 (owner): Sprechen is no tab — the bar has four at most (haus#67:
-// Start · Geräte · Haushalt · Mehr). The field is on Start, and
-// /sprechen, where its reply comes back, belongs to Start: Start is the
-// tab marked there.
-func TestSprechenIsNoTab(t *testing.T) {
+// /sprechen, where its reply comes back, leads back to Start like every
+// page; its answers too.
+func TestSprechenLeadsBackToStart(t *testing.T) {
 	_, bc := fakeBote(t)
 	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
 	cfg := StartConfig{Notes: nd, Bote: bc}
-	for _, p := range []struct {
-		page func(StartConfig) http.HandlerFunc
-		path string
-	}{{Start, "/start"}, {Notizen, "/notizen"}} {
-		_, body, _ := familyPage(t, p.page, cfg, "GET", p.path, "family,admins")
-		mustContain(t, body, "<nav class=tabs", "href=/box")
-		mustNotContain(t, body, "<a href=/sprechen")
-	}
 	_, body, _ := talkPage(t, Sprechen(cfg), "anna")
-	mustContain(t, body, "<nav class=tabs", "href=/start aria-current=page>")
-	mustNotContain(t, body, "<a href=/sprechen")
-	if n := strings.Count(body, "aria-current=page"); n != 1 {
-		t.Fatalf("%d tabs marked on /sprechen", n)
-	}
+	mustContain(t, body, "<nav class=zurueck", "action=/sprechen", "name=nachricht")
 	for _, rec := range []*httptest.ResponseRecorder{
 		say(t, Sprechen(cfg), "anna", strings.Repeat("a", maxSay+1), nil), // too long
 		say(t, Sprechen(StartConfig{Notes: nd}), "anna", "Hallo", nil),    // the Bote went
 	} {
-		mustContain(t, rec.Body.String(), "<title>Sprechen · Homes</title>", "href=/start aria-current=page>")
+		mustContain(t, rec.Body.String(), "<title>Sprechen · Homes</title>", "<nav class=zurueck")
 	}
 }
 

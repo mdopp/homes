@@ -34,7 +34,7 @@ func TestDatenSichernIsOnMeineDaten(t *testing.T) {
 	mustNotContain(t, body, "/tresor")
 	before(t, body, "li class=quelle", "Bitwarden")
 	before(t, body, "Was nie ins Archiv kommt", "Handy wechseln")
-	_, mehr, _ := familyPage(t, Mehr, cfg, "GET", mehrPath, "family")
+	_, mehr, _ := familyPage(t, Start, cfg, "GET", "/start", "family")
 	mustContain(t, mehr, `href="/meine-daten"`)
 	mustNotContain(t, mehr, "href="+DatenPath, `href="`+DatenPath, ">Daten sichern<")
 }
@@ -108,7 +108,7 @@ func TestDatenSichernWithoutTheArchiv(t *testing.T) {
 	if code != 200 || strings.Contains(body, "Handy wechseln") || strings.Contains(body, "Bitwarden") {
 		t.Fatalf("%d %s", code, body)
 	}
-	if _, mehr, _ := familyPage(t, Mehr, StartConfig{}, "GET", mehrPath, "family"); strings.Contains(mehr, DatenPath) {
+	if _, mehr, _ := familyPage(t, Start, StartConfig{}, "GET", "/start", "family"); strings.Contains(mehr, DatenPath) {
 		t.Error("Mehr lists a page the box does not have")
 	}
 }

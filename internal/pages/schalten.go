@@ -30,7 +30,7 @@ var takesWert = map[string]string{"light.turn_on": "brightness_pct", "cover.set_
 // asked is a call sent from its question's Ja (cards.Frage): a garage opens only so, as the app asks first.
 var asked = map[string]bool{"cover.open_cover/ja": true}
 
-// allLightsOff is Im Haus's "Alle aus": every lamp Start counted as on.
+// allLightsOff is Räume's "Alle aus": every lamp litLamps counts as on.
 const allLightsOff = "alle-lichter-aus"
 
 // What a switch that did not happen says.

@@ -123,7 +123,7 @@ func TestMedienSwitchesThroughSchalten(t *testing.T) {
 	// HA failing a switch from Räume: the plain line, the way back
 	fake.FailCalls(502)
 	rec := post(t, h, "/schalten", url.Values{"geraet": {"media_player.wz"}, "tun": {"media_player.volume_up"}, "zurueck": {"/raeume"}}, "anna", nil)
-	mustContain(t, rec.Body.String(), saysSwitchFailed, "<p><a href=/raeume>Zurück</a></p>", "href=/raeume aria-current=page>")
+	mustContain(t, rec.Body.String(), saysSwitchFailed, "<p><a href=/raeume>Zurück</a></p>", "<nav class=zurueck")
 	mustNotLeak(t, rec.Body.String())
 	// the player refusing it (HA 500, "The command to the player failed", haus#83): said as such
 	fake.FailCalls(500)

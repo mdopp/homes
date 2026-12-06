@@ -66,7 +66,7 @@ func TestWaehle(t *testing.T) {
 	}
 	r := httptest.NewRequest("GET", "/", nil)
 	r.Header.Set("Accept-Language", "es-ES,es;q=0.9")
-	if Von(r) != "es" || Von(r).T(NavMehr) != "Más" || Von(r).Titel("kalender") != "Calendario" || Sprache("es").T(SpurenTitel) != de[SpurenTitel] {
-		t.Errorf("Von %q: %q %q", Von(r), Von(r).T(NavMehr), Von(r).Titel("kalender"))
+	if Von(r) != "es" || Von(r).T(NavAbmelden) != "Cerrar sesión" || Von(r).Titel("kalender") != "Calendario" || Sprache("es").T(SpurenTitel) != de[SpurenTitel] {
+		t.Errorf("Von %q: %q %q", Von(r), Von(r).T(NavAbmelden), Von(r).Titel("kalender"))
 	}
 }

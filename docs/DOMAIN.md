@@ -59,7 +59,7 @@ The owner, 2026-11-07: „Rigoros einfach. Wir haben so viele Funktionen, dass d
 | **Bote** | The household's assistant in the chat (Signal). | Laib template `bote`; it calls Homes' `/mcp/haushalt` | Laib |
 | **Koppeln** | Pairing a phone with Homes, which gives it a device token. | `homes_device_` tokens | Homes |
 | **Modul** | An area of Homes (Kalender, Dokumente, Standortverlauf, …), on or off depending on what the box runs. | `internal/modul`; `cmd/homes/module.go`; `GET /napi/kann`; `HOMES_MODULE_AUS` | Homes (from Laib's wiring) |
-| **Spur** | The quiet line a missing Modul leaves under „Gibt es hier noch nicht“; one switched off on purpose (`aus`) leaves none (ADR 0001 §12). | `spur_id`, `spur` in `/napi/kann`; `/mehr/spuren` | Homes |
+| **Spur** | The quiet line a missing Modul leaves under „Gibt es hier noch nicht“; one switched off on purpose (`aus`) leaves none (ADR 0001 §12). | `spur_id`, `spur` in `/napi/kann`; `/start/spuren` | Homes |
 | **Anfrage** | A request for a missing Modul („Hier anfordern“). | `laib_wish` (Laib's verb keeps its name); `wunsch.stand` in `/napi/kann` | Laib |
 | **Aufgabe** (Box-Aufgabe) | A task for the box's admins in Laib. An Anfrage becomes one. | `laib_aufgabe` | Laib |
 | **Vorschlag**, **Freigabe** | A change to the box that waits in Laib's Inbox for the owner's yes. | `laib propose`; Laib's Inbox | Laib |

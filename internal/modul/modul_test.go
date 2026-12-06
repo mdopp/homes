@@ -57,15 +57,15 @@ func TestStringSaysWhatIsOnAndWhyNot(t *testing.T) {
 func TestEintraegeByRangAndWhoSees(t *testing.T) {
 	signedIn := func(r *http.Request) bool { return r.Header.Get("Remote-User") != "" }
 	l, err := Bauen([]Modul{
-		{Name: "podcasts", Nav: []Eintrag{{Titel: "Podcasts", Ort: Mehr, Rang: 40}}},
-		{Name: "dokumente", Nav: []Eintrag{{Titel: "Dokumente", Ort: Mehr, Rang: 10}, {Titel: "Leiste", Ort: Leiste}}},
-		{Name: "standort", Nav: []Eintrag{{Titel: "Standortverlauf", Ort: Mehr, Rang: 90, Fuer: signedIn}}},
-		{Name: "gesehen", Warum: Aus, Grund: "aus", Nav: []Eintrag{{Titel: "Gesehen", Ort: Mehr, Rang: 50}}},
+		{Name: "podcasts", Nav: []Eintrag{{Titel: "Podcasts", Ort: Kachel, Rang: 40}}},
+		{Name: "dokumente", Nav: []Eintrag{{Titel: "Dokumente", Ort: Kachel, Rang: 10}, {Titel: "Woanders", Ort: Nirgends}}},
+		{Name: "standort", Nav: []Eintrag{{Titel: "Standortverlauf", Ort: Kachel, Rang: 90, Fuer: signedIn}}},
+		{Name: "gesehen", Warum: Aus, Grund: "aus", Nav: []Eintrag{{Titel: "Gesehen", Ort: Kachel, Rang: 50}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	kern := []Eintrag{{Titel: "Box", Ort: Mehr, Rang: 120}, {Titel: "Apps", Ort: Mehr, Rang: 70}, {Titel: "Start", Ort: Leiste}}
+	kern := []Eintrag{{Titel: "Box", Ort: Kachel, Rang: 120}, {Titel: "Apps", Ort: Kachel, Rang: 70}, {Titel: "Start", Ort: Nirgends}}
 	titles := func(es []Eintrag) string {
 		var out []string
 		for _, e := range es {
@@ -73,15 +73,15 @@ func TestEintraegeByRangAndWhoSees(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	anna := httptest.NewRequest("GET", "/mehr", nil)
+	anna := httptest.NewRequest("GET", "/start", nil)
 	anna.Header.Set("Remote-User", "anna")
-	if got := titles(l.Eintraege(anna, Mehr, kern...)); got != "Dokumente,Podcasts,Apps,Standortverlauf,Box" {
+	if got := titles(l.Eintraege(anna, Kachel, kern...)); got != "Dokumente,Podcasts,Apps,Standortverlauf,Box" {
 		t.Errorf("signed in: %s", got)
 	}
-	if got := titles(l.Eintraege(httptest.NewRequest("GET", "/mehr", nil), Mehr, kern...)); got != "Dokumente,Podcasts,Apps,Box" {
+	if got := titles(l.Eintraege(httptest.NewRequest("GET", "/start", nil), Kachel, kern...)); got != "Dokumente,Podcasts,Apps,Box" {
 		t.Errorf("anonymous: %s", got)
 	}
-	if got := titles((*Liste)(nil).Eintraege(anna, Mehr, kern...)); got != "Apps,Box" {
+	if got := titles((*Liste)(nil).Eintraege(anna, Kachel, kern...)); got != "Apps,Box" {
 		t.Errorf("no list: %s", got)
 	}
 }

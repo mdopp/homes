@@ -174,7 +174,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,680 -> 24,740; 24,739 used, the minimum): scannen.go: a waiting „nur für mich“ stack goes on, ends or is dropped by its starter alone (passOn reads whose it is, notYours, the page's sentence instead of the buttons); kalender_verwalten.go: the family account's subscriptions are added, re-timed and disconnected by an admin (mayAbo, aboCall in front of each laib calendar call, the page offers them only so); kontakt_frage.go: the name in a link answer's message cut to 80
 # 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,740 -> 24,743; 24,742 used, the minimum): StartConfig.Notify, its import, the teaser's and a link answer's message through bote-notify
 # 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (pages 24,743 -> 24,740; 24,739 used, the minimum): nav.go builds the bar, the pills and Mehr from modul.Katalog, its own tables gone
-budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-06, owner 2026-12-06 (the web's Start as clean as the app's: „Die Webseite sollte genau so clean werden.“), lowered, no approval needed (pages 24,740 -> 24,243; 24,242 used, the minimum): Mehr, the bar and the pills, Braucht dich, Heute and Im Haus went; Start's Jetzt, tiles with their lines and the Aufgaben row came (start_jetzt.go, start_bereiche.go); the lamps' „Alle aus“ moved to Geräte
+budget pages 24243 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -226,7 +227,8 @@ budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,868 -> 6,871; 6,870 used, the minimum): kann.go answers bereiche, the device's person's areas in the phone's language
 # 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (napi 6,871 -> 6,883; 6,882 used, the minimum): worte puts text,
 # wort and achtung on every card in the phone's language, the stream's card_state once per language
-budget napi 6883 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-06, owner 2026-12-06 (the shared Start: „Die Reihenfolge steht an einer einzigen Stelle in Homes“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,883 -> 6,900; 6,899 used, the minimum): start.go answers GET /napi/start, Start's sections in their one order (modul.Start)
+budget napi 6900 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -499,7 +501,8 @@ budget household 22396 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (shared 1,960 -> 2,027; 2,026 used, the minimum): namen/nfc.go: NFC for the Latin letters of names and Form (the standard library has no normalizer; Homes takes no dependency)
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (shared 2,027 -> 2,142; 2,141 used, the minimum): namen/name.go: Name, one name as Android's StructuredName row keeps it (Teile, NurAnzeige, Text, Gleich, Unpaarig)
 # 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,142 -> 2,261; 2,260 used, the minimum): modul/bereich.go: Katalog, every area with its id, word, picture, module, place on the web, who sees it, the app key it stands for and whether the app shows it; Bereiche for /napi/kann, Rang, Oeffnen
-budget shared 2261 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-06, owner 2026-12-06 (the shared Start, „wie in der App“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,261 -> 2,269; 2,268 used, the minimum): modul.Start, the one order of Start's sections, and the Sprechen tile in Katalog; Ort is Kachel or nowhere
+budget shared 2269 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

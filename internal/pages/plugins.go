@@ -5,7 +5,6 @@ import (
 	"html"
 	"net/http"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/plugin"
 )
@@ -50,10 +49,10 @@ func pluginStill(ss []plugin.Stand) string {
 	return out
 }
 
-// pluginEintraege are the viewer's plugins under Mehr: name, icon, link.
+// pluginEintraege are the viewer's plugins as tiles on Start: name, icon, link.
 func pluginEintraege(r *http.Request, cfg StartConfig) (out []modul.Eintrag) {
 	for _, s := range cfg.Plugins.Gemerkt(r.Header.Get("Remote-User")) {
-		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Mehr, Rang: modul.Rang("zusammen") + 5}) // between So hängt alles zusammen and Meine Daten
+		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Kachel, Rang: modul.Rang("zusammen") + 5}) // between So hängt alles zusammen and Meine Daten
 	}
 	return out
 }
@@ -68,23 +67,4 @@ func pluginZeile(r *http.Request, cfg StartConfig, pfad string) string {
 		}
 	}
 	return ""
-}
-
-// pluginKarten are the viewer's plugins' Start cards, as kept; a silent
-// plugin's card is its quiet line.
-func pluginKarten(cfg StartConfig, person string) string {
-	out := ""
-	for _, s := range cfg.Plugins.Gemerkt(person) {
-		if s.Start == nil {
-			continue
-		}
-		c := cards.Card{Title: s.Start.Titel}
-		if s.Still {
-			c.Add(s.Name+" antwortet gerade nicht.", "")
-		} else {
-			c.AddLink(cmp.Or(s.Start.Zeile, s.Name+" öffnen"), "", cmp.Or(s.Start.Link, s.Link))
-		}
-		out += c.HTML()
-	}
-	return out
 }

@@ -27,7 +27,7 @@ func Auftrag(cfg StartConfig) http.HandlerFunc {
 		case !isAdmin(r):
 			missing{http.StatusForbidden, "Aufträge gibt es nur für die Admins der Box.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
 		default:
-			b := familyHead(r, cfg, "Aufträge", "Start")
+			b := familyHead(r, cfg, "Aufträge")
 			b.WriteString("<h1>Auftrag " + html.EscapeString(id) + "</h1><p>Aufträge öffnen sich in der Homes-App.</p>" +
 				`<p><a class=knopf href="` + html.EscapeString(app.Scheme+"://auftrag/"+id) + `">In der Homes-App öffnen</a></p>`)
 			writePage(w, http.StatusOK, b)

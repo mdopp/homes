@@ -19,8 +19,8 @@ func TestKatalogHasEachAreaOnce(t *testing.T) {
 			t.Errorf("%s: the phone's own, but not only in the app", b.ID)
 		}
 		ids[b.ID] = true
-		// a page is one area's, but for the tab that opens another's (Haushalt its first pill) and the app's way into Homes
-		if p, ok := pfade[b.Pfad]; ok && b.Pfad != "" && b.ID != "kalender" && b.ID != "homes" {
+		// a page is one area's, but for the app's way into Homes
+		if p, ok := pfade[b.Pfad]; ok && b.Pfad != "" && b.ID != "homes" {
 			t.Errorf("%s: %s is %s's page already", b.ID, b.Pfad, p)
 		}
 		pfade[b.Pfad] = b.ID
@@ -87,7 +87,8 @@ func mustBereich(t *testing.T, id string) Bereich {
 
 // TestTheAppsTilesStayAsTheyWere: the app's overview is the reference
 // (owner 2026-12-06: „das Aufräumen auf der App … muss genau so clean
-// bleiben“): exactly the tiles it showed before the catalog, in its order.
+// bleiben“): exactly the tiles it showed before the catalog, in its order,
+// and Sprechen, the one tile the owner gave it from the web (2026-12-06).
 func TestTheAppsTilesStayAsTheyWere(t *testing.T) {
 	var got []string
 	for _, b := range Katalog {
@@ -95,8 +96,33 @@ func TestTheAppsTilesStayAsTheyWere(t *testing.T) {
 			got = append(got, b.ID)
 		}
 	}
-	want := []string{"rezepte", "dokumente", "musik", "standort", "ausloeser", "auftraege", "austausch", "archiv", "homes"}
+	want := []string{"rezepte", "dokumente", "musik", "standort", "sprechen", "ausloeser", "auftraege", "austausch", "archiv", "homes"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the app's tiles: %v, want %v", got, want)
+	}
+}
+
+// TestStartIsTheAppsOrder: Start's sections, the web's and /napi/start's,
+// in the app's order (owner 2026-12-06): Jetzt, Deine Geräte, Deine
+// Aufgaben, Alles auf einen Blick, Gibt es hier noch nicht.
+func TestStartIsTheAppsOrder(t *testing.T) {
+	if want := []string{"jetzt", "geraete", "aufgaben", "bereiche", "spuren"}; !slices.Equal(Start, want) {
+		t.Errorf("Start: %v, want %v", Start, want)
+	}
+}
+
+// TestTheWebsTilesHaveAPage: every web tile opens a page in Homes, and the
+// sections that lead somewhere themselves (Geräte's „Alle →“, Deine
+// Aufgaben's line) are no tile beside them.
+func TestTheWebsTilesHaveAPage(t *testing.T) {
+	for _, b := range Katalog {
+		if b.Ort == Kachel && b.Pfad == "" {
+			t.Errorf("%s: a web tile without a page", b.ID)
+		}
+	}
+	for _, id := range []string{"start", "geraete", "aufgaben"} {
+		if mustBereich(t, id).Ort != Nirgends {
+			t.Errorf("%s: a tile, but Start leads there itself", id)
+		}
 	}
 }

@@ -251,74 +251,14 @@ func offen(as []aufgabe) []aufgabe {
 	return out
 }
 
-// MehrAufgabenPath is where Mehr's Einrichtung card fills itself from
-// (owner 2026-11-03: „Warum werden die Aufgaben nicht async geladen?“).
-const MehrAufgabenPath = "/mehr/aufgaben"
+// saysAufgabenNicht is Deine Aufgaben's line when Laib's tasks cannot be read.
+const saysAufgabenNicht = "Die Aufgaben von der Box lassen sich gerade nicht lesen."
 
-// What the Einrichtung card says of Laib's tasks while they are read, and
-// when they cannot be; the row leads to Deine Aufgaben, script or not.
-const (
-	saysAufgabenLesen = "Deine Aufgaben von der Box werden gerade gelesen …"
-	saysAufgabenNicht = "Die Aufgaben von der Box lassen sich gerade nicht lesen."
-	aufgabenRowTitle  = "Alle Aufgaben"
-)
-
-// einrichtungKarte is Mehr's „Deine Aufgaben“: the open ones only; none, no
-// card. Mehr never waits for Laib: with Laib's list kept (laib.KeptAufgaben,
-// a minute) the card is whole; without, it shows Homes' own and a row that
-// leads to Deine Aufgaben, and fills itself from MehrAufgabenPath.
-func einrichtungKarte(r *http.Request, cfg StartConfig) string {
-	user := r.Header.Get("Remote-User")
-	if cfg.Laib == nil || user == "" {
-		return einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{plugins: cfg.Plugins.Gemerkt(user)})), "")
-	}
-	if la, ok := cfg.Laib.PeekAufgaben(user); ok {
-		return einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{aufgaben: &la, plugins: cfg.Plugins.Gemerkt(user)})), "")
-	}
-	own := offen(aufgabenListe(r, cfg, laibTeil{plugins: cfg.Plugins.Gemerkt(user)}))
-	return nachladen(MehrAufgabenPath, einrichtungCard(own, saysAufgabenLesen), einrichtungCard(own, saysAufgabenNicht))
-}
-
-// mehrAufgaben answers MehrAufgabenPath: the card with Laib's tasks, once
-// Laib has answered (the list kept a minute behind it), or with the line
-// that it cannot be read; "" when nothing is open.
-func mehrAufgaben(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !showOnly(w, r, "Mehr") {
-		return
-	}
-	user := r.Header.Get("Remote-User")
-	own := offen(aufgabenListe(r, cfg, laibTeil{plugins: cfg.Plugins.Gemerkt(user)}))
-	card := einrichtungCard(own, "")
-	if cfg.Laib != nil && user != "" {
-		ctx, cancel := context.WithTimeout(r.Context(), backendWait)
-		la, ok, err := cfg.Laib.KeptAufgaben(ctx, user)
-		cancel()
-		switch {
-		case ok:
-			card = einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{aufgaben: &la, plugins: cfg.Plugins.Gemerkt(user)})), "")
-		case errors.Is(err, laib.ErrNoTool): // an older Laib: Homes' own only
-		default:
-			if err == nil {
-				err = context.DeadlineExceeded
-			}
-			logLaibAufgaben(err)
-			card = einrichtungCard(own, saysAufgabenNicht)
-		}
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write([]byte(card))
-}
-
-// einrichtungCard is the card for open; laibSays, when set, is a last row
-// for Laib's tasks not in hand, leading to Deine Aufgaben.
-func einrichtungCard(open []aufgabe, laibSays string) string {
-	c := cards.Card{Title: "Deine Aufgaben"} // one name for them, Mehr's list and the page (the audit)
+// einrichtungCard is a card of open tasks under Deine Aufgaben's name.
+func einrichtungCard(open []aufgabe) string {
+	c := cards.Card{Title: "Deine Aufgaben"} // one name for them, Start's line and the page (the audit)
 	for _, a := range open {
 		c.AddLink(a.titel, a.sagt(), a.ziel())
-	}
-	if laibSays != "" {
-		c.AddLink(aufgabenRowTitle, laibSays, aufgabenPath)
 	}
 	return c.HTML()
 }
@@ -377,7 +317,7 @@ const deineAufgabenStyle = `<style>.segmente{display:flex;gap:0 20px;margin:14px
 func DeineAufgaben(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != aufgabenPath {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Mehr", mehrPath, "Mehr"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
 		if r.Method == http.MethodPost && cfg.Laib != nil { // a task put off (aufgabe_spaeter.go)
@@ -402,7 +342,7 @@ func deineAufgabenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig,
 	l.spaeter = sp
 	as := aufgabenListe(r, cfg, l)
 	open := offen(as)
-	b := familyHead(r, cfg, "Deine Aufgaben", "Deine Aufgaben")
+	b := familyHead(r, cfg, "Deine Aufgaben")
 	b.WriteString(aufgabenStyle + deineAufgabenStyle + spaeterStyle + "<h1>Deine Aufgaben" + zahl(nochOffen(open)) + "</h1><p class=k>Was du tun kannst, das Wichtigste zuerst. Ist es erledigt, verschwindet es von selbst.</p>" + aufgabenFilter(r, cfg, false))
 	if err != nil && !errors.Is(err, laib.ErrNoTool) {
 		b.WriteString("<p class=k>" + saysAufgabenNicht + "</p>")
@@ -435,7 +375,7 @@ func deineAufgabenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig,
 func boxAufgabenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, said string) {
 	now, _ := cfg.clock()
 	card := aufgabenCard(r.Context(), cfg.Laib, now, strings.TrimRight(cfg.PublicURL, "/"), said, "")
-	b := familyHead(r, cfg, "Deine Aufgaben", "Deine Aufgaben")
+	b := familyHead(r, cfg, "Deine Aufgaben")
 	b.WriteString(deineAufgabenStyle + "<h1>Deine Aufgaben</h1>" + aufgabenFilter(r, cfg, true) + card)
 	writePage(w, http.StatusOK, b)
 }

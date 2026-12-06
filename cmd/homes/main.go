@@ -301,9 +301,7 @@ func familyMux(s site) *http.ServeMux {
 		}
 	}
 	pagesMux.HandleFunc(pages.StartBoxPath, start)
-	pagesMux.HandleFunc("/mehr", pages.Mehr(family))
-	pagesMux.HandleFunc(pages.MehrAufgabenPath, pages.Mehr(family)) // its Einrichtung card, after the page
-	pagesMux.HandleFunc(pages.SpurenPath, pages.Mehr(family))       // its traces of what the box lacks (ADR 0001 §10)
+	pagesMux.HandleFunc(pages.SpurenPath, start) // Start's traces of what the box lacks (ADR 0001 §10)
 	pagesMux.HandleFunc(pages.AnfordernPath, pages.Anfordern(family))
 	pagesMux.HandleFunc(pages.ModulPages, pages.ModulSeite(family))     // a module, admins: where a wish leads
 	pagesMux.HandleFunc(pages.ZusammenPath, pages.Zusammen(family))     // „So hängt alles zusammen“, under Mehr

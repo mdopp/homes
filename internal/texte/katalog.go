@@ -569,31 +569,28 @@ const (
 	ZugangGetanZugelassen ID = "zugang.getan-zugelassen"
 	ZugangNurAdmins       ID = "zugang.nur-admins"
 	// the frame and Start in the reader's language (owner 2026-11-18): the selection, the head, the blocks
-	NavStart              ID = "nav.start"
-	NavHaushalt           ID = "nav.haushalt"
-	NavMehr               ID = "nav.mehr"
-	NavAufgaben           ID = "nav.aufgaben"
-	NavAbmelden           ID = "nav.abmelden"
-	NavAngemeldet         ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
-	NavPlatte             ID = "nav.platte"
-	StartClaim            ID = "start.claim"   // under the name in Start's head
-	StartGut              ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
-	StartDatum            ID = "start.datum"   // the day at the top: weekday, day, month
-	StartHeute            ID = "start.heute"   // the card of today and tomorrow
-	StartWeitere          ID = "start.weitere" // its link when more come: „Kalender · 2 weitere →“
-	StartNichtsHeute      ID = "start.nichts-heute"
-	StartPinWie           ID = "start.pin-wie" // Deine Geräte without one: how to get one
-	ImHaus                ID = "im-haus.titel"
+	NavStart      ID = "nav.start"
+	NavAufgaben   ID = "nav.aufgaben"
+	NavAbmelden   ID = "nav.abmelden"
+	NavAngemeldet ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
+	NavPlatte     ID = "nav.platte"
+	StartClaim    ID = "start.claim"   // under the name in Start's head
+	StartGut      ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
+	StartPinWie   ID = "start.pin-wie" // Deine Geräte without one: how to get one
+	// Start as clean as the app's (owner 2026-12-06)
+	StartJetzt            ID = "start.jetzt"          // the hints' section, only while one wants attention
+	StartAusblenden       ID = "start.ausblenden"     // a hint's ×, for a screen reader
+	StartGesichertVor     ID = "start.gesichert-vor"  // a backup part gone quiet: „WhatsApp: zuletzt vor 3 Tagen gesichert“
+	StartAufgabeOffen     ID = "start.aufgabe-offen"  // Deine Aufgaben's count, one
+	StartAufgabenOffen    ID = "start.aufgaben-offen" // and more: „3 Aufgaben offen“
+	StartBereiche         ID = "start.bereiche"       // Alles auf einen Blick
+	StartSprechen         ID = "start.sprechen"       // the Sprechen tile's line: „Sag Homes …“
 	ImHausNiemand         ID = "im-haus.niemand"
-	ImHausDa              ID = "im-haus.da"       // „Anna und Ben da“
-	ImHausDunkel          ID = "im-haus.dunkel"   // no lamp on
-	ImHausEineAn          ID = "im-haus.eine-an"  // „Küche an“
-	ImHausAn              ID = "im-haus.an"       // „3 Lichter an“
-	ImHausSpielt          ID = "im-haus.spielt"   // one player playing
-	ImHausSpielen         ID = "im-haus.spielen"  // more than one
-	ImHausAus             ID = "im-haus.aus"      // the button for one lamp
-	ImHausAlleAus         ID = "im-haus.alle-aus" // the button for all of them
-	ImHausPause           ID = "im-haus.pause"
+	ImHausDa              ID = "im-haus.da"               // „Anna und Ben da“
+	ImHausEineAn          ID = "im-haus.eine-an"          // „Küche an“
+	ImHausAn              ID = "im-haus.an"               // „3 Lichter an“
+	ImHausAus             ID = "im-haus.aus"              // the button for one lamp
+	ImHausAlleAus         ID = "im-haus.alle-aus"         // the button for all of them
 	Und                   ID = "und"                      // the last „und“ of a list of names
 	ArtSpitzname          ID = "art.spitzname"            // owner 2026-11-29
 	ArtProfil             ID = "art.profil"               // owner 2026-11-29
@@ -869,8 +866,6 @@ var de = map[ID]string{
 	"teilen.werbung":             "Geteilt mit Homes – das Zuhause der ganzen Familie, auf eurer eigenen Box statt in fremden Clouds.",
 	"teilen.mehr":                "Mehr erfahren →",
 	NavStart:                     "Start",
-	NavHaushalt:                  "Haushalt",
-	NavMehr:                      "Mehr",
 	NavAufgaben:                  "Deine Aufgaben",
 	NavAbmelden:                  "Abmelden",
 	NavAngemeldet:                "Angemeldet als",
@@ -886,42 +881,21 @@ var de = map[ID]string{
 	"box.telefone":               "Telefone", // Box → Haushalt: the paired phones; „Geräte“ are Home Assistant's
 	StartClaim:                   "Dein Zuhause, klar im Blick.",
 	StartGut:                     "Deinem Zuhause geht es gut.",
-	StartDatum:                   "%[1]s, %[2]d. %[3]s",
-	StartHeute:                   "Heute",
-	StartWeitere:                 "%s · %d weitere",
-	StartNichtsHeute:             "Heute und morgen steht nichts im Kalender.",
 	StartPinWie:                  "Tippe unter Geräte bei einem Gerät auf ☆, dann erscheint es hier.",
-	ImHaus:                       "Im Haus",
+	StartJetzt:                   "Jetzt",
+	StartAusblenden:              "Ausblenden",
+	StartGesichertVor:            "%s: zuletzt vor %d Tagen gesichert",
+	StartAufgabeOffen:            "1 Aufgabe offen",
+	StartAufgabenOffen:           "%d Aufgaben offen",
+	StartBereiche:                "Alles auf einen Blick",
+	StartSprechen:                "Sag %s …",
 	ImHausNiemand:                "Niemand zu Hause",
 	ImHausDa:                     "%s da",
-	ImHausDunkel:                 "Alle Lichter aus",
 	ImHausEineAn:                 "%s an",
 	ImHausAn:                     "%d Lichter an",
-	ImHausSpielt:                 "%s spielt",
-	ImHausSpielen:                "%s spielen",
 	ImHausAus:                    "Aus",
 	ImHausAlleAus:                "Alle aus",
-	ImHausPause:                  "Pause",
 	Und:                          "und",
-	"tag.0":                      "Sonntag",
-	"tag.1":                      "Montag",
-	"tag.2":                      "Dienstag",
-	"tag.3":                      "Mittwoch",
-	"tag.4":                      "Donnerstag",
-	"tag.5":                      "Freitag",
-	"tag.6":                      "Samstag",
-	"monat.1":                    "Januar",
-	"monat.2":                    "Februar",
-	"monat.3":                    "März",
-	"monat.4":                    "April",
-	"monat.5":                    "Mai",
-	"monat.6":                    "Juni",
-	"monat.7":                    "Juli",
-	"monat.8":                    "August",
-	"monat.9":                    "September",
-	"monat.10":                   "Oktober",
-	"monat.11":                   "November",
-	"monat.12":                   "Dezember",
 	"meine-daten.titel":          "Meine Daten",
 	"meine-daten.mehr":           "Was von dir auf die Box kommt, und wann zuletzt",
 	"meine-daten.da":             "Was ankommt",
@@ -1804,8 +1778,6 @@ var de = map[ID]string{
 // module titles and the traces the app shows.
 var uebersetzt = map[ID]map[string]string{
 	NavStart:                {"en": "Home", "es": "Inicio", "fr": "Accueil"},
-	NavHaushalt:             {"en": "Household", "es": "Hogar", "fr": "Foyer"},
-	NavMehr:                 {"en": "More", "es": "Más", "fr": "Plus"},
 	NavAufgaben:             {"en": "Your tasks", "es": "Tus tareas", "fr": "Tes tâches"},
 	NavAbmelden:             {"en": "Sign out", "es": "Cerrar sesión", "fr": "Se déconnecter"},
 	NavAngemeldet:           {"en": "Signed in as", "es": "Sesión iniciada como", "fr": "Connecté en tant que"},
@@ -1818,47 +1790,26 @@ var uebersetzt = map[ID]map[string]string{
 	"box.telefone":          {"en": "Phones", "es": "Teléfonos", "fr": "Téléphones"},
 	StartClaim:              {"en": "Your home, at a glance.", "es": "Tu hogar, de un vistazo.", "fr": "Ta maison, d'un coup d'œil."},
 	StartGut:                {"en": "Your home is doing fine.", "es": "Tu hogar está bien.", "fr": "Ta maison va bien."},
-	StartDatum:              {"en": "%[1]s, %[2]d %[3]s", "es": "%[1]s, %[2]d de %[3]s", "fr": "%[1]s %[2]d %[3]s"},
-	StartHeute:              {"en": "Today", "es": "Hoy", "fr": "Aujourd'hui"},
-	StartWeitere:            {"en": "%s · %d more", "es": "%s · %d más", "fr": "%s · %d de plus"},
-	StartNichtsHeute:        {"en": "Nothing in the calendar today or tomorrow.", "es": "Hoy y mañana no hay nada en el calendario.", "fr": "Rien au calendrier aujourd'hui ni demain."},
+	StartJetzt:              {"en": "Now", "es": "Ahora", "fr": "Maintenant"},
+	StartAusblenden:         {"en": "Hide", "es": "Ocultar", "fr": "Masquer"},
+	StartGesichertVor:       {"en": "%s: last backed up %d days ago", "es": "%s: última copia hace %d días", "fr": "%s : dernière sauvegarde il y a %d jours"},
+	StartAufgabeOffen:       {"en": "1 task open", "es": "1 tarea pendiente", "fr": "1 tâche ouverte"},
+	StartAufgabenOffen:      {"en": "%d tasks open", "es": "%d tareas pendientes", "fr": "%d tâches ouvertes"},
+	StartBereiche:           {"en": "Everything at a glance", "es": "Todo de un vistazo", "fr": "Tout d'un coup d'œil"},
+	StartSprechen:           {"en": "Tell %s …", "es": "Dile a %s …", "fr": "Dis à %s …"},
 	StartPinWie:             {"en": "Under Devices, tap ☆ on a device and it shows up here.", "es": "En Dispositivos, toca ☆ en un dispositivo y aparecerá aquí.", "fr": "Dans Appareils, touche ☆ sur un appareil et il apparaîtra ici."},
 	GeraeteAlle:             {"en": "All →", "es": "Todos →", "fr": "Tous →"},
 	GeraeteHinweis:          {"en": "Tap to switch, press and hold to open the device.", "es": "Toca para encender o apagar, mantén pulsado para abrir el dispositivo.", "fr": "Touche pour allumer ou éteindre, appui long pour ouvrir l'appareil."},
 	BoxWeg:                  {"en": "Box not reachable – trying again …", "es": "Caja no disponible – reintentando …", "fr": "Box injoignable – nouvel essai …"},
 	Stand:                   {"en": "As of %s", "es": "Estado %s", "fr": "État à %s"},
 	Geraete:                 {"en": "Your devices", "es": "Tus dispositivos", "fr": "Tes appareils"},
-	ImHaus:                  {"en": "At home", "es": "En casa", "fr": "À la maison"},
 	ImHausNiemand:           {"en": "Nobody home", "es": "No hay nadie en casa", "fr": "Personne à la maison"},
 	ImHausDa:                {"en": "%s home", "es": "%s en casa", "fr": "%s à la maison"},
-	ImHausDunkel:            {"en": "All lights off", "es": "Todas las luces apagadas", "fr": "Toutes les lumières éteintes"},
 	ImHausEineAn:            {"en": "%s on", "es": "%s encendida", "fr": "%s allumée"},
 	ImHausAn:                {"en": "%d lights on", "es": "%d luces encendidas", "fr": "%d lumières allumées"},
-	ImHausSpielt:            {"en": "%s is playing", "es": "%s está sonando", "fr": "%s joue"},
-	ImHausSpielen:           {"en": "%s are playing", "es": "%s están sonando", "fr": "%s jouent"},
 	ImHausAus:               {"en": "Off", "es": "Apagar", "fr": "Éteindre"},
 	ImHausAlleAus:           {"en": "All off", "es": "Apagar todo", "fr": "Tout éteindre"},
-	ImHausPause:             {"en": "Pause", "es": "Pausa", "fr": "Pause"},
 	Und:                     {"en": "and", "es": "y", "fr": "et"},
-	"tag.0":                 {"en": "Sunday", "es": "domingo", "fr": "dimanche"},
-	"tag.1":                 {"en": "Monday", "es": "lunes", "fr": "lundi"},
-	"tag.2":                 {"en": "Tuesday", "es": "martes", "fr": "mardi"},
-	"tag.3":                 {"en": "Wednesday", "es": "miércoles", "fr": "mercredi"},
-	"tag.4":                 {"en": "Thursday", "es": "jueves", "fr": "jeudi"},
-	"tag.5":                 {"en": "Friday", "es": "viernes", "fr": "vendredi"},
-	"tag.6":                 {"en": "Saturday", "es": "sábado", "fr": "samedi"},
-	"monat.1":               {"en": "January", "es": "enero", "fr": "janvier"},
-	"monat.2":               {"en": "February", "es": "febrero", "fr": "février"},
-	"monat.3":               {"en": "March", "es": "marzo", "fr": "mars"},
-	"monat.4":               {"en": "April", "es": "abril", "fr": "avril"},
-	"monat.5":               {"en": "May", "es": "mayo", "fr": "mai"},
-	"monat.6":               {"en": "June", "es": "junio", "fr": "juin"},
-	"monat.7":               {"en": "July", "es": "julio", "fr": "juillet"},
-	"monat.8":               {"en": "August", "es": "agosto", "fr": "août"},
-	"monat.9":               {"en": "September", "es": "septiembre", "fr": "septembre"},
-	"monat.10":              {"en": "October", "es": "octubre", "fr": "octobre"},
-	"monat.11":              {"en": "November", "es": "noviembre", "fr": "novembre"},
-	"monat.12":              {"en": "December", "es": "diciembre", "fr": "décembre"},
 	"modul.geraete":         {"en": "Devices", "es": "Dispositivos", "fr": "Appareils"},
 	"modul.energie":         {"en": "Energy", "es": "Energía", "fr": "Énergie"},
 	"modul.sprechen":        {"en": "Talk", "es": "Hablar", "fr": "Parler"},

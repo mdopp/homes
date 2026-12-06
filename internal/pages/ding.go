@@ -83,7 +83,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		s = cfg.asSeen(s) // a cover wired the wrong way round, turned over (haus#64)
 		now, loc := cfg.clock()
 		name := friendly(s)
-		b := familyHead(r, cfg, name, "Räume")
+		b := familyHead(r, cfg, name)
 		b.WriteString(liveRefresh("seite", 120))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
 		c := cards.Card{Title: "Jetzt"}
