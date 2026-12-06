@@ -745,13 +745,14 @@ const (
 	ZustandAn               ID = "zustand.an" // a lamp, a switch, a player on
 	ZustandAus              ID = "zustand.aus"
 	ZustandOffen            ID = "zustand.offen" // a cover, a garage, a gate; a door's or window's contact
-	ZustandGeschlossen      ID = "zustand.geschlossen"
+	ZustandZu               ID = "zustand.zu"
 	ZustandOeffnet          ID = "zustand.oeffnet" // on its way: ends in „…“
 	ZustandSchliesst        ID = "zustand.schliesst"
 	ZustandAngehalten       ID = "zustand.angehalten"    // a cover stopped part-way
 	ZustandAbgeschlossen    ID = "zustand.abgeschlossen" // a lock: its bolt, never the door (homes-android#84)
 	ZustandAufgeschlossen   ID = "zustand.aufgeschlossen"
-	ZustandGeoeffnet        ID = "zustand.geoeffnet" // a lock whose latch was pulled (HA's open)
+	ZustandEntriegelt       ID = "zustand.entriegelt" // a lock whose latch was pulled (HA's open), the app's word
+	ZustandEntriegeltGerade ID = "zustand.entriegelt.gerade"
 	ZustandSchliesstAb      ID = "zustand.schliesstab"
 	ZustandSchliesstAuf     ID = "zustand.schliesstauf"
 	ZustandKlemmt           ID = "zustand.klemmt"
@@ -766,7 +767,7 @@ const (
 	ZustandLueftet          ID = "zustand.lueftet"
 	ZustandSoll             ID = "zustand.soll"             // before a heating's set temperature: „Soll 22 °C“
 	ZustandNichtErreichbar  ID = "zustand.nichterreichbar"  // HA does not reach it
-	ZustandUnbekannt        ID = "zustand.unbekannt"        // HA does not know: never read as a state
+	ZustandUnbekannt        ID = "zustand.unbekannt"        // a lock HA does not know: never read as abgeschlossen; anything else is „—“
 	ZustandBatterieFastLeer ID = "zustand.batteriefastleer" // the app's achtung
 	ZustandBewegung         ID = "zustand.bewegung"         // a motion or occupancy sensor
 	ZustandRuhig            ID = "zustand.ruhig"
@@ -1788,13 +1789,14 @@ var de = map[ID]string{
 	ZustandAn:                    "an",
 	ZustandAus:                   "aus",
 	ZustandOffen:                 "offen",
-	ZustandGeschlossen:           "geschlossen",
+	ZustandZu:                    "zu",
 	ZustandOeffnet:               "öffnet …",
 	ZustandSchliesst:             "schließt …",
 	ZustandAngehalten:            "angehalten",
 	ZustandAbgeschlossen:         "abgeschlossen",
 	ZustandAufgeschlossen:        "aufgeschlossen",
-	ZustandGeoeffnet:             "geöffnet",
+	ZustandEntriegelt:            "entriegelt",
+	ZustandEntriegeltGerade:      "entriegelt …",
 	ZustandSchliesstAb:           "schließt ab …",
 	ZustandSchliesstAuf:          "schließt auf …",
 	ZustandKlemmt:                "klemmt",
@@ -1920,13 +1922,14 @@ var uebersetzt = map[ID]map[string]string{
 	ZustandAn:               {"en": "on", "es": "encendido", "fr": "allumé"},
 	ZustandAus:              {"en": "off", "es": "apagado", "fr": "éteint"},
 	ZustandOffen:            {"en": "open", "es": "abierto", "fr": "ouvert"},
-	ZustandGeschlossen:      {"en": "closed", "es": "cerrado", "fr": "fermé"},
+	ZustandZu:               {"en": "closed", "es": "cerrado", "fr": "fermé"},
 	ZustandOeffnet:          {"en": "opening …", "es": "abriendo …", "fr": "s'ouvre …"},
 	ZustandSchliesst:        {"en": "closing …", "es": "cerrando …", "fr": "se ferme …"},
 	ZustandAngehalten:       {"en": "stopped", "es": "detenido", "fr": "arrêté"},
 	ZustandAbgeschlossen:    {"en": "locked", "es": "cerrado con llave", "fr": "verrouillé"},
 	ZustandAufgeschlossen:   {"en": "unlocked", "es": "sin llave", "fr": "déverrouillé"},
-	ZustandGeoeffnet:        {"en": "opened", "es": "abierto", "fr": "ouvert"},
+	ZustandEntriegelt:       {"en": "unlatched", "es": "pestillo abierto", "fr": "loquet ouvert"},
+	ZustandEntriegeltGerade: {"en": "unlatching …", "es": "abriendo el pestillo …", "fr": "ouverture du loquet …"},
 	ZustandSchliesstAb:      {"en": "locking …", "es": "cerrando con llave …", "fr": "se verrouille …"},
 	ZustandSchliesstAuf:     {"en": "unlocking …", "es": "quitando la llave …", "fr": "se déverrouille …"},
 	ZustandKlemmt:           {"en": "jammed", "es": "atascado", "fr": "bloqué"},

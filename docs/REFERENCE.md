@@ -1855,23 +1855,26 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   gleich“, the alignment of 2026-12-06), in the phone's language
   (`Accept-Language`; the stream's in the language its `GET` sent), for
   the app to show instead of the raw `state`: `text`, the line (*an · 60
-  %*, *offen · 40 %*, *abgeschlossen*, *21,5 °C · Soll 22 °C*, *spielt:
-  Titel · Künstler*, *nicht erreichbar*), and `wort`, the state alone
+  %*, *offen · 40 %*, *abgeschlossen*, *21,5 °C · Soll 22 °C*, *spielt*,
+  *nicht erreichbar*), and `wort`, the state alone
   (*an*, *offen*, *spielt*), for a line whose level is its own button. An
   IPP printer's state sensor says its own (`internal/drucker`): *druckt ·
   Schwarz 42 %*, *bereit · Papier leer · Schwarz 40 %*; a marker's change
-  sends its printer's card again. The words, German: a light or switch
-  *an*/*aus*; a cover, garage or gate *offen*/*geschlossen*, *öffnet …*,
+  sends its printer's card again. The words are the app's, short and calm
+  (owner 2026-12-06: „Die Webseite sollte genau so clean werden.“), German: a light or switch
+  *an*/*aus*; a cover, garage or gate *offen*/*zu*, *öffnet …*,
   *schließt …*, *angehalten*; a lock speaks of its bolt (homes-android#84)
-  *abgeschlossen*/*aufgeschlossen*, *geöffnet* (latch pulled), *schließt
-  ab …*, *schließt auf …*, *klemmt*; a player *spielt*, *pausiert*,
-  *bereit* (idle, standby), *an*, *aus*, *lädt …*; a heating its reading
+  *abgeschlossen*/*aufgeschlossen*, *entriegelt* (latch pulled),
+  *entriegelt …*, *schließt ab …*, *schließt auf …*, *klemmt*; a player its
+  state, never its title: *spielt*, *pausiert*, *bereit* (idle, standby,
+  on), *aus*, *lädt …*; a heating its reading
   and *Soll*, else its mode (*heizt*, *kühlt*, *automatisch*, *aus*); a
-  binary sensor by its class (a door or window *offen*/*geschlossen*,
+  binary sensor by its class (a door or window *offen*/*zu*,
   motion *Bewegung*/*ruhig*, presence *da*/*weg*, moisture
   *nass*/*trocken*, smoke or gas *Alarm*/*in Ordnung*, else *an*/*aus*); a
   sensor its reading with its unit; HA's `unavailable` *nicht
-  erreichbar*, `unknown` *unbekannt*.
+  erreichbar*, `unknown` *—* (a lock's *unbekannt*: never read as
+  *abgeschlossen*).
 - The same card carries `"achtung": "<a few words>"`, in the phone's
   language, only
   when it needs a look (homes-android#290): „nicht erreichbar“ (HA's

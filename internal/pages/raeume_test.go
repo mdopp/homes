@@ -91,7 +91,7 @@ func TestRaeumeSaysStatesInWords(t *testing.T) {
 	fake.Set("media_player.tv", "off", map[string]any{"friendly_name": "Fernseher"})
 	fake.Set("light.garten", "unavailable", map[string]any{"friendly_name": "Gartenlicht"})
 	_, body, _ := familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "")
-	mustContain(t, body, "Garagentor", "geschlossen", "Markise", "öffnet",
+	mustContain(t, body, "Garagentor", "class=k>zu<", "Markise", "öffnet",
 		"Heizung Bad", "aus · 19 °C", "Küchenradio", "pausiert", "Fernseher",
 		"Gartenlicht", "nicht erreichbar")
 }
