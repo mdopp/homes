@@ -9,6 +9,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // saysNoPlayers is what Was wird genutzt says when the players do not answer.
@@ -82,7 +83,7 @@ func playingWords(s ha.State, room string) string {
 		parts = append(parts, room)
 	}
 	if s.State == "paused" {
-		parts = append(parts, "pausiert")
+		parts = append(parts, texte.T(texte.ZustandPausiert))
 	}
 	title, _ := s.Attributes["media_title"].(string)
 	artist, _ := s.Attributes["media_artist"].(string)

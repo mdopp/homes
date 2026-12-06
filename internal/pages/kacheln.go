@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -32,9 +33,9 @@ type kachel struct {
 }
 
 // neueKachel is s as a tile whose buttons land back on back.
-func neueKachel(s ha.State, houseUnit, back string) kachel {
+func neueKachel(sp texte.Sprache, s ha.State, houseUnit, back string) kachel {
 	domain, _, _ := strings.Cut(s.EntityID, ".")
-	k := kachel{s: s, domain: domain, name: kurzname(friendly(s)), farbe: farbeVon(domain, s), worte: worteVon(domain, s, houseUnit)}
+	k := kachel{s: s, domain: domain, name: kurzname(friendly(s)), farbe: farbeVon(domain, s), worte: worteVon(sp, domain, s, houseUnit)}
 	switch domain {
 	case "light":
 		k.stufe = dimmer(s, back)
@@ -96,14 +97,13 @@ func farbeVon(domain string, s ha.State) string {
 // answer, one on its way, a jammed lock, and what has no picture of its
 // state (a heating's reading, a player). A lamp, a switch, a cover and a
 // lock say nothing else: their picture does.
-func worteVon(domain string, s ha.State, houseUnit string) string {
+func worteVon(sp texte.Sprache, domain string, s ha.State, houseUnit string) string {
 	switch c := farben[s.State]; {
-	case c == "--muted": // on its way
-		return roomDetail(domain, s, houseUnit) + " …"
+	case c == "--muted": // on its way: its word ends in „…“
 	case c != "--faint" && s.State != "jammed" && map[string]bool{"light": true, "switch": true, "cover": true, "lock": true}[domain]:
 		return ""
 	}
-	return roomDetail(domain, s, houseUnit)
+	return geraetewort.Text(sp, s, houseUnit)
 }
 
 // kurzname is the name as one short line, as the app's: a last or first

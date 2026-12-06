@@ -15,6 +15,7 @@ import (
 
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/erreichbar"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
 )
@@ -200,7 +201,7 @@ func pruefen(ctx context.Context, cfg StartConfig, id string, reg ha.Registry, i
 	if (printer{drucker.Drucker{Status: s}}).Reachable() {
 		word := drucker.Words[s.State]
 		if word == "" {
-			word = roomDetail("sensor", s, "")
+			word = geraetewort.Text("de", s, "") // the check's page is German
 		}
 		p, _ := thisPrinter(ctx, cfg, id, reg)
 		entryHost(ctx, cfg, reg, id) // kept while HA's diagnostics answer, for when they do not

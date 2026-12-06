@@ -24,7 +24,7 @@ func TestAchtung(t *testing.T) {
 		{ha.State{EntityID: "binary_sensor.rauchmelder_batterie", State: "off", Attributes: map[string]any{"device_class": "battery"}}, ""},
 		{ha.State{EntityID: "sensor.temp", State: "unknown"}, ""},
 	} {
-		got, _ := card(c.s)["achtung"].(string)
+		got, _ := worte(card(c.s), c.s, "de", "")["achtung"].(string)
 		if got != c.want {
 			t.Errorf("%s %s: %q", c.s.EntityID, c.s.State, got)
 		}

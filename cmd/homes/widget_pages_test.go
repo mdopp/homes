@@ -236,8 +236,8 @@ func TestAThingPageSaysItsStateInWords(t *testing.T) {
 	h := routes(s)
 	for id, want := range map[string]string{
 		"switch.radio": "<li class=tu><div>aus ", "binary_sensor.haustuer": "<li>offen ", "binary_sensor.fenster": "<li>geschlossen ",
-		"binary_sensor.flur": "<li>an ", "lock.keller": "<li>verriegelt ", "lock.hof": "<li>offen ",
-		"sensor.temp": "<li>21.5 °C ", "light.decke": `<li class=tu><div>an · <button type=button class=stufe popovertarget=regler-light-decke`, // a dimmer: its level opens its sheet (haus#64, owner 2026-11-03)
+		"binary_sensor.flur": "<li>Bewegung ", "lock.keller": "<li>abgeschlossen ", "lock.hof": "<li>aufgeschlossen ", // the bolt (internal/geraetewort)
+		"sensor.temp": "<li>21,5 °C ", "light.decke": `<li class=tu><div>an · <button type=button class=stufe popovertarget=regler-light-decke`, // a dimmer: its level opens its sheet (haus#64, owner 2026-11-03)
 	} {
 		rec := page(h, "/raeume/"+id)
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {

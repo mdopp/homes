@@ -282,7 +282,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   - *Räume*: one card per Home Assistant area (the entity's own, else its
     device's), rooms by name: lights (on/off, brightness), heating (current
     and target temperature), covers (open/closed, position), media (what
-    plays); groups left out, at most 40 rows a room; entities without an
+    plays), each state in the words /napi sends the app (`internal/geraetewort`,
+    in the reader's language; see the device card under /napi); groups left out, at most 40 rows a room; entities without an
     area in *Ohne Raum* at the end. What HA hides (`hidden_by` set, or
     `entity_category` config/diagnostic) is left out here and on Start.
     Temperatures carry HA's unit: the entity's `temperature_unit`, else
@@ -1843,16 +1844,33 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   is `{ok, favorites:[card]}`, the device's person's ☆ things (the same
   `favoriten.json` the pages pin to), in their order; a pinned thing HA
   lost, or one Homes draws no card for, is left out, none is `[]`, and a
-  file that does not read is a 500 `favorites_unreadable`. A card may
-  carry `text`, the thing in the family's words where Homes has its own,
-  for the app to show instead of the raw `state` (owner 2026-11-14: „in
-  der App und auf der Webseite gleich“): today an IPP printer's state
-  sensor (`internal/drucker`), as on Geräte: *druckt · Schwarz 42 %*,
-  *bereit · Papier leer · Schwarz 40 %*, *nicht erreichbar*. The same on
-  `/napi/portal/state` and the stream's `card_state` (from the states the
-  stream has seen; a marker's change sends its printer's card again).
+  file that does not read is a 500 `favorites_unreadable`.
 - A device's card (`/napi/portal/favorites`, `…/state`, `…/active`, the
-  stream's `card_state`) carries `"achtung": "<a few German words>"` only
+  stream's `card_state`) carries its state in the family's words, the one
+  table Homes' own pages read (`internal/geraetewort`, words in
+  `internal/texte`; owner 2026-11-14: „in der App und auf der Webseite
+  gleich“, the alignment of 2026-12-06), in the phone's language
+  (`Accept-Language`; the stream's in the language its `GET` sent), for
+  the app to show instead of the raw `state`: `text`, the line (*an · 60
+  %*, *offen · 40 %*, *abgeschlossen*, *21,5 °C · Soll 22 °C*, *spielt:
+  Titel · Künstler*, *nicht erreichbar*), and `wort`, the state alone
+  (*an*, *offen*, *spielt*), for a line whose level is its own button. An
+  IPP printer's state sensor says its own (`internal/drucker`): *druckt ·
+  Schwarz 42 %*, *bereit · Papier leer · Schwarz 40 %*; a marker's change
+  sends its printer's card again. The words, German: a light or switch
+  *an*/*aus*; a cover, garage or gate *offen*/*geschlossen*, *öffnet …*,
+  *schließt …*, *angehalten*; a lock speaks of its bolt (homes-android#84)
+  *abgeschlossen*/*aufgeschlossen*, *geöffnet* (latch pulled), *schließt
+  ab …*, *schließt auf …*, *klemmt*; a player *spielt*, *pausiert*,
+  *bereit* (idle, standby), *an*, *aus*, *lädt …*; a heating its reading
+  and *Soll*, else its mode (*heizt*, *kühlt*, *automatisch*, *aus*); a
+  binary sensor by its class (a door or window *offen*/*geschlossen*,
+  motion *Bewegung*/*ruhig*, presence *da*/*weg*, moisture
+  *nass*/*trocken*, smoke or gas *Alarm*/*in Ordnung*, else *an*/*aus*); a
+  sensor its reading with its unit; HA's `unavailable` *nicht
+  erreichbar*, `unknown` *unbekannt*.
+- The same card carries `"achtung": "<a few words>"`, in the phone's
+  language, only
   when it needs a look (homes-android#290): „nicht erreichbar“ (HA's
   `unavailable`), „Batterie fast leer“ (a `battery` sensor under 20 %, a
   `battery` binary sensor on), a printer's own („nicht erreichbar“, its

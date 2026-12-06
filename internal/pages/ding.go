@@ -12,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // Ding is one thing's own page (haus#28), the page a device widget and an
@@ -86,7 +87,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		b.WriteString(liveRefresh("seite", 120))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
 		c := cards.Card{Title: "Jetzt"}
-		row := cards.Row{Text: thingDetail(domain, s, reg), Detail: changedWords(s, now, loc)}
+		row := cards.Row{Text: thingDetail(texte.Von(r), s, reg), Detail: changedWords(s, now, loc)}
 		if a := umschalten(s, cards.ThingPage(id)); a != nil {
 			row.Action = a
 			row.Action.Switch, row.Action.Label = false, map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]
