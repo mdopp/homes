@@ -38,7 +38,7 @@ func TestKartenFromHermesBoard(t *testing.T) {
 	for _, c := range k {
 		got[c.ID] = c
 	}
-	if c := got[brettfake.Frage]; c.Stand != "rueckfrage" || *c.Arbeiter != "qwen" || c.Art != "auftrag" || c.Titel != "Bau ein Weltraumspiel" || c.Kontext != nil || c.Link != nil {
+	if c := got[brettfake.Frage]; c.Stand != "rueckfrage" || *c.Arbeiter != "qwen" || c.Art != "auftrag" || c.Titel != "Bau ein Weltraumspiel" || c.Kontext != nil {
 		t.Errorf("the question in the list: %+v", c)
 	}
 	if c := got[brettfake.Gescheitert]; c.Stand != "rueckfrage" || *c.Arbeiter != "claude" {
@@ -127,8 +127,11 @@ func TestKarteFromHermesTask(t *testing.T) {
 	b, _ := json.Marshal(Aus(s.Task))
 	var m map[string]any
 	json.Unmarshal(b, &m)
-	if _, ok := m["verlauf"]; ok || m["kontext"] != nil || m["link"] != nil {
+	if _, ok := m["verlauf"]; ok || m["kontext"] != nil {
 		t.Errorf("a list card: %s", b)
+	}
+	if _, ok := m["link"]; ok { // a card of the board opens itself; Laib's rows are not cards (owner 2026-12-06)
+		t.Errorf("a card with a link: %s", b)
 	}
 }
 

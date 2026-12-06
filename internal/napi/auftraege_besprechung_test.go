@@ -55,7 +55,7 @@ func bis(t *testing.T, bf *brettfake.Brett, id string, n int) []string {
 func TestBesprechungAntwortetUndHaeltDenBrief(t *testing.T) {
 	px, mit := mitHausmodell(t, `{"antwort":"Gern. Für wen ist die Seite – nur für euch oder öffentlich?","was":"Eine Seite mit dem Druckerstatus.","fertig_wenn":"sie unter apps.example.org/drucker lädt.","grenzen":""}`)
 	for _, admin := range []string{"devM", "devP"} {
-		bf, _, _, h := brettHaus(t, mit)
+		bf, _, h := brettHaus(t, mit)
 		code, body := raw(t, h, "POST", "/napi/auftraege", admin, `{"titel":"Druckerseite","text":"Eine Seite für den Drucker"}`)
 		id, _ := reply(t, body)["id"].(string)
 		if code != 200 || id == "" {
@@ -102,7 +102,7 @@ func TestBesprechungAntwortetUndHaeltDenBrief(t *testing.T) {
 // app opens it, once, and the card says it is being written.
 func TestBesprechungAntwortetBeimOeffnen(t *testing.T) {
 	_, mit := mitHausmodell(t, `{"antwort":"Was soll auf der Seite stehen?","was":"Eine Seite.","fertig_wenn":"","grenzen":""}`)
-	bf, _, _, h := brettHaus(t, mit)
+	bf, _, h := brettHaus(t, mit)
 	code, body := raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"Mit Sternen bitte"}`)
 	if code != 200 {
 		t.Fatalf("%d %s", code, body)
@@ -121,14 +121,14 @@ func TestBesprechungAntwortetBeimOeffnen(t *testing.T) {
 // with the next step: no model on the box, the GPU held without room for
 // it (who and until when), the model silent. The card never waits.
 func TestBesprechungSagtWarumNicht(t *testing.T) {
-	bf, _, _, h := brettHaus(t, nil)
+	bf, _, h := brettHaus(t, nil)
 	raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"Und?"}`)
 	if k := bis(t, bf, brettfake.Besprechung, 4); k[3] != "hausmodell: "+saysHausmodellWeg {
 		t.Errorf("no model: %v", k)
 	}
 	px, mit := mitHausmodell(t, `{}`)
 	px.Lease = proxyfake.Lease{State: "ready", Model: "full", Alias: "qwen4-35b-a3b", Holder: "werkstatt"}
-	bf, _, _, h = brettHaus(t, mit)
+	bf, _, h = brettHaus(t, mit)
 	raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"Und?"}`)
 	if k := bis(t, bf, brettfake.Besprechung, 4); !strings.Contains(k[3], "die Grafikkarte hat jemand anderes (werkstatt)") || !strings.Contains(k[3], "„Los“") {
 		t.Errorf("the GPU held: %v", k)
@@ -137,7 +137,7 @@ func TestBesprechungSagtWarumNicht(t *testing.T) {
 		t.Errorf("asked the model while the GPU had no room for it")
 	}
 	_, mit = mitHausmodell(t, `kein json`)
-	bf, _, _, h = brettHaus(t, mit)
+	bf, _, h = brettHaus(t, mit)
 	raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"Und?"}`)
 	if k := bis(t, bf, brettfake.Besprechung, 4); k[3] != "hausmodell: "+saysHausmodellStumm {
 		t.Errorf("a model that said nothing usable: %v", k)
@@ -151,7 +151,7 @@ func TestBesprechungSagtWarumNicht(t *testing.T) {
 // asking; the brief only in Besprechung. Each refusal a German sentence.
 func TestBesprechungLosAnhaltenBrief(t *testing.T) {
 	for _, admin := range []string{"devM", "devP"} {
-		bf, _, _, h := brettHaus(t, nil)
+		bf, _, h := brettHaus(t, nil)
 		code, body := raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/brief", admin, `{"was":"Ein Weltraumspiel","fertig_wenn":"es läuft","grenzen":"keine Werbung"}`)
 		if b, _ := reply(t, body)["brief"].(map[string]any); code != 200 || b["grenzen"] != "keine Werbung" ||
 			bf.Show(brettfake.Besprechung)["task"].(map[string]any)["body"] != "Was: Ein Weltraumspiel\nFertig, wenn: es läuft\nGrenzen: keine Werbung" {

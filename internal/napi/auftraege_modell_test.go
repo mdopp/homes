@@ -20,7 +20,7 @@ func modellHaus(t *testing.T) (*brettfake.Brett, *proxyfake.Server, http.Handler
 	t.Helper()
 	px := proxyfake.New("qwen3.6-35b-a3b")
 	t.Cleanup(px.Close)
-	bf, _, _, h := brettHaus(t, func(c *Config) { c.Katalog = &judge.Katalog{URL: px.Base()} })
+	bf, _, h := brettHaus(t, func(c *Config) { c.Katalog = &judge.Katalog{URL: px.Base()} })
 	return bf, px, h
 }
 
@@ -82,7 +82,7 @@ func TestAuftraegeModelleOhneLlama(t *testing.T) {
 	if len(ms) != 1 || ms[0].ID != "claude" || hinweis == nil || *hinweis != saysModelleWeg {
 		t.Errorf("%s", body)
 	}
-	_, _, _, ohne := brettHaus(t, nil)
+	_, _, ohne := brettHaus(t, nil)
 	_, body = raw(t, ohne, "GET", "/napi/auftraege/modelle", "devM", "")
 	if ms, hinweis := modellWahlen(t, body); len(ms) != 1 || hinweis == nil {
 		t.Errorf("without HOMES_LLM_URL: %s", body)
