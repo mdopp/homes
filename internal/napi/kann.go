@@ -33,12 +33,15 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := c.kannMit(c.wuensche(r.Context()), texte.Von(r))
-	if uid, ok := c.uid(r); ok && c.Eigen != nil { // the person's own (Dein Archiv, the Dokumente-Adresse): the ETag is theirs too
+	uid, ok := c.uid(r)
+	if ok && c.Eigen != nil { // the person's own (Dein Archiv, the Dokumente-Adresse): the ETag is theirs too
 		c.Eigen(uid, &k)
 	}
-	if uid, ok := c.uid(r); ok && c.Laib != nil && !c.OhneAuftraege && c.Einrichtung.IstAdmin(uid) { // the Aufträge, an admin's only (laib ADR 0038 §4)
+	admin := ok && c.Einrichtung.IstAdmin(uid)
+	if admin && c.Laib != nil && !c.OhneAuftraege { // the Aufträge, an admin's only (laib ADR 0038 §4)
 		k.MehrDazu("auftraege")
 	}
+	k.Bereiche = c.Module.Bereiche(k, admin, func(wort string) string { return texte.Von(r).T(texte.ID(wort)) }) // the one list of areas (ADR 0001 §13)
 	body, err := json.Marshal(k)
 	if err != nil {
 		fail(w, err)

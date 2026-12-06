@@ -52,7 +52,7 @@ type boxPage struct{ path, name, title string }
 
 // boxPages are Box's three tabs (owner 2026-11-06; the Aufgaben tab is
 // Deine Aufgaben's Box filter since homes#362), then Haushalt's rows that
-// are pages of their own, under the tab Haushalt; Geräte and Adresse are
+// are pages of their own, under the tab Haushalt; Telefone and Adresse are
 // their own handlers.
 var boxPages = []boxPage{
 	{"/box", "Übersicht", ""},
@@ -100,7 +100,7 @@ type BoxConfig struct {
 	Tickets *werkstatt.Tickets // the Werkstatt card (haus#15); nil, no card
 	Family  StartConfig        // what this box has, and Usage: the "Was wird genutzt" card (haus#50); nil Usage, no card
 	Voice   *usage.Voice       // the voice control's counting, to say when HA refuses it
-	Devices *devices.Store     // the paired phones, Haushalt's row Geräte; nil, no row
+	Devices *devices.Store     // the paired phones, Haushalt's row Telefone; nil, no row
 	Messen  *messen.Store      // what the phones measured for Laib's hands (ADR 0006); nil, no row
 }
 

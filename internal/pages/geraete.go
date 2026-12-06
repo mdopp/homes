@@ -8,6 +8,7 @@ import (
 
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/devices"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // Geraete lists the paired phones with Entfernen and says how to pair one:
@@ -24,8 +25,9 @@ func Geraete(store *devices.Store, publicURL string, family StartConfig) http.Ha
 		if origin == "" {
 			origin = "https://" + r.Host
 		}
-		b := adminHead(r, family, "Geräte")
-		b.WriteString(unterNav("Haushalt") + "<h1>Geräte</h1>")
+		telefone := texte.T("box.telefone") // the paired phones; „Geräte“ are Home Assistant's (owner 2026-12-06)
+		b := adminHead(r, family, telefone)
+		b.WriteString(unterNav("Haushalt") + "<h1>" + telefone + "</h1>")
 		if r.Method == http.MethodPost {
 			r.ParseForm()
 			if id := r.Form.Get("entfernen"); id != "" {

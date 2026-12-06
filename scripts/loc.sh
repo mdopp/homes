@@ -173,7 +173,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-04, laib ADR 0038 stage 1 piece D, lowered, no approval needed (pages 24,682 -> 24,680; 24,679 used, the minimum): the WAV check and STT moved to ha (-55); auftrag.go, a card's link from Signal led to the app (+38)
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,680 -> 24,740; 24,739 used, the minimum): scannen.go: a waiting „nur für mich“ stack goes on, ends or is dropped by its starter alone (passOn reads whose it is, notYours, the page's sentence instead of the buttons); kalender_verwalten.go: the family account's subscriptions are added, re-timed and disconnected by an admin (mayAbo, aboCall in front of each laib calendar call, the page offers them only so); kontakt_frage.go: the name in a link answer's message cut to 80
 # 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (pages 24,740 -> 24,743; 24,742 used, the minimum): StartConfig.Notify, its import, the teaser's and a link answer's message through bote-notify
-budget pages 24743 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (pages 24,743 -> 24,740; 24,739 used, the minimum): nav.go builds the bar, the pills and Mehr from modul.Katalog, its own tables gone
+budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -222,7 +223,8 @@ budget pages 24743 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 (owner: „ich kann auch andere Modelle, die llama anbietet, auswählen, richtig?“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,444 -> 6,632; 6,631 used, the minimum): auftraege_modell.go: GET /napi/auftraege/modelle (llama's catalogue, each model's line in German, Claude) and POST /napi/auftraege/{id}/modell through the door, every refusal in words; the cards carry their model's name
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,632 -> 6,913; 6,912 used, the minimum): auftraege_besprechung.go: the household model's answer in the background (its line, the brief, the sentence why not), /los, /anhalten, /brief; /arbeiter gone
 # 2026-12-06, owner 2026-12-06: „Es bleibt getrennt.“, lowered, no approval needed (napi 6,913 -> 6,868; 6,867 used, the minimum): auftraege.go's list is the board's cards only, Laib's Box-Aufgaben and proposals and their links gone
-budget napi 6868 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,868 -> 6,871; 6,870 used, the minimum): kann.go answers bereiche, the device's person's areas in the phone's language
+budget napi 6871 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -264,7 +266,8 @@ budget napi 6868 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-04, laib ADR 0038 §4 (owner 2026-12-04: „Baue die Verbindung um“), owner approved 2026-12-04 (all caps lifted for the ADR 0038 build, cleanup afterwards) (cmd 1,819 -> 1,821; 1,820 used, the minimum): main.go and module.go: the module auftraege on HOMES_BRETT_URL and HOMES_BRETT_KEY
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,821 -> 1,823; 1,822 used, the minimum): llama's catalogue wired into napi
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,823 -> 1,824; 1,823 used, the minimum): the household model wired into napi for the Besprechung
-budget cmd 1824 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (cmd 1,824 -> 1,817; 1,816 used, the minimum): module.go's oeffnen list gone, modul.Oeffnen reads the catalog
+budget cmd 1817 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -490,7 +493,8 @@ budget household 22210 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-11-28, owner 2026-11-28: „Alles alte kann weg. Keine Rückwärtskompatibilität notwendig.“, lowered, no approval needed (shared 1,977 -> 1,960; 1,959 used, the minimum): cards.Card.MarshalJSON, app.LegacyTokenPrefix
 # 2026-11-30, field bug 2026-11-30 (Namen halb übernommen), owner approved 2026-11-30 „Ja“ (shared 1,960 -> 2,027; 2,026 used, the minimum): namen/nfc.go: NFC for the Latin letters of names and Form (the standard library has no normalizer; Homes takes no dependency)
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (shared 2,027 -> 2,142; 2,141 used, the minimum): namen/name.go: Name, one name as Android's StructuredName row keeps it (Teile, NurAnzeige, Text, Gleich, Unpaarig)
-budget shared 2142 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,142 -> 2,261; 2,260 used, the minimum): modul/bereich.go: Katalog, every area with its id, word, picture, module, place on the web, who sees it, the app key it stands for and whether the app shows it; Bereiche for /napi/kann, Rang, Oeffnen
+budget shared 2261 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

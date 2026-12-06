@@ -286,3 +286,17 @@ func TestOeffnenComesFromHomes(t *testing.T) {
 		t.Fatalf("Öffnen: %v", got)
 	}
 }
+
+// Every area of modul.Katalog that a module brings names one of the
+// catalog's modules (ADR 0001 §13): a typo would hide it on every box.
+func TestEveryAreaHasItsModule(t *testing.T) {
+	names := map[string]bool{}
+	for _, m := range katalog(site{dienste: map[string]bool{}}) {
+		names[m.Name] = true
+	}
+	for _, b := range modul.Katalog {
+		if b.Modul != "" && !names[b.Modul] {
+			t.Errorf("%s: brought by %q, which is no module", b.ID, b.Modul)
+		}
+	}
+}

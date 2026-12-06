@@ -700,3 +700,59 @@ service removed, so `fehlt` won and the family was offered a request).
 Weighed: §10's „nothing is hidden“ was about what the box lacks; what the
 owner switched off is a decision, and offering to request it asks the
 family to undo it. No cost in code beyond one check per place.
+
+## 13. Amendment 2026-12-06 — the areas are one catalog, and the app reads it
+
+The owner, 2026-12-06 („alle parallel“, on the analysis of the surfaces):
+the list of areas was defined twice, once in Homes (`internal/pages/nav.go`:
+the bar, the Haushalt pills, Mehr) and once in the app (`ui/Ueberblick.kt`,
+„Alles auf einen Blick“), with their own order, pictures and words; the
+same thing was „Meine Daten“ on the web and „Daten sichern“ in the app,
+and „Geräte“ meant Home Assistant's things on one tab and the paired
+phones on Box → Haushalt.
+
+- **One catalog.** `modul.Katalog` (`internal/modul/bereich.go`) lists
+  every area once, in its one order: its `id` (stable, never renamed), its
+  name as an `internal/texte` id, its picture's key (the same on the web
+  and in the app), the module that brings it (none: the core's), where the
+  web lists it (`Leiste`, `Haushalt`, `Mehr`, or nowhere), its page in
+  Homes (none: a screen only the phone has), who sees it (everyone,
+  signed in, admins), the app key of `app.mehr` it stands for where it is
+  a person's own (`archiv`, `auftraege`) or a module's app-only offer
+  (`ausloeser`), and whether the app's overview shows it. It lives in
+  `modul`, a shared package, because both surfaces read it and neither may
+  import the other (`scripts/loc.sh`).
+- **The web is built from it.** `pages.Nav(name)` is a module's areas with
+  a page, the core's entries are the areas without a module, `Rang` is the
+  place in the catalog, and a page's title is the area's word. A plugin's
+  entry (ADR 0003) sits between two areas by their `Rang`.
+- **The app is sent it, in `/napi/kann`, not in a new route.** `/napi/kann`
+  is already „what this box can do“ for this person, read at start and
+  resume with its ETag, and it already carries the person's own keys
+  (`archiv`, `auftraege`) the areas follow; the areas are a view of the
+  same module list (§1: „everything else reads that list“). It gains
+  `bereiche` (§2's rule: only added, version stays 1), the areas the
+  device's person can open in the catalog's order (docs/REFERENCE.md).
+  `/napi/einrichtung` keeps what changes per person and per minute: each
+  area's line (`stand`, `neu`) and a module row's `ziel`, joined by `id`.
+  `oeffnen` there stays for an app that does not read `bereiche`; it is
+  derived from the catalog (an app area the web lists under Mehr), not a
+  list of its own.
+- **The app builds „Alles auf einen Blick“ from `bereiche`**: the areas
+  with `app`, in their order, with their `name` and `icon`; a tap opens
+  `pfad` in Homes, or the module row's `ziel`, or for `nur_telefon` the
+  app's own screen by `id` (an id it does not know it leaves out). Only
+  against a Homes without `bereiche` does it keep its own list.
+- **One name per thing.** „Meine Daten“ is the area (where the person's
+  data arrived); „Daten sichern“ is the doing that fills it — the phone's
+  backup and its page `/daten-sichern`, reached from Meine Daten and the
+  phone, not an area of its own in either list. „Geräte“ are Home
+  Assistant's things only; the paired phones are „Telefone“ (Box →
+  Haushalt → Telefone, the app's pairing hint). The tab „Geräte“ and its
+  page say „Geräte“ (the page's heading already did; „Räume“ is only the
+  internal key of a device's page).
+
+Not changed: the module list itself (§1), `HOMES_MODULE_AUS`, the traces
+(§10), and the pictures' drawing — the web keeps its SVG paths and the app
+its drawables, joined by the icon key; one shared set of pictures is a
+later step.
