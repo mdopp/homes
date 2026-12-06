@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"html"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
+	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/markdown"
 )
 
 // boteWait is how long Sprechen waits for the Bote's first word (haus#63),
@@ -34,26 +35,37 @@ func saysThinking(name string) string { return name + " denkt nach …" }
 
 const saysTooLong = "Das ist zu lang: höchstens 1000 Zeichen."
 
-// sprechenField is the field (haus#12): one line and Senden, posting to
-// Homes itself, and the microphone when Homes can hear (haus#63). Without
-// script it is a plain form; with it, the post goes in the background and
-// the answer comes in pieces right there, under the assistant's name —
-// which only this page says (haus#35); the field is named for a screen
-// reader (owner 2026-11-07). Start has no field since 2026-12-06: its
-// Sprechen tile leads here.
+// sprechenField is the field (haus#12): one line and one round button,
+// posting to Homes itself — the arrow with text, the microphone on an
+// empty field when Homes can hear (haus#63), the stop square while it
+// records (the app's input, owner 2026-12-06). Without script it is a
+// plain form whose button is the arrow; with it, the post goes in the
+// background, the sentence shows at once and the answer comes in pieces
+// right there, under the assistant's name — which only this page says
+// (haus#35); the field is named for a screen reader (owner 2026-11-07).
+// Start has no field since 2026-12-06: its Sprechen tile listens in place.
 func sprechenField(cfg StartConfig) string {
 	var b strings.Builder
-	name := html.EscapeString(assistent.Name()) // its own script sends it and says it runs
-	b.WriteString(`<form method=post action=/sprechen class=sprechen data-ganz data-wer="` + name + `" data-denkt="` + html.EscapeString(saysThinking(assistent.Name())) + `">`)
-	b.WriteString(`<div><input type=text id=nachricht name=nachricht maxlength=1000 required autocomplete=off enterkeyhint=send ` +
+	b.WriteString(`<form method=post action=/sprechen class=sprechen data-ganz` + sprechenDaten() + `>`)
+	b.WriteString(`<div class=zeile><input type=text id=nachricht name=nachricht maxlength=1000 required autocomplete=off enterkeyhint=send ` +
 		`placeholder="Eine Frage oder eine Bitte" aria-label=Sprechen>`)
 	if canHear(cfg) {
 		b.WriteString(micButton)
 	}
-	b.WriteString("<button class=senden>Senden</button></div><p class=hinweis role=status aria-live=polite></p></form>")
+	b.WriteString(sendButton + "</div><p class=hinweis role=status aria-live=polite></p></form>")
 	b.WriteString(sprechenScript)
 	return b.String()
 }
+
+// sprechenDaten are the words the script says in the assistant's name.
+func sprechenDaten() string {
+	name := assistent.Name()
+	return ` data-wer="` + html.EscapeString(name) + `" data-denkt="` + html.EscapeString(saysThinking(name)) + `"`
+}
+
+// sendButton is the field's round arrow: the one button while there is
+// text (and always without script).
+const sendButton = `<button class="rund senden" aria-label=Senden><svg viewBox="0 0 24 24" aria-hidden=true><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>`
 
 // exchange is a person's last message and what came back: the reply, the
 // line that says why there is none, or both when the reply broke off.
@@ -104,10 +116,8 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 			b := familyHead(r, cfg, "Sprechen")               // no tab of its own: the field is Start's (haus#12)
 			oben, unten := einrichtenHier(r, cfg, "sprechen") // Signal, while it is not set up (owner 2026-11-04)
 			b.WriteString("<h1>Sprechen</h1>" + oben + sprechenField(cfg))
-			if ok {
+			if ok { // no explanation before the first (owner 2026-12-06: Sprechen is simple)
 				b.WriteString(e.html())
-			} else {
-				b.WriteString("<p class=\"k vorher\">Was du hier schreibst, liest " + html.EscapeString(assistent.Name()) + ". Die Antwort erscheint hier; das kann einen Moment dauern.</p>")
 			}
 			b.WriteString(wakeLine(lookWake(r, cfg)) + unten) // and at the speaker: its wake word (owner 2026-10-30)
 			writePage(w, http.StatusOK, b)
@@ -210,13 +220,18 @@ func streamTurn(w http.ResponseWriter, r *http.Request, cfg StartConfig, t *talk
 }
 
 // html is the exchange: the person's words, then the assistant's reply
-// under its name, and Homes' line why there is none (or why it stops) —
-// not in the assistant's name, it did not say it.
+// under its name (Markdown, and its choices as buttons), and Homes' line
+// why there is none (or why it stops) — not in the assistant's name, it
+// did not say it.
 func (e exchange) html() string {
 	var b strings.Builder
 	b.WriteString("<section class=gespraech aria-label=Gespräch><p class=frage><span class=wer>Du</span>" + html.EscapeString(e.said) + "</p>")
 	if e.reply != "" {
-		b.WriteString("<div class=antwort><span class=wer>" + html.EscapeString(assistent.Name()) + "</span>" + replyHTML(e.reply) + "</div>")
+		text, wahl := brett.WahlAus(e.reply) // the Werkstatt's agreed form (owner 2026-12-06)
+		b.WriteString("<div class=antwort><span class=wer>" + html.EscapeString(assistent.Name()) + "</span>" + markdown.Render(text, "") + "</div>")
+		if len(wahl) > 0 && e.line == "" {
+			b.WriteString(wahlHTML(wahl))
+		}
 	}
 	if e.line != "" {
 		b.WriteString("<p class=keine>" + html.EscapeString(e.line) + "</p>")
@@ -225,44 +240,14 @@ func (e exchange) html() string {
 	return b.String()
 }
 
-var bold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
-
-// replyHTML shows the Bote's text as text: every character escaped, a
-// fenced code block (a screen of text) as its own box with its lines
-// kept, **bold** bold, the rest paragraphs with their line breaks. No
-// link, no image, nothing that runs.
-func replyHTML(s string) string {
-	var b, para, code strings.Builder
-	inCode := false
-	flush := func() {
-		if p := strings.Trim(para.String(), "\n"); strings.TrimSpace(p) != "" {
-			b.WriteString("<p>" + bold.ReplaceAllString(html.EscapeString(p), "<strong>$1</strong>") + "</p>")
-		}
-		para.Reset()
+// wahlHTML are the choices as buttons of a form: a tap sends that choice
+// as the person's next message (with script, in place; without, a post).
+func wahlHTML(wahl []string) string {
+	var b strings.Builder
+	b.WriteString(`<form method=post action=/sprechen class=wahl data-ganz aria-label=Antworten>`)
+	for _, w := range wahl {
+		b.WriteString(`<button name=nachricht value="` + html.EscapeString(w) + `">` + html.EscapeString(w) + `</button>`)
 	}
-	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "```") {
-			if inCode {
-				b.WriteString("<pre>" + html.EscapeString(strings.TrimSuffix(code.String(), "\n")) + "</pre>")
-				code.Reset()
-			} else {
-				flush()
-			}
-			inCode = !inCode
-			continue
-		}
-		switch {
-		case inCode:
-			code.WriteString(line + "\n")
-		case strings.TrimSpace(line) == "":
-			flush()
-		default:
-			para.WriteString(line + "\n")
-		}
-	}
-	if inCode { // a block the reply never closed
-		b.WriteString("<pre>" + html.EscapeString(strings.TrimSuffix(code.String(), "\n")) + "</pre>")
-	}
-	flush()
+	b.WriteString(`</form>`)
 	return b.String()
 }

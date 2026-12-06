@@ -149,9 +149,10 @@ func TestSprechenSaysItIsThinking(t *testing.T) {
 	_, bc := fakeBote(t)
 	_, body, _ := talkPage(t, Sprechen(StartConfig{Bote: bc}), "anna")
 	mustContain(t, body, `<form method=post action=/sprechen class=sprechen data-ganz data-wer="Ada" data-denkt="Ada denkt nach …">`,
-		"name=nachricht", "<button class=senden>Senden</button>", "<script>", "'Accept':'text/event-stream'", "el('span','laeuft')", ".laeuft{",
-		jsString(saysDown("")))
-	mustNotContain(t, body, "class=mikro") // no speech-to-text set: no microphone
+		"name=nachricht", sendButton, "<script>", "'Accept':'text/event-stream'", "el('span','laeuft')", ".laeuft{",
+		jsString(saysDown("")), "'wird gesendet …'", "'Nochmal senden'")
+	mustNotContain(t, body, ">Senden</button>") // one round button, no word button (owner 2026-12-06)
+	mustNotContain(t, body, "rund mikro")       // no speech-to-text set: no microphone
 }
 
 // speech is a WAV as the page's script makes it: 16 kHz, 16 bit, mono.
@@ -215,14 +216,14 @@ func TestHoerenAsksHomeAssistantsSpeechToText(t *testing.T) {
 	cfg.Bote = bc
 	_, body, _ := talkPage(t, Sprechen(cfg), "anna")
 	for _, page := range []string{body} {
-		mustContain(t, page, `<button type=button class=mikro aria-label="Sprechen statt tippen" aria-pressed=false hidden>`, "'"+HoerenPath+"'", "getUserMedia")
-		before(t, page, "name=nachricht", "class=mikro")
-		before(t, page, "class=mikro", "class=senden")
+		mustContain(t, page, `<button type=button class="rund mikro" aria-label="Sprechen statt tippen" aria-pressed=false hidden>`, jsString(HoerenPath), "getUserMedia")
+		before(t, page, "name=nachricht", `class="rund mikro"`)
+		before(t, page, `class="rund mikro"`, `class="rund senden"`)
 	}
 	// no provider, or no HA: no microphone, and nothing to post to
 	for _, c := range []StartConfig{{HA: hc, Bote: bc}, {Bote: bc, STT: cfg.STT}, {HA: hc, Bote: bc, STT: STT{Provider: "../api/states"}}} {
 		_, body, _ := talkPage(t, Sprechen(c), "anna")
-		mustNotContain(t, body, "class=mikro")
+		mustNotContain(t, body, "rund mikro")
 		if code, _ := hear(t, Hoeren(c), wav, "anna", nil); code != http.StatusNotFound {
 			t.Errorf("%+v: → %d, want 404", c.STT, code)
 		}

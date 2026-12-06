@@ -1316,8 +1316,11 @@ test("Start is the app's start screen", async ({ page }) => {
   expect(names.indexOf('Küchenlicht')).toBeLessThan(names.indexOf('Bürolicht'));
   const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
   await expect(tiles.getByRole('link', { name: /^Energie/ })).toContainText(/Dach .* Haus/);
-  await expect(tiles.getByRole('link', { name: /^Sprechen/ })).toHaveAttribute('href', '/sprechen');
-  await expect(tiles.getByRole('link', { name: /^Sprechen/ })).toContainText('Sag Homes …');
+  // Sprechen listens in place (owner 2026-12-06): a button that keeps its link for a browser without script;
+  // its line is the first time's hint, then „Sag Homes …“ (e2e/sprechen.spec.js)
+  const sprechen = tiles.getByRole('button', { name: /^Sprechen/ });
+  await expect(sprechen).toHaveAttribute('href', '/sprechen');
+  await expect(sprechen).toContainText(/Sag Homes …|Tippen, sprechen, noch einmal tippen\./);
   await expect(tiles.getByRole('link', { name: /^Kalender/ })).toHaveAttribute('href', '/kalender');
   await expect(page.getByRole('textbox', { name: 'Sprechen' })).toHaveCount(0);
   for (const gone of ['Braucht dich', 'Heute', 'Im Haus', 'Alles in Ordnung']) await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);

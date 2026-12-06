@@ -2836,17 +2836,33 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     what was said.
 - The Sprechen field (haus#12, laib ADR 0016; owner 2026-11-07: „Die
   Möglichkeit des Chats soll bleiben!“; 2026-12-06: Start has a *Sprechen*
-  tile, *Sag Homes …*, the app the same): on `/sprechen` (one line, the
-  microphone, *Senden*), while the Bote is set
+  tile, *Sag Homes …*, the app the same): on `/sprechen` (one line and one
+  round button: the arrow with text, the microphone on an empty field, the
+  stop square while it records — the app's input; no explanation before
+  the first sentence), while the Bote is set
   (`HOMES_BOTE_URL`, the Bote's OpenAI base `http://host.containers.internal:8642/v1`,
   and `HOMES_BOTE_KEY`, Hermes' `API_SERVER_KEY`; laib renders the key only
   with the Bote installed, laib#215: no key, no field, no word about it).
-  One line and *Senden*, a plain form post that works without script;
-  the page's script (haus#63) sends it in the background instead: from
-  Start it hands the sentence to `/sprechen`, which shows at once *Homes
-  denkt nach …* (the assistant's name) with a running indicator and the seconds, then the reply
-  in pieces as it comes, then the exchange as a reload would show it — or
-  the plain line, never silence. `POST /sprechen`
+  One line and the arrow, a plain form post that works without script;
+  the page's script (haus#63; owner 2026-12-06 for the rest) sends it in
+  the background instead: the sentence shows at once as the person's
+  bubble, marked *wird gesendet …*, and the field is empty at once; once
+  Homes says it arrived the mark goes and *Homes denkt nach …* (the
+  assistant's name) runs with the seconds, then the reply in pieces as it
+  comes, then the exchange as a reload would show it — or the plain line,
+  never silence. A sentence that never arrived (no answer within 20 s, no
+  network, a refusal) keeps its bubble, marked *nicht gesendet*, with
+  *Nicht gesendet: Homes hat nicht geantwortet. Deine Nachricht ist noch
+  hier.* (*… dieses Gerät ist gerade offline …*) and *Nochmal senden*;
+  only then its text goes back into an empty field. A reply that grows
+  keeps a reader at the page's end there and leaves one who scrolled up
+  where he is. On Start, where Homes can hear, the *Sprechen* tile listens
+  at once when tapped (it says *Hört zu … 0:03* and shows the stop square;
+  a second tap ends, at most 30 s), the words go as above and the
+  exchange appears under the tiles; the first time, before any tap, its
+  line says *Tippen, sprechen, noch einmal tippen.* (the browser's
+  `localStorage`). Without script, a microphone or speech-to-text it is
+  the link to `/sprechen`. `POST /sprechen`
   takes it only from a person on Homes' own page (#35's rule) and sends it
   to the Bote's `/chat/completions` as one chat completion: the person's
   login (`Remote-User`) and, quoted after it without quotes or brackets
@@ -2862,8 +2878,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   every 15 s while the Bote thinks, `{"stueck":…}` per piece, and
   `{"fertig":…}`, the exchange's HTML. A plain post gets 303 to
   `/sprechen`, which shows the person's last exchange (in memory, per
-  person): their words, the reply under the assistant's name, as text (code
-  blocks kept, **bold** bold, nothing else rendered). Homes relays and
+  person): their words, the reply under the assistant's name, its Markdown
+  rendered as notes are (`internal/markdown`: headings, lists, bold,
+  italic, code, links out to http(s) only; HTML in it stays text). A reply
+  whose last line is `wahl: ["…", "…"]` (2–5 strings, the Werkstatt's
+  agreed form) shows the choices as buttons under it and not the line;
+  each posts its words as the person's next message (with script in
+  place, then the buttons go). Homes relays and
   decides nothing (haus#1). Leaving the page does not stop the wait: the
   reply is kept for the person's next look. It waits 150 s for the first
   word (the first message after a model reload takes 40–50 s, with a tool

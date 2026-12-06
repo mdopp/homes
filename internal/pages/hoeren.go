@@ -43,7 +43,7 @@ func canHear(cfg StartConfig) bool {
 
 // micButton is the microphone beside the field: hidden until the page's
 // script knows the browser can record.
-const micButton = `<button type=button class=mikro aria-label="Sprechen statt tippen" aria-pressed=false hidden>` +
+const micButton = `<button type=button class="rund mikro" aria-label="Sprechen statt tippen" aria-pressed=false hidden>` +
 	`<svg viewBox="0 0 24 24" aria-hidden=true><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>`
 
 // Hoeren turns the microphone's recording into words (haus#63): a 16-bit
