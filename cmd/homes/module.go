@@ -389,10 +389,8 @@ func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einr
 	return q
 }
 
-// bereiche are the lines of the app's start screen's areas for a person
-// (homes-android#290), each read within 2 s, left out when its backend
-// does not answer: ausloeser the tags and their last run, archiv the
-// person's archive's own line, dokumente what Paperless filed this week.
+// bereiche are the app's start screen's areas' lines for a person (homes-android#290), each read within 2 s, none while its
+// backend is silent: ausloeser the tags and their last run, archiv the archive's own line, dokumente Paperless' week, energie the web tile's.
 func bereiche(s site) func(context.Context, string) map[string]string {
 	return func(ctx context.Context, person string) map[string]string {
 		out := map[string]string{}
@@ -408,6 +406,10 @@ func bereiche(s site) func(context.Context, string) map[string]string {
 			if p.Plugin == "archiv" && p.Zeile != "" {
 				out["archiv"] = p.Zeile
 			}
+		}
+		if h := s.napi.HA; h != nil && !s.napi.OhneEnergie { // owner 2026-12-06: the Energie tile back in the app
+			states, _ := h.States(c) // HA silent: no flow, no line
+			out["energie"] = pages.EnergieKurz(pages.StartConfig{Energy: s.napi.Energy}, states)
 		}
 		if d := s.hh.Documents; d != nil {
 			if docs, err := d.Recent(c, 50); err == nil {

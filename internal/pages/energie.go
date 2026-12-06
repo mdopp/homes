@@ -155,10 +155,10 @@ func energyWords(kwh float64) string {
 	return s + " kWh"
 }
 
-// energieKurz is Energie in Start's Im Haus line (owner 2026-10-24,
-// 2026-11-07): what the roof makes and the house uses now, and the
-// battery's charge; "" without flow legs.
-func energieKurz(cfg StartConfig, states []ha.State) string {
+// EnergieKurz is the Energie tile's line, the web's and the app's (owner 2026-10-24,
+// 2026-11-07, 2026-12-06): what the roof makes and the house uses now, and
+// the battery's charge; "" without flow legs.
+func EnergieKurz(cfg StartConfig, states []ha.State) string {
 	if cfg.OhneEnergie { // energie switched off (ADR 0001 H6)
 		return ""
 	}

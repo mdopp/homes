@@ -793,4 +793,11 @@ Webseite lassen“.
 - **Sprechen is a tile, on both.** The area `sprechen` (module
   `sprechen`, `/sprechen`, `app`) is a tile on the web and in the app;
   Start has no field of its own.
+- **Energie is a tile, on both** (owner 2026-12-06: „Die Energie Kachel
+  gerne zurück.“). The area `energie` (module `energie`, `/energie`,
+  `app`) is back in the app's overview, where it was until 2026-11-28,
+  whenever the energie module is on — no longer the energy widget's
+  offer, which went that day. Its line is the web tile's (*Dach 3,2 kW ·
+  Haus 800 W · Akku 74 %*), sent in `/napi/einrichtung` `bereiche`
+  `energie`; a tap opens `/energie`.
 - **Who is home stays the web's**: one quiet line under Deine Geräte.
