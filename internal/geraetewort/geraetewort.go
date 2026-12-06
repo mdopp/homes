@@ -5,11 +5,13 @@
 // in the reader's language; the app shows what /napi sends (text, wort,
 // achtung) and keeps its own only for an older Homes.
 //
-// The choices: a lock speaks of its bolt, never of the door (there is no
-// door sensor; homes-android#84): abgeschlossen, aufgeschlossen, and
-// geöffnet once its latch was pulled. A cover, a garage and a gate are
-// offen or geschlossen, as a door's or a window's contact. What is on its
-// way ends in „…“.
+// The choices are the app's, short and calm (owner 2026-12-06: the app's
+// clean-up „muss genau so clean bleiben. Die Webseite sollte genau so clean
+// werden.“): a lock speaks of its bolt, never of the door (there is no door
+// sensor; homes-android#84): abgeschlossen, aufgeschlossen, entriegelt once
+// its latch was pulled. A cover, a garage and a gate are offen or zu, as a
+// door's or a window's contact. A player says its state, not its title. HA
+// not knowing is „—“, a lock's „unbekannt“. What is on its way ends in „…“.
 package geraetewort
 
 import (
@@ -26,12 +28,12 @@ import (
 var woerter = map[string]map[string]texte.ID{
 	"light":  {"on": texte.ZustandAn, "off": texte.ZustandAus},
 	"switch": {"on": texte.ZustandAn, "off": texte.ZustandAus},
-	"cover": {"open": texte.ZustandOffen, "closed": texte.ZustandGeschlossen, "opening": texte.ZustandOeffnet,
+	"cover": {"open": texte.ZustandOffen, "closed": texte.ZustandZu, "opening": texte.ZustandOeffnet,
 		"closing": texte.ZustandSchliesst, "stopped": texte.ZustandAngehalten},
-	"lock": {"locked": texte.ZustandAbgeschlossen, "unlocked": texte.ZustandAufgeschlossen, "open": texte.ZustandGeoeffnet,
-		"locking": texte.ZustandSchliesstAb, "unlocking": texte.ZustandSchliesstAuf, "opening": texte.ZustandOeffnet, "jammed": texte.ZustandKlemmt},
+	"lock": {"locked": texte.ZustandAbgeschlossen, "unlocked": texte.ZustandAufgeschlossen, "open": texte.ZustandEntriegelt,
+		"locking": texte.ZustandSchliesstAb, "unlocking": texte.ZustandSchliesstAuf, "opening": texte.ZustandEntriegeltGerade, "jammed": texte.ZustandKlemmt},
 	"media_player": {"playing": texte.ZustandSpielt, "paused": texte.ZustandPausiert, "idle": texte.ZustandBereit, "standby": texte.ZustandBereit,
-		"on": texte.ZustandAn, "off": texte.ZustandAus, "buffering": texte.ZustandLaedt},
+		"on": texte.ZustandBereit, "off": texte.ZustandAus, "buffering": texte.ZustandLaedt},
 	"climate": {"off": texte.ZustandAus, "heat": texte.ZustandHeizt, "cool": texte.ZustandKuehlt, "heat_cool": texte.ZustandAutomatisch,
 		"auto": texte.ZustandAutomatisch, "dry": texte.ZustandTrocknet, "fan_only": texte.ZustandLueftet},
 }
@@ -39,8 +41,8 @@ var woerter = map[string]map[string]texte.ID{
 // melder are a binary sensor's words by its device_class: on, then off;
 // any other class is an, aus.
 var melder = map[string][2]texte.ID{
-	"door": {texte.ZustandOffen, texte.ZustandGeschlossen}, "garage_door": {texte.ZustandOffen, texte.ZustandGeschlossen},
-	"opening": {texte.ZustandOffen, texte.ZustandGeschlossen}, "window": {texte.ZustandOffen, texte.ZustandGeschlossen},
+	"door": {texte.ZustandOffen, texte.ZustandZu}, "garage_door": {texte.ZustandOffen, texte.ZustandZu},
+	"opening": {texte.ZustandOffen, texte.ZustandZu}, "window": {texte.ZustandOffen, texte.ZustandZu},
 	"lock":   {texte.ZustandAufgeschlossen, texte.ZustandAbgeschlossen}, // HA's on is unlocked
 	"motion": {texte.ZustandBewegung, texte.ZustandRuhig}, "occupancy": {texte.ZustandBewegung, texte.ZustandRuhig},
 	"presence": {texte.ZustandDa, texte.ZustandWeg}, "moisture": {texte.ZustandNass, texte.ZustandTrocken},
@@ -56,10 +58,14 @@ func Wort(sp texte.Sprache, s ha.State) string {
 	switch s.State {
 	case "unavailable":
 		return sp.T(texte.ZustandNichtErreichbar)
-	case "unknown", "":
-		return sp.T(texte.ZustandUnbekannt)
 	}
 	domain, _, _ := strings.Cut(s.EntityID, ".")
+	switch {
+	case (s.State == "unknown" || s.State == "") && domain == "lock":
+		return sp.T(texte.ZustandUnbekannt)
+	case s.State == "unknown" || s.State == "":
+		return "—"
+	}
 	switch domain {
 	case "binary_sensor":
 		dc, _ := s.Attributes["device_class"].(string)
@@ -85,7 +91,7 @@ func Wort(sp texte.Sprache, s ha.State) string {
 
 // Text is the state in one line, as a row, a tile and the app's „Deine
 // Geräte“ say it: the word and what goes with it — „an · 60 %“, „offen ·
-// 40 %“, „21,5 °C · Soll 22 °C“, „spielt: Titel · Künstler“. houseUnit is
+// 40 %“, „21,5 °C · Soll 22 °C“. houseUnit is
 // HA's temperature unit; an entity's own temperature_unit wins, °C last.
 func Text(sp texte.Sprache, s ha.State, houseUnit string) string {
 	wort := Wort(sp, s)
@@ -104,19 +110,6 @@ func Text(sp texte.Sprache, s ha.State, houseUnit string) string {
 		}
 	case "climate":
 		return heizung(sp, s, houseUnit)
-	case "media_player":
-		if s.State != "playing" && s.State != "paused" {
-			break
-		}
-		title, _ := s.Attributes["media_title"].(string)
-		artist, _ := s.Attributes["media_artist"].(string)
-		what := kurz(title, 80)
-		if a := kurz(artist, 60); a != "" {
-			what = strings.TrimPrefix(what+" · "+a, " · ")
-		}
-		if what != "" {
-			return wort + ": " + what
-		}
 	}
 	return wort
 }

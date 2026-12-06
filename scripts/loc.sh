@@ -478,7 +478,8 @@ budget connectors 19414 $connectors   # one client per service, with its fake: 1
 # 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (household 22,208 -> 22,210; 22,209 used, the minimum): tagaktion.Dienst.Notify and its import, a wish told through bote-notify
 # 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (household 22,210 -> 22,403; 22,402 used, the minimum):
 # internal/geraetewort, one table of every kind's state words for the pages and /napi (Räume's roomDetail and napi's achtung moved there)
-budget household 22403 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-06, owner 2026-12-06 („Die Webseite sollte genau so clean werden.“), lowered, no approval needed (household 22,403 -> 22,396; 22,395 used, the minimum): geraetewort takes the app's calm words, a player's line without its title
+budget household 22396 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
