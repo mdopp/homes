@@ -97,7 +97,8 @@ Named under the rule, **not decided**; each needs its own look and the
 owner's word:
 
 - *Box-Auslastung* and *Befunde*: the box's state is Laib's; Homes may only
-  need a link.
+  need a link. Auslastung decided (owner 2026-12-06, laib ADR 0035): it is
+  on Laib's own page, whole, and Box links there; Befunde stay a summary.
 - *Kontakt prüfen lassen*: an outsider's answer about themselves, kept in
   Homes; is that the household's shared state or the person's?
 - *Discogs*: one person's collection and wantlist.

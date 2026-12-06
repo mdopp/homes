@@ -18,19 +18,19 @@ import (
 // achtung is the Übersicht's top (owner 2026-11-06: „Was braucht mich?“):
 // only what needs the admin, red before yellow — the services not green,
 // laib diag's red and yellow findings, the due Box-Aufgaben, the decisions
-// waiting — else one calm line. The guarantees and the newest morning
-// report follow (haus#2; the journal is Laib's page's, haus#157).
+// waiting — else one calm line, and the guarantees (haus#2). What runs
+// the box — its load, the Operator and its skills, the morning report, the
+// journal — is on Laib's own page, linked below (laib ADR 0035, owner
+// 2026-12-06: one place for operations; Homes keeps the summary).
 func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 	var ready laib.Readiness
 	var rows []laib.Service
 	var found laib.Befunde
 	var waiting []laib.Proposal
-	var reports []laib.Entry
-	var err, derr, ierr, rerr error
+	var err, derr, ierr error
 	fetchCtx(ctx, func(ctx context.Context) { ready, rows, err = cfg.Laib.Status(ctx) },
 		func(ctx context.Context) { found, derr = cfg.Laib.Befunde(ctx) },
-		func(ctx context.Context) { waiting, ierr = cfg.Laib.Inbox(ctx) },
-		func(ctx context.Context) { reports, rerr = cfg.Laib.JournalLatest(ctx, 1, "report") })
+		func(ctx context.Context) { waiting, ierr = cfg.Laib.Inbox(ctx) })
 	if err != nil {
 		return "<h1>Box</h1><p class=rot>" + saysLaibSilent + "</p>" + einzelheiten(err.Error())
 	}
@@ -80,7 +80,7 @@ func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 	if all := append(append(lines["rot"], lines["gelb"]...), lines["k"]...); len(all) > 0 {
 		top = "<ul class=zeilen>" + strings.Join(all, "") + "</ul><p class=k>" + foot + "</p>"
 	}
-	return "<h1>Box</h1>" + top + morningReport(reports, rerr) + "<p>" + laibLink(cfg, "/journal", "Das Journal auf der Laib-Seite") + "</p>"
+	return "<h1>Box</h1>" + top + "<p>" + laibLink(cfg, "/", texte.Von(r).T("box.betrieb")) + "</p>"
 }
 
 // notGreen calls each for every service not green, then for laib diag's

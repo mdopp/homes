@@ -45,7 +45,7 @@ func fakeLaibWith(t *testing.T, ready map[string]any, rows []map[string]any, mor
 
 func get(h http.HandlerFunc, groups string) string { return getAt(h, "/box?ganz=1", groups) }
 
-// getAt is a Box page (Übersicht, Aufgaben, Auslastung, Haushalt and its
+// getAt is a Box page (Übersicht, Aufgaben, Haushalt and its
 // rows), whole.
 func getAt(h http.HandlerFunc, target, groups string) string {
 	req := httptest.NewRequest("GET", target, nil)

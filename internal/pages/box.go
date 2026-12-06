@@ -34,7 +34,6 @@ func adminHead(r *http.Request, cfg StartConfig, title string) *strings.Builder 
 // adminStyle is the admin cards in the house palette: tables as cards,
 // section labels, the states' colours, Box's sub-links as pills.
 const adminStyle = `<style>.unter{display:flex;gap:6px;margin:18px 0 0}.unter a{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 10px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.85rem}.unter a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weight:600}
-#operator summary{display:flex;gap:.3em;align-items:center;min-height:44px;font-weight:600;cursor:pointer}#alle-skills{width:20px;height:20px}#alle-skills+label{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px 8px}#alle-skills:not(:checked)~ul .gut{display:none}
 h2{font-size:.95rem;font-weight:700;color:var(--muted);margin:26px 2px 8px}
 table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:14px;overflow:hidden}
 td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:break-word}tr:last-child td{border-bottom:0}
@@ -50,13 +49,13 @@ code{overflow-wrap:anywhere;font:.8rem ui-monospace,SFMono-Regular,Menlo,monospa
 // lange Themen vermischt"): where it is, its tab, its heading.
 type boxPage struct{ path, name, title string }
 
-// boxPages are Box's three tabs (owner 2026-11-06; the Aufgaben tab is
-// Deine Aufgaben's Box filter since homes#362), then Haushalt's rows that
+// boxPages are Box's two tabs (owner 2026-11-06; the Aufgaben tab is
+// Deine Aufgaben's Box filter since homes#362; Auslastung left for Laib's
+// own page, laib ADR 0035, owner 2026-12-06), then Haushalt's rows that
 // are pages of their own, under the tab Haushalt; Telefone and Adresse are
 // their own handlers.
 var boxPages = []boxPage{
 	{"/box", "Übersicht", ""},
-	{auslastungPath, "Auslastung", "Auslastung"}, // owner 2026-11-06: what the box carries now (laib#1076)
 	{haushaltPath, "Haushalt", "Haushalt"},
 	{"/box/personen", "Haushalt", "Personen"},
 	{"/box/nutzung", "Haushalt", "Nutzung"},
@@ -78,11 +77,11 @@ func boxPageOf(path string, cfg BoxConfig) (boxPage, bool) {
 	return boxPage{}, false
 }
 
-// unterNav is Box's three tabs, the current one marked; they fit a phone.
+// unterNav is Box's two tabs, the current one marked; they fit a phone.
 func unterNav(current string) string {
 	var b strings.Builder
 	b.WriteString("<nav class=unter aria-label=Box>")
-	for _, p := range boxPages[:3] {
+	for _, p := range boxPages[:2] {
 		b.WriteString("<a href=" + p.path)
 		if p.name == current {
 			b.WriteString(" aria-current=page")
@@ -149,15 +148,15 @@ func boxSlotsOn(cfg BoxConfig, page string) []boxSlot {
 	switch page {
 	case "/box":
 		if cfg.Tickets != nil { // owner 2026-11-06: the Werkstatt's tickets, on the Übersicht since homes#362
-			return []boxSlot{{"stand", ""}, {"operator", "Operator"}, {"werkstatt", "Werkstatt"}}
+			return []boxSlot{{"stand", ""}, {"werkstatt", "Werkstatt"}}
 		}
-		return []boxSlot{{"stand", ""}, {"operator", "Operator"}}
+		return []boxSlot{{"stand", ""}}
 	case "/box/personen":
 		return []boxSlot{{"einladen", "Person einladen"}}
 	case "/box/nutzung":
 		return []boxSlot{{"genutzt", "Was wird genutzt"}}
 	}
-	return []boxSlot{{strings.TrimPrefix(page, "/box/"), ""}} // auslastung, haushalt, module
+	return []boxSlot{{strings.TrimPrefix(page, "/box/"), ""}} // haushalt, module, messungen
 }
 
 // boxPart reads one part and renders it, within boxPartWait (haus#81).
@@ -172,11 +171,6 @@ func boxPart(ctx context.Context, r *http.Request, cfg BoxConfig, part string, i
 		return inviteCard(ctx, c, inv)
 	case "haushalt":
 		return haushaltCard(ctx, cfg)
-	case "operator":
-		now, loc := cfg.Family.clock()
-		return operatorCard(ctx, c, now, loc)
-	case "auslastung":
-		return auslastungCard(ctx, c)
 	case "genutzt":
 		return usageCard(ctx, cfg.Family, cfg.Voice)
 	case "module":
@@ -269,9 +263,6 @@ func writeBox(w http.ResponseWriter, r *http.Request, cfg BoxConfig, code int, i
 			`.then(function(j){Object.keys(j).forEach(function(id){var e=document.getElementById(id);if(e){e.innerHTML=j[id];e.setAttribute('aria-busy','false')}})})` +
 			`.catch(function(){document.querySelectorAll('[data-teil="'+was+'"]').forEach(function(e){e.querySelector('p').outerHTML=` + string(failed) + `;e.setAttribute('aria-busy','false')})})})})()</script>`)
 	}
-	if page.path == auslastungPath {
-		b.WriteString(auslastungStyle + auslastungScript)
-	}
 	fmt.Fprintf(b, "<p class=k>Stand %s</p>", time.Now().Format("02.01.2006 15:04"))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // an invitation's link may be on it
@@ -288,18 +279,6 @@ func adminOnly(w http.ResponseWriter, r *http.Request) bool {
 	}
 	http.Redirect(w, r, "/start", http.StatusSeeOther)
 	return false
-}
-
-func operatorClass(s string) string {
-	switch s {
-	case "läuft":
-		return "gruen"
-	case "fehlt", "antwortet nicht":
-		return "rot"
-	case "aus":
-		return "k"
-	}
-	return "gelb"
 }
 
 func cls(s string) string {
@@ -323,20 +302,6 @@ func trim(s string, n int) string {
 		return s[:n] + "…"
 	}
 	return s
-}
-
-// morningReport is the Operator's newest report (laib ADR 0013): the last
-// journal note of kind report. No report is said plainly.
-func morningReport(es []laib.Entry, err error) string {
-	if err != nil {
-		return "<h2>Morgenbericht</h2><p class=rot>" + saysLaibSilent + "</p>" + einzelheiten(err.Error())
-	}
-	for i := len(es) - 1; i >= 0; i-- {
-		if e := es[i]; e.Verb == "note" && e.Reason == "report" {
-			return fmt.Sprintf("<h2>Morgenbericht <span class=k>%s</span></h2><p>%s</p>", e.T.Local().Format("02.01. 15:04"), html.EscapeString(e.Detail))
-		}
-	}
-	return "<h2>Morgenbericht</h2><p class=k>noch keiner: Der Operator schreibt ihn jeden Morgen, wenn er an ist.</p>"
 }
 
 // werkstattCard lists what pi works and what waits for Claude, read-only:

@@ -59,46 +59,10 @@ type Readiness struct {
 		At         string `json:"at"`
 		Reversible bool   `json:"reversible"`
 	} `json:"lastChange"`
-	// OperatorWork is what the Operator is at; Skills each skill's last
-	// run by its name (laib#839)
+	// OperatorWork is what the Operator is at (laib#856)
 	OperatorWork struct {
-		Incident string              `json:"incident"` // the incident the Operator works now (laib#856): „… kümmert sich“
-		Skills   map[string]SkillRun `json:"skills"`
+		Incident string `json:"incident"` // the incident the Operator works now: „… kümmert sich“
 	} `json:"operatorWork"`
-}
-
-// SkillRun is a skill's last run: when, how it ended and why, what it caused.
-type SkillRun struct {
-	At      time.Time `json:"at"`
-	Outcome string    `json:"outcome"`
-	Why     string    `json:"why"`
-	Caused  string    `json:"caused"`
-}
-
-// Skill is one of the Operator's skills as `laib skill list` gives it (laib#839).
-type Skill struct {
-	Name        string `json:"name"`
-	Source      string `json:"source"` // builtin | state
-	Description string `json:"description"`
-	Trigger     struct {
-		Every  string `json:"every"`
-		Daily  string `json:"daily"`
-		Weekly string `json:"weekly"`
-		Event  string `json:"event"`
-	} `json:"trigger"`
-	Modell  string `json:"modell"` // frei | urteil | nein
-	Status  string `json:"status"` // active | paused | refused
-	Refused string `json:"refused"`
-}
-
-// Skills are the Operator's skills; ErrNoTool while Homes' hand may not list them.
-func (c *Client) Skills(ctx context.Context) ([]Skill, error) {
-	var out []Skill
-	text, err := c.CallTyped(ctx, "skill", map[string]any{"action": "list"})
-	if err != nil {
-		return nil, err
-	}
-	return out, decodeJSON("skill", text, &out)
 }
 
 // Service is one row of `laib status --json`.services.
@@ -137,17 +101,6 @@ type Proposal struct {
 	Files   []string  `json:"files"`
 	Class   string    `json:"class"`
 	Kind    string    `json:"kind,omitempty"` // the edit's shape; template-update is an update waiting
-}
-
-// Entry is one journal line.
-type Entry struct {
-	T       time.Time `json:"t"`
-	Actor   string    `json:"actor"`
-	Verb    string    `json:"verb"`
-	Service string    `json:"service,omitempty"`
-	Reason  string    `json:"reason,omitempty"`
-	Result  string    `json:"result"`
-	Detail  string    `json:"detail,omitempty"`
 }
 
 // ErrNoTool is a tool this Laib does not have, or does not give the homes
@@ -288,23 +241,6 @@ func (c *Client) ServiceStatus(ctx context.Context, service string) (string, jso
 func (c *Client) Inbox(ctx context.Context) ([]Proposal, error) {
 	var out []Proposal
 	err := c.callJSON(ctx, "inbox", "", &out)
-	return out, err
-}
-
-// JournalLatest is the newest n entries, of a note kind when kind is set
-// (report is the morning report), oldest first (laib#593):
-// the Box page asks for what it shows, not 36 hours of it.
-func (c *Client) JournalLatest(ctx context.Context, n int, kind string) ([]Entry, error) {
-	args := map[string]any{"limit": strconv.Itoa(n)}
-	if kind != "" {
-		args["kind"] = kind
-	}
-	text, err := c.CallTyped(ctx, "journal", args)
-	if err != nil {
-		return nil, err
-	}
-	var out []Entry
-	err = decodeJSON("journal", text, &out)
 	return out, err
 }
 
@@ -861,50 +797,6 @@ func (c *Client) aufgabe(ctx context.Context, args map[string]any) (string, erro
 		return strings.TrimSpace(text), nil
 	}
 	return out.Message, nil
-}
-
-// Auslastung is `laib auslastung` (laib#1076): the box's values now, for
-// Box → Auslastung; Laib keeps them a few seconds.
-type Auslastung struct {
-	At     time.Time `json:"at"`
-	Uptime int64     `json:"uptime_s"`
-	CPU    struct {
-		Cores int        `json:"cores"`
-		Load  [3]float64 `json:"load"`
-		Pct   float64    `json:"pct"`
-	} `json:"cpu"`
-	Mem, Swap Belegt
-	Disks     []struct {
-		Role             string `json:"role"` // system, data, boot
-		Path             string `json:"path"`
-		Size, Used, Free uint64
-		Pct              float64 `json:"pct"`
-	} `json:"disks"`
-	GPU *struct {
-		Name                  string
-		Pct                   int
-		MemUsed               uint64 `json:"memUsed"`
-		MemTotal              uint64 `json:"memTotal"`
-		Temp                  int
-		Power                 float64
-		PowerLimit            float64 `json:"powerLimit"`
-		Holder, Window, Model string  // the lease's: "" holder is the household window
-	} `json:"gpu"`
-	Temps []struct {
-		Name string  `json:"name"` // cpu, nvme0, sda
-		C    float64 `json:"c"`
-	} `json:"temps"`
-	Missing []string `json:"missing"`
-}
-
-// Belegt is a total and its used part, in bytes.
-type Belegt struct{ Total, Used uint64 }
-
-// Auslastung asks Laib for the box's values now.
-func (c *Client) Auslastung(ctx context.Context) (Auslastung, error) {
-	var out Auslastung
-	err := c.callJSON(ctx, "auslastung", "", &out)
-	return out, err
 }
 
 // Befunde is `laib befunde` (laib#1085): the last laib diag run's time (nil:
