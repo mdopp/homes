@@ -83,7 +83,7 @@ func TestBoxOverviewShowsWhatNeedsTheAdmin(t *testing.T) {
 	mustContain(t, page, "<b>Dokumente</b>", "Redis langsam", "<b>Fotos</b>", "startet nicht",
 		"<b>Signal kommt vielleicht nicht an.</b>", "Der Bote antwortet nicht", "<b>raid</b>", `<a href="/aufgaben?nur=box#aufgabe-3">Box-Aufgabe #3</a>`,
 		"<a href=\"/aufgaben?nur=box\">1 Box-Aufgabe fällig</a>", `<a href="https://laib.box.test/inbox">2 Entscheidungen warten</a>`,
-		"Letzte Sicherung", "Letzte Änderung: Paperless wird installiert", "Befunde gemessen vor 12 min", "<h2>Morgenbericht</h2>", `<details id=operator>`)
+		"Letzte Sicherung", "Letzte Änderung: Paperless wird installiert", "Befunde gemessen vor 12 min", `<a href="https://laib.box.test/">Auslastung, Temperaturen, Operator, Morgenbericht und Journal stehen auf der Laib-Seite ›</a>`)
 	mustNotContain(t, page, "Werbefilter", "kein Wächter", "immich.service ist failed", "Alles in Ordnung", "immich: mehr Speicher", "Laib das Verb befunde kennt")
 	before(t, page, "<b>Fotos</b>", "<b>raid</b>")              // red first
 	before(t, page, "<b>raid</b>", "<b>Dokumente</b>")          // then yellow
@@ -98,7 +98,7 @@ func TestBoxOverviewCalmIsOneLine(t *testing.T) {
 	var asked []string
 	cfg := overviewLaib(t, []map[string]any{{"name": "adguard", "state": "grün", "title": "Werbefilter"}}, 0, `[{"severity":"info","probe":"watchdog","detail":"kein Wächter"}]`, nil, &asked)
 	page := getAt(BoxPage(cfg), "/box/teil?was=stand", "admins")
-	mustContain(t, page, "Alles in Ordnung.", "Letzte Sicherung", "Rückgängig", "Befunde gemessen vor 12 min", "Morgenbericht")
+	mustContain(t, page, "Alles in Ordnung.", "Letzte Sicherung", "Rückgängig", "Befunde gemessen vor 12 min", "auf der Laib-Seite")
 	mustNotContain(t, page, "Werbefilter", "zeilen", "Entscheidung", "kein Wächter", "noch nicht gelaufen")
 }
 
@@ -122,26 +122,25 @@ func TestBoxOverviewWithoutDiag(t *testing.T) {
 	mustNotContain(t, page, "Alles in Ordnung")
 }
 
-// No journal copy: no Journal page, no journal list, and the overview
-// asks Laib for the morning report only.
-func TestBoxHasNoJournalCopy(t *testing.T) {
+// laib ADR 0035, owner 2026-12-06: what runs the box is Laib's own page's —
+// the load, the Operator and its skills, the morning report, the journal.
+// The Übersicht links there and asks Laib for none of it; their old Box
+// pages are gone.
+func TestBoxLeavesOperationsToLaibsPage(t *testing.T) {
 	var asked []string
-	cfg := overviewLaib(t, nil, 0, "[]", nil, &asked)
-	h := BoxPage(cfg)
+	h := BoxPage(overviewLaib(t, nil, 0, "[]", nil, &asked))
 	page := get(h, "admins")
-	mustContain(t, page, "<h2>Morgenbericht</h2>", `<a href="https://laib.box.test/journal">Das Journal auf der Laib-Seite</a>`)
-	mustNotContain(t, page, "Journal · 24h", "box-journal", "href=/box/journal")
-	journals := 0
+	mustContain(t, page, `<a href="https://laib.box.test/">Auslastung, Temperaturen, Operator, Morgenbericht und Journal stehen auf der Laib-Seite ›</a>`)
+	mustNotContain(t, page, "Morgenbericht</h2>", "id=operator", "box-journal", "href=/box/journal", "href=/box/auslastung")
 	for _, a := range asked {
-		if a == "laib_journal" {
-			journals++
+		if a == "laib_journal" || a == "laib_skill" || a == "laib_auslastung" {
+			t.Errorf("the Übersicht asked Laib for %s", a)
 		}
 	}
-	if journals != 1 {
-		t.Errorf("asked the journal %d times: %v", journals, asked)
-	}
-	if rec := boxAt(h, "/box/journal", "admins"); rec.Code != http.StatusNotFound {
-		t.Errorf("/box/journal → %d", rec.Code)
+	for _, from := range []string{"/box/journal", "/box/auslastung", "/box/teil?was=auslastung", "/box/teil?was=operator"} {
+		if rec := boxAt(h, from, "admins"); rec.Code != http.StatusNotFound {
+			t.Errorf("%s → %d", from, rec.Code)
+		}
 	}
 }
 

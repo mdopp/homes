@@ -843,7 +843,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
   '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/mehr', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
-  '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/auslastung', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
+  '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
   test(`layout of ${path}`, async ({ page }) => {
@@ -883,15 +883,15 @@ for (const path of PAGES) {
   });
 }
 
-// owner 2026-11-06: Box has three tabs (the Aufgaben tab is Deine Aufgaben's Box filter since homes#362) that fit a 411 px phone without scrolling
-// sideways; the Übersicht says only what needs the admin, red before yellow,
-// the Operator folded with only the skills that did not run well; Haushalt
-// is a list of rows with their state, each opening its page.
-test('Box: three tabs fit a phone, the Übersicht says what needs me, Haushalt lists its rows', async ({ page }, info) => {
+// owner 2026-11-06: Box's tabs (the Aufgaben tab is Deine Aufgaben's Box filter since homes#362; Auslastung went to
+// Laib's own page, laib ADR 0035, owner 2026-12-06) fit a 411 px phone without scrolling sideways; the Übersicht says
+// only what needs the admin, red before yellow, and links to Laib's page for the load, the Operator, the morning
+// report and the journal; Haushalt is a list of rows with their state, each opening its page.
+test('Box: the tabs fit a phone, the Übersicht says what needs me, Haushalt lists its rows', async ({ page }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/box');
   const tabs = page.locator('nav.unter a');
-  await expect(tabs).toHaveText(['Übersicht', 'Auslastung', 'Haushalt']);
+  await expect(tabs).toHaveText(['Übersicht', 'Haushalt']);
   const nav = await page.locator('nav.unter').evaluate((n) => ({ sw: n.scrollWidth, cw: n.clientWidth }));
   expect(nav.sw, 'the tabs do not scroll sideways').toBeLessThanOrEqual(nav.cw);
   for (const t of await tabs.all()) {
@@ -906,17 +906,9 @@ test('Box: three tabs fit a phone, the Übersicht says what needs me, Haushalt l
   await expect(stand).not.toContainText('Alles in Ordnung');
   const text = await stand.innerText();
   expect(text.indexOf('Immich'), 'red first').toBeLessThan(text.indexOf('Paperless'));
-  const op = page.locator('details#operator');
-  await expect(op.locator('summary')).toContainText('Operator: läuft');
-  expect(await op.evaluate((d) => d.open), 'the Operator is folded').toBe(false);
+  await expect(stand.getByRole('link', { name: /auf der Laib-Seite/ })).toBeVisible();
+  await expect(page.locator('details#operator')).toHaveCount(0);
   await bild(page, info, 'box-uebersicht-411.png', { fullPage: true });
-  await op.locator('summary').click();
-  await expect(op.getByText('Alle Skills liefen zuletzt gut.')).toBeVisible();
-  const skill = op.locator('li', { hasText: 'Schreibt jeden Morgen' });
-  await expect(skill).toBeHidden();
-  await op.getByText('Alle Skills zeigen').click();
-  await expect(skill).toBeVisible();
-  await bild(page, info, 'box-operator-411.png', { fullPage: true });
 
   await tabs.filter({ hasText: 'Haushalt' }).click();
   await expect(page).toHaveURL(/\/box\/haushalt$/);
@@ -929,22 +921,6 @@ test('Box: three tabs fit a phone, the Übersicht says what needs me, Haushalt l
   await rows.filter({ hasText: 'Personen' }).locator('a').click();
   await expect(page).toHaveURL(/\/box\/personen$/);
   await expect(page.locator('nav.unter a[aria-current=page]')).toHaveText('Haushalt');
-});
-
-// owner 2026-11-06: Box → Auslastung, the box's values; only they come again,
-// every 5 s while the tab is visible, the page itself is not reloaded
-test('Auslastung shows the box and refreshes its values in place', async ({ page }, info) => {
-  await page.setViewportSize({ width: 411, height: 900 });
-  await page.goto('/box/auslastung');
-  await expect(page.getByText('Gerade frei für den Haushalt, Modell qwen3.6-35b-a3b.')).toBeVisible();
-  await expect(page.locator('.balken.gelb')).toHaveCount(1);
-  await page.evaluate(() => { window.nichtNeu = 1; });
-  await page.waitForResponse((r) => r.url().includes('/box/teil?was=auslastung'), { timeout: 8000 });
-  await page.waitForResponse((r) => r.url().includes('/box/teil?was=auslastung'), { timeout: 8000 });
-  expect(await page.evaluate(() => window.nichtNeu), 'the page was not reloaded').toBe(1);
-  await bild(page, info, 'auslastung-411.png', { fullPage: true });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await bild(page, info, 'auslastung-1280.png', { fullPage: true });
 });
 
 // owner 2026-11-05 („Web zeigt, Handy bearbeitet“): the household's address book, by name;

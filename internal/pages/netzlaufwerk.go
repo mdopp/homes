@@ -289,3 +289,13 @@ func dayWords(t time.Time, loc *time.Location) string {
 	t = t.In(loc)
 	return strconv.Itoa(t.Day()) + ". " + months[t.Month()-1] + " " + strconv.Itoa(t.Year())
 }
+
+// whenWords is a moment as „heute, 06:30“ or the day's words.
+func whenWords(t, now time.Time, loc *time.Location) string {
+	t = t.In(loc)
+	day := dayWords(t, loc)
+	if y, m, d := now.In(loc).Date(); t.Year() == y && t.Month() == m && t.Day() == d {
+		day = "heute"
+	}
+	return day + ", " + t.Format("15:04")
+}

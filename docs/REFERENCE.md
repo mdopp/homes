@@ -1460,8 +1460,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `/start` with 303, since Authelia here only restricts per host. That
   says who sees the admin page; it is not a verdict on anything, and
   `/napi` and `/pair-device` are untouched. It does not repeat Laib's own
-  page (haus#157, owner 2026-10-27) and has three tabs (owner 2026-11-06;
-  the fourth, Aufgaben, is Deine Aufgaben's Box filter since homes#362),
+  page (haus#157, owner 2026-10-27) and has two tabs (owner 2026-11-06;
+  Aufgaben is Deine Aufgaben's Box filter since homes#362; Auslastung
+  went to Laib's own page, laib ADR 0035, owner 2026-12-06),
   which fit a 411 px phone without scrolling sideways:
   *Übersicht* (`/box`), „Was braucht mich?“: on top only what needs the
   admin, red before yellow — the services not green by Laib's names
@@ -1474,19 +1475,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   warten* (`<laib>/inbox`, the one approval surface, laib ADR 0012) only
   when there are any. Nothing of that: one calm line, *Alles in Ordnung.*
   with the last backup and the last change (Rückgängig on Laib's page);
-  else that line under the list. Then the newest morning report with a
-  link to Laib's journal (`<laib>/journal`; no journal copy), and the
-  Operator folded (`<details id=operator>`): its state, then only the
-  skills whose last run was not good (or that Laib refuses); *Alle Skills
-  zeigen* shows the rest; below, the Werkstatt's tickets when set. A GET
-  of `/box/aufgaben` leads (302) to `/aufgaben?nur=box`. *Auslastung* (`/box/auslastung`, laib#1076, owner
-  2026-11-06) shows `laib auslastung`: a bar per disk (system, data,
-  boot; yellow above 85 %, red from 95 %), rings for the processor, the
-  memory and the GPU, who holds the GPU by the lease, the temperatures
-  and what Laib could not measure; only its part (`auslastung`) is
-  fetched again, every 5 s while the tab is visible, never the page; a
-  failed fetch keeps the values and says they are old. A Laib without
-  the verb, or a homes hand without the grant, is said plainly.
+  else that line under the list. Then one link to Laib's own page
+  (`<laib>/`): what runs the box — the load with its temperatures, the
+  Operator and its skills, the morning report, the journal — is there,
+  whole, and only there (laib ADR 0035, owner 2026-12-06; Homes asks Laib
+  for none of it); below, the Werkstatt's tickets when set. A GET
+  of `/box/aufgaben` leads (302) to `/aufgaben?nur=box`.
   *Haushalt* (`/box/haushalt`): one row each with its state — Personen
   (*1 Einladung offen*), Telefone (*3 Telefone gekoppelt*; the paired
   phones, owner 2026-12-06: „Geräte“ are Home Assistant's), Adresse
@@ -1497,7 +1491,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   It comes at once
   (haus#81): the frame and each part's place with „lädt …“; its script
   fetches every part at the same time from `GET /box/teil?was=<part>`
-  (`stand`, `operator`, `werkstatt`, `auslastung`, `haushalt`, `einladen`, `module`, `genutzt`: JSON,
+  (`stand`, `werkstatt`, `haushalt`, `einladen`, `module`, `genutzt`: JSON,
   `{"box-<part>": HTML}`), each within 10 s, a failed one said in its place.
   `?ganz=1`, where `<noscript>` sends, reads all parts at the same time
   and comes whole. *Person einladen* (`POST /box/einladen`, haus#56) takes
