@@ -3,7 +3,6 @@ package pages
 import (
 	"html"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/modul"
@@ -40,12 +39,22 @@ const (
 	abmeldenIcon     = `<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>`
 )
 
+// bild is each area's picture by its icon key (modul.Katalog); an area
+// the web shows without one (a pill, the phone's own) has none here.
+var bild = map[string]string{"start": iconStart, "geraete": iconGeraete, "haushalt": iconHaushalt, "energie": iconEnergie, "mehr": iconMehr,
+	"dokumente": iconDokumente, "platte": iconPlatte, "discogs": iconDiscogs, "podcasts": iconPodcasts, "gesehen": iconGesehen, "musik": iconMusik,
+	"daten": iconDaten, "standort": iconStandort, "netzlaufwerk": iconNetzlaufwerk, "aufgaben": iconAufgaben, "zusammen": iconZusammen,
+	"archiv": iconArchiv, "box": iconBox}
+
 // navWort is an entry's word by its German title, which stays the entry's
 // key: the page it marks, its tab (owner 2026-11-18: the reader's language).
-var navWort = map[string]texte.ID{"Start": texte.NavStart, "Haushalt": texte.NavHaushalt, "Mehr": texte.NavMehr, "Deine Aufgaben": texte.NavAufgaben,
-	"Geräte": "modul.geraete", "Energie": "modul.energie", "Kalender": "modul.kalender", "Kontakte": "modul.kontakte", "Einkauf": "modul.einkauf",
-	"Notizen": "modul.notizen", "Dokumente": "modul.dokumente", "Podcasts": "modul.podcasts", "Gesehen & Gehört": "modul.gesehen", "Musik": "modul.musik",
-	"Standortverlauf": "modul.standort", "Netzlaufwerk": "modul.netzlaufwerk", "Platte erfassen": texte.NavPlatte, "Meine Daten": texte.MeineDatenTitel}
+var navWort = func() map[string]texte.ID {
+	m := map[string]texte.ID{}
+	for _, b := range modul.Katalog {
+		m[texte.T(texte.ID(b.Wort))] = texte.ID(b.Wort)
+	}
+	return m
+}()
 
 // navWortIn is a title in sp; a title without a word (a plugin's) as it is.
 func navWortIn(sp texte.Sprache, titel string) string {
@@ -58,48 +67,39 @@ func navWortIn(sp texte.Sprache, titel string) string {
 // angemeldet: someone is signed in (Authelia names them).
 func angemeldet(r *http.Request) bool { return r.Header.Get("Remote-User") != "" }
 
-// navVon is each module's entries, by module name.
-var navVon = map[string][]modul.Eintrag{
-	"geraete":      {{Titel: "Geräte", Pfad: "/raeume", Icon: iconGeraete, Ort: modul.Leiste, Rang: 20}},
-	"energie":      {{Titel: "Energie", Pfad: "/energie", Icon: iconEnergie, Ort: modul.Leiste, Rang: 40}},
-	"kalender":     {{Titel: "Kalender", Pfad: "/kalender", Ort: modul.Haushalt, Rang: 10}},
-	"kontakte":     {{Titel: "Kontakte", Pfad: KontaktePath, Ort: modul.Haushalt, Rang: 15}},
-	"familie":      {{Titel: "Familie", Pfad: FamiliePath, Ort: modul.Nirgends}}, // a segment of Kontakte (kontakteHead): the Haushalt pills stay four
-	"einkauf":      {{Titel: "Einkauf", Pfad: EinkaufPath, Ort: modul.Haushalt, Rang: 20}},
-	"notizen":      {{Titel: "Notizen", Pfad: "/notizen", Ort: modul.Haushalt, Rang: 30}},
-	"dokumente":    {{Titel: "Dokumente", Pfad: DokumentePath, Icon: iconDokumente, Ort: modul.Mehr, Rang: 10}},
-	"podcasts":     {{Titel: "Podcasts", Pfad: PodcastsPath, Icon: iconPodcasts, Ort: modul.Mehr, Rang: 40}},
-	"gesehen":      {{Titel: "Gesehen & Gehört", Pfad: GesehenPath, Icon: iconGesehen, Ort: modul.Mehr, Rang: 50, Fuer: angemeldet}},
-	"sicherung":    {{Titel: texte.T(texte.MeineDatenTitel), Pfad: MeineDatenPath, Ort: modul.Nirgends}}, // Meine Daten is the core's entry (homes#362)
-	"standort":     {{Titel: "Standortverlauf", Pfad: StandortPath, Icon: iconStandort, Ort: modul.Mehr, Rang: 90, Fuer: angemeldet}},
-	"netzlaufwerk": {{Titel: "Netzlaufwerk", Pfad: "/netzlaufwerk", Icon: iconNetzlaufwerk, Ort: modul.Mehr, Rang: 100, Fuer: angemeldet}},
-	// Platte erfassen and Discogs live on Musik (owner 2026-10-26); on their
-	// own only on a box without a music inbox: the catalog chooses
-	"musik": {{Titel: "Platte erfassen", Pfad: PlattePath, Icon: iconPlatte, Ort: modul.Mehr, Rang: 20},
-		{Titel: "Discogs", Pfad: DiscogsPath, Icon: iconDiscogs, Ort: modul.Mehr, Rang: 30, Fuer: angemeldet},
-		{Titel: "Musik", Pfad: MusikPath, Icon: iconMusik, Ort: modul.Mehr, Rang: 60}},
+// eintrag is an area of modul.Katalog as the web lists it, for who may see it.
+func eintrag(b modul.Bereich) modul.Eintrag {
+	fuer := map[modul.Wer]func(*http.Request) bool{modul.Angemeldet: angemeldet, modul.NurAdmins: isAdmin}[b.Wer]
+	return modul.Eintrag{Titel: texte.T(texte.ID(b.Wort)), Pfad: b.Pfad, Icon: bild[b.Icon], Ort: b.Ort, Rang: modul.Rang(b.ID), Fuer: fuer}
 }
 
-// Nav is a module's entries in the family's selection (ADR 0001 §1): the
-// catalog gives them to the module; none for a module without one.
-func Nav(name string) []modul.Eintrag { return slices.Clone(navVon[name]) }
-
-// kern are the core's entries: Start and Mehr always (Mehr holds the
-// account), Haushalt while it has a pill, Aufgaben for who is signed in
-// and has some (haus#188; each module's setup is one since 2026-11-04,
-// the guides of Apps einrichten went to the modules), Box for admins.
-func kern(cfg StartConfig) []modul.Eintrag {
-	return []modul.Eintrag{
-		{Titel: "Start", Pfad: "/start", Icon: iconStart, Ort: modul.Leiste, Rang: 10},
-		{Titel: "Haushalt", Pfad: "/kalender", Icon: iconHaushalt, Ort: modul.Leiste, Rang: 30},
-		{Titel: "Mehr", Pfad: mehrPath, Icon: iconMehr, Ort: modul.Leiste, Rang: 50},
-		{Titel: "Deine Aufgaben", Pfad: aufgabenPath, Icon: iconAufgaben, Ort: modul.Mehr, Rang: 110,
-			Fuer: func(r *http.Request) bool { return angemeldet(r) && (cfg.Laib != nil || len(einrichtung(r, cfg)) > 0) }},
-		{Titel: texte.T("zusammen.titel"), Pfad: ZusammenPath, Icon: iconZusammen, Ort: modul.Mehr, Rang: 70}, // owner 2026-11-05
-		// every source of the person's data with its last arrival (homes#342), theirs only
-		{Titel: texte.T(texte.MeineDatenTitel), Pfad: MeineDatenPath, Icon: iconDaten, Ort: modul.Mehr, Rang: 77, Fuer: angemeldet},
-		{Titel: "Box", Pfad: "/box", Icon: iconBox, Ort: modul.Mehr, Rang: 120, Fuer: isAdmin},
+// Nav is a module's entries in the family's selection (ADR 0001 §1, §13):
+// its areas in modul.Katalog that have a page; none for a module without one.
+func Nav(name string) (out []modul.Eintrag) {
+	for _, b := range modul.Katalog {
+		if b.Modul == name && b.Pfad != "" {
+			out = append(out, eintrag(b))
+		}
 	}
+	return out
+}
+
+// kern are the core's entries (modul.Katalog's without a module): Start
+// and Mehr always (Mehr holds the account), Haushalt while it has a pill,
+// Aufgaben for who is signed in and has some (haus#188; each module's
+// setup is one since 2026-11-04), Box for admins.
+func kern(cfg StartConfig) (out []modul.Eintrag) {
+	for _, b := range modul.Katalog {
+		if b.Modul != "" || b.Ort == modul.Nirgends {
+			continue
+		}
+		e := eintrag(b)
+		if b.ID == "aufgaben" {
+			e.Fuer = func(r *http.Request) bool { return angemeldet(r) && (cfg.Laib != nil || len(einrichtung(r, cfg)) > 0) }
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // eintraege are the entries at o this person sees on this box: the
@@ -109,24 +109,19 @@ func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
 	return cfg.Module.Eintraege(r, o, append(kern(cfg), pluginEintraege(r, cfg)...)...)
 }
 
-// tabOf is the bar entry a page belongs to: Räume is Geräte,
+// tabOf is the bar entry a page belongs to: Räume (a device's page) is Geräte,
 // the Haushalt pills Haushalt, what Mehr can hold (Dokumente too, owner
 // 2026-10-27) Mehr, on this box or not.
 func tabOf(page string) string {
-	switch page {
-	case "Räume":
+	if page == "Räume" {
 		return "Geräte"
 	}
-	all := kern(StartConfig{})
-	for _, es := range navVon {
-		all = append(all, es...)
-	}
-	for _, e := range all {
+	for _, b := range modul.Katalog {
 		switch {
-		case e.Titel != page:
-		case e.Ort == modul.Haushalt:
+		case texte.T(texte.ID(b.Wort)) != page:
+		case b.Ort == modul.Haushalt:
 			return "Haushalt"
-		case e.Ort == modul.Mehr:
+		case b.Ort == modul.Mehr:
 			return "Mehr"
 		}
 	}

@@ -1487,7 +1487,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   failed fetch keeps the values and says they are old. A Laib without
   the verb, or a homes hand without the grant, is said plainly.
   *Haushalt* (`/box/haushalt`): one row each with its state — Personen
-  (*1 Einladung offen*), Geräte (*3 Telefone gekoppelt*), Adresse
+  (*1 Einladung offen*), Telefone (*3 Telefone gekoppelt*; the paired
+  phones, owner 2026-12-06: „Geräte“ are Home Assistant's), Adresse
   (*Adresse gesetzt*), Module (*21 von 24 Modulen an*), Nutzung (*Homes
   zählt seit …*, where counted) — each opening its page
   (`/box/personen`, `/box/geraete`, `/adresse`, `/box/module`,
@@ -1608,7 +1609,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   2026-11-07) is `true` for the modules the app lists under „Öffnen“, in
   the answer's order (today `dokumente`, `musik`, `standort`, each while
   on and with a `web`); it replaces the app's own list, and an app that
-  does not read it keeps its list. `ziel` and `stand` (owner 2026-11-08:
+  does not read it keeps its list. It is for an app that does not read
+  `/napi/kann`'s `bereiche` (below): a module whose area in
+  `modul.Katalog` is in the app's overview and under Mehr on the web. `ziel` and `stand` (owner 2026-11-08:
   „direkter bauen“) are per person and only where Homes has something to
   say: `ziel` is what the app's row opens instead of `web` — for
   `standort`, once the person connected Reitti, Reitti itself
@@ -1658,11 +1661,48 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   is no such JSON is 400 `{"ok":false,"reason":"bad_request"}`; a tick that
   cannot be kept 500 with a German `error`. Both want a paired device
   (401), and are 404 `not_found` on a Homes without them (an older one):
-  the app then behaves as before. `GET /napi/kann` (ADR 0001 §2) is
-  unchanged; it lists the three new modules like any other. A module
+  the app then behaves as before. `GET /napi/kann` (ADR 0001 §2) lists
+  the three new modules like any other. A module
   switched off on purpose (`HOMES_MODULE_AUS`, `warum: aus`) is in neither
   answer (ADR 0001 §12): no trace, no „Hier anfordern“, also when its
   service is gone too; only Box → Haushalt → Module shows it.
+
+- The areas, defined once (ADR 0001 §13, owner 2026-12-06):
+  `GET /napi/kann` carries `bereiche`, the areas the device's person can
+  open on this box, in the one order of `modul.Katalog`
+  (`internal/modul/bereich.go`), which the web's bar, Haushalt pills and
+  Mehr are built from too:
+
+  ```json
+  "bereiche": [
+    {"id": "start", "name": "Start", "icon": "start", "ort": "leiste", "pfad": "/start", "app": false, "nur_telefon": false},
+    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "leiste", "pfad": "/energie", "app": true, "nur_telefon": false},
+    {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "mehr", "pfad": "/dokumente", "app": true, "nur_telefon": false},
+    {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "app": true, "nur_telefon": true},
+    {"id": "homes", "name": "Homes", "icon": "homes", "pfad": "/start", "app": true, "nur_telefon": false}
+  ]
+  ```
+
+  `id` is the area's stable key (never renamed; the key of
+  `/napi/einrichtung`'s `bereiche` line and of a module row's `stand` and
+  `ziel` where the id is the module's name), `name` its name in the
+  phone's language (`internal/texte`), `icon` the picture's key, the same
+  on the web and in the app, `modul` the module that brings it (absent:
+  the core's, always there), `ort` where the web lists it (`leiste`,
+  `haushalt`, `mehr`; absent: reached from another page, or the phone's
+  own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
+  the app's „Alles auf einen Blick“ shows it, and `nur_telefon` a screen
+  of the app's own with no page (an app that does not know the id leaves
+  it out). An area is in the list while its module is on, an admins'
+  (`box`, `auftraege`) only for an admin's device, and one that stands for
+  a key of `app.mehr` (`ausloeser`, `archiv`, `auftraege`) only while that
+  key is there. The ids: `start`, `geraete`, `haushalt`, `energie`,
+  `mehr`, `kalender`, `kontakte`, `familie`, `einkauf`, `notizen`,
+  `dokumente`, `rezepte`, `platte`, `discogs`, `podcasts`, `gesehen`,
+  `musik`, `zusammen`, `meine-daten`, `daten-sichern`, `archiv`,
+  `standort`, `netzlaufwerk`, `aufgaben`, `box`, `ausloeser`, `austausch`,
+  `auftraege`, `homes`. A Homes without `bereiche` (an older one): the
+  app keeps its own list.
 
 - Teilen → Homes → Musik (owner 2026-11-04: songs and ZIPs come from the
   phone by sharing, not by a picker on the page): `POST /napi/musik`,

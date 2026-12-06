@@ -473,7 +473,9 @@ func TestAuftraegeInKannPerViewer(t *testing.T) {
 		_, _, h := brettHaus(t, func(c *Config) { c.Module = kannListe(t); c.OhneAuftraege = aus })
 		for dev, want := range map[string]bool{"devM": !aus, "devP": !aus, "dev1": false} {
 			_, body := raw(t, h, "GET", "/napi/kann", dev, "")
-			if got := strings.Contains(body, `"mehr":["auftraege"]}}`); got != want {
+			var k modul.Kann
+			json.Unmarshal([]byte(body), &k)
+			if got := slices.Contains(k.App.Mehr, "auftraege") && slices.ContainsFunc(k.Bereiche, func(b modul.BereichJSON) bool { return b.ID == "auftraege" }); got != want {
 				t.Errorf("aus %v, %s: auftraege offered %v: %s", aus, dev, got, body)
 			}
 		}

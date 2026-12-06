@@ -53,7 +53,7 @@ func pluginStill(ss []plugin.Stand) string {
 // pluginEintraege are the viewer's plugins under Mehr: name, icon, link.
 func pluginEintraege(r *http.Request, cfg StartConfig) (out []modul.Eintrag) {
 	for _, s := range cfg.Plugins.Gemerkt(r.Header.Get("Remote-User")) {
-		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Mehr, Rang: 75})
+		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Mehr, Rang: modul.Rang("zusammen") + 5}) // between So hängt alles zusammen and Meine Daten
 	}
 	return out
 }

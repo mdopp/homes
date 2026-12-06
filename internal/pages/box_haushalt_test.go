@@ -57,8 +57,8 @@ func TestBoxHaushaltSaysEachRowsState(t *testing.T) {
 	mustContain(t, page, "<h1>Haushalt</h1>", `href=/box/haushalt aria-current=page>Haushalt</a>`,
 		`href="/box/personen"`, "1 Einladung offen", `href="/box/geraete"`, "3 Telefone gekoppelt", `href="/adresse"`, "Adresse gesetzt",
 		`href="/box/module"`, "2 von 3 Modulen an", `href="/box/nutzung"`, "Homes zählt seit 02.11.")
-	before(t, page, "Personen", "Geräte")
-	before(t, page, "Geräte", "Adresse gesetzt")
+	before(t, page, "Personen", "Telefone")
+	before(t, page, "Telefone", "Adresse gesetzt")
 	before(t, page, "Adresse gesetzt", "Modulen an")
 	before(t, page, "Modulen an", "Homes zählt")
 

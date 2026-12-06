@@ -80,15 +80,15 @@ func TestGeraeteOffersWhatWorks(t *testing.T) {
 }
 
 // Onboarding 2026-11-30: the pairing page says where the pairing is
-// removed again, where that viewer can: Box → Geräte is the admins'
+// removed again, where that viewer can: Box → Telefone is the admins'
 // (adminOnly), so a family member is told the app's „Kopplung aufheben“.
 func TestPairDeviceSaysWhereToRemoveItPerViewer(t *testing.T) {
 	store, _ := devices.Open(t.TempDir())
 	h := PairDevice(store, StartConfig{})
 	for _, c := range []struct{ user, groups, want, not string }{
-		{"anna", "family,admins", "Box → Geräte", "Kopplung aufheben"}, // the owner, an admin
-		{"carola", "family", "„Kopplung aufheben“", "Box → Geräte"},    // another person
-		{"ben", "admins", "Box → Geräte", "Kopplung aufheben"},         // an admin who is not the owner
+		{"anna", "family,admins", "Box → Telefone", "Kopplung aufheben"}, // the owner, an admin
+		{"carola", "family", "„Kopplung aufheben“", "Box → Telefone"},    // another person
+		{"ben", "admins", "Box → Telefone", "Kopplung aufheben"},         // an admin who is not the owner
 	} {
 		req := httptest.NewRequest("GET", "/pair-device", nil)
 		req.Header.Set("Remote-User", c.user)
@@ -107,6 +107,6 @@ func TestPairDeviceSaysWhereToRemoveItPerViewer(t *testing.T) {
 	rec := httptest.NewRecorder()
 	Geraete(store, "https://homes.example", StartConfig{}).ServeHTTP(rec, req)
 	if rec.Code == 200 {
-		t.Errorf("Box → Geräte opened for a family member: %d", rec.Code)
+		t.Errorf("Box → Telefone opened for a family member: %d", rec.Code)
 	}
 }

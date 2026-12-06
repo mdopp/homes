@@ -13,7 +13,7 @@ import (
 )
 
 // haushaltPath is Box's tab Haushalt (owner 2026-11-06): one row each for
-// Personen, Geräte, Adresse, Module and Nutzung with its state, each
+// Personen, Telefone, Adresse, Module and Nutzung with its state, each
 // leading to its page — those pages are not in the tab bar.
 const haushaltPath = "/box/haushalt"
 
@@ -34,7 +34,7 @@ func haushaltCard(ctx context.Context, cfg BoxConfig) string {
 	}
 	c.AddLink("Personen", personen, "/box/personen")
 	if cfg.Devices != nil {
-		c.AddLink("Geräte", texte.Anzahl(len(cfg.Devices.List()), texte.T("haushalt.telefon"), texte.T("haushalt.telefon.n")), "/box/geraete")
+		c.AddLink(texte.T("box.telefone"), texte.Anzahl(len(cfg.Devices.List()), texte.T("haushalt.telefon"), texte.T("haushalt.telefon.n")), "/box/geraete")
 	}
 	adresse := texte.T("haushalt.adresse")
 	switch {

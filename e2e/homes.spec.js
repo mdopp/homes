@@ -697,8 +697,8 @@ test('on a wide screen the content is centred beside the menu', async ({ page })
   expect(Math.abs(m.links - m.rechts), JSON.stringify(m)).toBeLessThan(60);
 });
 
-// haus#172: the forms on Geräte had no action, so the script posted to /null; a phone is added and removed
-test('a phone access is made and removed on Box → Geräte', async ({ page }) => {
+// haus#172: the forms on Box → Telefone had no action, so the script posted to /null; a phone is added and removed
+test('a phone access is made and removed on Box → Telefone', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('/box/geraete');
   await mark(page);
@@ -922,7 +922,7 @@ test('Box: three tabs fit a phone, the Übersicht says what needs me, Haushalt l
   await expect(page).toHaveURL(/\/box\/haushalt$/);
   const rows = page.locator('#box-haushalt li');
   await expect(rows.filter({ hasText: 'Personen' })).toContainText('1 Einladung offen');
-  await expect(rows.filter({ hasText: 'Geräte' })).toContainText(/Telefone? gekoppelt/);
+  await expect(rows.filter({ hasText: 'Telefone' })).toContainText(/Telefone? gekoppelt/);
   await expect(rows.filter({ hasText: 'Adresse' })).toContainText('Adresse gesetzt');
   await expect(rows.filter({ hasText: 'Module' })).toContainText('Modulen an');
   await bild(page, info, 'box-haushalt-411.png', { fullPage: true });

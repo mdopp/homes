@@ -298,6 +298,9 @@ type Kann struct {
 	// <login>+doc+@<domain> (owner 2026-11-10): the app copies <login>+doc+
 	// and the person types the sender after the +; "" (left out): none
 	DokumenteAdresse string `json:"dokumente_adresse,omitempty"`
+	// Bereiche are the areas the person can open, in Katalog's order
+	// (ADR 0001 §13): the app's overview is built from them
+	Bereiche []BereichJSON `json:"bereiche,omitempty"`
 }
 
 // MehrDazu adds a person's own Mehr rows to k, in a list of its own, so

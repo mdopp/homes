@@ -44,18 +44,12 @@ func bau(m modul.Modul, an bool, grund string) modul.Modul {
 	m.Titel = texte.Titel(m.Name)                                                    // the one table of words (internal/texte)
 	m.Nav = pages.Nav(m.Name)                                                        // its entries in the family's selection (ADR 0001 H6)
 	m.Admins = m.Name == "werkstatt" || m.Name == "nutzung" || m.Name == "auftraege" // their trace is on the Box page (ADR 0001 §10)
-	m.Oeffnen = slices.Contains(oeffnen, m.Name)                                     // the app's „Öffnen“, from Homes (owner 2026-11-07)
+	m.Oeffnen = modul.Oeffnen(m.Name)                                                // an app before /napi/kann's bereiche: its „Öffnen“ (owner 2026-11-07)
 	if !an {
 		m.Warum, m.Grund = modul.Fehlt, grund
 	}
 	return m
 }
-
-// oeffnen are the modules the app lists under „Öffnen“ (owner 2026-11-04:
-// the whole list was too long; most are in the Homes app itself, or in an
-// app of their own): Dokumente, Musik verwalten, the Zeitleiste; the app
-// shows them in the answer's order, the catalog's. Homes says it per module in /napi/einrichtung.
-var oeffnen = []string{"dokumente", "standort", "musik"}
 
 // katalog is Homes' areas (ADR 0001 §7) in catalog order, each on or off
 // by what the box gave Homes: today's checks of each backend, made
