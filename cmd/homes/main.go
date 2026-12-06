@@ -315,7 +315,6 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.HandleFunc("/adresse", pages.Adresse(family))                        // the household's address, admins only (laib#561)
 	pagesMux.HandleFunc("/adresse/vorschlagen", pages.AdresseVorschlagen(family)) // its form, a proposal to Laib
 	pagesMux.HandleFunc("/abmelden", pages.Abmelden(s.publicURL))                 // Authelia's logout, back to Homes (haus#61)
-	pagesMux.HandleFunc("/schrift/", pages.Font())                                // Geist, from Homes itself (haus#35)
 	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol())                         // the icon and the web app manifest (owner 2026-11-02)
 	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)

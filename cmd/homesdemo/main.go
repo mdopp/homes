@@ -180,7 +180,6 @@ func main() {
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	mux := http.NewServeMux()
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
-	mux.HandleFunc("/schrift/", pages.Font()) // Geist, as on the box: the pictures and the layout gate in the family's font
 	mux.HandleFunc("/raeume", pages.Raeume(cfg))
 	mux.HandleFunc(cards.ThingPages, pages.Ding(cfg))
 	mux.HandleFunc(cards.SwitchPath, pages.Schalten(cfg))

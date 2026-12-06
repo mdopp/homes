@@ -247,7 +247,7 @@ func wide(sel string) string {
 }
 
 // zelle is the narrowest a cover's line fits in, px: picture, ▲ ■ ▼ and a
-// name of 19 letters (Geist bold is 0.59 em a letter at most; the name's
+// name of 19 letters (Roboto bold is under 0.59 em a letter; the name's
 // size reckons 0.66, 11 px at the least). From two cells on, every tile is
 // one cell, one line, in the person's order (owner, 2026-11-04: mixed
 // widths were „zu unruhig“); narrower, the app's two phone columns.

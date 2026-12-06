@@ -10,7 +10,7 @@ import (
 
 // haus#58 (#35's rule on the admin pages too): the assistant's name
 // appears where you talk to it, nowhere else. Box, Geräte and the app's pairing page wear the
-// family pages' frame — the house palette, Homes' Geist, the tab bar with
+// family pages' frame — the house palette, the phone's own font, the tab bar with
 // Box — and no assistant's name.
 func TestTheAdminPagesWearTheFamilyFrame(t *testing.T) {
 	named(t, "Ada")
@@ -32,8 +32,8 @@ func TestTheAdminPagesWearTheFamilyFrame(t *testing.T) {
 		rec := httptest.NewRecorder()
 		p.h.ServeHTTP(rec, req)
 		body := rec.Body.String()
-		mustContain(t, body, "<title>"+p.title+"</title>", "#070709", "#14141a", "#f97316", "prefers-color-scheme: light", "@font-face", FontPath,
+		mustContain(t, body, "<title>"+p.title+"</title>", "#070709", "#14141a", "#f97316", "prefers-color-scheme: light", "font:16px/1.5 var(--font)",
 			"<nav class=zurueck")
-		mustNotContain(t, body, "Ada", "<header>")
+		mustNotContain(t, body, "Ada", "<header>", "@font-face")
 	}
 }

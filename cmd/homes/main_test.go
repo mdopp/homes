@@ -56,7 +56,6 @@ func TestRoutesGuards(t *testing.T) {
 		{"POST", "/sprechen", 403},
 		{"GET", "/sprechen", 403},
 		{"POST", "/raeume/light.flur", 403},
-		{"GET", "/schrift/geist-1b5ebf.woff2", 403},
 		{"GET", "/symbol/favicon.svg", 403},
 		{"GET", "/abmelden", 403},
 		{"GET", "/healthz", 200},

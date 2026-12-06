@@ -11,7 +11,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -75,7 +75,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -139,7 +139,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -203,7 +203,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -267,7 +267,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -331,7 +331,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -395,7 +395,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -459,7 +459,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -523,7 +523,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -587,7 +587,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -651,7 +651,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -715,7 +715,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -779,7 +779,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -843,7 +843,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -907,7 +907,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -971,7 +971,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1035,7 +1035,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1099,7 +1099,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1163,7 +1163,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1227,7 +1227,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1291,7 +1291,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1355,7 +1355,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1419,7 +1419,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1483,7 +1483,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1547,7 +1547,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1611,7 +1611,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen
@@ -1675,7 +1675,7 @@ GET /willkommen → /willkommen
 GET /adresse → /adresse
 GET /adresse/vorschlagen → /adresse/vorschlagen
 GET /abmelden → /abmelden
-GET /schrift/geist.woff2 → /schrift/
+GET /schrift/geist.woff2 → /
 GET /symbol/icon.svg → /symbol/
 GET /box → /box
 GET /box/einladen → /box/einladen

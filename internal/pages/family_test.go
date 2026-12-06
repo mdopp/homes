@@ -172,8 +172,8 @@ func TestFamilyPagesDecideNothing(t *testing.T) {
 // haus#35: the assistant's name appears where you talk to it, not on the
 // pages: no name on top of any family page. The pages wear the
 // house palette (the chat's tokens, homes-android's colors.xml), light
-// or dark as the phone is, and Homes' own Geist — never a font from
-// Google.
+// or dark as the phone is, and the phone's own font, as in the app
+// (owner 2026-12-06 „Schrift: Systemschrift“) — no font fetched at all.
 func TestFamilyPagesWearTheHousePalette(t *testing.T) {
 	named(t, "Ada")
 	fake, hc := house(t)
@@ -190,40 +190,14 @@ func TestFamilyPagesWearTheHousePalette(t *testing.T) {
 		_, body, h := familyPage(t, p.page, all, "GET", p.path, "")
 		mustContain(t, body, "<title>"+p.title+"</title>", "lang=de", "<h1>",
 			"#070709", "#14141a", "#f97316", "prefers-color-scheme: light", "color-scheme",
-			"@font-face", FontPath, "system-ui",
+			"font:16px/1.5 var(--font)", "--font:system-ui",
 			"rel=icon href=/symbol/favicon.svg", "rel=apple-touch-icon href=/symbol/apple-touch-icon.png",
 			"rel=manifest href=/symbol/homes.webmanifest crossorigin=use-credentials")
 		mustNotContain(t, body, "<header>", "class=sr>",
-			"<script src", "googleapis", "gstatic", "#faf9f6") // Homes' own small scripts only, never one from elsewhere
+			"<script src", "googleapis", "gstatic", "#faf9f6", "@font-face", "Geist", "/schrift/") // Homes' own small scripts only, never one from elsewhere
 		if h.Get("Content-Type") != "text/html; charset=utf-8" {
 			t.Fatalf("%s: %q", p.path, h.Get("Content-Type"))
 		}
-	}
-}
-
-// haus#35: Homes serves Geist itself (OFL, vendored), cached for good: the
-// family's box asks no one else for a font.
-func TestHomesServesItsFont(t *testing.T) {
-	rec := httptest.NewRecorder()
-	Font().ServeHTTP(rec, httptest.NewRequest("GET", FontPath, nil))
-	if rec.Code != 200 || rec.Header().Get("Content-Type") != "font/woff2" || !strings.HasPrefix(rec.Body.String(), "wOF2") ||
-		!strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
-		t.Fatalf("%d %q %q %d bytes", rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Cache-Control"), rec.Body.Len())
-	}
-	if rec.Body.Len() > 64<<10 {
-		t.Fatalf("the font is %d bytes: keep it a small subset", rec.Body.Len())
-	}
-	for _, m := range []string{"POST", "DELETE"} {
-		rec = httptest.NewRecorder()
-		Font().ServeHTTP(rec, httptest.NewRequest(m, FontPath, nil))
-		if rec.Code != http.StatusMethodNotAllowed {
-			t.Fatalf("%s → %d", m, rec.Code)
-		}
-	}
-	rec = httptest.NewRecorder()
-	Font().ServeHTTP(rec, httptest.NewRequest("GET", "/schrift/andere.woff2", nil))
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("another font → %d", rec.Code)
 	}
 }
 
