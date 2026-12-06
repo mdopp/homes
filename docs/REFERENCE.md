@@ -2890,8 +2890,9 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
 ## Aufträge: the Auftragsbrett in the app (laib ADR 0038 §4, owner 2026-12-04)
 
 The app's „Aufträge“ screen (homes-android, admins only) lists the cards of
-the Auftragsbrett (Hermes Kanban, board `haus`) and the box's own open
-Box-Aufgaben and Inbox proposals, opens one as a chat, and sends a
+the Auftragsbrett (Hermes Kanban, board `haus`) and nothing else (owner
+2026-12-06: „Es bleibt getrennt.“: Laib's Box-Aufgaben and open proposals
+are on the Box page, which links to Laib's inbox), opens one as a chat, and sends a
 message, a choice, an attachment, a sketch or a dictation. Homes reaches
 the board **without Laib** (owner 2026-12-04: „Laib muss sicher und stabil
 sein“): through the Bote's door `bote-brett` (laib `templates/bote`),
@@ -2899,9 +2900,7 @@ Hermes' own Kanban API with nine routes and nothing else, on the box's
 inside only (`HOMES_BRETT_URL`, `http://host.containers.internal:8647`;
 `HOMES_BRETT_KEY`, the Bote's generated `BOTE_BRETT_KEY`, as a bearer).
 `internal/brett` is the client and turns Hermes' JSON into the contract
-(`karte.go`); Homes keeps no state of a card. Box-Aufgaben and proposals
-are read from Laib (`laib_aufgabe` list, `laib_inbox`) and link there:
-Homes decides nothing (a `freigabe` card's `link` is the Inbox). Module
+(`karte.go`); Homes keeps no state of a card. Module
 `auftraege` (ADR 0001 §7; backend `bote`): on when both `HOMES_BRETT_*`
 are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 
@@ -2951,14 +2950,11 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
-    arbeiter, aktualisiert, kontext, modell, modell_name, link, brief,
-    antwortet}]}`, newest first; done cards (`fertig`) and those
-    archived in the last 14 days (`archiviert`, a model test's too: the
-    door keeps them, laib Ablauf L-102) come with the rest, for the
-    app's „Erledigt (n)“; with the
-    Box-Aufgaben due today (`art: box-aufgabe`, `link` Laib's
-    `/#aufgabe-N`) and the open proposals (`art: freigabe`, `link`
-    `/inbox#N`); without Laib's answer the board's cards still come;
+    arbeiter, aktualisiert, kontext, modell, modell_name, brief,
+    antwortet}]}` (`art` always `auftrag`), newest first; done cards
+    (`fertig`) and those archived in the last 14 days (`archiviert`, a
+    model test's too: the door keeps them, laib Ablauf L-102) come with
+    the rest, for the app's „Erledigt (n)“; Laib is not asked;
   - `GET /napi/auftraege/{id}` → the card and its `verlauf` (`von` `du`,
     `arbeiter`, `hausmodell` — `name` the assistant's, *Homes* by
     default —, `bote` or `laib`; `name`, `zeit`, `text`, `anhaenge`,

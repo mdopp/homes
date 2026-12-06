@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +17,6 @@ import (
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/judge"
-	"github.com/mdopp/homes/internal/laib"
 )
 
 // auftraege are the app's Aufträge (laib ADR 0038 §4), admins only: the
@@ -27,14 +25,12 @@ import (
 // „Laib muss sicher und stabil sein“). Each route is one or two calls of
 // the door; Homes keeps no state of a card and decides nothing of it (no
 // routing, no worker choice): it says the board in the app's words. The
-// list adds today's Box-Aufgaben and the open proposals, read with the
-// homes hand as everywhere in Homes, as links to Laib where they are
-// decided. The dictation is the one route without the board: speech to
+// list is the board's cards only (owner 2026-12-06: „Es bleibt getrennt.“):
+// Laib's Box-Aufgaben and proposals are on the Box page, decided in Laib's
+// inbox. The dictation is the one route without the board: speech to
 // text through Home Assistant (Whisper on the box), the recording never kept.
 type auftraege struct {
 	brett   *brett.Client
-	laib    *laib.Client // the Box-Aufgaben and proposals in the list; nil: the cards only
-	laibURL string       // where those are decided
 	whoami  func(string) (string, bool)
 	admin   func(string) bool
 	ha      *ha.Client
@@ -149,18 +145,13 @@ func gescheitert(w http.ResponseWriter, was string, err error) {
 	sagFehler(w, code, satz)
 }
 
-// liste: the board's cards, today's Box-Aufgaben and the open proposals,
-// newest first. A card the board does not settle in its own view (a
+// liste: the board's cards, newest first. A card the board does not settle in its own view (a
 // question or a failure, the context gauge) is read whole, in parallel;
 // one that cannot be read stays as the board listed it.
 func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	var extra []brett.Karte
-	done := make(chan struct{})
-	go func() { extra = a.ausLaib(ctx, personOf(r, a.whoami)); close(done) }()
 	b, err := a.brett.Board(ctx)
 	if err != nil {
-		<-done
 		gescheitert(w, "board", err)
 		return
 	}
@@ -184,47 +175,13 @@ func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 		}(&karten[i])
 	}
 	wg.Wait()
-	<-done
 	ptrs := make([]*brett.Karte, len(karten))
 	for i := range karten {
 		ptrs[i] = &karten[i]
 	}
 	a.benennen(ctx, ptrs...)
-	karten = append(karten, extra...)
 	slices.SortStableFunc(karten, func(x, y brett.Karte) int { return strings.Compare(y.Aktualisiert, x.Aktualisiert) })
 	sag(w, map[string]any{"karten": karten})
-}
-
-// ausLaib are the open Box-Aufgaben due today and the open proposals, as
-// links to Laib (no approve or deny in Homes, haus#1); without Laib, or
-// when it does not answer, none: the board's cards still come.
-func (a *auftraege) ausLaib(ctx context.Context, person string) []brett.Karte {
-	out := []brett.Karte{}
-	if a.laib == nil {
-		return out
-	}
-	base := strings.TrimRight(a.laibURL, "/")
-	link := func(s string) *string { return &s }
-	if auf, err := a.laib.MeineAufgaben(ctx, person); err != nil {
-		log.Printf("homes: auftraege: the Box-Aufgaben: %v", err)
-	} else {
-		heute := time.Now().Format(time.DateOnly)
-		for _, t := range auf.Aufgaben {
-			if t.Erledigt == nil && (t.Erinnern == "" || t.Erinnern <= heute) {
-				out = append(out, brett.Karte{ID: "aufgabe-" + strconv.Itoa(t.ID), Titel: t.Titel, Stand: "rueckfrage", Art: "box-aufgabe",
-					Aktualisiert: cmp.Or(t.Seit, "1970-01-01") + "T00:00:00Z", Link: link(base + "/#aufgabe-" + strconv.Itoa(t.ID))})
-			}
-		}
-	}
-	offen, err := a.laib.Inbox(ctx)
-	if err != nil {
-		log.Printf("homes: auftraege: the Inbox: %v", err)
-	}
-	for _, p := range offen {
-		out = append(out, brett.Karte{ID: "freigabe-" + strconv.Itoa(p.ID), Titel: cmp.Or(p.Reason, "Freigabe #"+strconv.Itoa(p.ID)), Stand: "rueckfrage", Art: "freigabe",
-			Aktualisiert: p.Created.UTC().Format(time.RFC3339), Link: link(base + "/inbox#" + strconv.Itoa(p.ID))})
-	}
-	return out
 }
 
 // zeige: one card with its thread. A card in Besprechung whose last line

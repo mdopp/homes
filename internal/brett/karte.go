@@ -62,22 +62,22 @@ type (
 )
 
 // The app's contract (laib ADR 0038 stage 1; homes-android
-// auftraege/AuftraegeClient.kt): a card of the board, a Box-Aufgabe or an
-// open proposal, and a card's thread.
+// auftraege/AuftraegeClient.kt): a card of the board and its thread. Laib's
+// Box-Aufgaben and proposals are not cards (owner 2026-12-06: „Es bleibt
+// getrennt.“).
 type (
 	Karte struct {
 		ID           string    `json:"id"`
 		Titel        string    `json:"titel"`
 		Stand        string    `json:"stand"` // besprechung | bereit | laeuft | rueckfrage | pruefung | fertig | blockiert | archiviert
-		Art          string    `json:"art"`   // auftrag | box-aufgabe | freigabe
+		Art          string    `json:"art"`   // auftrag, the one kind
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
 		Kontext      *Kontext  `json:"kontext"`
 		Modell       *string   `json:"modell"`      // the card's model: one of llama's presets, claude, or null before its first run
 		ModellName   *string   `json:"modell_name"` // its short name (Qwen 4), from llama's catalogue
-		Link         *string   `json:"link"`
-		Brief        *Brief    `json:"brief"`     // the card's body as its brief; null when it is none (a card filed „sofort“)
-		Antwortet    bool      `json:"antwortet"` // the household model is writing its answer now (Homes says it, not the board)
+		Brief        *Brief    `json:"brief"`       // the card's body as its brief; null when it is none (a card filed „sofort“)
+		Antwortet    bool      `json:"antwortet"`   // the household model is writing its answer now (Homes says it, not the board)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
 	// Brief is what a worker gets after „Los“ (laib ADR 0038, amendment
