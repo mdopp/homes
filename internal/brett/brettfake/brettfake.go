@@ -122,6 +122,44 @@ func (b *Brett) Show(id string) map[string]any {
 	return out
 }
 
+// Arbeitet puts a card to work as the dispatcher does (status running, a
+// new open run of qwen begun at start) with the live line laib's
+// laib-kontext writes into the run's metadata (`stand`); stand nil: a run
+// whose worker made no step yet. Ende ends that run as Hermes' block,
+// failed (`gescheitert` set) or complete does: the run's metadata
+// replaced, the card blocked or done.
+func (b *Brett) Arbeitet(id string, start int64, stand map[string]any) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	s := b.shows[id]
+	runs, _ := s["runs"].([]any)
+	run := map[string]any{"id": len(runs) + 10, "task_id": id, "profile": "qwen", "status": "running", "started_at": start,
+		"ended_at": nil, "outcome": nil, "summary": nil, "metadata": map[string]any{"kontext": map[string]any{"benutzt": 9000, "fenster": 32000, "verdichtet_um": nil}}}
+	if stand != nil {
+		run["metadata"].(map[string]any)["stand"] = stand
+	}
+	s["runs"] = append(runs, run)
+	t := task(s)
+	t["status"], t["current_run_id"], t["last_failure_error"] = "running", run["id"], nil
+}
+
+// Ende ends the card's open run: "fertig" completes it, "gescheitert" blocks it with that word.
+func (b *Brett) Ende(id, wie string, end int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	s := b.shows[id]
+	runs := s["runs"].([]any)
+	run := runs[len(runs)-1].(map[string]any)
+	run["ended_at"], run["summary"] = end, "Ende."
+	t := task(s)
+	t["current_run_id"] = nil
+	if wie == "fertig" {
+		run["outcome"], run["metadata"], t["status"] = "completed", map[string]any{}, "done"
+		return
+	}
+	run["outcome"], run["metadata"], t["status"] = "blocked", map[string]any{"ergebnis": "gescheitert"}, "blocked"
+}
+
 // num is an id as JSON decoded it (float64) or as the fake made it (int64).
 func num(v any) int64 {
 	switch n := v.(type) {

@@ -219,6 +219,52 @@ func TestAuftraegeZeige(t *testing.T) {
 	}
 }
 
+// A running card says what its worker does now (laib Ablauf L-108): the
+// list and the card carry `jetzt` from the open run's `stand`, each look
+// the newest step; nothing before the first step, nothing once the run
+// ended done or failed.
+func TestAuftraegeJetzt(t *testing.T) {
+	bf, _, h := brettHaus(t, nil)
+	jetzt := func(where string) any {
+		if where == "liste" {
+			_, body := raw(t, h, "GET", "/napi/auftraege", "devM", "")
+			return karten(t, body)[brettfake.Frage]["jetzt"]
+		}
+		_, body := raw(t, h, "GET", "/napi/auftraege/"+brettfake.Frage, "devM", "")
+		k, _ := verlauf(t, body)
+		return k["jetzt"]
+	}
+	for _, where := range []string{"liste", "karte"} {
+		if j := jetzt(where); j != nil { // idle: a question, no run open
+			t.Errorf("%s, a card that does not run: %v", where, j)
+		}
+	}
+	bf.Arbeitet(brettfake.Frage, 1796418500, nil)
+	if j := jetzt("karte"); j != nil {
+		t.Errorf("before the first step: %v", j)
+	}
+	bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "liest die Logs von werkstatt", "seit": "2026-12-04T21:14:00Z", "schritte": 6})
+	for _, where := range []string{"liste", "karte"} {
+		j, _ := jetzt(where).(map[string]any)
+		if j["text"] != "liest die Logs von werkstatt" || j["schritte"] != 6.0 || j["seit"] != "2026-12-04T21:14:00Z" || j["lauf_seit"] != "2026-12-04T21:08:20Z" {
+			t.Errorf("%s, running: %v", where, j)
+		}
+	}
+	bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "lässt die Tests laufen", "seit": "2026-12-04T21:40:00Z", "schritte": 58})
+	if j, _ := jetzt("karte").(map[string]any); j["text"] != "lässt die Tests laufen" || j["schritte"] != 58.0 {
+		t.Errorf("running long, the newest step: %v", j)
+	}
+	for _, wie := range []string{"fertig", "gescheitert"} {
+		bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "schreibt den Vorschlag", "schritte": 3})
+		bf.Ende(brettfake.Frage, wie, 1796419000)
+		for _, where := range []string{"liste", "karte"} {
+			if j := jetzt(where); j != nil {
+				t.Errorf("%s, %s: %v", where, wie, j)
+			}
+		}
+	}
+}
+
 // A new card, a line and a choice reach the board as the admin gave them;
 // an answered question goes back to its worker, a card that did not ask
 // keeps its place; the other lane says what it means.

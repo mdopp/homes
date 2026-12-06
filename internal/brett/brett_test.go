@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/brett/brettfake"
@@ -351,5 +353,65 @@ func TestWahlAusKommentar(t *testing.T) {
 	v = s.Karte().Verlauf
 	if v[1].Text != "Weiter?" || v[1].Wahl != nil {
 		t.Errorf("an answered question keeps its choices: %+v", v[1])
+	}
+}
+
+// A running card's live line (laib Ablauf L-108): the open run's `stand`
+// while the card runs, nothing before the first step, when the run ended
+// (done, failed), or on a card that does not run; a long step is cut to
+// one short line; a line of another shape loses nothing else.
+func TestJetztOnlyWhileTheCardRuns(t *testing.T) {
+	open := func(meta string) Show {
+		var s Show
+		probe(t, "task-frage", &s)
+		s.Task.Status = "running"
+		s.Runs = append(s.Runs, Run{ID: 9, Profile: new("qwen"), StartedAt: 1796418500, Metadata: json.RawMessage(meta)})
+		return s
+	}
+	gauge := `"kontext":{"benutzt":9000,"fenster":32000,"verdichtet_um":null}`
+
+	// idle: running, no step yet
+	if k := open(`{` + gauge + `}`).Karte(); k.Stand != "laeuft" || k.Jetzt != nil || k.Kontext.Benutzt != 9000 {
+		t.Errorf("before the first step: %+v", k.Jetzt)
+	}
+	// running with a step
+	k := open(`{` + gauge + `,"stand":{"text":"liest die Logs von werkstatt","seit":"2026-12-04T16:05:00Z","schritte":6}}`).Karte()
+	if k.Jetzt == nil || *k.Jetzt != (Jetzt{Text: "liest die Logs von werkstatt", Seit: "2026-12-04T16:05:00Z", Schritte: 6, LaufSeit: Zeit(1796418500)}) {
+		t.Errorf("the step: %+v", k.Jetzt)
+	}
+	b, _ := json.Marshal(k)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	if j := m["jetzt"].(map[string]any); j["text"] != "liest die Logs von werkstatt" || j["schritte"] != 6.0 || j["lauf_seit"] != "2026-12-04T21:08:20Z" || m["stand"] != "laeuft" {
+		t.Errorf("the contract's JSON: %s", b)
+	}
+	// running long: many steps, a long text cut to one line, a time that is none dropped
+	long := strings.Repeat("schreibt ", 20) + "\nzweite Zeile"
+	k = open(`{"stand":{"text":` + strconv.Quote(long) + `,"seit":"gestern","schritte":412}}`).Karte()
+	if k.Jetzt == nil || len([]rune(k.Jetzt.Text)) != jetztText || !strings.HasSuffix(k.Jetzt.Text, "…") || strings.Contains(k.Jetzt.Text, "\n") ||
+		k.Jetzt.Seit != "" || k.Jetzt.Schritte != 412 {
+		t.Errorf("a long run: %+v", k.Jetzt)
+	}
+	// a line of another shape: no line, the gauge stays
+	if k := open(`{` + gauge + `,"stand":{"text":7,"schritte":"viele"}}`).Karte(); k.Jetzt != nil || k.Kontext == nil {
+		t.Errorf("another shape: %+v %+v", k.Jetzt, k.Kontext)
+	}
+	if k := open(`{"stand":{"text":"   "}}`).Karte(); k.Jetzt != nil {
+		t.Errorf("an empty step: %+v", k.Jetzt)
+	}
+	// done and failed: the run ended (Hermes replaced its metadata, or not): no line
+	for _, st := range []string{"done", "blocked"} {
+		s := open(`{"stand":{"text":"liest die Logs","schritte":2}}`)
+		s.Task.Status = st
+		s.Runs[len(s.Runs)-1].EndedAt = new(int64(1796418900))
+		if k := s.Karte(); k.Jetzt != nil {
+			t.Errorf("%s: %+v", st, k.Jetzt)
+		}
+	}
+	// a card that does not run shows no line, even with an open run's (the dispatcher between states)
+	s := open(`{"stand":{"text":"liest die Logs","schritte":2}}`)
+	s.Task.Status = "triage"
+	if k := s.Karte(); k.Jetzt != nil || k.Stand != "besprechung" {
+		t.Errorf("Anhalten: %+v", k.Jetzt)
 	}
 }
