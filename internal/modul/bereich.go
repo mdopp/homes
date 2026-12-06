@@ -34,42 +34,42 @@ type Bereich struct {
 func (b Bereich) NurTelefon() bool { return b.Pfad == "" }
 
 // Katalog is every area in its one order: the web's within each Ort and
-// the app's overview. Names follow one rule (owner 2026-12-06): „Geräte“
+// the app's overview, whose tiles (App) are exactly those it showed, in
+// its order (owner 2026-12-06: the app's overview is the reference). Names follow one rule (owner 2026-12-06): „Geräte“
 // are Home Assistant's things, a paired phone is a „Telefon“; „Meine
 // Daten“ is the area, „Daten sichern“ the phone's doing that fills it.
 var Katalog = []Bereich{
 	{ID: "start", Wort: "nav.start", Icon: "start", Ort: Leiste, Pfad: "/start"},
 	{ID: "geraete", Wort: "modul.geraete", Icon: "geraete", Modul: "geraete", Ort: Leiste, Pfad: "/raeume"},
-	{ID: "haushalt", Wort: "nav.haushalt", Icon: "haushalt", Ort: Leiste, Pfad: "/kalender"}, // the first pill's page, as the bar draws it
-	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Leiste, Pfad: "/energie", App: true},
+	{ID: "haushalt", Wort: "nav.haushalt", Icon: "haushalt", Ort: Leiste, Pfad: "/kalender"},                 // the first pill's page, as the bar draws it
+	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Leiste, Pfad: "/energie"}, // not a tile: the app's overview shows none today
 	{ID: "mehr", Wort: "nav.mehr", Icon: "mehr", Ort: Leiste, Pfad: "/mehr"},
 	{ID: "kalender", Wort: "modul.kalender", Icon: "kalender", Modul: "kalender", Ort: Haushalt, Pfad: "/kalender"},
 	{ID: "kontakte", Wort: "modul.kontakte", Icon: "kontakte", Modul: "kontakte", Ort: Haushalt, Pfad: "/kontakte"},
 	{ID: "familie", Wort: "modul.familie", Icon: "kontakte", Modul: "familie", Pfad: "/familie"}, // a segment of Kontakte: the pills stay four
 	{ID: "einkauf", Wort: "modul.einkauf", Icon: "einkauf", Modul: "einkauf", Ort: Haushalt, Pfad: "/einkauf"},
 	{ID: "notizen", Wort: "modul.notizen", Icon: "notizen", Modul: "notizen", Ort: Haushalt, Pfad: "/notizen"},
-	{ID: "dokumente", Wort: "modul.dokumente", Icon: "dokumente", Modul: "dokumente", Ort: Mehr, Pfad: "/dokumente", App: true},
 	{ID: "rezepte", Wort: "bereich.rezepte", Icon: "rezepte", Modul: "notizen", Pfad: "/rezepte", App: true}, // reached from Notizen and Einkauf
+	{ID: "dokumente", Wort: "modul.dokumente", Icon: "dokumente", Modul: "dokumente", Ort: Mehr, Pfad: "/dokumente", App: true},
 	// Platte erfassen and Discogs live on Musik (owner 2026-10-26); on their own only on a box without a music inbox (cmd chooses)
 	{ID: "platte", Wort: "nav.platte", Icon: "platte", Modul: "musik", Ort: Mehr, Pfad: "/platte"},
 	{ID: "discogs", Wort: "bereich.discogs", Icon: "discogs", Modul: "musik", Ort: Mehr, Pfad: "/discogs", Wer: Angemeldet},
 	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: Mehr, Pfad: "/podcasts"},
 	{ID: "gesehen", Wort: "modul.gesehen", Icon: "gesehen", Modul: "gesehen", Ort: Mehr, Pfad: "/gesehen", Wer: Angemeldet},
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: Mehr, Pfad: "/musik", App: true},
-	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Mehr, Pfad: "/zusammen"}, // owner 2026-11-05
-	// every source of the person's data with its last arrival (homes#342), theirs only
-	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Mehr, Pfad: "/meine-daten", Wer: Angemeldet},
-	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet},      // the doing, from Meine Daten and the phone
-	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive (its card on Meine Daten; the app opens the archive itself)
+	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Mehr, Pfad: "/zusammen"},                                   // owner 2026-11-05
+	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Mehr, Pfad: "/meine-daten", Wer: Angemeldet},            // every source of the person's data, theirs only (homes#342)
+	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet}, // the doing, from Meine Daten and the phone
 	{ID: "standort", Wort: "modul.standort", Icon: "standort", Modul: "standort", Ort: Mehr, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "netzlaufwerk", Wort: "modul.netzlaufwerk", Icon: "netzlaufwerk", Modul: "netzlaufwerk", Ort: Mehr, Pfad: "/netzlaufwerk", Wer: Angemeldet},
 	{ID: "aufgaben", Wort: "nav.aufgaben", Icon: "aufgaben", Ort: Mehr, Pfad: "/aufgaben", Wer: Angemeldet},
 	{ID: "box", Wort: "bereich.box", Icon: "box", Ort: Mehr, Pfad: "/box", Wer: NurAdmins},
 	// the phone's own (ADR 0004, laib ADR 0038 §4, owner 2026-11-28)
 	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Mehr: "ausloeser", App: true},
-	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Wer: NurAdmins, Mehr: "auftraege", App: true},
-	{ID: "homes", Wort: "bereich.homes", Icon: "homes", Pfad: "/start", App: true}, // the app's way into Homes itself
+	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},
+	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive (its card on Meine Daten; the app opens the archive itself)
+	{ID: "homes", Wort: "bereich.homes", Icon: "homes", Pfad: "/start", App: true},                                                  // the app's way into Homes itself
 }
 
 // Rang is an area's place in Katalog, in tens: a plugin's entry sits
