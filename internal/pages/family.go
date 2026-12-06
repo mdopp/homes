@@ -61,7 +61,7 @@ var gestaltungCSS = regexp.MustCompile(`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/\n?`).Repl
 // Homes' own rules use its tokens only: scripts/farben.py fails CI on a colour literal.
 var frame = `<style>` + gestaltungCSS + `
 *{box-sizing:border-box}html{background:var(--bg)}
-body{margin:0 auto;max-width:40rem;padding:0 16px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:40rem;padding:0 16px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
 h1{font-size:1.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:22px 0 2px;overflow-wrap:anywhere}.marke{display:flex;align-items:center;gap:14px;margin:22px 0 10px}.marke svg{width:52px;height:52px;flex:none}.marke h1{margin:0}.marke .claim{margin:2px 0 0;color:var(--muted);font-size:.95rem}
 p{margin:12px 0}a{color:var(--accent)}.k{color:var(--muted)}
 button{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:0;border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}
