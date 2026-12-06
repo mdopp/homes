@@ -13,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/bote/botefake"
+	"github.com/mdopp/homes/internal/brett"
 )
 
 func fakeBote(t *testing.T) (*botefake.Server, *bote.Client) {
@@ -54,7 +55,7 @@ func TestStartHasTheSprechenTile(t *testing.T) {
 	if got := tileLine(t, body, "/sprechen"); got != "<small>Sag Ada …</small>" {
 		t.Errorf("Sprechen's line: %q", got)
 	}
-	mustNotContain(t, body, "action=/sprechen", "name=nachricht", "class=mikro", "Bote", "Hermes", "8642")
+	mustNotContain(t, body, "action=/sprechen", "name=nachricht", "rund mikro", "data-hoeren", "getUserMedia", "Bote", "Hermes", "8642")
 
 	_, body = startPage(t, StartConfig{}, "family")
 	mustNotContain(t, body, "/sprechen", "Sprechen", "Bote")
@@ -126,7 +127,7 @@ func TestSprechenShowsTheReplyAsText(t *testing.T) {
 	h := Sprechen(StartConfig{Bote: bc})
 	say(t, h, "anna", "Menü <i>bitte</i>", nil)
 	_, body, _ := talkPage(t, h, "anna")
-	mustContain(t, body, "Menü &lt;i&gt;bitte&lt;/i&gt;", "<strong>Menü</strong>", "<pre>HAUS&gt; 1 LICHT\n      2 HEIZUNG</pre>", "&lt;script&gt;alert(1)&lt;/script&gt;", "&lt;a href=x&gt;")
+	mustContain(t, body, "Menü &lt;i&gt;bitte&lt;/i&gt;", "<strong>Menü</strong>", "<pre><code>HAUS&gt; 1 LICHT\n      2 HEIZUNG</code></pre>", "&lt;script&gt;alert(1)&lt;/script&gt;", "&lt;a href=x&gt;")
 	mustNotContain(t, body, "<script>alert", "<a href=x>", "<i>", "```", "**")
 }
 
@@ -261,13 +262,14 @@ func TestSprechenWithoutTheBote(t *testing.T) {
 	}
 }
 
-// Before anything is said, the page says what the field is for: who reads
-// it and where the answer appears ("leer heißt erklären", haus#35).
-func TestSprechenEmptySaysWhatItIsFor(t *testing.T) {
+// Before anything is said, the page is the field alone (owner 2026-12-06:
+// Sprechen is simple, no explanation in front of it).
+func TestSprechenEmptyIsTheFieldAlone(t *testing.T) {
 	named(t, "Ada")
 	_, bc := fakeBote(t)
 	_, body, _ := talkPage(t, Sprechen(StartConfig{Bote: bc}), "anna")
-	mustContain(t, body, "Was du hier schreibst, liest Ada. Die Antwort erscheint hier; das kann einen Moment dauern.")
+	mustContain(t, body, "<h1>Sprechen</h1>", "name=nachricht")
+	mustNotContain(t, body, "Was du hier schreibst", "Die Antwort erscheint hier", "class=gespraech")
 }
 
 // A person who leaves the page while the Bote thinks (the phone locks,
@@ -331,10 +333,10 @@ func TestSprechenEscapesTheNameAndAnOpenBlock(t *testing.T) {
 	fake.Reply = "**eins** und **zwei**\n```\n<i>offen</i>"
 	h := Sprechen(StartConfig{Bote: bc})
 	_, body, _ := talkPage(t, h, "anna")
-	mustContain(t, body, "liest &lt;b&gt;J&amp;J&lt;/b&gt;.")
+	mustContain(t, body, `data-wer="&lt;b&gt;J&amp;J&lt;/b&gt;"`)
 	say(t, h, "anna", "Hallo", nil)
 	_, body, _ = talkPage(t, h, "anna")
-	mustContain(t, body, "<span class=wer>&lt;b&gt;J&amp;J&lt;/b&gt;</span>", "<strong>eins</strong> und <strong>zwei</strong>", "<pre>&lt;i&gt;offen&lt;/i&gt;</pre>")
+	mustContain(t, body, "<span class=wer>&lt;b&gt;J&amp;J&lt;/b&gt;</span>", "<strong>eins</strong> und <strong>zwei</strong>", "<pre><code>&lt;i&gt;offen&lt;/i&gt;</code></pre>")
 	fake.Status = 502
 	say(t, h, "anna", "Hallo", nil)
 	_, body, _ = talkPage(t, h, "anna")
@@ -354,4 +356,82 @@ func TestSprechenReadsNoHugeBody(t *testing.T) {
 	if n := len(fake.Seen()); n != 0 {
 		t.Fatalf("the Bote heard %d messages", n)
 	}
+}
+
+// The Bote's reply is Markdown, rendered as the app renders it (owner
+// 2026-12-06: no raw ** and - in a bubble): headings, lists, bold, inline
+// code, a link out — and still nothing that runs.
+func TestSprechenRendersTheReplysMarkdown(t *testing.T) {
+	fake, bc := fakeBote(t)
+	fake.Reply = "## Stand\n\n- alles **grün**\n- `laib status`\n\n1. erst\n2. dann\n\n[Laib](https://laib.example) und [x](javascript:alert(1))"
+	h := Sprechen(StartConfig{Bote: bc})
+	say(t, h, "anna", "Wie steht es?", nil)
+	_, body, _ := talkPage(t, h, "anna")
+	mustContain(t, body, "<h3>Stand</h3>", "<ul><li>alles <strong>grün</strong></li><li><code>laib status</code></li></ul>",
+		"<ol><li>erst</li><li>dann</li></ol>", `<a href="https://laib.example"`)
+	mustNotContain(t, body, "**", "- alles", `href="javascript`)
+}
+
+// A reply that ends in the agreed line wahl: [...] (owner 2026-12-06)
+// shows its choices as buttons and not the line; each posts its words as
+// the person's next message, so a tap answers without typing, also
+// without script. Anything else stays text.
+func TestSprechenChoicesAreButtons(t *testing.T) {
+	named(t, "Ada")
+	fake, bc := fakeBote(t)
+	fake.Reply = "Willst du das weiter untersuchen?\n\nwahl: [\"Weiter untersuchen\", \"Nur der \\\"Stand\\\"\"]\n"
+	h := Sprechen(StartConfig{Bote: bc})
+	say(t, h, "anna", "Läuft die Werkstatt?", nil)
+	_, body, _ := talkPage(t, h, "anna")
+	mustContain(t, body, "<form method=post action=/sprechen class=wahl data-ganz aria-label=Antworten>",
+		`<button name=nachricht value="Weiter untersuchen">Weiter untersuchen</button>`,
+		`<button name=nachricht value="Nur der &#34;Stand&#34;">Nur der &#34;Stand&#34;</button>`)
+	mustNotContain(t, withoutScripts(body), "wahl:")
+	fake.Reply = "Gut, ich untersuche weiter."
+	say(t, h, "anna", "Weiter untersuchen", nil)
+	_, body, _ = talkPage(t, h, "anna")
+	mustContain(t, body, "Weiter untersuchen", "Gut, ich untersuche weiter.")
+	mustNotContain(t, body, "class=wahl data-ganz")
+	if got := fake.Seen()[len(fake.Seen())-1].Messages(); got[len(got)-1]["content"] != "Weiter untersuchen" {
+		t.Errorf("the choice went as %v", got)
+	}
+
+	for reply, why := range map[string]string{
+		"Eins?\nwahl: [\"nur eins\"]":                         "one choice is none",
+		"Sechs?\nwahl: [\"1\",\"2\",\"3\",\"4\",\"5\",\"6\"]": "more than five",
+		"Was?\nwahl: [\"a\", \"\"]":                           "an empty one",
+		"Was?\nwahl: a oder b":                                "not a list",
+		"wahl: [\"a\", \"b\"]\nund dann noch Text":            "not the last line",
+	} {
+		text, wahl := brett.WahlAus(reply)
+		if wahl != nil || text != reply {
+			t.Errorf("%s: %q → %q %v", why, reply, text, wahl)
+		}
+	}
+	if text, wahl := brett.WahlAus("Was?\r\nWAHL: [\"a\",\"b\"]  \n\n"); text != "Was?" || len(wahl) != 2 {
+		t.Errorf("WAHL in capitals, CRLF and trailing blank lines: %q %v", text, wahl)
+	}
+}
+
+// Start's Sprechen tile listens in place where Homes can hear (owner
+// 2026-12-06: tap and speak, no page in between): it carries the
+// assistant's words for the script, which comes once, with the first
+// time's hint. Without speech-to-text it is the link to /sprechen alone.
+func TestStartsSprechenTileListensInPlace(t *testing.T) {
+	named(t, "Ada")
+	fake, hc := house(t)
+	fake.SetSTT("stt.faster_whisper", "Licht an")
+	_, bc := fakeBote(t)
+	l := modulListe(t, "sprechen")
+	stt := STT{Provider: "stt.faster_whisper", Language: "de"}
+	_, body := startPage(t, StartConfig{Bote: bc, HA: hc, STT: stt, Module: l}, "family")
+	mustContain(t, body, `<a href="/sprechen" data-hoeren data-wer="Ada" data-denkt="Ada denkt nach …">`, "getUserMedia",
+		"Tippen, sprechen, noch einmal tippen.", jsString(HoerenPath), "'wird gesendet …'")
+	if n := strings.Count(body, "var fail="); n != 1 {
+		t.Errorf("the script %d times", n)
+	}
+	mustNotContain(t, body, "name=nachricht", "rund mikro")
+	_, body = startPage(t, StartConfig{Bote: bc, HA: hc, Module: l}, "family")
+	mustContain(t, body, `<a href="/sprechen">`)
+	mustNotContain(t, body, "data-hoeren", "getUserMedia")
 }

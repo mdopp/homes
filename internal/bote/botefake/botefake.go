@@ -65,6 +65,14 @@ func New(key string) *Server {
 // Base is the OpenAI base, as HOMES_BOTE_URL has it.
 func (s *Server) Base() string { return s.URL + "/v1" }
 
+// SetReply changes what the fake answers from now on (the demo's
+// /demo/bote); a test sets Reply directly.
+func (s *Server) SetReply(reply string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Reply = reply
+}
+
 // Seen returns the requests so far.
 func (s *Server) Seen() []Request {
 	s.mu.Lock()

@@ -12,6 +12,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -241,6 +242,10 @@ func main() {
 	defer boteFake.Close()
 	start.Bote, start.STT = &bote.Client{URL: boteFake.Base(), Key: boteFake.Key}, pages.STT{Provider: "stt.demo", Language: "de"}
 	fake.SetSTT("stt.demo", "Mach das Licht im Flur an")
+	// /demo/bote?antwort=…: what the demo's assistant answers next (none: its usual line)
+	mux.HandleFunc("/demo/bote", func(w http.ResponseWriter, r *http.Request) {
+		boteFake.SetReply(cmp.Or(r.URL.Query().Get("antwort"), "Erledigt: das Licht im Flur ist an."))
+	})
 	mux.HandleFunc("/sprechen", pages.Sprechen(start))
 	mux.HandleFunc(pages.HoerenPath, pages.Hoeren(start))
 	mux.HandleFunc("/start", pages.Start(start))

@@ -69,11 +69,15 @@ input:is(:not([type]),[type=text],[type=url],[type=email],[type=tel],[type=passw
 h3{font-size:.95rem;font-weight:700;margin:22px 2px 8px}input[type=search]{border-radius:999px;padding:0 16px;width:min(24rem,62vw)}
 form[role=search]{display:flex;gap:8px;margin:16px 0 0}
 .sprechen{margin:20px 0 0}.sprechen label{display:block;font-size:.95rem;font-weight:700;color:var(--muted);margin:0 0 8px}
-.sprechen div{display:flex;gap:8px}.sprechen input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:0 16px;min-height:44px}
-.gespraech{margin:16px 0 0;padding:12px 14px;background:var(--card);border-radius:14px;overflow-wrap:anywhere}
-.gespraech .wer{display:block;font-size:.72rem;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:0 0 2px}.gespraech .frage{margin:0;white-space:pre-wrap}
-.antwort,.gespraech .keine{margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}.gespraech .keine{color:var(--muted)}.antwort p{margin:6px 0 0;white-space:pre-wrap}.antwort .wer+p{margin-top:0}
+.sprechen .zeile{display:flex;align-items:flex-end;gap:4px;padding:2px 2px 2px 16px;background:var(--card);border:1px solid var(--edge);border-radius:24px}.sprechen input{flex:1;min-width:0;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-height:44px;outline:0}
+.rund{width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none;background:none;color:var(--accent)}.rund[hidden]{display:none}.rund svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gespraech{display:flex;flex-direction:column;gap:4px;margin:16px 0 0;overflow-wrap:anywhere}.gespraech .wer{display:block;font-size:.72rem;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:0 0 2px}
+.gespraech .frage{align-self:flex-end;max-width:85%;margin:0;padding:8px 12px;background:var(--accent-soft);border-radius:14px;white-space:pre-wrap}.gespraech .frage .wer{display:none}.gespraech .mark{display:block;font-size:.72rem;color:var(--muted)}.gespraech .mark.nein{color:var(--bad)}
+.antwort{align-self:flex-start;max-width:85%;margin:8px 0 0;padding:8px 12px;background:var(--card);border-radius:14px}.gespraech .keine{margin:8px 0 0;color:var(--muted)}.antwort p{margin:6px 0 0}.antwort .wer+*{margin-top:0}
+.antwort ul,.antwort ol{margin:6px 0;padding-left:1.3em}.antwort li{margin:2px 0}.antwort h2,.antwort h3,.antwort h4,.antwort h5,.antwort h6{font-size:1rem;margin:10px 0 2px}.antwort blockquote{margin:6px 0;padding:0 10px;border-left:3px solid var(--edge);color:var(--muted)}
+.antwort code{font:.85em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--panel);border-radius:6px;padding:0 4px}.antwort pre code{background:none;padding:0}
 .antwort pre{margin:8px 0 0;padding:10px 12px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;font:.8rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:normal}.notiz{white-space:pre-wrap;overflow-wrap:anywhere}
+.wahl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.wahl button{white-space:normal;text-align:left}.nochmal-zeile{margin:6px 0 0}
 .notiz-md{overflow-wrap:anywhere}.notiz-md h2{font-size:1.2rem;margin:20px 0 6px}.notiz-md h3{font-size:1.05rem;margin:16px 0 4px}.notiz-md h4,.notiz-md h5,.notiz-md h6{font-size:.95rem;margin:12px 0 4px}
 .notiz-md ul,.notiz-md ol{margin:8px 0;padding-left:1.4em}.notiz-md li{margin:3px 0}.notiz-md li.aufgabe{list-style:none;margin-left:-1.2em}
 .notiz-md .kasten{display:inline-block;width:1em;height:1em;margin:0 .45em -.12em 0;border:2px solid var(--muted);border-radius:4px}.notiz-md .kasten.an{background:var(--ok);border-color:var(--ok)}
@@ -90,8 +94,8 @@ summary{padding:10px 0;cursor:pointer}.stern{margin:20px 0 0}.stern p{margin:6px
 .zurueck{margin:14px 0 -10px}.zurueck a{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem;font-weight:600;text-decoration:none}
 .konto{margin:32px 2px 0;font-size:.8rem;color:var(--muted)}.konto .wer{font-weight:600;color:var(--ink)}
 button[disabled]{opacity:.55;cursor:default}button.leise{background:none;color:var(--muted);font-weight:400;text-decoration:underline;padding:0 8px}.sprechen .hinweis{margin:8px 4px 0;font-size:.82rem;color:var(--muted)}.sprechen .hinweis:empty{display:none}
-.mikro{width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.mikro[hidden]{display:none}.mikro svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.mikro.an{background:var(--bad-soft);color:var(--bad)}
-.gespraech .denkt{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line);color:var(--muted)}.antwort+.denkt{border-top:0;padding-top:0}.denkt .sek{font-size:.8rem;font-variant-numeric:tabular-nums}
+.mikro{color:var(--muted)}.mikro.an{color:var(--accent)}.mikro.an svg{fill:currentColor}
+.gespraech .denkt{display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--muted)}.denkt .sek{font-size:.8rem;font-variant-numeric:tabular-nums}
 .laeuft{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:dreht 1s linear infinite}@keyframes dreht{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.laeuft{animation:none;background:var(--accent)}}
 @media (min-width:900px){body{max-width:none;margin:0;padding:0 40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,32rem));column-gap:24px;align-content:start;align-items:start;justify-content:center}
