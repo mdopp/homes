@@ -77,6 +77,7 @@ type (
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
 		Kontext      *Kontext  `json:"kontext"`
+		Jetzt        *Jetzt    `json:"jetzt"`       // what its worker is doing now, while it runs; null otherwise
 		Modell       *string   `json:"modell"`      // the card's model: one of llama's presets, claude, or null before its first run
 		ModellName   *string   `json:"modell_name"` // its short name (Qwen 4), from llama's catalogue
 		Brief        *Brief    `json:"brief"`       // the card's body as its brief; null when it is none (a card filed „sofort“)
@@ -95,6 +96,17 @@ type (
 		Benutzt      int64   `json:"benutzt"`
 		Fenster      int64   `json:"fenster"`
 		VerdichtetUm *string `json:"verdichtet_um"`
+	}
+	// Jetzt is a running card's one live line (laib's laib-kontext writes
+	// the run's `stand` before every tool call of its worker, laib Ablauf
+	// L-108): a short German step („liest die Logs von werkstatt“), when
+	// that step began, how many steps the run took so far, and when the
+	// run began (the app counts its minutes from it).
+	Jetzt struct {
+		Text     string `json:"text"`
+		Seit     string `json:"seit"`
+		Schritte int    `json:"schritte"`
+		LaufSeit string `json:"lauf_seit"`
 	}
 	Eintrag struct {
 		ID       string   `json:"id"`  // stable within the card: w (the wish), k<comment>, l<run>, a<file>
@@ -263,6 +275,30 @@ type lauf struct {
 	wahl     []string
 	ergebnis string
 	kontext  *Kontext
+	jetzt    *Jetzt
+}
+
+// jetztText is the most of a step the line shows: one line, short.
+const jetztText = 80
+
+// jetztAus is the open run's live line; nil when it has none.
+func jetztAus(r Run, raw json.RawMessage) *Jetzt {
+	st := &Jetzt{}
+	if r.EndedAt != nil || len(raw) == 0 || json.Unmarshal(raw, st) != nil {
+		return nil
+	}
+	t := strings.Join(strings.Fields(st.Text), " ")
+	if t == "" {
+		return nil
+	}
+	if rs := []rune(t); len(rs) > jetztText {
+		t = string(rs[:jetztText-1]) + "…"
+	}
+	seit := st.Seit
+	if _, err := time.Parse(time.RFC3339, seit); err != nil {
+		seit = ""
+	}
+	return &Jetzt{Text: t, Seit: seit, Schritte: max(st.Schritte, 0), LaufSeit: Zeit(r.StartedAt)}
 }
 
 func laeufe(runs []Run) lauf {
@@ -271,12 +307,13 @@ func laeufe(runs []Run) lauf {
 	slices.SortFunc(runs, func(a, b Run) int { return a.ID - b.ID })
 	for _, r := range runs {
 		var m struct {
-			Wahl     []string `json:"wahl"`
-			Ergebnis string   `json:"ergebnis"`
-			Kontext  *Kontext `json:"kontext"`
+			Wahl     []string        `json:"wahl"`
+			Ergebnis string          `json:"ergebnis"`
+			Kontext  *Kontext        `json:"kontext"`
+			Stand    json.RawMessage `json:"stand"` // apart: a line of another shape must not lose the rest
 		}
 		_ = json.Unmarshal(r.Metadata, &m) // a run without metadata, or another shape, says nothing
-		l.wahl, l.ergebnis = m.Wahl, m.Ergebnis
+		l.wahl, l.ergebnis, l.jetzt = m.Wahl, m.Ergebnis, jetztAus(r, m.Stand)
 		if m.Kontext != nil && m.Kontext.Fenster > 0 {
 			l.kontext = m.Kontext
 		}
@@ -295,6 +332,9 @@ func (s Show) Karte() Karte {
 	k := Aus(s.Task)
 	l := laeufe(s.Runs)
 	k.Kontext = l.kontext
+	if k.Stand == "laeuft" {
+		k.Jetzt = l.jetzt
+	}
 	if k.Stand == "rueckfrage" && l.ergebnis == "gescheitert" || k.Stand == "blockiert" && l.ergebnis == "frage" {
 		k.Stand = map[string]string{"gescheitert": "blockiert", "frage": "rueckfrage"}[l.ergebnis] // the worker's own word (laib#1349)
 	}

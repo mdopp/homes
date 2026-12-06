@@ -3070,11 +3070,17 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   a comment whose last line is `wahl: ["…", "…"]` (two to five choices,
   laib's werkstatt lane asks so) has that line taken off its `text` and
   its choices as `wahl`, only while it is the thread's last line and not
-  the admin's.
+  the admin's. `jetzt` is a running card's one live line (laib Ablauf
+  L-108): `{text, seit, schritte, lauf_seit}` from the open run's
+  `stand`, which laib's laib-kontext overwrites before every tool call of
+  the worker — a short German step („liest die Logs von werkstatt“), when
+  it began, the run's steps so far, when the run began; one line of at
+  most 80 characters; `null` on a card that does not run, before the
+  worker's first step and once the run ended. It is never a comment.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
-    arbeiter, aktualisiert, kontext, modell, modell_name, brief,
+    arbeiter, aktualisiert, kontext, jetzt, modell, modell_name, brief,
     antwortet}]}` (`art` always `auftrag`), newest first; done cards
     (`fertig`) and those archived in the last 14 days (`archiviert`, a
     model test's too: the door keeps them, laib Ablauf L-102) come with
