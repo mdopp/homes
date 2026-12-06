@@ -1332,7 +1332,7 @@ test("Start is the app's start screen", async ({ page }) => {
 
 // owner 2026-12-06: Im Haus' lights moved to Geräte, beside Läuft gerade: „Küchenlicht an · Aus“,
 // switched in place.
-test('Geräte says the lights that are on, and turns them off in place', async ({ page, request }) => {
+test('Geräte says the lights that are on, and turns them off in place', async ({ page }) => {
   await page.goto('/raeume');
   await mark(page);
   const an = page.locator('section.lichter-an');
@@ -1340,7 +1340,9 @@ test('Geräte says the lights that are on, and turns them off in place', async (
   await an.getByRole('button').click();
   await expect(page.locator('section.lichter-an')).toHaveCount(0, { timeout: 10_000 });
   expect(await stays(page)).toBe(true);
-  await request.get('/demo/setze?id=light.kueche&state=on');
+  // on again, as it was (the demo's house is shared): the line comes back
+  await page.getByRole('switch', { name: 'Küchenlicht' }).click();
+  await expect(page.locator('section.lichter-an')).toContainText('Küchenlicht an', { timeout: 10_000 });
 });
 
 // Start at 411 px (owner 2026-11-07, „Rigoros einfach“): the picture the owner compares before and after.

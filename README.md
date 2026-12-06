@@ -12,9 +12,9 @@ and the house is there. Its partner is the Android app
 same house on your home screen.
 
 <p align="center">
-  <img src="docs/img/start.webp" width="260" alt="Start: today's appointments, my devices, which lights are on, the energy in one line">
+  <img src="docs/img/start.webp" width="260" alt="Start, as in the app: my devices, my tasks in one line, every area as a tile with where it stands">
   &nbsp;
-  <img src="docs/img/geraete.webp" width="260" alt="Geräte: what is playing, then the rooms with their lamps and shutters">
+  <img src="docs/img/geraete.webp" width="260" alt="Geräte: what is playing, the lamps that are on with one button, then the rooms">
   &nbsp;
   <img src="docs/img/energie.webp" width="260" alt="Energie: solar, house, battery and grid as a live picture">
 </p>
