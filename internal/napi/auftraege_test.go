@@ -209,7 +209,7 @@ func TestAuftraegeZeige(t *testing.T) {
 	}
 	_, body = raw(t, h, "GET", "/napi/auftraege/"+brettfake.Gescheitert, "devM", "")
 	k, v = verlauf(t, body)
-	if k["stand"] != "blockiert" || len(v) != 4 || v[1]["von"] != "du" || v[2]["name"] != "Claude" || v[3]["wahl"] != nil {
+	if k["stand"] != "blockiert" || len(v) != 3 || v[1]["von"] != "du" || v[2]["name"] != "Claude" || v[2]["id"] != "k2" || v[2]["wahl"] != nil {
 		t.Errorf("the failed card: %s", body)
 	}
 	_, body = raw(t, h, "GET", "/napi/auftraege/"+brettfake.Fertig, "devM", "")

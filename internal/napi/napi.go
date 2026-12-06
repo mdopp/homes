@@ -20,6 +20,7 @@ import (
 
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/assistent"
+	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/einrichten"
@@ -124,6 +125,9 @@ type Config struct {
 	OhneAuftraege bool
 	// STT: Home Assistant's speech-to-text, the Aufträge' dictation; no provider, none
 	STT ha.STT
+	// Bote: the assistant behind the app's Sprechen tile (HOMES_BOTE_URL,
+	// _KEY), as the web's Sprechen field; nil: no /napi/sprechen
+	Bote *bote.Client
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -275,6 +279,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 	(&gemeinsam{dav: c.Konto, korb: c.Papierkorb, whoami: c.Whoami, hh: c.Haushalt, now: c.Now}).routes(gs)
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
 	(&standort{r: c.Reitti, whoami: c.Whoami}).routes(gs)
+	if c.Bote != nil { // the app's Sprechen tile: heard, then one sentence to the Bote (owner 2026-12-06)
+		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage}).routes(gs)
+	}
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
 		(&auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{}}).routes(gs)
 	}

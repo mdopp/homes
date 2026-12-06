@@ -58,6 +58,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -122,6 +125,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → /napi/
+POST /napi/sprechen/hoeren → /napi/
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -186,6 +192,9 @@ POST /napi/auftraege/t_1/los → /napi/
 POST /napi/auftraege/t_1/anhalten → /napi/
 POST /napi/auftraege/t_1/brief → /napi/
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → /napi/
+POST /napi/sprechen/hoeren → /napi/
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -250,6 +259,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -314,6 +326,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -378,6 +393,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -442,6 +460,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → /napi/
+POST /napi/sprechen/hoeren → /napi/
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -506,6 +527,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -570,6 +594,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -634,6 +661,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -698,6 +728,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -762,6 +795,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -826,6 +862,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -890,6 +929,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -954,6 +996,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1018,6 +1063,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1082,6 +1130,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1146,6 +1197,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1210,6 +1264,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1274,6 +1331,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1338,6 +1398,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1402,6 +1465,9 @@ POST /napi/auftraege/t_1/los → /napi/
 POST /napi/auftraege/t_1/anhalten → /napi/
 POST /napi/auftraege/t_1/brief → /napi/
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1466,6 +1532,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1530,6 +1599,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1594,6 +1666,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1658,6 +1733,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1722,6 +1800,9 @@ POST /napi/auftraege/t_1/los → POST /napi/auftraege/{id}/los
 POST /napi/auftraege/t_1/anhalten → POST /napi/auftraege/{id}/anhalten
 POST /napi/auftraege/t_1/brief → POST /napi/auftraege/{id}/brief
 DELETE /napi/auftraege/t_1 → /napi/
+POST /napi/sprechen → POST /napi/sprechen
+POST /napi/sprechen/hoeren → POST /napi/sprechen/hoeren
+GET /napi/sprechen → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/

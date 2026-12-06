@@ -2,6 +2,7 @@ package brett
 
 import (
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,13 +27,15 @@ type (
 		CompletedAt      *int64  `json:"completed_at"`
 	}
 	Run struct {
-		ID       int             `json:"id"`
-		Profile  *string         `json:"profile"`
-		Summary  *string         `json:"summary"`
-		EndedAt  *int64          `json:"ended_at"`
-		Metadata json.RawMessage `json:"metadata"`
+		ID        int             `json:"id"`
+		Profile   *string         `json:"profile"`
+		Summary   *string         `json:"summary"`
+		StartedAt int64           `json:"started_at"`
+		EndedAt   *int64          `json:"ended_at"`
+		Metadata  json.RawMessage `json:"metadata"`
 	}
 	Comment struct {
+		ID        int64  `json:"id"`
 		Author    string `json:"author"`
 		Body      string `json:"body"`
 		CreatedAt int64  `json:"created_at"`
@@ -94,6 +97,7 @@ type (
 		VerdichtetUm *string `json:"verdichtet_um"`
 	}
 	Eintrag struct {
+		ID       string   `json:"id"`  // stable within the card: w (the wish), k<comment>, l<run>, a<file>
 		Von      string   `json:"von"` // du | arbeiter | hausmodell | bote | laib
 		Name     string   `json:"name"`
 		Zeit     string   `json:"zeit"`
@@ -281,8 +285,12 @@ func laeufe(runs []Run) lauf {
 }
 
 // Karte is the card with its thread, oldest first: the wish, the
-// comments, the workers' summaries and the files; a question's choices on
-// the worker's last line.
+// comments, the workers' summaries and the files, each with its stable
+// id; a question's choices on the worker's last line. A run's summary is
+// left out when its lane commented during the run: the comments said it
+// already (field test 2026-12-06, card t_191a2533: the block's reason and
+// the completed summary repeated the worker's last comment). A comment
+// that ends with a line `wahl: [...]` has its choices taken from it.
 func (s Show) Karte() Karte {
 	k := Aus(s.Task)
 	l := laeufe(s.Runs)
@@ -292,23 +300,32 @@ func (s Show) Karte() Karte {
 	}
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
-		v = append(v, Eintrag{Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}})
+		v = append(v, Eintrag{ID: "w", Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}})
 	}
+	wahlen := map[string][]string{}
 	for _, c := range s.Comments {
 		von, name := Wer(c.Author)
-		v = append(v, Eintrag{Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: c.Body, Anhaenge: []Anhang{}})
+		id := "k" + strconv.FormatInt(c.ID, 10)
+		text, wahl := WahlAus(c.Body)
+		if wahl != nil {
+			wahlen[id] = wahl
+		}
+		v = append(v, Eintrag{ID: id, Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: text, Anhaenge: []Anhang{}})
 	}
 	for _, r := range s.Runs {
-		if str(r.Summary) != "" {
+		if str(r.Summary) != "" && !s.kommentiert(r) {
 			_, name := Wer(str(r.Profile))
-			v = append(v, Eintrag{Von: "arbeiter", Name: name, Zeit: Zeit(or0(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
+			v = append(v, Eintrag{ID: "l" + strconv.Itoa(r.ID), Von: "arbeiter", Name: name, Zeit: Zeit(or0(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
 		}
 	}
 	for _, f := range s.Attachments {
 		von, name := Wer(str(f.UploadedBy))
-		v = append(v, Eintrag{Von: von, Name: name, Zeit: Zeit(f.CreatedAt), Anhaenge: []Anhang{f.Anhang()}})
+		v = append(v, Eintrag{ID: "a" + strconv.FormatInt(f.ID, 10), Von: von, Name: name, Zeit: Zeit(f.CreatedAt), Anhaenge: []Anhang{f.Anhang()}})
 	}
 	slices.SortStableFunc(v, func(a, b Eintrag) int { return strings.Compare(a.Zeit, b.Zeit) })
+	if n := len(v); n > 0 && v[n-1].Von != "du" && wahlen[v[n-1].ID] != nil {
+		v[n-1].Wahl = wahlen[v[n-1].ID] // a comment's choices: only while nobody answered it
+	}
 	for i := len(v) - 1; k.Stand == "rueckfrage" && len(l.wahl) > 0 && i >= 0; i-- {
 		if v[i].Von == "arbeiter" {
 			v[i].Wahl = l.wahl
@@ -317,6 +334,49 @@ func (s Show) Karte() Karte {
 	}
 	k.Verlauf = v
 	return k
+}
+
+// summaryNach is how long after a run's end a comment of its lane still
+// counts as the run's (the worker comments, then blocks; or blocks, then
+// comments once more).
+const summaryNach = 60
+
+// kommentiert says whether r's lane commented on the card while r ran.
+func (s Show) kommentiert(r Run) bool {
+	lane := str(r.Profile)
+	ende := or0(r.EndedAt)
+	if lane == "" || r.StartedAt <= 0 || ende <= 0 {
+		return false
+	}
+	return slices.ContainsFunc(s.Comments, func(c Comment) bool {
+		return c.Author == lane && c.CreatedAt >= r.StartedAt && c.CreatedAt <= ende+summaryNach
+	})
+}
+
+// wahlZeile is a text's last line that names its choices (laib's
+// werkstatt lane asks so in a comment): `wahl: ["A", "B"]`.
+var wahlZeile = regexp.MustCompile(`(?i)^\s*wahl:\s*(\[.*\])\s*$`)
+
+// WahlAus takes the choices off a text whose last non-empty line is
+// `wahl: [...]`, a JSON array of two to five non-empty strings: the text
+// without that line, and the choices. Any other text comes back as it is,
+// with no choices; a line that only looks like it stays in the text.
+func WahlAus(text string) (string, []string) {
+	lines := strings.Split(strings.TrimRight(text, " \t\r\n"), "\n")
+	m := wahlZeile.FindStringSubmatch(lines[len(lines)-1])
+	if m == nil {
+		return text, nil
+	}
+	var wahl []string
+	if json.Unmarshal([]byte(m[1]), &wahl) != nil || len(wahl) < 2 || len(wahl) > 5 {
+		return text, nil
+	}
+	for i, w := range wahl {
+		if wahl[i] = strings.TrimSpace(w); wahl[i] == "" {
+			return text, nil
+		}
+	}
+	return strings.TrimRight(strings.Join(lines[:len(lines)-1], "\n"), " \t\r\n"), wahl
 }
 
 // Anhang is the file as the contract names it.
