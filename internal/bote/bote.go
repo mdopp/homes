@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 // Client is the Bote's API.
@@ -219,4 +220,56 @@ func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(s
 		return "", ErrNoAnswer
 	}
 	return reply, nil
+}
+
+// Ausgang is how one turn ended: the whole reply, a reply that broke off,
+// no first word in time, or no answer at all.
+type Ausgang int
+
+const (
+	Ganz Ausgang = iota
+	Abgebrochen
+	Langsam
+	Stumm
+)
+
+// Waits for one turn (haus#63): the first word after the model was
+// reloaded takes 40–50 s, with a tool more, so two and a half minutes;
+// once the reply comes in pieces, five minutes for the whole.
+const (
+	ErstesWort = 150 * time.Second
+	GanzerZug  = 5 * time.Minute
+)
+
+// errLangsam ends a turn whose first word did not come within erstes.
+var errLangsam = errors.New("bote: no first word in time")
+
+// Zug is one sentence to the Bote as p and what came back, for the
+// Sprechen field and the app's Sprechen tile alike. Leaving the page does
+// not stop the turn (Hermes runs it on): only erstes without a first word,
+// or ganz in all, ends the wait. piece sees each part as it comes.
+func (c *Client) Zug(ctx context.Context, p Person, text string, erstes, ganz time.Duration, piece func(string)) (string, Ausgang) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ganz)
+	defer cancel()
+	ctx, slow := context.WithCancelCause(ctx)
+	defer slow(nil)
+	first := time.AfterFunc(erstes, func() { slow(errLangsam) })
+	defer first.Stop()
+	reply, err := c.Stream(ctx, p, text, func(s string) {
+		first.Stop()
+		if piece != nil {
+			piece(s)
+		}
+	})
+	if err == nil {
+		return reply, Ganz
+	}
+	log.Printf("homes: bote as %q: %v", p.User, err)
+	switch {
+	case reply != "":
+		return reply, Abgebrochen
+	case errors.Is(context.Cause(ctx), errLangsam), errors.Is(err, context.DeadlineExceeded):
+		return "", Langsam
+	}
+	return "", Stumm
 }

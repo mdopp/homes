@@ -114,13 +114,14 @@ func TestKarteFromHermesTask(t *testing.T) {
 	if k.Stand != "blockiert" || *k.Arbeiter != "claude" || k.Kontext.Fenster != 200000 || *k.Kontext.VerdichtetUm != "2026-12-04T10:00:00Z" {
 		t.Errorf("the failed card: %+v", k)
 	}
-	if names := []string{k.Verlauf[1].Name, k.Verlauf[2].Name, k.Verlauf[3].Name}; !slices.Equal(names, []string{"Du", "Claude", "Claude"}) || k.Verlauf[3].Wahl != nil {
+	// the Claude lane commented the reason, then blocked with it: the reason once, the comment's
+	if ids := idsOf(k.Verlauf); !slices.Equal(ids, []string{"w", "k1", "k2"}) || k.Verlauf[1].Name != "Du" || k.Verlauf[2].Name != "Claude" || k.Verlauf[2].Wahl != nil {
 		t.Errorf("the failed card's thread: %+v", k.Verlauf)
 	}
 
 	probe(t, "task-fertig", &s)
 	k = s.Karte()
-	if last := k.Verlauf[len(k.Verlauf)-1]; k.Stand != "fertig" || last.Text != "Die Liste liegt im Drucker." || last.Name != "Qwen 4" || k.Kontext.Benutzt != 3000 {
+	if last := k.Verlauf[len(k.Verlauf)-1]; k.Stand != "fertig" || last.Text != "Die Liste liegt im Drucker." || last.Name != "Qwen 4" || last.ID != "l3" || k.Kontext.Benutzt != 3000 {
 		t.Errorf("the finished card: %+v", k)
 	}
 	// the contract's JSON: verlauf on a card, never on a list's card
@@ -258,5 +259,97 @@ func TestBesprechung(t *testing.T) {
 	s.Task.Body, s.Task.Status = new("Bau ein Weltraumspiel"), "ready"
 	if k := s.Karte(); k.Brief != nil || k.Stand != "bereit" || k.Verlauf[0].Text != "Bau ein Weltraumspiel" {
 		t.Errorf("a card filed sofort: %+v", k)
+	}
+}
+
+func idsOf(v []Eintrag) []string {
+	var ids []string
+	for _, e := range v {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
+// Each line keeps its id from one look to the next (the app merges by it),
+// and the same card read twice gives the same ids.
+func TestEintragIDsSindStabil(t *testing.T) {
+	var s Show
+	probe(t, "task-frage", &s)
+	a, b := s.Karte(), s.Karte()
+	if !slices.Equal(idsOf(a.Verlauf), idsOf(b.Verlauf)) || !slices.Equal(idsOf(a.Verlauf), []string{"w", "l1", "a1"}) {
+		t.Errorf("ids: %v %v", idsOf(a.Verlauf), idsOf(b.Verlauf))
+	}
+	for _, e := range a.Verlauf {
+		if e.ID == "" {
+			t.Errorf("a line without id: %+v", e)
+		}
+	}
+}
+
+// The field test's card t_191a2533 (2026-12-06), shortened: the worker
+// commented, blocked with the same words and commented again; another run
+// completed with a summary of its comments. Each said once; a run that did
+// not comment keeps its summary.
+func TestSummaryNurOhneKommentar(t *testing.T) {
+	qwen := "qwen"
+	sum := func(s string) *string { return &s }
+	end := func(n int64) *int64 { return &n }
+	s := Show{
+		Task: Task{ID: "t_191a2533", Title: "Werkstatt", Status: "done", CreatedAt: 1000},
+		Comments: []Comment{
+			{ID: 34, Author: "qwen", Body: "Die Session läuft bereits.", CreatedAt: 1100},
+			{ID: 35, Author: "qwen", Body: "Die Session läuft bereits seit 21:08.", CreatedAt: 1130},
+			{ID: 36, Author: "du", Body: "Welche Apps?", CreatedAt: 1200},
+			{ID: 38, Author: "qwen", Body: "Apps: …", CreatedAt: 1300},
+		},
+		Runs: []Run{
+			{ID: 257, Profile: &qwen, Summary: sum("Die Session läuft bereits (blockiert)."), StartedAt: 1050, EndedAt: end(1120)},
+			{ID: 258, Profile: &qwen, Summary: sum("Die Werkstatt läuft; Apps genannt."), StartedAt: 1210, EndedAt: end(1305)},
+			{ID: 259, Profile: &qwen, Summary: sum("Fertig ohne Kommentar."), StartedAt: 1400, EndedAt: end(1410)},
+		},
+	}
+	if ids := idsOf(s.Karte().Verlauf); !slices.Equal(ids, []string{"w", "k34", "k35", "k36", "k38", "l259"}) {
+		t.Errorf("the thread: %v", ids)
+	}
+	// another lane's comment does not hide a run's summary
+	s.Runs = s.Runs[2:]
+	s.Comments = append(s.Comments, Comment{ID: 40, Author: "claude", Body: "x", CreatedAt: 1405})
+	if ids := idsOf(s.Karte().Verlauf); !slices.Contains(ids, "l259") {
+		t.Errorf("claude's comment hid qwen's summary: %v", ids)
+	}
+}
+
+// A comment's choices come from its last line `wahl: [...]`, which leaves
+// the text; only on the thread's last line, and only while not answered.
+func TestWahlAusKommentar(t *testing.T) {
+	for _, c := range []struct {
+		in, text string
+		wahl     []string
+	}{
+		{"Was soll ich tun?\nwahl: [\"Speicher untersuchen\", \"Nur den Zustand\"]", "Was soll ich tun?", []string{"Speicher untersuchen", "Nur den Zustand"}},
+		{"Frage?\n\nWAHL: [\"A\",\"B\",\"C\"]  \n", "Frage?", []string{"A", "B", "C"}},
+		{"Frage?\nwahl: [\"nur eins\"]", "Frage?\nwahl: [\"nur eins\"]", nil},
+		{"Frage?\nwahl: [\"A\", \" \"]", "Frage?\nwahl: [\"A\", \" \"]", nil},
+		{"Frage?\nwahl: kaputt", "Frage?\nwahl: kaputt", nil},
+		{"wahl: [\"A\", \"B\"]\nund dann Text", "wahl: [\"A\", \"B\"]\nund dann Text", nil},
+		{"Ohne Wahl.", "Ohne Wahl.", nil},
+	} {
+		text, wahl := WahlAus(c.in)
+		if text != c.text || !slices.Equal(wahl, c.wahl) {
+			t.Errorf("%q: %q %v, want %q %v", c.in, text, wahl, c.text, c.wahl)
+		}
+	}
+	s := Show{
+		Task:     Task{ID: "t_1", Title: "x", Status: "running", CreatedAt: 1000},
+		Comments: []Comment{{ID: 1, Author: "qwen", Body: "Weiter?\nwahl: [\"Ja\", \"Nein\"]", CreatedAt: 1100}},
+	}
+	v := s.Karte().Verlauf
+	if last := v[len(v)-1]; last.Text != "Weiter?" || !slices.Equal(last.Wahl, []string{"Ja", "Nein"}) {
+		t.Errorf("the question's line: %+v", last)
+	}
+	s.Comments = append(s.Comments, Comment{ID: 2, Author: "du", Body: "Ja", CreatedAt: 1200})
+	v = s.Karte().Verlauf
+	if v[1].Text != "Weiter?" || v[1].Wahl != nil {
+		t.Errorf("an answered question keeps its choices: %+v", v[1])
 	}
 }

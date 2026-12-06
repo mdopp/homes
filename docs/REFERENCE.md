@@ -2815,6 +2815,25 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     already let only close notes through, and the model said "none" when
     a passage missed the answer, not when the note did.
 
+- The app's Sprechen tile (owner 2026-12-06: a tap listens at once, the
+  answer right there), with the `sprechen` module on (the Bote set; off,
+  both paths are `/napi`'s 404), for any paired phone, as its person:
+  - `POST /napi/sprechen/hoeren`, a 16-bit mono PCM WAV (≤ 8 MB) →
+    `{"text"}`, heard as the Aufträge' dictation hears (the same code,
+    `hoeren`): 503 *Zuhören geht auf dieser Box noch nicht: es gibt keine
+    Spracherkennung.*, 422 nothing heard, 400 not such a WAV, 413 too
+    long, 504 after 90 s, 502 the speech-to-text failed; nothing kept;
+  - `POST /napi/sprechen` `{"text"}` (≤ 1000 characters) → `{"antwort",
+    "wahl"?, "hinweis"?}`: one sentence to the Bote as the field sends it
+    (`bote.Zug`, the same waits: 150 s for the first word, 5 minutes in
+    all; the person's memory scope), `antwort` the reply as it came
+    (Markdown; the app renders it), `wahl` its choices when its last line
+    was `wahl: ["…", "…"]` (that line taken off), `hinweis` *… ist mit der
+    Antwort nicht fertig geworden; hier bricht sie ab.* when it broke off.
+    No reply is `{"fehler"}`: 503 *Homes antwortet gerade nicht. …*, 504
+    *Homes hat nach zweieinhalb Minuten noch nicht geantwortet. …*, 400
+    empty or too long. Counted as the field's `sprechen.senden`, never
+    what was said.
 - The Sprechen field (haus#12, laib ADR 0016; owner 2026-11-07: „Die
   Möglichkeit des Chats soll bleiben!“; 2026-12-06: Start has a *Sprechen*
   tile, *Sag Homes …*, the app the same): on `/sprechen` (one line, the
@@ -3026,7 +3045,11 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   fertig_wenn, grenzen}` when the card's body is one (its first line
   „Was:“), else `null` (a card filed „sofort“: its body is the first
   line of the `verlauf`); `antwortet` a bool. The gauge (`kontext`) and a question's choices
-  (`wahl`) come from the runs' metadata, the last run's word counts.
+  (`wahl`) come from the runs' metadata, the last run's word counts;
+  a comment whose last line is `wahl: ["…", "…"]` (two to five choices,
+  laib's werkstatt lane asks so) has that line taken off its `text` and
+  its choices as `wahl`, only while it is the thread's last line and not
+  the admin's.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
@@ -3038,8 +3061,14 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   - `GET /napi/auftraege/{id}` → the card and its `verlauf` (`von` `du`,
     `arbeiter`, `hausmodell` — `name` the assistant's, *Homes* by
     default —, `bote` or `laib`; `name`, `zeit`, `text`, `anhaenge`,
-    `wahl`): the comments, the runs' summaries and the files, oldest
-    first, a card without a brief its body first; a Besprechung card
+    `wahl`, and `id`, stable within the card: `w` the wish, `k<id>` a
+    comment, `l<id>` a run's summary, `a<id>` a file; the app merges by
+    it): the comments, the runs' summaries and the files, oldest
+    first, a card without a brief its body first. A run's summary is
+    left out when its lane commented on the card while it ran (up to
+    60 s after its end): the comments said it already (field test
+    2026-12-06: the block's reason and the completed summary repeated
+    the worker's last comment). A Besprechung card
     waiting for the household model starts its answer (`antwortet`);
   - `POST /napi/auftraege` `{titel, text, sofort}` → a card for `qwen`:
     `{"id"}`. Without `sofort` it is in Besprechung, its brief „Was:

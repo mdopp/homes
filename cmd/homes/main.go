@@ -584,6 +584,7 @@ func main() {
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256")}
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
+	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
 	st.napi.Katalog = judge.KatalogFromEnv() // a card's model: llama's own list (laib ADR 0038, amendment 2026-12-05)
 	st.napi.Hausmodell = judge.FromEnv()     // the Besprechung's household model (laib ADR 0038, amendment 2026-12-05)

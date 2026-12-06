@@ -273,7 +273,7 @@ var schaltbar = map[string]func(*site){
 	// speech-to-text) and the voice counts go; the event stream stays (core)
 	"geraete":   func(s *site) { s.napi.HA, s.voice = nil, nil },
 	"energie":   func(s *site) { s.napi.OhneEnergie = true },
-	"sprechen":  func(s *site) { s.bote, s.boteSignal = nil, "" },
+	"sprechen":  func(s *site) { s.bote, s.napi.Bote, s.boteSignal = nil, nil, "" },
 	"nutzung":   func(s *site) { s.usage, s.voice = nil, nil },
 	"auftraege": func(s *site) { s.napi.OhneAuftraege = true },
 	// the services Homes only leads to: off, their setup and task are gone, nothing else knew of them

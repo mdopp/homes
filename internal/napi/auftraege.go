@@ -358,8 +358,15 @@ func (a *auftraege) anhang(w http.ResponseWriter, r *http.Request) {
 // Home Assistant's speech-to-text, Whisper on the box (ADR 0038 §4: the
 // voice stays in the house). Neither the recording nor the words are kept.
 func (a *auftraege) diktat(w http.ResponseWriter, r *http.Request) {
-	if !a.stt.Hoert(a.ha) {
-		sagFehler(w, http.StatusServiceUnavailable, saysKeinDiktat)
+	hoeren(w, r, a.ha, a.stt, saysKeinDiktat)
+}
+
+// hoeren is a recording turned into words, for the Aufträge' dictation and
+// the Sprechen tile alike: {"text"}, or {"fehler"} in words — keinSTT
+// when the box has no speech-to-text.
+func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, keinSTT string) {
+	if !stt.Hoert(h) {
+		sagFehler(w, http.StatusServiceUnavailable, keinSTT)
 		return
 	}
 	speech, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxDiktat))
@@ -375,14 +382,14 @@ func (a *auftraege) diktat(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), diktatWait)
 	defer cancel()
-	text, err := a.ha.Transcribe(ctx, a.stt.Provider, a.stt.Sprache(), rate, speech)
+	text, err := h.Transcribe(ctx, stt.Provider, stt.Sprache(), rate, speech)
 	switch {
 	case errors.Is(err, ha.ErrNotUnderstood):
 		sagFehler(w, http.StatusUnprocessableEntity, saysDiktatLeer)
 	case errors.Is(err, context.DeadlineExceeded):
 		sagFehler(w, http.StatusGatewayTimeout, saysDiktatSchweigt)
 	case err != nil:
-		log.Printf("homes: auftraege diktat %s: %v", a.stt.Provider, err)
+		log.Printf("homes: speech-to-text %s: %v", stt.Provider, err)
 		sagFehler(w, http.StatusBadGateway, saysDiktatSchweigt)
 	default:
 		w.Header().Set("Cache-Control", "no-store")

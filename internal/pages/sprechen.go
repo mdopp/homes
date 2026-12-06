@@ -1,11 +1,8 @@
 package pages
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"html"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -17,15 +14,9 @@ import (
 	"github.com/mdopp/homes/internal/bote"
 )
 
-// boteWait is how long Sprechen waits for the Bote's first word (haus#63):
-// the first message after the model was reloaded takes 40–50 s, with a
-// tool more, so two and a half minutes. Once the reply comes in pieces,
-// boteTurn caps the whole turn. Variables for the tests; saysSlow names
-// the first.
-var (
-	boteWait = 150 * time.Second
-	boteTurn = 5 * time.Minute
-)
+// boteWait is how long Sprechen waits for the Bote's first word (haus#63),
+// boteTurn the whole turn: variables for the tests.
+var boteWait, boteTurn = bote.ErstesWort, bote.GanzerZug
 
 // beatEvery keeps the streamed answer's connection talking while the Bote
 // thinks, so no proxy in between takes the quiet for a dead line.
@@ -34,28 +25,14 @@ var beatEvery = 15 * time.Second
 // maxSay is how many characters one message may have, as the field takes them.
 const maxSay = 1000
 
-// What Sprechen says when there is no reply. The assistant's name: it is
-// the one who does not answer.
-func saysDown(name string) string {
-	return name + " antwortet gerade nicht. Versuch es gleich noch einmal."
-}
-
-func saysSlow(name string) string {
-	return name + " hat nach zweieinhalb Minuten noch nicht geantwortet. Vielleicht passiert es trotzdem noch: schau nach, bevor du es noch einmal schickst."
-}
-
-// saysCut is a reply that stopped in the middle: what came is shown, and this.
-func saysCut(name string) string {
-	return name + " ist mit der Antwort nicht fertig geworden; hier bricht sie ab."
-}
+// What Sprechen says when there is no reply: the assistant's (ADR: it is
+// the one who does not answer).
+var saysDown, saysSlow, saysCut = assistent.Stumm, assistent.Langsam, assistent.Abgebrochen
 
 // saysThinking is what the page shows at once while the Bote works (haus#63).
 func saysThinking(name string) string { return name + " denkt nach …" }
 
 const saysTooLong = "Das ist zu lang: höchstens 1000 Zeichen."
-
-// errSlow ends a turn whose first word did not come within boteWait.
-var errSlow = errors.New("sprechen: no first word within boteWait")
 
 // sprechenField is the field (haus#12): one line and Senden, posting to
 // Homes itself, and the microphone when Homes can hear (haus#63). Without
@@ -170,34 +147,18 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
-// turn is one sentence to the Bote and what came back. Leaving the page
-// does not stop the turn (Hermes runs it on): Homes waits on for the reply
-// and keeps it; only boteWait without a first word, or boteTurn in all,
-// ends the wait. piece sees each part of the reply as it comes.
+// turn is one sentence to the Bote and what came back (bote.Zug): the
+// reply, the line why there is none, or both when it broke off.
 func turn(r *http.Request, cfg StartConfig, person, text string, piece func(string)) exchange {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), boteTurn)
-	defer cancel()
-	ctx, slow := context.WithCancelCause(ctx)
-	defer slow(nil)
-	first := time.AfterFunc(boteWait, func() { slow(errSlow) })
-	defer first.Stop()
-	reply, err := cfg.Bote.Stream(ctx, bote.Person{User: person, Name: r.Header.Get("Remote-Name")}, text, func(s string) {
-		first.Stop()
-		if piece != nil {
-			piece(s)
-		}
-	})
+	reply, aus := cfg.Bote.Zug(r.Context(), bote.Person{User: person, Name: r.Header.Get("Remote-Name")}, text, boteWait, boteTurn, piece)
 	e := exchange{said: text, reply: reply}
-	if err != nil {
-		log.Printf("homes: sprechen as %q: %v", person, err)
-		switch {
-		case reply != "":
-			e.line = saysCut(assistent.Name())
-		case errors.Is(context.Cause(ctx), errSlow), errors.Is(err, context.DeadlineExceeded):
-			e.line = saysSlow(assistent.Name())
-		default:
-			e.line = saysDown(assistent.Name())
-		}
+	switch aus {
+	case bote.Abgebrochen:
+		e.line = saysCut(assistent.Name())
+	case bote.Langsam:
+		e.line = saysSlow(assistent.Name())
+	case bote.Stumm:
+		e.line = saysDown(assistent.Name())
 	}
 	return e
 }

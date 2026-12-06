@@ -228,7 +228,8 @@ budget pages 24243 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (napi 6,871 -> 6,883; 6,882 used, the minimum): worte puts text,
 # wort and achtung on every card in the phone's language, the stream's card_state once per language
 # 2026-12-06, owner 2026-12-06 (the shared Start: „Die Reihenfolge steht an einer einzigen Stelle in Homes“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,883 -> 6,900; 6,899 used, the minimum): start.go answers GET /napi/start, Start's sections in their one order (modul.Start)
-budget napi 6900 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-06, the owner's field test of the Aufträge 2026-12-06 (repeated texts, the Sprechen tile listening at once), owner approved the raises for this whole action („Ja darfst du für die ganze Aktion“) (napi 6,900 -> 7,002; 7,001 used, the minimum): sprechen.go: POST /napi/sprechen and /napi/sprechen/hoeren for the app's Sprechen tile, the Bote's turn shared with the web (bote.Zug), the dictation's hearing shared (hoeren)
+budget napi 7002 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -502,7 +503,8 @@ budget household 22396 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-11-30, owner 2026-11-30 (Namen: ein Modell für alle Stationen), owner approved 2026-12-01 „Ja“ (shared 2,027 -> 2,142; 2,141 used, the minimum): namen/name.go: Name, one name as Android's StructuredName row keeps it (Teile, NurAnzeige, Text, Gleich, Unpaarig)
 # 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,142 -> 2,261; 2,260 used, the minimum): modul/bereich.go: Katalog, every area with its id, word, picture, module, place on the web, who sees it, the app key it stands for and whether the app shows it; Bereiche for /napi/kann, Rang, Oeffnen
 # 2026-12-06, owner 2026-12-06 (the shared Start, „wie in der App“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,261 -> 2,269; 2,268 used, the minimum): modul.Start, the one order of Start's sections, and the Sprechen tile in Katalog; Ort is Kachel or nowhere
-budget shared 2269 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-06, the owner's field test of the Aufträge 2026-12-06 (the Sprechen tile in the app), owner approved the raises for this whole action („Ja darfst du für die ganze Aktion“) (shared 2,269 -> 2,286; 2,285 used, the minimum): assistent.Stumm, Langsam, Abgebrochen, what Homes says when the assistant does not answer, for the web's field and the app's tile alike
+budget shared 2286 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do
