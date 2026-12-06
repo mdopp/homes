@@ -88,7 +88,9 @@ func mustBereich(t *testing.T, id string) Bereich {
 // TestTheAppsTilesStayAsTheyWere: the app's overview is the reference
 // (owner 2026-12-06: „das Aufräumen auf der App … muss genau so clean
 // bleiben“): exactly the tiles it showed before the catalog, in its order,
-// and Sprechen, the one tile the owner gave it from the web (2026-12-06).
+// Sprechen, the one tile the owner gave it from the web, and Energie, the
+// tile it had until 2026-11-28 (owner 2026-12-06: „Die Energie Kachel
+// gerne zurück.“).
 func TestTheAppsTilesStayAsTheyWere(t *testing.T) {
 	var got []string
 	for _, b := range Katalog {
@@ -96,7 +98,7 @@ func TestTheAppsTilesStayAsTheyWere(t *testing.T) {
 			got = append(got, b.ID)
 		}
 	}
-	want := []string{"rezepte", "dokumente", "musik", "standort", "sprechen", "ausloeser", "auftraege", "austausch", "archiv", "homes"}
+	want := []string{"rezepte", "dokumente", "musik", "energie", "standort", "sprechen", "ausloeser", "auftraege", "austausch", "archiv", "homes"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the app's tiles: %v, want %v", got, want)
 	}

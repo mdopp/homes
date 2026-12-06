@@ -75,3 +75,25 @@ func TestTheStartScreensAreas(t *testing.T) {
 		t.Fatalf("Paperless silent: %v", got)
 	}
 }
+
+// owner 2026-12-06: „Die Energie Kachel gerne zurück.“ The app's Energie
+// tile says the web's line, from the same sensors; none with energie off,
+// none without a flow.
+func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
+	s, fake, _ := fullSite(t)
+	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "" {
+		t.Fatalf("no power sensors, still a line: %v", got)
+	}
+	power := func(name string) map[string]any {
+		return map[string]any{"friendly_name": name, "device_class": "power", "unit_of_measurement": "W"}
+	}
+	fake.Set("sensor.pv", "3420", power("Aktuell erzeugter PV-Strom"))
+	fake.Set("sensor.haus", "1180", power("Aktueller Hausverbrauch"))
+	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Dach 3,4 kW · Haus 1,2 kW" { // the web tile's words (pages.EnergieKurz)
+		t.Fatalf("energie %q", got["energie"])
+	}
+	s.napi.OhneEnergie = true
+	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "" {
+		t.Fatalf("energie off, still a line: %v", got)
+	}
+}

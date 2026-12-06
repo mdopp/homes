@@ -67,7 +67,7 @@ func bereichZeile(r *http.Request, cfg StartConfig, s startDaten, pfad string) k
 		return kachelZeile{says: kalenderZeile(s)}
 	case "/energie":
 		if s.haErr == nil {
-			return kachelZeile{says: energieKurz(cfg, s.states)}
+			return kachelZeile{says: EnergieKurz(cfg, s.states)}
 		}
 	case "/meine-daten":
 		if s.kept != nil {

@@ -1560,7 +1560,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   tags and the newest run any of them started, ADR 0004 §9), `archiv` the
   person's archive's own line (its plugin's `zeile`, „2 Fragen offen“),
   `dokumente` „3 diese Woche“ / „nichts Neues diese Woche“ (what Paperless
-  filed in the last 7 days, of the newest 50), `rezepte` with `neu` only;
+  filed in the last 7 days, of the newest 50), `energie` the web's Energie
+  tile's line (*Dach 3,2 kW · Haus 800 W · Akku 74 %*, HA's power sensors
+  now; none with the energie module off), `rezepte` with `neu` only;
   each read within 2 s and left out when its backend does not answer.
 
   The household's recipes (owner 2026-11-27) are a row of their own right

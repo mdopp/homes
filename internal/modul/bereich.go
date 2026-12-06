@@ -34,9 +34,8 @@ type Bereich struct {
 func (b Bereich) NurTelefon() bool { return b.Pfad == "" }
 
 // Katalog is every area in its one order: the web's tiles and the app's,
-// whose tiles (App) are exactly those it showed, in its order, and
-// Sprechen (owner 2026-12-06: the app is the reference; „Sprechen“ „wie im
-// Web“). Names follow one rule (owner 2026-12-06): „Geräte“ are Home
+// whose tiles (App) are exactly those it showed, in its order, Sprechen
+// (owner 2026-12-06: the app is the reference; „Sprechen“ „wie im Web“) and Energie, back. Names follow one rule (owner 2026-12-06): „Geräte“ are Home
 // Assistant's things, a paired phone is a „Telefon“; „Meine Daten“ is the
 // area, „Daten sichern“ the phone's doing that fills it.
 var Katalog = []Bereich{
@@ -55,7 +54,7 @@ var Katalog = []Bereich{
 	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: Kachel, Pfad: "/podcasts"},
 	{ID: "gesehen", Wort: "modul.gesehen", Icon: "gesehen", Modul: "gesehen", Ort: Kachel, Pfad: "/gesehen", Wer: Angemeldet},
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: Kachel, Pfad: "/musik", App: true},
-	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Kachel, Pfad: "/energie"},                   // no app tile: the app's overview shows none today
+	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Kachel, Pfad: "/energie", App: true},        // owner 2026-12-06: „Die Energie Kachel gerne zurück.“
 	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Kachel, Pfad: "/zusammen"},                                 // owner 2026-11-05
 	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Kachel, Pfad: "/meine-daten", Wer: Angemeldet},          // every source of the person's data, theirs only (homes#342)
 	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet}, // the doing, from Meine Daten and the phone
