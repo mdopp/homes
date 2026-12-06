@@ -30,10 +30,8 @@ const Key = "brett-key"
 
 const prefix = "/api/plugins/kanban"
 
-// The cards the pinned answers hold: a question with choices and a file,
-// a Claude card that failed, a finished one, one in Besprechung with its
-// brief, the owner's line and the household model's, and a model test's
-// card, done and archived as werkstatt modelltest leaves it.
+// The pinned cards: a question with choices and a file, a Claude card that failed, a finished
+// one, one in Besprechung (its brief, the owner's and the household model's lines), a model test's archived.
 const (
 	Frage       = "t_ecb2a712"
 	Gescheitert = "t_d838041f"
@@ -245,9 +243,6 @@ func (b *Brett) show(w http.ResponseWriter, id string) map[string]any {
 	return s
 }
 
-// board is the door's GET /board: Hermes' columns with `archived`, which the
-// door keeps for the cards changed in its last 14 days (laib Ablauf L-102);
-// the fake's archived card is one of those.
 func (b *Brett) board(w http.ResponseWriter, r *http.Request, _ string) {
 	out := Probe("board-erledigt")
 	cols := map[string][]any{}
