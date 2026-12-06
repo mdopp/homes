@@ -9,7 +9,9 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/drucker"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // printer is one of the household's printers (internal/drucker) as the
@@ -86,11 +88,11 @@ func printerRows(states []ha.State, reg ha.Registry, now time.Time, loc *time.Lo
 
 // thingDetail is a thing page's state in the family's words: a printer's
 // in its own (bereit, druckt, angehalten), anything else as Räume says it.
-func thingDetail(domain string, s ha.State, reg ha.Registry) string {
+func thingDetail(sp texte.Sprache, s ha.State, reg ha.Registry) string {
 	if w := drucker.Words[s.State]; w != "" && reg.Platforms[s.EntityID] == "ipp" {
 		return w
 	}
-	return roomDetail(domain, s, reg.TempUnit)
+	return geraetewort.Text(sp, s, reg.TempUnit)
 }
 
 // thisPrinter is the IPP printer id is one of the sensors of, as HA's

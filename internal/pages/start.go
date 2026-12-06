@@ -406,7 +406,7 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 			continue
 		}
 		if n++; n <= maxGeraete {
-			ks = append(ks, geraetKachel(s, states, reg))
+			ks = append(ks, geraetKachel(sp, s, states, reg))
 		}
 	}
 	if n == 0 {
@@ -418,8 +418,8 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 
 // geraetKachel is a pinned thing's tile; a printer's says Geräte's words
 // („bereit · Schwarz 12 %“, as the app's tile, owner 2026-11-14), not HA's „idle“.
-func geraetKachel(s ha.State, states []ha.State, reg ha.Registry) kachel {
-	k := neueKachel(s, reg.TempUnit, "/start")
+func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) kachel {
+	k := neueKachel(sp, s, reg.TempUnit, "/start")
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
 		k.worte = p.Text()
 	}

@@ -99,12 +99,12 @@ func TestATileSaysWhatItsPictureCannot(t *testing.T) {
 		{"lock.tuer", "unlocked", "", "--warn"},
 		{"light.flur", "off", "", "--muted"},
 	} {
-		k := neueKachel(ha.State{EntityID: c.id, State: c.state, Attributes: map[string]any{"device_class": "shutter"}}, "", "/start")
+		k := neueKachel("de", ha.State{EntityID: c.id, State: c.state, Attributes: map[string]any{"device_class": "shutter"}}, "", "/start")
 		if k.worte != c.words || k.farbe != c.farbe {
 			t.Errorf("%s %s: %q %s, want %q %s", c.id, c.state, k.worte, k.farbe, c.words, c.farbe)
 		}
 	}
-	if k := neueKachel(ha.State{EntityID: "light.flur", State: "unavailable"}, "", "/start"); k.tippen != nil {
+	if k := neueKachel("de", ha.State{EntityID: "light.flur", State: "unavailable"}, "", "/start"); k.tippen != nil {
 		t.Error("a lamp HA does not reach switches")
 	}
 }

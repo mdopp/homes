@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,8 +16,10 @@ import (
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/schalter"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // The house paths (haus#10), served from Home Assistant once HOMES_HA_URL is
@@ -131,39 +132,35 @@ func card(s ha.State) map[string]any {
 			c[k] = v
 		}
 	}
-	if a := achtung(s); a != "" {
+	return c
+}
+
+// worte adds the card's family words in sp (internal/geraetewort, the one
+// table the pages read too; the alignment of 2026-12-06): text, the state
+// in one line („an · 60 %“, „abgeschlossen“), wort, the state alone, for
+// the app's level line („an“, „offen“), and achtung, why it needs a look.
+// Words already there (a printer's, withText) stay.
+func worte(c map[string]any, s ha.State, sp texte.Sprache, houseUnit string) map[string]any {
+	if c == nil {
+		return nil
+	}
+	if _, ok := c["text"]; !ok {
+		c["text"], c["wort"] = geraetewort.Text(sp, s, houseUnit), geraetewort.Wort(sp, s)
+	}
+	if a := geraetewort.Achtung(sp, s); a != "" {
 		c["achtung"] = a
 	}
 	return c
 }
 
-// achtung is why a device needs a look, in a few words, for the app's
-// start screen (homes-android#290): HA does not reach it, or its battery
-// is low; "" for none (a printer's is drucker's, withText).
-func achtung(s ha.State) string {
-	low := false
-	if s.Attributes["device_class"] == "battery" {
-		v, err := strconv.ParseFloat(s.State, 64)
-		low = strings.HasPrefix(s.EntityID, "binary_sensor.") && s.State == "on" || err == nil && v < 20
-	}
-	switch {
-	case s.State == "unavailable":
-		return "nicht erreichbar"
-	case low:
-		return "Batterie fast leer"
-	}
-	return ""
-}
-
-// withText adds the card's family words where Homes has its own, as
-// Geräte says them (owner 2026-11-14: „Bitte in der App und auf der
-// Webseite gleich“): a printer's state sensor, „druckt · Schwarz 12 %“,
-// „nicht erreichbar“ (internal/drucker). The app shows text instead of the
-// raw state; absent for everything else. A printer's achtung is its own.
+// withText puts a printer's own words over worte's (owner 2026-11-14:
+// „Bitte in der App und auf der Webseite gleich“): its state sensor,
+// „druckt · Schwarz 12 %“, „nicht erreichbar“ (internal/drucker), and its
+// own achtung.
 func withText(c map[string]any, states []ha.State, reg ha.Registry) {
 	id, _ := c["entity_id"].(string)
 	if p, ok := drucker.Of(states, reg, id); ok && p.Status.EntityID == id {
-		c["text"] = p.Text()
+		c["text"], c["wort"] = p.Text(), p.Word()
 		delete(c, "achtung")
 		if a := p.Achtung(); a != "" { // the printer's own: unreachable, paper, ink
 			c["achtung"] = a
@@ -187,12 +184,13 @@ func (h *homeAPI) state(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusBadGateway, "ha_unavailable")
 		return
 	}
-	c := card(s)
+	reg, ok := h.ha.CachedRegistry(r.Context())
+	c := worte(card(s), s, texte.Von(r), reg.TempUnit)
 	if c == nil {
 		refuse(w, http.StatusNotFound, "no_card")
 		return
 	}
-	if reg, ok := h.ha.CachedRegistry(r.Context()); ok && reg.Platforms[id] == "ipp" { // a printer: its words need its inks
+	if ok && reg.Platforms[id] == "ipp" { // a printer: its words need its inks
 		if states, err := h.ha.States(r.Context()); err == nil {
 			withText(c, states, reg)
 		}
@@ -237,7 +235,7 @@ func (h *homeAPI) favorites(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		if c := card(s); c != nil {
+		if c := worte(card(s), s, texte.Von(r), reg.TempUnit); c != nil {
 			withText(c, states, reg)
 			out = append(out, c)
 		}
@@ -267,7 +265,7 @@ func (h *homeAPI) active(w http.ResponseWriter, r *http.Request) {
 		if st := strings.ToLower(s.State); st != "on" && st != "open" {
 			continue
 		}
-		c := card(s)
+		c := worte(card(s), s, texte.Von(r), reg.TempUnit)
 		if c == nil {
 			continue
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/messen"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // The realtime stream (haus#10): each paired device tells Homes which
@@ -46,7 +47,8 @@ type watchSet struct {
 
 type listener struct {
 	device string
-	person string // the device's person, for their korrektur frames; "" none
+	person string        // the device's person, for their korrektur frames; "" none
+	sp     texte.Sprache // the phone's language, for the cards' words
 	seq    uint64
 	ch     chan []byte
 	kick   chan struct{} // closed when a newer stream of the device pushes this one out
@@ -164,7 +166,7 @@ func (l *live) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no streaming", http.StatusInternalServerError)
 		return
 	}
-	me := &listener{device: deviceOf(r), person: personOf(r, l.whoami), ch: make(chan []byte, 64), kick: make(chan struct{})}
+	me := &listener{device: deviceOf(r), person: personOf(r, l.whoami), sp: texte.Von(r), ch: make(chan []byte, 64), kick: make(chan struct{})}
 	l.join(me)
 	defer l.leave(me)
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -313,7 +315,7 @@ func (l *live) card(s ha.State) map[string]any {
 	switch {
 	case !found:
 	case p.Status.EntityID == s.EntityID:
-		c["text"] = p.Text()
+		c["text"], c["wort"] = p.Text(), p.Word()
 	case p.Status.EntityID != "":
 		defer l.cardOf(p.Status)
 	}
@@ -474,9 +476,21 @@ func (l *live) watchers(entity string) []*listener {
 // send fans one card out (l.mu held). A stream too slow to take it loses
 // the frame; the app re-reads its cards when it reconnects.
 func (l *live) send(entity string, c map[string]any) {
-	data, _ := json.Marshal(map[string]any{"entity_id": entity, "card": c})
-	frame := []byte("event: card_state\ndata: " + string(data) + "\n\n")
+	unit := ""
+	if l.ha != nil {
+		now, cancel := context.WithCancel(context.Background())
+		cancel() // the registry in hand or none: no wait under l.mu
+		reg, _ := l.ha.CachedRegistry(now)
+		unit = reg.TempUnit
+	}
+	frames := map[texte.Sprache][]byte{} // the card in each listener's language (worte), once each
 	for _, me := range l.watchers(entity) {
+		frame, ok := frames[me.sp]
+		if !ok {
+			data, _ := json.Marshal(map[string]any{"entity_id": entity, "card": worte(maps.Clone(c), l.states[entity], me.sp, unit)})
+			frame = []byte("event: card_state\ndata: " + string(data) + "\n\n")
+			frames[me.sp] = frame
+		}
 		select {
 		case me.ch <- frame:
 		default:

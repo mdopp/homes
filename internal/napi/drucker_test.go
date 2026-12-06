@@ -26,7 +26,7 @@ func epson(fake *hafake.HA, state string) {
 
 // The owner (2026-11-14): „Bitte in der App und auf der Webseite gleich.“ A
 // pinned printer's card carries Geräte's words in text, on the favorites
-// and on its own state; another sensor has none.
+// and on its own state; another sensor its reading in geraetewort's words.
 func TestPrinterCardText(t *testing.T) {
 	store := favoriten.Open(t.TempDir())
 	for _, id := range []string{"sensor.epson_wf_3540_series", "sensor.temp"} {
@@ -44,7 +44,7 @@ func TestPrinterCardText(t *testing.T) {
 			Favorites []map[string]any `json:"favorites"`
 		}
 		json.Unmarshal([]byte(body), &out)
-		if len(out.Favorites) != 2 || out.Favorites[0]["text"] != want || out.Favorites[1]["text"] != nil {
+		if len(out.Favorites) != 2 || out.Favorites[0]["text"] != want || out.Favorites[1]["text"] != "21,5 °C" {
 			t.Errorf("%s: favorites %s", state, body)
 		}
 		_, body = raw(t, h, "GET", "/napi/portal/state?entity_id=sensor.epson_wf_3540_series", "dev1", "")

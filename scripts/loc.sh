@@ -26,7 +26,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
-household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
+household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -224,7 +224,9 @@ budget pages 24740 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,632 -> 6,913; 6,912 used, the minimum): auftraege_besprechung.go: the household model's answer in the background (its line, the brief, the sentence why not), /los, /anhalten, /brief; /arbeiter gone
 # 2026-12-06, owner 2026-12-06: „Es bleibt getrennt.“, lowered, no approval needed (napi 6,913 -> 6,868; 6,867 used, the minimum): auftraege.go's list is the board's cards only, Laib's Box-Aufgaben and proposals and their links gone
 # 2026-12-06, owner 2026-12-06 („alle parallel“: the list of areas defined once, sent via /napi), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,868 -> 6,871; 6,870 used, the minimum): kann.go answers bereiche, the device's person's areas in the phone's language
-budget napi 6871 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (napi 6,871 -> 6,883; 6,882 used, the minimum): worte puts text,
+# wort and achtung on every card in the phone's language, the stream's card_state once per language
+budget napi 6883 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -474,7 +476,9 @@ budget connectors 19414 $connectors   # one client per service, with its fake: 1
 # 2026-12-03, owner 2026-12-03 (Telefon misst für die Werkstatt), owner approved 2026-12-03 „Ja“ (household 21,666 -> 22,197; 22,196 used, the minimum): internal/messen: the queue (messungen.json, 0600, 200 newest, 30 days), the kinds and target rules of ADR 0006 §2–§3 (Pruefe, IstLan), the sentence per request, first phone takes it, 30 per 10 minutes, expiry, the long poll; /intern/messen for laib-haushalt
 # 2026-12-04, the access audit (laib#1368; owner 2026-12-04 yes to the fixes), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (household 22,197 -> 22,208; 22,207 used, the minimum): zugang.Pruefen drops control and invisible characters (lesbar), so what the public teaser's request sends to Signal over laib tell is what was typed
 # 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (household 22,208 -> 22,210; 22,209 used, the minimum): tagaktion.Dienst.Notify and its import, a wish told through bote-notify
-budget household 22210 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (household 22,210 -> 22,403; 22,402 used, the minimum):
+# internal/geraetewort, one table of every kind's state words for the pages and /napi (Räume's roomDetail and napi's achtung moved there)
+budget household 22403 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

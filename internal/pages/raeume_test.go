@@ -336,7 +336,7 @@ func TestRaeumeListsLocks(t *testing.T) {
 		[]map[string]any{{"entity_id": "lock.haustuer", "area_id": "flur"}})
 	fake.Set("lock.haustuer", "locked", map[string]any{"friendly_name": "Haustür"})
 	_, body, _ := familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
-	mustContain(t, body, "<h2 id=karte-flur>Flur</h2>", `<a href="/raeume/lock.haustuer">Haustür</a>`, "verriegelt")
+	mustContain(t, body, "<h2 id=karte-flur>Flur</h2>", `<a href="/raeume/lock.haustuer">Haustür</a>`, "abgeschlossen") // the bolt, as the app says it (internal/geraetewort)
 	i := strings.Index(body, "lock.haustuer")
 	if i < 0 {
 		t.Fatal("no Haustür on the page")

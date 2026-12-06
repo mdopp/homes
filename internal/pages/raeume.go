@@ -10,7 +10,9 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // what a room card shows, in this order (laib DEKONSTRUKTION: Lichter,
@@ -104,7 +106,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 		}
 		standard := standardZeilen(states, reg, isAdmin(r), saved)
 		now, loc := cfg.clock()
-		for _, c := range roomCards(states, reg, pinned, playingIDs(playing), printerRows(states, reg, now, loc, cfg.HA)) {
+		for _, c := range roomCards(texte.Von(r), states, reg, pinned, playingIDs(playing), printerRows(states, reg, now, loc, cfg.HA)) {
 			h := c.HTML()
 			if end := strings.LastIndex(h, "</ul>"); end >= 0 {
 				h = h[:end] + standard[c.Title] + h[end:] // the room's standard speaker, its last row
@@ -126,7 +128,7 @@ const saysInHA = "Für alles, was Homes nicht kann: Automationen, Einstellungen,
 // leading to its own page; a lamp HA reaches with its switch; then the
 // extra rows (a printer, owner 2026-11-14). pinned is the person's Start
 // (nil: no ☆). What HA hides (hidden, config, diagnostic) is left out.
-func roomCards(states []ha.State, reg ha.Registry, pinned, playing map[string]bool, extra []roomExtra) []cards.Card {
+func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, playing map[string]bool, extra []roomExtra) []cards.Card {
 	byRoom := map[string][]roomThing{}
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
 	for _, s := range states {
@@ -142,7 +144,7 @@ func roomCards(states []ha.State, reg ha.Registry, pinned, playing map[string]bo
 			continue
 		}
 		room := oneLine(reg.Rooms[s.EntityID])
-		byRoom[room] = append(byRoom[room], roomThing{kind, s.EntityID, friendly(s), roomDetail(domain, s, reg.TempUnit), s, nil})
+		byRoom[room] = append(byRoom[room], roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil})
 	}
 	for _, e := range extra {
 		byRoom[e.room] = append(byRoom[e.room], roomThing{kind: len(roomKinds), id: e.entity, name: e.name, row: &e.row})
@@ -228,114 +230,6 @@ func (t roomThing) ownRow(back string) cards.Row {
 	}
 	return row
 }
-
-// roomDetail says a thing's state in the family's words: the room kinds,
-// and the other things a widget shows (a thing's own page, haus#28).
-// houseUnit is HA's temperature unit; an entity's own temperature_unit
-// wins, °C is the last resort.
-func roomDetail(domain string, s ha.State, houseUnit string) string {
-	switch s.State {
-	case "unavailable":
-		return "nicht erreichbar"
-	case "unknown", "":
-		return "unbekannt"
-	}
-	switch domain {
-	case "light":
-		switch s.State {
-		case "on":
-			if v, ok := number(s.Attributes["brightness"]); ok {
-				return "an · " + strconv.Itoa(int(math.Round(v/255*100))) + " %"
-			}
-			return "an"
-		case "off":
-			return "aus"
-		}
-	case "climate":
-		unit := tempUnit(s, houseUnit)
-		var parts []string
-		if s.State == "off" {
-			parts = append(parts, "aus")
-		}
-		if v, ok := number(s.Attributes["current_temperature"]); ok {
-			parts = append(parts, decimal(v)+" "+unit)
-		}
-		if v, ok := number(s.Attributes["temperature"]); ok && s.State != "off" {
-			parts = append(parts, "Soll "+decimal(v)+" "+unit)
-		}
-		if len(parts) == 0 {
-			return "an"
-		}
-		return strings.Join(parts, " · ")
-	case "cover":
-		word := map[string]string{"open": "offen", "closed": "geschlossen", "opening": "öffnet", "closing": "schließt", "stopped": "angehalten"}[s.State]
-		if word == "" {
-			break
-		}
-		if v, ok := number(s.Attributes["current_position"]); ok && s.State == "open" && v < 100 {
-			word += " · " + strconv.Itoa(int(math.Round(v))) + " %"
-		}
-		return word
-	case "media_player":
-		word := map[string]string{"playing": "spielt", "paused": "pausiert", "idle": "bereit", "on": "an", "off": "aus", "standby": "Standby", "buffering": "lädt"}[s.State]
-		if word == "" {
-			break
-		}
-		if s.State == "playing" || s.State == "paused" {
-			title, _ := s.Attributes["media_title"].(string)
-			artist, _ := s.Attributes["media_artist"].(string)
-			what := trimRunes(oneLine(title), 80)
-			if a := trimRunes(oneLine(artist), 60); a != "" {
-				if what != "" {
-					what += " · "
-				}
-				what += a
-			}
-			if what != "" {
-				word += ": " + what
-			}
-		}
-		return word
-	case "switch":
-		if w := map[string]string{"on": "an", "off": "aus"}[s.State]; w != "" {
-			return w
-		}
-	case "binary_sensor":
-		dc, _ := s.Attributes["device_class"].(string)
-		words := map[string]string{"on": "an", "off": "aus"}
-		if openings[dc] {
-			words = map[string]string{"on": "offen", "off": "geschlossen"}
-		}
-		if w := words[s.State]; w != "" {
-			return w
-		}
-	case "lock":
-		if w := map[string]string{"locked": "verriegelt", "unlocked": "offen", "locking": "verriegelt gerade", "unlocking": "öffnet",
-			"jammed": "klemmt", "open": "offen", "opening": "öffnet"}[s.State]; w != "" {
-			return w
-		}
-	case "sensor":
-		if u, _ := s.Attributes["unit_of_measurement"].(string); trimRunes(oneLine(u), 8) != "" {
-			return trimRunes(oneLine(s.State), 40) + " " + trimRunes(oneLine(u), 8)
-		}
-	}
-	return trimRunes(oneLine(s.State), 40)
-}
-
-// tempUnit is a heating's temperature unit: its own temperature_unit,
-// else the house's (HA's unit system), °C as the last resort.
-func tempUnit(s ha.State, houseUnit string) string {
-	if u, _ := s.Attributes["temperature_unit"].(string); trimRunes(oneLine(u), 8) != "" {
-		return trimRunes(oneLine(u), 8)
-	}
-	if houseUnit != "" {
-		return trimRunes(oneLine(houseUnit), 8)
-	}
-	return "°C"
-}
-
-// openings are the binary sensors that say open or closed, not on or off.
-var openings = map[string]bool{"door": true, "garage_door": true, "opening": true, "window": true}
 
 // number reads an attribute HA sends as a JSON number.
 func number(v any) (float64, bool) {
