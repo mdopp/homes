@@ -70,6 +70,9 @@ type Brett struct {
 	// Modelle is llama's list as the door asks it for a card's model; nil:
 	// llama does not answer (503, nothing changes).
 	Modelle []string
+	// Metadaten: the door takes a new card's metadata (a skill's trial,
+	// laib ADR 0039 §6); false: it refuses the field (422), as today's.
+	Metadaten bool
 }
 
 // BoxModelle is the box's presets as laib's presets.json has them.
@@ -304,7 +307,11 @@ func (b *Brett) get(w http.ResponseWriter, r *http.Request, id string) {
 func lane(v any) bool { return v == "qwen" || v == "claude" }
 
 func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
-	in, ok := strict(w, r, "title", "body", "assignee", "triage")
+	felder := []string{"title", "body", "assignee", "triage"}
+	if b.Metadaten {
+		felder = append(felder, "metadata")
+	}
+	in, ok := strict(w, r, felder...)
 	if !ok {
 		return
 	}
@@ -326,6 +333,9 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 	b.next++
 	now := time.Now().Unix()
 	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"], t["status"] = id, title, in["body"], in["assignee"], now, nil, status
+	if m, ok := in["metadata"]; ok {
+		t["metadata"] = m
+	}
 	b.shows[id] = map[string]any{"task": t, "comments": []any{}, "events": []any{}, "attachments": []any{}, "runs": []any{},
 		"links": map[string]any{"parents": []any{}, "children": []any{}}, "link_tasks": []any{}, "child_results": []any{}}
 	b.order = append(b.order, id)

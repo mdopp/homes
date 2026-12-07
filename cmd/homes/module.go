@@ -409,7 +409,7 @@ func bereiche(s site) func(context.Context, string) map[string]string {
 		}
 		if h := s.napi.HA; h != nil && !s.napi.OhneEnergie { // owner 2026-12-06: the Energie tile back in the app
 			states, _ := h.States(c) // HA silent: no flow, no line
-			out["energie"] = pages.EnergieKurz(pages.StartConfig{Energy: s.napi.Energy}, states)
+			out["energie"] = pages.EnergieKurz(c, pages.StartConfig{Energy: s.napi.Energy, HA: h, Loc: s.hh.Loc}, states)
 		}
 		if d := s.hh.Documents; d != nil {
 			if docs, err := d.Recent(c, 50); err == nil {

@@ -176,7 +176,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (pages 24,743 -> 24,740; 24,739 used, the minimum): nav.go builds the bar, the pills and Mehr from modul.Katalog, its own tables gone
 # 2026-12-06, owner 2026-12-06 (the web's Start as clean as the app's: „Die Webseite sollte genau so clean werden.“), lowered, no approval needed (pages 24,740 -> 24,243; 24,242 used, the minimum): Mehr, the bar and the pills, Braucht dich, Heute and Im Haus went; Start's Jetzt, tiles with their lines and the Aufgaben row came (start_jetzt.go, start_bereiche.go); the lamps' „Alle aus“ moved to Geräte
 # 2026-12-06, owner 2026-12-06 (Aufträge field test: Sprechen as clean as the app), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (pages 24,243 -> 24,248; 24,247 used, the minimum, after #458 moved the Bote's turn into internal/bote): sprechen_script.go: the sentence at once with „wird gesendet …“, „Nochmal senden“, one round send/mic/stop button, the Start tile listening in place; sprechen.go: the reply as Markdown, its wahl line as buttons; family.go: the chat's bubbles as the app's
-budget pages 24248 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (pages 24,248 -> 24,296; 24,295 used, the minimum): EnergieKurz in the app's words (owner 2026-12-06: web and app said it differently), the sun's or the grid's today
+budget pages 24296 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -230,7 +231,8 @@ budget pages 24248 internal/pages     # the family's pages, one per file: 14,684
 # wort and achtung on every card in the phone's language, the stream's card_state once per language
 # 2026-12-06, owner 2026-12-06 (the shared Start: „Die Reihenfolge steht an einer einzigen Stelle in Homes“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,883 -> 6,900; 6,899 used, the minimum): start.go answers GET /napi/start, Start's sections in their one order (modul.Start)
 # 2026-12-06, the owner's field test of the Aufträge 2026-12-06 (repeated texts, the Sprechen tile listening at once), owner approved the raises for this whole action („Ja darfst du für die ganze Aktion“) (napi 6,900 -> 7,002; 7,001 used, the minimum): sprechen.go: POST /napi/sprechen and /napi/sprechen/hoeren for the app's Sprechen tile, the Bote's turn shared with the web (bote.Zug), the dictation's hearing shared (hoeren)
-budget napi 7002 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (napi 7,002 -> 7,467; 7,466 used, the minimum): skills.go and skills_worte.go: GET /napi/skills (Laib's list in the family's words, the trigger said, the last and next run) and the three cards Bearbeiten, Ausprobieren, Neuer Skill with their worker's part
+budget napi 7467 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -369,7 +371,8 @@ budget cmd 1817 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-05, owner 2026-12-04 („Laib muss sicher und stabil sein“; yes to moving laib tell out, laib#1360), owner approved 2026-12-04 („Ja darfst du für die ganze Aktion“) (connectors 19,247 -> 19,414 on top of the Besprechung, the minimum): internal/notify, Homes' own client of bote-notify (person, length, control characters, every answer a German sentence), and notifyfake; laib.Client.Tell gone
 # 2026-12-06, owner 2026-12-06 (Aufträge field test: Sprechen as clean as the app), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,414 -> 19,416; 19,415 used, the minimum): botefake.SetReply, the demo's /demo/bote for e2e/sprechen.spec.js
 # 2026-12-06, owner 2026-12-06 („das darf aber nicht darin enden, dass ich jetzt 20 Minuten auf einen Zwischenstand warten muss“), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,416 -> 19,494; 19,493 used, the minimum): brett.Jetzt, a running card's live line from the open run's `stand` (laib Ablauf L-108), and brettfake.Arbeitet/Ende
-budget connectors 19494 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,494 -> 19,679; 19,678 used, the minimum): laib.Skills (old and new fields, a trigger as one string), brett.Probe (the probe flag, without it on a door that refuses it), a skill card's body and its line read back, laibfake's skill list, brettfake's metadata
+budget connectors 19679 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -485,7 +488,8 @@ budget connectors 19494 $connectors   # one client per service, with its fake: 1
 # 2026-12-06, the device words from the server, owner approved 2026-12-06 („alle parallel“; „Ja darfst du für die ganze Aktion“) (household 22,210 -> 22,403; 22,402 used, the minimum):
 # internal/geraetewort, one table of every kind's state words for the pages and /napi (Räume's roomDetail and napi's achtung moved there)
 # 2026-12-06, owner 2026-12-06 („Die Webseite sollte genau so clean werden.“), lowered, no approval needed (household 22,403 -> 22,396; 22,395 used, the minimum): geraetewort takes the app's calm words, a player's line without its title
-budget household 22396 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (household 22,396 -> 22,453; 22,452 used, the minimum): energie.HeuteMerker: a counter's today kept five minutes for the Energie tile, read within 2 s
+budget household 22453 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

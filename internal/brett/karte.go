@@ -15,16 +15,17 @@ import (
 // _attachment_dict, v0.22.2), the fields Homes reads; times are Unix seconds.
 type (
 	Task struct {
-		ID               string  `json:"id"`
-		Title            string  `json:"title"`
-		Body             *string `json:"body"`
-		Assignee         *string `json:"assignee"`
-		Status           string  `json:"status"`
-		LastFailureError *string `json:"last_failure_error"`
-		ModelOverride    *string `json:"model_override"`
-		CreatedAt        int64   `json:"created_at"`
-		StartedAt        *int64  `json:"started_at"`
-		CompletedAt      *int64  `json:"completed_at"`
+		ID               string         `json:"id"`
+		Title            string         `json:"title"`
+		Body             *string        `json:"body"`
+		Assignee         *string        `json:"assignee"`
+		Status           string         `json:"status"`
+		LastFailureError *string        `json:"last_failure_error"`
+		ModelOverride    *string        `json:"model_override"`
+		CreatedAt        int64          `json:"created_at"`
+		StartedAt        *int64         `json:"started_at"`
+		CompletedAt      *int64         `json:"completed_at"`
+		Metadata         map[string]any `json:"metadata"` // a skill's trial: {"probe": true} (laib ADR 0039 §6), where the door keeps it
 	}
 	Run struct {
 		ID        int             `json:"id"`
@@ -77,12 +78,20 @@ type (
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
 		Kontext      *Kontext  `json:"kontext"`
-		Jetzt        *Jetzt    `json:"jetzt"`       // what its worker is doing now, while it runs; null otherwise
-		Modell       *string   `json:"modell"`      // the card's model: one of llama's presets, claude, or null before its first run
-		ModellName   *string   `json:"modell_name"` // its short name (Qwen 4), from llama's catalogue
-		Brief        *Brief    `json:"brief"`       // the card's body as its brief; null when it is none (a card filed „sofort“)
-		Antwortet    bool      `json:"antwortet"`   // the household model is writing its answer now (Homes says it, not the board)
+		Jetzt        *Jetzt    `json:"jetzt"`           // what its worker is doing now, while it runs; null otherwise
+		Modell       *string   `json:"modell"`          // the card's model: one of llama's presets, claude, or null before its first run
+		ModellName   *string   `json:"modell_name"`     // its short name (Qwen 4), from llama's catalogue
+		Brief        *Brief    `json:"brief"`           // the card's body as its brief; null when it is none (a card filed „sofort“)
+		Antwortet    bool      `json:"antwortet"`       // the household model is writing its answer now (Homes says it, not the board)
+		Skill        *SkillVon `json:"skill,omitempty"` // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
+	}
+	// SkillVon is the skill a card was made from; Probe: a trial, whose
+	// proposals change nothing (laib ADR 0039 §6).
+	SkillVon struct {
+		Name  string `json:"name"`
+		Titel string `json:"titel"`
+		Probe bool   `json:"probe"`
 	}
 	// Brief is what a worker gets after „Los“ (laib ADR 0038, amendment
 	// „Besprechung“): the card's body in three labelled parts.
@@ -227,6 +236,10 @@ func Aus(t Task) Karte {
 	if b, ok := BriefAus(str(t.Body)); ok {
 		k.Brief = &b
 	}
+	if _, sk, ok := SkillAus(str(t.Body)); ok && sk.Name != "" {
+		sk.Probe = sk.Probe || t.Metadata["probe"] == true
+		k.Skill = &sk
+	}
 	if a := str(t.Assignee); slices.Contains(Lanes, a) {
 		k.Arbeiter = &a
 	}
@@ -340,7 +353,11 @@ func (s Show) Karte() Karte {
 	}
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
-		v = append(v, Eintrag{ID: "w", Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: str(s.Task.Body), Anhaenge: []Anhang{}})
+		wunsch := str(s.Task.Body)
+		if w, _, ok := SkillAus(wunsch); ok { // a skill's card: his words, not the worker's instructions under them
+			wunsch = w
+		}
+		v = append(v, Eintrag{ID: "w", Von: "du", Name: "Du", Zeit: Zeit(s.Task.CreatedAt), Text: wunsch, Anhaenge: []Anhang{}})
 	}
 	wahlen := map[string][]string{}
 	for _, c := range s.Comments {
@@ -422,4 +439,56 @@ func WahlAus(text string) (string, []string) {
 // Anhang is the file as the contract names it.
 func (f Attachment) Anhang() Anhang {
 	return Anhang{ID: strconv.FormatInt(f.ID, 10), Name: f.Filename, Typ: str(f.ContentType), Groesse: f.Size}
+}
+
+// skillTrenner is the line under the owner's words on a skill's card: below
+// it the worker's instructions, opened by SkillZeile.
+const skillTrenner = "\n\n---\n"
+
+// SkillZeile is the first line under the separator on a card Homes made from
+// a skill: „Skill: versionen“, „Skill: versionen · Probe“.
+func SkillZeile(name string, probe bool) string {
+	return "Skill: " + name + map[bool]string{true: " · Probe"}[probe]
+}
+
+// NeuerSkill is the line under the separator of „Neuer Skill“'s card: no skill yet.
+const NeuerSkill = "Neuer Skill"
+
+// SkillKarte is a skill card's body: his words, the separator, the skill's
+// line, the worker's part.
+// („Neuer Skill“'s: name "").
+func SkillKarte(wunsch, name string, probe bool, auftrag string) string {
+	zeile := NeuerSkill
+	if name != "" {
+		zeile = SkillZeile(name, probe)
+	}
+	return strings.TrimSpace(wunsch) + skillTrenner + zeile + "\n\n" + strings.TrimSpace(auftrag)
+}
+
+var skillZeile = regexp.MustCompile(`^Skill: ([a-z0-9][a-z0-9-]{0,63})( · Probe)?$`)
+
+// SkillAus reads a skill card's body back: his words, and which skill.
+func SkillAus(body string) (wunsch string, sk SkillVon, ok bool) {
+	vor, nach, found := strings.Cut(body, skillTrenner)
+	if !found {
+		return "", sk, false
+	}
+	zeile, _, _ := strings.Cut(nach, "\n")
+	if strings.TrimSpace(zeile) == NeuerSkill {
+		return vor, sk, true
+	}
+	m := skillZeile.FindStringSubmatch(strings.TrimSpace(zeile))
+	if m == nil {
+		return "", sk, false
+	}
+	return vor, SkillVon{Name: m[1], Titel: SkillTitel(m[1]), Probe: m[2] != ""}, true
+}
+
+// SkillTitel is a skill's name as a title: „fuehre-mich“ → „Fuehre mich“.
+func SkillTitel(name string) string {
+	t := []rune(strings.ReplaceAll(name, "-", " "))
+	if len(t) == 0 {
+		return ""
+	}
+	return strings.ToUpper(string(t[:1])) + string(t[1:])
 }

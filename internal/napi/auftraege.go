@@ -17,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/laib"
 )
 
 // auftraege are the app's Aufträge (laib ADR 0038 §4), admins only: the
@@ -38,6 +39,9 @@ type auftraege struct {
 	katalog *judge.Katalog // llama's models for a card (the proxy's /v1/models); nil: Claude only
 	haus    *judge.Client  // the household model, which talks a card through in Besprechung; nil: it says it cannot
 	laufend *schreibt      // the Besprechung answers being written now
+	laib    *laib.Client   // the Skills area's list (skills.go); nil: it says Laib is not set up for Homes
+	loc     *time.Location // the house's clock, for a skill's last and next run
+	now     func() time.Time
 }
 
 // auftragWait is how long a route may wait for the board (a 25 MB
@@ -83,6 +87,7 @@ func (a *auftraege) routes(gs gruppen) {
 	gs.add("auftraege", "POST /napi/auftraege/{id}/brief", a.nur(brettZeit(a.brief)))
 	gs.add("auftraege", "GET /napi/auftraege/modelle", a.nur(brettZeit(a.modellListe)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/modell", a.nur(brettZeit(a.modell)))
+	a.skillRoutes(gs)
 }
 
 // nur lets only an admin's device through (ADR 0038 §2: build orders only

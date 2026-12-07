@@ -1,9 +1,12 @@
 package energie
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/mdopp/homes/internal/ha"
 )
@@ -51,4 +54,58 @@ func KWhScale(s ha.State) float64 {
 		return 1e3
 	}
 	return 1
+}
+
+// HeuteMerker keeps what a counter added today for a while, so the Energie
+// tile's line (web and app) asks HA's history at most every HeuteAlle per
+// counter. The zero value is ready.
+type HeuteMerker struct {
+	mu sync.Mutex
+	je map[heuteKey]heuteWert
+}
+
+type heuteKey struct {
+	ha *ha.Client
+	id string
+}
+
+type heuteWert struct {
+	kwh  float64
+	ok   bool
+	um   time.Time
+	seit time.Time
+}
+
+// HeuteAlle is how long a counter's today is kept; heuteWait how long one
+// read of its history may take.
+const (
+	HeuteAlle = 5 * time.Minute
+	heuteWait = 2 * time.Second
+)
+
+// Wert is what counter added since the house's midnight in kWh, kept or
+// read now; false when HA's history does not say.
+func (m *HeuteMerker) Wert(ctx context.Context, h *ha.Client, counter ha.State, now time.Time, loc *time.Location) (float64, bool) {
+	y, mo, d := now.In(loc).Date()
+	seit := time.Date(y, mo, d, 0, 0, 0, 0, loc)
+	m.mu.Lock()
+	key := heuteKey{h, counter.EntityID}
+	w, da := m.je[key]
+	m.mu.Unlock()
+	if da && w.seit.Equal(seit) && now.Sub(w.um) < HeuteAlle && !now.Before(w.um) {
+		return w.kwh, w.ok
+	}
+	ctx, cancel := context.WithTimeout(ctx, heuteWait)
+	defer cancel()
+	w = heuteWert{um: now, seit: seit}
+	if points, err := h.History(ctx, counter.EntityID, seit, now.Add(time.Minute)); err == nil {
+		w.kwh, w.ok = Added(points, counter)
+	}
+	m.mu.Lock()
+	if m.je == nil {
+		m.je = map[heuteKey]heuteWert{}
+	}
+	m.je[key] = w
+	m.mu.Unlock()
+	return w.kwh, w.ok
 }

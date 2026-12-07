@@ -3,25 +3,28 @@ package pages
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // Owner 2026-10-24, 2026-12-06: the energy on Start is the Energie tile's
-// line — the roof, the house, the battery's charge; Geräte shows what plays
+// line, in the app's words — the house now and the sun's today; Geräte shows what plays
 // on top, once, with its buttons landing back on Geräte.
 func TestStartHasTheEnergyLineAndGeraeteWhatPlays(t *testing.T) {
 	fake, hc := house(t)
 	flowLegs(t, fake, "3200", "800", "-1600", "800")
+	fake.Set("sensor.pv_total", "5012.4", map[string]any{"friendly_name": "PV Erzeugung", "device_class": "energy", "unit_of_measurement": "kWh"})
+	fake.SetHistory("sensor.pv_total", []map[string]any{{"state": "5007", "last_changed": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)}})
 	fake.Set("sensor.soc", "74", map[string]any{"friendly_name": "Akku-Füllstand in Prozent", "unit_of_measurement": "%"})
 	fake.Set("media_player.wz", "playing", map[string]any{"friendly_name": "Sonos", "media_title": "Abbey Road", "supported_features": fullPlayer})
 	cfg := StartConfig{HA: hc, Module: modulListe(t, "geraete", "energie")}
 	_, body, _ := familyPage(t, Start, cfg, "GET", "/start", "family")
-	if got := tileLine(t, body, "/energie"); got != "<small>Dach 3,2 kW · Haus 800 W · Akku 74\u00a0%</small>" {
+	if got := tileLine(t, body, "/energie"); got != "<small>Haus 800 W · heute 5,4 kWh erzeugt</small>" {
 		t.Errorf("Energie's line: %q", got)
 	}
 	mustNotContain(t, body, "karte-energie", "ins Netz", "Sonos")
 	cfg.OhneEnergie = true // energie switched off: no line
 	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
-	mustNotContain(t, body, "Dach 3,2 kW")
+	mustNotContain(t, body, "Haus 800 W")
 	cfg.OhneEnergie = false
 
 	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")

@@ -1,6 +1,6 @@
 // Package laibfake is Laib's MCP as far as a module's wish goes (laib#1038,
 // homes ADR 0001 §10): tools/list names laib_wish with modul, laib_wish
-// files a wish and answers its stand, laib_aufgabe ticks one off, lists
+// files a wish and answers its stand, laib_skill lists the skills, laib_aufgabe ticks one off, lists
 // Aufgaben as its viewer sees it and puts one off (zurueckstellen); and a
 // tag's (homes ADR 0004): laib_scan takes a scan order. For the tests and cmd/homesdemo only.
 package laibfake
@@ -21,21 +21,23 @@ import (
 
 // Laib is the fake. Ohne: an older Laib, no wish verb.
 type Laib struct {
-	mu       sync.Mutex
-	je       map[string]map[string]any // modul → its wish, as laib_wish stand answers it
-	next     int
-	Ohne     bool
-	Kaputt   bool              // laib_wish answers an error
-	Warte    time.Duration     // laib_wish waits this long first
-	Gefragt  []string          // the stand questions, in order
-	Erledigt []int             // the Box-Aufgaben ticked off
-	liste    []map[string]any  // laib_aufgabe list's tasks (Aufgaben), a person's for that person only; nil: not faked
-	keys     []map[string]any  // and its schluessel
-	Modul    []string          // laib_module's proposals: "<liste>|<grund>" (laib#1036)
-	status   map[string]string // laib_status: a service's own status (its JSON)
-	Scans    []map[string]any  // laib_scan's orders, their arguments
-	OhneScan bool              // laib_scan answers that the box has no scan service
-	Offen    []map[string]any  // laib_inbox's open proposals, as Laib's JSON has them; nil: not faked
+	mu        sync.Mutex
+	je        map[string]map[string]any // modul → its wish, as laib_wish stand answers it
+	next      int
+	Ohne      bool
+	Kaputt    bool              // laib_wish answers an error
+	Warte     time.Duration     // laib_wish waits this long first
+	Gefragt   []string          // the stand questions, in order
+	Erledigt  []int             // the Box-Aufgaben ticked off
+	liste     []map[string]any  // laib_aufgabe list's tasks (Aufgaben), a person's for that person only; nil: not faked
+	keys      []map[string]any  // and its schluessel
+	Modul     []string          // laib_module's proposals: "<liste>|<grund>" (laib#1036)
+	status    map[string]string // laib_status: a service's own status (its JSON)
+	Scans     []map[string]any  // laib_scan's orders, their arguments
+	OhneScan  bool              // laib_scan answers that the box has no scan service
+	Offen     []map[string]any  // laib_inbox's open proposals, as Laib's JSON has them; nil: not faked
+	Skills    []map[string]any  // laib_skill list's answer, as Laib's JSON has it; nil: the homes hand may not call it (a Laib of today)
+	SkillsAus string            // laib_skill answers this error instead; "": none
 }
 
 // Scanauftraege are the scan orders so far.
@@ -154,6 +156,14 @@ func (f *Laib) Antwort(name string, args map[string]any) (text string, isErr, ok
 		}
 		f.Scans = append(f.Scans, args)
 		return `{"message":"Stapel angenommen"}`, false, true
+	case name == "laib_skill" && f.SkillsAus != "":
+		return f.SkillsAus, true, true
+	case name == "laib_skill" && f.Skills != nil:
+		time.Sleep(f.Warte)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		b, _ := json.Marshal(f.Skills)
+		return string(b), false, true
 	case name == "laib_inbox" && f.Offen != nil:
 		f.mu.Lock()
 		defer f.mu.Unlock()

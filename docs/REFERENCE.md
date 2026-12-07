@@ -85,8 +85,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   four from 600 px), each with one line of where it stands where there is
   one: Kalender the next of today's and tomorrow's appointments and due
   reminders (*14:00 Zahnarzt*, *überfällig: Müll*; the calendar not
-  answering, *antwortet gerade nicht*), Energie now (*Dach 3,2 kW · Haus
-  800 W · Akku 74 %*), Meine Daten the box's backup (*Gesichert von gestern
+  answering, *antwortet gerade nicht*), Energie in the app's words (*Haus
+  800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner
+  2026-12-06: web and app said it differently, the app's wording won;
+  today from HA's history at most every five minutes, within 2 s), Meine Daten the box's backup (*Gesichert von gestern
   Abend*, *Nur hier im Haus gesichert*; orange *Seit 3 Tagen nicht
   gesichert*, *Noch nicht gesichert*), Sprechen *Sag Homes …* (the field is
   on `/sprechen`; owner 2026-12-06: a tile, the app shows the same), Box for
@@ -1561,8 +1563,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   person's archive's own line (its plugin's `zeile`, „2 Fragen offen“),
   `dokumente` „3 diese Woche“ / „nichts Neues diese Woche“ (what Paperless
   filed in the last 7 days, of the newest 50), `energie` the web's Energie
-  tile's line (*Dach 3,2 kW · Haus 800 W · Akku 74 %*, HA's power sensors
-  now; none with the energie module off), `rezepte` with `neu` only;
+  tile's line (*Haus 800 W · heute 5,4 kWh erzeugt*, the house's power
+  now and the sun's counter today, else the grid's; none with the energie
+  module off), `rezepte` with `neu` only;
   each read within 2 s and left out when its backend does not answer.
 
   The household's recipes (owner 2026-11-27) are a row of their own right
@@ -3155,6 +3158,50 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     Sprechen field's microphone; `ha.STT`). Neither the recording nor the
     words are kept or counted. 503 without a provider or HA, 422 nothing
     heard, 400 not such a WAV, 413 too long, 504 after 90 s.
+- **Skills** (laib ADR 0039 §6; the owner's sketch of 2026-12-06), the
+  Aufträge screen's second tab, app only like the Aufträge, admins only,
+  in the module `auftraege`. Homes reads Laib's list through the homes
+  hand (`laib skill`, one MCP call, `internal/laib/skill.go`) and never
+  edits a skill: Bearbeiten, Ausprobieren and Neuer Skill each lay a card
+  on the board through the door, ready for `qwen`, and a change reaches
+  the box only as a proposal the owner approves in Laib's Inbox.
+  - `GET /napi/skills` → `{"skills":[{name, titel, beschreibung, art
+    (pflicht|grundsatz|wissen), quelle (laib|box), hand, ausloeser,
+    kopf, werkzeuge, text, status (aktiv|ruht|verweigert), zuletzt,
+    naechstes}]}`, Pflichten first, then Grundsätze and Wissen, each by
+    title. Laib's new fields win where it sends them (`kind`, `source`,
+    `hand`, `body`, `trigger_text`, `last_run`, `next_run`); before, every
+    skill is a Pflicht of Laib's under `ops` (ADR 0039 §3), its trigger
+    said in words (*samstags 10:00*, *täglich 05:30*, *zum
+    Morgenbericht*, *bei jedem Durchgang*, *wenn etwas rot wird*; a cron
+    line it cannot say plainly as *nach dem Zeitplan „…“*), its prompt
+    the text. `kopf` is the detail's line, *Pflicht · samstags 10:00 ·
+    Hand: ops*, *Grundsatz · Werkstatt*. 503 without Laib or while Laib
+    does not give the homes hand the verb, 502 Laib failing, 504 after 20 s;
+  - `POST /napi/skills/{name}/bearbeiten` `{probe?}` → `{"id"}`: a card
+    „Skill bearbeiten: X“ whose body is the admin's sentence, then `---`,
+    `Skill: <name>`, and for the worker: lead him with the guide skill
+    `fuehre-mich` (or, where Laib does not list it, one question at a
+    time with choices), show each change as before and after, end with
+    exactly one proposal; the skill as it is under it. With `probe`, the
+    trial's card is named and what its worker wrote comes along (the
+    app's „Was davon in den Skill übernehmen?“);
+  - `POST /napi/skills/{name}/ausprobieren` → `{"id"}`: a card „Probe: X“
+    (`Skill: <name> · Probe`) with the skill loaded, which asks the worker
+    to play it through, change nothing and propose nothing, and mark what
+    it would propose „(Probe)“. Its metadata carries `{"probe": true}`
+    (laib makes a trial's proposals unapprovable); a door that refuses
+    the field (422, today's) gets the card without it, logged;
+  - `POST /napi/skills/neu` → `{"id"}`: a card „Neuer Skill“ whose worker
+    asks the admin what, when, which tools and which hand, ending in one
+    proposal: the folder `skills/<name>/` with its `SKILL.md` and the
+    binding in `policy.yml` (ADR 0039 §7).
+
+  A skill's card carries `skill` `{name, titel, probe}` in the list and
+  the card (read from its body's `Skill:` line, or the metadata's
+  `probe`), and its `verlauf`'s first line is only the admin's sentence,
+  not the worker's part. 404 for a skill Laib does not list, or a probe
+  card the board does not have.
 - **Errors** are `{"fehler": "<German sentence with the next step>"}`,
   never Hermes' words (those go to the log): 502 the board does not
   answer or fails, 502 the key refused, 503 the board `haus` not made
@@ -3169,7 +3216,10 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   `auftraege_besprechung_test.go` against `brettfake` and `proxyfake`:
   the household model's line and brief, an answer when a Signal card is
   opened, every reason it cannot answer, Los, Anhalten and the brief with
-  their refusals, per admin.
+  their refusals, per admin. `skills_test.go` against `laibfake` (the
+  list as the box answered it on 2026-12-06, and with laib's new fields)
+  and `brettfake` (a door with and without metadata): per viewer, each
+  card's body and title, every failure in words, the trigger's words.
 
 ## Einkauf (haus#118)
 

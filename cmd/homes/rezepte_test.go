@@ -89,7 +89,12 @@ func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
 	}
 	fake.Set("sensor.pv", "3420", power("Aktuell erzeugter PV-Strom"))
 	fake.Set("sensor.haus", "1180", power("Aktueller Hausverbrauch"))
-	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Dach 3,4 kW · Haus 1,2 kW" { // the web tile's words (pages.EnergieKurz)
+	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW" { // the app's words, the web tile's too (pages.EnergieKurz)
+		t.Fatalf("energie %q", got["energie"])
+	}
+	fake.Set("sensor.pv_total", "5012.4", map[string]any{"friendly_name": "PV Erzeugung", "device_class": "energy", "unit_of_measurement": "kWh"})
+	fake.SetHistory("sensor.pv_total", []map[string]any{{"state": "5000", "last_changed": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)}})
+	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW · heute 12,4 kWh erzeugt" {
 		t.Fatalf("energie %q", got["energie"])
 	}
 	s.napi.OhneEnergie = true
