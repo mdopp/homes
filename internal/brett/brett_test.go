@@ -321,6 +321,43 @@ func TestSummaryNurOhneKommentar(t *testing.T) {
 	}
 }
 
+// The field bug of 2026-12-08, card t_37ba0950 shortened: the Werkstatt
+// comments a failed run's sentence and blocks with it; the run's summary is
+// that sentence again, under the lane's name. Said once, by one author; the
+// card is blockiert („Fehler“ in the app) with that sentence as its grund.
+// laib Ablauf L-158
+func TestFehlerEinmalMitGrund(t *testing.T) {
+	qwen := "qwen"
+	satz := "Gemma 4 E4B kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein (33k, ein Auftrag braucht 64k)."
+	end := func(n int64) *int64 { return &n }
+	meta := json.RawMessage(`{"ergebnis":"gescheitert","fehler":{"art":"fenster","modell":"gemma-4-e4b","satz":"` + satz + `"}}`)
+	s := Show{
+		Task:     Task{ID: "t_37ba0950", Title: "Elektroauto", Status: "blocked", CreatedAt: 1000},
+		Comments: []Comment{{ID: 93, Author: "werkstatt", Body: satz, CreatedAt: 1518}, {ID: 94, Author: "du", Body: "weiter", CreatedAt: 1600}},
+		Runs: []Run{
+			{ID: 508, Profile: &qwen, Summary: &satz, StartedAt: 1502, EndedAt: end(1518), Metadata: meta},
+			{ID: 510, Profile: &qwen, Summary: &satz, StartedAt: 1683, EndedAt: end(1756), Metadata: meta},
+		},
+	}
+	k := s.Karte()
+	if ids := idsOf(k.Verlauf); !slices.Equal(ids, []string{"w", "k93", "k94"}) {
+		t.Errorf("the sentence more than once: %v", ids)
+	}
+	if k.Stand != "blockiert" || k.Grund == nil || *k.Grund != satz {
+		t.Errorf("not failed with its sentence: %s %v", k.Stand, k.Grund)
+	}
+	// a question is not a failure: no grund
+	s.Runs = []Run{{ID: 511, Profile: &qwen, Summary: new("Welche Farbe?"), StartedAt: 1700, EndedAt: end(1710), Metadata: json.RawMessage(`{"ergebnis":"frage"}`)}}
+	if k := s.Karte(); k.Stand != "rueckfrage" || k.Grund != nil {
+		t.Errorf("a question: %s %v", k.Stand, k.Grund)
+	}
+	// a failed run of the Claude lane without the Werkstatt's sentence: its summary is the grund
+	s.Runs = []Run{{ID: 512, Profile: &qwen, Summary: new("BLOCKED: Kein Zugang."), StartedAt: 1700, EndedAt: end(1710), Metadata: json.RawMessage(`{"ergebnis":"gescheitert"}`)}}
+	if k := s.Karte(); k.Grund == nil || *k.Grund != "Kein Zugang." {
+		t.Errorf("the summary as grund: %v", k.Grund)
+	}
+}
+
 // A comment's choices come from its last line `wahl: [...]`, which leaves
 // the text; only on the thread's last line, and only while not answered.
 func TestWahlAusKommentar(t *testing.T) {

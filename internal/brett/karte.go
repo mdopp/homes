@@ -86,6 +86,7 @@ type (
 		Antwortet    bool      `json:"antwortet"`       // the household model is writing its answer now (Homes says it, not the board)
 		Vor          int       `json:"vor,omitempty"`   // a waiting card (bereit): the cards of its lane ahead of it, running or waiting longer
 		Skill        *SkillVon `json:"skill,omitempty"` // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
+		Grund        *string   `json:"grund,omitempty"` // a failed card (blockiert): its run's one sentence, what happened and what now (laib Ablauf L-158)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
 	// SkillVon is the skill a card was made from; Probe: a trial, whose
@@ -316,6 +317,7 @@ func Wer(author string) (von, name string) {
 type lauf struct {
 	wahl     []string
 	ergebnis string
+	grund    string
 	kontext  *Kontext
 	jetzt    *Jetzt
 }
@@ -342,6 +344,21 @@ func jetztAus(r Run, raw json.RawMessage) *Jetzt {
 	return &Jetzt{Text: t, Seit: st.Seit, Schritte: max(st.Schritte, 0), LaufSeit: Zeit(r.StartedAt)}
 }
 
+// grundAus is a failed run's sentence: the Werkstatt's (metadata.fehler.satz),
+// else its summary; "" for a run that did not fail.
+func grundAus(r Run, ergebnis string, fehler json.RawMessage) string {
+	var f struct {
+		Satz string `json:"satz"`
+	}
+	if json.Unmarshal(fehler, &f) == nil && strings.TrimSpace(f.Satz) != "" {
+		return strings.TrimSpace(f.Satz)
+	}
+	if ergebnis == "gescheitert" {
+		return strings.TrimSpace(vorsatz.ReplaceAllString(wert(r.Summary), ""))
+	}
+	return ""
+}
+
 func laeufe(runs []Run) lauf {
 	var l lauf
 	runs = slices.Clone(runs)
@@ -351,10 +368,12 @@ func laeufe(runs []Run) lauf {
 			Wahl     []string        `json:"wahl"`
 			Ergebnis string          `json:"ergebnis"`
 			Kontext  *Kontext        `json:"kontext"`
-			Stand    json.RawMessage `json:"stand"` // apart: a line of another shape must not lose the rest
+			Stand    json.RawMessage `json:"stand"`  // apart: a line of another shape must not lose the rest
+			Fehler   json.RawMessage `json:"fehler"` // the Werkstatt's sentence for a run that ended without a word (laib Ablauf L-158)
 		}
 		_ = json.Unmarshal(r.Metadata, &m) // a run without metadata, or another shape, says nothing
 		l.wahl, l.ergebnis, l.jetzt = m.Wahl, m.Ergebnis, jetztAus(r, m.Stand)
+		l.grund = grundAus(r, m.Ergebnis, m.Fehler)
 		if m.Kontext != nil && m.Kontext.Fenster > 0 {
 			l.kontext = m.Kontext
 		}
@@ -379,6 +398,9 @@ func (s Show) Karte() Karte {
 	if k.Stand == "rueckfrage" && l.ergebnis == "gescheitert" || k.Stand == "blockiert" && l.ergebnis == "frage" {
 		k.Stand = map[string]string{"gescheitert": "blockiert", "frage": "rueckfrage"}[l.ergebnis] // the worker's own word (laib#1349)
 	}
+	if k.Stand == "blockiert" && l.grund != "" {
+		k.Grund = &l.grund
+	}
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
 		wunsch := wert(s.Task.Body)
@@ -398,7 +420,7 @@ func (s Show) Karte() Karte {
 		v = append(v, Eintrag{ID: id, Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: text, Anhaenge: []Anhang{}})
 	}
 	for _, r := range s.Runs {
-		if wert(r.Summary) != "" && !s.kommentiert(r) {
+		if wert(r.Summary) != "" && !s.kommentiert(r) && !s.gesagt(wert(r.Summary)) {
 			_, name := Wer(wert(r.Profile))
 			v = append(v, Eintrag{ID: "l" + strconv.Itoa(r.ID), Von: "arbeiter", Name: name, Zeit: Zeit(wert(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
 		}
@@ -425,6 +447,17 @@ func (s Show) Karte() Karte {
 // counts as the run's (the worker comments, then blocks; or blocks, then
 // comments once more).
 const summaryNach = 60
+
+// gesagt says whether a comment on the card has these words already: the
+// Werkstatt comments a failed run's sentence and blocks with it, so the run's
+// summary is the same sentence under the lane's name (field bug 2026-12-08,
+// t_37ba0950: each failure twice, as werkstatt and as Qwen 4).
+func (s Show) gesagt(text string) bool {
+	text = strings.TrimSpace(vorsatz.ReplaceAllString(text, ""))
+	return slices.ContainsFunc(s.Comments, func(c Comment) bool {
+		return strings.TrimSpace(vorsatz.ReplaceAllString(c.Body, "")) == text
+	})
+}
 
 // kommentiert says whether r's lane commented on the card while r ran.
 func (s Show) kommentiert(r Run) bool {
