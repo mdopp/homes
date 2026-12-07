@@ -76,6 +76,7 @@ var auftragWege = []struct{ method, path, body string }{
 	{"POST", "/napi/auftraege/diktat", ""},
 	{"GET", "/napi/auftraege/modelle", ""},
 	{"POST", "/napi/auftraege/" + brettfake.Frage + "/modell", `{"modell":"claude"}`},
+	{"DELETE", "/napi/auftraege/" + brettfake.Frage, ""},
 }
 
 // Per viewer: another person gets 403 in words on every path and the

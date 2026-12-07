@@ -85,6 +85,7 @@ func (a *auftraege) routes(gs gruppen) {
 	gs.add("auftraege", "POST /napi/auftraege/{id}/los", a.nur(brettZeit(a.los)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/anhalten", a.nur(brettZeit(a.anhalten)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/brief", a.nur(brettZeit(a.brief)))
+	gs.add("auftraege", "DELETE /napi/auftraege/{id}", a.nur(brettZeit(a.wegraeumen)))
 	gs.add("auftraege", "GET /napi/auftraege/modelle", a.nur(brettZeit(a.modellListe)))
 	gs.add("auftraege", "POST /napi/auftraege/{id}/modell", a.nur(brettZeit(a.modell)))
 	a.skillRoutes(gs)
@@ -160,6 +161,7 @@ func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 		gescheitert(w, "board", err)
 		return
 	}
+	a.entschieden(ctx, &b)
 	karten := b.Karten()
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 6)

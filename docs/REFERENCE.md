@@ -3129,6 +3129,15 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     released, the Werkstatt's worker or Claude stops and gives the GPU
     back): `{"id", "stand": "besprechung"}`; a finished or failed card
     is 409;
+  - `DELETE /napi/auftraege/{id}` → „Wegräumen“ (owner 2026-12-07, laib
+    Ablauf L-154): the card archived on the board, never deleted (it
+    stays under „Erledigt“): `{"id", "stand": "archiviert"}`; again is
+    the same answer; a running card is 409 „Dieser Auftrag läuft gerade.
+    Halte ihn erst an …“. The app hides the card at once and sends this
+    only after its few seconds of „Weggeräumt · Rückgängig“: the undo is
+    the app's. And the list itself archives a „Besprechen: #n“ card once
+    Laib's Inbox entry n is decided (approved, rejected, stale); one
+    Laib cannot say now stays until the next list;
   - `POST /napi/auftraege/{id}/brief` `{was, fertig_wenn, grenzen}` → the
     admin's own brief, only in Besprechung: `{"id", "brief"}`; an empty
     `was` or over 20000 characters is 400, a card at work 409 „Den Brief

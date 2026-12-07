@@ -354,6 +354,7 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 	b.order = append(b.order, id)
 	if key != "" {
 		b.keys[id] = key
+		t["idempotency_key"] = key // Hermes' _task_dict carries it
 	}
 	sag(w, http.StatusOK, s)
 }
@@ -436,9 +437,11 @@ func (b *Brett) modell(w http.ResponseWriter, id string, v any) {
 	sag(w, http.StatusOK, s)
 }
 
-// unblock is the door's status move: to ready from blocked or triage, to triage from ready, todo, running or blocked.
+// unblock is the door's status move: to ready from blocked or triage, to triage from ready, todo, running or blocked,
+// to archived from anything but running (Wegräumen; archived again is no change).
 func (b *Brett) unblock(w http.ResponseWriter, in map[string]any, id string) {
-	von := map[any][]string{"ready": {"blocked", "triage"}, "triage": {"ready", "todo", "running", "blocked"}}[in["status"]]
+	von := map[any][]string{"ready": {"blocked", "triage"}, "triage": {"ready", "todo", "running", "blocked"},
+		"archived": {"triage", "todo", "ready", "blocked", "done", "review", "archived"}}[in["status"]]
 	if von == nil {
 		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
 		return

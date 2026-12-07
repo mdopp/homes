@@ -235,7 +235,8 @@ budget pages 24335 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (napi 7,002 -> 7,467; 7,466 used, the minimum): skills.go and skills_worte.go: GET /napi/skills (Laib's list in the family's words, the trigger said, the last and next run) and the three cards Bearbeiten, Ausprobieren, Neuer Skill with their worker's part
 # 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): napi 7,467 -> 7,680 (on top of the Skills area), 7,676 used: POST /napi/auftraege/besprechen: the entry read from Laib, its brief, one card per entry
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 (as connectors): napi 7,680 -> 7,705, 7,704 used, the minimum: /napi/sprechen asks Home Assistant's own intents first and answers at once, erledigt when it switched
-budget napi 7705 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-07, caps lifted for the owner's field report of 2026-12-07 on the Aufträge („Wie werde ich alte wieder los?“; the owner asked for the fix): napi 7,705 -> 7,763, 7,762 used, the minimum: DELETE /napi/auftraege/{id} (Wegräumen, laib Ablauf L-154) and the „Besprechen: #n“ cards archived once their Inbox entry is decided
+budget napi 7763 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -378,7 +379,8 @@ budget cmd 1820 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,494 -> 19,679; 19,678 used, the minimum): laib.Skills (old and new fields, a trigger as one string), brett.Probe (the probe flag, without it on a door that refuses it), a skill card's body and its line read back, laibfake's skill list, brettfake's metadata
 # 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): connectors 19,679 -> 19,815 (on top of the Skills area), 19,810 used: laib.InboxEintrag, brett.Besprechen and their fakes (the idempotency key)
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 („Schalte das Bürolicht aus.“ switched at once, the sheet then thought on for half a minute and showed „OK [Response transformed after streaming] Licht ausgeschaltet“; the owner asked for the fix): connectors 19,815 -> 19,980, 19,979 used, the minimum: ha.Verstehen (HA's own intents, conversation.home_assistant), bote's reading of a reply rewritten after streaming, hafake's conversation agent, botefake's Rewrite
-budget connectors 19980 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-07, caps lifted for the owner's field report of 2026-12-07 on the Aufträge („Wie werde ich alte wieder los?“; the owner asked for the fix): connectors 19,980 -> 20,005, 20,004 used, the minimum: brett.Wegraeumen (the door's archive), Task.IdempotencyKey and Inbox (which entry a card talks through), brettfake's archive and key
+budget connectors 20005 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

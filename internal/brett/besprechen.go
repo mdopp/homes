@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // Besprechen is POST /tasks with Hermes' own idempotency_key inbox-<n>
@@ -27,4 +28,16 @@ func (c *Client) Besprechen(ctx context.Context, n int, titel, text string) (str
 		return "", errors.New("auftragsbrett: the card has no id")
 	}
 	return out.Task.ID, nil
+}
+
+// Inbox is the Laib Inbox entry a card talks through (its key inbox-<n>), 0 for any other card.
+func (t Task) Inbox() int {
+	if t.IdempotencyKey == nil {
+		return 0
+	}
+	rest, ok := strings.CutPrefix(*t.IdempotencyKey, "inbox-")
+	if n, err := strconv.Atoi(rest); ok && err == nil && n > 0 {
+		return n
+	}
+	return 0
 }
