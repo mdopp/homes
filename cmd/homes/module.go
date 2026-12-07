@@ -408,9 +408,8 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 				out["archiv"] = p.Zeile
 			}
 		}
-		if h := s.napi.HA; h != nil && !s.napi.OhneEnergie { // owner 2026-12-06: the Energie tile back in the app
-			states, _ := h.States(c) // HA silent: no flow, no line
-			out["energie"] = pages.EnergieKurz(c, pages.StartConfig{Energy: s.napi.Energy, HA: h, Loc: s.hh.Loc}, states)
+		if e := energieKurz(s); e != nil { // owner 2026-12-06: the Energie tile back in the app
+			out["energie"] = e(c)
 		}
 		if d := s.hh.Documents; d != nil {
 			if docs, err := d.Recent(c, 50); err == nil {
@@ -424,5 +423,19 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 			}
 		}
 		return out
+	}
+}
+
+// energieKurz is the Energie tile's line, for the app's tile and its live
+// notification (/napi/jetzt); nil without HA or with energie off. HA
+// silent: no flow, no line.
+func energieKurz(s site) func(context.Context) string {
+	h := s.napi.HA
+	if h == nil || s.napi.OhneEnergie {
+		return nil
+	}
+	return func(ctx context.Context) string {
+		states, _ := h.States(ctx)
+		return pages.EnergieKurz(ctx, pages.StartConfig{Energy: s.napi.Energy, HA: h, Loc: s.hh.Loc}, states)
 	}
 }
