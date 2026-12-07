@@ -3175,12 +3175,16 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     2026-12-06: the block's reason and the completed summary repeated
     the worker's last comment). A Besprechung card
     waiting for the household model starts its answer (`antwortet`);
-  - `POST /napi/auftraege` `{titel, text, sofort}` → a card for `qwen`:
+  - `POST /napi/auftraege` `{titel, text, sofort, still}` → a card for `qwen`:
     `{"id"}`. Without `sofort` it is in Besprechung, its brief „Was:
     <text>“ (the title when there is no text), the text the admin's first
     line, and the household model answers at once; `sofort: true` (the
     app's long-press on send) files it ready, the text its body, as
-    before. An empty `titel`, one over 200 or a `text` over 20000
+    before. `still: true` (the app's Teilen → Homes, owner 2026-12-08)
+    files it in Besprechung with its brief only, no line and no answer
+    yet: the app hangs the shared page's files on first, then writes its
+    line by `nachricht`, which the household model answers with the files
+    at hand. An empty `titel`, one over 200 or a `text` over 20000
     characters is 400;
   - `POST /napi/auftraege/{id}/nachricht` `{text}` or `{wahl}` (a choice
     button) → a comment; in Besprechung the household model answers

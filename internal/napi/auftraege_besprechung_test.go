@@ -290,3 +290,44 @@ func TestBesprechungZeileWaehrendDerAntwort(t *testing.T) {
 		t.Errorf("the answer that landed did not read his second line:\n%s", talk)
 	}
 }
+
+// Teilen → Homes (owner 2026-12-08): a new card filed still has its brief
+// and no line, so nothing answers before the page is on it; the page goes
+// on as a file, then the app's line, which the household model answers
+// with the page's words at hand. A share onto a blocked card resumes it.
+func TestBesprechungTeilenStill(t *testing.T) {
+	px, mit := mitHausmodell(t, `{"antwort":"Ich habe das Inserat gelesen.","was":"Den Wagen bewerten.","fertig_wenn":"","grenzen":""}`)
+	bf, _, h := brettHaus(t, mit)
+	code, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"BMW 320d Touring","text":"Inserat von mobile.de geteilt: BMW 320d Touring","still":true}`)
+	id, _ := reply(t, body)["id"].(string)
+	if code != 200 || id == "" {
+		t.Fatalf("still: %d %s", code, body)
+	}
+	time.Sleep(50 * time.Millisecond) // an answer would have started by now
+	tk := bf.Show(id)["task"].(map[string]any)
+	if c := kommentare(bf, id); len(c) != 0 || tk["status"] != "triage" || tk["body"] != "Was: Inserat von mobile.de geteilt: BMW 320d Touring" || len(px.Chats()) != 0 {
+		t.Fatalf("a still card spoke or was answered: %v %v, %d chats", c, tk, len(px.Chats()))
+	}
+	seite := "# BMW 320d Touring\n\nKilometerstand: 87.000 km\n"
+	if code, body := anhangHoch(t, h, "/napi/auftraege/"+id+"/anhang", "seite.md", "text/markdown", []byte(seite)); code != 200 {
+		t.Fatalf("the page: %d %s", code, body)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege/"+id+"/nachricht", "devM", `{"text":"Inserat von mobile.de geteilt: BMW 320d Touring"}`)
+	if r := reply(t, body); code != 200 || r["antwortet"] != true {
+		t.Fatalf("the line: %d %s", code, body)
+	}
+	if k := bis(t, bf, id, 2); k[1] != "hausmodell: Ich habe das Inserat gelesen." {
+		t.Errorf("the answer: %v", k)
+	}
+	if chats := px.Chats(); len(chats) != 1 || !strings.Contains(string(chats[0].Body), "87.000 km") {
+		t.Errorf("the household model did not read the page once: %d chats", len(chats))
+	}
+	// the comparison: the next page onto a card that is blocked resumes it
+	if code, _ := anhangHoch(t, h, "/napi/auftraege/"+brettfake.Gescheitert+"/anhang", "seite.md", "text/markdown", []byte(seite)); code != 200 {
+		t.Fatalf("the page onto the blocked card: %d", code)
+	}
+	code, body = raw(t, h, "POST", "/napi/auftraege/"+brettfake.Gescheitert+"/nachricht", "devM", `{"text":"Inserat von mobile.de geteilt: Audi A4 Avant"}`)
+	if r := reply(t, body); code != 200 || r["geweckt"] != true || bf.Show(brettfake.Gescheitert)["task"].(map[string]any)["status"] != "ready" {
+		t.Errorf("a share did not resume the blocked card: %d %s", code, body)
+	}
+}

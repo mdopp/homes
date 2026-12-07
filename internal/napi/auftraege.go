@@ -228,15 +228,17 @@ func lies(w http.ResponseWriter, r *http.Request) (map[string]string, bool) {
 	return body, true
 }
 
-// POST /napi/auftraege {titel, text, sofort}: a new card from the admin,
+// POST /napi/auftraege {titel, text, sofort, still}: a new card from the admin,
 // for the box's lane first (ADR 0038 §3), in Besprechung (the amendment of
 // 2026-12-05): his words are its brief's „Was“ and his first line, and the
 // household model answers them at once; sofort files it ready for work.
-// {"id"}.
+// still (Teilen → Homes, owner 2026-12-08): its brief only, no line and no
+// answer: the app's line (nachricht) comes after the shared page's files,
+// so the household model answers with the page at hand. {"id"}.
 func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Titel, Text string
-		Sofort      bool
+		Titel, Text   string
+		Sofort, Still bool
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, auftragFeldGrenze)).Decode(&body); err != nil {
 		sagFehler(w, http.StatusBadRequest, saysAuftragLeer)
@@ -251,19 +253,17 @@ func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
 		sagFehler(w, http.StatusBadRequest, saysAuftragLang)
 		return
 	}
-	if sofort {
-		id, err := a.brett.Neu(r.Context(), titel, text, "qwen", false)
-		if err != nil {
-			gescheitert(w, "neu", err)
-			return
-		}
-		sag(w, map[string]string{"id": id})
-		return
+	wunsch, inhalt := cmp.Or(text, titel), text
+	if !sofort {
+		inhalt = brett.Brief{Was: wunsch}.Text()
 	}
-	wunsch := cmp.Or(text, titel)
-	id, err := a.brett.Neu(r.Context(), titel, brett.Brief{Was: wunsch}.Text(), "qwen", true)
+	id, err := a.brett.Neu(r.Context(), titel, inhalt, "qwen", !sofort)
 	if err != nil {
 		gescheitert(w, "neu", err)
+		return
+	}
+	if sofort || body.Still {
+		sag(w, map[string]string{"id": id})
 		return
 	}
 	if err := a.brett.Schreibe(r.Context(), id, wunsch); err != nil { // the card is there; its wish stays its brief
