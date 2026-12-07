@@ -108,7 +108,7 @@ type (
 	}
 	// Jetzt is a running card's one live line (laib's laib-kontext writes
 	// the run's `stand` before every tool call of its worker, laib Ablauf
-	// L-108): a short German step („liest die Logs von werkstatt“), when
+	// L-111): a short German step („liest die Logs von werkstatt“), when
 	// that step began, how many steps the run took so far, and when the
 	// run began (the app counts its minutes from it).
 	Jetzt struct {

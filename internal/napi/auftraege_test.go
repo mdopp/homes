@@ -219,7 +219,7 @@ func TestAuftraegeZeige(t *testing.T) {
 	}
 }
 
-// A running card says what its worker does now (laib Ablauf L-108): the
+// A running card says what its worker does now (laib Ablauf L-111): the
 // list and the card carry `jetzt` from the open run's `stand`, each look
 // the newest step; nothing before the first step, nothing once the run
 // ended done or failed.

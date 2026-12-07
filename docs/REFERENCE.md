@@ -3074,7 +3074,7 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   laib's werkstatt lane asks so) has that line taken off its `text` and
   its choices as `wahl`, only while it is the thread's last line and not
   the admin's. `jetzt` is a running card's one live line (laib Ablauf
-  L-108): `{text, seit, schritte, lauf_seit}` from the open run's
+  L-111): `{text, seit, schritte, lauf_seit}` from the open run's
   `stand`, which laib's laib-kontext overwrites before every tool call of
   the worker — a short German step („liest die Logs von werkstatt“), when
   it began, the run's steps so far, when the run began; one line of at
