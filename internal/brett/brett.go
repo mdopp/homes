@@ -195,12 +195,33 @@ func (c *Client) Task(ctx context.Context, id string) (Show, error) {
 // Hermes' triage (laib ADR 0038, amendment „Besprechung“), never dispatched
 // until Los.
 func (c *Client) Neu(ctx context.Context, titel, text, lane string, besprechung bool) (string, error) {
-	var out struct {
-		Task Task `json:"task"`
-	}
 	in := map[string]any{"title": titel, "assignee": lane, "triage": besprechung}
 	if text != "" {
 		in["body"] = text
+	}
+	return c.neu(ctx, in)
+}
+
+// Probe is a new card, ready for work, for a skill's trial (laib ADR 0039
+// §6): it carries metadata {"probe": true}, by which Laib marks a proposal
+// made from it „Probe“ and no approval applies it. A door that does not take
+// metadata yet (422) gets the card without it (markiert false): its text
+// asks for no proposal all the same.
+func (c *Client) Probe(ctx context.Context, titel, text, lane string) (id string, markiert bool, err error) {
+	in := map[string]any{"title": titel, "body": text, "assignee": lane, "triage": false, "metadata": map[string]any{"probe": true}}
+	id, err = c.neu(ctx, in)
+	if Status(err) != http.StatusUnprocessableEntity {
+		return id, err == nil, err
+	}
+	log.Printf("homes: auftragsbrett: the door takes no metadata yet, the trial %q goes without the probe flag", titel)
+	delete(in, "metadata")
+	id, err = c.neu(ctx, in)
+	return id, false, err
+}
+
+func (c *Client) neu(ctx context.Context, in map[string]any) (string, error) {
+	var out struct {
+		Task Task `json:"task"`
 	}
 	if err := c.call(ctx, http.MethodPost, "/tasks", in, &out); err != nil {
 		return "", err

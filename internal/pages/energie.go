@@ -1,13 +1,16 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/ha"
 )
 
@@ -155,32 +158,77 @@ func energyWords(kwh float64) string {
 	return s + " kWh"
 }
 
-// EnergieKurz is the Energie tile's line, the web's and the app's (owner 2026-10-24,
-// 2026-11-07, 2026-12-06): what the roof makes and the house uses now, and
-// the battery's charge; "" without flow legs.
-func EnergieKurz(cfg StartConfig, states []ha.State) string {
+// EnergieKurz is the Energie tile's line, the web's and the app's: the
+// app's words (owner 2026-12-06: the two said it differently, the app's
+// win) — „Haus 260 W · heute 5,3 kWh erzeugt“: what the house draws now and
+// what the sun made today, else what came from the grid today; "" without
+// either. Today is read from HA's history at most every five minutes
+// (energie.HeuteMerker), within two seconds.
+func EnergieKurz(ctx context.Context, cfg StartConfig, states []ha.State) string {
 	if cfg.OhneEnergie { // energie switched off (ADR 0001 H6)
 		return ""
 	}
-	legs, _, _ := cfg.Energy.Pick(states)
-	if len(legs) == 0 {
-		return ""
-	}
-	f := flussJetzt(legs)
+	legs, counters, _ := cfg.Energy.Pick(states)
 	var parts []string
-	if f.known["solar"] {
-		parts = append(parts, "Dach "+powerWords(f.solar))
+	if f := flussJetzt(legs); f.known["haus"] {
+		parts = append(parts, "Haus "+kachelWatt(f.haus))
 	}
-	if f.known["haus"] {
-		parts = append(parts, "Haus "+powerWords(f.haus))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	if f.da["akku"] {
-		if pct, _, ok := cfg.Energy.Charge(states); ok {
-			parts = append(parts, "Akku "+percent0(pct))
-		}
+	if heute := energieHeute(ctx, cfg, counters); heute != "" {
+		parts = append(parts, heute)
 	}
 	return strings.Join(parts, " · ")
+}
+
+// kachelWatt is a power as the app's tile says it: „260 W“, from 1 kW on „1,2 kW“.
+func kachelWatt(w float64) string {
+	if math.Abs(w) >= 1000 {
+		return kommaEins(math.Abs(w)/1000) + " kW"
+	}
+	return strconv.Itoa(int(math.Round(math.Abs(w)))) + " W"
+}
+
+// kommaEins is one decimal, always, as the app's tile writes it: „5,0“.
+func kommaEins(v float64) string {
+	return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1)
+}
+
+// heuteMerker keeps the counters' today for the tile (one per Homes).
+var heuteMerker energie.HeuteMerker
+
+// energieHeute is „heute 5,3 kWh erzeugt“ from the sun's counter, else
+// „heute 2,1 kWh Netzbezug“ from the grid's: the counters told by the words
+// of their entity and label, as the app told them.
+func energieHeute(ctx context.Context, cfg StartConfig, counters []energie.Counter) string {
+	if cfg.HA == nil {
+		return ""
+	}
+	worte := func(c energie.Counter) string {
+		name, _ := c.State.Attributes["friendly_name"].(string)
+		return strings.ToLower(c.State.EntityID + " " + c.Label + " " + name)
+	}
+	ist := func(c energie.Counter, w ...string) bool {
+		return slices.ContainsFunc(w, func(x string) bool { return strings.Contains(worte(c), x) })
+	}
+	now, loc := time.Now(), cmp.Or(cfg.Loc, time.Local)
+	if cfg.Now != nil {
+		now = cfg.Now()
+	}
+	for _, art := range []struct {
+		worte, nicht []string
+		sagt         string
+	}{
+		{[]string{"pv", "supply", "solar", "produktion", "production", "erzeug", "generation"}, nil, " erzeugt"},
+		{[]string{"import", "netzbezug", "netz_bezug", "bezug", "consumption"}, []string{"export", "einspeis"}, " Netzbezug"},
+	} {
+		for _, c := range counters {
+			if !ist(c, art.worte...) || ist(c, art.nicht...) {
+				continue
+			}
+			if v, ok := heuteMerker.Wert(ctx, cfg.HA, c.State, now, loc); ok {
+				return "heute " + kommaEins(v) + " kWh" + art.sagt
+			}
+			break
+		}
+	}
+	return ""
 }
