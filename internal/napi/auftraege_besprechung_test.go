@@ -182,3 +182,111 @@ func TestBesprechungLosAnhaltenBrief(t *testing.T) {
 		}
 	}
 }
+
+// chatText is the household model's request n: the system line and the talk as it read them.
+func chatText(t *testing.T, px *proxyfake.Server, n int) (system, talk string) {
+	t.Helper()
+	var req struct {
+		Messages []struct {
+			Content json.RawMessage `json:"content"`
+		} `json:"messages"`
+	}
+	if c := px.Chats(); len(c) <= n || json.Unmarshal(c[n].Body, &req) != nil || len(req.Messages) != 2 {
+		t.Fatalf("no request %d: %d chats", n, len(c))
+	}
+	json.Unmarshal(req.Messages[0].Content, &system)
+	var parts []map[string]any
+	json.Unmarshal(req.Messages[1].Content, &parts)
+	talk, _ = parts[0]["text"].(string)
+	return system, talk
+}
+
+// A wish about the house's devices (the field report 2026-12-07: the
+// household model asked him for „die genauen Namen der Entitäten“): Homes
+// looks them up in HA by the words of his lines and hands the model the
+// matching ones, the best first, hidden ones never; the model is told to
+// name them and ask „richtig?“, never for their names, to know „wie
+// vorher“ as scene.create/scene.turn_on, and to speak plainly; a real
+// choice comes back as the app's chips.
+func TestBesprechungFindetGeraete(t *testing.T) {
+	px, mit := mitHausmodell(t, `{"antwort":"Ich nehme ‚Leselampe‘ (light.leselampe) – und welches Licht im Gästezimmer?","was":"Eine Automation.","fertig_wenn":"","grenzen":"","wahl":["Deckenlicht Gästezimmer","Nachtlicht Gästezimmer"," "]}`)
+	bf, fake, h := brettHaus(t, mit)
+	fake.SetRegistries([]map[string]any{{"area_id": "gaeste", "name": "Gästezimmer"}, {"area_id": "wohnen", "name": "Wohnzimmer"}}, nil,
+		[]map[string]any{{"entity_id": "light.decke_gaeste", "area_id": "gaeste"}, {"entity_id": "light.nacht_gaeste", "area_id": "gaeste"},
+			{"entity_id": "light.leselampe", "area_id": "wohnen"}, {"entity_id": "light.versteckt", "area_id": "gaeste", "hidden_by": "user"}})
+	fake.Set("light.decke_gaeste", "off", map[string]any{"friendly_name": "Deckenlicht Gästezimmer"})
+	fake.Set("light.nacht_gaeste", "off", map[string]any{"friendly_name": "Nachtlicht Gästezimmer"})
+	fake.Set("light.leselampe", "on", map[string]any{"friendly_name": "Leselampe"})
+	fake.Set("light.versteckt", "off", map[string]any{"friendly_name": "Gästezimmer Diagnose"})
+	_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"Automation","text":"Wenn im Gästezimmer das Licht angeht, soll die Leselampe im Wohnzimmer rot werden und danach wieder wie vorher."}`)
+	id, _ := reply(t, body)["id"].(string)
+	k := bis(t, bf, id, 2)
+	system, talk := chatText(t, px, 0)
+	for _, want := range []string{"„Deckenlicht Gästezimmer“ (light.decke_gaeste), Gästezimmer", "„Leselampe“ (light.leselampe), Wohnzimmer"} {
+		if !strings.Contains(talk, want) {
+			t.Errorf("the model was not handed %q:\n%s", want, talk)
+		}
+	}
+	if strings.Contains(talk, "light.versteckt") || strings.Contains(talk, "light.kueche") {
+		t.Errorf("a hidden device or one the talk does not name:\n%s", talk)
+	}
+	if i, j := strings.Index(talk, "light.decke_gaeste"), strings.Index(talk, "light.leselampe"); i < 0 || j < 0 || i > j {
+		t.Errorf("the device named by its own name and room first:\n%s", talk)
+	}
+	for _, want := range []string{"frag ihn nie nach ihren Namen", "scene.create", "scene.turn_on", "nicht Entität", "mit du"} {
+		if !strings.Contains(system, want) {
+			t.Errorf("the system line lacks %q", want)
+		}
+	}
+	if k[1] != `hausmodell: Ich nehme ‚Leselampe‘ (light.leselampe) – und welches Licht im Gästezimmer?`+"\n"+`wahl: ["Deckenlicht Gästezimmer","Nachtlicht Gästezimmer"]` {
+		t.Errorf("the line with its chips: %q", k[1])
+	}
+	_, body = raw(t, h, "GET", "/napi/auftraege/"+id, "devM", "")
+	_, v := verlauf(t, body)
+	if w, _ := v[1]["wahl"].([]any); len(w) != 2 || v[1]["text"] != "Ich nehme ‚Leselampe‘ (light.leselampe) – und welches Licht im Gästezimmer?" {
+		t.Errorf("the chips in the app's words: %v", v[1])
+	}
+}
+
+// A wish that names no device hands the model no list, and one chip alone is no choice.
+func TestBesprechungOhneGeraete(t *testing.T) {
+	px, mit := mitHausmodell(t, `{"antwort":"Für wen ist die Seite?","was":"Eine Seite.","fertig_wenn":"","grenzen":"","wahl":["Nur für uns"]}`)
+	bf, _, h := brettHaus(t, mit)
+	_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"Seite","text":"Eine Seite mit den Abfuhrterminen"}`)
+	id, _ := reply(t, body)["id"].(string)
+	if k := bis(t, bf, id, 2); k[1] != "hausmodell: Für wen ist die Seite?" {
+		t.Errorf("one chip is no choice: %q", k[1])
+	}
+	if _, talk := chatText(t, px, 0); strings.Contains(talk, "Geräte im Haus") {
+		t.Errorf("a list without a device named:\n%s", talk)
+	}
+}
+
+// A line he writes while the answer is being written (the field report
+// 2026-12-07) is not left unanswered: that answer is dropped and the talk
+// asked again with his new line, and only that answer lands on the card.
+func TestBesprechungZeileWaehrendDerAntwort(t *testing.T) {
+	px, mit := mitHausmodell(t, `{"antwort":"Erledigt im Kopf.","was":"Eine Seite.","fertig_wenn":"","grenzen":""}`)
+	px.Hang = 300 * time.Millisecond
+	bf, _, h := brettHaus(t, mit)
+	_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"Seite","text":"Eine Seite"}`)
+	id, _ := reply(t, body)["id"].(string)
+	for range 100 { // the first question is with the model
+		if len(px.Chats()) == 1 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	code, body := raw(t, h, "POST", "/napi/auftraege/"+id+"/nachricht", "devM", `{"text":"Und mit Kalender"}`)
+	if code != 200 || reply(t, body)["antwortet"] != true {
+		t.Fatalf("his second line: %d %s", code, body)
+	}
+	bis(t, bf, id, 3)
+	time.Sleep(400 * time.Millisecond) // no second answer follows
+	if k := kommentare(bf, id); len(k) != 3 || k[1] != "du: Und mit Kalender" || k[2] != "hausmodell: Erledigt im Kopf." {
+		t.Errorf("the card: %v", k)
+	}
+	if _, talk := chatText(t, px, len(px.Chats())-1); !strings.Contains(talk, "Und mit Kalender") {
+		t.Errorf("the answer that landed did not read his second line:\n%s", talk)
+	}
+}

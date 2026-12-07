@@ -36,22 +36,30 @@ type Gespraech struct {
 	Zeilen    []Zeile   // the talk so far; the last is the admin's
 	Bilder    []Anblick // the card's pictures, the newest few
 	Dateien   []string  // the other files: a name, or a small text file's name and words
+	Geraete   []string  // the house's devices the talk's words name, as Homes found them in HA: „Name“ (id), room
 }
 
 // Besprochen is the household model's answer: its line and the brief.
 type Besprochen struct {
-	Antwort    string `json:"antwort"`
-	Was        string `json:"was"`
-	FertigWenn string `json:"fertig_wenn"`
-	Grenzen    string `json:"grenzen"`
+	Antwort    string   `json:"antwort"`
+	Was        string   `json:"was"`
+	FertigWenn string   `json:"fertig_wenn"`
+	Grenzen    string   `json:"grenzen"`
+	Wahl       []string `json:"wahl"` // on a real choice, two to five short answers for the app's chips
 }
 
 const besprechungSystem = "Du bist %s, das Sprachmodell dieses Haushalts. Du besprichst mit dem Admin der Box einen Auftrag für die Werkstatt, " +
 	"bevor er losgeht. Die Werkstatt (ein anderes Modell oder Claude) bekommt danach nur den Brief und die Anhänge, nicht dieses Gespräch. " +
-	"Antworte kurz, auf Deutsch, in ganzen Sätzen: frag nach, was für den Auftrag fehlt (höchstens zwei Fragen auf einmal), " +
-	"oder schlag etwas vor. Halte den Brief aktuell: was (der Auftrag in ein bis drei Sätzen), fertig_wenn (woran man prüfbar sieht, " +
+	"Antworte kurz, auf Deutsch, in ganzen Sätzen, mit du und in Alltagsworten: sag Gerät, nicht Entität, und Auftrag, nicht Brief. " +
+	"Frag nach, was für den Auftrag fehlt (höchstens zwei Fragen auf einmal), oder schlag etwas vor; was du selbst klären kannst, fragst du nicht. " +
+	"Geht es um Geräte im Haus, frag ihn nie nach ihren Namen: nimm die passenden aus „Geräte im Haus“ und nenn sie mit Namen und Kennung, " +
+	"z. B. „Ich nehme ‚Licht Flur‘ (light.flur) – richtig?“. Passen mehrere gleich gut, frag nur das und gib die Möglichkeiten in wahl " +
+	"(zwei bis fünf kurze Antworten, die wahrscheinlichste zuerst); sonst bleibt wahl leer. Passt keines, sag das und frag nach dem Raum. " +
+	"„Danach wie vorher“ oder „der vorherige Zustand“ ist in Home Assistant ein bekanntes Muster: vorher den Zustand mit scene.create " +
+	"(snapshot_entities) merken, danach mit scene.turn_on wiederherstellen; frag ihn nicht, wie er das meint, sondern schreib es so in den Brief. " +
+	"Halte den Brief aktuell: was (der Auftrag in ein bis drei Sätzen, mit den Kennungen der Geräte, die er bestätigt hat), fertig_wenn (woran man prüfbar sieht, " +
 	"dass er fertig ist), grenzen (was nicht passieren oder nicht dazugehören darf; leer, wenn nichts gesagt ist). " +
-	"Schreib in den Brief nur, was der Admin gesagt, gezeigt oder dir bestätigt hat. Ist der Brief vollständig, sag das und dass er mit „Los“ starten kann. " +
+	"Schreib in den Brief nur, was der Admin gesagt, gezeigt oder dir bestätigt hat, und bekannte Muster wie das obige. Ist alles klar, sag das und dass er mit „Los“ starten kann. " +
 	"Du änderst nichts selbst und versprichst nichts, was die Werkstatt tun wird. Antworte nur mit JSON."
 
 func besprechungText(g Gespraech) string {
@@ -60,11 +68,14 @@ func besprechungText(g Gespraech) string {
 	if len(g.Dateien) > 0 {
 		b.WriteString("\nAnhänge außer Bildern:\n" + strings.Join(g.Dateien, "\n") + "\n")
 	}
+	if len(g.Geraete) > 0 {
+		b.WriteString("\nGeräte im Haus, deren Name oder Raum zu den Worten passt („Name“ (Kennung), Raum):\n" + strings.Join(g.Geraete, "\n") + "\n")
+	}
 	b.WriteString("\nGespräch:\n")
 	for _, z := range g.Zeilen {
 		fmt.Fprintf(&b, "%s: %s\n", z.Wer, z.Text)
 	}
-	fmt.Fprintf(&b, "\nAntworte dem Admin als %s und gib den Brief zurück, als JSON: {\"antwort\", \"was\", \"fertig_wenn\", \"grenzen\"}", g.Assistent)
+	fmt.Fprintf(&b, "\nAntworte dem Admin als %s und gib den Brief zurück, als JSON: {\"antwort\", \"was\", \"fertig_wenn\", \"grenzen\", \"wahl\"}", g.Assistent)
 	return b.String()
 }
 
@@ -128,7 +139,8 @@ func (c *Client) besprich(ctx context.Context, g Gespraech, bilder bool) (Bespro
 	}
 	feld := func(n int) map[string]any { return map[string]any{"type": "string", "maxLength": n} }
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": []string{"antwort", "was", "fertig_wenn", "grenzen"},
-		"properties": map[string]any{"antwort": feld(1500), "was": feld(1500), "fertig_wenn": feld(800), "grenzen": feld(800)}}
+		"properties": map[string]any{"antwort": feld(1500), "was": feld(1500), "fertig_wenn": feld(800), "grenzen": feld(800),
+			"wahl": map[string]any{"type": "array", "items": feld(80), "maxItems": 5}}}
 	body, err := json.Marshal(map[string]any{
 		"model": c.Model, "temperature": 0.3, "max_tokens": 1500,
 		"messages": []map[string]any{{"role": "system", "content": fmt.Sprintf(besprechungSystem, g.Assistent)},
