@@ -259,6 +259,7 @@ func (c *Client) Brief(ctx context.Context, id string, b Brief) error {
 // Stand is PATCH /tasks/{id} {"status": s}: "ready" from triage is „Los“
 // (from blocked a question answered), "triage" from ready, running or
 // blocked is „Anhalten“. false: the door's 409, the card was elsewhere.
+// Wegraeumen is "archived" (laib L-154), never a delete; 409: the card runs.
 func (c *Client) Stand(ctx context.Context, id, s string) (bool, error) {
 	p, err := task(id)
 	if err != nil {
@@ -269,6 +270,14 @@ func (c *Client) Stand(ctx context.Context, id, s string) (bool, error) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+func (c *Client) Wegraeumen(ctx context.Context, id string) error {
+	p, err := task(id)
+	if err == nil {
+		err = c.call(ctx, http.MethodPatch, p, map[string]string{"status": "archived"}, nil)
+	}
+	return err
 }
 
 // Modell is PATCH /tasks/{id} {"model_override": m}: the card's model,

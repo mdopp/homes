@@ -25,7 +25,8 @@ type (
 		CreatedAt        int64          `json:"created_at"`
 		StartedAt        *int64         `json:"started_at"`
 		CompletedAt      *int64         `json:"completed_at"`
-		Metadata         map[string]any `json:"metadata"` // a skill's trial: {"probe": true} (laib ADR 0039 §6), where the door keeps it
+		Metadata         map[string]any `json:"metadata"`        // a skill's trial: {"probe": true} (laib ADR 0039 §6), where the door keeps it
+		IdempotencyKey   *string        `json:"idempotency_key"` // inbox-<n>: the card that talks Laib's Inbox entry n through (laib#1429)
 	}
 	Run struct {
 		ID        int             `json:"id"`
