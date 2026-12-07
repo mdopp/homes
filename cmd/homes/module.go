@@ -20,6 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -379,7 +380,7 @@ func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einr
 			return []einrichten.NapiModul{row}
 		}
 	}
-	q.Bereiche = bereiche(s) // the start screen's areas (homes-android#290)
+	q.Bereiche = bereiche(s, q.IstAdmin) // the start screen's areas (homes-android#290)
 	q.Zeile = func(person string, m modul.Modul) (ziel, stand string) {
 		if pfad := map[string]string{"standort": pages.StandortPath, "musik": pages.MusikPath}[m.Name]; pfad != "" {
 			ziel, stand = pages.Zeile(seiten, person, pfad)
@@ -390,8 +391,8 @@ func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einr
 }
 
 // bereiche are the app's start screen's areas' lines for a person (homes-android#290), each read within 2 s, none while its
-// backend is silent: ausloeser the tags and their last run, archiv the archive's own line, dokumente Paperless' week, energie the web tile's.
-func bereiche(s site) func(context.Context, string) map[string]string {
+// backend is silent: ausloeser the tags and their last run, archiv the archive's own line, dokumente Paperless' week, energie the web tile's, auftraege the board (admins).
+func bereiche(s site, admin func(string) bool) func(context.Context, string) map[string]string {
 	return func(ctx context.Context, person string) map[string]string {
 		out := map[string]string{}
 		c, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -413,13 +414,13 @@ func bereiche(s site) func(context.Context, string) map[string]string {
 		}
 		if d := s.hh.Documents; d != nil {
 			if docs, err := d.Recent(c, 50); err == nil {
-				n := 0
-				for _, doc := range docs {
-					if now.Sub(doc.Added) < 7*24*time.Hour {
-						n++
-					}
-				}
+				n := len(slices.DeleteFunc(docs, func(d paperless.Doc) bool { return now.Sub(d.Added) >= 7*24*time.Hour }))
 				out["dokumente"] = map[bool]string{true: "nichts Neues diese Woche", false: strconv.Itoa(n) + " diese Woche"}[n == 0]
+			}
+		}
+		if b := s.napi.Brett; b != nil && !s.napi.OhneAuftraege && admin(person) { // an admin's Aufträge: how many run, wait for them
+			if board, err := b.Board(c); err == nil {
+				out["auftraege"] = board.Offen()
 			}
 		}
 		return out

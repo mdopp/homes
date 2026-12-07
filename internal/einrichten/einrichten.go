@@ -128,7 +128,7 @@ type Quellen struct {
 	// Notizen, owner 2026-11-27): no module, opened like one; nil: none
 	Nach func(ctx context.Context, person, modul string) []NapiModul
 	// Bereiche is each area's line on the app's start screen for person
-	// (homes-android#290): ausloeser, archiv, dokumente; nil: none
+	// (homes-android#290): ausloeser, archiv, dokumente, energie, auftraege; nil: none
 	Bereiche func(ctx context.Context, person string) map[string]string
 }
 
