@@ -95,7 +95,7 @@ summary{padding:10px 0;cursor:pointer}.stern{margin:20px 0 0}.stern p{margin:6px
 .konto{margin:32px 2px 0;font-size:.8rem;color:var(--muted)}.konto .wer{font-weight:600;color:var(--ink)}
 button[disabled]{opacity:.55;cursor:default}button.leise{background:none;color:var(--muted);font-weight:400;text-decoration:underline;padding:0 8px}.sprechen .hinweis{margin:8px 4px 0;font-size:.82rem;color:var(--muted)}.sprechen .hinweis:empty{display:none}
 .mikro{color:var(--muted)}.mikro.an{color:var(--accent)}.mikro.an svg{fill:currentColor}
-.gespraech .denkt{display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--muted)}.denkt .sek{font-size:.8rem;font-variant-numeric:tabular-nums}
+.gespraech .denkt{display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--muted)}.denkt .sek{font-size:.8rem;font-variant-numeric:tabular-nums}.fortschritt{margin:2px 0 0;color:var(--muted);font-size:.85rem}.fortschritt p{margin:2px 0 0}.fortschritt .jetzt{color:var(--ink)}.fortschritt summary{cursor:pointer}.fortschritt ol{margin:2px 0 0;padding-left:20px}.fortschritt .lang{margin-top:6px}
 .laeuft{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:dreht 1s linear infinite}@keyframes dreht{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.laeuft{animation:none;background:var(--accent)}}
 @media (min-width:900px){body{max-width:none;margin:0;padding:0 40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,32rem));column-gap:24px;align-content:start;align-items:start;justify-content:center}

@@ -79,15 +79,16 @@ func TestSprechenFehler(t *testing.T) {
 	wait := sprechenWait
 	sprechenWait = 100 * time.Millisecond
 	t.Cleanup(func() { sprechenWait = wait })
-	bf.Hang = time.Second
+	bf.Tune(func(s *botefake.Server) { s.Hang = time.Second })
 	if code, body := raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Hallo"}`); code != http.StatusGatewayTimeout || reply(t, body)["fehler"] != assistent.Langsam(assistent.Name()) {
 		t.Errorf("no first word in time: %d %s", code, body)
 	}
-	bf.Hang = 0
 	turn := sprechenTurn
 	sprechenWait, sprechenTurn = time.Second, 150*time.Millisecond
 	t.Cleanup(func() { sprechenTurn = turn })
-	bf.Reply, bf.Gap = "eins zwei drei vier fünf sechs", 60*time.Millisecond
+	bf.Tune(func(s *botefake.Server) {
+		s.Hang, s.Reply, s.Gap = 0, "eins zwei drei vier fünf sechs", 60*time.Millisecond
+	})
 	code, body := raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Zähl"}`)
 	if r := reply(t, body); code != 200 || !strings.HasPrefix(r["antwort"].(string), "eins") || r["hinweis"] != assistent.Abgebrochen(assistent.Name()) {
 		t.Errorf("a reply that broke off: %d %s", code, body)
@@ -139,7 +140,7 @@ func TestSprechenNurMitBoteUndGekoppelt(t *testing.T) {
 	for _, r := range Gruppen(Config{Bote: &bote.Client{}})["sprechen"] {
 		muster = append(muster, r.Muster)
 	}
-	if !slices.Equal(muster, []string{"POST /napi/sprechen", "POST /napi/sprechen/hoeren"}) {
+	if !slices.Equal(muster, []string{"POST /napi/sprechen", "GET /napi/sprechen/zug/{id}", "POST /napi/sprechen/hoeren"}) {
 		t.Errorf("sprechen's group: %v", muster)
 	}
 }

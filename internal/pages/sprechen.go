@@ -1,9 +1,12 @@
 package pages
 
 import (
+	"context"
 	"encoding/json"
 	"html"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,8 +23,10 @@ import (
 var boteWait, boteTurn = bote.ErstesWort, bote.GanzerZug
 
 // beatEvery keeps the streamed answer's connection talking while the Bote
-// thinks, so no proxy in between takes the quiet for a dead line.
-var beatEvery = 15 * time.Second
+// thinks, so no proxy in between takes the quiet for a dead line; stepEvery
+// is how often the turn's step is looked at (bote.Verlauf), langAfter when
+// the page says the turn may be left, the answer coming as a message.
+var beatEvery, stepEvery, langAfter = 15 * time.Second, 500 * time.Millisecond, 30 * time.Second
 
 // maxSay is how many characters one message may have, as the field takes them.
 const maxSay = 1000
@@ -148,7 +153,7 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 				streamTurn(w, r, cfg, t, person, text)
 				return
 			}
-			t.set(person, turn(r, cfg, person, text, nil))
+			t.set(person, turn(r, cfg, person, text, nil, nil))
 			http.Redirect(w, r, "/sprechen", http.StatusSeeOther)
 		default:
 			w.Header().Set("Allow", "GET, HEAD, POST")
@@ -159,14 +164,16 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 
 // turn is one sentence to the Bote and what came back (bote.Zug): the
 // reply, the line why there is none, or both when it broke off.
-func turn(r *http.Request, cfg StartConfig, person, text string, piece func(string)) exchange {
-	reply, aus := cfg.Bote.Zug(r.Context(), bote.Person{User: person, Name: r.Header.Get("Remote-Name")}, text, boteWait, boteTurn, piece)
+func turn(r *http.Request, cfg StartConfig, person, text string, v *bote.Verlauf, piece func(string)) exchange {
+	reply, aus := cfg.Bote.Zug(r.Context(), bote.Person{User: person, Name: r.Header.Get("Remote-Name")}, text, boteWait, boteTurn, v, piece)
 	e := exchange{said: text, reply: reply}
 	switch aus {
 	case bote.Abgebrochen:
 		e.line = saysCut(assistent.Name())
 	case bote.Langsam:
 		e.line = saysSlow(assistent.Name())
+	case bote.Zeitende:
+		e.line = assistent.ZuLange(assistent.Name())
 	case bote.Stumm:
 		e.line = saysDown(assistent.Name())
 	}
@@ -174,10 +181,13 @@ func turn(r *http.Request, cfg StartConfig, person, text string, piece func(stri
 }
 
 // streamTurn answers the page's script (haus#63): server-sent events, at
-// once, so the page knows the sentence arrived; a beat while the Bote
-// thinks; each piece of the reply as {"stueck":…}; and at the end
-// {"fertig":…}, the exchange as the page shows it after a reload — the
-// reply or, never silence, the line why there is none.
+// once, so the page knows the sentence arrived; each step of the turn as
+// {"schritt": {"jetzt","schritt","zuletzt","lang"?}} when it changes (owner
+// 2026-12-07: „Aber auch eine gewisse Transparenz zum User hilft.“), a
+// beat while nothing changes; each piece of the reply as {"stueck":…}; and
+// at the end {"fertig":…}, the exchange as the page shows it after a
+// reload — the reply or, never silence, the line why there is none. A page
+// left during a long turn gets its answer as a message (tellLeft).
 func streamTurn(w http.ResponseWriter, r *http.Request, cfg StartConfig, t *talks, person, text string) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
@@ -185,38 +195,79 @@ func streamTurn(w http.ResponseWriter, r *http.Request, cfg StartConfig, t *talk
 	w.WriteHeader(http.StatusOK)
 	rc := http.NewResponseController(w)
 	var mu sync.Mutex
-	send := func(v any) {
-		b, _ := json.Marshal(v)
+	write := func(b []byte) {
 		mu.Lock()
 		defer mu.Unlock()
-		w.Write([]byte("data: " + string(b) + "\n\n")) // a page that left: nobody reads it, the turn goes on
+		w.Write(b) // a page that left: nobody reads it, the turn goes on
 		rc.Flush()
 	}
+	send := func(v any) {
+		b, _ := json.Marshal(v)
+		write([]byte("data: " + string(b) + "\n\n"))
+	}
 	send(map[string]bool{"angekommen": true})
+	v := bote.NeuerVerlauf()
 	done := make(chan struct{})
-	var beats sync.WaitGroup
-	beats.Add(1)
-	go func() {
-		defer beats.Done()
-		tick := time.NewTicker(beatEvery)
-		defer tick.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-tick.C:
-				mu.Lock()
-				w.Write([]byte(": denkt\n\n"))
-				rc.Flush()
-				mu.Unlock()
-			}
-		}
-	}()
-	e := turn(r, cfg, person, text, func(s string) { send(map[string]string{"stueck": s}) })
+	var steps sync.WaitGroup
+	steps.Go(func() { followSteps(v, done, send, func() { write([]byte(": denkt\n\n")) }, cfg.Notify != nil) })
+	e := turn(r, cfg, person, text, v, func(s string) { send(map[string]string{"stueck": s}) })
 	close(done)
-	beats.Wait()
+	steps.Wait()
 	t.set(person, e)
 	send(map[string]string{"fertig": e.html()})
+	if r.Context().Err() != nil && v.Dauer() >= langAfter {
+		tellLeft(cfg, person, text, e)
+	}
+}
+
+// followSteps sends the turn's step whenever it changes, and the beat
+// after beatEvery without one, until done.
+func followSteps(v *bote.Verlauf, done <-chan struct{}, send func(any), beat func(), nachricht bool) {
+	tick := time.NewTicker(stepEvery)
+	defer tick.Stop()
+	var last string
+	quiet := time.Now()
+	for {
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		st := v.Stand()
+		lang := v.Dauer() >= langAfter
+		key := st.Jetzt + "|" + strconv.Itoa(st.Schritt) + "|" + strconv.FormatBool(lang)
+		if key == last || st.Jetzt == "" {
+			if time.Since(quiet) >= beatEvery {
+				beat()
+				quiet = time.Now()
+			}
+			continue
+		}
+		last, quiet = key, time.Now()
+		out := map[string]any{"jetzt": st.Jetzt, "schritt": st.Schritt, "zuletzt": st.Zuletzt}
+		if lang {
+			out["lang"] = assistent.Lang(nachricht)
+		}
+		send(map[string]any{"schritt": out})
+	}
+}
+
+// tellLeft tells person the answer of a long turn whose page they left,
+// in their chat (bote-notify, laib ADR 0022 §3); without it, it waits on
+// the page (talks).
+func tellLeft(cfg StartConfig, person, text string, e exchange) {
+	if cfg.Notify == nil || person == "" {
+		return
+	}
+	antwort, _ := brett.WahlAus(e.reply)
+	if antwort == "" {
+		antwort = e.line
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := cfg.Notify.Tell(ctx, person, assistent.Nachgereicht(assistent.Name(), text, antwort)); err != nil {
+		log.Printf("homes: sprechen: the answer for %q not sent on: %v", person, err)
+	}
 }
 
 // html is the exchange: the person's words, then the assistant's reply

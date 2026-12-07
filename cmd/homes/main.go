@@ -589,6 +589,8 @@ func main() {
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
 	st.napi.Katalog = judge.KatalogFromEnv() // a card's model: llama's own list (laib ADR 0038, amendment 2026-12-05)
 	st.napi.Hausmodell = judge.FromEnv()     // the Besprechung's household model (laib ADR 0038, amendment 2026-12-05)
+	mitLease(b, st.napi.Hausmodell)
+	st.napi.Notify = st.notify // a long Sprechen answer the person left, to their chat
 	st.zuordnen = openZuordnen(filepath.Join(dataDir, "zuordnen.json"), hh.Token)
 	st.plugins = plugin.Open(plugin.FromEnv(os.Environ()), filepath.Join(dataDir, "plugins.json"))
 	st.napi.Antworten, st.napi.KontaktURL = st.antworten, st.kontaktURL // the phone's accepted corrections of its own contacts; the links it asks for
@@ -727,4 +729,12 @@ func tagDienst(h *ha.Client, l *laib.Client, n *notify.Client, dir string) *taga
 		log.Fatalf("homes: tag-aktionen: %v", err)
 	}
 	return &tagaktion.Dienst{HA: h, Laib: l, Notify: n, Store: s, Dir: dir, PublicURL: os.Getenv("HOMES_PUBLIC_URL")}
+}
+
+// mitLease lets the Bote's turns say „Lädt das Sprachmodell“ while the lease
+// says the model loads (owner 2026-12-07); no Bote or no model, nothing.
+func mitLease(b *bote.Client, j *judge.Client) {
+	if b != nil && j != nil {
+		b.Laedt = j.Laedt
+	}
 }

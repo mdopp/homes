@@ -9,10 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
-	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/usage"
 )
 
@@ -28,6 +27,8 @@ type sprechen struct {
 	ha     *ha.Client
 	stt    ha.STT
 	usage  *usage.Counter
+	notify *notify.Client // a long answer the person left, to their chat; nil: it waits in the app
+	zuege  *zuege
 }
 
 // sprechenWait is the Bote's first word, sprechenTurn the whole turn
@@ -43,12 +44,18 @@ const (
 )
 
 func (s *sprechen) routes(gs gruppen) {
+	if s.zuege == nil {
+		s.zuege = &zuege{m: map[string]*zug{}}
+	}
 	gs.add("sprechen", "POST /napi/sprechen", s.senden)
+	gs.add("sprechen", "GET /napi/sprechen/zug/{id}", s.zugStand)
 	gs.add("sprechen", "POST /napi/sprechen/hoeren", func(w http.ResponseWriter, r *http.Request) { hoeren(w, r, s.ha, s.stt, saysKeinHoeren) })
 }
 
-// POST /napi/sprechen {"text"} → {"antwort", "erledigt"?, "wahl"?,
-// "hinweis"?}. Home Assistant's own intents hear the sentence first
+// POST /napi/sprechen {"text", "verfolgen"?} → {"antwort", "erledigt"?,
+// "wahl"?, "hinweis"?}; with "verfolgen": true and a person, a sentence
+// HA did not take is a followed turn instead: 202 {"zug", "stand"}, its
+// steps and its end at GET /napi/sprechen/zug/{id} (sprechen_zug.go). Home Assistant's own intents hear the sentence first
 // (field report 2026-12-07: „Schalte das Bürolicht aus.“ switched at once,
 // and the sheet then waited half a minute for the model's „OK“): what HA
 // did or answered is the reply at once, erledigt true when it switched.
@@ -59,7 +66,10 @@ func (s *sprechen) routes(gs gruppen) {
 // with Homes' line why. No reply: {"fehler"}, 503 the assistant is silent,
 // 504 no first word in time.
 func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Text string }
+	var body struct {
+		Text      string
+		Verfolgen bool
+	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&body); err != nil {
 		sagFehler(w, http.StatusBadRequest, saysSprechenLeer)
 		return
@@ -82,25 +92,22 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 		sag(w, out)
 		return
 	}
-	reply, aus := s.bote.Zug(r.Context(), bote.Person{User: personOf(r, s.whoami)}, text, sprechenWait, sprechenTurn, nil)
+	person := personOf(r, s.whoami)
+	if body.Verfolgen && person != "" {
+		s.verfolgen(w, r, person, text)
+		return
+	}
+	reply, aus := s.bote.Zug(r.Context(), bote.Person{User: person}, text, sprechenWait, sprechenTurn, nil, nil)
+	out := zugAntwort(reply, aus)
+	code := http.StatusOK
 	switch aus {
 	case bote.Stumm:
-		sagFehler(w, http.StatusServiceUnavailable, assistent.Stumm(assistent.Name()))
-		return
-	case bote.Langsam:
-		sagFehler(w, http.StatusGatewayTimeout, assistent.Langsam(assistent.Name()))
-		return
-	}
-	antwort, wahl := brett.WahlAus(reply)
-	out := map[string]any{"antwort": antwort}
-	if wahl != nil {
-		out["wahl"] = wahl
-	}
-	if aus == bote.Abgebrochen {
-		out["hinweis"] = assistent.Abgebrochen(assistent.Name())
+		code = http.StatusServiceUnavailable
+	case bote.Langsam, bote.Zeitende:
+		code = http.StatusGatewayTimeout
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	answer(w, http.StatusOK, out)
+	answer(w, code, out)
 }
 
 // hausZuerst is Home Assistant's own answer to text, within haWait; not ok

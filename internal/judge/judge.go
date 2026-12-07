@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 // Client is the house model behind Laib's model proxy.
@@ -123,6 +124,27 @@ func (c *Client) loadedAs(ctx context.Context, alias string) error {
 		return &NotLoaded{State: l.State, Alias: l.Alias, Holder: l.Holder, Until: l.Until}
 	}
 	return nil
+}
+
+// Laedt is the lease saying the model is being loaded now: a window
+// preparing, or the router loading the model that answers (laib's lease,
+// `loading`). For the Bote's step „Lädt das Sprachmodell“; within 2 s, and
+// false on any doubt. Works on a nil Client (false).
+func (c *Client) Laedt(ctx context.Context) bool {
+	if c == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	raw, err := c.do(ctx, http.MethodGet, strings.TrimSuffix(c.URL, "/v1")+"/api/model-lease", "", nil)
+	if err != nil {
+		return false
+	}
+	var l struct {
+		State   string `json:"state"`
+		Loading bool   `json:"loading"`
+	}
+	return json.Unmarshal(raw, &l) == nil && (l.State == "preparing" || l.Loading)
 }
 
 // system is the instruction, as the eval asked it (haus#13, judge.py).

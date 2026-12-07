@@ -7,6 +7,7 @@
 package botefake
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -58,6 +59,26 @@ type Server struct {
 	// piece behind its notice (api_server_openai_routes.py); a whole
 	// completion carries the rewrite alone.
 	Rewrite string
+	// Werkzeuge are tool calls the run makes before its reply, streamed
+	// as Hermes v0.22.2 streams them (api_server_openai_routes.py: `event:
+	// hermes.tool.progress`, running then completed), Gap apart; Denkt adds
+	// a thought (delta.reasoning_content) first.
+	Werkzeuge []Werkzeug
+	Denkt     bool
+	// Schrittpause, when set, is the pause after each tool call instead of Gap
+	Schrittpause time.Duration
+}
+
+// Werkzeug is one tool call: Hermes' tool name and its label (the main
+// argument, or the tool's name when there is none).
+type Werkzeug struct{ Tool, Label string }
+
+// Tune changes the fake while runs may still be in flight (a test whose
+// turns go on in the background, the demo).
+func (s *Server) Tune(f func(*Server)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f(s)
 }
 
 // New starts a fake Bote whose API key is key.
@@ -90,7 +111,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"),
 		SessionKey: r.Header.Get("X-Hermes-Session-Key"), Body: body})
-	reply, status, hang, gap, noStream, rewrite := s.Reply, s.Status, s.Hang, s.Gap, s.NoStream, s.Rewrite
+	reply, status, hang, gap, noStream, rewrite, tools, denkt, schritt := s.Reply, s.Status, s.Hang, s.Gap, s.NoStream, s.Rewrite, s.Werkzeuge, s.Denkt, cmp.Or(s.Schrittpause, s.Gap)
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	if r.Header.Get("Authorization") != "Bearer "+s.Key {
@@ -123,6 +144,39 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if asked.Stream && !noStream {
 		w.Header().Set("Content-Type", "text/event-stream")
 		fl, _ := w.(http.Flusher)
+		frame := func(event string, v any) {
+			b, _ := json.Marshal(v)
+			if event != "" {
+				fmt.Fprintf(w, "event: %s\n", event)
+			}
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			if fl != nil {
+				fl.Flush()
+			}
+		}
+		pause := func() bool {
+			if schritt <= 0 {
+				return true
+			}
+			select {
+			case <-time.After(schritt):
+				return true
+			case <-r.Context().Done():
+				return false
+			}
+		}
+		frame("", map[string]any{"object": "chat.completion.chunk", "choices": []map[string]any{{"index": 0, "delta": map[string]any{"role": "assistant"}}}})
+		if denkt {
+			frame("", map[string]any{"object": "chat.completion.chunk", "choices": []map[string]any{{"index": 0, "delta": map[string]any{"reasoning_content": "Ich sollte nachsehen."}}}})
+		}
+		for i, t := range tools {
+			id := fmt.Sprintf("call_%d", i)
+			frame("hermes.tool.progress", map[string]any{"tool": t.Tool, "emoji": "", "label": t.Label, "toolCallId": id, "status": "running"})
+			if !pause() {
+				return
+			}
+			frame("hermes.tool.progress", map[string]any{"tool": t.Tool, "toolCallId": id, "status": "completed"})
+		}
 		words := strings.SplitAfter(reply, " ")
 		if rewrite != "" {
 			words = append(words, "\n\n[Response transformed after streaming]\n"+rewrite)
@@ -135,12 +189,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			b, _ := json.Marshal(map[string]any{"id": "chatcmpl-1", "object": "chat.completion.chunk",
+			frame("", map[string]any{"id": "chatcmpl-1", "object": "chat.completion.chunk",
 				"choices": []map[string]any{{"index": 0, "delta": map[string]any{"content": word}}}})
-			fmt.Fprintf(w, "data: %s\n\n", b)
-			if fl != nil {
-				fl.Flush()
-			}
 		}
 		io.WriteString(w, "data: [DONE]\n\n")
 		return

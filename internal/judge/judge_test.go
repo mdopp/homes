@@ -243,3 +243,35 @@ func TestFromEnv(t *testing.T) {
 		}
 	}
 }
+
+// The Bote's step „Lädt das Sprachmodell“ (owner 2026-12-07) only while the
+// lease says the model loads: a window preparing, or the router loading
+// (laib's additive `loading`); a ready lease, a broken proxy or no model
+// at all is false.
+func TestLaedt(t *testing.T) {
+	p := proxyfake.New("gemma-4-e4b")
+	defer p.Close()
+	c := client(p)
+	for _, tc := range []struct {
+		l    proxyfake.Lease
+		want bool
+	}{
+		{proxyfake.Lease{State: "ready", Alias: "gemma-4-e4b"}, false},
+		{proxyfake.Lease{State: "none", Alias: "qwen"}, false},
+		{proxyfake.Lease{State: "preparing", Model: "full", Alias: "gemma-4-12b", Holder: "werkstatt"}, true},
+		{proxyfake.Lease{State: "none", Alias: "qwen", Loading: true}, true},
+	} {
+		p.Lease = tc.l
+		if got := c.Laedt(context.Background()); got != tc.want {
+			t.Errorf("%+v: %v", tc.l, got)
+		}
+	}
+	p.Close()
+	if c.Laedt(context.Background()) {
+		t.Error("a broken proxy said loading")
+	}
+	var none *Client
+	if none.Laedt(context.Background()) {
+		t.Error("no model said loading")
+	}
+}
