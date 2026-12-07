@@ -74,11 +74,15 @@ func (a *auftraege) skills(w http.ResponseWriter, r *http.Request) ([]laib.Skill
 		sagFehler(w, http.StatusServiceUnavailable, saysKeinLaibSkills)
 		return nil, false
 	}
+	if list, ok := a.vorrat.liste(a.laib.Skills); ok {
+		return list, true
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), skillWait)
 	defer cancel()
 	list, err := a.laib.Skills(ctx)
 	switch {
 	case err == nil:
+		a.vorrat.merken(list)
 		return list, true
 	case errors.Is(err, laib.ErrNoTool):
 		sagFehler(w, http.StatusServiceUnavailable, saysLaibOhneSkills)
@@ -122,6 +126,12 @@ func (a *auftraege) skill(w http.ResponseWriter, r *http.Request) (laib.Skill, [
 		return laib.Skill{}, nil, false
 	}
 	i := slices.IndexFunc(list, func(s laib.Skill) bool { return s.Name == name })
+	if i < 0 { // a skill newer than the kept list: Laib's own answer once more
+		if frisch, err := a.laib.Skills(r.Context()); err == nil {
+			a.vorrat.merken(frisch)
+			list, i = frisch, slices.IndexFunc(frisch, func(s laib.Skill) bool { return s.Name == name })
+		}
+	}
 	if i < 0 {
 		sagFehler(w, http.StatusNotFound, saysSkillWeg)
 		return laib.Skill{}, nil, false

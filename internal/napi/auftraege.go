@@ -40,6 +40,7 @@ type auftraege struct {
 	haus    *judge.Client  // the household model, which talks a card through in Besprechung; nil: it says it cannot
 	laufend *schreibt      // the Besprechung answers being written now
 	laib    *laib.Client   // the Skills area's list (skills.go); nil: it says Laib is not set up for Homes
+	vorrat  skillVorrat    // Laib's last skill list (skillvorrat.go)
 	loc     *time.Location // the house's clock, for a skill's last and next run
 	now     func() time.Time
 }
@@ -155,6 +156,9 @@ func gescheitert(w http.ResponseWriter, was string, err error) {
 // question or a failure, the context gauge) is read whole, in parallel;
 // one that cannot be read stays as the board listed it.
 func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
+	if a.laib != nil { // the Skills tab beside the list draws from what is kept
+		a.vorrat.vorwaermen(a.laib.Skills)
+	}
 	ctx := r.Context()
 	b, err := a.brett.Board(ctx)
 	if err != nil {
