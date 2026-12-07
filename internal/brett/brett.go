@@ -11,6 +11,7 @@ package brett
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -84,8 +85,7 @@ var ErrID = errors.New("auftragsbrett: not an id of the board")
 
 // Status is the refusal's status, 0 for any other error.
 func Status(err error) int {
-	var f *Fehler
-	if errors.As(err, &f) {
+	if f, ok := errors.AsType[*Fehler](err); ok {
 		return f.Status
 	}
 	return 0
@@ -94,16 +94,11 @@ func Status(err error) int {
 // KeinBrett says the board haus does not exist yet: the Werkstatt makes
 // it at its start (Hermes: 404 "board 'haus' does not exist").
 func KeinBrett(err error) bool {
-	var f *Fehler
-	return errors.As(err, &f) && f.Status == http.StatusNotFound && strings.Contains(f.Detail, "board")
+	f, ok := errors.AsType[*Fehler](err)
+	return ok && f.Status == http.StatusNotFound && strings.Contains(f.Detail, "board")
 }
 
-func (c *Client) hc() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	return http.DefaultClient
-}
+func (c *Client) hc() *http.Client { return cmp.Or(c.HTTP, http.DefaultClient) }
 
 // do is one call of the door; body is JSON (any) or a ready reader with
 // its type. A 2xx answer's body is returned open.
