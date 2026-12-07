@@ -132,6 +132,9 @@ type Config struct {
 	// Bote: the assistant behind the app's Sprechen tile (HOMES_BOTE_URL,
 	// _KEY), as the web's Sprechen field; nil: no /napi/sprechen
 	Bote *bote.Client
+	// EnergieKurz is the house's energy in one line, the Energie tile's
+	// („Haus 260 W · heute 5,3 kWh erzeugt“), for /napi/jetzt; nil: none
+	EnergieKurz func(ctx context.Context) string
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -193,6 +196,7 @@ func Handler(c Config) http.Handler {
 	mux.HandleFunc("POST /napi/kann/anfordern", auth(c.anfordern))     // a wish for what it cannot yet (§10)
 	mux.HandleFunc("GET /napi/start", auth(c.start))                   // Start's sections in their one order (owner 2026-12-06)
 	mux.HandleFunc("GET /napi/einrichtung", auth(c.einrichtung))       // the person's modules and their setup tasks
+	mux.HandleFunc("GET /napi/jetzt", auth(jetzt{c}.get))              // what matters now, the app's live notification (owner 2026-12-07)
 	mux.HandleFunc("POST /napi/einrichtung/apps", auth(c.einrichtung)) // the phone's installed apps tick theirs
 	mux.HandleFunc("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {
 		if uid, ok := c.uid(r); ok {

@@ -239,7 +239,8 @@ budget pages 24335 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 19:31 on the Aufträge („Qwen 4 arbeitet …“ stayed under a card that only waited behind a model test; the owner asked for the fix): napi 7,763 -> 7,771, 7,770 used, the minimum: `vor` on a waiting card, in the list and on the card
 # 2026-12-07, caps lifted for the same field report of 2026-12-07 19:31 („Irgendwie scheint er die Geräte von HA nicht zu erkennen“; the owner asked for the fix): napi 7,771 -> 7,847, 7,846 used, the minimum: the Besprechung hands the household model the house's devices its words name (geraete, read from HA), its chips as a `wahl:` line, and a line written during an answer asked again
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 („In der App auf Skills klicken dauert fast 10 Sekunden … Stell sicher dass das UI responsive ist!“; he allowed the raises for it): napi 7,847 -> 7,954, 7,953 used, the minimum: the Skills list kept and fetched behind the answer (skillvorrat.go), warmed when the Aufträge open, asked once more for a skill newer than it, and every /napi answer over 300 ms logged with its route and time
-budget napi 7954 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-07, caps lifted for the owner's request of 2026-12-07 (the app's permanent notification „Das kann mehr oder?“; he allowed the raises for this work): napi 7,954 -> 8,267, 8,266 used, the minimum: GET /napi/jetzt (jetzt.go), what is broken, what waits for an admin and today's facts in one answer for the phone's live notification and its badge
+budget napi 8267 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -283,7 +284,8 @@ budget napi 7954 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,823 -> 1,824; 1,823 used, the minimum): the household model wired into napi for the Besprechung
 # 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (cmd 1,824 -> 1,817; 1,816 used, the minimum): module.go's oeffnen list gone, modul.Oeffnen reads the catalog
 # 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): cmd 1,817 -> 1,820, 1,817 used: LAIB_PUBLIC_URL handed to napi for „Zur Entscheidung“
-budget cmd 1820 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-07, the same request (the app's permanent notification; raises allowed for this work): cmd 1,820 -> 1,833, 1,832 used, the minimum: the Energie tile's line one function (energieKurz), handed to napi for /napi/jetzt too
+budget cmd 1833 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain

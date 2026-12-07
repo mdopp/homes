@@ -1731,6 +1731,28 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (404) leaves the app with its own order, which is this one. A device
   token as every `/napi` path.
 
+- What matters now, the app's permanent notification and its icon's
+  badge (owner 2026-12-07: „Die Zeile sieht aber noch immer so einfach
+  aus. Das kann mehr oder?“): `GET /napi/jetzt` answers `{"gut",
+  "kaputt": [{art, text, seite}], "wartet": {"entscheidungen", "fragen",
+  "inbox"}, "fakten": [{art, text, seite, id}], "schalter": {"entity_id",
+  "name", "an"}}`. `gut` is the claim's („Deinem Zuhause geht es gut.“,
+  `laib.Gut`); `kaputt` the person's own favourites whose card says
+  `achtung` („Drucker: nicht erreichbar“, their page) and every red
+  service of the box („Jellyfin geht gerade nicht“, `/box` for an admin
+  only); `wartet` only for an admin: Laib's Inbox entries, the cards of
+  the board that wait for an admin (as the Aufträge tile counts them),
+  Laib's Inbox address; `fakten` at most four, in this order: the next
+  waste pickup of today or tomorrow (a calendar or title with Müll,
+  Abfall, Tonne, Wertstoff, Altpapier: „Morgen: Gelbe Tonne“), the next
+  appointment or a due reminder (an overdue one first: „Heute 14:00:
+  Zahnarzt“, „Überfällig: Arzt anrufen“), the newest running card's
+  live line for an admin („Qwen 4 arbeitet: liest die Logs“, its `id`),
+  the Energie tile's line; `schalter` the person's first favourite lamp
+  or switch. Each backend is read side by side within 3 s; a silent one
+  is left out, the lists are never null. Another person never gets
+  `wartet` nor a card, and the board is not asked for her.
+
 - Teilen → Homes → Musik (owner 2026-11-04: songs and ZIPs come from the
   phone by sharing, not by a picker on the page): `POST /napi/musik`,
   multipart, one or more `file` parts (other parts are skipped), each a
