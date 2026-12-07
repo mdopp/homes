@@ -555,6 +555,7 @@ func main() {
 		log.Printf("homes: HOMES_RADICALE_PUBLIC_URL %q is not an http(s) address: no link to Radicale, no addresses for the phone", os.Getenv("HOMES_RADICALE_PUBLIC_URL"))
 	}
 	laibURL := env("LAIB_PUBLIC_URL", "https://laib."+env("LAIB_DOMAIN", "example"))
+	cfg.LaibURL = laibURL                                            // „Zur Entscheidung“ on a card that talks an Inbox entry through (laib#1429)
 	docsMail := pages.MailAddress(os.Getenv("HOMES_DOCUMENTS_MAIL")) // haus#68
 	if docsMail == "" && os.Getenv("HOMES_DOCUMENTS_MAIL") != "" {
 		log.Printf("homes: HOMES_DOCUMENTS_MAIL %q is not one plain address: no mail button", os.Getenv("HOMES_DOCUMENTS_MAIL"))

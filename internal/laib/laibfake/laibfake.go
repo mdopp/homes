@@ -164,6 +164,16 @@ func (f *Laib) Antwort(name string, args map[string]any) (text string, isErr, ok
 		defer f.mu.Unlock()
 		b, _ := json.Marshal(f.Skills)
 		return string(b), false, true
+	case name == "laib_inbox" && f.Offen != nil && str("id") != "": // one entry in full (laib#579), as laib answers it
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, p := range f.Offen {
+			if fmt.Sprint(p["id"]) == str("id") {
+				b, _ := json.Marshal(p)
+				return string(b), false, true
+			}
+		}
+		return "kein Vorschlag #" + str("id"), true, true
 	case name == "laib_inbox" && f.Offen != nil:
 		f.mu.Lock()
 		defer f.mu.Unlock()

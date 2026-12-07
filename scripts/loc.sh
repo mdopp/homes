@@ -177,7 +177,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-06, owner 2026-12-06 (the web's Start as clean as the app's: „Die Webseite sollte genau so clean werden.“), lowered, no approval needed (pages 24,740 -> 24,243; 24,242 used, the minimum): Mehr, the bar and the pills, Braucht dich, Heute and Im Haus went; Start's Jetzt, tiles with their lines and the Aufgaben row came (start_jetzt.go, start_bereiche.go); the lamps' „Alle aus“ moved to Geräte
 # 2026-12-06, owner 2026-12-06 (Aufträge field test: Sprechen as clean as the app), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (pages 24,243 -> 24,248; 24,247 used, the minimum, after #458 moved the Bote's turn into internal/bote): sprechen_script.go: the sentence at once with „wird gesendet …“, „Nochmal senden“, one round send/mic/stop button, the Start tile listening in place; sprechen.go: the reply as Markdown, its wahl line as buttons; family.go: the chat's bubbles as the app's
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (pages 24,248 -> 24,296; 24,295 used, the minimum): EnergieKurz in the app's words (owner 2026-12-06: web and app said it differently), the sun's or the grid's today
-budget pages 24296 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): pages 24,296 -> 24,335 (on top of the Skills area), 24,328 used: /auftraege/besprechen/{n}, the browser's way to the app and back to the decision
+budget pages 24335 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -232,7 +233,8 @@ budget pages 24296 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-06, owner 2026-12-06 (the shared Start: „Die Reihenfolge steht an einer einzigen Stelle in Homes“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (napi 6,883 -> 6,900; 6,899 used, the minimum): start.go answers GET /napi/start, Start's sections in their one order (modul.Start)
 # 2026-12-06, the owner's field test of the Aufträge 2026-12-06 (repeated texts, the Sprechen tile listening at once), owner approved the raises for this whole action („Ja darfst du für die ganze Aktion“) (napi 6,900 -> 7,002; 7,001 used, the minimum): sprechen.go: POST /napi/sprechen and /napi/sprechen/hoeren for the app's Sprechen tile, the Bote's turn shared with the web (bote.Zug), the dictation's hearing shared (hoeren)
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (napi 7,002 -> 7,467; 7,466 used, the minimum): skills.go and skills_worte.go: GET /napi/skills (Laib's list in the family's words, the trigger said, the last and next run) and the three cards Bearbeiten, Ausprobieren, Neuer Skill with their worker's part
-budget napi 7467 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): napi 7,467 -> 7,680 (on top of the Skills area), 7,676 used: POST /napi/auftraege/besprechen: the entry read from Laib, its brief, one card per entry
+budget napi 7680 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -275,7 +277,8 @@ budget napi 7467 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,821 -> 1,823; 1,822 used, the minimum): llama's catalogue wired into napi
 # 2026-12-05, laib ADR 0038 amendment 2026-12-05 „Besprechung als Normalfall“, owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (cmd 1,823 -> 1,824; 1,823 used, the minimum): the household model wired into napi for the Besprechung
 # 2026-12-06, owner 2026-12-06 (the list of areas defined once), lowered, no approval needed (cmd 1,824 -> 1,817; 1,816 used, the minimum): module.go's oeffnen list gone, modul.Oeffnen reads the catalog
-budget cmd 1817 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): cmd 1,817 -> 1,820, 1,817 used: LAIB_PUBLIC_URL handed to napi for „Zur Entscheidung“
+budget cmd 1820 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -372,7 +375,8 @@ budget cmd 1817 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-06, owner 2026-12-06 (Aufträge field test: Sprechen as clean as the app), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,414 -> 19,416; 19,415 used, the minimum): botefake.SetReply, the demo's /demo/bote for e2e/sprechen.spec.js
 # 2026-12-06, owner 2026-12-06 („das darf aber nicht darin enden, dass ich jetzt 20 Minuten auf einen Zwischenstand warten muss“), owner approved 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,416 -> 19,494; 19,493 used, the minimum): brett.Jetzt, a running card's live line from the open run's `stand` (laib Ablauf L-108), and brettfake.Arbeitet/Ende
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (connectors 19,494 -> 19,679; 19,678 used, the minimum): laib.Skills (old and new fields, a trigger as one string), brett.Probe (the probe flag, without it on a door that refuses it), a skill card's body and its line read back, laibfake's skill list, brettfake's metadata
-budget connectors 19679 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): connectors 19,679 -> 19,815 (on top of the Skills area), 19,810 used: laib.InboxEintrag, brett.Besprechen and their fakes (the idempotency key)
+budget connectors 19815 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
