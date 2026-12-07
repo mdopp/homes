@@ -356,7 +356,7 @@ func TestWahlAusKommentar(t *testing.T) {
 	}
 }
 
-// A running card's live line (laib Ablauf L-108): the open run's `stand`
+// A running card's live line (laib Ablauf L-111): the open run's `stand`
 // while the card runs, nothing before the first step, when the run ended
 // (done, failed), or on a card that does not run; a long step is cut to
 // one short line; a line of another shape loses nothing else.
