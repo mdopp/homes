@@ -3122,7 +3122,9 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     characters is 400;
   - `POST /napi/auftraege/{id}/nachricht` `{text}` or `{wahl}` (a choice
     button) → a comment; in Besprechung the household model answers
-    (`antwortet: true`) and no worker wakes, otherwise the card goes back
+    (`antwortet: true`) and no worker wakes — a line written while an
+    answer is being written drops that answer and asks again with it, so
+    no line of his stays unanswered (field report 2026-12-07) —, otherwise the card goes back
     to its worker if it was blocked: `{"id", "geweckt", "antwortet"}`;
     nothing in it is 400;
   - `POST /napi/auftraege/{id}/los` → Besprechung over: the card to its
@@ -3259,7 +3261,8 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   and that whatever the app sends, Homes asks only the door's routes;
   `auftraege_besprechung_test.go` against `brettfake` and `proxyfake`:
   the household model's line and brief, an answer when a Signal card is
-  opened, every reason it cannot answer, Los, Anhalten and the brief with
+  opened, the house's devices it is handed and a choice as chips, a line
+  written during an answer, every reason it cannot answer, Los, Anhalten and the brief with
   their refusals, per admin. `skills_test.go` against `laibfake` (the
   list as the box answered it on 2026-12-06, and with laib's new fields)
   and `brettfake` (a door with and without metadata): per viewer, each

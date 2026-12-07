@@ -237,7 +237,8 @@ budget pages 24335 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 (as connectors): napi 7,680 -> 7,705, 7,704 used, the minimum: /napi/sprechen asks Home Assistant's own intents first and answers at once, erledigt when it switched
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 on the Aufträge („Wie werde ich alte wieder los?“; the owner asked for the fix): napi 7,705 -> 7,763, 7,762 used, the minimum: DELETE /napi/auftraege/{id} (Wegräumen, laib Ablauf L-154) and the „Besprechen: #n“ cards archived once their Inbox entry is decided
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 19:31 on the Aufträge („Qwen 4 arbeitet …“ stayed under a card that only waited behind a model test; the owner asked for the fix): napi 7,763 -> 7,771, 7,770 used, the minimum: `vor` on a waiting card, in the list and on the card
-budget napi 7771 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-07, caps lifted for the same field report of 2026-12-07 19:31 („Irgendwie scheint er die Geräte von HA nicht zu erkennen“; the owner asked for the fix): napi 7,771 -> 7,847, 7,846 used, the minimum: the Besprechung hands the household model the house's devices its words name (geraete, read from HA), its chips as a `wahl:` line, and a line written during an answer asked again
+budget napi 7847 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -382,7 +383,8 @@ budget cmd 1820 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 („Schalte das Bürolicht aus.“ switched at once, the sheet then thought on for half a minute and showed „OK [Response transformed after streaming] Licht ausgeschaltet“; the owner asked for the fix): connectors 19,815 -> 19,980, 19,979 used, the minimum: ha.Verstehen (HA's own intents, conversation.home_assistant), bote's reading of a reply rewritten after streaming, hafake's conversation agent, botefake's Rewrite
 # 2026-12-07, caps lifted for the owner's field report of 2026-12-07 on the Aufträge („Wie werde ich alte wieder los?“; the owner asked for the fix): connectors 19,980 -> 20,005, 20,004 used, the minimum: brett.Wegraeumen (the door's archive), Task.IdempotencyKey and Inbox (which entry a card talks through), brettfake's archive and key
 # 2026-12-07, caps lifted for the same field report of 2026-12-07 19:31 (as napi): connectors 20,005 -> 20,027, 20,026 used, the minimum: brett.Board.Vor (the cards of a waiting card's lane ahead of it) and Karte.Vor
-budget connectors 20027 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-07, caps lifted for the same field report (as napi): connectors 20,027 -> 20,039, 20,038 used, the minimum: judge's Besprechung with the devices, the chips (wahl) in its schema, and its instructions (du, plain words, „wie vorher“ as scene.create/scene.turn_on)
+budget connectors 20039 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

@@ -1,7 +1,9 @@
 package napi
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/brett"
@@ -34,6 +37,7 @@ const (
 	maxBilder              = 3       // the newest pictures the household model sees
 	maxBildBytes           = 6 << 20 // a bigger one goes by its name
 	maxTextAnhang          = 8 << 10 // a small text file goes in as words
+	maxGeraete             = 20      // the devices the household model sees, the best first
 )
 
 // besprechungWait is how long the household model may take for one answer.
@@ -95,28 +99,35 @@ func (a *auftraege) besprechen(s brett.Show) bool {
 	}
 	go func() {
 		defer a.laufend.aus(id)
-		ctx, cancel := context.WithTimeout(context.Background(), besprechungWait)
-		defer cancel()
-		a.antworten(ctx, id)
+		for weiter := true; weiter; {
+			ctx, cancel := context.WithTimeout(context.Background(), besprechungWait)
+			weiter = a.antworten(ctx, id)
+			cancel()
+		}
 	}()
 	return true
 }
 
 // antworten reads the card again, asks the household model and writes its
 // line and brief on the card; a model that cannot answer says so as its
-// line, so the card never waits for an answer that does not come.
-func (a *auftraege) antworten(ctx context.Context, id string) {
+// line, so the card never waits for an answer that does not come. True:
+// he wrote another line while it was asked (the field report 2026-12-07),
+// so this answer is dropped and the talk asked again, his line with it.
+func (a *auftraege) antworten(ctx context.Context, id string) bool {
 	s, err := a.brett.Task(ctx, id)
 	if err != nil || !offen(s) {
-		return
+		return false
 	}
 	satz := saysHausmodellWeg
 	if a.haus != nil {
 		b, err := a.haus.Besprich(ctx, a.gespraech(ctx, s))
 		switch {
 		case err == nil:
+			if n, err := a.brett.Task(ctx, id); err == nil && offen(n) && len(n.Comments) > len(s.Comments) {
+				return true
+			}
 			a.schreibeBesprochen(ctx, s, b)
-			return
+			return false
 		case errors.Is(err, judge.ErrNotLoaded):
 			satz = grafikkarte(err)
 		default:
@@ -127,6 +138,7 @@ func (a *auftraege) antworten(ctx context.Context, id string) {
 	if err := a.brett.Hausmodell(ctx, id, satz); err != nil {
 		log.Printf("homes: auftraege besprechung %s: the sentence why not: %v", id, err)
 	}
+	return false
 }
 
 // grafikkarte is why the household model cannot answer now: who holds the GPU without it.
@@ -152,7 +164,12 @@ func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judg
 			log.Printf("homes: auftraege besprechung %s: the brief: %v", id, err)
 		}
 	}
-	if err := a.brett.Hausmodell(ctx, id, strings.TrimSpace(b.Antwort)); err != nil {
+	satz := strings.TrimSpace(b.Antwort)
+	if w := slices.DeleteFunc(slices.Clone(b.Wahl), func(w string) bool { return strings.TrimSpace(w) == "" }); len(w) >= 2 && len(w) <= 5 {
+		j, _ := json.Marshal(w)
+		satz += "\nwahl: " + string(j) // the app's chips (brett.WahlAus)
+	}
+	if err := a.brett.Hausmodell(ctx, id, satz); err != nil {
 		log.Printf("homes: auftraege besprechung %s: the line: %v", id, err)
 	}
 }
@@ -162,7 +179,7 @@ func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judg
 // and the other files by name, a small text file with its words.
 func (a *auftraege) gespraech(ctx context.Context, s brett.Show) judge.Gespraech {
 	name := assistent.Name()
-	g := judge.Gespraech{Assistent: name, Titel: s.Task.Title, Brief: deref(s.Task.Body)}
+	g := judge.Gespraech{Assistent: name, Titel: s.Task.Title, Brief: deref(s.Task.Body), Geraete: a.geraete(ctx, s)}
 	for _, c := range s.Comments {
 		von, wer := brett.Wer(c.Author)
 		if von == "du" {
@@ -190,6 +207,65 @@ func (a *auftraege) gespraech(ctx context.Context, s brett.Show) judge.Gespraech
 	}
 	return g
 }
+
+// geraete are the house's devices the talk names (the field report
+// 2026-12-07: the household model asked him for „die genauen Namen der
+// Entitäten“): a device whose name or room holds a word of four letters or
+// more of the title or his lines, the most words first, at most
+// maxGeraete. Read from HA as the pages read it, never written; none
+// without HA or a match.
+func (a *auftraege) geraete(ctx context.Context, s brett.Show) []string {
+	text := s.Task.Title
+	for _, c := range s.Comments {
+		if von, _ := brett.Wer(c.Author); von == "du" {
+			text += " " + c.Body
+		}
+	}
+	worte := slices.DeleteFunc(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }),
+		func(w string) bool { return len([]rune(w)) < 4 || fuellwort[w] })
+	worte = slices.Compact(slices.Sorted(slices.Values(worte)))
+	if a.ha == nil || len(worte) == 0 {
+		return nil
+	}
+	states, err := a.ha.States(ctx)
+	if err != nil {
+		return nil
+	}
+	reg, _ := a.ha.CachedRegistry(ctx)
+	type treffer struct {
+		zeile  string
+		punkte int
+	}
+	var t []treffer
+	for _, st := range states {
+		name, _ := st.Attributes["friendly_name"].(string)
+		raum, p := reg.Rooms[st.EntityID], 0
+		for _, w := range worte {
+			if strings.Contains(strings.ToLower(name), w) {
+				p += 2 // a word of its name counts more than its room's
+			}
+			if strings.Contains(strings.ToLower(raum), w) {
+				p++
+			}
+		}
+		if p > 0 && name != "" && !reg.Hidden[st.EntityID] {
+			t = append(t, treffer{fmt.Sprintf("„%s“ (%s), %s", name, st.EntityID, cmp.Or(raum, "ohne Raum")), p})
+		}
+	}
+	slices.SortStableFunc(t, func(x, y treffer) int { return cmp.Or(y.punkte-x.punkte, strings.Compare(x.zeile, y.zeile)) })
+	var out []string
+	for _, x := range t[:min(len(t), maxGeraete)] {
+		out = append(out, x.zeile)
+	}
+	return out
+}
+
+// fuellwort are words of a wish that name no device.
+var fuellwort = map[string]bool{"wenn": true, "dann": true, "soll": true, "sollen": true, "wird": true, "werden": true, "wieder": true,
+	"nach": true, "eine": true, "einen": true, "einer": true, "auch": true, "noch": true, "also": true, "erst": true, "muss": true,
+	"müssen": true, "bitte": true, "schalten": true, "geschaltet": true, "angeschaltet": true, "ausgeschaltet": true, "zustand": true,
+	"vorher": true, "automatisierung": true, "automation": true, "bauen": true, "home": true, "assistant": true, "assistent": true,
+	"schau": true, "dass": true, "sich": true, "sein": true, "sind": true, "haben": true, "kann": true, "können": true, "immer": true}
 
 // POST /napi/auftraege/{id}/los: Besprechung over, the card to its worker
 // (triage → ready), whose task is the brief; {"id","stand"}.
