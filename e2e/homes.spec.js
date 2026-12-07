@@ -1315,7 +1315,7 @@ test("Start is the app's start screen", async ({ page }) => {
   const names = await page.locator('section.geraete a.name').allTextContents();
   expect(names.indexOf('Küchenlicht')).toBeLessThan(names.indexOf('Bürolicht'));
   const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
-  await expect(tiles.getByRole('link', { name: /^Energie/ })).toContainText(/Dach .* Haus/);
+  await expect(tiles.getByRole('link', { name: /^Energie/ })).toContainText(/Haus .* · heute .* kWh erzeugt/);
   // Sprechen listens in place (owner 2026-12-06): a button that keeps its link for a browser without script;
   // its line is the first time's hint, then „Sag Homes …“ (e2e/sprechen.spec.js)
   const sprechen = tiles.getByRole('button', { name: /^Sprechen/ });
