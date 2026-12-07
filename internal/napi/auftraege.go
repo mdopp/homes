@@ -187,6 +187,9 @@ func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 		ptrs[i] = &karten[i]
 	}
 	a.benennen(ctx, ptrs...)
+	for i := range karten {
+		karten[i].Vor = b.Vor(karten[i].ID)
+	}
 	slices.SortStableFunc(karten, func(x, y brett.Karte) int { return strings.Compare(y.Aktualisiert, x.Aktualisiert) })
 	sag(w, map[string]any{"karten": karten})
 }
@@ -203,6 +206,11 @@ func (a *auftraege) zeige(w http.ResponseWriter, r *http.Request) {
 	k := s.Karte()
 	k.Antwortet = a.besprechen(s)
 	a.benennen(r.Context(), &k)
+	if k.Stand == "bereit" { // what it waits behind; without the board it says nothing of it
+		if b, err := a.brett.Board(r.Context()); err == nil {
+			k.Vor = b.Vor(k.ID)
+		}
+	}
 	sag(w, k)
 }
 
