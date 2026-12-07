@@ -84,6 +84,7 @@ type (
 		ModellName   *string   `json:"modell_name"`     // its short name (Qwen 4), from llama's catalogue
 		Brief        *Brief    `json:"brief"`           // the card's body as its brief; null when it is none (a card filed „sofort“)
 		Antwortet    bool      `json:"antwortet"`       // the household model is writing its answer now (Homes says it, not the board)
+		Vor          int       `json:"vor,omitempty"`   // a waiting card (bereit): the cards of its lane ahead of it, running or waiting longer
 		Skill        *SkillVon `json:"skill,omitempty"` // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
@@ -256,6 +257,27 @@ func (b Board) Karten() []Karte {
 		}
 	}
 	return out
+}
+
+// Vor is how many cards of a waiting card's lane are ahead of it: running, or waiting since longer (the field
+// report 2026-12-07: „Qwen 4 arbeitet …“ on a card that waited behind a model test); 0 for any other card.
+func (b Board) Vor(id string) (n int) {
+	var alle []Task
+	for _, col := range b.Columns {
+		alle = append(alle, col.Tasks...)
+	}
+	i := slices.IndexFunc(alle, func(t Task) bool { return t.ID == id })
+	if i < 0 || stand(alle[i]) != "bereit" {
+		return 0
+	}
+	k := alle[i]
+	for _, t := range alle {
+		frueher := t.CreatedAt < k.CreatedAt || t.CreatedAt == k.CreatedAt && t.ID < k.ID
+		if wert(t.Assignee) == wert(k.Assignee) && (t.Status == "running" || t.Status == "ready" && frueher) {
+			n++
+		}
+	}
+	return n
 }
 
 // Offen is the app's Aufträge tile's line (homes-android): „2 laufen · 1 wartet auf dich“, „1 bereit“, „nichts offen“.

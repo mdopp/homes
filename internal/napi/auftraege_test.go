@@ -540,3 +540,39 @@ func kannListe(t *testing.T) *modul.Liste {
 	}
 	return l
 }
+
+// A waiting card says what it waits behind (the field report 2026-12-07:
+// „Qwen 4 arbeitet …“ under a card that only waited behind a model test):
+// `vor` counts its lane's running card and the cards waiting longer, in
+// the list and on the card; a card that does not wait carries none.
+func TestAuftraegeVor(t *testing.T) {
+	bf, _, h := brettHaus(t, nil)
+	neu := func(titel string) string {
+		_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"`+titel+`","text":"x","sofort":true}`)
+		var out map[string]string
+		json.Unmarshal([]byte(body), &out)
+		return out["id"]
+	}
+	vor := func(id string) (liste, karte any) {
+		_, body := raw(t, h, "GET", "/napi/auftraege", "devM", "")
+		liste = karten(t, body)[id]["vor"]
+		_, body = raw(t, h, "GET", "/napi/auftraege/"+id, "devM", "")
+		k, _ := verlauf(t, body)
+		return liste, k["vor"]
+	}
+	erste := neu("Erste")
+	if l, k := vor(erste); l != nil || k != nil { // nothing ahead: no field at all
+		t.Errorf("alone in its lane: %v %v", l, k)
+	}
+	bf.Arbeitet(brettfake.Frage, 1796418500, nil) // the lane's worker is busy with another card
+	zweite := neu("Zweite")
+	if l, k := vor(erste); l != 1.0 || k != 1.0 {
+		t.Errorf("the first, behind the running card: %v %v", l, k)
+	}
+	if l, k := vor(zweite); l != 2.0 || k != 2.0 {
+		t.Errorf("the second, behind the running card and the first: %v %v", l, k)
+	}
+	if l, k := vor(brettfake.Frage); l != nil || k != nil {
+		t.Errorf("the running card waits for nothing: %v %v", l, k)
+	}
+}

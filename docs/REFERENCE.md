@@ -3088,11 +3088,16 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   it began, the run's steps so far, when the run began; one line of at
   most 80 characters; `null` on a card that does not run, before the
   worker's first step and once the run ended. It is never a comment.
+  `vor` (only on a waiting card, `bereit`, and only above 0) is how many
+  cards of its lane are ahead of it: the one running and those waiting
+  since longer (the field report 2026-12-07: the app said „Qwen 4
+  arbeitet …“ under a card that waited behind a model test); the card
+  asks the board's `GET /board` for it only while it waits.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
     arbeiter, aktualisiert, kontext, jetzt, modell, modell_name, brief,
-    antwortet}]}` (`art` always `auftrag`), newest first; done cards
+    antwortet, vor}]}` (`art` always `auftrag`), newest first; done cards
     (`fertig`) and those archived in the last 14 days (`archiviert`, a
     model test's too: the door keeps them, laib Ablauf L-102) come with
     the rest, for the app's „Erledigt (n)“; Laib is not asked;
