@@ -3201,7 +3201,12 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     line it cannot say plainly as *nach dem Zeitplan „…“*), its prompt
     the text. `kopf` is the detail's line, *Pflicht · samstags 10:00 ·
     Hand: ops*, *Grundsatz · Werkstatt*. 503 without Laib or while Laib
-    does not give the homes hand the verb, 502 Laib failing, 504 after 20 s;
+    does not give the homes hand the verb, 502 Laib failing, 504 after 20 s.
+    Homes keeps Laib's last list: younger than 30 s it is the answer, up to
+    10 minutes old it is the answer and fetched anew behind it, older or
+    none it waits for Laib; an error is never kept. `GET /napi/auftraege`
+    fetches it behind its own answer, so the Skills tab answers at once;
+    a skill route whose name is not in the kept list asks Laib once more;
   - `POST /napi/skills/{name}/bearbeiten` `{probe?}` → `{"id"}`: a card
     „Skill bearbeiten: X“ whose body is the admin's sentence, then `---`,
     `Skill: <name>`, and for the worker: lead him with the guide skill

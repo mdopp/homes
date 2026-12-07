@@ -12,6 +12,7 @@ package napi
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -167,7 +168,9 @@ func Handler(c Config) http.Handler {
 			if r.Pattern != "/napi/" { // a path Homes does not serve is no widget's
 				c.Usage.Count(refreshed(r.Pattern))
 			}
+			start := time.Now()
 			next(w, r)
+			langsam(r.Pattern, time.Since(start))
 		}
 	}
 	// the assistant's name, the one thing the app takes from the box about
@@ -334,4 +337,16 @@ func fail(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadGateway)
 	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+}
+
+// napiLangsam is how long a /napi answer may take before the box's log
+// says so (owner 2026-12-07: „Stell sicher dass das UI responsive ist!“).
+var napiLangsam = 300 * time.Millisecond
+
+// langsam logs an answer slower than napiLangsam with its route and time;
+// the event stream lasts as long as the app is open and is no answer.
+func langsam(pattern string, d time.Duration) {
+	if d > napiLangsam && pattern != "GET /napi/portal/events" {
+		log.Printf("homes: napi slow: %s took %v", pattern, d.Round(time.Millisecond))
+	}
 }
