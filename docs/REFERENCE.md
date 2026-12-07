@@ -1565,7 +1565,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   filed in the last 7 days, of the newest 50), `energie` the web's Energie
   tile's line (*Haus 800 W · heute 5,4 kWh erzeugt*, the house's power
   now and the sun's counter today, else the grid's; none with the energie
-  module off), `rezepte` with `neu` only;
+  module off), `auftraege` the Auftragsbrett's cards for an admin only
+  (*2 laufen · 1 wartet auf dich*, *1 bereit*, *nichts offen*: every
+  card not done or archived, `brett.Board.Offen`; none with the Aufträge
+  off), `rezepte` with `neu` only;
   each read within 2 s and left out when its backend does not answer.
 
   The household's recipes (owner 2026-11-27) are a row of their own right

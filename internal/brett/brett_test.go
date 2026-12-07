@@ -415,3 +415,45 @@ func TestJetztOnlyWhileTheCardRuns(t *testing.T) {
 		t.Errorf("Anhalten: %+v", k.Jetzt)
 	}
 }
+
+// The app's Aufträge tile says what runs and what waits for the admin
+// (owner field feedback 2026-12-07): every stand but fertig and archiviert
+// is counted once, in German singular or plural; an empty board says so.
+func TestOffen(t *testing.T) {
+	board := func(status ...string) Board {
+		var b Board
+		b.Columns = append(b.Columns, struct {
+			Name  string `json:"name"`
+			Tasks []Task `json:"tasks"`
+		}{Name: "alle"})
+		for i, s := range status {
+			b.Columns[0].Tasks = append(b.Columns[0].Tasks, Task{ID: "t_" + strconv.Itoa(i), Status: s})
+		}
+		return b
+	}
+	for want, b := range map[string]Board{
+		"nichts offen":                 board(),
+		"nichts offen ":                board("done", "archived"),
+		"1 läuft":                      board("running", "done"),
+		"2 laufen · 1 wartet auf dich": board("running", "running", "blocked"),
+		"2 warten auf dich":            board("triage", "review"),
+		"1 läuft · 2 warten auf dich · 3 bereit": board("running", "blocked", "triage", "todo", "ready", "scheduled"),
+		"1 bereit": board("ready"),
+	} {
+		if got := b.Offen(); got != strings.TrimSpace(want) {
+			t.Errorf("%s: got %q", want, got)
+		}
+	}
+	// the door's own board: three cards wait (two blocked, one in Besprechung), one is done, one archived; one put to work runs
+	bf := brettfake.New()
+	srv := bf.Server()
+	defer srv.Close()
+	c := &Client{URL: srv.URL, Key: brettfake.Key}
+	if b, err := c.Board(t.Context()); err != nil || b.Offen() != "3 warten auf dich" {
+		t.Fatalf("the door's board: %q %v", b.Offen(), err)
+	}
+	bf.Arbeitet(brettfake.Frage, 1, nil)
+	if b, err := c.Board(t.Context()); err != nil || b.Offen() != "1 läuft · 2 warten auf dich" {
+		t.Fatalf("one at work: %q %v", b.Offen(), err)
+	}
+}

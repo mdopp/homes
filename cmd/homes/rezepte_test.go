@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/brett/brettfake"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
@@ -54,7 +56,7 @@ func TestTheStartScreensAreas(t *testing.T) {
 	s.hh.Documents = &paperless.Client{URL: docs.URL, Token: "pl"}
 	fake.AddTag("homes-b0e70e000001", "Bürotür")
 	s.napi.Tags = &tagaktion.Dienst{HA: s.napi.HA}
-	got := bereiche(s)(t.Context(), "anna")
+	got := bereiche(s, keinAdmin)(t.Context(), "anna")
 	if got["dokumente"] != "1 diese Woche" || got["ausloeser"] != "1 Tag" || got["archiv"] != "" {
 		t.Fatalf("%v", got)
 	}
@@ -64,14 +66,14 @@ func TestTheStartScreensAreas(t *testing.T) {
 	}))
 	t.Cleanup(arch.Close)
 	s.plugins = plugin.Open([]plugin.Instance{{Plugin: "archiv", Person: "anna", URL: arch.URL, Key: "k"}}, "")
-	if got := bereiche(s)(t.Context(), "anna"); got["archiv"] != "2 Fragen offen" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["archiv"] != "2 Fragen offen" {
 		t.Fatalf("archiv: %v", got)
 	}
-	if got := bereiche(s)(t.Context(), "ben"); got["archiv"] != "" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "ben"); got["archiv"] != "" {
 		t.Fatalf("ben: %v", got)
 	}
 	docs.Status = 500
-	if got := bereiche(s)(t.Context(), "anna"); got["dokumente"] != "" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["dokumente"] != "" {
 		t.Fatalf("Paperless silent: %v", got)
 	}
 }
@@ -81,7 +83,7 @@ func TestTheStartScreensAreas(t *testing.T) {
 // none without a flow.
 func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
 	s, fake, _ := fullSite(t)
-	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["energie"] != "" {
 		t.Fatalf("no power sensors, still a line: %v", got)
 	}
 	power := func(name string) map[string]any {
@@ -89,16 +91,50 @@ func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
 	}
 	fake.Set("sensor.pv", "3420", power("Aktuell erzeugter PV-Strom"))
 	fake.Set("sensor.haus", "1180", power("Aktueller Hausverbrauch"))
-	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW" { // the app's words, the web tile's too (pages.EnergieKurz)
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW" { // the app's words, the web tile's too (pages.EnergieKurz)
 		t.Fatalf("energie %q", got["energie"])
 	}
 	fake.Set("sensor.pv_total", "5012.4", map[string]any{"friendly_name": "PV Erzeugung", "device_class": "energy", "unit_of_measurement": "kWh"})
 	fake.SetHistory("sensor.pv_total", []map[string]any{{"state": "5000", "last_changed": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)}})
-	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW · heute 12,4 kWh erzeugt" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["energie"] != "Haus 1,2 kW · heute 12,4 kWh erzeugt" {
 		t.Fatalf("energie %q", got["energie"])
 	}
 	s.napi.OhneEnergie = true
-	if got := bereiche(s)(t.Context(), "anna"); got["energie"] != "" {
+	if got := bereiche(s, keinAdmin)(t.Context(), "anna"); got["energie"] != "" {
 		t.Fatalf("energie off, still a line: %v", got)
+	}
+}
+
+// keinAdmin: nobody is an admin of the box.
+func keinAdmin(string) bool { return false }
+
+// Owner field feedback 2026-12-07: the app's Aufträge tile says what runs
+// and what waits; only an admin's (the Aufträge are theirs), none while the
+// board is silent or the Aufträge are off: the app then says its own hint.
+func TestTheAuftraegeTileSaysTheBoard(t *testing.T) {
+	s, _, _ := fullSite(t)
+	bf := brettfake.New()
+	srv := bf.Server()
+	t.Cleanup(srv.Close)
+	s.napi.Brett = &brett.Client{URL: srv.URL, Key: brettfake.Key}
+	admin := func(p string) bool { return p == "anna" }
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "3 warten auf dich" {
+		t.Fatalf("the admin's line: %v", got)
+	}
+	bf.Arbeitet(brettfake.Frage, 1, nil)
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "1 läuft · 2 warten auf dich" {
+		t.Fatalf("one at work: %v", got)
+	}
+	if got := bereiche(s, admin)(t.Context(), "ben"); got["auftraege"] != "" {
+		t.Fatalf("not an admin, still a line: %v", got)
+	}
+	bf.Status = 502
+	if _, ok := bereiche(s, admin)(t.Context(), "anna")["auftraege"]; ok {
+		t.Fatal("the board silent, still a line")
+	}
+	bf.Status = 0
+	s.napi.OhneAuftraege = true
+	if _, ok := bereiche(s, admin)(t.Context(), "anna")["auftraege"]; ok {
+		t.Fatal("the Aufträge off, still a line")
 	}
 }

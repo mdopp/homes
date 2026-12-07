@@ -192,18 +192,12 @@ func Zeit(t int64) string {
 	return time.Unix(t, 0).UTC().Format(time.RFC3339)
 }
 
-func or0(p *int64) int64 {
-	if p == nil {
-		return 0
+// wert is what p points at, the zero value for nil.
+func wert[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
 	}
-	return *p
-}
-
-func str(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
+	return v
 }
 
 // stand is a Hermes status in the contract's words; a block the dispatcher
@@ -215,7 +209,7 @@ func stand(t Task) string {
 	case "running":
 		return "laeuft"
 	case "blocked":
-		if str(t.LastFailureError) != "" {
+		if wert(t.LastFailureError) != "" {
 			return "blockiert"
 		}
 		return "rueckfrage"
@@ -232,19 +226,19 @@ func stand(t Task) string {
 // Aus is the card as the list shows it, from the board's view of it.
 func Aus(t Task) Karte {
 	k := Karte{ID: t.ID, Titel: t.Title, Stand: stand(t), Art: "auftrag",
-		Aktualisiert: Zeit(max(t.CreatedAt, or0(t.StartedAt), or0(t.CompletedAt)))}
-	if b, ok := BriefAus(str(t.Body)); ok {
+		Aktualisiert: Zeit(max(t.CreatedAt, wert(t.StartedAt), wert(t.CompletedAt)))}
+	if b, ok := BriefAus(wert(t.Body)); ok {
 		k.Brief = &b
 	}
-	if _, sk, ok := SkillAus(str(t.Body)); ok && sk.Name != "" {
+	if _, sk, ok := SkillAus(wert(t.Body)); ok && sk.Name != "" {
 		sk.Probe = sk.Probe || t.Metadata["probe"] == true
 		k.Skill = &sk
 	}
-	if a := str(t.Assignee); slices.Contains(Lanes, a) {
+	if a := wert(t.Assignee); slices.Contains(Lanes, a) {
 		k.Arbeiter = &a
 	}
-	switch m := str(t.ModelOverride); {
-	case str(t.Assignee) == "claude":
+	switch m := wert(t.ModelOverride); {
+	case wert(t.Assignee) == "claude":
 		k.Modell = new("claude")
 	case m != "":
 		k.Modell = &m
@@ -263,6 +257,20 @@ func (b Board) Karten() []Karte {
 	return out
 }
 
+// Offen is the app's Aufträge tile's line (homes-android): „2 laufen · 1 wartet auf dich“, „1 bereit“, „nichts offen“.
+func (b Board) Offen() string {
+	n, z := map[string]int{}, []string{}
+	for _, k := range b.Karten() {
+		n[map[string]string{"laeuft": "l", "bereit": "b", "fertig": "-", "archiviert": "-"}[k.Stand]]++ // every other stand waits for you
+	}
+	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"", "wartet auf dich", "warten auf dich"}, {"b", "bereit", "bereit"}} {
+		if v := n[g[0]]; v > 0 {
+			z = append(z, strconv.Itoa(v)+" "+g[1+min(v-1, 1)])
+		}
+	}
+	return map[bool]string{true: "nichts offen", false: strings.Join(z, " · ")}[len(z) == 0]
+}
+
 // Wer is who wrote a line: the owner (du; the dashboard is a person at it),
 // the Bote, Laib or a worker by its lane.
 func Wer(author string) (von, name string) {
@@ -273,10 +281,8 @@ func Wer(author string) (von, name string) {
 		return Hausmodell, assistent.Name()
 	case "bote", "laib":
 		return author, strings.ToUpper(author[:1]) + author[1:]
-	case "qwen":
-		return "arbeiter", "Qwen 4"
-	case "claude":
-		return "arbeiter", "Claude"
+	case "qwen", "claude":
+		return "arbeiter", map[string]string{"qwen": "Qwen 4", "claude": "Claude"}[author]
 	}
 	return "arbeiter", author
 }
@@ -307,11 +313,10 @@ func jetztAus(r Run, raw json.RawMessage) *Jetzt {
 	if rs := []rune(t); len(rs) > jetztText {
 		t = string(rs[:jetztText-1]) + "…"
 	}
-	seit := st.Seit
-	if _, err := time.Parse(time.RFC3339, seit); err != nil {
-		seit = ""
+	if _, err := time.Parse(time.RFC3339, st.Seit); err != nil {
+		st.Seit = ""
 	}
-	return &Jetzt{Text: t, Seit: seit, Schritte: max(st.Schritte, 0), LaufSeit: Zeit(r.StartedAt)}
+	return &Jetzt{Text: t, Seit: st.Seit, Schritte: max(st.Schritte, 0), LaufSeit: Zeit(r.StartedAt)}
 }
 
 func laeufe(runs []Run) lauf {
@@ -353,7 +358,7 @@ func (s Show) Karte() Karte {
 	}
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
-		wunsch := str(s.Task.Body)
+		wunsch := wert(s.Task.Body)
 		if w, _, ok := SkillAus(wunsch); ok { // a skill's card: his words, not the worker's instructions under them
 			wunsch = w
 		}
@@ -370,13 +375,13 @@ func (s Show) Karte() Karte {
 		v = append(v, Eintrag{ID: id, Von: von, Name: name, Zeit: Zeit(c.CreatedAt), Text: text, Anhaenge: []Anhang{}})
 	}
 	for _, r := range s.Runs {
-		if str(r.Summary) != "" && !s.kommentiert(r) {
-			_, name := Wer(str(r.Profile))
-			v = append(v, Eintrag{ID: "l" + strconv.Itoa(r.ID), Von: "arbeiter", Name: name, Zeit: Zeit(or0(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
+		if wert(r.Summary) != "" && !s.kommentiert(r) {
+			_, name := Wer(wert(r.Profile))
+			v = append(v, Eintrag{ID: "l" + strconv.Itoa(r.ID), Von: "arbeiter", Name: name, Zeit: Zeit(wert(r.EndedAt)), Text: *r.Summary, Anhaenge: []Anhang{}})
 		}
 	}
 	for _, f := range s.Attachments {
-		von, name := Wer(str(f.UploadedBy))
+		von, name := Wer(wert(f.UploadedBy))
 		v = append(v, Eintrag{ID: "a" + strconv.FormatInt(f.ID, 10), Von: von, Name: name, Zeit: Zeit(f.CreatedAt), Anhaenge: []Anhang{f.Anhang()}})
 	}
 	slices.SortStableFunc(v, func(a, b Eintrag) int { return strings.Compare(a.Zeit, b.Zeit) })
@@ -400,8 +405,8 @@ const summaryNach = 60
 
 // kommentiert says whether r's lane commented on the card while r ran.
 func (s Show) kommentiert(r Run) bool {
-	lane := str(r.Profile)
-	ende := or0(r.EndedAt)
+	lane := wert(r.Profile)
+	ende := wert(r.EndedAt)
 	if lane == "" || r.StartedAt <= 0 || ende <= 0 {
 		return false
 	}
@@ -438,7 +443,7 @@ func WahlAus(text string) (string, []string) {
 
 // Anhang is the file as the contract names it.
 func (f Attachment) Anhang() Anhang {
-	return Anhang{ID: strconv.FormatInt(f.ID, 10), Name: f.Filename, Typ: str(f.ContentType), Groesse: f.Size}
+	return Anhang{ID: strconv.FormatInt(f.ID, 10), Name: f.Filename, Typ: wert(f.ContentType), Groesse: f.Size}
 }
 
 // skillTrenner is the line under the owner's words on a skill's card: below
@@ -455,8 +460,7 @@ func SkillZeile(name string, probe bool) string {
 const NeuerSkill = "Neuer Skill"
 
 // SkillKarte is a skill card's body: his words, the separator, the skill's
-// line, the worker's part.
-// („Neuer Skill“'s: name "").
+// line („Neuer Skill“'s: name ""), the worker's part.
 func SkillKarte(wunsch, name string, probe bool, auftrag string) string {
 	zeile := NeuerSkill
 	if name != "" {
