@@ -210,10 +210,9 @@ var rewriteRE = regexp.MustCompile(`^\n\n\[[^\]\n]{1,120}\]\n`)
 // reading is one streamed reply as it comes: all of it, and a last piece
 // held back while it may be Hermes' rewrite (which is the last piece).
 type reading struct {
-	all     strings.Builder
-	held    string // a piece that starts like the rewrite notice, until another follows
-	rewrite string // the rewrite, when the held piece was the last
-	piece   func(string)
+	all   strings.Builder
+	held  string // a piece that starts like the rewrite notice, until another follows
+	piece func(string)
 }
 
 // event reads one chunk of the stream.

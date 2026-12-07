@@ -1,10 +1,12 @@
 package napi
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/assistent"
@@ -29,8 +31,8 @@ type sprechen struct {
 }
 
 // sprechenWait is the Bote's first word, sprechenTurn the whole turn
-// (bote.Zug); variables for the tests.
-var sprechenWait, sprechenTurn = bote.ErstesWort, bote.GanzerZug
+// (bote.Zug), haWait Home Assistant's own intents; variables for the tests.
+var sprechenWait, sprechenTurn, haWait = bote.ErstesWort, bote.GanzerZug, 8 * time.Second
 
 // What the tile's routes say, as {"fehler"}.
 const (
@@ -45,11 +47,17 @@ func (s *sprechen) routes(gs gruppen) {
 	gs.add("sprechen", "POST /napi/sprechen/hoeren", func(w http.ResponseWriter, r *http.Request) { hoeren(w, r, s.ha, s.stt, saysKeinHoeren) })
 }
 
-// POST /napi/sprechen {"text"} → {"antwort", "wahl"?, "hinweis"?}: the
-// Bote's reply as it came (Markdown), its choices taken off its last line
-// (brett.WahlAus), and when it broke off what came with Homes' line why.
-// No reply: {"fehler"}, 503 the assistant is silent, 504 no first word in
-// time.
+// POST /napi/sprechen {"text"} → {"antwort", "erledigt"?, "wahl"?,
+// "hinweis"?}. Home Assistant's own intents hear the sentence first
+// (field report 2026-12-07: „Schalte das Bürolicht aus.“ switched at once,
+// and the sheet then waited half a minute for the model's „OK“): what HA
+// did or answered is the reply at once, erledigt true when it switched.
+// The Bote's directory asks HA first the same way (laib#520), but Hermes
+// still runs the model for every message; here the model is not asked.
+// Everything else is the Bote's reply as it came (Markdown), its choices
+// taken off its last line (brett.WahlAus), and when it broke off what came
+// with Homes' line why. No reply: {"fehler"}, 503 the assistant is silent,
+// 504 no first word in time.
 func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Text string }
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&body); err != nil {
@@ -66,6 +74,14 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.usage.Count("sprechen.senden") // that one was sent, never what (haus#50), as the web's field
+	if e, ok := s.hausZuerst(r, text); ok {
+		out := map[string]any{"antwort": e.Satz}
+		if e.Geschalt {
+			out["erledigt"] = true
+		}
+		sag(w, out)
+		return
+	}
 	reply, aus := s.bote.Zug(r.Context(), bote.Person{User: personOf(r, s.whoami)}, text, sprechenWait, sprechenTurn, nil)
 	switch aus {
 	case bote.Stumm:
@@ -85,4 +101,16 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, out)
+}
+
+// hausZuerst is Home Assistant's own answer to text, within haWait; not ok
+// without HA or when it did not understand.
+func (s *sprechen) hausZuerst(r *http.Request, text string) (ha.Erledigt, bool) {
+	if s.ha == nil {
+		return ha.Erledigt{}, false
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), haWait)
+	defer cancel()
+	lang, _, _ := strings.Cut(s.stt.Sprache(), "-")
+	return s.ha.Verstehen(ctx, text, lang)
 }

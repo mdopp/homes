@@ -143,3 +143,56 @@ func TestSprechenNurMitBoteUndGekoppelt(t *testing.T) {
 		t.Errorf("sprechen's group: %v", muster)
 	}
 }
+
+// Field report 2026-12-07: „Schalte das Bürolicht aus.“ switched at once,
+// and the sheet then waited half a minute for the model's „OK“. A
+// sentence Home Assistant's own intents understand is HA's answer at once,
+// erledigt when it switched, and the Bote is not asked; a question HA
+// answers is its answer without erledigt; one HA does not understand, or
+// an HA that fails, goes to the Bote as before.
+func TestSprechenHomeAssistantZuerst(t *testing.T) {
+	bf, fake, h := sprechenHaus(t, nil)
+	fake.Set("light.buero", "on", nil)
+	fake.SetIntent("Schalte das Bürolicht aus.", hafake.Intent{Type: "action_done", Speech: "Licht ausgeschaltet", Entity: "light.buero", Service: "turn_off"})
+	fake.SetIntent("Wie warm ist es im Büro?", hafake.Intent{Type: "query_answer", Speech: "Im Büro sind 21 °C."})
+	start := time.Now()
+	code, body := raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Schalte das Bürolicht aus."}`)
+	if r := reply(t, body); code != 200 || r["antwort"] != "Licht ausgeschaltet" || r["erledigt"] != true || time.Since(start) > 2*time.Second {
+		t.Fatalf("switched: %d %s", code, body)
+	}
+	if c := fake.Calls(); len(c) != 1 || c[0].Service != "turn_off" || c[0].Data["entity_id"] != "light.buero" {
+		t.Errorf("what HA did: %+v", c)
+	}
+	code, body = raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Wie warm ist es im Büro?"}`)
+	if r := reply(t, body); code != 200 || r["antwort"] != "Im Büro sind 21 °C." || r["erledigt"] != nil {
+		t.Fatalf("a question: %d %s", code, body)
+	}
+	if len(bf.Seen()) != 0 {
+		t.Fatalf("the Bote was asked: %d", len(bf.Seen()))
+	}
+	bf.Reply = "Gern geschehen."
+	if _, body = raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Danke"}`); reply(t, body)["antwort"] != "Gern geschehen." || reply(t, body)["erledigt"] != nil {
+		t.Fatalf("not HA's: %s", body)
+	}
+	fake.Down(true)
+	if _, body = raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Schalte das Bürolicht aus."}`); reply(t, body)["antwort"] != "Gern geschehen." {
+		t.Fatalf("HA down: %s", body)
+	}
+	if said := fake.Said(); len(said) != 3 || said[0] != "Schalte das Bürolicht aus." {
+		t.Errorf("what HA heard: %q", said)
+	}
+	if len(bf.Seen()) != 2 {
+		t.Errorf("the Bote asked %d times, want 2", len(bf.Seen()))
+	}
+}
+
+// The model's „OK“ rewritten into HA's sentence after it was streamed
+// reaches the phone as that sentence alone, never Hermes' notice.
+func TestSprechenUmgeschriebeneAntwort(t *testing.T) {
+	bf, _, h := sprechenHaus(t, nil)
+	bf.Reply, bf.Rewrite = "OK", "Licht ausgeschaltet"
+	_, body := raw(t, h, "POST", "/napi/sprechen", "dev1", `{"text":"Mach was"}`)
+	if a, _ := reply(t, body)["antwort"].(string); a != "Licht ausgeschaltet" {
+		t.Fatalf("the reply: %s", body)
+	}
+}
