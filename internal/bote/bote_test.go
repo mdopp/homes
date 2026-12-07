@@ -324,3 +324,41 @@ func TestStreamStopsAtABrokenEvent(t *testing.T) {
 		t.Fatalf("→ %q, %v", got, err)
 	}
 }
+
+// Field report 2026-12-07: a plugin rewrote the streamed „OK“ into Home
+// Assistant's sentence, and the family read „OK [Response transformed after
+// streaming] Licht ausgeschaltet“. The rewrite is the reply, alone, in any
+// language of Hermes' notice; a bracketed line inside a reply that goes on
+// is the reply's own.
+func TestStreamTakesTheRewriteAlone(t *testing.T) {
+	fake := botefake.New("k")
+	defer fake.Close()
+	c := &Client{URL: fake.Base(), Key: "k"}
+	fake.Reply, fake.Rewrite = "OK", "Licht ausgeschaltet"
+	got, err := c.Stream(context.Background(), Person{User: "anna"}, "Schalte das Bürolicht aus.", nil)
+	if err != nil || got != "Licht ausgeschaltet" {
+		t.Fatalf("rewrite → %q, %v", got, err)
+	}
+	fake.NoStream = true
+	if got, err := c.Stream(context.Background(), Person{User: "anna"}, "x", nil); err != nil || got != "Licht ausgeschaltet" {
+		t.Fatalf("whole completion → %q, %v", got, err)
+	}
+	for _, tc := range []struct{ name, events, want string }{
+		{"german notice", `"OK"|"\n\n[Antwort nach dem Streaming transformiert]\n` + `Bürolicht ist aus."`, "Bürolicht ist aus."},
+		{"a bracket that goes on", `"Siehe"|"\n\n[1]\n"|"und mehr."`, "Siehe\n\n[1]\nund mehr."},
+		{"no stream before it", `"\n\n[Hinweis]\nText"`, "[Hinweis]\nText"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			for _, e := range strings.Split(tc.events, "|") {
+				w.Write([]byte(`data: {"choices":[{"delta":{"content":` + e + `}}]}` + "\n\n"))
+			}
+			w.Write([]byte("data: [DONE]\n\n"))
+		}))
+		got, err := (&Client{URL: srv.URL, Key: "k"}).Stream(context.Background(), Person{User: "anna"}, "x", nil)
+		srv.Close()
+		if err != nil || got != tc.want {
+			t.Errorf("%s → %q, %v; want %q", tc.name, got, err, tc.want)
+		}
+	}
+}
