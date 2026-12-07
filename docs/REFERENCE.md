@@ -2827,7 +2827,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     Spracherkennung.*, 422 nothing heard, 400 not such a WAV, 413 too
     long, 504 after 90 s, 502 the speech-to-text failed; nothing kept;
   - `POST /napi/sprechen` `{"text"}` (≤ 1000 characters) → `{"antwort",
-    "wahl"?, "hinweis"?}`: one sentence to the Bote as the field sends it
+    "erledigt"?, "wahl"?, "hinweis"?}`. Home Assistant's own intents hear
+    it first (`conversation.home_assistant`, within 8 s; field report
+    2026-12-07: the light switched at once and the sheet then waited half
+    a minute for the model): what HA did or answered is `antwort` at once,
+    `erledigt: true` when it switched something; the Bote is not asked.
+    Anything HA does not understand, or HA failing, is one sentence to the Bote as the field sends it
     (`bote.Zug`, the same waits: 150 s for the first word, 5 minutes in
     all; the person's memory scope), `antwort` the reply as it came
     (Markdown; the app renders it), `wahl` its choices when its last line

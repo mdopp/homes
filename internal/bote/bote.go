@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -154,6 +155,15 @@ func completion(resp *http.Response) (string, error) {
 // and a slow first word is told from a slow whole. It returns the whole
 // reply, or what came before an error with that error. A Bote that
 // answers in one piece anyway (no event stream) is one piece.
+//
+// When a plugin of the Bote rewrote the reply after it was streamed
+// (transform_llm_output), Hermes appends its notice and the whole rewrite
+// as the last piece (api_server_openai_routes.py, v0.22.2: „[Response
+// transformed after streaming]“, in the box's language): the rewrite is
+// the reply, and neither the notice nor what came before it is returned
+// (field report 2026-12-07: „OK [Response transformed …] Licht
+// ausgeschaltet“). piece has already seen the streamed part; whoever
+// shows pieces shows the returned reply at the end.
 func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(string)) (string, error) {
 	resp, err := c.request(ctx, p, text, true)
 	if err != nil {
@@ -167,7 +177,7 @@ func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(s
 		}
 		return reply, err
 	}
-	var all strings.Builder
+	r := &reading{piece: piece}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64<<10), maxReply)
 	for sc.Scan() {
@@ -179,40 +189,11 @@ func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(s
 		if data == "[DONE]" {
 			break
 		}
-		var ev struct {
-			Choices []struct {
-				Delta struct {
-					Content string `json:"content"`
-				} `json:"delta"`
-			} `json:"choices"`
-			Error json.RawMessage `json:"error"`
-		}
-		if err := json.Unmarshal([]byte(data), &ev); err != nil {
-			return strings.TrimSpace(all.String()), fmt.Errorf("bote: not a chat completion chunk")
-		}
-		if len(ev.Error) > 0 && string(ev.Error) != "null" {
-			return strings.TrimSpace(all.String()), fmt.Errorf("bote: the run failed")
-		}
-		for _, ch := range ev.Choices {
-			if ch.Delta.Content == "" {
-				continue
-			}
-			if all.Len()+len(ch.Delta.Content) > maxReply {
-				return strings.TrimSpace(all.String()), fmt.Errorf("bote: the reply is over %d bytes", maxReply)
-			}
-			if all.Len() == 0 { // the reply starts at its first word
-				ch.Delta.Content = strings.TrimLeft(ch.Delta.Content, " \t\r\n")
-				if ch.Delta.Content == "" {
-					continue
-				}
-			}
-			all.WriteString(ch.Delta.Content)
-			if piece != nil {
-				piece(ch.Delta.Content)
-			}
+		if err := r.event(data); err != nil {
+			return r.reply(), err
 		}
 	}
-	reply := strings.TrimSpace(all.String())
+	reply := r.reply()
 	if err := sc.Err(); err != nil {
 		return reply, err
 	}
@@ -220,6 +201,88 @@ func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(s
 		return "", ErrNoAnswer
 	}
 	return reply, nil
+}
+
+// rewriteRE is Hermes' notice before a rewrite of a streamed reply: a
+// line in brackets alone, after a blank line, in any language.
+var rewriteRE = regexp.MustCompile(`^\n\n\[[^\]\n]{1,120}\]\n`)
+
+// reading is one streamed reply as it comes: all of it, and a last piece
+// held back while it may be Hermes' rewrite (which is the last piece).
+type reading struct {
+	all   strings.Builder
+	held  string // a piece that starts like the rewrite notice, until another follows
+	piece func(string)
+}
+
+// event reads one chunk of the stream.
+func (r *reading) event(data string) error {
+	var ev struct {
+		Choices []struct {
+			Delta struct {
+				Content string `json:"content"`
+			} `json:"delta"`
+		} `json:"choices"`
+		Error json.RawMessage `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(data), &ev); err != nil {
+		return fmt.Errorf("bote: not a chat completion chunk")
+	}
+	if len(ev.Error) > 0 && string(ev.Error) != "null" {
+		return fmt.Errorf("bote: the run failed")
+	}
+	for _, ch := range ev.Choices {
+		if err := r.add(ch.Delta.Content); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// add takes one piece: a possible rewrite is held, anything after it
+// shows it was none.
+func (r *reading) add(s string) error {
+	if s == "" {
+		return nil
+	}
+	if r.held != "" {
+		held := r.held
+		r.held = ""
+		if err := r.write(held); err != nil {
+			return err
+		}
+	}
+	if r.all.Len() > 0 && rewriteRE.MatchString(s) {
+		r.held = s
+		return nil
+	}
+	return r.write(s)
+}
+
+func (r *reading) write(s string) error {
+	if r.all.Len()+len(s) > maxReply {
+		return fmt.Errorf("bote: the reply is over %d bytes", maxReply)
+	}
+	if r.all.Len() == 0 { // the reply starts at its first word
+		if s = strings.TrimLeft(s, " \t\r\n"); s == "" {
+			return nil
+		}
+	}
+	r.all.WriteString(s)
+	if r.piece != nil {
+		r.piece(s)
+	}
+	return nil
+}
+
+// reply is what came: the rewrite when the last piece was one.
+func (r *reading) reply() string {
+	if r.held != "" {
+		if tail := strings.TrimSpace(rewriteRE.ReplaceAllString(r.held, "")); tail != "" {
+			return tail
+		}
+	}
+	return strings.TrimSpace(r.all.String())
 }
 
 // Ausgang is how one turn ended: the whole reply, a reply that broke off,

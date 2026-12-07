@@ -53,6 +53,11 @@ type Server struct {
 	// completion anyway, as a Bote without streaming would.
 	Gap      time.Duration
 	NoStream bool
+	// Rewrite, when set, is what a plugin's transform_llm_output made of
+	// Reply after it was streamed: Hermes v0.22.2 sends it as the last
+	// piece behind its notice (api_server_openai_routes.py); a whole
+	// completion carries the rewrite alone.
+	Rewrite string
 }
 
 // New starts a fake Bote whose API key is key.
@@ -85,7 +90,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"),
 		SessionKey: r.Header.Get("X-Hermes-Session-Key"), Body: body})
-	reply, status, hang, gap, noStream := s.Reply, s.Status, s.Hang, s.Gap, s.NoStream
+	reply, status, hang, gap, noStream, rewrite := s.Reply, s.Status, s.Hang, s.Gap, s.NoStream, s.Rewrite
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	if r.Header.Get("Authorization") != "Bearer "+s.Key {
@@ -118,7 +123,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if asked.Stream && !noStream {
 		w.Header().Set("Content-Type", "text/event-stream")
 		fl, _ := w.(http.Flusher)
-		for i, word := range strings.SplitAfter(reply, " ") {
+		words := strings.SplitAfter(reply, " ")
+		if rewrite != "" {
+			words = append(words, "\n\n[Response transformed after streaming]\n"+rewrite)
+		}
+		for i, word := range words {
 			if i > 0 && gap > 0 {
 				select {
 				case <-time.After(gap):
@@ -135,6 +144,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		io.WriteString(w, "data: [DONE]\n\n")
 		return
+	}
+	if rewrite != "" {
+		reply = rewrite
 	}
 	json.NewEncoder(w).Encode(map[string]any{"id": "chatcmpl-1", "object": "chat.completion", "created": 1, "model": "hermes-agent",
 		"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": reply}}},

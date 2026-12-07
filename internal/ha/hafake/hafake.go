@@ -1,6 +1,6 @@
 // Package hafake is a fake Home Assistant for tests: the REST calls Homes
 // makes (/api/states, /api/services, /api/history/period,
-// /api/stt, /api/config/automation/config,
+// /api/stt, /api/conversation/process, /api/config/automation/config,
 // /api/mobile_app/registrations, /api/webhook, /api/config/config_entries) and the WebSocket
 // (/api/websocket: auth, subscribe_events, the three registries, the Assist pipelines' debug store,
 // the recorder's long-term statistics). Its frame
@@ -73,6 +73,52 @@ type HA struct {
 	mobile   mobileApp
 	traces   map[string][]map[string]any // automation id → its runs' full traces (trace/list, trace/get), oldest first
 	plaene   map[string][2]string        // automation id → how its next run on a tag ends: script_execution, last_step
+	intents  map[string]Intent           // a sentence, lower case → what HA's own conversation agent makes of it
+	said     []string                    // the sentences /api/conversation/process was sent
+}
+
+// Intent is what HA's own conversation agent makes of one sentence: its
+// response_type (action_done, query_answer), its answer, and the call it
+// made (Service on Entity), kept with Calls.
+type Intent struct{ Type, Speech, Entity, Service string }
+
+// SetIntent makes HA's own conversation agent understand sentence; every
+// other sentence is HA's no_intent_match.
+func (h *HA) SetIntent(sentence string, in Intent) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.intents == nil {
+		h.intents = map[string]Intent{}
+	}
+	h.intents[strings.ToLower(strings.TrimSpace(sentence))] = in
+}
+
+// Said is what HA's conversation agent was sent so far.
+func (h *HA) Said() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]string(nil), h.said...)
+}
+
+// conversation answers POST /api/conversation/process as HA 2026.x does
+// for its own agent. h.mu is held.
+func (h *HA) conversation(w http.ResponseWriter, r *http.Request) {
+	var req map[string]string
+	json.NewDecoder(r.Body).Decode(&req)
+	h.said = append(h.said, req["text"])
+	in, ok := h.intents[strings.ToLower(strings.TrimSpace(req["text"]))]
+	if !ok || req["agent_id"] != "conversation.home_assistant" {
+		json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{"response_type": "error",
+			"speech": map[string]any{"plain": map[string]any{"speech": "Sorry, I couldn't understand that"}},
+			"data":   map[string]any{"code": "no_intent_match"}}, "conversation_id": "c1"})
+		return
+	}
+	if in.Entity != "" {
+		h.calls = append(h.calls, Call{Domain: strings.SplitN(in.Entity, ".", 2)[0], Service: in.Service, Data: map[string]any{"entity_id": in.Entity}})
+	}
+	json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{"response_type": in.Type,
+		"speech": map[string]any{"plain": map[string]any{"speech": in.Speech}},
+		"data":   map[string]any{"success": []any{map[string]any{"type": "entity", "id": in.Entity}}}}, "conversation_id": "c1"})
 }
 
 // AddTrace puts one run's full trace (trace/get's shape: run_id,
@@ -957,6 +1003,8 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 			changed = append(changed, map[string]any{"entity_id": id, "context": map[string]any{"id": fmt.Sprintf("ctx-%d", len(h.calls))}})
 		}
 		json.NewEncoder(w).Encode(changed)
+	case r.Method == "POST" && r.URL.Path == "/api/conversation/process":
+		h.conversation(w, r)
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/stt/"):
 		provider := strings.TrimPrefix(r.URL.Path, "/api/stt/")
 		words, ok := h.stt[provider]
