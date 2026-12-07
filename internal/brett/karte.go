@@ -369,7 +369,7 @@ func (s Show) Karte() Karte {
 	for _, c := range s.Comments {
 		von, name := Wer(c.Author)
 		id := "k" + strconv.FormatInt(c.ID, 10)
-		text, wahl := WahlAus(c.Body)
+		text, wahl := WahlAus(vorsatz.ReplaceAllString(c.Body, ""))
 		if wahl != nil {
 			wahlen[id] = wahl
 		}
@@ -417,8 +417,8 @@ func (s Show) kommentiert(r Run) bool {
 }
 
 // wahlZeile is a text's last line that names its choices (laib's
-// werkstatt lane asks so in a comment): `wahl: ["A", "B"]`.
-var wahlZeile = regexp.MustCompile(`(?i)^\s*wahl:\s*(\[.*\])\s*$`)
+// werkstatt lane asks so in a comment): `wahl: ["A", "B"]`; vorsatz: Hermes' CLI writes a reason as „BLOCKED: …“ (upstream); the card says „Blockiert“ already (laib#1478).
+var wahlZeile, vorsatz = regexp.MustCompile(`(?i)^\s*wahl:\s*(\[.*\])\s*$`), regexp.MustCompile(`^(BLOCKED|SCHEDULED|UNBLOCK): `)
 
 // WahlAus takes the choices off a text whose last non-empty line is
 // `wahl: [...]`, a JSON array of two to five non-empty strings: the text

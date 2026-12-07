@@ -356,6 +356,23 @@ func TestWahlAusKommentar(t *testing.T) {
 	}
 }
 
+// Hermes' CLI writes a block's reason as „BLOCKED: …“ (upstream); the card
+// says „Blockiert“ already, so the line shows the reason alone (laib#1478).
+func TestBlockVorsatzWeg(t *testing.T) {
+	s := Show{
+		Task: Task{ID: "t_1", Title: "x", Status: "blocked", CreatedAt: 1000},
+		Comments: []Comment{
+			{ID: 1, Author: "claude", Body: "BLOCKED: Die Fotos sichern sich nicht.\nwahl: [\"Beheben\", \"Egal\"]", CreatedAt: 1100},
+			{ID: 2, Author: "claude", Body: "UNBLOCK: weiter", CreatedAt: 1200},
+			{ID: 3, Author: "qwen", Body: "Ein Satz über BLOCKED: bleibt.", CreatedAt: 1300},
+		},
+	}
+	v := s.Karte().Verlauf
+	if v[1].Text != "Die Fotos sichern sich nicht." || v[2].Text != "weiter" || v[3].Text != "Ein Satz über BLOCKED: bleibt." {
+		t.Errorf("the lines: %q %q %q", v[1].Text, v[2].Text, v[3].Text)
+	}
+}
+
 // A running card's live line (laib Ablauf L-111): the open run's `stand`
 // while the card runs, nothing before the first step, when the run ended
 // (done, failed), or on a card that does not run; a long step is cut to
