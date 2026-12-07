@@ -40,6 +40,34 @@ func Langsam(name string) string {
 	return name + " hat nach zweieinhalb Minuten noch nicht geantwortet. Vielleicht passiert es trotzdem noch: schau nach, bevor du es noch einmal schickst."
 }
 
+// ZuLange: the assistant worked, but no answer came within the whole wait.
+func ZuLange(name string) string {
+	return name + " hat zehn Minuten daran gearbeitet und ist nicht fertig geworden. Stell die Frage bitte kürzer oder einfacher noch einmal."
+}
+
+// Lang is what a long turn's sheet says, once it runs half a minute:
+// whether leaving is fine depends on Homes telling the answer on (nachricht).
+func Lang(nachricht bool) string {
+	if nachricht {
+		return "Das ist eine längere Recherche – du kannst die App verlassen, die Antwort kommt als Nachricht."
+	}
+	return "Das ist eine längere Recherche – die Antwort erscheint hier, sobald sie da ist."
+}
+
+// Nachgereicht is the message with a long turn's answer the person left:
+// what they asked, then the answer (or why there is none).
+func Nachgereicht(name, frage, antwort string) string {
+	if r := []rune(frage); len(r) > 120 {
+		frage = string(r[:119]) + "…"
+	}
+	s := name + " zu deiner Frage „" + frage + "“:\n\n" + antwort
+	const rest = " … Den Rest liest du in der Homes-App unter Sprechen."
+	if r := []rune(s); len(r) > 1000 { // bote-notify's most
+		s = string(r[:1000-len([]rune(rest))]) + rest
+	}
+	return s
+}
+
 // Abgebrochen: a reply that stopped in the middle; what came is shown, and this.
 func Abgebrochen(name string) string {
 	return name + " ist mit der Antwort nicht fertig geworden; hier bricht sie ab."

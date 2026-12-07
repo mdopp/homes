@@ -35,6 +35,7 @@ import (
 	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/musik"
+	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/schalter"
@@ -135,6 +136,9 @@ type Config struct {
 	// EnergieKurz is the house's energy in one line, the Energie tile's
 	// („Haus 260 W · heute 5,3 kWh erzeugt“), for /napi/jetzt; nil: none
 	EnergieKurz func(ctx context.Context) string
+	// Notify: bote-notify, which tells a person the answer of a long Sprechen
+	// turn they left (laib ADR 0022 §3); nil: it waits in the app
+	Notify *notify.Client
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -290,7 +294,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 	// the phone's positions, passed on to the person's Reitti (owner 2026-11-02)
 	(&standort{r: c.Reitti, whoami: c.Whoami}).routes(gs)
 	if c.Bote != nil { // the app's Sprechen tile: heard, then one sentence to the Bote (owner 2026-12-06)
-		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage}).routes(gs)
+		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage, notify: c.Notify}).routes(gs)
 	}
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
 		a := &auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},

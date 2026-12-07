@@ -30,6 +30,9 @@ type Lease struct {
 	Model  string `json:"model"`  // the window: shared, full, …; "" with none
 	Alias  string `json:"alias"`  // the preset that answers
 	Holder string `json:"holder"` // who holds it; "" with none
+	// Loading: the router is loading the answering model now (laib's
+	// lease, an additive field of GET)
+	Loading bool `json:"loading"`
 }
 
 // Request is one request the fake saw.
@@ -96,7 +99,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/model-lease":
-		json.NewEncoder(w).Encode(map[string]any{"state": lease.State, "model": lease.Model, "alias": lease.Alias, "holder": lease.Holder,
+		json.NewEncoder(w).Encode(map[string]any{"state": lease.State, "model": lease.Model, "alias": lease.Alias, "holder": lease.Holder, "loading": lease.Loading,
 			"expires_at": nil, "last_renewed_at": nil, "renew_after": nil, "retry_after": 30})
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
 		if modelle == nil {

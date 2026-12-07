@@ -58,14 +58,15 @@ function ask(text,ort){
  var olds=document.querySelectorAll('.gespraech');for(var k=0;k<olds.length;k++)if(olds[k]!==sec)weg(olds[k]);
  if(sec.scrollIntoView)sec.scrollIntoView({block:'nearest'});
  laeuft=true;knopf();
- var ctl=window.AbortController?new AbortController():null,sent=false,done=false,ans=null,para=null,wait=null,tick=0;
+ var ctl=window.AbortController?new AbortController():null,sent=false,done=false,ans=null,para=null,wait=null,prog=null,tick=0;
  var guard=setTimeout(function(){if(!sent&&ctl)ctl.abort()},20000);
- function denkt(){wait=el('p','denkt');var secs=el('span','sek','');wait.appendChild(el('span','laeuft'));wait.appendChild(document.createTextNode(denktWort+' '));wait.appendChild(secs);sec.appendChild(wait);
+ function denkt(){wait=el('p','denkt');var secs=el('span','sek','');wait.appendChild(el('span','laeuft'));wait.appendChild(document.createTextNode(denktWort+' '));wait.appendChild(secs);sec.appendChild(wait);prog=el('div','fortschritt');sec.appendChild(prog);
   var t0=Date.now();tick=setInterval(function(){var s=Math.round((Date.now()-t0)/1000);secs.textContent=s>=3?s+' s':''},1000)}
  function event(raw){raw.split('\n').forEach(function(l){
   if(l.indexOf('data:')!==0)return;var j;try{j=JSON.parse(l.slice(5))}catch(e){return}
   if(j.angekommen&&!sent){sent=true;clearTimeout(guard);weg(mark);denkt()}
   if(j.stueck)halten(function(){if(!ans){ans=el('div','antwort');ans.appendChild(el('span','wer',wer));para=el('p');ans.appendChild(para);sec.insertBefore(ans,wait)}para.textContent+=j.stueck});
+  if(j.schritt&&prog)halten(function(){schritt(prog,j.schritt)});
   if(j.fertig)halten(function(){done=true;var box=document.createElement('div');box.innerHTML=j.fertig;var n=box.firstElementChild;if(n){n.setAttribute('aria-live','polite');sec.parentNode.replaceChild(n,sec);sec=n}});
  })}
  fetch('/sprechen',{method:'POST',credentials:'same-origin',signal:ctl?ctl.signal:undefined,headers:{'Accept':'text/event-stream','Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'nachricht='+encodeURIComponent(text)})
@@ -87,10 +88,16 @@ function ask(text,ort){
    again.addEventListener('click',function(){if(i&&i.value===text)i.value='';knopf();ask(text,function(n){sec.parentNode.replaceChild(n,sec)})});
    var p=el('p','nochmal-zeile');p.appendChild(again);sec.appendChild(p);
    if(i&&!i.value.trim())i.value=text;
-  }else if(!done){weg(wait);sec.appendChild(el('p','keine',stumm))}
+  }else if(!done){weg(wait);weg(prog);sec.appendChild(el('p','keine',stumm))}
   knopf();
  })
 }
+// schritt shows the turn's step now and its count, the steps before it
+// folded away, and once it runs long, that it may be left.
+function schritt(prog,s){prog.textContent='';
+ prog.appendChild(el('p','jetzt',s.jetzt+(s.schritt>0?' · Schritt '+s.schritt:'')));
+ if(s.zuletzt&&s.zuletzt.length){var d=el('details','zuletzt');d.appendChild(el('summary',null,'Letzte Schritte'));var ol=el('ol');s.zuletzt.forEach(function(x){ol.appendChild(el('li',null,x))});d.appendChild(ol);prog.appendChild(d)}
+ if(s.lang)prog.appendChild(el('p','lang',s.lang))}
 var AC=window.AudioContext||window.webkitAudioContext,kannHoeren=!!(AC&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 var fail='Die Spracherkennung antwortet gerade nicht. Tippe deine Frage lieber ein.';
 function wav(parts,len,rate){

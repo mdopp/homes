@@ -23,6 +23,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,9 @@ type Client struct {
 	URL  string // the OpenAI base, http://host.containers.internal:8642/v1
 	Key  string // Hermes' API_SERVER_KEY, as a bearer
 	HTTP *http.Client
+	// Laedt says whether the model proxy is loading the model now (laib's
+	// lease, `loading`), for the step „Lädt das Sprachmodell“; nil: never
+	Laedt func(context.Context) bool
 }
 
 // FromEnv is the Bote from HOMES_BOTE_URL and HOMES_BOTE_KEY, or nil. Laib
@@ -165,6 +169,11 @@ func completion(resp *http.Response) (string, error) {
 // ausgeschaltet“). piece has already seen the streamed part; whoever
 // shows pieces shows the returned reply at the end.
 func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(string)) (string, error) {
+	return c.stream(ctx, p, text, piece, nil)
+}
+
+// stream is Stream that also tells v each step of the turn (schritte.go).
+func (c *Client) stream(ctx context.Context, p Person, text string, piece func(string), v *Verlauf) (string, error) {
 	resp, err := c.request(ctx, p, text, true)
 	if err != nil {
 		return "", err
@@ -177,15 +186,29 @@ func (c *Client) Stream(ctx context.Context, p Person, text string, piece func(s
 		}
 		return reply, err
 	}
-	r := &reading{piece: piece}
+	r := &reading{piece: piece, v: v}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64<<10), maxReply)
+	name := "" // the event's name: none is a chat completion chunk
 	for sc.Scan() {
-		data, ok := strings.CutPrefix(sc.Text(), "data:")
+		line := sc.Text()
+		if line == "" {
+			name = "" // the blank line between events
+			continue
+		}
+		if n, ok := strings.CutPrefix(line, "event:"); ok {
+			name = strings.TrimSpace(n)
+			continue
+		}
+		data, ok := strings.CutPrefix(line, "data:")
 		if !ok {
-			continue // an event name, an id, a comment, the blank line between events
+			continue // an id, a comment
 		}
 		data = strings.TrimSpace(data)
+		if name != "" { // Hermes' own events: a tool call, a status (schritte.go)
+			v.hermesEreignis(name, data)
+			continue
+		}
 		if data == "[DONE]" {
 			break
 		}
@@ -213,6 +236,7 @@ type reading struct {
 	all   strings.Builder
 	held  string // a piece that starts like the rewrite notice, until another follows
 	piece func(string)
+	v     *Verlauf // the turn's steps; nil: nobody follows them
 }
 
 // event reads one chunk of the stream.
@@ -220,7 +244,8 @@ func (r *reading) event(data string) error {
 	var ev struct {
 		Choices []struct {
 			Delta struct {
-				Content string `json:"content"`
+				Content   string `json:"content"`
+				Reasoning string `json:"reasoning_content"`
 			} `json:"delta"`
 		} `json:"choices"`
 		Error json.RawMessage `json:"error"`
@@ -232,6 +257,9 @@ func (r *reading) event(data string) error {
 		return fmt.Errorf("bote: the run failed")
 	}
 	for _, ch := range ev.Choices {
+		if ch.Delta.Reasoning != "" && r.v != nil {
+			r.v.regt() // it thinks: a sign of life, its words are not shown
+		}
 		if err := r.add(ch.Delta.Content); err != nil {
 			return err
 		}
@@ -269,6 +297,7 @@ func (r *reading) write(s string) error {
 		}
 	}
 	r.all.WriteString(s)
+	r.v.schreibtJetzt()
 	if r.piece != nil {
 		r.piece(s)
 	}
@@ -286,7 +315,7 @@ func (r *reading) reply() string {
 }
 
 // Ausgang is how one turn ended: the whole reply, a reply that broke off,
-// no first word in time, or no answer at all.
+// no first word in time, no answer at all, or none within the whole wait.
 type Ausgang int
 
 const (
@@ -294,36 +323,45 @@ const (
 	Abgebrochen
 	Langsam
 	Stumm
+	Zeitende
 )
 
-// Waits for one turn (haus#63): the first word after the model was
-// reloaded takes 40–50 s, with a tool more, so two and a half minutes;
-// once the reply comes in pieces, five minutes for the whole.
+// Waits for one turn (haus#63): the first sign of life after the model
+// was reloaded takes 40–50 s, with a tool more, so two and a half minutes;
+// once the Bote works (a tool, a thought, a word), ten minutes for the
+// whole: a research question ran six (owner 2026-12-07, 23:34–23:40), and
+// every step of it now shows (Verlauf).
 const (
 	ErstesWort = 150 * time.Second
-	GanzerZug  = 5 * time.Minute
+	GanzerZug  = 10 * time.Minute
 )
 
-// errLangsam ends a turn whose first word did not come within erstes.
+// errLangsam ends a turn whose first sign of life did not come within erstes.
 var errLangsam = errors.New("bote: no first word in time")
 
 // Zug is one sentence to the Bote as p and what came back, for the
 // Sprechen field and the app's Sprechen tile alike. Leaving the page does
-// not stop the turn (Hermes runs it on): only erstes without a first word,
-// or ganz in all, ends the wait. piece sees each part as it comes.
-func (c *Client) Zug(ctx context.Context, p Person, text string, erstes, ganz time.Duration, piece func(string)) (string, Ausgang) {
+// not stop the turn (Hermes runs it on): only erstes without a sign of
+// life, or ganz in all, ends the wait. piece sees each part of the reply
+// as it comes; v, when not nil, each step (schritte.go).
+func (c *Client) Zug(ctx context.Context, p Person, text string, erstes, ganz time.Duration, v *Verlauf, piece func(string)) (string, Ausgang) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), ganz)
 	defer cancel()
 	ctx, slow := context.WithCancelCause(ctx)
 	defer slow(nil)
 	first := time.AfterFunc(erstes, func() { slow(errLangsam) })
 	defer first.Stop()
-	reply, err := c.Stream(ctx, p, text, func(s string) {
-		first.Stop()
-		if piece != nil {
-			piece(s)
-		}
-	})
+	if v == nil {
+		v = NeuerVerlauf()
+	}
+	v.mu.Lock()
+	v.erstes = func() { first.Stop() }
+	v.mu.Unlock()
+	wctx, still := context.WithCancel(ctx)
+	var wartet sync.WaitGroup
+	wartet.Go(func() { v.wartet(wctx, c.Laedt) })
+	defer func() { still(); wartet.Wait() }()
+	reply, err := c.stream(ctx, p, text, piece, v)
 	if err == nil {
 		return reply, Ganz
 	}
@@ -331,8 +369,13 @@ func (c *Client) Zug(ctx context.Context, p Person, text string, erstes, ganz ti
 	switch {
 	case reply != "":
 		return reply, Abgebrochen
-	case errors.Is(context.Cause(ctx), errLangsam), errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(context.Cause(ctx), errLangsam):
 		return "", Langsam
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(ctx.Err(), context.DeadlineExceeded):
+		if v.still() {
+			return "", Langsam
+		}
+		return "", Zeitende
 	}
 	return "", Stumm
 }

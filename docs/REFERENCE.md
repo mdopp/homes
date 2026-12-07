@@ -2858,15 +2858,50 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     a minute for the model): what HA did or answered is `antwort` at once,
     `erledigt: true` when it switched something; the Bote is not asked.
     Anything HA does not understand, or HA failing, is one sentence to the Bote as the field sends it
-    (`bote.Zug`, the same waits: 150 s for the first word, 5 minutes in
-    all; the person's memory scope), `antwort` the reply as it came
+    (`bote.Zug`, the same waits: 150 s for the first sign of life — a tool
+    call, a thought or a word —, 10 minutes in all; the person's memory scope), `antwort` the reply as it came
     (Markdown; the app renders it), `wahl` its choices when its last line
     was `wahl: ["…", "…"]` (that line taken off), `hinweis` *… ist mit der
     Antwort nicht fertig geworden; hier bricht sie ab.* when it broke off.
     No reply is `{"fehler"}`: 503 *Homes antwortet gerade nicht. …*, 504
-    *Homes hat nach zweieinhalb Minuten noch nicht geantwortet. …*, 400
-    empty or too long. Counted as the field's `sprechen.senden`, never
-    what was said.
+    *Homes hat nach zweieinhalb Minuten noch nicht geantwortet. …* (or
+    *… hat zehn Minuten daran gearbeitet und ist nicht fertig geworden. …*
+    when it worked past the whole wait), 400 empty or too long. Counted as
+    the field's `sprechen.senden`, never what was said.
+  - A followed turn (owner 2026-12-07, 23:40: a research question ran
+    minutes and he saw only waiting, „Aber auch eine gewisse Transparenz
+    zum User hilft.“): `POST /napi/sprechen` `{"text", "verfolgen": true}`
+    from a phone with a person answers HA's sentence as above, and
+    otherwise at once 202 `{"zug", "stand": "laeuft"}` (429 *Es laufen
+    schon drei Fragen von dir. …* with three running). `GET
+    /napi/sprechen/zug/{id}` → `{"zug", "stand": "laeuft"|"fertig"|"fehler",
+    "sekunden", "schritt", "jetzt"?, "zuletzt"?, "lang"?}` and at the end
+    the fields of the answer above (`antwort`, `wahl`?, `hinweis`?) or
+    `fehler`. `jetzt` is the step now in plain German, `schritt` the tool
+    calls so far, `zuletzt` the up to three steps before, oldest first;
+    `lang`, once it runs half a minute, the sentence the sheet shows: *Das
+    ist eine längere Recherche – du kannst die App verlassen, die Antwort
+    kommt als Nachricht.* (*… die Antwort erscheint hier, sobald sie da
+    ist.* without bote-notify). Only the person who asked (anyone else's,
+    or one forgotten after an hour, 404 *Diese Frage kennt Homes nicht
+    mehr. …*). When a turn of over half a minute ends and its sheet has
+    not asked for 15 s, its answer (or why there is none) goes to the
+    person's chat through bote-notify (laib ADR 0022 §3): *Homes zu deiner
+    Frage „…“:* and the answer, cut to bote-notify's 1000 characters with
+    *… Den Rest liest du in der Homes-App unter Sprechen.* The steps come
+    from Hermes' stream (v0.22.2: `event: hermes.tool.progress`, `event:
+    hermes.status`, `delta.reasoning_content`; `bote.Verlauf`): *Schaut in
+    Home Assistant nach*, *Schaltet in Home Assistant*, *Sucht im Netz:
+    „<the search's words>“* (Frage's `query`), *Liest eine Seite* / *Liest
+    3 Seiten*, *Schaut in Kalender und Notizen nach*, *Fragt die Box*,
+    *Schaut in die Automationen*, *Schaut in sein Gedächtnis*, *Sucht in
+    früheren Gesprächen*, *Plant die nächsten Schritte*, *Fasst das
+    bisherige Gespräch zusammen*, *Arbeitet daran* (any other tool), then
+    *Schreibt die Antwort*; before the Bote's first sign after 4 s *Lädt
+    das Sprachmodell (ca. 20 s) …* while laib's lease says the model loads
+    (`state: preparing` or `loading`, read with the household model's
+    `HOMES_LLM_*`), else *Wartet auf das Sprachmodell …*. Never a tool's
+    raw name, its arguments or a status' text.
 - The Sprechen field (haus#12, laib ADR 0016; owner 2026-11-07: „Die
   Möglichkeit des Chats soll bleiben!“; 2026-12-06: Start has a *Sprechen*
   tile, *Sag Homes …*, the app the same): on `/sprechen` (one line and one
@@ -2907,8 +2942,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   does not see the page's earlier exchange. Homes asks with `stream: true`
   and reads OpenAI's server-sent events (a Bote answering in one piece is
   one piece). A post that accepts `text/event-stream` (the script) gets
-  server-sent events back: `{"angekommen":true}` at once, a comment beat
-  every 15 s while the Bote thinks, `{"stueck":…}` per piece, and
+  server-sent events back: `{"angekommen":true}` at once, `{"schritt":
+  {"jetzt","schritt","zuletzt","lang"?}}` whenever the turn's step changes
+  (the same steps as the app's followed turn; the page shows the step and
+  its count under *… denkt nach*, the steps before folded as *Letzte
+  Schritte*, and past half a minute the `lang` sentence; a page left
+  during such a long turn gets its answer in the person's chat), a comment
+  beat after 15 s without one, `{"stueck":…}` per piece, and
   `{"fertig":…}`, the exchange's HTML. A plain post gets 303 to
   `/sprechen`, which shows the person's last exchange (in memory, per
   person): their words, the reply under the assistant's name, its Markdown

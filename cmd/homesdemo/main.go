@@ -242,9 +242,17 @@ func main() {
 	defer boteFake.Close()
 	start.Bote, start.STT = &bote.Client{URL: boteFake.Base(), Key: boteFake.Key}, pages.STT{Provider: "stt.demo", Language: "de"}
 	fake.SetSTT("stt.demo", "Mach das Licht im Flur an")
-	// /demo/bote?antwort=…: what the demo's assistant answers next (none: its usual line)
+	// /demo/bote?antwort=…: what the demo's assistant answers next (none: its usual line);
+	// &recherche=1: it searches the web and reads two pages first, a step every 1.5 s (owner 2026-12-07)
 	mux.HandleFunc("/demo/bote", func(w http.ResponseWriter, r *http.Request) {
 		boteFake.SetReply(cmp.Or(r.URL.Query().Get("antwort"), "Erledigt: das Licht im Flur ist an."))
+		boteFake.Tune(func(s *botefake.Server) {
+			s.Werkzeuge, s.Schrittpause = nil, 0
+			if r.URL.Query().Get("recherche") != "" {
+				s.Werkzeuge, s.Schrittpause = []botefake.Werkzeug{{Tool: "mcp__ha__GetLiveContext"}, {Tool: "mcp__frage__frage", Label: "Höhe des K2"},
+					{Tool: "web_extract", Label: "https://de.wikipedia.org/wiki/K2"}, {Tool: "web_extract", Label: "https://example.org"}}, 1500*time.Millisecond
+			}
+		})
 	})
 	mux.HandleFunc("/sprechen", pages.Sprechen(start))
 	mux.HandleFunc(pages.HoerenPath, pages.Hoeren(start))

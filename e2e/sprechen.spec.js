@@ -124,3 +124,26 @@ async function bild(target, info, name) {
     await info.attach(`${name}: kein Bild`, { body: String(e), contentType: 'text/plain' });
   }
 }
+
+// owner 2026-12-07: a research question ran minutes and he saw only
+// waiting. While the assistant works, its step shows under „… denkt nach“
+// with the count, the steps before it folded away; then the answer.
+test('running with steps: the step now, its count, the last steps folded, then the answer', async ({ page, request }, info) => {
+  await request.get('/demo/bote?recherche=1&antwort=' + encodeURIComponent('Der K2 ist 8611 m hoch.'));
+  await page.goto('/sprechen');
+  await feld(page).fill('Wie hoch ist der K2?');
+  await senden(page).click();
+  const jetzt = page.locator('.gespraech .fortschritt .jetzt');
+  await expect(jetzt).toHaveText('Sucht im Netz: „Höhe des K2“ · Schritt 2');
+  await expect(page.locator('.gespraech .denkt')).toContainText('denkt nach');
+  const zuletzt = page.locator('.gespraech .fortschritt details.zuletzt');
+  await expect(zuletzt).not.toHaveAttribute('open', /.*/);
+  await expect(zuletzt.locator('summary')).toHaveText('Letzte Schritte');
+  await expect(jetzt).toHaveText('Liest 2 Seiten · Schritt 4');
+  await zuletzt.locator('summary').click();
+  await expect(zuletzt.locator('li')).toHaveText(['Schaut in Home Assistant nach', 'Sucht im Netz: „Höhe des K2“', 'Liest eine Seite']);
+  await page.screenshot({ path: info.outputPath('sprechen-schritte.png') });
+  await expect(page.locator('.gespraech .antwort')).toContainText('Der K2 ist 8611 m hoch.');
+  await expect(page.locator('.gespraech .fortschritt')).toHaveCount(0);
+  await expect(page.locator('.gespraech')).not.toContainText('mcp__');
+});
