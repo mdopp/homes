@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,6 +62,7 @@ type Brett struct {
 	bytes    map[int64][]byte
 	nextFile int64
 	next     int
+	keys     map[string]string // a card's idempotency key, as Hermes keeps it
 	anfragen []string
 	fremd    []string
 
@@ -80,7 +82,7 @@ var BoxModelle = []string{"qwen3.6-35b-a3b", "gemma-4-e4b", "gemma-4-12b", "qwen
 
 // New is the board with the pinned cards.
 func New() *Brett {
-	b := &Brett{shows: map[string]map[string]any{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1, Modelle: slices.Clone(BoxModelle)}
+	b := &Brett{shows: map[string]map[string]any{}, keys: map[string]string{}, bytes: map[int64][]byte{}, nextFile: 100, next: 1, Modelle: slices.Clone(BoxModelle)}
 	for _, n := range []string{"task-frage", "task-gescheitert", "task-fertig", "task-besprechung", "task-archiviert"} {
 		s := Probe(n)
 		id := s["task"].(map[string]any)["id"].(string)
@@ -307,7 +309,7 @@ func (b *Brett) get(w http.ResponseWriter, r *http.Request, id string) {
 func lane(v any) bool { return v == "qwen" || v == "claude" }
 
 func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
-	felder := []string{"title", "body", "assignee", "triage"}
+	felder := []string{"title", "body", "assignee", "triage", "idempotency_key"}
 	if b.Metadaten {
 		felder = append(felder, "metadata")
 	}
@@ -316,6 +318,17 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	title, _ := in["title"].(string)
+	key, hat := in["idempotency_key"].(string)
+	if _, da := in["idempotency_key"]; da && (!hat || !inboxKey.MatchString(key)) { // the door takes Hermes' key only as inbox-<n> (laib#1429)
+		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
+		return
+	}
+	for i := len(b.order) - 1; key != "" && i >= 0; i-- { // Hermes: the card with the key, unless it is archived
+		if t := task(b.shows[b.order[i]]); b.keys[b.order[i]] == key && t["status"] != "archived" {
+			sag(w, http.StatusOK, map[string]any{"task": t})
+			return
+		}
+	}
 	status := "ready"
 	if in["triage"] == true {
 		status = "triage"
@@ -339,7 +352,22 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 	b.shows[id] = map[string]any{"task": t, "comments": []any{}, "events": []any{}, "attachments": []any{}, "runs": []any{},
 		"links": map[string]any{"parents": []any{}, "children": []any{}}, "link_tasks": []any{}, "child_results": []any{}}
 	b.order = append(b.order, id)
+	if key != "" {
+		b.keys[id] = key
+	}
 	sag(w, http.StatusOK, s)
+}
+
+// inboxKey is the one idempotency key the door takes (laib#1429).
+var inboxKey = regexp.MustCompile(`^inbox-[1-9][0-9]{0,8}$`)
+
+// Archiviere archives a card, as the Werkstatt or Hermes' dashboard does.
+func (b *Brett) Archiviere(id string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if s := b.shows[id]; s != nil {
+		task(s)["status"] = "archived"
+	}
 }
 
 // patch is the door's PATCH, one field: {"status":"ready"} (unblock, „Los“),

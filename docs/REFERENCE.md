@@ -3202,6 +3202,28 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   `probe`), and its `verlauf`'s first line is only the admin's sentence,
   not the worker's part. 404 for a skill Laib does not list, or a probe
   card the board does not have.
+  - `POST /napi/auftraege/besprechen` `{inbox}` → „Mit der Box
+    besprechen“ (laib#1429, Ablauf L-110): Laib's Inbox card links
+    `<HOMES_PUBLIC_URL>/auftraege/besprechen/<n>`, the app opens it and
+    sends `n` here. Homes reads the entry with its `homes` hand (`laib
+    inbox <n>`: the card in words, its ways, what it waits for) and files
+    a card through the door, ready for `qwen`, with Hermes'
+    `idempotency_key` `inbox-<n>`: the same entry gives the same card
+    (Hermes leaves its title and body) until it is archived. Its title
+    is `Besprechen: #<n> · <headline>`; its brief asks the worker to
+    explain for someone who sees it the first time (what is decided, why,
+    what each choice leads to), lists the entry under „Was“, ends each
+    answer with `[Zur Entscheidung](<LAIB_PUBLIC_URL>/inbox#<n>)` and a
+    question, and bounds it: never approve, reject, propose or change
+    the box; the skill `fuehre-mich` when the Werkstatt has it. A
+    person's values (an entry on `people.*` or `zuhause`) stay in the
+    Inbox, and any phone number or mail address is masked. `{"id"}`; 400
+    no number, 404 Laib has no such entry, 502/504 Laib silent or slow,
+    503 the `homes` hand may not read the Inbox, and the board's errors
+    below. Only while Homes has Laib. `GET /auftraege/besprechen/{n}` is
+    the browser's landing without the app: the app's deep link
+    `cloud.dopp.homes://auftrag/besprechen/<n>` and „Zur Entscheidung“;
+    the page files nothing.
 - **Errors** are `{"fehler": "<German sentence with the next step>"}`,
   never Hermes' words (those go to the log): 502 the board does not
   answer or fails, 502 the key refused, 503 the board `haus` not made
@@ -3220,6 +3242,10 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   list as the box answered it on 2026-12-06, and with laib's new fields)
   and `brettfake` (a door with and without metadata): per viewer, each
   card's body and title, every failure in words, the trigger's words.
+  their refusals, per admin; `auftraege_inbox_test.go` against
+  `brettfake` and `laibfake`: one card per entry for the owner and
+  another admin, none for another person, a choice card's ways, no
+  person's values, every failure in words.
 
 ## Einkauf (haus#118)
 

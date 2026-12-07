@@ -123,6 +123,9 @@ type Config struct {
 	// OhneAuftraege: the Aufträge are switched off (ADR 0001, laib ADR 0038):
 	// no /napi/auftraege, no „auftraege“ in an admin's /napi/kann
 	OhneAuftraege bool
+	// LaibURL: Laib's page (LAIB_PUBLIC_URL), where an Inbox entry is
+	// decided: the „Zur Entscheidung“ of a card that talks one through
+	LaibURL string
 	// STT: Home Assistant's speech-to-text, the Aufträge' dictation; no provider, none
 	STT ha.STT
 	// Bote: the assistant behind the app's Sprechen tile (HOMES_BOTE_URL,
@@ -283,8 +286,12 @@ func Gruppen(c Config) map[string][]modul.Route {
 		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage}).routes(gs)
 	}
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
-		(&auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},
-			laib: c.Laib, loc: c.Haushalt.Loc, now: c.Now}).routes(gs)
+		a := &auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},
+			laib: c.Laib, loc: c.Haushalt.Loc, now: c.Now}
+		a.routes(gs)
+		if c.Laib != nil { // an Inbox entry talked through on a card (laib#1429): read with the homes hand, filed through the door
+			(&inboxGespraech{a: a, laib: c.Laib, laibURL: c.LaibURL}).routes(gs)
+		}
 	}
 	return gs
 }
