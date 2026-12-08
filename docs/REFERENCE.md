@@ -3135,7 +3135,11 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 - **Stand** from Hermes' status: triage `besprechung`; running `laeuft`; blocked `rueckfrage`,
   or `blockiert` after the dispatcher's failure or a run that said
   `gescheitert`; review `pruefung`; done `fertig`; archived `archiviert`;
-  the rest (todo, scheduled, ready) `bereit`. `brief` is `{was,
+  the rest (todo, scheduled, ready) `bereit`. A `blockiert` card carries
+  `grund`, its last run's one sentence (laib's Werkstatt writes it as the
+  run's `fehler.satz` when a worker ended without a word, laib Ablauf
+  L-158; else a failed run's summary): the app shows it as is under the
+  state „Fehler“. `brief` is `{was,
   fertig_wenn, grenzen}` when the card's body is one (its first line
   „Was:“), else `null` (a card filed „sofort“: its body is the first
   line of the `verlauf`); `antwortet` a bool. The gauge (`kontext`) and a question's choices
@@ -3159,7 +3163,7 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
     arbeiter, aktualisiert, kontext, jetzt, modell, modell_name, brief,
-    antwortet, vor}]}` (`art` always `auftrag`), newest first; done cards
+    antwortet, vor, grund}]}` (`art` always `auftrag`), newest first; done cards
     (`fertig`) and those archived in the last 14 days (`archiviert`, a
     model test's too: the door keeps them, laib Ablauf L-102) come with
     the rest, for the app's „Erledigt (n)“; Laib is not asked;
@@ -3171,7 +3175,9 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     it): the comments, the runs' summaries and the files, oldest
     first, a card without a brief its body first. A run's summary is
     left out when its lane commented on the card while it ran (up to
-    60 s after its end): the comments said it already (field test
+    60 s after its end), or when a comment has its words (the
+    Werkstatt comments a failed run's sentence and blocks with it, field
+    bug 2026-12-08): the comments said it already (field test
     2026-12-06: the block's reason and the completed summary repeated
     the worker's last comment). A Besprechung card
     waiting for the household model starts its answer (`antwortet`);
@@ -3224,7 +3230,9 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     card's file is 404;
   - `GET /napi/auftraege/modelle` → `{"modelle":[{id, name, label,
     zeile, fenster, box}], "hinweis"}`: every model the box's llama lists
-    now (its proxy's `/v1/models`, laib-lease's catalogue, read with
+    now that a worker can run (a window of at least 64k, Hermes' floor;
+    a smaller one is not offered, and `POST …/modell` refuses it in words,
+    laib Ablauf L-158) (its proxy's `/v1/models`, laib-lease's catalogue, read with
     `HOMES_LLM_URL`, no key; the household's first), each with its short
     `name` for the chip, its context `fenster` in tokens and one German
     `zeile` („82k Kontext · belegt die Grafikkarte allein — Sprache

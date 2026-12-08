@@ -37,8 +37,9 @@ func modellWahlen(t *testing.T, body string) ([]modellWahl, *string) {
 }
 
 // Per viewer: both admins (the owner, and petra, an admin who is not the
-// owner) get every model llama lists, in its order, then Claude, each with
-// its line; anna's 403 is TestAuftraegeOnlyForAdmins'.
+// owner) get every model llama lists that can work a card, in its order,
+// then Claude, each with its line; Gemma 4 E4B (32k, below a worker's 64k)
+// is not offered (laib Ablauf L-158); anna's 403 is TestAuftraegeOnlyForAdmins'.
 func TestAuftraegeModelle(t *testing.T) {
 	for _, admin := range []string{"devM", "devP"} {
 		_, _, h := modellHaus(t)
@@ -51,14 +52,14 @@ func TestAuftraegeModelle(t *testing.T) {
 		for _, m := range ms {
 			ids = append(ids, m.ID)
 		}
-		if strings.Join(ids, ",") != "qwen3.6-35b-a3b,gemma-4-e4b,gemma-4-12b,qwen3.8-27b,qwen4-35b-a3b,claude" || hinweis != nil {
+		if strings.Join(ids, ",") != "qwen3.6-35b-a3b,gemma-4-12b,qwen3.8-27b,qwen4-35b-a3b,claude" || hinweis != nil {
 			t.Fatalf("%s: %v %v", admin, ids, hinweis)
 		}
 		want := map[string]modellWahl{
 			"qwen3.6-35b-a3b": {Name: "Qwen 3.6", Zeile: "131k Kontext · das Hausmodell, teilt die Grafikkarte mit der Sprache", Box: true},
 			"gemma-4-12b":     {Name: "Gemma 4 12B", Zeile: "131k Kontext · teilt die Grafikkarte mit der Sprache", Box: true},
 			"qwen3.8-27b":     {Name: "Qwen 3.8 27B", Zeile: "82k Kontext · belegt die Grafikkarte allein — Sprache solange langsamer", Box: true},
-			"qwen4-35b-a3b":   {Name: "Qwen 4", Zeile: "33k Kontext · belegt die Grafikkarte allein — Sprache solange langsamer", Box: true},
+			"qwen4-35b-a3b":   {Name: "Qwen 4", Zeile: "98k Kontext · belegt die Grafikkarte allein — Sprache solange langsamer", Box: true},
 			"claude":          {Name: "Claude", Zeile: "Verlässt das Haus · über das Abo bei Anthropic"},
 		}
 		for _, m := range ms {
@@ -67,7 +68,7 @@ func TestAuftraegeModelle(t *testing.T) {
 				t.Errorf("%s %s: %+v", admin, m.ID, m)
 			}
 		}
-		if q4 := ms[4]; q4.Fenster == nil || *q4.Fenster != 32768 || q4.Label != "Qwen 4 35B-A3B (Test)" {
+		if q4 := ms[3]; q4.Fenster == nil || *q4.Fenster != 98304 || q4.Label != "Qwen 4 35B-A3B (Test)" {
 			t.Errorf("qwen4's window or label: %+v", q4)
 		}
 	}
@@ -147,5 +148,20 @@ func TestAuftraegeModellUnbekannt(t *testing.T) {
 	}
 	if got := bf.Show(brettfake.Frage)["task"].(map[string]any)["model_override"]; got != nil {
 		t.Errorf("a refused model is on the card: %v", got)
+	}
+}
+
+// A model whose window a worker refuses (Gemma 4 E4B, 32k; field bug
+// 2026-12-08) is refused in words before the door, saying why; the card
+// keeps its model. Ablauf L-158
+func TestAuftraegeModellZuKlein(t *testing.T) {
+	bf, _, h := modellHaus(t)
+	code, out := raw(t, h, "POST", "/napi/auftraege/"+brettfake.Frage+"/modell", "devM", `{"modell":"gemma-4-e4b"}`)
+	want := "Gemma 4 E4B kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein (33k, ein Auftrag braucht 64k). Wähl ein anderes Modell oder Claude."
+	if code != http.StatusBadRequest || reply(t, out)["fehler"] != want {
+		t.Errorf("%d %s", code, out)
+	}
+	if slices.ContainsFunc(bf.Anfragen(), func(a string) bool { return strings.HasPrefix(a, "PATCH ") }) {
+		t.Errorf("the door was asked for a model a worker cannot run: %v", bf.Anfragen())
 	}
 }

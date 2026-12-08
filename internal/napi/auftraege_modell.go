@@ -18,14 +18,27 @@ import (
 // catalogue (judge.Katalog, the proxy's /v1/models with the access Homes
 // has, no Laib verb); Homes only says each model's effect in one German
 // line. The switch is one call of the board's door, which checks the model
-// against llama's list itself.
+// against llama's list itself. A model whose window is below what a worker
+// needs (minFenster, Hermes' floor) is not offered and refused in words
+// (field bug 2026-12-08: Gemma 4 E4B at 32k died at every start; laib
+// Ablauf L-158).
 
 const (
 	saysModellUnbek = "Dieses Modell hat die Box nicht (mehr). Öffne die Auswahl neu und wähl eines, das sie hat."
 	saysModelleWeg  = "Die Modelle der Box sind gerade nicht zu sehen: das Sprachmodell antwortet nicht. Claude geht trotzdem; sonst versuch es gleich noch einmal."
 	saysModellLeer  = "Wähl ein Modell aus der Liste."
 	claudeID        = "claude"
+	minFenster      = 64000 // Hermes' MINIMUM_CONTEXT_LENGTH: a worker refuses a smaller window at its start
 )
+
+// zuKlein says a model cannot work a card: llama lists its window below Hermes' floor.
+func zuKlein(m judge.Modell) bool { return m.Ctx > 0 && m.Ctx < minFenster }
+
+// saysModellKlein is the refusal of such a model, in plain German.
+func saysModellKlein(m judge.Modell) string {
+	return m.Name() + " kann keine Aufträge bearbeiten – sein Gedächtnis ist zu klein (" + tausend(m.Ctx) +
+		", ein Auftrag braucht 64k). Wähl ein anderes Modell oder Claude."
+}
 
 // modellWahl is one row of the model sheet.
 type modellWahl struct {
@@ -80,8 +93,8 @@ func (a *auftraege) modelle(ctx context.Context) ([]judge.Modell, error) {
 	return a.katalog.Modelle(ctx)
 }
 
-// GET /napi/auftraege/modelle: every model of the box's llama, the
-// household's first, then Claude; {"modelle", "hinweis"}. Without llama's
+// GET /napi/auftraege/modelle: every model of the box's llama that can
+// work a card, the household's first, then Claude; {"modelle", "hinweis"}. Without llama's
 // list only Claude, and the hint says why.
 func (a *auftraege) modellListe(w http.ResponseWriter, r *http.Request) {
 	ms, err := a.modelle(r.Context())
@@ -92,7 +105,9 @@ func (a *auftraege) modellListe(w http.ResponseWriter, r *http.Request) {
 		hinweis = new(saysModelleWeg)
 	}
 	for _, m := range ms {
-		out = append(out, wahl(m))
+		if !zuKlein(m) {
+			out = append(out, wahl(m))
+		}
 	}
 	sag(w, map[string]any{"modelle": append(out, claudeWahl), "hinweis": hinweis})
 }
@@ -142,6 +157,10 @@ func (a *auftraege) modell(w http.ResponseWriter, r *http.Request) {
 		i := slices.IndexFunc(ms, func(x judge.Modell) bool { return x.ID == m })
 		if i < 0 {
 			sagFehler(w, http.StatusBadRequest, saysModellUnbek)
+			return
+		}
+		if zuKlein(ms[i]) {
+			sagFehler(w, http.StatusBadRequest, saysModellKlein(ms[i]))
 			return
 		}
 		gewaehlt = &ms[i]

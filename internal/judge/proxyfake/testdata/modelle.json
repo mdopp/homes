@@ -57,7 +57,7 @@
   },
   {
    "allowed_in_mode": false,
-   "ctx": 32768,
+   "ctx": 98304,
    "household": false,
    "id": "qwen4-35b-a3b",
    "label": "Qwen 4 35B-A3B (Test)",
