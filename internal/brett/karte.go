@@ -1,6 +1,7 @@
 package brett
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -79,14 +80,15 @@ type (
 		Arbeiter     *string   `json:"arbeiter"`
 		Aktualisiert string    `json:"aktualisiert"`
 		Kontext      *Kontext  `json:"kontext"`
-		Jetzt        *Jetzt    `json:"jetzt"`           // what its worker is doing now, while it runs; null otherwise
-		Modell       *string   `json:"modell"`          // the card's model: one of llama's presets, claude, or null before its first run
-		ModellName   *string   `json:"modell_name"`     // its short name (Qwen 4), from llama's catalogue
-		Brief        *Brief    `json:"brief"`           // the card's body as its brief; null when it is none (a card filed „sofort“)
-		Antwortet    bool      `json:"antwortet"`       // the household model is writing its answer now (Homes says it, not the board)
-		Vor          int       `json:"vor,omitempty"`   // a waiting card (bereit): the cards of its lane ahead of it, running or waiting longer
-		Skill        *SkillVon `json:"skill,omitempty"` // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
-		Grund        *string   `json:"grund,omitempty"` // a failed card (blockiert): its run's one sentence, what happened and what now (laib Ablauf L-158)
+		Jetzt        *Jetzt    `json:"jetzt"`                  // what its worker is doing now, while it runs; null otherwise
+		Modell       *string   `json:"modell"`                 // the card's model: one of llama's presets, claude, or null before its first run
+		ModellName   *string   `json:"modell_name"`            // its short name (Qwen 4), from llama's catalogue
+		Brief        *Brief    `json:"brief"`                  // the card's body as its brief; null when it is none (a card filed „sofort“)
+		Antwortet    bool      `json:"antwortet"`              // the household model is writing its answer now (Homes says it, not the board)
+		Vor          int       `json:"vor,omitempty"`          // a waiting card (bereit): the cards of its lane ahead of it, running or waiting longer
+		Skill        *SkillVon `json:"skill,omitempty"`        // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
+		Grund        *string   `json:"grund,omitempty"`        // a failed card (blockiert): its run's one sentence, what happened and what now (laib Ablauf L-158)
+		ModellGrund  string    `json:"modell_grund,omitempty"` // who works on it and why: the newest run's modellwahl.satz (laib ADR 0040, Ablauf L-159)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
 	// SkillVon is the skill a card was made from; Probe: a trial, whose
@@ -318,6 +320,7 @@ type lauf struct {
 	wahl     []string
 	ergebnis string
 	grund    string
+	modell   string // who works on the card and why, the newest run's that says it
 	kontext  *Kontext
 	jetzt    *Jetzt
 }
@@ -346,17 +349,11 @@ func jetztAus(r Run, raw json.RawMessage) *Jetzt {
 
 // grundAus is a failed run's sentence: the Werkstatt's (metadata.fehler.satz),
 // else its summary; "" for a run that did not fail.
-func grundAus(r Run, ergebnis string, fehler json.RawMessage) string {
-	var f struct {
-		Satz string `json:"satz"`
+func grundAus(r Run, ergebnis, satz string) string {
+	if satz = strings.TrimSpace(satz); satz != "" || ergebnis != "gescheitert" {
+		return satz
 	}
-	if json.Unmarshal(fehler, &f) == nil && strings.TrimSpace(f.Satz) != "" {
-		return strings.TrimSpace(f.Satz)
-	}
-	if ergebnis == "gescheitert" {
-		return strings.TrimSpace(vorsatz.ReplaceAllString(wert(r.Summary), ""))
-	}
-	return ""
+	return strings.TrimSpace(vorsatz.ReplaceAllString(wert(r.Summary), ""))
 }
 
 func laeufe(runs []Run) lauf {
@@ -365,15 +362,16 @@ func laeufe(runs []Run) lauf {
 	slices.SortFunc(runs, func(a, b Run) int { return a.ID - b.ID })
 	for _, r := range runs {
 		var m struct {
-			Wahl     []string        `json:"wahl"`
-			Ergebnis string          `json:"ergebnis"`
-			Kontext  *Kontext        `json:"kontext"`
-			Stand    json.RawMessage `json:"stand"`  // apart: a line of another shape must not lose the rest
-			Fehler   json.RawMessage `json:"fehler"` // the Werkstatt's sentence for a run that ended without a word (laib Ablauf L-158)
+			Wahl     []string              `json:"wahl"`
+			Ergebnis string                `json:"ergebnis"`
+			Kontext  *Kontext              `json:"kontext"`
+			Stand    json.RawMessage       `json:"stand"`      // apart: a line of another shape must not lose the rest
+			Fehler   struct{ Satz string } `json:"fehler"`     // the Werkstatt's sentence for a run that ended without a word (laib Ablauf L-158)
+			Modell   struct{ Satz string } `json:"modellwahl"` // the Werkstatt's routing: who works on the card now and why (laib ADR 0040)
 		}
 		_ = json.Unmarshal(r.Metadata, &m) // a run without metadata, or another shape, says nothing
 		l.wahl, l.ergebnis, l.jetzt = m.Wahl, m.Ergebnis, jetztAus(r, m.Stand)
-		l.grund = grundAus(r, m.Ergebnis, m.Fehler)
+		l.grund, l.modell = grundAus(r, m.Ergebnis, m.Fehler.Satz), cmp.Or(strings.TrimSpace(m.Modell.Satz), l.modell)
 		if m.Kontext != nil && m.Kontext.Fenster > 0 {
 			l.kontext = m.Kontext
 		}
@@ -401,6 +399,7 @@ func (s Show) Karte() Karte {
 	if k.Stand == "blockiert" && l.grund != "" {
 		k.Grund = &l.grund
 	}
+	k.ModellGrund = l.modell
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
 		wunsch := wert(s.Task.Body)

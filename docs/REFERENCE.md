@@ -3159,11 +3159,16 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   since longer (the field report 2026-12-07: the app said „Qwen 4
   arbeitet …“ under a card that waited behind a model test); the card
   asks the board's `GET /board` for it only while it waits.
+  `modell_grund` (only when laib's Werkstatt routed the card, laib ADR
+  0040) is who works on it and why, one German sentence: the newest run's
+  `modellwahl.satz` („An Qwen 4 Q3 übergeben: Recherche – Bonsai 27B kam
+  nach 12 Schritten nicht weiter.“), kept while the next model's run has
+  none yet; the same sentence is the Werkstatt's comment in the `verlauf`.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
     arbeiter, aktualisiert, kontext, jetzt, modell, modell_name, brief,
-    antwortet, vor, grund}]}` (`art` always `auftrag`), newest first; done cards
+    antwortet, vor, grund, modell_grund}]}` (`art` always `auftrag`), newest first; done cards
     (`fertig`) and those archived in the last 14 days (`archiviert`, a
     model test's too: the door keeps them, laib Ablauf L-102) come with
     the rest, for the app's „Erledigt (n)“; Laib is not asked;

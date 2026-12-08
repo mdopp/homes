@@ -358,6 +358,36 @@ func TestFehlerEinmalMitGrund(t *testing.T) {
 	}
 }
 
+// laib ADR 0040: the Werkstatt's routing writes who works on the card and why
+// as each choice's run's modellwahl.satz; the card carries the newest as
+// modell_grund, also while a later run (on the next model) has none yet.
+// laib Ablauf L-159
+func TestModellGrundIstDieNeuesteWahl(t *testing.T) {
+	qwen := "qwen"
+	end := func(n int64) *int64 { return &n }
+	erste := "Bonsai 27B arbeitet daran (Recherche). Kommt es nicht weiter, übernimmt Qwen 4 Q3."
+	hop := "An Qwen 4 Q3 übergeben: Recherche – Bonsai 27B kam nach 12 Schritten nicht weiter."
+	s := Show{Task: Task{ID: "t_1", Title: "Preise", Status: "running", CreatedAt: 1000}}
+	if k := s.Karte(); k.ModellGrund != "" {
+		t.Errorf("a card without routing has a reason: %q", k.ModellGrund)
+	}
+	s.Runs = []Run{{ID: 1, Profile: &qwen, StartedAt: 1100, Metadata: json.RawMessage(`{"modellwahl":{"art":"einteilung","nach":"bonsai-27b","satz":"` + erste + `"}}`)}}
+	if k := s.Karte(); k.ModellGrund != erste {
+		t.Errorf("the first choice: %v", k.ModellGrund)
+	}
+	s.Runs = []Run{
+		{ID: 1, Profile: &qwen, StartedAt: 1100, EndedAt: end(1200), Metadata: json.RawMessage(`{"modellwahl":{"art":"weitergabe","von":"bonsai-27b","nach":"qwen4-q3","satz":"` + hop + `"}}`)},
+		{ID: 2, Profile: &qwen, StartedAt: 1300, Metadata: json.RawMessage(`{"stand":{"text":"sucht im Netz","seit":"2026-12-08T10:00:00Z","schritte":1}}`)},
+	}
+	k := s.Karte()
+	if k.ModellGrund != hop {
+		t.Errorf("the hop is not said while the next model works: %v", k.ModellGrund)
+	}
+	if b, _ := json.Marshal(Karte{}); strings.Contains(string(b), "modell_grund") {
+		t.Errorf("the field is not additive: %s", b)
+	}
+}
+
 // A comment's choices come from its last line `wahl: [...]`, which leaves
 // the text; only on the thread's last line, and only while not answered.
 func TestWahlAusKommentar(t *testing.T) {
