@@ -1706,18 +1706,22 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   another page, or the phone's own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
   the app's „Alles auf einen Blick“ shows it (exactly the tiles it showed
   before, in its order, and Sprechen, owner 2026-12-06: Rezepte,
-  Dokumente, Musik, Standortverlauf, Sprechen, Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Homes; owner
+  Dokumente, Musik, Standortverlauf, Sprechen, Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Apps, Homes; owner
   2026-12-06: the app's overview is the reference), and `nur_telefon` a screen
   of the app's own with no page (an app that does not know the id leaves
   it out). An area is in the list while its module is on, an admins'
   (`box`, `auftraege`) only for an admin's device, and one that stands for
-  a key of `app.mehr` (`ausloeser`, `archiv`, `auftraege`) only while that
-  key is there. The ids: `start`, `geraete`, `kalender`, `kontakte`,
+  a key of `app.mehr` (`ausloeser`, `archiv`, `auftraege`, `apps`) only while that
+  key is there. `apps` (owner 2026-12-09) is Laib's list of the box's
+  pages and apps on its own name (laib Ablauf L-164): there while
+  `HOMES_APPS_URL` is set, for every paired person; the answer then
+  carries `"apps_url": "https://apps.<domain>/"`, which the app opens
+  (`pfad` `/apps` leads there too, for an app that does not read it). The ids: `start`, `geraete`, `kalender`, `kontakte`,
   `familie`, `einkauf`, `notizen`, `rezepte`, `dokumente`, `platte`,
   `discogs`, `podcasts`, `gesehen`, `musik`, `energie`, `zusammen`,
   `meine-daten`, `daten-sichern`, `archiv`, `standort`, `sprechen`,
   `netzlaufwerk`, `aufgaben`, `box`, `ausloeser`, `austausch`,
-  `auftraege`, `homes`. A Homes without `bereiche` (an older one): the
+  `auftraege`, `apps`, `homes`. A Homes without `bereiche` (an older one): the
   app keeps its own list.
 
 - Start's order, defined once (owner 2026-12-06: the web's Start as clean

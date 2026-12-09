@@ -875,6 +875,7 @@ var de = map[ID]string{
 	"bereich.discogs":            "Discogs",
 	"bereich.archiv":             "Dein Archiv",
 	"bereich.box":                "Box",
+	"bereich.apps":               "Apps",
 	"bereich.ausloeser":          "Auslöser",
 	"bereich.austausch":          "Kontakt teilen", // the app's tile, one line in a third of a phone (owner field feedback 2026-12-07)
 	"bereich.homes":              "Homes",

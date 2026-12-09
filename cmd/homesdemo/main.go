@@ -236,7 +236,7 @@ func main() {
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
 	// Immich red, two yellow, a decision waiting; Anna is an admin
 	start := mitLaib
-	start.LaibURL = "https://laib.example"
+	start.LaibURL, start.AppsURL = "https://laib.example", "https://apps.example" // and the tile „Apps“ (laib Ablauf L-164)
 	// Sprechen, its tile on Start and its page, with a Bote and the microphone (owner 2026-11-07: the chat stays)
 	boteFake := botefake.New("demo")
 	defer boteFake.Close()

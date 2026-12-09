@@ -197,3 +197,32 @@ func TestKannSaysTheOwnToItsPersonOnly(t *testing.T) {
 		}
 	}
 }
+
+// Apps (owner 2026-12-09, laib Ablauf L-164): with Laib's list the area
+// „apps“ and its address are every paired person's alike (the list
+// itself is behind the family's login); without one, neither is said.
+func TestKannAppsForEveryPerson(t *testing.T) {
+	l, err := modul.Bauen([]modul.Modul{{Name: "geraete", Titel: "Geräte", Backend: "home-assistant"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	who := map[string]string{"dev1": "anna", "dev2": "ben"}
+	for _, url := range []string{"https://apps.example.org", ""} {
+		h := Handler(Config{Module: l, AppsURL: url, Validate: StaticValidator([]string{"dev1", "dev2"}),
+			Whoami: func(b string) (string, bool) { u, ok := who[b]; return u, ok }})
+		for dev, uid := range who {
+			code, body := raw(t, h, "GET", "/napi/kann", dev, "")
+			var out struct {
+				AppsURL  string `json:"apps_url"`
+				Bereiche []struct{ ID, Pfad string }
+			}
+			if code != 200 || json.Unmarshal([]byte(body), &out) != nil {
+				t.Fatalf("%s: GET /napi/kann → %d %s", uid, code, body)
+			}
+			has := slices.ContainsFunc(out.Bereiche, func(b struct{ ID, Pfad string }) bool { return b.ID == "apps" && b.Pfad == "/apps" })
+			if url != "" && (out.AppsURL != url+"/" || !has) || url == "" && (strings.Contains(body, "apps_url") || has) {
+				t.Errorf("%s with HOMES_APPS_URL %q: %s", uid, url, body)
+			}
+		}
+	}
+}

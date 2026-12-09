@@ -57,6 +57,7 @@ func routeTable(mux *http.ServeMux, proben []string) string {
 func routeBoxes(t *testing.T) ([]string, []site) {
 	t.Helper()
 	full, _, _ := fullSite(t)
+	full.napi.AppsURL = "https://apps.box.test" // the area „apps“ (laib Ablauf L-164): /apps on this box only
 	ohne := leafSite(t)
 	ohne.musik = ""
 	ohne.hh.Wuensche.Regale = &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s"}, Dir: t.TempDir()}
@@ -169,7 +170,7 @@ var seitenProben = []string{
 	"/kontakte/x1", "/notizen", "/notizen/x1.md", "/dokumente", "/dokumente/x1", "/scannen", "/scannen/trennblatt",
 	"/einkauf", "/einkauf/rezepte", "/musik", "/musik/bild", "/discogs", "/discogs/zurueck", "/platte",
 	"/platte/bild", "/podcasts", "/gesehen", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
-	"/sprechen", "/sprechen/hoeren", "/zusammen", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege",
+	"/sprechen", "/sprechen/hoeren", "/zusammen", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege", "/apps",
 }
 
 // TestThePageRoutesAreAsTheyWere locks which pattern answers each page
@@ -228,5 +229,22 @@ func TestEveryDeclaredPageIsServed(t *testing.T) {
 				t.Errorf("%s off declares %q, which it does not while on", name, r.Muster)
 			}
 		}
+	}
+}
+
+// Apps (laib Ablauf L-164): /apps, the area an app without apps_url opens,
+// leads to Laib's list at once; a box without the list does not serve it.
+func TestAppsLeadsToLaibsList(t *testing.T) {
+	s := leafSite(t)
+	s.napi.AppsURL = "https://apps.box.test"
+	req := httptest.NewRequest("GET", "/apps", nil)
+	req.Header.Set("Remote-User", "anna")
+	rec := httptest.NewRecorder()
+	familyMux(s).ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "https://apps.box.test/" {
+		t.Fatalf("/apps: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if _, p := familyMux(leafSite(t)).Handler(req); p == "/apps" {
+		t.Fatal("/apps served without the list")
 	}
 }
