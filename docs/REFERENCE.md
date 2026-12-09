@@ -3112,6 +3112,17 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   and Laib is not asked. `GET /napi/kann` puts `auftraege` in `app.mehr`
   for an admin's device only: the app shows the screen and enables its
   share target „An einen Auftrag“ by that key.
+- **`/neuer-auftrag?text=…`** (a page, owner 2026-12-09: the model test's
+  „Darüber reden“ talks a task over with a model): the field filled with
+  `text` (at most 4,000 characters), „Auftrag anlegen“ files it with one tap
+  (`POST`, form `text`, from Homes' own page only) as a card in Besprechung
+  for the lane `qwen`: the text is its brief's „Was“ and his first line, its
+  first line the title (`brett.NeuBesprechung`), and the household model
+  answers when the card is opened. Then „In der Homes-App öffnen“ to
+  `<HOMES_PUBLIC_URL>/auftraege/<id>`. Not under `/auftraege/`: the app's
+  App Link takes that prefix as a card's. A GET files nothing; an empty
+  field or the board away says so and keeps the text. Admins only (403),
+  404 with the module off.
 - **The door's routes** (under `/api/plugins/kanban`, board `haus`
   only; the door sets the author `du` itself): `GET /board`, `GET
   /tasks/{id}`, `POST /tasks` (`title`, `body`, `assignee`, `triage`),
