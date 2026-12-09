@@ -207,7 +207,7 @@ func familyOf(s site) pages.StartConfig {
 		DocumentsMail: s.docsMail, PaperlessPublicURL: s.paperlessPublic, PaperlessLANOnly: s.paperlessLAN, Sicherung: s.napi.Sicherung,
 		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz}
 	family.Archive, family.ArchivURL = archivOf(s)
-	family.Antworten, family.DNS, family.KontaktURL, family.Plugins = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins
+	family.Antworten, family.DNS, family.KontaktURL, family.Plugins, family.AppsURL = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins, s.napi.AppsURL
 	if s.hh.Contacts != nil && !s.familieAus { // Familie, Wer ist wer? and the book „Familie“ (ADR 0005 §2, §5)
 		family.Familie = &familie.Familie{Dav: s.hh.Contacts, Dir: s.dataDir, Land: s.hh.PhoneCountry, Handy: s.antworten}
 	}
@@ -315,7 +315,10 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.HandleFunc("/adresse", pages.Adresse(family))                        // the household's address, admins only (laib#561)
 	pagesMux.HandleFunc("/adresse/vorschlagen", pages.AdresseVorschlagen(family)) // its form, a proposal to Laib
 	pagesMux.HandleFunc("/abmelden", pages.Abmelden(s.publicURL))                 // Authelia's logout, back to Homes (haus#61)
-	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol())                         // the icon and the web app manifest (owner 2026-11-02)
+	if a := s.napi.AppsURL; a != "" {                                             // the area „apps“ for an app that does not read apps_url
+		pagesMux.Handle("/apps", http.RedirectHandler(a+"/", http.StatusSeeOther))
+	}
+	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol()) // the icon and the web app manifest (owner 2026-11-02)
 	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)
 	pagesMux.HandleFunc("/box", box)
@@ -555,6 +558,7 @@ func main() {
 		log.Printf("homes: HOMES_RADICALE_PUBLIC_URL %q is not an http(s) address: no link to Radicale, no addresses for the phone", os.Getenv("HOMES_RADICALE_PUBLIC_URL"))
 	}
 	laibURL := env("LAIB_PUBLIC_URL", "https://laib."+env("LAIB_DOMAIN", "example"))
+	cfg.AppsURL = pages.AppURL(os.Getenv("HOMES_APPS_URL"))          // laib Ablauf L-164
 	cfg.LaibURL = laibURL                                            // „Zur Entscheidung“ on a card that talks an Inbox entry through (laib#1429)
 	docsMail := pages.MailAddress(os.Getenv("HOMES_DOCUMENTS_MAIL")) // haus#68
 	if docsMail == "" && os.Getenv("HOMES_DOCUMENTS_MAIL") != "" {

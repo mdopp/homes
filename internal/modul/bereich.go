@@ -68,6 +68,7 @@ var Katalog = []Bereich{
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Wer: NurAdmins, Mehr: "auftraege", App: true},
 	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},
 	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive (its card on Meine Daten; the app opens the archive itself)
+	{ID: "apps", Wort: "bereich.apps", Icon: "apps", Pfad: "/apps", Wer: Angemeldet, Mehr: "apps", App: true},                       // Laib's list of the box's pages (owner 2026-12-09): the app opens apps_url, the web its own tile
 	{ID: "homes", Wort: "bereich.homes", Icon: "homes", Pfad: "/start", App: true},                                                  // the app's way into Homes itself
 }
 

@@ -179,7 +179,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (pages 24,248 -> 24,296; 24,295 used, the minimum): EnergieKurz in the app's words (owner 2026-12-06: web and app said it differently), the sun's or the grid's today
 # 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): pages 24,296 -> 24,335 (on top of the Skills area), 24,328 used: /auftraege/besprechen/{n}, the browser's way to the app and back to the decision
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): pages 24,335 -> 24,387, 24,386 used, the minimum: Sprechen's stream carries each step of the turn ({"schritt"}), the page shows the step now, its count and the last three folded, and past half a minute that it may be left; a long turn whose page was left is told to the person in their chat
-budget pages 24387 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): pages 24,387 -> 24,393, 24,392 used, the minimum: Start's tile „Apps“ to Laib's list (HOMES_APPS_URL), its icon
+budget pages 24393 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -243,7 +244,8 @@ budget pages 24387 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-07, caps lifted for the owner's request of 2026-12-07 (the app's permanent notification „Das kann mehr oder?“; he allowed the raises for this work): napi 7,954 -> 8,267, 8,266 used, the minimum: GET /napi/jetzt (jetzt.go), what is broken, what waits for an admin and today's facts in one answer for the phone's live notification and its badge
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): napi 8,267 -> 8,462, 8,461 used, the minimum: a followed Sprechen turn (POST /napi/sprechen with verfolgen → 202 {zug}, GET /napi/sprechen/zug/{id}: the step, the count, the seconds, the last steps, „lang“, then the answer or the reason), kept an hour in memory, its answer told in the chat when the sheet was left
 # 2026-12-08, caps lifted for the owner's field bug of 2026-12-08 00:06 (card t_37ba0950 on Gemma 4 E4B died at every start, „Der Lauf ist mit Fehler 1 zu Ende gegangen …“ twice; the owner asked for the fix: „Und Fehler muss man sauber anzeigen!“): napi 8,462 -> 8,481, 8,480 used, the minimum: a model below a worker's 64k window is not offered and refused in words (laib Ablauf L-158)
-budget napi 8481 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): napi 8,481 -> 8,486, 8,485 used, the minimum: /napi/kann's apps_url and the area „apps“ for every paired person
+budget napi 8486 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -289,7 +291,8 @@ budget napi 8481 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-07, caps lifted for „Mit der Box besprechen“ (laib#1429, the owner's approved feature): cmd 1,817 -> 1,820, 1,817 used: LAIB_PUBLIC_URL handed to napi for „Zur Entscheidung“
 # 2026-12-07, the same request (the app's permanent notification; raises allowed for this work): cmd 1,820 -> 1,833, 1,832 used, the minimum: the Energie tile's line one function (energieKurz), handed to napi for /napi/jetzt too
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): cmd 1,833 -> 1,843, 1,842 used, the minimum: the lease's loading wired into the Bote's turns (mitLease), bote-notify into napi, the demo's /demo/bote?recherche=1
-budget cmd 1843 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): cmd 1,843 -> 1,847, 1,846 used, the minimum: HOMES_APPS_URL read, /apps leading to the list for an app that does not read apps_url
+budget cmd 1847 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -533,7 +536,8 @@ budget household 22453 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-06, owner 2026-12-06 (the shared Start, „wie in der App“), owner approved the raises for this whole action 2026-12-04 („Ja darfst du für die ganze Aktion“) (shared 2,261 -> 2,269; 2,268 used, the minimum): modul.Start, the one order of Start's sections, and the Sprechen tile in Katalog; Ort is Kachel or nowhere
 # 2026-12-06, the owner's field test of the Aufträge 2026-12-06 (the Sprechen tile in the app), owner approved the raises for this whole action („Ja darfst du für die ganze Aktion“) (shared 2,269 -> 2,286; 2,285 used, the minimum): assistent.Stumm, Langsam, Abgebrochen, what Homes says when the assistant does not answer, for the web's field and the app's tile alike
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): shared 2,286 -> 2,314, 2,313 used, the minimum: assistent.Lang, Nachgereicht, ZuLange: what the sheet says on a long turn, the message with an answer the person left, and a turn that worked past the whole wait
-budget shared 2314 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): shared 2,314 -> 2,316, 2,315 used, the minimum: the area „apps“ in modul.Katalog and Kann.AppsURL
+budget shared 2316 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

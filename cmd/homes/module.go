@@ -33,7 +33,7 @@ import (
 // bote-notify, a message to one person (laib#1360): the teaser's, the contact links', the tags', the podcasts' and the music wishes', no module of its own.
 var kern = []string{"HOMES_PLUGIN_", "HOMES_PLUGINKEY_", "LAIB_URL", "LAIB_TOKEN", "LAIB_PUBLIC_URL", "LAIB_DOMAIN", "HOMES_PROXY_SECRET", "HOMES_DATA", "HOMES_MESSEN_TOKEN",
 	"HOMES_LISTEN", "HOMES_PUBLIC_URL", "HOMES_ASSISTANT", "HOMES_WAKEWORD", "HOMES_HAUSHALT_TOKEN", "HOMES_PHONE_COUNTRY", "HOMES_MODULE_AUS",
-	"HOMES_TEASER_HOST", "HOMES_TEASER_PERSON", "HOMES_APP_SHA256", "HOMES_NOTIFY_URL", "HOMES_NOTIFY_KEY"}
+	"HOMES_TEASER_HOST", "HOMES_TEASER_PERSON", "HOMES_APP_SHA256", "HOMES_NOTIFY_URL", "HOMES_NOTIFY_KEY", "HOMES_APPS_URL"}
 
 // radicale is what the Radicale modules read (one account, ADR 0001 §7).
 var radicale = []string{"HOMES_RADICALE_URL", "HOMES_RADICALE_USER", "HOMES_RADICALE_PASSWORD"}

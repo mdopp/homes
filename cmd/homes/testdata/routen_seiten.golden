@@ -62,6 +62,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == fullSite
 GET /start → /start
 GET /start/box → /start/box
@@ -126,6 +127,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /apps
 == nichts
 GET /start → /start
 GET /start/box → /start/box
@@ -190,6 +192,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne-eingang
 GET /start → /start
 GET /start/box → /start/box
@@ -254,6 +257,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne geraete
 GET /start → /start
 GET /start/box → /start/box
@@ -318,6 +322,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne energie
 GET /start → /start
 GET /start/box → /start/box
@@ -382,6 +387,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne sprechen
 GET /start → /start
 GET /start/box → /start/box
@@ -446,6 +452,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne kalender
 GET /start → /start
 GET /start/box → /start/box
@@ -510,6 +517,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne kontakte
 GET /start → /start
 GET /start/box → /start/box
@@ -574,6 +582,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne familie
 GET /start → /start
 GET /start/box → /start/box
@@ -638,6 +647,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne konto
 GET /start → /start
 GET /start/box → /start/box
@@ -702,6 +712,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne einkauf
 GET /start → /start
 GET /start/box → /start/box
@@ -766,6 +777,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne notizen
 GET /start → /start
 GET /start/box → /start/box
@@ -830,6 +842,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne dokumente
 GET /start → /start
 GET /start/box → /start/box
@@ -894,6 +907,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne musik
 GET /start → /start
 GET /start/box → /start/box
@@ -958,6 +972,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne podcasts
 GET /start → /start
 GET /start/box → /start/box
@@ -1022,6 +1037,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne gesehen
 GET /start → /start
 GET /start/box → /start/box
@@ -1086,6 +1102,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne sicherung
 GET /start → /start
 GET /start/box → /start/box
@@ -1150,6 +1167,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne standort
 GET /start → /start
 GET /start/box → /start/box
@@ -1214,6 +1232,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne netzlaufwerk
 GET /start → /start
 GET /start/box → /start/box
@@ -1278,6 +1297,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne werkstatt
 GET /start → /start
 GET /start/box → /start/box
@@ -1342,6 +1362,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne auftraege
 GET /start → /start
 GET /start/box → /start/box
@@ -1406,6 +1427,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne nutzung
 GET /start → /start
 GET /start/box → /start/box
@@ -1470,6 +1492,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne fotos
 GET /start → /start
 GET /start/box → /start/box
@@ -1534,6 +1557,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne passwoerter
 GET /start → /start
 GET /start/box → /start/box
@@ -1598,6 +1622,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne filme
 GET /start → /start
 GET /start/box → /start/box
@@ -1662,6 +1687,7 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /
 == ohne hoerbuecher
 GET /start → /start
 GET /start/box → /start/box
@@ -1726,3 +1752,4 @@ GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
 GET /auftraege/t_1 → /auftraege/{id}
 GET /auftraege → /
+GET /apps → /

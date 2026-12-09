@@ -53,6 +53,11 @@ its amendment 2026-12-05, laib#1359): only that key is answered;
 unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 `messungen.json`, and Box → Haushalt has no row „Messungen“.
 
+`HOMES_APPS_URL` is Laib's list of the box's pages and apps
+(`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile
+„Apps“, `/apps`, and `/napi/kann`'s area `apps` with `apps_url`. Unset or
+not an http(s) address: none of them.
+
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves
 that one page and nothing else, behind Laib's route `kontakt.<domain>` (auth

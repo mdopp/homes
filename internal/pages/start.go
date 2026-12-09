@@ -72,6 +72,7 @@ type StartConfig struct {
 	Discogs     *discogs.Regale   // each person's records on Discogs, connected through the app (laib#696); nil: no Discogs
 	Reitti      *reitti.Reitti    // the household's timeline, each person's token (Standortverlauf, owner 2026-11-02); nil: no page
 	LaibURL     string            // where Rückgängig lives (the guarantees, admins only)
+	AppsURL     string            // Laib's list of the box's pages and apps (HOMES_APPS_URL), Start's tile „Apps“; "": none
 	HA          *ha.Client
 	Energy      energie.Map // which sensors Energie reads (haus#12); empty: by friendly name
 	// OhneEnergie: energie is switched off (ADR 0001 H6) while HA stays for

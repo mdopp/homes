@@ -36,6 +36,7 @@ const (
 	iconAufgaben     = `<path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/>`
 	iconZusammen     = `<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l3.3 2.8M17.5 7.5l-3.3 2.8M12 15v3"/>`
 	iconArchiv       = `<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`
+	iconApps         = `<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 14l6-6M11 8h5v5"/>`
 	iconBox          = `<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M8 15h2"/>`
 )
 
@@ -99,7 +100,11 @@ func kern() (out []modul.Eintrag) {
 // core's, the viewer's plugins' (homes ADR 0003) and those of the modules
 // on; without a module list, the core's and the plugins'.
 func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
-	return cfg.Module.Eintraege(r, o, append(kern(), pluginEintraege(r, cfg)...)...)
+	es := append(kern(), pluginEintraege(r, cfg)...)
+	if cfg.AppsURL != "" { // Laib's list of the box's pages and apps, on its own name (laib Ablauf L-164)
+		es = append(es, modul.Eintrag{Titel: texte.T("bereich.apps"), Pfad: cfg.AppsURL + "/", Icon: iconApps, Ort: modul.Kachel, Rang: modul.Rang("apps"), Fuer: angemeldet})
+	}
+	return cfg.Module.Eintraege(r, o, es...)
 }
 
 // zurueckZuStart is the head of every family page but Start: the way back

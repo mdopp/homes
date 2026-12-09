@@ -41,6 +41,10 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 	if admin && c.Laib != nil && !c.OhneAuftraege { // the Aufträge, an admin's only (laib ADR 0038 §4)
 		k.MehrDazu("auftraege")
 	}
+	if c.AppsURL != "" { // the box's pages and apps, everyone's
+		k.MehrDazu("apps")
+		k.AppsURL = c.AppsURL + "/"
+	}
 	k.Bereiche = c.Module.Bereiche(k, admin, func(wort string) string { return texte.Von(r).T(texte.ID(wort)) }) // the one list of areas (ADR 0001 §13)
 	body, err := json.Marshal(k)
 	if err != nil {
