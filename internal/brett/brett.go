@@ -197,6 +197,22 @@ func (c *Client) Neu(ctx context.Context, titel, text, lane string, besprechung 
 	return c.neu(ctx, in)
 }
 
+// NeuBesprechung files an admin's wish as a card in Besprechung for the
+// box's lane (laib ADR 0038 §3, its amendment „Besprechung“): wunsch is its
+// brief's „Was“ and its first line, his; the household model answers that
+// line when the card is opened. A first line the door did not take is
+// logged: the card is there and keeps its brief.
+func (c *Client) NeuBesprechung(ctx context.Context, titel, wunsch string) (string, error) {
+	id, err := c.Neu(ctx, titel, Brief{Was: wunsch}.Text(), "qwen", true)
+	if err != nil {
+		return "", err
+	}
+	if err := c.Schreibe(ctx, id, wunsch); err != nil {
+		log.Printf("homes: auftragsbrett: %s's first line: %v", id, err)
+	}
+	return id, nil
+}
+
 // Probe is a new card, ready for work, for a skill's trial (laib ADR 0039
 // §6): it carries metadata {"probe": true}, by which Laib marks a proposal
 // made from it „Probe“ and no approval applies it. A door that does not take

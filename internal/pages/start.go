@@ -20,6 +20,7 @@ import (
 
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/bote"
+	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/discogs"
@@ -60,6 +61,7 @@ type StartConfig struct {
 	Laib      *laib.Client
 	Notify    *notify.Client // bote-notify (laib#1360): the teaser's request and a contact link's answer told to one person; nil: logged, never sent
 	Auftraege bool           // the Aufträge are on (laib ADR 0038): a card's link leads to the app
+	Brett     *brett.Client  // the board's door, for /neuer-auftrag (a link that files a card); nil: none
 	Module    *modul.Liste   // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
 	// Einrichtung: each person's setup tasks, one per module with its own app (owner 2026-11-04); nil: none
 	Einrichtung *einrichten.Quellen

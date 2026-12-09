@@ -82,6 +82,7 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 	musikGruppe(gs, cfg)
 	gs.add("auftraege", AuftragPath, Auftrag(cfg))                     // a card's link from Signal, led to the app (laib ADR 0038)
 	gs.add("auftraege", AuftragBesprechenPath, AuftragBesprechen(cfg)) // „Mit der Box besprechen“ from Laib's Inbox, led to the app (laib#1429)
+	gs.add("auftraege", NeuerAuftragPath, NeuerAuftrag(cfg))           // a link that files a card with its text, e.g. from the model test's page
 	gs.add("podcasts", PodcastsPath, Podcasts(cfg))                    // haus#123; off, its trace (modulAus)
 	gs.add("gesehen", GesehenPath, Gesehen(cfg))                       // haus#152
 	gs.add("sicherung", DatenPath, Nachrichten(cfg))                   // what goes into the person's archive and how to switch it on (haus#207)
