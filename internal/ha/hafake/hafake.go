@@ -980,6 +980,14 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 						attrs = maps.Clone(attrs)
 						attrs["brightness"] = math.Round(pct * 255 / 100)
 					}
+					if k, ok := data["color_temp_kelvin"].(float64); ok { // a white, as HA keeps it
+						attrs = maps.Clone(attrs)
+						attrs["color_mode"], attrs["color_temp_kelvin"], attrs["rgb_color"] = "color_temp", k, nil
+					}
+					if rgb, ok := data["rgb_color"].([]any); ok { // a colour
+						attrs = maps.Clone(attrs)
+						attrs["color_mode"], attrs["color_temp_kelvin"], attrs["rgb_color"] = "hs", nil, rgb
+					}
 					h.set(id, map[bool]string{true: "playing", false: "on"}[parts[1] == "media_play"], attrs)
 				case "turn_off":
 					h.set(id, "off", attrs)

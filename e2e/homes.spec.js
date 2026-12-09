@@ -172,6 +172,75 @@ test('a quick step sends exactly one request, the slider one when let go', async
   }
 });
 
+// owner 2026-12-09: „Du hast mir nirgends in der App die Möglichkeit
+// gelassen die Farbe anzupassen.“ A colour lamp's sheet has colour chips,
+// the one it shows now pressed. A tap answers at once („…“), sends one
+// request and the new colour is pressed in place, the sheet staying open;
+// a refusal is said on the page and the old colour stays pressed; an
+// answer that never comes is said after a minute.
+const chip = (page, name) => sheet(page, 'Küchenlicht').getByRole('button', { name: 'Farbe ' + name });
+const kuecheNeutral = (request, info) => request.post('/schalten', { form: { geraet: 'light.kueche', tun: 'light.turn_on', farbe: 'neutral' }, headers: { 'X-Homes-Skript': '1', Origin: info.project.use.baseURL } });
+
+test('a colour chip sets the lamp in place', async ({ page, request }, info) => {
+  const sent = posts(page);
+  await page.goto('/raeume');
+  await mark(page);
+  try {
+    await level(page, 'Küchenlicht').tap();
+    await expect(chip(page, 'Neutral')).toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page, 'Warmweiß')).toHaveAttribute('aria-pressed', 'false');
+    for (const c of ['Kaltweiß', 'Rot', 'Orange', 'Gelb', 'Grün', 'Blau', 'Lila', 'Pink']) await expect(chip(page, c)).toBeVisible();
+    expect((await chip(page, 'Warmweiß').boundingBox()).height, 'a finger hits a chip').toBeGreaterThanOrEqual(44);
+    const w = (await sheet(page, 'Küchenlicht').boundingBox()).width;
+    expect(w, 'the sheet fits the phone').toBeLessThanOrEqual(page.viewportSize().width);
+    await page.waitForTimeout(200);
+    await bild(page, info, 'blatt-farbe.png');
+
+    await chip(page, 'Warmweiß').tap();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toContain('geraet=light.kueche');
+    expect(sent[0]).toContain('tun=light.turn_on');
+    expect(sent[0]).toContain('farbe=warmweiss');
+    await expect(chip(page, 'Warmweiß'), 'the new colour is pressed in place').toHaveAttribute('aria-pressed', 'true');
+    await expect(chip(page, 'Neutral')).toHaveAttribute('aria-pressed', 'false');
+    await expect(sheet(page, 'Küchenlicht'), 'the sheet stays open').toBeVisible();
+    expect(await stays(page), 'no reload').toBe(true);
+    await page.waitForTimeout(800);
+    expect(sent, 'one request').toHaveLength(1);
+    await bild(page, info, 'blatt-farbe-warmweiss.png');
+
+    // failed: said on the page, Warmweiß stays pressed
+    await request.get('/demo/fehler?status=503');
+    await chip(page, 'Blau').tap();
+    await expect(page.locator('#homes-hinweis')).toContainText('Das hat nicht geklappt');
+    await expect(chip(page, 'Blau')).toHaveText('Blau');
+    await expect(chip(page, 'Blau')).toHaveAttribute('aria-pressed', 'false');
+    await expect(chip(page, 'Warmweiß')).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await request.get('/demo/fehler?status=0');
+    await kuecheNeutral(request, info);
+  }
+});
+
+test('a colour chip running and timed out', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/raeume');
+  let held = null;
+  await page.route('**/schalten', (route) => { held = route; }); // an answer that never comes
+  await level(page, 'Küchenlicht').tap();
+  await chip(page, 'Rot').tap();
+  // running: the chip says so at once
+  await expect(chip(page, 'Rot')).toHaveText('…');
+  await expect(chip(page, 'Rot')).toHaveAttribute('aria-busy', 'true');
+  // timed out: after a minute an honest sentence, the chip back
+  await page.clock.runFor(61_000);
+  await expect(page.locator('#homes-hinweis')).toContainText('nach einer Minute noch nicht geantwortet');
+  await expect(chip(page, 'Rot')).toHaveText('Rot');
+  await expect(chip(page, 'Rot')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(chip(page, 'Neutral')).toHaveAttribute('aria-pressed', 'true');
+  if (held) await held.abort().catch(() => {});
+});
+
 // owner 2026-11-04 (a screenshot of /raeume): a lamp that is off said
 // "aus" and nothing opened its sheet. A lamp HA can dim has "aus" as its
 // level, accented like "60 %"; its sheet says "aus" large, and a step

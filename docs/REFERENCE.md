@@ -224,7 +224,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `alle-lichter-aus`: every lamp *Im Haus* counts), a slider's `wert`
   (0–100, haus#64: `light.turn_on`'s `brightness_pct`, 0 is
   `light.turn_off`; `set_cover_position`'s `position`, which wants one; any
-  other `tun` with a `wert` is 400) and `zurueck` (Start or
+  other `tun` with a `wert` is 400), a colour chip's `farbe` (owner
+  2026-12-09; `light.turn_on` alone, without `wert`: `warmweiss`,
+  `neutral`, `kaltweiss` as `color_temp_kelvin` 2700, 4000, 6500, `rot`,
+  `orange`, `gelb`, `gruen`, `blau`, `lila`, `pink` as `rgb_color`; anything
+  else is 400; a lamp's sheet offers them as its `supported_color_modes`
+  allow, the one it shows now `aria-pressed`) and `zurueck` (Start or
   a thing's page; anything else is Start). Each call passes the widgets'
   own rule (`internal/schalter`, below); nothing else in the form rides
   along. Who switched is said (haus#82, haus#89): each switch done — here

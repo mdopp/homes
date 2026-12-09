@@ -47,7 +47,7 @@
 48 internal/pages/platte.go: pages.platteSuchen
 60 internal/pages/scannen.go: pages.scannerSetup
 34 internal/pages/scannen.go: pages.stacks
-59 internal/pages/schalten.go: pages.Schalten
+53 internal/pages/schalten.go: pages.Schalten
 31 internal/pages/standort.go: pages.Standort
 34 internal/reitti/lesen.go: reitti.readGPX
 34 internal/reitti/lesen.go: reitti.readSegments

@@ -11,3 +11,4 @@ internal/pages/kontakt_frage.go #fff  # a photo with transparency is flattened o
 internal/pages/symbol/icon.svg #3ddc84 #0c120e  # the Homes icon (owner 2026-11-02), the same mark as homes-android's: an image, not the pages' look
 internal/pages/symbol/favicon.svg #3ddc84 #0c120e  # rendered from icon.svg by tools/icons
 internal/pages/symbol.go #0c120e  # the manifest's splash ground is the icon's
+internal/pages/lampenfarbe.go #ffc98a #fff1dc #e4eeff #ff0000 #ff8000 #ffd500 #00ff00 #0000ff #9900ff #ff0099  # a colour lamp's chips (owner 2026-12-09): the lamp's own colours, what the light in the room will be, and the rgb_color sent; homes-android's ui/DeviceControls.kt has the same
