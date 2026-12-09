@@ -56,6 +56,19 @@ type Slider struct {
 	// Stopp is a cover's stop, after the steps (owner, 2026-11-04: the
 	// app's sheet has Auf, ½, Zu, Stopp); nil, none
 	Stopp *Action `json:"stopp,omitempty"`
+	// Farben are a colour lamp's chips under the steps (owner 2026-12-09),
+	// each one post with its farbe; FarbTitel names their row
+	Farben    []Farbe `json:"farben,omitempty"`
+	FarbTitel string  `json:"farb_titel,omitempty"`
+}
+
+// Farbe is one colour chip: its words, the form's farbe, its swatch
+// (#rrggbb, a lamp's colour) and whether the lamp shows it now.
+type Farbe struct {
+	Label  string `json:"label"`
+	Wert   string `json:"wert"`
+	Swatch string `json:"swatch"`
+	Jetzt  bool   `json:"jetzt,omitempty"`
 }
 
 // Step is one quick level in a slider's sheet: "50 %", "Zu".
@@ -382,6 +395,16 @@ func (s *Slider) Sheet() string {
 		}
 		b.WriteString(`</div>`)
 	}
+	if len(s.Farben) > 0 {
+		b.WriteString(`<p class="blatt-wert farben-titel"><span class=k>` + html.EscapeString(s.FarbTitel) + `</span></p><div class=farben>`)
+		for _, f := range s.Farben {
+			swatch := map[bool]string{true: ` style="--lampe:` + f.Swatch + `"`}[colorRE.MatchString(f.Swatch)]
+			b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=farbe value="` + html.EscapeString(f.Wert) +
+				`"><button class=farbchip` + swatch + ` aria-pressed=` + strconv.FormatBool(f.Jetzt) + ` data-laeuft="…" aria-label="` +
+				html.EscapeString(s.FarbTitel+" "+f.Label) + `">` + html.EscapeString(f.Label) + `</button></form>`)
+		}
+		b.WriteString(`</div>`)
+	}
 	b.WriteString(`<button type=button class=fertig popovertarget=` + id + ` popovertargetaction=hide>Fertig</button></div>`)
 	return b.String()
 }
@@ -422,6 +445,9 @@ const Style = `<style>.farbe{display:inline-block;width:.65em;height:.65em;borde
 .blatt-wert{margin:0 0 6px;display:flex;align-items:baseline;gap:10px}.blatt-wert output{font-size:2.4rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 .blatt form.regler{display:block}.blatt input[type=range]{display:block;width:100%;min-height:48px;margin:0;accent-color:var(--accent)}
 .blatt .schritte{display:flex;gap:8px;margin:10px 0 0}.blatt .schritte form,.blatt .schritte>button{flex:1}.blatt .schritte button{width:100%}
+.blatt .farben-titel{margin-top:16px}.blatt .farben{display:flex;flex-wrap:wrap;gap:8px}.blatt .farben form{flex:0 0 calc((100% - 16px)/3)}
+.farbchip{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:22px}
+.farbchip::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--lampe);box-shadow:inset 0 0 0 1px var(--line)}.farbchip[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 .blatt .fertig{display:block;width:100%;margin-top:14px;background:var(--accent);color:var(--accent-ink)}
 .karte .hinweis{margin:-2px 2px 8px;font-size:.85rem;color:var(--muted)}.karte .hinweis a{color:var(--accent)}
 .zeiten li{display:grid;grid-template-columns:6.4rem 1fr;gap:10px;align-items:baseline}

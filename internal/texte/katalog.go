@@ -69,15 +69,27 @@ const (
 	NichtSchaltbar      ID = "schalten.nicht-schaltbar"
 	ModuleSeite         ID = "box.module" // the Box pill
 	// Start's „Deine Geräte“ as the app's tiles (homes-android#245, owner 2026-11-04)
-	Geraete             ID = "geraete.titel"
-	GeraeteAlle         ID = "geraete.alle"     // the head's link to Räume
-	GeraeteHinweis      ID = "geraete.hinweis"  // what a tap and a long press do
-	GeraeteSchaltet     ID = "geraete.schaltet" // a tile right after a tap
-	BoxWeg              ID = "verbindung.weg"   // the page cannot reach the box
-	Stand               ID = "verbindung.stand" // „Stand %s“: since when the values are
-	TorOeffnen          ID = "tor.frage"        // „%s öffnen?“, asked before a garage opens
-	TorJa               ID = "tor.ja"
-	TorNein             ID = "tor.nein"
+	Geraete         ID = "geraete.titel"
+	GeraeteAlle     ID = "geraete.alle"     // the head's link to Räume
+	GeraeteHinweis  ID = "geraete.hinweis"  // what a tap and a long press do
+	GeraeteSchaltet ID = "geraete.schaltet" // a tile right after a tap
+	BoxWeg          ID = "verbindung.weg"   // the page cannot reach the box
+	Stand           ID = "verbindung.stand" // „Stand %s“: since when the values are
+	TorOeffnen      ID = "tor.frage"        // „%s öffnen?“, asked before a garage opens
+	TorJa           ID = "tor.ja"
+	TorNein         ID = "tor.nein"
+	// a colour lamp's chips in its sheet (owner 2026-12-09)
+	Farbe               ID = "lampe.farbe"
+	FarbeWarmweiss      ID = "lampe.warmweiss"
+	FarbeNeutral        ID = "lampe.neutral"
+	FarbeKaltweiss      ID = "lampe.kaltweiss"
+	FarbeRot            ID = "lampe.rot"
+	FarbeOrange         ID = "lampe.orange"
+	FarbeGelb           ID = "lampe.gelb"
+	FarbeGruen          ID = "lampe.gruen"
+	FarbeBlau           ID = "lampe.blau"
+	FarbeLila           ID = "lampe.lila"
+	FarbePink           ID = "lampe.pink"
 	StandortOeffnen     ID = "standort.oeffnen"     // the main button, into Reitti
 	StandortZuletzt     ID = "standort.zuletzt"     // „… %s“: when the newest point came
 	StandortEinschalten ID = "standort.einschalten" // the step while no point has come
@@ -994,6 +1006,17 @@ var de = map[ID]string{
 	TorOeffnen:          "%s öffnen?",
 	TorJa:               "Öffnen",
 	TorNein:             "Abbrechen",
+	Farbe:               "Farbe",
+	FarbeWarmweiss:      "Warmweiß",
+	FarbeNeutral:        "Neutral",
+	FarbeKaltweiss:      "Kaltweiß",
+	FarbeRot:            "Rot",
+	FarbeOrange:         "Orange",
+	FarbeGelb:           "Gelb",
+	FarbeGruen:          "Grün",
+	FarbeBlau:           "Blau",
+	FarbeLila:           "Lila",
+	FarbePink:           "Pink",
 	StandortOeffnen:     "Zeitleiste öffnen",
 	StandortZuletzt:     "Verbunden · zuletzt aufgezeichnet %s",
 	StandortEinschalten: "Noch ist kein Punkt angekommen. Schalte in der Homes-App unter „Standortverlauf“ die Aufzeichnung ein.",

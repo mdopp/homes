@@ -1115,3 +1115,30 @@ func TestPortalFavoritesUnreadable(t *testing.T) {
 		t.Fatalf("an unreadable store: %d %s", code, body)
 	}
 }
+
+// owner 2026-12-09: the app's colour chips. A white is light.turn_on with
+// color_temp_kelvin, a colour with rgb_color, each through /napi/ha/call as
+// it is; the card carries color_temp_kelvin, so the app marks the white a
+// lamp shows now.
+func TestTheAppSetsALampsColour(t *testing.T) {
+	fake, h := house(t)
+	for _, body := range []string{
+		`{"entity_id":"light.kueche","service":"light.turn_on","data":{"color_temp_kelvin":2700}}`,
+		`{"entity_id":"light.kueche","service":"light.turn_on","data":{"rgb_color":[255,0,0]}}`,
+	} {
+		before := len(fake.Calls())
+		if code, out := raw(t, h, "POST", "/napi/ha/call", "dev1", body); code != 200 {
+			t.Fatalf("%s → %d %s", body, code, out)
+		}
+		if calls := fake.Calls()[before:]; len(calls) != 1 || calls[0].Service != "turn_on" ||
+			calls[0].Data["color_temp_kelvin"] == nil && calls[0].Data["rgb_color"] == nil {
+			t.Fatalf("%s: HA got %+v", body, calls)
+		}
+	}
+	fake.Set("light.bambi", "on", map[string]any{"friendly_name": "Bambi", "supported_color_modes": []string{"color_temp", "hs"},
+		"color_mode": "color_temp", "color_temp_kelvin": 2700})
+	_, out := raw(t, h, "GET", "/napi/portal/state?entity_id=light.bambi", "dev1", "")
+	if !strings.Contains(out, `"color_temp_kelvin":2700`) || !strings.Contains(out, `"color_mode":"color_temp"`) {
+		t.Fatalf("the card lacks its white: %s", out)
+	}
+}

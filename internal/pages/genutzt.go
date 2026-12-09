@@ -227,7 +227,7 @@ var says = map[string]string{
 	"schalten.switch.turn_on": "Schalter eingeschaltet", "schalten.switch.turn_off": "Schalter ausgeschaltet",
 	"schalten.media_player.media_pause": "Musik oder Film angehalten", "schalten.media_player.media_play": "Musik oder Film weiterlaufen lassen",
 	"schalten.media_player.volume_up": "Lauter gestellt", "schalten.media_player.volume_down": "Leiser gestellt",
-	"schalten.light.dimmen":     "Licht gedimmt",
+	"schalten.light.dimmen": "Licht gedimmt", "schalten.light.farbe": "Lichtfarbe geändert",
 	"schalten.cover.open_cover": "Rollladen hochgefahren", "schalten.cover.close_cover": "Rollladen heruntergefahren",
 	"schalten.cover.stop_cover": "Rollladen angehalten", "schalten.cover.set_cover_position": "Rollladen auf eine Position gestellt",
 	"stern.aus":         "Ein Gerät von Start genommen (☆)",

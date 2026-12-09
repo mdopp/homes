@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -72,6 +73,9 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 			if do == "light.turn_on" && r.PostForm.Get("wert") != "" {
 				event = "schalten.light.dimmen" // a dimmer's slider (haus#64)
 			}
+			if do == "light.turn_on" && r.PostForm.Get("farbe") != "" {
+				event = "schalten.light.farbe" // a colour chip (owner 2026-12-09)
+			}
 			cfg.Usage.Count(event)
 		}
 		back := backTo(r.PostForm.Get("zurueck"))
@@ -90,23 +94,10 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 				}
 			}
 		case pageDoes[do]:
+			var call string
 			var data map[string]any
-			wert, given, ok := wertOf(r.PostForm.Get("wert"))
-			switch {
-			case !ok || given && takesWert[do] == "":
-				err = &schalter.Refusal{Code: http.StatusBadRequest, Reason: "wert is 0–100, for a slider only"}
-			case do == "cover.set_cover_position" && !given:
-				err = &schalter.Refusal{Code: http.StatusBadRequest, Reason: "set_cover_position wants wert"}
-			}
-			if err != nil {
+			if call, data, err = cfg.pageCall(id, do, r.PostForm); err != nil {
 				break
-			}
-			call, wert := cfg.asHA(id, do, wert) // a cover wired the wrong way round (haus#64)
-			switch {
-			case call == "light.turn_on" && given && wert == 0:
-				call = "light.turn_off"
-			case given:
-				data = map[string]any{takesWert[call]: wert}
 			}
 			var said string
 			if said, err = schalter.Do(r.Context(), cfg.HA, id, call, data, asked[do+"/"+r.PostForm.Get("bestaetigt")]); err == nil {
@@ -142,6 +133,32 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 		}
 		m.write(w, r, cfg)
 	}
+}
+
+// pageCall is the HA call a page's form asks for: do on id with its wert
+// (a slider's, haus#64) or its farbe (a colour chip, owner 2026-12-09),
+// each only where it belongs; a *schalter.Refusal otherwise.
+func (cfg StartConfig) pageCall(id, do string, form url.Values) (string, map[string]any, error) {
+	wert, given, ok := wertOf(form.Get("wert"))
+	farbe, isFarbe := farbDaten(form.Get("farbe"))
+	switch {
+	case form.Get("farbe") != "" && (!isFarbe || do != "light.turn_on" || given):
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "farbe is a chip's, for light.turn_on alone"}
+	case !ok || given && takesWert[do] == "":
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "wert is 0–100, for a slider only"}
+	case do == "cover.set_cover_position" && !given:
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "set_cover_position wants wert"}
+	}
+	call, wert := cfg.asHA(id, do, wert) // a cover wired the wrong way round (haus#64)
+	switch {
+	case call == "light.turn_on" && given && wert == 0:
+		return "light.turn_off", nil, nil
+	case given:
+		return call, map[string]any{takesWert[call]: wert}, nil
+	case isFarbe:
+		return call, farbe, nil // on, in that colour
+	}
+	return call, nil, nil
 }
 
 // wertOf reads a slider's wert: 0–100 (ok), or none given (ok, !given).

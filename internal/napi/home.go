@@ -30,7 +30,7 @@ import (
 var (
 	actuatorDomains = set("light", "switch", "cover", "climate", "media_player", "lock")
 	// the attributes the app's controls read off a card
-	controlAttrs = []string{"supported_features", "brightness", "color_temp", "rgb_color", "color_mode", "supported_color_modes",
+	controlAttrs = []string{"supported_features", "brightness", "color_temp", "color_temp_kelvin", "rgb_color", "color_mode", "supported_color_modes",
 		"current_position", "temperature", "current_temperature", "hvac_action", "target_temp_step", "min_temp", "max_temp",
 		"hvac_modes", "volume_level", "media_title", "media_artist"}
 )

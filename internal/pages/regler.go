@@ -47,14 +47,16 @@ func brightness(s ha.State) int {
 // 0 turns it off; nil for a lamp HA cannot dim, does not reach or does
 // not know. A lamp that is off says "aus" as its level (owner,
 // 2026-11-04: at 0 % nothing opened the sheet): a step turns it on at
-// that level, in the one call. Its steps are quarters.
+// that level, in the one call. Its steps are quarters; a colour lamp's
+// sheet has its colour chips too (lampenFarben, owner 2026-12-09).
 func dimmer(s ha.State, back string) *cards.Slider {
 	if s.State != "on" && s.State != "off" || !dimmable(s) {
 		return nil
 	}
 	return &cards.Slider{Label: "Helligkeit", Name: friendly(s), Entity: s.EntityID, Do: "light.turn_on", Back: back, Value: brightness(s),
-		Off:   map[bool]string{true: "aus"}[s.State == "off"],
-		Steps: []cards.Step{{Label: "25 %", Value: 25}, {Label: "50 %", Value: 50}, {Label: "75 %", Value: 75}, {Label: "100 %", Value: 100}}}
+		Off:    map[bool]string{true: "aus"}[s.State == "off"],
+		Steps:  []cards.Step{{Label: "25 %", Value: 25}, {Label: "50 %", Value: 50}, {Label: "75 %", Value: 75}, {Label: "100 %", Value: 100}},
+		Farben: lampenFarben(s), FarbTitel: texte.T(texte.Farbe)}
 }
 
 // coverFeatures is a cover's supported_features; all when HA does not say.
