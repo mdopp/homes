@@ -248,7 +248,8 @@ budget pages 24685 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): napi 8,267 -> 8,462, 8,461 used, the minimum: a followed Sprechen turn (POST /napi/sprechen with verfolgen → 202 {zug}, GET /napi/sprechen/zug/{id}: the step, the count, the seconds, the last steps, „lang“, then the answer or the reason), kept an hour in memory, its answer told in the chat when the sheet was left
 # 2026-12-08, caps lifted for the owner's field bug of 2026-12-08 00:06 (card t_37ba0950 on Gemma 4 E4B died at every start, „Der Lauf ist mit Fehler 1 zu Ende gegangen …“ twice; the owner asked for the fix: „Und Fehler muss man sauber anzeigen!“): napi 8,462 -> 8,481, 8,480 used, the minimum: a model below a worker's 64k window is not offered and refused in words (laib Ablauf L-158)
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): napi 8,481 -> 8,486, 8,485 used, the minimum: /napi/kann's apps_url and the area „apps“ for every paired person
-budget napi 8486 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-10, caps lifted for the owner's wish of 2026-12-10 (the permanent notification „Homes · Widgets live“: „Da sollte doch auch schon lange … etwas anderes stehen“; the request counts as his yes, as the raises before): napi 8,486 -> 8,558, 8,557 used, the minimum: /napi/jetzt as at most three ranked lines (das Wichtigste, the Werkstatt, the house: open windows, what is on), the calendar's lines gone, and the stream's jetzt frame (live.go)
+budget napi 8558 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -295,7 +296,8 @@ budget napi 8486 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-07, the same request (the app's permanent notification; raises allowed for this work): cmd 1,820 -> 1,833, 1,832 used, the minimum: the Energie tile's line one function (energieKurz), handed to napi for /napi/jetzt too
 # 2026-12-07, caps lifted for the owner's report of 2026-12-07 23:40 (a research question through the app ran minutes and he saw only waiting: „Warum dauert das so lange … Aber auch eine gewisse Transparenz zum User hilft.“; he allowed the raises for it): cmd 1,833 -> 1,843, 1,842 used, the minimum: the lease's loading wired into the Bote's turns (mitLease), bote-notify into napi, the demo's /demo/bote?recherche=1
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): cmd 1,843 -> 1,847, 1,846 used, the minimum: HOMES_APPS_URL read, /apps leading to the list for an app that does not read apps_url
-budget cmd 1847 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-10, lowered, no approval needed: cmd 1,847 -> 1,833, 1,832 used: energieKurz back inline, /napi/jetzt says no energy
+budget cmd 1833 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain

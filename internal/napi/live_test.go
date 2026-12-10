@@ -75,3 +75,48 @@ func TestASetNobodyTookIsNotSent(t *testing.T) {
 		t.Fatal("the set that never arrived was taken as sent")
 	}
 }
+
+// A change that may change /napi/jetzt's lines (a window opens, a lamp goes
+// on, a device goes away) is a jetzt frame to every stream whose watch asked (jetzt: true), {}; a sensor's
+// new value or the same state again is none; a second within l.every
+// waits and then goes once (owner 2026-12-10, the permanent notification).
+func TestJetztFrame(t *testing.T) {
+	l := newLive(nil, time.Minute, 50*time.Millisecond)
+	a := &listener{device: "a", ch: make(chan []byte, 8), kick: make(chan struct{})}
+	b := &listener{device: "b", ch: make(chan []byte, 8), kick: make(chan struct{})}
+	alt := &listener{device: "alt", ch: make(chan []byte, 8), kick: make(chan struct{})}
+	l.mu.Lock()
+	l.subs[a], l.subs[b], l.subs[alt], l.onKnown = true, true, true, true
+	for _, d := range []string{"a", "b"} {
+		l.watches[d] = watchSet{jetzt: true, until: time.Now().Add(time.Hour)}
+	}
+	l.watches["alt"] = watchSet{until: time.Now().Add(time.Hour)} // an app that does not ask
+	l.mu.Unlock()
+	fenster := map[string]any{"device_class": "window"}
+	l.changed(ha.State{EntityID: "binary_sensor.fenster_bad", State: "on", Attributes: fenster})
+	for _, me := range []*listener{a, b} {
+		if f := <-me.ch; string(f) != "event: jetzt\ndata: {}\n\n" {
+			t.Fatalf("frame: %q", f)
+		}
+	}
+	l.changed(ha.State{EntityID: "binary_sensor.fenster_bad", State: "on", Attributes: fenster})
+	l.changed(ha.State{EntityID: "sensor.temp", State: "21.5", Attributes: map[string]any{"device_class": "temperature"}})
+	if len(a.ch) != 0 {
+		t.Fatalf("no change, yet %d frames", len(a.ch))
+	}
+	l.changed(ha.State{EntityID: "light.kueche", State: "on"})
+	l.changed(ha.State{EntityID: "sensor.drucker", State: "unavailable"})
+	if len(a.ch) != 0 {
+		t.Fatalf("within the interval: %d frames at once", len(a.ch))
+	}
+	time.Sleep(150 * time.Millisecond)
+	if len(a.ch) != 1 {
+		t.Fatalf("after the interval: %d frames, want the one that waited", len(a.ch))
+	}
+	if len(alt.ch) != 0 {
+		t.Errorf("a device whose watch did not ask got %d jetzt frames", len(alt.ch))
+	}
+	if got := zaehlt("de", ha.State{EntityID: "cover.rollo", State: "open", Attributes: map[string]any{"device_class": "shutter"}}); got != "" {
+		t.Errorf("a shutter open is the day's: %q", got)
+	}
+}

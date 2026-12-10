@@ -1,7 +1,6 @@
 package napi
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -11,20 +10,23 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/ha/hafake"
 )
 
-// GET /napi/jetzt (owner 2026-12-07: the app's live notification): what is
-// broken, what waits for an admin, and today's few facts — per viewer: the
-// owner (an admin), petra (an admin who is not the owner) and anna, who
-// gets her own things only, never wartet nor a card.
-var jetztNow = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-
-func jetztHaus(t *testing.T, tune func(*Config)) (*brettfake.Brett, *davfake.Server, func(bearer string) jetztAntwort) {
+// GET /napi/jetzt (owner 2026-12-10: the app's permanent notification, „es
+// ist kein Kalender!“): at most three lines, das Wichtigste, the
+// Werkstatt, the house — per viewer: the owner (an admin), petra (an
+// admin who is not the owner) and anna, who gets her own favourites and
+// the household's lines only, never wartet nor a card.
+func jetztHaus(t *testing.T, tune func(*Config)) (*brettfake.Brett, *hafake.HA, func(bearer string) jetztAntwort) {
 	t.Helper()
 	dav := davfake.New("homes", "pw")
 	t.Cleanup(dav.Close)
-	dav.AddCalendar("/homes/haushalt/", "Haushalt", "VEVENT", "VTODO")
+	dav.AddCalendar("/homes/haushalt/", "Haushalt", "VEVENT")
 	dav.AddCalendar("/homes/abo-muell/", "Müllabfuhr")
+	heute := time.Now().UTC().Add(time.Hour).Format("20060102T150405Z")
+	dav.Put("/homes/abo-muell/1.ics", ev("gelb", heute, "Gelbe Tonne"))
+	dav.Put("/homes/haushalt/2.ics", ev("arzt", heute, "Zahnarzt"))
 	favs := favoriten.Open(t.TempDir())
 	for _, f := range [][2]string{{"michael", "sensor.drucker"}, {"michael", "light.kueche"}, {"anna", "light.flur"}} {
 		if err := favs.Set(f[0], f[1], true); err != nil {
@@ -34,16 +36,13 @@ func jetztHaus(t *testing.T, tune func(*Config)) (*brettfake.Brett, *davfake.Ser
 	bf, fake, h := brettHaus(t, func(c *Config) {
 		c.Favorites = favs
 		c.Haushalt.Calendar = &caldav.Client{URL: dav.URL, User: "homes", Password: "pw", Loc: time.UTC}
-		c.Haushalt.Loc = time.UTC
-		c.Now = func() time.Time { return jetztNow }
 		c.LaibURL = "https://laib.example/"
-		c.EnergieKurz = func(context.Context) string { return "Haus 260 W · heute 5,3 kWh erzeugt" }
 		if tune != nil {
 			tune(c)
 		}
 	})
 	fake.Set("sensor.drucker", "unavailable", map[string]any{"friendly_name": "Drucker"})
-	return bf, dav, func(bearer string) jetztAntwort {
+	return bf, fake, func(bearer string) jetztAntwort {
 		t.Helper()
 		code, body := raw(t, h, "GET", "/napi/jetzt", bearer, "")
 		if code != 200 {
@@ -65,76 +64,72 @@ func texteVon(zs []jetztZeile) string {
 	return strings.Join(out, " | ")
 }
 
-// Broken: the owner's printer and a red service; what waits: the Inbox and
-// the cards that ask; the switch: his lamp, the printer is none.
+// The owner: his printer first, what waits for his yes, the lamp that is
+// on; the garage open is a fourth and stays out, each kind's first going
+// before any kind's second. No waste pickup, no appointment.
 func TestJetztAdmin(t *testing.T) {
-	_, dav, jetzt := jetztHaus(t, nil)
-	dav.Put("/homes/abo-muell/1.ics", ev("gelb", "20261208T050000Z", "Gelbe Tonne"))
-	dav.Put("/homes/haushalt/2.ics", ev("arzt", "20261207T130000Z", "Zahnarzt"))
-	dav.Put("/homes/haushalt/3.ics", ev("frueh", "20261207T060000Z", "Schon vorbei"))
+	_, _, jetzt := jetztHaus(t, nil)
 	a := jetzt("devM")
-	if got := texteVon(a.Kaputt); got != "geraet=Drucker: nicht erreichbar" {
-		t.Errorf("kaputt: %s", got)
+	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 Entscheidung · 3 Fragen | an=An: Küche"
+	if got := texteVon(a.Zeilen); got != want {
+		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if a.Kaputt[0].Seite != "/raeume/sensor.drucker" {
-		t.Errorf("the printer's page: %q", a.Kaputt[0].Seite)
+	if a.Zeilen[0].Seite != "/raeume/sensor.drucker" || a.Zeilen[1].Seite != "https://laib.example/inbox" || a.Zeilen[2].Seite != "/raeume" {
+		t.Errorf("where a tap leads: %+v", a.Zeilen)
 	}
-	if a.Wartet == nil || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 3 || a.Wartet.Inbox != "https://laib.example/inbox" {
-		t.Errorf("wartet: %+v", a.Wartet)
+	if a.Wartet == nil || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 3 {
+		t.Errorf("wartet, the badge's: %+v", a.Wartet)
 	}
-	if got := texteVon(a.Fakten); got != "muell=Morgen: Gelbe Tonne | kalender=Heute 13:00: Zahnarzt | energie=Haus 260 W · heute 5,3 kWh erzeugt" {
-		t.Errorf("fakten: %s", got)
+	p := jetzt("devP")
+	if got := texteVon(p.Zeilen); got != "offen=Offen: Garagentor | wartet=Wartet auf dich: 1 Entscheidung · 3 Fragen | an=An: Küche" {
+		t.Errorf("petra, an admin who is not the owner, no favourites: %s", got)
 	}
-	if a.Schalter == nil || a.Schalter.EntityID != "light.kueche" || a.Schalter.Name != "Küche" || !a.Schalter.An {
-		t.Errorf("schalter: %+v", a.Schalter)
-	}
-	if p := jetzt("devP"); p.Wartet == nil || p.Wartet.Fragen != 3 || len(p.Kaputt) != 0 || p.Schalter != nil {
-		t.Errorf("petra, an admin with no favourites: %+v", p)
+	if p.Zeilen[0].Seite != "/raeume/cover.garage" {
+		t.Errorf("the one open thing's page: %q", p.Zeilen[0].Seite)
 	}
 }
 
-// Anna is no admin: no Inbox, no cards, no running card's line; her own
-// lamp, the household's calendar.
+// Anna is no admin: no Inbox, no cards, the board not asked; not the
+// owner's printer; the household's garage and lamp.
 func TestJetztFamilie(t *testing.T) {
-	bf, dav, jetzt := jetztHaus(t, nil)
+	bf, _, jetzt := jetztHaus(t, nil)
 	bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "liest die Logs", "schritte": 2})
-	dav.Put("/homes/haushalt/2.ics", ev("arzt", "20261207T130000Z", "Zahnarzt"))
 	vorher := len(bf.Anfragen())
 	a := jetzt("dev1")
-	if a.Wartet != nil || len(a.Kaputt) != 0 {
-		t.Errorf("anna sees what is not hers: %+v", a)
-	}
-	if got := texteVon(a.Fakten); strings.Contains(got, "auftrag") || !strings.Contains(got, "Zahnarzt") {
-		t.Errorf("fakten: %s", got)
+	if got := texteVon(a.Zeilen); got != "offen=Offen: Garagentor | an=An: Küche" || a.Wartet != nil {
+		t.Errorf("anna: %s %+v", got, a.Wartet)
 	}
 	if n := len(bf.Anfragen()); n != vorher {
 		t.Errorf("the board was asked for anna: %v", bf.Anfragen()[vorher:])
 	}
-	if a.Schalter == nil || a.Schalter.EntityID != "light.flur" || a.Schalter.An {
-		t.Errorf("her lamp: %+v", a.Schalter)
-	}
+}
+
+// The Werkstatt's second line fills a place the house leaves: the owner's
+// running card after what waits, when nothing is on; the running card
+// asks nothing; with only cards that ask, the line leads to the Aufträge.
+func TestJetztWerkstatt(t *testing.T) {
+	bf, fake, jetzt := jetztHaus(t, func(c *Config) { c.Laib = nil })
+	bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "liest die Logs", "schritte": 2})
+	fake.Set("light.kueche", "off", map[string]any{"friendly_name": "Küche"})
+	fake.Set("cover.garage", "closed", map[string]any{"friendly_name": "Garagentor", "device_class": "garage"})
 	m := jetzt("devM")
-	if got := texteVon(m.Fakten); !strings.Contains(got, "auftrag=Qwen 4 arbeitet: liest die Logs") {
-		t.Errorf("the owner's running card: %s", got)
+	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 2 Fragen | auftrag=Qwen 4 arbeitet: liest die Logs"
+	if got := texteVon(m.Zeilen); got != want {
+		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if m.Wartet.Fragen != 2 {
-		t.Errorf("the running card asks nothing: %+v", m.Wartet)
+	if m.Zeilen[1].Seite != "" || m.Zeilen[2].ID == "" {
+		t.Errorf("fragen lead to the Aufträge, the card by its id: %+v", m.Zeilen)
 	}
 }
 
-// Calm: nothing broken, nothing waiting, no backend set but HA: the
-// lists are empty, never null; an overdue reminder before an appointment.
+// Calm: nothing broken, open, waiting or on: no line at all, never null.
 func TestJetztRuhig(t *testing.T) {
-	_, dav, jetzt := jetztHaus(t, func(c *Config) { c.Brett, c.EnergieKurz = nil, nil })
-	dav.Put("/homes/haushalt/arzt.ics", "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:arzt\r\nSUMMARY:Arzt anrufen\r\nDUE:20261206T080000Z\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
-	dav.Put("/homes/haushalt/2.ics", ev("arzt", "20261207T130000Z", "Zahnarzt"))
-	a := jetzt("dev1")
-	if got := texteVon(a.Fakten); got != "kalender=Überfällig: Arzt anrufen" {
-		t.Errorf("fakten: %s", got)
+	fake, h := houseWith(t, func(c *Config) { c.Laib = nil })
+	for _, id := range []string{"light.kueche", "cover.garage"} {
+		fake.Set(id, "off", nil)
 	}
-	_, body := raw(t, Handler(Config{Validate: StaticValidator([]string{"x"})}), "GET", "/napi/jetzt", "x", "")
-	if body != `{"gut":false,"kaputt":[],"fakten":[]}`+"\n" {
-		t.Errorf("nothing set: %s", body)
+	if _, body := raw(t, h, "GET", "/napi/jetzt", "dev1", ""); body != `{"gut":false,"zeilen":[]}`+"\n" {
+		t.Errorf("calm: %s", body)
 	}
 	if code, _ := raw(t, Handler(Config{Validate: StaticValidator([]string{"x"})}), "GET", "/napi/jetzt", "fremd", ""); code != 401 {
 		t.Errorf("a stranger: %d", code)
@@ -146,13 +141,21 @@ func ev(uid, start, summary string) string {
 	return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:" + uid + "\r\nDTSTART:" + start + "\r\nDTEND:" + start + "\r\nSUMMARY:" + summary + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 }
 
-// A red service of the box is broken for everyone: its name as Laib's page says it, the Box page only an admin's.
+// A red service of the box is everyone's: its name as Laib's page says it,
+// the Box page only an admin's; the first of each kind, then the rest.
 func TestJetztBoxRot(t *testing.T) {
 	_, h := houseWith(t, func(c *Config) { c.Whoami = func(string) (string, bool) { return "anna", true } })
 	_, body := raw(t, h, "GET", "/napi/jetzt", "dev1", "")
 	var a jetztAntwort
 	json.Unmarshal([]byte(body), &a)
-	if a.Gut || texteVon(a.Kaputt) != "box=media geht gerade nicht" || a.Kaputt[0].Seite != "" {
+	if a.Gut || texteVon(a.Zeilen) != "offen=Offen: Garagentor | box=media geht gerade nicht | an=An: Küche" || a.Zeilen[1].Seite != "" {
 		t.Errorf("a red service, to anna without the admins' Box page: %s", body)
+	}
+}
+
+// Many lamps: three names by the alphabet and how many more.
+func TestJetztNamenListe(t *testing.T) {
+	if got := namenListe([]string{"flur", "Bad", "Küche", "Arbeit", "Diele"}); got != "Arbeit, Bad, Diele und 2 weitere" {
+		t.Errorf("%s", got)
 	}
 }

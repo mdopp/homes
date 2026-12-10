@@ -1743,26 +1743,29 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   token as every `/napi` path.
 
 - What matters now, the app's permanent notification and its icon's
-  badge (owner 2026-12-07: „Die Zeile sieht aber noch immer so einfach
-  aus. Das kann mehr oder?“): `GET /napi/jetzt` answers `{"gut",
-  "kaputt": [{art, text, seite}], "wartet": {"entscheidungen", "fragen",
-  "inbox"}, "fakten": [{art, text, seite, id}], "schalter": {"entity_id",
-  "name", "an"}}`. `gut` is the claim's („Deinem Zuhause geht es gut.“,
-  `laib.Gut`); `kaputt` the person's own favourites whose card says
-  `achtung` („Drucker: nicht erreichbar“, their page) and every red
-  service of the box („Jellyfin geht gerade nicht“, `/box` for an admin
-  only); `wartet` only for an admin: Laib's Inbox entries, the cards of
-  the board that wait for an admin (as the Aufträge tile counts them),
-  Laib's Inbox address; `fakten` at most four, in this order: the next
-  waste pickup of today or tomorrow (a calendar or title with Müll,
-  Abfall, Tonne, Wertstoff, Altpapier: „Morgen: Gelbe Tonne“), the next
-  appointment or a due reminder (an overdue one first: „Heute 14:00:
-  Zahnarzt“, „Überfällig: Arzt anrufen“), the newest running card's
-  live line for an admin („Qwen 4 arbeitet: liest die Logs“, its `id`),
-  the Energie tile's line; `schalter` the person's first favourite lamp
-  or switch. Each backend is read side by side within 3 s; a silent one
-  is left out, the lists are never null. Another person never gets
-  `wartet` nor a card, and the board is not asked for her.
+  badge (owner 2026-12-07; 2026-12-10: „Da sollte doch auch schon lange
+  … etwas anderes stehen“, „es ist kein Kalender!“): `GET /napi/jetzt`
+  answers `{"gut", "zeilen": [{art, text, seite?, id?}], "wartet":
+  {"entscheidungen", "fragen", "inbox"}}`. `zeilen` are at most three,
+  ranked, Homes decides: das Wichtigste (`geraet`: the person's own
+  favourites whose card says `achtung`, „Drucker: nicht erreichbar“,
+  their page; `offen`: the house's windows, doors and gates open,
+  „Offen: Fenster Bad“, the one's page or `/raeume`; `box`: each red
+  service, „Jellyfin geht gerade nicht“, `/box` for an admin only), then
+  the Werkstatt, an admin's only (`wartet`: „Wartet auf dich: 2
+  Entscheidungen · 1 Frage“, Laib's Inbox while a decision waits, else
+  no `seite`: the Aufträge; `auftrag`: the newest running card's live
+  line, „Qwen 4 arbeitet: liest die Logs“, its `id`), then the house
+  (`an`: the lamps on and the players playing, „An: Küche, Wohnzimmer und
+  2 weitere“, `/raeume`). Each kind's first line goes before any kind's
+  second. No calendar, no waste pickup, no energy: nothing that matters
+  is `[]`, and the app says it is calm. `gut` is the claim's
+  (`laib.Gut`); `wartet` only for an admin, the badge's number. Each
+  backend is read side by side within 3 s; a silent one is left out.
+  Another person never gets `wartet` nor a card, and the board is not
+  asked for her. Hidden entities are left out. A phone whose watch says
+  `jetzt: true` gets a `jetzt` frame on the stream when a line may have
+  changed (below), and asks again.
 
 - Teilen → Homes → Musik (owner 2026-11-04: songs and ZIPs come from the
   phone by sharing, not by a picker on the page): `POST /napi/musik`,
@@ -1893,6 +1896,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   devices only, when they opened that contact's page in Homes; the app
   sends that one card as its export has it now, `POST
   /napi/kontakte/karte`. A frame lost: the page says „Stand vom …“.
+  `jetzt` (`{}`, owner 2026-12-10): to each stream whose watch says
+  `jetzt: true`, when an entity's say for `GET /napi/jetzt` changed (it
+  needs a look or no longer, a window, a door or a gate opened or closed,
+  a lamp went on or off, a player started or stopped), at most every
+  10s, the last always; the app then asks `GET /napi/jetzt`. No data
+  rides along: each phone gets its own person's lines.
 - `GET /napi/portal/start/addable` is what the device picker and the
   app-icon menu read: the actuators (`light|switch|cover|climate|media_player|lock`;
   the camera widget, its snapshot route and the entity history are gone,
