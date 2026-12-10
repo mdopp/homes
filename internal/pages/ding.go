@@ -103,7 +103,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 			}
 			row.Slider = coverSlider(s, cards.ThingPage(id))
 		}
-		c.Rows = append(c.Rows, row)
+		c.Rows = append(c.Rows, mitDirekt(row)...)
 		if dc, _ := s.Attributes["device_class"].(string); domain == "cover" && dc == "" && s.State != "unavailable" {
 			c.Add(saysCoverWhat, "")
 		}
@@ -120,6 +120,16 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		b.WriteString("<p><a href=/raeume>Alle Räume</a></p>")
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// mitDirekt is a thing's row, and for a lamp its steps and chips in a row
+// of their own under it, in sight (owner, 2026-12-10: Bambi's page had no
+// colour; the sheet behind its „100 %“ went unfound).
+func mitDirekt(row cards.Row) []cards.Row {
+	if row.Slider == nil || !strings.HasPrefix(row.Slider.Entity, "light.") {
+		return []cards.Row{row}
+	}
+	return []cards.Row{row, {Direkt: row.Slider}}
 }
 
 // saysThingInHA is what a thing's page in Home Assistant has (haus#64).

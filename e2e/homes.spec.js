@@ -241,6 +241,68 @@ test('a colour chip running and timed out', async ({ page }) => {
   if (held) await held.abort().catch(() => {});
 });
 
+// owner 2026-12-10: a long press on Bambi opened its page, which showed
+// „an · 100 % · Ausschalten“ and no colour. A colour lamp's own page has
+// the brightness steps and the chips in sight under „Jetzt“, nothing to
+// open first; a tap says „…“ at once, sends one request and the new colour
+// is pressed in place; a refusal is said and the old colour stays pressed.
+const direkt = (page) => page.locator('li.direkt');
+const direktChip = (page, name) => direkt(page).getByRole('button', { name: 'Farbe ' + name });
+
+test('a colour lamp\'s own page shows its colours and steps in place', async ({ page, request }, info) => {
+  const sent = posts(page);
+  await page.goto('/raeume/light.kueche');
+  await mark(page);
+  try {
+    for (const st of ['25 %', '50 %', '75 %', '100 %']) await expect(direkt(page).getByRole('button', { name: 'Helligkeit ' + st })).toBeVisible();
+    for (const c of ['Warmweiß', 'Neutral', 'Kaltweiß', 'Rot', 'Orange', 'Gelb', 'Grün', 'Blau', 'Lila', 'Pink']) await expect(direktChip(page, c)).toBeVisible();
+    await expect(direktChip(page, 'Neutral')).toHaveAttribute('aria-pressed', 'true');
+    expect((await direktChip(page, 'Rot').boundingBox()).height, 'a finger hits a chip').toBeGreaterThanOrEqual(44);
+    const box = await direkt(page).boundingBox();
+    expect(box.x + box.width, 'the controls fit the phone').toBeLessThanOrEqual(page.viewportSize().width);
+    expect(box.y + box.height, 'in sight without scrolling').toBeLessThanOrEqual(page.viewportSize().height);
+    expect(sent, 'looking sends nothing').toEqual([]);
+    await bild(page, info, 'geraet-farbe.png', { fullPage: true });
+
+    // running: „…“ at once, while the answer is held back
+    let held = null;
+    await page.route('**/schalten', (route) => { held = route; });
+    await direktChip(page, 'Warmweiß').tap();
+    await expect(direktChip(page, 'Warmweiß')).toHaveText('…');
+    await expect(direktChip(page, 'Warmweiß')).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => held !== null).toBe(true);
+    await held.continue();
+    await page.unroute('**/schalten');
+    // done: one request, the new colour pressed in place, no reload
+    await expect(direktChip(page, 'Warmweiß')).toHaveAttribute('aria-pressed', 'true');
+    await expect(direktChip(page, 'Neutral')).toHaveAttribute('aria-pressed', 'false');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('farbe=warmweiss');
+    expect(sent[0]).toContain('zurueck=%2Fraeume%2Flight.kueche');
+    expect(await stays(page), 'no reload').toBe(true);
+    await expect(page).toHaveURL(/\/raeume\/light\.kueche$/);
+    await bild(page, info, 'geraet-farbe-warmweiss.png', { fullPage: true });
+
+    // a step: one request with its level
+    await direkt(page).getByRole('button', { name: 'Helligkeit 25 %' }).tap();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toContain('wert=25');
+    await expect(page.locator('button.stufe').first()).toHaveText('25 %');
+
+    // refused: said on the page, Warmweiß stays pressed
+    await request.get('/demo/fehler?status=503');
+    await direktChip(page, 'Blau').tap();
+    await expect(page.locator('#homes-hinweis')).toContainText('Das hat nicht geklappt');
+    await expect(direktChip(page, 'Blau')).toHaveText('Blau');
+    await expect(direktChip(page, 'Blau')).toHaveAttribute('aria-pressed', 'false');
+    await expect(direktChip(page, 'Warmweiß')).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await request.get('/demo/fehler?status=0');
+    await kuecheNeutral(request, info);
+    await kuecheAt60(request, info);
+  }
+});
+
 // owner 2026-11-04 (a screenshot of /raeume): a lamp that is off said
 // "aus" and nothing opened its sheet. A lamp HA can dim has "aus" as its
 // level, accented like "60 %"; its sheet says "aus" large, and a step

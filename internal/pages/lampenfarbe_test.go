@@ -165,3 +165,88 @@ func TestLampeJetzt(t *testing.T) {
 		}
 	}
 }
+
+// direktOf is the row of a thing's page with its steps and chips in place;
+// "" when it has none.
+func direktOf(body string) string {
+	i := strings.Index(body, "<li class=direkt>")
+	if i < 0 {
+		return ""
+	}
+	s := body[i:]
+	return s[:strings.Index(s, "</li>")]
+}
+
+// owner, 2026-12-10: a long press on Bambi opened its page, which said
+// „an · 100 % · Ausschalten“ and nothing of its colour; the chips were in
+// the sheet behind the dotted „100 %“. Idle: a colour lamp's page has the
+// brightness steps and the chips in place under „Jetzt“, the colour it
+// shows now pressed, each a post that lands back on the page; a lamp that
+// only dims has the steps alone; a lamp that only switches neither. The
+// sheet stays as it was.
+func TestAThingsPageShowsALampsColoursInPlace(t *testing.T) {
+	fake, hc := house(t)
+	colourHouse(t, fake)
+	_, bambi, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.bambi", "family")
+	d := direktOf(bambi)
+	back := `name=geraet value="light.bambi"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/raeume/light.bambi">`
+	mustContain(t, d, `<p class=k>Helligkeit</p><div class=schritte>`, `<p class=k>Farbe</p><div class=farben>`,
+		back+`<input type=hidden name=wert value=25><button data-laeuft="…" aria-label="Helligkeit 25 %">25 %</button>`,
+		back+`<input type=hidden name=farbe value="rot"><button class=farbchip style="--lampe:#ff0000" aria-pressed=true data-laeuft="…" aria-label="Farbe Rot">Rot</button>`)
+	for _, w := range []string{"Warmweiß", "Neutral", "Kaltweiß", "Orange", "Gelb", "Grün", "Blau", "Lila", "Pink"} {
+		mustContain(t, d, `aria-pressed=false data-laeuft="…" aria-label="Farbe `+w+`">`+w+`</button>`)
+	}
+	if n := strings.Count(d, "aria-pressed=true"); n != 1 {
+		t.Fatalf("%d chips pressed, want Rot alone:\n%s", n, d)
+	}
+	if strings.Index(bambi, "<li class=direkt>") > strings.Index(bambi, "<span class=k>Raum</span>") || !strings.Contains(bambi, `<h2 id=karte-jetzt>Jetzt</h2>`) {
+		t.Fatalf("the controls are not under Jetzt, before the room:\n%s", bambi)
+	}
+	mustContain(t, sheetOf(bambi, "light-bambi"), `aria-pressed=true data-laeuft="…" aria-label="Farbe Rot">`, `type=range`) // the sheet as it was
+	_, dimmer, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.dimmer", "family")
+	mustContain(t, direktOf(dimmer), `aria-label="Helligkeit 25 %">25 %</button>`, `aria-label="Helligkeit 100 %">100 %</button>`)
+	mustNotContain(t, direktOf(dimmer), "farbchip", "Farbe")
+	_, onoff, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.schalter", "family")
+	mustContain(t, onoff, "Stehlampe", "Ausschalten")
+	mustNotContain(t, onoff, "<li class=direkt>", "class=farbchip", "Helligkeit")
+	fake.Set("light.bambi", "unavailable", map[string]any{"friendly_name": "Bambi", "supported_color_modes": []any{"color_temp", "hs"}})
+	_, gone, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.bambi", "family")
+	mustNotContain(t, gone, "<li class=direkt>", "class=farbchip") // nothing to press that HA cannot do
+}
+
+// Done and refused on the thing's page: a chip there is the same POST
+// /schalten, it lands back on the page with the new colour pressed; a step
+// turns a lamp on at its level. HA refusing is the plain sentence (with
+// script) and the colour pressed before stays pressed.
+func TestAThingsPageColourChipDoneAndRefused(t *testing.T) {
+	fake, hc := house(t)
+	colourHouse(t, fake)
+	fake.ApplyCalls(true)
+	h := Schalten(StartConfig{HA: hc})
+	form := url.Values{"geraet": {"light.bambi"}, "tun": {"light.turn_on"}, "farbe": {"blau"}, "zurueck": {"/raeume/light.bambi"}}
+	rec := post(t, h, "/schalten", form, "anna", nil)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume/light.bambi" {
+		t.Fatalf("chip → %d %q, want 303 back to the page", rec.Code, rec.Header().Get("Location"))
+	}
+	if d := fmtData(fake.Calls()[len(fake.Calls())-1].Data); d != "entity_id:light.bambi rgb_color:[0 0 255]" {
+		t.Fatalf("Blau sent %s", d)
+	}
+	_, body, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.bambi", "family")
+	mustContain(t, direktOf(body), `aria-pressed=true data-laeuft="…" aria-label="Farbe Blau">`, `aria-pressed=false data-laeuft="…" aria-label="Farbe Rot">`)
+
+	step := url.Values{"geraet": {"light.dimmer"}, "tun": {"light.turn_on"}, "wert": {"50"}, "zurueck": {"/raeume/light.dimmer"}}
+	if rec := post(t, h, "/schalten", step, "anna", nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume/light.dimmer" {
+		t.Fatalf("step → %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	_, dim, _ := familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.dimmer", "family")
+	mustContain(t, dim, "Ausschalten", ">50 %</button>")
+
+	fake.FailCalls(http.StatusServiceUnavailable)
+	form.Set("farbe", "gelb")
+	rec = post(t, h, "/schalten", form, "anna", map[string]string{"X-Homes-Skript": "1"})
+	if rec.Code != http.StatusBadGateway || strings.TrimSpace(rec.Body.String()) != saysSwitchFailed {
+		t.Fatalf("refused → %d %q, want 502 and the sentence", rec.Code, rec.Body)
+	}
+	_, body, _ = familyPage(t, Ding, StartConfig{HA: hc}, "GET", "/raeume/light.bambi", "family")
+	mustContain(t, direktOf(body), `aria-pressed=true data-laeuft="…" aria-label="Farbe Blau">`, `aria-pressed=false data-laeuft="…" aria-label="Farbe Gelb">`)
+}
