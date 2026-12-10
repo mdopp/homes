@@ -134,9 +134,6 @@ type Config struct {
 	// Bote: the assistant behind the app's Sprechen tile (HOMES_BOTE_URL,
 	// _KEY), as the web's Sprechen field; nil: no /napi/sprechen
 	Bote *bote.Client
-	// EnergieKurz is the house's energy in one line, the Energie tile's
-	// („Haus 260 W · heute 5,3 kWh erzeugt“), for /napi/jetzt; nil: none
-	EnergieKurz func(ctx context.Context) string
 	// Notify: bote-notify, which tells a person the answer of a long Sprechen
 	// turn they left (laib ADR 0022 §3); nil: it waits in the app
 	Notify *notify.Client

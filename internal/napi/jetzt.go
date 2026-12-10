@@ -3,38 +3,43 @@ package napi
 import (
 	"context"
 	"net/http"
-	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mdopp/homes/internal/brett"
-	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// jetzt is GET /napi/jetzt (owner 2026-12-07: the app's permanent
-// notification „kann mehr“): what matters for the device's person now, in
-// one answer, for the phone's live notification and its icon's badge. Each
-// backend is read side by side within jetztWait; a silent one is left out,
-// never a failure of the whole.
+// jetzt is GET /napi/jetzt, the app's permanent notification (owner
+// 2026-12-07, 2026-12-10: „Da sollte doch auch schon lange … etwas anderes
+// stehen“): what matters for the device's person now, at most three short
+// lines, ranked, each with where a tap leads. Three kinds, in this order:
+// das Wichtigste (her own favourites that need a look, a window, a door or
+// a gate open, a red service of the box), what the Werkstatt does (an
+// admin's only: what waits for his yes, the running card) and the house
+// (the lamps that are on, the music that plays). Each kind gets its first
+// line before a kind gets a second. Never the calendar („es ist kein
+// Kalender!“), never filler: nothing that matters is an empty list, and
+// the app says it is calm. Each backend is read side by side within
+// jetztWait; a silent one is left out, never a failure of the whole.
 //
 //	{"gut": true,
-//	 "kaputt": [{"art":"geraet","text":"Drucker: nicht erreichbar","seite":"/raeume/sensor.drucker"}],
-//	 "wartet": {"entscheidungen":2,"fragen":1,"inbox":"https://laib.…/inbox"},   admins only
-//	 "fakten": [{"art":"muell","text":"Morgen: Gelbe Tonne","seite":"/kalender"}, …],
-//	 "schalter": {"entity_id":"light.kueche","name":"Küche","an":true}}
+//	 "zeilen": [{"art":"geraet","text":"Drucker: nicht erreichbar","seite":"/raeume/sensor.drucker"},
+//	            {"art":"wartet","text":"Wartet auf dich: 2 Entscheidungen · 1 Frage","seite":"https://laib.…/inbox"},
+//	            {"art":"an","text":"An: Küche, Wohnzimmer","seite":"/raeume"}],
+//	 "wartet": {"entscheidungen":2,"fragen":1,"inbox":"https://laib.…/inbox"}}   admins only
 //
-// kaputt: the person's own favourites that need a look (their card's
-// achtung) and every service of the box that is red; fakten, at most four,
-// in this order: the next waste pickup (today, tomorrow), the next entry
-// of the calendar or a due reminder, a running card's live line (admins),
-// the house's energy; schalter: the person's first favourite a tap
-// switches (a lamp or a switch). Another person never gets wartet or a
-// card (the Aufträge are the admins', laib ADR 0038 §2).
+// Her favourites are hers; the windows, the lamps and the box are the
+// household's, as /napi/portal/active shows them to every device. Another
+// person never gets wartet or a card (the Aufträge are the admins', laib
+// ADR 0038 §2), and the board is not asked for her. The live stream says
+// when a house's line may have changed (a jetzt frame, live.go).
 type jetzt struct {
 	c Config
 }
@@ -42,17 +47,19 @@ type jetzt struct {
 // jetztWait is how long the answer waits for any one backend.
 var jetztWait = 3 * time.Second
 
+// jetztZeilen: at most three lines, the notification's title and its two lines.
+const jetztZeilen = 3
+
 // What jetzt answers.
 type (
 	jetztAntwort struct {
-		Gut      bool           `json:"gut"`
-		Kaputt   []jetztZeile   `json:"kaputt"`
-		Wartet   *jetztWartet   `json:"wartet,omitempty"`
-		Fakten   []jetztZeile   `json:"fakten"`
-		Schalter *jetztSchalter `json:"schalter,omitempty"`
+		Gut    bool         `json:"gut"`
+		Zeilen []jetztZeile `json:"zeilen"`
+		Wartet *jetztWartet `json:"wartet,omitempty"`
 	}
-	// jetztZeile is one line: its kind (geraet, box, muell, kalender,
-	// auftrag, energie), its words, the Homes page a tap opens, the card
+	// jetztZeile is one line: its kind (geraet, offen, box, wartet,
+	// auftrag, an), its words, where a tap leads (a Homes page, or Laib's
+	// Inbox as a whole address; "": the app), the card of an auftrag.
 	jetztZeile struct {
 		Art   string `json:"art"`
 		Text  string `json:"text"`
@@ -64,53 +71,21 @@ type (
 		Fragen         int    `json:"fragen"`         // cards of the board that wait for an admin
 		Inbox          string `json:"inbox,omitempty"`
 	}
-	jetztSchalter struct {
-		EntityID string `json:"entity_id"`
-		Name     string `json:"name"`
-		An       bool   `json:"an"`
-	}
 )
-
-// jetztFakten: at most four facts, the notification's expanded lines.
-const jetztFakten = 4
-
-// schaltbar are the domains a notification's button switches without a question.
-var schaltbar = set("light", "switch")
-
-// muellWort finds a waste pickup by its calendar's name or its title.
-var muellWort = regexp.MustCompile(`(?i)müll|abfall|tonne|wertstoff|altpapier`)
 
 func (j jetzt) get(w http.ResponseWriter, r *http.Request) {
 	person := personOf(r, j.c.Whoami)
 	admin := person != "" && j.c.Einrichtung.IstAdmin(person)
-	out := jetztAntwort{Kaputt: []jetztZeile{}, Fakten: []jetztZeile{}}
-	var geraete, box []jetztZeile
-	var muell, termin, auftrag, energie *jetztZeile
-	now := time.Now()
-	if j.c.Now != nil {
-		now = j.c.Now()
-	}
-	loc := j.c.Haushalt.Loc
-	if loc == nil {
-		loc = time.Local
-	}
+	out := jetztAntwort{}
+	var geraete, offen, box, an []jetztZeile
+	var auftrag *jetztZeile
 	sp := texte.Von(r)
 	var reads []func(context.Context)
-	if j.c.HA != nil && j.c.Favorites != nil && person != "" {
-		reads = append(reads, func(ctx context.Context) { geraete, out.Schalter = j.geraete(ctx, person, sp) })
+	if j.c.HA != nil {
+		reads = append(reads, func(ctx context.Context) { geraete, offen, an = j.haus(ctx, person, sp) })
 	}
 	if j.c.Laib != nil {
 		reads = append(reads, func(ctx context.Context) { out.Gut, box = j.box(ctx, admin) })
-	}
-	if cal := j.c.Haushalt.Calendar; cal != nil {
-		reads = append(reads, func(ctx context.Context) { muell, termin = kalenderJetzt(ctx, cal, now, loc) })
-	}
-	if j.c.EnergieKurz != nil {
-		reads = append(reads, func(ctx context.Context) {
-			if s := j.c.EnergieKurz(ctx); s != "" {
-				energie = &jetztZeile{Art: "energie", Text: s, Seite: "/energie"}
-			}
-		})
 	}
 	if admin {
 		out.Wartet = &jetztWartet{}
@@ -129,13 +104,35 @@ func (j jetzt) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	nebeneinander(r.Context(), reads)
-	out.Kaputt = append(append(out.Kaputt, geraete...), box...)
-	for _, z := range []*jetztZeile{muell, termin, auftrag, energie} {
-		if z != nil && len(out.Fakten) < jetztFakten {
-			out.Fakten = append(out.Fakten, *z)
+	werkstatt := []jetztZeile{}
+	if z := wartetZeile(out.Wartet); z != nil {
+		werkstatt = append(werkstatt, *z)
+	}
+	if auftrag != nil {
+		werkstatt = append(werkstatt, *auftrag)
+	}
+	out.Zeilen = auswahl(jetztZeilen, slices.Concat(geraete, offen, box), werkstatt, an)
+	sag(w, out)
+}
+
+// auswahl is at most n lines of the kinds, in their order: each kind's
+// first before any kind's second, the rest by the kinds' order.
+func auswahl(n int, arten ...[]jetztZeile) []jetztZeile {
+	nimm := make([]int, len(arten))
+	for i, a := range arten { // each kind's first
+		if n > 0 && len(a) > 0 {
+			nimm[i], n = 1, n-1
 		}
 	}
-	sag(w, out)
+	for i, a := range arten { // then the rest, by the kinds' order
+		k := max(0, min(len(a)-nimm[i], n))
+		nimm[i], n = nimm[i]+k, n-k
+	}
+	out := []jetztZeile{}
+	for i, a := range arten {
+		out = append(out, a[:nimm[i]]...)
+	}
+	return out
 }
 
 // nebeneinander runs reads side by side, each within jetztWait.
@@ -153,21 +150,84 @@ func nebeneinander(ctx context.Context, reads []func(context.Context)) {
 	wg.Wait()
 }
 
-// geraete are the person's favourites that need a look, and the first one a tap switches.
-func (j jetzt) geraete(ctx context.Context, person string, sp texte.Sprache) (out []jetztZeile, schalter *jetztSchalter) {
-	ids, err := j.c.Favorites.For(person)
-	if err != nil || len(ids) == 0 {
-		return nil, nil
+// zaehlt is what s says for jetzt in the house: "achtung" (it needs a
+// look), "offen" (a window, a door or a gate open), "an" (a lamp on, music
+// playing) or "". The live stream asks it too: a change is a jetzt frame.
+func zaehlt(sp texte.Sprache, s ha.State) string {
+	domain, _, _ := strings.Cut(s.EntityID, ".")
+	klasse, _ := s.Attributes["device_class"].(string)
+	switch {
+	case geraetewort.Achtung(sp, s) != "":
+		return "achtung"
+	case domain == "binary_sensor" && s.State == "on" && offenKlassen[strings.ToLower(klasse)],
+		domain == "cover" && s.State == "open" && offenKlassen[strings.ToLower(klasse)]:
+		return "offen"
+	case domain == "light" && s.State == "on", domain == "media_player" && s.State == "playing":
+		return "an"
 	}
+	return ""
+}
+
+// offenKlassen are the device classes whose „open“ matters now; a blind
+// or a shutter open is the day's.
+var offenKlassen = set("window", "door", "garage_door", "garage", "gate")
+
+// haus reads HA once: the person's favourites that need a look, the
+// house's open windows, doors and gates, and what is on.
+func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (geraete, offen, an []jetztZeile) {
 	states, err := j.c.HA.States(ctx)
 	if err != nil {
-		return nil, nil
+		return nil, nil, nil
+	}
+	reg, _ := j.c.HA.CachedRegistry(ctx)
+	if j.c.Favorites != nil && person != "" {
+		geraete = j.geraete(person, states, reg, sp)
+	}
+	var offenNamen, anNamen []string
+	offenSeite := "/raeume"
+	for _, s := range states {
+		c := card(s)
+		if c == nil || reg.Hidden[s.EntityID] {
+			continue
+		}
+		switch zaehlt(sp, s) {
+		case "offen":
+			offenNamen, offenSeite = append(offenNamen, c["name"].(string)), c["page"].(string)
+		case "an":
+			anNamen = append(anNamen, c["name"].(string))
+		}
+	}
+	if len(offenNamen) > 1 {
+		offenSeite = "/raeume"
+	}
+	if len(offenNamen) > 0 {
+		offen = []jetztZeile{{Art: "offen", Text: "Offen: " + namenListe(offenNamen), Seite: offenSeite}}
+	}
+	if len(anNamen) > 0 {
+		an = []jetztZeile{{Art: "an", Text: "An: " + namenListe(anNamen), Seite: "/raeume"}}
+	}
+	return geraete, offen, an
+}
+
+// namenListe is up to three names by the alphabet, „und 2 weitere“ for the rest.
+func namenListe(namen []string) string {
+	slices.SortFunc(namen, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	if len(namen) <= 3 {
+		return strings.Join(namen, ", ")
+	}
+	return strings.Join(namen[:3], ", ") + " und " + strconv.Itoa(len(namen)-3) + " weitere"
+}
+
+// geraete are the person's favourites that need a look, in her order.
+func (j jetzt) geraete(person string, states []ha.State, reg ha.Registry, sp texte.Sprache) (out []jetztZeile) {
+	ids, err := j.c.Favorites.For(person)
+	if err != nil || len(ids) == 0 {
+		return nil
 	}
 	byID := make(map[string]ha.State, len(states))
 	for _, s := range states {
 		byID[s.EntityID] = s
 	}
-	reg, _ := j.c.HA.CachedRegistry(ctx)
 	for _, id := range ids {
 		s, ok := byID[id]
 		c := worte(card(s), s, sp, reg.TempUnit)
@@ -179,11 +239,8 @@ func (j jetzt) geraete(ctx context.Context, person string, sp texte.Sprache) (ou
 		if a, _ := c["achtung"].(string); a != "" {
 			out = append(out, jetztZeile{Art: "geraet", Text: name + ": " + a, Seite: c["page"].(string)})
 		}
-		if domain, _, _ := strings.Cut(id, "."); schalter == nil && schaltbar[domain] && s.State != "unavailable" {
-			schalter = &jetztSchalter{EntityID: id, Name: name, An: s.State == "on"}
-		}
 	}
-	return out, schalter
+	return out
 }
 
 // box is whether all is well on the box, and each red service in words;
@@ -203,6 +260,35 @@ func (j jetzt) box(ctx context.Context, admin bool) (gut bool, out []jetztZeile)
 		}
 	}
 	return laib.Gut(ready, services), out
+}
+
+// wartetZeile is what waits for an admin's yes in one line, leading to
+// Laib's Inbox while a decision waits there, else to the Aufträge (no
+// seite); nil while nothing waits.
+func wartetZeile(w *jetztWartet) *jetztZeile {
+	if w == nil || w.Entscheidungen+w.Fragen == 0 {
+		return nil
+	}
+	var teile []string
+	if w.Entscheidungen > 0 {
+		teile = append(teile, anzahl(w.Entscheidungen, "Entscheidung", "Entscheidungen"))
+	}
+	if w.Fragen > 0 {
+		teile = append(teile, anzahl(w.Fragen, "Frage", "Fragen"))
+	}
+	z := &jetztZeile{Art: "wartet", Text: "Wartet auf dich: " + strings.Join(teile, " · ")}
+	if w.Entscheidungen > 0 {
+		z.Seite = w.Inbox
+	}
+	return z
+}
+
+// anzahl is „1 Frage“, „3 Fragen“.
+func anzahl(n int, eins, mehr string) string {
+	if n == 1 {
+		return "1 " + eins
+	}
+	return strconv.Itoa(n) + " " + mehr
 }
 
 // brett is how many cards wait for an admin (as the Aufträge tile counts
@@ -238,72 +324,4 @@ func (j jetzt) brett(ctx context.Context) (fragen int, laeuft *jetztZeile) {
 		}
 	}
 	return fragen, &jetztZeile{Art: "auftrag", Text: text, ID: neueste.ID}
-}
-
-// kalenderJetzt is the next waste pickup of today and tomorrow, and the
-// next other entry: an appointment that has not ended, or a reminder due
-// by tomorrow's end (an overdue one first).
-func kalenderJetzt(ctx context.Context, cal *caldav.Client, now time.Time, loc *time.Location) (muell, termin *jetztZeile) {
-	y, m, d := now.In(loc).Date()
-	heute := time.Date(y, m, d, 0, 0, 0, 0, loc)
-	bis := heute.AddDate(0, 0, 2)
-	var es []caldav.Event
-	var ts []caldav.Todo
-	nebeneinander(ctx, []func(context.Context){
-		func(c context.Context) { es, _ = cal.Events(c, heute, bis) },
-		func(c context.Context) { ts, _ = cal.OpenTodos(c) },
-	})
-	slices.SortStableFunc(es, func(a, b caldav.Event) int { return a.Start.Compare(b.Start) })
-	for _, e := range es {
-		ende := e.End
-		if ende.IsZero() {
-			ende = e.Start
-		}
-		if !e.AllDay && ende.Before(now) { // over already
-			continue
-		}
-		titel := einzeilig(e.Summary)
-		if muellWort.MatchString(e.CalendarName) || muellWort.MatchString(e.Summary) {
-			if muell == nil {
-				muell = &jetztZeile{Art: "muell", Text: tagWort(e.Start, heute, loc) + ": " + titel, Seite: "/kalender"}
-			}
-			continue
-		}
-		if termin == nil {
-			wann := tagWort(e.Start, heute, loc)
-			if !e.AllDay {
-				wann += " " + e.Start.In(loc).Format("15:04")
-			}
-			termin = &jetztZeile{Art: "kalender", Text: wann + ": " + titel, Seite: "/kalender"}
-		}
-	}
-	for _, t := range ts {
-		if t.Due.IsZero() || !t.Due.Before(bis) {
-			continue
-		}
-		if t.Due.Before(heute) || !t.DueAllDay && t.Due.Before(now) {
-			return muell, &jetztZeile{Art: "kalender", Text: "Überfällig: " + einzeilig(t.Summary), Seite: "/kalender"}
-		}
-	}
-	return muell, termin
-}
-
-// tagWort is „Heute“ or „Morgen“ for t, by the house's calendar.
-func tagWort(t, heute time.Time, loc *time.Location) string {
-	if t.In(loc).Before(heute.AddDate(0, 0, 1)) {
-		return "Heute"
-	}
-	return "Morgen"
-}
-
-// einzeilig is a title on one line, at most 60 characters.
-func einzeilig(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > 60 {
-		return string(r[:59]) + "…"
-	}
-	if s == "" {
-		return "(ohne Titel)"
-	}
-	return s
 }

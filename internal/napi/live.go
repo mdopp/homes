@@ -42,6 +42,7 @@ const (
 type watchSet struct {
 	ids    map[string]bool
 	active bool // the device shows the active devices: it wants active_set
+	jetzt  bool // the device shows /napi/jetzt: it wants jetzt frames
 	until  time.Time
 }
 
@@ -87,6 +88,13 @@ type live struct {
 	onKnown   bool             // read whole since the last (re)subscribe
 	onReady   time.Time        // earliest next send
 	onPending bool             // a send waits for onReady
+
+	// what each entity says for /napi/jetzt (zaehlt): a change goes to
+	// every stream as a jetzt frame, at most every l.every, and the app
+	// asks again (owner 2026-12-10, the permanent notification)
+	jetztWas     map[string]string
+	jetztReady   time.Time
+	jetztPending bool
 }
 
 func newLive(c *ha.Client, ping, sensorEvery time.Duration) *live {
@@ -105,6 +113,7 @@ func newLive(c *ha.Client, ping, sensorEvery time.Duration) *live {
 func (l *live) reset() {
 	l.last, l.lastAt, l.ready, l.pending = map[string]string{}, map[string]int64{}, map[string]time.Time{}, map[string]map[string]any{}
 	l.on, l.onAt, l.onKnown = map[string]bool{}, map[string]int64{}, false
+	l.jetztWas = map[string]string{}
 }
 
 // a device is its token; Homes keeps only a digest of it in memory
@@ -125,6 +134,7 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		EntityIDs []any `json:"entity_ids"`
 		Active    bool  `json:"active"`
+		Jetzt     bool  `json:"jetzt"`
 	}
 	json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&body)
 	ids := map[string]bool{}
@@ -137,7 +147,7 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 	dev := deviceOf(r)
 	l.mu.Lock()
 	was, ok := l.watches[dev]
-	l.watches[dev] = watchSet{ids: ids, active: body.Active, until: now.Add(watchTTL)}
+	l.watches[dev] = watchSet{ids: ids, active: body.Active, jetzt: body.Jetzt, until: now.Add(watchTTL)}
 	if body.Active && !(ok && was.active && now.Before(was.until)) {
 		for me := range l.subs { // turned active: the set at once
 			if me.device == dev {
@@ -281,6 +291,7 @@ func (l *live) resync(ctx context.Context) {
 	for _, s := range states {
 		l.cardOf(s)
 		l.activity(s)
+		l.merk(s)
 	}
 	l.onKnown = true
 	l.activeOut()
@@ -293,6 +304,52 @@ func (l *live) changed(s ha.State) {
 	l.cardOf(s)
 	if l.activity(s) && l.onKnown {
 		l.activeOut()
+	}
+	if l.merk(s) && l.onKnown {
+		l.jetztOut()
+	}
+}
+
+// merk notes what s says for /napi/jetzt and whether that changed (l.mu held).
+func (l *live) merk(s ha.State) bool {
+	was := zaehlt("de", s)
+	if was == l.jetztWas[s.EntityID] {
+		return false
+	}
+	if was == "" {
+		delete(l.jetztWas, s.EntityID)
+	} else {
+		l.jetztWas[s.EntityID] = was
+	}
+	return true
+}
+
+// jetztOut tells every stream whose watch asked for it that a line of /napi/jetzt may have changed:
+// a jetzt frame, {} (each phone asks for its person's lines); within
+// l.every of the last one it waits, and then one goes (l.mu held).
+func (l *live) jetztOut() {
+	now := time.Now()
+	if now.Before(l.jetztReady) {
+		if !l.jetztPending {
+			l.jetztPending = true
+			time.AfterFunc(l.jetztReady.Sub(now), func() {
+				l.mu.Lock()
+				defer l.mu.Unlock()
+				l.jetztPending = false
+				l.jetztOut()
+			})
+		}
+		return
+	}
+	l.jetztReady = now.Add(l.every)
+	for me := range l.subs {
+		if ws, ok := l.watches[me.device]; !ok || !ws.jetzt || !now.Before(ws.until) {
+			continue
+		}
+		select {
+		case me.ch <- []byte("event: jetzt\ndata: {}\n\n"):
+		default: // too slow: its next ask comes with the stream's next open
+		}
 	}
 }
 
