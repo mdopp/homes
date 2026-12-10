@@ -29,6 +29,9 @@ type Row struct {
 	// Slider is a level to set, 0–100 % (haus#64): a dimmer's brightness, a
 	// cover's position; drawn on a line of its own under the row's buttons
 	Slider *Slider `json:"slider,omitempty"`
+	// Direkt is a row of its own with a slider's steps and chips laid out
+	// in place (a thing's own page, Slider.Direkt); the page's, not the app's
+	Direkt *Slider `json:"-"`
 	// Color is the row's calendar colour (#rrggbb, haus#66), a dot before
 	// the text; never the only sign, the detail names the calendar
 	Color string `json:"color,omitempty"`
@@ -198,6 +201,8 @@ func (c Card) HTML() string {
 	b.WriteString("<ul>")
 	for _, r := range c.Rows {
 		switch {
+		case r.Direkt != nil:
+			b.WriteString("<li class=direkt>" + r.Direkt.Direkt() + "</li>")
 		case c.Look == Times && r.When != "":
 			b.WriteString("<li><time>" + html.EscapeString(r.When) + "</time><div>")
 			what(&b, r)
@@ -385,28 +390,57 @@ func (s *Slider) Sheet() string {
 		`" oninput="this.form.querySelector('output').value=this.value+' %'" onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()">`)
 	b.WriteString(`<noscript><button data-laeuft="Setzt …">Setzen</button></noscript></form>`)
 	if len(s.Steps) > 0 || s.Stopp != nil {
-		b.WriteString(`<div class=schritte>`)
-		for _, st := range s.Steps {
-			b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=wert value=` + strconv.Itoa(max(0, min(st.Value, 100))) +
-				`><button data-laeuft="…" aria-label="` + html.EscapeString(s.Label+" "+st.Label) + `">` + html.EscapeString(st.Label) + `</button></form>`)
-		}
+		b.WriteString(`<div class=schritte>` + s.steps())
 		if s.Stopp != nil {
 			b.WriteString(s.Stopp.Form())
 		}
 		b.WriteString(`</div>`)
 	}
 	if len(s.Farben) > 0 {
-		b.WriteString(`<p class="blatt-wert farben-titel"><span class=k>` + html.EscapeString(s.FarbTitel) + `</span></p><div class=farben>`)
-		for _, f := range s.Farben {
-			swatch := map[bool]string{true: ` style="--lampe:` + f.Swatch + `"`}[colorRE.MatchString(f.Swatch)]
-			b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=farbe value="` + html.EscapeString(f.Wert) +
-				`"><button class=farbchip` + swatch + ` aria-pressed=` + strconv.FormatBool(f.Jetzt) + ` data-laeuft="…" aria-label="` +
-				html.EscapeString(s.FarbTitel+" "+f.Label) + `">` + html.EscapeString(f.Label) + `</button></form>`)
-		}
-		b.WriteString(`</div>`)
+		b.WriteString(`<p class="blatt-wert farben-titel"><span class=k>` + html.EscapeString(s.FarbTitel) + `</span></p>` + s.chips())
 	}
 	b.WriteString(`<button type=button class=fertig popovertarget=` + id + ` popovertargetaction=hide>Fertig</button></div>`)
 	return b.String()
+}
+
+// Direkt is the sheet's steps and chips laid out in place, for a thing's
+// own page (owner, 2026-12-10: Bambi's page had no colour, the sheet
+// behind the dotted „100 %“ went unfound): the same posts, under the
+// words that name them. No slider: one on a page moved when the page was
+// scrolled (owner 2026-11-03); it stays in the sheet.
+func (s *Slider) Direkt() string {
+	var b strings.Builder
+	if len(s.Steps) > 0 {
+		b.WriteString(`<p class=k>` + html.EscapeString(s.Label) + `</p><div class=schritte>` + s.steps() + `</div>`)
+	}
+	if len(s.Farben) > 0 {
+		b.WriteString(`<p class=k>` + html.EscapeString(s.FarbTitel) + `</p>` + s.chips())
+	}
+	return b.String()
+}
+
+// steps are the Steps, each its own POST.
+func (s *Slider) steps() string {
+	var b strings.Builder
+	for _, st := range s.Steps {
+		b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=wert value=` + strconv.Itoa(max(0, min(st.Value, 100))) +
+			`><button data-laeuft="…" aria-label="` + html.EscapeString(s.Label+" "+st.Label) + `">` + html.EscapeString(st.Label) + `</button></form>`)
+	}
+	return b.String()
+}
+
+// chips are the colour chips, each its own POST with its farbe, the one
+// the lamp shows now pressed.
+func (s *Slider) chips() string {
+	var b strings.Builder
+	b.WriteString(`<div class=farben>`)
+	for _, f := range s.Farben {
+		swatch := map[bool]string{true: ` style="--lampe:` + f.Swatch + `"`}[colorRE.MatchString(f.Swatch)]
+		b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=farbe value="` + html.EscapeString(f.Wert) +
+			`"><button class=farbchip` + swatch + ` aria-pressed=` + strconv.FormatBool(f.Jetzt) + ` data-laeuft="…" aria-label="` +
+			html.EscapeString(s.FarbTitel+" "+f.Label) + `">` + html.EscapeString(f.Label) + `</button></form>`)
+	}
+	return b.String() + `</div>`
 }
 
 // form is the ☆: a POST to the thing's own page, stern an or aus.
@@ -444,8 +478,9 @@ const Style = `<style>.farbe{display:inline-block;width:.65em;height:.65em;borde
 .blatt::backdrop{background:var(--bg);opacity:.8}.blatt-titel{margin:0 0 4px;font-weight:700;font-size:1.05rem}
 .blatt-wert{margin:0 0 6px;display:flex;align-items:baseline;gap:10px}.blatt-wert output{font-size:2.4rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 .blatt form.regler{display:block}.blatt input[type=range]{display:block;width:100%;min-height:48px;margin:0;accent-color:var(--accent)}
-.blatt .schritte{display:flex;gap:8px;margin:10px 0 0}.blatt .schritte form,.blatt .schritte>button{flex:1}.blatt .schritte button{width:100%}
-.blatt .farben-titel{margin-top:16px}.blatt .farben{display:flex;flex-wrap:wrap;gap:8px}.blatt .farben form{flex:0 0 calc((100% - 16px)/3)}
+.blatt .schritte,.direkt .schritte{display:flex;gap:8px;margin:10px 0 0}.blatt .schritte form,.blatt .schritte>button,.direkt .schritte form{flex:1}.blatt .schritte button,.direkt .schritte button{width:100%}
+.blatt .farben-titel{margin-top:16px}.blatt .farben,.direkt .farben{display:flex;flex-wrap:wrap;gap:8px}.blatt .farben form,.direkt .farben form{flex:0 0 calc((100% - 16px)/3)}
+.karte li.direkt>.k{margin:12px 0 6px}.karte li.direkt>.k:first-child{margin-top:2px}.direkt .schritte{margin:0}.direkt .farbchip{background:var(--bg);border-color:var(--edge)}.direkt .farbchip[aria-pressed=true]{border-color:var(--accent)}
 .farbchip{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:22px}
 .farbchip::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--lampe);box-shadow:inset 0 0 0 1px var(--line)}.farbchip[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 .blatt .fertig{display:block;width:100%;margin-top:14px;background:var(--accent);color:var(--accent-ink)}

@@ -1438,7 +1438,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     URL) and the way to the inbox with the proposal's number. Homes decides
     nothing: Laib's dial and the owner do.
   - The item pages (haus#28), what a widget opens on a tap: `/raeume/<entity_id>`
-    (a thing: its state in words, since when, its room; only an entity of
+    (a thing: its state in words, since when, its room; a lamp HA can dim
+    has its brightness steps, and a colour lamp its colour chips, in sight
+    under „Jetzt“, the same posts as its sheet's, owner 2026-12-10; only an entity of
     a card domain, `cards.Domains`, that HA does not hide — a person, a
     tracker, a hidden entity are a 404),
     `/kalender/erinnerung/<uid>` (a reminder: open and due, done, or
