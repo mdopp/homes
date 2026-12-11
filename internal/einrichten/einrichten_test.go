@@ -118,7 +118,7 @@ func TestPairedAndDetected(t *testing.T) {
 	q := box(t, fotos, filme)
 	q.HomesApp = App("Homes", "cloud.dopp.homes", "https://homes.box.test", "x", "schritt.homes")
 	q.Gekoppelt = func(p string) bool { return p == "anna" }
-	q.Erkennen = map[string]func(context.Context, string) (bool, error){
+	q.Gesehen = map[string]func(context.Context, string) (bool, error){
 		"filme": func(_ context.Context, p string) (bool, error) { return p == "anna", nil },
 		"fotos": func(context.Context, string) (bool, error) { return true, errors.New("immich antwortet nicht") },
 	}
@@ -135,6 +135,36 @@ func TestPairedAndDetected(t *testing.T) {
 	}
 	if got := offen(q, "ben"); len(got) != 3 {
 		t.Errorf("ben open: %v", got)
+	}
+	if a, _ := q.Eine("anna", "filme"); a.Erledigt == nil || a.Erledigt.Wie != Gesehen || a.Erledigt.Am == "" {
+		t.Errorf("anna's Jellyfin, seen: %+v", a.Erledigt)
+	}
+}
+
+// What was kept as „erkannt“ before is „gesehen“ after one start, only
+// that; a second start writes nothing.
+func TestUmbenennen(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, File), []byte(`{"anna":{"filme":{"am":"2026-11-04","wie":"erkannt"},"fotos":{"am":"2026-11-04","wie":"app"}},"ben":{"filme":{"am":"2026-11-05","wie":"hand"}}}`), 0o600)
+	h := Open(dir)
+	if n, err := h.Umbenennen("erkannt", Gesehen); n != 1 || err != nil {
+		t.Fatalf("rewrote %d, %v", n, err)
+	}
+	if got := h.Von("anna"); got["filme"] != (Stand{Am: "2026-11-04", Wie: Gesehen}) || got["fotos"].Wie != Handy {
+		t.Errorf("anna: %+v", got)
+	}
+	if got := h.Von("ben"); got["filme"].Wie != Hand {
+		t.Errorf("ben's tick changed: %+v", got)
+	}
+	before, _ := os.Stat(filepath.Join(dir, File))
+	if n, err := h.Umbenennen("erkannt", Gesehen); n != 0 || err != nil {
+		t.Errorf("again: %d, %v", n, err)
+	}
+	if after, _ := os.Stat(filepath.Join(dir, File)); !after.ModTime().Equal(before.ModTime()) {
+		t.Error("nothing left to rewrite, and it wrote")
+	}
+	if n, err := Open(t.TempDir()).Umbenennen("erkannt", Gesehen); n != 0 || err != nil {
+		t.Errorf("no file: %d, %v", n, err)
 	}
 }
 

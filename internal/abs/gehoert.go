@@ -127,3 +127,33 @@ func (c *Client) HatBuch(ctx context.Context, title string, plain func(string) s
 	}
 	return "", false, nil
 }
+
+// HatGeraet: has the person listened in an Audiobookshelf app on a phone?
+// GET /api/users/:id/listening-sessions, the newest 50: ABS's DeviceInfo
+// gives a phone's session an sdkVersion (Android) or a model (iOS), the
+// web page neither. A person ABS does not know has none.
+func (c *Client) HatGeraet(ctx context.Context, person string) (bool, error) {
+	id, err := c.userID(ctx, person)
+	if errors.Is(err, ErrNoUser) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	var out struct {
+		Sessions []struct {
+			DeviceInfo struct {
+				SDKVersion string `json:"sdkVersion"`
+				Model      string `json:"model"`
+			} `json:"deviceInfo"`
+		} `json:"sessions"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/users/"+url.PathEscape(id)+"/listening-sessions?itemsPerPage=50", nil, &out); err != nil {
+		return false, err
+	}
+	for _, s := range out.Sessions {
+		if s.DeviceInfo.SDKVersion != "" || s.DeviceInfo.Model != "" {
+			return true, nil
+		}
+	}
+	return false, nil
+}

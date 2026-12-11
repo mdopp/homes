@@ -66,3 +66,40 @@ func TestHatBuch(t *testing.T) {
 		t.Errorf("a part of a title is not the book: %v %v", ok, err)
 	}
 }
+
+// A person's setup is seen once ABS has a session of hers from a phone
+// (Android or iOS); the web page alone is not; a person ABS does not know
+// has none; ABS refusing is an error, never a no.
+func TestHatGeraet(t *testing.T) {
+	f := absfake.New("k")
+	defer f.Close()
+	f.Sitzung("anna", false)
+	f.Sitzung("anna", true)
+	f.Sitzung("ben", true)
+	f.Sitzung("carla", false)
+	c := &Client{URL: f.URL, Token: "k"}
+	for person, want := range map[string]bool{"Anna": true, "ben": true, "carla": false, "dora": false} {
+		if got, err := c.HatGeraet(context.Background(), person); got != want || err != nil {
+			t.Errorf("%s: %v %v, want %v", person, got, err, want)
+		}
+	}
+	if _, err := (&Client{URL: f.URL, Token: "x"}).HatGeraet(context.Background(), "anna"); err == nil {
+		t.Error("refused, and no error")
+	}
+}
+
+// An iPhone's session has a model and no sdkVersion (ABS's DeviceInfo): a phone too.
+func TestHatGeraetIOS(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/users":
+			json.NewEncoder(w).Encode(map[string]any{"users": []any{map[string]any{"id": "u1", "username": "anna"}}})
+		case "/api/users/u1/listening-sessions":
+			json.NewEncoder(w).Encode(map[string]any{"sessions": []any{map[string]any{"deviceInfo": map[string]any{"clientName": "Abs iOS", "manufacturer": "Apple", "model": "iPhone"}}}})
+		}
+	}))
+	defer srv.Close()
+	if ok, err := (&Client{URL: srv.URL, Token: "k"}).HatGeraet(context.Background(), "anna"); !ok || err != nil {
+		t.Errorf("%v %v", ok, err)
+	}
+}

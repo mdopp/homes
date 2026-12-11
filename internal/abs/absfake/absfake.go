@@ -28,12 +28,13 @@ type Server struct {
 	n        int
 	users    []string                    // the users by name (haus#152)
 	progress map[string][]map[string]any // a user's progress, as findOne answers it
+	sessions map[string][]map[string]any // a user's listening sessions, newest first, as getListeningSessions answers them
 	books    []string                    // the book library's titles
 }
 
 // New starts the fake with a podcast library at /podcasts.
 func New(token string) *Server {
-	s := &Server{Token: token, feeds: map[string]map[string]any{}, progress: map[string][]map[string]any{}}
+	s := &Server{Token: token, feeds: map[string]map[string]any{}, progress: map[string][]map[string]any{}, sessions: map[string][]map[string]any{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
 }
@@ -85,16 +86,33 @@ func (s *Server) Episode(podcast, title, description string) {
 func (s *Server) Hoert(user, title string, progress float64, finished bool, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	known := false
-	for _, u := range s.users {
-		known = known || u == user
-	}
-	if !known {
-		s.users = append(s.users, user)
-	}
+	s.user(user)
 	s.n++
 	s.progress[user] = append(s.progress[user], map[string]any{"libraryItemId": "book" + itoa(s.n), "episodeId": nil, "mediaItemType": "book",
 		"displayTitle": title, "progress": progress, "isFinished": finished, "lastUpdate": at.UnixMilli(), "finishedAt": nil})
+}
+
+// Sitzung is a listening session of user from a phone (its DeviceInfo has
+// an sdkVersion, as ABS gives "Abs Android") or else the web page (none).
+func (s *Server) Sitzung(user string, phone bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.user(user)
+	info := map[string]any{"clientName": "Abs Web", "osName": "Linux", "browserName": "Firefox"}
+	if phone {
+		info = map[string]any{"clientName": "Abs Android", "sdkVersion": "34", "manufacturer": "Google", "model": "Pixel"}
+	}
+	s.sessions[user] = append([]map[string]any{{"id": "s" + itoa(len(s.sessions[user])), "deviceInfo": info}}, s.sessions[user]...)
+}
+
+// user makes the user name known once. s.mu is held.
+func (s *Server) user(name string) {
+	for _, u := range s.users {
+		if u == name {
+			return
+		}
+	}
+	s.users = append(s.users, name)
 }
 
 // Buch puts a book in the book library.
@@ -131,6 +149,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			us = append(us, map[string]any{"id": "u" + itoa(i), "username": u, "type": "user"})
 		}
 		answer(map[string]any{"users": us})
+	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/users/") && strings.HasSuffix(r.URL.Path, "/listening-sessions"):
+		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/users/"), "/listening-sessions")
+		for i, u := range s.users {
+			if "u"+itoa(i) == id {
+				answer(map[string]any{"total": len(s.sessions[u]), "page": 0, "sessions": s.sessions[u]})
+				return
+			}
+		}
+		http.NotFound(w, r)
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/users/"):
 		id := strings.TrimPrefix(r.URL.Path, "/api/users/")
 		for i, u := range s.users {

@@ -52,6 +52,7 @@ type aufgabe struct {
 	laib         int    // a Laib task's id: its place on the page
 	gespraech    int    // a task done together with the Bote: its id (laib#878)
 	erledigt     bool
+	gesehen      string // done because its service saw a device of the viewer's: „Erledigt, gesehen am …“
 	heute        string // a Laib task the viewer may put off: the house's day (aufgabe_spaeter.go)
 	bis          string // put off just now until this day: the row folded
 }
@@ -201,7 +202,8 @@ func einrichtung(r *http.Request, cfg StartConfig) []aufgabe {
 			href: strings.TrimRight(cfg.Gesichter.Web, "/") + "/user-settings?isOpen=api-keys", extern: "In Immich öffnen", art: artSchluessel, name: "immich-rechte", icon: "fotos"})
 	}
 	for _, a := range cfg.Einrichtung.Fuer(user) { // each module's own app, and the Homes app (owner 2026-11-04)
-		out = append(out, aufgabe{titel: a.Titel, warum: a.Warum, href: einrichtenHref(a.Modul), art: artEinrichten, modul: a.Modul, erledigt: a.Erledigt != nil})
+		out = append(out, aufgabe{titel: a.Titel, warum: a.Warum, href: einrichtenHref(a.Modul), art: artEinrichten, modul: a.Modul, erledigt: a.Erledigt != nil,
+			gesehen: gesehenAm(r, a.Erledigt)})
 	}
 	for _, a := range cfg.Einrichtung.Fragen(user) { // the key owner's questions in Immich, while open
 		out = append(out, aufgabe{titel: a.Titel, warum: a.Warum, href: a.Pfad, art: artFrage, name: a.Modul, icon: "fotos"})
@@ -348,7 +350,7 @@ func deineAufgabenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig,
 	done := cards.Card{Title: "Erledigt"}
 	for _, a := range as {
 		if a.erledigt {
-			done.AddLink(a.titel, "Noch einmal: "+a.sagt(), a.ziel())
+			done.AddLink(a.titel, strings.TrimPrefix(a.gesehen+" · ", " · ")+"Noch einmal: "+a.sagt(), a.ziel())
 		}
 	}
 	b.WriteString(done.HTML())
