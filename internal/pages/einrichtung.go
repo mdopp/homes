@@ -53,8 +53,9 @@ type aufgabe struct {
 	gespraech    int    // a task done together with the Bote: its id (laib#878)
 	erledigt     bool
 	gesehen      string // done because its service saw a device of the viewer's: „Erledigt, gesehen am …“
-	heute        string // a Laib task the viewer may put off: the house's day (aufgabe_spaeter.go)
+	heute        string // a Laib task the viewer may put off or reject: the house's day (aufgabe_spaeter.go)
 	bis          string // put off just now until this day: the row folded
+	abgelehnt    bool   // rejected just now: the row folded (aufgabe_ablehnen.go)
 }
 
 // ziel is where a row's tap goes off the page: its form, else its place on Deine Aufgaben.
@@ -89,7 +90,7 @@ func aufgabenListe(r *http.Request, cfg StartConfig, l laibTeil) []aufgabe {
 // keys the box waits for and the admins' tasks for an admin, the
 // household's and the person's own for everyone; a task deferred to a
 // later day is the Box filter's until then (sp, the one put off just now,
-// stays folded in its place), a done one is gone.
+// stays folded in its place, as does the one rejected just now), a done or rejected one is gone.
 func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben, sp spaeter) (out []aufgabe) {
 	user, admin := r.Header.Get("Remote-User"), isAdmin(r)
 	now, loc := cfg.clock()
@@ -104,13 +105,13 @@ func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben, sp spaeter
 		}
 	}
 	for _, t := range la.Aufgaben {
-		if seen[t.ID] || t.Erledigt != nil || t.Erinnern > today && t.ID != sp.id || !fuerDich(t, user, admin) ||
+		if seen[t.ID] || t.Zu() && !(sp.abgelehnt && t.ID == sp.id) || t.Erinnern > today && t.ID != sp.id || !fuerDich(t, user, admin) ||
 			cfg.Samba != nil && t.Weg != nil && t.Weg.Seite == netzlaufwerkPath { // laib#1168: Homes' own password task, same file, at once
 			continue
 		}
 		a := aufgabe{titel: t.Titel, warum: t.Warum, art: artEinrichten, laib: t.ID, name: "aufgabe-" + strconv.Itoa(t.ID), icon: "aufgabe", heute: today}
 		if t.ID == sp.id {
-			a.bis = sp.bis
+			a.bis, a.abgelehnt = sp.bis, sp.abgelehnt
 		}
 		switch w := t.Weg; {
 		case (w == nil && t.FertigWenn != "" && t.Fuer != "alle" || w != nil && w.Laib) && admin && cfg.LaibURL != "": // on Laib's Status page (laib#1236)
@@ -262,7 +263,9 @@ func mitLinks(s string) string {
 // with the addresses Laib wrote as links, a way out of Homes as a button.
 func aufgabeZeile(a aufgabe) string {
 	var b strings.Builder
-	if a.bis != "" {
+	if a.abgelehnt {
+		return ablehnenGefaltet(a)
+	} else if a.bis != "" {
 		return spaeterGefaltet(a)
 	}
 	b.WriteString("<li")
@@ -283,7 +286,7 @@ func aufgabeZeile(a aufgabe) string {
 	if a.gespraech > 0 { // done together with the Bote (laib#878)
 		b.WriteString(`<span class=text>` + html.EscapeString(assistent.Name()) + ` führt dich Schritt für Schritt hindurch und prüft am Ende, ob es geklappt hat.</span>` + mitAssistent(a.gespraech))
 	}
-	b.WriteString(spaeterKnopf(a) + "</li>")
+	b.WriteString(spaeterKnopf(a) + ablehnenKnopf(a) + "</li>")
 	return b.String()
 }
 
@@ -307,8 +310,12 @@ func DeineAufgaben(cfg StartConfig) http.HandlerFunc {
 			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
-		if r.Method == http.MethodPost && cfg.Laib != nil { // a task put off (aufgabe_spaeter.go)
-			aufgabeSpaeter(w, r, cfg)
+		if r.Method == http.MethodPost && cfg.Laib != nil { // a task put off (aufgabe_spaeter.go) or rejected (aufgabe_ablehnen.go)
+			if r.ParseForm(); r.PostForm.Get("tun") == "ablehnen" {
+				aufgabeAblehnen(w, r, cfg)
+			} else {
+				aufgabeSpaeter(w, r, cfg)
+			}
 			return
 		}
 		if !showOnly(w, r, "Deine Aufgaben") {

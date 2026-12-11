@@ -736,7 +736,16 @@ type Aufgabe struct {
 		Von string `json:"von"`
 		Wie string `json:"wie,omitempty"`
 	} `json:"erledigt,omitempty"`
+	// laib Ablauf L-166: a person said no; closed for good, never done
+	Abgelehnt *struct {
+		Am    string `json:"am"`
+		Von   string `json:"von"`
+		Grund string `json:"grund,omitempty"`
+	} `json:"abgelehnt,omitempty"`
 }
+
+// Zu: done or rejected; neither is open.
+func (a Aufgabe) Zu() bool { return a.Erledigt != nil || a.Abgelehnt != nil }
 
 // Aufgaben is the box's to-do list: how many are open, how many due.
 type Aufgaben struct {
@@ -790,6 +799,12 @@ func (c *Client) BoxAufgaben(ctx context.Context) (Aufgaben, error) {
 // answers laib's sentence.
 func (c *Client) AufgabeErledigt(ctx context.Context, id int, von string) (string, error) {
 	return c.aufgabe(ctx, map[string]any{"action": "erledigt", "id": strconv.Itoa(id), "von": von})
+}
+
+// AufgabeAblehnen rejects one for von (laib records homes:<von>, laib
+// Ablauf L-166): it is closed, and Laib never asks for it again.
+func (c *Client) AufgabeAblehnen(ctx context.Context, id int, von string) (string, error) {
+	return c.aufgabe(ctx, map[string]any{"action": "ablehnen", "id": strconv.Itoa(id), "von": von})
 }
 
 // AufgabeSpaeter moves one's reminder to erinnern (JJJJ-MM-TT).

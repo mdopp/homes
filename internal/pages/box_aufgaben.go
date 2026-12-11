@@ -47,8 +47,8 @@ func linkAufgaben(escaped string) string {
 	return aufgabeRef.ReplaceAllString(escaped, `<a href="`+boxAufgabenPfad+`#aufgabe-$1">Box-Aufgabe #$1</a>`)
 }
 
-// Aufgaben answers the card's two POSTs: tun=erledigt (id) and tun=spaeter
-// (id, erinnern JJJJ-MM-TT). Done: the Box page with the card saying so;
+// Aufgaben answers the card's three POSTs: tun=erledigt (id), tun=spaeter
+// (id, erinnern JJJJ-MM-TT) and tun=ablehnen (id, asked once on the page). Done: the Box page with the card saying so;
 // refused or failed: laib's sentence, the page as it was (homesScript).
 func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -88,6 +88,12 @@ func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 				return
 			}
 			said, err = cfg.Laib.AufgabeSpaeter(ctx, id, day, who)
+		case "ablehnen": // laib Ablauf L-166
+			if said, err = cfg.Laib.AufgabeAblehnen(ctx, id, who); err != nil {
+				said, code := ablehnenProblem(err)
+				http.Error(w, said, code)
+				return
+			}
 		default:
 			http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
 			return
@@ -149,9 +155,9 @@ func aufgabenCard(ctx context.Context, c *laib.Client, now time.Time, homes, sai
 		if a.Fuer != "" && a.Fuer != "admins" { // the household's and a person's are under Einrichtung (laib#878, haus#188)
 			continue
 		}
-		if a.Erledigt == nil {
+		if !a.Zu() {
 			open = append(open, a)
-		} else if t, err := time.Parse("2006-01-02", a.Erledigt.Am); err == nil && now.Sub(t) < aufgabenDone*24*time.Hour {
+		} else if t, err := time.Parse("2006-01-02", zuAm(a)); err == nil && now.Sub(t) < aufgabenDone*24*time.Hour {
 			done = append(done, a)
 		}
 	}
@@ -215,22 +221,34 @@ func aufgabenCard(ctx context.Context, c *laib.Client, now time.Time, homes, sai
 			`><button data-laeuft="Hakt ab …">Erledigt</button></form>`)
 		b.WriteString(`<form method=post action=` + AufgabenPath + ` class=spaeter><input type=hidden name=tun value=spaeter><input type=hidden name=id value=` + id +
 			`><label>Erinnern am <input type=date name=erinnern value=` + later + ` min=` + tomorrow + ` required></label><button data-laeuft="Stellt zurück …">Später</button></form>`)
-		b.WriteString("</div></li>")
+		b.WriteString(boxAblehnen(a) + "</div></li>")
 	}
 	b.WriteString("</ul>")
 	if len(done) > 0 {
-		b.WriteString("<details><summary>Zuletzt erledigt (" + strconv.Itoa(len(done)) + ")</summary><ul class=zeilen>")
+		b.WriteString("<details><summary>Zuletzt erledigt oder abgelehnt (" + strconv.Itoa(len(done)) + ")</summary><ul class=zeilen>")
 		for _, a := range done {
-			// Laib prefixes the actor with the hand's name: "homes:"
-			who := "von " + html.EscapeString(strings.TrimPrefix(a.Erledigt.Von, "homes:"))
-			if a.Erledigt.Von == "laib" {
+			var who string
+			switch { // Laib prefixes the actor with the hand's name: "homes:"
+			case a.Abgelehnt != nil:
+				who = "abgelehnt von " + html.EscapeString(strings.TrimPrefix(a.Abgelehnt.Von, "homes:"))
+			case a.Erledigt.Von == "laib":
 				who = "Laib: erledigt, der Befund ist weg"
+			default:
+				who = "von " + html.EscapeString(strings.TrimPrefix(a.Erledigt.Von, "homes:"))
 			}
-			fmt.Fprintf(&b, "<li id=aufgabe-%d><span class=was><b>%s</b><span class=wann>#%d · %s · %s</span></span></li>", a.ID, html.EscapeString(a.Titel), a.ID, day(a.Erledigt.Am), who)
+			fmt.Fprintf(&b, "<li id=aufgabe-%d><span class=was><b>%s</b><span class=wann>#%d · %s · %s</span></span></li>", a.ID, html.EscapeString(a.Titel), a.ID, day(zuAm(a)), who)
 		}
 		b.WriteString("</ul></details>")
 	}
 	return aufgabenStyle + b.String()
+}
+
+// zuAm is the day a closed task was done or rejected.
+func zuAm(a laib.Aufgabe) string {
+	if a.Abgelehnt != nil {
+		return a.Abgelehnt.Am
+	}
+	return a.Erledigt.Am
 }
 
 // boxSchluessel writes the keys the box waits for that no task names, each
