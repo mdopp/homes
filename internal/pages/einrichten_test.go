@@ -184,19 +184,20 @@ func TestGesehenPerViewer(t *testing.T) {
 	mustNotContain(t, body, "gesehen am")
 }
 
-// Immich, Vaultwarden and the Bote are checked by Laib (laib docs/DATA.md,
-// flow 40: `laib status <service>`'s „gesehen“, logins only): per viewer —
-// the owner's Immich app ticks only her Fotos; another person who has
-// written to the Bote gets only her Sprechen; an admin who is not the
-// owner gets her Passwörter from her own phone, never the owner's Fotos.
-// A check that did not measure (no „gesehen“) leaves every task open.
+// Immich and the Bote are checked by Laib (laib docs/DATA.md, flow 40:
+// `laib status <service>`'s „gesehen“, logins only): per viewer — the
+// owner's Immich app ticks only her Fotos; another person who has written
+// to the Bote gets only her Sprechen; an admin who is not the owner gets
+// neither the owner's Fotos nor anything for Passwörter, which no check
+// reads (no second program reads Vaultwarden's database, owner
+// 2026-12-11): it stays open until she ticks it. A check that did not
+// measure (no „gesehen“) leaves every task open.
 func TestGesehenVonLaibPerViewer(t *testing.T) {
 	fake := laibfake.New()
 	srv := fake.Server()
 	defer srv.Close()
 	lc := &laib.Client{URL: srv.URL, Token: "t"}
 	fake.Status("immich", `{"gesehen":{"anna":"2026-11-04"}}`)
-	fake.Status("vaultwarden", `{"gesehen":{"clara":"2026-12-01"}}`)
 	fake.Status("bote", `{"gesehen":{"ben":""}}`)
 	app := func(name string) *modul.Einrichtung {
 		return einrichten.App(name, "app."+name, "https://"+name+".box.test", "https://"+name+".example/docs", "schritt.anmelden")
@@ -208,12 +209,12 @@ func TestGesehenVonLaibPerViewer(t *testing.T) {
 	}
 	am := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	q := &einrichten.Quellen{Module: l, Haken: einrichten.Open(t.TempDir()), Now: func() time.Time { return am },
-		Gesehen: map[string]func(context.Context, string) (bool, error){"fotos": lc.GesehenVon("immich"), "passwoerter": lc.GesehenVon("vaultwarden"), "sprechen": lc.GesehenVon("bote")}}
+		Gesehen: map[string]func(context.Context, string) (bool, error){"fotos": lc.GesehenVon("immich"), "sprechen": lc.GesehenVon("bote")}}
 	cfg := StartConfig{Module: l, Einrichtung: q}
 	titel := map[string]string{"fotos": "Fotos auf dem Handy einrichten", "passwoerter": "Passwörter auf dem Handy einrichten", "sprechen": "Sprechen auf dem Handy einrichten"}
 	for _, v := range []struct {
 		user, groups, seen string
-	}{{"anna", "family,admins", "fotos"}, {"ben", "family", "sprechen"}, {"clara", "family,admins", "passwoerter"}} {
+	}{{"anna", "family,admins", "fotos"}, {"ben", "family", "sprechen"}, {"clara", "family,admins", ""}} {
 		_, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, v.user, v.groups)
 		offen := section(t, body, "karte-offen")
 		for m, tt := range titel {
@@ -226,7 +227,11 @@ func TestGesehenVonLaibPerViewer(t *testing.T) {
 				t.Errorf("%s %s kept %+v", v.user, m, s)
 			}
 		}
-		mustContain(t, body, "Erledigt, gesehen am 11.12.2026")
+		if v.seen != "" {
+			mustContain(t, body, "Erledigt, gesehen am 11.12.2026")
+		} else {
+			mustNotContain(t, body, "Erledigt, gesehen am")
+		}
 	}
 
 	// Immich's check did not measure: dora's Fotos stays open, nothing is kept for her
