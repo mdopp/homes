@@ -20,7 +20,7 @@ type aufgabenLaib struct {
 	calls  []map[string]any
 	tasks  []map[string]any
 	noTool bool
-	alt    bool // a Laib from before ablehnen (laib Ablauf L-166)
+	alt    bool // a Laib from before ablehnen (laib Ablauf L-169)
 }
 
 func (a *aufgabenLaib) client(t *testing.T) *laib.Client {

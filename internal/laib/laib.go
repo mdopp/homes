@@ -736,7 +736,7 @@ type Aufgabe struct {
 		Von string `json:"von"`
 		Wie string `json:"wie,omitempty"`
 	} `json:"erledigt,omitempty"`
-	// laib Ablauf L-166: a person said no; closed for good, never done
+	// laib Ablauf L-169: a person said no; closed for good, never done
 	Abgelehnt *struct {
 		Am    string `json:"am"`
 		Von   string `json:"von"`
@@ -802,7 +802,7 @@ func (c *Client) AufgabeErledigt(ctx context.Context, id int, von string) (strin
 }
 
 // AufgabeAblehnen rejects one for von (laib records homes:<von>, laib
-// Ablauf L-166): it is closed, and Laib never asks for it again.
+// Ablauf L-169): it is closed, and Laib never asks for it again.
 func (c *Client) AufgabeAblehnen(ctx context.Context, id int, von string) (string, error) {
 	return c.aufgabe(ctx, map[string]any{"action": "ablehnen", "id": strconv.Itoa(id), "von": von})
 }

@@ -88,7 +88,7 @@ func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 				return
 			}
 			said, err = cfg.Laib.AufgabeSpaeter(ctx, id, day, who)
-		case "ablehnen": // laib Ablauf L-166
+		case "ablehnen": // laib Ablauf L-169
 			if said, err = cfg.Laib.AufgabeAblehnen(ctx, id, who); err != nil {
 				said, code := ablehnenProblem(err)
 				http.Error(w, said, code)
