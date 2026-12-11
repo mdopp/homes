@@ -172,11 +172,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   phone app (`GET /api/users/:id/listening-sessions` with
   `HOMES_ABS_TOKEN`), and where Homes holds no such key Laib's own
   checks (owner 2026-12-11; laib docs/DATA.md, flow 40): Immich a
-  phone-app session (`fotos`), Vaultwarden an Android or iOS device
-  (`passwoerter`), the Bote a first message answered (`sprechen`), each
-  a login in `laib status immich|vaultwarden|bote`'s field „gesehen“
+  phone-app session (`fotos`), the Bote a first message answered
+  (`sprechen`), each a login in `laib status immich|bote`'s field „gesehen“
   (`laib.Client.Gesehen`; a status without the field was not measured
-  and ticks nothing) — shown as „Erledigt, gesehen am …“ — or when the person ticks it on
+  and ticks nothing) — shown as „Erledigt, gesehen am …“; `passwoerter`
+  has no such check (no second program reads Vaultwarden's database,
+  owner 2026-12-11) — or when the person ticks it on
   the module's block („Ist eingerichtet“, `POST /einrichten/<name>`, from
   Homes' own page, back to `zurueck`). Done tasks are kept per person in
   `HOMES_DATA/einrichtung.json` (`{"anna":{"fotos":{"am":"2026-11-04",

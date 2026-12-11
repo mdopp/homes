@@ -19,8 +19,8 @@ func TestGesehen(t *testing.T) {
 	c := &laib.Client{URL: srv.URL, Token: "t"}
 	ctx := context.Background()
 	fake.Status("immich", `{"gesehen":{"anna":"2026-11-04","ben":""}}`)
-	fake.Status("vaultwarden", `{"gesehen":{}}`)
-	fake.Status("bote", `{"andere":1}`)
+	fake.Status("bote", `{"gesehen":{}}`)
+	fake.Status("media", `{"andere":1}`)
 	for _, tc := range []struct {
 		service, person string
 		want, fails     bool
@@ -28,8 +28,8 @@ func TestGesehen(t *testing.T) {
 		{"immich", "anna", true, false},
 		{"immich", "ben", true, false}, // a day not noted is still a yes
 		{"immich", "clara", false, false},
-		{"vaultwarden", "anna", false, false},
-		{"bote", "anna", false, true},     // not measured
+		{"bote", "anna", false, false},
+		{"media", "anna", false, true},    // not measured
 		{"jellyfin", "anna", false, true}, // no status at all
 	} {
 		got, err := c.GesehenVon(tc.service)(ctx, tc.person)
