@@ -396,11 +396,9 @@ func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(co
 // geraeteGesehen are the modules' own checks (a task is only ever asked of
 // a module that is on): Jellyfin's devices and Audiobookshelf's listening
 // sessions, where Homes holds a key that may read every person's; Immich's
-// phone-app sessions and who has written to the Bote from Laib's own checks
-// of them, `laib status <service>`'s „gesehen“ (owner 2026-12-11; laib
-// docs/DATA.md, flow 40), where Homes holds no such key. Passwörter has no
-// check: no second program reads Vaultwarden's database (owner 2026-12-11),
-// so the person ticks it.
+// phone-app sessions and the Bote's writers from Laib's checks, `laib status`'s
+// „gesehen“ (laib DATA.md flow 40). Passwörter none: no second program reads
+// Vaultwarden's database (owner 2026-12-11), so the person ticks it.
 func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client, l *laib.Client) map[string]func(context.Context, string) (bool, error) {
 	out := map[string]func(context.Context, string) (bool, error){}
 	if l != nil {

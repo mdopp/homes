@@ -10,9 +10,7 @@ import (
 // (owner 2026-12-11: „Homes darf sehen, ob deine Fotos-, Tresor- und
 // Signal-Apps angemeldet sind“): `laib status <service>`'s field „gesehen“,
 // {login: "JJJJ-MM-TT"} for each person with a phone app signed in to
-// Immich, or who has written to the Bote (laib docs/DATA.md, flow 40;
-// Vaultwarden has none: no second program reads its database, owner
-// 2026-12-11). A login that is missing has none. A status without the field
+// Immich, or who has written to the Bote (laib docs/DATA.md, flow 40). A login that is missing has none. A status without the field
 // was not measured (LLDAP or the service silent): an error, so nothing is
 // read from a check that did not look.
 func (c *Client) Gesehen(ctx context.Context, service, person string) (bool, error) {
