@@ -19,7 +19,7 @@ import (
 // on the next look. Only the task's own may: the owner (an admin) hers
 // and the admins', an admin who is not the owner the admins' but not
 // anna's, another person his and the household's.
-// laib Ablauf L-166
+// laib Ablauf L-169
 func TestAufgabeAblehnenPerViewer(t *testing.T) {
 	cfg, _ := spaeterCfg(t)
 	h := DeineAufgaben(cfg)

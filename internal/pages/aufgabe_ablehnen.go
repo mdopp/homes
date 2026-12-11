@@ -12,7 +12,7 @@ import (
 )
 
 // „Ablehnen“, not „Nicht für mich“: it closes the task for everyone it was
-// for, and Laib never raises it again (laib Ablauf L-166), where „Nicht für
+// for, and Laib never raises it again (laib Ablauf L-169), where „Nicht für
 // mich“ would promise that someone else gets it; it is also the word of
 // Laib's Inbox for a no.
 const (
