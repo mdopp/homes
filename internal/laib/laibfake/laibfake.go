@@ -246,7 +246,7 @@ func (f *Laib) Aufgaben(liste, keys []map[string]any) {
 	f.liste, f.keys = liste, keys
 }
 
-// aufgabe is laib_aufgabe's list and zurueckstellen on Liste, as laib's
+// aufgabe is laib_aufgabe's list, zurueckstellen and ablehnen on Liste, as laib's
 // kernel answers them (laib cmd/laib/aufgabe.go): another person's task
 // is not there.
 func (f *Laib) aufgabe(action, id, erinnern, von string) (string, bool, bool) {
@@ -264,6 +264,15 @@ func (f *Laib) aufgabe(action, id, erinnern, von string) (string, bool, bool) {
 	}
 	if f.Kaputt {
 		return "laib-haushalt antwortet nicht", true, true
+	}
+	if action == "ablehnen" {
+		for _, t := range seen {
+			if fmt.Sprint(t["id"]) == id && t["abgelehnt"] == nil {
+				t["abgelehnt"] = map[string]any{"am": time.Now().Format(time.DateOnly), "von": "homes:" + von}
+				return fmt.Sprintf(`{"message":"Box-Aufgabe #%s abgelehnt. Laib fragt nicht mehr danach."}`, id), false, true
+			}
+		}
+		return "Box-Aufgabe #" + id + " gibt es nicht", true, true
 	}
 	if _, err := time.Parse(time.DateOnly, erinnern); err != nil || action != "zurueckstellen" {
 		return fmt.Sprintf("%q ist kein Datum der Form JJJJ-MM-TT", erinnern), true, true

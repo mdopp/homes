@@ -13,10 +13,11 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 )
 
-// spaeter is a task just put off: its id and the day; zero for none.
+// spaeter is a task just put off: its id and the day, or rejected; zero for none.
 type spaeter struct {
-	id  int
-	bis string
+	id        int
+	bis       string
+	abgelehnt bool // rejected just now (aufgabe_ablehnen.go)
 }
 
 const (
@@ -55,7 +56,7 @@ func aufgabeSpaeter(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	user := r.Header.Get("Remote-User")
 	ctx, cancel := context.WithTimeout(r.Context(), aufgabeWait)
 	defer cancel()
-	if said, code := spaeterDarf(ctx, cfg.Laib, id, user, isAdmin(r)); said != "" {
+	if said, code := aufgabeDarf(ctx, cfg.Laib, id, user, isAdmin(r), saysSpaeterAdmins); said != "" {
 		http.Error(w, said, code)
 		return
 	}
@@ -68,17 +69,18 @@ func aufgabeSpaeter(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	deineAufgabenSeite(w, r, cfg, map[bool]spaeter{false: {id: id, bis: bis}}[zurueck])
 }
 
-// spaeterDarf: may user put off task id? "" when so, else the sentence and its code.
-func spaeterDarf(ctx context.Context, c *laib.Client, id int, user string, admin bool) (string, int) {
+// aufgabeDarf: may user put off or reject open task id? "" when so, else
+// the sentence (nurAdmins for the admins' one) and its code.
+func aufgabeDarf(ctx context.Context, c *laib.Client, id int, user string, admin bool, nurAdmins string) (string, int) {
 	la, err := c.MeineAufgaben(ctx, user)
 	if err != nil {
 		return spaeterProblem(err)
 	}
 	for _, t := range la.Aufgaben {
-		if t.ID == id && t.Erledigt == nil && fuerDich(t, user, admin) {
+		if t.ID == id && !t.Zu() && fuerDich(t, user, admin) {
 			return "", 0
-		} else if t.ID == id && t.Erledigt == nil && !strings.HasPrefix(t.Fuer, "person:") {
-			return saysSpaeterAdmins, http.StatusForbidden
+		} else if t.ID == id && !t.Zu() && !strings.HasPrefix(t.Fuer, "person:") {
+			return nurAdmins, http.StatusForbidden
 		}
 	}
 	return saysSpaeterWeg, http.StatusConflict
@@ -106,7 +108,7 @@ func fuerDich(t laib.Aufgabe, user string, admin bool) bool {
 // nochOffen counts the open rows, the one folded just now not among them.
 func nochOffen(open []aufgabe) (n int) {
 	for _, a := range open {
-		if a.bis == "" {
+		if a.bis == "" && !a.abgelehnt {
 			n++
 		}
 	}
@@ -156,4 +158,4 @@ func kurzerTag(s string) string {
 }
 
 const spaeterStyle = `<style>.aufgaben .spaeter{position:relative;z-index:1}.aufgaben .spaeter>.klappt{display:block;min-height:44px;margin:4px 0 0;padding:0;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer}.aufgaben .spaeter>[hidden]{display:none}
-.aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style><noscript><style>.aufgaben .spaeter>.klappt{display:none}.aufgaben .spaeter>[hidden]{display:flex}</style></noscript>`
+.aufgaben form.ablehnen{margin:0}.aufgaben form.ablehnen .leise{display:block;min-height:44px;padding:0;font:inherit;text-decoration:none;color:var(--muted)}.aufgaben .gefaltet{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.aufgaben .gefaltet b{display:inline;margin-right:8px}.aufgaben .gefaltet form{margin:0}</style><noscript><style>.aufgaben .spaeter>.klappt{display:none}.aufgaben .spaeter>[hidden]{display:flex}</style></noscript>`

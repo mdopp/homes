@@ -20,6 +20,7 @@ type aufgabenLaib struct {
 	calls  []map[string]any
 	tasks  []map[string]any
 	noTool bool
+	alt    bool // a Laib from before ablehnen (laib Ablauf L-166)
 }
 
 func (a *aufgabenLaib) client(t *testing.T) *laib.Client {
@@ -64,7 +65,7 @@ func (a *aufgabenLaib) client(t *testing.T) *laib.Client {
 		case "list":
 			var open int
 			for _, t := range a.tasks {
-				if t["erledigt"] == nil {
+				if t["erledigt"] == nil && t["abgelehnt"] == nil {
 					open++
 				}
 			}
@@ -77,6 +78,14 @@ func (a *aufgabenLaib) client(t *testing.T) *laib.Client {
 			}
 			task["erledigt"] = map[string]any{"am": time.Now().Format("2006-01-02"), "von": "homes:" + args["von"].(string)}
 			reply(map[string]any{"message": "Box-Aufgabe #" + args["id"].(string) + " erledigt.", "aufgabe": task}, false)
+		case "ablehnen":
+			task := find()
+			if a.alt {
+				reply("laib: usage: laib aufgabe list [--alle] [--faellig] | zeigen <id> | add …", true)
+				return
+			}
+			task["abgelehnt"] = map[string]any{"am": time.Now().Format("2006-01-02"), "von": "homes:" + args["von"].(string)}
+			reply(map[string]any{"message": "Box-Aufgabe #" + args["id"].(string) + " abgelehnt. Laib fragt nicht mehr danach.", "aufgabe": task}, false)
 		case "zurueckstellen":
 			task := find()
 			task["erinnern"] = args["erinnern"]
@@ -122,7 +131,7 @@ func TestBoxAufgaben(t *testing.T) {
 	mustContain(t, card, "<p class=k>3 offen · <span class=gelb>1 fällig</span></p>",
 		"<li id=aufgabe-3><b>Voice PE flashen</b>", "fällig seit ", "erinnert am ", "Laib hakt sie selbst ab, wenn der Befund (backup offsite) weg ist",
 		`<input type=hidden name=tun value=erledigt><input type=hidden name=id value=1><button data-laeuft="Hakt ab …">Erledigt</button>`,
-		`<input type=date name=erinnern value=`+now.AddDate(0, 0, 7).Format("2006-01-02"), "Zuletzt erledigt (2)", "Laib: erledigt, der Befund ist weg", "von ben")
+		`<input type=date name=erinnern value=`+now.AddDate(0, 0, 7).Format("2006-01-02"), "Zuletzt erledigt oder abgelehnt (2)", "Laib: erledigt, der Befund ist weg", "von ben")
 	mustNotContain(t, card, "homes:ben")
 	mustNotContain(t, card, "Netzlaufwerk einrichten", "Signal verbinden") // laib#878: the household's and a person's are under Einrichtung
 	if i3, i1, i2 := strings.Index(card, "aufgabe-3"), strings.Index(card, "aufgabe-1>"), strings.Index(card, "aufgabe-2>"); !(i3 < i1 && i1 < i2) {
@@ -139,7 +148,7 @@ func TestBoxAufgaben(t *testing.T) {
 		t.Fatalf("erledigt → %d %s", rec.Code, rec.Body)
 	}
 	mustContain(t, rec.Body.String(), "<h1>Deine Aufgaben</h1>", "<div class=gut role=status><span class=punkt></span><p>Box-Aufgabe #3 erledigt.</p>",
-		"Zuletzt erledigt (3)", "von anna")
+		"Zuletzt erledigt oder abgelehnt (3)", "von anna")
 	mustNotContain(t, rec.Body.String(), "homes:anna")
 	if got := fake.calls[len(fake.calls)-2]; got["action"] != "erledigt" || got["id"] != "3" || got["von"] != "anna" {
 		t.Errorf("laib got %v", got)
