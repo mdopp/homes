@@ -15,6 +15,7 @@ import (
 
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/notify/notifyfake"
+	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
@@ -185,8 +186,8 @@ func TestZugangAnfragen(t *testing.T) {
 	if want := "mama: Zugangsanfrage von Oma Hilde (0711 445566): Ich bin die Oma.\nRuft an."; len(told()) != 1 || told()[0] != want {
 		t.Errorf("told %q, want %q", told(), want)
 	}
-	// Deine Aufgaben for an admin: the row; for the family nothing
-	req = httptest.NewRequest("GET", "/start", nil)
+	// what waits for an admin: the request; for the family nothing
+	req = httptest.NewRequest("GET", "/wartet", nil)
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Remote-Groups", "family,admins")
 	start := offeneAufgaben(req, cfg)
@@ -493,6 +494,15 @@ func TestOeffentlichesTellAnonym(t *testing.T) {
 }
 
 // offeneAufgaben is Deine Aufgaben's open rows as a card, titles and lines.
+// offeneAufgaben is what waits for the viewer (/wartet): a request is no task of Deine Aufgaben's (owner 2026-12-11).
 func offeneAufgaben(r *http.Request, cfg StartConfig) string {
-	return einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{})))
+	if a := einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{}))); strings.Contains(a, "Zugang") {
+		return "Deine Aufgaben has the request: " + a
+	}
+	cfg.Wartet = &warten.Quellen{Zugang: cfg.Zugang}
+	rec := httptest.NewRecorder()
+	w := httptest.NewRequest("GET", warten.Pfad, nil)
+	w.Header = r.Header.Clone()
+	Wartet(cfg).ServeHTTP(rec, w)
+	return rec.Body.String()
 }

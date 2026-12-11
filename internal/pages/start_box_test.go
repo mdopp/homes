@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // slowLaib answers laib_status after delay, every time, and counts those
@@ -142,9 +143,10 @@ func TestStartBoxLineWhenLaibDoesNotAnswer(t *testing.T) {
 
 // owner 2026-11-27 and 2026-12-06: Deine Aufgaben is the app's one row —
 // the next open task as its line, the number open, orange while one is
-// urgent (a decision waiting), a tap to the list; none open, no row. One
-// test per viewer: the owner (an admin), another person, an admin who is
-// not the owner.
+// urgent (a key the box waits for), a tap to the list; none open, no row.
+// What waits for an admin's yes is not a task: its own row „Wartet auf
+// dich“ above, the badge's number (owner 2026-12-11). One test per viewer:
+// the owner (an admin), another person, an admin who is not the owner.
 func TestStartDeineAufgabenZeile(t *testing.T) {
 	ready := allGreen(t)
 	more := map[string]string{
@@ -153,6 +155,7 @@ func TestStartDeineAufgabenZeile(t *testing.T) {
 			`{"id":9,"titel":"Zweite Platte einbauen","fuer":"admins"},{"id":10,"titel":"Bens Sache","fuer":"person:ben"}]}`,
 	}
 	cfg := StartConfig{Laib: fakeLaibWith(t, ready, nil, more), LaibURL: "https://laib.box.test/", Loc: berlin(t)}
+	cfg.Wartet = &warten.Quellen{Laib: cfg.Laib, LaibURL: cfg.LaibURL}
 	now := startNow(t)
 	cfg.Now = func() time.Time { return now }
 	h := Start(cfg)
@@ -164,20 +167,21 @@ func TestStartDeineAufgabenZeile(t *testing.T) {
 		return b
 	}
 
-	// the owner, an admin: the decision first, urgent; her own, the household's and the admins'
+	// the owner, an admin: what waits first, its own row; her own, the household's and the admins' tasks
 	owner := zeile("anna", "family,admins")
-	mustContain(t, owner, `<a class="karte aufgaben-zeile" href=/aufgaben>`, "<b>Deine Aufgaben</b>", `<span class=naechste>1 Entscheidung wartet</span>`,
-		`<span class="zahl dringend">4 Aufgaben offen</span>`)
-	mustNotContain(t, owner, "Bens Sache", "Signal-Nummer", "Für alle") // one line: the next only
+	wartet := `<a class="karte aufgaben-zeile wartet-zeile" href=/wartet><span class=was><b>Wartet auf dich</b><span class=naechste>1 Entscheidung in der Inbox</span></span><span class="zahl dringend" data-anzahl>1</span></a>`
+	mustContain(t, owner, wartet, `<a class="karte aufgaben-zeile" href=/aufgaben>`, "<b>Deine Aufgaben</b>", `<span class=naechste>Signal-Nummer eintragen</span>`,
+		`<span class=zahl>3 Aufgaben offen</span>`)
+	mustNotContain(t, owner, "Bens Sache", "Für alle") // one line: the next only
 
 	// another person, the family: her own and the household's, nothing urgent
 	ben := zeile("ben", "family")
 	mustContain(t, ben, `<span class=naechste>Für alle</span>`, `<span class=zahl>2 Aufgaben offen</span>`)
-	mustNotContain(t, ben, "Entscheidung", `"zahl dringend"`)
+	mustNotContain(t, ben, "Entscheidung", `"zahl dringend"`, "Wartet auf dich")
 
 	// an admin who is not the owner: the decision and the admins', not anna's
 	carla := zeile("carla", "family,admins")
-	mustContain(t, carla, "1 Entscheidung wartet", `<span class="zahl dringend">3 Aufgaben offen</span>`)
+	mustContain(t, carla, wartet, `<span class=zahl>2 Aufgaben offen</span>`)
 
 	// nothing open: no row, only the claim, and for an admin the Box tile's empty line
 	calm := Start(StartConfig{Laib: fakeLaib(t, allGreen(t), nil), Loc: berlin(t), Now: cfg.Now})

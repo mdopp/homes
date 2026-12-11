@@ -14,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // jetzt is GET /napi/jetzt, the app's permanent notification (owner
@@ -31,9 +32,10 @@ import (
 //
 //	{"gut": true,
 //	 "zeilen": [{"art":"geraet","text":"Drucker: nicht erreichbar","seite":"/raeume/sensor.drucker"},
-//	            {"art":"wartet","text":"Wartet auf dich: 2 Entscheidungen · 1 Frage","seite":"https://laib.…/inbox"},
+//	            {"art":"wartet","text":"Wartet auf dich: 2 Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett","seite":"/wartet"},
 //	            {"art":"an","text":"An: Küche, Wohnzimmer","seite":"/raeume"}],
-//	 "wartet": {"entscheidungen":2,"fragen":1,"inbox":"https://laib.…/inbox"}}   admins only
+//	 "wartet": {"anzahl":3,"satz":"2 Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett","liste":"/wartet",
+//	            "entscheidungen":2,"fragen":1,"inbox":"https://laib.…/inbox"}}   admins only
 //
 // Her favourites are hers; the windows, the lamps and the box are the
 // household's, as /napi/portal/active shows them to every device. Another
@@ -66,9 +68,16 @@ type (
 		Seite string `json:"seite,omitempty"`
 		ID    string `json:"id,omitempty"`
 	}
+	// jetztWartet is wartet.Fuer, the one count of what waits (homes
+	// internal/warten): anzahl is the badge, satz its parts, liste the page
+	// that shows exactly those items. entscheidungen and fragen add up to
+	// anzahl for an app that sums them; fragen is all but the Inbox's.
 	jetztWartet struct {
-		Entscheidungen int    `json:"entscheidungen"` // Laib's Inbox
-		Fragen         int    `json:"fragen"`         // cards of the board that wait for an admin
+		Anzahl         int    `json:"anzahl"`
+		Satz           string `json:"satz,omitempty"`
+		Liste          string `json:"liste"`
+		Entscheidungen int    `json:"entscheidungen"`
+		Fragen         int    `json:"fragen"`
 		Inbox          string `json:"inbox,omitempty"`
 	}
 )
@@ -88,19 +97,9 @@ func (j jetzt) get(w http.ResponseWriter, r *http.Request) {
 		reads = append(reads, func(ctx context.Context) { out.Gut, box = j.box(ctx, admin) })
 	}
 	if admin {
-		out.Wartet = &jetztWartet{}
-		if j.c.LaibURL != "" {
-			out.Wartet.Inbox = strings.TrimRight(j.c.LaibURL, "/") + "/inbox"
-		}
-		if j.c.Laib != nil {
-			reads = append(reads, func(ctx context.Context) {
-				if ps, err := j.c.Laib.Inbox(ctx); err == nil {
-					out.Wartet.Entscheidungen = len(ps)
-				}
-			})
-		}
+		reads = append(reads, func(ctx context.Context) { out.Wartet = wartetAus(j.c.Wartet.Fuer(ctx, person, true), j.c.LaibURL) })
 		if j.c.Brett != nil && !j.c.OhneAuftraege {
-			reads = append(reads, func(ctx context.Context) { out.Wartet.Fragen, auftrag = j.brett(ctx) })
+			reads = append(reads, func(ctx context.Context) { auftrag = j.laeuft(ctx) })
 		}
 	}
 	nebeneinander(r.Context(), reads)
@@ -262,56 +261,39 @@ func (j jetzt) box(ctx context.Context, admin bool) (gut bool, out []jetztZeile)
 	return laib.Gut(ready, services), out
 }
 
-// wartetZeile is what waits for an admin's yes in one line, leading to
-// Laib's Inbox while a decision waits there, else to the Aufträge (no
-// seite); nil while nothing waits.
+// wartetAus is what waits as jetzt says it.
+func wartetAus(st warten.Stand, laibURL string) *jetztWartet {
+	w := &jetztWartet{Anzahl: st.Anzahl, Satz: st.Satz, Liste: warten.Pfad, Entscheidungen: st.Zahl(warten.Entscheidung)}
+	w.Fragen = st.Anzahl - w.Entscheidungen
+	if laibURL != "" {
+		w.Inbox = strings.TrimRight(laibURL, "/") + "/inbox"
+	}
+	return w
+}
+
+// wartetZeile is what waits for an admin in one line, leading to the
+// list of exactly those items; nil while nothing waits.
 func wartetZeile(w *jetztWartet) *jetztZeile {
-	if w == nil || w.Entscheidungen+w.Fragen == 0 {
+	if w == nil || w.Anzahl == 0 {
 		return nil
 	}
-	var teile []string
-	if w.Entscheidungen > 0 {
-		teile = append(teile, anzahl(w.Entscheidungen, "Entscheidung", "Entscheidungen"))
-	}
-	if w.Fragen > 0 {
-		teile = append(teile, anzahl(w.Fragen, "Frage", "Fragen"))
-	}
-	z := &jetztZeile{Art: "wartet", Text: "Wartet auf dich: " + strings.Join(teile, " · ")}
-	if w.Entscheidungen > 0 {
-		z.Seite = w.Inbox
-	}
-	return z
+	return &jetztZeile{Art: "wartet", Text: "Wartet auf dich: " + w.Satz, Seite: w.Liste}
 }
 
-// anzahl is „1 Frage“, „3 Fragen“.
-func anzahl(n int, eins, mehr string) string {
-	if n == 1 {
-		return "1 " + eins
-	}
-	return strconv.Itoa(n) + " " + mehr
-}
-
-// brett is how many cards wait for an admin (as the Aufträge tile counts
-// them, brett.Board.Offen) and the live line of the newest running one.
-func (j jetzt) brett(ctx context.Context) (fragen int, laeuft *jetztZeile) {
+// laeuft is the live line of the board's newest running card; nil without one.
+func (j jetzt) laeuft(ctx context.Context) *jetztZeile {
 	b, err := j.c.Brett.Board(ctx)
 	if err != nil {
-		return 0, nil
+		return nil
 	}
 	var neueste *brett.Karte
 	for _, k := range b.Karten() {
-		switch k.Stand {
-		case "laeuft":
-			if neueste == nil || k.Aktualisiert > neueste.Aktualisiert {
-				neueste = &k
-			}
-		case "bereit", "fertig", "archiviert":
-		default: // every other stand waits for him
-			fragen++
+		if k.Stand == "laeuft" && (neueste == nil || k.Aktualisiert > neueste.Aktualisiert) {
+			neueste = &k
 		}
 	}
 	if neueste == nil {
-		return fragen, nil
+		return nil
 	}
 	wer := "Die Werkstatt"
 	if neueste.Arbeiter != nil {
@@ -323,5 +305,5 @@ func (j jetzt) brett(ctx context.Context) (fragen int, laeuft *jetztZeile) {
 			text = wer + " arbeitet: " + jz.Text
 		}
 	}
-	return fragen, &jetztZeile{Art: "auftrag", Text: text, ID: neueste.ID}
+	return &jetztZeile{Art: "auftrag", Text: text, ID: neueste.ID}
 }

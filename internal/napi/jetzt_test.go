@@ -11,6 +11,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // GET /napi/jetzt (owner 2026-12-10: the app's permanent notification, „es
@@ -40,6 +41,7 @@ func jetztHaus(t *testing.T, tune func(*Config)) (*brettfake.Brett, *hafake.HA, 
 		if tune != nil {
 			tune(c)
 		}
+		c.Wartet = &warten.Quellen{Laib: c.Laib, Brett: c.Brett, LaibURL: c.LaibURL, HomesURL: "https://homes.example"}
 	})
 	fake.Set("sensor.drucker", "unavailable", map[string]any{"friendly_name": "Drucker"})
 	return bf, fake, func(bearer string) jetztAntwort {
@@ -70,18 +72,18 @@ func texteVon(zs []jetztZeile) string {
 func TestJetztAdmin(t *testing.T) {
 	_, _, jetzt := jetztHaus(t, nil)
 	a := jetzt("devM")
-	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 Entscheidung · 3 Fragen | an=An: Küche"
+	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag | an=An: Küche"
 	if got := texteVon(a.Zeilen); got != want {
 		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if a.Zeilen[0].Seite != "/raeume/sensor.drucker" || a.Zeilen[1].Seite != "https://laib.example/inbox" || a.Zeilen[2].Seite != "/raeume" {
+	if a.Zeilen[0].Seite != "/raeume/sensor.drucker" || a.Zeilen[1].Seite != "/wartet" || a.Zeilen[2].Seite != "/raeume" {
 		t.Errorf("where a tap leads: %+v", a.Zeilen)
 	}
-	if a.Wartet == nil || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 3 {
+	if a.Wartet == nil || a.Wartet.Anzahl != 3 || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 2 || a.Wartet.Liste != "/wartet" || a.Wartet.Inbox != "https://laib.example/inbox" {
 		t.Errorf("wartet, the badge's: %+v", a.Wartet)
 	}
 	p := jetzt("devP")
-	if got := texteVon(p.Zeilen); got != "offen=Offen: Garagentor | wartet=Wartet auf dich: 1 Entscheidung · 3 Fragen | an=An: Küche" {
+	if got := texteVon(p.Zeilen); got != "offen=Offen: Garagentor | wartet=Wartet auf dich: 1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag | an=An: Küche" {
 		t.Errorf("petra, an admin who is not the owner, no favourites: %s", got)
 	}
 	if p.Zeilen[0].Seite != "/raeume/cover.garage" {
@@ -106,19 +108,19 @@ func TestJetztFamilie(t *testing.T) {
 
 // The Werkstatt's second line fills a place the house leaves: the owner's
 // running card after what waits, when nothing is on; the running card
-// asks nothing; with only cards that ask, the line leads to the Aufträge.
+// waits for nobody; the line leads to the list of what waits, as always.
 func TestJetztWerkstatt(t *testing.T) {
 	bf, fake, jetzt := jetztHaus(t, func(c *Config) { c.Laib = nil })
 	bf.Arbeitet(brettfake.Frage, 1796418500, map[string]any{"text": "liest die Logs", "schritte": 2})
 	fake.Set("light.kueche", "off", map[string]any{"friendly_name": "Küche"})
 	fake.Set("cover.garage", "closed", map[string]any{"friendly_name": "Garagentor", "device_class": "garage"})
 	m := jetzt("devM")
-	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 2 Fragen | auftrag=Qwen 4 arbeitet: liest die Logs"
+	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 gescheiterter Auftrag | auftrag=Qwen 4 arbeitet: liest die Logs"
 	if got := texteVon(m.Zeilen); got != want {
 		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if m.Zeilen[1].Seite != "" || m.Zeilen[2].ID == "" {
-		t.Errorf("fragen lead to the Aufträge, the card by its id: %+v", m.Zeilen)
+	if m.Zeilen[1].Seite != "/wartet" || m.Zeilen[2].ID == "" {
+		t.Errorf("what waits leads to its list, the card by its id: %+v", m.Zeilen)
 	}
 }
 
@@ -157,5 +159,38 @@ func TestJetztBoxRot(t *testing.T) {
 func TestJetztNamenListe(t *testing.T) {
 	if got := namenListe([]string{"flur", "Bad", "Küche", "Arbeit", "Diele"}); got != "Arbeit, Bad, Diele und 2 weitere" {
 		t.Errorf("%s", got)
+	}
+}
+
+// GET /napi/wartet (owner 2026-12-11): the badge's number with exactly its
+// items, each with the address that opens it — the same for the owner and
+// petra (an admin who is not the owner), nothing for anna, whose board is
+// not asked; /napi/jetzt's wartet says the same number.
+func TestNapiWartetPerViewer(t *testing.T) {
+	_, _, jetzt := jetztHaus(t, nil)
+	bf, _, h := brettHaus(t, func(c *Config) {
+		c.LaibURL = "https://laib.example/"
+		c.Wartet = &warten.Quellen{Laib: c.Laib, Brett: c.Brett, LaibURL: c.LaibURL, HomesURL: "https://homes.example"}
+	})
+	for _, dev := range []string{"devM", "devP"} {
+		code, body := raw(t, h, "GET", "/napi/wartet", dev, "")
+		var st warten.Stand
+		if code != 200 || json.Unmarshal([]byte(body), &st) != nil {
+			t.Fatalf("%s: %d %s", dev, code, body)
+		}
+		if st.Anzahl != 3 || len(st.Eintraege) != 3 || st.Eintraege[0].Link != "https://laib.example/inbox#7" ||
+			st.Eintraege[1].Link != "https://homes.example/auftraege/"+brettfake.Frage || st.Eintraege[2].Art != warten.Fehler {
+			t.Errorf("%s: %s", dev, body)
+		}
+		if a := jetzt(dev); a.Wartet == nil || a.Wartet.Anzahl != st.Anzahl {
+			t.Errorf("%s: jetzt %+v, wartet %d", dev, a.Wartet, st.Anzahl)
+		}
+	}
+	vorher := len(bf.Anfragen())
+	if _, body := raw(t, h, "GET", "/napi/wartet", "dev1", ""); body != `{"anzahl":0,"teile":[],"eintraege":[]}`+"\n" {
+		t.Errorf("anna: %s", body)
+	}
+	if len(bf.Anfragen()) != vorher {
+		t.Error("the board was asked for anna")
 	}
 }

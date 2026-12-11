@@ -16,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/tagaktion"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // ADR 0004 §5, §8: a tag's own page behind the login, and the admins'
@@ -192,15 +193,20 @@ func TestAPersonsWishWaitsAndTheFirstAdminAnswers(t *testing.T) {
 	mustNotContain(t, tagGet(t, Tag(r.cfg), loc, "anna").Body.String(), "<div hidden data-auffrischen=10>")
 }
 
-// Deine Aufgaben: the wish is a task for each admin, the owner and
-// another, until answered; not for the person who asked, nor anyone else.
-func TestTheWishIsAnAdminsTask(t *testing.T) {
+// What waits (/wartet, owner 2026-12-11): the wish waits for each admin,
+// the owner and another, until answered; not for the person who asked, nor
+// anyone else; it is no task of Deine Aufgaben's.
+func TestTheWishWaitsForTheAdmins(t *testing.T) {
 	r := newTagRig(t)
+	r.cfg.Wartet = &warten.Quellen{Tags: r.cfg.Tags}
 	got, _ := r.cfg.Tags.Aendern(t.Context(), tagaktion.Wunsch{Art: tagaktion.Verbinden, Tag: tagBuero, Automation: "1700000000001"}, tagaktion.Wer{Login: "anna"}, true)
 	for user, sees := range map[string]bool{"michael": true, "petra": true, "anna": false, "ben": false} {
-		body := tagGet(t, DeineAufgaben(r.cfg), "/aufgaben", user).Body.String()
+		body := tagGet(t, Wartet(r.cfg), warten.Pfad, user).Body.String()
 		if has := strings.Contains(body, TagFreigabePath+got.Freigabe); has != sees {
-			t.Errorf("%s sees the task: %v", user, has)
+			t.Errorf("%s sees the wish: %v", user, has)
+		}
+		if strings.Contains(tagGet(t, DeineAufgaben(r.cfg), "/aufgaben", user).Body.String(), TagFreigabePath) {
+			t.Errorf("%s: the wish among Deine Aufgaben", user)
 		}
 	}
 }

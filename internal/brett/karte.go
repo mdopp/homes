@@ -283,13 +283,14 @@ func (b Board) Vor(id string) (n int) {
 	return n
 }
 
-// Offen is the app's Aufträge tile's line (homes-android): „2 laufen · 1 wartet auf dich“, „1 bereit“, „nichts offen“.
-func (b Board) Offen() string {
-	n, z := map[string]int{}, []string{}
+// Offen is the app's Aufträge tile's line (homes-android): „2 laufen · 1 wartet auf dich“, „1 bereit“, „nichts offen“;
+// wartend is how many of its cards wait for him, as the badge counts them (homes internal/warten), never a count of its own.
+func (b Board) Offen(wartend int) string {
+	n, z := map[string]int{"w": wartend}, []string{}
 	for _, k := range b.Karten() {
-		n[map[string]string{"laeuft": "l", "bereit": "b", "fertig": "-", "archiviert": "-"}[k.Stand]]++ // every other stand waits for you
+		n[map[string]string{"laeuft": "l", "bereit": "b"}[k.Stand]]++
 	}
-	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"", "wartet auf dich", "warten auf dich"}, {"b", "bereit", "bereit"}} {
+	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"w", "wartet auf dich", "warten auf dich"}, {"b", "bereit", "bereit"}} {
 		if v := n[g[0]]; v > 0 {
 			z = append(z, strconv.Itoa(v)+" "+g[1+min(v-1, 1)])
 		}

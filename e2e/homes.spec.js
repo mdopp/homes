@@ -471,8 +471,9 @@ test('a tag page acts in place, and a link waits for an admin', async ({ page, c
   const waiting = page.url();
 
   await context.clearCookies();
-  await page.goto('/aufgaben');
-  await page.getByText('Ben möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden.').first().click();
+  await page.goto('/wartet'); // what waits for an admin's yes (owner 2026-12-11), no task of Deine Aufgaben's
+  const wunsch = page.locator('li[data-wartet]', { hasText: 'Ben möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden.' });
+  await wunsch.getByRole('link', { name: 'Beantworten' }).click(); // the card's one tap
   await expect(page.getByRole('heading', { name: 'Freigabe' })).toBeVisible();
   await page.getByRole('button', { name: 'Freigeben' }).click();
   await expect(page.getByRole('status')).toContainText('Verbunden: ‚Bürotür‘ startet jetzt ‚Gute Nacht‘.');
@@ -574,20 +575,20 @@ test('Daten sichern is on Meine Daten, the phone change folded', async ({ page }
   expect(await above(page, 'p.schluessel', 'details.wechsel')).toBe(true);
 });
 
-// homes#362: Deine Aufgaben is the one list — the decision waiting first, then the key the box waits
-// for (its form on Laib's page, and back), the archive's questions, then setup; Laib's address in a
+// homes#362: Deine Aufgaben is the one list — the key the box waits for (a decision waiting is
+// /wartet's, owner 2026-12-11) (its form on Laib's page, and back), the archive's questions, then setup; Laib's address in a
 // task is a link; the Box filter has the Box-Aufgaben with Erledigt and Später.
 test('Deine Aufgaben: one list in the owner\'s order, each row one tap away', async ({ page }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/aufgaben');
   const offen = page.locator('section[aria-labelledby=karte-offen]');
   const rows = offen.locator('ul.aufgaben > li > b');
-  await expect(rows.first()).toHaveText('1 Entscheidung wartet');
+  await expect(rows.first()).toHaveText('Dokumenten-Mails: Passwort des Postfachs');
+  await expect(offen).not.toContainText('Entscheidung');
   const key = offen.getByRole('link', { name: 'Dokumenten-Mails: Passwort des Postfachs' });
   await expect(key).toHaveAttribute('href', /schluessel\?name=DOKUMENTE_MAIL_PASSWORD_ANNA&zurueck=https%3A%2F%2Fhomes\.example%2Faufgaben$/);
   await expect(offen.getByRole('link', { name: 'Im Archiv: 2 Fragen offen' })).toHaveAttribute('href', 'https://archiv.example/tresor');
   await expect(offen.getByRole('link', { name: 'https://laib.example/hilfe/waechter' })).toBeVisible();
-  expect(await above(page, 'text=1 Entscheidung wartet', 'text=Dokumenten-Mails: Passwort')).toBe(true);
   expect(await above(page, 'text=Dokumenten-Mails: Passwort', 'text=Im Archiv: 2 Fragen offen')).toBe(true);
   expect(await above(page, 'text=Im Archiv: 2 Fragen offen', 'text=Wächter von außen einrichten')).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -916,16 +917,18 @@ test('ticking a setup by hand shrinks the counter in place', async ({ page }) =>
 
 // owner 2026-10-30: the wake word the speaker reports, and „Okay Nabu“ Laib selects (2026-12-04)
 // owner 2026-12-06: Start's Deine Aufgaben is one line, Homes' own tasks at once, Laib's part after
-// the page (the decision first); the Box tile's red and yellow come with it.
+// the page (the key first); what waits for her yes a row of its own above; the Box tile's red and yellow come with it.
 test("Start's Deine Aufgaben line fills itself after the page", async ({ page, request }) => {
   await request.get('/demo/laib?ms=1500');
   await page.goto('/start');
   await mark(page);
-  const zeile = page.locator('a.aufgaben-zeile');
+  const zeile = page.locator('a.aufgaben-zeile[href="/aufgaben"]');
   await expect(zeile).toBeVisible();
-  await expect(zeile).toHaveAttribute('href', '/aufgaben');
-  await expect(zeile.locator('.naechste')).toHaveText('1 Entscheidung wartet', { timeout: 10_000 });
+  await expect(zeile.locator('.naechste')).toHaveText('Dokumenten-Mails: Passwort des Postfachs', { timeout: 10_000 });
   await expect(zeile.locator('.zahl')).toHaveClass(/dringend/);
+  const wartet = page.locator('a.wartet-zeile');
+  await expect(wartet).toHaveAttribute('href', '/wartet');
+  await expect(wartet.locator('.naechste')).toContainText('1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag');
   await expect(page.locator('[data-nachladen]')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Alles auf einen Blick' }).getByRole('link', { name: /^Box/ }).locator('small')).toHaveText(/^1 rot · \d gelb$/);
   expect(await stays(page), 'filled in place').toBe(true);
@@ -935,7 +938,7 @@ test("Start's Deine Aufgaben line fills itself after the page", async ({ page, r
 test("Start's Deine Aufgaben line stays Homes' own when Laib does not answer", async ({ page, request }) => {
   await request.get('/demo/laib?fehler=1');
   await page.goto('/start');
-  const zeile = page.locator('a.aufgaben-zeile');
+  const zeile = page.locator('a.aufgaben-zeile[href="/aufgaben"]');
   await expect(zeile).toBeVisible();
   await expect(page.locator('[data-nachladen]')).toHaveCount(0);
   await expect(zeile).not.toContainText('Entscheidung');
@@ -984,7 +987,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
   '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
-  '/meine-daten', '/aufgaben?nur=box', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
+  '/meine-daten', '/aufgaben?nur=box', '/wartet', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
   test(`layout of ${path}`, async ({ page }) => {
@@ -1042,7 +1045,7 @@ test('Box: the tabs fit a phone, the Übersicht says what needs me, Haushalt lis
   const stand = page.locator('#box-stand');
   await expect(stand).toContainText('Machine-Learning-Container startet nicht');
   await expect(stand).toContainText('Nachrichten über Signal kommen vielleicht nicht an.');
-  await expect(stand).toContainText('1 Entscheidung wartet');
+  await expect(stand).toContainText('Wartet auf dich: 1 Entscheidung in der Inbox');
   await expect(stand).not.toContainText('kein Wächter');
   await expect(stand).not.toContainText('Alles in Ordnung');
   const text = await stand.innerText();
@@ -2350,4 +2353,33 @@ test("a family member's first day leads to the Homes app and its pairing", async
   await expect(page.getByRole('heading', { name: 'Alles auf einen Blick' })).toBeVisible();
   await bild(page, info, 'start-familie-411.png', { fullPage: true });
   await context.clearCookies();
+});
+
+// The owner, 2026-12-11: „Die App sagt mir …, dass 3 Dinge auf mich warten … aber wo und welche …
+// finde ich nirgends. … Ein Frontend muss immer konsistent sein!“ The badge's number (/napi/jetzt),
+// Start's row, the list /wartet and the Box page say the same, and each item opens itself.
+test('what waits: the badge, Start, the list and the Box agree', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 411, height: 900 });
+  const jetzt = await (await request.get('/napi/jetzt', { headers: { Authorization: 'Bearer demo' } })).json();
+  const n = jetzt.wartet.anzahl;
+  expect(n).toBeGreaterThanOrEqual(3); // the demo's decision, question and failed card; a tag's wish of another test may wait too
+  expect(jetzt.wartet.entscheidungen + jetzt.wartet.fragen).toBe(n);
+  const zeile = jetzt.zeilen.find((z) => z.art === 'wartet');
+  expect(zeile.seite).toBe('/wartet');
+  expect(zeile.text).toBe('Wartet auf dich: ' + jetzt.wartet.satz);
+  await page.goto('/start');
+  const row = page.locator('a.wartet-zeile');
+  await expect(row.locator('[data-anzahl]')).toHaveText(String(n), { timeout: 10_000 });
+  await row.click();
+  await expect(page).toHaveURL(/\/wartet$/);
+  await expect(page.locator('h1 .anzahl')).toHaveText(String(n));
+  await expect(page.locator('li[data-wartet]')).toHaveCount(n);
+  await expect(page.locator('[data-satz]')).toContainText(jetzt.wartet.satz);
+  await expect(page.getByRole('link', { name: 'In Laib entscheiden' })).toHaveAttribute('href', 'https://laib.example/inbox#412');
+  await expect(page.getByRole('link', { name: 'In der App antworten' })).toHaveAttribute('href', /^\/auftraege\/t_/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await bild(page, info, 'wartet.png', { fullPage: true });
+  const nochmal = await (await request.get('/napi/jetzt', { headers: { Authorization: 'Bearer demo' } })).json();
+  await page.goto('/box');
+  await expect(page.getByRole('link', { name: 'Wartet auf dich: ' + nochmal.wartet.satz })).toHaveAttribute('href', '/wartet', { timeout: 10_000 });
 });

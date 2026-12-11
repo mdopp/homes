@@ -298,20 +298,3 @@ func zugangAbgelehnt(r *http.Request, cfg StartConfig, loc *time.Location) strin
 	b.WriteString("</ul></details>")
 	return b.String()
 }
-
-// zugangRows are Braucht dich's rows for an admin: one per open request,
-// leading to the page; a store that cannot be read is nothing to show.
-func zugangRows(cfg StartConfig) [][2]string {
-	if cfg.Zugang == nil {
-		return nil
-	}
-	offen, err := cfg.Zugang.Offen()
-	if err != nil {
-		log.Printf("homes: zugang: %v", err)
-	}
-	var rows [][2]string
-	for _, a := range offen {
-		rows = append(rows, [2]string{fmt.Sprintf(texte.T(texte.ZugangAnfrage), a.Name), a.Kontakt})
-	}
-	return rows
-}
