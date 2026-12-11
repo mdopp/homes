@@ -105,6 +105,7 @@ const (
 	Eingerichtet  ID = "einrichten.fertig"   // the person's tick, where nothing can tell
 	Hakt          ID = "einrichten.hakt"     // the pressed tick
 	Weiteres      ID = "einrichten.weiteres" // what is left of the block once it is set up
+	GesehenAm     ID = "einrichten.gesehen"  // done because the module's service saw a device of the person's: „Erledigt, gesehen am %s“
 	HakenNicht    ID = "einrichten.nicht"    // the tick could not be kept
 	Offen         ID = "aufgaben.offen"      // the counter's words: „%d offen“
 	Hallo         ID = "willkommen.hallo"    // „Hallo %s“
@@ -1030,6 +1031,7 @@ var de = map[ID]string{
 	Eingerichtet:        "Ist eingerichtet",
 	Hakt:                "Hakt ab …",
 	Weiteres:            "Auf einem weiteren Gerät einrichten",
+	GesehenAm:           "Erledigt, gesehen am %s",
 	HakenNicht:          "Das ließ sich gerade nicht abhaken. Versuch es gleich noch einmal.",
 	Offen:               "%d offen",
 	Hallo:               "Hallo %s",
@@ -1860,6 +1862,7 @@ var uebersetzt = map[ID]map[string]string{
 	SpurWartet:              {"en": "waiting for approval", "es": "esperando aprobación", "fr": "en attente d'approbation"},
 	SpurAbgelehnt:           {"en": "declined", "es": "rechazado", "fr": "refusé"},
 	SpurEingerichtet:        {"en": "being set up", "es": "se está configurando", "fr": "en cours d'installation"},
+	GesehenAm:               {"en": "Done, seen on %s", "es": "Hecho, visto el %s", "fr": "Fait, vu le %s"},
 	Anfordern:               {"en": "Request it here", "es": "Solicitarlo aquí", "fr": "Le demander ici"},
 	Anfordernd:              {"en": "Requesting …", "es": "Solicitando …", "fr": "Demande en cours …"},
 	ZustandAn:               {"en": "on", "es": "encendido", "fr": "allumé"},

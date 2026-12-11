@@ -42,7 +42,7 @@ const Homes = "homes"
 const (
 	Gekoppelt = "gekoppelt" // the person paired a Homes app
 	Handy     = "app"       // the phone said the module's app is installed
-	Erkannt   = "erkannt"   // the module's own service knows a device of theirs
+	Gesehen   = "gesehen"   // the module's own service has seen a device or app login of theirs
 	Hand      = "hand"      // the person ticked it
 )
 
@@ -104,17 +104,47 @@ func (h *Haken) Setzen(person, name, wie string, now time.Time) error {
 	return jsonfile.Save(h.path, all)
 }
 
+// Umbenennen rewrites, once at start, each done task kept as found the
+// way alt to neu (owner 2026-11-28: a stored name is migrated, never read
+// under both): how many it rewrote; none, and no write, when none is left.
+func (h *Haken) Umbenennen(alt, neu string) (int, error) {
+	if h == nil {
+		return 0, nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	all, err := h.read()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, tasks := range all {
+		for name, s := range tasks {
+			if s.Wie == alt {
+				s.Wie = neu
+				tasks[name] = s
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, jsonfile.Save(h.path, all)
+}
+
 // Quellen is what tells a person's tasks.
 type Quellen struct {
 	Module    *modul.Liste
 	Haken     *Haken
 	HomesApp  *modul.Einrichtung       // the Homes app's own setup; nil: no task for it
 	Gekoppelt func(person string) bool // a Homes app is paired for the person; nil: never
-	// Erkennen is a module's own check, where Homes reads its service
-	// already (Jellyfin's devices): true is a device of the person's
-	Erkennen map[string]func(ctx context.Context, person string) (bool, error)
-	Adresse  string            // Homes' public address, https://www.<domain>
-	Ziele    map[string]string // the app's launcher shortcuts that this box has (Antwort.Ziele)
+	// Gesehen is a module's own check, where Homes reads its service
+	// already (Jellyfin's devices, Audiobookshelf's sessions): true is a
+	// device or app login of the person's that service has seen
+	Gesehen map[string]func(ctx context.Context, person string) (bool, error)
+	Adresse string            // Homes' public address, https://www.<domain>
+	Ziele   map[string]string // the app's launcher shortcuts that this box has (Antwort.Ziele)
 	// Zeile is a module's row in the app for the person (owner 2026-11-08): the tap's target when not its page, one line of state; nil: plain rows
 	Zeile func(person string, m modul.Modul) (ziel, stand string)
 	Now   func() time.Time // nil: time.Now
@@ -316,9 +346,9 @@ func (q *Quellen) now() time.Time {
 // finds; a check that fails leaves its task open.
 func (q *Quellen) Pruefen(ctx context.Context, person string) {
 	for _, a := range q.Fuer(person) {
-		if check := q.Erkennen[a.Modul]; a.Erledigt == nil && check != nil {
+		if check := q.Gesehen[a.Modul]; a.Erledigt == nil && check != nil {
 			if ok, err := check(ctx, person); err == nil && ok {
-				q.Haken.Setzen(person, a.Modul, Erkannt, q.now())
+				q.Haken.Setzen(person, a.Modul, Gesehen, q.now())
 			}
 		}
 	}

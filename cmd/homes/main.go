@@ -607,7 +607,7 @@ func main() {
 	start := st                                                         // what the list is built from again once Laib says what runs (dienstePflegen)
 	st.napi.Module = logModule(&st)                                     // HOMES_MODULE_AUS takes what it switches off out of st
 	st.napi.Eigen = eigenOf(st)                                         // the app's „Dein Archiv“ and Dokumente-Adresse, once the modules are off as asked
-	st.napi.Einrichtung = einrichtung(st, devices.Gekoppelt(store), jellyfin.KeyFromEnv())
+	st.napi.Einrichtung = einrichtung(st, devices.Gekoppelt(store), geraeteGesehen(jellyfin.KeyFromEnv(), abs.FromEnv()))
 	umbenennenStart(ctx, umbenennen{dir: dataDir, konto: os.Getenv("HOMES_RADICALE_USER"), views: st.views, korb: &papierkorb.Korb{Dir: dataDir},
 		karten: st.hh.Contacts, zaehler: counter}) // what is stored under Haus' names, once (laib#1021)
 	messenAnschliessen(&st)

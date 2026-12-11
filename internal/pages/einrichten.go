@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/einrichten"
@@ -63,6 +64,9 @@ func einrichtenBlock(r *http.Request, a einrichten.Aufgabe) string {
 		b.WriteString(`<a class=knopf href="` + html.EscapeString(e.Web) + `">` + html.EscapeString(texte.Von(r).T(texte.Oeffnen)) + `</a> `)
 	}
 	b.WriteString(`<a href="` + html.EscapeString(e.Anleitung) + `">` + html.EscapeString(texte.Von(r).T(texte.Anleitung)) + `</a></p>`)
+	if g := gesehenAm(r, a.Erledigt); g != "" {
+		b.WriteString(`<p class=k>` + html.EscapeString(g) + `</p>`)
+	}
 	if a.Erledigt == nil {
 		b.WriteString(`<form method=post action=` + einrichten.Seite(name) + `><input type=hidden name=zurueck value="` + html.EscapeString(r.URL.Path) + `">` +
 			`<button data-laeuft="` + html.EscapeString(texte.Von(r).T(texte.Hakt)) + `">` + html.EscapeString(texte.Von(r).T(texte.Eingerichtet)) + `</button></form>`)
@@ -112,6 +116,20 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 		b.WriteString("<h1>" + html.EscapeString(a.Titel) + "</h1>" + einrichtenBlock(r, a))
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// gesehenAm is a done task's „Erledigt, gesehen am 04.11.2026“ where the
+// module's service saw a device or app login of the person's; "" for any
+// other way it was done, and while it is open.
+func gesehenAm(r *http.Request, s *einrichten.Stand) string {
+	if s == nil || s.Wie != einrichten.Gesehen {
+		return ""
+	}
+	day := s.Am
+	if t, err := time.Parse("2006-01-02", s.Am); err == nil {
+		day = t.Format("02.01.2006")
+	}
+	return fmt.Sprintf(texte.Von(r).T(texte.GesehenAm), day)
 }
 
 // zahl is the counter beside an entry: the open tasks, none at 0.

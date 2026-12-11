@@ -166,12 +166,18 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   2026-11-04: the iPhone's way is to be thought anew first). A task is done when Homes can
   tell — a phone paired for the person (the Homes app), the phone
   reporting the module's app installed (`POST /napi/einrichtung/apps`),
-  Jellyfin knowing a device of theirs other than its web page (`GET
-  /Devices` with `HOMES_JELLYFIN_KEY`) — or when the person ticks it on
+  the module's service having seen a device or app login of theirs —
+  Jellyfin a device other than its web page (`GET /Devices` with
+  `HOMES_JELLYFIN_KEY`), Audiobookshelf a listening session from its
+  phone app (`GET /api/users/:id/listening-sessions` with
+  `HOMES_ABS_TOKEN`), shown as „Erledigt, gesehen am …“; Immich,
+  Vaultwarden and Signal have no such check, Homes holds no key that
+  sees another person's devices there — or when the person ticks it on
   the module's block („Ist eingerichtet“, `POST /einrichten/<name>`, from
   Homes' own page, back to `zurueck`). Done tasks are kept per person in
   `HOMES_DATA/einrichtung.json` (`{"anna":{"fotos":{"am":"2026-11-04",
-  "wie":"hand|app|erkannt"}}}`). The block sits on the module's own page
+  "wie":"hand|app|gesehen"}}}`; what was kept as `erkannt`
+  before 2026-12-11 is rewritten to `gesehen` once at start). The block sits on the module's own page
   (`/podcasts`, `/sprechen`) on top while the task is open,
   and shrinks to a quiet „Auf einem weiteren Gerät einrichten“ at the
   bottom once done; a module without a page has `/einrichten/<name>`.
@@ -1688,7 +1694,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `nur_web` true for a module without its own app. `aufgabe` is the
   person's task, only for a module with an app: `erledigt`, since `am`,
   and `wie` (`app`: the phone said it is installed, `hand`: ticked on the
-  page, `erkannt`: the service knows a device of theirs); `einrichten` is
+  page, `gesehen`: the service saw a device or app login of theirs);
+  `einrichten` is
   the page with the module's steps, for the app to open. `offen` is how
   many of these tasks and rows are open.
   `ziele` are the launcher's shortcuts this box has, each only when its

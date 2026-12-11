@@ -1,15 +1,18 @@
 package pages
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/podcasts"
 )
 
@@ -121,4 +124,60 @@ func TestARemovedModuleDropsItsTask(t *testing.T) {
 	_, body, _ := familyPage(t, DeineAufgaben, cfg, "GET", "/aufgaben", "family")
 	mustContain(t, body, "Podcasts auf dem Handy einrichten")
 	mustNotContain(t, body, "Fotos", "Immich")
+}
+
+// A setup is done once the module's service saw a device of the person's
+// (Audiobookshelf: a session from its phone app), marked „gesehen“ and
+// shown as „Erledigt, gesehen am …“ — per viewer: the owner's phone ticks
+// only hers; another person with only the web page keeps hers open; an
+// admin who is not the owner gets her own from her own phone, never from
+// the owner's. A task ticked by hand never says „gesehen“.
+func TestGesehenPerViewer(t *testing.T) {
+	f := absfake.New("k")
+	defer f.Close()
+	f.Sitzung("anna", true)  // the owner
+	f.Sitzung("ben", false)  // another person: the web page only
+	f.Sitzung("clara", true) // an admin who is not the owner
+	ab := &abs.Client{URL: f.URL, Token: "k"}
+	l, err := modul.Bauen([]modul.Modul{
+		{Name: "hoerbuecher", Titel: "Hörbücher", Einrichtung: einrichten.App("Audiobookshelf", "com.audiobookshelf.app", "https://hoerbuecher.box.test", "https://www.audiobookshelf.org/guides/", "schritt.anmelden")},
+		{Name: "fotos", Titel: "Fotos", Einrichtung: einrichten.App("Immich", "app.alextran.immich", "https://photos.box.test", "https://immich.app/docs", "schritt.fotos")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	am := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	cfg := StartConfig{Module: l, Einrichtung: &einrichten.Quellen{Module: l, Haken: einrichten.Open(t.TempDir()), Now: func() time.Time { return am },
+		Gesehen: map[string]func(context.Context, string) (bool, error){"hoerbuecher": ab.HatGeraet}}}
+	gesehen := "Erledigt, gesehen am 11.12.2026 · Noch einmal: Mit der App „Audiobookshelf“."
+	for _, v := range []struct {
+		user, groups string
+		seen         bool
+	}{{"anna", "family,admins", true}, {"ben", "family", false}, {"clara", "family,admins", true}} {
+		_, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, v.user, v.groups)
+		offen := section(t, body, "karte-offen")
+		if v.seen {
+			mustContain(t, body, gesehen)
+			mustNotContain(t, offen, "Hörbücher auf dem Handy einrichten")
+		} else {
+			mustContain(t, offen, "Hörbücher auf dem Handy einrichten")
+			mustNotContain(t, body, "gesehen am")
+		}
+		mustContain(t, offen, "Fotos auf dem Handy einrichten") // no check for Immich: open for everyone
+		if s := cfg.Einrichtung.Haken.Von(v.user)["hoerbuecher"]; v.seen != (s == einrichten.Stand{Am: "2026-12-11", Wie: einrichten.Gesehen}) {
+			t.Errorf("%s kept %+v", v.user, s)
+		}
+	}
+	_, body, _ := familyPageAs(t, Einrichten, cfg, "GET", EinrichtenPages+"hoerbuecher", "anna", "family,admins")
+	mustContain(t, body, "<p class=k>Erledigt, gesehen am 11.12.2026</p>")
+	mustNotContain(t, body, "<form method=post") // seen: nothing left to tick
+
+	// ben ticks it by hand: done, and it does not say „gesehen“
+	req := httptest.NewRequest("POST", EinrichtenPages+"hoerbuecher", strings.NewReader("zurueck=/aufgaben"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Remote-User", "ben")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	Einrichten(cfg).ServeHTTP(httptest.NewRecorder(), req)
+	_, body, _ = familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "ben", "family")
+	mustContain(t, body, "Noch einmal: Mit der App „Audiobookshelf“.")
+	mustNotContain(t, body, "gesehen am")
 }

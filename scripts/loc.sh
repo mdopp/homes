@@ -184,7 +184,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (the model test's tasks „mit einem Modell besprechen und weiterentwickeln“, via the Auftragsbrett; the request counts as his yes, as in #478): pages 24,575 -> 24,675, 24,674 used, the minimum: /neuer-auftrag, a link that fills a card's text and files it with one tap in Besprechung
 # 2026-12-10, caps lifted for the owner's wish of 2026-12-10 (a long press on Bambi opened its page, which showed no colour and no brightness, so colour „geht nicht“; the request counts as his yes, as the raises before): pages 24,675 -> 24,685, 24,684 used, the minimum: a light's page puts its slider's steps and chips in a row of their own under Jetzt (mitDirekt, out of Ding to keep its complexity)
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): pages 24,685 -> 24,743, 24,742 used, the minimum: the page /wartet (each item with why and its one button), Start's row „Wartet auf dich“, the Box line from the one count; Deine Aufgaben without the decisions
-budget pages 24743 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): pages 24,743 -> 24,763, 24,762 used, the minimum: „Erledigt, gesehen am …“ on Deine Aufgaben and on a module's setup
+budget pages 24763 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -300,7 +301,8 @@ budget napi 8563 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): cmd 1,843 -> 1,847, 1,846 used, the minimum: HOMES_APPS_URL read, /apps leading to the list for an app that does not read apps_url
 # 2026-12-10, lowered, no approval needed: cmd 1,847 -> 1,833, 1,832 used: energieKurz back inline, /napi/jetzt says no energy
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): cmd 1,833 -> 1,850, 1,849 used, the minimum: wartenOf, the route /wartet, the Aufträge tile's „wartet auf dich“ from the one count
-budget cmd 1850 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): cmd 1,850 -> 1,867, 1,866 used, the minimum: geraeteGesehen (Jellyfin's and Audiobookshelf's checks) and the start's rewrite of „erkannt“ to „gesehen“
+budget cmd 1867 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -407,7 +409,8 @@ budget cmd 1850 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 („Du hast mir nirgends in der App die Möglichkeit gelassen die Farbe anzupassen.“: Bambi stayed red; the request counts as his yes, as the raises before): connectors 20,485 -> 20,492, 20,491 used, the minimum: hafake keeps a white's color_temp_kelvin and a colour's rgb_color as HA does
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (the model test's tasks „mit einem Modell besprechen und weiterentwickeln“, via the Auftragsbrett; the request counts as his yes, as in #478): connectors 20,492 -> 20,508, 20,507 used, the minimum: brett.NeuBesprechung, the card with his wish as its brief and first line
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): connectors 20,508 -> 20,522, 20,521 used, the minimum: laib.Proposal's card and Titel, the entry's title on /wartet; Board.Offen takes the count
-budget connectors 20522 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): connectors 20,522 -> 20,579, 20,578 used, the minimum: abs.HatGeraet (a listening session from a phone) and its fake's sessions
+budget connectors 20579 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -525,7 +528,8 @@ budget connectors 20522 $connectors   # one client per service, with its fake: 1
 # 2026-12-06, owner 2026-12-06 („Die Webseite sollte genau so clean werden.“), lowered, no approval needed (household 22,403 -> 22,396; 22,395 used, the minimum): geraetewort takes the app's calm words, a player's line without its title
 # 2026-12-07, the Skills area (laib ADR 0039 §6, the owner's sketch of 2026-12-06), owner approved the raises for this whole action 2026-12-06 („Ja darfst du für die ganze Aktion“) (household 22,396 -> 22,453; 22,452 used, the minimum): energie.HeuteMerker: a counter's today kept five minutes for the Energie tile, read within 2 s
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): household 22,453 -> 22,745, 22,744 used, the minimum: internal/warten: the one count of what waits for a person (the Inbox, the board's questions, failures and reviews, Homes' requests), its parts and items
-budget household 22745 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): household 22,745 -> 22,775, 22,774 used, the minimum: einrichten.Gesehen and Haken.Umbenennen, the one-time rewrite of a stored word
+budget household 22775 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

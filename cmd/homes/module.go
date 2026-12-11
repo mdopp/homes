@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
@@ -340,17 +341,18 @@ func startLeaf(ctx context.Context, s site) {
 }
 
 // einrichtung is each person's setup tasks (owner 2026-11-04): the modules
-// on, the Homes app (done once paired), Jellyfin's devices where Homes has
-// its key, the ticks in HOMES_DATA, and the app's shortcuts this box has.
-func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einrichten.Quellen {
+// on, the Homes app (done once paired), what each module's service has
+// seen of the person (gesehen), the ticks in HOMES_DATA, and the app's
+// shortcuts this box has.
+func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(context.Context, string) (bool, error)) *einrichten.Quellen {
 	q := &einrichten.Quellen{Module: s.napi.Module, Haken: einrichten.Open(s.dataDir), Gekoppelt: gekoppelt, Adresse: s.publicURL, Ziele: map[string]string{},
-		Admins: einrichten.OpenAdmins(s.dataDir)}
+		Admins: einrichten.OpenAdmins(s.dataDir), Gesehen: gesehen}
+	if n, err := q.Haken.Umbenennen("erkannt", einrichten.Gesehen); err != nil || n > 0 { // the word before 2026-12-11, once
+		log.Printf("homes: einrichtung: %d done tasks now %q: %v", n, einrichten.Gesehen, err)
+	}
 	if s.publicURL != "" {
 		q.HomesApp = &modul.Einrichtung{Web: s.publicURL, App: "Homes", Paket: app.Paket, Store: app.Quelle + "/releases/latest/download/app-release.apk",
 			Anleitung: app.Quelle + "#readme", Schritte: []string{"schritt.homes-android", "schritt.homes", "schritt.homes-iphone"}}
-	}
-	if jf != nil { // a task is only ever asked of a module that is on
-		q.Erkennen = map[string]func(context.Context, string) (bool, error){"filme": jf.HatGeraet}
 	}
 	if g := s.gesichter; g != nil { // the key owner's open questions in Immich, a task while there are any
 		q.Immich = g.Offen
@@ -389,6 +391,21 @@ func einrichtung(s site, gekoppelt func(string) bool, jf *jellyfin.Client) *einr
 		return ziel, stand
 	}
 	return q
+}
+
+// geraeteGesehen are the modules' own checks where Homes holds a key that
+// may read every person's devices (a task is only ever asked of a module
+// that is on): Jellyfin's devices, Audiobookshelf's listening sessions.
+// Immich, Vaultwarden and Signal have none: Homes holds no such key there.
+func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client) map[string]func(context.Context, string) (bool, error) {
+	out := map[string]func(context.Context, string) (bool, error){}
+	if jf != nil {
+		out["filme"] = jf.HatGeraet
+	}
+	if ab != nil {
+		out["hoerbuecher"] = ab.HatGeraet
+	}
+	return out
 }
 
 // bereiche are the app's start screen's areas' lines for a person (homes-android#290), each read within 2 s, none while its

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,7 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/podcasts"
@@ -300,5 +303,26 @@ func TestEveryAreaHasItsModule(t *testing.T) {
 		if b.Modul != "" && !names[b.Modul] {
 			t.Errorf("%s: brought by %q, which is no module", b.ID, b.Modul)
 		}
+	}
+}
+
+// The modules whose service Homes reads with a key for every person check
+// their setup themselves: Jellyfin's devices (filme), Audiobookshelf's
+// sessions (hoerbuecher); without the key, no check. What was kept as
+// „erkannt“ before 2026-12-11 is „gesehen“ after the start, once.
+func TestSetupsSeenByTheirService(t *testing.T) {
+	if got := geraeteGesehen(nil, nil); len(got) != 0 {
+		t.Errorf("no keys: %v", got)
+	}
+	got := geraeteGesehen(&jellyfin.Client{URL: "http://jf"}, &abs.Client{URL: "http://abs"})
+	if len(got) != 2 || got["filme"] == nil || got["hoerbuecher"] == nil {
+		t.Errorf("both keys: %v", slices.Collect(maps.Keys(got)))
+	}
+	s, _, _ := fullSite(t)
+	s.dataDir = t.TempDir()
+	os.WriteFile(filepath.Join(s.dataDir, einrichten.File), []byte(`{"anna":{"filme":{"am":"2026-11-04","wie":"erkannt"}}}`), 0o600)
+	einrichtung(s, nil, nil)
+	if st := einrichten.Open(s.dataDir).Von("anna")["filme"]; st != (einrichten.Stand{Am: "2026-11-04", Wie: einrichten.Gesehen}) {
+		t.Errorf("after the start: %+v", st)
 	}
 }
