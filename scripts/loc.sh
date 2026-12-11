@@ -302,7 +302,8 @@ budget napi 8563 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-10, lowered, no approval needed: cmd 1,847 -> 1,833, 1,832 used: energieKurz back inline, /napi/jetzt says no energy
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): cmd 1,833 -> 1,850, 1,849 used, the minimum: wartenOf, the route /wartet, the Aufträge tile's „wartet auf dich“ from the one count
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): cmd 1,850 -> 1,867, 1,866 used, the minimum: geraeteGesehen (Jellyfin's and Audiobookshelf's checks) and the start's rewrite of „erkannt“ to „gesehen“
-budget cmd 1867 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-11, caps lifted for the owner's yes of 2026-12-11 („Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind, und hakt dann selbst ab.“; his yes to the feature counts for the raise, as before): cmd 1,867 -> 1,873, 1,872 used, the minimum: geraeteGesehen asks Laib's checks of Immich, Vaultwarden and the Bote
+budget cmd 1873 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -410,7 +411,8 @@ budget cmd 1867 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (the model test's tasks „mit einem Modell besprechen und weiterentwickeln“, via the Auftragsbrett; the request counts as his yes, as in #478): connectors 20,492 -> 20,508, 20,507 used, the minimum: brett.NeuBesprechung, the card with his wish as its brief and first line
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): connectors 20,508 -> 20,522, 20,521 used, the minimum: laib.Proposal's card and Titel, the entry's title on /wartet; Board.Offen takes the count
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): connectors 20,522 -> 20,579, 20,578 used, the minimum: abs.HatGeraet (a listening session from a phone) and its fake's sessions
-budget connectors 20579 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-11, caps lifted for the owner's yes of 2026-12-11 („Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind, und hakt dann selbst ab.“; his yes to the feature counts for the raise, as before): connectors 20,579 -> 20,614, 20,613 used, the minimum: laib.Client.Gesehen, a service's „gesehen“ from its status
+budget connectors 20614 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

@@ -393,12 +393,18 @@ func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(co
 	return q
 }
 
-// geraeteGesehen are the modules' own checks where Homes holds a key that
-// may read every person's devices (a task is only ever asked of a module
-// that is on): Jellyfin's devices, Audiobookshelf's listening sessions.
-// Immich, Vaultwarden and Signal have none: Homes holds no such key there.
-func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client) map[string]func(context.Context, string) (bool, error) {
+// geraeteGesehen are the modules' own checks (a task is only ever asked of
+// a module that is on): Jellyfin's devices and Audiobookshelf's listening
+// sessions, where Homes holds a key that may read every person's; Immich's
+// phone-app sessions, Vaultwarden's phone devices and who has written to
+// the Bote from Laib's own checks of them, `laib status <service>`'s
+// „gesehen“ (owner 2026-12-11; laib docs/DATA.md, flow 40), where Homes
+// holds no such key.
+func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client, l *laib.Client) map[string]func(context.Context, string) (bool, error) {
 	out := map[string]func(context.Context, string) (bool, error){}
+	if l != nil {
+		out["fotos"], out["passwoerter"], out["sprechen"] = l.GesehenVon("immich"), l.GesehenVon("vaultwarden"), l.GesehenVon("bote")
+	}
 	if jf != nil {
 		out["filme"] = jf.HatGeraet
 	}
