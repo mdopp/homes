@@ -308,15 +308,21 @@ func TestEveryAreaHasItsModule(t *testing.T) {
 
 // The modules whose service Homes reads with a key for every person check
 // their setup themselves: Jellyfin's devices (filme), Audiobookshelf's
-// sessions (hoerbuecher); without the key, no check. What was kept as
+// sessions (hoerbuecher); without the key, no check. Fotos, Passwörter and
+// Sprechen ask Laib's checks. What was kept as
 // „erkannt“ before 2026-12-11 is „gesehen“ after the start, once.
 func TestSetupsSeenByTheirService(t *testing.T) {
-	if got := geraeteGesehen(nil, nil); len(got) != 0 {
+	if got := geraeteGesehen(nil, nil, nil); len(got) != 0 {
 		t.Errorf("no keys: %v", got)
 	}
-	got := geraeteGesehen(&jellyfin.Client{URL: "http://jf"}, &abs.Client{URL: "http://abs"})
+	got := geraeteGesehen(&jellyfin.Client{URL: "http://jf"}, &abs.Client{URL: "http://abs"}, nil)
 	if len(got) != 2 || got["filme"] == nil || got["hoerbuecher"] == nil {
 		t.Errorf("both keys: %v", slices.Collect(maps.Keys(got)))
+	}
+	// Laib's checks (owner 2026-12-11): Immich's, Vaultwarden's and the Bote's „gesehen“
+	got = geraeteGesehen(nil, nil, &laib.Client{URL: "http://laib"})
+	if k := slices.Sorted(maps.Keys(got)); !slices.Equal(k, []string{"fotos", "passwoerter", "sprechen"}) {
+		t.Errorf("with Laib: %v", k)
 	}
 	s, _, _ := fullSite(t)
 	s.dataDir = t.TempDir()

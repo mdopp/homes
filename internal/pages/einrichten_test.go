@@ -12,6 +12,8 @@ import (
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/laib/laibfake"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/podcasts"
 )
@@ -180,4 +182,58 @@ func TestGesehenPerViewer(t *testing.T) {
 	_, body, _ = familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "ben", "family")
 	mustContain(t, body, "Noch einmal: Mit der App „Audiobookshelf“.")
 	mustNotContain(t, body, "gesehen am")
+}
+
+// Immich, Vaultwarden and the Bote are checked by Laib (laib docs/DATA.md,
+// flow 40: `laib status <service>`'s „gesehen“, logins only): per viewer —
+// the owner's Immich app ticks only her Fotos; another person who has
+// written to the Bote gets only her Sprechen; an admin who is not the
+// owner gets her Passwörter from her own phone, never the owner's Fotos.
+// A check that did not measure (no „gesehen“) leaves every task open.
+func TestGesehenVonLaibPerViewer(t *testing.T) {
+	fake := laibfake.New()
+	srv := fake.Server()
+	defer srv.Close()
+	lc := &laib.Client{URL: srv.URL, Token: "t"}
+	fake.Status("immich", `{"gesehen":{"anna":"2026-11-04"}}`)
+	fake.Status("vaultwarden", `{"gesehen":{"clara":"2026-12-01"}}`)
+	fake.Status("bote", `{"gesehen":{"ben":""}}`)
+	app := func(name string) *modul.Einrichtung {
+		return einrichten.App(name, "app."+name, "https://"+name+".box.test", "https://"+name+".example/docs", "schritt.anmelden")
+	}
+	l, err := modul.Bauen([]modul.Modul{{Name: "fotos", Titel: "Fotos", Einrichtung: app("Immich")},
+		{Name: "passwoerter", Titel: "Passwörter", Einrichtung: app("Bitwarden")}, {Name: "sprechen", Titel: "Sprechen", Einrichtung: app("Signal")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	am := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	q := &einrichten.Quellen{Module: l, Haken: einrichten.Open(t.TempDir()), Now: func() time.Time { return am },
+		Gesehen: map[string]func(context.Context, string) (bool, error){"fotos": lc.GesehenVon("immich"), "passwoerter": lc.GesehenVon("vaultwarden"), "sprechen": lc.GesehenVon("bote")}}
+	cfg := StartConfig{Module: l, Einrichtung: q}
+	titel := map[string]string{"fotos": "Fotos auf dem Handy einrichten", "passwoerter": "Passwörter auf dem Handy einrichten", "sprechen": "Sprechen auf dem Handy einrichten"}
+	for _, v := range []struct {
+		user, groups, seen string
+	}{{"anna", "family,admins", "fotos"}, {"ben", "family", "sprechen"}, {"clara", "family,admins", "passwoerter"}} {
+		_, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, v.user, v.groups)
+		offen := section(t, body, "karte-offen")
+		for m, tt := range titel {
+			if m == v.seen {
+				mustNotContain(t, offen, tt)
+			} else {
+				mustContain(t, offen, tt)
+			}
+			if s := q.Haken.Von(v.user)[m]; (m == v.seen) != (s == einrichten.Stand{Am: "2026-12-11", Wie: einrichten.Gesehen}) {
+				t.Errorf("%s %s kept %+v", v.user, m, s)
+			}
+		}
+		mustContain(t, body, "Erledigt, gesehen am 11.12.2026")
+	}
+
+	// Immich's check did not measure: dora's Fotos stays open, nothing is kept for her
+	fake.Status("immich", `{"andere":1}`)
+	_, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "dora", "family")
+	mustContain(t, section(t, body, "karte-offen"), titel["fotos"])
+	if s := q.Haken.Von("dora"); len(s) != 0 {
+		t.Errorf("dora kept %+v", s)
+	}
 }
