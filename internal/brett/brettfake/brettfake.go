@@ -340,15 +340,20 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 		sag(w, http.StatusUnprocessableEntity, Probe("fehler-422"))
 		return
 	}
+	s := b.neu(title, in["body"], in["assignee"], status, key)
+	if m, ok := in["metadata"]; ok {
+		task(s)["metadata"] = m
+	}
+	sag(w, http.StatusOK, s)
+}
+
+// neu is a new card on the board, as Hermes answers its creation.
+func (b *Brett) neu(title string, body, assignee any, status, key string) map[string]any {
 	s := Probe("task-created")
 	t := task(s)
 	id := fmt.Sprintf("t_neu%04d", b.next)
 	b.next++
-	now := time.Now().Unix()
-	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"], t["status"] = id, title, in["body"], in["assignee"], now, nil, status
-	if m, ok := in["metadata"]; ok {
-		t["metadata"] = m
-	}
+	t["id"], t["title"], t["body"], t["assignee"], t["created_at"], t["started_at"], t["status"] = id, title, body, assignee, time.Now().Unix(), nil, status
 	b.shows[id] = map[string]any{"task": t, "comments": []any{}, "events": []any{}, "attachments": []any{}, "runs": []any{},
 		"links": map[string]any{"parents": []any{}, "children": []any{}}, "link_tasks": []any{}, "child_results": []any{}}
 	b.order = append(b.order, id)
@@ -356,7 +361,25 @@ func (b *Brett) create(w http.ResponseWriter, r *http.Request, _ string) {
 		b.keys[id] = key
 		t["idempotency_key"] = key // Hermes' _task_dict carries it
 	}
-	sag(w, http.StatusOK, s)
+	return s
+}
+
+// Wissen is the Werkstatt's standing card „Wissen“ as its CLI makes it (blocked, key werkstatt-wissen), not through the door.
+func (b *Brett) Wissen() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return task(b.neu("Wissen", "Das weiß die Werkstatt über dich und diese Box.", "qwen", "blocked", "werkstatt-wissen"))["id"].(string)
+}
+
+// Schreibt is a line on card id as Hermes' CLI writes it, any author (the Werkstatt, a worker).
+func (b *Brett) Schreibt(id, author, body string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	schreib(b.shows[id], author, body)
+}
+
+func schreib(s map[string]any, author, body string) {
+	s["comments"] = append(s["comments"].([]any), map[string]any{"id": len(s["comments"].([]any)) + 1, "task_id": s["task"].(map[string]any)["id"], "author": author, "body": body, "created_at": time.Now().Unix()})
 }
 
 // inboxKey is the one idempotency key the door takes (laib#1429).
@@ -480,7 +503,7 @@ func (b *Brett) comment(w http.ResponseWriter, r *http.Request, id string) {
 		detail(w, http.StatusConflict, fmt.Sprintf("task %s is not in triage: the household model talks only there", id))
 		return
 	}
-	s["comments"] = append(s["comments"].([]any), map[string]any{"id": len(s["comments"].([]any)) + 1, "task_id": id, "author": author, "body": body, "created_at": time.Now().Unix()})
+	schreib(s, author, body)
 	sag(w, http.StatusOK, Probe("comment"))
 }
 

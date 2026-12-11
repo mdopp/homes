@@ -151,3 +151,35 @@ func TestZaehlen(t *testing.T) {
 		t.Errorf("kurz: %d %q", len([]rune(k)), k)
 	}
 }
+
+// The Werkstatt's standing card „Wissen“ is always blocked, to be talked
+// to: it waits for him only while it asks him something (laib#1558: the
+// Werkstatt's newest line ends with chips), never just for standing there.
+func TestWissenWartetNurWennSieFragt(t *testing.T) {
+	q, _, bf := quellen(t)
+	id := bf.Wissen()
+	vorher := q.Fuer(t.Context(), "michael", true)
+	if strings.Contains(folge(vorher), id) || vorher.Anzahl != 4 || vorher.Zahl(Frage) != 1 {
+		t.Fatalf("the standing card waits while it asks nothing: %s", folge(vorher))
+	}
+	bf.Schreibt(id, "du", "Was weißt du über mich?")
+	bf.Schreibt(id, "qwen", "Dass du kurze Antworten magst.")
+	if s := q.Fuer(t.Context(), "michael", true); strings.Contains(folge(s), id) {
+		t.Errorf("a talk with the worker counts: %s", folge(s))
+	}
+	bf.Schreibt(id, "werkstatt", "1 von 1 · Neu gelernt\nSoll sich jeder Arbeiter das merken: „Kurze Antworten.“?\n"+
+		"wahl: [\"Übernehmen\", \"Weglassen\", \"Ändern …\", \"Später weiter\"]")
+	s := q.Fuer(t.Context(), "michael", true)
+	if s.Anzahl != 5 || s.Zahl(Frage) != 2 || !strings.Contains(folge(s), "frage:"+id) || !strings.Contains(s.Satz, "2 Fragen auf dem Auftragsbrett") {
+		t.Errorf("its question does not count: %d %s %q", s.Anzahl, folge(s), s.Satz)
+	}
+	for _, e := range s.Eintraege {
+		if e.ID == id && (e.Titel != "Wissen" || !strings.Contains(e.Warum, "Kurze Antworten") || e.Link != "https://homes.example/auftraege/"+id) {
+			t.Errorf("its entry: %+v", e)
+		}
+	}
+	bf.Schreibt(id, "werkstatt", "Übernommen: „Kurze Antworten.“.\nFertig, es ist nichts mehr offen.")
+	if s := q.Fuer(t.Context(), "michael", true); strings.Contains(folge(s), id) || s.Anzahl != 4 {
+		t.Errorf("answered, it still waits: %s", folge(s))
+	}
+}

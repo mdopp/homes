@@ -542,3 +542,34 @@ func TestOffen(t *testing.T) {
 		t.Fatalf("one at work: %q %v", b.Offen(1), err)
 	}
 }
+
+// The standing card „Wissen“ (Hermes' key werkstatt-wissen) asks him
+// exactly while the Werkstatt's newest line on it ends with chips (laib
+// werkstatt/wissen.py karte, #1558): not before its first question, not
+// after the round's last line, not for a lone chip; a worker's answer or
+// his own line leaves its question open. Another card never just stands.
+func TestWissenSteht(t *testing.T) {
+	key, other := WissenKey, "inbox-3"
+	frage := "1 von 2 · Neu gelernt\nSoll sich jeder Arbeiter das merken: „Kurze Antworten.“?\nwahl: [\"Übernehmen\", \"Weglassen\", \"Ändern …\", \"Später weiter\"]"
+	s, andere := Show{Task: Task{IdempotencyKey: &key}}, Show{Task: Task{IdempotencyKey: &other}}
+	for _, c := range []struct {
+		author, body string
+		steht        bool
+	}{
+		{"", "", true},
+		{"qwen", "Dass du kurze Antworten magst.", true},
+		{"werkstatt", frage, false},
+		{"qwen", "Das heißt: kurz.", false},
+		{"du", "Was heißt das?", false},
+		{"werkstatt", "Gut, ich warte hier.\nwahl: [\"Weiter\", \"Später weiter\"]", false},
+		{"werkstatt", "Gut, ich warte hier.\nwahl: [\"Weiter\"]", true}, // one chip is none, as the app reads it
+		{"werkstatt", "Übernommen: „Kurze Antworten.“.\nFertig, es ist nichts mehr offen.", true},
+	} {
+		if c.author != "" {
+			s.Comments = append(s.Comments, Comment{ID: int64(len(s.Comments) + 1), Author: c.author, Body: c.body})
+		}
+		if andere.Comments = s.Comments; s.Steht() != c.steht || andere.Steht() {
+			t.Errorf("after %s %q: Steht %v, another card's %v", c.author, c.body, s.Steht(), andere.Steht())
+		}
+	}
+}

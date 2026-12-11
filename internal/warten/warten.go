@@ -211,6 +211,9 @@ func (q *Quellen) karten(ctx context.Context, b brett.Board, offen map[int]bool)
 		reads[i] = func(ctx context.Context) {
 			if s, err := q.Brett.Task(ctx, ks[i].ID); err == nil {
 				ks[i] = s.Karte()
+				if s.Steht() { // the standing card „Wissen“ waits only while it asks
+					ks[i].Stand = ""
+				}
 			}
 		}
 	}
