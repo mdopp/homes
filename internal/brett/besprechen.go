@@ -41,3 +41,18 @@ func (t Task) Inbox() int {
 	}
 	return 0
 }
+
+// WissenKey is the key of the Werkstatt's standing card „Wissen“ (laib werkstatt/wissen.py KEY), always blocked to be talked to.
+const WissenKey = "werkstatt-wissen"
+
+// Steht says whether s is that card asking him nothing: the Werkstatt's newest line on it has no chips (laib#1558).
+func (s Show) Steht() bool {
+	steht := true                  // before its first question
+	for _, c := range s.Comments { // oldest first, as Hermes lists them
+		if c.Author == "werkstatt" {
+			_, wahl := WahlAus(vorsatz.ReplaceAllString(c.Body, ""))
+			steht = len(wahl) == 0
+		}
+	}
+	return steht && wert(s.Task.IdempotencyKey) == WissenKey
+}

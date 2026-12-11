@@ -199,7 +199,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   or waits for the check (`pruefung`), each to `<Homes>/auftraege/<id>`,
   the app's card (a card in Besprechung is his own draft: it waits on
   nobody; a card that talks an open Inbox entry through counts once, as
-  the entry), and Homes' own requests (*Zugangsanfrage* to `/zugang`, a
+  the entry; the Werkstatt's standing card „Wissen“, always blocked to be
+  talked to, counts only while the Werkstatt's newest line on it ends with
+  chips, i.e. while a proposed line waits for him, laib#1558), and Homes' own requests (*Zugangsanfrage* to `/zugang`, a
   wish for a tag's automation to `/tag/freigabe/<id>`). Another person
   has none of these: 0, and nothing shows anywhere. The page says the
   number in its title, the parts as sentences, one card per part, each
