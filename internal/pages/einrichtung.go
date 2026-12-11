@@ -23,19 +23,20 @@ import (
 )
 
 // Deine Aufgaben (homes#362, owner 2026-11-12: „Ich möchte einen zentralen
-// Punkt“): everything a person has to do, one list per viewer, in the
-// owner's order — decisions waiting (admins), keys and permissions,
-// questions, setup. Each row says in a line why and leads with one tap to
+// Punkt“): what a person can set up or do, one list per viewer, in the
+// owner's order — keys and permissions, questions, setup. What waits for
+// her yes (Laib's Inbox, the Aufträge, a request) is not a task: it is
+// /wartet, counted once by internal/warten (owner 2026-12-11: „Ein
+// Frontend muss immer konsistent sein!“). Each row says in a line why and leads with one tap to
 // the exact form; it is gone once done. Start's Braucht dich shows the
 // first three, Mehr the open ones, /napi/einrichtung the same rows.
 const aufgabenPath = "/aufgaben"
 
 // What a row is, in the list's order.
 const (
-	artEntscheiden = iota + 1 // a decision in Laib's inbox, an access request
-	artSchluessel             // a key the box waits for, a permission a key lacks
-	artFrage                  // Immich's, a scan's owner, the contacts' answers, the archive's
-	artEinrichten             // set up once
+	artSchluessel = iota + 1 // a key the box waits for, a permission a key lacks
+	artFrage                 // Immich's, a scan's owner, the contacts' answers, the archive's
+	artEinrichten            // set up once
 )
 
 // aufgabe is one row for one person.
@@ -77,19 +78,6 @@ func aufgabenListe(r *http.Request, cfg StartConfig, l laibTeil) []aufgabe {
 	as := einrichtung(r, cfg)
 	if l.aufgaben != nil {
 		as = append(as, laibAufgaben(r, cfg, *l.aufgaben, l.spaeter)...)
-	}
-	if isAdmin(r) {
-		if n := len(l.wartet); n > 0 && cfg.LaibURL != "" { // deciding is Laib's page's (ADR 0012, haus#157)
-			as = append(as, aufgabe{titel: texte.Anzahl(n, texte.Von(r).T("box.wartet"), texte.Von(r).T("box.wartet.n")), warum: "Laib fragt, bevor es die Box ändert.",
-				href: strings.TrimRight(cfg.LaibURL, "/") + "/inbox", extern: "In Laib entscheiden", art: artEntscheiden, name: "entscheiden", icon: "box"})
-		}
-		for _, row := range zugangRows(cfg) { // a visitor asking for access (owner 2026-11-08)
-			as = append(as, aufgabe{titel: row[0], warum: row[1], href: ZugangPath, art: artEntscheiden, name: "zugang", icon: "box"})
-		}
-		for _, f := range cfg.Tags.Offen() { // a tag's automation someone wishes (ADR 0004 §8): the household's, not Laib's inbox
-			as = append(as, aufgabe{titel: f.Text, warum: "Freigeben oder ablehnen; die erste Antwort eines Admins zählt.", href: TagFreigabePath + f.ID,
-				art: artEntscheiden, name: "tag-freigabe-" + f.ID, icon: "aufgabe"})
-		}
 	}
 	as = append(as, pluginAufgaben(cfg, l.plugins)...) // the plugins' handed-over tasks (homes ADR 0003)
 	slices.SortStableFunc(as, func(a, b aufgabe) int { return a.art - b.art })
@@ -147,7 +135,7 @@ func logLaibAufgaben(err error) {
 
 // aufgabenLesen reads what Deine Aufgaben needs of Laib and the plugins at
 // once: the tasks and keys (kept is the list kept a minute, else anew),
-// an admin's decisions waiting, the tasks the viewer's plugins hand over.
+// the tasks the viewer's plugins hand over.
 func aufgabenLesen(r *http.Request, cfg StartConfig, kept bool) (l laibTeil, err error) {
 	user := r.Header.Get("Remote-User")
 	if user == "" {
@@ -167,9 +155,6 @@ func aufgabenLesen(r *http.Request, cfg StartConfig, kept bool) (l laibTeil, err
 				l.aufgaben = &la
 			}
 		})
-	}
-	if cfg.Laib != nil && isAdmin(r) {
-		reads = append(reads, func(ctx context.Context) { l.wartet, _ = cfg.Laib.Inbox(ctx) })
 	}
 	fetch(r, reads...)
 	if err != nil {

@@ -5,6 +5,7 @@ package laib
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -101,6 +102,18 @@ type Proposal struct {
 	Files   []string  `json:"files"`
 	Class   string    `json:"class"`
 	Kind    string    `json:"kind,omitempty"` // the edit's shape; template-update is an update waiting
+	Card    *struct {
+		Summary string `json:"summary"`
+	} `json:"card,omitempty"` // Laib's card for a person: its summary is the entry's title
+}
+
+// Titel is the entry in one line, as Laib's Inbox titles it: its card's
+// summary, else its reason.
+func (p Proposal) Titel() string {
+	if p.Card != nil && strings.TrimSpace(p.Card.Summary) != "" {
+		return strings.TrimSpace(p.Card.Summary)
+	}
+	return cmp.Or(strings.TrimSpace(p.Reason), "Vorschlag #"+strconv.Itoa(p.ID))
 }
 
 // ErrNoTool is a tool this Laib does not have, or does not give the homes

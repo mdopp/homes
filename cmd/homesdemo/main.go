@@ -30,6 +30,8 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/bote/botefake"
+	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/brett/brettfake"
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/namen"
@@ -63,6 +65,7 @@ import (
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
@@ -234,6 +237,15 @@ func main() {
 	demoAufgaben(demoLaib.wishes)
 	mitLaib := cfg
 	mitLaib.Laib = &laib.Client{URL: "http://" + *addr + "/demo/laib", Token: "demo"}
+	// What waits for Anna, one count for Start, /wartet, the Box and /napi/jetzt (owner 2026-12-11): the
+	// demo Laib's decision, the board's question and failed card (its card in Besprechung waits on nobody),
+	// a wish for a tag's automation (below)
+	brettDemo := brettfake.New()
+	brettSrv := brettDemo.Server()
+	defer brettSrv.Close()
+	wartenDemo := &warten.Quellen{Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key},
+		LaibURL: "https://laib.example"} // Homes' own links relative: the demo is on its own address
+	mitLaib.Wartet = wartenDemo
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
 	// Immich red, two yellow, a decision waiting; Anna is an admin
 	start := mitLaib
@@ -310,7 +322,9 @@ func main() {
 		w.Write([]byte(`{"vertrag":1,"name":"Dein Archiv","icon":"archiv","link":"https://archiv.example/tresor","aufgaben":[` +
 			`{"id":"fragen","titel":"Im Archiv: 2 Fragen offen","warum":"Als Nächstes: Wie steht Ben zu Clara?","link":"https://archiv.example/tresor"}]}`))
 	})
-	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation a task here (ADR 0004 §8)
+	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation waits for an admin (ADR 0004 §8)
+	wartenDemo.Tags = aufgaben.Tags
+	mux.HandleFunc(warten.Pfad, pages.Wartet(start))
 	mux.HandleFunc("/aufgaben", pages.DeineAufgaben(aufgaben))
 	mux.HandleFunc("/demo/wunsch", func(w http.ResponseWriter, r *http.Request) { // a wish moved on in Laib: wartet, abgelehnt, …
 		demoLaib.wishes.Setze(r.URL.Query().Get("modul"), r.URL.Query().Get("stand"), "")

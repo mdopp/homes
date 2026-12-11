@@ -51,6 +51,7 @@ import (
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/usage"
+	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
@@ -156,7 +157,10 @@ type StartConfig struct {
 	TeaserHost   string
 	TeaserPerson string
 	Zugang       *zugang.Store
-	Zuordnen     Zuordnen // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil, no page
+	// Wartet is what waits for a person (internal/warten), the one count of
+	// Start's row, /wartet, the Box page and the app's badge; nil: nothing
+	Wartet   *warten.Quellen
+	Zuordnen Zuordnen // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil, no page
 	// Plugins are the programs Laib registered with Homes (homes ADR 0003,
 	// HOMES_PLUGIN_*): their entry, Start card and tasks; nil, none
 	Plugins *plugin.Plugins

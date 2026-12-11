@@ -34,7 +34,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	EinkaufPath: "einkauf", EinkaufRezeptePath: "rezepte", MusikPath: "musik", PodcastsPath: "podcasts", GesehenPath: "gesehen",
 	DiscogsPath: "discogs", PlattePath: "platte", DokumentePath: "dokumente", DokumenteSuchePath: "dokumente-suche", ScannenPath: "scannen", TrennblattPath: "trennblatt",
 	AktivierungswortPath: "aktivierungswort", DatenPath: "daten", StandortPath: "standort", "/netzlaufwerk": "netzlaufwerk",
-	"/willkommen": "willkommen", "/adresse": "adresse", "/aufgaben": "aufgaben", AufgabenPath: "box-aufgaben",
+	"/willkommen": "willkommen", "/adresse": "adresse", "/aufgaben": "aufgaben", "/wartet": "wartet", AufgabenPath: "box-aufgaben",
 	"/box/einladen": "einladen", "/kalender/verwalten": "kalender-verwalten", "/kalender/hinzufuegen": "kalender-hinzufuegen",
 	"/kalender/aendern": "kalender-aendern",
 	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)

@@ -62,6 +62,7 @@ import (
 	"github.com/mdopp/homes/internal/telefon"
 	"github.com/mdopp/homes/internal/uebernahme"
 	"github.com/mdopp/homes/internal/usage"
+	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/werkstatt"
 	"github.com/mdopp/homes/internal/zugang"
 )
@@ -213,6 +214,7 @@ func familyOf(s site) pages.StartConfig {
 	}
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)
+	family.Wartet = s.napi.Wartet
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen
 	}
@@ -310,6 +312,7 @@ func familyMux(s site) *http.ServeMux {
 	pagesMux.HandleFunc(pages.ArchivLivePath, pages.Archiv(family))
 	pagesMux.HandleFunc("/aufgaben", pages.DeineAufgaben(family))                 // haus#188: Deine Aufgaben // the bar's fourth entry, with Abmelden (haus#67)
 	pagesMux.HandleFunc(pages.ZugangPath, pages.Zugang(family))                   // the teaser's access requests, admins (owner 2026-11-08)
+	pagesMux.HandleFunc(warten.Pfad, pages.Wartet(family))                        // what waits for the person, the badge's items (owner 2026-12-11)
 	pagesMux.HandleFunc("/willkommen", pages.Willkommen(family))                  // hello and the next steps (haus#56)
 	pagesMux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(family))          // a module's setup, ticked by hand (owner 2026-11-04)
 	pagesMux.HandleFunc("/adresse", pages.Adresse(family))                        // the household's address, admins only (laib#561)
@@ -609,6 +612,7 @@ func main() {
 		karten: st.hh.Contacts, zaehler: counter}) // what is stored under Haus' names, once (laib#1021)
 	messenAnschliessen(&st)
 	tagsAnschliessen(ctx, st)
+	st.napi.Wartet = wartenOf(st) // what waits for a person: one count for the badge, Start, /wartet, the Box (owner 2026-12-11)
 	telefoneAnschliessen(ctx, &st)
 	// the counter stops only once the server has: a page is counted after
 	// it is answered, so the last flush waits for the requests under way (#92)
@@ -740,4 +744,15 @@ func mitLease(b *bote.Client, j *judge.Client) {
 	if b != nil && j != nil {
 		b.Laedt = j.Laedt
 	}
+}
+
+// wartenOf is where Homes reads what waits for a person (internal/warten):
+// Laib's Inbox, the Auftragsbrett while the Aufträge are on, Homes' own
+// requests.
+func wartenOf(s site) *warten.Quellen {
+	q := &warten.Quellen{Laib: s.napi.Laib, Zugang: s.zugang, Tags: s.napi.Tags, LaibURL: s.laibURL, HomesURL: s.publicURL}
+	if !s.napi.OhneAuftraege {
+		q.Brett = s.napi.Brett
+	}
+	return q
 }

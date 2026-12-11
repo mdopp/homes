@@ -156,7 +156,10 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 		Messen: messungen, Geraet: func(string) (telefon.Geraet, bool) {
 			return telefon.Geraet{ID: "demo", Name: "Demo-Telefon", Person: "anna"}, true
 		},
-		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"}})
+		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"},
+		Wartet: cfg.Wartet, LaibURL: cfg.LaibURL})
+	mux.Handle("/napi/jetzt", api)  // the badge and the notification: what waits, as Start and /wartet count it (owner 2026-12-11)
+	mux.Handle("/napi/wartet", api) // and its items
 	mux.Handle("/napi/teilen", api)
 	mux.Handle("/napi/teilen/", api)
 	mux.Handle("/napi/kontakte/korrekturen", api)  // what „In meine Kontakte“ left for the phone (owner 2026-11-28)

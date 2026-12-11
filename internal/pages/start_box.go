@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/plugin"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // Start does not wait for laib (haus#67; owner 2026-11-03: not even
@@ -115,10 +117,9 @@ type boxRead struct {
 
 // laibTeil is what Laib adds to Deine Aufgaben; nil is not read (yet).
 type laibTeil struct {
-	aufgaben *laib.Aufgaben  // the person's own Box-Aufgaben (laib#878)
-	wartet   []laib.Proposal // decisions waiting, for an admin
-	plugins  []plugin.Stand  // the viewer's plugins, their handed-over tasks (homes ADR 0003)
-	spaeter  spaeter         // a task just put off, its row folded in place
+	aufgaben *laib.Aufgaben // the person's own Box-Aufgaben (laib#878)
+	plugins  []plugin.Stand // the viewer's plugins, their handed-over tasks (homes ADR 0003)
+	spaeter  spaeter        // a task just put off, its row folded in place
 }
 
 // aufgabenSpaeter is Deine Aufgaben's place on Start. Start never waits for
@@ -132,7 +133,7 @@ func aufgabenSpaeter(r *http.Request, cfg StartConfig) string {
 	if cfg.Laib == nil || user == "" {
 		return aufgabenZeile(r, aufgabenListe(r, cfg, l))
 	}
-	if la, ok := cfg.Laib.PeekAufgaben(user); ok && !isAdmin(r) { // an admin's waiting decisions are not kept: always fetched
+	if la, ok := cfg.Laib.PeekAufgaben(user); ok && !isAdmin(r) { // what waits for an admin is not kept: always fetched
 		l.aufgaben = &la
 		return aufgabenZeile(r, aufgabenListe(r, cfg, l))
 	}
@@ -180,7 +181,7 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 	}
 	var l laibTeil
 	var status *boxRead
-	var statusErr, ierr error
+	var statusErr error
 	user := r.Header.Get("Remote-User")
 	reads := []func(context.Context){func(context.Context) {
 		ready, services, err, ok := box.read(backendWait)
@@ -202,15 +203,20 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 	}
 	var befunde laib.Befunde
 	var derr error
+	var st warten.Stand
 	if isAdmin(r) {
-		reads = append(reads, func(ctx context.Context) { l.wartet, ierr = cfg.Laib.Inbox(ctx) },
+		reads = append(reads, func(ctx context.Context) { st = cfg.Wartet.Fuer(ctx, user, true) },
 			func(ctx context.Context) { befunde, derr = cfg.Laib.Befunde(ctx) })
 	}
 	fetch(r, reads...)
-	logErrs("start", map[string]error{"laib": statusErr, "inbox": ierr, "befunde": derr})
+	logErrs("start", map[string]error{"laib": statusErr, "befunde": derr})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	out := aufgabenZeile(r, aufgabenListe(r, cfg, l)) + `<span hidden data-claim="` + html.EscapeString(claimWort(texte.Von(r), status != nil && laib.Gut(status.ready, status.services))) + `"></span>`
+	out := aufgabenZeile(r, aufgabenListe(r, cfg, l))
+	if w := wartetZeile(st); w != "" { // one style for both rows
+		out = aufgabenZeileStyle + w + strings.TrimPrefix(out, aufgabenZeileStyle)
+	}
+	out += `<span hidden data-claim="` + html.EscapeString(claimWort(texte.Von(r), status != nil && laib.Gut(status.ready, status.services))) + `"></span>`
 	if isAdmin(r) && status != nil && derr == nil {
 		z := boxZeile(status.services, befunde)
 		out += `<span hidden data-kachel="/box" data-zeile="` + html.EscapeString(z.says) + `"` + map[bool]string{true: " data-warn"}[z.warn] + `></span>`

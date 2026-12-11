@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // kern are the variables of what is always on and no module (ADR 0001 §1,
@@ -420,7 +421,8 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 		}
 		if b := s.napi.Brett; b != nil && !s.napi.OhneAuftraege && admin(person) { // an admin's Aufträge: how many run, wait for them
 			if board, err := b.Board(c); err == nil {
-				out["auftraege"] = board.Offen()
+				w := s.napi.Wartet.Fuer(c, person, true)
+				out["auftraege"] = board.Offen(w.Zahl(warten.Frage) + w.Zahl(warten.Fehler) + w.Zahl(warten.Pruefung))
 			}
 		}
 		return out
