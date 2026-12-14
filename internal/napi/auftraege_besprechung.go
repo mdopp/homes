@@ -251,12 +251,14 @@ func (a *auftraege) geraete(ctx context.Context, s brett.Show) (_ []string, box 
 			text += " " + c.Body
 		}
 	}
+	art := false
 	worte := slices.DeleteFunc(woerter(text), func(w string) bool {
 		box = box || boxWort[w]
+		art = art || slices.ContainsFunc(geraeteArt, func(a string) bool { return strings.Contains(w, a) })
 		return len([]rune(w)) < 4 || fuellwort[w] || boxWort[w]
 	})
 	worte = slices.Compact(slices.Sorted(slices.Values(worte)))
-	if a.ha == nil || len(worte) == 0 {
+	if a.ha == nil || len(worte) == 0 || box && !art {
 		return nil, box
 	}
 	states, err := a.ha.States(ctx)
@@ -292,8 +294,11 @@ func (a *auftraege) geraete(ctx context.Context, s brett.Show) (_ []string, box 
 	return out, box
 }
 
-// boxWort are words of the box and the Werkstatt; keinGeraet HA's domains that are no device of the house.
+// boxWort are words of the box and the Werkstatt; keinGeraet HA's domains that are no device of the house; geraeteArt the kinds
+// of device a wish about the box must name for devices to count (laib#1564: „automatischen“, „Verbindung“ named Backup sensors).
 var (
+	geraeteArt = []string{"licht", "lampe", "leuchte", "rollo", "jalousie", "heizung", "thermostat", "steckdose", "schalter", "sensor",
+		"melder", "fenster", "lautsprecher", "soundbar", "fernseher", "garage", "klingel", "kamera", "waschmaschine", "trockner", "spülmaschine"}
 	boxWort = map[string]bool{"claude": true, "werkstatt": true, "laib": true, "sitzung": true, "sitzungen": true, "dienst": true,
 		"dienste": true, "service": true, "sprachmodell": true, "modell": true, "arbeiter": true, "auftragsbrett": true, "server": true,
 		"container": true, "github": true, "homes": true, "bote": true, "boten": true, "qwen": true, "gemma": true, "box": true}

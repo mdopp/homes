@@ -127,6 +127,10 @@ func TestBesprechungBoxOhneGeraete(t *testing.T) {
 		{"Die Werkstatt soll eine Automation für das Licht im Flur bauen", "light.flur", false},
 		{"Eine Seite mit den Abfuhrterminen", "", false},
 		{"Der Sprachassistent antwortet falsch", "", false},
+		// the field report 2026-12-13 (t_e4fb32a5): a wish about the box whose other words match devices
+		{"Zwei Claude Code-Sitzungen haben die Verbindung verloren, die automatischen Antworten laufen nicht. Stelle sie wieder her", "", true},
+		{"Dann starte die Werkstatt durch. Alle", "", true},
+		{"Wenn Claude fertig ist, soll die Lampe im Flur blinken", "light.lampe_flur", false},
 	} {
 		px, mit := mitHausmodell(t, `{"antwort":"Ich gebe das der Werkstatt.","was":"Herausfinden, warum.","fertig_wenn":"","grenzen":""}`)
 		bf, fake, h := brettHaus(t, mit)
@@ -137,12 +141,18 @@ func TestBesprechungBoxOhneGeraete(t *testing.T) {
 		fake.Set("light.flur", "off", map[string]any{"friendly_name": "Licht Flur"})
 		fake.Set("conversation.haus", "on", map[string]any{"friendly_name": "Sprachassistent"})
 		fake.Set("sensor.werkstatt_temperatur", "18", map[string]any{"friendly_name": "Werkstatt Temperatur"})
+		fake.Set("binary_sensor.leuchte_cloud", "on", map[string]any{"friendly_name": "Stehleuchte Cloud-Verbindung"})
+		fake.Set("sensor.backup_auto", "ok", map[string]any{"friendly_name": "Backup Automatisches Backup"})
+		fake.Set("button.garage_neustart", "unknown", map[string]any{"friendly_name": "Garagentor Neu starten"})
+		fake.Set("switch.usb_controller", "on", map[string]any{"friendly_name": "USB Controller alle Geräte"})
+		fake.Set("light.lampe_flur", "off", map[string]any{"friendly_name": "Lampe Flur"})
 		_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"Frage","text":"`+c.text+`"}`)
 		id, _ := reply(t, body)["id"].(string)
 		bis(t, bf, id, 2)
 		system, talk := chatText(t, px, 0)
 		liste, _, _ := strings.Cut(talk, "Gespräch:")
-		for _, id := range []string{"conversation.claude", "tts.claude", "update.werkstatt", "sensor.waschmaschine", "conversation.haus", "sensor.werkstatt_temperatur"} {
+		for _, id := range []string{"conversation.claude", "tts.claude", "update.werkstatt", "sensor.waschmaschine", "conversation.haus", "sensor.werkstatt_temperatur",
+			"binary_sensor.leuchte_cloud", "sensor.backup_auto", "button.garage_neustart", "switch.usb_controller"} {
 			if strings.Contains(liste, id) {
 				t.Errorf("%q: handed %s:\n%s", c.text, id, talk)
 			}
