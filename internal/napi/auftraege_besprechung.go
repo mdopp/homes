@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/brett"
@@ -98,11 +97,19 @@ func (a *auftraege) besprechen(s brett.Show) bool {
 		return true
 	}
 	go func() {
-		defer a.laufend.aus(id)
-		for weiter := true; weiter; {
-			ctx, cancel := context.WithTimeout(context.Background(), besprechungWait)
-			weiter = a.antworten(ctx, id)
+		for {
+			for weiter := true; weiter; {
+				ctx, cancel := context.WithTimeout(context.Background(), besprechungWait)
+				weiter = a.antworten(ctx, id)
+				cancel()
+			}
+			a.laufend.aus(id) // a line he wrote after the answer landed, before this ended, is answered too
+			ctx, cancel := context.WithTimeout(context.Background(), auftragWait)
+			s, err := a.brett.Task(ctx, id)
 			cancel()
+			if err != nil || !offen(s) || !a.laufend.an(id) {
+				return
+			}
 		}
 	}()
 	return true
@@ -118,6 +125,10 @@ func (a *auftraege) antworten(ctx context.Context, id string) bool {
 	if err != nil || !offen(s) {
 		return false
 	}
+	if gedraengt(s) { // his push is „Los“, not a question for the model (laib#1564)
+		a.losGehen(ctx, s, judge.Besprochen{})
+		return false
+	}
 	satz := saysHausmodellWeg
 	if a.haus != nil {
 		b, err := a.haus.Besprich(ctx, a.gespraech(ctx, s))
@@ -125,6 +136,10 @@ func (a *auftraege) antworten(ctx context.Context, id string) bool {
 		case err == nil:
 			if n, err := a.brett.Task(ctx, id); err == nil && offen(n) && len(n.Comments) > len(s.Comments) {
 				return true
+			}
+			if b.Los || schonGesagt(s, b.Antwort) { // never the same answer twice (laib#1564)
+				a.losGehen(ctx, s, b)
+				return false
 			}
 			a.schreibeBesprochen(ctx, s, b)
 			return false
@@ -156,14 +171,19 @@ func grafikkarte(err error) string {
 		"Schreib es später noch einmal – oder starte mit „Los“, der Brief steht oben."
 }
 
-func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judge.Besprochen) {
-	id := s.Task.ID
+// neuerBrief writes the brief the household model answered with, when it has a Was and differs.
+func (a *auftraege) neuerBrief(ctx context.Context, s brett.Show, b judge.Besprochen) {
 	neu := brett.Brief{Was: b.Was, FertigWenn: b.FertigWenn, Grenzen: b.Grenzen}
 	if alt, _ := brett.BriefAus(deref(s.Task.Body)); strings.TrimSpace(neu.Was) != "" && neu != alt {
-		if err := a.brett.Brief(ctx, id, neu); err != nil {
-			log.Printf("homes: auftraege besprechung %s: the brief: %v", id, err)
+		if err := a.brett.Brief(ctx, s.Task.ID, neu); err != nil {
+			log.Printf("homes: auftraege besprechung %s: the brief: %v", s.Task.ID, err)
 		}
 	}
+}
+
+func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judge.Besprochen) {
+	id := s.Task.ID
+	a.neuerBrief(ctx, s, b)
 	satz := strings.TrimSpace(b.Antwort)
 	if w := slices.DeleteFunc(slices.Clone(b.Wahl), func(w string) bool { return strings.TrimSpace(w) == "" }); len(w) >= 2 && len(w) <= 5 {
 		j, _ := json.Marshal(w)
@@ -179,7 +199,8 @@ func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judg
 // and the other files by name, a small text file with its words.
 func (a *auftraege) gespraech(ctx context.Context, s brett.Show) judge.Gespraech {
 	name := assistent.Name()
-	g := judge.Gespraech{Assistent: name, Titel: s.Task.Title, Brief: deref(s.Task.Body), Geraete: a.geraete(ctx, s)}
+	geraete, box := a.geraete(ctx, s)
+	g := judge.Gespraech{Assistent: name, Titel: s.Task.Title, Brief: deref(s.Task.Body), Geraete: geraete, Box: box && len(geraete) == 0, Gefragt: gefragt(s)}
 	for _, c := range s.Comments {
 		von, wer := brett.Wer(c.Author)
 		if von == "du" {
@@ -213,23 +234,28 @@ func (a *auftraege) gespraech(ctx context.Context, s brett.Show) judge.Gespraech
 // Entitäten“): a device whose name or room holds a word of four letters or
 // more of the title or his lines, the most words first, at most
 // maxGeraete. Read from HA as the pages read it, never written; none
-// without HA or a match.
-func (a *auftraege) geraete(ctx context.Context, s brett.Show) []string {
+// without HA or a match. A word of the box or the Werkstatt (Claude, Laib,
+// a service) names no device, and HA's own helpers (an assistant, speech,
+// an update) are none (laib#1564: „Claude läuft nicht“ became a brief
+// about HA's Claude); box says the talk names the box or the Werkstatt.
+func (a *auftraege) geraete(ctx context.Context, s brett.Show) (_ []string, box bool) {
 	text := s.Task.Title
 	for _, c := range s.Comments {
 		if von, _ := brett.Wer(c.Author); von == "du" {
 			text += " " + c.Body
 		}
 	}
-	worte := slices.DeleteFunc(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }),
-		func(w string) bool { return len([]rune(w)) < 4 || fuellwort[w] })
+	worte := slices.DeleteFunc(woerter(text), func(w string) bool {
+		box = box || boxWort[w]
+		return len([]rune(w)) < 4 || fuellwort[w] || boxWort[w]
+	})
 	worte = slices.Compact(slices.Sorted(slices.Values(worte)))
 	if a.ha == nil || len(worte) == 0 {
-		return nil
+		return nil, box
 	}
 	states, err := a.ha.States(ctx)
 	if err != nil {
-		return nil
+		return nil, box
 	}
 	reg, _ := a.ha.CachedRegistry(ctx)
 	type treffer struct {
@@ -248,7 +274,7 @@ func (a *auftraege) geraete(ctx context.Context, s brett.Show) []string {
 				p++
 			}
 		}
-		if p > 0 && name != "" && !reg.Hidden[st.EntityID] {
+		if dom, _, _ := strings.Cut(st.EntityID, "."); p > 0 && name != "" && !reg.Hidden[st.EntityID] && !keinGeraet[dom] {
 			t = append(t, treffer{fmt.Sprintf("„%s“ (%s), %s", name, st.EntityID, cmp.Or(raum, "ohne Raum")), p})
 		}
 	}
@@ -257,15 +283,24 @@ func (a *auftraege) geraete(ctx context.Context, s brett.Show) []string {
 	for _, x := range t[:min(len(t), maxGeraete)] {
 		out = append(out, x.zeile)
 	}
-	return out
+	return out, box
 }
+
+// boxWort are words of the box and the Werkstatt; keinGeraet HA's domains that are no device of the house.
+var (
+	boxWort = map[string]bool{"claude": true, "werkstatt": true, "laib": true, "sitzung": true, "sitzungen": true, "dienst": true,
+		"dienste": true, "service": true, "sprachmodell": true, "modell": true, "arbeiter": true, "auftragsbrett": true, "server": true,
+		"container": true, "github": true, "homes": true, "bote": true, "boten": true, "qwen": true, "gemma": true, "box": true}
+	keinGeraet = map[string]bool{"conversation": true, "ai_task": true, "stt": true, "tts": true, "wake_word": true, "update": true}
+)
 
 // fuellwort are words of a wish that name no device.
 var fuellwort = map[string]bool{"wenn": true, "dann": true, "soll": true, "sollen": true, "wird": true, "werden": true, "wieder": true,
 	"nach": true, "eine": true, "einen": true, "einer": true, "auch": true, "noch": true, "also": true, "erst": true, "muss": true,
 	"müssen": true, "bitte": true, "schalten": true, "geschaltet": true, "angeschaltet": true, "ausgeschaltet": true, "zustand": true,
 	"vorher": true, "automatisierung": true, "automation": true, "bauen": true, "home": true, "assistant": true, "assistent": true,
-	"schau": true, "dass": true, "sich": true, "sein": true, "sind": true, "haben": true, "kann": true, "können": true, "immer": true}
+	"schau": true, "dass": true, "sich": true, "sein": true, "sind": true, "haben": true, "kann": true, "können": true, "immer": true,
+	"nicht": true, "warum": true, "frage": true, "läuft": true, "laufen": true, "geht": true, "funktioniert": true}
 
 // POST /napi/auftraege/{id}/los: Besprechung over, the card to its worker
 // (triage → ready), whose task is the brief; {"id","stand"}.

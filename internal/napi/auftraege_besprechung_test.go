@@ -53,8 +53,10 @@ func bis(t *testing.T, bf *brettfake.Brett, id string, n int) []string {
 // a question and the brief, the card stays in Besprechung (no worker), a
 // line of the admin's gets the next answer, and the model saw the talk.
 func TestBesprechungAntwortetUndHaeltDenBrief(t *testing.T) {
-	px, mit := mitHausmodell(t, `{"antwort":"Gern. Für wen ist die Seite – nur für euch oder öffentlich?","was":"Eine Seite mit dem Druckerstatus.","fertig_wenn":"sie unter apps.example.org/drucker lädt.","grenzen":""}`)
+	px, mit := mitHausmodell(t, "")
 	for _, admin := range []string{"devM", "devP"} {
+		px.Chats()
+		px.Content = `{"antwort":"Gern. Für wen ist die Seite – nur für euch oder öffentlich?","was":"Eine Seite mit dem Druckerstatus.","fertig_wenn":"sie unter apps.example.org/drucker lädt.","grenzen":""}`
 		bf, _, h := brettHaus(t, mit)
 		code, body := raw(t, h, "POST", "/napi/auftraege", admin, `{"titel":"Druckerseite","text":"Eine Seite für den Drucker"}`)
 		id, _ := reply(t, body)["id"].(string)
@@ -69,6 +71,12 @@ func TestBesprechungAntwortetUndHaeltDenBrief(t *testing.T) {
 		if tk["status"] != "triage" || tk["body"] != "Was: Eine Seite mit dem Druckerstatus.\nFertig, wenn: sie unter apps.example.org/drucker lädt." {
 			t.Errorf("%s: the card after the answer: %v", admin, tk)
 		}
+		for range 100 { // the answer's goroutine ends a moment after its line landed
+			if _, body = raw(t, h, "GET", "/napi/auftraege/"+id, admin, ""); reply(t, body)["antwortet"] == false {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
 		code, body = raw(t, h, "GET", "/napi/auftraege/"+id, admin, "")
 		var karte map[string]any
 		json.Unmarshal([]byte(body), &karte)
@@ -78,6 +86,8 @@ func TestBesprechungAntwortetUndHaeltDenBrief(t *testing.T) {
 			v[1].(map[string]any)["von"] != "hausmodell" || v[1].(map[string]any)["name"] != "Homes" || karte["antwortet"] != false {
 			t.Errorf("%s: the card in the app's words: %d %s", admin, code, body)
 		}
+		px.Chats() // under its lock: the first answer was read
+		px.Content = `{"antwort":"Gut, nur für euch. Soll sie auch die Tonerstände zeigen?","was":"Eine Seite mit dem Druckerstatus, nur für den Haushalt.","fertig_wenn":"sie unter apps.example.org/drucker lädt.","grenzen":""}`
 		code, body = raw(t, h, "POST", "/napi/auftraege/"+id+"/nachricht", admin, `{"text":"Nur für uns."}`)
 		if r := reply(t, body); code != 200 || r["geweckt"] != false || r["antwortet"] != true {
 			t.Errorf("%s: a line in Besprechung: %d %s", admin, code, body)
