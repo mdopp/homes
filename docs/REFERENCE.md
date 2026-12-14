@@ -3201,7 +3201,7 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   digits; anything else is 404 here and never sent.
 - **Besprechung** (laib ADR 0038, amendment „Besprechung als Normalfall“,
   owner 2026-12-05): a new card waits in Hermes' `triage` (`stand`
-  `besprechung`), never dispatched, until „Los“. Meanwhile the household
+  `besprechung`), never dispatched, until it goes (below). Meanwhile the household
   model (`HOMES_LLM_URL`, `_MODEL`, `_KEY`, the model proxy: no tools, no
   memory, no lease — it shares the GPU and answers now or says why not)
   talks it through: after each line of the admin's it reads the title,
@@ -3225,12 +3225,34 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   devices (its words name none, nor do HA's helpers: `conversation`,
   `ai_task`, `stt`, `tts`, `wake_word`, `update`) and the model is told
   so. It asks at most one round (once it asked and he answered, it is
-  told not to ask again) and never repeats itself: once it has answered,
-  his push („Los“, „BAUE ES JETZT“, „mach schon“) or a line he wrote
-  before is „Los“ without asking the model, and so is the model's own
-  `los` or an answer it gave before on the card (the same words or nine
-  in ten, or „Los“ pointed to a second time): the brief it last wrote, one line „Gut, es geht los …“, then
-  triage → ready; a board that refuses gets a second line with „Los“.
+  told not to ask again) and never repeats itself.
+  **Kurz besprechen, dann los** (laib#1567, the owner's choice of
+  2026-12-14): the card goes to work by itself, without „Los“, when the
+  model judges it clear (`klar`: what the Werkstatt is to do and how one
+  sees it is done), or when its answer asks nothing and the brief has its
+  „Was“ (the card would wait for nothing), unless his last line asks to
+  wait („warte“, „Moment“, „noch nicht“, „nicht jetzt“, „nein“); an
+  unclear one gets one short question (an answer with several is cut
+  after the first). It goes too
+  on his push („Los“, „BAUE ES JETZT“, „mach schon“, „Warum arbeitest du
+  nicht …?“, „Worauf wartest du?“, or a line he wrote before, once the
+  model has answered; the model is then asked only
+  whether the card is heikel, and without a model the push still goes),
+  on the model's own `los`, or on an answer it gave before (the same
+  words or nine in ten, or „Los“ pointed to a second time). Going is the
+  brief the model last wrote, one line „Gut, es geht los …“, then triage →
+  ready; a board that refuses gets a second line with „Los“. Before a
+  card that is **heikel** — it would change the box, touch a person's
+  data, spend money, delete something or hold the GPU long; the model's
+  `heikel` (`box`, `daten`, `geld`, `loeschen`, `grafikkarte`) or his own
+  words (`heikelWort`: „lösch…“, „bestell…“, „installier…“, „Modelltest“
+  …) — it asks once, „Bevor es losgeht: dafür müsste die Werkstatt … Soll
+  sie anfangen?“ with the chips „Ja, los“ and „Noch nicht“; a yes after
+  that question sends it, after „Noch nicht“ the model's line answers
+  (never the same question twice in a row). What the worker later wants to
+  change on the box still goes through Laib's Inbox. Every 30 s Homes
+  answers the cards in Besprechung whose last line is his though no app
+  opened them, so a wish filed on Signal starts by itself once it is clear.
 - **Stand** from Hermes' status: triage `besprechung`; running `laeuft`; blocked `rueckfrage`,
   or `blockiert` after the dispatcher's failure or a run that said
   `gescheitert`; review `pruefung`; done `fertig`; archived `archiviert`;

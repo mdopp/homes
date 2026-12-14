@@ -39,6 +39,7 @@ type Gespraech struct {
 	Geraete   []string  // the house's devices the talk's words name, as Homes found them in HA: „Name“ (id), room
 	Box       bool      // the talk is about the box or the Werkstatt (Claude, Laib, a service), no device of the house (laib#1564)
 	Gefragt   bool      // it asked once and he answered: no second round of questions (laib#1564)
+	Gedraengt bool      // his last line pushes: the card goes now, or asks once if it is heikel (laib#1567)
 }
 
 // Besprochen is the household model's answer: its line and the brief.
@@ -49,7 +50,15 @@ type Besprochen struct {
 	Grenzen    string   `json:"grenzen"`
 	Wahl       []string `json:"wahl"` // on a real choice, two to five short answers for the app's chips
 	Los        bool     `json:"los"`  // he pushes or repeats himself: the card goes to work now (laib#1564)
+	Klar       bool     `json:"klar"` // what he wants is clear: the card goes to work by itself (laib#1567)
+	// Heikel: what the card itself would do that he must say yes to first:
+	// box, daten, geld, loeschen, grafikkarte, or "" (laib#1567).
+	Heikel string `json:"heikel"`
 }
+
+// Heikle are the kinds of work that wait for his yes, in the words of the question.
+var Heikle = map[string]string{"box": "an der Box etwas ändern", "daten": "die Daten einer Person anfassen", "geld": "Geld ausgeben",
+	"loeschen": "etwas löschen", "grafikkarte": "die Grafikkarte lange belegen"}
 
 const besprechungSystem = "Du bist %s, das Sprachmodell dieses Haushalts. Du besprichst mit dem Admin der Box einen Auftrag für die Werkstatt, " +
 	"bevor er losgeht. Die Werkstatt (ein anderes Modell oder Claude) bekommt danach nur den Brief und die Anhänge, nicht dieses Gespräch. " +
@@ -71,8 +80,15 @@ const besprechungSystem = "Du bist %s, das Sprachmodell dieses Haushalts. Du bes
 	"dass er fertig ist), grenzen (was nicht passieren oder nicht dazugehören darf; leer, wenn nichts gesagt ist). " +
 	"Schreib in den Brief nur, was der Admin gesagt, gezeigt oder dir bestätigt hat, und bekannte Muster wie das obige. " +
 	"Wiederhol dich nie: sag nichts, was du in diesem Gespräch schon gesagt hast. Drängt er, wiederholt er sich, sagt er „los“, „jetzt“ oder „bau es“ " +
-	"oder fragt er, warum du nicht arbeitest oder worauf du wartest, dann setz los auf true und sag in einem Satz, dass es losgeht: der Auftrag geht dann sofort an die Werkstatt. " +
-	"Sonst bleibt los false; ist alles klar, sag das einmal und dass er mit „Los“ starten kann. " +
+	"oder fragt er, warum du nicht arbeitest oder worauf du wartest, dann setz los auf true; sonst bleibt los false. " +
+	"Setz klar auf true, sobald klar ist, was er will: was die Werkstatt tun soll und woran man sieht, dass es fertig ist; Kleinigkeiten entscheidet die Werkstatt selbst. " +
+	"Der Auftrag geht dann von selbst an die Werkstatt, ohne „Los“. Ist es nicht klar, stell genau eine kurze Frage, ein einziger Satz mit Fragezeichen; Möglichkeiten gehören in wahl, nicht in einen zweiten Satz; klar bleibt false. " +
+	"Hast du schon gefragt und er hat geantwortet, ist es klar, außer er sagt, dass er noch warten will. " +
+	"Setz heikel, wenn der Auftrag selbst an der Box etwas ändert (installieren, neu starten, ein Update, eine Einstellung der Box): box; " +
+	"die Daten einer Person anfasst (ihre Kontakte, Fotos, Nachrichten, Termine oder Dokumente ändern oder weitergeben): daten; Geld ausgibt: geld; " +
+	"etwas löscht: loeschen; oder die Grafikkarte lange belegt (ein Modelltest, ein Training, eine Rechnung über Stunden): grafikkarte. " +
+	"Bauen, prüfen, suchen, lesen, vergleichen, einen Fehler suchen oder einen Entwurf machen ist nicht heikel, auch nicht an der Box; heikel bleibt dann leer; " +
+	"was die Werkstatt danach an der Box ändern will, legt sie ihm ohnehin zur Freigabe vor. " +
 	"Du änderst nichts selbst und versprichst nichts, was die Werkstatt tun wird. Antworte nur mit JSON."
 
 func besprechungText(g Gespraech) string {
@@ -87,6 +103,9 @@ func besprechungText(g Gespraech) string {
 	if g.Box {
 		b.WriteString("\nDas Gespräch handelt von der Box oder der Werkstatt, nicht von Geräten im Haus.\n")
 	}
+	if g.Gedraengt {
+		b.WriteString("\nSeine letzte Zeile drängt: setz los auf true.\n")
+	}
 	if g.Gefragt {
 		b.WriteString("\nDu hast schon einmal nachgefragt, und er hat geantwortet: frag nicht noch einmal, schreib den Brief mit dem, was du weißt.\n")
 	}
@@ -94,7 +113,7 @@ func besprechungText(g Gespraech) string {
 	for _, z := range g.Zeilen {
 		fmt.Fprintf(&b, "%s: %s\n", z.Wer, z.Text)
 	}
-	fmt.Fprintf(&b, "\nAntworte dem Admin als %s und gib den Brief zurück, als JSON: {\"antwort\", \"was\", \"fertig_wenn\", \"grenzen\", \"wahl\", \"los\"}", g.Assistent)
+	fmt.Fprintf(&b, "\nAntworte dem Admin als %s und gib den Brief zurück, als JSON: {\"antwort\", \"was\", \"fertig_wenn\", \"grenzen\", \"wahl\", \"los\", \"klar\", \"heikel\"}", g.Assistent)
 	return b.String()
 }
 
@@ -157,9 +176,10 @@ func (c *Client) besprich(ctx context.Context, g Gespraech, bilder bool) (Bespro
 		}
 	}
 	feld := func(n int) map[string]any { return map[string]any{"type": "string", "maxLength": n} }
-	schema := map[string]any{"type": "object", "additionalProperties": false, "required": []string{"antwort", "was", "fertig_wenn", "grenzen", "los"},
+	schema := map[string]any{"type": "object", "additionalProperties": false, "required": []string{"antwort", "was", "fertig_wenn", "grenzen", "los", "klar", "heikel"},
 		"properties": map[string]any{"antwort": feld(1500), "was": feld(1500), "fertig_wenn": feld(800), "grenzen": feld(800),
-			"wahl": map[string]any{"type": "array", "items": feld(80), "maxItems": 5}, "los": map[string]any{"type": "boolean"}}}
+			"wahl": map[string]any{"type": "array", "items": feld(80), "maxItems": 5}, "los": map[string]any{"type": "boolean"},
+			"klar": map[string]any{"type": "boolean"}, "heikel": map[string]any{"type": "string", "enum": []string{"", "box", "daten", "geld", "loeschen", "grafikkarte"}}}}
 	body, err := json.Marshal(map[string]any{
 		"model": c.Model, "temperature": 0.3, "max_tokens": 1500,
 		"messages": []map[string]any{{"role": "system", "content": fmt.Sprintf(besprechungSystem, g.Assistent)},

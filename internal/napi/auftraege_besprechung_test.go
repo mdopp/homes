@@ -276,7 +276,7 @@ func TestBesprechungOhneGeraete(t *testing.T) {
 // 2026-12-07) is not left unanswered: that answer is dropped and the talk
 // asked again with his new line, and only that answer lands on the card.
 func TestBesprechungZeileWaehrendDerAntwort(t *testing.T) {
-	px, mit := mitHausmodell(t, `{"antwort":"Erledigt im Kopf.","was":"Eine Seite.","fertig_wenn":"","grenzen":""}`)
+	px, mit := mitHausmodell(t, `{"antwort":"Mit welchem Kalender?","was":"Eine Seite.","fertig_wenn":"","grenzen":""}`)
 	px.Hang = 300 * time.Millisecond
 	bf, _, h := brettHaus(t, mit)
 	_, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"Seite","text":"Eine Seite"}`)
@@ -293,7 +293,7 @@ func TestBesprechungZeileWaehrendDerAntwort(t *testing.T) {
 	}
 	bis(t, bf, id, 3)
 	time.Sleep(400 * time.Millisecond) // no second answer follows
-	if k := kommentare(bf, id); len(k) != 3 || k[1] != "du: Und mit Kalender" || k[2] != "hausmodell: Erledigt im Kopf." {
+	if k := kommentare(bf, id); len(k) != 3 || k[1] != "du: Und mit Kalender" || k[2] != "hausmodell: Mit welchem Kalender?" {
 		t.Errorf("the card: %v", k)
 	}
 	if _, talk := chatText(t, px, len(px.Chats())-1); !strings.Contains(talk, "Und mit Kalender") {
@@ -306,7 +306,7 @@ func TestBesprechungZeileWaehrendDerAntwort(t *testing.T) {
 // on as a file, then the app's line, which the household model answers
 // with the page's words at hand. A share onto a blocked card resumes it.
 func TestBesprechungTeilenStill(t *testing.T) {
-	px, mit := mitHausmodell(t, `{"antwort":"Ich habe das Inserat gelesen.","was":"Den Wagen bewerten.","fertig_wenn":"","grenzen":""}`)
+	px, mit := mitHausmodell(t, `{"antwort":"Ich habe das Inserat gelesen. Soll ich es mit ähnlichen vergleichen?","was":"Den Wagen bewerten.","fertig_wenn":"","grenzen":""}`)
 	bf, _, h := brettHaus(t, mit)
 	code, body := raw(t, h, "POST", "/napi/auftraege", "devM", `{"titel":"BMW 320d Touring","text":"Inserat von mobile.de geteilt: BMW 320d Touring","still":true}`)
 	id, _ := reply(t, body)["id"].(string)
@@ -326,7 +326,7 @@ func TestBesprechungTeilenStill(t *testing.T) {
 	if r := reply(t, body); code != 200 || r["antwortet"] != true {
 		t.Fatalf("the line: %d %s", code, body)
 	}
-	if k := bis(t, bf, id, 2); k[1] != "hausmodell: Ich habe das Inserat gelesen." {
+	if k := bis(t, bf, id, 2); k[1] != "hausmodell: Ich habe das Inserat gelesen. Soll ich es mit ähnlichen vergleichen?" {
 		t.Errorf("the answer: %v", k)
 	}
 	if chats := px.Chats(); len(chats) != 1 || !strings.Contains(string(chats[0].Body), "87.000 km") {
