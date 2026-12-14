@@ -303,6 +303,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		a := &auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},
 			laib: c.Laib, loc: c.Haushalt.Loc, now: c.Now}
 		a.routes(gs)
+		go a.runden()      // a card filed on Signal is talked through and started without the app (laib#1567)
 		if c.Laib != nil { // an Inbox entry talked through on a card (laib#1429): read with the homes hand, filed through the door
 			(&inboxGespraech{a: a, laib: c.Laib, laibURL: c.LaibURL}).routes(gs)
 		}

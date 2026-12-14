@@ -25,11 +25,14 @@ func status(bf *brettfake.Brett, id string) any {
 	return bf.Show(id)["task"].(map[string]any)["status"]
 }
 
-// His push on a card the household model has answered is „Los“: no model
-// asked, one line that it goes, the card to its worker. A line he wrote
+// His push on a card the household model has answered is „Los“: the model
+// is asked once, told he pushes (only whether the card is heikel counts,
+// laib#1567), its line is not written, one line that it goes, the card to
+// its worker. A line he wrote
 // before is a push too. What only sounds like one stays a talk.
 func TestBesprechungDraengenIstLos(t *testing.T) {
-	for _, zeile := range []string{"BAUE ES JETZT", "Los", "los!", "Mach schon.", "Jetzt bitte", "Dann fang an", "Bau ein Weltraumspiel mit Sternen"} {
+	for _, zeile := range []string{"BAUE ES JETZT", "Los", "los!", "Mach schon.", "Jetzt bitte", "Dann fang an", "Bau ein Weltraumspiel mit Sternen",
+		"Warum arbeitest du nicht in einer Schleife?", "Warum machst du nicht los?", "Worauf wartest du?"} {
 		px, mit := mitHausmodell(t, `{"antwort":"Du kannst mit „Los“ starten.","was":"Ein Weltraumspiel.","fertig_wenn":"","grenzen":""}`)
 		bf, _, h := brettHaus(t, mit)
 		code, body := raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"`+zeile+`"}`)
@@ -40,16 +43,16 @@ func TestBesprechungDraengenIstLos(t *testing.T) {
 		if k[3] != "hausmodell: "+saysEsGehtLos || status(bf, brettfake.Besprechung) != "ready" {
 			t.Errorf("%q is no „Los“: %v, %v", zeile, k, status(bf, brettfake.Besprechung))
 		}
-		if len(px.Chats()) != 0 {
-			t.Errorf("%q: the model was asked again", zeile)
+		if _, talk := chatText(t, px, 0); len(px.Chats()) != 1 || !strings.Contains(talk, "Seine letzte Zeile drängt") {
+			t.Errorf("%q: the model was not asked once, told he pushes: %d", zeile, len(px.Chats()))
 		}
 	}
-	for _, zeile := range []string{"Nicht jetzt", "Ja", "Jetzt bitte die Lampe rot", "Warum machst du nicht los?", "Blau"} {
-		px, mit := mitHausmodell(t, `{"antwort":"Gut, das nehme ich auf.","was":"Ein Weltraumspiel.","fertig_wenn":"","grenzen":""}`)
+	for _, zeile := range []string{"Nicht jetzt", "Ja", "Jetzt bitte die Lampe rot", "Warum ist das Licht nicht an?", "Wartest du auf mich", "Blau"} {
+		px, mit := mitHausmodell(t, `{"antwort":"Gut, das nehme ich auf. Wie groß soll es sein?","was":"Ein Weltraumspiel.","fertig_wenn":"","grenzen":""}`)
 		bf, _, h := brettHaus(t, mit)
 		raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"`+zeile+`"}`)
 		k := bis(t, bf, brettfake.Besprechung, 4)
-		if k[3] != "hausmodell: Gut, das nehme ich auf." || status(bf, brettfake.Besprechung) != "triage" || len(px.Chats()) != 1 {
+		if k[3] != "hausmodell: Gut, das nehme ich auf. Wie groß soll es sein?" || status(bf, brettfake.Besprechung) != "triage" || len(px.Chats()) != 1 {
 			t.Errorf("%q started the card or went unasked: %v, %v", zeile, k, status(bf, brettfake.Besprechung))
 		}
 	}
@@ -86,7 +89,7 @@ func TestBesprechungWiederholtSichNie(t *testing.T) {
 		vorher string
 		los    bool
 	}{{"Der Auftrag ist klar; du kannst mit „Los“ starten.", true}, {"Gern. Welche Farbe?", false}} {
-		_, mit := mitHausmodell(t, `{"antwort":"Ich habe verstanden. Da alles klar ist, kannst du mit „Los“ starten.","was":"Ein Weltraumspiel.","fertig_wenn":"","grenzen":""}`)
+		_, mit := mitHausmodell(t, `{"antwort":"Ich habe verstanden. Soll noch Musik dazu? Sonst kannst du mit „Los“ starten.","was":"Ein Weltraumspiel.","fertig_wenn":"","grenzen":""}`)
 		bf, _, h := brettHaus(t, mit)
 		bf.Schreibt(brettfake.Besprechung, "hausmodell", c.vorher)
 		raw(t, h, "POST", "/napi/auftraege/"+brettfake.Besprechung+"/nachricht", "devM", `{"text":"Zu dir als Agenten: nicht reden, machen."}`)

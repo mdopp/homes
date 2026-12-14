@@ -1,10 +1,14 @@
 package napi
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"log"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 	"unicode"
 
 	"github.com/mdopp/homes/internal/brett"
@@ -20,6 +24,7 @@ import (
 
 const (
 	saysEsGehtLos    = "Gut, es geht los: die Werkstatt hat den Auftrag jetzt. Was sie tut, siehst du hier auf der Karte."
+	saysErstFragen   = "Bevor es losgeht: dafür müsste die Werkstatt %s. Soll sie anfangen?\nwahl: [\"Ja, los\", \"Noch nicht\"]"
 	saysLosGehtNicht = "Ich konnte den Auftrag gerade nicht starten: das Auftragsbrett hat nicht mitgemacht. Tipp auf „Los“, dann versuche ich es noch einmal."
 )
 
@@ -59,6 +64,12 @@ func gedraengt(s brett.Show) bool {
 	letzte, kern := seine[len(seine)-1], false
 	if len(letzte) > 0 && slices.ContainsFunc(seine[:len(seine)-1], func(w []string) bool { return slices.Equal(w, letzte) }) {
 		return true
+	}
+	hat := func(w ...string) bool {
+		return slices.ContainsFunc(w, func(x string) bool { return slices.Contains(letzte, x) })
+	}
+	if hat("warum", "wieso", "weshalb") && hat("nicht") && hat("arbeitest", "machst", "fängst", "baust", "legst", "startest") || hat("worauf") && hat("wartest") {
+		return true // „Warum arbeitest du nicht …?“, „Worauf wartest du?“ (measured 2026-12-14: the model waited in 5 of 5)
 	}
 	for _, w := range letzte {
 		kern = kern || drangKern[w]
@@ -101,6 +112,115 @@ func (a *auftraege) losGehen(ctx context.Context, s brett.Show, b judge.Besproch
 		log.Printf("homes: auftraege besprechung %s: los: %v", id, err)
 		if err := a.brett.Hausmodell(ctx, id, saysLosGehtNicht); err != nil {
 			log.Printf("homes: auftraege besprechung %s: the line it did not: %v", id, err)
+		}
+	}
+}
+
+// Kurz besprechen, dann los (laib#1567, the owner's choice of 2026-12-14):
+// a card goes to work by itself once the household model judges it clear
+// (klar), or on his push. Before what Laib treats as a decision — a change
+// to the box, a person's data, money, deleting, the GPU held long — it asks
+// him once, with „Ja, los“ and „Noch nicht“; the model says which (heikel),
+// and heikelWort holds his words for it, so a push without the model asks too.
+var heikelWort = map[string]string{"lösch*": "loeschen", "entferne*": "loeschen", "entfernt": "loeschen", "vernicht*": "loeschen",
+	"kaufe": "geld", "kaufen": "geld", "kauft": "geld", "bestell*": "geld", "bezahl*": "geld", "überweis*": "geld", "abonnier*": "geld",
+	"buche": "geld", "buchen": "geld", "installier*": "box", "deinstallier*": "box", "neustart*": "box", "update": "box", "updates": "box",
+	"updaten": "box", "modelltest*": "grafikkarte", "trainier*": "grafikkarte", "benchmark*": "grafikkarte", "passwort": "daten", "passwörter": "daten"}
+
+// heikelIn is the first kind of decision his lines name, or "".
+func heikelIn(s brett.Show) string {
+	seine, _ := zeilen(s)
+	for _, w := range slices.Concat(woerter(s.Task.Title), slices.Concat(seine...)) {
+		for k, art := range heikelWort {
+			if p, stern := strings.CutSuffix(k, "*"); w == k || stern && strings.HasPrefix(w, p) {
+				return art
+			}
+		}
+	}
+	return ""
+}
+
+// frageVorLos is how far back the household model's last question before
+// the start is: 1 the last line, 0 none.
+func frageVorLos(s brett.Show) int {
+	for i, c := range slices.Backward(s.Comments) {
+		if c.Author == brett.Hausmodell && strings.HasPrefix(c.Body, "Bevor es losgeht:") {
+			return len(s.Comments) - i
+		}
+	}
+	return 0
+}
+
+// zugestimmt: after the question before the start, he said yes („Ja, los“, „ja“, „mach“), not „noch nicht“.
+func zugestimmt(s brett.Show) bool {
+	i := frageVorLos(s)
+	return slices.ContainsFunc(s.Comments[len(s.Comments)-i:], func(c brett.Comment) bool {
+		w := woerter(c.Body)
+		ja := slices.ContainsFunc(w, func(x string) bool {
+			return x == "ja" || x == "ok" || x == "okay" || x == "gern" || x == "darf" || drangKern[x]
+		})
+		von, _ := brett.Wer(c.Author)
+		return von == "du" && ja && !slices.Contains(w, "nicht") && !slices.Contains(w, "nein")
+	})
+}
+
+// losOderFragen sends the card to work, unless it is heikel and he has not
+// said yes: then it asks him once (never twice in a row; after „Noch nicht“
+// the model's own line is the answer).
+func (a *auftraege) losOderFragen(ctx context.Context, s brett.Show, b judge.Besprochen) {
+	was, heikel := judge.Heikle[cmp.Or(b.Heikel, heikelIn(s))]
+	switch {
+	case !heikel || zugestimmt(s):
+		a.losGehen(ctx, s, b)
+	case frageVorLos(s) == 2 && strings.TrimSpace(b.Antwort) != "": // the question, then his „noch nicht“
+		a.schreibeBesprochen(ctx, s, b)
+	default:
+		a.neuerBrief(ctx, s, b)
+		if err := a.brett.Hausmodell(ctx, s.Task.ID, fmt.Sprintf(saysErstFragen, was)); err != nil {
+			log.Printf("homes: auftraege besprechung %s: the question before it goes: %v", s.Task.ID, err)
+		}
+	}
+}
+
+// klar: the model says so, or its answer asks nothing and the brief has
+// its Was, so the card would wait for nothing (measured 2026-12-14: „Ich
+// habe verstanden, ich leite es weiter“ with klar false) — unless his last
+// line asks to wait.
+func klar(s brett.Show, b judge.Besprochen) bool {
+	if b.Klar {
+		return true
+	}
+	seine, _ := zeilen(s)
+	letzte := " " + strings.Join(seine[len(seine)-1], " ") + " " // offen: his line is the last
+	warten := slices.ContainsFunc([]string{" warte", " moment ", " stopp ", " halt ", " nein ", " noch nicht ", " nicht jetzt "}, func(w string) bool {
+		return strings.Contains(letzte, w)
+	})
+	return !warten && !strings.Contains(b.Antwort, "?") && len(b.Wahl) == 0 && strings.TrimSpace(b.Was) != ""
+}
+
+// besprechungRunde is how often Homes looks for cards in Besprechung that
+// wait for an answer though no app opened them: a wish filed on Signal
+// starts by itself once it is clear (laib#1567).
+var besprechungRunde = func() *atomic.Int64 { var d atomic.Int64; d.Store(int64(30 * time.Second)); return &d }()
+
+func (a *auftraege) runden() {
+	for {
+		time.Sleep(time.Duration(besprechungRunde.Load()))
+		ctx, cancel := context.WithTimeout(context.Background(), auftragWait)
+		b, err := a.brett.Board(ctx)
+		for _, c := range b.Columns {
+			for _, t := range c.Tasks {
+				if c.Name != "triage" {
+					break
+				}
+				if s, err := a.brett.Task(ctx, t.ID); err == nil && offen(s) {
+					a.besprechen(s)
+				}
+			}
+		}
+		cancel()
+		if err != nil {
+			log.Printf("homes: auftraege runde: %v", err)
 		}
 	}
 }

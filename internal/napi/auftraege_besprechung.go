@@ -125,20 +125,19 @@ func (a *auftraege) antworten(ctx context.Context, id string) bool {
 	if err != nil || !offen(s) {
 		return false
 	}
-	if gedraengt(s) { // his push is „Los“, not a question for the model (laib#1564)
-		a.losGehen(ctx, s, judge.Besprochen{})
-		return false
-	}
+	push := gedraengt(s) // his push is „Los“ (laib#1564); the model is asked only whether it is heikel (laib#1567)
 	satz := saysHausmodellWeg
 	if a.haus != nil {
-		b, err := a.haus.Besprich(ctx, a.gespraech(ctx, s))
+		g := a.gespraech(ctx, s)
+		g.Gedraengt = push
+		b, err := a.haus.Besprich(ctx, g)
 		switch {
 		case err == nil:
 			if n, err := a.brett.Task(ctx, id); err == nil && offen(n) && len(n.Comments) > len(s.Comments) {
 				return true
 			}
-			if b.Los || schonGesagt(s, b.Antwort) { // never the same answer twice (laib#1564)
-				a.losGehen(ctx, s, b)
+			if push || b.Los || klar(s, b) || schonGesagt(s, b.Antwort) { // clear, pushed, or said before: to work (laib#1564, #1567)
+				a.losOderFragen(ctx, s, b)
 				return false
 			}
 			a.schreibeBesprochen(ctx, s, b)
@@ -149,6 +148,10 @@ func (a *auftraege) antworten(ctx context.Context, id string) bool {
 			satz = saysHausmodellStumm
 		}
 		log.Printf("homes: auftraege besprechung %s: %v", id, err)
+	}
+	if push { // his push works without the model, the guard list still asks
+		a.losOderFragen(ctx, s, judge.Besprochen{})
+		return false
 	}
 	if err := a.brett.Hausmodell(ctx, id, satz); err != nil {
 		log.Printf("homes: auftraege besprechung %s: the sentence why not: %v", id, err)
@@ -185,6 +188,9 @@ func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judg
 	id := s.Task.ID
 	a.neuerBrief(ctx, s, b)
 	satz := strings.TrimSpace(b.Antwort)
+	if i := strings.Index(satz, "?"); i >= 0 && strings.Contains(satz[i+1:], "?") { // one question at a time (laib#1567, measured 2026-12-14)
+		satz = satz[:i+1]
+	}
 	if w := slices.DeleteFunc(slices.Clone(b.Wahl), func(w string) bool { return strings.TrimSpace(w) == "" }); len(w) >= 2 && len(w) <= 5 {
 		j, _ := json.Marshal(w)
 		satz += "\nwahl: " + string(j) // the app's chips (brett.WahlAus)
