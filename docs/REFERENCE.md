@@ -3277,6 +3277,10 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     answer is being written drops that answer and asks again with it, so
     no line of his stays unanswered (field report 2026-12-07) —, otherwise the card goes back
     to its worker if it was blocked: `{"id", "geweckt", "antwortet"}`;
+    a line that is only „Stopp“ („Stopp!“, „Hör auf“, „Halt, sofort“;
+    not „Halt, mach noch X“) on a card at work or asking is „Anhalten“
+    instead (laib#1567): the line on the card, the card back to
+    Besprechung, `angehalten: true` (false where nothing runs);
     nothing in it is 400;
   - `POST /napi/auftraege/{id}/los` → Besprechung over: the card to its
     worker (triage → ready): `{"id", "stand": "bereit"}`; a card not in

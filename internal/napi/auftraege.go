@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/ha"
@@ -300,6 +301,14 @@ func (a *auftraege) nachricht(w http.ResponseWriter, r *http.Request) {
 		sag(w, map[string]any{"id": id, "geweckt": false, "antwortet": a.besprechen(s)})
 		return
 	}
+	if err == nil && halt(text) { // „Stopp“ in the chat is „Anhalten“ (laib#1567): the worker stops, the card back to Besprechung
+		ok, err := a.brett.Stand(r.Context(), id, "triage")
+		if err != nil {
+			log.Printf("homes: auftraege stopp %s: %v", id, err)
+		}
+		sag(w, map[string]any{"id": id, "geweckt": false, "antwortet": false, "angehalten": ok})
+		return
+	}
 	geweckt, err := a.brett.Stand(r.Context(), id, "ready")
 	if err != nil { // the line is on the card; the worker takes it up at its next look (the Claude lane wakes itself)
 		log.Printf("homes: auftraege weiter %s: %v", id, err)
@@ -414,4 +423,21 @@ func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, ke
 		w.Header().Set("Cache-Control", "no-store")
 		answer(w, http.StatusOK, map[string]string{"text": text})
 	}
+}
+
+// haltKern and haltWort: a line of haltWort with a haltKern is „Stopp“ („Stopp!“, „Hör auf“, „Halt, sofort“); „Halt, mach noch X“ is a line for the worker.
+var (
+	haltKern = map[string]bool{"stopp": true, "stop": true, "halt": true, "anhalten": true, "aufhören": true, "abbrechen": true, "hör": true, "hoer": true}
+	haltWort = map[string]bool{"auf": true, "bitte": true, "sofort": true, "jetzt": true, "mal": true, "erst": true, "einmal": true}
+)
+
+func halt(text string) bool {
+	kern := false
+	for _, w := range strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		kern = kern || haltKern[w]
+		if !haltKern[w] && !haltWort[w] {
+			return false
+		}
+	}
+	return kern
 }
