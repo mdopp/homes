@@ -76,7 +76,7 @@ func claudeCall(t *testing.T, cfg BoxConfig, method, target string, form url.Val
 	return rec
 }
 
-// Ablauf L-171 (laib): idle, running, done, failed, timed out — and the link
+// Ablauf L-173 (laib): idle, running, done, failed, timed out — and the link
 // and the code pass through, nothing logs them.
 func TestClaudeAnmeldenEachState(t *testing.T) {
 	var logged bytes.Buffer
