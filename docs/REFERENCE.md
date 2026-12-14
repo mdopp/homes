@@ -3214,10 +3214,23 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   files; the talk stays for reference. The answer runs after the request
   (up to 120 s); `antwortet` says it is being written (Homes' memory, one
   at a time per card). A card whose last line is the admin's (filed on
-  Signal) is answered when the app opens it. When the model cannot, its
+  Signal) is answered when the app opens it, and so is a line he wrote
+  while an answer was ending. When the model cannot, its
   line says why in German with the next step (no model on the box, the
   GPU held by someone else without room for it — who and until when —,
   no usable answer), so a card never waits for an answer.
+  The household model knows three subjects (laib#1564): the house's
+  devices, the box (Laib, its services) and the Werkstatt (its workers,
+  Claude's sessions); a wish about the box or the Werkstatt is handed no
+  devices (its words name none, nor do HA's helpers: `conversation`,
+  `ai_task`, `stt`, `tts`, `wake_word`, `update`) and the model is told
+  so. It asks at most one round (once it asked and he answered, it is
+  told not to ask again) and never repeats itself: once it has answered,
+  his push („Los“, „BAUE ES JETZT“, „mach schon“) or a line he wrote
+  before is „Los“ without asking the model, and so is the model's own
+  `los` or an answer it gave before on the card (the same words or nine
+  in ten, or „Los“ pointed to a second time): the brief it last wrote, one line „Gut, es geht los …“, then
+  triage → ready; a board that refuses gets a second line with „Los“.
 - **Stand** from Hermes' status: triage `besprechung`; running `laeuft`; blocked `rueckfrage`,
   or `blockiert` after the dispatcher's failure or a run that said
   `gescheitert`; review `pruefung`; done `fertig`; archived `archiviert`;
