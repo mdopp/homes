@@ -101,6 +101,8 @@ type BoxConfig struct {
 	Voice   *usage.Voice       // the voice control's counting, to say when HA refuses it
 	Devices *devices.Store     // the paired phones, Haushalt's row Telefone; nil, no row
 	Messen  *messen.Store      // what the phones measured for Laib's hands (ADR 0006); nil, no row
+	// the Werkstatt's Claude login (laib#1561): its line on the Übersicht and ClaudePath; nil, neither
+	Anmeldung *werkstatt.Anmeldung
 }
 
 // BoxPage is the Box page with all its cards.
@@ -147,10 +149,14 @@ type boxSlot struct{ part, title string }
 func boxSlotsOn(cfg BoxConfig, page string) []boxSlot {
 	switch page {
 	case "/box":
-		if cfg.Tickets != nil { // owner 2026-11-06: the Werkstatt's tickets, on the Übersicht since homes#362
-			return []boxSlot{{"stand", ""}, {"werkstatt", "Werkstatt"}}
+		out := []boxSlot{{"stand", ""}}
+		if cfg.Anmeldung != nil { // laib#1561: until when Claude runs in the Werkstatt, and the way to a new login
+			out = append(out, boxSlot{"claude", "Claude in der Werkstatt"})
 		}
-		return []boxSlot{{"stand", ""}}
+		if cfg.Tickets != nil { // owner 2026-11-06: the Werkstatt's tickets, on the Übersicht since homes#362
+			out = append(out, boxSlot{"werkstatt", "Werkstatt"})
+		}
+		return out
 	case "/box/personen":
 		return []boxSlot{{"einladen", "Person einladen"}}
 	case "/box/nutzung":
@@ -177,6 +183,8 @@ func boxPart(ctx context.Context, r *http.Request, cfg BoxConfig, part string, i
 		return moduleCard(ctx, cfg.Family)
 	case "werkstatt":
 		return werkstattCard(ctx, cfg.Tickets)
+	case "claude":
+		return claudeCard(ctx, cfg.Anmeldung)
 	case "messungen":
 		return messungenCard(cfg.Messen, familyLoc(cfg.Family))
 	}
