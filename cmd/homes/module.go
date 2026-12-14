@@ -121,8 +121,8 @@ func katalog(s site) []modul.Modul {
 		bau(modul.Modul{Name: "netzlaufwerk", Backend: "file-share",
 			Env: []string{"HOMES_SAMBA_DIR", "HOMES_SAMBA_HOST"}},
 			s.samba != nil, "Auf dieser Box gibt es kein Netzlaufwerk."),
-		bau(modul.Modul{Name: "werkstatt", Env: []string{"HOMES_WERKSTATT_REPOS", "HOMES_GITHUB_API"}},
-			s.tickets != nil, "Für diese Box ist keine Werkstatt eingetragen."),
+		bau(modul.Modul{Name: "werkstatt", Env: []string{"HOMES_WERKSTATT_REPOS", "HOMES_GITHUB_API", "HOMES_WERKSTATT_ANMELDUNG_URL", "HOMES_WERKSTATT_ANMELDUNG_TOKEN"}},
+			s.tickets != nil || s.anmeldung != nil, "Für diese Box ist keine Werkstatt eingetragen."),
 		bau(modul.Modul{Name: "auftraege", Backend: "bote", Env: []string{"HOMES_BRETT_URL", "HOMES_BRETT_KEY"}}, // the Auftragsbrett's cards in the app, admins only, through the Bote's door (laib ADR 0038 §4)
 			n.Brett != nil, "Auf dieser Box läuft kein Bote."),
 		bau(modul.Modul{Name: "nutzung", Backend: "usage-metrics",
@@ -248,7 +248,7 @@ func schliesseWuensche(ctx context.Context, l *laib.Client, liste *modul.Liste, 
 // route, tool or background work learns of it (ADR 0001 §1). The others
 // follow in H6.
 var schaltbar = map[string]func(*site){
-	"werkstatt":    func(s *site) { s.tickets = nil },
+	"werkstatt":    func(s *site) { s.tickets, s.anmeldung = nil, nil },
 	"netzlaufwerk": func(s *site) { s.samba = nil },
 	"podcasts":     func(s *site) { s.podcasts, s.hh.Podcasts, s.napi.Haushalt.Podcasts = nil, nil, nil },
 	"gesehen":      func(s *site) { s.gesehen = nil },

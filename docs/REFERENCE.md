@@ -3101,6 +3101,18 @@ Kalender.
   `HOMES_WERKSTATT_REPOS` (owner/name, comma-separated), what pi works
   (`pi:ready`) and what waits for Claude (`needs-claude`), read-only and
   linked. Public GitHub API, no token, cached for 5 minutes. Unset: no card.
+- **Box → Claude in der Werkstatt** (`/box/claude`, admins only, laib#1561):
+  until when the Werkstatt's Claude login runs, or that it ended, on the
+  Übersicht and on its page; *Claude neu anmelden* (`POST was=starten`)
+  asks the Werkstatt's door (`HOMES_WERKSTATT_ANMELDUNG_URL`, its own bearer
+  `HOMES_WERKSTATT_ANMELDUNG_TOKEN`, `/anmeldung` only, never Laib) to start
+  `claude auth login` and shows the admin Claude's link; he signs in there
+  and types Claude's code (`POST was=code`), which Homes passes through. The
+  Werkstatt takes the login only for its own Claude account and restarts its
+  sessions; the page then follows them (`?neu=<time>`, every 5 s, three
+  minutes at most) until the Claude app reaches them, or says how far they
+  came. The link and the code are never stored or logged; the page is
+  `no-store` and sends no referrer. Unset: no line, no page.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 

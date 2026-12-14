@@ -86,10 +86,11 @@ type site struct {
 	proxySecret string
 	laibURL     string
 	publicURL   string
-	tickets     *werkstatt.Tickets // haus#15: the Werkstatt card; nil, no card
-	favorites   *favoriten.Store   // haus#12, haus#35: each person's things on Start, pinned with ☆
-	bote        *bote.Client       // haus#12: the Sprechen field's Bote; nil, no field
-	samba       *samba.Dir         // haus#52: the network drive's passwords; nil, no page
+	tickets     *werkstatt.Tickets   // haus#15: the Werkstatt card; nil, no card
+	anmeldung   *werkstatt.Anmeldung // laib#1561: Box → „Claude neu anmelden“; nil, none
+	favorites   *favoriten.Store     // haus#12, haus#35: each person's things on Start, pinned with ☆
+	bote        *bote.Client         // haus#12: the Sprechen field's Bote; nil, no field
+	samba       *samba.Dir           // haus#52: the network drive's passwords; nil, no page
 	sambaHost   string
 	usage       *usage.Counter  // haus#50: what the family uses, anonymously; nil, nothing counted
 	voice       *usage.Voice    // haus#50: the voice control's runs from HA; nil, not counted
@@ -322,11 +323,12 @@ func familyMux(s site) *http.ServeMux {
 		pagesMux.Handle("/apps", http.RedirectHandler(a+"/", http.StatusSeeOther))
 	}
 	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol()) // the icon and the web app manifest (owner 2026-11-02)
-	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
+	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Anmeldung: s.anmeldung, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)
 	pagesMux.HandleFunc("/box", box)
-	pagesMux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))    // the card "Person einladen", admins only (haus#56)
-	pagesMux.HandleFunc(pages.AufgabenPath, pages.Aufgaben(boxCfg)) // the Box-Aufgaben: Erledigt, Später (haus#115)
+	pagesMux.HandleFunc(pages.ClaudePath, pages.ClaudeAnmelden(boxCfg)) // laib#1561, admins only
+	pagesMux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))        // the card "Person einladen", admins only (haus#56)
+	pagesMux.HandleFunc(pages.AufgabenPath, pages.Aufgaben(boxCfg))     // the Box-Aufgaben: Erledigt, Später (haus#115)
 	pagesMux.HandleFunc("/box/geraete", pages.Geraete(s.store, s.publicURL, family))
 	pagesMux.HandleFunc("/pair-device", pages.PairDevice(s.store, family)) // the app's own pairing path (haus#6)
 	pagesMux.HandleFunc("/box/", box)
@@ -580,7 +582,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: log.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs,
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
