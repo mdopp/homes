@@ -25,6 +25,7 @@ import (
 const (
 	saysEsGehtLos    = "Gut, es geht los: die Werkstatt hat den Auftrag jetzt. Was sie tut, siehst du hier auf der Karte."
 	saysErstFragen   = "Bevor es losgeht: dafür müsste die Werkstatt %s. Soll sie anfangen?\nwahl: [\"Ja, los\", \"Noch nicht\"]"
+	saysWartetAufJa  = "Ich habe es aufgenommen. Die Werkstatt fängt erst an, wenn du ja sagst: dafür müsste sie %s.\nwahl: [\"Ja, los\", \"Noch nicht\"]"
 	saysLosGehtNicht = "Ich konnte den Auftrag gerade nicht starten: das Auftragsbrett hat nicht mitgemacht. Tipp auf „Los“, dann versuche ich es noch einmal."
 )
 
@@ -172,8 +173,13 @@ func (a *auftraege) losOderFragen(ctx context.Context, s brett.Show, b judge.Bes
 	switch {
 	case !heikel || zugestimmt(s):
 		a.losGehen(ctx, s, b)
-	case frageVorLos(s) == 2 && strings.TrimSpace(b.Antwort) != "": // the question, then his „noch nicht“
+	case frageVorLos(s) == 2 && wartet(s) && strings.TrimSpace(b.Antwort) != "": // the question, then his „noch nicht“
 		a.schreibeBesprochen(ctx, s, b)
+	case frageVorLos(s) == 2: // neither yes nor wait: never „ich übergebe“ on a card that stays (laib#1564, replay 2026-12-14)
+		a.neuerBrief(ctx, s, b)
+		if err := a.brett.Hausmodell(ctx, s.Task.ID, fmt.Sprintf(saysWartetAufJa, was)); err != nil {
+			log.Printf("homes: auftraege besprechung %s: the reminder: %v", s.Task.ID, err)
+		}
 	default:
 		a.neuerBrief(ctx, s, b)
 		if err := a.brett.Hausmodell(ctx, s.Task.ID, fmt.Sprintf(saysErstFragen, was)); err != nil {
@@ -190,12 +196,16 @@ func klar(s brett.Show, b judge.Besprochen) bool {
 	if b.Klar {
 		return true
 	}
+	return !wartet(s) && !strings.Contains(b.Antwort, "?") && len(b.Wahl) == 0 && strings.TrimSpace(b.Was) != ""
+}
+
+// wartet: his last line asks to wait.
+func wartet(s brett.Show) bool {
 	seine, _ := zeilen(s)
 	letzte := " " + strings.Join(seine[len(seine)-1], " ") + " " // offen: his line is the last
-	warten := slices.ContainsFunc([]string{" warte", " moment ", " stopp ", " halt ", " nein ", " noch nicht ", " nicht jetzt "}, func(w string) bool {
+	return slices.ContainsFunc([]string{" warte", " moment ", " stopp ", " halt ", " nein ", " noch nicht ", " nicht jetzt "}, func(w string) bool {
 		return strings.Contains(letzte, w)
 	})
-	return !warten && !strings.Contains(b.Antwort, "?") && len(b.Wahl) == 0 && strings.TrimSpace(b.Was) != ""
 }
 
 // besprechungRunde is how often Homes looks for cards in Besprechung that

@@ -1,6 +1,7 @@
 package napi
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -79,6 +80,21 @@ func TestKurzHeikelFragtErst(t *testing.T) {
 	}
 	if k = weiter("Ja"); k[5] != "hausmodell: "+saysEsGehtLos || status(bf, id) != "ready" {
 		t.Errorf("„Ja“ after „Noch nicht“: %v, %v", k, status(bf, id))
+	}
+
+	// neither yes nor wait after the question (the replay of 2026-12-14: „Es geht hier explizit um die Werkstatt …“
+	// got „Ich übergebe den Auftrag nun“ on a card that stayed): a reminder with the chips, the brief taken, the card stays
+	bf, px, id, _, weiter = kurzeKarte(t, klarGeld, "Neuen Toner für den Drucker")
+	px.Chats()
+	px.Content = `{"antwort":"Alles klar, ich übergebe den Auftrag nun.","was":"Den schwarzen Toner bestellen.","fertig_wenn":"bestellt.","grenzen":"","klar":true,"heikel":"geld"}`
+	if k = weiter("Es geht um den schwarzen"); k[3] != "hausmodell: "+fmt.Sprintf(saysWartetAufJa, "Geld ausgeben") || status(bf, id) != "triage" {
+		t.Errorf("a line that is neither yes nor wait: %v, %v", k, status(bf, id))
+	}
+	if b := bf.Show(id)["task"].(map[string]any)["body"]; !strings.HasPrefix(b.(string), "Was: Den schwarzen Toner bestellen.") {
+		t.Errorf("the brief of his line: %q", b)
+	}
+	if k = weiter("Ja, los"); k[5] != "hausmodell: "+saysEsGehtLos || status(bf, id) != "ready" {
+		t.Errorf("„Ja, los“ after the reminder: %v, %v", k, status(bf, id))
 	}
 
 	// his own words make it heikel even when the model says it is not
