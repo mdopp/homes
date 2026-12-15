@@ -359,12 +359,15 @@ func (l *live) jetztOut() {
 func (l *live) card(s ha.State) map[string]any {
 	l.states[s.EntityID] = s
 	c := card(s)
-	if c == nil || c["domain"] != "sensor" || l.ha == nil {
+	if c == nil || c["domain"] != "sensor" && c["domain"] != "vacuum" || l.ha == nil {
 		return c
 	}
 	now, cancel := context.WithCancel(context.Background())
 	cancel() // the registry in hand or none: no wait under l.mu
 	reg, ok := l.ha.CachedRegistry(now)
+	if ok && l.saugerKarte(s, c, reg) {
+		return c
+	}
 	if !ok || reg.Platforms[s.EntityID] != "ipp" {
 		return c
 	}
@@ -377,6 +380,27 @@ func (l *live) card(s ha.State) map[string]any {
 		defer l.cardOf(p.Status)
 	}
 	return c
+}
+
+// saugerKarte puts a robot vacuum's device into its card from the states
+// seen, and for a sensor of a vacuum's device (its battery, this run's
+// area) sends the vacuum's card again; whether s was either (l.mu held).
+func (l *live) saugerKarte(s ha.State, c map[string]any, reg ha.Registry) bool {
+	if c["domain"] == "vacuum" {
+		mitSauger(c, slices.Collect(maps.Values(l.states)), reg)
+		return true
+	}
+	d := reg.Devices[s.EntityID]
+	if d == "" {
+		return false
+	}
+	for id, v := range l.states {
+		if strings.HasPrefix(id, "vacuum.") && reg.Devices[id] == d {
+			defer l.cardOf(v)
+			return true
+		}
+	}
+	return false
 }
 
 // cardOf drops a state unless someone watches the entity and its card

@@ -36,6 +36,9 @@ var woerter = map[string]map[string]texte.ID{
 		"on": texte.ZustandBereit, "off": texte.ZustandAus, "buffering": texte.ZustandLaedt},
 	"climate": {"off": texte.ZustandAus, "heat": texte.ZustandHeizt, "cool": texte.ZustandKuehlt, "heat_cool": texte.ZustandAutomatisch,
 		"auto": texte.ZustandAutomatisch, "dry": texte.ZustandTrocknet, "fan_only": texte.ZustandLueftet},
+	// a robot vacuum (HA's VacuumActivity); docked says more with its battery (SaugerWort)
+	"vacuum": {"cleaning": texte.ZustandSaugt, "docked": texte.ZustandInStation, "idle": texte.ZustandBereit, "paused": texte.ZustandPausiert,
+		"returning": texte.ZustandFaehrtHeim, "error": texte.ZustandStecktFest},
 }
 
 // melder are a binary sensor's words by its device_class: on, then off;
@@ -110,6 +113,38 @@ func Text(sp texte.Sprache, s ha.State, houseUnit string) string {
 		}
 	case "climate":
 		return heizung(sp, s, houseUnit)
+	case "vacuum": // the battery only as an attribute here; internal/sauger reads its sensor
+		akku, ok := number(s.Attributes["battery_level"])
+		return SaugerText(sp, s.State, akku, ok, "")
+	}
+	return wort
+}
+
+// SaugerWort is a robot vacuum's state alone: in its station it „lädt“
+// below 100 % and is „geladen“ at 100 %, „in der Station“ with the battery
+// not known; else the table's word (saugt, steckt fest, fährt zur Station …).
+func SaugerWort(sp texte.Sprache, state string, akku float64, hatAkku bool) string {
+	switch {
+	case state == "docked" && hatAkku && math.Round(akku) < 100: // as the line rounds it: never „lädt · 100 %“
+		return sp.T(texte.ZustandLaedtAkku)
+	case state == "docked" && hatAkku:
+		return sp.T(texte.ZustandGeladen)
+	}
+	return Wort(sp, ha.State{EntityID: "vacuum.x", State: state})
+}
+
+// SaugerText is a robot vacuum's line: „lädt · 46 %“, „saugt · 12 m²“
+// (flaeche, this run's area with its unit; "" not known: the battery),
+// „steckt fest“, „nicht erreichbar“.
+func SaugerText(sp texte.Sprache, state string, akku float64, hatAkku bool, flaeche string) string {
+	wort := SaugerWort(sp, state, akku, hatAkku)
+	switch {
+	case state == "unavailable" || state == "unknown" || state == "" || state == "error":
+		return wort
+	case state == "cleaning" && flaeche != "":
+		return wort + " · " + flaeche
+	case hatAkku:
+		return wort + " · " + strconv.Itoa(int(math.Round(akku))) + " %"
 	}
 	return wort
 }
@@ -141,8 +176,8 @@ func heizung(sp texte.Sprache, s ha.State, houseUnit string) string {
 }
 
 // Achtung is why a device needs a look, in a few words, for the app's
-// start screen (homes-android#290): HA does not reach it, or its battery
-// is low; "" for none.
+// start screen (homes-android#290): HA does not reach it, its battery is
+// low, or a robot vacuum is stuck; "" for none.
 func Achtung(sp texte.Sprache, s ha.State) string {
 	low := false
 	if s.Attributes["device_class"] == "battery" {
@@ -152,6 +187,8 @@ func Achtung(sp texte.Sprache, s ha.State) string {
 	switch {
 	case s.State == "unavailable":
 		return sp.T(texte.ZustandNichtErreichbar)
+	case s.State == "error" && strings.HasPrefix(s.EntityID, "vacuum."):
+		return sp.T(texte.ZustandStecktFest)
 	case low:
 		return sp.T(texte.ZustandBatterieFastLeer)
 	}

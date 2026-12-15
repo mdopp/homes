@@ -21,7 +21,11 @@ import (
 var pageDoes = map[string]bool{"light.turn_on": true, "light.turn_off": true, "switch.turn_on": true, "switch.turn_off": true,
 	"media_player.media_pause": true, "media_player.media_play": true, "media_player.volume_down": true, "media_player.volume_up": true,
 	// Geräte's covers (haus#64): Hoch, Stopp, Runter and the position
-	"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true}
+	"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true,
+	// a robot vacuum's tile and page (owner 2026-12-15)
+	"vacuum.start": true, "vacuum.pause": true, "vacuum.return_to_base": true, "vacuum.locate": true,
+	// an automation's switch, on a device's page and on Automationen (owner 2026-12-15)
+	"automation.turn_on": true, "automation.turn_off": true}
 
 // takesWert is what a slider sets (haus#64), wert 0–100: a lamp's
 // brightness (light.turn_on's brightness_pct; 0 is off), a cover's
@@ -174,9 +178,10 @@ func wertOf(v string) (wert int, given, ok bool) {
 }
 
 // backTo is where a switch lands: Start, Räume (one room on it),
-// or the page of a thing that has one; anything else is Start.
+// Automationen (one room on it), or the page of a thing that has one;
+// anything else is Start.
 func backTo(path string) string {
-	if inRaeume.MatchString(path) {
+	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) {
 		return path
 	}
 	if id, ok := strings.CutPrefix(path, cards.ThingPages); ok && ha.EntityRE.MatchString(id) {
@@ -189,3 +194,6 @@ func backTo(path string) string {
 
 // inRaeume is Räume, or one room's card on it (cards.Card.ID).
 var inRaeume = regexp.MustCompile(`^/raeume(#karte(-[a-z0-9]+)*)?$`)
+
+// inAutomationen is Automationen, or one room's card on it.
+var inAutomationen = regexp.MustCompile(`^` + AutomationenPath + `(#karte(-[a-z0-9]+)*)?$`)

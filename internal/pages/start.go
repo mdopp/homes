@@ -453,6 +453,9 @@ func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Regist
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
 		k.worte = p.Text()
 	}
+	if k.domain == "vacuum" { // its battery and this run's area from its device (owner 2026-12-15)
+		k = saugerKachel(sp, k, states, reg)
+	}
 	return k
 }
 

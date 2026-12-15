@@ -30,6 +30,7 @@ type kachel struct {
 	tippen  *cards.Action   // what a tap does; nil: it opens the page
 	knoepfe []*cards.Action // a cover's ▲ ■ ▼
 	allein  bool            // left without a neighbour on a phone: the whole row
+	laeuft  string          // what it says right after a tap; "": „schaltet …“
 }
 
 // neueKachel is s as a tile whose buttons land back on back.
@@ -47,6 +48,12 @@ func neueKachel(sp texte.Sprache, s ha.State, houseUnit, back string) kachel {
 		}
 		if n := len(k.knoepfe); k.stufe == nil && n > 0 { // a tap opens what is shut, else shuts it
 			k.tippen = k.knoepfe[map[bool]int{true: 0, false: n - 1}[s.State == "closed"]]
+		}
+		return k
+	case "vacuum": // a tap starts it, or sends it home while it cleans (owner 2026-12-15)
+		if a, laeuft := saugerTippen(sp, s, back); a != nil {
+			a.Label, a.Bild = k.name+": "+a.Label, "tippen"
+			k.tippen, k.laeuft = a, laeuft
 		}
 		return k
 	}
@@ -81,7 +88,8 @@ func art(domain string, s ha.State) string {
 // known. Moving is grey too, and only that maps to --muted here: the shared look has no blue.
 var farben = map[string]string{"lock.locked": "--ok", "lock.unlocked": "--warn", "lock.open": "--accent", "lock.jammed": "--bad", "rollo.open": "--warn",
 	"tor.open": "--warn", "tor.closed": "--ok", "on": "--warn", "playing": "--warn", "unavailable": "--faint", "unknown": "--faint", "": "--faint",
-	"opening": "--muted", "closing": "--muted", "locking": "--muted", "unlocking": "--muted"}
+	"opening": "--muted", "closing": "--muted", "locking": "--muted", "unlocking": "--muted",
+	"vacuum.cleaning": "--warn", "vacuum.error": "--bad"} // a robot vacuum at work, stuck
 
 // farbeVon is the state's colour, a palette variable.
 func farbeVon(domain string, s ha.State) string {
@@ -181,7 +189,11 @@ func (k kachel) html() string {
 	if k.stufe != nil {
 		b.WriteString(k.stufe.Button())
 	}
-	b.WriteString(`<span class=schaltet>` + html.EscapeString(texte.T(texte.GeraeteSchaltet)) + `</span></span>`)
+	laeuft := texte.T(texte.GeraeteSchaltet)
+	if k.laeuft != "" {
+		laeuft = k.laeuft
+	}
+	b.WriteString(`<span class=schaltet>` + html.EscapeString(laeuft) + `</span></span>`)
 	if len(k.knoepfe) > 0 {
 		b.WriteString(`<span class=knoepfe>`)
 		for _, a := range k.knoepfe {

@@ -1,0 +1,269 @@
+// Package sauger is the household's robot vacuums as Home Assistant shows
+// them (owner 2026-12-15: „einen Saugroboter in Homes“; the box's is an
+// Ecovacs Deebot T9 through Bumper, HA's ecovacs integration), and how the
+// family reads one: the same words on a tile, its own page, the app and
+// the live notification.
+//
+// One vacuum entity and the other entities of its device, found through
+// HA's device registry, never by their names: the battery (a sensor of
+// device_class battery), this run's area and duration (translation keys
+// stats_area, stats_time; else a sensor in m² and one of device_class
+// duration that is no total), the care parts (lifespan_…, in %), the map
+// (an image entity), the mop (a binary sensor) and the last job (an event entity: its state the time, event_type how it
+// ended). A vacuum without a device stands alone, with what its own
+// attributes say (battery_level).
+package sauger
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mdopp/homes/internal/geraetewort"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// Tauschen is the lifespan under which a care part is „bald tauschen“.
+const Tauschen = 15
+
+// FertigFuer is how long „ist fertig“ stays a line after a run ended.
+const FertigFuer = time.Hour
+
+// Sauger is one robot vacuum and its device's entities; a State whose
+// EntityID is "" is one its device does not have.
+type Sauger struct {
+	Vacuum  ha.State
+	Akku    ha.State // the battery sensor
+	Flaeche ha.State // this run's area
+	Dauer   ha.State // this run's duration
+	Pflege  []Teil   // filter, main brush, side brush, care unit, the others by name
+	Karte   string   // the map's image entity
+	Mopp    ha.State
+	Auftrag ha.State // the last job's event
+}
+
+// Teil is one care part: its name in the reader's words, its entity and
+// how much of its lifespan is left, in %.
+type Teil struct {
+	Name    string
+	Entity  string
+	Prozent int
+}
+
+// Bald says whether the part is to be replaced soon.
+func (t Teil) Bald() bool { return t.Prozent < Tauschen }
+
+// teile are the care parts the ecovacs integration names, in the page's order.
+var teile = []struct {
+	key string
+	id  texte.ID
+}{{"lifespan_filter", texte.SaugerFilter}, {"lifespan_brush", texte.SaugerHauptbuerste},
+	{"lifespan_side_brush", texte.SaugerSeitenbuerste}, {"lifespan_unit_care", texte.SaugerPflegeeinheit}}
+
+// Find gathers every vacuum HA does not hide with its device's entities.
+func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
+	byDevice := map[string][]ha.State{}
+	for _, s := range states {
+		if d := reg.Devices[s.EntityID]; d != "" {
+			byDevice[d] = append(byDevice[d], s)
+		}
+	}
+	var out []Sauger
+	for _, s := range states {
+		if !strings.HasPrefix(s.EntityID, "vacuum.") || reg.Hidden[s.EntityID] {
+			continue
+		}
+		v := Sauger{Vacuum: s}
+		if d := reg.Devices[s.EntityID]; d != "" {
+			for _, e := range byDevice[d] {
+				v.nimm(sp, e, reg.Keys[e.EntityID])
+			}
+		}
+		slices.SortStableFunc(v.Pflege, func(a, b Teil) int { return cmp.Compare(rang(reg.Keys[a.Entity]), rang(reg.Keys[b.Entity])) })
+		out = append(out, v)
+	}
+	return out
+}
+
+// Of is the vacuum whose entity is id; !ok for anything else.
+func Of(sp texte.Sprache, states []ha.State, reg ha.Registry, id string) (Sauger, bool) {
+	if !strings.HasPrefix(id, "vacuum.") {
+		return Sauger{}, false
+	}
+	for _, v := range Find(sp, states, reg) {
+		if v.Vacuum.EntityID == id {
+			return v, true
+		}
+	}
+	return Sauger{}, false
+}
+
+// rang is a care part's place: the known ones in teile's order, then the rest.
+func rang(key string) int {
+	if i := slices.IndexFunc(teile, func(t struct {
+		key string
+		id  texte.ID
+	}) bool {
+		return t.key == key
+	}); i >= 0 {
+		return i
+	}
+	return len(teile)
+}
+
+// nimm files one entity of the vacuum's device under what it is.
+func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key string) {
+	domain, _, _ := strings.Cut(e.EntityID, ".")
+	dc, _ := e.Attributes["device_class"].(string)
+	unit, _ := e.Attributes["unit_of_measurement"].(string)
+	total := strings.HasPrefix(key, "total_")
+	switch {
+	case domain == "image" && v.Karte == "":
+		v.Karte = e.EntityID
+	case domain == "binary_sensor" && (key == "water_mop_attached" || key == "" && v.Mopp.EntityID == ""):
+		v.Mopp = e
+	case domain == "event" && (key == "last_job" || key == "" && v.Auftrag.EntityID == ""):
+		v.Auftrag = e
+	case domain != "sensor" || total:
+	case dc == "battery":
+		v.Akku = e
+	case key == "stats_area" || key == "" && unit == "m²" && v.Flaeche.EntityID == "":
+		v.Flaeche = e
+	case key == "stats_time" || key == "" && dc == "duration" && v.Dauer.EntityID == "":
+		v.Dauer = e
+	case strings.HasPrefix(key, "lifespan_") || key == "" && unit == "%":
+		if p, err := strconv.ParseFloat(e.State, 64); err == nil {
+			v.Pflege = append(v.Pflege, Teil{Name: teilName(sp, e, key, v.Vacuum), Entity: e.EntityID, Prozent: int(math.Round(p))})
+		}
+	}
+}
+
+// teilName is a care part's name: the integration's part in the reader's
+// words, else its friendly name less the vacuum's.
+func teilName(sp texte.Sprache, e ha.State, key string, vacuum ha.State) string {
+	for _, t := range teile {
+		if t.key == key {
+			return sp.T(t.id)
+		}
+	}
+	n := name(e)
+	if rest := strings.TrimSpace(strings.TrimPrefix(n, name(vacuum))); rest != "" {
+		return rest
+	}
+	return n
+}
+
+// name is an entity's friendly name, else its id.
+func name(s ha.State) string {
+	if n, _ := s.Attributes["friendly_name"].(string); strings.TrimSpace(n) != "" {
+		return strings.Join(strings.Fields(n), " ")
+	}
+	return s.EntityID
+}
+
+// Name is the vacuum's name: „Robert“.
+func (v Sauger) Name() string { return name(v.Vacuum) }
+
+// Batterie is the battery in %, from its sensor, else the vacuum's battery_level.
+func (v Sauger) Batterie() (int, bool) {
+	if f, err := strconv.ParseFloat(v.Akku.State, 64); err == nil && v.Akku.EntityID != "" {
+		return int(math.Round(f)), true
+	}
+	if f, ok := v.Vacuum.Attributes["battery_level"].(float64); ok {
+		return int(math.Round(f)), true
+	}
+	return 0, false
+}
+
+// FlaecheText is this run's area with its unit, „12 m²“; "" not known.
+func (v Sauger) FlaecheText(sp texte.Sprache) string { return messwert(sp, v.Flaeche) }
+
+// DauerText is this run's duration with its unit, „23 min“; "" not known.
+func (v Sauger) DauerText(sp texte.Sprache) string { return messwert(sp, v.Dauer) }
+
+// messwert is a sensor's reading with its unit; "" when it has none.
+func messwert(sp texte.Sprache, s ha.State) string {
+	f, err := strconv.ParseFloat(s.State, 64)
+	if s.EntityID == "" || err != nil {
+		return ""
+	}
+	out := geraetewort.Zahl(sp, strconv.FormatFloat(math.Round(f*10)/10, 'f', -1, 64))
+	if u, _ := s.Attributes["unit_of_measurement"].(string); u != "" {
+		out += " " + u
+	}
+	return out
+}
+
+// Text is the tile's line: „lädt · 46 %“, „saugt · 12 m²“, „steckt fest“.
+func (v Sauger) Text(sp texte.Sprache) string {
+	akku, ok := v.Batterie()
+	return geraetewort.SaugerText(sp, v.Vacuum.State, float64(akku), ok, v.FlaecheText(sp))
+}
+
+// Achtung is why it needs a look: stuck, or out of HA's reach; "" for none.
+func (v Sauger) Achtung(sp texte.Sprache) string { return geraetewort.Achtung(sp, v.Vacuum) }
+
+// Laeuft says whether it is at work, so a tap sends it home.
+func (v Sauger) Laeuft() bool { return v.Vacuum.State == "cleaning" }
+
+// Erreichbar says whether HA reaches it, so its buttons can do anything.
+func (v Sauger) Erreichbar() bool {
+	return v.Vacuum.State != "unavailable" && v.Vacuum.State != "unknown" && v.Vacuum.State != ""
+}
+
+// Bald are the care parts to replace soon, in their order.
+func (v Sauger) Bald() []Teil {
+	var out []Teil
+	for _, t := range v.Pflege {
+		if t.Bald() {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// Letzte is the last job: when it ended and how, in the reader's words
+// (fertig, fertig mit Hinweisen, von Hand beendet; "" for another end);
+// !ok while HA knows none.
+func (v Sauger) Letzte(sp texte.Sprache) (time.Time, string, bool) {
+	at, err := time.Parse(time.RFC3339Nano, v.Auftrag.State)
+	if v.Auftrag.EntityID == "" || err != nil {
+		return time.Time{}, "", false
+	}
+	typ, _ := v.Auftrag.Attributes["event_type"].(string)
+	wie := map[string]texte.ID{"finished": texte.SaugerLetzteFertig, "finished_with_warnings": texte.SaugerLetzteHinweise,
+		"manually_stopped": texte.SaugerLetzteVonHand}[typ]
+	if wie == "" {
+		return at, "", true
+	}
+	return at, sp.T(wie), true
+}
+
+// Fertig says whether a run ended on its own within FertigFuer before
+// now, and it is not at work again: „Robert ist fertig“.
+func (v Sauger) Fertig(now time.Time) bool {
+	at, err := time.Parse(time.RFC3339Nano, v.Auftrag.State)
+	typ, _ := v.Auftrag.Attributes["event_type"].(string)
+	return err == nil && (typ == "finished" || typ == "finished_with_warnings") && !v.Laeuft() && v.Vacuum.State != "error" &&
+		!at.After(now) && now.Sub(at) < FertigFuer
+}
+
+// Tippen is what a tap does: home while it works, else start; "" while
+// HA does not reach it.
+func (v Sauger) Tippen() string { return Tippen(v.Vacuum) }
+
+// Tippen is a vacuum state's tap: vacuum.return_to_base while it
+// cleans, vacuum.start otherwise; "" while HA does not reach it.
+func Tippen(s ha.State) string {
+	switch s.State {
+	case "unavailable", "unknown", "":
+		return ""
+	case "cleaning":
+		return "vacuum.return_to_base"
+	}
+	return "vacuum.start"
+}

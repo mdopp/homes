@@ -8,8 +8,8 @@
 // What waits for a person is what nobody else moves on until she does: for
 // an admin, Laib's open Inbox entries (a decision), the Auftragsbrett's
 // cards that ask her (a question), failed (a failure) or wait for her check
-// (a review), a visitor asking for access and a wish for a tag's
-// automation. A card that talks an Inbox entry through counts once, as
+// (a review), a visitor asking for access, a wish for a tag's automation
+// and a robot vacuum's care part to replace (owner 2026-12-15). A card that talks an Inbox entry through counts once, as
 // the entry. Another person has none of these (they are the admins', laib
 // ADR 0038 §2): her number is 0, and nothing shows. Deine Aufgaben is a
 // different thing — what she can set up or do — and says so in its words.
@@ -27,7 +27,10 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/zugang"
@@ -40,6 +43,7 @@ const (
 	Fehler       = "fehler"       // a card that failed
 	Pruefung     = "pruefung"     // a card that waits for the check
 	Anfrage      = "anfrage"      // a visitor asking for access, a wish for a tag's automation
+	Pflege       = "pflege"       // a robot vacuum's care part to replace soon (owner 2026-12-15)
 )
 
 // arten are the kinds in order, each part's words for one and for more.
@@ -49,6 +53,7 @@ var arten = []struct{ art, eins, mehr string }{
 	{Fehler, "1 gescheiterter Auftrag", "%d gescheiterte Aufträge"},
 	{Pruefung, "1 Auftrag zum Prüfen", "%d Aufträge zum Prüfen"},
 	{Anfrage, "1 Anfrage in Homes", "%d Anfragen in Homes"},
+	{Pflege, "1 Teil zum Tauschen", "%d Teile zum Tauschen"},
 }
 
 // Pfad is the list's page in Homes.
@@ -87,8 +92,9 @@ type Quellen struct {
 	Brett    *brett.Client // nil also while the Aufträge are switched off
 	Zugang   *zugang.Store
 	Tags     *tagaktion.Dienst
-	LaibURL  string // Laib's page: an entry's link
-	HomesURL string // Homes' address: a card's App Link, a request's page
+	HA       *ha.Client // a robot vacuum's care parts; nil: none
+	LaibURL  string     // Laib's page: an entry's link
+	HomesURL string     // Homes' address: a card's App Link, a request's page
 }
 
 // Wait is how long Fuer waits for any one backend.
@@ -110,7 +116,11 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 	var inbox []laib.Proposal
 	var board *brett.Board
 	var ierr, berr error
+	var pflege []Eintrag
 	var reads []func(context.Context)
+	if q.HA != nil {
+		reads = append(reads, func(ctx context.Context) { pflege = q.pflege(ctx) })
+	}
 	if q.Laib != nil {
 		reads = append(reads, func(ctx context.Context) { inbox, ierr = q.Laib.Inbox(ctx) })
 	}
@@ -141,6 +151,7 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 		out.Eintraege = append(out.Eintraege, q.karten(ctx, *board, offen)...)
 	}
 	out.Eintraege = append(out.Eintraege, q.anfragen()...)
+	out.Eintraege = append(out.Eintraege, pflege...)
 	slices.SortStableFunc(out.Eintraege, func(a, b Eintrag) int { return rang(a.Art) - rang(b.Art) })
 	return zaehlen(out)
 }
@@ -266,6 +277,25 @@ func (q *Quellen) anfragen() (out []Eintrag) {
 	for _, f := range q.Tags.Offen() {
 		out = append(out, Eintrag{Art: Anfrage, ID: "tag-" + f.ID, Titel: f.Text,
 			Warum: "Freigeben oder ablehnen; die erste Antwort eines Admins zählt.", Link: q.homes("/tag/freigabe/" + f.ID)})
+	}
+	return out
+}
+
+// pflege are the robot vacuums' care parts under sauger.Tauschen, each
+// „Robert: Filter tauschen“, leading to the vacuum's page; HA not
+// answering leaves them out (its next read brings them).
+func (q *Quellen) pflege(ctx context.Context) (out []Eintrag) {
+	states, err := q.HA.States(ctx)
+	if err != nil {
+		log.Printf("homes: wartet: home assistant: %v", err)
+		return nil
+	}
+	reg, _ := q.HA.CachedRegistry(ctx)
+	for _, v := range sauger.Find("de", states, reg) {
+		for _, t := range v.Bald() {
+			out = append(out, Eintrag{Art: Pflege, ID: "pflege-" + t.Entity, Titel: v.Name() + ": " + fmt.Sprintf(texte.T(texte.SaugerTauschen), t.Name),
+				Warum: fmt.Sprintf(texte.T(texte.SaugerNoch), t.Prozent) + " " + texte.T(texte.SaugerPflegeHinweis), Link: q.homes(cards.ThingPage(v.Vacuum.EntityID))})
+		}
 	}
 	return out
 }

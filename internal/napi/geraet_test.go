@@ -1,0 +1,199 @@
+package napi
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/warten"
+)
+
+const robert = "vacuum." + hafake.Deebot
+
+// saugerHaus is houseWith plus the box's Deebot „Robert“ (its last run
+// ended at job) and an automation that starts it, pinned by dev1's person.
+func saugerHaus(t *testing.T, job time.Time) (*hafake.HA, func(path string) map[string]any) {
+	t.Helper()
+	favs := favoriten.Open(t.TempDir())
+	if err := favs.Set("anna", robert, true); err != nil {
+		t.Fatal(err)
+	}
+	fake, h := houseWith(t, func(c *Config) {
+		c.Favorites = favs
+		c.Whoami = func(b string) (string, bool) { return map[string]string{"dev1": "anna"}[b], b == "dev1" }
+	})
+	fake.ApplyCalls(true)
+	fake.AddDeebot("", job)
+	fake.AddAutomation("morgens", "Morgens saugen", map[string]any{"actions": []any{map[string]any{"action": "vacuum.start", "target": map[string]any{"entity_id": robert}}}})
+	fake.Set("automation.morgens", "on", map[string]any{"id": "morgens", "friendly_name": "Morgens saugen", "last_triggered": "2026-12-14T08:00:00+00:00"})
+	return fake, func(path string) map[string]any {
+		t.Helper()
+		code, body := raw(t, h, "GET", path, "dev1", "")
+		var out map[string]any
+		if code != 200 || json.Unmarshal([]byte(body), &out) != nil {
+			t.Fatalf("%s: %d %s", path, code, body)
+		}
+		return out
+	}
+}
+
+// GET /napi/geraet (owner 2026-12-15): the vacuum's card with its words
+// and "sauger", its sheet's parts (care, the last job, the map's path, the
+// web page's), the automations that use it with their switch's state.
+func TestNapiGeraetSauger(t *testing.T) {
+	job := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	_, get := saugerHaus(t, job)
+	out := get("/napi/geraet?entity_id=" + robert)
+	c := out["card"].(map[string]any)
+	if c["domain"] != "vacuum" || c["name"] != "Robert" || c["text"] != "lädt · 46 %" || c["wort"] != "lädt" || c["page"] != "/raeume/"+robert {
+		t.Errorf("card %v", c)
+	}
+	if k := c["sauger"].(map[string]any); k["tippen"] != "vacuum.start" || k["batterie"] != 46.0 || k["flaeche"] != 12.5 || k["flaeche_einheit"] != "m²" {
+		t.Errorf("card's sauger %v", k)
+	}
+	s := out["sauger"].(map[string]any)
+	pflege := s["pflege"].([]any)
+	if len(pflege) != 4 || pflege[0].(map[string]any)["name"] != "Filter" || pflege[0].(map[string]any)["bald"] != true || pflege[1].(map[string]any)["bald"] != false {
+		t.Errorf("care %v", pflege)
+	}
+	if s["karte"] != "/napi/geraet/karte?entity_id="+robert || s["karte_seite"] != "/raeume/"+robert+"#karte" || s["erreichbar"] != true ||
+		s["flaeche_text"] != "12,5 m²" || s["dauer_text"] != "23 min" || s["mopp"] != "nicht angebracht" {
+		t.Errorf("sheet %v", s)
+	}
+	if l := s["letzte"].(map[string]any); l["zeit_ms"] != float64(job.UnixMilli()) || l["wie"] != "fertig" {
+		t.Errorf("last job %v", l)
+	}
+	as := out["automationen"].([]any)
+	if len(as) != 1 || as[0].(map[string]any)["entity_id"] != "automation.morgens" || as[0].(map[string]any)["an"] != true ||
+		as[0].(map[string]any)["zuletzt_ms"] != float64(time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC).UnixMilli()) {
+		t.Errorf("automations %v", as)
+	}
+	if _, ok := out["automationen_fehlt"]; ok {
+		t.Error("automations said missing")
+	}
+}
+
+// A lamp's sheet: its card and its automations, no sauger; HA's search
+// refused: the sentence, the list empty; a thing Homes draws no card for,
+// one HA does not have: refused.
+func TestNapiGeraetOthers(t *testing.T) {
+	fake, get := saugerHaus(t, time.Now())
+	fake.AddAutomation("kueche", "Küche aus", map[string]any{"conditions": []any{map[string]any{"entity_id": "light.kueche"}}})
+	out := get("/napi/geraet?entity_id=light.kueche")
+	if _, ok := out["sauger"]; ok || len(out["automationen"].([]any)) != 1 || out["card"].(map[string]any)["text"] != "an · 50 %" {
+		t.Errorf("lamp %v", out)
+	}
+	fake.AssistAdmin(false)
+	out = get("/napi/geraet?entity_id=light.kueche")
+	if out["automationen_fehlt"] != "Welche Automationen dieses Gerät nutzen, sagt Home Assistant gerade nicht." || len(out["automationen"].([]any)) != 0 {
+		t.Errorf("refused search %v", out)
+	}
+	fake.AssistAdmin(true)
+	_, h := houseWith(t, nil)
+	for path, want := range map[string]int{"/napi/geraet?entity_id=button.tuer": 400, "/napi/geraet?entity_id=light.nirgends": 404,
+		"/napi/geraet?entity_id=automation.x": 400, "/napi/geraet": 400} {
+		if code, _ := raw(t, h, "GET", path, "dev1", ""); code != want {
+			t.Errorf("%s: %d, want %d", path, code, want)
+		}
+	}
+	if code, _ := raw(t, h, "GET", "/napi/geraet?entity_id=light.kueche", "", ""); code != 401 {
+		t.Errorf("no device: %d", code)
+	}
+}
+
+// GET /napi/geraet/karte: the vacuum's map as HA serves it, nothing else.
+func TestNapiGeraetKarte(t *testing.T) {
+	fake, _ := saugerHaus(t, time.Now())
+	c := &ha.Client{URL: fake.URL, Token: "ha-token"}
+	hh := Handler(Config{Validate: StaticValidator([]string{"dev1"}), HA: c})
+	req := httptest.NewRequest("GET", "/napi/geraet/karte?entity_id="+robert, nil)
+	req.Header.Set("Authorization", "Bearer dev1")
+	rec := httptest.NewRecorder()
+	hh.ServeHTTP(rec, req)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/svg+xml" || rec.Body.String() != string(hafake.DeebotKarte.Daten) ||
+		!strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("map %d %v", rec.Code, rec.Header())
+	}
+	fake.SetBild("image.kamera", hafake.Bild{Typ: "image/jpeg", Daten: []byte("x")})
+	for path, want := range map[string]int{"/napi/geraet/karte?entity_id=image.kamera": 400, "/napi/geraet/karte?entity_id=vacuum.keiner": 404,
+		"/napi/geraet/karte?entity_id=light.kueche": 400} {
+		if code, _ := raw(t, hh, "GET", path, "dev1", ""); code != want {
+			t.Errorf("%s: %d, want %d", path, code, want)
+		}
+	}
+}
+
+// The vacuum's card elsewhere: Start's favourites and one card carry
+// "sauger" and its words; /napi/ha/call starts it and switches an automation.
+func TestNapiSaugerCardAndCall(t *testing.T) {
+	fake, get := saugerHaus(t, time.Now())
+	favs := get("/napi/portal/favorites")["favorites"].([]any)
+	if len(favs) != 1 || favs[0].(map[string]any)["text"] != "lädt · 46 %" || favs[0].(map[string]any)["sauger"] == nil {
+		t.Errorf("favourites %v", favs)
+	}
+	if c := get("/napi/portal/state?entity_id=" + robert)["card"].(map[string]any); c["text"] != "lädt · 46 %" || c["sauger"].(map[string]any)["tippen"] != "vacuum.start" {
+		t.Errorf("state %v", c)
+	}
+	fake.Set(robert, "cleaning", map[string]any{"friendly_name": "Robert"})
+	if c := get("/napi/portal/state?entity_id=" + robert)["card"].(map[string]any); c["text"] != "saugt · 12,5 m²" || c["sauger"].(map[string]any)["tippen"] != "vacuum.return_to_base" {
+		t.Errorf("cleaning %v", c)
+	}
+	hh := Handler(Config{Validate: StaticValidator([]string{"dev1"}), HA: &ha.Client{URL: fake.URL, Token: "ha-token"}})
+	for _, b := range []string{`{"entity_id":"` + robert + `","service":"vacuum.return_to_base"}`, `{"entity_id":"automation.morgens","service":"automation.turn_off"}`} {
+		if code, body := raw(t, hh, "POST", "/napi/ha/call", "dev1", b); code != 200 {
+			t.Errorf("%s: %d %s", b, code, body)
+		}
+	}
+	if code, _ := raw(t, hh, "POST", "/napi/ha/call", "dev1", `{"entity_id":"`+robert+`","service":"vacuum.send_command"}`); code != 400 {
+		t.Errorf("send_command: %d", code)
+	}
+}
+
+// /napi/jetzt (owner 2026-12-15): „Robert steckt fest“ with das Wichtigste,
+// for anyone (the household's, as the lamps); „Robert ist fertig“ for an
+// hour after a run ended, with the house.
+func TestJetztSauger(t *testing.T) {
+	_, fake, jetzt := jetztHaus(t, nil)
+	fake.AddDeebot("", time.Now().Add(-10*time.Minute))
+	a := jetzt("dev1")
+	if got := texteVon(a.Zeilen); got != "offen=Offen: Garagentor | an=Robert ist fertig | an=An: Küche" {
+		t.Errorf("fertig: %s", got)
+	}
+	fake.Set(robert, "error", map[string]any{"friendly_name": "Robert"})
+	a = jetzt("dev1")
+	if got := texteVon(a.Zeilen); got != "geraet=Robert steckt fest | offen=Offen: Garagentor | an=An: Küche" || a.Zeilen[0].Seite != "/raeume/"+robert {
+		t.Errorf("stuck: %s %+v", got, a.Zeilen)
+	}
+	fake.Set(robert, "docked", map[string]any{"friendly_name": "Robert"})
+	fake.Set("event."+hafake.Deebot+"_letzter_auftrag", time.Now().Add(-2*time.Hour).UTC().Format(time.RFC3339), map[string]any{"event_type": "finished"})
+	if got := texteVon(jetzt("dev1").Zeilen); strings.Contains(got, "Robert") {
+		t.Errorf("two hours on: %s", got)
+	}
+}
+
+// „Filter tauschen“ under Wartet auf dich: one count with the rest, for an
+// admin (the owner, petra); anna, no admin, has none, as with all of it.
+func TestWartetPflege(t *testing.T) {
+	_, fake, h := brettHaus(t, func(c *Config) {
+		c.Wartet = &warten.Quellen{Laib: c.Laib, Brett: c.Brett, HA: c.HA, HomesURL: "https://homes.example"}
+	})
+	fake.AddDeebot("", time.Now())
+	for _, dev := range []string{"devM", "devP"} {
+		_, body := raw(t, h, "GET", "/napi/wartet", dev, "")
+		var st warten.Stand
+		json.Unmarshal([]byte(body), &st)
+		last := st.Eintraege[len(st.Eintraege)-1]
+		if st.Anzahl != 4 || st.Zahl(warten.Pflege) != 1 || last.Titel != "Robert: Filter tauschen" || last.Link != "https://homes.example/raeume/"+robert ||
+			!strings.HasPrefix(last.Warum, "Noch 12 % Lebensdauer.") || !strings.HasSuffix(st.Satz, "1 Teil zum Tauschen") {
+			t.Errorf("%s: %s", dev, body)
+		}
+	}
+	if _, body := raw(t, h, "GET", "/napi/wartet", "dev1", ""); body != `{"anzahl":0,"teile":[],"eintraege":[]}`+"\n" {
+		t.Errorf("anna: %s", body)
+	}
+}

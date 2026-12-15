@@ -26,7 +26,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
-household=$(p ansicht devices dokumente drucker einkauf einrichten energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -187,7 +187,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): pages 24,743 -> 24,763, 24,762 used, the minimum: „Erledigt, gesehen am …“ on Deine Aufgaben and on a module's setup
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Ich sollte auch die Möglichkeit haben, eine Aufgabe zu ‚ignorieren‘ oder abzulehnen.“, laib Ablauf L-169; the request counts as his yes, as the raises before): pages 24,763 -> 24,877, 24,876 used, the minimum: aufgabe_ablehnen.go, „Ablehnen“ beside Später on Deine Aufgaben and on the Box filter, asked once, the row folded „Abgelehnt“, an old Laib said in a sentence; a rejected task among the closed ones
 # 2026-12-14, caps lifted for the owner's order of 2026-12-14 (laib#1561 „Werkstatt: log Claude in again from the phone“, laib Ablauf L-173; the request counts as his yes, as the raises before): pages 24,877 -> 25,037, 25,036 used, the minimum: Box → „Claude neu anmelden“ (box_claude.go: the state, the link, the code, the sessions followed back) and its line on the Übersicht
-budget pages 25037 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): pages 25,037 -> 25,455, 25,454 used, the minimum: the vacuum's tile, row and page (sauger.go: Jetzt, its four buttons, the map through Homes, the care bars, the last clean), the page Automationen and each thing's automations (automationen.go), Ding split in its parts
+budget pages 25455 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -259,7 +260,8 @@ budget pages 25037 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-14, caps lifted for the owner's decision on laib#1567 („Kurz besprechen, dann los“, 2026-12-14; he asked for it to be built, which counts as his yes, as the raises before): napi 8,730 -> 8,857, 8,856 used, the minimum: a clear card goes to work by itself (the model's klar, or an answer that asks nothing, unless he asks to wait), one question at a time, a heikel one (box, a person's data, money, deleting, the GPU held long; the model's word or his) asks first with „Ja, los“, a push (also „Warum arbeitest du nicht …?“, „Worauf wartest du?“) asks the model only whether it is heikel, and a round every 30 s answers the cards filed on Signal
 # 2026-12-14, caps lifted for laib#1564 (the owner asked for it to be finished on 2026-12-14, which counts as his yes, as the raises before): napi 8,857 -> 8,862, 8,861 used, the minimum: a talk about the box or the Werkstatt hands the household model no device of the house unless he names a kind of device (the real card of 2026-12-13 got Backup sensors and „Garagentor Neu starten“ for „die automatischen Antworten“, „Verbindung“, „starte … alle“)
 # 2026-12-14, caps lifted for laib#1564 (as above): napi 8,862 -> 8,872, 8,871 used, the minimum: after „Bevor es losgeht … Soll sie anfangen?“ a line that is neither yes nor wait gets a reminder with „Ja, los“ / „Noch nicht“, never the model's „ich übergebe den Auftrag“ on a card that stays (the replay of the real cards, 2026-12-14)
-budget napi 8872 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): napi 8,872 -> 9,157, 9,156 used, the minimum: /napi/geraet and /napi/geraet/karte (geraet.go: the sheet's vacuum, its automations), the card's "sauger", the live lines „steckt fest“ and „ist fertig“, the live card of a vacuum
+budget napi 9157 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -425,7 +427,8 @@ budget cmd 1874 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-14, caps lifted for the owner's order of 2026-12-14 (laib#1561 „Werkstatt: log Claude in again from the phone“, laib Ablauf L-173; the request counts as his yes, as the raises before): connectors 20,675 -> 20,773, 20,772 used, the minimum: werkstatt.Anmeldung, the client of the Werkstatt's door /anmeldung
 # 2026-12-14, caps lifted for the same field report (laib#1564, as napi): connectors 20,773 -> 20,792, 20,791 used, the minimum: judge's Besprechung knows the house, the box and the Werkstatt, asks at most one round, never repeats itself, and answers los
 # 2026-12-14, caps lifted for the same decision (laib#1567, as napi): connectors 20,792 -> 20,812, 20,811 used, the minimum: judge's Besprechung answers klar and heikel, held to the schema, and is told when he pushes
-budget connectors 20812 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): connectors 20,812 -> 21,065, 21,064 used, the minimum: ha.Verwandt (search/related) and ha.Bild (the map), the registry's translation keys, the fake's Deebot, image proxy and related search
+budget connectors 21065 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -545,7 +548,8 @@ budget connectors 20812 $connectors   # one client per service, with its fake: 1
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 (the app's badge said 3 things wait, „aber wo und welche … finde ich nirgends … Ein Frontend muss immer konsistent sein!“; the request counts as his yes, as the raises before): household 22,453 -> 22,745, 22,744 used, the minimum: internal/warten: the one count of what waits for a person (the Inbox, the board's questions, failures and reviews, Homes' requests), its parts and items
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): household 22,745 -> 22,775, 22,774 used, the minimum: einrichten.Gesehen and Haken.Umbenennen, the one-time rewrite of a stored word
 # 2026-12-11, caps lifted for the owner's report of 2026-12-11 (the standing card „Wissen“ counted as waiting for him while it asked nothing; the request counts as his yes, as the raises before): household 22,775 -> 22,778, 22,777 used, the minimum: warten leaves the standing card out while it asks nothing
-budget household 22778 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): household 22,778 -> 23,252, 23,251 used, the minimum: internal/sauger (the device's entities by translation key, its words), internal/automationen (which use a thing, their rooms), the vacuum's words, the switches' vacuum and automation services, Wartet's care parts
+budget household 23252 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -571,7 +575,8 @@ budget household 22778 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 (apps.<domain>/ lists the household's apps „damit niemand Links merken muss“, and the app points to it; the request counts as his yes, as in laib's same raise): shared 2,314 -> 2,316, 2,315 used, the minimum: the area „apps“ in modul.Katalog and Kann.AppsURL
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 („Du hast mir nirgends in der App die Möglichkeit gelassen die Farbe anzupassen.“: Bambi stayed red; the request counts as his yes, as the raises before): shared 2,316 -> 2,342, 2,341 used, the minimum: cards.Farbe and the sheet's row of colour chips, each a form with its farbe, aria-pressed on the one shown now
 # 2026-12-10, caps lifted for the owner's wish of 2026-12-10 (a long press on Bambi opened its page, which showed no colour and no brightness, so colour „geht nicht“; the request counts as his yes, as the raises before): shared 2,342 -> 2,377, 2,376 used, the minimum: Slider.Direkt (the sheet's steps and chips laid out in place, its CSS), the steps and chips taken out of Sheet to be shared, Row.Direkt
-budget shared 2377 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): shared 2,377 -> 2,378, 2,377 used, the minimum: vacuum in cards.Domains
+budget shared 2378 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

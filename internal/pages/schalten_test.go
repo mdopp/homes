@@ -403,7 +403,9 @@ func familyPageAs(t *testing.T, page func(StartConfig) http.HandlerFunc, cfg Sta
 func TestAPageDoesExactlyThis(t *testing.T) {
 	want := map[string]bool{"light.turn_on": true, "light.turn_off": true, "switch.turn_on": true, "switch.turn_off": true,
 		"media_player.media_pause": true, "media_player.media_play": true, "media_player.volume_down": true, "media_player.volume_up": true,
-		"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true}
+		"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true,
+		"vacuum.start": true, "vacuum.pause": true, "vacuum.return_to_base": true, "vacuum.locate": true, // a robot vacuum (owner 2026-12-15)
+		"automation.turn_on": true, "automation.turn_off": true} // an automation's switch
 	if !reflect.DeepEqual(pageDoes, want) {
 		t.Fatalf("a page does %v, want %v", pageDoes, want)
 	}

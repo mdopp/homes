@@ -73,6 +73,7 @@ type HA struct {
 	mobile   mobileApp
 	traces   map[string][]map[string]any // automation id → its runs' full traces (trace/list, trace/get), oldest first
 	plaene   map[string][2]string        // automation id → how its next run on a tag ends: script_execution, last_step
+	bilder   map[string]Bild             // image entity → its picture (/api/image_proxy/<entity>)
 	intents  map[string]Intent           // a sentence, lower case → what HA's own conversation agent makes of it
 	said     []string                    // the sentences /api/conversation/process was sent
 }
@@ -943,6 +944,8 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		w.Write([]byte(`{"require_restart":false}`))
+	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/image_proxy/"):
+		h.bild(w, strings.TrimPrefix(r.URL.Path, "/api/image_proxy/"))
 	case strings.HasPrefix(r.URL.Path, "/api/config/automation/config/"):
 		h.automation(w, r, strings.TrimPrefix(r.URL.Path, "/api/config/automation/config/"))
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/events/"):
@@ -993,6 +996,8 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 					h.set(id, "off", attrs)
 				case "media_pause":
 					h.set(id, "paused", attrs)
+				case "start", "pause", "return_to_base": // a robot vacuum, as HA's states say it
+					h.set(id, map[string]string{"start": "cleaning", "pause": "paused", "return_to_base": "returning"}[parts[1]], attrs)
 				case "toggle":
 					h.set(id, map[bool]string{true: "off", false: "on"}[s["state"] == "on"], attrs)
 				}
@@ -1266,6 +1271,13 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			result = h.labels
 		case "tag/list":
 			result = h.tags
+		case "search/related":
+			if h.notAdmin { // an administrator's, as HA's search is
+				h.mu.Unlock()
+				c.send(map[string]any{"id": m["id"], "type": "result", "success": false, "error": map[string]any{"code": "unauthorized", "message": "Unauthorized"}})
+				continue
+			}
+			result = h.verwandt(fmt.Sprint(m["item_type"]), fmt.Sprint(m["item_id"]))
 		case "tag/create":
 			t := map[string]any{"id": m["tag_id"], "name": m["name"]}
 			h.tags = append(h.tags, t)

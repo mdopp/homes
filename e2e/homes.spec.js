@@ -375,7 +375,7 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   await page.goto('/start');
   await mark(page);
   const tiles = page.locator('.kachel');
-  await expect(tiles).toHaveCount(6);
+  await expect(tiles).toHaveCount(7); // and Robert, the robot vacuum (owner 2026-12-15)
   const fit = await page.evaluate(() => [...document.querySelectorAll('.kachel')].map((k) => {
     const n = k.querySelector('.name'), r = k.getBoundingClientRect();
     const out = [...k.querySelectorAll('.knoepfe > form button, .knoepfe > button')].filter((b) => { const x = b.getBoundingClientRect(); return x.left < r.left || x.right > r.right; });
@@ -383,10 +383,10 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   }).filter(Boolean));
   expect(fit, 'cut names or buttons outside their tile').toEqual([]);
   const wide = await page.evaluate(() => [...document.querySelectorAll('.kachel')].map((k) => Math.round(k.getBoundingClientRect().width)));
-  // the app's order (owner 2026-12-06): the blinds and Küchenlicht are on, then Bürolicht, the garage, the door
+  // the app's order (owner 2026-12-06): the blinds and Küchenlicht are on, then Bürolicht, the garage, the door, Robert
   expect(wide[0], 'a blind takes the row').toBe(wide[1]);
   expect(wide[2], 'Küchenlicht and Bürolicht share a row').toBeLessThan(wide[0] / 2 + 1);
-  expect(wide[5], 'Haustür, left alone, takes the row').toBe(wide[0]);
+  expect(wide[5], 'Haustür and Robert share a row').toBeLessThan(wide[0] / 2 + 1);
   await bild(page, info, 'kacheln-360.png', { fullPage: true });
 
   const buero = page.getByRole('switch', { name: 'Bürolicht' });

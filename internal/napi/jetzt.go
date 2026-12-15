@@ -2,6 +2,7 @@ package napi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -10,9 +11,11 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/warten"
 )
@@ -163,6 +166,8 @@ func zaehlt(sp texte.Sprache, s ha.State) string {
 		return "offen"
 	case domain == "light" && s.State == "on", domain == "media_player" && s.State == "playing":
 		return "an"
+	case domain == "event" && (s.Attributes["event_type"] == "finished" || s.Attributes["event_type"] == "finished_with_warnings"):
+		return "fertig " + s.State // a job just ended (a robot vacuum's „ist fertig“): each end is new
 	}
 	return ""
 }
@@ -202,10 +207,34 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 	if len(offenNamen) > 0 {
 		offen = []jetztZeile{{Art: "offen", Text: "Offen: " + namenListe(offenNamen), Seite: offenSeite}}
 	}
+	steckt, fertig := j.sauger(states, reg, sp)
+	geraete = append(steckt, geraete...)
+	an = fertig
 	if len(anNamen) > 0 {
-		an = []jetztZeile{{Art: "an", Text: "An: " + namenListe(anNamen), Seite: "/raeume"}}
+		an = append(an, jetztZeile{Art: "an", Text: "An: " + namenListe(anNamen), Seite: "/raeume"})
 	}
 	return geraete, offen, an
+}
+
+// sauger are the house's robot vacuums' lines (owner 2026-12-15): „Robert
+// steckt fest“ with das Wichtigste, „Robert ist fertig“ for an hour after
+// a run ended on its own, with the house. They are the household's, as
+// the lamps are: every device's person gets them.
+func (j jetzt) sauger(states []ha.State, reg ha.Registry, sp texte.Sprache) (steckt, fertig []jetztZeile) {
+	now := time.Now()
+	if j.c.Now != nil {
+		now = j.c.Now()
+	}
+	for _, v := range sauger.Find(sp, states, reg) {
+		seite := cards.ThingPage(v.Vacuum.EntityID)
+		switch {
+		case v.Vacuum.State == "error":
+			steckt = append(steckt, jetztZeile{Art: "geraet", Text: fmt.Sprintf(sp.T(texte.SaugerStecktFestZeile), v.Name()), Seite: seite})
+		case v.Fertig(now):
+			fertig = append(fertig, jetztZeile{Art: "an", Text: fmt.Sprintf(sp.T(texte.SaugerFertigZeile), v.Name()), Seite: seite})
+		}
+	}
+	return steckt, fertig
 }
 
 // namenListe is up to three names by the alphabet, „und 2 weitere“ for the rest.
@@ -235,6 +264,9 @@ func (j jetzt) geraete(person string, states []ha.State, reg ha.Registry, sp tex
 		}
 		withText(c, states, reg)
 		name, _ := c["name"].(string)
+		if s.State == "error" && strings.HasPrefix(id, "vacuum.") {
+			continue // the household's line says it (sauger)
+		}
 		if a, _ := c["achtung"].(string); a != "" {
 			out = append(out, jetztZeile{Art: "geraet", Text: name + ": " + a, Seite: c["page"].(string)})
 		}

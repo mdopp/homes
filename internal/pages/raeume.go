@@ -21,7 +21,8 @@ import (
 // Heizung, Rollläden, Medien), and the locks: a door lock is a device of
 // the house too (owner 2026-11-03, the Nuki was missing). A lock's row
 // only leads to its own page; opening a door is never one tap on a list.
-var roomKinds = map[string]int{"light": 0, "climate": 1, "cover": 2, "media_player": 3, "lock": 4}
+// A robot vacuum last, its button on its row (owner 2026-12-15).
+var roomKinds = map[string]int{"light": 0, "climate": 1, "cover": 2, "media_player": 3, "lock": 4, "vacuum": 5}
 
 // maxRoomRows is the most one room card lists.
 const maxRoomRows = 40
@@ -85,6 +86,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	if haErr == nil {                                // the way on only while HA answers: a line about it never names it (laib ADR 0021)
 		b.WriteString(cfg.homeAssistant().Weiter("/", saysInHA))
 	}
+	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a></p>`) // owner 2026-12-15
 	switch {
 	case haErr != nil:
 		b.WriteString("<p class=k>" + saysNoHouse + "</p>")
@@ -145,7 +147,7 @@ func lichterAn(sp texte.Sprache, states []ha.State, reg ha.Registry) string {
 const saysPinWhat = "Mit ☆ steht ein Gerät auf Start unter „Deine Geräte“."
 
 // saysInHA is what Home Assistant has that Homes does not (haus#64).
-const saysInHA = "Für alles, was Homes nicht kann: Automationen, Einstellungen, Verlauf."
+const saysInHA = "Für alles, was Homes nicht kann: Einstellungen, Verlauf."
 
 // roomCards groups the states by room: rooms by name, "Ohne Raum" last;
 // in a room lights, heating, covers, media, locks, each by name, each
@@ -168,7 +170,11 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 			continue
 		}
 		room := oneLine(reg.Rooms[s.EntityID])
-		byRoom[room] = append(byRoom[room], roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil})
+		t := roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil}
+		if domain == "vacuum" {
+			t.row = saugerZeile(sp, s, states, reg, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID())
+		}
+		byRoom[room] = append(byRoom[room], t)
 	}
 	for _, e := range extra {
 		byRoom[e.room] = append(byRoom[e.room], roomThing{kind: len(roomKinds), id: e.entity, name: e.name, row: &e.row})
@@ -192,11 +198,7 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 			}
 			return strings.ToLower(things[i].name) < strings.ToLower(things[j].name)
 		})
-		title := trimRunes(n, 60)
-		if n == "" {
-			title = noRoom
-		}
-		c := cards.Card{Title: title}
+		c := cards.Card{Title: roomTitle(n)}
 		back := "/raeume#" + c.ID()
 		for i, t := range things {
 			if i == maxRoomRows {
@@ -208,6 +210,14 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 		out = append(out, c)
 	}
 	return out
+}
+
+// roomTitle is a room card's title: the room's name, „Ohne Raum“ for none.
+func roomTitle(n string) string {
+	if n == "" {
+		return noRoom
+	}
+	return trimRunes(n, 60)
 }
 
 // roomThing is one thing on a room card; row, when set, is its row as it is.
