@@ -120,7 +120,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer os.RemoveAll(dir)
-	os.WriteFile(filepath.Join(dir, favoriten.File), []byte(`{"anna": ["light.buero", "cover.esszimmer", "cover.wohnzimmer", "cover.garage", "light.kueche", "lock.haustuer"]}`), 0o600)
+	os.WriteFile(filepath.Join(dir, favoriten.File), []byte(`{"anna": ["light.buero", "cover.esszimmer", "cover.wohnzimmer", "cover.garage", "light.kueche", "lock.haustuer", "vacuum.homeassistant_bumper_local"]}`), 0o600)
 	notesDir := filepath.Join(dir, "notes")
 	os.MkdirAll(notesDir, 0o755)
 	os.WriteFile(filepath.Join(notesDir, "einkaufsliste.md"), []byte("# Einkaufsliste\n\nMilch\nBrot\n"), 0o644)
@@ -243,7 +243,7 @@ func main() {
 	brettDemo := brettfake.New()
 	brettSrv := brettDemo.Server()
 	defer brettSrv.Close()
-	wartenDemo := &warten.Quellen{Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key},
+	wartenDemo := &warten.Quellen{Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key}, HA: cfg.HA,
 		LaibURL: "https://laib.example"} // Homes' own links relative: the demo is on its own address
 	mitLaib.Wartet = wartenDemo
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
@@ -323,6 +323,7 @@ func main() {
 			`{"id":"fragen","titel":"Im Archiv: 2 Fragen offen","warum":"Als Nächstes: Wie steht Ben zu Clara?","link":"https://archiv.example/tresor"}]}`))
 	})
 	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation waits for an admin (ADR 0004 §8)
+	saugerDemo(mux, cfg, fake)                          // the robot vacuum and the automations (owner 2026-12-15), after the tag's automations
 	wartenDemo.Tags = aufgaben.Tags
 	mux.HandleFunc(warten.Pfad, pages.Wartet(start))
 	mux.HandleFunc("/aufgaben", pages.DeineAufgaben(aufgaben))

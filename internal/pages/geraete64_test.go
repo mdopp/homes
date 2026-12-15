@@ -170,7 +170,7 @@ func TestGeraeteGoOnInHomeAssistant(t *testing.T) {
 	dimHouse(t, fake)
 	cfg := StartConfig{HA: hc, HAPublicURL: AppURL("https://home.box.test/")}
 	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, body, `<p class=weiter-in><a href="https://home.box.test/">In Home Assistant öffnen</a> <span class=k>Für alles, was Homes nicht kann: Automationen, Einstellungen, Verlauf.</span></p>`)
+	mustContain(t, body, `<p class=weiter-in><a href="https://home.box.test/">In Home Assistant öffnen</a> <span class=k>Für alles, was Homes nicht kann: Einstellungen, Verlauf.</span></p>`)
 	before(t, body, "<p class=weiter-in>", "<h2 id=karte-esszimmer")
 	_, body, _ = familyPage(t, Ding, cfg, "GET", "/raeume/light.bambi", "family")
 	mustContain(t, body, `<a href="https://home.box.test/config/devices/device/dev-bambi">In Home Assistant öffnen</a>`,

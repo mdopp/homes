@@ -60,6 +60,7 @@ func (h *homeAPI) routes(gs gruppen) {
 	gs.add("geraete", "GET /napi/portal/active", h.active)
 	gs.add("geraete", "GET /napi/portal/start/addable", h.addable)
 	gs.add("geraete", "GET /napi/portal/favorites", h.favorites)
+	h.geraetRoutes(gs) // a device's sheet, a robot vacuum's map (owner 2026-12-15)
 }
 
 func answer(w http.ResponseWriter, code int, v any) {
@@ -144,6 +145,9 @@ func worte(c map[string]any, s ha.State, sp texte.Sprache, houseUnit string) map
 	if c == nil {
 		return nil
 	}
+	if text, wort, ok := saugerWorte(c, s, sp); ok { // a robot vacuum's, with its device's battery
+		c["text"], c["wort"] = text, wort
+	}
 	if _, ok := c["text"]; !ok {
 		c["text"], c["wort"] = geraetewort.Text(sp, s, houseUnit), geraetewort.Wort(sp, s)
 	}
@@ -185,7 +189,13 @@ func (h *homeAPI) state(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reg, ok := h.ha.CachedRegistry(r.Context())
-	c := worte(card(s), s, texte.Von(r), reg.TempUnit)
+	c := card(s)
+	if strings.HasPrefix(id, "vacuum.") { // its battery and this run's area are its device's
+		if states, err := h.ha.States(r.Context()); err == nil {
+			mitSauger(c, states, reg)
+		}
+	}
+	c = worte(c, s, texte.Von(r), reg.TempUnit)
 	if c == nil {
 		refuse(w, http.StatusNotFound, "no_card")
 		return
@@ -235,7 +245,9 @@ func (h *homeAPI) favorites(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		if c := worte(card(s), s, texte.Von(r), reg.TempUnit); c != nil {
+		c := card(s)
+		mitSauger(c, states, reg)
+		if c := worte(c, s, texte.Von(r), reg.TempUnit); c != nil {
 			withText(c, states, reg)
 			out = append(out, c)
 		}

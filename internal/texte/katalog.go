@@ -793,6 +793,67 @@ const (
 	ZustandGetrennt         ID = "zustand.getrennt"
 )
 
+// A robot vacuum (internal/sauger) and the house's automations (pages
+// automationen.go): the device page, the tile, the lines.
+const (
+	ZustandSaugt          ID = "zustand.saugt"       // a robot vacuum at work
+	ZustandLaedtAkku      ID = "zustand.laedt-akku"  // a robot vacuum in its station, not full
+	ZustandGeladen        ID = "zustand.geladen"     // in its station, full
+	ZustandInStation      ID = "zustand.in-station"  // in its station, the battery not known
+	ZustandStecktFest     ID = "zustand.steckt-fest" // a robot vacuum's error
+	ZustandFaehrtHeim     ID = "zustand.faehrt-heim" // on its way back
+	SaugerSaugen          ID = "sauger.saugen"       // the device page's buttons
+	SaugerPause           ID = "sauger.pause"
+	SaugerZurStation      ID = "sauger.zur-station"
+	SaugerFinden          ID = "sauger.finden"
+	SaugerStartet         ID = "sauger.startet"    // pressed: Saugen, a tile's tap
+	SaugerHaeltAn         ID = "sauger.haelt-an"   // pressed: Pause
+	SaugerKommtHeim       ID = "sauger.kommt-heim" // pressed: Zur Station
+	SaugerPiept           ID = "sauger.piept"      // pressed: Finden
+	SaugerJetzt           ID = "sauger.jetzt"      // the page's first card
+	SaugerAkku            ID = "sauger.akku"
+	SaugerFlaeche         ID = "sauger.flaeche"
+	SaugerDauer           ID = "sauger.dauer"
+	SaugerMopp            ID = "sauger.mopp"
+	SaugerMoppDran        ID = "sauger.mopp-dran"
+	SaugerMoppAb          ID = "sauger.mopp-ab"
+	SaugerKarte           ID = "sauger.karte"
+	SaugerKarteAlt        ID = "sauger.karte-alt" // the map's alt text
+	SaugerKeineKarte      ID = "sauger.keine-karte"
+	SaugerPflege          ID = "sauger.pflege"
+	SaugerBaldTauschen    ID = "sauger.bald-tauschen" // a care part under 15 %
+	SaugerPflegeHinweis   ID = "sauger.pflege-hinweis"
+	SaugerFilter          ID = "sauger.filter" // the care parts
+	SaugerHauptbuerste    ID = "sauger.hauptbuerste"
+	SaugerSeitenbuerste   ID = "sauger.seitenbuerste"
+	SaugerPflegeeinheit   ID = "sauger.pflegeeinheit"
+	SaugerLetzte          ID = "sauger.letzte"
+	SaugerLetzteFertig    ID = "sauger.letzte-fertig" // how the last clean ended
+	SaugerLetzteHinweise  ID = "sauger.letzte-hinweise"
+	SaugerLetzteVonHand   ID = "sauger.letzte-von-hand"
+	SaugerKeineLetzte     ID = "sauger.keine-letzte"
+	SaugerNichtErreichbar ID = "sauger.nicht-erreichbar"
+	SaugerStecktFestZeile ID = "sauger.steckt-fest-zeile" // the live notification's line
+	SaugerFertigZeile     ID = "sauger.fertig-zeile"
+	SaugerTauschen        ID = "sauger.tauschen" // „Filter tauschen“ under Wartet auf dich
+	SaugerNoch            ID = "sauger.noch"
+	AutoTitel             ID = "auto.titel" // the page and the device page's card
+	AutoMitGeraet         ID = "auto.mit-geraet"
+	AutoKeine             ID = "auto.keine"
+	AutoKeineImHaus       ID = "auto.keine-im-haus"
+	AutoZuletzt           ID = "auto.zuletzt" // when it last ran: „zuletzt heute 07:30“
+	AutoNie               ID = "auto.nie"
+	AutoAus               ID = "auto.aus" // an automation that is off
+	AutoAlle              ID = "auto.alle"
+	AutoHinweis           ID = "auto.hinweis"
+	AutoNeu               ID = "auto.neu"
+	AutoSagen             ID = "auto.sagen" // the link to Sprechen
+	AutoStumm             ID = "auto.stumm"
+	AutoGeraetStumm       ID = "auto.geraet-stumm"
+	AutoGanzesHaus        ID = "auto.ganzes-haus" // automations of no one room
+	AutoSchaltet          ID = "auto.schaltet"
+)
+
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
 	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
@@ -1793,6 +1854,62 @@ var de = map[ID]string{
 	ZustandBatterieLeer:          "fast leer",
 	ZustandVerbunden:             "verbunden",
 	ZustandGetrennt:              "getrennt",
+	ZustandSaugt:                 "saugt",
+	ZustandLaedtAkku:             "lädt",
+	ZustandGeladen:               "geladen",
+	ZustandInStation:             "in der Station",
+	ZustandStecktFest:            "steckt fest",
+	ZustandFaehrtHeim:            "fährt zur Station …",
+	SaugerSaugen:                 "Saugen",
+	SaugerPause:                  "Pause",
+	SaugerZurStation:             "Zur Station",
+	SaugerFinden:                 "Finden",
+	SaugerStartet:                "startet …",
+	SaugerHaeltAn:                "hält an …",
+	SaugerKommtHeim:              "fährt heim …",
+	SaugerPiept:                  "piept …",
+	SaugerJetzt:                  "Jetzt",
+	SaugerAkku:                   "Akku",
+	SaugerFlaeche:                "Fläche dieser Reinigung",
+	SaugerDauer:                  "Dauer",
+	SaugerMopp:                   "Wischmopp",
+	SaugerMoppDran:               "angebracht",
+	SaugerMoppAb:                 "nicht angebracht",
+	SaugerKarte:                  "Karte",
+	SaugerKarteAlt:               "Karte der Wohnung, wie %s sie kennt",
+	SaugerKeineKarte:             "%s hat noch keine Karte: sie entsteht bei der ersten Reinigung.",
+	SaugerPflege:                 "Pflege",
+	SaugerBaldTauschen:           "bald tauschen",
+	SaugerPflegeHinweis:          "Wie lange jedes Teil noch hält. Nach dem Tausch die Lebensdauer in der Ecovacs-App oder in Home Assistant zurücksetzen.",
+	SaugerFilter:                 "Filter",
+	SaugerHauptbuerste:           "Hauptbürste",
+	SaugerSeitenbuerste:          "Seitenbürste",
+	SaugerPflegeeinheit:          "Pflegeeinheit",
+	SaugerLetzte:                 "Letzte Reinigung",
+	SaugerLetzteFertig:           "fertig",
+	SaugerLetzteHinweise:         "fertig, mit Hinweisen",
+	SaugerLetzteVonHand:          "von Hand beendet",
+	SaugerKeineLetzte:            "Noch keine Reinigung bekannt.",
+	SaugerNichtErreichbar:        "Home Assistant erreicht %s gerade nicht: die Knöpfe gehen wieder, sobald er sich meldet.",
+	SaugerStecktFestZeile:        "%s steckt fest",
+	SaugerFertigZeile:            "%s ist fertig",
+	SaugerTauschen:               "%s tauschen",
+	SaugerNoch:                   "Noch %d %% Lebensdauer.",
+	AutoTitel:                    "Automationen",
+	AutoMitGeraet:                "Automationen mit diesem Gerät",
+	AutoKeine:                    "Keine Automation nutzt dieses Gerät.",
+	AutoKeineImHaus:              "Im Haus gibt es noch keine Automation.",
+	AutoZuletzt:                  "zuletzt %s",
+	AutoNie:                      "noch nie gelaufen",
+	AutoAus:                      "ausgeschaltet",
+	AutoAlle:                     "Alle Automationen",
+	AutoHinweis:                  "Der Schalter schaltet eine Automation an oder aus. Was sie tut, änderst du in Worten.",
+	AutoNeu:                      "Eine neue Automation? Sag %s, was passieren soll, zum Beispiel: „Wenn ich abends heimkomme, mach das Flurlicht an.“",
+	AutoSagen:                    "Sag es %s",
+	AutoStumm:                    "Welche Automationen es gibt, sagt Home Assistant gerade nicht. Gleich noch einmal versuchen.",
+	AutoGeraetStumm:              "Welche Automationen dieses Gerät nutzen, sagt Home Assistant gerade nicht.",
+	AutoGanzesHaus:               "Im ganzen Haus",
+	AutoSchaltet:                 "Schaltet …",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),
@@ -1904,4 +2021,60 @@ var uebersetzt = map[ID]map[string]string{
 	ZustandBatterieLeer:     {"en": "low", "es": "baja", "fr": "faible"},
 	ZustandVerbunden:        {"en": "connected", "es": "conectado", "fr": "connecté"},
 	ZustandGetrennt:         {"en": "disconnected", "es": "desconectado", "fr": "déconnecté"},
+	ZustandSaugt:            {"en": "cleaning", "es": "aspirando", "fr": "aspire"},
+	ZustandLaedtAkku:        {"en": "charging", "es": "cargando", "fr": "en charge"},
+	ZustandGeladen:          {"en": "charged", "es": "cargado", "fr": "chargé"},
+	ZustandInStation:        {"en": "docked", "es": "en la base", "fr": "sur la base"},
+	ZustandStecktFest:       {"en": "stuck", "es": "atascado", "fr": "coincé"},
+	ZustandFaehrtHeim:       {"en": "returning …", "es": "volviendo a la base …", "fr": "retourne à la base …"},
+	SaugerSaugen:            {"en": "Clean", "es": "Aspirar", "fr": "Aspirer"},
+	SaugerPause:             {"en": "Pause", "es": "Pausa", "fr": "Pause"},
+	SaugerZurStation:        {"en": "Return to base", "es": "Volver a la base", "fr": "Retour à la base"},
+	SaugerFinden:            {"en": "Locate", "es": "Localizar", "fr": "Localiser"},
+	SaugerStartet:           {"en": "starting …", "es": "arrancando …", "fr": "démarre …"},
+	SaugerHaeltAn:           {"en": "pausing …", "es": "pausando …", "fr": "se met en pause …"},
+	SaugerKommtHeim:         {"en": "heading home …", "es": "volviendo …", "fr": "rentre …"},
+	SaugerPiept:             {"en": "beeping …", "es": "pitando …", "fr": "bipe …"},
+	SaugerJetzt:             {"en": "Now", "es": "Ahora", "fr": "Maintenant"},
+	SaugerAkku:              {"en": "Battery", "es": "Batería", "fr": "Batterie"},
+	SaugerFlaeche:           {"en": "Area of this clean", "es": "Superficie de esta limpieza", "fr": "Surface de ce nettoyage"},
+	SaugerDauer:             {"en": "Duration", "es": "Duración", "fr": "Durée"},
+	SaugerMopp:              {"en": "Mop", "es": "Mopa", "fr": "Serpillière"},
+	SaugerMoppDran:          {"en": "attached", "es": "colocada", "fr": "fixée"},
+	SaugerMoppAb:            {"en": "not attached", "es": "no colocada", "fr": "non fixée"},
+	SaugerKarte:             {"en": "Map", "es": "Mapa", "fr": "Carte"},
+	SaugerKarteAlt:          {"en": "Map of the home as %s knows it", "es": "Mapa de la casa tal como lo conoce %s", "fr": "Carte du logement telle que %s la connaît"},
+	SaugerKeineKarte:        {"en": "%s has no map yet: it is made during the first clean.", "es": "%s aún no tiene mapa: se crea en la primera limpieza.", "fr": "%s n'a pas encore de carte : elle se crée au premier nettoyage."},
+	SaugerPflege:            {"en": "Care", "es": "Mantenimiento", "fr": "Entretien"},
+	SaugerBaldTauschen:      {"en": "replace soon", "es": "cambiar pronto", "fr": "à remplacer bientôt"},
+	SaugerPflegeHinweis:     {"en": "How long each part still lasts. After replacing one, reset its lifespan in the Ecovacs app or in Home Assistant.", "es": "Cuánto dura aún cada pieza. Tras cambiarla, restablece su vida útil en la app de Ecovacs o en Home Assistant.", "fr": "Combien de temps chaque pièce tient encore. Après un remplacement, remets sa durée de vie à zéro dans l'app Ecovacs ou dans Home Assistant."},
+	SaugerFilter:            {"en": "Filter", "es": "Filtro", "fr": "Filtre"},
+	SaugerHauptbuerste:      {"en": "Main brush", "es": "Cepillo principal", "fr": "Brosse principale"},
+	SaugerSeitenbuerste:     {"en": "Side brush", "es": "Cepillo lateral", "fr": "Brosse latérale"},
+	SaugerPflegeeinheit:     {"en": "Care unit", "es": "Unidad de mantenimiento", "fr": "Unité d'entretien"},
+	SaugerLetzte:            {"en": "Last clean", "es": "Última limpieza", "fr": "Dernier nettoyage"},
+	SaugerLetzteFertig:      {"en": "finished", "es": "terminada", "fr": "terminé"},
+	SaugerLetzteHinweise:    {"en": "finished with warnings", "es": "terminada con avisos", "fr": "terminé avec des avertissements"},
+	SaugerLetzteVonHand:     {"en": "stopped by hand", "es": "detenida a mano", "fr": "arrêté à la main"},
+	SaugerKeineLetzte:       {"en": "No clean known yet.", "es": "Aún no se conoce ninguna limpieza.", "fr": "Aucun nettoyage connu pour l'instant."},
+	SaugerNichtErreichbar:   {"en": "Home Assistant cannot reach %s right now: the buttons work again as soon as it reports back.", "es": "Home Assistant no llega a %s ahora mismo: los botones vuelven a funcionar en cuanto responda.", "fr": "Home Assistant ne joint pas %s pour l'instant : les boutons remarchent dès qu'il répond."},
+	SaugerStecktFestZeile:   {"en": "%s is stuck", "es": "%s está atascado", "fr": "%s est coincé"},
+	SaugerFertigZeile:       {"en": "%s is done", "es": "%s ha terminado", "fr": "%s a terminé"},
+	SaugerTauschen:          {"en": "Replace the %s", "es": "Cambiar: %s", "fr": "Remplacer : %s"},
+	SaugerNoch:              {"en": "%d %% lifespan left.", "es": "Queda un %d %% de vida útil.", "fr": "Encore %d %% de durée de vie."},
+	AutoTitel:               {"en": "Automations", "es": "Automatizaciones", "fr": "Automatisations"},
+	AutoMitGeraet:           {"en": "Automations using this device", "es": "Automatizaciones con este dispositivo", "fr": "Automatisations avec cet appareil"},
+	AutoKeine:               {"en": "No automation uses this device.", "es": "Ninguna automatización usa este dispositivo.", "fr": "Aucune automatisation n'utilise cet appareil."},
+	AutoKeineImHaus:         {"en": "There is no automation in the home yet.", "es": "Aún no hay ninguna automatización en casa.", "fr": "Il n'y a encore aucune automatisation à la maison."},
+	AutoZuletzt:             {"en": "last ran %s", "es": "última vez %s", "fr": "dernière fois %s"},
+	AutoNie:                 {"en": "never ran yet", "es": "nunca se ha ejecutado", "fr": "jamais exécutée"},
+	AutoAus:                 {"en": "switched off", "es": "desactivada", "fr": "désactivée"},
+	AutoAlle:                {"en": "All automations", "es": "Todas las automatizaciones", "fr": "Toutes les automatisations"},
+	AutoHinweis:             {"en": "The switch turns an automation on or off. What it does, you change in words.", "es": "El interruptor activa o desactiva una automatización. Lo que hace se cambia con palabras.", "fr": "L'interrupteur active ou désactive une automatisation. Ce qu'elle fait se change avec des mots."},
+	AutoNeu:                 {"en": "A new automation? Tell %s what should happen, for example: “When I come home in the evening, turn on the hall light.”", "es": "¿Una automatización nueva? Dile a %s qué debe pasar, por ejemplo: «Cuando llegue a casa por la tarde, enciende la luz del pasillo».", "fr": "Une nouvelle automatisation ? Dis à %s ce qui doit se passer, par exemple : « Quand je rentre le soir, allume la lumière du couloir. »"},
+	AutoSagen:               {"en": "Tell %s", "es": "Díselo a %s", "fr": "Dis-le à %s"},
+	AutoStumm:               {"en": "Home Assistant is not saying which automations there are right now. Try again in a moment.", "es": "Home Assistant no dice ahora qué automatizaciones hay. Vuelve a intentarlo enseguida.", "fr": "Home Assistant ne dit pas pour l'instant quelles automatisations existent. Réessaie dans un instant."},
+	AutoGeraetStumm:         {"en": "Home Assistant is not saying right now which automations use this device.", "es": "Home Assistant no dice ahora qué automatizaciones usan este dispositivo.", "fr": "Home Assistant ne dit pas pour l'instant quelles automatisations utilisent cet appareil."},
+	AutoGanzesHaus:          {"en": "Whole home", "es": "Toda la casa", "fr": "Toute la maison"},
+	AutoSchaltet:            {"en": "Switching …", "es": "Cambiando …", "fr": "Bascule …"},
 }

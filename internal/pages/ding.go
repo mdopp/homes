@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -41,6 +43,10 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		none := missing{http.StatusNotFound, "Dieses Gerät gibt es nicht.", "Räume", "/raeume", "Alle Räume"}
+		if base, ok := strings.CutSuffix(id, saugerKartePfad); ok && !pinning && strings.HasPrefix(base, "vacuum.") && ha.EntityRE.MatchString(base) {
+			saugerKarte(w, r, cfg, base) // a robot vacuum's map, through Homes (owner 2026-12-15)
+			return
+		}
 		domain, _, _ := strings.Cut(id, ".")
 		if !ha.EntityRE.MatchString(id) || !cards.Domains[domain] {
 			none.write(w, r, cfg)
@@ -51,17 +57,20 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		var (
-			s       ha.State
-			err     error
-			reg     ha.Registry
-			roomsOK bool
-			favs    []string
-			favErr  error
+			s         ha.State
+			err       error
+			reg       ha.Registry
+			roomsOK   bool
+			favs      []string
+			favErr    error
+			states    []ha.State
+			statesErr error
 		)
 		person := r.Header.Get("Remote-User")
 		reads := []func(context.Context){
 			func(ctx context.Context) { s, err = cfg.HA.State(ctx, id) },
-			func(ctx context.Context) { reg, roomsOK = cfg.HA.CachedRegistry(ctx) }}
+			func(ctx context.Context) { reg, roomsOK = cfg.HA.CachedRegistry(ctx) },
+			func(ctx context.Context) { states, statesErr = cfg.HA.States(ctx) }} // its automations' names, a vacuum's device
 		if cfg.Favorites != nil && person != "" {
 			reads = append(reads, func(context.Context) { favs, favErr = cfg.Favorites.For(person) })
 		}
@@ -82,44 +91,86 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		}
 		s = cfg.asSeen(s) // a cover wired the wrong way round, turned over (haus#64)
 		now, loc := cfg.clock()
-		name := friendly(s)
+		name, sp := friendly(s), texte.Von(r)
 		b := familyHead(r, cfg, name)
 		b.WriteString(liveRefresh("seite", 120))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
-		c := cards.Card{Title: "Jetzt"}
-		row := cards.Row{Text: thingDetail(texte.Von(r), s, reg), Detail: changedWords(s, now, loc)}
-		if a := umschalten(s, cards.ThingPage(id)); a != nil {
-			row.Action = a
-			row.Action.Switch, row.Action.Label = false, map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]
+		if v, ok := dingSauger(sp, s, states, reg); ok { // a robot vacuum's own page (owner 2026-12-15)
+			b.WriteString(saugerSeite(sp, v, now, loc))
+		} else {
+			b.WriteString(dingJetzt(sp, s, reg, now, loc).HTML() + printerPage(r, cfg, id, reg))
 		}
-		switch domain {
-		case "media_player":
-			row.Action, row.Also = playerButtons(s, cards.ThingPage(id))
-		case "light":
-			row.Slider = dimmer(s, cards.ThingPage(id)) // haus#64
-		case "cover":
-			if bs := coverButtons(s, cards.ThingPage(id)); len(bs) > 0 {
-				row.Also = bs
-			}
-			row.Slider = coverSlider(s, cards.ThingPage(id))
-		}
-		c.Rows = append(c.Rows, mitDirekt(row)...)
-		if dc, _ := s.Attributes["device_class"].(string); domain == "cover" && dc == "" && s.State != "unavailable" {
-			c.Add(saysCoverWhat, "")
-		}
-		room := trimRunes(oneLine(reg.Rooms[s.EntityID]), 60)
-		if room == "" {
-			room = noRoom
-		}
-		c.Add(room, "Raum")
-		b.WriteString(c.HTML() + printerPage(r, cfg, id, reg))
-		if cfg.Favorites != nil && person != "" {
-			b.WriteString(star(id, favs, favErr))
-		}
-		b.WriteString(cfg.homeAssistant().Weiter(haThing(id, reg.Devices[id]), saysThingInHA))
-		b.WriteString("<p><a href=/raeume>Alle Räume</a></p>")
+		dingEnde(b, r, cfg, id, reg, favs, favErr, dingAutomationen(r, cfg, states, statesErr, id, reg))
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// dingSauger is the vacuum s is with its device; one whose device is not
+// read stands with what its own state says; !ok for anything else.
+func dingSauger(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) (sauger.Sauger, bool) {
+	if v, ok := sauger.Of(sp, states, reg, s.EntityID); ok {
+		return v, true
+	}
+	return sauger.Sauger{Vacuum: s}, strings.HasPrefix(s.EntityID, "vacuum.")
+}
+
+// dingJetzt is a thing's Jetzt: its state in words and since when, its
+// switch, a player's buttons, a dimmer's or a cover's level, its room.
+func dingJetzt(sp texte.Sprache, s ha.State, reg ha.Registry, now time.Time, loc *time.Location) cards.Card {
+	id := s.EntityID
+	domain, _, _ := strings.Cut(id, ".")
+	c := cards.Card{Title: "Jetzt"}
+	row := cards.Row{Text: thingDetail(sp, s, reg), Detail: changedWords(s, now, loc)}
+	if a := umschalten(s, cards.ThingPage(id)); a != nil {
+		row.Action = a
+		row.Action.Switch, row.Action.Label = false, map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]
+	}
+	switch domain {
+	case "media_player":
+		row.Action, row.Also = playerButtons(s, cards.ThingPage(id))
+	case "light":
+		row.Slider = dimmer(s, cards.ThingPage(id)) // haus#64
+	case "cover":
+		if bs := coverButtons(s, cards.ThingPage(id)); len(bs) > 0 {
+			row.Also = bs
+		}
+		row.Slider = coverSlider(s, cards.ThingPage(id))
+	}
+	c.Rows = append(c.Rows, mitDirekt(row)...)
+	if dc, _ := s.Attributes["device_class"].(string); domain == "cover" && dc == "" && s.State != "unavailable" {
+		c.Add(saysCoverWhat, "")
+	}
+	room := trimRunes(oneLine(reg.Rooms[s.EntityID]), 60)
+	if room == "" {
+		room = noRoom
+	}
+	c.Add(room, "Raum")
+	return c
+}
+
+// dingAutomationen is the card of the automations that use the thing
+// (owner 2026-12-15), HA asked once more; HA not saying is said.
+func dingAutomationen(r *http.Request, cfg StartConfig, states []ha.State, statesErr error, id string, reg ha.Registry) string {
+	autos, err := []automationen.Automation(nil), statesErr
+	if statesErr == nil {
+		fetch(r, func(ctx context.Context) { autos, err = automationen.Fuer(ctx, cfg.HA, states, id, reg.Devices[id]) })
+	}
+	if err != nil {
+		log.Printf("homes: gerät page: %q: its automations: %v", id, err)
+	}
+	now, loc := cfg.clock()
+	return geraetAutomationen(texte.Von(r), autos, err, cards.ThingPage(id), now, loc)
+}
+
+// dingEnde is what every thing's page ends with: the automations that use
+// it, its ☆, the way to HA and back.
+func dingEnde(b *strings.Builder, r *http.Request, cfg StartConfig, id string, reg ha.Registry, favs []string, favErr error, autos string) {
+	b.WriteString(autos)
+	if cfg.Favorites != nil && r.Header.Get("Remote-User") != "" {
+		b.WriteString(star(id, favs, favErr))
+	}
+	b.WriteString(cfg.homeAssistant().Weiter(haThing(id, reg.Devices[id]), saysThingInHA))
+	b.WriteString("<p><a href=/raeume>Alle Räume</a></p>")
 }
 
 // mitDirekt is a thing's row, and for a lamp its steps and chips in a row
@@ -133,7 +184,7 @@ func mitDirekt(row cards.Row) []cards.Row {
 }
 
 // saysThingInHA is what a thing's page in Home Assistant has (haus#64).
-const saysThingInHA = "Automationen, Einstellungen und Verlauf dieses Geräts"
+const saysThingInHA = "Einstellungen und Verlauf dieses Geräts"
 
 // star is the ☆ (haus#35): a plain form that pins the thing to the
 // person's Start, or takes it off, and says where it then shows.

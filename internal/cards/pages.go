@@ -21,10 +21,11 @@ const (
 )
 
 // Domains are the Home Assistant domains Homes draws as a card: what a
-// widget shows, and what a thing's own page may show. A person, a tracker,
-// a zone, an automation never.
+// widget shows, and what a thing's own page may show; a robot vacuum
+// too (owner 2026-12-15). A person, a tracker, a zone, an automation never
+// (automations have their own page, Automationen).
 var Domains = map[string]bool{"sensor": true, "binary_sensor": true, "cover": true, "light": true, "switch": true,
-	"climate": true, "media_player": true, "lock": true}
+	"climate": true, "media_player": true, "lock": true, "vacuum": true}
 
 // ThingPage is a Home Assistant entity's own page.
 func ThingPage(entityID string) string { return ThingPages + url.PathEscape(entityID) }

@@ -21,13 +21,18 @@ var (
 
 	// what a card may switch. `button` stays off on purpose: a door opener's
 	// press unlatches the door and no confirm rule covers it.
-	domains = set("light", "switch", "cover", "climate", "lock", "media_player")
+	domains = set("light", "switch", "cover", "climate", "lock", "media_player", "vacuum", "automation")
 	// a domain listed here does only these services; the rest are refused
 	only = map[string]map[string]bool{
 		// Start's "Pause" (haus#35), Medien's Weiter, Leiser, Lauter
 		// (haus#12); playing a URL on the speakers, setting a volume,
 		// muting, stopping, a source, turning a player off stay out
 		"media_player": set("media_pause", "media_play", "volume_down", "volume_up"),
+		// a robot vacuum's Saugen, Pause, Zur Station, Finden (owner 2026-12-15)
+		"vacuum": set("start", "pause", "return_to_base", "locate"),
+		// an automation on or off, like a lamp (owner 2026-12-15); writing,
+		// triggering or reloading one stays out (homes ADR 0004 §3)
+		"automation": set("turn_on", "turn_off"),
 	}
 	// sensitive: these need confirmed, or the call is refused
 	sensitiveDomains      = set("lock", "alarm_control_panel")

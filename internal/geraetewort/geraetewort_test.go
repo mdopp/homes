@@ -60,7 +60,18 @@ func TestTextAndWort(t *testing.T) {
 		{st("sensor.temp", "21.5", map[string]any{"unit_of_measurement": "°C"}), "de", "21,5 °C", "21,5 °C"},
 		{st("sensor.temp", "21.5", map[string]any{"unit_of_measurement": "°C"}), "en", "21.5 °C", "21.5 °C"},
 		{st("sensor.wetter", "sunny", nil), "de", "sunny", "sunny"},
-		{st("vacuum.v", "cleaning", nil), "de", "cleaning", "cleaning"}, // a kind Homes has no words for: HA's
+		{st("lawn_mower.m", "mowing", nil), "de", "mowing", "mowing"}, // a kind Homes has no words for: HA's
+		// a robot vacuum (owner 2026-12-15): in its station it charges, then is full; the battery from battery_level here
+		{st("vacuum.robert", "docked", map[string]any{"battery_level": 46.0}), "de", "lädt · 46 %", "in der Station"},
+		{st("vacuum.robert", "docked", map[string]any{"battery_level": 100.0}), "de", "geladen · 100 %", "in der Station"},
+		{st("vacuum.robert", "docked", nil), "de", "in der Station", "in der Station"},
+		{st("vacuum.robert", "cleaning", map[string]any{"battery_level": 80.0}), "de", "saugt · 80 %", "saugt"},
+		{st("vacuum.robert", "error", map[string]any{"battery_level": 80.0}), "de", "steckt fest", "steckt fest"},
+		{st("vacuum.robert", "returning", nil), "de", "fährt zur Station …", "fährt zur Station …"},
+		{st("vacuum.robert", "paused", nil), "en", "paused", "paused"},
+		{st("vacuum.robert", "idle", nil), "de", "bereit", "bereit"},
+		{st("vacuum.robert", "unavailable", map[string]any{"battery_level": 80.0}), "de", "nicht erreichbar", "nicht erreichbar"},
+		{st("vacuum.robert", "docked", map[string]any{"battery_level": 46.0}), "fr", "en charge · 46 %", "sur la base"},
 	} {
 		if got := Text(c.sp, c.s, ""); got != c.text {
 			t.Errorf("Text %s %s %s: %q, want %q", c.sp, c.s.EntityID, c.s.State, got, c.text)
@@ -88,9 +99,37 @@ func TestAchtung(t *testing.T) {
 		{st("sensor.b", "80", map[string]any{"device_class": "battery"}), "de", ""},
 		{st("binary_sensor.b", "on", map[string]any{"device_class": "battery"}), "fr", "batterie faible"},
 		{st("sensor.temp", "unknown", nil), "de", ""},
+		{st("vacuum.robert", "error", nil), "de", "steckt fest"}, // a robot vacuum stuck (owner 2026-12-15)
+		{st("vacuum.robert", "error", nil), "en", "stuck"},
+		{st("vacuum.robert", "docked", nil), "de", ""},
+		{st("vacuum.robert", "unavailable", nil), "de", "nicht erreichbar"},
 	} {
 		if got := Achtung(c.sp, c.s); got != c.want {
 			t.Errorf("%s %s %s: %q", c.sp, c.s.EntityID, c.s.State, got)
+		}
+	}
+}
+
+// SaugerText (owner 2026-12-15): while it cleans, this run's area beats the
+// battery; in its station the battery; stuck and out of reach alone.
+func TestSaugerText(t *testing.T) {
+	for _, c := range []struct {
+		state   string
+		akku    float64
+		hat     bool
+		flaeche string
+		want    string
+	}{
+		{"cleaning", 80, true, "12 m²", "saugt · 12 m²"},
+		{"cleaning", 80, true, "", "saugt · 80 %"},
+		{"docked", 46, true, "12 m²", "lädt · 46 %"},
+		{"docked", 99.6, true, "", "geladen · 100 %"}, // rounded as the line: never „lädt · 100 %“
+		{"error", 46, true, "3 m²", "steckt fest"},
+		{"unavailable", 46, true, "", "nicht erreichbar"},
+		{"paused", 0, false, "4 m²", "pausiert"},
+	} {
+		if got := SaugerText("de", c.state, c.akku, c.hat, c.flaeche); got != c.want {
+			t.Errorf("%s %v %q: %q, want %q", c.state, c.akku, c.flaeche, got, c.want)
 		}
 	}
 }

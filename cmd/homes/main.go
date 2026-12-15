@@ -752,7 +752,7 @@ func mitLease(b *bote.Client, j *judge.Client) {
 // Laib's Inbox, the Auftragsbrett while the Aufträge are on, Homes' own
 // requests.
 func wartenOf(s site) *warten.Quellen {
-	q := &warten.Quellen{Laib: s.napi.Laib, Zugang: s.zugang, Tags: s.napi.Tags, LaibURL: s.laibURL, HomesURL: s.publicURL}
+	q := &warten.Quellen{Laib: s.napi.Laib, Zugang: s.zugang, Tags: s.napi.Tags, HA: s.napi.HA, LaibURL: s.laibURL, HomesURL: s.publicURL}
 	if !s.napi.OhneAuftraege {
 		q.Brett = s.napi.Brett
 	}

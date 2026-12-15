@@ -18,6 +18,8 @@ func house(t *testing.T) (*hafake.HA, *ha.Client) {
 	fake.Set("cover.garage", "open", map[string]any{"device_class": "garage"})
 	fake.Set("lock.haustuer", "locked", nil)
 	fake.Set("media_player.wohnzimmer", "playing", map[string]any{"supported_features": 1})
+	fake.Set("vacuum.robert", "docked", nil)
+	fake.Set("automation.gute_nacht", "on", nil)
 	return fake, &ha.Client{URL: fake.URL, Token: "ha-token"}
 }
 
@@ -37,6 +39,21 @@ func TestOneRuleForWhatHomesSwitches(t *testing.T) {
 	}{
 		{"light.kueche", "light.turn_off", nil, false, 0, ""},
 		{"cover.rollo", "cover.open_cover", nil, false, 0, ""},
+		// a robot vacuum's four buttons (owner 2026-12-15); its commands, spots and rooms stay out
+		{"vacuum.robert", "vacuum.start", nil, false, 0, ""},
+		{"vacuum.robert", "vacuum.pause", nil, false, 0, ""},
+		{"vacuum.robert", "vacuum.return_to_base", nil, false, 0, ""},
+		{"vacuum.robert", "vacuum.locate", nil, false, 0, ""},
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "x"}, true, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.clean_spot", nil, true, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.set_fan_speed", map[string]any{"fan_speed": "max"}, true, 400, "unsupported_service"},
+		// an automation on or off, like a lamp; running, reloading or toggling one stays out
+		{"automation.gute_nacht", "automation.turn_off", nil, false, 0, ""},
+		{"automation.gute_nacht", "automation.turn_on", nil, false, 0, ""},
+		{"automation.gute_nacht", "automation.trigger", nil, true, 400, "unsupported_service"},
+		{"automation.gute_nacht", "automation.reload", nil, true, 400, "unsupported_service"},
+		{"automation.gute_nacht", "automation.toggle", nil, true, 400, "unsupported_service"},
+		{"script.alles_aus", "script.turn_on", nil, true, 400, "unsupported_domain"},
 		{"media_player.wohnzimmer", "media_player.media_play", nil, false, 0, ""},  // Medien's Weiter (haus#12)
 		{"media_player.wohnzimmer", "media_player.volume_up", nil, false, 0, ""},   // Medien's Lauter
 		{"media_player.wohnzimmer", "media_player.volume_down", nil, false, 0, ""}, // Medien's Leiser

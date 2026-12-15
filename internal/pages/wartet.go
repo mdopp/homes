@@ -52,7 +52,7 @@ func Wartet(cfg StartConfig) http.HandlerFunc {
 
 // wartetKnopf is an item's button, by where it opens.
 var wartetKnopf = map[string]string{warten.Entscheidung: "In Laib entscheiden", warten.Frage: "In der App antworten",
-	warten.Fehler: "In der App ansehen", warten.Pruefung: "In der App prüfen", warten.Anfrage: "Beantworten"}
+	warten.Fehler: "In der App ansehen", warten.Pruefung: "In der App prüfen", warten.Anfrage: "Beantworten", warten.Pflege: "Ansehen"}
 
 // wartetEintrag is one item: its title the tap, why it waits, its button.
 func wartetEintrag(e warten.Eintrag) string {

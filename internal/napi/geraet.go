@@ -1,0 +1,217 @@
+package napi
+
+import (
+	"context"
+	"errors"
+	"log"
+	"math"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mdopp/homes/internal/automationen"
+	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/geraetewort"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/sauger"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// A device's sheet in the app, as its page on Homes (owner 2026-12-15:
+// „Die App soll Kachel und Geräteblatt wie im Web zeigen“): its card, the
+// automations that use it with their switches, and for a robot vacuum
+// what its device has (internal/sauger). Additive: a card of a vacuum
+// carries "sauger", and the sheet is a path of its own.
+//
+//	GET /napi/geraet?entity_id= → {"ok":true,"card":{…},"automationen":[{"entity_id","name","an","zuletzt_ms"?,"weg"?}],
+//	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald"}],
+//	     "flaeche_text"?,"dauer_text"?,"mopp"?:"<words>","letzte"?:{"zeit_ms","wie"?},
+//	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar"}}
+//	GET /napi/geraet/karte?entity_id=<vacuum> → the map's picture as HA serves it (an Ecovacs map is SVG)
+//
+// A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
+// and the live card_state): {"tippen":"vacuum.start"|"vacuum.return_to_base"
+// (absent out of reach),"batterie"?:46,"flaeche"?:12.5,"flaeche_einheit"?:"m²"},
+// and its text, wort and achtung are the vacuum's („lädt · 46 %“).
+
+func (h *homeAPI) geraetRoutes(gs gruppen) {
+	gs.add("geraete", "GET /napi/geraet", h.geraet)
+	gs.add("geraete", "GET /napi/geraet/karte", h.geraetKarte)
+}
+
+// saugerKurz is a vacuum's part of its card, words aside (worte puts them in the reader's language).
+func saugerKurz(v sauger.Sauger) map[string]any {
+	out := map[string]any{}
+	if t := v.Tippen(); t != "" {
+		out["tippen"] = t
+	}
+	if b, ok := v.Batterie(); ok {
+		out["batterie"] = b
+	}
+	if f, err := strconv.ParseFloat(v.Flaeche.State, 64); err == nil && v.Flaeche.EntityID != "" && !math.IsNaN(f) && !math.IsInf(f, 0) {
+		out["flaeche"] = math.Round(f*10) / 10
+		if u, _ := v.Flaeche.Attributes["unit_of_measurement"].(string); u != "" {
+			out["flaeche_einheit"] = u
+		}
+	}
+	return out
+}
+
+// mitSauger puts a vacuum's device into its card ("sauger"); any other card stays.
+func mitSauger(c map[string]any, states []ha.State, reg ha.Registry) {
+	if c == nil || c["domain"] != "vacuum" {
+		return
+	}
+	id, _ := c["entity_id"].(string)
+	if v, ok := sauger.Of("de", states, reg, id); ok {
+		c["sauger"] = saugerKurz(v)
+	}
+}
+
+// saugerWorte is a vacuum card's line in sp from its "sauger"; ok false without one.
+func saugerWorte(c map[string]any, s ha.State, sp texte.Sprache) (text, wort string, ok bool) {
+	k, ok := c["sauger"].(map[string]any)
+	if !ok {
+		return "", "", false
+	}
+	akku, hat := k["batterie"].(int)
+	flaeche := ""
+	if f, ok := k["flaeche"].(float64); ok {
+		flaeche = geraetewort.Zahl(sp, strconv.FormatFloat(f, 'f', -1, 64))
+		if u, _ := k["flaeche_einheit"].(string); u != "" {
+			flaeche += " " + u
+		}
+	}
+	return geraetewort.SaugerText(sp, s.State, float64(akku), hat, flaeche), geraetewort.SaugerWort(sp, s.State, float64(akku), hat), true
+}
+
+// GET /napi/geraet?entity_id=
+func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("entity_id")
+	domain, _, _ := strings.Cut(id, ".")
+	if !ha.EntityRE.MatchString(id) || !cards.Domains[domain] {
+		refuse(w, http.StatusBadRequest, "invalid entity_id")
+		return
+	}
+	states, err := h.ha.States(r.Context())
+	if err != nil {
+		refuse(w, http.StatusBadGateway, "ha_unavailable")
+		return
+	}
+	reg, _ := h.ha.CachedRegistry(r.Context())
+	i := indexOf(states, id)
+	if i < 0 || reg.Hidden[id] {
+		refuse(w, http.StatusNotFound, "unknown_entity")
+		return
+	}
+	s, sp := states[i], texte.Von(r)
+	c := card(s)
+	mitSauger(c, states, reg)
+	withText(worte(c, s, sp, reg.TempUnit), states, reg)
+	out := map[string]any{"ok": true, "card": c}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	as, err := automationen.Fuer(ctx, h.ha, states, id, reg.Devices[id])
+	if err != nil {
+		log.Printf("homes: /napi/geraet %s: its automations: %v", id, err)
+		out["automationen_fehlt"] = sp.T(texte.AutoGeraetStumm)
+	}
+	out["automationen"] = automationRows(as)
+	if v, ok := sauger.Of(sp, states, reg, id); ok {
+		out["sauger"] = saugerBlatt(sp, v)
+	}
+	answer(w, http.StatusOK, out)
+}
+
+func indexOf(states []ha.State, id string) int {
+	for i, s := range states {
+		if s.EntityID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// automationRows are automations as the sheet lists them.
+func automationRows(as []automationen.Automation) []map[string]any {
+	out := []map[string]any{}
+	for _, a := range as {
+		row := map[string]any{"entity_id": a.Entity, "name": a.Name, "an": a.An}
+		if !a.Zuletzt.IsZero() {
+			row["zuletzt_ms"] = a.Zuletzt.UnixMilli()
+		}
+		if a.Weg {
+			row["weg"] = true
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+// saugerBlatt is everything a vacuum's sheet shows, words in sp.
+func saugerBlatt(sp texte.Sprache, v sauger.Sauger) map[string]any {
+	out := saugerKurz(v)
+	out["erreichbar"] = v.Erreichbar()
+	pflege := []map[string]any{}
+	for _, t := range v.Pflege {
+		pflege = append(pflege, map[string]any{"name": t.Name, "prozent": t.Prozent, "bald": t.Bald()})
+	}
+	out["pflege"] = pflege
+	if f := v.FlaecheText(sp); f != "" {
+		out["flaeche_text"] = f
+	}
+	if d := v.DauerText(sp); d != "" {
+		out["dauer_text"] = d
+	}
+	if v.Mopp.State == "on" || v.Mopp.State == "off" {
+		out["mopp"] = sp.T(map[bool]texte.ID{true: texte.SaugerMoppDran, false: texte.SaugerMoppAb}[v.Mopp.State == "on"])
+	}
+	if at, wie, ok := v.Letzte(sp); ok {
+		l := map[string]any{"zeit_ms": at.UnixMilli()}
+		if wie != "" {
+			l["wie"] = wie
+		}
+		out["letzte"] = l
+	}
+	out["karte_seite"] = cards.ThingPage(v.Vacuum.EntityID) + "#karte"
+	if v.Karte != "" {
+		out["karte"] = "/napi/geraet/karte?entity_id=" + v.Vacuum.EntityID
+	}
+	return out
+}
+
+// GET /napi/geraet/karte?entity_id=<vacuum>: its device's map, that image
+// entity alone, nothing else of HA's pictures.
+func (h *homeAPI) geraetKarte(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("entity_id")
+	if !ha.EntityRE.MatchString(id) || !strings.HasPrefix(id, "vacuum.") {
+		refuse(w, http.StatusBadRequest, "invalid entity_id")
+		return
+	}
+	states, err := h.ha.States(r.Context())
+	if err != nil {
+		refuse(w, http.StatusBadGateway, "ha_unavailable")
+		return
+	}
+	reg, _ := h.ha.CachedRegistry(r.Context())
+	v, ok := sauger.Of("de", states, reg, id)
+	if !ok || v.Karte == "" {
+		refuse(w, http.StatusNotFound, "no_map")
+		return
+	}
+	bild, typ, err := h.ha.Bild(r.Context(), v.Karte)
+	switch {
+	case errors.Is(err, ha.ErrNotFound):
+		refuse(w, http.StatusNotFound, "no_map")
+		return
+	case err != nil:
+		log.Printf("homes: /napi/geraet/karte %s: %v", id, err)
+		refuse(w, http.StatusBadGateway, "ha_unavailable")
+		return
+	}
+	w.Header().Set("Content-Type", typ)
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Write(bild)
+}

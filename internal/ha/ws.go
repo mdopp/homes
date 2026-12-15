@@ -304,6 +304,9 @@ type Registry struct {
 	// UniqueIDs is an enabled entity's unique_id → its entity id: a button
 	// another program announced by its own name (the scanner's, ADR 0004 §6)
 	UniqueIDs map[string]string
+	// Keys is entity → its integration's translation_key (a robot
+	// vacuum's lifespan_filter, stats_area, map), absent without one
+	Keys map[string]string
 }
 
 // Standard says whether entity carries the label StandardLabel.
@@ -381,7 +384,7 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 	twin := twins(devices)
 	reg := Registry{Rooms: map[string]string{}, Hidden: map[string]bool{}, Devices: map[string]string{}, Platforms: map[string]string{}, Twins: map[string]string{}, WakeWords: map[string]bool{},
 		AreaIDs: areaID, Labels: map[string][]string{}, StandardLabelID: standardLabel(labels), ConfigURLs: configURL,
-		Entries: map[string]string{}, UniqueIDs: map[string]string{}}
+		Entries: map[string]string{}, UniqueIDs: map[string]string{}, Keys: map[string]string{}}
 	for _, e := range entities {
 		if e.EntityID == "" {
 			continue
@@ -402,9 +405,8 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		if t := twin[e.DeviceID]; t != "" {
 			reg.Twins[e.EntityID] = t
 		}
-		if e.Platform != "" {
-			reg.Platforms[e.EntityID] = e.Platform
-		}
+		setIf(reg.Platforms, e.EntityID, e.Platform)
+		setIf(reg.Keys, e.EntityID, e.TranslationKey)
 		if e.TranslationKey == "wake_word" && e.DisabledBy == "" && strings.HasPrefix(e.EntityID, "select.") {
 			reg.WakeWords[e.EntityID] = true
 		}
@@ -413,6 +415,13 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		}
 	}
 	return reg, nil
+}
+
+// setIf notes v under k, unless it is "".
+func setIf(m map[string]string, k, v string) {
+	if v != "" {
+		m[k] = v
+	}
 }
 
 // enabledUnique notes an enabled entity under its unique_id.

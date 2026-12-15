@@ -1,0 +1,38 @@
+package main
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/pages"
+)
+
+// saugerDemo is the box's robot vacuum and the house's automations (owner
+// 2026-12-15): „Robert“ in the Flur, docked at 46 %, his filter to replace,
+// his last run ended 40 minutes ago (the live line „Robert ist fertig“),
+// pinned on Anna's Start (main); automations that use him, the kitchen lamp,
+// the hall's light and none, one switched off, one HA does not reach.
+// /demo/sauger?state=cleaning|error|… sets his state from elsewhere.
+func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
+	fake.AddDeebot("flur", time.Now().Add(-40*time.Minute))
+	robert := "vacuum." + hafake.Deebot
+	fake.AddAutomation("robert_morgens", "Robert saugt werktags um 9", map[string]any{
+		"triggers": []any{map[string]any{"trigger": "time", "at": "09:00:00"}},
+		"actions":  []any{map[string]any{"action": "vacuum.start", "target": map[string]any{"entity_id": robert}}}})
+	fake.AddAutomation("robert_akku", "Robert heim, wenn der Akku leer ist", map[string]any{
+		"triggers": []any{map[string]any{"trigger": "numeric_state", "entity_id": "sensor." + hafake.Deebot + "_batterie", "below": 15}},
+		"actions":  []any{map[string]any{"action": "vacuum.return_to_base", "target": map[string]any{"entity_id": robert}}}})
+	fake.AddAutomation("kueche_nachts", "Küchenlicht nachts aus", map[string]any{
+		"triggers": []any{map[string]any{"trigger": "time", "at": "23:30:00"}},
+		"actions":  []any{map[string]any{"action": "light.turn_off", "target": map[string]any{"entity_id": "light.kueche"}}}})
+	ran := func(ago time.Duration) string { return time.Now().Add(-ago).UTC().Format(time.RFC3339) }
+	fake.Set("automation.robert_morgens", "on", map[string]any{"id": "robert_morgens", "friendly_name": "Robert saugt werktags um 9", "last_triggered": ran(26 * time.Hour)})
+	fake.Set("automation.kueche_nachts", "off", map[string]any{"id": "kueche_nachts", "friendly_name": "Küchenlicht nachts aus", "last_triggered": ran(40 * time.Hour)})
+	fake.Set("automation.1700000000001", "on", map[string]any{"id": "1700000000001", "friendly_name": "Gute Nacht", "last_triggered": ran(11 * time.Hour)})
+	fake.Set("automation.urlaub", "unavailable", map[string]any{"friendly_name": "Urlaubsmodus"})
+	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
+	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
+		fake.Change(robert, r.URL.Query().Get("state"), map[string]any{"friendly_name": "Robert"})
+	})
+}

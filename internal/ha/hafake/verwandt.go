@@ -1,0 +1,146 @@
+package hafake
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Bild is an image entity's picture: its bytes and content type.
+type Bild struct {
+	Daten []byte
+	Typ   string
+}
+
+// SetBild gives image entity its picture, as /api/image_proxy/<entity>
+// serves it with the token; none: HA's 404.
+func (h *HA) SetBild(entity string, b Bild) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.bilder == nil {
+		h.bilder = map[string]Bild{}
+	}
+	h.bilder[entity] = b
+}
+
+// bild answers /api/image_proxy/<entity>. h.mu is held.
+func (h *HA) bild(w http.ResponseWriter, entity string) {
+	b, ok := h.bilder[entity]
+	if !ok {
+		http.Error(w, "404: Not Found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", b.Typ)
+	w.Write(b.Daten)
+}
+
+// verwandt answers search/related as HA does for what Homes asks: an
+// entity's or a device's automations (those whose config names the
+// entity, the device, or for a device one of its entities, anywhere in
+// triggers, conditions or actions), and an automation's entities,
+// devices and areas (every value its config names that HA has as such).
+// h.mu is held.
+func (h *HA) verwandt(art, id string) map[string][]string {
+	out := map[string][]string{}
+	if art == "automation" {
+		for aid, cfg := range h.autos {
+			if "automation."+strings.ReplaceAll(strings.ToLower(aid), "-", "_") != id {
+				continue
+			}
+			for _, v := range werte(cfg) {
+				switch {
+				case h.states[v] != nil:
+					out["entity"] = append(out["entity"], v)
+				case slices.ContainsFunc(h.devices, func(d map[string]any) bool { return d["id"] == v }):
+					out["device"] = append(out["device"], v)
+				case slices.ContainsFunc(h.areas, func(a map[string]any) bool { return a["area_id"] == v }):
+					out["area"] = append(out["area"], v)
+				}
+			}
+		}
+		return out
+	}
+	gesucht := map[string]bool{id: true}
+	if art == "device" {
+		for _, e := range h.entities {
+			if e["device_id"] == id {
+				gesucht[e["entity_id"].(string)] = true
+			}
+		}
+	}
+	for aid, cfg := range h.autos {
+		if slices.ContainsFunc(werte(cfg), func(v string) bool { return gesucht[v] }) {
+			out["automation"] = append(out["automation"], "automation."+strings.ReplaceAll(strings.ToLower(aid), "-", "_"))
+		}
+	}
+	slices.Sort(out["automation"])
+	return out
+}
+
+// werte are every string in v, in maps and lists at any depth.
+func werte(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []any:
+		var out []string
+		for _, e := range x {
+			out = append(out, werte(e)...)
+		}
+		return out
+	case map[string]any:
+		var out []string
+		for _, e := range x {
+			out = append(out, werte(e)...)
+		}
+		return out
+	}
+	return nil
+}
+
+// Deebot is the prefix of the robot vacuum AddDeebot puts in: the box's
+// Ecovacs Deebot T9 through Bumper, its entities as HA's ecovacs
+// integration names them in German.
+const Deebot = "homeassistant_bumper_local"
+
+// DeebotKarte is the map AddDeebot gives its image entity: an SVG, as the
+// ecovacs integration serves it.
+var DeebotKarte = Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" fill="none" stroke="gray"/></svg>`)}
+
+// AddDeebot adds the robot vacuum „Robert“ in area (its device's) as the
+// box's HA shows it (owner 2026-12-15): docked with 46 %, this run's
+// 12.5 m² in 23 min, the filter at 12 % (to replace), the brushes and the
+// care unit, its map, the mop off, the water select, the last job finished
+// at lastJob, the relocate button. The care parts and the battery are
+// diagnostic entities, as the integration has them; every entity is on
+// one device, dev-deebot, found through the registries alone.
+func (h *HA) AddDeebot(area string, lastJob time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.devices = append(h.devices, map[string]any{"id": "dev-deebot", "area_id": area, "identifiers": []any{[]any{"ecovacs", "E0000000000000001234"}}})
+	e := func(id, key, category string, state string, attrs map[string]any) {
+		h.entities = append(h.entities, map[string]any{"entity_id": id, "device_id": "dev-deebot", "platform": "ecovacs", "translation_key": key, "entity_category": category})
+		h.set(id, state, attrs)
+	}
+	p := Deebot
+	e("vacuum."+p, "", "", "docked", map[string]any{"friendly_name": "Robert", "fan_speed": "normal", "fan_speed_list": []any{"quiet", "normal", "max", "max+"}, "supported_features": 13180.0})
+	e("sensor."+p+"_batterie", "", "diagnostic", "46", map[string]any{"friendly_name": "Robert Batterie", "device_class": "battery", "unit_of_measurement": "%"})
+	e("sensor."+p+"_flache_gereinigt", "stats_area", "", "12.5", map[string]any{"friendly_name": "Robert Fläche gereinigt", "unit_of_measurement": "m²"})
+	e("sensor."+p+"_reinigungsdauer", "stats_time", "", "23", map[string]any{"friendly_name": "Robert Reinigungsdauer", "device_class": "duration", "unit_of_measurement": "min"})
+	e("sensor."+p+"_gesamtflache_gereinigt", "total_stats_area", "", "1840", map[string]any{"friendly_name": "Robert Gesamtfläche gereinigt", "unit_of_measurement": "m²"})
+	for _, l := range [][4]string{{"des_filters", "lifespan_filter", "12", "des Filters"}, {"der_hauptburste", "lifespan_brush", "63", "der Hauptbürste"},
+		{"der_seitenburste", "lifespan_side_brush", "41", "der Seitenbürste"}, {"der_pflegeeinheit", "lifespan_unit_care", "88", "der Pflegeeinheit"}} {
+		e("sensor."+p+"_lebensdauer_"+l[0], l[1], "diagnostic", l[2], map[string]any{"friendly_name": "Robert Lebensdauer " + l[3], "unit_of_measurement": "%"})
+	}
+	e("image."+p+"_karte", "map", "", "2026-12-15T09:12:00+00:00", map[string]any{"friendly_name": "Robert Karte", "entity_picture": "/api/image_proxy/image." + p + "_karte?token=x"})
+	e("binary_sensor."+p+"_mopp_angebracht", "water_mop_attached", "", "off", map[string]any{"friendly_name": "Robert Mopp angebracht"})
+	e("select."+p+"_wasserdurchfluss", "water_amount", "config", "medium", map[string]any{"friendly_name": "Robert Wasserdurchfluss", "options": []any{"low", "medium", "high", "ultrahigh"}})
+	e("event."+p+"_letzter_auftrag", "last_job", "diagnostic", lastJob.UTC().Format(time.RFC3339Nano),
+		map[string]any{"friendly_name": "Robert Letzter Auftrag", "event_type": "finished", "event_types": []any{"finished", "finished_with_warnings", "manually_stopped"}})
+	e("button."+p+"_verlegen", "relocate", "", "unknown", map[string]any{"friendly_name": "Robert Verlegen"})
+	if h.bilder == nil {
+		h.bilder = map[string]Bild{}
+	}
+	h.bilder["image."+p+"_karte"] = DeebotKarte
+}

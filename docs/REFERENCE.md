@@ -255,7 +255,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   links (or „Alles eingerichtet.“).
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
-  `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64), or
+  `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),
+  `vacuum.start|pause|return_to_base|locate`, `automation.turn_on|turn_off`
+  (owner 2026-12-15, below), or
   `alle-lichter-aus`: every lamp *Im Haus* counts), a slider's `wert`
   (0–100, haus#64: `light.turn_on`'s `brightness_pct`, 0 is
   `light.turn_off`; `set_cover_position`'s `position`, which wants one; any
@@ -1839,7 +1841,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 - The house paths, from Home Assistant (haus#10, set by `HOMES_HA_URL` +
   `HOMES_HA_TOKEN`, a long-lived token; unset, they are 404):
   `POST /napi/ha/call` (`{entity_id, service, data?, confirmed?}`; only
-  `light|switch|cover|climate|lock`, and `media_player.media_pause` (haus#35;
+  `light|switch|cover|climate|lock`, `vacuum.start|pause|return_to_base|locate`,
+  `automation.turn_on|turn_off` (owner 2026-12-15), and `media_player.media_pause` (haus#35;
   any other player service is 400 `unsupported_service`), else 400; the
   rule is `internal/schalter`, the family's pages' too; the service's domain is the
   entity's; `data` cannot name another target; any `lock`, and on a
@@ -3113,6 +3116,64 @@ Kalender.
   minutes at most) until the Claude app reaches them, or says how far they
   came. The link and the code are never stored or logged; the page is
   `no-store` and sends no referrer. Unset: no line, no page.
+
+## Saugroboter und Automationen (owner 2026-12-15)
+
+**The robot vacuum.** A `vacuum.*` entity is a thing like a lamp
+(`cards.Domains`). Its other entities are found through HA's device registry
+(the entity's `device_id`), never by name, and told apart by their
+`translation_key` (`internal/sauger`; the Ecovacs integration's keys:
+`stats_area`, `stats_time`, `lifespan_filter|brush|side_brush|unit_care`,
+`map`, `water_mop_attached`, `last_job`), with `device_class` and the unit
+as a fallback; the battery is the device's `device_class: battery` sensor,
+else the vacuum's `battery_level`.
+
+- Its words, one for the tile, the room's row and the app's card:
+  „lädt · 46 %“ (docked, under 100 %), „geladen · 100 %“, „saugt · 12 m²“
+  (the area of this run), „pausiert · 80 %“, „fährt zur Station … · 70 %“,
+  „steckt fest“ (`error`), „nicht erreichbar“.
+- A tap on its tile (Start) or its row (Räume) is `vacuum.start`, while it
+  cleans `vacuum.return_to_base`; pressed it reads „startet …“ / „fährt heim …“,
+  then the tile shows the new state in place; out of reach it has no button.
+- Its page (`/raeume/<vacuum>`, a long press): *Jetzt* (the words, since when,
+  Saugen, Pause, Zur Station, Finden, each with its pressed words; Akku,
+  Fläche dieser Reinigung, Dauer, Wischmopp), *Karte* (`/raeume/<vacuum>/karte`:
+  the device's `image` entity through HA's `/api/image_proxy`, served by Homes
+  with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
+  img-src data:; sandbox` and `nosniff`, as the Ecovacs map is SVG; only an
+  image of the vacuum's own device, anything else 404), *Pflege* (a bar per
+  part, `role=meter`, „bald tauschen“ under 15 %), *Letzte Reinigung* (the
+  `last_job` event's time and how it ended), then the automations.
+- `/napi/jetzt`: „Robert steckt fest“ is a line with das Wichtigste (`art`
+  `geraet`), „Robert ist fertig“ one for an hour after `last_job` said
+  `finished*` (`art` `an`).
+- *Wartet auf dich* (admins, as all of it): a care part under 15 % is one
+  entry „Robert: Filter tauschen“, kind `pflege`, its link the vacuum's page.
+
+**Automations.** A thing's page ends with *Automationen mit diesem Gerät*:
+every automation whose trigger, condition or action names the entity or
+its device (HA's WebSocket `search/related`, an administrator's call; HA
+refusing says so in a sentence), its name, „zuletzt heute 07:30“ (its
+`last_triggered`) or „noch nie gelaufen“, and a switch
+(`automation.turn_on|turn_off` through `/schalten`, the same states as a
+lamp's). `/automationen` (module `geraete`, a link from Räume and from each
+thing's automations) lists all of them by room: the automation's own area,
+else the one room its devices are in, else „Im ganzen Haus“; an unavailable
+one has no switch. Homes edits no automation: the page's last line says to
+tell the assistant („Sag Homes …“, a link to Sprechen). Like a thing's page,
+both are the same for everyone (Räume shows every person every thing).
+
+**/napi.** A vacuum's card (Start's favourites, `/napi/portal/state`, the
+live stream) carries `sauger: {tippen?, batterie?, flaeche?, flaeche_einheit?}`
+(`tippen` the service a tap calls, absent when out of reach) and its words in
+`text`/`wort`. `GET /napi/geraet?entity_id=<id>` is a thing's sheet:
+`{ok, card, automationen: [{entity_id, name, an, zuletzt_ms?, weg?}],
+automationen_fehlt?, sauger?}`; `sauger` for a vacuum adds `erreichbar`,
+`pflege: [{name, prozent, bald}]`, `flaeche_text?`, `dauer_text?`, `mopp?`,
+`letzte?: {zeit_ms, wie?}`, `karte?` (`/napi/geraet/karte?entity_id=<vacuum>`,
+the map's bytes as HA serves them, SVG for Ecovacs) and `karte_seite` (the
+web page's map, for an app that draws no SVG). A thing Homes draws no card
+for is 400, one HA does not know 404.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 
