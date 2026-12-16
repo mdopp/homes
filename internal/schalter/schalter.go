@@ -52,6 +52,11 @@ var (
 	// ecovacs integration drives it with command move, params {act}) —
 	// send_command takes this one command and these acts, nothing else
 	fahrten = set("forward", "backward", "turnLeft", "turnRight", "stop")
+	// a care part changed (owner 2026-12-16: „wie sage ich dem System, dass
+	// die Filter und Bürsten gewechselt sind?“): send_command resetLifeSpan
+	// with one of these types, deebot-client's LifeSpan for the filter, the
+	// main brush, the side brush and the care unit — no other part
+	gewechselt = set("heap", "brush", "sideBrush", "unitCare")
 	// a call names its one entity; data may not widen it to another target
 	targetKeys = set("entity_id", "device_id", "area_id", "floor_id", "label_id", "target")
 )
@@ -117,14 +122,16 @@ func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[st
 }
 
 // vacuumData: send_command only as the joystick's move, {command: move,
-// params: {act}}; clean_area only with cleaning_area_id, a list of area
+// params: {act}}, or a care part changed, {command: resetLifeSpan,
+// params: {type}}; clean_area only with cleaning_area_id, a list of area
 // ids; the other vacuum services take no data.
 func vacuumData(action string, data map[string]any) bool {
 	switch action {
 	case "send_command":
 		p, _ := data["params"].(map[string]any)
 		act, _ := p["act"].(string)
-		return len(data) == 2 && data["command"] == "move" && len(p) == 1 && fahrten[act]
+		typ, _ := p["type"].(string)
+		return len(data) == 2 && len(p) == 1 && (data["command"] == "move" && fahrten[act] || data["command"] == "resetLifeSpan" && gewechselt[typ])
 	case "clean_area":
 		ids, ok := data["cleaning_area_id"].([]any)
 		if !ok || len(data) != 1 || len(ids) == 0 {
@@ -161,6 +168,13 @@ func settingData(domain, action string, data map[string]any) bool {
 // backward, turnLeft, turnRight, stop.
 func Move(act string) map[string]any {
 	return map[string]any{"command": "move", "params": map[string]any{"act": act}}
+}
+
+// Gewechselt is send_command's data for a care part put in new: typ one
+// of heap, brush, sideBrush, unitCare (deebot-client's ResetLifeSpan; the
+// robot counts that part from 100 % again).
+func Gewechselt(typ string) map[string]any {
+	return map[string]any{"command": "resetLifeSpan", "params": map[string]any{"type": typ}}
 }
 
 // kartenRE is a robot's map id as the ecovacs integration's „Aktive

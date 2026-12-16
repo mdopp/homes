@@ -827,6 +827,17 @@ const (
 	SaugerHauptbuerste    ID = "sauger.hauptbuerste"
 	SaugerSeitenbuerste   ID = "sauger.seitenbuerste"
 	SaugerPflegeeinheit   ID = "sauger.pflegeeinheit"
+	SaugerGewechselt      ID = "sauger.gewechselt" // a care part's button (owner 2026-12-16), its question per part, its yes and its states
+	SaugerFrageFilter     ID = "sauger.frage-filter"
+	SaugerFrageHaupt      ID = "sauger.frage-hauptbuerste"
+	SaugerFrageSeite      ID = "sauger.frage-seitenbuerste"
+	SaugerFragePflege     ID = "sauger.frage-pflegeeinheit"
+	SaugerGewechseltJa    ID = "sauger.gewechselt-ja"
+	SaugerSetztZurueck    ID = "sauger.setzt-zurueck"
+	SaugerGleich          ID = "sauger.gleich"
+	SaugerGleichHinweis   ID = "sauger.gleich-hinweis"
+	SaugerGewechseltNein  ID = "sauger.gewechselt-nein"
+	SaugerGewechseltLange ID = "sauger.gewechselt-lange"
 	SaugerLetzte          ID = "sauger.letzte"
 	SaugerLetzteFertig    ID = "sauger.letzte-fertig" // how the last clean ended
 	SaugerLetzteHinweise  ID = "sauger.letzte-hinweise"
@@ -1971,11 +1982,22 @@ var de = map[ID]string{
 	SaugerKeineKarte:             "%s hat noch keine Karte: sie entsteht bei der ersten Reinigung.",
 	SaugerPflege:                 "Pflege",
 	SaugerBaldTauschen:           "bald tauschen",
-	SaugerPflegeHinweis:          "Wie lange jedes Teil noch hält. Nach dem Tausch die Lebensdauer in der Ecovacs-App oder in Home Assistant zurücksetzen.",
+	SaugerPflegeHinweis:          "Wie lange jedes Teil noch hält. Hast du eins getauscht, tipp daneben auf „Gewechselt“.",
 	SaugerFilter:                 "Filter",
 	SaugerHauptbuerste:           "Hauptbürste",
 	SaugerSeitenbuerste:          "Seitenbürste",
 	SaugerPflegeeinheit:          "Pflegeeinheit",
+	SaugerGewechselt:             "Gewechselt",
+	SaugerFrageFilter:            "Neuen Filter eingesetzt? %s zählt dann wieder ab 100 %%.",
+	SaugerFrageHaupt:             "Neue Hauptbürste eingesetzt? %s zählt dann wieder ab 100 %%.",
+	SaugerFrageSeite:             "Neue Seitenbürste eingesetzt? %s zählt dann wieder ab 100 %%.",
+	SaugerFragePflege:            "Neue Pflegeeinheit eingesetzt? %s zählt dann wieder ab 100 %%.",
+	SaugerGewechseltJa:           "Ja, eingesetzt",
+	SaugerSetztZurueck:           "setzt zurück …",
+	SaugerGleich:                 "gewechselt",
+	SaugerGleichHinweis:          "Wird gleich auf 100 %% gesetzt: %s zeigt es an, sobald er seinen Stand das nächste Mal meldet.",
+	SaugerGewechseltNein:         "Das hat nicht geklappt: Home Assistant hat den Befehl nicht angenommen, %s zählt weiter wie bisher. Versuch es gleich noch einmal.",
+	SaugerGewechseltLange:        "Home Assistant hat nicht rechtzeitig geantwortet. Ob %s wieder ab 100 %% zählt, ist nicht sicher: schau später hier nach, bevor du es noch einmal versuchst.",
 	SaugerLetzte:                 "Letzte Reinigung",
 	SaugerLetzteFertig:           "fertig",
 	SaugerLetzteHinweise:         "fertig, mit Hinweisen",
@@ -2212,11 +2234,22 @@ var uebersetzt = map[ID]map[string]string{
 	SaugerKeineKarte:        {"en": "%s has no map yet: it is made during the first clean.", "es": "%s aún no tiene mapa: se crea en la primera limpieza.", "fr": "%s n'a pas encore de carte : elle se crée au premier nettoyage."},
 	SaugerPflege:            {"en": "Care", "es": "Mantenimiento", "fr": "Entretien"},
 	SaugerBaldTauschen:      {"en": "replace soon", "es": "cambiar pronto", "fr": "à remplacer bientôt"},
-	SaugerPflegeHinweis:     {"en": "How long each part still lasts. After replacing one, reset its lifespan in the Ecovacs app or in Home Assistant.", "es": "Cuánto dura aún cada pieza. Tras cambiarla, restablece su vida útil en la app de Ecovacs o en Home Assistant.", "fr": "Combien de temps chaque pièce tient encore. Après un remplacement, remets sa durée de vie à zéro dans l'app Ecovacs ou dans Home Assistant."},
+	SaugerPflegeHinweis:     {"en": "How long each part still lasts. Replaced one? Tap “Replaced” next to it.", "es": "Cuánto dura aún cada pieza. ¿Has cambiado una? Toca «Cambiada» a su lado.", "fr": "Combien de temps chaque pièce tient encore. Tu en as remplacé une ? Touche « Remplacée » à côté."},
 	SaugerFilter:            {"en": "Filter", "es": "Filtro", "fr": "Filtre"},
 	SaugerHauptbuerste:      {"en": "Main brush", "es": "Cepillo principal", "fr": "Brosse principale"},
 	SaugerSeitenbuerste:     {"en": "Side brush", "es": "Cepillo lateral", "fr": "Brosse latérale"},
 	SaugerPflegeeinheit:     {"en": "Care unit", "es": "Unidad de mantenimiento", "fr": "Unité d'entretien"},
+	SaugerGewechselt:        {"en": "Replaced", "es": "Cambiada", "fr": "Remplacée"},
+	SaugerFrageFilter:       {"en": "Put in a new filter? %s then counts from 100 %% again.", "es": "¿Has puesto un filtro nuevo? %s vuelve a contar desde el 100 %%.", "fr": "Tu as mis un filtre neuf ? %s recompte alors à partir de 100 %%."},
+	SaugerFrageHaupt:        {"en": "Put in a new main brush? %s then counts from 100 %% again.", "es": "¿Has puesto un cepillo principal nuevo? %s vuelve a contar desde el 100 %%.", "fr": "Tu as mis une brosse principale neuve ? %s recompte alors à partir de 100 %%."},
+	SaugerFrageSeite:        {"en": "Put in a new side brush? %s then counts from 100 %% again.", "es": "¿Has puesto un cepillo lateral nuevo? %s vuelve a contar desde el 100 %%.", "fr": "Tu as mis une brosse latérale neuve ? %s recompte alors à partir de 100 %%."},
+	SaugerFragePflege:       {"en": "Put in a new care unit? %s then counts from 100 %% again.", "es": "¿Has puesto una unidad de mantenimiento nueva? %s vuelve a contar desde el 100 %%.", "fr": "Tu as mis une unité d'entretien neuve ? %s recompte alors à partir de 100 %%."},
+	SaugerGewechseltJa:      {"en": "Yes, it's new", "es": "Sí, es nueva", "fr": "Oui, c'est neuf"},
+	SaugerSetztZurueck:      {"en": "resetting …", "es": "restableciendo …", "fr": "remise à zéro …"},
+	SaugerGleich:            {"en": "replaced", "es": "cambiada", "fr": "remplacée"},
+	SaugerGleichHinweis:     {"en": "Set to 100 %% shortly: %s shows it as soon as it next reports its state.", "es": "Pronto en el 100 %%: %s lo mostrará en cuanto vuelva a informar de su estado.", "fr": "Bientôt à 100 %% : %s l'affichera dès qu'il donnera de nouveau son état."},
+	SaugerGewechseltNein:    {"en": "That did not work: Home Assistant did not take the command, %s keeps counting as before. Try again in a moment.", "es": "No ha funcionado: Home Assistant no aceptó la orden, %s sigue contando como antes. Inténtalo de nuevo enseguida.", "fr": "Ça n'a pas marché : Home Assistant n'a pas pris la commande, %s continue de compter comme avant. Réessaie dans un instant."},
+	SaugerGewechseltLange:   {"en": "Home Assistant did not answer in time. Whether %s counts from 100 %% again is not certain: look here again later before you try once more.", "es": "Home Assistant no respondió a tiempo. No es seguro si %s vuelve a contar desde el 100 %%: mira aquí más tarde antes de intentarlo otra vez.", "fr": "Home Assistant n'a pas répondu à temps. Pas sûr que %s recompte à partir de 100 %% : regarde ici plus tard avant de réessayer."},
 	SaugerLetzte:            {"en": "Last clean", "es": "Última limpieza", "fr": "Dernier nettoyage"},
 	SaugerLetzteFertig:      {"en": "finished", "es": "terminada", "fr": "terminé"},
 	SaugerLetzteHinweise:    {"en": "finished with warnings", "es": "terminada con avisos", "fr": "terminé avec des avertissements"},
