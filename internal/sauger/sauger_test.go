@@ -2,6 +2,7 @@ package sauger
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -183,5 +184,23 @@ func TestWithoutTranslationKeys(t *testing.T) {
 	}
 	if v.Pflege[0].Name != "Lebensdauer des Filters" {
 		t.Errorf("a part's name from its friendly name: %q", v.Pflege[0].Name)
+	}
+}
+
+// The tile's buttons by state (owner 2026-12-16: „damit man sieht was man
+// auslöst“): what it can do next, never a button it ignores now.
+func TestKnoepfe(t *testing.T) {
+	for state, want := range map[string][]string{
+		"cleaning":    {"vacuum.pause", "vacuum.return_to_base"},
+		"returning":   {"vacuum.pause"},
+		"docked":      {"vacuum.start", "vacuum.return_to_base"},
+		"paused":      {"vacuum.start", "vacuum.return_to_base"},
+		"idle":        {"vacuum.start", "vacuum.return_to_base"},
+		"error":       {"vacuum.start", "vacuum.return_to_base"},
+		"unavailable": nil, "unknown": nil, "": nil,
+	} {
+		if got := Knoepfe(ha.State{EntityID: "vacuum.robert", State: state}); !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", state, got, want)
+		}
 	}
 }

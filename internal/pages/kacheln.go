@@ -19,7 +19,8 @@ import (
 // owner, 2026-11-04: „Bitte auf der Webseite genau so umsetzen!“): its
 // picture on a round of its state's colour says the state, words only what
 // the picture cannot. A tap switches it (a blind's opens its sheet), the
-// level opens the sheet, a long press its page; a cover has ▲ ■ ▼.
+// level opens the sheet, a long press its page; a cover has ▲ ■ ▼, a robot
+// vacuum ▶ ⏸ ⌂ by its state, and a tap on it opens its page.
 type kachel struct {
 	s       ha.State
 	domain  string
@@ -28,9 +29,8 @@ type kachel struct {
 	worte   string          // only what the picture cannot say
 	stufe   *cards.Slider   // a dimmer's or a blind's level; nil, none
 	tippen  *cards.Action   // what a tap does; nil: it opens the page
-	knoepfe []*cards.Action // a cover's ▲ ■ ▼
+	knoepfe []*cards.Action // a cover's ▲ ■ ▼, a vacuum's ▶ ⏸ ⌂
 	allein  bool            // left without a neighbour on a phone: the whole row
-	laeuft  string          // what it says right after a tap; "": „schaltet …“
 }
 
 // neueKachel is s as a tile whose buttons land back on back.
@@ -50,11 +50,8 @@ func neueKachel(sp texte.Sprache, s ha.State, houseUnit, back string) kachel {
 			k.tippen = k.knoepfe[map[bool]int{true: 0, false: n - 1}[s.State == "closed"]]
 		}
 		return k
-	case "vacuum": // a tap starts it, or sends it home while it cleans (owner 2026-12-15)
-		if a, laeuft := saugerTippen(sp, s, back); a != nil {
-			a.Label, a.Bild = k.name+": "+a.Label, "tippen"
-			k.tippen, k.laeuft = a, laeuft
-		}
+	case "vacuum": // its buttons by its state; a tap opens its page (owner 2026-12-16: „damit man sieht was man auslöst“)
+		k.knoepfe = saugerKnoepfe(sp, s, k.name, back)
 		return k
 	}
 	if a := umschalten(s, back); a != nil {
@@ -89,7 +86,7 @@ func art(domain string, s ha.State) string {
 var farben = map[string]string{"lock.locked": "--ok", "lock.unlocked": "--warn", "lock.open": "--accent", "lock.jammed": "--bad", "rollo.open": "--warn",
 	"tor.open": "--warn", "tor.closed": "--ok", "on": "--warn", "playing": "--warn", "unavailable": "--faint", "unknown": "--faint", "": "--faint",
 	"opening": "--muted", "closing": "--muted", "locking": "--muted", "unlocking": "--muted",
-	"vacuum.cleaning": "--warn", "vacuum.error": "--bad"} // a robot vacuum at work, stuck
+	"vacuum.cleaning": "--warn", "vacuum.returning": "--warn", "vacuum.error": "--bad"} // a robot vacuum at work, on its way home, stuck
 
 // farbeVon is the state's colour, a palette variable.
 func farbeVon(domain string, s ha.State) string {
@@ -181,6 +178,8 @@ func (k kachel) html() string {
 		b.WriteString(`<span class=flaeche><button type=button popovertarget=` + a.FrageID() + ` aria-label="` + html.EscapeString(a.Label) + `"></button></span>`)
 	case a != nil:
 		b.WriteString(`<span class=flaeche>` + a.Form() + `</span>`)
+	case k.domain == "vacuum": // its page; its buttons are the pill's
+		b.WriteString(`<span class=flaeche><a href="` + page + `" tabindex=-1 aria-hidden=true></a></span>`)
 	}
 	b.WriteString(`<span class=bild aria-hidden=true>` + bildVon(k.domain, k.s) + `</span><span class=zeile>`)
 	if k.worte != "" {
@@ -189,11 +188,13 @@ func (k kachel) html() string {
 	if k.stufe != nil {
 		b.WriteString(k.stufe.Button())
 	}
-	laeuft := texte.T(texte.GeraeteSchaltet)
-	if k.laeuft != "" {
-		laeuft = k.laeuft
+	b.WriteString(`<span class=schaltet>` + html.EscapeString(texte.T(texte.GeraeteSchaltet)) + `</span>`)
+	for _, a := range k.knoepfe { // a vacuum's pressed words, each its button's („hält an …“)
+		if a.Laeuft != "" {
+			b.WriteString(`<span class="schaltet ` + a.Bild + `">` + html.EscapeString(a.Laeuft) + `</span>`)
+		}
 	}
-	b.WriteString(`<span class=schaltet>` + html.EscapeString(laeuft) + `</span></span>`)
+	b.WriteString(`</span>`)
 	if len(k.knoepfe) > 0 {
 		b.WriteString(`<span class=knoepfe>`)
 		for _, a := range k.knoepfe {
@@ -281,5 +282,9 @@ border:0;border-radius:20px;background:var(--card);overflow-wrap:normal;containe
 @container kacheln (min-width:` + strconv.Itoa(2*zelle+8) + `px){.karte ul.kacheln{grid-template-columns:repeat(auto-fill,minmax(` + strconv.Itoa(zelle) + `px,1fr))}.karte .kachel:is(.breit,.allein){grid-column:auto}` + wide(".karte .kachel") + `}
 .kachel .knoepfe{grid-area:knoepfe;position:relative;z-index:2;display:flex;gap:0;border-radius:24px;background:var(--line)}.kachel .knoepfe>form>button,.kachel .knoepfe>button{width:40px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:22px;background:none;color:var(--ink)}
 .kachel :is(.hoch,.stopp,.runter)::before{content:"";width:15px;height:13px;background:currentColor}.kachel .stopp::before{width:11px;height:11px}.kachel .hoch::before{clip-path:polygon(50% 0,100% 100%,0 100%)}.kachel .runter::before{clip-path:polygon(0 0,100% 0,50% 100%)}
-.kachel .flaeche,.kachel .flaeche form,.kachel .flaeche button{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border-radius:20px;background:none}
+.kachel button.saugen::before{content:"";width:12px;height:14px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}.kachel button.pause::before{content:"";width:12px;height:14px;background:linear-gradient(90deg,currentColor 35%,transparent 35% 65%,currentColor 65%)}
+.kachel button.station::before{content:"";width:16px;height:15px;background:currentColor;clip-path:polygon(50% 0,100% 45%,86% 45%,86% 100%,14% 100%,14% 45%,0 45%)}
+.kachel:has(.knoepfe [aria-busy=true]) .schaltet:not(.saugen,.pause,.station),.kachel .schaltet:is(.saugen,.pause,.station){display:none}
+.kachel:has(.knoepfe .saugen[aria-busy=true]) .schaltet.saugen,.kachel:has(.knoepfe .pause[aria-busy=true]) .schaltet.pause,.kachel:has(.knoepfe .station[aria-busy=true]) .schaltet.station{display:block}
+.kachel .flaeche,.kachel .flaeche form,.kachel .flaeche button,.kachel .flaeche a{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border-radius:20px;background:none}
 .kachel .flaeche button::before,.kachel .flaeche button::after{display:none}.kachel .flaeche button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.karte .kachel button.stufe{z-index:2}.karte .kacheln .mehr{grid-column:1/-1;border:0;color:var(--muted)}</style>`

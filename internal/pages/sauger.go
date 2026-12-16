@@ -21,25 +21,40 @@ import (
 
 // A robot vacuum on Homes (owner 2026-12-15): its tile on Start and its
 // row in its room say its state in one word with the battery or this
-// run's area („lädt · 46 %“, „saugt · 12 m²“, „steckt fest“), a tap starts
-// it or, while it cleans, sends it home. Its own page (a long press) has
+// run's area („lädt · 46 %“, „saugt · 12 m²“, „steckt fest“). The tile's
+// pill has what it can do next (▶ Saugen, ⏸ Pause, ⌂ Zur Station; owner
+// 2026-12-16) and a tap on it opens its page; in its room a tap starts it
+// or, while it cleans, sends it home. Its own page has
 // Jetzt, the four buttons, the map, the care parts and the last clean.
 // Everything of it is found through its device in HA (internal/sauger).
 
 // saugerKartePfad is a vacuum's map under its own page: /raeume/<vacuum>/karte.
 const saugerKartePfad = "/karte"
 
-// saugerTippen is a vacuum's tap: Saugen, or Zur Station while it cleans,
-// its pressed words on the tile („startet …“); nil while HA does not reach it.
-func saugerTippen(sp texte.Sprache, s ha.State, back string) (*cards.Action, string) {
+// saugerTippen is a vacuum's tap in its room: Saugen, or Zur Station while
+// it cleans, with its pressed words; nil while HA does not reach it.
+func saugerTippen(sp texte.Sprache, s ha.State, back string) *cards.Action {
 	do := sauger.Tippen(s)
 	switch do {
 	case "":
-		return nil, ""
+		return nil
 	case "vacuum.return_to_base":
-		return &cards.Action{Label: sp.T(texte.SaugerZurStation), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerKommtHeim)}, sp.T(texte.SaugerKommtHeim)
+		return &cards.Action{Label: sp.T(texte.SaugerZurStation), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerKommtHeim)}
 	}
-	return &cards.Action{Label: sp.T(texte.SaugerSaugen), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerStartet)}, sp.T(texte.SaugerStartet)
+	return &cards.Action{Label: sp.T(texte.SaugerSaugen), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerStartet)}
+}
+
+// saugerKnoepfe are a vacuum's tile buttons by its state (sauger.Knoepfe):
+// pictures (▶ ⏸ ⌂) named for a screen reader, each with its pressed words.
+func saugerKnoepfe(sp texte.Sprache, s ha.State, name, back string) []*cards.Action {
+	var out []*cards.Action
+	for _, do := range sauger.Knoepfe(s) {
+		t := map[string][2]texte.ID{"vacuum.start": {texte.SaugerSaugen, texte.SaugerStartet}, "vacuum.pause": {texte.SaugerPause, texte.SaugerHaeltAn},
+			"vacuum.return_to_base": {texte.SaugerZurStation, texte.SaugerKommtHeim}}[do]
+		bild := map[string]string{"vacuum.start": "saugen", "vacuum.pause": "pause", "vacuum.return_to_base": "station"}[do]
+		out = append(out, &cards.Action{Label: name + ": " + sp.T(t[0]), Bild: bild, Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(t[1])})
+	}
+	return out
 }
 
 // saugerKachel is a vacuum's tile with its device's words: the battery
@@ -47,8 +62,8 @@ func saugerTippen(sp texte.Sprache, s ha.State, back string) (*cards.Action, str
 func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry) kachel {
 	if v, ok := sauger.Of(sp, states, reg, k.s.EntityID); ok {
 		name := kurzname(v.Name()) // its own name, not its device's in front (owner 2026-12-16)
-		if k.tippen != nil {
-			k.tippen.Label = name + strings.TrimPrefix(k.tippen.Label, k.name)
+		for _, a := range k.knoepfe {
+			a.Label = name + strings.TrimPrefix(a.Label, k.name)
 		}
 		k.worte, k.name = v.Text(sp), name
 	}
@@ -61,7 +76,7 @@ func saugerZeile(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registr
 	if v, ok := sauger.Of(sp, states, reg, s.EntityID); ok {
 		row.Text, row.Detail, row.Warn = v.Name(), v.Text(sp), v.Achtung(sp) != ""
 	}
-	row.Action, _ = saugerTippen(sp, s, back)
+	row.Action = saugerTippen(sp, s, back)
 	return &row
 }
 

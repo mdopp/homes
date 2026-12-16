@@ -386,7 +386,7 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   // the app's order (owner 2026-12-06): the blinds and Küchenlicht are on, then Bürolicht, the garage, the door, Robert
   expect(wide[0], 'a blind takes the row').toBe(wide[1]);
   expect(wide[2], 'Küchenlicht and Bürolicht share a row').toBeLessThan(wide[0] / 2 + 1);
-  expect(wide[5], 'Haustür and Robert share a row').toBeLessThan(wide[0] / 2 + 1);
+  expect(wide[6], 'Robert takes the row: his pill, as a blind (owner 2026-12-16)').toBe(wide[0]);
   await bild(page, info, 'kacheln-360.png', { fullPage: true });
 
   const buero = page.getByRole('switch', { name: 'Bürolicht' });

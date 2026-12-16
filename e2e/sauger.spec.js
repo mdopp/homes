@@ -1,6 +1,7 @@
 // The robot vacuum and the automations (owner 2026-12-15), in a browser on
-// a phone: Robert's tile on Start starts him and then sends him home, each
-// tap answered at once and the page staying; his page with its buttons,
+// a phone: Robert's tile on Start has his buttons by his state (▶ ⏸ ⌂),
+// each tap answered at once, the page staying, the tile washed while he
+// works, a tap on the tile his page; his page with its buttons,
 // the map fetched through Homes, the care bars; the Automationen page,
 // whose switches flip in place and go back on a refusal. Pictures of each.
 const { test, expect } = require('@playwright/test');
@@ -35,19 +36,46 @@ const mark = (page) => page.evaluate(() => { window.homesBleibt = 1; });
 const robert = 'vacuum.homeassistant_bumper_local';
 const kachel = (page) => page.locator(`li.kachel[data-seite="/raeume/${robert}"]`);
 
-test('Robert’s tile: a tap starts him, the next sends him home, the page stays', async ({ page }, info) => {
+test('Robert’s tile: its pill says what each tap does, Saugen, Pause, Zur Station, the page stays', async ({ page }, info) => {
   await page.goto('/start');
   await mark(page);
   const k = kachel(page);
   await expect(k.locator('.worte')).toHaveText('lädt · 46 %');
+  await expect(k).not.toHaveClass(/aktiv/); // docked: quiet
+  await expect(k.getByRole('button', { name: 'Robert: Pause' })).toHaveCount(0);
   await k.scrollIntoViewIfNeeded();
   await bild(page.locator('section.geraete'), info, 'sauger-kachel.png');
   await k.getByRole('button', { name: 'Robert: Saugen' }).click();
   await expect(kachel(page).locator('.worte')).toHaveText('saugt · 12,5 m²');
+  await expect(kachel(page)).toHaveClass(/aktiv/); // at work: the lamps' „on“ wash (owner 2026-12-16)
+  await expect(kachel(page).getByRole('button', { name: 'Robert: Saugen' })).toHaveCount(0);
   expect(await stays(page), 'no reload').toBe(true);
+  await bild(page.locator('section.geraete'), info, 'sauger-kachel-saugt.png');
+  await kachel(page).getByRole('button', { name: 'Robert: Pause' }).click();
+  await expect(kachel(page).locator('.worte')).toHaveText('pausiert · 46 %');
+  await expect(kachel(page)).not.toHaveClass(/aktiv/);
   await kachel(page).getByRole('button', { name: 'Robert: Zur Station' }).click();
   await expect(kachel(page).locator('.worte')).toHaveText('fährt zur Station … · 46 %');
+  await expect(kachel(page)).toHaveClass(/aktiv/);
+  await expect(kachel(page).getByRole('button')).toHaveCount(1); // on his way: only ⏸
   expect(await stays(page)).toBe(true);
+});
+
+test('Robert’s tile: a pressed button says what runs at once', async ({ page }) => {
+  await page.route('**/schalten', async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+  await page.goto('/start');
+  await kachel(page).getByRole('button', { name: 'Robert: Saugen' }).click();
+  await expect(kachel(page).locator('.schaltet.saugen')).toBeVisible();
+  await expect(kachel(page).locator('.schaltet.saugen')).toHaveText('startet …');
+  await expect(kachel(page).locator('.worte')).toHaveText('saugt · 12,5 m²');
+});
+
+test('a tap on Robert’s tile opens his page', async ({ page }) => {
+  await page.goto('/start');
+  const box = await kachel(page).locator('.bild').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // the tile's body, where the picture is
+  await page.waitForURL(new RegExp(`/raeume/${robert}$`), { timeout: 3000 });
+  await expect(page.locator('h1')).toHaveText('Robert');
 });
 
 test('Robert’s tile: a refusal is said and the tile stays as it was', async ({ page, request }) => {
