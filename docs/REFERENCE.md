@@ -3229,6 +3229,24 @@ robot vacuum drew a map, and from its page). The page has:
   `VacuumEntityFeature.CLEAN_AREA` (16384) on the vacuum.
 - Without CLEAN_AREA the page says that single rooms cannot be cleaned.
 - Anyone who is not an admin reads that an admin does the mapping once.
+- For an admin, „Karte löschen …“ (owner 2026-12-16), so the robot maps
+  the home afresh. It opens a confirmation that names what goes: the map,
+  which of its rooms belongs to which room of the house, and the devices'
+  places on this map. „Ja, Karte löschen“ posts `tun=karte-loeschen`,
+  `geraet`, `karte` (admin and Homes' own page only) and says „löscht die
+  Karte …“ while it runs. Homes then calls `vacuum.send_command` with
+  `command: setCachedMapInfo, params: {act: del, mid: <map id>}` and takes
+  the devices on that map out of `plaetze.json`; the page says „Robert
+  zeichnet die Karte beim nächsten Saugen neu.“ The map id is the state of
+  the vacuum's „Aktive Karte“ select (translation key `active_map`), which
+  is an id only while the map has no name; a named map says it cannot be
+  deleted here, and a robot that is cleaning says to wait until he is
+  docked. A map or robot other than the page showed is a 409, HA refusing
+  a 502, no answer within 20 s a 504 (the places stay then), places that
+  cannot be removed after the delete a 502 with the way to remove them by
+  hand. HA does not report what the robot answered. The command lives in
+  `schalter.KarteLoeschen`, outside `schalter.Do`, so `/napi/ha/call`
+  cannot send it.
 
 The vacuum's page carries the same rooms card. `/napi/geraet`'s `sauger`
 adds `kann_raeume`, `raeume: [{area_id, name}]` and `hauskarte`.

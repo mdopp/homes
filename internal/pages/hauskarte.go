@@ -44,6 +44,10 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 				hauskartePlatz(w, r, cfg)
 				return
 			}
+			if r.FormValue("tun") == "karte-loeschen" { // an admin deletes the robot's map (owner 2026-12-16)
+				hauskarteLoeschen(w, r, cfg)
+				return
+			}
 			hauskarteZuordnen(w, r, cfg)
 			return
 		}
@@ -118,6 +122,9 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	b.WriteString(saugerRaeume(sp, v, raeume, rerr, admin, HauskartePath))
 	if admin && v.KannRaeume() {
 		b.WriteString(hauskarteForm(sp, v, z, zerr, namen, r.URL.Query().Get("gespeichert") == v.Vacuum.EntityID))
+	}
+	if admin {
+		b.WriteString(hauskarteLoeschenTeil(sp, v, r.URL.Query().Get("karte-geloescht") == v.Vacuum.EntityID))
 	}
 	b.WriteString(`<p><a href="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)) + `">` + html.EscapeString(v.Name()) + `</a></p>`)
 	return b.String()
@@ -260,6 +267,8 @@ func hauskarteZuordnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 	http.Redirect(w, r, HauskartePath+"?gespeichert="+id+"#zuordnen", http.StatusSeeOther)
 }
 
-// hauskarteStyle: the map as wide as the page, its layers over it; the mapping's rows.
+// hauskarteStyle: the map as wide as the page, its layers over it; the
+// mapping's rows; deleting the map in the colour of danger.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
-.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}</style>`
+.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.hauskarte-loeschen{margin:16px 0}.hauskarte-loeschen button.gefahr{color:var(--bad)}.hauskarte-loeschen form button.gefahr{background:var(--bad);color:var(--bg)}</style>`

@@ -69,6 +69,23 @@ func TestFindGathersTheDevice(t *testing.T) {
 	if en := Find("en", states, reg)[0]; en.Pflege[1].Name != "Main brush" {
 		t.Errorf("the parts in English: %+v", en.Pflege)
 	}
+	if v.AktiveKarte.EntityID != "select."+hafake.Deebot+"_aktive_karte" || v.KartenID() != "422199614" {
+		t.Errorf("the map in use: %+v %q", v.AktiveKarte, v.KartenID())
+	}
+}
+
+// The map's id, for deleting it: only while the active map shows one (an
+// unnamed map); a named map, none chosen, HA not knowing, or no such
+// select give none.
+func TestKartenID(t *testing.T) {
+	for state, want := range map[string]string{"422199614": "422199614", "Erdgeschoss": "", "": "", "unknown": "", "unavailable": "", "12a": "", "123456789012345678901": ""} {
+		if got := (Sauger{AktiveKarte: ha.State{EntityID: "select.x_aktive_karte", State: state}}).KartenID(); got != want {
+			t.Errorf("%q: %q, want %q", state, got, want)
+		}
+	}
+	if got := (Sauger{}).KartenID(); got != "" {
+		t.Errorf("no select: %q", got)
+	}
 }
 
 // The words: the tile's line, the state alone, why it needs a look, the tap.

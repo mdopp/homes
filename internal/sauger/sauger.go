@@ -9,7 +9,7 @@
 // device_class battery), this run's area and duration (translation keys
 // stats_area, stats_time; else a sensor in m² and one of device_class
 // duration that is no total), the care parts (lifespan_…, in %), the map
-// (an image entity), the mop (a binary sensor) and the last job (an event entity: its state the time, event_type how it
+// (an image entity), the map in use (a select), the mop (a binary sensor) and the last job (an event entity: its state the time, event_type how it
 // ended). A vacuum without a device stands alone, with what its own
 // attributes say (battery_level).
 package sauger
@@ -44,6 +44,9 @@ type Sauger struct {
 	Karte, Stand string   // the map's image entity, and its state: HA changes it with every new picture
 	Mopp         ha.State
 	Auftrag      ha.State // the last job's event
+	// AktiveKarte is the select of the map in use (translation key
+	// active_map): its state the map's name, or its id while it has none
+	AktiveKarte ha.State
 	// Titel is its own name (ha.Registry.Name: „Robert“, not its device's
 	// name in front); "" when its registry is not read
 	Titel string
@@ -129,6 +132,8 @@ func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key, eigen string) {
 		v.Karte, v.Stand = e.EntityID, e.State
 	case domain == "binary_sensor" && (key == "water_mop_attached" || key == "" && v.Mopp.EntityID == ""):
 		v.Mopp = e
+	case domain == "select" && key == "active_map":
+		v.AktiveKarte = e
 	case domain == "event" && (key == "last_job" || key == "" && v.Auftrag.EntityID == ""):
 		v.Auftrag = e
 	case domain != "sensor" || total:
@@ -165,6 +170,17 @@ func name(s ha.State) string {
 		return strings.Join(strings.Fields(n), " ")
 	}
 	return s.EntityID
+}
+
+// KartenID is the id of the map in use, for deleting it: the active map's
+// state while it is an id (digits; the integration shows a named map by
+// its name, whose id HA does not say); "" when it is not known.
+func (v Sauger) KartenID() string {
+	id := v.AktiveKarte.State
+	if id == "" || len(id) > 20 || strings.Trim(id, "0123456789") != "" {
+		return ""
+	}
+	return id
 }
 
 // Name is the vacuum's name: „Robert“.
