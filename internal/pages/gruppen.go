@@ -32,6 +32,7 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 	}
 	gs.add("geraete", "/raeume", Raeume(cfg))
 	gs.add("geraete", AutomationenPath, Automationen(cfg))     // the house's automations, on and off (owner 2026-12-15)
+	gs.add("geraete", HauskartePath, Hauskarte(cfg))           // the robot's map of the house, its rooms (owner 2026-12-15)
 	gs.add("geraete", cards.ThingPages, Ding(cfg))             // each thing's own page, which the widgets name (haus#28)
 	gs.add("geraete", cards.SwitchPath, Schalten(cfg))         // a page's switch, the widgets' rule (haus#35)
 	gs.add("geraete", DruckerPruefenPath, DruckerPruefen(cfg)) // a printer connected again and checked (owner 2026-11-14)

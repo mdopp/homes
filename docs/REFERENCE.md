@@ -3150,6 +3150,37 @@ else the vacuum's `battery_level`.
 - *Wartet auf dich* (admins, as all of it): a care part under 15 % is one
   entry „Robert: Filter tauschen“, kind `pflege`, its link the vacuum's page.
 
+**Driving it by hand** (owner 2026-12-15; measured on the box: the
+ecovacs integration drives the robot on `vacuum.send_command` with
+`command: move`, `params: {act: forward|backward|turnLeft|turnRight|stop}`,
+and the robot stops by itself when the commands end). The vacuum's page has
+a joystick: four arrows and Stopp. While an arrow is held, the act goes to
+`/schalten` (`tun=vacuum.send_command`, `fahrt=<act>`) every 250 ms; the
+repeats carry `wieder=1` and are neither counted nor told to Laib. Letting
+go sends `stop` at once and again 300 ms later, and the line says „hält an …“
+for 2.5 s, then „steht“. Leaving or hiding the page, or the window losing
+focus, also stops it. A refusal or no answer within 4 s stops the repeats
+and says why. `internal/schalter` allows `send_command` with exactly this
+data, so nothing else gets through, from the pages or from `/napi/ha/call`.
+
+**Hauskarte** (`/hauskarte`, module `geraete`, linked from Räume while a
+robot vacuum drew a map, and from its page). The page has:
+- The robot's map, fetched through Homes, in a figure with an empty layer
+  over it (`.ebenen`), where a Wi-Fi coverage layer can go later.
+- „Nur einen Raum saugen“: a button per room of the house, which calls
+  `vacuum.clean_area` with that area's id (`raum`).
+- For an admin, „Räume zuordnen“: each of the robot's own rooms (HA's
+  segments, `vacuum/get_segments`, an administrator's call) with a choice of
+  the house's rooms. Saving writes HA's own mapping, the vacuum's entity
+  registry options `vacuum: {area_mapping, last_seen_segments}`, the same
+  place HA's entity settings dialog writes. This needs HA with
+  `VacuumEntityFeature.CLEAN_AREA` (16384) on the vacuum.
+- Without CLEAN_AREA the page says that single rooms cannot be cleaned.
+- Anyone who is not an admin reads that an admin does the mapping once.
+
+The vacuum's page carries the same rooms card. `/napi/geraet`'s `sauger`
+adds `kann_raeume`, `raeume: [{area_id, name}]` and `hauskarte`.
+
 **Automations.** A thing's page ends with *Automationen mit diesem Gerät*:
 every automation whose trigger, condition or action names the entity or
 its device (HA's WebSocket `search/related`, an administrator's call; HA

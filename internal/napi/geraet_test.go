@@ -197,3 +197,41 @@ func TestWartetPflege(t *testing.T) {
 		t.Errorf("anna: %s", body)
 	}
 }
+
+// The sheet's rooms (owner 2026-12-15): HA can clean single rooms with
+// Robert; none mapped yet, then the mapped ones by name; and the app
+// drives him and cleans one room through /napi/ha/call, exactly these.
+func TestNapiSaugerRaeumeUndFahren(t *testing.T) {
+	fake, get := saugerHaus(t, time.Now())
+	fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche"}, {"area_id": "flur", "name": "Flur"}}, nil, nil)
+	fake.AddDeebot("", time.Now())
+	s := get("/napi/geraet?entity_id=" + robert)["sauger"].(map[string]any)
+	if s["kann_raeume"] != true || s["hauskarte"] != "/hauskarte" || len(s["raeume"].([]any)) != 0 {
+		t.Errorf("unmapped %v", s)
+	}
+	c := &ha.Client{URL: fake.URL, Token: "ha-token"}
+	if err := c.SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1"}, "flur": {"422199614_3"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	s = get("/napi/geraet?entity_id=" + robert)["sauger"].(map[string]any)
+	rs := s["raeume"].([]any)
+	if len(rs) != 2 || rs[0].(map[string]any)["name"] != "Flur" || rs[1].(map[string]any)["area_id"] != "kueche" {
+		t.Errorf("mapped %v", rs)
+	}
+	hh := Handler(Config{Validate: StaticValidator([]string{"dev1"}), HA: c})
+	for b, want := range map[string]int{
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"move","params":{"act":"forward"}}}`:  200,
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"move","params":{"act":"stop"}}}`:     200,
+		`{"entity_id":"` + robert + `","service":"vacuum.clean_area","data":{"cleaning_area_id":["kueche"]}}`:                  200,
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"spot_area","params":{"rooms":"1"}}}`: 400,
+		`{"entity_id":"` + robert + `","service":"vacuum.clean_area","data":{"cleaning_area_id":"kueche"}}`:                    400,
+	} {
+		if code, body := raw(t, hh, "POST", "/napi/ha/call", "dev1", b); code != want {
+			t.Errorf("%s: %d %s", b, code, body)
+		}
+	}
+	fake.Set(robert, "docked", map[string]any{"friendly_name": "Robert", "supported_features": 13180.0})
+	if s = get("/napi/geraet?entity_id=" + robert)["sauger"].(map[string]any); s["kann_raeume"] != false || len(s["raeume"].([]any)) != 0 {
+		t.Errorf("without CLEAN_AREA %v", s)
+	}
+}

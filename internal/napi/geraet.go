@@ -27,7 +27,12 @@ import (
 //	GET /napi/geraet?entity_id= → {"ok":true,"card":{…},"automationen":[{"entity_id","name","an","zuletzt_ms"?,"weg"?}],
 //	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald"}],
 //	     "flaeche_text"?,"dauer_text"?,"mopp"?:"<words>","letzte"?:{"zeit_ms","wie"?},
-//	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar"}}
+//	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar",
+//	     "kann_raeume","raeume"?:[{"area_id","name"}],"hauskarte":"/hauskarte"}}
+//
+// The app drives it with /napi/ha/call vacuum.send_command {command: move,
+// params: {act}} and cleans one room with vacuum.clean_area
+// {cleaning_area_id: [area_id]} (internal/schalter allows exactly these).
 //	GET /napi/geraet/karte?entity_id=<vacuum> → the map's picture as HA serves it (an Ecovacs map is SVG)
 //
 // A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
@@ -119,9 +124,34 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 	}
 	out["automationen"] = automationRows(as)
 	if v, ok := sauger.Of(sp, states, reg, id); ok {
-		out["sauger"] = saugerBlatt(sp, v)
+		blatt := saugerBlatt(sp, v)
+		saugerRaeume(ctx, h.ha, blatt, v, reg)
+		out["sauger"] = blatt
 	}
 	answer(w, http.StatusOK, out)
+}
+
+// saugerRaeume puts a vacuum's rooms into its sheet (owner 2026-12-15):
+// "raeume" [{area_id, name}] for vacuum.clean_area with cleaning_area_id,
+// "kann_raeume" whether HA can clean single rooms with it at all; HA not
+// saying leaves "raeume" out.
+func saugerRaeume(ctx context.Context, c *ha.Client, blatt map[string]any, v sauger.Sauger, reg ha.Registry) {
+	blatt["kann_raeume"] = v.KannRaeume()
+	blatt["hauskarte"] = "/hauskarte"
+	namen := map[string]string{}
+	for name, id := range reg.AreaIDs {
+		namen[id] = name
+	}
+	rs, err := v.Raeume(ctx, c, namen)
+	if err != nil {
+		log.Printf("homes: /napi/geraet %s: its rooms: %v", v.Vacuum.EntityID, err)
+		return
+	}
+	raeume := []map[string]any{}
+	for _, r := range rs {
+		raeume = append(raeume, map[string]any{"area_id": r.AreaID, "name": r.Name})
+	}
+	blatt["raeume"] = raeume
 }
 
 func indexOf(states []ha.State, id string) int {

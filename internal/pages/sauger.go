@@ -186,3 +186,110 @@ const saugerStyle = `<style>.sauger-karte img{display:block;width:100%;height:au
 .sauger-pflege .wert{color:var(--muted);font-variant-numeric:tabular-nums}.sauger-pflege .bald .wert{color:var(--bad);font-weight:700}
 .sauger-pflege .bahn{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.sauger-pflege .bahn>span{display:block;height:100%;background:var(--ok)}
 .sauger-pflege .bald .bahn>span{background:var(--bad)}</style>`
+
+// fahrten are the joystick's buttons (owner 2026-12-15, measured on the box:
+// send_command move with these acts drives it): the act, its arrow, its
+// name for a screen reader, its words while held; Stopp in the middle.
+var fahrten = []struct {
+	act, pfeil   string
+	name, laeuft texte.ID
+}{
+	{"forward", "▲", texte.SaugerVor, texte.SaugerFaehrtVor},
+	{"turnLeft", "◀", texte.SaugerLinks, texte.SaugerDrehtLinks},
+	{"stop", "", texte.SaugerStopp, texte.SaugerHaeltAn},
+	{"turnRight", "▶", texte.SaugerRechts, texte.SaugerDrehtRechts},
+	{"backward", "▼", texte.SaugerZurueck, texte.SaugerFaehrtZurueck},
+}
+
+// saugerFahren is the joystick: press and hold an arrow and the robot
+// drives while it is held — the command again every 250 ms, as the robot
+// stops by itself when they end —, let go and it stops (stop at once and
+// again 300 ms later; „hält an …“ until it settled); Stopp stops it, and
+// so does leaving or hiding the page (fahrenSkript). None out of reach.
+func saugerFahren(sp texte.Sprache, v sauger.Sauger) string {
+	if !v.Erreichbar() {
+		return ""
+	}
+	name := v.Name()
+	var b strings.Builder
+	b.WriteString(`<section class="karte sauger-fahren" id=fahren data-geraet="` + html.EscapeString(v.Vacuum.EntityID) + `" data-zurueck="` +
+		html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)) + `" data-fehler="` + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerFahrenFehler), name)) +
+		`" data-zulange="` + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerFahrenZuLange), name)) + `" data-steht="` + html.EscapeString(sp.T(texte.SaugerSteht)) + `"><h2>` +
+		html.EscapeString(sp.T(texte.SaugerFahren)) + `</h2><p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerFahrenHinweis), name)) + `</p><div class=kreuz>`)
+	for _, f := range fahrten {
+		label := f.pfeil
+		class := "pfeil"
+		if f.act == "stop" {
+			label, class = sp.T(f.name), "stopp"
+		}
+		b.WriteString(`<button type=button class="` + class + ` f-` + f.act + `" data-fahrt=` + f.act + ` data-laeuft="` + html.EscapeString(sp.T(f.laeuft)) +
+			`" aria-label="` + html.EscapeString(sp.T(f.name)) + `">` + html.EscapeString(label) + `</button>`)
+	}
+	b.WriteString(`</div><p class=fahren-stand role=status aria-live=polite></p></section>` + fahrenSkript)
+	return b.String()
+}
+
+// saugerRaeume is „Nur einen Raum saugen“: a button per room of the house
+// HA's mapping names (vacuum.clean_area), or why there is none — HA cannot
+// clean single rooms with it, did not say, or nobody matched the robot's
+// rooms yet (an admin does, once, on the Hauskarte).
+func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err error, admin bool, back string) string {
+	name := v.Name()
+	var b strings.Builder
+	b.WriteString(`<section class="karte sauger-raeume" id=raeume><h2>` + html.EscapeString(sp.T(texte.RaeumeTitel)) + `</h2>`)
+	switch {
+	case !v.KannRaeume():
+		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeKannNicht), name)) + `</p>`)
+	case err != nil:
+		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeStumm), name)) + `</p>`)
+	case len(raeume) == 0:
+		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeOhne), name)) + ` `)
+		if admin {
+			b.WriteString(`<a href="` + HauskartePath + `#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
+		} else {
+			b.WriteString(html.EscapeString(sp.T(texte.RaeumeAdmin)) + `</p>`)
+		}
+	case v.Erreichbar():
+		b.WriteString(`<div class=raum-knoepfe>`)
+		for _, r := range raeume {
+			b.WriteString(`<form method=post action=` + cards.SwitchPath + `><input type=hidden name=geraet value="` + html.EscapeString(v.Vacuum.EntityID) +
+				`"><input type=hidden name=tun value=vacuum.clean_area><input type=hidden name=raum value="` + html.EscapeString(r.AreaID) +
+				`"><input type=hidden name=zurueck value="` + html.EscapeString(back) + `"><button data-laeuft="` + html.EscapeString(sp.T(texte.RaeumeLaeuft)) + `">` +
+				html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeNur), r.Name)) + `</button></form>`)
+		}
+		b.WriteString(`</div>`)
+	}
+	b.WriteString(`</section>`)
+	return b.String()
+}
+
+// fahrenSkript drives the joystick. Its state lives on window, so a page
+// swapped in place (a push, a button's answer) keeps a held arrow's stop;
+// it posts to /schalten as a page's button does (X-Homes-Skript: a refusal
+// is a sentence), each repeat marked wieder=1 (not said to Laib again).
+const fahrenSkript = `<script>(function(){var W=window.homesFahren||(window.homesFahren={act:null,uhr:null,bis:0});
+function el(){return document.getElementById('fahren')}
+function sag(t,bad){var f=el();if(!f)return;var s=f.querySelector('.fahren-stand');s.textContent=t||'';s.classList.toggle('bad',!!bad)}
+function senden(a,wieder,still){var f=el();if(!f)return Promise.resolve(false);var d=f.dataset,q=new URLSearchParams({geraet:d.geraet,tun:'vacuum.send_command',fahrt:a,zurueck:d.zurueck});if(wieder)q.set('wieder','1');
+var ac=window.AbortController?new AbortController():null,u=setTimeout(function(){if(ac)ac.abort()},4000);
+return fetch('/schalten',{method:'POST',body:q,credentials:'same-origin',redirect:'manual',keepalive:a==='stop',headers:{'X-Homes-Skript':'1'},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(u);
+if(r.type==='opaqueredirect'||r.ok)return true;if(!still){los(true);sag(d.fehler,true)}return false},function(e){clearTimeout(u);if(!still){los(true);sag(e&&e.name==='AbortError'?d.zulange:d.fehler,true)}return false})}
+function knopf(a){var f=el();return f&&f.querySelector('[data-fahrt="'+a+'"]')}
+function los(stumm){clearInterval(W.uhr);W.uhr=null;var a=W.act;W.act=null;document.querySelectorAll('#fahren .drueckt').forEach(function(b){b.classList.remove('drueckt')});return a}
+function halt(){los();var f=el(),s=knopf('stop');sag(s?s.getAttribute('data-laeuft'):'');W.bis=Date.now()+2500;
+senden('stop',false,true).then(function(ok){if(!ok&&!W.act){var d=el();sag(d?d.dataset.fehler:'',true)}});
+setTimeout(function(){senden('stop',true,true)},300);setTimeout(function(){if(!W.act&&Date.now()>=W.bis){var d=el();sag(d?d.dataset.steht:'')}},2600)}
+function druck(e){var b=e.target.closest('#fahren [data-fahrt]');if(!b)return;e.preventDefault();var a=b.getAttribute('data-fahrt');if(a==='stop'){halt();return}
+if(W.act)los();W.act=a;b.classList.add('drueckt');try{b.setPointerCapture(e.pointerId)}catch(x){}sag(b.getAttribute('data-laeuft'));senden(a,false,false);
+W.uhr=setInterval(function(){if(W.act===a)senden(a,true,false)},250)}
+function loslassen(){if(W.act)halt()}
+if(!W.an){W.an=1;document.addEventListener('pointerdown',druck);['pointerup','pointercancel'].forEach(function(t){document.addEventListener(t,loslassen)});
+document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('#fahren [data-fahrt]'))e.preventDefault()});
+document.addEventListener('visibilitychange',function(){if(document.hidden)loslassen()});window.addEventListener('pagehide',loslassen);window.addEventListener('blur',loslassen)}})()</script>`
+
+// fahrenStyle: the joystick a cross of large keys, held ones pressed; the rooms' buttons in a row.
+const fahrenStyle = `<style>.sauger-fahren .kreuz{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,72px);gap:8px;justify-content:center;margin:12px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+.sauger-fahren .kreuz button{border-radius:18px;font-size:26px;touch-action:none;-webkit-touch-callout:none}.sauger-fahren .f-forward{grid-column:2;grid-row:1}.sauger-fahren .f-turnLeft{grid-column:1;grid-row:2}
+.sauger-fahren .kreuz .f-stop{grid-column:2;grid-row:2;font-size:15px;font-weight:700}.sauger-fahren .f-turnRight{grid-column:3;grid-row:2}.sauger-fahren .f-backward{grid-column:2;grid-row:3}
+.sauger-fahren .drueckt{background:var(--accent);color:var(--accent-ink)}.sauger-fahren .fahren-stand{min-height:1.4em;text-align:center;color:var(--muted)}.sauger-fahren .fahren-stand.bad{color:var(--bad)}
+.sauger-raeume .raum-knoepfe{display:flex;flex-wrap:wrap;gap:8px}</style>`

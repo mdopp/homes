@@ -113,3 +113,94 @@ test('Automationen: by room, a switch flips in place and goes back on a refusal'
   await page.getByRole('switch', { name: 'Robert saugt werktags um 9' }).click(); // back on for the next run
   await expect(page.getByRole('switch', { name: 'Robert saugt werktags um 9' })).toHaveAttribute('aria-checked', 'true');
 });
+
+// The joystick (owner 2026-12-15; measured on the box: the robot drives on
+// send_command move and stops by itself when the commands end, `stop` took
+// about 2 s): held, the act goes out again and again, short apart, the key
+// pressed and its words said; let go, stop at once and again 300 ms later,
+// „hält an …“ until it settled; a refusal stops the repeats and says why.
+const fahrten = (reqs) => reqs.map((r) => new URLSearchParams(r.postData() || '')).filter((q) => q.get('tun') === 'vacuum.send_command').map((q) => q.get('fahrt') + (q.get('wieder') ? '+' : ''));
+
+test('the joystick: held it drives, let go it stops twice and says so', async ({ page }, info) => {
+  await page.goto(`/raeume/${robert}`);
+  await mark(page);
+  const reqs = [];
+  page.on('request', (r) => { if (r.url().endsWith('/schalten') && r.method() === 'POST') reqs.push(r); });
+  const vor = page.getByRole('button', { name: 'Vorwärts', exact: true });
+  await vor.scrollIntoViewIfNeeded();
+  const box = await vor.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('#fahren .fahren-stand')).toHaveText('fährt vorwärts …');
+  await expect(vor).toHaveClass(/drueckt/);
+  await bild(page.locator('#fahren'), info, 'sauger-fahren.png');
+  await page.waitForTimeout(900);
+  await page.mouse.up();
+  await expect(page.locator('#fahren .fahren-stand')).toHaveText('hält an …');
+  await page.waitForTimeout(500);
+  const f = fahrten(reqs);
+  expect(f[0], 'the first is said').toBe('forward');
+  expect(f.filter((x) => x === 'forward+').length, 'repeated while held').toBeGreaterThanOrEqual(3);
+  expect(f.slice(-2), 'stop at once, and again').toEqual(['stop', 'stop+']);
+  await expect(page.locator('#fahren .fahren-stand')).toHaveText('steht', { timeout: 4000 });
+  expect(await stays(page), 'no reload').toBe(true);
+});
+
+test('the joystick: a refusal stops the repeats and is said', async ({ page, request }) => {
+  await page.goto(`/raeume/${robert}`);
+  await request.get('/demo/fehler?status=503');
+  const reqs = [];
+  page.on('request', (r) => { if (r.url().endsWith('/schalten') && r.method() === 'POST') reqs.push(r); });
+  const links = page.getByRole('button', { name: 'Nach links drehen', exact: true });
+  await links.scrollIntoViewIfNeeded();
+  const box = await links.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('#fahren .fahren-stand')).toContainText('nimmt das Fahren gerade nicht an');
+  await expect(links).not.toHaveClass(/drueckt/);
+  const n = fahrten(reqs).length;
+  await page.waitForTimeout(700);
+  expect(fahrten(reqs).length, 'no more repeats after the refusal').toBe(n);
+  await page.mouse.up();
+});
+
+test('the joystick: a hidden page stops it', async ({ page }) => {
+  await page.goto(`/raeume/${robert}`);
+  const reqs = [];
+  page.on('request', (r) => { if (r.url().endsWith('/schalten') && r.method() === 'POST') reqs.push(r); });
+  const zur = page.getByRole('button', { name: 'Rückwärts', exact: true });
+  await zur.scrollIntoViewIfNeeded();
+  const box = await zur.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(500);
+  expect(fahrten(reqs)).toContain('stop');
+  const n = fahrten(reqs).filter((x) => x.startsWith('backward')).length;
+  await page.waitForTimeout(600);
+  expect(fahrten(reqs).filter((x) => x.startsWith('backward')).length, 'no more after hiding').toBe(n);
+  await page.mouse.up();
+});
+
+// The Hauskarte: the map, an admin maps the robot's rooms once, then „Nur Küche saugen“ is there and answers.
+test('Hauskarte: the map, the rooms mapped once, then one room cleaned', async ({ page }, info) => {
+  await page.goto('/hauskarte');
+  await mark(page);
+  await expect(page.locator('h1')).toHaveText('Hauskarte');
+  const karte = page.locator('figure.hauskarte img');
+  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await page.locator('select[name="seg.422199614_1"]').selectOption('kueche');
+  await page.locator('select[name="seg.422199614_2"]').selectOption('wohnzimmer');
+  await page.locator('#zuordnen').getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('#zuordnen')).toContainText('Gespeichert.');
+  const nur = page.getByRole('button', { name: 'Nur Küche saugen' });
+  await expect(nur).toBeVisible();
+  await bild(page, info, 'hauskarte.png', { fullPage: true });
+  await nur.click();
+  await expect(page.getByRole('button', { name: 'Nur Küche saugen' })).toBeEnabled();
+  expect(await stays(page)).toBe(true);
+});

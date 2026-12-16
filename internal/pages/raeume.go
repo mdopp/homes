@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -86,7 +88,11 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	if haErr == nil {                                // the way on only while HA answers: a line about it never names it (laib ADR 0021)
 		b.WriteString(cfg.homeAssistant().Weiter("/", saysInHA))
 	}
-	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a></p>`) // owner 2026-12-15
+	karte := "" // the Hauskarte, while a robot vacuum drew one (owner 2026-12-15)
+	if slices.ContainsFunc(sauger.Find(texte.Von(r), states, reg), func(v sauger.Sauger) bool { return v.Karte != "" }) {
+		karte = ` · <a href=` + HauskartePath + `>` + html.EscapeString(texte.Von(r).T(texte.Hauskarte)) + `</a>`
+	}
+	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a>` + karte + `</p>`) // owner 2026-12-15
 	switch {
 	case haErr != nil:
 		b.WriteString("<p class=k>" + saysNoHouse + "</p>")
