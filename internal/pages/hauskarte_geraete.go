@@ -27,7 +27,7 @@ import (
 // glows, a blind open or shut, a window open, the robot cleaning (the map
 // itself shows where he is) — and a tap switches a lamp or a switch,
 // opens the page of anything else; a long press opens every one's page.
-// A Wi-Fi coverage layer has its slot (.ebene.wlan), empty for now.
+// The Wi-Fi coverage lies under them (.ebene.wlan, hauskarte_wlan.go).
 
 // fensterKlassen are the binary sensors that are a window or a door: open on „on“.
 var fensterKlassen = map[string]bool{"window": true, "door": true, "opening": true, "garage_door": true}

@@ -98,3 +98,36 @@ test('floors: a chip per floor, a floor without a map says so', async ({ page },
   await page.locator('nav.etagen').getByText('Erdgeschoss').click();
   await expect(page.locator('figure.hauskarte')).toBeVisible();
 });
+
+// The Wi-Fi Robert measured (owner 2026-12-16): the chip lays the levels
+// over the map, on the map's own frame, with their legend; it stays on
+// while the page refreshes itself; Bumper without a map or failing is said
+// under the map, the map stays; the chip again takes it off.
+test('wlan: the chip lays the coverage on the map, states said', async ({ page, request }, info) => {
+  await request.get('/demo/wlan?zustand=da');
+  await page.goto('/hauskarte');
+  const chip = page.locator('form.wlan-wahl button');
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.ebene.wlan')).toBeHidden();
+  await chip.click();
+  await expect(page).toHaveURL(/wlan=1/);
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  const ebene = page.locator('.ebene.wlan svg');
+  await expect(ebene).toBeVisible();
+  await expect(ebene.locator('g.gut rect')).toHaveCount(1);
+  await expect(page.locator('ul.wlan-legende li')).toHaveText(['gut', 'mittel', 'schwach']);
+  const [img, svg] = await Promise.all([page.locator('figure.hauskarte img').boundingBox(), ebene.boundingBox()]);
+  expect(Math.abs(img.x - svg.x) + Math.abs(img.width - svg.width) + Math.abs(img.height - svg.height), 'the layer covers the picture').toBeLessThan(2);
+  await bild(page.locator('figure.hauskarte'), info, 'hauskarte-wlan.png');
+  await request.get('/demo/wlan?zustand=leer');
+  await page.reload();
+  await expect(page.getByText('Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.')).toBeVisible();
+  await request.get('/demo/wlan?zustand=fehler');
+  await page.reload();
+  await expect(page.getByText('Die WLAN-Karte ist gerade nicht zu bekommen', { exact: false })).toBeVisible();
+  await expect(page.locator('figure.hauskarte img')).toBeVisible();
+  await request.get('/demo/wlan?zustand=da');
+  await chip.click();
+  await expect(page).not.toHaveURL(/wlan=1/);
+  await expect(page.locator('.ebene.wlan')).toBeHidden();
+});

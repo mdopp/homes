@@ -22,6 +22,7 @@ HOMES_LLM_URL=http://host.containers.internal:11435/v1 HOMES_LLM_MODEL=gemma-4-e
 HOMES_BOTE_URL=http://host.containers.internal:8642/v1 HOMES_BOTE_KEY=<the Bote's API_SERVER_KEY> \
 HOMES_NOTIFY_URL=http://host.containers.internal:8645 HOMES_NOTIFY_KEY=<the Bote's BOTE_NOTIFY_TOKEN> \
 HOMES_BRETT_URL=http://host.containers.internal:8647 HOMES_BRETT_KEY=<the Bote's BOTE_BRETT_KEY, the Auftragsbrett's door> \
+HOMES_BUMPER_URL=http://host.containers.internal:18743 HOMES_BUMPER_KEY=<bumper's BUMPER_WLAN_KEY: the robot's Wi-Fi map on the Hauskarte> \
 HOMES_STT_PROVIDER=stt.faster_whisper HOMES_STT_LANGUAGE=de \
 HOMES_SAMBA_DIR=/samba-accounts HOMES_SAMBA_HOST=<the box's LAN address> \
 HOMES_ARCHIV_DIR=/archiv-eingang \

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mdopp/homes/internal/bumper"
+	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/plaetze"
@@ -46,6 +48,23 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		}
 	}
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
+	// the Wi-Fi Robert measured (Bumper's bumper-wlan, owner 2026-12-16);
+	// /demo/wlan?zustand=leer|fehler|da sets what it answers
+	wlan := bumperfake.New()
+	wlan.Setze(&bumperfake.Demo)
+	cfg.WLAN = &bumper.Client{URL: wlan.Server.URL, Key: bumperfake.Key, HTTP: wlan.Server.Client()}
+	mux.HandleFunc("/demo/wlan", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("zustand") {
+		case "leer":
+			wlan.Setze(nil)
+			wlan.Status(0)
+		case "fehler":
+			wlan.Status(http.StatusBadGateway)
+		default:
+			wlan.Setze(&bumperfake.Demo)
+			wlan.Status(0)
+		}
+	})
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
 		attrs := map[string]any{"friendly_name": "Robert"}

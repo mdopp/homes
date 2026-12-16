@@ -3237,8 +3237,28 @@ Robert“ (the device is Bumper's account); the page says „Robert“.
 
 **Hauskarte** (`/hauskarte`, module `geraete`, linked from Räume while a
 robot vacuum drew a map, and from its page). The page has:
-- The robot's map, fetched through Homes, in a figure with an empty layer
-  over it (`.ebenen`), where a Wi-Fi coverage layer can go later.
+- The robot's map, fetched through Homes, in a figure with layers over it
+  (`.ebenen`): the devices placed on it, and the Wi-Fi coverage.
+- Wi-Fi coverage (owner 2026-12-16: „WLAN-Abdeckung als Ebene auf der
+  Hauskarte“). The robot measures the Wi-Fi while it cleans; the bumper
+  service's bumper-wlan (mdopp/laib-apps `templates/bumper`,
+  `apps/bumper-wlan`) asks it for that map (`getMapInfo` type `st`) after
+  each clean and serves it as rectangles of three levels in the frame of
+  HA's map picture (`internal/bumper`, `HOMES_BUMPER_URL`,
+  `HOMES_BUMPER_KEY`). Above the map of an Ecovacs robot (HA platform
+  `ecovacs`), a chip „WLAN“, a GET (`?wlan=1`, the floor kept), so the
+  page refreshed in place keeps it; while the page loads it says „WLAN
+  lädt …“. On, the levels lie over the map as an SVG with the map
+  picture's own `viewBox` (the overlay sits where the picture sits, at any
+  size), half through, in `--ok`, `--warn`, `--bad`; under the map the
+  legend gut / mittel / schwach and „So gut war das WLAN, als Robert am …
+  gesaugt hat.“ No map yet (or an empty one): „Noch keine WLAN-Karte:
+  Robert misst beim nächsten Saugen.“ Bumper failing or too slow: „Die
+  WLAN-Karte ist gerade nicht zu bekommen, …“; HA's picture without a
+  `viewBox`: „Die WLAN-Karte lässt sich gerade nicht über die Karte legen,
+  …“; the map stays. No chip without Bumper, for another robot, or in the
+  edit mode. Which value is which level (11–30 gut, 31–40 mittel, above
+  40 schwach) is ecovacs-deebot.js'; not yet seen from the household's T9.
 - „Nur einen Raum saugen“: a button per room of the house, which calls
   `vacuum.clean_area` with that area's id (`raum`).
 - For an admin, „Räume zuordnen“: each of the robot's own rooms (HA's
