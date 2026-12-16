@@ -226,10 +226,12 @@ test('Einstellungen: suction power, water, a switch, in place; a refusal is said
   await expect(boost).toHaveAttribute('aria-checked', 'true');
   await boost.click();
   await expect(page.locator('#einstellungen').getByRole('switch', { name: 'Teppich-Boost' })).toHaveAttribute('aria-checked', 'false');
-  const zahl = page.locator('#einstellungen input[type=number]');
-  await zahl.fill('3');
-  await page.locator('#einstellungen').getByRole('button', { name: 'Setzen' }).click();
-  await expect(page.locator('#einstellungen input[type=number]')).toHaveValue('3');
+  // the switch's change comes back once more by push and redraws the card: fill and send on the card as it then stands
+  await expect(async () => {
+    await page.locator('#einstellungen input[type=number]').fill('3');
+    await page.locator('#einstellungen').getByRole('button', { name: 'Setzen' }).click();
+    await expect(page.locator('#einstellungen input[type=number]')).toHaveValue('3', { timeout: 1500 });
+  }).toPass({ timeout: 10000 });
   expect(await stays(page), 'no reload').toBe(true);
   await request.get('/demo/fehler?status=503');
   await page.locator('#einstellungen').getByRole('button', { name: 'Leise', exact: true }).click();
