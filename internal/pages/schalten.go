@@ -86,6 +86,9 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 		back := backTo(r.PostForm.Get("zurueck"))
 		var err error
 		switch {
+		case istGewechselt(do, r.PostForm): // a care part changed (owner 2026-12-16)
+			cfg.gewechselt(w, r, id, back)
+			return
 		case do == allLightsOff && id == "":
 			var states []ha.State
 			if states, err = cfg.HA.States(r.Context()); err == nil {
@@ -141,13 +144,16 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 }
 
 // schaltEreignis is what was pressed, never on what or by whom (haus#50):
-// the service, a dimmer's slider (haus#64), a colour chip (owner 2026-12-09).
+// the service, a dimmer's slider (haus#64), a colour chip (owner 2026-12-09),
+// a robot's care part changed (owner 2026-12-16).
 func schaltEreignis(do string, form url.Values) string {
 	switch {
 	case do == "light.turn_on" && form.Get("wert") != "":
 		return "schalten.light.dimmen"
 	case do == "light.turn_on" && form.Get("farbe") != "":
 		return "schalten.light.farbe"
+	case istGewechselt(do, form):
+		return "schalten.vacuum.gewechselt"
 	}
 	return "schalten." + do
 }
@@ -170,11 +176,16 @@ func (cfg StartConfig) pageCall(id, do string, form url.Values) (string, map[str
 		return wahlCall(do, key, form.Get("wahl"), given || isFarbe)
 	}
 	switch do { // a vacuum's joystick and one room (owner 2026-12-15): their one field each
-	case "vacuum.send_command":
-		if f := form.Get("fahrt"); f != "" && !given && !isFarbe {
+	case "vacuum.send_command": // or a care part changed (owner 2026-12-16): teil, its type
+		f, teil := form.Get("fahrt"), form.Get("teil")
+		switch {
+		case given || isFarbe || (f == "") == (teil == ""):
+		case f != "":
 			return do, schalter.Move(f), nil // schalter refuses an act it does not know
+		default:
+			return do, schalter.Gewechselt(teil), nil // and a type not of its four
 		}
-		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "send_command is the joystick's, with fahrt"}
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "send_command is the joystick's, with fahrt, or a care part's, with teil"}
 	case "vacuum.clean_area":
 		if raum := form.Get("raum"); raum != "" && !given && !isFarbe {
 			return do, schalter.CleanArea(raum), nil

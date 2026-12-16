@@ -3142,8 +3142,22 @@ else the vacuum's `battery_level`.
   with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
   img-src data:; sandbox` and `nosniff`, as the Ecovacs map is SVG; only an
   image of the vacuum's own device, anything else 404), *Pflege* (a bar per
-  part, `role=meter`, „bald tauschen“ under 15 %), *Letzte Reinigung* (the
-  `last_job` event's time and how it ended), then the automations.
+  part, `role=meter`, „bald tauschen“ under 15 %, and „Gewechselt“ below),
+  *Letzte Reinigung* (the `last_job` event's time and how it ended), then the automations.
+- **Gewechselt** (owner 2026-12-16; HA shows no reset button for the T9 AIVI,
+  as deebot-client has no profile of it). Each of the four known parts has a
+  small „Gewechselt“ that opens one question („Neuen Filter eingesetzt?
+  Robert zählt dann wieder ab 100 %.“); its yes posts to `/schalten`
+  (`tun=vacuum.send_command`, `teil=heap|brush|sideBrush|unitCare`, the part's
+  type in deebot-client's `LifeSpan`, by its `translation_key` or else the end
+  of its entity id) for everyone who may start the robot. Homes sends
+  `vacuum.send_command` `{command: resetLifeSpan, params: {type}}`
+  (`schalter.Gewechselt`; exactly these four types) and waits 12 s. Done lands
+  on `/raeume/<vacuum>?gewechselt=<type>#pflege`: that part says „gewechselt“
+  and „Wird gleich auf 100 % gesetzt: Robert zeigt es an, sobald er seinen
+  Stand das nächste Mal meldet.“ until HA shows it at 100 % (HA passes the
+  command on as a custom command and does not ask the robot again). HA
+  refusing (502) or not answering in time (504) is a sentence; the bar stays.
 - `/napi/jetzt`: „Robert steckt fest“ is a line with das Wichtigste (`art`
   `geraet`), „Robert ist fertig“ one for an hour after `last_job` said
   `finished*` (`art` `an`).
@@ -3270,8 +3284,10 @@ live stream) carries `sauger: {tippen?, batterie?, flaeche?, flaeche_einheit?}`
 `text`/`wort`. `GET /napi/geraet?entity_id=<id>` is a thing's sheet:
 `{ok, card, automationen: [{entity_id, name, an, zuletzt_ms?, weg?}],
 automationen_fehlt?, sauger?}`; `sauger` for a vacuum adds `erreichbar`,
-`pflege: [{name, prozent, bald}]`, `flaeche_text?`, `dauer_text?`, `mopp?`,
-`letzte?: {zeit_ms, wie?}`, `karte?` (`/napi/geraet/karte?entity_id=<vacuum>`,
+`pflege: [{name, prozent, bald, typ?, frage?}]` (`typ` a part the app may
+reset with `vacuum.send_command {command: resetLifeSpan, params: {type: typ}}`
+through `/napi/ha/call`, `frage` its question in the reader's language),
+`flaeche_text?`, `dauer_text?`, `mopp?`, `letzte?: {zeit_ms, wie?}`, `karte?` (`/napi/geraet/karte?entity_id=<vacuum>`,
 the map's bytes as HA serves them, SVG for Ecovacs) and `karte_seite` (the
 web page's map, for an app that draws no SVG). A thing Homes draws no card
 for is 400, one HA does not know 404.

@@ -62,6 +62,15 @@ func TestNapiGeraetSauger(t *testing.T) {
 	if len(pflege) != 4 || pflege[0].(map[string]any)["name"] != "Filter" || pflege[0].(map[string]any)["bald"] != true || pflege[1].(map[string]any)["bald"] != false {
 		t.Errorf("care %v", pflege)
 	}
+	// each of the four with its type and its question for „Gewechselt“ (owner 2026-12-16)
+	for i, typ := range []string{"heap", "brush", "sideBrush", "unitCare"} {
+		if p := pflege[i].(map[string]any); p["typ"] != typ || !strings.HasSuffix(p["frage"].(string), " eingesetzt? Robert zählt dann wieder ab 100 %.") {
+			t.Errorf("care part %d: %v", i, p)
+		}
+	}
+	if f := pflege[0].(map[string]any)["frage"]; f != "Neuen Filter eingesetzt? Robert zählt dann wieder ab 100 %." {
+		t.Errorf("the filter's question %v", f)
+	}
 	if s["karte"] != "/napi/geraet/karte?entity_id="+robert || s["karte_seite"] != "/raeume/"+robert+"#karte" || s["erreichbar"] != true ||
 		s["flaeche_text"] != "12,5 m²" || s["dauer_text"] != "23 min" || s["mopp"] != "nicht angebracht" {
 		t.Errorf("sheet %v", s)
@@ -205,6 +214,14 @@ func TestWartetPflege(t *testing.T) {
 	if _, body := raw(t, h, "GET", "/napi/wartet", "dev1", ""); body != `{"anzahl":0,"teile":[],"eintraege":[]}`+"\n" {
 		t.Errorf("anna: %s", body)
 	}
+	// the filter put in new and back above 15 % (owner 2026-12-16): its entry goes
+	fake.Set("sensor."+hafake.Deebot+"_lebensdauer_des_filters", "100", map[string]any{"unit_of_measurement": "%"})
+	_, body := raw(t, h, "GET", "/napi/wartet", "devM", "")
+	var st warten.Stand
+	json.Unmarshal([]byte(body), &st)
+	if st.Anzahl != 3 || st.Zahl(warten.Pflege) != 0 || strings.Contains(body, "Filter tauschen") {
+		t.Errorf("after the change: %s", body)
+	}
 }
 
 // The sheet's rooms (owner 2026-12-15): HA can clean single rooms with
@@ -234,6 +251,11 @@ func TestNapiSaugerRaeumeUndFahren(t *testing.T) {
 		`{"entity_id":"` + robert + `","service":"vacuum.clean_area","data":{"cleaning_area_id":["kueche"]}}`:                  200,
 		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"spot_area","params":{"rooms":"1"}}}`: 400,
 		`{"entity_id":"` + robert + `","service":"vacuum.clean_area","data":{"cleaning_area_id":"kueche"}}`:                    400,
+		// a care part put in new (owner 2026-12-16): one of the four types, nothing else
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"resetLifeSpan","params":{"type":"heap"}}}`:     200,
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"resetLifeSpan","params":{"type":"unitCare"}}}`: 200,
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"resetLifeSpan","params":{"type":"dustBag"}}}`:  400,
+		`{"entity_id":"` + robert + `","service":"vacuum.send_command","data":{"command":"resetLifeSpan","params":{}}}`:                  400,
 	} {
 		if code, body := raw(t, hh, "POST", "/napi/ha/call", "dev1", b); code != want {
 			t.Errorf("%s: %d %s", b, code, body)

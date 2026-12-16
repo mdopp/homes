@@ -16,6 +16,7 @@ package sauger
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -52,23 +53,47 @@ type Sauger struct {
 	Titel string
 }
 
-// Teil is one care part: its name in the reader's words, its entity and
-// how much of its lifespan is left, in %.
+// Teil is one care part: its name in the reader's words, its entity,
+// how much of its lifespan is left, in %, and its type for the robot's
+// resetLifeSpan ("" for a part Homes does not reset; schalter.Gewechselt).
 type Teil struct {
 	Name    string
 	Entity  string
 	Prozent int
+	Typ     string
 }
 
 // Bald says whether the part is to be replaced soon.
 func (t Teil) Bald() bool { return t.Prozent < Tauschen }
 
+// teil is a care part the ecovacs integration names: its translation key,
+// its words, its type in deebot-client's LifeSpan (resetLifeSpan's type),
+// the end of its entity id in German, for a sensor whose key HA does not
+// say, and the question before it is reset.
+type teil struct {
+	key   string
+	id    texte.ID
+	typ   string
+	ende  string
+	frage texte.ID
+}
+
 // teile are the care parts the ecovacs integration names, in the page's order.
-var teile = []struct {
-	key string
-	id  texte.ID
-}{{"lifespan_filter", texte.SaugerFilter}, {"lifespan_brush", texte.SaugerHauptbuerste},
-	{"lifespan_side_brush", texte.SaugerSeitenbuerste}, {"lifespan_unit_care", texte.SaugerPflegeeinheit}}
+var teile = []teil{{"lifespan_filter", texte.SaugerFilter, "heap", "_lebensdauer_des_filters", texte.SaugerFrageFilter},
+	{"lifespan_brush", texte.SaugerHauptbuerste, "brush", "_lebensdauer_der_hauptburste", texte.SaugerFrageHaupt},
+	{"lifespan_side_brush", texte.SaugerSeitenbuerste, "sideBrush", "_lebensdauer_der_seitenburste", texte.SaugerFrageSeite},
+	{"lifespan_unit_care", texte.SaugerPflegeeinheit, "unitCare", "_lebensdauer_der_pflegeeinheit", texte.SaugerFragePflege}}
+
+// teilVon is the known care part a sensor is, by its key, else by the end
+// of its entity id; !ok for another.
+func teilVon(key, entity string) (teil, bool) {
+	for _, t := range teile {
+		if key == t.key || key == "" && strings.HasSuffix(entity, t.ende) {
+			return t, true
+		}
+	}
+	return teil{}, false
+}
 
 // Find gathers every vacuum HA does not hide with its device's entities.
 func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
@@ -89,7 +114,9 @@ func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
 				v.nimm(sp, e, reg.Keys[e.EntityID], reg.Name(e))
 			}
 		}
-		slices.SortStableFunc(v.Pflege, func(a, b Teil) int { return cmp.Compare(rang(reg.Keys[a.Entity]), rang(reg.Keys[b.Entity])) })
+		slices.SortStableFunc(v.Pflege, func(a, b Teil) int {
+			return cmp.Compare(rang(reg.Keys[a.Entity], a.Entity), rang(reg.Keys[b.Entity], b.Entity))
+		})
 		out = append(out, v)
 	}
 	return out
@@ -109,14 +136,9 @@ func Of(sp texte.Sprache, states []ha.State, reg ha.Registry, id string) (Sauger
 }
 
 // rang is a care part's place: the known ones in teile's order, then the rest.
-func rang(key string) int {
-	if i := slices.IndexFunc(teile, func(t struct {
-		key string
-		id  texte.ID
-	}) bool {
-		return t.key == key
-	}); i >= 0 {
-		return i
+func rang(key, entity string) int {
+	if t, ok := teilVon(key, entity); ok {
+		return slices.Index(teile, t)
 	}
 	return len(teile)
 }
@@ -145,19 +167,18 @@ func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key, eigen string) {
 		v.Dauer = e
 	case strings.HasPrefix(key, "lifespan_") || key == "" && unit == "%":
 		if p, err := strconv.ParseFloat(e.State, 64); err == nil {
-			v.Pflege = append(v.Pflege, Teil{Name: teilName(sp, key, eigen, v.Name()), Entity: e.EntityID, Prozent: int(math.Round(p))})
+			t := Teil{Name: teilName(eigen, v.Name()), Entity: e.EntityID, Prozent: int(math.Round(p))}
+			if k, ok := teilVon(key, e.EntityID); ok {
+				t.Name, t.Typ = sp.T(k.id), k.typ
+			}
+			v.Pflege = append(v.Pflege, t)
 		}
 	}
 }
 
-// teilName is a care part's name: the integration's part in the reader's
-// words, else its own name (eigen, its device's name off) less the vacuum's.
-func teilName(sp texte.Sprache, key, eigen, vacuum string) string {
-	for _, t := range teile {
-		if t.key == key {
-			return sp.T(t.id)
-		}
-	}
+// teilName is a care part's own name (eigen, its device's name off) less
+// the vacuum's; a known part's words are teile's.
+func teilName(eigen, vacuum string) string {
 	if rest := strings.TrimSpace(strings.TrimPrefix(eigen, vacuum)); rest != "" {
 		return rest
 	}
@@ -231,6 +252,18 @@ func (v Sauger) Laeuft() bool { return v.Vacuum.State == "cleaning" }
 // Erreichbar says whether HA reaches it, so its buttons can do anything.
 func (v Sauger) Erreichbar() bool {
 	return v.Vacuum.State != "unavailable" && v.Vacuum.State != "unknown" && v.Vacuum.State != ""
+}
+
+// Frage is the question before t is reset, in sp: „Neuen Filter
+// eingesetzt? Robert zählt dann wieder ab 100 %.“; "" for a part Homes
+// does not reset.
+func (v Sauger) Frage(sp texte.Sprache, t Teil) string {
+	for _, k := range teile {
+		if t.Typ != "" && k.typ == t.Typ {
+			return fmt.Sprintf(sp.T(k.frage), v.Name())
+		}
+	}
+	return ""
 }
 
 // Bald are the care parts to replace soon, in their order.

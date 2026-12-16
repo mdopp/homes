@@ -121,6 +121,41 @@ test('Robert’s page: Jetzt, the buttons, the map through Homes, the care bars,
   expect(await stays(page), 'the page stays').toBe(true);
 });
 
+test('Pflege: „Gewechselt“ asks once, says it is set to 100 % shortly, the bar follows HA; a refusal is a sentence', async ({ page, request }, info) => {
+  const filter = 'sensor.homeassistant_bumper_local_lebensdauer_des_filters';
+  await request.get(`/demo/setze?id=${filter}&state=12`);
+  await page.goto(`/raeume/${robert}`);
+  await mark(page);
+  const zeile = () => page.locator('.sauger-pflege li').filter({ hasText: 'Filter' });
+  await zeile().scrollIntoViewIfNeeded();
+  await expect(page.locator('#gewechselt-heap')).toBeHidden();
+  await zeile().getByRole('button', { name: 'Gewechselt' }).click();
+  await expect(page.locator('#gewechselt-heap')).toContainText('Neuen Filter eingesetzt? Robert zählt dann wieder ab 100 %.');
+  await bild(page.locator('#pflege'), info, 'sauger-gewechselt-frage.png');
+
+  await request.get('/demo/fehler?status=503'); // HA does not take it: a sentence, the bar stays
+  await page.getByRole('button', { name: 'Ja, eingesetzt' }).click();
+  await expect(page.locator('#homes-hinweis')).toContainText('Home Assistant hat den Befehl nicht angenommen, Robert zählt weiter wie bisher.');
+  await expect(zeile()).toContainText('12 % · bald tauschen');
+  await expect(page.getByRole('button', { name: 'Ja, eingesetzt' })).toBeEnabled();
+  await request.get('/demo/fehler?status=0');
+
+  await page.getByRole('button', { name: 'Ja, eingesetzt' }).click();
+  await expect(zeile()).toContainText('gewechselt');
+  await expect(page.locator('#gewechselt-heap')).toHaveCount(0); // done: the question closes
+  await expect(zeile().getByRole('status')).toHaveText('Wird gleich auf 100 % gesetzt: Robert zeigt es an, sobald er seinen Stand das nächste Mal meldet.');
+  await expect(page).toHaveURL(new RegExp(`/raeume/${robert}\\?gewechselt=heap`)); // the script swaps in place (a fetch drops the #pflege the redirect has), the scroll stays
+  expect(await stays(page), 'the page stays').toBe(true);
+  await bild(page.locator('#pflege'), info, 'sauger-gewechselt.png');
+
+  await request.get(`/demo/setze?id=${filter}&state=100`); // Robert reports: the bar follows within 15 s, the note goes
+  await expect(zeile().locator('.wert')).toHaveText('100 %', { timeout: 20_000 });
+  await expect(zeile().getByRole('status')).toHaveCount(0);
+  await expect(page.getByRole('meter', { name: 'Filter' })).toHaveAttribute('aria-valuenow', '100');
+  await bild(page.locator('#pflege'), info, 'sauger-gewechselt-100.png');
+  await request.get(`/demo/setze?id=${filter}&state=12`);
+});
+
 test('Automationen: by room, a switch flips in place and goes back on a refusal', async ({ page, request }, info) => {
   await page.goto('/automationen');
   await mark(page);

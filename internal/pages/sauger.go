@@ -97,7 +97,7 @@ func saugerTasten(sp texte.Sprache, v sauger.Sauger, back string) []*cards.Actio
 
 // saugerSeite is a vacuum's page below its name: Jetzt with the buttons,
 // the map, Pflege, Letzte Reinigung.
-func saugerSeite(sp texte.Sprache, v sauger.Sauger, now time.Time, loc *time.Location) string {
+func saugerSeite(sp texte.Sprache, v sauger.Sauger, gewechselt string, now time.Time, loc *time.Location) string {
 	back := cards.ThingPage(v.Vacuum.EntityID)
 	c := cards.Card{Title: sp.T(texte.SaugerJetzt)}
 	row := cards.Row{Text: v.Text(sp), Detail: changedWords(v.Vacuum, now, loc), Warn: v.Achtung(sp) != ""}
@@ -122,7 +122,7 @@ func saugerSeite(sp texte.Sprache, v sauger.Sauger, now time.Time, loc *time.Loc
 	if !v.Erreichbar() {
 		b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerNichtErreichbar), v.Name())) + "</p>")
 	}
-	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v) + saugerLetzte(sp, v, now, loc))
+	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v, gewechselt) + saugerLetzte(sp, v, now, loc))
 	return b.String()
 }
 
@@ -145,26 +145,49 @@ func saugerKarteHTML(sp texte.Sprache, v sauger.Sauger) string {
 		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" loading=lazy></section>`
 }
 
-// saugerPflege is a bar per care part, „bald tauschen“ under 15 %, in words too.
-func saugerPflege(sp texte.Sprache, v sauger.Sauger) string {
+// saugerPflege is a bar per care part, „bald tauschen“ under 15 %, in words
+// too; a part Robert can reset has its „Gewechselt“ (owner 2026-12-16), which
+// opens its one question, whose yes posts to /schalten (send_command
+// resetLifeSpan, schalter.Gewechselt) and comes back with gewechselt=<its
+// type>: that part then says it is set to 100 % shortly, without the
+// button (so its question closes), until HA shows it.
+func saugerPflege(sp texte.Sprache, v sauger.Sauger, gewechselt string) string {
 	if len(v.Pflege) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(`<section class="karte sauger-pflege"><h2>` + html.EscapeString(sp.T(texte.SaugerPflege)) + `</h2><p class=k>` +
+	b.WriteString(`<section class="karte sauger-pflege" id=pflege><h2>` + html.EscapeString(sp.T(texte.SaugerPflege)) + `</h2><p class=k>` +
 		html.EscapeString(sp.T(texte.SaugerPflegeHinweis)) + `</p><ul class=balken>`)
 	for _, t := range v.Pflege {
 		p := min(max(t.Prozent, 0), 100)
-		class, says := "", strconv.Itoa(t.Prozent)+" %"
-		if t.Bald() {
+		class, says, status := "", strconv.Itoa(t.Prozent)+" %", ""
+		switch {
+		case gleich(t, gewechselt):
+			says, status = sp.T(texte.SaugerGleich), `<p class=gleich role=status>`+html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerGleichHinweis), v.Name()))+`</p>`
+		case t.Bald():
 			class, says = " class=bald", says+" · "+sp.T(texte.SaugerBaldTauschen)
 		}
 		b.WriteString(`<li` + class + `><span class=teil>` + html.EscapeString(t.Name) + `</span><span class=wert>` + html.EscapeString(says) +
 			`</span><span class=bahn role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=` + strconv.Itoa(p) + ` aria-label="` + html.EscapeString(t.Name) +
-			`"><span style="width:` + strconv.Itoa(p) + `%"></span></span></li>`)
+			`"><span style="width:` + strconv.Itoa(p) + `%"></span></span>` + map[bool]string{true: status, false: saugerGewechselt(sp, v, t)}[status != ""] + `</li>`)
 	}
 	b.WriteString(`</ul></section>`)
 	return b.String()
+}
+
+// saugerGewechselt is a care part's „Gewechselt“ and its question with its
+// yes; none for a part Homes does not reset or while HA does not reach it.
+func saugerGewechselt(sp texte.Sprache, v sauger.Sauger, t sauger.Teil) string {
+	frage := v.Frage(sp, t)
+	if frage == "" || !v.Erreichbar() {
+		return ""
+	}
+	esc, klappe := html.EscapeString, "gewechselt-"+t.Typ
+	return `<button type=button class="klappt zweit" aria-expanded=false aria-controls=` + klappe + `>` + esc(sp.T(texte.SaugerGewechselt)) +
+		`</button><div id=` + klappe + ` class=klappe hidden><p>` + esc(frage) + `</p><form method=post action=` + cards.SwitchPath +
+		`><input type=hidden name=geraet value="` + esc(v.Vacuum.EntityID) + `"><input type=hidden name=tun value=vacuum.send_command><input type=hidden name=teil value=` +
+		t.Typ + `><input type=hidden name=zurueck value="` + esc(cards.ThingPage(v.Vacuum.EntityID)) + `"><button data-laeuft="` + esc(sp.T(texte.SaugerSetztZurueck)) + `">` +
+		esc(sp.T(texte.SaugerGewechseltJa)) + `</button></form></div>`
 }
 
 // saugerLetzte is the last clean: when, how it ended.
@@ -214,7 +237,8 @@ const saugerStyle = `<style>.sauger-karte img{display:block;width:100%;height:au
 .sauger-pflege .balken{list-style:none;margin:0;padding:0;display:grid;gap:12px}.sauger-pflege li{display:grid;grid-template-columns:1fr auto;gap:4px 8px;border:0;padding:0}
 .sauger-pflege .wert{color:var(--muted);font-variant-numeric:tabular-nums}.sauger-pflege .bald .wert{color:var(--bad);font-weight:700}
 .sauger-pflege .bahn{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.sauger-pflege .bahn>span{display:block;height:100%;background:var(--ok)}
-.sauger-pflege .bald .bahn>span{background:var(--bad)}</style>`
+.sauger-pflege .bald .bahn>span{background:var(--bad)}.sauger-pflege .teil{grid-row:1;grid-column:1}.sauger-pflege .wert{grid-row:1;grid-column:1/-1;justify-self:end}.sauger-pflege .bahn:has(+.klappt){grid-column:1;align-self:center}.sauger-pflege .klappt{grid-column:2;min-height:36px;padding:0 12px;font-size:.9rem}
+.sauger-pflege .klappe,.sauger-pflege .gleich{grid-column:1/-1;margin:0}.sauger-pflege .klappe p{margin:4px 0 8px}.sauger-pflege .gleich{color:var(--muted)}</style>`
 
 // fahrten are the joystick's buttons (owner 2026-12-15, measured on the box:
 // send_command move with these acts drives it): the act, its arrow, its

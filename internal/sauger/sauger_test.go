@@ -54,8 +54,8 @@ func TestFindGathersTheDevice(t *testing.T) {
 		v.Auftrag.EntityID != "event."+hafake.Deebot+"_letzter_auftrag" {
 		t.Fatalf("gathered %+v", v)
 	}
-	want := []Teil{{"Filter", p + "_lebensdauer_des_filters", 12}, {"Hauptbürste", p + "_lebensdauer_der_hauptburste", 63},
-		{"Seitenbürste", p + "_lebensdauer_der_seitenburste", 41}, {"Pflegeeinheit", p + "_lebensdauer_der_pflegeeinheit", 88}}
+	want := []Teil{{"Filter", p + "_lebensdauer_des_filters", 12, "heap"}, {"Hauptbürste", p + "_lebensdauer_der_hauptburste", 63, "brush"},
+		{"Seitenbürste", p + "_lebensdauer_der_seitenburste", 41, "sideBrush"}, {"Pflegeeinheit", p + "_lebensdauer_der_pflegeeinheit", 88, "unitCare"}}
 	if len(v.Pflege) != len(want) {
 		t.Fatalf("care parts %+v", v.Pflege)
 	}
@@ -171,8 +171,10 @@ func TestAloneHiddenAndOthers(t *testing.T) {
 	}
 }
 
-// Without translation keys (another integration), the device's kinds of
-// sensor still say what each is.
+// Without translation keys (another integration, or HA not saying), the
+// device's kinds of sensor still say what each is; the four care parts are
+// known by the end of their entity id, with their words and their type for
+// „Gewechselt“; another part keeps its own name and has none.
 func TestWithoutTranslationKeys(t *testing.T) {
 	states, reg := robert(t, nil)
 	for e := range reg.Keys {
@@ -182,8 +184,15 @@ func TestWithoutTranslationKeys(t *testing.T) {
 	if v.Flaeche.EntityID != "sensor."+hafake.Deebot+"_flache_gereinigt" || v.Dauer.EntityID != "sensor."+hafake.Deebot+"_reinigungsdauer" || len(v.Pflege) != 4 {
 		t.Fatalf("without keys: %+v", v)
 	}
-	if v.Pflege[0].Name != "Lebensdauer des Filters" {
-		t.Errorf("a part's name from its friendly name: %q", v.Pflege[0].Name)
+	for i, want := range []string{"heap", "brush", "sideBrush", "unitCare"} {
+		if v.Pflege[i].Typ != want || v.Pflege[i].Name != []string{"Filter", "Hauptbürste", "Seitenbürste", "Pflegeeinheit"}[i] {
+			t.Errorf("care part %d without its key: %+v", i, v.Pflege[i])
+		}
+	}
+	w := Sauger{Titel: "Robert"}
+	w.nimm("de", ha.State{EntityID: "sensor.robert_lebensdauer_des_staubbeutels", State: "70", Attributes: map[string]any{"unit_of_measurement": "%"}}, "", "Robert Lebensdauer des Staubbeutels")
+	if len(w.Pflege) != 1 || w.Pflege[0].Name != "Lebensdauer des Staubbeutels" || w.Pflege[0].Typ != "" {
+		t.Errorf("another part: %+v", w.Pflege)
 	}
 }
 

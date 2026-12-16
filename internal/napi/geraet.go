@@ -26,7 +26,7 @@ import (
 // carries "sauger", and the sheet is a path of its own.
 //
 //	GET /napi/geraet?entity_id= → {"ok":true,"card":{…},"automationen":[{"entity_id","name","an","zuletzt_ms"?,"weg"?}],
-//	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald"}],
+//	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald","typ"?,"frage"?}],
 //	     "flaeche_text"?,"dauer_text"?,"mopp"?:"<words>","letzte"?:{"zeit_ms","wie"?},
 //	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar",
 //	     "kann_raeume","raeume"?:[{"area_id","name"}],"hauskarte":"/hauskarte"},
@@ -38,7 +38,10 @@ import (
 //
 // The app drives it with /napi/ha/call vacuum.send_command {command: move,
 // params: {act}} and cleans one room with vacuum.clean_area
-// {cleaning_area_id: [area_id]} (internal/schalter allows exactly these).
+// {cleaning_area_id: [area_id]}; a care part with a "typ" is put in new
+// (owner 2026-12-16: „Gewechselt“, after its "frage") with vacuum.send_command
+// {command: resetLifeSpan, params: {type: <typ>}}, and its bar follows
+// when the robot next reports (internal/schalter allows exactly these).
 //	GET /napi/geraet/karte?entity_id=<vacuum> → the map's picture as HA serves it (an Ecovacs map is SVG)
 //
 // A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
@@ -228,7 +231,11 @@ func saugerBlatt(sp texte.Sprache, v sauger.Sauger) map[string]any {
 	out["erreichbar"] = v.Erreichbar()
 	pflege := []map[string]any{}
 	for _, t := range v.Pflege {
-		pflege = append(pflege, map[string]any{"name": t.Name, "prozent": t.Prozent, "bald": t.Bald()})
+		row := map[string]any{"name": t.Name, "prozent": t.Prozent, "bald": t.Bald()}
+		if t.Typ != "" {
+			row["typ"], row["frage"] = t.Typ, v.Frage(sp, t)
+		}
+		pflege = append(pflege, row)
 	}
 	out["pflege"] = pflege
 	if f := v.FlaecheText(sp); f != "" {
