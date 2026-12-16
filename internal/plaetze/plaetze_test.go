@@ -108,3 +108,38 @@ func TestBrokenFile(t *testing.T) {
 		t.Errorf("file now %q", b)
 	}
 }
+
+// A map drawn anew (owner 2026-12-16): every device on it is taken off,
+// another map's stay; an empty map or no file changes nothing; a file
+// that does not read is an error and stays as it was.
+func TestLeeren(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	if err := s.Leeren(karte); err != nil {
+		t.Fatalf("no file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, File)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("no file and nothing to take off wrote one: %v", err)
+	}
+	for id, k := range map[string]string{"light.kueche": karte, "cover.wohnzimmer": karte, "light.og": "image.oben_karte"} {
+		if err := s.Setze(id, Platz{X: 0.5, Y: 0.5, Karte: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Leeren(karte); err != nil {
+		t.Fatal(err)
+	}
+	if ps, _ := s.Auf(karte); len(ps) != 0 {
+		t.Errorf("left on the map: %v", ps)
+	}
+	if ps, _ := s.Auf("image.oben_karte"); len(ps) != 1 {
+		t.Errorf("the other map lost its devices: %v", ps)
+	}
+	os.WriteFile(filepath.Join(dir, File), []byte("{kaputt"), 0o600)
+	if err := s.Leeren("image.oben_karte"); err == nil {
+		t.Error("a broken file was emptied")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, File)); string(b) != "{kaputt" {
+		t.Errorf("a broken file was changed: %q", b)
+	}
+}

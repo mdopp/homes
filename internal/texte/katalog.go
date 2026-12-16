@@ -927,6 +927,24 @@ const (
 	HauskarteOeffnen       ID = "hauskarte.oeffnen"  // any other dot
 )
 
+// Deleting a robot's map on the Hauskarte, an admin's (pages hauskarte_loeschen.go; owner 2026-12-16).
+const (
+	KarteLoeschen         ID = "hauskarte.karte-loeschen" // opens the confirmation
+	KarteLoeschenWas      ID = "hauskarte.karte-loeschen-was"
+	KarteLoeschenKarte    ID = "hauskarte.karte-loeschen-karte"
+	KarteLoeschenRaeume   ID = "hauskarte.karte-loeschen-raeume"
+	KarteLoeschenPlaetze  ID = "hauskarte.karte-loeschen-plaetze"
+	KarteLoeschenDanach   ID = "hauskarte.karte-loeschen-danach"
+	KarteLoeschenJa       ID = "hauskarte.karte-loeschen-ja"
+	KarteLoeschtGerade    ID = "hauskarte.karte-loescht"
+	KarteGeloescht        ID = "hauskarte.karte-geloescht"
+	KarteLoeschenSaugt    ID = "hauskarte.karte-loeschen-saugt"
+	KarteLoeschenBenannt  ID = "hauskarte.karte-loeschen-benannt"
+	KarteLoeschenFehler   ID = "hauskarte.karte-loeschen-fehler"
+	KarteLoeschenZuLange  ID = "hauskarte.karte-loeschen-zulange"
+	KarteLoeschenPlatzWeg ID = "hauskarte.karte-loeschen-platz-weg"
+)
+
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
 	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
@@ -2043,6 +2061,20 @@ var de = map[ID]string{
 	HauskarteOrdnenAdmin:         "Die Geräte platziert einmal ein Admin.",
 	HauskarteSchalten:            "%s: %s – tippen schaltet, lange drücken öffnet das Gerät",
 	HauskarteOeffnen:             "%s: %s – tippen öffnet das Gerät",
+	KarteLoeschen:                "Karte löschen …",
+	KarteLoeschenWas:             "Wenn du die Karte löschst, ist das weg:",
+	KarteLoeschenKarte:           "die Karte, die %s von der Wohnung gezeichnet hat",
+	KarteLoeschenRaeume:          "welcher seiner Räume zu welchem Raum des Hauses gehört",
+	KarteLoeschenPlaetze:         "die Plätze der Geräte auf dieser Karte",
+	KarteLoeschenDanach:          "Beim nächsten Saugen fährt %s die ganze Wohnung ab und zeichnet eine neue Karte. Danach ordnest du seine Räume und die Geräte neu zu.",
+	KarteLoeschenJa:              "Ja, Karte löschen",
+	KarteLoeschtGerade:           "löscht die Karte …",
+	KarteGeloescht:               "%s zeichnet die Karte beim nächsten Saugen neu.",
+	KarteLoeschenSaugt:           "%s saugt gerade. Lösch seine Karte, wenn er wieder in der Station steht.",
+	KarteLoeschenBenannt:         "Die Karte von %s hat einen eigenen Namen, und Home Assistant nennt ihre Nummer nicht: hier lässt sie sich nicht löschen.",
+	KarteLoeschenFehler:          "Home Assistant hat den Auftrag nicht angenommen, die Karte ist noch da. Versuch es später noch einmal.",
+	KarteLoeschenZuLange:         "Home Assistant hat nach 20 Sekunden nicht geantwortet. Ob die Karte gelöscht ist, ist nicht sicher: schau beim nächsten Saugen nach, bevor du es noch einmal versuchst.",
+	KarteLoeschenPlatzWeg:        "Die Karte ist gelöscht, aber die Plätze der Geräte ließen sich nicht entfernen. Nimm sie unter „Geräte platzieren“ von der Karte.",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),
@@ -2270,4 +2302,18 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteOrdnenAdmin:    {"en": "An admin places the devices once.", "es": "Un administrador coloca los aparatos una vez.", "fr": "Un administrateur place les appareils une fois."},
 	HauskarteSchalten:       {"en": "%s: %s – tap switches, long press opens the device", "es": "%s: %s – tocar conmuta, mantener abre el aparato", "fr": "%s : %s – toucher bascule, appui long ouvre l'appareil"},
 	HauskarteOeffnen:        {"en": "%s: %s – tap opens the device", "es": "%s: %s – tocar abre el aparato", "fr": "%s : %s – toucher ouvre l'appareil"},
+	KarteLoeschen:           {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},
+	KarteLoeschenWas:        {"en": "If you delete the map, this is gone:", "es": "Si borras el mapa, se pierde esto:", "fr": "Si tu supprimes la carte, ceci disparaît :"},
+	KarteLoeschenKarte:      {"en": "the map %s drew of the home", "es": "el mapa de la casa que dibujó %s", "fr": "la carte du logement que %s a dessinée"},
+	KarteLoeschenRaeume:     {"en": "which of its rooms belongs to which room of the house", "es": "qué habitación suya corresponde a qué habitación de la casa", "fr": "quelle de ses pièces correspond à quelle pièce de la maison"},
+	KarteLoeschenPlaetze:    {"en": "the devices' places on this map", "es": "los sitios de los aparatos en este mapa", "fr": "les places des appareils sur cette carte"},
+	KarteLoeschenDanach:     {"en": "On its next clean %s drives through the whole home and draws a new map. Then you match its rooms and the devices again.", "es": "En la próxima limpieza %s recorre toda la casa y dibuja un mapa nuevo. Después vuelves a asignar sus habitaciones y los aparatos.", "fr": "Au prochain nettoyage, %s parcourt tout le logement et dessine une nouvelle carte. Ensuite, tu réattribues ses pièces et les appareils."},
+	KarteLoeschenJa:         {"en": "Yes, delete map", "es": "Sí, borrar mapa", "fr": "Oui, supprimer la carte"},
+	KarteLoeschtGerade:      {"en": "deleting the map …", "es": "borrando el mapa …", "fr": "suppression de la carte …"},
+	KarteGeloescht:          {"en": "%s will draw the map anew on its next clean.", "es": "%s dibujará el mapa de nuevo en la próxima limpieza.", "fr": "%s redessinera la carte au prochain nettoyage."},
+	KarteLoeschenSaugt:      {"en": "%s is cleaning right now. Delete its map once it is back on its station.", "es": "%s está limpiando ahora. Borra su mapa cuando vuelva a la base.", "fr": "%s est en train de nettoyer. Supprime sa carte quand il est de retour sur sa station."},
+	KarteLoeschenBenannt:    {"en": "The map of %s has its own name, and Home Assistant does not give its number: it cannot be deleted here.", "es": "El mapa de %s tiene nombre propio y Home Assistant no da su número: aquí no se puede borrar.", "fr": "La carte de %s a son propre nom, et Home Assistant ne donne pas son numéro : elle ne peut pas être supprimée ici."},
+	KarteLoeschenFehler:     {"en": "Home Assistant did not take the order; the map is still there. Try again later.", "es": "Home Assistant no aceptó la orden; el mapa sigue ahí. Inténtalo más tarde.", "fr": "Home Assistant n'a pas accepté l'ordre ; la carte est toujours là. Réessaie plus tard."},
+	KarteLoeschenZuLange:    {"en": "Home Assistant did not answer within 20 seconds. Whether the map is deleted is not certain: check on the next clean before you try again.", "es": "Home Assistant no respondió en 20 segundos. No es seguro que el mapa se haya borrado: compruébalo en la próxima limpieza antes de volver a intentarlo.", "fr": "Home Assistant n'a pas répondu en 20 secondes. Il n'est pas sûr que la carte soit supprimée : vérifie au prochain nettoyage avant de réessayer."},
+	KarteLoeschenPlatzWeg:   {"en": "The map is deleted, but the devices' places could not be removed. Take them off the map under „Place devices“.", "es": "El mapa está borrado, pero no se pudieron quitar los sitios de los aparatos. Quítalos del mapa en „Colocar aparatos“.", "fr": "La carte est supprimée, mais les places des appareils n'ont pas pu être retirées. Enlève-les du plan sous « Placer les appareils »."},
 }

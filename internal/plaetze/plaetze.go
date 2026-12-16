@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -108,6 +109,23 @@ func (s *Store) Weg(entity string) error {
 		return nil
 	}
 	delete(all, entity)
+	return jsonfile.Save(s.path, all)
+}
+
+// Leeren takes every device off the map karte (its robot drew it anew,
+// owner 2026-12-16): the others' places stay. None there changes nothing.
+func (s *Store) Leeren(karte string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.read()
+	if err != nil {
+		return err
+	}
+	n := len(all)
+	maps.DeleteFunc(all, func(_ string, p Platz) bool { return p.Karte == karte })
+	if len(all) == n {
+		return nil
+	}
 	return jsonfile.Save(s.path, all)
 }
 
