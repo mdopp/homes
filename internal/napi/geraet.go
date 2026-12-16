@@ -43,7 +43,8 @@ import (
 //
 // A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
 // and the live card_state): {"tippen":"vacuum.start"|"vacuum.return_to_base"
-// (absent out of reach),"batterie"?:46,"flaeche"?:12.5,"flaeche_einheit"?:"m²"},
+// (absent out of reach),"knoepfe":["vacuum.pause","vacuum.return_to_base"] (the tile's
+// buttons by its state, sauger.Knoepfe; absent out of reach),"batterie"?:46,"flaeche"?:12.5,"flaeche_einheit"?:"m²"},
 // and its text, wort and achtung are the vacuum's („lädt · 46 %“).
 
 func (h *homeAPI) geraetRoutes(gs gruppen) {
@@ -56,6 +57,9 @@ func saugerKurz(v sauger.Sauger) map[string]any {
 	out := map[string]any{}
 	if t := v.Tippen(); t != "" {
 		out["tippen"] = t
+	}
+	if k := sauger.Knoepfe(v.Vacuum); len(k) > 0 {
+		out["knoepfe"] = k
 	}
 	if b, ok := v.Batterie(); ok {
 		out["batterie"] = b

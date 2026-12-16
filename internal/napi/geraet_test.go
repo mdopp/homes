@@ -144,6 +144,14 @@ func TestNapiSaugerCardAndCall(t *testing.T) {
 	if c := get("/napi/portal/state?entity_id=" + robert)["card"].(map[string]any); c["text"] != "saugt · 12,5 m²" || c["sauger"].(map[string]any)["tippen"] != "vacuum.return_to_base" {
 		t.Errorf("cleaning %v", c)
 	}
+	// the tile's buttons follow its state (owner 2026-12-16), and none out of reach
+	for state, want := range map[string]string{"cleaning": "[vacuum.pause vacuum.return_to_base]", "returning": "[vacuum.pause]",
+		"docked": "[vacuum.start vacuum.return_to_base]", "paused": "[vacuum.start vacuum.return_to_base]", "unavailable": "<nil>"} {
+		fake.Set(robert, state, map[string]any{"friendly_name": "Robert"})
+		if k := get("/napi/portal/state?entity_id=" + robert)["card"].(map[string]any)["sauger"].(map[string]any)["knoepfe"]; fmt.Sprint(k) != want {
+			t.Errorf("%s: knoepfe %v, want %s", state, k, want)
+		}
+	}
 	hh := Handler(Config{Validate: StaticValidator([]string{"dev1"}), HA: &ha.Client{URL: fake.URL, Token: "ha-token"}})
 	for _, b := range []string{`{"entity_id":"` + robert + `","service":"vacuum.return_to_base"}`, `{"entity_id":"automation.morgens","service":"automation.turn_off"}`} {
 		if code, body := raw(t, hh, "POST", "/napi/ha/call", "dev1", b); code != 200 {

@@ -285,3 +285,19 @@ func Tippen(s ha.State) string {
 	}
 	return "vacuum.start"
 }
+
+// Knoepfe are a vacuum state's tile buttons (owner 2026-12-16: „damit man
+// sieht was man auslöst“): Pause and Zur Station while it cleans, Pause
+// while it drives home, Saugen and Zur Station otherwise (docked, paused,
+// idle, stuck); none while HA does not reach it.
+func Knoepfe(s ha.State) []string {
+	switch s.State {
+	case "unavailable", "unknown", "":
+		return nil
+	case "cleaning":
+		return []string{"vacuum.pause", "vacuum.return_to_base"}
+	case "returning":
+		return []string{"vacuum.pause"}
+	}
+	return []string{"vacuum.start", "vacuum.return_to_base"}
+}

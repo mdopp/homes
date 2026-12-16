@@ -29,34 +29,74 @@ func setRobert(fake *hafake.HA, state string) {
 	fake.Set(robert, state, map[string]any{"friendly_name": "Robert"})
 }
 
-// The tile on Start (owner 2026-12-15): its name, its state in one word
-// with the battery from its device, the round vacuum; a tap starts it
-// („startet …“), while it cleans sends it home („fährt heim …“) with this
-// run's area; stuck in red; out of reach, no tap at all.
+// The tile on Start (owner 2026-12-15, 2026-12-16: „Die Karte hier sollte
+// Knöpfe haben damit man sieht was man auslöst.“ and „wenn er saugt ist er
+// aktiv also farblich gehighlighted“): its name, its state in one word with
+// the battery from its device, the round vacuum; the pill has what it can do
+// next, each a picture named for a screen reader with its own pressed words;
+// a tap on the tile opens its page. Cleaning and on its way home it wears the
+// lamps' „on“ wash; docked, paused and idle stay quiet; stuck in red; out of
+// reach, no button at all.
 func TestSaugerTileOnStart(t *testing.T) {
 	fake, cfg := saugerHaus(t)
-	_, body := startPage(t, cfg, "family")
-	k := tileOf(t, section(t, body, "karte-deine-geraete"), robert)
-	mustContain(t, k, `style="--farbe:var(--muted)"`, `>Robert</a>`, `<span class=worte>lädt · 46 %</span>`, bilder["vacuum"],
-		`<input type=hidden name=geraet value="`+robert+`"><input type=hidden name=tun value="vacuum.start"><input type=hidden name=zurueck value="/start"><button data-laeuft="" class=tippen aria-label="Robert: Saugen"></button>`,
-		`<span class=schaltet>startet …</span>`)
-
-	setRobert(fake, "cleaning")
-	_, body = startPage(t, cfg, "family")
-	k = tileOf(t, section(t, body, "karte-deine-geraete"), robert)
-	mustContain(t, k, `<li class="kachel aktiv`, `style="--farbe:var(--warn)"`, `<span class=worte>saugt · 12,5 m²</span>`,
-		`name=tun value="vacuum.return_to_base"`, `aria-label="Robert: Zur Station"`, `<span class=schaltet>fährt heim …</span>`)
-
-	setRobert(fake, "error")
-	_, body = startPage(t, cfg, "family")
-	k = tileOf(t, section(t, body, "karte-deine-geraete"), robert)
-	mustContain(t, k, `style="--farbe:var(--bad)"`, `<span class=worte>steckt fest</span>`, `name=tun value="vacuum.start"`)
+	knopf := func(tun, bild, label string) string {
+		return `<input type=hidden name=geraet value="` + robert + `"><input type=hidden name=tun value="` + tun +
+			`"><input type=hidden name=zurueck value="/start"><button data-laeuft="" class=` + bild + ` aria-label="Robert: ` + label + `"></button>`
+	}
+	saugen, pause, station := knopf("vacuum.start", "saugen", "Saugen"), knopf("vacuum.pause", "pause", "Pause"), knopf("vacuum.return_to_base", "station", "Zur Station")
+	words := map[string]string{"saugen": `<span class="schaltet saugen">startet …</span>`, "pause": `<span class="schaltet pause">hält an …</span>`,
+		"station": `<span class="schaltet station">fährt heim …</span>`}
+	for _, c := range []struct {
+		state, farbe, worte string
+		aktiv               bool
+		has, hasNot         []string
+	}{
+		{"docked", "--muted", "lädt · 46 %", false, []string{saugen, station, words["saugen"], words["station"]}, []string{pause}},
+		{"cleaning", "--warn", "saugt · 12,5 m²", true, []string{pause, station, words["pause"], words["station"]}, []string{saugen}},
+		{"returning", "--warn", "", true, []string{pause, words["pause"]}, []string{saugen, station}},
+		{"paused", "--muted", "", false, []string{saugen, station}, []string{pause}},
+		{"idle", "--muted", "", false, []string{saugen, station}, []string{pause}},
+		{"error", "--bad", "steckt fest", true, []string{saugen, station}, []string{pause}},
+	} {
+		setRobert(fake, c.state)
+		_, body := startPage(t, cfg, "family")
+		k := tileOf(t, section(t, body, "karte-deine-geraete"), robert)
+		mustContain(t, k, `style="--farbe:var(`+c.farbe+`)"`, `>Robert</a>`, bilder["vacuum"], `<span class=knoepfe>`,
+			`<span class=flaeche><a href="/raeume/`+robert+`" tabindex=-1 aria-hidden=true></a></span>`) // the tile opens its page
+		mustContain(t, k, c.has...)
+		mustNotContain(t, k, c.hasNot...)
+		if c.worte != "" {
+			mustContain(t, k, `<span class=worte>`+c.worte+`</span>`)
+		}
+		if aktiv := strings.Contains(k, `<li class="kachel aktiv`); aktiv != c.aktiv {
+			t.Errorf("%s: aktiv %v, want %v", c.state, aktiv, c.aktiv)
+		}
+	}
 
 	setRobert(fake, "unavailable")
-	_, body = startPage(t, cfg, "family")
-	k = tileOf(t, section(t, body, "karte-deine-geraete"), robert)
-	mustContain(t, k, `style="--farbe:var(--faint)"`, `<span class=worte>nicht erreichbar</span>`)
-	mustNotContain(t, k, "<form", "name=tun")
+	_, body := startPage(t, cfg, "family")
+	k := tileOf(t, section(t, body, "karte-deine-geraete"), robert)
+	mustContain(t, k, `style="--farbe:var(--faint)"`, `<span class=worte>nicht erreichbar</span>`, `href="/raeume/`+robert+`"`)
+	mustNotContain(t, k, "<form", "name=tun", "knoepfe", "aktiv")
+}
+
+// Each button posts its own service through /schalten, which Homes allows,
+// HA gets it and the page lands back on Start; a failed call is one plain
+// German sentence for the page's script to say.
+func TestSaugerTileButtonsSwitch(t *testing.T) {
+	fake, cfg := saugerHaus(t)
+	for _, tun := range []string{"vacuum.start", "vacuum.pause", "vacuum.return_to_base"} {
+		rec := post(t, Schalten(cfg), "/schalten", url.Values{"geraet": {robert}, "tun": {tun}, "zurueck": {"/start"}}, "anna", nil)
+		calls := fake.Calls()
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/start" || len(calls) == 0 || "vacuum."+calls[len(calls)-1].Service != tun {
+			t.Errorf("%s: %d %s %+v", tun, rec.Code, rec.Header().Get("Location"), calls)
+		}
+	}
+	fake.FailCalls(http.StatusInternalServerError)
+	rec := post(t, Schalten(cfg), "/schalten", url.Values{"geraet": {robert}, "tun": {"vacuum.pause"}, "zurueck": {"/start"}}, "anna", map[string]string{"X-Homes-Skript": "1"})
+	if rec.Code != http.StatusBadGateway || strings.TrimSpace(rec.Body.String()) != saysSwitchFailed {
+		t.Errorf("failed: %d %q", rec.Code, rec.Body)
+	}
 }
 
 // In its room on Räume: its row with its line and its tap's button, landing back on the room.
