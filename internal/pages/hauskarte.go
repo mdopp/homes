@@ -27,8 +27,9 @@ import (
 // mapping names, and, for an admin, that mapping itself: each of the
 // robot's rooms to a room of the house, saved where HA's own dialog saves
 // it (the vacuum's entity registry options), as Räume's standard speaker
-// is saved in HA. The map is a figure with room for layers on top of the
-// picture (.ebenen): a Wi-Fi coverage layer can go there later.
+// is saved in HA. The map is a figure with layers on top of the picture
+// (.ebenen): the devices placed on it, and the Wi-Fi coverage
+// (hauskarte_wlan.go).
 const HauskartePath = "/hauskarte"
 
 // Hauskarte is the page; a POST is an admin's mapping.
@@ -78,7 +79,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
 		}
 		e := neueEtagen(reg, cfg.Plaetze, vs, r.URL.Query().Get("etage"))
-		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))
+		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))
 		switch {
 		case err != nil || !ok:
 			log.Printf("homes: hauskarte: states %v, registry read %v", err, ok)
@@ -152,7 +153,11 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	if v.Karte == "" {
 		b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKeineKarte), v.Name())) + "</p>")
 	} else {
-		b.WriteString(hauskarteFigur(sp, v, states, e, cfg.Plaetze, ordnen, admin))
+		var w wlanTeil
+		if !ordnen && wlanFuer(cfg, e, v) {
+			w = hauskarteWLAN(r, cfg, sp, v, e)
+		}
+		b.WriteString(hauskarteFigur(sp, v, states, e, cfg.Plaetze, ordnen, admin, w))
 	}
 	if ordnen {
 		return b.String() // the edit mode is the map and its tray alone
@@ -171,10 +176,11 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	return b.String()
 }
 
-// hauskarteFigur is the map with its layers over it: the devices placed
-// on it, live, and the empty slot for Wi-Fi coverage; then the way into
-// the edit mode for an admin, or the edit mode's tray.
-func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etagenBlick, store *plaetze.Store, ordnen, admin bool) string {
+// hauskarteFigur is the map with its layers over it: the Wi-Fi coverage
+// when it is switched on (w: its chip above, its legend under the map),
+// the devices placed on it, live; then the way into the edit mode for an
+// admin, or the edit mode's tray.
+func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etagenBlick, store *plaetze.Store, ordnen, admin bool, w wlanTeil) string {
 	reg, ps := e.reg, map[string]plaetze.Platz{}
 	etage, eigene := e.platzEtage(v)
 	if store != nil {
@@ -191,11 +197,11 @@ func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etag
 	if ordnen {
 		b.WriteString(`<h2>` + html.EscapeString(sp.T(texte.HauskarteOrdnen)) + `</h2>`)
 	}
-	b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteHinweis), v.Name())) + `</p><figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] +
+	b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteHinweis), v.Name())) + `</p>` + w.chip + `<figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] +
 		`" data-karte="` + html.EscapeString(v.Karte) + `" data-etage="` + html.EscapeString(etage) + `" data-speichert="` + html.EscapeString(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` +
 		html.EscapeString(sp.T(texte.HauskartePlatzFehler)) + `"><img src="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)+saugerKartePfad+stand) + `" alt="` +
-		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete">` +
-		hauskartePunkte(sp, states, reg, ps, ordnen) + `</div></div></figure>`)
+		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen><div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene + `</div><div class="ebene geraete">` +
+		hauskartePunkte(sp, states, reg, ps, ordnen) + `</div></div></figure>` + w.unter)
 	switch {
 	case ordnen:
 		b.WriteString(hauskarteAblage(sp, states, e, ps))

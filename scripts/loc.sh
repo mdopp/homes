@@ -24,7 +24,7 @@ set -e
 cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
-connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
+connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
 household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb plaetze podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
@@ -198,7 +198,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („zu den Hauskarten gehört natürlich auch die Etage“; the request counts as his yes, as the raises before): pages 26,474 -> 26,799, 26,798 used, the minimum: hauskarte_etagen.go (the floor chips, which floor a robot's loaded map is on, a floor without a map and its rooms, an admin's maps-to-floors form and its POST, the hint to make floors in HA), the map, mapping, tray and places of the floor shown
 # 2026-12-16, caps lifted for the owner's report of 2026-12-16 („ich kann nicht sagen wohin eine Karte gehört“; the request counts as his yes, as the raises before): pages 26,799 -> 26,804, 26,803 used, the minimum: the floor of a robot's map chosen right under the map, not at the page's end
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 (a printer whose sensors are unavailable „schläft“, calm, for up to a day, then „nicht erreichbar seit …“ as before; the request counts as his yes, as the raises before): pages 26,804 -> 26,813, 26,812 used, the minimum: the printers' row, tile, Jetzt and thing page given the clock and the reader's language
-budget pages 26813 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („WLAN-Abdeckung als Ebene auf der Hauskarte: ja“; the request counts as his yes, as the raises before): pages 26,813 -> 26,970, 26,969 used, the minimum: hauskarte_wlan.go (the chip „WLAN“ as a GET that the page's refresh keeps, the levels over the map in the map picture's own viewBox, the legend and when it was measured, the sentences for no map yet, Bumper failing or too slow, a picture without a viewBox), the layer's slot filled
+budget pages 26970 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -329,7 +330,8 @@ budget napi 9251 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-11, caps lifted for the owner's yes of 2026-12-11 („Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind, und hakt dann selbst ab.“; his yes to the feature counts for the raise, as before): cmd 1,867 -> 1,873, 1,872 used, the minimum: geraeteGesehen asks Laib's checks of Immich, Vaultwarden and the Bote
 # 2026-12-14, caps lifted for the owner's order of 2026-12-14 (laib#1561 „Werkstatt: log Claude in again from the phone“, laib Ablauf L-173; the request counts as his yes, as the raises before): cmd 1,873 -> 1,874, 1,873 used, the minimum: the door's client and the route wired
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): cmd 1,874 -> 1,876, 1,875 used: the places' store wired in
-budget cmd 1876 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („WLAN-Abdeckung als Ebene auf der Hauskarte: ja“; the request counts as his yes, as the raises before): cmd 1,876 -> 1,877, 1,876 used: bumper-wlan's client wired in
+budget cmd 1877 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -448,7 +450,8 @@ budget cmd 1876 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („die Einstellungen, die HA anbietet: Saugkraft und so“; the request counts as his yes, as the raises before): connectors 21,179 -> 21,260, 21,259 used, the minimum: ha.Registry.Name with the registry's and the devices' names (the box's page said „homeassistant@bumper.local Robert“), the fake's Deebot named as on the box, with its settings, which the demo's fake applies
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): connectors 21,260 -> 21,263, 21,262 used: the fake's map drawn as a flat with rooms, for the demo's placing
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („zu den Hauskarten gehört natürlich auch die Etage“; the request counts as his yes, as the raises before): connectors 21,263 -> 21,325, 21,324 used, the minimum: HA's floor registry and each area's floor (ha.Registry.Floors, AreaFloors; an HA before floors has none), the fake's floors
-budget connectors 21325 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („WLAN-Abdeckung als Ebene auf der Hauskarte: ja“; the request counts as his yes, as the raises before): connectors 21,325 -> 21,505, 21,504 used, the minimum: internal/bumper, the client of the bumper service's bumper-wlan (the map's levels, not yet measured, its errors), and its fake with the demo's map
+budget connectors 21505 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

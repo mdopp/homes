@@ -21,6 +21,7 @@ import (
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/bumper"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/discogs"
@@ -90,6 +91,7 @@ type StartConfig struct {
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
 	Plaetze     *plaetze.Store    // where each device sits on the Hauskarte (owner 2026-12-16); nil: none placed, no edit mode
+	WLAN        *bumper.Client    // the robot's Wi-Fi map on the Hauskarte (Bumper's bumper-wlan, owner 2026-12-16); nil: no chip „WLAN“
 	Bote        *bote.Client      // the Sprechen field's (haus#12); nil: no field, no tab
 	Tags        *tagaktion.Dienst // what an NFC tag does, its page and its wishes (ADR 0004 §5, §8); nil: no page
 	Samba       *samba.Dir        // the network drive's passwords (haus#52, laib#296); nil: no page

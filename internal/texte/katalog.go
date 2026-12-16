@@ -939,6 +939,19 @@ const (
 	HauskarteOeffnen       ID = "hauskarte.oeffnen"  // any other dot
 )
 
+// The Wi-Fi coverage on the Hauskarte (pages hauskarte_wlan.go; owner 2026-12-16).
+const (
+	HauskarteWLAN         ID = "hauskarte.wlan" // the chip
+	HauskarteWLANLaedt    ID = "hauskarte.wlan-laedt"
+	HauskarteWLANGut      ID = "hauskarte.wlan-gut"
+	HauskarteWLANMittel   ID = "hauskarte.wlan-mittel"
+	HauskarteWLANSchwach  ID = "hauskarte.wlan-schwach"
+	HauskarteWLANGemessen ID = "hauskarte.wlan-gemessen"
+	HauskarteWLANNochNie  ID = "hauskarte.wlan-noch-nie"
+	HauskarteWLANFehler   ID = "hauskarte.wlan-fehler"
+	HauskarteWLANBild     ID = "hauskarte.wlan-bild"
+)
+
 // Deleting a robot's map on the Hauskarte, an admin's (pages hauskarte_loeschen.go; owner 2026-12-16).
 const (
 	KarteLoeschen         ID = "hauskarte.karte-loeschen" // opens the confirmation
@@ -1014,6 +1027,7 @@ var de = map[ID]string{
 	"teilen.feld":                "Ein Feld passt nicht: der Geburtstag als JJJJ-MM-TT, jedes Feld höchstens 300 Zeichen, beim WLAN der Name.",
 	"teilen.zu-viele":            "Du teilst gerade schon fünfmal. Beende eins davon, dann geht es wieder.",
 	"teilen.zu-oft":              "Du hast in der letzten Stunde sehr oft geteilt. Versuch es in ein paar Minuten noch einmal.",
+	HauskarteWLANBild:            "Die WLAN-Karte lässt sich gerade nicht über die Karte legen, weil Home Assistant kein passendes Bild der Karte liefert. Versuch es in ein paar Minuten noch einmal.",
 	"teilen.titel":               "%s möchte etwas mit dir teilen …",
 	"teilen.wartet":              "%s wählt gerade aus, was geteilt wird.",
 	"teilen.karte":               "%s Kontakt speichern",
@@ -2100,6 +2114,14 @@ var de = map[ID]string{
 	HauskarteOrdnenAdmin:         "Die Geräte platziert einmal ein Admin.",
 	HauskarteSchalten:            "%s: %s – tippen schaltet, lange drücken öffnet das Gerät",
 	HauskarteOeffnen:             "%s: %s – tippen öffnet das Gerät",
+	HauskarteWLAN:                "WLAN",
+	HauskarteWLANLaedt:           "WLAN lädt …",
+	HauskarteWLANGut:             "gut",
+	HauskarteWLANMittel:          "mittel",
+	HauskarteWLANSchwach:         "schwach",
+	HauskarteWLANGemessen:        "So gut war das WLAN, als %s am %s gesaugt hat.",
+	HauskarteWLANNochNie:         "Noch keine WLAN-Karte: %s misst beim nächsten Saugen.",
+	HauskarteWLANFehler:          "Die WLAN-Karte ist gerade nicht zu bekommen, weil die Box den Saugroboter-Dienst nicht erreicht. Versuch es in ein paar Minuten noch einmal.",
 	HauskarteEtagen:              "Etagen",
 	HauskarteEtageOhneKarte:      "Für diese Etage gibt es noch keine Karte. Lass %s dort einmal saugen.",
 	HauskarteAndereEtage:         "%s hat gerade die Karte einer anderen Etage geladen. Die Karte dieser Etage zeigt er, sobald er wieder hier saugt.",
@@ -2364,6 +2386,15 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteOrdnenAdmin:         {"en": "An admin places the devices once.", "es": "Un administrador coloca los aparatos una vez.", "fr": "Un administrateur place les appareils une fois."},
 	HauskarteSchalten:            {"en": "%s: %s – tap switches, long press opens the device", "es": "%s: %s – tocar conmuta, mantener abre el aparato", "fr": "%s : %s – toucher bascule, appui long ouvre l'appareil"},
 	HauskarteOeffnen:             {"en": "%s: %s – tap opens the device", "es": "%s: %s – tocar abre el aparato", "fr": "%s : %s – toucher ouvre l'appareil"},
+	HauskarteWLAN:                {"en": "Wi-Fi", "es": "Wi-Fi", "fr": "Wi-Fi"},
+	HauskarteWLANLaedt:           {"en": "Wi-Fi loading …", "es": "Cargando Wi-Fi …", "fr": "Wi-Fi en chargement …"},
+	HauskarteWLANGut:             {"en": "good", "es": "buena", "fr": "bon"},
+	HauskarteWLANMittel:          {"en": "fair", "es": "media", "fr": "moyen"},
+	HauskarteWLANSchwach:         {"en": "weak", "es": "débil", "fr": "faible"},
+	HauskarteWLANGemessen:        {"en": "How good the Wi-Fi was when %s cleaned on %s.", "es": "Así era el Wi-Fi cuando %s limpió el %s.", "fr": "La qualité du Wi-Fi quand %s a nettoyé le %s."},
+	HauskarteWLANNochNie:         {"en": "No Wi-Fi map yet: %s measures it during the next clean.", "es": "Aún no hay mapa de Wi-Fi: %s lo mide en la próxima limpieza.", "fr": "Pas encore de carte Wi-Fi : %s la mesure au prochain nettoyage."},
+	HauskarteWLANFehler:          {"en": "The Wi-Fi map cannot be fetched right now because the box does not reach the robot vacuum service. Try again in a few minutes.", "es": "Ahora no se puede obtener el mapa de Wi-Fi porque la caja no llega al servicio del robot aspirador. Vuelve a intentarlo en unos minutos.", "fr": "La carte Wi-Fi n'est pas disponible pour l'instant, car la box n'atteint pas le service de l'aspirateur robot. Réessaie dans quelques minutes."},
+	HauskarteWLANBild:            {"en": "The Wi-Fi map cannot be laid over the map right now because Home Assistant delivers no matching picture of it. Try again in a few minutes.", "es": "Ahora el mapa de Wi-Fi no se puede poner sobre el mapa porque Home Assistant no da una imagen que encaje. Vuelve a intentarlo en unos minutos.", "fr": "La carte Wi-Fi ne peut pas être posée sur le plan pour l'instant, car Home Assistant ne fournit pas d'image qui corresponde. Réessaie dans quelques minutes."},
 	HauskarteEtagen:              {"en": "Floors", "es": "Plantas", "fr": "Étages"},
 	HauskarteEtageOhneKarte:      {"en": "There is no map for this floor yet. Let %s clean there once.", "es": "Aún no hay mapa de esta planta. Deja que %s limpie allí una vez.", "fr": "Il n'y a pas encore de carte pour cet étage. Laisse %s y nettoyer une fois."},
 	HauskarteAndereEtage:         {"en": "%s has another floor's map loaded right now. It shows this floor's map once it cleans here again.", "es": "%s tiene cargado ahora el mapa de otra planta. Mostrará el de esta planta cuando vuelva a limpiar aquí.", "fr": "%s a chargé la carte d'un autre étage. Il montrera celle de cet étage dès qu'il y nettoiera de nouveau."},
