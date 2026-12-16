@@ -42,6 +42,7 @@ type Sauger struct {
 	Dauer   ha.State // this run's duration
 	Pflege  []Teil   // filter, main brush, side brush, care unit, the others by name
 	Karte   string   // the map's image entity
+	Stand   string   // the map's state: HA changes it with every new picture (where the robot is, what it learned)
 	Mopp    ha.State
 	Auftrag ha.State // the last job's event
 	// Titel is its own name (ha.Registry.Name: „Robert“, not its device's
@@ -126,7 +127,7 @@ func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key, eigen string) {
 	total := strings.HasPrefix(key, "total_")
 	switch {
 	case domain == "image" && v.Karte == "":
-		v.Karte = e.EntityID
+		v.Karte, v.Stand = e.EntityID, e.State
 	case domain == "binary_sensor" && (key == "water_mop_attached" || key == "" && v.Mopp.EntityID == ""):
 		v.Mopp = e
 	case domain == "event" && (key == "last_job" || key == "" && v.Auftrag.EntityID == ""):

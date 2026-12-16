@@ -62,14 +62,14 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		fetch(r, func(ctx context.Context) { states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
 		ordnen := r.URL.Query().Get("ordnen") != "" && isAdmin(r) && cfg.Plaetze != nil
 		b := familyHead(r, cfg, sp.T(texte.Hauskarte))
-		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push)
-			b.WriteString(liveRefresh("seite", 20))
-		}
-		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>")
 		var vs []sauger.Sauger
 		if err == nil && ok {
 			vs = sauger.Find(sp, states, reg)
 		}
+		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
+			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
+		}
+		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>")
 		switch {
 		case err != nil || !ok:
 			log.Printf("homes: hauskarte: states %v, registry read %v", err, ok)

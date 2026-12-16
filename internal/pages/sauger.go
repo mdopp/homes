@@ -6,6 +6,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -109,6 +110,27 @@ func saugerSeite(sp texte.Sprache, v sauger.Sauger, now time.Time, loc *time.Loc
 	return b.String()
 }
 
+// saugerKarteStand is the picture's version in its address: a new picture
+// when HA has one, the old one from the cache until then.
+func saugerKarteStand(v sauger.Sauger) string {
+	if v.Stand == "" {
+		return ""
+	}
+	return "?v=" + url.QueryEscape(v.Stand)
+}
+
+// saugerKarteAlle is how often a page with a vacuum's map is fetched again:
+// every few seconds while it drives (the map follows it, owner 2026-12-16),
+// otherwise the page's own pace.
+func saugerKarteAlle(vs []sauger.Sauger, sonst int) int {
+	for _, v := range vs {
+		if v.Karte != "" && (v.Laeuft() || v.Vacuum.State == "returning") {
+			return 5
+		}
+	}
+	return sonst
+}
+
 // saugerKarteHTML is the map, fetched through Homes (saugerKarte), never
 // from elsewhere; a vacuum without one says when it comes.
 func saugerKarteHTML(sp texte.Sprache, v sauger.Sauger) string {
@@ -116,7 +138,7 @@ func saugerKarteHTML(sp texte.Sprache, v sauger.Sauger) string {
 	if v.Karte == "" {
 		return head + `<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKeineKarte), v.Name())) + `</p></section>`
 	}
-	return head + `<img src="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)+saugerKartePfad) + `" alt="` +
+	return head + `<img src="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)+saugerKartePfad+saugerKarteStand(v)) + `" alt="` +
 		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" loading=lazy></section>`
 }
 
