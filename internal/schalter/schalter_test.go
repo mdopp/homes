@@ -45,6 +45,17 @@ func TestOneRuleForWhatHomesSwitches(t *testing.T) {
 		{"vacuum.robert", "vacuum.return_to_base", nil, false, 0, ""},
 		{"vacuum.robert", "vacuum.locate", nil, false, 0, ""},
 		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "x"}, true, 400, "unsupported_service"},
+		// its joystick and its rooms (owner 2026-12-15): move with one of five acts, clean_area with areas; nothing else
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "move", "params": map[string]any{"act": "forward"}}, false, 0, ""},
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "move", "params": map[string]any{"act": "stop"}}, false, 0, ""},
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "move", "params": map[string]any{"act": "jump"}}, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "spot_area", "params": map[string]any{"rooms": "1"}}, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "move", "params": map[string]any{"act": "forward", "speed": 9}}, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.send_command", nil, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.clean_area", map[string]any{"cleaning_area_id": []any{"kueche", "1_og"}}, false, 0, ""},
+		{"vacuum.robert", "vacuum.clean_area", map[string]any{"cleaning_area_id": []any{}}, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.clean_area", map[string]any{"cleaning_area_id": []any{"Küche!"}}, false, 400, "unsupported_service"},
+		{"vacuum.robert", "vacuum.start", map[string]any{"x": 1}, false, 400, "unsupported_service"},
 		{"vacuum.robert", "vacuum.clean_spot", nil, true, 400, "unsupported_service"},
 		{"vacuum.robert", "vacuum.set_fan_speed", map[string]any{"fan_speed": "max"}, true, 400, "unsupported_service"},
 		// an automation on or off, like a lamp; running, reloading or toggling one stays out

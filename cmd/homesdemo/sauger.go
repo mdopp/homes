@@ -32,7 +32,12 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	fake.Set("automation.1700000000001", "on", map[string]any{"id": "1700000000001", "friendly_name": "Gute Nacht", "last_triggered": ran(11 * time.Hour)})
 	fake.Set("automation.urlaub", "unavailable", map[string]any{"friendly_name": "Urlaubsmodus"})
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
+	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
-		fake.Change(robert, r.URL.Query().Get("state"), map[string]any{"friendly_name": "Robert"})
+		attrs := map[string]any{"friendly_name": "Robert"}
+		if now, err := cfg.HA.State(r.Context(), robert); err == nil { // his attributes stay (CLEAN_AREA, his rooms)
+			attrs = now.Attributes
+		}
+		fake.Change(robert, r.URL.Query().Get("state"), attrs)
 	})
 }

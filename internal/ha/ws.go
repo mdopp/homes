@@ -238,6 +238,10 @@ func (w *wsConn) closeOn(ctx context.Context) (stop func()) {
 // errNotFound is HA's not_found answer (energy/get_prefs without a dashboard).
 var errNotFound = errors.New("ha: not found")
 
+// ErrNotSupported is HA saying an entity cannot do what was asked (a robot
+// vacuum without CLEAN_AREA asked for its segments).
+var ErrNotSupported = errors.New("ha: not supported")
+
 // result reads until the result for id and decodes it into out.
 func (w *wsConn) result(id int, out any) error {
 	for {
@@ -259,6 +263,9 @@ func (w *wsConn) result(id int, out any) error {
 		}
 		if !m.Success && m.Error.Code == "unauthorized" {
 			return fmt.Errorf("ha: command %d: %w", id, ErrNotAdmin)
+		}
+		if !m.Success && m.Error.Code == "not_supported" {
+			return fmt.Errorf("ha: command %d: %s: %w", id, m.Error.Message, ErrNotSupported)
 		}
 		if !m.Success && m.Error.Code == "not_found" {
 			return fmt.Errorf("ha: command %d: %s: %w", id, m.Error.Message, errNotFound)

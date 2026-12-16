@@ -24,6 +24,8 @@ var pageDoes = map[string]bool{"light.turn_on": true, "light.turn_off": true, "s
 	"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true,
 	// a robot vacuum's tile and page (owner 2026-12-15)
 	"vacuum.start": true, "vacuum.pause": true, "vacuum.return_to_base": true, "vacuum.locate": true,
+	// its joystick (send_command move, fahrt) and one room (clean_area, raum) (owner 2026-12-15)
+	"vacuum.send_command": true, "vacuum.clean_area": true,
 	// an automation's switch, on a device's page and on Automationen (owner 2026-12-15)
 	"automation.turn_on": true, "automation.turn_off": true}
 
@@ -72,15 +74,9 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		id, do := r.PostForm.Get("geraet"), r.PostForm.Get("tun")
-		if pageDoes[do] || do == allLightsOff && id == "" {
-			event := "schalten." + do // what was pressed, never on what or by whom (haus#50)
-			if do == "light.turn_on" && r.PostForm.Get("wert") != "" {
-				event = "schalten.light.dimmen" // a dimmer's slider (haus#64)
-			}
-			if do == "light.turn_on" && r.PostForm.Get("farbe") != "" {
-				event = "schalten.light.farbe" // a colour chip (owner 2026-12-09)
-			}
-			cfg.Usage.Count(event)
+		wieder := do == "vacuum.send_command" && r.PostForm.Get("wieder") != "" // a held arrow's repeat: counted and said once, at its start
+		if !wieder && (pageDoes[do] || do == allLightsOff && id == "") {
+			cfg.Usage.Count(schaltEreignis(do, r.PostForm))
 		}
 		back := backTo(r.PostForm.Get("zurueck"))
 		var err error
@@ -104,7 +100,7 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 				break
 			}
 			var said string
-			if said, err = schalter.Do(r.Context(), cfg.HA, id, call, data, asked[do+"/"+r.PostForm.Get("bestaetigt")]); err == nil {
+			if said, err = schalter.Do(r.Context(), cfg.HA, id, call, data, asked[do+"/"+r.PostForm.Get("bestaetigt")]); err == nil && !wieder {
 				cfg.Witness.Saw(r.Header.Get("Remote-User"), call, id, said) // who it was (haus#82, haus#89)
 			}
 		default:
@@ -139,6 +135,18 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
+// schaltEreignis is what was pressed, never on what or by whom (haus#50):
+// the service, a dimmer's slider (haus#64), a colour chip (owner 2026-12-09).
+func schaltEreignis(do string, form url.Values) string {
+	switch {
+	case do == "light.turn_on" && form.Get("wert") != "":
+		return "schalten.light.dimmen"
+	case do == "light.turn_on" && form.Get("farbe") != "":
+		return "schalten.light.farbe"
+	}
+	return "schalten." + do
+}
+
 // pageCall is the HA call a page's form asks for: do on id with its wert
 // (a slider's, haus#64) or its farbe (a colour chip, owner 2026-12-09),
 // each only where it belongs; a *schalter.Refusal otherwise.
@@ -152,6 +160,18 @@ func (cfg StartConfig) pageCall(id, do string, form url.Values) (string, map[str
 		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "wert is 0–100, for a slider only"}
 	case do == "cover.set_cover_position" && !given:
 		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "set_cover_position wants wert"}
+	}
+	switch do { // a vacuum's joystick and one room (owner 2026-12-15): their one field each
+	case "vacuum.send_command":
+		if f := form.Get("fahrt"); f != "" && !given && !isFarbe {
+			return do, schalter.Move(f), nil // schalter refuses an act it does not know
+		}
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "send_command is the joystick's, with fahrt"}
+	case "vacuum.clean_area":
+		if raum := form.Get("raum"); raum != "" && !given && !isFarbe {
+			return do, schalter.CleanArea(raum), nil
+		}
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "clean_area wants raum"}
 	}
 	call, wert := cfg.asHA(id, do, wert) // a cover wired the wrong way round (haus#64)
 	switch {
@@ -181,7 +201,7 @@ func wertOf(v string) (wert int, given, ok bool) {
 // Automationen (one room on it), or the page of a thing that has one;
 // anything else is Start.
 func backTo(path string) string {
-	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) {
+	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) || path == HauskartePath {
 		return path
 	}
 	if id, ok := strings.CutPrefix(path, cards.ThingPages); ok && ha.EntityRE.MatchString(id) {

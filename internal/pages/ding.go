@@ -96,7 +96,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		b.WriteString(liveRefresh("seite", 120))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
 		if v, ok := dingSauger(sp, s, states, reg); ok { // a robot vacuum's own page (owner 2026-12-15)
-			b.WriteString(saugerSeite(sp, v, now, loc))
+			b.WriteString(saugerSeite(sp, v, now, loc) + dingSaugerMehr(r, cfg, sp, v, reg))
 		} else {
 			b.WriteString(dingJetzt(sp, s, reg, now, loc).HTML() + printerPage(r, cfg, id, reg))
 		}
@@ -112,6 +112,19 @@ func dingSauger(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry
 		return v, true
 	}
 	return sauger.Sauger{Vacuum: s}, strings.HasPrefix(s.EntityID, "vacuum.")
+}
+
+// dingSaugerMehr is what a vacuum's page has beyond its state: the
+// joystick, „nur einen Raum saugen“ and the way to the Hauskarte.
+func dingSaugerMehr(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, reg ha.Registry) string {
+	var raeume []sauger.Raum
+	var err error
+	fetch(r, func(ctx context.Context) { raeume, err = v.Raeume(ctx, cfg.HA, areaNamen(reg)) })
+	if err != nil {
+		log.Printf("homes: gerät page: %q: its rooms: %v", v.Vacuum.EntityID, err)
+	}
+	return fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, isAdmin(r), cards.ThingPage(v.Vacuum.EntityID)) +
+		`<p><a href=` + HauskartePath + `>` + html.EscapeString(sp.T(texte.HauskarteLink)) + `</a></p>`
 }
 
 // dingJetzt is a thing's Jetzt: its state in words and since when, its

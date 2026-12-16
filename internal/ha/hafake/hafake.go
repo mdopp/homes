@@ -41,6 +41,7 @@ type HA struct {
 	Token string
 
 	mu       sync.Mutex
+	segmente map[string][]map[string]any // a robot vacuum's rooms (vacuum/get_segments)
 	states   map[string]map[string]any
 	order    []string
 	calls    []Call
@@ -790,6 +791,15 @@ func (h *HA) registryWrite(m map[string]any) (any, bool) {
 				e[k] = v
 			}
 		}
+		if d, ok := m["options_domain"].(string); ok { // options, per domain, replaced whole (a vacuum's area mapping)
+			opts, _ := e["options"].(map[string]any)
+			opts = maps.Clone(opts)
+			if opts == nil {
+				opts = map[string]any{}
+			}
+			opts[d] = m["options"]
+			e["options"] = opts
+		}
 		h.entities = slices.Clone(h.entities) // the test's own slice stays as it set it
 		h.entities[i] = e
 	}
@@ -1300,6 +1310,14 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				h.mu.Unlock()
 				c.send(map[string]any{"id": m["id"], "type": "result", "success": false, "error": map[string]any{"code": "not_found", "message": "The trace could not be found"}})
+				continue
+			}
+			result = res
+		case "vacuum/get_segments":
+			res, code := h.segments(fmt.Sprint(m["entity_id"]))
+			if code != "" {
+				h.mu.Unlock()
+				c.send(map[string]any{"id": m["id"], "type": "result", "success": false, "error": map[string]any{"code": code, "message": "Entity " + code}})
 				continue
 			}
 			result = res

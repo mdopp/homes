@@ -854,6 +854,43 @@ const (
 	AutoSchaltet          ID = "auto.schaltet"
 )
 
+// A robot vacuum's joystick and its rooms, the Hauskarte (pages sauger.go,
+// hauskarte.go; owner 2026-12-15).
+const (
+	SaugerFahren          ID = "sauger.fahren" // the joystick's card
+	SaugerFahrenHinweis   ID = "sauger.fahren-hinweis"
+	SaugerVor             ID = "sauger.vor" // the joystick's buttons, for a screen reader
+	SaugerZurueck         ID = "sauger.zurueck"
+	SaugerLinks           ID = "sauger.links"
+	SaugerRechts          ID = "sauger.rechts"
+	SaugerStopp           ID = "sauger.stopp"
+	SaugerFaehrtVor       ID = "sauger.faehrt-vor" // while a button is held
+	SaugerFaehrtZurueck   ID = "sauger.faehrt-zurueck"
+	SaugerDrehtLinks      ID = "sauger.dreht-links"
+	SaugerDrehtRechts     ID = "sauger.dreht-rechts"
+	SaugerFahrenFehler    ID = "sauger.fahren-fehler"
+	SaugerFahrenZuLange   ID = "sauger.fahren-zu-lange"
+	SaugerSteht           ID = "sauger.steht"    // after the stop settled
+	Hauskarte             ID = "hauskarte.titel" // the page
+	HauskarteHinweis      ID = "hauskarte.hinweis"
+	HauskarteKeine        ID = "hauskarte.keine"
+	HauskarteLink         ID = "hauskarte.link"
+	RaeumeTitel           ID = "sauger.raeume"     // the rooms' card
+	RaeumeNur             ID = "sauger.raeume-nur" // a room's button
+	RaeumeLaeuft          ID = "sauger.raeume-laeuft"
+	RaeumeKannNicht       ID = "sauger.raeume-kann-nicht"
+	RaeumeOhne            ID = "sauger.raeume-ohne"
+	RaeumeAdmin           ID = "sauger.raeume-admin"
+	RaeumeZuordnen        ID = "sauger.raeume-zuordnen" // the mapping's card and link
+	RaeumeZuordnenHinweis ID = "sauger.raeume-zuordnen-hinweis"
+	RaeumeKeiner          ID = "sauger.raeume-keiner" // the mapping's empty choice
+	RaeumeSpeichern       ID = "sauger.raeume-speichern"
+	RaeumeSpeichert       ID = "sauger.raeume-speichert"
+	RaeumeGespeichert     ID = "sauger.raeume-gespeichert"
+	RaeumeStumm           ID = "sauger.raeume-stumm"
+	RaeumeFehler          ID = "sauger.raeume-fehler"
+)
+
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
 	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
@@ -1910,6 +1947,38 @@ var de = map[ID]string{
 	AutoGeraetStumm:              "Welche Automationen dieses Gerät nutzen, sagt Home Assistant gerade nicht.",
 	AutoGanzesHaus:               "Im ganzen Haus",
 	AutoSchaltet:                 "Schaltet …",
+	SaugerFahren:                 "Fahren",
+	SaugerFahrenHinweis:          "Gedrückt halten: %s fährt, solange du drückst, und hält an, sobald du loslässt.",
+	SaugerVor:                    "Vorwärts",
+	SaugerZurueck:                "Rückwärts",
+	SaugerLinks:                  "Nach links drehen",
+	SaugerRechts:                 "Nach rechts drehen",
+	SaugerStopp:                  "Stopp",
+	SaugerFaehrtVor:              "fährt vorwärts …",
+	SaugerFaehrtZurueck:          "fährt rückwärts …",
+	SaugerDrehtLinks:             "dreht nach links …",
+	SaugerDrehtRechts:            "dreht nach rechts …",
+	SaugerFahrenFehler:           "%s nimmt das Fahren gerade nicht an. Er hält von selbst an; versuch es gleich noch einmal.",
+	SaugerFahrenZuLange:          "%s antwortet nicht. Er hält von selbst an, wenn kein Befehl mehr kommt.",
+	SaugerSteht:                  "steht",
+	Hauskarte:                    "Hauskarte",
+	HauskarteHinweis:             "Die Karte, die %s beim Saugen von der Wohnung gezeichnet hat.",
+	HauskarteKeine:               "Noch kein Saugroboter hat eine Karte des Hauses gezeichnet.",
+	HauskarteLink:                "Zur Hauskarte",
+	RaeumeTitel:                  "Nur einen Raum saugen",
+	RaeumeNur:                    "Nur %s saugen",
+	RaeumeLaeuft:                 "startet …",
+	RaeumeKannNicht:              "Einzelne Räume kann Home Assistant mit %s nicht saugen lassen: er saugt immer die ganze Wohnung.",
+	RaeumeOhne:                   "Die Räume, die %s kennt, sind noch keinem Raum im Haus zugeordnet.",
+	RaeumeAdmin:                  "Das macht einmal ein Admin auf der Hauskarte.",
+	RaeumeZuordnen:               "Räume zuordnen",
+	RaeumeZuordnenHinweis:        "Zu jedem Raum, den %s kennt, der Raum im Haus. Danach kann jeder „nur diesen Raum“ saugen lassen. Home Assistant merkt es sich.",
+	RaeumeKeiner:                 "– keiner –",
+	RaeumeSpeichern:              "Speichern",
+	RaeumeSpeichert:              "Speichert …",
+	RaeumeGespeichert:            "Gespeichert.",
+	RaeumeStumm:                  "Welche Räume %s kennt, sagt Home Assistant gerade nicht. Gleich noch einmal versuchen.",
+	RaeumeFehler:                 "Das ließ sich nicht speichern: Home Assistant hat es nicht angenommen. Nichts wurde geändert; versuch es gleich noch einmal.",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),
@@ -2077,4 +2146,36 @@ var uebersetzt = map[ID]map[string]string{
 	AutoGeraetStumm:         {"en": "Home Assistant is not saying right now which automations use this device.", "es": "Home Assistant no dice ahora qué automatizaciones usan este dispositivo.", "fr": "Home Assistant ne dit pas pour l'instant quelles automatisations utilisent cet appareil."},
 	AutoGanzesHaus:          {"en": "Whole home", "es": "Toda la casa", "fr": "Toute la maison"},
 	AutoSchaltet:            {"en": "Switching …", "es": "Cambiando …", "fr": "Bascule …"},
+	SaugerFahren:            {"en": "Drive", "es": "Conducir", "fr": "Piloter"},
+	SaugerFahrenHinweis:     {"en": "Press and hold: %s drives while you press and stops as soon as you let go.", "es": "Mantén pulsado: %s avanza mientras pulses y se detiene en cuanto sueltes.", "fr": "Maintiens appuyé : %s roule tant que tu appuies et s'arrête dès que tu lâches."},
+	SaugerVor:               {"en": "Forward", "es": "Adelante", "fr": "En avant"},
+	SaugerZurueck:           {"en": "Backward", "es": "Atrás", "fr": "En arrière"},
+	SaugerLinks:             {"en": "Turn left", "es": "Girar a la izquierda", "fr": "Tourner à gauche"},
+	SaugerRechts:            {"en": "Turn right", "es": "Girar a la derecha", "fr": "Tourner à droite"},
+	SaugerStopp:             {"en": "Stop", "es": "Parar", "fr": "Stop"},
+	SaugerFaehrtVor:         {"en": "driving forward …", "es": "avanzando …", "fr": "avance …"},
+	SaugerFaehrtZurueck:     {"en": "driving backward …", "es": "retrocediendo …", "fr": "recule …"},
+	SaugerDrehtLinks:        {"en": "turning left …", "es": "girando a la izquierda …", "fr": "tourne à gauche …"},
+	SaugerDrehtRechts:       {"en": "turning right …", "es": "girando a la derecha …", "fr": "tourne à droite …"},
+	SaugerFahrenFehler:      {"en": "%s is not taking drive commands right now. It stops by itself; try again in a moment.", "es": "%s no acepta ahora las órdenes de conducción. Se detiene solo; vuelve a intentarlo enseguida.", "fr": "%s n'accepte pas les commandes de pilotage pour l'instant. Il s'arrête tout seul ; réessaie dans un instant."},
+	SaugerFahrenZuLange:     {"en": "%s does not answer. It stops by itself when no more commands come.", "es": "%s no responde. Se detiene solo cuando no llegan más órdenes.", "fr": "%s ne répond pas. Il s'arrête tout seul quand plus aucune commande n'arrive."},
+	SaugerSteht:             {"en": "stopped", "es": "parado", "fr": "à l'arrêt"},
+	Hauskarte:               {"en": "House map", "es": "Mapa de la casa", "fr": "Plan de la maison"},
+	HauskarteHinweis:        {"en": "The map %s drew of the home while cleaning.", "es": "El mapa que %s dibujó de la casa al aspirar.", "fr": "Le plan que %s a dessiné du logement en aspirant."},
+	HauskarteKeine:          {"en": "No robot vacuum has drawn a map of the home yet.", "es": "Ningún robot aspirador ha dibujado aún un mapa de la casa.", "fr": "Aucun robot aspirateur n'a encore dessiné de plan de la maison."},
+	HauskarteLink:           {"en": "To the house map", "es": "Al mapa de la casa", "fr": "Vers le plan de la maison"},
+	RaeumeTitel:             {"en": "Clean one room only", "es": "Aspirar solo una habitación", "fr": "N'aspirer qu'une pièce"},
+	RaeumeNur:               {"en": "Clean %s only", "es": "Aspirar solo %s", "fr": "N'aspirer que %s"},
+	RaeumeLaeuft:            {"en": "starting …", "es": "arrancando …", "fr": "démarre …"},
+	RaeumeKannNicht:         {"en": "Home Assistant cannot have %s clean single rooms: it always cleans the whole home.", "es": "Home Assistant no puede hacer que %s aspire habitaciones sueltas: siempre aspira toda la casa.", "fr": "Home Assistant ne peut pas faire aspirer des pièces seules à %s : il aspire toujours tout le logement."},
+	RaeumeOhne:              {"en": "The rooms %s knows are not matched to the home's rooms yet.", "es": "Las habitaciones que conoce %s aún no están asignadas a las de la casa.", "fr": "Les pièces que %s connaît ne sont pas encore associées à celles de la maison."},
+	RaeumeAdmin:             {"en": "An admin does that once on the house map.", "es": "Lo hace una vez un administrador en el mapa de la casa.", "fr": "Un administrateur le fait une fois sur le plan de la maison."},
+	RaeumeZuordnen:          {"en": "Match rooms", "es": "Asignar habitaciones", "fr": "Associer les pièces"},
+	RaeumeZuordnenHinweis:   {"en": "For each room %s knows, the room in the home. Then anyone can have “this room only” cleaned. Home Assistant remembers it.", "es": "Para cada habitación que conoce %s, la habitación de la casa. Después cualquiera puede pedir que aspire «solo esta habitación». Home Assistant lo recuerda.", "fr": "Pour chaque pièce que %s connaît, la pièce de la maison. Ensuite chacun peut faire aspirer « seulement cette pièce ». Home Assistant s'en souvient."},
+	RaeumeKeiner:            {"en": "– none –", "es": "– ninguna –", "fr": "– aucune –"},
+	RaeumeSpeichern:         {"en": "Save", "es": "Guardar", "fr": "Enregistrer"},
+	RaeumeSpeichert:         {"en": "Saving …", "es": "Guardando …", "fr": "Enregistre …"},
+	RaeumeGespeichert:       {"en": "Saved.", "es": "Guardado.", "fr": "Enregistré."},
+	RaeumeStumm:             {"en": "Home Assistant is not saying right now which rooms %s knows. Try again in a moment.", "es": "Home Assistant no dice ahora qué habitaciones conoce %s. Vuelve a intentarlo enseguida.", "fr": "Home Assistant ne dit pas pour l'instant quelles pièces %s connaît. Réessaie dans un instant."},
+	RaeumeFehler:            {"en": "That could not be saved: Home Assistant did not take it. Nothing was changed; try again in a moment.", "es": "No se pudo guardar: Home Assistant no lo aceptó. No se cambió nada; vuelve a intentarlo enseguida.", "fr": "Impossible d'enregistrer : Home Assistant ne l'a pas accepté. Rien n'a changé ; réessaie dans un instant."},
 }

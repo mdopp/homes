@@ -124,7 +124,8 @@ func (h *HA) AddDeebot(area string, lastJob time.Time) {
 		h.set(id, state, attrs)
 	}
 	p := Deebot
-	e("vacuum."+p, "", "", "docked", map[string]any{"friendly_name": "Robert", "fan_speed": "normal", "fan_speed_list": []any{"quiet", "normal", "max", "max+"}, "supported_features": 13180.0})
+	e("vacuum."+p, "", "", "docked", map[string]any{"friendly_name": "Robert", "fan_speed": "normal", "fan_speed_list": []any{"quiet", "normal", "max", "max+"}, "supported_features": 13180.0 + 16384, // and CLEAN_AREA
+		"rooms": map[string]any{"kuche": 1.0, "wohnzimmer": 2.0, "flur": 3.0, "bad": 4.0}})
 	e("sensor."+p+"_batterie", "", "diagnostic", "46", map[string]any{"friendly_name": "Robert Batterie", "device_class": "battery", "unit_of_measurement": "%"})
 	e("sensor."+p+"_flache_gereinigt", "stats_area", "", "12.5", map[string]any{"friendly_name": "Robert Fläche gereinigt", "unit_of_measurement": "m²"})
 	e("sensor."+p+"_reinigungsdauer", "stats_time", "", "23", map[string]any{"friendly_name": "Robert Reinigungsdauer", "device_class": "duration", "unit_of_measurement": "min"})
@@ -143,4 +144,22 @@ func (h *HA) AddDeebot(area string, lastJob time.Time) {
 		h.bilder = map[string]Bild{}
 	}
 	h.bilder["image."+p+"_karte"] = DeebotKarte
+	h.segmente = map[string][]map[string]any{"vacuum." + p: {
+		{"id": "422199614_1", "name": "Küche", "group": "Erdgeschoss"}, {"id": "422199614_2", "name": "Wohnzimmer", "group": "Erdgeschoss"},
+		{"id": "422199614_3", "name": "Flur", "group": "Erdgeschoss"}, {"id": "422199614_4", "name": "Bad", "group": "Erdgeschoss"}}}
+}
+
+// segments answers vacuum/get_segments as HA does: the robot's rooms for a
+// vacuum with CLEAN_AREA, not_supported for one without, not_found else. h.mu is held.
+func (h *HA) segments(entity string) (any, string) {
+	st, ok := h.states[entity]
+	if !ok {
+		return nil, "not_found"
+	}
+	attrs, _ := st["attributes"].(map[string]any)
+	f, _ := attrs["supported_features"].(float64)
+	if int(f)&16384 == 0 {
+		return nil, "not_supported"
+	}
+	return map[string]any{"segments": h.segmente[entity]}, ""
 }
