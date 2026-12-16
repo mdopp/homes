@@ -122,7 +122,9 @@ func hauskarteEtage(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagen
 		return b.String() + etagenForm(sp, e, vs[0], cfg.HAPublicURL, false)
 	}
 	for _, v := range vs {
-		b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
+		if !e.zeigt(v) { // a robot whose map is on this floor has the form under its map
+			b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
+		}
 	}
 	return b.String()
 }
@@ -154,6 +156,9 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	}
 	if ordnen {
 		return b.String() // the edit mode is the map and its tray alone
+	}
+	if admin && cfg.Plaetze != nil && len(e.reg.Floors) > 0 { // which floor the map is on, right under it (owner 2026-12-16: „ich kann nicht sagen wohin eine Karte gehört“)
+		b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
 	}
 	b.WriteString(saugerRaeume(sp, v, raeume, rerr, admin, HauskartePath))
 	if admin && v.KannRaeume() {

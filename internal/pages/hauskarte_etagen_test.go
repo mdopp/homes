@@ -59,6 +59,8 @@ func TestHauskarteEtagenPerViewer(t *testing.T) {
 			mustContain(t, abschnitt(t, body, "etagen"), `<h2>Karten und Etagen</h2>`, `<input type=hidden name=tun value=etagen>`,
 				`<label class=zuordnung><span>Karte „422199614“ · gerade geladen</span><select name="k.422199614"><option value="og">Obergeschoss</option><option value="eg" selected>Erdgeschoss</option><option value="keller">Keller</option></select></label>`)
 			mustNotContain(t, body, "Etagen in Home Assistant anlegen")
+			before(t, body, "<figure", "<h2>Karten und Etagen</h2>") // right under the map (owner 2026-12-16: „ich kann nicht sagen wohin eine Karte gehört“)
+			before(t, body, "<h2>Karten und Etagen</h2>", "<h2>Räume auf dieser Etage</h2>")
 		} else {
 			mustNotContain(t, body, "id=etagen", "Karten und Etagen")
 		}
