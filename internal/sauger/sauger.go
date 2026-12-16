@@ -44,6 +44,9 @@ type Sauger struct {
 	Karte   string   // the map's image entity
 	Mopp    ha.State
 	Auftrag ha.State // the last job's event
+	// Titel is its own name (ha.Registry.Name: „Robert“, not its device's
+	// name in front); "" when its registry is not read
+	Titel string
 }
 
 // Teil is one care part: its name in the reader's words, its entity and
@@ -77,10 +80,10 @@ func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
 		if !strings.HasPrefix(s.EntityID, "vacuum.") || reg.Hidden[s.EntityID] {
 			continue
 		}
-		v := Sauger{Vacuum: s}
+		v := Sauger{Vacuum: s, Titel: reg.Name(s)}
 		if d := reg.Devices[s.EntityID]; d != "" {
 			for _, e := range byDevice[d] {
-				v.nimm(sp, e, reg.Keys[e.EntityID])
+				v.nimm(sp, e, reg.Keys[e.EntityID], reg.Name(e))
 			}
 		}
 		slices.SortStableFunc(v.Pflege, func(a, b Teil) int { return cmp.Compare(rang(reg.Keys[a.Entity]), rang(reg.Keys[b.Entity])) })
@@ -116,7 +119,7 @@ func rang(key string) int {
 }
 
 // nimm files one entity of the vacuum's device under what it is.
-func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key string) {
+func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key, eigen string) {
 	domain, _, _ := strings.Cut(e.EntityID, ".")
 	dc, _ := e.Attributes["device_class"].(string)
 	unit, _ := e.Attributes["unit_of_measurement"].(string)
@@ -137,24 +140,23 @@ func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key string) {
 		v.Dauer = e
 	case strings.HasPrefix(key, "lifespan_") || key == "" && unit == "%":
 		if p, err := strconv.ParseFloat(e.State, 64); err == nil {
-			v.Pflege = append(v.Pflege, Teil{Name: teilName(sp, e, key, v.Vacuum), Entity: e.EntityID, Prozent: int(math.Round(p))})
+			v.Pflege = append(v.Pflege, Teil{Name: teilName(sp, key, eigen, v.Name()), Entity: e.EntityID, Prozent: int(math.Round(p))})
 		}
 	}
 }
 
 // teilName is a care part's name: the integration's part in the reader's
-// words, else its friendly name less the vacuum's.
-func teilName(sp texte.Sprache, e ha.State, key string, vacuum ha.State) string {
+// words, else its own name (eigen, its device's name off) less the vacuum's.
+func teilName(sp texte.Sprache, key, eigen, vacuum string) string {
 	for _, t := range teile {
 		if t.key == key {
 			return sp.T(t.id)
 		}
 	}
-	n := name(e)
-	if rest := strings.TrimSpace(strings.TrimPrefix(n, name(vacuum))); rest != "" {
+	if rest := strings.TrimSpace(strings.TrimPrefix(eigen, vacuum)); rest != "" {
 		return rest
 	}
-	return n
+	return eigen
 }
 
 // name is an entity's friendly name, else its id.
@@ -166,7 +168,7 @@ func name(s ha.State) string {
 }
 
 // Name is the vacuum's name: „Robert“.
-func (v Sauger) Name() string { return name(v.Vacuum) }
+func (v Sauger) Name() string { return cmp.Or(v.Titel, name(v.Vacuum)) }
 
 // Batterie is the battery in %, from its sensor, else the vacuum's battery_level.
 func (v Sauger) Batterie() (int, bool) {

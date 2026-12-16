@@ -2,6 +2,7 @@ package napi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -233,5 +234,50 @@ func TestNapiSaugerRaeumeUndFahren(t *testing.T) {
 	fake.Set(robert, "docked", map[string]any{"friendly_name": "Robert", "supported_features": 13180.0})
 	if s = get("/napi/geraet?entity_id=" + robert)["sauger"].(map[string]any); s["kann_raeume"] != false || len(s["raeume"].([]any)) != 0 {
 		t.Errorf("without CLEAN_AREA %v", s)
+	}
+}
+
+// The sheet's settings (owner 2026-12-16): Robert's own name on his card,
+// his suction power with its options in words, then his device's
+// settings, each with the service that sets it; the app sets them through
+// /napi/ha/call with their one value, nothing wider.
+func TestNapiEinstellungen(t *testing.T) {
+	fake, get := saugerHaus(t, time.Now())
+	g := get("/napi/geraet?entity_id=" + robert)
+	if g["card"].(map[string]any)["name"] != "Robert" {
+		t.Errorf("card name %v", g["card"].(map[string]any)["name"])
+	}
+	es := g["einstellungen"].([]any)
+	first := es[0].(map[string]any)
+	if first["art"] != "saugkraft" || first["name"] != "Saugkraft" || first["wert"] != "normal" || first["dienst"] != "vacuum.set_fan_speed" || first["erreichbar"] != true {
+		t.Errorf("suction %v", first)
+	}
+	if o := first["optionen"].([]any)[3].(map[string]any); o["wert"] != "max+" || o["text"] != "Maximal" {
+		t.Errorf("option %v", o)
+	}
+	var names []string
+	for _, e := range es[1:] {
+		m := e.(map[string]any)
+		names = append(names, m["name"].(string)+" "+m["art"].(string)+" "+m["dienst"].(string))
+		if m["art"] == "number" && (m["min"] != 1.0 || m["max"] != 4.0 || m["schritt"] != 1.0) {
+			t.Errorf("number %v", m)
+		}
+	}
+	want := "[Aktive Karte select select.select_option Reinigungsdurchgänge number number.set_value Teppich-Boost switch switch.turn_off Wasserdurchfluss select select.select_option]"
+	if fmt.Sprint(names) != want {
+		t.Errorf("settings %v", names)
+	}
+	hh := Handler(Config{Validate: StaticValidator([]string{"dev1"}), HA: &ha.Client{URL: fake.URL, Token: "ha-token"}})
+	for b, code := range map[string]int{
+		`{"entity_id":"` + robert + `","service":"vacuum.set_fan_speed","data":{"fan_speed":"max"}}`:                                        200,
+		`{"entity_id":"select.` + hafake.Deebot + `_wasserdurchfluss","service":"select.select_option","data":{"option":"high"}}`:           200,
+		`{"entity_id":"number.` + hafake.Deebot + `_reinigungsdurchgange","service":"number.set_value","data":{"value":2}}`:                 200,
+		`{"entity_id":"switch.` + hafake.Deebot + `_teppich_boost","service":"switch.turn_off"}`:                                            200,
+		`{"entity_id":"number.` + hafake.Deebot + `_reinigungsdurchgange","service":"number.set_value","data":{"value":2,"entity_id":"x"}}`: 400,
+		`{"entity_id":"select.` + hafake.Deebot + `_wasserdurchfluss","service":"select.select_first"}`:                                     400,
+	} {
+		if c, body := raw(t, hh, "POST", "/napi/ha/call", "dev1", b); c != code {
+			t.Errorf("%s: %d %s", b, c, body)
+		}
 	}
 }

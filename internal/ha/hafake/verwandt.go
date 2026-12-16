@@ -108,19 +108,33 @@ const Deebot = "homeassistant_bumper_local"
 // ecovacs integration serves it.
 var DeebotKarte = Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" fill="none" stroke="gray"/></svg>`)}
 
+// DeebotGeraet is the Deebot's device name, as on the box: Bumper's account.
+const DeebotGeraet = "homeassistant@bumper.local"
+
 // AddDeebot adds the robot vacuum „Robert“ in area (its device's) as the
 // box's HA shows it (owner 2026-12-15): docked with 46 %, this run's
 // 12.5 m² in 23 min, the filter at 12 % (to replace), the brushes and the
 // care unit, its map, the mop off, the water select, the last job finished
 // at lastJob, the relocate button. The care parts and the battery are
 // diagnostic entities, as the integration has them; every entity is on
-// one device, dev-deebot, found through the registries alone.
+// one device, dev-deebot, found through the registries alone. Its
+// settings: the water select, the active map, a switch and a number.
 func (h *HA) AddDeebot(area string, lastJob time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.devices = append(h.devices, map[string]any{"id": "dev-deebot", "area_id": area, "identifiers": []any{[]any{"ecovacs", "E0000000000000001234"}}})
+	// named as on the box (owner 2026-12-16): the device is Bumper's
+	// account, every friendly name starts with it, the vacuum's own name is
+	// the one a person gave it in the registry
+	h.devices = append(h.devices, map[string]any{"id": "dev-deebot", "area_id": area, "name": DeebotGeraet, "identifiers": []any{[]any{"ecovacs", "E0000000000000001234"}}})
 	e := func(id, key, category string, state string, attrs map[string]any) {
-		h.entities = append(h.entities, map[string]any{"entity_id": id, "device_id": "dev-deebot", "platform": "ecovacs", "translation_key": key, "entity_category": category})
+		ent := map[string]any{"entity_id": id, "device_id": "dev-deebot", "platform": "ecovacs", "translation_key": key, "entity_category": category, "has_entity_name": true}
+		if n, ok := attrs["friendly_name"].(string); ok {
+			if n == "Robert" && strings.HasPrefix(id, "vacuum.") {
+				ent["name"] = "Robert"
+			}
+			attrs["friendly_name"] = DeebotGeraet + " " + strings.TrimPrefix(n, "Robert ")
+		}
+		h.entities = append(h.entities, ent)
 		h.set(id, state, attrs)
 	}
 	p := Deebot
@@ -140,6 +154,10 @@ func (h *HA) AddDeebot(area string, lastJob time.Time) {
 	e("event."+p+"_letzter_auftrag", "last_job", "diagnostic", lastJob.UTC().Format(time.RFC3339Nano),
 		map[string]any{"friendly_name": "Robert Letzter Auftrag", "event_type": "finished", "event_types": []any{"finished", "finished_with_warnings", "manually_stopped"}})
 	e("button."+p+"_verlegen", "relocate", "", "unknown", map[string]any{"friendly_name": "Robert Verlegen"})
+	e("select."+p+"_aktive_karte", "active_map", "config", "422199614", map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{"422199614"}})
+	// what deebot-client exposes on other models (a switch, a number): the demo's, not seen on the box
+	e("switch."+p+"_teppich_boost", "carpet_auto_fan_boost", "config", "on", map[string]any{"friendly_name": "Robert Teppich-Boost"})
+	e("number."+p+"_reinigungsdurchgange", "clean_count", "config", "1", map[string]any{"friendly_name": "Robert Reinigungsdurchgänge", "min": 1.0, "max": 4.0, "step": 1.0})
 	if h.bilder == nil {
 		h.bilder = map[string]Bild{}
 	}
@@ -162,4 +180,15 @@ func (h *HA) segments(entity string) (any, string) {
 		return nil, "not_supported"
 	}
 	return map[string]any{"segments": h.segmente[entity]}, ""
+}
+
+// HideByUser marks an entity hidden by a person in the registry (hidden_by user).
+func (h *HA) HideByUser(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, e := range h.entities {
+		if e["entity_id"] == id {
+			e["hidden_by"] = "user"
+		}
+	}
 }

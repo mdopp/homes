@@ -3163,6 +3163,31 @@ focus, also stops it. A refusal or no answer within 4 s stops the repeats
 and says why. `internal/schalter` allows `send_command` with exactly this
 data, so nothing else gets through, from the pages or from `/napi/ha/call`.
 
+**Einstellungen** (owner 2026-12-16). Every device's page has a card
+„Einstellungen“ when its device has settings in Home Assistant
+(`internal/einstellungen`):
+- A robot vacuum's suction power comes first: a chip per entry of its
+  `fan_speed_list`, the current `fan_speed` pressed, set with
+  `vacuum.set_fan_speed`.
+- Then every select, switch and number entity of the same device in HA's
+  device registry, by name. A select is chips (`select.select_option`), a
+  switch is a switch (`switch.turn_on`/`turn_off`), and a number is a
+  field between its min and max with „Setzen“ (`number.set_value`).
+- Each is named as HA names it, less the device's name.
+- Options HA sends in English (a Deebot's fan speeds and water amounts)
+  are said in the reader's words (`texte.Option`); others stay as sent.
+- An entity a person hid in HA stays out, and one out of reach says so.
+- A chip posts `wahl` to `/schalten`, says „stellt …“ while it runs, and
+  lands back with the new one pressed. Package schalter allows these
+  services with exactly their one value.
+- `/napi/geraet` carries the same list as `einstellungen`.
+
+**A thing's own name.** A thing's page, a vacuum's tile and row, and
+`/napi/geraet`'s card are titled with `ha.Registry.Name`: the name a
+person gave the entity in HA, else its friendly name less its device's
+name in front. On the box, HA's friendly name is „homeassistant@bumper.local
+Robert“ (the device is Bumper's account); the page says „Robert“.
+
 **Hauskarte** (`/hauskarte`, module `geraete`, linked from Räume while a
 robot vacuum drew a map, and from its page). The page has:
 - The robot's map, fetched through Homes, in a figure with an empty layer

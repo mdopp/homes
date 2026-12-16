@@ -2,6 +2,7 @@ package ha
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha1"
@@ -314,6 +315,33 @@ type Registry struct {
 	// Keys is entity → its integration's translation_key (a robot
 	// vacuum's lifespan_filter, stats_area, map), absent without one
 	Keys map[string]string
+	// Names is entity → the name a person gave it in HA's registry, absent
+	// without one. DeviceNames is entity → its device's name (a person's,
+	// else the integration's).
+	Names, DeviceNames map[string]string
+	// UserHidden are the entities a person hid in HA (hidden_by set)
+	UserHidden map[string]bool
+}
+
+// Name is what a thing is called on its own page (owner 2026-12-16: the
+// box's page said „homeassistant@bumper.local Robert“): the name a person
+// gave it in HA, else its friendly name less its device's name in front,
+// else its friendly name, else its id.
+func (r Registry) Name(s State) string {
+	friendly, _ := s.Attributes["friendly_name"].(string)
+	friendly = strings.Join(strings.Fields(friendly), " ")
+	if n := strings.TrimSpace(r.Names[s.EntityID]); n != "" {
+		return n
+	}
+	if d := r.DeviceNames[s.EntityID]; d != "" {
+		if rest, ok := strings.CutPrefix(friendly, d+" "); ok && strings.TrimSpace(rest) != "" {
+			return strings.TrimSpace(rest)
+		}
+	}
+	if friendly != "" {
+		return friendly
+	}
+	return s.EntityID
 }
 
 // Standard says whether entity carries the label StandardLabel.
@@ -360,6 +388,7 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		DisabledBy     string   `json:"disabled_by"`
 		ConfigEntryID  string   `json:"config_entry_id"`
 		UniqueID       string   `json:"unique_id"`
+		Name           string   `json:"name"`
 	}
 	for _, q := range []struct {
 		cmd string
@@ -383,15 +412,12 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 			areaID[name[a.AreaID]] = a.AreaID
 		}
 	}
-	devArea, configURL := map[string]string{}, map[string]string{}
-	for _, d := range devices {
-		devArea[d.ID] = d.AreaID
-		configURL[d.ID] = d.ConfigurationURL
-	}
+	devArea, configURL, devName := deviceMaps(devices)
 	twin := twins(devices)
 	reg := Registry{Rooms: map[string]string{}, Hidden: map[string]bool{}, Devices: map[string]string{}, Platforms: map[string]string{}, Twins: map[string]string{}, WakeWords: map[string]bool{},
 		AreaIDs: areaID, Labels: map[string][]string{}, StandardLabelID: standardLabel(labels), ConfigURLs: configURL,
-		Entries: map[string]string{}, UniqueIDs: map[string]string{}, Keys: map[string]string{}}
+		Entries: map[string]string{}, UniqueIDs: map[string]string{}, Keys: map[string]string{},
+		Names: map[string]string{}, DeviceNames: map[string]string{}, UserHidden: map[string]bool{}}
 	for _, e := range entities {
 		if e.EntityID == "" {
 			continue
@@ -414,6 +440,9 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		}
 		setIf(reg.Platforms, e.EntityID, e.Platform)
 		setIf(reg.Keys, e.EntityID, e.TranslationKey)
+		setIf(reg.Names, e.EntityID, e.Name)
+		setIf(reg.DeviceNames, e.EntityID, devName[e.DeviceID])
+		reg.UserHidden[e.EntityID] = e.HiddenBy != ""
 		if e.TranslationKey == "wake_word" && e.DisabledBy == "" && strings.HasPrefix(e.EntityID, "select.") {
 			reg.WakeWords[e.EntityID] = true
 		}
@@ -422,6 +451,17 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		}
 	}
 	return reg, nil
+}
+
+// deviceMaps is each device's area, configuration_url and name (a person's, else the integration's).
+func deviceMaps(devices []device) (area, configURL, name map[string]string) {
+	area, configURL, name = map[string]string{}, map[string]string{}, map[string]string{}
+	for _, d := range devices {
+		area[d.ID] = d.AreaID
+		configURL[d.ID] = d.ConfigurationURL
+		name[d.ID] = cmp.Or(d.NameByUser, d.Name)
+	}
+	return area, configURL, name
 }
 
 // setIf notes v under k, unless it is "".
@@ -445,6 +485,8 @@ type device struct {
 	Identifiers [][]string `json:"identifiers"` // [integration, its id]
 	// ConfigurationURL is the device's own page (HA's „Besuchen“)
 	ConfigurationURL string `json:"configuration_url"`
+	Name             string `json:"name"`
+	NameByUser       string `json:"name_by_user"`
 }
 
 // twins maps each device that shares an identifier with another device

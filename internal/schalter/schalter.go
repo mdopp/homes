@@ -22,7 +22,7 @@ var (
 
 	// what a card may switch. `button` stays off on purpose: a door opener's
 	// press unlatches the door and no confirm rule covers it.
-	domains = set("light", "switch", "cover", "climate", "lock", "media_player", "vacuum", "automation")
+	domains = set("light", "switch", "cover", "climate", "lock", "media_player", "vacuum", "automation", "select", "number")
 	// a domain listed here does only these services; the rest are refused
 	only = map[string]map[string]bool{
 		// Start's "Pause" (haus#35), Medien's Weiter, Leiser, Lauter
@@ -30,7 +30,12 @@ var (
 		// muting, stopping, a source, turning a player off stay out
 		"media_player": set("media_pause", "media_play", "volume_down", "volume_up"),
 		// a robot vacuum's Saugen, Pause, Zur Station, Finden (owner 2026-12-15)
-		"vacuum": set("start", "pause", "return_to_base", "locate", "send_command", "clean_area"),
+		// and its suction power (owner 2026-12-16)
+		"vacuum": set("start", "pause", "return_to_base", "locate", "send_command", "clean_area", "set_fan_speed"),
+		// a device's settings on its page (owner 2026-12-16): a select's
+		// option, a number's value, nothing else
+		"select": set("select_option"),
+		"number": set("set_value"),
 		// an automation on or off, like a lamp (owner 2026-12-15); writing,
 		// triggering or reloading one stays out (homes ADR 0004 §3)
 		"automation": set("turn_on", "turn_off"),
@@ -97,7 +102,7 @@ func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[st
 			return "", refuse(http.StatusBadRequest, "data may not name a target")
 		}
 	}
-	if domain == "vacuum" && !vacuumData(action, data) {
+	if !settingData(domain, action, data) || domain == "vacuum" && action != "set_fan_speed" && !vacuumData(action, data) {
 		return "", refuse(http.StatusBadRequest, "unsupported_service")
 	}
 	if !confirmed && sensitive(ctx, c, entityID, domain, action) {
@@ -133,6 +138,23 @@ func vacuumData(action string, data map[string]any) bool {
 		return true
 	}
 	return len(data) == 0
+}
+
+// settingData: a setting takes its one value — set_fan_speed a fan_speed,
+// select_option an option (strings), set_value a value (a number);
+// anything else is not a setting's call and passes.
+func settingData(domain, action string, data map[string]any) bool {
+	key, ok := map[string]string{"vacuum.set_fan_speed": "fan_speed", "select.select_option": "option", "number.set_value": "value"}[domain+"."+action]
+	if !ok {
+		return true
+	}
+	switch v := data[key].(type) {
+	case string:
+		return len(data) == 1 && key != "value" && v != "" && len(v) <= 100
+	case float64:
+		return len(data) == 1 && key == "value"
+	}
+	return false
 }
 
 // Move is the joystick's data for send_command: act one of forward,

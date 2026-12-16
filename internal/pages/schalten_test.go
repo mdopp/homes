@@ -406,7 +406,8 @@ func TestAPageDoesExactlyThis(t *testing.T) {
 		"cover.open_cover": true, "cover.stop_cover": true, "cover.close_cover": true, "cover.set_cover_position": true,
 		"vacuum.start": true, "vacuum.pause": true, "vacuum.return_to_base": true, "vacuum.locate": true, // a robot vacuum (owner 2026-12-15)
 		"vacuum.send_command": true, "vacuum.clean_area": true, // its joystick and one room
-		"automation.turn_on": true, "automation.turn_off": true} // an automation's switch
+		"automation.turn_on": true, "automation.turn_off": true, // an automation's switch
+		"vacuum.set_fan_speed": true, "select.select_option": true, "number.set_value": true} // a device's settings (owner 2026-12-16)
 	if !reflect.DeepEqual(pageDoes, want) {
 		t.Fatalf("a page does %v, want %v", pageDoes, want)
 	}

@@ -44,7 +44,11 @@ func saugerTippen(sp texte.Sprache, s ha.State, back string) (*cards.Action, str
 // from its sensor, this run's area.
 func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry) kachel {
 	if v, ok := sauger.Of(sp, states, reg, k.s.EntityID); ok {
-		k.worte = v.Text(sp)
+		name := kurzname(v.Name()) // its own name, not its device's in front (owner 2026-12-16)
+		if k.tippen != nil {
+			k.tippen.Label = name + strings.TrimPrefix(k.tippen.Label, k.name)
+		}
+		k.worte, k.name = v.Text(sp), name
 	}
 	return k
 }
@@ -53,7 +57,7 @@ func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry
 func saugerZeile(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, back string) *cards.Row {
 	row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, reg.TempUnit), Href: cards.ThingPage(s.EntityID)}
 	if v, ok := sauger.Of(sp, states, reg, s.EntityID); ok {
-		row.Detail, row.Warn = v.Text(sp), v.Achtung(sp) != ""
+		row.Text, row.Detail, row.Warn = v.Name(), v.Text(sp), v.Achtung(sp) != ""
 	}
 	row.Action, _ = saugerTippen(sp, s, back)
 	return &row

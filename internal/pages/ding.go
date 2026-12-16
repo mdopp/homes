@@ -91,7 +91,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		}
 		s = cfg.asSeen(s) // a cover wired the wrong way round, turned over (haus#64)
 		now, loc := cfg.clock()
-		name, sp := friendly(s), texte.Von(r)
+		name, sp := reg.Name(s), texte.Von(r) // its own name, not its device's in front (owner 2026-12-16)
 		b := familyHead(r, cfg, name)
 		b.WriteString(liveRefresh("seite", 120))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
@@ -100,6 +100,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		} else {
 			b.WriteString(dingJetzt(sp, s, reg, now, loc).HTML() + printerPage(r, cfg, id, reg))
 		}
+		b.WriteString(dingEinstellungen(sp, states, reg, id)) // what HA lets a person set on its device (owner 2026-12-16)
 		dingEnde(b, r, cfg, id, reg, favs, favErr, dingAutomationen(r, cfg, states, statesErr, id, reg))
 		writePage(w, http.StatusOK, b)
 	}

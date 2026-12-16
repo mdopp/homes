@@ -891,6 +891,26 @@ const (
 	RaeumeFehler          ID = "sauger.raeume-fehler"
 )
 
+// A device's settings (pages einstellungen.go; owner 2026-12-16).
+const (
+	EinstTitel     ID = "einst.titel" // a device's settings card (owner 2026-12-16)
+	EinstSaugkraft ID = "einst.saugkraft"
+	EinstStellt    ID = "einst.stellt" // a chip while its call runs
+	EinstSetzen    ID = "einst.setzen" // a number's button
+	EinstAus       ID = "einst.aus"    // a switch's state under its name
+	EinstAn        ID = "einst.an"
+	EinstWeg       ID = "einst.weg"
+	EinstHinweis   ID = "einst.hinweis"
+	OptLeise       ID = "opt.quiet" // option words: a vacuum's fan speeds, a water amount
+	OptNormal      ID = "opt.normal"
+	OptStark       ID = "opt.max"
+	OptMaximal     ID = "opt.max-plus"
+	OptWenig       ID = "opt.low"
+	OptMittel      ID = "opt.medium"
+	OptViel        ID = "opt.high"
+	OptSehrViel    ID = "opt.ultrahigh"
+)
+
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
 	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
@@ -1979,6 +1999,22 @@ var de = map[ID]string{
 	RaeumeGespeichert:            "Gespeichert.",
 	RaeumeStumm:                  "Welche Räume %s kennt, sagt Home Assistant gerade nicht. Gleich noch einmal versuchen.",
 	RaeumeFehler:                 "Das ließ sich nicht speichern: Home Assistant hat es nicht angenommen. Nichts wurde geändert; versuch es gleich noch einmal.",
+	EinstTitel:                   "Einstellungen",
+	EinstSaugkraft:               "Saugkraft",
+	EinstStellt:                  "stellt …",
+	EinstSetzen:                  "Setzen",
+	EinstAus:                     "aus",
+	EinstAn:                      "an",
+	EinstWeg:                     "nicht erreichbar",
+	EinstHinweis:                 "Was Home Assistant an diesem Gerät einstellen lässt.",
+	OptLeise:                     "Leise",
+	OptNormal:                    "Normal",
+	OptStark:                     "Stark",
+	OptMaximal:                   "Maximal",
+	OptWenig:                     "Wenig",
+	OptMittel:                    "Mittel",
+	OptViel:                      "Viel",
+	OptSehrViel:                  "Sehr viel",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),
@@ -2178,4 +2214,20 @@ var uebersetzt = map[ID]map[string]string{
 	RaeumeGespeichert:       {"en": "Saved.", "es": "Guardado.", "fr": "Enregistré."},
 	RaeumeStumm:             {"en": "Home Assistant is not saying right now which rooms %s knows. Try again in a moment.", "es": "Home Assistant no dice ahora qué habitaciones conoce %s. Vuelve a intentarlo enseguida.", "fr": "Home Assistant ne dit pas pour l'instant quelles pièces %s connaît. Réessaie dans un instant."},
 	RaeumeFehler:            {"en": "That could not be saved: Home Assistant did not take it. Nothing was changed; try again in a moment.", "es": "No se pudo guardar: Home Assistant no lo aceptó. No se cambió nada; vuelve a intentarlo enseguida.", "fr": "Impossible d'enregistrer : Home Assistant ne l'a pas accepté. Rien n'a changé ; réessaie dans un instant."},
+	EinstTitel:              {"en": "Settings", "es": "Ajustes", "fr": "Réglages"},
+	EinstSaugkraft:          {"en": "Suction power", "es": "Potencia de aspiración", "fr": "Puissance d'aspiration"},
+	EinstStellt:             {"en": "setting …", "es": "ajustando …", "fr": "règle …"},
+	EinstSetzen:             {"en": "Set", "es": "Fijar", "fr": "Régler"},
+	EinstAus:                {"en": "off", "es": "apagado", "fr": "éteint"},
+	EinstAn:                 {"en": "on", "es": "encendido", "fr": "allumé"},
+	EinstWeg:                {"en": "not reachable", "es": "no disponible", "fr": "injoignable"},
+	EinstHinweis:            {"en": "What Home Assistant lets you set on this device.", "es": "Lo que Home Assistant permite ajustar en este aparato.", "fr": "Ce que Home Assistant permet de régler sur cet appareil."},
+	OptLeise:                {"en": "Quiet", "es": "Silencioso", "fr": "Silencieux"},
+	OptNormal:               {"en": "Normal", "es": "Normal", "fr": "Normal"},
+	OptStark:                {"en": "Strong", "es": "Fuerte", "fr": "Fort"},
+	OptMaximal:              {"en": "Maximum", "es": "Máximo", "fr": "Maximum"},
+	OptWenig:                {"en": "Low", "es": "Poco", "fr": "Faible"},
+	OptMittel:               {"en": "Medium", "es": "Medio", "fr": "Moyen"},
+	OptViel:                 {"en": "High", "es": "Mucho", "fr": "Élevé"},
+	OptSehrViel:             {"en": "Very high", "es": "Muchísimo", "fr": "Très élevé"},
 }
