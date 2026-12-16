@@ -30,11 +30,11 @@ func findPrinters(states []ha.State, reg ha.Registry) []printer {
 // row is the printer's one quiet row on its room's card: its state in
 // words (bereit, druckt, angehalten; „wieder erreichbar“ after a check
 // found it again) with what asks for a hand and the black ink (Detail), or
-// not reachable (since when, or what the last check found, with „Prüfen
+// asleep or not reachable, calm (since when, or what the last check found, with „Prüfen
 // und neu verbinden“, owner 2026-11-14). check is the printer's check running or answered;
 // back the card the button lands on.
-func (p printer) row(name string, now time.Time, loc *time.Location, check *pruefung, back string) cards.Row {
-	r := cards.Row{Text: name + " · nicht erreichbar", Href: cards.ThingPage(p.ID())}
+func (p printer) row(sp texte.Sprache, name string, now time.Time, loc *time.Location, check *pruefung, back string) cards.Row {
+	r := cards.Row{Text: name + " · " + p.Word(sp, now), Href: cards.ThingPage(p.ID())}
 	answered := check != nil && check.answered()
 	if !p.Reachable() {
 		if p.Status.State == "unavailable" {
@@ -43,7 +43,7 @@ func (p printer) row(name string, now time.Time, loc *time.Location, check *prue
 		p.checkRow(&r, check, answered, back)
 		return r
 	}
-	r.Text = name + " · " + map[bool]string{true: "wieder erreichbar", false: p.Word()}[answered && check.wieder]
+	r.Text = name + " · " + map[bool]string{true: "wieder erreichbar", false: p.Word(sp, now)}[answered && check.wieder]
 	r.Detail, r.Warn = p.Detail()
 	return r
 }
@@ -68,7 +68,7 @@ func (p printer) checkRow(r *cards.Row, check *pruefung, answered bool, back str
 // printerRows are the rows for Räume's room cards: „Drucker“, or each
 // printer's name when the house has more than one. c is the Home
 // Assistant the checks were asked of.
-func printerRows(states []ha.State, reg ha.Registry, now time.Time, loc *time.Location, c *ha.Client) []roomExtra {
+func printerRows(sp texte.Sprache, states []ha.State, reg ha.Registry, now time.Time, loc *time.Location, c *ha.Client) []roomExtra {
 	ps := findPrinters(states, reg)
 	out := make([]roomExtra, 0, len(ps))
 	for _, p := range ps {
@@ -80,17 +80,23 @@ func printerRows(states []ha.State, reg ha.Registry, now time.Time, loc *time.Lo
 		if title == "" {
 			title = noRoom
 		}
-		row := p.row(name, now, loc, laufend(c, p.Status.EntityID), "/raeume#"+cards.Card{Title: title}.ID())
+		row := p.row(sp, name, now, loc, laufend(c, p.Status.EntityID), "/raeume#"+cards.Card{Title: title}.ID())
 		out = append(out, roomExtra{room: p.Room, name: name, entity: p.Status.EntityID, row: row})
 	}
 	return out
 }
 
 // thingDetail is a thing page's state in the family's words: a printer's
-// in its own (bereit, druckt, angehalten), anything else as Räume says it.
-func thingDetail(sp texte.Sprache, s ha.State, reg ha.Registry) string {
-	if w := drucker.Words[s.State]; w != "" && reg.Platforms[s.EntityID] == "ipp" {
-		return w
+// in its own (bereit, druckt, angehalten; any of its sensors „schläft“
+// while it sleeps), anything else as Räume says it.
+func thingDetail(sp texte.Sprache, s ha.State, reg ha.Registry, now time.Time) string {
+	if reg.Platforms[s.EntityID] == "ipp" {
+		if w := drucker.Words[s.State]; w != "" {
+			return w
+		}
+		if (drucker.Drucker{Status: s}).Schlaeft(now) {
+			return sp.T(texte.ZustandSchlaeft)
+		}
 	}
 	return geraetewort.Text(sp, s, reg.TempUnit)
 }

@@ -159,17 +159,25 @@ func worte(c map[string]any, s ha.State, sp texte.Sprache, houseUnit string) map
 
 // withText puts a printer's own words over worte's (owner 2026-11-14:
 // „Bitte in der App und auf der Webseite gleich“): its state sensor,
-// „druckt · Schwarz 12 %“, „nicht erreichbar“ (internal/drucker), and its
-// own achtung.
-func withText(c map[string]any, states []ha.State, reg ha.Registry) {
+// „druckt · Schwarz 12 %“, „schläft“, „nicht erreichbar“ (internal/drucker),
+// and its own achtung, none while it sleeps.
+func withText(c map[string]any, states []ha.State, reg ha.Registry, sp texte.Sprache, now time.Time) {
 	id, _ := c["entity_id"].(string)
 	if p, ok := drucker.Of(states, reg, id); ok && p.Status.EntityID == id {
-		c["text"], c["wort"] = p.Text(), p.Word()
+		c["text"], c["wort"] = p.Text(sp, now), p.Word(sp, now)
 		delete(c, "achtung")
-		if a := p.Achtung(); a != "" { // the printer's own: unreachable, paper, ink
+		if a := p.Achtung(now); a != "" { // the printer's own: unreachable, paper, ink
 			c["achtung"] = a
 		}
 	}
+}
+
+// uhr is the time now, by h.now when the tests set one.
+func (h *homeAPI) uhr() time.Time {
+	if h.now != nil {
+		return h.now()
+	}
+	return time.Now()
 }
 
 // GET /napi/portal/state?entity_id= → {ok, card}
@@ -202,7 +210,7 @@ func (h *homeAPI) state(w http.ResponseWriter, r *http.Request) {
 	}
 	if ok && reg.Platforms[id] == "ipp" { // a printer: its words need its inks
 		if states, err := h.ha.States(r.Context()); err == nil {
-			withText(c, states, reg)
+			withText(c, states, reg, texte.Von(r), h.uhr())
 		}
 	}
 	answer(w, http.StatusOK, map[string]any{"ok": true, "card": c})
@@ -248,7 +256,7 @@ func (h *homeAPI) favorites(w http.ResponseWriter, r *http.Request) {
 		c := card(s)
 		mitSauger(c, states, reg)
 		if c := worte(c, s, texte.Von(r), reg.TempUnit); c != nil {
-			withText(c, states, reg)
+			withText(c, states, reg, texte.Von(r), h.uhr())
 			out = append(out, c)
 		}
 	}

@@ -185,7 +185,7 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 	}
 	reg, _ := j.c.HA.CachedRegistry(ctx)
 	if j.c.Favorites != nil && person != "" {
-		geraete = j.geraete(person, states, reg, sp)
+		geraete = j.geraete(person, states, reg, sp, j.uhr())
 	}
 	var offenNamen, anNamen []string
 	offenSeite := "/raeume"
@@ -221,10 +221,7 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 // a run ended on its own, with the house. They are the household's, as
 // the lamps are: every device's person gets them.
 func (j jetzt) sauger(states []ha.State, reg ha.Registry, sp texte.Sprache) (steckt, fertig []jetztZeile) {
-	now := time.Now()
-	if j.c.Now != nil {
-		now = j.c.Now()
-	}
+	now := j.uhr()
 	for _, v := range sauger.Find(sp, states, reg) {
 		seite := cards.ThingPage(v.Vacuum.EntityID)
 		switch {
@@ -237,6 +234,14 @@ func (j jetzt) sauger(states []ha.State, reg ha.Registry, sp texte.Sprache) (ste
 	return steckt, fertig
 }
 
+// uhr is the time now, by Config.Now when the tests set one.
+func (j jetzt) uhr() time.Time {
+	if j.c.Now != nil {
+		return j.c.Now()
+	}
+	return time.Now()
+}
+
 // namenListe is up to three names by the alphabet, „und 2 weitere“ for the rest.
 func namenListe(namen []string) string {
 	slices.SortFunc(namen, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
@@ -247,7 +252,7 @@ func namenListe(namen []string) string {
 }
 
 // geraete are the person's favourites that need a look, in her order.
-func (j jetzt) geraete(person string, states []ha.State, reg ha.Registry, sp texte.Sprache) (out []jetztZeile) {
+func (j jetzt) geraete(person string, states []ha.State, reg ha.Registry, sp texte.Sprache, now time.Time) (out []jetztZeile) {
 	ids, err := j.c.Favorites.For(person)
 	if err != nil || len(ids) == 0 {
 		return nil
@@ -262,7 +267,7 @@ func (j jetzt) geraete(person string, states []ha.State, reg ha.Registry, sp tex
 		if !ok || c == nil || reg.Hidden[id] {
 			continue
 		}
-		withText(c, states, reg)
+		withText(c, states, reg, sp, now)
 		name, _ := c["name"].(string)
 		if s.State == "error" && strings.HasPrefix(id, "vacuum.") {
 			continue // the household's line says it (sauger)

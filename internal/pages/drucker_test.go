@@ -111,7 +111,7 @@ func TestDruckerBlackAmongMarkers(t *testing.T) {
 	if _, ok := colour.Black(); ok {
 		t.Error("a printer with only cyan has black")
 	}
-	if r := colour.row("Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · bereit" || r.Detail != "" {
+	if r := colour.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · bereit" || r.Detail != "" {
 		t.Errorf("row without black %+v", r)
 	}
 }
@@ -129,20 +129,30 @@ func TestDruckerReachable(t *testing.T) {
 	mustNotContain(t, body, "Cyan", "Gelb", "Uptime", "fast leer")
 }
 
-// Unreachable (HA says unavailable): „nicht erreichbar“ since when, no
-// ink; unknown says it is not reachable too, without a since.
+// zweiTageSpaeter is druckerCfg two days on: the fake's states changed more
+// than drucker.Schlafzeit before, so an unavailable printer is „nicht
+// erreichbar“, no longer asleep.
+func zweiTageSpaeter(hc *ha.Client) StartConfig {
+	cfg := druckerCfg(hc)
+	cfg.Now = func() time.Time { return time.Date(2026, 10, 16, 15, 0, 0, 0, time.UTC) }
+	return cfg
+}
+
+// Unreachable (HA says unavailable) for more than a day: „nicht
+// erreichbar“ since when, no ink; unknown says it is not reachable too,
+// without a since.
 func TestDruckerUnreachable(t *testing.T) {
 	fake, hc := house(t)
 	epson(t, fake, "unavailable", 12)
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `<a href="/raeume/sensor.epson_wf_3540_series">Drucker · nicht erreichbar</a> <span class=k>seit heute 10:00</span>`)
+	_, body, _ := familyPage(t, Raeume, zweiTageSpaeter(hc), "GET", "/raeume", "")
+	mustContain(t, body, `<a href="/raeume/sensor.epson_wf_3540_series">Drucker · nicht erreichbar</a> <span class=k>seit Mi 14.10. 10:00</span>`)
 	mustNotContain(t, body, "Schwarz", "Drucker · bereit")
 	p := printer{drucker.Drucker{Status: ha.State{EntityID: "sensor.p", State: "unknown"}}}
-	if r := p.row("Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Detail != "" {
+	if r := p.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Detail != "" {
 		t.Errorf("unknown %+v", r)
 	}
 	gone := printer{drucker.Drucker{Inks: []ha.State{{EntityID: "sensor.p_black", State: "unavailable", Attributes: map[string]any{"friendly_name": "P Black"}}}}}
-	if r := gone.row("Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Href != "/raeume/sensor.p_black" {
+	if r := gone.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Href != "/raeume/sensor.p_black" {
 		t.Errorf("missing state sensor %+v", r)
 	}
 }
@@ -157,7 +167,7 @@ func TestDruckerInkWarning(t *testing.T) {
 	}{{12, "Schwarz fast leer · 12 %", true}, {14.6, "Schwarz 15 %", false}, {15, "Schwarz 15 %", false}, {0, "Schwarz fast leer · 0 %", true}} {
 		p := printer{drucker.Drucker{Status: ha.State{EntityID: "sensor.p", State: "printing"}, Inks: []ha.State{{EntityID: "sensor.p_k",
 			State: decimalDot(c.level), Attributes: map[string]any{"friendly_name": "P Black ink"}}}}}
-		if r := p.row("Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Detail != c.detail || r.Warn != c.warn {
+		if r := p.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Detail != c.detail || r.Warn != c.warn {
 			t.Errorf("%v: %+v", c.level, r)
 		}
 	}
@@ -420,7 +430,7 @@ func TestDruckerRowButtonAnswersInTheRow(t *testing.T) {
 	fastChecks(t)
 	fake, hc := house(t)
 	epsonAt(t, fake, "unavailable")
-	cfg := druckerCfg(hc)
+	cfg := zweiTageSpaeter(hc)
 	cfg.Probe = func(context.Context, string) erreichbar.Antwort { return erreichbar.Nicht }
 	form := url.Values{"geraet": {"sensor.epson_wf_3540_series"}, "tun": {"pruefen"}, "zurueck": {"/raeume#karte-buero"}}
 	rec := pruefeForm(t, cfg, form)
@@ -462,7 +472,7 @@ func TestDruckerRowWhileChecking(t *testing.T) {
 	release := make(chan struct{})
 	p := starten(hc, "sensor.epson_wf_3540_series", func(*pruefung) { <-release })
 	defer func() { close(release); <-p.done }()
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
+	_, body, _ := familyPage(t, Raeume, zweiTageSpaeter(hc), "GET", "/raeume", "")
 	mustContain(t, body, `Drucker · nicht erreichbar</a> <span class=k>Prüfe Verbindung …</span>`)
 	mustNotContain(t, body, "Prüfen und neu verbinden")
 }

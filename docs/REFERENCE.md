@@ -358,7 +358,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     *Resttintenbehälter voll*; a `-report`, `state_message` in the
     printer's language and the rest not shown), then *Schwarz 42 %* (the
     marker named Black or Schwarz; the IPP sensors carry no colour), under 15 % *Schwarz fast leer · 12 %* in
-    the warning colour; or *Drucker · nicht erreichbar* with since when and
+    the warning colour; while HA has not reached it for less than a day
+    (`unavailable` by its `last_changed`, a printer asleep; owner
+    2026-12-16) *Drucker · schläft* with since when, calm: grey, no
+    warning, no hint under Jetzt or in the app's notification, no
+    `achtung`; after that *Drucker · nicht erreichbar* with since when and
     the button *Prüfen und neu verbinden* (owner 2026-11-14: its words
     *Prüfe …* at once, then the row says what the check found — *wieder
     erreichbar · Schwarz 12 %*, or the network's sentence; while a check
@@ -1990,7 +1994,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   language, only
   when it needs a look (homes-android#290): „nicht erreichbar“ (HA's
   `unavailable`), „Batterie fast leer“ (a `battery` sensor under 20 %, a
-  `battery` binary sensor on), a printer's own („nicht erreichbar“, its
+  `battery` binary sensor on), a printer's own („nicht erreichbar“ after
+  a day unavailable — before that its `text` and `wort` say „schläft“ and
+  it has no `achtung` —, its
   state reason such as „Papier leer“, „Schwarz fast leer“ under 15 %;
   `drucker.Achtung`); absent otherwise.
 - The tool widgets went with the app's (homes-android#306, owner

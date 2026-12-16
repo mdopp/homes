@@ -246,7 +246,7 @@ func Start(cfg StartConfig) http.HandlerFunc {
 				b.WriteString(jetzt(r, cfg, s))
 			case "geraete":
 				if s.pins {
-					b.WriteString(deineGeraete(sp, s.favs, s.favErr, s.states, s.haErr, s.reg, s.now.In(s.loc).Format("15:04")))
+					b.WriteString(deineGeraete(sp, s.favs, s.favErr, s.states, s.haErr, s.reg, s.now, s.now.In(s.loc).Format("15:04")))
 				}
 				b.WriteString(werIstDa(sp, s.states, s.haErr, s.reg)) // the web's own, one quiet line (owner 2026-12-06)
 			case "aufgaben":
@@ -381,7 +381,7 @@ func andIn(sp texte.Sprache, xs []string) string {
 // app's tiles (kacheln), in the app's order (owner 2026-12-06): what needs a
 // look, then what is on, then the rest, each in the person's order; only a
 // thing of a card domain HA knows and does not hide. None says how to get one.
-func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, haErr error, reg ha.Registry, stand string) string {
+func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, haErr error, reg ha.Registry, now time.Time, stand string) string {
 	c := cards.Card{Title: sp.T(texte.Geraete)}
 	switch {
 	case err != nil:
@@ -399,10 +399,12 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
 		return c.HTML()
 	}
-	slices.SortStableFunc(mine, func(a, b ha.State) int { return geraetRang(sp, a, states, reg) - geraetRang(sp, b, states, reg) })
+	slices.SortStableFunc(mine, func(a, b ha.State) int {
+		return geraetRang(sp, a, states, reg, now) - geraetRang(sp, b, states, reg, now)
+	})
 	var ks []kachel
 	for _, s := range mine[:min(len(mine), maxGeraete)] {
-		ks = append(ks, geraetKachel(sp, s, states, reg))
+		ks = append(ks, geraetKachel(sp, s, states, reg, now))
 	}
 	return kachelnHTML(sp, ks, len(mine)-maxGeraete, stand)
 }
@@ -426,9 +428,9 @@ func meineGeraete(ids []string, states []ha.State, reg ha.Registry) []ha.State {
 
 // geraetRang is a thing's place in Deine Geräte, as the app's (Jetzt.ordnen):
 // 0 it needs a look, 1 it is on, 2 the rest.
-func geraetRang(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) int {
+func geraetRang(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time) int {
 	switch {
-	case geraetAchtung(sp, s, states, reg) != "":
+	case geraetAchtung(sp, s, states, reg, now) != "":
 		return 0
 	case istAn[s.State]:
 		return 1
@@ -440,20 +442,21 @@ func geraetRang(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry
 var istAn = map[string]bool{"on": true, "open": true, "opening": true, "heat": true, "cool": true, "auto": true, "heat_cool": true, "unlocked": true, "unlocking": true}
 
 // geraetAchtung is why a thing needs a look, as /napi says it to the app:
-// a printer's own words, else geraetewort's; "" for none.
-func geraetAchtung(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) string {
+// a printer's own words, else geraetewort's; "" for none, and for a
+// printer that sleeps at now.
+func geraetAchtung(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time) string {
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
-		return p.Achtung()
+		return p.Achtung(now)
 	}
 	return geraetewort.Achtung(sp, s)
 }
 
 // geraetKachel is a pinned thing's tile; a printer's says Geräte's words
-// („bereit · Schwarz 12 %“, as the app's tile, owner 2026-11-14), not HA's „idle“.
-func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry) kachel {
+// („bereit · Schwarz 12 %“, „schläft“, as the app's tile, owner 2026-11-14), not HA's „idle“.
+func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time) kachel {
 	k := neueKachel(sp, s, reg.TempUnit, "/start")
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
-		k.worte = p.Text()
+		k.worte = p.Text(sp, now)
 	}
 	if k.domain == "vacuum" { // its battery and this run's area from its device (owner 2026-12-15)
 		k = saugerKachel(sp, k, states, reg)

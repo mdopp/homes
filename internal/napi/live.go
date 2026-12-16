@@ -374,8 +374,8 @@ func (l *live) card(s ha.State) map[string]any {
 	p, found := drucker.Of(slices.Collect(maps.Values(l.states)), reg, s.EntityID)
 	switch {
 	case !found:
-	case p.Status.EntityID == s.EntityID:
-		c["text"], c["wort"] = p.Text(), p.Word()
+	case p.Status.EntityID == s.EntityID: // in German here, what tells a change; each stream's in its language (send)
+		withText(c, slices.Collect(maps.Values(l.states)), reg, "de", time.Now())
 	case p.Status.EntityID != "":
 		defer l.cardOf(p.Status)
 	}
@@ -557,18 +557,22 @@ func (l *live) watchers(entity string) []*listener {
 // send fans one card out (l.mu held). A stream too slow to take it loses
 // the frame; the app re-reads its cards when it reconnects.
 func (l *live) send(entity string, c map[string]any) {
-	unit := ""
+	unit, reg := "", ha.Registry{}
 	if l.ha != nil {
 		now, cancel := context.WithCancel(context.Background())
 		cancel() // the registry in hand or none: no wait under l.mu
-		reg, _ := l.ha.CachedRegistry(now)
+		reg, _ = l.ha.CachedRegistry(now)
 		unit = reg.TempUnit
 	}
 	frames := map[texte.Sprache][]byte{} // the card in each listener's language (worte), once each
 	for _, me := range l.watchers(entity) {
 		frame, ok := frames[me.sp]
 		if !ok {
-			data, _ := json.Marshal(map[string]any{"entity_id": entity, "card": worte(maps.Clone(c), l.states[entity], me.sp, unit)})
+			card := worte(maps.Clone(c), l.states[entity], me.sp, unit)
+			if reg.Platforms[entity] == "ipp" { // a printer's words and achtung over worte's, in me.sp
+				withText(card, slices.Collect(maps.Values(l.states)), reg, me.sp, time.Now())
+			}
+			data, _ := json.Marshal(map[string]any{"entity_id": entity, "card": card})
 			frame = []byte("event: card_state\ndata: " + string(data) + "\n\n")
 			frames[me.sp] = frame
 		}

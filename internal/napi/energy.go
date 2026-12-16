@@ -105,10 +105,7 @@ const historyWait = 5 * time.Second
 // history fails or has no reading since midnight is left out.
 func (h *homeAPI) today(ctx context.Context, counters []energie.Counter) map[string]float64 {
 	loc := cmp.Or(h.loc, time.Local)
-	now := time.Now()
-	if h.now != nil {
-		now = h.now()
-	}
+	now := h.uhr()
 	y, m, d := now.In(loc).Date()
 	start := time.Date(y, m, d, 0, 0, 0, 0, loc)
 	ctx, cancel := context.WithTimeout(ctx, historyWait)
