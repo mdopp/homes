@@ -80,7 +80,7 @@ test('Robert’s page: Jetzt, the buttons, the map through Homes, the care bars,
   const karte = page.locator('.sauger-karte img');
   await karte.scrollIntoViewIfNeeded();
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  expect(await karte.getAttribute('src')).toBe(`/raeume/${robert}/karte`);
+  expect(await karte.getAttribute('src')).toMatch(new RegExp(`^/raeume/${robert}/karte\\?v=.+`)); // a new picture, a new address
   await expect(page.locator('.sauger-pflege li.bald')).toContainText('Filter');
   await expect(page.locator('.sauger-pflege li.bald')).toContainText('12 % · bald tauschen');
   await expect(page.getByRole('meter', { name: 'Hauptbürste' })).toHaveAttribute('aria-valuenow', '63');

@@ -36,14 +36,14 @@ const FertigFuer = time.Hour
 // Sauger is one robot vacuum and its device's entities; a State whose
 // EntityID is "" is one its device does not have.
 type Sauger struct {
-	Vacuum  ha.State
-	Akku    ha.State // the battery sensor
-	Flaeche ha.State // this run's area
-	Dauer   ha.State // this run's duration
-	Pflege  []Teil   // filter, main brush, side brush, care unit, the others by name
-	Karte   string   // the map's image entity
-	Mopp    ha.State
-	Auftrag ha.State // the last job's event
+	Vacuum       ha.State
+	Akku         ha.State // the battery sensor
+	Flaeche      ha.State // this run's area
+	Dauer        ha.State // this run's duration
+	Pflege       []Teil   // filter, main brush, side brush, care unit, the others by name
+	Karte, Stand string   // the map's image entity, and its state: HA changes it with every new picture
+	Mopp         ha.State
+	Auftrag      ha.State // the last job's event
 	// Titel is its own name (ha.Registry.Name: „Robert“, not its device's
 	// name in front); "" when its registry is not read
 	Titel string
@@ -126,7 +126,7 @@ func (v *Sauger) nimm(sp texte.Sprache, e ha.State, key, eigen string) {
 	total := strings.HasPrefix(key, "total_")
 	switch {
 	case domain == "image" && v.Karte == "":
-		v.Karte = e.EntityID
+		v.Karte, v.Stand = e.EntityID, e.State
 	case domain == "binary_sensor" && (key == "water_mop_attached" || key == "" && v.Mopp.EntityID == ""):
 		v.Mopp = e
 	case domain == "event" && (key == "last_job" || key == "" && v.Auftrag.EntityID == ""):

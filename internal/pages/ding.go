@@ -93,9 +93,10 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		now, loc := cfg.clock()
 		name, sp := reg.Name(s), texte.Von(r) // its own name, not its device's in front (owner 2026-12-16)
 		b := familyHead(r, cfg, name)
-		b.WriteString(liveRefresh("seite", 120))
+		v, istSauger := dingSauger(sp, s, states, reg)
+		b.WriteString(liveRefresh("seite", map[bool]int{true: saugerKarteAlle([]sauger.Sauger{v}, 120), false: 120}[istSauger]))
 		b.WriteString("<h1>" + html.EscapeString(name) + "</h1>")
-		if v, ok := dingSauger(sp, s, states, reg); ok { // a robot vacuum's own page (owner 2026-12-15)
+		if istSauger { // a robot vacuum's own page (owner 2026-12-15)
 			b.WriteString(saugerSeite(sp, v, now, loc) + dingSaugerMehr(r, cfg, sp, v, reg))
 		} else {
 			b.WriteString(dingJetzt(sp, s, reg, now, loc).HTML() + printerPage(r, cfg, id, reg))

@@ -74,7 +74,7 @@ func TestSaugerInItsRoom(t *testing.T) {
 // map through Homes; Pflege's bars, the filter „bald tauschen“ in words
 // and colour; Letzte Reinigung; then the automations, ☆ and the way back.
 func TestSaugerPage(t *testing.T) {
-	_, cfg := saugerHaus(t)
+	fake, cfg := saugerHaus(t)
 	code, body, _ := familyPage(t, Ding, cfg, "GET", "/raeume/"+robert, "family")
 	if code != 200 {
 		t.Fatalf("status %d", code)
@@ -85,7 +85,8 @@ func TestSaugerPage(t *testing.T) {
 		`name=tun value="vacuum.pause"><input type=hidden name=zurueck value="/raeume/`+robert+`"><button data-laeuft="hält an …">Pause</button>`,
 		`name=tun value="vacuum.return_to_base"><input type=hidden name=zurueck value="/raeume/`+robert+`"><button data-laeuft="fährt heim …">Zur Station</button>`,
 		`name=tun value="vacuum.locate"><input type=hidden name=zurueck value="/raeume/`+robert+`"><button data-laeuft="piept …">Finden</button>`,
-		`<img src="/raeume/`+robert+`/karte" alt="Karte der Wohnung, wie Robert sie kennt" loading=lazy>`,
+		`<img src="/raeume/`+robert+`/karte?v=2026-12-15T09%3A12%3A00%2B00%3A00" alt="Karte der Wohnung, wie Robert sie kennt" loading=lazy>`, // a new picture, a new address
+		`<div hidden data-auffrischen=120 data-live=seite>`, // docked: the page's own pace
 		`<h2>Pflege</h2>`, `<li class=bald><span class=teil>Filter</span><span class=wert>12 % · bald tauschen</span>`,
 		`aria-valuenow=12 aria-label="Filter"><span style="width:12%">`,
 		`<li><span class=teil>Hauptbürste</span><span class=wert>63 %</span>`, `<span class=teil>Seitenbürste</span><span class=wert>41 %</span>`,
@@ -104,6 +105,10 @@ func TestSaugerPage(t *testing.T) {
 	rec := httptest.NewRecorder()
 	Ding(cfg).ServeHTTP(rec, req)
 	mustContain(t, rec.Body.String(), "charging · 46 %", ">Clean</button>", ">Return to base</button>", "12 % · replace soon", "Main brush")
+	// while it drives, the page and its map follow every few seconds (owner 2026-12-16: „aktualisiert sich nicht“)
+	fake.Set(robert, "cleaning", map[string]any{"friendly_name": "Robert"})
+	_, fahrend, _ := familyPage(t, Ding, cfg, "GET", "/raeume/"+robert, "family")
+	mustContain(t, fahrend, `<div hidden data-auffrischen=5 data-live=seite>`)
 }
 
 // Out of reach: its line says so, no button but the sentence why; HA's
