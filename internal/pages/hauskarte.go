@@ -44,8 +44,12 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 				hauskartePlatz(w, r, cfg)
 				return
 			}
-			if r.FormValue("tun") == "karte-loeschen" { // an admin deletes the robot's map (owner 2026-12-16)
+			switch r.FormValue("tun") {
+			case "karte-loeschen": // an admin deletes the robot's map (owner 2026-12-16)
 				hauskarteLoeschen(w, r, cfg)
+				return
+			case "etagen": // an admin puts the robot's maps on the floors (owner 2026-12-16)
+				hauskarteEtagen(w, r, cfg)
 				return
 			}
 			hauskarteZuordnen(w, r, cfg)
@@ -73,7 +77,8 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
 			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
 		}
-		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>")
+		e := neueEtagen(reg, cfg.Plaetze, vs, r.URL.Query().Get("etage"))
+		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))
 		switch {
 		case err != nil || !ok:
 			log.Printf("homes: hauskarte: states %v, registry read %v", err, ok)
@@ -81,9 +86,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		case len(vs) == 0:
 			b.WriteString("<p class=k>" + html.EscapeString(sp.T(texte.HauskarteKeine)) + "</p>")
 		}
-		for _, v := range vs {
-			b.WriteString(hauskarteSauger(r, cfg, sp, v, states, reg, len(vs) > 1, ordnen))
-		}
+		b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen))
 		if ordnen {
 			b.WriteString(ordnenSkript)
 		}
@@ -91,10 +94,43 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
+// hauskarteEtage is the floor shown: each robot whose loaded map is on
+// it, else why there is no map; the floor's rooms; for an admin, the
+// floors of the robots' maps, or how to make floors in HA.
+func hauskarteEtage(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger, states []ha.State, ordnen bool) string {
+	var b strings.Builder
+	gezeigt := 0
+	for _, v := range vs {
+		if e.zeigt(v) {
+			b.WriteString(hauskarteSauger(r, cfg, sp, v, states, e, len(vs) > 1, ordnen))
+			gezeigt++
+		}
+	}
+	if ordnen || len(vs) == 0 {
+		return b.String()
+	}
+	if e.etage != "" {
+		if gezeigt == 0 {
+			b.WriteString(etageOhneKarte(sp, e, vs))
+		}
+		b.WriteString(etageRaeume(sp, e))
+	}
+	if !isAdmin(r) || cfg.Plaetze == nil {
+		return b.String()
+	}
+	if e.etage == "" {
+		return b.String() + etagenForm(sp, e, vs[0], cfg.HAPublicURL, false)
+	}
+	for _, v := range vs {
+		b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
+	}
+	return b.String()
+}
+
 // hauskarteSauger is one robot's part of the page: its map, its rooms, an
-// admin's mapping of them.
-func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, states []ha.State, reg ha.Registry, mehrere, ordnen bool) string {
-	namen := areaNamen(reg)
+// admin's mapping of them, all of the floor shown.
+func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, states []ha.State, e etagenBlick, mehrere, ordnen bool) string {
+	namen := e.namen()
 	var raeume []sauger.Raum
 	var rerr, zerr error
 	var z sauger.Zuordnung
@@ -114,7 +150,7 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	if v.Karte == "" {
 		b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKeineKarte), v.Name())) + "</p>")
 	} else {
-		b.WriteString(hauskarteFigur(sp, v, states, reg, cfg.Plaetze, ordnen, admin))
+		b.WriteString(hauskarteFigur(sp, v, states, e, cfg.Plaetze, ordnen, admin))
 	}
 	if ordnen {
 		return b.String() // the edit mode is the map and its tray alone
@@ -133,11 +169,12 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 // hauskarteFigur is the map with its layers over it: the devices placed
 // on it, live, and the empty slot for Wi-Fi coverage; then the way into
 // the edit mode for an admin, or the edit mode's tray.
-func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, reg ha.Registry, store *plaetze.Store, ordnen, admin bool) string {
-	ps := map[string]plaetze.Platz{}
+func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etagenBlick, store *plaetze.Store, ordnen, admin bool) string {
+	reg, ps := e.reg, map[string]plaetze.Platz{}
+	etage, eigene := e.platzEtage(v)
 	if store != nil {
 		var err error
-		if ps, err = store.Auf(v.Karte); err != nil {
+		if ps, err = store.Auf(v.Karte, etage, eigene); err != nil {
 			log.Printf("homes: hauskarte: places: %v", err)
 		}
 	}
@@ -150,19 +187,19 @@ func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, reg ha
 		b.WriteString(`<h2>` + html.EscapeString(sp.T(texte.HauskarteOrdnen)) + `</h2>`)
 	}
 	b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteHinweis), v.Name())) + `</p><figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] +
-		`" data-karte="` + html.EscapeString(v.Karte) + `" data-speichert="` + html.EscapeString(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` +
+		`" data-karte="` + html.EscapeString(v.Karte) + `" data-etage="` + html.EscapeString(etage) + `" data-speichert="` + html.EscapeString(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` +
 		html.EscapeString(sp.T(texte.HauskartePlatzFehler)) + `"><img src="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)+saugerKartePfad+stand) + `" alt="` +
 		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete">` +
 		hauskartePunkte(sp, states, reg, ps, ordnen) + `</div></div></figure>`)
 	switch {
 	case ordnen:
-		b.WriteString(hauskarteAblage(sp, states, reg, ps))
+		b.WriteString(hauskarteAblage(sp, states, e, ps))
 	case store == nil:
 	case admin:
 		if len(ps) == 0 {
 			b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteKeinePlaetze)) + `</p>`)
 		}
-		b.WriteString(`<p><a href="` + HauskartePath + `?ordnen=1">` + html.EscapeString(sp.T(texte.HauskarteOrdnen)) + `</a></p>`)
+		b.WriteString(`<p><a href="` + html.EscapeString(HauskartePath+"?ordnen=1"+map[bool]string{true: "&" + e.q()}[e.etage != ""]) + `">` + html.EscapeString(sp.T(texte.HauskarteOrdnen)) + `</a></p>`)
 	case len(ps) == 0:
 		b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteKeinePlaetze)+" "+sp.T(texte.HauskarteOrdnenAdmin)) + `</p>`)
 	}
@@ -270,5 +307,5 @@ func hauskarteZuordnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 // hauskarteStyle: the map as wide as the page, its layers over it; the
 // mapping's rows; deleting the map in the colour of danger.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
-.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form,.hauskarte-etagen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung,.hauskarte-etagen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .hauskarte-loeschen{margin:16px 0}.hauskarte-loeschen button.gefahr{color:var(--bad)}.hauskarte-loeschen form button.gefahr{background:var(--bad);color:var(--bg)}</style>`

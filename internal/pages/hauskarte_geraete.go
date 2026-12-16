@@ -8,6 +8,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,11 +99,12 @@ func prozent(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) +
 // fit on a phone: every device not on the map yet, by room, one strip to
 // swipe through, each a handle to drag onto the map (or to tap, then tap
 // its spot); the line that says what happens; Fertig.
-func hauskarteAblage(sp texte.Sprache, states []ha.State, reg ha.Registry, ps map[string]plaetze.Platz) string {
+func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[string]plaetze.Platz) string {
 	type ding struct{ id, name, raum string }
 	var ds []ding
+	reg := e.reg
 	for _, s := range states {
-		if _, placed := ps[s.EntityID]; !placed && platzbar(s, reg) {
+		if _, placed := ps[s.EntityID]; !placed && platzbar(s, reg) && e.hier(s.EntityID) {
 			ds = append(ds, ding{s.EntityID, kurzname(reg.Name(s)), trimRunes(oneLine(reg.Rooms[s.EntityID]), 40)})
 		}
 	}
@@ -126,7 +128,7 @@ func hauskarteAblage(sp texte.Sprache, states []ha.State, reg ha.Registry, ps ma
 		}
 		b.WriteString(`</div>`)
 	}
-	b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteOrdnenHinweis)) + `</p><p><a class=knopf href=` + HauskartePath + `>` +
+	b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteOrdnenHinweis)) + `</p><p><a class=knopf href="` + html.EscapeString(HauskartePath+map[bool]string{true: "?" + e.q()}[e.etage != ""]) + `">` +
 		html.EscapeString(sp.T(texte.HauskarteFertig)) + `</a></p></section>`)
 	return b.String()
 }
@@ -151,11 +153,12 @@ func hauskartePlatz(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		fetch(r, func(ctx context.Context) { s, err = cfg.HA.State(ctx, id) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
 		x, xerr := strconv.ParseFloat(r.PostForm.Get("x"), 64)
 		y, yerr := strconv.ParseFloat(r.PostForm.Get("y"), 64)
-		if err != nil || !ok || !platzbar(s, reg) || xerr != nil || yerr != nil {
+		etage := r.PostForm.Get("etage")
+		if err != nil || !ok || !platzbar(s, reg) || xerr != nil || yerr != nil || etage != "" && !(etagenBlick{reg: reg}).gibt(etage) {
 			http.Error(w, "Dieses Gerät lässt sich nicht auf die Karte legen. Lade die Seite neu.", http.StatusBadRequest)
 			return
 		}
-		err = cfg.Plaetze.Setze(id, plaetze.Platz{X: x, Y: y, Karte: r.PostForm.Get("karte")})
+		err = cfg.Plaetze.Setze(id, plaetze.Platz{X: x, Y: y, Karte: r.PostForm.Get("karte"), Etage: etage})
 	}
 	switch {
 	case errors.Is(err, plaetze.ErrNotOnMap):
@@ -174,7 +177,11 @@ func hauskartePlatz(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	http.Redirect(w, r, HauskartePath+"?ordnen=1", http.StatusSeeOther)
+	q := url.Values{"ordnen": {"1"}}
+	if f := r.PostForm.Get("etage"); f != "" {
+		q.Set("etage", f)
+	}
+	http.Redirect(w, r, HauskartePath+"?"+q.Encode(), http.StatusSeeOther)
 }
 
 // ordnenSkript drags a device onto the map (or taps it, then its spot),
@@ -184,7 +191,7 @@ func hauskartePlatz(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 const ordnenSkript = `<script>(function(){var f=document.querySelector('figure.hauskarte.ordnen');if(!f)return;var img=f.querySelector('img'),st=document.getElementById('platz-stand'),gew=null,d=null;
 function sag(t,bad){if(!st)return;st.textContent=t||'';st.classList.toggle('bad',!!bad)}
 function bei(x,y){var r=img.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;return[(x-r.left)/r.width,(y-r.top)/r.height]}
-function setze(id,p){var q=new URLSearchParams({tun:p?'platz':'weg',geraet:id,karte:f.dataset.karte});if(p){q.set('x',p[0].toFixed(4));q.set('y',p[1].toFixed(4))}
+function setze(id,p){var q=new URLSearchParams({tun:p?'platz':'weg',geraet:id,karte:f.dataset.karte,etage:f.dataset.etage||''});if(p){q.set('x',p[0].toFixed(4));q.set('y',p[1].toFixed(4))}
 sag(f.dataset.speichert);var c=new AbortController(),u=setTimeout(function(){c.abort()},8000);
 fetch('/hauskarte',{method:'POST',body:q,credentials:'same-origin',headers:{'X-Homes-Skript':'1'},signal:c.signal}).then(function(r){clearTimeout(u);if(!r.ok)return r.text().then(function(t){throw t.trim()})})
 .then(function(){location.replace(location.pathname+location.search)}).catch(function(t){sag(typeof t==='string'&&t?t:f.dataset.fehler,true)})}

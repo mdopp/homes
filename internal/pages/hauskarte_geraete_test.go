@@ -74,7 +74,7 @@ func TestHauskarteOrdnen(t *testing.T) {
 		`<div class="platz schaltbar an" style="left:25.00%;top:50.00%"><button type=button class=punkt data-platz="light.kueche" aria-label="Küchenlicht"></button>`,
 		`<p class=platz-stand id=platz-stand role=status aria-live=polite></p>`, `<p class=k>Noch nicht auf der Karte</p><div class=ablage-reihe>`,
 		`<button type=button class=ablage-ding data-platz="light.flur" data-gewaehlt="Flurlicht: tipp jetzt auf seinen Platz auf der Karte.">Flurlicht<span class=k>Flur</span></button>`,
-		`data-platz="lock.haustuer"`, `<a class=knopf href=/hauskarte>Fertig</a>`, "figure.hauskarte.ordnen")
+		`data-platz="lock.haustuer"`, `<a class=knopf href="/hauskarte">Fertig</a>`, "figure.hauskarte.ordnen")
 	mustNotContain(t, body, "data-live=", `data-platz="sensor.temperatur"`, `data-platz="binary_sensor.bewegung"`, `data-seite=`, "Nur einen Raum saugen")
 	before(t, body, "Geräte platzieren", "<figure")
 	before(t, body, `data-platz="light.flur"`, `data-platz="lock.haustuer"`) // a room first, none last
@@ -93,7 +93,7 @@ func TestHauskartePlatzSetzen(t *testing.T) {
 	if rec := postAs(place, "mdopp", "family,admins"); rec.Code != http.StatusNoContent {
 		t.Fatalf("placed: %d %s", rec.Code, rec.Body)
 	}
-	ps, _ := store.Auf(karteID)
+	ps, _ := store.Auf(karteID, "", true)
 	if p := ps["light.flur"]; p.X != 0.4 || p.Y != 0.6 {
 		t.Errorf("stored %+v", p)
 	}
@@ -114,13 +114,13 @@ func TestHauskartePlatzSetzen(t *testing.T) {
 			t.Errorf("%v as %s: %d %q", c.form, c.user, rec.Code, rec.Body)
 		}
 	}
-	if ps, _ := store.Auf(karteID); ps["light.flur"].X != 0.4 {
+	if ps, _ := store.Auf(karteID, "", true); ps["light.flur"].X != 0.4 {
 		t.Errorf("a refused place changed the file: %+v", ps["light.flur"])
 	}
 	if rec := postAs(url.Values{"tun": {"weg"}, "geraet": {"light.flur"}}, "mdopp", "family,admins"); rec.Code != http.StatusNoContent {
 		t.Errorf("taken away: %d", rec.Code)
 	}
-	if ps, _ := store.Auf(karteID); len(ps) != 5 || ps["light.flur"] != (plaetze.Platz{}) {
+	if ps, _ := store.Auf(karteID, "", true); len(ps) != 5 || ps["light.flur"] != (plaetze.Platz{}) {
 		t.Errorf("after taking away: %+v", ps)
 	}
 	if rec := post(t, Hauskarte(cfg), HauskartePath, place, "mdopp", map[string]string{"Remote-Groups": "family,admins", "Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {

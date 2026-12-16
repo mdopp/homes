@@ -80,3 +80,21 @@ test('edit mode: drag from the tray, tap then spot, drag off the map', async ({ 
   await expect(punkt(page, 'switch.kaffee')).toBeVisible();
   expect(r.width).toBeGreaterThan(200);
 });
+
+// The floors (owner 2026-12-16: „zu den Hauskarten gehört natürlich auch
+// die Etage“): chips on top, Robert's floor first with its map; upstairs
+// has no map yet, says so, and lists its rooms; back down, the map again.
+test('floors: a chip per floor, a floor without a map says so', async ({ page }, info) => {
+  await page.goto('/hauskarte');
+  const etagen = page.locator('nav.etagen');
+  await expect(etagen.locator('a')).toHaveText(['Keller', 'Erdgeschoss', 'Obergeschoss']);
+  await expect(etagen.locator('a[aria-current=page]')).toHaveText('Erdgeschoss');
+  await expect(page.locator('figure.hauskarte')).toBeVisible();
+  await etagen.getByText('Obergeschoss').click();
+  await expect(page.getByText('Für diese Etage gibt es noch keine Karte. Lass Robert dort einmal saugen.')).toBeVisible();
+  await expect(page.locator('#etage-raeume').getByRole('link', { name: 'Büro' })).toBeVisible();
+  await expect(page.locator('figure.hauskarte')).toHaveCount(0);
+  await bild(page, info, 'hauskarte-etage.png', { fullPage: true });
+  await page.locator('nav.etagen').getByText('Erdgeschoss').click();
+  await expect(page.locator('figure.hauskarte')).toBeVisible();
+});

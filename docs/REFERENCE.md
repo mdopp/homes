@@ -3243,6 +3243,30 @@ robot vacuum drew a map, and from its page). The page has:
   `VacuumEntityFeature.CLEAN_AREA` (16384) on the vacuum.
 - Without CLEAN_AREA the page says that single rooms cannot be cleaned.
 - Anyone who is not an admin reads that an admin does the mapping once.
+- Floors (owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die
+  Etage“). HA's floor registry (`config/floor_registry/list`; each area's
+  `floor_id`) gives a chip per floor at the top, in HA's order and by
+  HA's names (`?etage=<floor_id>`). The page opens on the floor of the
+  first robot's loaded map. A floor shows each robot whose loaded map is
+  on it: the map, the devices placed on that floor, and „Nur einen Raum
+  saugen“ and „Räume zuordnen“ with that floor's areas only. A floor
+  whose map is not loaded says the robot has another floor's map loaded;
+  a floor with no map says „Für diese Etage gibt es noch keine Karte. Lass
+  Robert dort einmal saugen.“ Every floor lists its rooms, each a link to
+  its card on Räume.
+  - Which floor a map is on: an admin's form „Karten und Etagen“, one
+    choice per map the „Aktive Karte“ select lists (by its name, or its
+    id while it has none), saved in Homes' data, `etagen.json`
+    (`internal/plaetze`). A map not set there is on the floor of the
+    robot's own room, else the first floor. HA shows only the loaded
+    map's picture, so another floor's map is not shown until the robot
+    has it loaded.
+  - A place (`plaetze.json`) names its floor (`etage`); a place without
+    one (placed before floors) is on the robot's own floor. The edit
+    mode's tray offers the floor's devices and those without a room.
+  - Without floors in HA (or an HA before 2024.4) the page is one floor,
+    as before, with no chips; an admin reads how to make floors in HA,
+    with a link to HA's areas page when `HOMES_HA_PUBLIC_URL` is set.
 - For an admin, „Karte löschen …“ (owner 2026-12-16), so the robot maps
   the home afresh. It opens a confirmation that names what goes: the map,
   which of its rooms belongs to which room of the house, and the devices'
