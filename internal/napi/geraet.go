@@ -12,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/einstellungen"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/sauger"
@@ -28,7 +29,12 @@ import (
 //	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald"}],
 //	     "flaeche_text"?,"dauer_text"?,"mopp"?:"<words>","letzte"?:{"zeit_ms","wie"?},
 //	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar",
-//	     "kann_raeume","raeume"?:[{"area_id","name"}],"hauskarte":"/hauskarte"}}
+//	     "kann_raeume","raeume"?:[{"area_id","name"}],"hauskarte":"/hauskarte"},
+//	     "einstellungen"?:[{"entity_id","name","art":"saugkraft|select|switch|number","wert","dienst","erreichbar",
+//	                        "optionen"?:[{"wert","text"}],"min"?,"max"?,"schritt"?,"einheit"?}]}
+//
+// A setting is set with /napi/ha/call: "dienst" on "entity_id", data
+// {fan_speed|option: <wert>} or {value: <number>}; a switch's "dienst" without data.
 //
 // The app drives it with /napi/ha/call vacuum.send_command {command: move,
 // params: {act}} and cleans one room with vacuum.clean_area
@@ -70,7 +76,7 @@ func mitSauger(c map[string]any, states []ha.State, reg ha.Registry) {
 	}
 	id, _ := c["entity_id"].(string)
 	if v, ok := sauger.Of("de", states, reg, id); ok {
-		c["sauger"] = saugerKurz(v)
+		c["sauger"], c["name"] = saugerKurz(v), v.Name() // its own name, not its device's in front (owner 2026-12-16)
 	}
 }
 
@@ -123,6 +129,10 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 		out["automationen_fehlt"] = sp.T(texte.AutoGeraetStumm)
 	}
 	out["automationen"] = automationRows(as)
+	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 {
+		out["einstellungen"] = es
+	}
+	c["name"] = reg.Name(s) // its own name, not its device's in front (owner 2026-12-16)
 	if v, ok := sauger.Of(sp, states, reg, id); ok {
 		blatt := saugerBlatt(sp, v)
 		saugerRaeume(ctx, h.ha, blatt, v, reg)
@@ -152,6 +162,35 @@ func saugerRaeume(ctx context.Context, c *ha.Client, blatt map[string]any, v sau
 		raeume = append(raeume, map[string]any{"area_id": r.AreaID, "name": r.Name})
 	}
 	blatt["raeume"] = raeume
+}
+
+// einstellungRows are a device's settings for the app (owner 2026-12-16):
+// each with the service that sets it ("dienst"; a switch's turns it to
+// the other side) and, for a choice, its options with their words.
+func einstellungRows(sp texte.Sprache, es []einstellungen.Einstellung) []map[string]any {
+	out := []map[string]any{}
+	for _, e := range es {
+		name := e.Name
+		if e.Art == einstellungen.Saugkraft {
+			name = sp.T(texte.EinstSaugkraft)
+		}
+		row := map[string]any{"entity_id": e.Entity, "name": name, "art": e.Art, "wert": e.Wert, "dienst": e.Dienst(), "erreichbar": e.Erreichbar}
+		if len(e.Optionen) > 0 {
+			os := []map[string]any{}
+			for _, o := range e.Optionen {
+				os = append(os, map[string]any{"wert": o, "text": texte.Option(sp, o)})
+			}
+			row["optionen"] = os
+		}
+		if e.Art == einstellungen.Zahl {
+			row["min"], row["max"], row["schritt"] = e.Min, e.Max, e.Schritt
+			if e.Einheit != "" {
+				row["einheit"] = e.Einheit
+			}
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 func indexOf(states []ha.State, id string) int {

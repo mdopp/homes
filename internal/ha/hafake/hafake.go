@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -1010,6 +1011,15 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 					h.set(id, map[string]string{"start": "cleaning", "pause": "paused", "return_to_base": "returning"}[parts[1]], attrs)
 				case "toggle":
 					h.set(id, map[bool]string{true: "off", false: "on"}[s["state"] == "on"], attrs)
+				case "select_option": // a device's settings (owner 2026-12-16)
+					h.set(id, fmt.Sprint(data["option"]), attrs)
+				case "set_value":
+					v, _ := data["value"].(float64)
+					h.set(id, strconv.FormatFloat(v, 'f', -1, 64), attrs)
+				case "set_fan_speed":
+					attrs = maps.Clone(attrs)
+					attrs["fan_speed"] = data["fan_speed"]
+					h.set(id, fmt.Sprint(s["state"]), attrs)
 				}
 				ns, subs := h.states[id], append([]*conn(nil), h.subs...)
 				go func() { // like HA: the change goes to every subscriber

@@ -96,7 +96,7 @@ func TestSaugerPage(t *testing.T) {
 	before(t, body, "Jetzt", "Pflege")
 	before(t, body, "Pflege", "Letzte Reinigung")
 	before(t, body, "Letzte Reinigung", "Automationen mit diesem Gerät")
-	mustNotContain(t, body, "medium", "Verlegen", hafake.Deebot+"_karte") // its water select, its relocate button, the image's id: not the family's
+	mustNotContain(t, body, "Verlegen", hafake.Deebot+"_karte") // its relocate button, the image's id: not the family's (its water select is a setting now, einstellungen_test.go)
 	// in English
 	req := httptest.NewRequest("GET", "/raeume/"+robert, nil)
 	req.Header.Set("Remote-User", "anna")

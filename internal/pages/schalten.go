@@ -27,7 +27,12 @@ var pageDoes = map[string]bool{"light.turn_on": true, "light.turn_off": true, "s
 	// its joystick (send_command move, fahrt) and one room (clean_area, raum) (owner 2026-12-15)
 	"vacuum.send_command": true, "vacuum.clean_area": true,
 	// an automation's switch, on a device's page and on Automationen (owner 2026-12-15)
-	"automation.turn_on": true, "automation.turn_off": true}
+	"automation.turn_on": true, "automation.turn_off": true,
+	// a device's settings (owner 2026-12-16): its suction power, a select's option, a number's value, each with wahl
+	"vacuum.set_fan_speed": true, "select.select_option": true, "number.set_value": true}
+
+// takesWahl is what a setting's wahl becomes in its call (pages einstellungen.go).
+var takesWahl = map[string]string{"vacuum.set_fan_speed": "fan_speed", "select.select_option": "option", "number.set_value": "value"}
 
 // takesWert is what a slider sets (haus#64), wert 0–100: a lamp's
 // brightness (light.turn_on's brightness_pct; 0 is off), a cover's
@@ -161,6 +166,9 @@ func (cfg StartConfig) pageCall(id, do string, form url.Values) (string, map[str
 	case do == "cover.set_cover_position" && !given:
 		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "set_cover_position wants wert"}
 	}
+	if key, ok := takesWahl[do]; ok { // a setting: its one value (owner 2026-12-16)
+		return wahlCall(do, key, form.Get("wahl"), given || isFarbe)
+	}
 	switch do { // a vacuum's joystick and one room (owner 2026-12-15): their one field each
 	case "vacuum.send_command":
 		if f := form.Get("fahrt"); f != "" && !given && !isFarbe {
@@ -183,6 +191,22 @@ func (cfg StartConfig) pageCall(id, do string, form url.Values) (string, map[str
 		return call, farbe, nil // on, in that colour
 	}
 	return call, nil, nil
+}
+
+// wahlCall is a setting's call with its wahl: a number's as a number;
+// none, or one beside a slider's or a chip's field, is refused.
+func wahlCall(do, key, wahl string, other bool) (string, map[string]any, error) {
+	if wahl == "" || other {
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: do + " wants wahl"}
+	}
+	if key != "value" {
+		return do, map[string]any{key: wahl}, nil
+	}
+	f, err := strconv.ParseFloat(strings.Replace(wahl, ",", ".", 1), 64)
+	if err != nil {
+		return "", nil, &schalter.Refusal{Code: http.StatusBadRequest, Reason: "a number's wahl is a number"}
+	}
+	return do, map[string]any{key: f}, nil
 }
 
 // wertOf reads a slider's wert: 0–100 (ok), or none given (ok, !given).

@@ -204,3 +204,36 @@ test('Hauskarte: the map, the rooms mapped once, then one room cleaned', async (
   await expect(page.getByRole('button', { name: 'Nur Küche saugen' })).toBeEnabled();
   expect(await stays(page)).toBe(true);
 });
+
+// Einstellungen (owner 2026-12-16): his title without the device's name; a
+// chip says „stellt …“ at once and then is the pressed one, in place; the
+// switch flips; a refusal is said and nothing moves.
+test('Einstellungen: suction power, water, a switch, in place; a refusal is said', async ({ page, request }, info) => {
+  await page.goto(`/raeume/${robert}`);
+  await mark(page);
+  await expect(page.locator('h1')).toHaveText('Robert');
+  const e = page.locator('#einstellungen');
+  await e.scrollIntoViewIfNeeded();
+  await bild(e, info, 'einstellungen.png');
+  const stark = e.getByRole('button', { name: 'Stark', exact: true });
+  await expect(stark).toHaveAttribute('aria-pressed', 'false');
+  await stark.click();
+  await expect(page.locator('#einstellungen').getByRole('button', { name: 'Stark', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#einstellungen').getByRole('button', { name: 'Normal', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#einstellungen').getByRole('button', { name: 'Viel', exact: true }).click();
+  await expect(page.locator('#einstellungen').getByRole('button', { name: 'Viel', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const boost = page.locator('#einstellungen').getByRole('switch', { name: 'Teppich-Boost' });
+  await expect(boost).toHaveAttribute('aria-checked', 'true');
+  await boost.click();
+  await expect(page.locator('#einstellungen').getByRole('switch', { name: 'Teppich-Boost' })).toHaveAttribute('aria-checked', 'false');
+  const zahl = page.locator('#einstellungen input[type=number]');
+  await zahl.fill('3');
+  await page.locator('#einstellungen').getByRole('button', { name: 'Setzen' }).click();
+  await expect(page.locator('#einstellungen input[type=number]')).toHaveValue('3');
+  expect(await stays(page), 'no reload').toBe(true);
+  await request.get('/demo/fehler?status=503');
+  await page.locator('#einstellungen').getByRole('button', { name: 'Leise', exact: true }).click();
+  await expect(page.getByText('Das hat nicht geklappt: Licht und Geräte antworten gerade nicht.')).toBeVisible();
+  await expect(page.locator('#einstellungen').getByRole('button', { name: 'Leise', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await request.get('/demo/fehler?status=0');
+});
