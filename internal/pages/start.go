@@ -42,6 +42,7 @@ import (
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/qmd"
 	"github.com/mdopp/homes/internal/reitti"
@@ -88,6 +89,7 @@ type StartConfig struct {
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
+	Plaetze     *plaetze.Store    // where each device sits on the Hauskarte (owner 2026-12-16); nil: none placed, no edit mode
 	Bote        *bote.Client      // the Sprechen field's (haus#12); nil: no field, no tab
 	Tags        *tagaktion.Dienst // what an NFC tag does, its page and its wishes (ADR 0004 §5, §8); nil: no page
 	Samba       *samba.Dir        // the network drive's passwords (haus#52, laib#296); nil: no page

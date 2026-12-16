@@ -911,6 +911,22 @@ const (
 	OptSehrViel    ID = "opt.ultrahigh"
 )
 
+// The devices on the Hauskarte (pages hauskarte_geraete.go; owner 2026-12-16).
+const (
+	HauskarteOrdnen        ID = "hauskarte.ordnen" // the edit mode's link and title (owner 2026-12-16)
+	HauskarteOrdnenHinweis ID = "hauskarte.ordnen-hinweis"
+	HauskarteFertig        ID = "hauskarte.fertig" // leaves the edit mode
+	HauskarteAblage        ID = "hauskarte.ablage" // the tray
+	HauskarteAlleDa        ID = "hauskarte.alle-da"
+	HauskarteSpeichert     ID = "hauskarte.speichert"
+	HauskarteGewaehlt      ID = "hauskarte.gewaehlt"
+	HauskartePlatzFehler   ID = "hauskarte.platz-fehler"
+	HauskarteKeinePlaetze  ID = "hauskarte.keine-plaetze"
+	HauskarteOrdnenAdmin   ID = "hauskarte.ordnen-admin"
+	HauskarteSchalten      ID = "hauskarte.schalten" // a light's dot, for a screen reader
+	HauskarteOeffnen       ID = "hauskarte.oeffnen"  // any other dot
+)
+
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
 	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
@@ -2015,6 +2031,18 @@ var de = map[ID]string{
 	OptMittel:                    "Mittel",
 	OptViel:                      "Viel",
 	OptSehrViel:                  "Sehr viel",
+	HauskarteOrdnen:              "Geräte platzieren",
+	HauskarteOrdnenHinweis:       "Zieh jedes Gerät an seinen Platz auf der Karte – oder tipp es an und dann auf die Stelle. Zieh es von der Karte, um es wegzunehmen.",
+	HauskarteFertig:              "Fertig",
+	HauskarteAblage:              "Noch nicht auf der Karte",
+	HauskarteAlleDa:              "Alle Geräte haben ihren Platz.",
+	HauskarteSpeichert:           "speichert …",
+	HauskarteGewaehlt:            "%s: tipp jetzt auf seinen Platz auf der Karte.",
+	HauskartePlatzFehler:         "Der Platz ließ sich nicht speichern. Nichts wurde geändert; versuch es gleich noch einmal.",
+	HauskarteKeinePlaetze:        "Noch kein Gerät hat seinen Platz auf der Karte.",
+	HauskarteOrdnenAdmin:         "Die Geräte platziert einmal ein Admin.",
+	HauskarteSchalten:            "%s: %s – tippen schaltet, lange drücken öffnet das Gerät",
+	HauskarteOeffnen:             "%s: %s – tippen öffnet das Gerät",
 }
 
 // The other languages (owner 2026-11-04: the family's words in de/en/es/fr),
@@ -2230,4 +2258,16 @@ var uebersetzt = map[ID]map[string]string{
 	OptMittel:               {"en": "Medium", "es": "Medio", "fr": "Moyen"},
 	OptViel:                 {"en": "High", "es": "Mucho", "fr": "Élevé"},
 	OptSehrViel:             {"en": "Very high", "es": "Muchísimo", "fr": "Très élevé"},
+	HauskarteOrdnen:         {"en": "Place devices", "es": "Colocar aparatos", "fr": "Placer les appareils"},
+	HauskarteOrdnenHinweis:  {"en": "Drag each device to its place on the map – or tap it, then the spot. Drag it off the map to take it away.", "es": "Arrastra cada aparato a su sitio en el mapa, o tócalo y luego el lugar. Arrástralo fuera del mapa para quitarlo.", "fr": "Fais glisser chaque appareil à sa place sur le plan – ou touche-le, puis l'endroit. Fais-le glisser hors du plan pour l'enlever."},
+	HauskarteFertig:         {"en": "Done", "es": "Listo", "fr": "Terminé"},
+	HauskarteAblage:         {"en": "Not on the map yet", "es": "Aún no en el mapa", "fr": "Pas encore sur le plan"},
+	HauskarteAlleDa:         {"en": "Every device has its place.", "es": "Todos los aparatos tienen su sitio.", "fr": "Chaque appareil a sa place."},
+	HauskarteSpeichert:      {"en": "saving …", "es": "guardando …", "fr": "enregistre …"},
+	HauskarteGewaehlt:       {"en": "%s: now tap its place on the map.", "es": "%s: ahora toca su sitio en el mapa.", "fr": "%s : touche maintenant sa place sur le plan."},
+	HauskartePlatzFehler:    {"en": "The place could not be saved. Nothing was changed; try again in a moment.", "es": "No se pudo guardar el sitio. No se cambió nada; vuelve a intentarlo enseguida.", "fr": "Impossible d'enregistrer la place. Rien n'a changé ; réessaie dans un instant."},
+	HauskarteKeinePlaetze:   {"en": "No device has its place on the map yet.", "es": "Ningún aparato tiene aún su sitio en el mapa.", "fr": "Aucun appareil n'a encore sa place sur le plan."},
+	HauskarteOrdnenAdmin:    {"en": "An admin places the devices once.", "es": "Un administrador coloca los aparatos una vez.", "fr": "Un administrateur place les appareils une fois."},
+	HauskarteSchalten:       {"en": "%s: %s – tap switches, long press opens the device", "es": "%s: %s – tocar conmuta, mantener abre el aparato", "fr": "%s : %s – toucher bascule, appui long ouvre l'appareil"},
+	HauskarteOeffnen:        {"en": "%s: %s – tap opens the device", "es": "%s: %s – tocar abre el aparato", "fr": "%s : %s – toucher ouvre l'appareil"},
 }

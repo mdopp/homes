@@ -106,7 +106,10 @@ const Deebot = "homeassistant_bumper_local"
 
 // DeebotKarte is the map AddDeebot gives its image entity: an SVG, as the
 // ecovacs integration serves it.
-var DeebotKarte = Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect x="10" y="10" width="100" height="60" fill="none" stroke="gray"/></svg>`)}
+var DeebotKarte = Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">` +
+	`<path d="M8 8h104v64H8z" fill="dimgray" fill-opacity=".25" stroke="gray" stroke-width="1.5"/>` + // the flat: Küche, Wohnzimmer, Flur, Bad
+	`<path d="M48 8v26M48 42v30M48 46h22M78 46h34M80 46v26" fill="none" stroke="gray" stroke-width="1.5"/>` +
+	`<circle cx="60" cy="58" r="2.5" fill="silver"/></svg>`)} // the robot on his dock
 
 // DeebotGeraet is the Deebot's device name, as on the box: Bumper's account.
 const DeebotGeraet = "homeassistant@bumper.local"

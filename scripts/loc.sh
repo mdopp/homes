@@ -26,7 +26,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
-household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb plaetze podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -190,7 +190,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): pages 25,037 -> 25,455, 25,454 used, the minimum: the vacuum's tile, row and page (sauger.go: Jetzt, its four buttons, the map through Homes, the care bars, the last clean), the page Automationen and each thing's automations (automationen.go), Ding split in its parts
 # 2026-12-16, caps lifted for the owner's wishes of 2026-12-15 (Robert driven by hand, measured on the box: send_command move; „eine Hauskarte auf Hausebene“ with „nur diesen Raum saugen“; the request counts as his yes, as the raises before): pages 25,455 -> 25,808, 25,807 used, the minimum: the joystick (saugerFahren, its script: hold to drive, stop at once and again, a hidden page stops it), „Nur einen Raum saugen“ (saugerRaeume), the Hauskarte with an admin's mapping (hauskarte.go), /schalten's fahrt and raum
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („die Einstellungen, die HA anbietet: Saugkraft und so“; the request counts as his yes, as the raises before): pages 25,808 -> 25,930, 25,929 used, the minimum: a device's card „Einstellungen“ (einstellungen.go: chips, a switch, a number's field), /schalten's wahl, the vacuum's own name on its tile and row
-budget pages 25930 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): pages 25,930 -> 26,209, 26,208 used, the minimum: hauskarte_geraete.go (the dots live, their tap, the edit mode's tray, its drag-and-drop script, the place's POST), the map's layers and the edit mode in hauskarte.go
+budget pages 26209 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -317,7 +318,8 @@ budget napi 9226 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-11, caps lifted for the owner's wish of 2026-12-11 („Schau dir alle anderen Aufgaben an. Was fehlt dir, um das meiste selbst zu lösen?“: a setup counts as done once its service saw a device of the person's; the request counts as his yes, as the raises before): cmd 1,850 -> 1,867, 1,866 used, the minimum: geraeteGesehen (Jellyfin's and Audiobookshelf's checks) and the start's rewrite of „erkannt“ to „gesehen“
 # 2026-12-11, caps lifted for the owner's yes of 2026-12-11 („Homes darf sehen, ob deine Fotos-, Tresor- und Signal-Apps angemeldet sind, und hakt dann selbst ab.“; his yes to the feature counts for the raise, as before): cmd 1,867 -> 1,873, 1,872 used, the minimum: geraeteGesehen asks Laib's checks of Immich, Vaultwarden and the Bote
 # 2026-12-14, caps lifted for the owner's order of 2026-12-14 (laib#1561 „Werkstatt: log Claude in again from the phone“, laib Ablauf L-173; the request counts as his yes, as the raises before): cmd 1,873 -> 1,874, 1,873 used, the minimum: the door's client and the route wired
-budget cmd 1874 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): cmd 1,874 -> 1,876, 1,875 used: the places' store wired in
+budget cmd 1876 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -434,7 +436,8 @@ budget cmd 1874 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): connectors 20,812 -> 21,065, 21,064 used, the minimum: ha.Verwandt (search/related) and ha.Bild (the map), the registry's translation keys, the fake's Deebot, image proxy and related search
 # 2026-12-16, caps lifted for the owner's wishes of 2026-12-15 (Robert driven by hand, measured on the box: send_command move; „eine Hauskarte auf Hausebene“ with „nur diesen Raum saugen“; the request counts as his yes, as the raises before): connectors 21,065 -> 21,179, 21,178 used, the minimum: ha.Segmente, Raumzuordnung, SetzeRaumzuordnung (HA's vacuum segments and its area mapping), ErrNotSupported, the fake's segments and registry options
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („die Einstellungen, die HA anbietet: Saugkraft und so“; the request counts as his yes, as the raises before): connectors 21,179 -> 21,260, 21,259 used, the minimum: ha.Registry.Name with the registry's and the devices' names (the box's page said „homeassistant@bumper.local Robert“), the fake's Deebot named as on the box, with its settings, which the demo's fake applies
-budget connectors 21260 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): connectors 21,260 -> 21,263, 21,262 used: the fake's map drawn as a flat with rooms, for the demo's placing
+budget connectors 21263 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -557,7 +560,8 @@ budget connectors 21260 $connectors   # one client per service, with its fake: 1
 # 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): household 22,778 -> 23,252, 23,251 used, the minimum: internal/sauger (the device's entities by translation key, its words), internal/automationen (which use a thing, their rooms), the vacuum's words, the switches' vacuum and automation services, Wartet's care parts
 # 2026-12-16, caps lifted for the owner's wishes of 2026-12-15 (Robert driven by hand, measured on the box: send_command move; „eine Hauskarte auf Hausebene“ with „nur diesen Raum saugen“; the request counts as his yes, as the raises before): household 23,252 -> 23,403, 23,402 used, the minimum: sauger's rooms (KannRaeume, Raeume, ZuordnungLesen, ZuordnungSetzen), schalter's joystick and clean_area with exactly their data
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („die Einstellungen, die HA anbietet: Saugkraft und so“; the request counts as his yes, as the raises before): household 23,403 -> 23,559, 23,558 used, the minimum: package einstellungen (any device's selects, switches, numbers, a vacuum's suction power), schalter's settingData
-budget household 23559 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-16, caps lifted for the owner's wish of 2026-12-16, the devices on the Hauskarte („jedes Gerät einmal auf die Karte ziehen, danach live“; the request counts as his yes, as the raises before): household 23,559 -> 23,698, 23,697 used, the minimum: package plaetze (where each device sits on which map, in Homes' data)
+budget household 23698 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
