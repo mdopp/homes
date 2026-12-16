@@ -3163,6 +3163,33 @@ focus, also stops it. A refusal or no answer within 4 s stops the repeats
 and says why. `internal/schalter` allows `send_command` with exactly this
 data, so nothing else gets through, from the pages or from `/napi/ha/call`.
 
+**Devices on the Hauskarte** (owner 2026-12-16).
+- **Placing.** An admin places each device once on the robot's map.
+  „Geräte platzieren“ opens `/hauskarte?ordnen=1`, with a tray under the
+  map that lists every device not placed yet by room. Lamps, switches,
+  covers, locks, players, climate, vacuums and windows or doors
+  (binary_sensor of class window, door, opening or garage_door) can be
+  placed; sensors and hidden entities cannot.
+- **Moving.** Drag a device onto the map, or tap it and then its spot.
+  Drag a placed device to move it, or drag it off the map to take it away.
+- **Saving.** Each change is a POST to `/hauskarte` (`tun=platz|weg`,
+  `geraet`, `x`, `y`, `karte`), admin and Homes' own page only. While it
+  is sent the line says „speichert …“; a refusal is said under the map.
+- **Storage.** Places live in Homes' data, `plaetze.json`
+  (`internal/plaetze`): entity → {x, y, karte}, x and y as fractions of
+  the map, `karte` the map's image entity, so a second floor's map keeps
+  its own devices.
+- **Live view.** Then the map shows them live, the same for everyone:
+  - a lamp or switch that is on glows, and a tap switches it in place;
+  - a blind shows ▲ open or ▼ shut, and a window that is open is red;
+  - the robot's dot is lit while he cleans. The map picture itself shows
+    where he is, and is fetched anew when HA's image entity changes.
+- **Taps.** A tap on any other device opens its page; a long press opens
+  every device's page. The page follows by push, and windows (sensors
+  send none) by a 20 s poll.
+- **Wi-Fi.** The layer `.ebene.wlan` is in place and empty: a Wi-Fi
+  coverage layer goes there later.
+
 **Einstellungen** (owner 2026-12-16). Every device's page has a card
 „Einstellungen“ when its device has settings in Home Assistant
 (`internal/einstellungen`):

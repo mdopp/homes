@@ -1,11 +1,13 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"time"
 
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/plaetze"
 )
 
 // saugerDemo is the box's robot vacuum and the house's automations (owner
@@ -31,6 +33,18 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	fake.Set("automation.kueche_nachts", "off", map[string]any{"id": "kueche_nachts", "friendly_name": "Küchenlicht nachts aus", "last_triggered": ran(40 * time.Hour)})
 	fake.Set("automation.1700000000001", "on", map[string]any{"id": "1700000000001", "friendly_name": "Gute Nacht", "last_triggered": ran(11 * time.Hour)})
 	fake.Set("automation.urlaub", "unavailable", map[string]any{"friendly_name": "Urlaubsmodus"})
+	// the Hauskarte's devices (owner 2026-12-16): the kitchen lamp, the
+	// living room's blind, the bathroom window (open) and Robert placed;
+	// the hall lamp, the office lamp and the coffee machine wait in the tray
+	fake.Set("binary_sensor.bad_fenster", "on", map[string]any{"friendly_name": "Badfenster", "device_class": "window"})
+	if cfg.Plaetze != nil {
+		karte := "image." + hafake.Deebot + "_karte"
+		for id, p := range map[string][2]float64{"light.kueche": {0.22, 0.3}, "cover.wohnzimmer": {0.7, 0.25}, "binary_sensor.bad_fenster": {0.88, 0.8}, robert: {0.5, 0.72}} {
+			if err := cfg.Plaetze.Setze(id, plaetze.Platz{X: p[0], Y: p[1], Karte: karte}); err != nil {
+				log.Printf("homesdemo: place %s: %v", id, err)
+			}
+		}
+	}
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {

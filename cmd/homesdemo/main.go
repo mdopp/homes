@@ -61,6 +61,7 @@ import (
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
@@ -168,7 +169,7 @@ func main() {
 	absFake.Hoert("anna", "Momo", 1, true, time.Now().Add(-50*time.Hour))
 	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: &abs.Client{URL: absFake.URL, Token: "demo"}, DAV: cal}
 	live := &pages.Live{}
-	cfg := pages.StartConfig{Gesehen: seen, Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
+	cfg := pages.StartConfig{Gesehen: seen, Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), Plaetze: plaetze.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
 		RadicalePublicURL: "https://caldav.example", Fetcher: abruf.Fetcher{AllowPrivate: true}}
 	// bote-notify (laib#1360): a teaser's request, a link's answer, a tag's wish told; the demo logs it

@@ -135,14 +135,15 @@ func TestHauskartePage(t *testing.T) {
 	_, cfg := hauskarteHaus(t)
 	_, admin, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
 	mustContain(t, admin, "<h1>Hauskarte</h1>", "Die Karte, die Robert beim Saugen von der Wohnung gezeichnet hat.",
-		`<figure class=hauskarte><img src="/raeume/`+robert+`/karte"`, `<div class=ebenen aria-hidden=true></div></figure>`, "Nur einen Raum saugen")
+		`<figure class="hauskarte" data-karte="image.`+hafake.Deebot+`_karte"`, `<img src="/raeume/`+robert+`/karte?v=`,
+		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div></div></figure>`, "Nur einen Raum saugen")
 	z := abschnitt(t, admin, "zuordnen")
 	mustContain(t, z, "<h2>Räume zuordnen</h2>", `<form method=post action=/hauskarte>`, `<span>Küche</span><select name="seg.422199614_1"><option value="">– keiner –</option>`,
 		`<option value="flur">Flur</option><option value="kueche">Küche</option><option value="wohnzimmer">Wohnzimmer</option>`, "<span>Bad</span>",
 		`<button data-laeuft="Speichert …">Speichern</button>`)
 	mustNotContain(t, z, "Erdgeschoss") // one group: not said
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, anna, "<figure class=hauskarte>", "Das macht einmal ein Admin auf der Hauskarte.")
+	mustContain(t, anna, `<figure class="hauskarte"`, "Das macht einmal ein Admin auf der Hauskarte.")
 	mustNotContain(t, anna, "id=zuordnen", "<select")
 	_, raeume, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
 	mustContain(t, raeume, `<a href=/hauskarte>Hauskarte</a>`)

@@ -1,0 +1,82 @@
+// The devices on the Hauskarte (owner 2026-12-16), in a browser on a
+// phone: live, the kitchen lamp glows and a tap switches it in place, a
+// refusal is said; an admin drags the hall lamp from the tray onto the
+// map, taps the coffee machine and then its spot, drags one off again.
+// Pictures of the live map and of the edit mode.
+const { test, expect } = require('@playwright/test');
+
+let errors;
+test.beforeEach(async ({ page, request }) => {
+  errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await request.get('/demo/fehler?status=0');
+});
+test.afterEach(() => expect(errors, 'script errors').toEqual([]));
+
+async function bild(target, info, name, opts = {}) {
+  await target.screenshot({ path: info.outputPath(name), ...opts }).catch((e) => info.attach(`${name}: kein Bild`, { body: String(e), contentType: 'text/plain' }));
+}
+
+const punkt = (page, id) => page.locator(`.platz[data-seite="/raeume/${id}"]`);
+
+test('live: the lamp glows, a tap switches it in place, a refusal is said', async ({ page, request }, info) => {
+  await page.goto('/hauskarte');
+  await page.evaluate(() => { window.homesBleibt = 1; });
+  const karte = page.locator('figure.hauskarte img');
+  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(punkt(page, 'light.kueche')).toHaveClass(/schaltbar an/);
+  await expect(punkt(page, 'cover.wohnzimmer')).toHaveClass(/rollo offen/);
+  await expect(punkt(page, 'binary_sensor.bad_fenster')).toHaveClass(/fenster offen/);
+  await bild(page.locator('figure.hauskarte'), info, 'hauskarte-live.png');
+  await punkt(page, 'light.kueche').locator('button.punkt').click();
+  await expect(punkt(page, 'light.kueche')).toHaveClass(/schaltbar aus/);
+  expect(await page.evaluate(() => window.homesBleibt === 1), 'no reload').toBe(true);
+  await request.get('/demo/fehler?status=503');
+  await punkt(page, 'light.kueche').locator('button.punkt').click();
+  await expect(page.getByText('Das hat nicht geklappt: Licht und Geräte antworten gerade nicht.')).toBeVisible();
+  await expect(punkt(page, 'light.kueche')).toHaveClass(/schaltbar aus/);
+  await request.get('/demo/fehler?status=0');
+  await punkt(page, 'light.kueche').locator('button.punkt').click(); // back on, as the demo had it
+  await expect(punkt(page, 'light.kueche')).toHaveClass(/schaltbar an/);
+});
+
+test('edit mode: drag from the tray, tap then spot, drag off the map', async ({ page }, info) => {
+  await page.goto('/hauskarte');
+  await page.getByRole('link', { name: 'Geräte platzieren' }).click();
+  await expect(page.locator('figure.hauskarte.ordnen')).toBeVisible();
+  const img = page.locator('figure.hauskarte img');
+  await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await bild(page, info, 'hauskarte-ordnen.png', { fullPage: true });
+  // drag the hall lamp onto the map's middle-left: map and tray on one screen
+  const flur = page.locator('#ablage [data-platz="light.flur"]');
+  await flur.scrollIntoViewIfNeeded();
+  const a = await flur.boundingBox();
+  const r = await img.boundingBox();
+  expect(r.y, 'the map is on screen with the tray').toBeGreaterThanOrEqual(0);
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y - 20, { steps: 4 });
+  await page.mouse.move(r.x + r.width * 0.3, r.y + r.height * 0.6, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('figure.hauskarte [data-platz="light.flur"]')).toBeVisible();
+  await expect(page.locator('#ablage [data-platz="light.flur"]')).toHaveCount(0);
+  // tap the coffee machine, then its spot
+  await page.locator('#ablage [data-platz="switch.kaffee"]').click();
+  await expect(page.locator('#platz-stand')).toHaveText('Kaffeemaschine: tipp jetzt auf seinen Platz auf der Karte.');
+  const c = await img.boundingBox();
+  await page.mouse.click(c.x + c.width * 0.15, c.y + c.height * 0.2);
+  await expect(page.locator('figure.hauskarte [data-platz="switch.kaffee"]')).toBeVisible();
+  // drag the hall lamp off the map: back in the tray
+  const p = await page.locator('figure.hauskarte [data-platz="light.flur"]').boundingBox();
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 10, p.y + 10, { steps: 3 });
+  const d = await img.boundingBox();
+  await page.mouse.move(d.x + d.width / 2, d.y + d.height + 60, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('#ablage [data-platz="light.flur"]')).toBeVisible();
+  // done: the live map with the coffee machine on it
+  await page.getByRole('link', { name: 'Fertig' }).click();
+  await expect(punkt(page, 'switch.kaffee')).toBeVisible();
+  expect(r.width).toBeGreaterThan(200);
+});
