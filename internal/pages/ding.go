@@ -135,7 +135,7 @@ func dingJetzt(sp texte.Sprache, s ha.State, reg ha.Registry, now time.Time, loc
 	id := s.EntityID
 	domain, _, _ := strings.Cut(id, ".")
 	c := cards.Card{Title: "Jetzt"}
-	row := cards.Row{Text: thingDetail(sp, s, reg), Detail: changedWords(s, now, loc)}
+	row := cards.Row{Text: thingDetail(sp, s, reg, now), Detail: changedWords(s, now, loc)}
 	if a := umschalten(s, cards.ThingPage(id)); a != nil {
 		row.Action = a
 		row.Action.Switch, row.Action.Label = false, map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]

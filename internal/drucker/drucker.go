@@ -12,6 +12,10 @@
 // with marker_type, marker_low_level and marker_high_level, but no colour:
 // the colour is in its name („… Black ink“). The uptime sensor is a
 // timestamp and is left out.
+//
+// A printer that sleeps goes unavailable too: HA's IPP integration cannot
+// reach it then. For a day (Schlafzeit) it „schläft“, calm, needing no
+// hand; after that it is „nicht erreichbar“ (owner 2026-12-16).
 package drucker
 
 import (
@@ -19,8 +23,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // Drucker is one printer.
@@ -29,6 +35,10 @@ type Drucker struct {
 	Inks   []ha.State // its markers, Schwarz, Cyan, Magenta, Gelb, then the others by name
 	Room   string     // its room's name, "" without one
 }
+
+// Schlafzeit is how long a printer HA does not reach sleeps before it is
+// „nicht erreichbar“ (owner 2026-12-16: „für bis zu einen Tag“).
+const Schlafzeit = 24 * time.Hour
 
 // InkLow is the level under which the black ink is „fast leer“.
 const InkLow = 15
@@ -163,6 +173,17 @@ func (p Drucker) Reachable() bool {
 	return true
 }
 
+// Schlaeft says whether the printer sleeps at now: its state sensor is
+// unavailable, by HA's last_changed for less than Schlafzeit. Unknown, or
+// no time HA says, is not sleep.
+func (p Drucker) Schlaeft(now time.Time) bool {
+	if p.Status.State != "unavailable" {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339Nano, p.Status.LastChanged)
+	return err == nil && now.Sub(at) < Schlafzeit
+}
+
 // ID is the entity a printer opens and its room is read from: its state
 // sensor, else its first marker.
 func (p Drucker) ID() string {
@@ -181,11 +202,15 @@ func (p Drucker) Black() (ha.State, bool) {
 }
 
 // Word is the printer's state as the family reads it: bereit, druckt,
-// angehalten; „erreichbar“ for a state IPP has no word for; „nicht
-// erreichbar“ while HA cannot reach it.
-func (p Drucker) Word() string {
-	if !p.Reachable() {
-		return "nicht erreichbar"
+// angehalten; „erreichbar“ for a state IPP has no word for; „schläft“
+// while it sleeps (Schlaeft), else „nicht erreichbar“ while HA cannot
+// reach it — those two in sp.
+func (p Drucker) Word(sp texte.Sprache, now time.Time) string {
+	switch {
+	case p.Schlaeft(now):
+		return sp.T(texte.ZustandSchlaeft)
+	case !p.Reachable():
+		return sp.T(texte.ZustandNichtErreichbar)
 	}
 	if w := Words[p.Status.State]; w != "" {
 		return w
@@ -244,8 +269,12 @@ func (p Drucker) Detail() (string, bool) {
 }
 
 // Achtung is why the printer needs a hand, in a few words („nicht
-// erreichbar“, „Papier leer“, „Schwarz fast leer“); "" while it needs none.
-func (p Drucker) Achtung() string {
+// erreichbar“, „Papier leer“, „Schwarz fast leer“); "" while it needs none,
+// and while it sleeps.
+func (p Drucker) Achtung(now time.Time) string {
+	if p.Schlaeft(now) {
+		return ""
+	}
 	if !p.Reachable() {
 		return "nicht erreichbar"
 	}
@@ -261,11 +290,11 @@ func (p Drucker) Achtung() string {
 }
 
 // Text is the printer in one line, as the app's „Deine Geräte“ shows it:
-// „druckt · Schwarz 12 %“, „bereit · Papier leer · Schwarz 40 %“, „nicht
-// erreichbar“.
-func (p Drucker) Text() string {
+// „druckt · Schwarz 12 %“, „bereit · Papier leer · Schwarz 40 %“,
+// „schläft“, „nicht erreichbar“.
+func (p Drucker) Text(sp texte.Sprache, now time.Time) string {
 	if d, _ := p.Detail(); d != "" {
-		return p.Word() + " · " + d
+		return p.Word(sp, now) + " · " + d
 	}
-	return p.Word()
+	return p.Word(sp, now)
 }

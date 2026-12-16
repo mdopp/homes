@@ -68,7 +68,7 @@ func jetztHinweise(r *http.Request, cfg StartConfig, s startDaten) []hinweis {
 	var hs []hinweis
 	if s.pins && s.haErr == nil && s.favErr == nil {
 		for _, st := range meineGeraete(s.favs, s.states, s.reg) {
-			if a := geraetAchtung(sp, st, s.states, s.reg); a != "" {
+			if a := geraetAchtung(sp, st, s.states, s.reg, s.now); a != "" {
 				hs = append(hs, hinweis{"geraet:" + st.EntityID, a, friendly(st) + ": " + a, cards.ThingPage(st.EntityID)})
 			}
 		}

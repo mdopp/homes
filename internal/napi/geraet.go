@@ -126,7 +126,7 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 	s, sp := states[i], texte.Von(r)
 	c := card(s)
 	mitSauger(c, states, reg)
-	withText(worte(c, s, sp, reg.TempUnit), states, reg)
+	withText(worte(c, s, sp, reg.TempUnit), states, reg, sp, h.uhr())
 	out := map[string]any{"ok": true, "card": c}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()

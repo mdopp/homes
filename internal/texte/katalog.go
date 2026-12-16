@@ -777,6 +777,7 @@ const (
 	ZustandLueftet          ID = "zustand.lueftet"
 	ZustandSoll             ID = "zustand.soll"             // before a heating's set temperature: „Soll 22 °C“
 	ZustandNichtErreichbar  ID = "zustand.nichterreichbar"  // HA does not reach it
+	ZustandSchlaeft         ID = "zustand.schlaeft"         // a printer HA has not reached for less than a day (drucker.Schlafzeit)
 	ZustandUnbekannt        ID = "zustand.unbekannt"        // a lock HA does not know: never read as abgeschlossen; anything else is „—“
 	ZustandBatterieFastLeer ID = "zustand.batteriefastleer" // the app's achtung
 	ZustandBewegung         ID = "zustand.bewegung"         // a motion or occupancy sensor
@@ -1957,6 +1958,7 @@ var de = map[ID]string{
 	ZustandLueftet:               "lüftet",
 	ZustandSoll:                  "Soll",
 	ZustandNichtErreichbar:       "nicht erreichbar",
+	ZustandSchlaeft:              "schläft",
 	ZustandUnbekannt:             "unbekannt",
 	ZustandBatterieFastLeer:      "Batterie fast leer",
 	ZustandBewegung:              "Bewegung",
@@ -2220,6 +2222,7 @@ var uebersetzt = map[ID]map[string]string{
 	ZustandLueftet:               {"en": "fan", "es": "ventilando", "fr": "ventile"},
 	ZustandSoll:                  {"en": "target", "es": "objetivo", "fr": "consigne"},
 	ZustandNichtErreichbar:       {"en": "not reachable", "es": "no disponible", "fr": "injoignable"},
+	ZustandSchlaeft:              {"en": "asleep", "es": "en reposo", "fr": "en veille"},
 	ZustandUnbekannt:             {"en": "unknown", "es": "desconocido", "fr": "inconnu"},
 	ZustandBatterieFastLeer:      {"en": "battery low", "es": "batería baja", "fr": "batterie faible"},
 	ZustandBewegung:              {"en": "motion", "es": "movimiento", "fr": "mouvement"},
