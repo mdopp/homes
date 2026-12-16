@@ -196,6 +196,15 @@ func TestSaugerKarte(t *testing.T) {
 	if rec.Code != http.StatusBadGateway || strings.Contains(rec.Body.String(), "<script>") || !strings.Contains(rec.Body.String(), "Robert hat noch keine Karte") {
 		t.Errorf("no picture: %d %q", rec.Code, rec.Body)
 	}
+	// a map is an SVG or a PNG: a PNG goes out, a JPEG does not
+	for typ, want := range map[string]int{"image/png": 200, "image/jpeg": http.StatusBadGateway} {
+		fake.SetBild("image."+hafake.Deebot+"_karte", hafake.Bild{Typ: typ, Daten: []byte("bild")})
+		rec = httptest.NewRecorder()
+		Ding(cfg).ServeHTTP(rec, req2(robert))
+		if rec.Code != want || (want == 200) != (rec.Body.String() == "bild") {
+			t.Errorf("%s: %d %q", typ, rec.Code, rec.Body)
+		}
+	}
 }
 
 func req2(id string) *http.Request {

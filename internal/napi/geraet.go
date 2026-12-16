@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -28,7 +29,7 @@ import (
 //	GET /napi/geraet?entity_id= → {"ok":true,"card":{…},"automationen":[{"entity_id","name","an","zuletzt_ms"?,"weg"?}],
 //	     "automationen_fehlt"?:"<sentence>","sauger"?:{…the card's, "pflege":[{"name","prozent","bald","typ"?,"frage"?}],
 //	     "flaeche_text"?,"dauer_text"?,"mopp"?:"<words>","letzte"?:{"zeit_ms","wie"?},
-//	     "karte"?:"/napi/geraet/karte?entity_id=…","karte_seite":"/raeume/…#karte","erreichbar",
+//	     "karte"?:"/napi/geraet/karte?entity_id=…&v=<the picture's state>","karte_seite":"/raeume/…#karte","erreichbar",
 //	     "kann_raeume","raeume"?:[{"area_id","name"}],"hauskarte":"/hauskarte"},
 //	     "einstellungen"?:[{"entity_id","name","art":"saugkraft|select|switch|number","wert","dienst","erreichbar",
 //	                        "optionen"?:[{"wert","text"}],"min"?,"max"?,"schritt"?,"einheit"?}]}
@@ -42,7 +43,8 @@ import (
 // (owner 2026-12-16: „Gewechselt“, after its "frage") with vacuum.send_command
 // {command: resetLifeSpan, params: {type: <typ>}}, and its bar follows
 // when the robot next reports (internal/schalter allows exactly these).
-//	GET /napi/geraet/karte?entity_id=<vacuum> → the map's picture as HA serves it (an Ecovacs map is SVG)
+//	GET /napi/geraet/karte?entity_id=<vacuum>[&v=…] → the map's picture as HA serves it, SVG or PNG only (an Ecovacs map is SVG);
+//	"v" only makes a new picture a new path (it changes with every one HA makes), the handler ignores it
 //
 // A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
 // and the live card_state): {"tippen":"vacuum.start"|"vacuum.return_to_base"
@@ -256,7 +258,7 @@ func saugerBlatt(sp texte.Sprache, v sauger.Sauger) map[string]any {
 	}
 	out["karte_seite"] = cards.ThingPage(v.Vacuum.EntityID) + "#karte"
 	if v.Karte != "" {
-		out["karte"] = "/napi/geraet/karte?entity_id=" + v.Vacuum.EntityID
+		out["karte"] = "/napi/geraet/karte?entity_id=" + v.Vacuum.EntityID + "&v=" + url.QueryEscape(v.Stand) // a new picture, a new path
 	}
 	return out
 }
@@ -284,14 +286,11 @@ func (h *homeAPI) geraetKarte(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ha.ErrNotFound):
 		refuse(w, http.StatusNotFound, "no_map")
-		return
 	case err != nil:
 		log.Printf("homes: /napi/geraet/karte %s: %v", id, err)
 		refuse(w, http.StatusBadGateway, "ha_unavailable")
-		return
+	case !sauger.KarteSenden(w, bild, typ):
+		log.Printf("homes: /napi/geraet/karte %s: not a map: %s", id, typ)
+		refuse(w, http.StatusBadGateway, "not_a_map")
 	}
-	w.Header().Set("Content-Type", typ)
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Write(bild)
 }

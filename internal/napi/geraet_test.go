@@ -71,7 +71,7 @@ func TestNapiGeraetSauger(t *testing.T) {
 	if f := pflege[0].(map[string]any)["frage"]; f != "Neuen Filter eingesetzt? Robert zählt dann wieder ab 100 %." {
 		t.Errorf("the filter's question %v", f)
 	}
-	if s["karte"] != "/napi/geraet/karte?entity_id="+robert || s["karte_seite"] != "/raeume/"+robert+"#karte" || s["erreichbar"] != true ||
+	if s["karte"] != "/napi/geraet/karte?entity_id="+robert+"&v=2026-12-15T09%3A12%3A00%2B00%3A00" || s["karte_seite"] != "/raeume/"+robert+"#karte" || s["erreichbar"] != true ||
 		s["flaeche_text"] != "12,5 m²" || s["dauer_text"] != "23 min" || s["mopp"] != "nicht angebracht" {
 		t.Errorf("sheet %v", s)
 	}
@@ -126,8 +126,23 @@ func TestNapiGeraetKarte(t *testing.T) {
 	rec := httptest.NewRecorder()
 	hh.ServeHTTP(rec, req)
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/svg+xml" || rec.Body.String() != string(hafake.DeebotKarte.Daten) ||
-		!strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") {
+		!strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("map %d %v", rec.Code, rec.Header())
+	}
+	// the sheet's versioned path is the same picture; a PNG goes out too, any other picture does not
+	karte := "/napi/geraet/karte?entity_id=" + robert + "&v=2026-12-15T09%3A12%3A00%2B00%3A00"
+	for typ, want := range map[string]int{"image/png": 200, "image/jpeg": 502, "image/gif": 502} {
+		fake.SetBild("image."+hafake.Deebot+"_karte", hafake.Bild{Typ: typ, Daten: []byte("bild")})
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", karte, nil)
+		req.Header.Set("Authorization", "Bearer dev1")
+		hh.ServeHTTP(rec, req)
+		if rec.Code != want || (want == 200) != (rec.Body.String() == "bild") || (want == 200 && rec.Header().Get("Content-Type") != typ) {
+			t.Errorf("%s: %d %v %q", typ, rec.Code, rec.Header(), rec.Body)
+		}
+	}
+	if code, _ := raw(t, hh, "GET", karte, "", ""); code != 401 {
+		t.Errorf("no device token: %d", code)
 	}
 	fake.SetBild("image.kamera", hafake.Bild{Typ: "image/jpeg", Daten: []byte("x")})
 	for path, want := range map[string]int{"/napi/geraet/karte?entity_id=image.kamera": 400, "/napi/geraet/karte?entity_id=vacuum.keiner": 404,

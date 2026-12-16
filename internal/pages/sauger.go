@@ -220,16 +220,13 @@ func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id str
 	ctx, cancel := context.WithTimeout(r.Context(), backendWait)
 	defer cancel()
 	bild, typ, err := cfg.HA.Bild(ctx, v.Karte)
+	if err == nil && !sauger.KarteSenden(w, bild, typ) {
+		err = fmt.Errorf("not a map: %s", typ)
+	}
 	if err != nil {
 		log.Printf("homes: sauger %q: map %q: %v", id, v.Karte, err)
 		http.Error(w, fmt.Sprintf(texte.T(texte.SaugerKeineKarte), v.Name()), http.StatusBadGateway)
-		return
 	}
-	w.Header().Set("Content-Type", typ)
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Cache-Control", "private, max-age=30")
-	w.Write(bild)
 }
 
 // saugerStyle: the map as wide as the card, on the card's ground; the care bars.

@@ -3337,9 +3337,12 @@ automationen_fehlt?, sauger?}`; `sauger` for a vacuum adds `erreichbar`,
 `pflege: [{name, prozent, bald, typ?, frage?}]` (`typ` a part the app may
 reset with `vacuum.send_command {command: resetLifeSpan, params: {type: typ}}`
 through `/napi/ha/call`, `frage` its question in the reader's language),
-`flaeche_text?`, `dauer_text?`, `mopp?`, `letzte?: {zeit_ms, wie?}`, `karte?` (`/napi/geraet/karte?entity_id=<vacuum>`,
-the map's bytes as HA serves them, SVG for Ecovacs) and `karte_seite` (the
-web page's map, for an app that draws no SVG). A thing Homes draws no card
+`flaeche_text?`, `dauer_text?`, `mopp?`, `letzte?: {zeit_ms, wie?}`, `karte?` (`/napi/geraet/karte?entity_id=<vacuum>&v=<the picture's state>`,
+with the device token: the map's bytes as HA serves them, SVG for Ecovacs,
+PNG allowed, any other picture 502; `v` changes with every new picture, so
+an app that polls the sheet reloads the map only when the path changed, and
+the handler ignores it; headers as the web page's map: a sandboxing CSP,
+`nosniff`) and `karte_seite` (the web page's map, for an app that draws no SVG). A thing Homes draws no card
 for is 400, one HA does not know 404.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
