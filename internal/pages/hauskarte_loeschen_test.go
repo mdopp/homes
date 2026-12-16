@@ -85,10 +85,10 @@ func TestKarteLoeschenJa(t *testing.T) {
 		fmt.Sprint(calls[0].Data) != "map[command:setCachedMapInfo entity_id:"+robert+" params:map[act:del mid:422199614]]" {
 		t.Fatalf("calls %+v", calls)
 	}
-	if ps, _ := store.Auf(karteID); len(ps) != 0 {
+	if ps, _ := store.Auf(karteID, "", true); len(ps) != 0 {
 		t.Errorf("places left on the deleted map: %v", ps)
 	}
-	if ps, _ := store.Auf("image.oben_karte"); len(ps) != 1 {
+	if ps, _ := store.Auf("image.oben_karte", "", true); len(ps) != 1 {
 		t.Errorf("another map's places went too: %v", ps)
 	}
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?karte-geloescht="+robert, "ben", "admins")
@@ -144,7 +144,7 @@ func TestKarteLoeschenNein(t *testing.T) {
 		!strings.Contains(rec.Body.String(), "Home Assistant hat nach 20 Sekunden nicht geantwortet. Ob die Karte gelöscht ist, ist nicht sicher") {
 		t.Errorf("timed out: %d %q", rec.Code, rec.Body)
 	}
-	if ps, _ := store.Auf(karteID); len(ps) != 5 {
+	if ps, _ := store.Auf(karteID, "", true); len(ps) != 5 {
 		t.Errorf("places changed though the map was not deleted: %v", ps)
 	}
 }

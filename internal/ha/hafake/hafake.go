@@ -78,6 +78,8 @@ type HA struct {
 	bilder   map[string]Bild             // image entity → its picture (/api/image_proxy/<entity>)
 	intents  map[string]Intent           // a sentence, lower case → what HA's own conversation agent makes of it
 	said     []string                    // the sentences /api/conversation/process was sent
+
+	floors []map[string]any // the floor registry: floor_id, name; nil: an HA that does not know floors
 }
 
 // Intent is what HA's own conversation agent makes of one sentence: its
@@ -755,6 +757,15 @@ func (h *HA) SetRegistries(areas, devices, entities []map[string]any) {
 	h.areas, h.devices, h.entities = areas, devices, entities
 }
 
+// SetFloors sets the floor registry (floor_id, name, in HA's order); an
+// area names its floor with floor_id (SetRegistries). nil is an HA from
+// before floors, which does not know the command.
+func (h *HA) SetFloors(floors []map[string]any) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.floors = floors
+}
+
 // SetLabels sets the label registry ({label_id, name} each).
 func (h *HA) SetLabels(labels []map[string]any) {
 	h.mu.Lock()
@@ -1245,6 +1256,11 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			c.send(map[string]any{"id": m["id"], "type": "result", "success": false, "error": map[string]any{"code": "unknown_error", "message": "registry broken"}})
 			continue
 		}
+		if m["type"] == "config/floor_registry/list" && h.floors == nil { // an HA before floors
+			h.mu.Unlock()
+			c.send(map[string]any{"id": m["id"], "type": "result", "success": false, "error": map[string]any{"code": "unknown_command", "message": "Unknown command."}})
+			continue
+		}
 		if res, code, ok := h.assistCmd(m); ok {
 			h.mu.Unlock()
 			if code != "" {
@@ -1289,6 +1305,8 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			result = h.entities
 		case "config/label_registry/list":
 			result = h.labels
+		case "config/floor_registry/list":
+			result = h.floors
 		case "tag/list":
 			result = h.tags
 		case "search/related":

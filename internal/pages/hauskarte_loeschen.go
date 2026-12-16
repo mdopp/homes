@@ -55,6 +55,7 @@ func hauskarteLoeschenTeil(sp texte.Sprache, v sauger.Sauger, geloescht bool) st
 // the page again, saying so. A robot or map other than the page showed, or
 // one cleaning, is a 409; HA not taking the command a 502, not answering
 // in time a 504, each with its sentence — the devices' places stay then.
+// The places that go are those on the deleted map's floor.
 func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	if !fromHomes(r) || !isAdmin(r) {
 		http.Error(w, "Die Karte des Saugroboters löscht ein Admin, auf Homes' eigener Seite.", http.StatusForbidden)
@@ -91,7 +92,8 @@ func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 	}
 	log.Printf("homes: hauskarte %s: map %s deleted by %s", id, v.KartenID(), r.Header.Get("Remote-User"))
 	if cfg.Plaetze != nil && v.Karte != "" {
-		if err := cfg.Plaetze.Leeren(v.Karte); err != nil {
+		etage, eigene := neueEtagen(reg, cfg.Plaetze, []sauger.Sauger{v}, "").platzEtage(v) // the floor of the map he has loaded
+		if err := cfg.Plaetze.Leeren(v.Karte, etage, eigene); err != nil {
 			log.Printf("homes: hauskarte %s: places on %s: %v", id, v.Karte, err)
 			http.Error(w, sp.T(texte.KarteLoeschenPlatzWeg), http.StatusBadGateway)
 			return

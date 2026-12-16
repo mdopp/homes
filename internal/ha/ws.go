@@ -239,7 +239,8 @@ func (w *wsConn) closeOn(ctx context.Context) (stop func()) {
 // errNotFound is HA's not_found answer (energy/get_prefs without a dashboard).
 var errNotFound = errors.New("ha: not found")
 
-// ErrNotSupported is HA saying an entity cannot do what was asked (a robot
+// ErrNotSupported is HA saying an entity cannot do what was asked, or that
+// it does not know the command at all (an HA too old for it; a robot
 // vacuum without CLEAN_AREA asked for its segments).
 var ErrNotSupported = errors.New("ha: not supported")
 
@@ -265,7 +266,7 @@ func (w *wsConn) result(id int, out any) error {
 		if !m.Success && m.Error.Code == "unauthorized" {
 			return fmt.Errorf("ha: command %d: %w", id, ErrNotAdmin)
 		}
-		if !m.Success && m.Error.Code == "not_supported" {
+		if !m.Success && (m.Error.Code == "not_supported" || m.Error.Code == "unknown_command") { // an HA too old for it
 			return fmt.Errorf("ha: command %d: %s: %w", id, m.Error.Message, ErrNotSupported)
 		}
 		if !m.Success && m.Error.Code == "not_found" {
@@ -321,6 +322,16 @@ type Registry struct {
 	Names, DeviceNames map[string]string
 	// UserHidden are the entities a person hid in HA (hidden_by set)
 	UserHidden map[string]bool
+	// Floors are the house's floors in HA's order (floor registry), none
+	// while HA has none; AreaFloors is an area's id → its floor's id
+	Floors     []Floor
+	AreaFloors map[string]string
+}
+
+// Floor is one floor of the house as HA's floor registry names it.
+type Floor struct {
+	ID   string `json:"floor_id"`
+	Name string `json:"name"`
 }
 
 // Name is what a thing is called on its own page (owner 2026-12-16: the
@@ -370,10 +381,7 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 	}
 	defer w.close()
 	defer w.closeOn(ctx)()
-	var areas []struct {
-		AreaID string `json:"area_id"`
-		Name   string `json:"name"`
-	}
+	var areas []area
 	var devices []device
 	var labels []label
 	var entities []struct {
@@ -402,22 +410,18 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 			return Registry{}, err
 		}
 	}
-	name, areaID := map[string]string{}, map[string]string{}
-	for _, a := range areas {
-		if a.AreaID != "" {
-			name[a.AreaID] = a.Name
-			if a.Name == "" {
-				name[a.AreaID] = a.AreaID
-			}
-			areaID[name[a.AreaID]] = a.AreaID
-		}
+	floors, err := w.floors()
+	if err != nil {
+		return Registry{}, err
 	}
+	name, areaID, areaFloor := areaMaps(areas)
 	devArea, configURL, devName := deviceMaps(devices)
 	twin := twins(devices)
 	reg := Registry{Rooms: map[string]string{}, Hidden: map[string]bool{}, Devices: map[string]string{}, Platforms: map[string]string{}, Twins: map[string]string{}, WakeWords: map[string]bool{},
 		AreaIDs: areaID, Labels: map[string][]string{}, StandardLabelID: standardLabel(labels), ConfigURLs: configURL,
 		Entries: map[string]string{}, UniqueIDs: map[string]string{}, Keys: map[string]string{},
-		Names: map[string]string{}, DeviceNames: map[string]string{}, UserHidden: map[string]bool{}}
+		Names: map[string]string{}, DeviceNames: map[string]string{}, UserHidden: map[string]bool{},
+		Floors: floors, AreaFloors: areaFloor}
 	for _, e := range entities {
 		if e.EntityID == "" {
 			continue
@@ -451,6 +455,46 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		}
 	}
 	return reg, nil
+}
+
+// area is one of HA's area registry.
+type area struct {
+	AreaID  string `json:"area_id"`
+	Name    string `json:"name"`
+	FloorID string `json:"floor_id"`
+}
+
+// areaMaps is each area's name (its id when it has none), each name's
+// area, each area's floor.
+func areaMaps(areas []area) (name, areaID, areaFloor map[string]string) {
+	name, areaID, areaFloor = map[string]string{}, map[string]string{}, map[string]string{}
+	for _, a := range areas {
+		if a.FloorID != "" {
+			areaFloor[a.AreaID] = a.FloorID
+		}
+		if a.AreaID != "" {
+			name[a.AreaID] = a.Name
+			if a.Name == "" {
+				name[a.AreaID] = a.AreaID
+			}
+			areaID[name[a.AreaID]] = a.AreaID
+		}
+	}
+	return name, areaID, areaFloor
+}
+
+// floors is HA's floor registry, those with an id; none from an HA before
+// floors (2024.4), which does not know the command.
+func (w *wsConn) floors() ([]Floor, error) {
+	var floors []Floor
+	id, err := w.send(map[string]any{"type": "config/floor_registry/list"})
+	if err == nil {
+		err = w.result(id, &floors)
+	}
+	if errors.Is(err, ErrNotSupported) {
+		return nil, nil
+	}
+	return slices.DeleteFunc(floors, func(f Floor) bool { return f.ID == "" }), err
 }
 
 // deviceMaps is each device's area, configuration_url and name (a person's, else the integration's).

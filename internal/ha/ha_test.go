@@ -231,3 +231,33 @@ func TestEntryHost(t *testing.T) {
 		t.Errorf("unknown entry: %q %v", h, err)
 	}
 }
+
+// The house's floors in HA's order, each area's floor (owner 2026-12-16:
+// „zu den Hauskarten gehört natürlich auch die Etage“); none while HA has
+// none, and none from an HA before floors, which does not know the command
+// — the rest of the registry reads all the same.
+func TestFloors(t *testing.T) {
+	fake := hafake.New("tok")
+	defer fake.Close()
+	fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche", "floor_id": "eg"}, {"area_id": "bad", "name": "Bad", "floor_id": "og"}, {"area_id": "garten", "name": "Garten"}}, nil,
+		[]map[string]any{{"entity_id": "light.k", "area_id": "kueche"}})
+	c := &Client{URL: fake.URL, Token: "tok"}
+	reg, err := c.registries(context.Background())
+	if err != nil || reg.Floors != nil || reg.Rooms["light.k"] != "Küche" {
+		t.Fatalf("an HA before floors: %v %+v", err, reg.Floors)
+	}
+	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0}, {"floor_id": "", "name": "kaputt"}})
+	if reg, err = c.registries(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []Floor{{"og", "Obergeschoss"}, {"eg", "Erdgeschoss"}}; fmt.Sprint(reg.Floors) != fmt.Sprint(want) {
+		t.Errorf("floors %+v, want %+v", reg.Floors, want)
+	}
+	if fmt.Sprint(reg.AreaFloors) != "map[bad:og kueche:eg]" {
+		t.Errorf("areas' floors %v", reg.AreaFloors)
+	}
+	fake.SetFloors([]map[string]any{})
+	if reg, err = c.registries(context.Background()); err != nil || len(reg.Floors) != 0 {
+		t.Errorf("none: %v %+v", err, reg.Floors)
+	}
+}

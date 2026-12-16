@@ -2,9 +2,12 @@
 // 2026-12-16): placed once by dragging it onto the robot's map, the
 // house's, not a person's. The store is one file in Homes' data folder,
 // plaetze.json: {"<entity id>": {"x": 0.42, "y": 0.31, "karte": "<the
-// map's image entity>"}} — x and y as fractions of the map's width and
-// height, the map named so that a second floor's map gets its own
-// devices later. Homes reads it on each ask.
+// map's image entity>", "etage": "<HA's floor id>"}} — x and y as
+// fractions of the map's width and height; the map and the floor named,
+// as one robot's image shows the map of whichever floor it is on. A place
+// without a floor is on the robot's own floor (placed before floors, or
+// in a house without any). Which floor each of a robot's maps is on is a
+// second file, etagen.json (Etagen). Homes reads both on each ask.
 package plaetze
 
 import (
@@ -38,33 +41,44 @@ var (
 	ErrNotOnMap = errors.New("not a place on a map")
 )
 
-// Platz is one device's place: X and Y in 0..1 of the map, Karte the map's image entity.
+// Platz is one device's place: X and Y in 0..1 of the map, Karte the
+// map's image entity, Etage its floor ("" the robot's own).
 type Platz struct {
 	X     float64 `json:"x"`
 	Y     float64 `json:"y"`
 	Karte string  `json:"karte"`
+	Etage string  `json:"etage,omitempty"`
 }
 
 // Store is the places file in Homes' data folder.
 type Store struct {
-	path string
-	mu   sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
+	path, etagen string
+	mu           sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
 }
 
-// Open names the store in dir; the file need not be there.
-func Open(dir string) *Store { return &Store{path: filepath.Join(dir, File)} }
+// Open names the store in dir; the files need not be there.
+func Open(dir string) *Store {
+	return &Store{path: filepath.Join(dir, File), etagen: filepath.Join(dir, EtagenFile)}
+}
 
-// Auf are the places on the map karte: entity → its place. Entries that
-// are not an entity id or not inside the map are left out. No file is
-// none; a file that does not read is an error, never "none".
-func (s *Store) Auf(karte string) (map[string]Platz, error) {
+// auf says p is on the map karte, on the floor etage; eigene: etage is
+// the robot's own floor, where a place without a floor is.
+func auf(p Platz, karte, etage string, eigene bool) bool {
+	return p.Karte == karte && (p.Etage == etage || eigene && p.Etage == "")
+}
+
+// Auf are the places on the map karte on the floor etage (eigene: the
+// robot's own floor, with the places that name none): entity → its
+// place. Entries that are not an entity id or not inside the map are
+// left out. No file is none; a file that does not read is an error, never "none".
+func (s *Store) Auf(karte, etage string, eigene bool) (map[string]Platz, error) {
 	all, err := s.read()
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]Platz{}
 	for id, p := range all {
-		if p.Karte == karte && ha.EntityRE.MatchString(id) && gueltig(p) {
+		if auf(p, karte, etage, eigene) && ha.EntityRE.MatchString(id) && gueltig(p) {
 			out[id] = p
 		}
 	}
@@ -93,7 +107,7 @@ func (s *Store) Setze(entity string, p Platz) error {
 	if _, had := all[entity]; !had && len(all) >= Max {
 		return ErrFull
 	}
-	all[entity] = Platz{X: math.Round(p.X*10000) / 10000, Y: math.Round(p.Y*10000) / 10000, Karte: p.Karte}
+	all[entity] = Platz{X: math.Round(p.X*10000) / 10000, Y: math.Round(p.Y*10000) / 10000, Karte: p.Karte, Etage: p.Etage}
 	return jsonfile.Save(s.path, all)
 }
 
@@ -112,9 +126,10 @@ func (s *Store) Weg(entity string) error {
 	return jsonfile.Save(s.path, all)
 }
 
-// Leeren takes every device off the map karte (its robot drew it anew,
-// owner 2026-12-16): the others' places stay. None there changes nothing.
-func (s *Store) Leeren(karte string) error {
+// Leeren takes every device off the map karte on the floor etage (its
+// robot drew it anew, owner 2026-12-16; eigene as for Auf): the others'
+// places stay. None there changes nothing.
+func (s *Store) Leeren(karte, etage string, eigene bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.read()
@@ -122,7 +137,7 @@ func (s *Store) Leeren(karte string) error {
 		return err
 	}
 	n := len(all)
-	maps.DeleteFunc(all, func(_ string, p Platz) bool { return p.Karte == karte })
+	maps.DeleteFunc(all, func(_ string, p Platz) bool { return auf(p, karte, etage, eigene) })
 	if len(all) == n {
 		return nil
 	}
@@ -131,27 +146,35 @@ func (s *Store) Leeren(karte string) error {
 
 // read is the whole file; no file is an empty map.
 func (s *Store) read() (map[string]Platz, error) {
-	f, err := os.Open(s.path)
-	if errors.Is(err, os.ErrNotExist) {
-		return map[string]Platz{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > maxBytes {
-		return nil, fmt.Errorf("%s is larger than %d bytes", s.path, maxBytes)
-	}
 	var all map[string]Platz
-	if err := json.Unmarshal(b, &all); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.path, err)
+	if err := lies(s.path, &all); err != nil {
+		return nil, err
 	}
 	if all == nil {
 		all = map[string]Platz{}
 	}
 	return all, nil
+}
+
+// lies reads the JSON file path into out; no file leaves out as it is.
+func lies(path string, out any) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(b) > maxBytes {
+		return fmt.Errorf("%s is larger than %d bytes", path, maxBytes)
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
 }

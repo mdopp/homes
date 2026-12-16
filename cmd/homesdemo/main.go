@@ -78,8 +78,8 @@ func main() {
 	defer fake.Close()
 	fake.ApplyCalls(true)
 	fake.SetRegistries(
-		[]map[string]any{{"area_id": "flur", "name": "Flur"}, {"area_id": "kueche", "name": "Küche"}, {"area_id": "wohnzimmer", "name": "Wohnzimmer"},
-			{"area_id": "buero", "name": "Büro"}, {"area_id": "esszimmer", "name": "Esszimmer"}, {"area_id": "garage", "name": "Garage"}},
+		[]map[string]any{{"area_id": "flur", "name": "Flur", "floor_id": "eg"}, {"area_id": "kueche", "name": "Küche", "floor_id": "eg"}, {"area_id": "wohnzimmer", "name": "Wohnzimmer", "floor_id": "eg"},
+			{"area_id": "buero", "name": "Büro", "floor_id": "og"}, {"area_id": "esszimmer", "name": "Esszimmer", "floor_id": "eg"}, {"area_id": "garage", "name": "Garage", "floor_id": "eg"}},
 		nil,
 		[]map[string]any{
 			{"entity_id": "light.flur", "area_id": "flur"},
@@ -93,6 +93,8 @@ func main() {
 			// a Voice PE still on another word: the Aktivierungswort page says Laib selects „Okay Nabu“ (owner 2026-10-30, 2026-12-04)
 			{"entity_id": "select.voice_pe_aktivierungswort", "area_id": "kueche", "translation_key": "wake_word", "entity_category": "config"},
 		})
+	// the Hauskarte's floors (owner 2026-12-16): Robert's map downstairs, none upstairs or in the cellar yet
+	fake.SetFloors([]map[string]any{{"floor_id": "keller", "name": "Keller"}, {"floor_id": "eg", "name": "Erdgeschoss"}, {"floor_id": "og", "name": "Obergeschoss"}})
 	fake.Set("select.voice_pe_aktivierungswort", "Hey Jarvis", map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis"}})
 	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flurlicht"})
 	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht", "brightness": 153, // a colour lamp: its sheet has the colour chips (owner 2026-12-09)
