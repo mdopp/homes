@@ -3138,6 +3138,23 @@ else the vacuum's `battery_level`.
   „lädt · 46 %“ (docked, under 100 %), „geladen · 100 %“, „saugt · 12 m²“
   (the area of this run), „pausiert · 80 %“, „fährt zur Station … · 70 %“,
   „steckt fest“ (`error`), „nicht erreichbar“.
+- **Keine Antwort** (owner 2026-12-17: Robert showed „lädt, 85 %“ while he
+  stood in another room, his connection gone, and HA kept his last state).
+  His last report is the newest `last_reported` (HA ≥ 2024.3, else
+  `last_updated`) of the vacuum and its device's sensors and binary sensors —
+  not its map, select, event or buttons, which HA writes without the robot.
+  A state that cannot stand still (docked under 100 %, cleaning, driving home)
+  counts as silent after 15 minutes without one, a state at rest (idle,
+  paused, stuck) after an hour, docked and full never (nothing changes there,
+  and HA writes no unchanged state); `unavailable`/`unknown` at once, since
+  its `last_changed`. Silent, the tile, the room's row, the page and the
+  Hauskarte say „keine Antwort seit 10:15“ (the date before today) instead of
+  the state, grey: no button (not Finden), no joystick, no room, no setting,
+  no Gewechselt, no battery or area as now; the page says „Robert meldet sich
+  nicht mehr: was hier steht, ist sein letzter Stand, nicht jetzt.“, Jetzt no
+  „steckt fest“. The app's card carries `gemeldet_ms`, `stumm_ab_ms` (from
+  when it counts as silent without a new report; absent docked and full) and
+  `stumm`, so a card the phone does not read again turns by itself.
 - A tap on its tile (Start) or its row (Räume) is `vacuum.start`, while it
   cleans `vacuum.return_to_base`; pressed it reads „startet …“ / „fährt heim …“,
   then the tile shows the new state in place; out of reach it has no button.

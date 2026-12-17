@@ -45,6 +45,7 @@ type HA struct {
 	segmente map[string][]map[string]any // a robot vacuum's rooms (vacuum/get_segments)
 	states   map[string]map[string]any
 	order    []string
+	gemeldet map[string]time.Time // an entity's last_reported pinned (Gemeldet); absent: now
 	calls    []Call
 	history  map[string][]map[string]any
 	histDown bool
@@ -691,10 +692,37 @@ func (h *HA) set(entityID, state string, attrs map[string]any) map[string]any {
 	return s
 }
 
-// Change stores a state and sends state_changed to every subscriber.
+// Gemeldet pins when the entity last reported (HA's last_reported, also a
+// write that changed nothing); zero unpins it. Unpinned, every entity
+// reports at the moment it is read: a fake whose devices all answer.
+func (h *HA) Gemeldet(entityID string, at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.gemeldet == nil {
+		h.gemeldet = map[string]time.Time{}
+	}
+	h.gemeldet[entityID] = at
+	if at.IsZero() {
+		delete(h.gemeldet, entityID)
+	}
+}
+
+// gemeldetIn is s with its last_reported (h.mu held), a copy.
+func (h *HA) gemeldetIn(entityID string, s map[string]any) map[string]any {
+	at, pinned := h.gemeldet[entityID]
+	if !pinned {
+		at = time.Now()
+	}
+	out := maps.Clone(s)
+	out["last_reported"] = at.UTC().Format(time.RFC3339Nano)
+	return out
+}
+
+// Change stores a state, reported now, and sends state_changed to every subscriber.
 func (h *HA) Change(entityID, state string, attrs map[string]any) {
 	h.mu.Lock()
-	s := h.set(entityID, state, attrs)
+	delete(h.gemeldet, entityID) // a new state is a report
+	s := h.gemeldetIn(entityID, h.set(entityID, state, attrs))
 	subs := append([]*conn(nil), h.subs...)
 	h.mu.Unlock()
 	for _, c := range subs {
@@ -925,17 +953,18 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET" && r.URL.Path == "/api/states":
 		out := []map[string]any{}
 		for _, id := range h.order {
-			out = append(out, h.states[id])
+			out = append(out, h.gemeldetIn(id, h.states[id]))
 		}
 		json.NewEncoder(w).Encode(out)
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/states/"):
-		s, ok := h.states[strings.TrimPrefix(r.URL.Path, "/api/states/")]
+		id := strings.TrimPrefix(r.URL.Path, "/api/states/")
+		s, ok := h.states[id]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(`{"message":"Entity not found."}`))
 			return
 		}
-		json.NewEncoder(w).Encode(s)
+		json.NewEncoder(w).Encode(h.gemeldetIn(id, s))
 	case r.Method == "POST" && r.URL.Path == "/api/mobile_app/registrations":
 		h.register(w, r)
 	case r.Method == "GET" && r.URL.Path == "/api/config/config_entries/entry":

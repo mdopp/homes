@@ -76,7 +76,7 @@ func TestSaugerTileOnStart(t *testing.T) {
 	setRobert(fake, "unavailable")
 	_, body := startPage(t, cfg, "family")
 	k := tileOf(t, section(t, body, "karte-deine-geraete"), robert)
-	mustContain(t, k, `style="--farbe:var(--faint)"`, `<span class=worte>nicht erreichbar</span>`, `href="/raeume/`+robert+`"`)
+	mustContain(t, k, `style="--farbe:var(--faint)"`, `<span class=worte>keine Antwort seit 12:00</span>`, `href="/raeume/`+robert+`"`) // since HA lost him
 	mustNotContain(t, k, "<form", "name=tun", "knoepfe", "aktiv")
 }
 
@@ -157,7 +157,7 @@ func TestSaugerPageOutOfReach(t *testing.T) {
 	fake, cfg := saugerHaus(t)
 	setRobert(fake, "unavailable")
 	_, body, _ := familyPage(t, Ding, cfg, "GET", "/raeume/"+robert, "family")
-	mustContain(t, body, "nicht erreichbar", "Home Assistant erreicht Robert gerade nicht: die Knöpfe gehen wieder, sobald er sich meldet.")
+	mustContain(t, body, "keine Antwort seit 12:00", "Home Assistant erreicht Robert gerade nicht: die Knöpfe gehen wieder, sobald er sich meldet.")
 	mustNotContain(t, body, "vacuum.start", "vacuum.locate")
 
 	fake.Set("vacuum.allein", "docked", map[string]any{"friendly_name": "Rudi", "battery_level": 70.0})

@@ -43,7 +43,7 @@ func robert(t *testing.T, edit func(*hafake.HA)) ([]ha.State, ha.Registry) {
 // in the page's order with the reader's words, the map, the mop, the last job.
 func TestFindGathersTheDevice(t *testing.T) {
 	states, reg := robert(t, nil)
-	vs := Find("de", states, reg)
+	vs := Find("de", states, reg, time.Now())
 	if len(vs) != 1 {
 		t.Fatalf("%d vacuums: %+v", len(vs), vs)
 	}
@@ -67,7 +67,7 @@ func TestFindGathersTheDevice(t *testing.T) {
 	if b := v.Bald(); len(b) != 1 || b[0].Name != "Filter" {
 		t.Errorf("to replace soon: %+v", b)
 	}
-	if en := Find("en", states, reg)[0]; en.Pflege[1].Name != "Main brush" {
+	if en := Find("en", states, reg, time.Now())[0]; en.Pflege[1].Name != "Main brush" {
 		t.Errorf("the parts in English: %+v", en.Pflege)
 	}
 	if v.AktiveKarte.EntityID != "select."+hafake.Deebot+"_aktive_karte" || v.KartenID() != "422199614" {
@@ -100,13 +100,13 @@ func TestWords(t *testing.T) {
 		{"paused", "80", "pausiert · 80 %", "", "vacuum.start"},
 		{"returning", "70", "fährt zur Station … · 70 %", "", "vacuum.start"},
 		{"error", "70", "steckt fest", "steckt fest", "vacuum.start"},
-		{"unavailable", "unavailable", "nicht erreichbar", "nicht erreichbar", ""},
+		{"unavailable", "unavailable", "keine Antwort seit 14.10.", "nicht erreichbar", ""}, // since HA lost him (last_changed)
 	} {
 		states, reg := robert(t, func(f *hafake.HA) {
 			f.Set("vacuum."+hafake.Deebot, c.state, map[string]any{"friendly_name": "Robert"})
 			f.Set("sensor."+hafake.Deebot+"_batterie", c.akku, map[string]any{"device_class": "battery", "unit_of_measurement": "%"})
 		})
-		v, ok := Of("de", states, reg, "vacuum."+hafake.Deebot)
+		v, ok := Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 		if !ok {
 			t.Fatal("not found")
 		}
@@ -120,7 +120,7 @@ func TestWords(t *testing.T) {
 // cleans again, not for a run stopped by hand, not from the future.
 func TestFertig(t *testing.T) {
 	states, reg := robert(t, nil)
-	v, _ := Of("de", states, reg, "vacuum."+hafake.Deebot)
+	v, _ := Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 	for _, c := range []struct {
 		now  time.Time
 		want bool
@@ -136,17 +136,17 @@ func TestFertig(t *testing.T) {
 	states, reg = robert(t, func(f *hafake.HA) {
 		f.Set("event."+hafake.Deebot+"_letzter_auftrag", jobAt.Format(time.RFC3339), map[string]any{"event_type": "manually_stopped"})
 	})
-	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot)
+	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 	if _, wie, _ := v.Letzte("de"); v.Fertig(jobAt.Add(time.Minute)) || wie != "von Hand beendet" {
 		t.Errorf("stopped by hand: fertig %v, %q", v.Fertig(jobAt.Add(time.Minute)), wie)
 	}
 	states, reg = robert(t, func(f *hafake.HA) { f.Set("vacuum."+hafake.Deebot, "cleaning", nil) })
-	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot)
+	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 	if v.Fertig(jobAt.Add(time.Minute)) {
 		t.Error("cleaning again, still fertig")
 	}
 	states, reg = robert(t, func(f *hafake.HA) { f.Set("event."+hafake.Deebot+"_letzter_auftrag", "unknown", nil) })
-	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot)
+	v, _ = Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 	if _, _, ok := v.Letzte("de"); ok || v.Fertig(jobAt) {
 		t.Error("no job known, yet one said")
 	}
@@ -158,15 +158,15 @@ func TestAloneHiddenAndOthers(t *testing.T) {
 	states, reg := robert(t, func(f *hafake.HA) {
 		f.Set("vacuum.allein", "docked", map[string]any{"friendly_name": "Rudi", "battery_level": 80.0})
 	})
-	v, ok := Of("de", states, reg, "vacuum.allein")
+	v, ok := Of("de", states, reg, "vacuum.allein", time.Now())
 	if !ok || v.Text("de") != "lädt · 80 %" || len(v.Pflege) != 0 || v.Karte != "" {
 		t.Errorf("alone: %v %+v %q", ok, v, v.Text("de"))
 	}
-	if _, ok := Of("de", states, reg, "sensor."+hafake.Deebot+"_batterie"); ok {
+	if _, ok := Of("de", states, reg, "sensor."+hafake.Deebot+"_batterie", time.Now()); ok {
 		t.Error("a sensor is no vacuum")
 	}
 	reg.Hidden["vacuum."+hafake.Deebot] = true
-	if _, ok := Of("de", states, reg, "vacuum."+hafake.Deebot); ok {
+	if _, ok := Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now()); ok {
 		t.Error("a hidden vacuum shown")
 	}
 }
@@ -180,7 +180,7 @@ func TestWithoutTranslationKeys(t *testing.T) {
 	for e := range reg.Keys {
 		delete(reg.Keys, e)
 	}
-	v, _ := Of("de", states, reg, "vacuum."+hafake.Deebot)
+	v, _ := Of("de", states, reg, "vacuum."+hafake.Deebot, time.Now())
 	if v.Flaeche.EntityID != "sensor."+hafake.Deebot+"_flache_gereinigt" || v.Dauer.EntityID != "sensor."+hafake.Deebot+"_reinigungsdauer" || len(v.Pflege) != 4 {
 		t.Fatalf("without keys: %+v", v)
 	}

@@ -56,6 +56,9 @@ type State struct {
 	Attributes  map[string]any `json:"attributes"`
 	LastUpdated string         `json:"last_updated"`
 	LastChanged string         `json:"last_changed"`
+	// LastReported is when the entity last wrote its state, also one that
+	// changed nothing (HA ≥ 2024.3); "" from an older HA
+	LastReported string `json:"last_reported,omitempty"`
 }
 
 // EntityRE is an entity id's shape, domain.object_id; anything else is

@@ -461,7 +461,7 @@ func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Regist
 		k.worte = p.Text(sp, now)
 	}
 	if k.domain == "vacuum" { // its battery and this run's area from its device (owner 2026-12-15)
-		k = saugerKachel(sp, k, states, reg)
+		k = saugerKachel(sp, k, states, reg, now)
 	}
 	return k
 }

@@ -222,10 +222,10 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 // the lamps are: every device's person gets them.
 func (j jetzt) sauger(states []ha.State, reg ha.Registry, sp texte.Sprache) (steckt, fertig []jetztZeile) {
 	now := j.uhr()
-	for _, v := range sauger.Find(sp, states, reg) {
+	for _, v := range sauger.Find(sp, states, reg, now) {
 		seite := cards.ThingPage(v.Vacuum.EntityID)
 		switch {
-		case v.Vacuum.State == "error":
+		case v.Vacuum.State == "error" && v.Erreichbar(): // a stuck robot that says nothing any more may be anywhere now
 			steckt = append(steckt, jetztZeile{Art: "geraet", Text: fmt.Sprintf(sp.T(texte.SaugerStecktFestZeile), v.Name()), Seite: seite})
 		case v.Fertig(now):
 			fertig = append(fertig, jetztZeile{Art: "an", Text: fmt.Sprintf(sp.T(texte.SaugerFertigZeile), v.Name()), Seite: seite})

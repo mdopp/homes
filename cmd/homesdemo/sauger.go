@@ -3,6 +3,8 @@ package main
 import (
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/bumper"
@@ -17,7 +19,9 @@ import (
 // his last run ended 40 minutes ago (the live line „Robert ist fertig“),
 // pinned on Anna's Start (main); automations that use him, the kitchen lamp,
 // the hall's light and none, one switched off, one HA does not reach.
-// /demo/sauger?state=cleaning|error|… sets his state from elsewhere.
+// /demo/sauger?state=cleaning|error|… sets his state from elsewhere;
+// &stumm=<minutes> makes him say nothing since then (owner 2026-12-17),
+// without it he answers again.
 func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	fake.AddDeebot("flur", time.Now().Add(-40*time.Minute))
 	robert := "vacuum." + hafake.Deebot
@@ -72,5 +76,16 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 			attrs = now.Attributes
 		}
 		fake.Change(robert, r.URL.Query().Get("state"), attrs)
+		seit := time.Time{}
+		if n, err := strconv.Atoi(r.URL.Query().Get("stumm")); err == nil {
+			seit = time.Now().Add(-time.Duration(n) * time.Minute)
+		}
+		if states, err := cfg.HA.States(r.Context()); err == nil {
+			for _, s := range states {
+				if strings.Contains(s.EntityID, hafake.Deebot) {
+					fake.Gemeldet(s.EntityID, seit)
+				}
+			}
+		}
 	})
 }
