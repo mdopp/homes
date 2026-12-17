@@ -196,6 +196,12 @@ func (cfg StartConfig) clock() (time.Time, *time.Location) {
 	return now.In(loc), loc
 }
 
+// jetzt is the page's now in the house's time zone (clock).
+func (cfg StartConfig) jetzt() time.Time {
+	now, _ := cfg.clock()
+	return now
+}
+
 // slowFetch is how long a page may wait for its backends before Homes'
 // log says so (haus#184): the page's time, readable with laib logs homes.
 // A quarter second (2026-11-03): a page that waits that long is a candidate

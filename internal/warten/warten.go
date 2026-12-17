@@ -291,7 +291,7 @@ func (q *Quellen) pflege(ctx context.Context) (out []Eintrag) {
 		return nil
 	}
 	reg, _ := q.HA.CachedRegistry(ctx)
-	for _, v := range sauger.Find("de", states, reg) {
+	for _, v := range sauger.Find("de", states, reg, time.Now()) {
 		for _, t := range v.Bald() {
 			out = append(out, Eintrag{Art: Pflege, ID: "pflege-" + t.Entity, Titel: v.Name() + ": " + fmt.Sprintf(texte.T(texte.SaugerTauschen), t.Name),
 				Warum: fmt.Sprintf(texte.T(texte.SaugerNoch), t.Prozent) + " " + texte.T(texte.SaugerPflegeHinweis), Link: q.homes(cards.ThingPage(v.Vacuum.EntityID))})

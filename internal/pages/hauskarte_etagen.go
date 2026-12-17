@@ -245,7 +245,7 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	id := r.PostForm.Get("geraet")
-	v, found := sauger.Of(texte.Von(r), states, reg, id)
+	v, found := sauger.Of(texte.Von(r), states, reg, id, cfg.jetzt())
 	e := etagenBlick{reg: reg}
 	wahl := map[string]string{}
 	for k, vals := range r.PostForm {

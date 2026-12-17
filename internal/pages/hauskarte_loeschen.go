@@ -70,7 +70,7 @@ func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 		http.Error(w, saysNoHouse, http.StatusServiceUnavailable)
 		return
 	}
-	v, found := sauger.Of(sp, states, reg, id)
+	v, found := sauger.Of(sp, states, reg, id, cfg.jetzt())
 	switch {
 	case !found || v.KartenID() == "" || v.KartenID() != r.PostForm.Get("karte"):
 		http.Error(w, "Die Karte hat sich inzwischen geändert. Lade die Seite neu.", http.StatusConflict)

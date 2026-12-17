@@ -73,7 +73,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		b := familyHead(r, cfg, sp.T(texte.Hauskarte))
 		var vs []sauger.Sauger
 		if err == nil && ok {
-			vs = sauger.Find(sp, states, reg)
+			vs = sauger.Find(sp, states, reg, cfg.jetzt())
 		}
 		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
 			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
@@ -149,6 +149,9 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 	var b strings.Builder
 	if mehrere {
 		b.WriteString("<h2>" + html.EscapeString(v.Name()) + "</h2>")
+	}
+	if seit, stumm := v.Stumm(); stumm { // the map shows where it last was, not where it is (owner 2026-12-17)
+		b.WriteString("<p class=k>" + html.EscapeString(v.Name()+": "+sauger.StummText(sp, seit, cfg.jetzt())) + "</p>" + saugerStummHinweis(sp, v))
 	}
 	if v.Karte == "" {
 		b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKeineKarte), v.Name())) + "</p>")
@@ -292,7 +295,7 @@ func hauskarteZuordnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 	}
 	sp := texte.Von(r)
 	id := r.PostForm.Get("geraet")
-	v, found := sauger.Of(sp, states, reg, id)
+	v, found := sauger.Of(sp, states, reg, id, cfg.jetzt())
 	if !found {
 		http.Error(w, "Diesen Saugroboter gibt es nicht mehr. Lade die Seite neu.", http.StatusConflict)
 		return

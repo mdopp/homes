@@ -387,7 +387,7 @@ func (l *live) card(s ha.State) map[string]any {
 // area) sends the vacuum's card again; whether s was either (l.mu held).
 func (l *live) saugerKarte(s ha.State, c map[string]any, reg ha.Registry) bool {
 	if c["domain"] == "vacuum" {
-		mitSauger(c, slices.Collect(maps.Values(l.states)), reg)
+		mitSauger(c, slices.Collect(maps.Values(l.states)), reg, time.Now())
 		return true
 	}
 	d := reg.Devices[s.EntityID]

@@ -49,7 +49,11 @@ import (
 // A card's "sauger" (also in /napi/portal/favorites, /napi/portal/state
 // and the live card_state): {"tippen":"vacuum.start"|"vacuum.return_to_base"
 // (absent out of reach),"knoepfe":["vacuum.pause","vacuum.return_to_base"] (the tile's
-// buttons by its state, sauger.Knoepfe; absent out of reach),"batterie"?:46,"flaeche"?:12.5,"flaeche_einheit"?:"m²"},
+// buttons by its state, sauger.Knoepfe; absent out of reach),"batterie"?:46,"flaeche"?:12.5,"flaeche_einheit"?:"m²",
+// "gemeldet_ms"?:… (when it last said anything: the newest report of the vacuum and its device's sensors),
+// "stumm_ab_ms"?:… (from when it counts as saying nothing if no new report comes; absent: never by time,
+// docked and full; a card not read again turns by it on the phone's clock), "stumm"?:true (it says
+// nothing now: no tippen, no knoepfe, its text „keine Antwort seit 10:15“, the date before today; owner 2026-12-17)},
 // and its text, wort and achtung are the vacuum's („lädt · 46 %“).
 
 func (h *homeAPI) geraetRoutes(gs gruppen) {
@@ -63,8 +67,19 @@ func saugerKurz(v sauger.Sauger) map[string]any {
 	if t := v.Tippen(); t != "" {
 		out["tippen"] = t
 	}
-	if k := sauger.Knoepfe(v.Vacuum); len(k) > 0 {
+	if k := v.Knoepfe(); len(k) > 0 {
 		out["knoepfe"] = k
+	}
+	if seit, stumm := v.Stumm(); stumm {
+		out["stumm"] = true
+		if !seit.IsZero() {
+			out["gemeldet_ms"] = seit.UnixMilli()
+		}
+	} else if !v.Gemeldet.IsZero() {
+		out["gemeldet_ms"] = v.Gemeldet.UnixMilli()
+	}
+	if ab, ok := v.StummAb(); ok {
+		out["stumm_ab_ms"] = ab.UnixMilli()
 	}
 	if b, ok := v.Batterie(); ok {
 		out["batterie"] = b
@@ -78,13 +93,13 @@ func saugerKurz(v sauger.Sauger) map[string]any {
 	return out
 }
 
-// mitSauger puts a vacuum's device into its card ("sauger"); any other card stays.
-func mitSauger(c map[string]any, states []ha.State, reg ha.Registry) {
+// mitSauger puts a vacuum's device into its card ("sauger"), as at now; any other card stays.
+func mitSauger(c map[string]any, states []ha.State, reg ha.Registry, now time.Time) {
 	if c == nil || c["domain"] != "vacuum" {
 		return
 	}
 	id, _ := c["entity_id"].(string)
-	if v, ok := sauger.Of("de", states, reg, id); ok {
+	if v, ok := sauger.Of("de", states, reg, id, now); ok {
 		c["sauger"], c["name"] = saugerKurz(v), v.Name() // its own name, not its device's in front (owner 2026-12-16)
 	}
 }
@@ -94,6 +109,14 @@ func saugerWorte(c map[string]any, s ha.State, sp texte.Sprache) (text, wort str
 	k, ok := c["sauger"].(map[string]any)
 	if !ok {
 		return "", "", false
+	}
+	if k["stumm"] == true { // the house's clock is the process's (TZ, haushalt.FromEnv)
+		seit := time.Time{}
+		if ms, ok := k["gemeldet_ms"].(int64); ok {
+			seit = time.UnixMilli(ms)
+		}
+		text := sauger.StummText(sp, seit, time.Now())
+		return text, text, true
 	}
 	akku, hat := k["batterie"].(int)
 	flaeche := ""
@@ -127,7 +150,7 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 	}
 	s, sp := states[i], texte.Von(r)
 	c := card(s)
-	mitSauger(c, states, reg)
+	mitSauger(c, states, reg, h.uhr())
 	withText(worte(c, s, sp, reg.TempUnit), states, reg, sp, h.uhr())
 	out := map[string]any{"ok": true, "card": c}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -138,11 +161,12 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 		out["automationen_fehlt"] = sp.T(texte.AutoGeraetStumm)
 	}
 	out["automationen"] = automationRows(as)
-	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 {
+	v, istSauger := sauger.Of(sp, states, reg, id, h.uhr())
+	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 && (!istSauger || v.Erreichbar()) { // none a silent robot would ignore
 		out["einstellungen"] = es
 	}
 	c["name"] = reg.Name(s) // its own name, not its device's in front (owner 2026-12-16)
-	if v, ok := sauger.Of(sp, states, reg, id); ok {
+	if istSauger {
 		blatt := saugerBlatt(sp, v)
 		saugerRaeume(ctx, h.ha, blatt, v, reg)
 		out["sauger"] = blatt
@@ -277,7 +301,7 @@ func (h *homeAPI) geraetKarte(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reg, _ := h.ha.CachedRegistry(r.Context())
-	v, ok := sauger.Of("de", states, reg, id)
+	v, ok := sauger.Of("de", states, reg, id, time.Now())
 	if !ok || v.Karte == "" {
 		refuse(w, http.StatusNotFound, "no_map")
 		return

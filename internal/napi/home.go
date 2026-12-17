@@ -200,7 +200,7 @@ func (h *homeAPI) state(w http.ResponseWriter, r *http.Request) {
 	c := card(s)
 	if strings.HasPrefix(id, "vacuum.") { // its battery and this run's area are its device's
 		if states, err := h.ha.States(r.Context()); err == nil {
-			mitSauger(c, states, reg)
+			mitSauger(c, states, reg, h.uhr())
 		}
 	}
 	c = worte(c, s, texte.Von(r), reg.TempUnit)
@@ -254,7 +254,7 @@ func (h *homeAPI) favorites(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		c := card(s)
-		mitSauger(c, states, reg)
+		mitSauger(c, states, reg, h.uhr())
 		if c := worte(c, s, texte.Von(r), reg.TempUnit); c != nil {
 			withText(c, states, reg, texte.Von(r), h.uhr())
 			out = append(out, c)

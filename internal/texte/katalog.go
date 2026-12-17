@@ -845,6 +845,10 @@ const (
 	SaugerLetzteVonHand   ID = "sauger.letzte-von-hand"
 	SaugerKeineLetzte     ID = "sauger.keine-letzte"
 	SaugerNichtErreichbar ID = "sauger.nicht-erreichbar"
+	SaugerStummUhr        ID = "sauger.stumm-uhr"         // it says nothing since today's „%s“ (10:15), instead of its state
+	SaugerStummTag        ID = "sauger.stumm-tag"         // … since an earlier day's „%s“ (SaugerStummDatum)
+	SaugerStummDatum      ID = "sauger.stumm-datum"       // that day as Go's layout: „02.01.“
+	SaugerStummHinweis    ID = "sauger.stumm-hinweis"     // its page: what is shown is its last word
 	SaugerStecktFestZeile ID = "sauger.steckt-fest-zeile" // the live notification's line
 	SaugerFertigZeile     ID = "sauger.fertig-zeile"
 	SaugerTauschen        ID = "sauger.tauschen" // „Filter tauschen“ under Wartet auf dich
@@ -2035,6 +2039,10 @@ var de = map[ID]string{
 	SaugerLetzteVonHand:          "von Hand beendet",
 	SaugerKeineLetzte:            "Noch keine Reinigung bekannt.",
 	SaugerNichtErreichbar:        "Home Assistant erreicht %s gerade nicht: die Knöpfe gehen wieder, sobald er sich meldet.",
+	SaugerStummUhr:               "keine Antwort seit %s",
+	SaugerStummTag:               "keine Antwort seit %s",
+	SaugerStummDatum:             "02.01.",
+	SaugerStummHinweis:           "%s meldet sich nicht mehr: was hier steht, ist sein letzter Stand, nicht jetzt. Die Knöpfe gehen wieder, sobald er sich meldet.",
 	SaugerStecktFestZeile:        "%s steckt fest",
 	SaugerFertigZeile:            "%s ist fertig",
 	SaugerTauschen:               "%s tauschen",
@@ -2307,6 +2315,10 @@ var uebersetzt = map[ID]map[string]string{
 	SaugerLetzteVonHand:          {"en": "stopped by hand", "es": "detenida a mano", "fr": "arrêté à la main"},
 	SaugerKeineLetzte:            {"en": "No clean known yet.", "es": "Aún no se conoce ninguna limpieza.", "fr": "Aucun nettoyage connu pour l'instant."},
 	SaugerNichtErreichbar:        {"en": "Home Assistant cannot reach %s right now: the buttons work again as soon as it reports back.", "es": "Home Assistant no llega a %s ahora mismo: los botones vuelven a funcionar en cuanto responda.", "fr": "Home Assistant ne joint pas %s pour l'instant : les boutons remarchent dès qu'il répond."},
+	SaugerStummUhr:               {"en": "no answer since %s", "es": "sin respuesta desde las %s", "fr": "pas de réponse depuis %s"},
+	SaugerStummTag:               {"en": "no answer since %s", "es": "sin respuesta desde el %s", "fr": "pas de réponse depuis le %s"},
+	SaugerStummDatum:             {"en": "Jan 2", "es": "02/01", "fr": "02/01"},
+	SaugerStummHinweis:           {"en": "%s is not reporting: what you see here is its last word, not now. The buttons work again as soon as it reports back.", "es": "%s no da señales: lo que ves aquí es su último estado, no el de ahora. Los botones vuelven a funcionar en cuanto responda.", "fr": "%s ne donne plus de nouvelles : ce que tu vois ici est son dernier état, pas l'actuel. Les boutons remarchent dès qu'il répond."},
 	SaugerStecktFestZeile:        {"en": "%s is stuck", "es": "%s está atascado", "fr": "%s est coincé"},
 	SaugerFertigZeile:            {"en": "%s is done", "es": "%s ha terminado", "fr": "%s a terminé"},
 	SaugerTauschen:               {"en": "Replace the %s", "es": "Cambiar: %s", "fr": "Remplacer : %s"},

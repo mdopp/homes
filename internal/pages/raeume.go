@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
@@ -89,7 +90,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 		b.WriteString(cfg.homeAssistant().Weiter("/", saysInHA))
 	}
 	karte := "" // the Hauskarte, while a robot vacuum drew one (owner 2026-12-15)
-	if slices.ContainsFunc(sauger.Find(texte.Von(r), states, reg), func(v sauger.Sauger) bool { return v.Karte != "" }) {
+	if slices.ContainsFunc(sauger.Find(texte.Von(r), states, reg, time.Now()), func(v sauger.Sauger) bool { return v.Karte != "" }) {
 		karte = ` · <a href=` + HauskartePath + `>` + html.EscapeString(texte.Von(r).T(texte.Hauskarte)) + `</a>`
 	}
 	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a>` + karte + `</p>`) // owner 2026-12-15
@@ -117,7 +118,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 		b.WriteString(lichterAn(texte.Von(r), states, reg))
 		standard := standardZeilen(states, reg, isAdmin(r), saved)
 		now, loc := cfg.clock()
-		for _, c := range roomCards(texte.Von(r), states, reg, pinned, playingIDs(playing), printerRows(texte.Von(r), states, reg, now, loc, cfg.HA)) {
+		for _, c := range roomCards(texte.Von(r), states, reg, pinned, playingIDs(playing), printerRows(texte.Von(r), states, reg, now, loc, cfg.HA), now) {
 			h := c.HTML()
 			if end := strings.LastIndex(h, "</ul>"); end >= 0 {
 				h = h[:end] + standard[c.Title] + h[end:] // the room's standard speaker, its last row
@@ -159,8 +160,8 @@ const saysInHA = "Für alles, was Homes nicht kann: Einstellungen, Verlauf."
 // in a room lights, heating, covers, media, locks, each by name, each
 // leading to its own page; a lamp HA reaches with its switch; then the
 // extra rows (a printer, owner 2026-11-14). pinned is the person's Start
-// (nil: no ☆). What HA hides (hidden, config, diagnostic) is left out.
-func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, playing map[string]bool, extra []roomExtra) []cards.Card {
+// (nil: no ☆); now is the house's, for a robot vacuum that says nothing. What HA hides (hidden, config, diagnostic) is left out.
+func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, playing map[string]bool, extra []roomExtra, now time.Time) []cards.Card {
 	byRoom := map[string][]roomThing{}
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
 	for _, s := range states {
@@ -178,7 +179,7 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 		room := oneLine(reg.Rooms[s.EntityID])
 		t := roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil}
 		if domain == "vacuum" {
-			t.row = saugerZeile(sp, s, states, reg, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID())
+			t.row = saugerZeile(sp, s, states, reg, now, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID())
 		}
 		byRoom[room] = append(byRoom[room], t)
 	}

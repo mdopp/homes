@@ -61,6 +61,27 @@ test('Robert’s tile: its pill says what each tap does, Saugen, Pause, Zur Stat
   expect(await stays(page)).toBe(true);
 });
 
+test('Robert says nothing: his tile and his page say since when, grey, no button (owner 2026-12-17)', async ({ page, request }, info) => {
+  await request.get('/demo/sauger?state=docked&stumm=40'); // „lädt“, but nothing heard for 40 minutes
+  await page.goto('/start');
+  const k = kachel(page);
+  await expect(k.locator('.worte')).toHaveText(/^keine Antwort seit (\d\d:\d\d|\d\d\.\d\d\.)$/);
+  await expect(k).toHaveAttribute('style', /--faint/);
+  await expect(k.getByRole('button')).toHaveCount(0);
+  await k.scrollIntoViewIfNeeded();
+  await bild(page.locator('section.geraete'), info, 'sauger-kachel-stumm.png');
+  await page.goto(`/raeume/${robert}`);
+  await expect(page.getByText('Robert meldet sich nicht mehr', { exact: false })).toBeVisible();
+  for (const name of ['Saugen', 'Pause', 'Zur Station', 'Finden']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  await bild(page, info, 'sauger-seite-stumm.png', { fullPage: true });
+  await request.get('/demo/sauger?state=docked'); // he answers again
+  await page.goto('/start');
+  await expect(kachel(page).locator('.worte')).toHaveText('lädt · 46 %');
+  await expect(kachel(page).getByRole('button', { name: 'Robert: Saugen' })).toBeVisible();
+});
+
 test('Robert’s tile: a pressed button says what runs at once', async ({ page }) => {
   await page.route('**/schalten', async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
   await page.goto('/start');

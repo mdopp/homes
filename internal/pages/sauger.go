@@ -58,25 +58,33 @@ func saugerKnoepfe(sp texte.Sprache, s ha.State, name, back string) []*cards.Act
 }
 
 // saugerKachel is a vacuum's tile with its device's words: the battery
-// from its sensor, this run's area.
-func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry) kachel {
-	if v, ok := sauger.Of(sp, states, reg, k.s.EntityID); ok {
+// from its sensor, this run's area; grey and without buttons while it
+// says nothing („keine Antwort seit 10:15“, sauger.Stumm).
+func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry, now time.Time) kachel {
+	if v, ok := sauger.Of(sp, states, reg, k.s.EntityID, now); ok {
 		name := kurzname(v.Name()) // its own name, not its device's in front (owner 2026-12-16)
 		for _, a := range k.knoepfe {
 			a.Label = name + strings.TrimPrefix(a.Label, k.name)
 		}
 		k.worte, k.name = v.Text(sp), name
+		if _, stumm := v.Stumm(); stumm {
+			k.knoepfe, k.farbe = nil, "--faint"
+		}
 	}
 	return k
 }
 
-// saugerZeile is a vacuum's row in its room: its line and its tap's button.
-func saugerZeile(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, back string) *cards.Row {
+// saugerZeile is a vacuum's row in its room: its line and its tap's
+// button; none while it says nothing.
+func saugerZeile(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time, back string) *cards.Row {
 	row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, reg.TempUnit), Href: cards.ThingPage(s.EntityID)}
-	if v, ok := sauger.Of(sp, states, reg, s.EntityID); ok {
+	v, ok := sauger.Of(sp, states, reg, s.EntityID, now)
+	if ok {
 		row.Text, row.Detail, row.Warn = v.Name(), v.Text(sp), v.Achtung(sp) != ""
 	}
-	row.Action = saugerTippen(sp, s, back)
+	if !ok || v.Tippen() != "" {
+		row.Action = saugerTippen(sp, s, back)
+	}
 	return &row
 }
 
@@ -105,6 +113,34 @@ func saugerSeite(sp texte.Sprache, v sauger.Sauger, gewechselt string, now time.
 		row.Also = ts
 	}
 	c.Rows = append(c.Rows, row)
+	_, stumm := v.Stumm()
+	if stumm { // its last battery, area and mop are no news: its line says since when
+		c.Rows[0].Detail = ""
+	} else {
+		saugerWerte(sp, v, &c)
+	}
+	var b strings.Builder
+	b.WriteString(saugerStyle + c.HTML())
+	if stumm {
+		b.WriteString(saugerStummHinweis(sp, v))
+	}
+	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v, gewechselt) + saugerLetzte(sp, v, now, loc))
+	return b.String()
+}
+
+// antwortet says whether a thing's page may offer its settings: anything
+// but a robot vacuum that says nothing.
+func antwortet(v sauger.Sauger, istSauger bool) bool { return !istSauger || v.Erreichbar() }
+
+// saugerStummHinweis says why its buttons are gone while it says nothing:
+// HA does not reach it, or its last word is all there is.
+func saugerStummHinweis(sp texte.Sprache, v sauger.Sauger) string {
+	id := map[bool]texte.ID{true: texte.SaugerNichtErreichbar, false: texte.SaugerStummHinweis}[v.Achtung(sp) != ""]
+	return "<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(id), v.Name())) + "</p>"
+}
+
+// saugerWerte are Jetzt's battery, this run's area and time, the mop.
+func saugerWerte(sp texte.Sprache, v sauger.Sauger, c *cards.Card) {
 	if akku, ok := v.Batterie(); ok {
 		c.Add(strconv.Itoa(akku)+" %", sp.T(texte.SaugerAkku))
 	}
@@ -117,13 +153,6 @@ func saugerSeite(sp texte.Sprache, v sauger.Sauger, gewechselt string, now time.
 	if v.Mopp.EntityID != "" && (v.Mopp.State == "on" || v.Mopp.State == "off") {
 		c.Add(sp.T(map[bool]texte.ID{true: texte.SaugerMoppDran, false: texte.SaugerMoppAb}[v.Mopp.State == "on"]), sp.T(texte.SaugerMopp))
 	}
-	var b strings.Builder
-	b.WriteString(saugerStyle + c.HTML())
-	if !v.Erreichbar() {
-		b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerNichtErreichbar), v.Name())) + "</p>")
-	}
-	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v, gewechselt) + saugerLetzte(sp, v, now, loc))
-	return b.String()
 }
 
 // saugerKarteAlle: a page with a driving vacuum's map is fetched every 5 s (owner 2026-12-16: „aktualisiert sich nicht“).
@@ -212,7 +241,7 @@ func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id str
 	var reg ha.Registry
 	var ok bool
 	fetch(r, func(ctx context.Context) { states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
-	v, found := sauger.Of(texte.Von(r), states, reg, id)
+	v, found := sauger.Of(texte.Von(r), states, reg, id, time.Now())
 	if err != nil || !ok || !found || v.Karte == "" {
 		http.NotFound(w, r)
 		return

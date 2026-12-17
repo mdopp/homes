@@ -83,10 +83,10 @@ const einstellungenStyle = `<style>.einstellungen ul{list-style:none;margin:0;pa
 	`.einstellungen .chips form{margin:0}.einstellungen .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}` +
 	`.einstellungen .zahl{display:flex;gap:8px;align-items:center}.einstellungen input[type=number]{width:6em}.einstellungen .warn{color:var(--bad)}</style>`
 
-// dingEinstellungen is the card for id's device, read from what the page already holds.
-func dingEinstellungen(sp texte.Sprache, states []ha.State, reg ha.Registry, id string) string {
+// dingEinstellungen is the card for id's device, read from what the page already holds; none while it does not answer (a silent robot vacuum).
+func dingEinstellungen(sp texte.Sprache, states []ha.State, reg ha.Registry, id string, antwortet bool) string {
 	es := einstellungen.Fuer(states, reg, id)
-	if len(es) == 0 {
+	if len(es) == 0 || !antwortet { // nothing a robot that says nothing would ignore
 		return ""
 	}
 	return einstellungenStyle + geraetEinstellungen(sp, es, cards.ThingPage(id))

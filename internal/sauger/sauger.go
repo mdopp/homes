@@ -51,6 +51,9 @@ type Sauger struct {
 	// Titel is its own name (ha.Registry.Name: „Robert“, not its device's
 	// name in front); "" when its registry is not read
 	Titel string
+	// Gemeldet is when it last said anything (Stumm); zero when HA does not say
+	Gemeldet time.Time
+	jetzt    time.Time // the time it is looked at (Find's now)
 }
 
 // Teil is one care part: its name in the reader's words, its entity,
@@ -95,8 +98,9 @@ func teilVon(key, entity string) (teil, bool) {
 	return teil{}, false
 }
 
-// Find gathers every vacuum HA does not hide with its device's entities.
-func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
+// Find gathers every vacuum HA does not hide with its device's entities,
+// as at now (Stumm).
+func Find(sp texte.Sprache, states []ha.State, reg ha.Registry, now time.Time) []Sauger {
 	byDevice := map[string][]ha.State{}
 	for _, s := range states {
 		if d := reg.Devices[s.EntityID]; d != "" {
@@ -108,10 +112,13 @@ func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
 		if !strings.HasPrefix(s.EntityID, "vacuum.") || reg.Hidden[s.EntityID] {
 			continue
 		}
-		v := Sauger{Vacuum: s, Titel: reg.Name(s)}
+		v := Sauger{Vacuum: s, Titel: reg.Name(s), Gemeldet: gemeldet(s), jetzt: now}
 		if d := reg.Devices[s.EntityID]; d != "" {
 			for _, e := range byDevice[d] {
 				v.nimm(sp, e, reg.Keys[e.EntityID], reg.Name(e))
+				if domain, _, _ := strings.Cut(e.EntityID, "."); (domain == "sensor" || domain == "binary_sensor") && gemeldet(e).After(v.Gemeldet) {
+					v.Gemeldet = gemeldet(e)
+				}
 			}
 		}
 		slices.SortStableFunc(v.Pflege, func(a, b Teil) int {
@@ -122,12 +129,12 @@ func Find(sp texte.Sprache, states []ha.State, reg ha.Registry) []Sauger {
 	return out
 }
 
-// Of is the vacuum whose entity is id; !ok for anything else.
-func Of(sp texte.Sprache, states []ha.State, reg ha.Registry, id string) (Sauger, bool) {
+// Of is the vacuum whose entity is id, as at now; !ok for anything else.
+func Of(sp texte.Sprache, states []ha.State, reg ha.Registry, id string, now time.Time) (Sauger, bool) {
 	if !strings.HasPrefix(id, "vacuum.") {
 		return Sauger{}, false
 	}
-	for _, v := range Find(sp, states, reg) {
+	for _, v := range Find(sp, states, reg, now) {
 		if v.Vacuum.EntityID == id {
 			return v, true
 		}
@@ -237,21 +244,117 @@ func messwert(sp texte.Sprache, s ha.State) string {
 	return out
 }
 
-// Text is the tile's line: „lädt · 46 %“, „saugt · 12 m²“, „steckt fest“.
+// Text is the tile's line: „lädt · 46 %“, „saugt · 12 m²“, „steckt
+// fest“; „keine Antwort seit 10:15“ while it says nothing (Stumm).
 func (v Sauger) Text(sp texte.Sprache) string {
+	if seit, ok := v.Stumm(); ok {
+		return StummText(sp, seit, v.jetzt)
+	}
 	akku, ok := v.Batterie()
 	return geraetewort.SaugerText(sp, v.Vacuum.State, float64(akku), ok, v.FlaecheText(sp))
 }
 
-// Achtung is why it needs a look: stuck, or out of HA's reach; "" for none.
-func (v Sauger) Achtung(sp texte.Sprache) string { return geraetewort.Achtung(sp, v.Vacuum) }
+// Achtung is why it needs a look: stuck, or out of HA's reach; "" for
+// none, and for one that says nothing (Text says so; its last state is
+// no news).
+func (v Sauger) Achtung(sp texte.Sprache) string {
+	if v.stumm() && da(v.Vacuum) {
+		return ""
+	}
+	return geraetewort.Achtung(sp, v.Vacuum)
+}
 
 // Laeuft says whether it is at work, so a tap sends it home.
-func (v Sauger) Laeuft() bool { return v.Vacuum.State == "cleaning" }
+func (v Sauger) Laeuft() bool { return v.Vacuum.State == "cleaning" && !v.stumm() }
 
-// Erreichbar says whether HA reaches it, so its buttons can do anything.
-func (v Sauger) Erreichbar() bool {
-	return v.Vacuum.State != "unavailable" && v.Vacuum.State != "unknown" && v.Vacuum.State != ""
+// Erreichbar says whether HA reaches it and it answers, so its buttons can do anything.
+func (v Sauger) Erreichbar() bool { return da(v.Vacuum) && !v.stumm() }
+
+// da says whether HA has a state of it at all.
+func da(s ha.State) bool { return s.State != "unavailable" && s.State != "unknown" && s.State != "" }
+
+// StummKurz and StummLang are how long a vacuum may say nothing before
+// Homes stops showing its state as now (owner 2026-12-17: Robert showed
+// „lädt, 85 %“ while he stood in another room, his connection gone; HA
+// keeps the last state of a robot that no longer reports). StummKurz for
+// a state that cannot stand still — charging (docked under 100 %: the
+// battery rises), cleaning, driving home: the robot sends its battery,
+// area and position as they change. StummLang for one at rest — idle,
+// paused, stuck, docked without a battery: only the battery creeps down.
+// Docked and full has no limit: nothing changes there, so a robot that is
+// fine says nothing for hours (deebot-client sends no event that repeats
+// the last one, and HA writes no state that did not change).
+const (
+	StummKurz = 15 * time.Minute
+	StummLang = time.Hour
+)
+
+// gemeldet is when HA last heard from s: its last_reported (HA ≥ 2024.3,
+// also a report that changed nothing), else its last_updated; zero for
+// none, and for a state that is no report („unavailable“, „unknown“).
+func gemeldet(s ha.State) time.Time {
+	if !da(s) {
+		return time.Time{}
+	}
+	for _, at := range []string{s.LastReported, s.LastUpdated} {
+		if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+// StummAb is from when it counts as silent if it says nothing new: its
+// last report (Gemeldet: the newest of the vacuum and its device's sensors
+// and binary sensors — not its map, select, event or buttons, which HA can
+// write without the robot) and the limit of its state; at once while HA
+// has no state of it, from when that began. !ok: never by time (docked and
+// full, or HA says no time).
+func (v Sauger) StummAb() (time.Time, bool) {
+	if !da(v.Vacuum) {
+		at, err := time.Parse(time.RFC3339Nano, v.Vacuum.LastChanged)
+		return at, err == nil
+	}
+	akku, hat := v.Batterie()
+	switch s := v.Vacuum.State; {
+	case v.Gemeldet.IsZero(), s == "docked" && hat && akku >= 100:
+		return time.Time{}, false
+	case s == "cleaning", s == "returning", s == "docked" && hat:
+		return v.Gemeldet.Add(StummKurz), true
+	}
+	return v.Gemeldet.Add(StummLang), true
+}
+
+// Stumm says whether it says nothing as at Find's now, and since when (its
+// last report, or when HA lost it; zero when HA does not say): HA has no
+// state of it, or its limit (StummAb) passed.
+func (v Sauger) Stumm() (time.Time, bool) {
+	if !da(v.Vacuum) {
+		at, _ := v.StummAb()
+		return at, true
+	}
+	ab, ok := v.StummAb()
+	return v.Gemeldet, ok && !v.jetzt.IsZero() && !v.jetzt.Before(ab)
+}
+
+// stumm is Stumm's yes alone.
+func (v Sauger) stumm() bool {
+	_, ok := v.Stumm()
+	return ok
+}
+
+// StummText is its line while it says nothing (Stumm), in sp: „keine
+// Antwort seit 10:15“ today, „keine Antwort seit 16.12.“ before, in now's
+// time zone; „nicht erreichbar“ when HA says no time.
+func StummText(sp texte.Sprache, seit, now time.Time) string {
+	if seit.IsZero() {
+		return sp.T(texte.ZustandNichtErreichbar)
+	}
+	seit = seit.In(now.Location())
+	if y, m, d := now.Date(); seit.Year() == y && seit.Month() == m && seit.Day() == d {
+		return fmt.Sprintf(sp.T(texte.SaugerStummUhr), seit.Format("15:04"))
+	}
+	return fmt.Sprintf(sp.T(texte.SaugerStummTag), seit.Format(sp.T(texte.SaugerStummDatum)))
 }
 
 // Frage is the question before t is reset, in sp: „Neuen Filter
@@ -304,8 +407,21 @@ func (v Sauger) Fertig(now time.Time) bool {
 }
 
 // Tippen is what a tap does: home while it works, else start; "" while
-// HA does not reach it.
-func (v Sauger) Tippen() string { return Tippen(v.Vacuum) }
+// HA does not reach it or it says nothing.
+func (v Sauger) Tippen() string {
+	if v.stumm() {
+		return ""
+	}
+	return Tippen(v.Vacuum)
+}
+
+// Knoepfe are its tile's buttons (Knoepfe); none while it says nothing.
+func (v Sauger) Knoepfe() []string {
+	if v.stumm() {
+		return nil
+	}
+	return Knoepfe(v.Vacuum)
+}
 
 // Tippen is a vacuum state's tap: vacuum.return_to_base while it
 // cleans, vacuum.start otherwise; "" while HA does not reach it.
