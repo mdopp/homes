@@ -48,13 +48,13 @@ func TestNapiSaugerStumm(t *testing.T) {
 		c := out["card"].(map[string]any)
 		k := c["sauger"].(map[string]any)
 		if !strings.HasPrefix(want, "keine Antwort seit ") || c["text"] != want || c["wort"] != want || c["achtung"] != nil ||
-			k["stumm"] != true || k["gemeldet_ms"] != float64(still.UnixMilli()) || k["tippen"] != nil || k["knoepfe"] != nil {
+			k["stumm"] != true || k["gemeldet_ms"] != float64(still.UnixMilli()) || k["tippen"] != nil || k["knoepfe"] != nil || k["batterie"] != nil || k["flaeche"] != nil {
 			t.Errorf("%s silent: %v", path, c)
 		}
 		if out["einstellungen"] != nil {
 			t.Errorf("%s: settings for a silent robot: %v", path, out["einstellungen"])
 		}
-		if s, ok := out["sauger"].(map[string]any); ok && s["erreichbar"] != false {
+		if s, ok := out["sauger"].(map[string]any); ok && (s["erreichbar"] != false || s["flaeche_text"] != nil || s["dauer_text"] != nil || s["mopp"] != nil || s["pflege"] == nil) {
 			t.Errorf("%s: the sheet reaches him: %v", path, s)
 		}
 	}

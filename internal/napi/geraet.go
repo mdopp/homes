@@ -53,7 +53,7 @@ import (
 // "gemeldet_ms"?:… (when it last said anything: the newest report of the vacuum and its device's sensors),
 // "stumm_ab_ms"?:… (from when it counts as saying nothing if no new report comes; absent: never by time,
 // docked and full; a card not read again turns by it on the phone's clock), "stumm"?:true (it says
-// nothing now: no tippen, no knoepfe, its text „keine Antwort seit 10:15“, the date before today; owner 2026-12-17)},
+// nothing now: no tippen, knoepfe, batterie or flaeche, its text „keine Antwort seit 10:15“, the date before today; owner 2026-12-17)},
 // and its text, wort and achtung are the vacuum's („lädt · 46 %“).
 
 func (h *homeAPI) geraetRoutes(gs gruppen) {
@@ -80,6 +80,9 @@ func saugerKurz(v sauger.Sauger) map[string]any {
 	}
 	if ab, ok := v.StummAb(); ok {
 		out["stumm_ab_ms"] = ab.UnixMilli()
+	}
+	if out["stumm"] == true { // its last battery and area are no news
+		return out
 	}
 	if b, ok := v.Batterie(); ok {
 		out["batterie"] = b
@@ -264,14 +267,8 @@ func saugerBlatt(sp texte.Sprache, v sauger.Sauger) map[string]any {
 		pflege = append(pflege, row)
 	}
 	out["pflege"] = pflege
-	if f := v.FlaecheText(sp); f != "" {
-		out["flaeche_text"] = f
-	}
-	if d := v.DauerText(sp); d != "" {
-		out["dauer_text"] = d
-	}
-	if v.Mopp.State == "on" || v.Mopp.State == "off" {
-		out["mopp"] = sp.T(map[bool]texte.ID{true: texte.SaugerMoppDran, false: texte.SaugerMoppAb}[v.Mopp.State == "on"])
+	if v.Erreichbar() { // this run and the mop: none from a robot that says nothing
+		saugerJetzt(sp, v, out)
 	}
 	if at, wie, ok := v.Letzte(sp); ok {
 		l := map[string]any{"zeit_ms": at.UnixMilli()}
@@ -285,6 +282,19 @@ func saugerBlatt(sp texte.Sprache, v sauger.Sauger) map[string]any {
 		out["karte"] = "/napi/geraet/karte?entity_id=" + v.Vacuum.EntityID + "&v=" + url.QueryEscape(v.Stand) // a new picture, a new path
 	}
 	return out
+}
+
+// saugerJetzt puts this run's area and time and the mop into its sheet.
+func saugerJetzt(sp texte.Sprache, v sauger.Sauger, out map[string]any) {
+	if f := v.FlaecheText(sp); f != "" {
+		out["flaeche_text"] = f
+	}
+	if d := v.DauerText(sp); d != "" {
+		out["dauer_text"] = d
+	}
+	if v.Mopp.State == "on" || v.Mopp.State == "off" {
+		out["mopp"] = sp.T(map[bool]texte.ID{true: texte.SaugerMoppDran, false: texte.SaugerMoppAb}[v.Mopp.State == "on"])
+	}
 }
 
 // GET /napi/geraet/karte?entity_id=<vacuum>: its device's map, that image
