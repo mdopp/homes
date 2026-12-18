@@ -22,11 +22,14 @@ import (
 // The Hauskarte's floors (owner 2026-12-16: „zu den Hauskarten gehört
 // natürlich auch die Etage“): HA's floor registry, in HA's order, one
 // chip each at the top; each floor its own map, rooms and devices. A
-// floor's map is a robot's map put on it: by an admin once (package
-// plaetze, etagen.json), else the floor of the robot's own room. A robot's
-// image shows only the map it has loaded, so a floor whose map is not the
-// loaded one says so, and a floor without any says how to get one; its
-// rooms are listed either way. Without floors in HA the page is one floor,
+// floor's map is a robot's map put on it by an admin (package plaetze,
+// etagen.json); a map he has not put on a floor is on none, and an admin
+// is asked where it lies (owner 2026-12-18: a new map of the Büro had
+// landed on the Erdgeschoss) — only a robot's one map, while none is
+// put, is on the floor of its own room. A robot's image shows only the
+// map it has loaded, so a floor whose map is not the loaded one shows the
+// last picture Homes kept of it (hauskarte_karten.go) or says so, and a
+// floor without any says how to get one; its rooms are listed either way. Without floors in HA the page is one floor,
 // with no chips, and an admin reads how to make floors in HA.
 
 // etagenBlick is the floors as one page sees them.
@@ -34,31 +37,33 @@ type etagenBlick struct {
 	reg     ha.Registry
 	etage   string                       // the floor shown; "" without floors
 	gesetzt map[string]map[string]string // vacuum → its map → its floor, as an admin set them
+	raten   map[string]bool              // vacuum → its maps are on the floor of its own room: its one map, none put (or no store)
 }
 
 // neueEtagen reads the admin's floors of the maps and picks the floor
 // shown: wahl when it is one of HA's, else the floor of the first robot's
 // loaded map, else the first.
 func neueEtagen(reg ha.Registry, store *plaetze.Store, vs []sauger.Sauger, wahl string) etagenBlick {
-	e := etagenBlick{reg: reg, gesetzt: map[string]map[string]string{}}
+	e := etagenBlick{reg: reg, gesetzt: map[string]map[string]string{}, raten: map[string]bool{}}
 	if len(reg.Floors) == 0 {
 		return e
 	}
 	for _, v := range vs {
-		if store == nil {
-			break
-		}
-		m, err := store.Etagen(v.Vacuum.EntityID)
-		if err != nil {
-			log.Printf("homes: hauskarte: floors of %s's maps: %v", v.Vacuum.EntityID, err)
+		var m map[string]string
+		var err error
+		if store != nil {
+			if m, err = store.Etagen(v.Vacuum.EntityID); err != nil {
+				log.Printf("homes: hauskarte: floors of %s's maps: %v", v.Vacuum.EntityID, err)
+			}
 		}
 		e.gesetzt[v.Vacuum.EntityID] = m
+		e.raten[v.Vacuum.EntityID] = store == nil || len(m) == 0 && len(saugerKarten(v)) <= 1
 	}
 	switch {
 	case e.gibt(wahl):
 		e.etage = wahl
 	case len(vs) > 0:
-		e.etage = e.von(vs[0], vs[0].AktiveKarte.State)
+		e.etage = cmp.Or(e.von(vs[0], vs[0].AktiveKarte.State), e.eigene(vs[0]))
 	default:
 		e.etage = reg.Floors[0].ID
 	}
@@ -81,12 +86,16 @@ func (e etagenBlick) eigene(v sauger.Sauger) string {
 	return e.reg.Floors[0].ID
 }
 
-// von is the floor of v's map karte: the admin's, else v's own.
+// von is the floor of v's map karte: the admin's, else v's own while
+// it may be guessed, else none ("").
 func (e etagenBlick) von(v sauger.Sauger, karte string) string {
 	if f := e.gesetzt[v.Vacuum.EntityID][karte]; e.gibt(f) {
 		return f
 	}
-	return e.eigene(v)
+	if e.raten[v.Vacuum.EntityID] {
+		return e.eigene(v)
+	}
+	return ""
 }
 
 // zeigt says v's loaded map is on the floor shown (always, without floors).
@@ -217,18 +226,28 @@ func etagenForm(sp texte.Sprache, e etagenBlick, v sauger.Sauger, haURL string, 
 		if k == v.AktiveKarte.State {
 			label += " · " + sp.T(texte.HauskarteKarteGeladen)
 		}
-		b.WriteString(`<label class=zuordnung><span>` + esc(label) + `</span><select name="k.` + esc(k) + `">`)
-		for _, f := range e.reg.Floors {
-			sel := map[bool]string{true: " selected"}[e.von(v, k) == f.ID]
-			b.WriteString(`<option value="` + esc(f.ID) + `"` + sel + `>` + esc(cmp.Or(f.Name, f.ID)) + `</option>`)
-		}
-		b.WriteString(`</select></label>`)
+		b.WriteString(`<label class=zuordnung><span>` + esc(label) + `</span>` + etageAuswahl(sp, e, v, k, "") + `</label>`)
 	}
 	b.WriteString(`<button data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` + esc(sp.T(texte.RaeumeSpeichern)) + `</button></form>`)
 	if gespeichert {
 		b.WriteString(`<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`)
 	}
 	return b.String() + `</section>`
+}
+
+// etageAuswahl is the choice of a floor for v's map k, its floor chosen;
+// „Noch keine Etage“ first while it has none (attr: the select's own,
+// " required" to make choosing one a must).
+func etageAuswahl(sp texte.Sprache, e etagenBlick, v sauger.Sauger, k, attr string) string {
+	esc := html.EscapeString
+	b := `<select name="k.` + esc(k) + `"` + attr + `>`
+	if e.von(v, k) == "" {
+		b += `<option value="">` + esc(sp.T(texte.HauskarteKeineEtage)) + `</option>`
+	}
+	for _, f := range e.reg.Floors {
+		b += `<option value="` + esc(f.ID) + `"` + map[bool]string{true: " selected"}[e.von(v, k) == f.ID] + `>` + esc(cmp.Or(f.Name, f.ID)) + `</option>`
+	}
+	return b + `</select>`
 }
 
 // hauskarteEtagen saves an admin's floors of a robot's maps (tun=etagen,
@@ -259,7 +278,7 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		}
 	}
 	for karte, f := range wahl {
-		if !found || !slices.Contains(saugerKarten(v), karte) || !e.gibt(f) {
+		if !found || !slices.Contains(saugerKarten(v), karte) || f != "" && !e.gibt(f) { // "": on no floor yet
 			http.Error(w, "Die Karten oder Etagen haben sich inzwischen geändert. Lade die Seite neu und wähl noch einmal.", http.StatusConflict)
 			return
 		}
@@ -281,4 +300,5 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 // etagenStyle: the floor chips at the top; the floor's rooms.
 const etagenStyle = `<style>.etagen,.etage-raeume .chips{display:flex;flex-wrap:wrap;gap:8px}.etagen{margin:0 0 14px}
 .etagen .chip,.etage-raeume .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
-.etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}</style>`
+.etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}.neue-karte img{display:block;width:100%;max-height:30vh;object-fit:contain;border-radius:14px;background:var(--card);margin:0 0 10px}
+.neue-karte form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}</style>`

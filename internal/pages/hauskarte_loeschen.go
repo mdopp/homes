@@ -91,8 +91,13 @@ func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 		return
 	}
 	log.Printf("homes: hauskarte %s: map %s deleted by %s", id, v.KartenID(), r.Header.Get("Remote-User"))
-	if cfg.Plaetze != nil && v.Karte != "" {
-		etage, eigene := neueEtagen(reg, cfg.Plaetze, []sauger.Sauger{v}, "").platzEtage(v) // the floor of the map he has loaded
+	if cfg.Plaetze != nil {
+		if err := cfg.Plaetze.KarteWeg(id, v.KartenID()); err != nil { // the picture Homes kept of it (owner 2026-12-18)
+			log.Printf("homes: hauskarte %s: kept picture of map %s: %v", id, v.KartenID(), err)
+		}
+	}
+	etage, eigene := neueEtagen(reg, cfg.Plaetze, []sauger.Sauger{v}, "").platzEtage(v) // the floor of the map he has loaded; none for a map on no floor
+	if cfg.Plaetze != nil && v.Karte != "" && (etage != "" || eigene) {
 		if err := cfg.Plaetze.Leeren(v.Karte, etage, eigene); err != nil {
 			log.Printf("homes: hauskarte %s: places on %s: %v", id, v.Karte, err)
 			http.Error(w, sp.T(texte.KarteLoeschenPlatzWeg), http.StatusBadGateway)

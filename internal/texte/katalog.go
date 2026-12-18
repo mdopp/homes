@@ -976,17 +976,22 @@ const (
 
 // The Hauskarte's floors (pages hauskarte_etagen.go; owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die Etage“).
 const (
-	HauskarteEtagen              ID = "hauskarte.etagen" // the chips' name, for a screen reader
-	HauskarteEtageOhneKarte      ID = "hauskarte.etage-ohne-karte"
-	HauskarteAndereEtage         ID = "hauskarte.andere-etage"
-	HauskarteEtageRaeume         ID = "hauskarte.etage-raeume"
-	HauskarteEtageKeineRaeume    ID = "hauskarte.etage-keine-raeume"
-	HauskarteKartenEtagen        ID = "hauskarte.karten-etagen" // an admin's: which map is on which floor
-	HauskarteKartenEtagenHinweis ID = "hauskarte.karten-etagen-hinweis"
-	HauskarteKarteName           ID = "hauskarte.karte-name"
-	HauskarteKarteGeladen        ID = "hauskarte.karte-geladen"
-	HauskarteKeineEtagen         ID = "hauskarte.keine-etagen"
-	HauskarteEtagenAnlegen       ID = "hauskarte.etagen-anlegen"
+	HauskarteEtagen               ID = "hauskarte.etagen" // the chips' name, for a screen reader
+	HauskarteEtageOhneKarte       ID = "hauskarte.etage-ohne-karte"
+	HauskarteAndereEtage          ID = "hauskarte.andere-etage"
+	HauskarteEtageRaeume          ID = "hauskarte.etage-raeume"
+	HauskarteEtageKeineRaeume     ID = "hauskarte.etage-keine-raeume"
+	HauskarteKartenEtagen         ID = "hauskarte.karten-etagen" // an admin's: which map is on which floor
+	HauskarteKartenEtagenHinweis  ID = "hauskarte.karten-etagen-hinweis"
+	HauskarteKarteName            ID = "hauskarte.karte-name"
+	HauskarteKarteGeladen         ID = "hauskarte.karte-geladen"
+	HauskarteBewahrt              ID = "hauskarte.bewahrt"
+	HauskarteNeueKarte            ID = "hauskarte.neue-karte"
+	HauskarteKeineEtage           ID = "hauskarte.keine-etage"
+	HauskarteGrundrissAndereKarte ID = "hauskarte.grundriss-andere-karte"
+	HauskarteNeuAusrichten        ID = "hauskarte.neu-ausrichten"
+	HauskarteKeineEtagen          ID = "hauskarte.keine-etagen"
+	HauskarteEtagenAnlegen        ID = "hauskarte.etagen-anlegen"
 )
 
 // The Hauskarte's floor plans and room photos (pages hauskarte_bilder.go; owner 2026-12-18: „Grundriss hinzufügen“, „Foto machen“).
@@ -2228,9 +2233,14 @@ var de = map[ID]string{
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
 	HauskarteKartenEtagen:         "Karten und Etagen",
-	HauskarteKartenEtagenHinweis:  "Zu jeder Karte, die %s kennt, die Etage, auf der sie liegt. Solange du nichts wählst, gilt die Etage seines Raums.",
+	HauskarteKartenEtagenHinweis:  "Zu jeder Karte, die %s kennt, die Etage, auf der sie liegt. Eine Karte ohne Etage zeigt die Hauskarte nicht.",
 	HauskarteKarteName:            "Karte „%s“",
 	HauskarteKarteGeladen:         "gerade geladen",
+	HauskarteBewahrt:              "Stand vom %s, %s hat gerade eine andere Karte geladen.",
+	HauskarteNeueKarte:            "%s hat eine neue Karte (%s). Auf welcher Etage liegt sie?",
+	HauskarteKeineEtage:           "Noch keine Etage",
+	HauskarteGrundrissAndereKarte: "Der Grundriss wurde auf einer anderen Karte ausgerichtet (%s), nicht auf der Karte dieser Etage. Leg ihn neu darauf.",
+	HauskarteNeuAusrichten:        "Neu ausrichten",
 	HauskarteKeineEtagen:          "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an (Einstellungen → Bereiche → Etage hinzufügen) und gib jedem Raum seine Etage. Dann zeigt die Hauskarte jede Etage für sich.",
 	HauskarteEtagenAnlegen:        "Etagen in Home Assistant anlegen",
 	KarteLoeschen:                 "Karte löschen …",
@@ -2549,9 +2559,14 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},
 	HauskarteKartenEtagen:         {"en": "Maps and floors", "es": "Mapas y plantas", "fr": "Cartes et étages"},
-	HauskarteKartenEtagenHinweis:  {"en": "For each map %s knows, the floor it is on. As long as you choose nothing, its room's floor counts.", "es": "Para cada mapa que conoce %s, la planta en la que está. Mientras no elijas nada, cuenta la planta de su habitación.", "fr": "Pour chaque carte que %s connaît, l'étage où elle se trouve. Tant que tu ne choisis rien, l'étage de sa pièce compte."},
+	HauskarteKartenEtagenHinweis:  {"en": "For each map %s knows, the floor it is on. A map without a floor is not shown on the house map.", "es": "Para cada mapa que conoce %s, la planta en la que está. Un mapa sin planta no aparece en el mapa de la casa.", "fr": "Pour chaque carte que %s connaît, l'étage où elle se trouve. Une carte sans étage n'apparaît pas sur la carte de la maison."},
 	HauskarteKarteName:            {"en": "Map „%s“", "es": "Mapa «%s»", "fr": "Carte « %s »"},
 	HauskarteKarteGeladen:         {"en": "loaded now", "es": "cargado ahora", "fr": "chargée maintenant"},
+	HauskarteBewahrt:              {"en": "As of %s, %s has another map loaded right now.", "es": "Estado del %s, %s tiene cargado ahora otro mapa.", "fr": "État du %s, %s a chargé une autre carte en ce moment."},
+	HauskarteNeueKarte:            {"en": "%s has a new map (%s). Which floor is it on?", "es": "%s tiene un mapa nuevo (%s). ¿En qué planta está?", "fr": "%s a une nouvelle carte (%s). À quel étage se trouve-t-elle ?"},
+	HauskarteKeineEtage:           {"en": "No floor yet", "es": "Aún sin planta", "fr": "Pas encore d'étage"},
+	HauskarteGrundrissAndereKarte: {"en": "The floor plan was aligned on another map (%s), not on this floor's map. Lay it on again.", "es": "El plano se alineó sobre otro mapa (%s), no sobre el mapa de esta planta. Vuelve a colocarlo.", "fr": "Le plan a été aligné sur une autre carte (%s), pas sur celle de cet étage. Pose-le de nouveau."},
+	HauskarteNeuAusrichten:        {"en": "Align again", "es": "Alinear de nuevo", "fr": "Réaligner"},
 	HauskarteKeineEtagen:          {"en": "Does the house have several floors? Add them in Home Assistant (Settings → Areas → Add floor) and give each room its floor. Then the house map shows each floor on its own.", "es": "¿La casa tiene varias plantas? Créalas en Home Assistant (Ajustes → Áreas → Añadir planta) y asigna a cada habitación su planta. Así el plano muestra cada planta por separado.", "fr": "La maison a plusieurs étages ? Crée-les dans Home Assistant (Paramètres → Pièces → Ajouter un étage) et donne à chaque pièce son étage. Le plan montre alors chaque étage à part."},
 	HauskarteEtagenAnlegen:        {"en": "Add floors in Home Assistant", "es": "Crear plantas en Home Assistant", "fr": "Créer des étages dans Home Assistant"},
 	KarteLoeschen:                 {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},

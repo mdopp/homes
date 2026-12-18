@@ -43,7 +43,31 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	// living room's blind, the bathroom window (open) and Robert placed;
 	// the hall lamp, the office lamp and the coffee machine wait in the tray
 	fake.Set("binary_sensor.bad_fenster", "on", map[string]any{"friendly_name": "Badfenster", "device_class": "window"})
+	// his two maps (owner 2026-12-18): the Erdgeschoss', on its floor, and
+	// the Büro's upstairs, new, on none yet; /demo/karte?id=1059044456 loads
+	// the Büro's, ?id=422199614 the Erdgeschoss' again and puts the Büro's
+	// back on no floor
+	karten := map[string]hafake.Bild{"422199614": hafake.DeebotKarte, "1059044456": bueroKarte}
+	aktiv := "select." + hafake.Deebot + "_aktive_karte"
+	fake.Set(aktiv, "422199614", map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
+	mux.HandleFunc("/demo/karte", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("id")
+		bild, ok := karten[id]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if id == "422199614" && cfg.Plaetze != nil {
+			_ = cfg.Plaetze.SetzeEtage(robert, "1059044456", "")
+		}
+		fake.SetBild("image."+hafake.Deebot+"_karte", bild)
+		fake.Change(aktiv, id, map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
+		fake.Change("image."+hafake.Deebot+"_karte", time.Now().UTC().Format(time.RFC3339), map[string]any{"friendly_name": hafake.DeebotGeraet + " Karte"})
+	})
 	if cfg.Plaetze != nil {
+		if err := cfg.Plaetze.SetzeEtage(robert, "422199614", "eg"); err != nil {
+			log.Printf("homesdemo: floor of Robert's map: %v", err)
+		}
 		karte := "image." + hafake.Deebot + "_karte"
 		for id, p := range map[string][2]float64{"light.kueche": {0.22, 0.3}, "cover.wohnzimmer": {0.7, 0.25}, "binary_sensor.bad_fenster": {0.88, 0.8}, robert: {0.5, 0.72}} {
 			if err := cfg.Plaetze.Setze(id, plaetze.Platz{X: p[0], Y: p[1], Karte: karte}); err != nil {
@@ -90,3 +114,7 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		}
 	})
 }
+
+// bueroKarte is the map Robert drew of the Büro alone, cleaning only it.
+var bueroKarte = hafake.Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">` +
+	`<path d="M6 6h48v28H6z" fill="dimgray" fill-opacity=".25" stroke="gray" stroke-width="1.5"/><use href="#d" x="30" y="20"/></svg>`)}
