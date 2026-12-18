@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
@@ -49,6 +51,9 @@ func haushaltCard(ctx context.Context, cfg BoxConfig) string {
 		an := len(slices.DeleteFunc(m.Module(), func(x modul.Modul) bool { return !x.An() }))
 		c.AddLink("Module", fmt.Sprintf(texte.T("haushalt.module"), an, alle), moduleBoxPath)
 	}
+	if g := cfg.Family.Gaeste; g != nil && cfg.Family.HA != nil { // guests switch the lights with a link (ADR 0007)
+		c.AddLink(texte.T("gaeste.titel"), gaesteZeile(g, cfg.Family.jetzt()), GaestePath)
+	}
 	if cfg.Messen != nil {
 		c.AddLink(texte.T("messungen.titel"), fmt.Sprintf(texte.T("messungen.zeile"), len(cfg.Messen.Letzte(1000))), messungenPath)
 	}
@@ -56,4 +61,13 @@ func haushaltCard(ctx context.Context, cfg BoxConfig) string {
 		c.AddLink("Nutzung", fmt.Sprintf(texte.T("haushalt.nutzung"), u.Started.In(familyLoc(cfg.Family)).Format("02.01.")), "/box/nutzung")
 	}
 	return c.HTML()
+}
+
+// gaesteZeile is the row's state: how many invitations open, else what the page is for.
+func gaesteZeile(g *gast.Buch, now time.Time) string {
+	alle, _ := g.Alle()
+	if n := len(slices.DeleteFunc(alle, func(e gast.Einladung) bool { return !e.Gilt(now) })); n > 0 {
+		return texte.Anzahl(n, texte.T("gaeste.offen.1"), texte.T("gaeste.offen.n"))
+	}
+	return texte.T("gaeste.zeile")
 }

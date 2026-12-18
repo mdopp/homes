@@ -1,0 +1,287 @@
+package pages
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"log"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/gast"
+	"github.com/mdopp/homes/internal/geraetewort"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/schalter"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// GastPrefix is a guest's page, /gast/<token> (homes ADR 0007): no login
+// (Laib's route lets the path past Authelia, and no proxy secret comes
+// with it), only from the house's own network. It shows the house's name
+// and exactly the things the invitation names, with the family pages'
+// switches, and switches them through package schalter's rule after
+// gast.Darf's; it reads the token, the address and the form, never a
+// person's header.
+const GastPrefix = "/gast/"
+
+// How much one address may ask, and one invitation switch: a burst, then
+// one each takt. The page fetches itself every gastAuffrischen seconds.
+const (
+	gastPro, gastTakt             = 60, time.Second
+	gastSchaltPro, gastSchaltTakt = 20, 3 * time.Second
+	gastAuffrischen               = 15
+)
+
+// gastDrossel holds the buckets: per address, and per invitation for its switches.
+type gastDrossel struct {
+	mu  sync.Mutex
+	je  map[string]*eimer
+	now func() time.Time
+}
+
+func (d *gastDrossel) darf(key string, cap float64, takt time.Duration) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.je) > 5000 {
+		clear(d.je) // a full bucket again for everyone: at worst one more burst
+	}
+	e := cmp.Or(d.je[key], &eimer{})
+	d.je[key] = e
+	return e.nimm(d.now(), cap, takt)
+}
+
+// Gast serves /gast/<token>: GET the page, POST one switch (the page's
+// own form: geraet and tun).
+func Gast(cfg StartConfig) http.HandlerFunc {
+	d := &gastDrossel{je: map[string]*eimer{}, now: time.Now}
+	if cfg.Now != nil {
+		d.now = cfg.Now
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		nonce := frageNonce()
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("Referrer-Policy", "no-referrer") // the token is in the address
+		h.Set("X-Robots-Tag", "noindex, nofollow")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		sp := texte.Von(r)
+		token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, GastPrefix), "/")
+		post := r.Method == http.MethodPost
+		switch {
+		case !d.darf("a "+clientIP(r), gastPro, gastTakt):
+			h.Set("Retry-After", "60")
+			gastHinweis(w, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
+			return
+		case !zuhause(r): // before the token: outside, the link says nothing about itself
+			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.wlan", "gast.wlan.text")
+			return
+		case !post && r.Method != http.MethodGet && r.Method != http.MethodHead:
+			h.Set("Allow", "GET, HEAD, POST")
+			http.Error(w, sp.T("gast.nicht"), http.StatusMethodNotAllowed)
+			return
+		}
+		e, err := cfg.Gaeste.Zum(token)
+		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
+			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
+				log.Printf("homes: gast: reading the invitations: %v", err)
+			}
+			gastHinweis(w, sp, nonce, http.StatusNotFound, "gast.abgelaufen", "gast.abgelaufen.text")
+			return
+		}
+		if post {
+			gastSchalten(w, r, cfg, d, e, token, nonce)
+			return
+		}
+		gastSeite(w, r, cfg, e, token, nonce, "")
+	}
+}
+
+// gastSchalten is one switch: from the page itself, an action gast.Darf
+// names, on a thing the invitation names that is Geeignet now; then
+// schalter's rule, unconfirmed. Logged with the invitation's id and name,
+// noted in Laib's journal by its id only, counted on the invitation.
+func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel, e gast.Einladung, token, nonce string) {
+	sp := texte.Von(r)
+	say := func(code int, id texte.ID) {
+		if r.Header.Get("X-Homes-Skript") != "" { // the page stays; the script says the sentence
+			http.Error(w, sp.T(id), code)
+			return
+		}
+		gastSeite(w, r, cfg, e, token, nonce, sp.T(id))
+	}
+	if fremd(r) {
+		say(http.StatusForbidden, "gast.nicht")
+		return
+	}
+	if !d.darf("e "+e.ID, gastSchaltPro, gastSchaltTakt) {
+		w.Header().Set("Retry-After", "10")
+		say(http.StatusTooManyRequests, "gast.zu-viele")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := r.ParseForm(); err != nil {
+		say(http.StatusBadRequest, "gast.nicht")
+		return
+	}
+	id, do := r.PostForm.Get("geraet"), r.PostForm.Get("tun")
+	domain, _, _ := strings.Cut(do, ".")
+	var s ha.State
+	var reg ha.Registry
+	var err error
+	if gast.Darf[do] && strings.HasPrefix(id, domain+".") && ha.EntityRE.MatchString(id) {
+		fetch(r, func(ctx context.Context) { s, err = cfg.HA.State(ctx, id) }, func(ctx context.Context) { reg, _ = cfg.HA.CachedRegistry(ctx) })
+		if err == nil && !(e.Erlaubt(id, reg.Rooms[id]) && gast.Geeignet(s) && !reg.Hidden[id]) {
+			err = &schalter.Refusal{Code: http.StatusForbidden, Reason: "not the guest's"}
+		}
+	} else {
+		err = &schalter.Refusal{Code: http.StatusBadRequest, Reason: "not a guest's"}
+	}
+	said := ""
+	if err == nil {
+		call, _ := cfg.asHA(id, do, 0) // a cover wired the wrong way round (haus#64)
+		said, err = schalter.Do(r.Context(), cfg.HA, id, call, nil, false)
+	}
+	var no *schalter.Refusal
+	switch {
+	case errors.As(err, &no):
+		log.Printf("homes: gast %s refused %q on %q: %s", e.ID, do, id, no.Reason)
+		say(no.Code, "gast.nicht")
+		return
+	case err != nil:
+		log.Printf("homes: gast %s: %q on %q: %v", e.ID, do, id, err)
+		say(http.StatusBadGateway, "gast.fehler")
+		return
+	}
+	log.Printf("homes: gast %s (%q) switched %s on %s", e.ID, e.Name, do, id)
+	cfg.Witness.Saw("gast-"+e.ID, do, id, said) // the journal names the invitation, not the guest
+	if err := cfg.Gaeste.Benutzt(e.ID); err != nil {
+		log.Printf("homes: gast %s: counting the switch: %v", e.ID, err)
+	}
+	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
+}
+
+// gastSeite is the guest's page; problem, when set, is said above the
+// things (a switch that did not happen, without script).
+func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, token, nonce, problem string) {
+	sp := texte.Von(r)
+	var (
+		states []ha.State
+		reg    ha.Registry
+		ok     bool
+		haErr  error
+		ort    string
+	)
+	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
+		func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
+		func(ctx context.Context) { ort, _ = cfg.HA.Ortsname(ctx) })
+	b := gastKopf(sp, nonce, cmp.Or(ort, sp.T("gast.titel")))
+	hallo := sp.T("gast.willkommen")
+	if e.Name != "" {
+		hallo = fmt.Sprintf(sp.T("gast.hallo"), e.Name)
+	}
+	b.WriteString("<h1>" + html.EscapeString(hallo) + "</h1><p>")
+	if ort != "" {
+		b.WriteString(html.EscapeString(fmt.Sprintf(sp.T("gast.bei"), ort)))
+	} else {
+		b.WriteString(html.EscapeString(sp.T("gast.bei.ohne")))
+	}
+	if !e.Bis.IsZero() {
+		_, loc := cfg.clock()
+		b.WriteString(" " + html.EscapeString(fmt.Sprintf(sp.T("gast.bis"), e.Bis.Add(-time.Second).In(loc).Format("02.01.2006"))))
+	}
+	b.WriteString("</p>" + refreshEvery(gastAuffrischen))
+	if problem != "" {
+		b.WriteString(`<div class=achtung role=alert><p>` + html.EscapeString(problem) + `</p></div>`)
+	}
+	karten := gastKarten(sp, cfg.allAsSeen(states), reg, e, GastPrefix+token)
+	switch {
+	case haErr != nil || !ok:
+		logErrs("gast", map[string]error{"home assistant": haErr})
+		b.WriteString(`<div class=achtung><p>` + html.EscapeString(sp.T("gast.weg")) + `</p></div>`)
+	case len(karten) == 0:
+		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gast.nichts")) + `</p>`)
+	}
+	for _, c := range karten {
+		b.WriteString(c.HTML())
+	}
+	b.WriteString(`<p class="k nur">` + html.EscapeString(sp.T("gast.nur")) + `</p>`)
+	writePage(w, http.StatusOK, b)
+}
+
+// gastKarten are the invitation's things by room, rooms by name, „Ohne
+// Raum“ last: each a row with its state and only the buttons gast.Darf
+// names, posting to path; no link to a thing's page, no ☆, no slider.
+func gastKarten(sp texte.Sprache, states []ha.State, reg ha.Registry, e gast.Einladung, path string) []cards.Card {
+	byRoom := map[string][]cards.Row{}
+	for _, s := range states {
+		room := oneLine(reg.Rooms[s.EntityID])
+		if reg.Hidden[s.EntityID] || !gast.Geeignet(s) || !e.Erlaubt(s.EntityID, room) {
+			continue
+		}
+		row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, reg.TempUnit)}
+		switch domain, _, _ := strings.Cut(s.EntityID, "."); domain {
+		case "light", "switch":
+			row.Action = umschalten(s, path)
+		case "cover":
+			row.Also = coverButtons(s, path)
+		case "media_player":
+			row.Action, row.Also = playerButtons(s, path)
+		}
+		for _, a := range append([]*cards.Action{row.Action}, row.Also...) {
+			if a != nil {
+				a.Path, a.Back, a.Frage = path, "", nil
+			}
+		}
+		if len(row.Also) == 0 {
+			row.Also = nil // one button or none: the row's own line
+		}
+		byRoom[room] = append(byRoom[room], row)
+	}
+	names := make([]string, 0, len(byRoom))
+	for n := range byRoom {
+		names = append(names, n)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if (names[i] == "") != (names[j] == "") {
+			return names[j] == ""
+		}
+		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+	})
+	out := make([]cards.Card, 0, len(names))
+	for _, n := range names {
+		rows := byRoom[n]
+		sort.SliceStable(rows, func(i, j int) bool { return strings.ToLower(rows[i].Text) < strings.ToLower(rows[j].Text) })
+		out = append(out, cards.Card{Title: roomTitle(n), Rows: rows})
+	}
+	return out
+}
+
+// gastKopf opens a guest's page: the house's look, the cards, the family
+// pages' script under the page's nonce; no way to Start, no nav.
+func gastKopf(sp texte.Sprache, nonce, title string) *strings.Builder {
+	b := &strings.Builder{}
+	b.WriteString("<!doctype html><html lang=" + string(sp) + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>" +
+		"<meta name=color-scheme content='dark light'><meta name=robots content='noindex,nofollow'><title>" + html.EscapeString(title) + "</title>")
+	b.WriteString(frame + cards.Style + homesStyle + strings.Replace(homesScript, "<script>", `<script nonce="`+nonce+`">`, 1))
+	b.WriteString(`<style>.nur{margin-top:28px;font-size:.85rem}</style>`)
+	return b
+}
+
+// gastHinweis is the page for a link that does not open here: its
+// heading and, when set, the line under it.
+func gastHinweis(w http.ResponseWriter, sp texte.Sprache, nonce string, code int, title, text texte.ID) {
+	b := gastKopf(sp, nonce, sp.T(title))
+	b.WriteString("<h1>" + html.EscapeString(sp.T(title)) + "</h1>")
+	if text != "" {
+		b.WriteString("<p>" + html.EscapeString(sp.T(text)) + "</p>")
+	}
+	writePage(w, code, b)
+}

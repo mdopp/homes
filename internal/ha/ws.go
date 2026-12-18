@@ -588,6 +588,18 @@ func (c *Client) TemperatureUnit(ctx context.Context) (string, error) {
 	return strings.TrimSpace(cfg.UnitSystem.Temperature), nil
 }
 
+// Ortsname is the house's name in Home Assistant (GET /api/config
+// location_name, „Zuhause“): a guest's page says whose house it is.
+func (c *Client) Ortsname(ctx context.Context) (string, error) {
+	var cfg struct {
+		Name string `json:"location_name"`
+	}
+	if err := c.do(ctx, "GET", "/api/config", nil, nil, &cfg); err != nil {
+		return "", err
+	}
+	return strings.Join(strings.Fields(cfg.Name), " "), nil
+}
+
 // CachedRegistry is the registries and the temperature unit, kept for five
 // minutes, for the /napi paths and the family's pages alike. ok is false
 // while no read of the registries has worked yet, so a caller can tell "no

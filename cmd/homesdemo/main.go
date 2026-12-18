@@ -47,6 +47,7 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
@@ -186,8 +187,11 @@ func main() {
 	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)}                   // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
 	cfg.Antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })         // the page follows the phone's report, as on the box
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
+	cfg.Gaeste = gast.Oeffnen(dir)                                                                          // Box → Gäste and a guest's page (ADR 0007); the demo is at home, 127.0.0.1
 	mux := http.NewServeMux()
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
+	mux.HandleFunc(pages.GaestePath, pages.Gaeste(cfg))
+	mux.HandleFunc(pages.GastPrefix, pages.Gast(cfg))
 	mux.HandleFunc("/raeume", pages.Raeume(cfg))
 	mux.HandleFunc(cards.ThingPages, pages.Ding(cfg))
 	mux.HandleFunc(cards.SwitchPath, pages.Schalten(cfg))

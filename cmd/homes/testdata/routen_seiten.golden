@@ -57,6 +57,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -122,6 +124,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -187,6 +191,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -252,6 +258,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -317,6 +325,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -382,6 +392,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -447,6 +459,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -512,6 +526,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -577,6 +593,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -642,6 +660,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -707,6 +727,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -772,6 +794,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -837,6 +861,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -902,6 +928,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -967,6 +995,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1032,6 +1062,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1097,6 +1129,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1162,6 +1196,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1227,6 +1263,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1292,6 +1330,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1357,6 +1397,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1422,6 +1464,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1487,6 +1531,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1552,6 +1598,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1617,6 +1665,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1682,6 +1732,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
@@ -1747,6 +1799,8 @@ GET /standort → /standort
 GET /netzlaufwerk → /netzlaufwerk
 GET /sprechen → /sprechen
 GET /sprechen/hoeren → /sprechen/hoeren
+GET /box/gaeste → /box/gaeste
+GET /gast/x1 → /
 GET /zusammen → /zusammen
 GET /gibtsnicht → /
 GET /kalender/gibtsnicht → /
