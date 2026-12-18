@@ -76,7 +76,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			vs = sauger.Find(sp, states, reg, cfg.jetzt())
 		}
 		if !ordnen && r.URL.Query().Get("ausrichten") == "" { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
-			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
+			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, erkennenTakt(cfg, 20))))
 		}
 		e := neueEtagen(reg, cfg.Plaetze, vs, r.URL.Query().Get("etage"))
 		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + bilderStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))

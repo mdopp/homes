@@ -59,14 +59,34 @@ type Server struct {
 	Hang time.Duration
 	// Modelle is GET /v1/models' body; nil: the catalogue answers 503.
 	Modelle []byte
+	// Leihen answers POST and DELETE /api/model-lease: a holder takes the
+	// window (409 while another holds it), DELETE gives it back.
+	Leihen bool
+	// ProModell answers a chat for that model in place of Content, Status, Hang.
+	ProModell map[string]Antwort
+	haushalt  string
+}
+
+// Antwort is one model's chat completion: its content, a status, a delay.
+type Antwort struct {
+	Content string
+	Status  int
+	Hang    time.Duration
 }
 
 // New starts a fake whose lease is the household model, loaded and ready
 // in the shared window, and whose model keeps the first two hits.
 func New(model string) *Server {
-	s := &Server{Lease: Lease{State: "ready", Model: "shared", Alias: model, Holder: "chronicle"}, Content: `{"ids":[1,2]}`, Modelle: Katalog}
+	s := &Server{Lease: Lease{State: "ready", Model: "shared", Alias: model, Holder: "chronicle"}, Content: `{"ids":[1,2]}`, Modelle: Katalog, haushalt: model}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
+}
+
+// Setze makes model answer a, from now on.
+func (s *Server) Setze(model string, a Antwort) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ProModell[model] = a
 }
 
 // Base is the OpenAI base, as HOMES_LLM_URL has it.
@@ -95,6 +115,19 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"), Body: body})
 	lease, content, status, hang, modelle := s.Lease, s.Content, s.Status, s.Hang, s.Modelle
+	var req struct{ Model, Holder string }
+	json.Unmarshal(body, &req)
+	if a, ok := s.ProModell[req.Model]; ok {
+		content, status, hang = a.Content, a.Status, a.Hang
+	}
+	if s.Leihen && r.URL.Path == "/api/model-lease" && (r.Method == http.MethodPost || r.Method == http.MethodDelete) {
+		if lease.Holder != "" && lease.Holder != req.Holder {
+			s.mu.Unlock()
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		s.Lease = map[bool]Lease{true: {State: "ready", Model: "shared", Alias: req.Model, Holder: req.Holder}, false: {State: "none", Alias: s.haushalt}}[r.Method == http.MethodPost]
+	}
 	s.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	switch {
@@ -120,12 +153,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"message": "Modell im Modus nicht erlaubt.", "mode": lease.Model}})
 			return
 		}
-		var req struct {
-			Model string `json:"model"`
-		}
-		json.Unmarshal(body, &req)
 		json.NewEncoder(w).Encode(map[string]any{"object": "chat.completion", "model": req.Model,
 			"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": content}}}})
+	case s.Leihen && r.URL.Path == "/api/model-lease":
+		json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
