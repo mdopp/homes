@@ -92,8 +92,8 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			b.WriteString(teil + bilderSkript)
 		case ordnen:
 			b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen) + ordnenSkript)
-		default: // an admin's: the floor's plan, the rooms' photos (owner 2026-12-18)
-			b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen) + hauskarteBilder(r, cfg, sp, e, vs))
+		default: // an admin's: where a new map lies, the floor's plan, the rooms' photos (owner 2026-12-18)
+			b.WriteString(neueKarten(r, cfg, sp, e, vs, states) + hauskarteEtage(r, cfg, sp, e, vs, states, ordnen) + hauskarteBilder(r, cfg, sp, e, vs))
 		}
 		writePage(w, http.StatusOK, b)
 	}
@@ -115,7 +115,9 @@ func hauskarteEtage(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagen
 		return b.String()
 	}
 	if e.etage != "" {
-		if gezeigt == 0 {
+		if bewahrt, ok := bewahrteKarte(cfg, sp, e, vs); gezeigt == 0 && ok { // the floor's map as Homes kept it, while another is loaded (owner 2026-12-18)
+			b.WriteString(bewahrt)
+		} else if gezeigt == 0 {
 			b.WriteString(etageOhneKarte(sp, e, vs))
 		}
 		b.WriteString(etageRaeume(sp, e))

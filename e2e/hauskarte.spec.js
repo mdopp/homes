@@ -131,3 +131,32 @@ test('wlan: the chip lays the coverage on the map, states said', async ({ page, 
   await expect(page).not.toHaveURL(/wlan=1/);
   await expect(page.locator('.ebene.wlan')).toBeHidden();
 });
+
+// Robert's two maps (owner 2026-12-18: „Die Karte von Robert sieht aus
+// wie von der Fahrt im Büro“): Homes keeps the picture of the map shown;
+// with the Büro's map loaded the Erdgeschoss shows that kept picture, its
+// age said, and the new map is no floor's: the admin is asked on top,
+// with its picture, and his answer puts it upstairs, live there.
+test('maps: the kept picture downstairs, the new map asked for', async ({ page, request }, info) => {
+  await page.goto('/hauskarte');
+  const karte = page.locator('figure.hauskarte img');
+  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  const frage = page.locator('section.neue-karte');
+  await expect(frage).toContainText('Robert hat eine neue Karte (Karte „1059044456“). Auf welcher Etage liegt sie?');
+  await request.get('/demo/karte?id=1059044456');
+  await page.reload();
+  await expect(page.getByText(/^Stand vom \d\d\.\d\d\., Robert hat gerade eine andere Karte geladen\.$/)).toBeVisible();
+  const alt = page.locator('figure.hauskarte.bewahrt img');
+  await expect.poll(() => alt.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('figure.hauskarte:not(.bewahrt)')).toHaveCount(0);
+  await expect(frage).toContainText('(Karte „1059044456“, gerade geladen)');
+  await expect.poll(() => frage.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await bild(page, info, 'hauskarte-karten.png', { fullPage: true });
+  await frage.locator('select').selectOption('og');
+  await frage.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('section.neue-karte')).toHaveCount(0);
+  await page.locator('nav.etagen').getByText('Obergeschoss').click();
+  await expect(page.locator('figure.hauskarte:not(.bewahrt) img')).toBeVisible();
+  await bild(page, info, 'hauskarte-buero.png', { fullPage: true });
+  await request.get('/demo/karte?id=422199614'); // as the demo had it
+});

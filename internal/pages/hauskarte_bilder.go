@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -281,6 +282,12 @@ func etagenKarte(e etagenBlick, vs []sauger.Sauger) (sauger.Sauger, bool) {
 	return sauger.Sauger{}, false
 }
 
+// ausrichtungHier says a was made on one of the floor shown's maps.
+func ausrichtungHier(e etagenBlick, vs []sauger.Sauger, a plaetze.Ausrichtung) bool {
+	i := slices.IndexFunc(vs, func(v sauger.Sauger) bool { return v.Vacuum.EntityID == a.Sauger })
+	return i >= 0 && e.von(vs[i], a.Karte) == e.etage
+}
+
 // liegtAuf says the plan g is aligned on v's loaded map.
 func liegtAuf(g plaetze.Grundriss, v sauger.Sauger) bool {
 	return g.Ausrichtung != nil && g.Ausrichtung.Sauger == v.Vacuum.EntityID && g.Ausrichtung.Karte == v.AktiveKarte.State
@@ -319,7 +326,10 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 		return b.String() + `<p class=k>` + esc(sp.T(texte.HauskarteGrundrissHinweis)) + `</p>` + bildForm(sp, grundrissPfad, texte.HauskarteGrundrissHinzu, felder, false) + `</section>`
 	}
 	b.WriteString(`<img class=grundriss-bild src="` + esc(grundrissBild(e.etage, g)) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAlt), etageName(e))) + `">`)
+	anders := g.Ausrichtung != nil && !ausrichtungHier(e, vs, *g.Ausrichtung)
 	switch {
+	case anders: // laid on a map that is not this floor's (owner 2026-12-18)
+		b.WriteString(`<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAndereKarte), fmt.Sprintf(sp.T(texte.HauskarteKarteName), g.Ausrichtung.Karte))) + `</p>`)
 	case !karte:
 		b.WriteString(`<p class=k>` + esc(sp.T(texte.HauskarteGrundrissOhneKarte)) + `</p>`)
 	case liegtAuf(g, v):
@@ -328,7 +338,7 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 		b.WriteString(`<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissLose), v.Name())) + `</p>`)
 	}
 	if karte {
-		b.WriteString(`<p><a class=knopf href="` + esc(HauskartePath+"?ausrichten=1&"+e.q()) + `">` + esc(sp.T(texte.HauskarteAusrichten)) + `</a></p>`)
+		b.WriteString(`<p><a class=knopf href="` + esc(HauskartePath+"?ausrichten=1&"+e.q()) + `">` + esc(sp.T(map[bool]texte.ID{true: texte.HauskarteNeuAusrichten, false: texte.HauskarteAusrichten}[anders])) + `</a></p>`)
 	}
 	b.WriteString(bildForm(sp, grundrissPfad, texte.HauskarteGrundrissAendern, felder, false) + `<form method=post action=` + grundrissPfad + ` data-frage="` +
 		esc(sp.T(texte.HauskarteGrundrissFrage)) + `">` + felder + verborgen("tun", "weg") + `<button class="zweit gefahr" data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` +
