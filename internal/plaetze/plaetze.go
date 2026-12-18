@@ -52,13 +52,13 @@ type Platz struct {
 
 // Store is the places file in Homes' data folder.
 type Store struct {
-	path, etagen string
-	mu           sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
+	path, etagen, dir string
+	mu                sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
 }
 
 // Open names the store in dir; the files need not be there.
 func Open(dir string) *Store {
-	return &Store{path: filepath.Join(dir, File), etagen: filepath.Join(dir, EtagenFile)}
+	return &Store{path: filepath.Join(dir, File), etagen: filepath.Join(dir, EtagenFile), dir: dir}
 }
 
 // auf says p is on the map karte, on the floor etage; eigene: etage is

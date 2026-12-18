@@ -177,7 +177,7 @@ func etageOhneKarte(sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string 
 // devices are a tap away with or without a map.
 func etageRaeume(sp texte.Sprache, e etagenBlick) string {
 	namen := e.namen()
-	ids := slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
+	ids := nachName(namen)
 	var b strings.Builder
 	b.WriteString(`<section class="karte etage-raeume" id=etage-raeume><h2>` + html.EscapeString(sp.T(texte.HauskarteEtageRaeume)) + `</h2>`)
 	if len(ids) == 0 {
@@ -190,6 +190,11 @@ func etageRaeume(sp texte.Sprache, e etagenBlick) string {
 	}
 	b.WriteString(`</div></section>`)
 	return b.String()
+}
+
+// nachName are the ids of namen (id → name), by name.
+func nachName(namen map[string]string) []string {
+	return slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
 }
 
 // etagenForm is an admin's: each of v's maps with a choice of the floors,
