@@ -3429,7 +3429,9 @@ for is 400, one HA does not know 404.
   each thing a guest may have (`gast.Geeignet`: lamps, switches, players,
   blinds and shutters), until a day (inclusive) or „Bis ich sie beende“.
   `POST` creates it and answers the page with the link (`<HOMES_PUBLIC_URL>/gast/<token>`,
-  „Kopieren“) and its QR code, once; `POST tun=beenden geraet=<id>`
+  „Kopieren“, „Teilen“ where `navigator.share` is, and „Auf NFC-Anhänger
+  schreiben“ where `NDEFReader` is: one `url` record, the link only; holding,
+  done, refused, failed, 30 s timeout), once; `POST tun=beenden geraet=<id>`
   (after its question) ends one. The list: each invitation's name, until
   when or ended/expired, rooms and things, how often it switched.
 - **`/gast/<token>`** (no login, no proxy secret; laib's route lets it

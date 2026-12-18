@@ -16,7 +16,6 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/qr"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -128,7 +127,27 @@ const gaesteStyle = `<style>.gastform fieldset{margin:14px 0 0;padding:12px 14px
 .gastform label.gwahl input[type=checkbox],.gastform label.gwahl input[type=radio]{width:20px;height:20px;flex:none;margin:0}.gastform label.raum{font-weight:600}.gastform input[type=text]{width:100%;margin-top:6px}
 .gastform input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 10px;min-height:44px}.gastform>button{margin:16px 0 0;width:100%;background:var(--accent);color:var(--accent-ink)}
 .einladung{margin:14px 0 0;padding:14px;border-radius:14px;background:var(--card)}.einladung .zeile{display:flex;gap:8px}.einladung input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 12px;min-height:44px}
-.einladung .qr{width:min(260px,100%);margin:14px auto 0}.einladung .qr svg{display:block;width:100%;height:auto;border-radius:8px}.einladung p{font-size:.9rem}</style>`
+.einladung .nfc{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.einladung .nfc button{flex:1 1 auto}.einladung p{font-size:.9rem}</style>`
+
+// gaesteNFC writes the link, and nothing else, on an NFC tag (owner
+// 2026-12-18: „Statt QR Code nehmen wir einfach NFC“): Web NFC, which only
+// Chrome on Android has; elsewhere a sentence says so, and „Teilen“ hands
+// the link to the phone's share sheet where there is one. Each state is said
+// on the button's line: holding, done, failed with why, timed out (30 s).
+func gaesteNFC(sp texte.Sprache) string {
+	t := func(id texte.ID) string { return html.EscapeString(sp.T(id)) }
+	return `<div class=nfc data-nfc><button type=button data-schreiben hidden>` + t("gaeste.nfc") + `</button><button type=button data-teilen hidden>` + t("gaeste.teilen") + `</button></div>` +
+		`<p class=k role=status data-nfc-stand data-halten="` + t("gaeste.nfc.halten") + `" data-fertig="` + t("gaeste.nfc.fertig") + `" data-fehler="` + t("gaeste.nfc.fehler") +
+		`" data-verboten="` + t("gaeste.nfc.verboten") + `" data-zeit="` + t("gaeste.nfc.zeit") + `">` + t("gaeste.nfc.nur") + `</p>` + gaesteNFCScript
+}
+
+// gaesteNFCScript: NDEFReader.write with one url record, aborted after 30 s.
+const gaesteNFCScript = `<script>(function(){var d=document.querySelector('[data-nfc]');if(!d)return;var l=d.parentNode.querySelector('input').value,s=document.querySelector('[data-nfc-stand]'),w=d.querySelector('[data-schreiben]'),t=d.querySelector('[data-teilen]');
+if(navigator.share){t.hidden=false;t.onclick=function(){navigator.share({url:l}).catch(function(){})}}
+if(!('NDEFReader' in window))return;w.hidden=false;s.textContent='';
+w.onclick=function(){var c=new AbortController(),u=setTimeout(function(){c.abort('zeit')},30000);w.disabled=true;s.textContent=s.dataset.halten;
+new NDEFReader().write({records:[{recordType:'url',data:l}]},{signal:c.signal}).then(function(){s.textContent=s.dataset.fertig},function(e){
+s.textContent=c.signal.aborted?s.dataset.zeit:e&&e.name==='NotAllowedError'?s.dataset.verboten:s.dataset.fehler}).finally(function(){clearTimeout(u);w.disabled=false})}})()</script>`
 
 // gaesteSeite is the page: what happened, the new link, the form, the list.
 func gaesteSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, st gaesteStand) {
@@ -155,9 +174,7 @@ func gaesteSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, st gae
 	if st.link != "" {
 		b.WriteString(`<div class=einladung><div class=zeile><input readonly value="` + html.EscapeString(st.link) + `" aria-label="Link"><button type=button data-kopieren>` +
 			html.EscapeString(sp.T("gaeste.kopieren")) + `</button></div>`)
-		if c, err := qr.Neu(st.link); err == nil {
-			b.WriteString(`<div class=qr>` + c.SVG(sp.T("gaeste.qr")) + `</div>`)
-		}
+		b.WriteString(gaesteNFC(sp))
 		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gaeste.einmal")) + `</p></div>`)
 	}
 	_, loc := cfg.clock()

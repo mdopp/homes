@@ -71,17 +71,27 @@ house, and it should work only where the guest is — inside.
    the box from outside and is refused; the page says how to fix it.
 
 4. **The token.** 32 random bytes, base64url (43 characters) in the path.
-   Homes keeps only its SHA-256 and compares in constant time; the link
-   and its QR code (`internal/qr`, drawn by Homes, nothing loaded) are
-   shown once, right after the invitation is made. Lost, the admin makes a
-   new one. Ended, expired or unknown all answer the same page: „Diese
+   Homes keeps only its SHA-256 and compares in constant time; the link is
+   shown once, right after the invitation is made, to copy, share or write
+   on an NFC tag. Lost, the admin makes a new one. Ended, expired or unknown all answer the same page: „Diese
    Einladung ist abgelaufen.“ The page sends `Referrer-Policy:
    no-referrer`, `Cache-Control: no-store`, `noindex`, and a CSP with a
    nonce for Homes' own inline script. A switch is a POST from the page
    itself (`Sec-Fetch-Site`), checked server-side against the invitation
    at the moment of the switch — never against what the page showed.
 
-5. **Logged and limited.** Each switch: one line in Homes' log with the
+5. **An NFC tag instead of a QR code** (owner 2026-12-18: „Statt QR Code
+   nehmen wir einfach NFC“). On the link's view, „Auf NFC-Anhänger
+   schreiben“ writes one record, type `url`, the link and nothing else, with
+   Web NFC (`NDEFReader.write`, Homes' inline script; only Chrome on Android
+   has it, elsewhere a sentence says so and „Teilen“ hands the link to the
+   phone). A guest holds the phone to the tag and the page opens. **The tag
+   is the key**: whoever touches it inside the house switches what the
+   invitation names, so where it hangs matters (the guest room, not the
+   front door); „Beenden“ or the invitation's last day makes the tag
+   worthless, and a new invitation needs the tag written again.
+
+6. **Logged and limited.** Each switch: one line in Homes' log with the
    invitation's id and name, the switch, the entity; a note in Laib's
    journal (`watch`) through the witness with the id only
    (`person=gast-<id>`), so no name a person typed reaches Laib; the
@@ -102,5 +112,4 @@ house, and it should work only where the guest is — inside.
 - Laib gains one route field (`lanBypass`, Caddy and Authelia) and the
   homes template uses it; that change is the owner's in the Inbox.
 - Not built: a guest's own speaker volume beyond steps, scenes, a
-  per-guest schedule, and sharing the link from Homes (copy and the QR
-  code only).
+  per-guest schedule, a QR code (NFC instead, owner 2026-12-18).

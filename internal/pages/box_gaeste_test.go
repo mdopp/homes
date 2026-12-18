@@ -70,7 +70,7 @@ func TestGaesteFormularZeigtNurGeeignetes(t *testing.T) {
 	}
 }
 
-// Anlegen zeigt den Link einmal, mit dem QR-Code; die Datei hält ihn
+// Anlegen zeigt den Link einmal, mit „Auf NFC-Anhänger schreiben“ (nur der Link); die Datei hält ihn
 // nicht; der Link öffnet die Seite des Gasts; ein Neuladen zeigt ihn nicht mehr.
 func TestGaesteAnlegenZeigtLinkEinmal(t *testing.T) {
 	_, cfg, _ := gastHaus(t)
@@ -78,7 +78,8 @@ func TestGaesteAnlegenZeigtLinkEinmal(t *testing.T) {
 	rec := gaesteReq(t, h, "POST", url.Values{"name": {"Paul"}, "raum": {"Flur"}, "geraet": {"light.bad"}, "dauer": {"bis"}, "bis": {time.Now().AddDate(0, 0, 2).Format(time.DateOnly)}}, "admins")
 	body := rec.Body.String()
 	m := gastLinkRE.FindStringSubmatch(body)
-	if rec.Code != http.StatusOK || m == nil || !strings.Contains(body, "Die Einladung für Paul ist fertig.") || !strings.Contains(body, `<svg xmlns="http://www.w3.org/2000/svg"`) ||
+	if rec.Code != http.StatusOK || m == nil || !strings.Contains(body, "Die Einladung für Paul ist fertig.") || !strings.Contains(body, "Auf NFC-Anhänger schreiben") ||
+		!strings.Contains(body, "records:[{recordType:'url',data:l}]") || !strings.Contains(body, "NFC-Anhänger beschreiben geht mit Chrome auf Android.") || strings.Contains(body, "<svg") ||
 		!strings.Contains(body, "data-kopieren") || !strings.Contains(body, "Homes zeigt ihn nur jetzt") {
 		t.Fatalf("%d\n%s", rec.Code, body)
 	}
