@@ -25,8 +25,8 @@ cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
-shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
-household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie erkennen familie favoriten geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb plaetze podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen qr texte)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie erkennen familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb plaetze podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2

@@ -3422,6 +3422,29 @@ the handler ignores it; headers as the web page's map: a sandboxing CSP,
 `nosniff`) and `karte_seite` (the web page's map, for an app that draws no SVG). A thing Homes draws no card
 for is 400, one HA does not know 404.
 
+## Gäste: ein Link, nur im WLAN (homes ADR 0007, owner 2026-12-18)
+
+- **`/box/gaeste`** (admins; Box → Haushalt → „Gäste“): „Gast einladen“
+  — a name (optional, at most 40 characters), per room „Alles in …“ and
+  each thing a guest may have (`gast.Geeignet`: lamps, switches, players,
+  blinds and shutters), until a day (inclusive) or „Bis ich sie beende“.
+  `POST` creates it and answers the page with the link (`<HOMES_PUBLIC_URL>/gast/<token>`,
+  „Kopieren“) and its QR code, once; `POST tun=beenden geraet=<id>`
+  (after its question) ends one. The list: each invitation's name, until
+  when or ended/expired, rooms and things, how often it switched.
+- **`/gast/<token>`** (no login, no proxy secret; laib's route lets it
+  past Authelia from the LAN only, `lanBypass`): only from a private,
+  loopback or link-local address as Caddy saw it, else 403 „Dieser Link
+  funktioniert nur im WLAN des Hauses.“; an unknown, ended or expired
+  token, a path behind it or a query: 404 „Diese Einladung ist
+  abgelaufen.“ `GET` shows the house's name (HA `location_name`) and the
+  invited things by room, each with its state and its switch or buttons
+  (posting to the same path), fetched again every 15 s. `POST geraet tun`
+  (`gast.Darf`), from the page itself: allowed now → 303 back; refused →
+  403/400 „Das darfst du hier nicht schalten.“; HA failed → 502; with
+  `X-Homes-Skript` the sentence as text, else the page with it. 429 over
+  20 switches per invitation or 60 requests per address in a burst.
+
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 
 The Werkstatt asks one phone for one measurement with `werkstatt messen

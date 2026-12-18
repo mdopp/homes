@@ -1,0 +1,106 @@
+# ADR 0007 — Gäste schalten mit einem Link, nur im WLAN
+
+Applies when you change what a guest may see or switch, the invitations
+(`internal/gast`, `HOMES_DATA/gaeste.json`), the guest's page
+(`/gast/<token>`, `internal/pages/gast.go`), Box → Haushalt → „Gäste“
+(`/box/gaeste`, `internal/pages/box_gaeste.go`), or the route that lets
+`/gast/` past the login (laib `templates/homes`, `lanBypass`).
+
+- **Status:** Proposed, 2026-12-18. Built in Homes; the box side (laib's
+  `lanBypass` and the homes template's route) waits for the owner's yes in
+  the Inbox. Until then `/gast/` is behind the login like every page.
+- **Deciders:** the owner (mdopp), 2026-12-18: „Zugriff auf grundlegende
+  Funktionen des Hauses für Gäste über einen Einladungslink. Nichts ändern
+  lassen. Aber Licht schalten, und solche Dinge.“ Asked where the link
+  works: „Nur im WLAN“.
+- **Relates to:** ADR 0001 (module `geraete`: the guest's pages are its),
+  laib ADR 0012 §3 (the proxy secret), laib `docs/DATA.md` (flow 44,
+  `gaeste.json`), package `schalter` (the one rule for every switch, haus#35).
+
+## Context
+
+A guest in the house (grandparents for a weekend, a babysitter) asks
+where the light switch is, or how the blinds go up. The family has Homes
+and the app; a guest has neither and should not get an account: an
+account is a person in LLDAP, with a calendar, contacts, documents and a
+second factor from outside. What a guest needs is a handful of switches,
+for a few days, in this house.
+
+Homes already has pages without a login: Kontakt prüfen lassen and
+Kontakt austauschen, each on Homes' public listener with a 256-bit token
+as the capability. A guest's page differs in two ways: it acts on the
+house, and it should work only where the guest is — inside.
+
+## Decision
+
+1. **An invitation is an admin's.** Box → Haushalt → „Gäste“ (admins
+   only): a name (optional, „Oma“), the rooms and things the guest may
+   switch, and how long — until a day (inclusive, in the house's time
+   zone) or until ended. A room means everything suitable in it, as it is
+   when the guest switches (a lamp added later is included); a thing means
+   that entity. At most 30 open invitations. „Beenden“ ends one at once.
+   Homes decides nothing about the box (haus#1): this is the house's
+   switches, the same Homes already switches for the family.
+
+2. **What a guest can do is a fixed list** (`gast.Darf`, `gast.Geeignet`):
+   a lamp or a switch on and off; a blind or shutter (a cover whose class
+   is named and is not a garage, a door or a gate) up, down and stopped; a
+   player paused, going on, a step louder or quieter. Every call still
+   passes package `schalter`'s rule, unconfirmed. **A guest can never**:
+   open, unlock or arm anything (locks, alarm, garage, door or gate covers,
+   which want a confirmation a guest never gives), set a colour, a
+   brightness or a position, run or switch an automation, drive a robot,
+   change a setting, see a camera, a calendar, a contact, a document, a
+   note, Start or any family page; see what a player plays (only its
+   state); see more than the house's name (Home Assistant's
+   `location_name`) and the invited things' names, rooms and states.
+
+3. **Only in the house's network** („Nur im WLAN“). Two walls:
+   - **Laib (Caddy):** the homes route lists `lanBypass: [/gast/]`. From
+     Caddy's `private_ranges` (the LAN, WireGuard) the path goes past
+     Authelia straight to Homes, without the proxy secret and without
+     `Remote-User`; from anywhere else Caddy answers the „Nur zu Hause“
+     page and Homes never sees the request.
+   - **Homes:** the address Caddy saw (`X-Forwarded-For`, which Caddy sets
+     and never takes from a client; Homes takes its last entry) must be
+     private, loopback or link-local, checked before the token is even
+     looked up: outside, the page only says „Dieser Link funktioniert nur
+     im WLAN des Hauses.“ (403) and nothing about the link. This is the
+     same notion of „zu Hause“ as the teaser's access requests (`zuhause`).
+   A phone in the Wi-Fi that asks a foreign DNS („Privates DNS“) reaches
+   the box from outside and is refused; the page says how to fix it.
+
+4. **The token.** 32 random bytes, base64url (43 characters) in the path.
+   Homes keeps only its SHA-256 and compares in constant time; the link
+   and its QR code (`internal/qr`, drawn by Homes, nothing loaded) are
+   shown once, right after the invitation is made. Lost, the admin makes a
+   new one. Ended, expired or unknown all answer the same page: „Diese
+   Einladung ist abgelaufen.“ The page sends `Referrer-Policy:
+   no-referrer`, `Cache-Control: no-store`, `noindex`, and a CSP with a
+   nonce for Homes' own inline script. A switch is a POST from the page
+   itself (`Sec-Fetch-Site`), checked server-side against the invitation
+   at the moment of the switch — never against what the page showed.
+
+5. **Logged and limited.** Each switch: one line in Homes' log with the
+   invitation's id and name, the switch, the entity; a note in Laib's
+   journal (`watch`) through the witness with the id only
+   (`person=gast-<id>`), so no name a person typed reaches Laib; the
+   invitation counts it (Box → Gäste: „3× geschaltet, zuletzt …“). At most
+   20 switches in a burst per invitation, then one every 3 s; at most 60
+   requests in a burst per address, then one a second; over it, a
+   sentence and `Retry-After`.
+
+## Consequences
+
+- A guest needs no account, no app and no password, and loses access the
+  moment the day ends or an admin ends it. Outside the house the link is
+  worth nothing.
+- Anyone in the house's Wi-Fi who holds the link can switch what it
+  names: the link is the key; share it with the guest only. The guest
+  Wi-Fi is the house's LAN on most boxes; a separate guest network that
+  is not in `private_ranges` would refuse the link.
+- Laib gains one route field (`lanBypass`, Caddy and Authelia) and the
+  homes template uses it; that change is the owner's in the Inbox.
+- Not built: a guest's own speaker volume beyond steps, scenes, a
+  per-guest schedule, and sharing the link from Homes (copy and the QR
+  code only).

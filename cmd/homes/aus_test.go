@@ -17,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/modul"
@@ -58,6 +59,7 @@ func leafSite(t *testing.T) site {
 	s.napi.Bote = s.bote                                              // and the app's Sprechen tile
 	s.napi.Brett = &brett.Client{URL: "http://127.0.0.1:1", Key: "k"} // and its door to the Auftragsbrett
 	s.usage = usage.New("http://127.0.0.1:1", "u")
+	s.gaeste = gast.Oeffnen(t.TempDir()) // Box → Gäste and a guest's page (ADR 0007)
 	return s
 }
 

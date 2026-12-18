@@ -40,6 +40,7 @@ import (
 	"github.com/mdopp/homes/internal/erkennen"
 	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
@@ -103,6 +104,7 @@ type site struct {
 	stt         pages.STT       // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
 	haPublic    string          // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
 	inverted    map[string]bool // haus#64: covers wired the wrong way round, shown and set turned over
+	gaeste      *gast.Buch      // the guests' invitations (ADR 0007); served only with Home Assistant
 	radicale    string          // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
 	views       *ansicht.Store  // haus#66: each person's calendar colours and hidden calendars
 	dataDir     string          // Homes' data folder (HOMES_DATA): the Papierkorb (haus#174)
@@ -167,6 +169,9 @@ func routes(s site) http.Handler {
 		mux.Handle(messen.Pfad, s.messen)
 		mux.Handle(messen.Pfad+"/", s.messen)
 	}
+	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): no login and no proxy secret (Laib's route lets /gast/ past Authelia, at home only); the token and the address decide
+		mux.Handle(pages.GastPrefix, pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, Inverted: s.inverted, Loc: s.hh.Loc}))
+	}
 	mux.Handle(pages.AssetLinksPath, pages.RequireProxy(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
 	// counted behind the proxy secret: only what Caddy let through is a page view (haus#50)
 	mux.Handle("/", pages.RequireProxy(s.proxySecret, pages.Counted(s.usage, familyMux(s))))
@@ -220,6 +225,9 @@ func familyOf(s site) pages.StartConfig {
 	}
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)
+	if s.napi.HA != nil {
+		family.Gaeste = s.gaeste // Box → Gäste (ADR 0007)
+	}
 	family.Wartet = s.napi.Wartet
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen
@@ -597,7 +605,7 @@ func main() {
 		domain: einrichten.Domain(os.Getenv("HOMES_PUBLIC_URL")), archive: archive, gesichter: gesichter.FromEnv(dataDir),
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
-		appSHA: os.Getenv("HOMES_APP_SHA256")}
+		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir)}
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
