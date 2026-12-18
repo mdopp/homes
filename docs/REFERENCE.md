@@ -3357,6 +3357,29 @@ robot vacuum drew a map, and from its page). The page has:
     as `raumfotos/<area>/<id>.jpg` (2048 px) and `<id>.klein.jpg`, at most
     30 per room. Room height and stairs are no field: they come from the
     photos later; until then 2.5 m.
+  - „Möbel erkennen (Probe)“ (owner 2026-12-18), in a room's fold with
+    photos (`POST /hauskarte/erkennen`, `tun=start`, `raum`): its newest
+    six photos, at most 1024 px, to each of the box's vision models in
+    turn (`qwen3.6-35b-a3b`, `gemma-4-12b`, `gemma-4-e4b`,
+    `inkling-2-mini`; one the proxy's catalogue lacks is skipped and said),
+    through the model proxy only (`HOMES_LLM_URL`, `HOMES_LLM_KEY`). A model
+    outside the household takes the proxy's lease as holder `homes`
+    (`ttl_s` 1200), given back at the end on every path (owner 2026-12-18:
+    „In Homes, 500 Zeilen“); a GPU held by someone else is said, nothing is
+    taken from them. Per model 3 minutes to load and 4 to answer; the page
+    says the step („Gemma 4 12B schaut sich 3 Fotos an … 2 von 4“, „Die
+    Sprache ist währenddessen etwas langsamer.“) and fetches itself every
+    3 s while it runs. One probe at a time; a second start is a 409
+    sentence. Then one card per model: what it named (name, size, where),
+    door, window, stairs, the room height it guessed and how sure, its
+    time, or why there is none (not offered, GPU busy, no answer in time,
+    an error; words that are no JSON are shown as they came). Each thing
+    „stimmt“ / „stimmt nicht“ and a missing one added in a line
+    (`modell`, `i`, `urteil` or `name`). „Möbel erkennen: welches Modell
+    passt?“ under the rooms: per model the share of judged things that
+    are right, the ones it missed, its average time, its rooms. Kept in
+    `erkennen.json` (internal/erkennen); a new probe replaces the room's
+    last one.
   - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
     "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
     {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,

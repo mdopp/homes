@@ -55,6 +55,10 @@ func HauskarteBilder(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, "Grundrisse und Fotos der Räume sieht und ändert ein Admin.", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == erkennenPfad {
+			hauskarteErkennen(w, r, cfg)
+			return
+		}
 		if r.Method == http.MethodPost {
 			bilderAendern(w, r, cfg)
 			return
@@ -299,7 +303,7 @@ func hauskarteBilder(r *http.Request, cfg StartConfig, sp texte.Sprache, e etage
 	if !isAdmin(r) || cfg.Plaetze == nil {
 		return ""
 	}
-	return grundrissTeil(r, cfg, sp, e, vs) + raumFotos(r, cfg, sp, e) + bilderSkript
+	return grundrissTeil(r, cfg, sp, e, vs) + raumFotos(r, cfg, sp, e) + erkennenBilanz(cfg, sp) + bilderSkript
 }
 
 // grundrissTeil is the floor's plan: „Grundriss hinzufügen“, or the plan
@@ -388,7 +392,7 @@ func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick
 				`" loading=lazy></a><form method=post action=` + raumFotoPfad + ` data-frage="` + esc(sp.T(texte.HauskarteFotoFrage)) + `">` + felder + verborgen("tun", "weg") + verborgen("id", f) +
 				`<button class=zweit data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` + esc(sp.T(texte.HauskarteFotoLoeschen)) + `</button></form></figure>`)
 		}
-		b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + `</details>`)
+		b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + erkennenTeil(cfg, sp, e.etage, id, len(fotos)) + `</details>`)
 	}
 	return b.String() + `</section>`
 }

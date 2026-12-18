@@ -190,7 +190,8 @@ func TestTheAnswer(t *testing.T) {
 	}
 }
 
-// Homes never takes the lease: whatever happens, no POST or DELETE of it.
+// The tidy-up never takes the lease: whatever happens, no POST or DELETE of it
+// (only the probe does, sehen.go).
 func TestNeverTakesTheLease(t *testing.T) {
 	p := proxyfake.New("gemma-4-e4b")
 	defer p.Close()

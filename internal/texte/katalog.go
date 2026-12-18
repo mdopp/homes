@@ -1037,6 +1037,32 @@ const (
 	HauskarteFotoGespeichert      ID = "hauskarte.foto-gespeichert"
 	HauskarteFotoGeloescht        ID = "hauskarte.foto-geloescht"
 	HauskarteFotoVoll             ID = "hauskarte.foto-voll"
+	ErkennenKnopf                 ID = "hauskarte.erkennen-knopf"
+	ErkennenStartet               ID = "hauskarte.erkennen-startet"
+	ErkennenHinweis               ID = "hauskarte.erkennen-hinweis"
+	ErkennenLaedt                 ID = "hauskarte.erkennen-laedt"
+	ErkennenSchaut                ID = "hauskarte.erkennen-schaut"
+	ErkennenSprache               ID = "hauskarte.erkennen-sprache"
+	ErkennenLaeuftSchon           ID = "hauskarte.erkennen-laeuft-schon"
+	ErkennenDauer                 ID = "hauskarte.erkennen-dauer"
+	ErkennenHoehe                 ID = "hauskarte.erkennen-hoehe"
+	ErkennenTuer                  ID = "hauskarte.erkennen-tuer"
+	ErkennenFenster               ID = "hauskarte.erkennen-fenster"
+	ErkennenTreppe                ID = "hauskarte.erkennen-treppe"
+	ErkennenFehlt                 ID = "hauskarte.erkennen-fehlt"
+	ErkennenBesetzt               ID = "hauskarte.erkennen-besetzt"
+	ErkennenZeit                  ID = "hauskarte.erkennen-zeit"
+	ErkennenKaputt                ID = "hauskarte.erkennen-kaputt"
+	ErkennenRoh                   ID = "hauskarte.erkennen-roh"
+	ErkennenJa                    ID = "hauskarte.erkennen-ja"
+	ErkennenNein                  ID = "hauskarte.erkennen-nein"
+	ErkennenFehlte                ID = "hauskarte.erkennen-fehlte"
+	ErkennenDazu                  ID = "hauskarte.erkennen-dazu"
+	ErkennenDazuKnopf             ID = "hauskarte.erkennen-dazu-knopf"
+	ErkennenBilanz                ID = "hauskarte.erkennen-bilanz"
+	ErkennenBilanzHinweis         ID = "hauskarte.erkennen-bilanz-hinweis"
+	ErkennenBilanzZeile           ID = "hauskarte.erkennen-bilanz-zeile"
+	ErkennenBilanzOffen           ID = "hauskarte.erkennen-bilanz-offen"
 	HauskarteFotoAlt              ID = "hauskarte.foto-alt"
 	HauskarteBildGeaendert        ID = "hauskarte.bild-geaendert"
 	HauskarteLoescht              ID = "hauskarte.loescht"
@@ -2229,6 +2255,32 @@ var de = map[ID]string{
 	HauskarteFotoGespeichert:      "Foto gespeichert.",
 	HauskarteFotoGeloescht:        "Foto gelöscht.",
 	HauskarteFotoVoll:             "Für diesen Raum sind schon %d Fotos da. Lösch erst eines.",
+	ErkennenKnopf:                 "Möbel erkennen (Probe)",
+	ErkennenStartet:               "Startet …",
+	ErkennenHinweis:               "Schickt die Fotos dieses Raums (höchstens die %d neuesten) nacheinander an die Bildmodelle der Box, um zu sehen, welches Möbel am besten erkennt. Die Fotos verlassen die Box nicht. Das dauert einige Minuten; eine neue Probe ersetzt die alte dieses Raums.",
+	ErkennenLaedt:                 "%s wird geladen … %d von %d.",
+	ErkennenSchaut:                "%s schaut sich %s an … %d von %d.",
+	ErkennenSprache:               "Die Sprache ist währenddessen etwas langsamer.",
+	ErkennenLaeuftSchon:           "Gerade läuft schon eine Probe. Warte, bis sie fertig ist, und tipp dann noch einmal.",
+	ErkennenDauer:                 "%d s",
+	ErkennenHoehe:                 "Raumhöhe etwa %s m (%s)",
+	ErkennenTuer:                  "Tür",
+	ErkennenFenster:               "Fenster",
+	ErkennenTreppe:                "Treppe",
+	ErkennenFehlt:                 "Die Box bietet dieses Modell gerade nicht an; übersprungen.",
+	ErkennenBesetzt:               "Die Grafikkarte nutzt gerade %s; dieses Modell wurde übersprungen. Probier es später noch einmal.",
+	ErkennenZeit:                  "Keine Antwort innerhalb von %d Min.; abgebrochen.",
+	ErkennenKaputt:                "Das Modell hat mit einem Fehler geantwortet; von ihm gibt es diesmal nichts.",
+	ErkennenRoh:                   "Die Antwort war keine Liste; so hat das Modell geantwortet:",
+	ErkennenJa:                    "stimmt",
+	ErkennenNein:                  "stimmt nicht",
+	ErkennenFehlte:                "fehlte",
+	ErkennenDazu:                  "Fehlt etwas? Zum Beispiel: Sofa",
+	ErkennenDazuKnopf:             "Ergänzen",
+	ErkennenBilanz:                "Möbel erkennen: welches Modell passt?",
+	ErkennenBilanzHinweis:         "Über alle Räume: wie viele der beurteilten Dinge stimmen, was fehlte und wie lange ein Raum im Schnitt dauerte.",
+	ErkennenBilanzZeile:           "%s: %d %% stimmen (%d von %d beurteilten), %d fehlten, im Schnitt %d s, Räume: %d",
+	ErkennenBilanzOffen:           "%s: %d genannt, noch nichts beurteilt, %d fehlten, im Schnitt %d s, Räume: %d",
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
@@ -2555,6 +2607,32 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteFotoGespeichert:      {"en": "Photo saved.", "es": "Foto guardada.", "fr": "Photo enregistrée."},
 	HauskarteFotoGeloescht:        {"en": "Photo deleted.", "es": "Foto borrada.", "fr": "Photo supprimée."},
 	HauskarteFotoVoll:             {"en": "This room already has %d photos. Delete one first.", "es": "Esta habitación ya tiene %d fotos. Borra una primero.", "fr": "Cette pièce a déjà %d photos. Supprimes-en une d'abord."},
+	ErkennenKnopf:                 {"en": "Recognise furniture (trial)", "es": "Reconocer muebles (prueba)", "fr": "Reconnaître les meubles (essai)"},
+	ErkennenStartet:               {"en": "Starting …", "es": "Iniciando …", "fr": "Démarre …"},
+	ErkennenHinweis:               {"en": "Sends this room's photos (at most the %d newest) to the box's picture models one after another, to see which recognises furniture best. The photos never leave the box. It takes a few minutes; a new trial replaces this room's last one.", "es": "Envía las fotos de esta habitación (como mucho las %d más recientes), una tras otra, a los modelos de imagen de la caja para ver cuál reconoce mejor los muebles. Las fotos no salen de la caja. Tarda unos minutos; una prueba nueva sustituye a la anterior de esta habitación.", "fr": "Envoie les photos de cette pièce (au plus les %d plus récentes), l'une après l'autre, aux modèles d'image de la box, pour voir lequel reconnaît le mieux les meubles. Les photos ne quittent pas la box. Cela prend quelques minutes ; un nouvel essai remplace le précédent de cette pièce."},
+	ErkennenLaedt:                 {"en": "Loading %s … %d of %d.", "es": "Cargando %s … %d de %d.", "fr": "Chargement de %s … %d sur %d."},
+	ErkennenSchaut:                {"en": "%s is looking at %s … %d of %d.", "es": "%s está mirando %s … %d de %d.", "fr": "%s regarde %s … %d sur %d."},
+	ErkennenSprache:               {"en": "Meanwhile the voice is a little slower.", "es": "Mientras tanto, la voz va algo más lenta.", "fr": "Pendant ce temps, la voix est un peu plus lente."},
+	ErkennenLaeuftSchon:           {"en": "A trial is already running. Wait until it is done, then tap again.", "es": "Ya hay una prueba en marcha. Espera a que termine y vuelve a tocar.", "fr": "Un essai est déjà en cours. Attends qu'il soit fini, puis touche à nouveau."},
+	ErkennenDauer:                 {"en": "%d s", "es": "%d s", "fr": "%d s"},
+	ErkennenHoehe:                 {"en": "Room height about %s m (%s)", "es": "Altura de la habitación unos %s m (%s)", "fr": "Hauteur de la pièce environ %s m (%s)"},
+	ErkennenTuer:                  {"en": "door", "es": "puerta", "fr": "porte"},
+	ErkennenFenster:               {"en": "window", "es": "ventana", "fr": "fenêtre"},
+	ErkennenTreppe:                {"en": "stairs", "es": "escalera", "fr": "escalier"},
+	ErkennenFehlt:                 {"en": "The box does not offer this model right now; skipped.", "es": "La caja no ofrece este modelo ahora mismo; omitido.", "fr": "La box ne propose pas ce modèle en ce moment ; ignoré."},
+	ErkennenBesetzt:               {"en": "%s is using the graphics card right now; this model was skipped. Try again later.", "es": "%s está usando la tarjeta gráfica ahora mismo; se omitió este modelo. Inténtalo más tarde.", "fr": "%s utilise la carte graphique en ce moment ; ce modèle a été ignoré. Réessaie plus tard."},
+	ErkennenZeit:                  {"en": "No answer within %d min; stopped.", "es": "Sin respuesta en %d min; cancelado.", "fr": "Pas de réponse en %d min ; arrêté."},
+	ErkennenKaputt:                {"en": "The model answered with an error; nothing from it this time.", "es": "El modelo respondió con un error; esta vez no hay nada suyo.", "fr": "Le modèle a répondu par une erreur ; rien de lui cette fois."},
+	ErkennenRoh:                   {"en": "The answer was no list; this is what the model said:", "es": "La respuesta no era una lista; esto dijo el modelo:", "fr": "La réponse n'était pas une liste ; voici ce que le modèle a dit :"},
+	ErkennenJa:                    {"en": "right", "es": "correcto", "fr": "juste"},
+	ErkennenNein:                  {"en": "wrong", "es": "incorrecto", "fr": "faux"},
+	ErkennenFehlte:                {"en": "missed", "es": "faltaba", "fr": "manquait"},
+	ErkennenDazu:                  {"en": "Something missing? For example: sofa", "es": "¿Falta algo? Por ejemplo: sofá", "fr": "Il manque quelque chose ? Par exemple : canapé"},
+	ErkennenDazuKnopf:             {"en": "Add", "es": "Añadir", "fr": "Ajouter"},
+	ErkennenBilanz:                {"en": "Recognising furniture: which model fits?", "es": "Reconocer muebles: ¿qué modelo encaja?", "fr": "Reconnaître les meubles : quel modèle convient ?"},
+	ErkennenBilanzHinweis:         {"en": "Across all rooms: how many of the judged things are right, what was missed and how long a room took on average.", "es": "En todas las habitaciones: cuántas de las cosas valoradas son correctas, qué faltó y cuánto tardó de media una habitación.", "fr": "Sur toutes les pièces : combien des choses jugées sont justes, ce qui manquait et combien de temps une pièce a pris en moyenne."},
+	ErkennenBilanzZeile:           {"en": "%s: %d %% right (%d of %d judged), %d missed, %d s on average, rooms: %d", "es": "%s: %d %% correctas (%d de %d valoradas), %d faltaron, %d s de media, habitaciones: %d", "fr": "%s : %d %% justes (%d sur %d jugées), %d manquaient, %d s en moyenne, pièces : %d"},
+	ErkennenBilanzOffen:           {"en": "%s: %d named, nothing judged yet, %d missed, %d s on average, rooms: %d", "es": "%s: %d nombradas, aún nada valorado, %d faltaron, %d s de media, habitaciones: %d", "fr": "%s : %d nommées, rien de jugé encore, %d manquaient, %d s en moyenne, pièces : %d"},
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},
