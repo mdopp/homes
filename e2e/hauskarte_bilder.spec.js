@@ -34,7 +34,8 @@ async function zeichnung(page, breite, hoehe, plan) {
   return Buffer.from(url.split(',')[1], 'base64');
 }
 
-async function tippe(page, sel, fx, fy) {
+async function tippe(page, sel, fx, fy) { // the point scrolled into view first: a click lands only on the screen
+  await page.locator(sel).evaluate((i, f) => { const r = i.getBoundingClientRect(); window.scrollBy(0, r.top + r.height * f - innerHeight / 2); }, fy);
   const r = await page.locator(sel).boundingBox();
   await page.mouse.click(r.x + r.width * fx, r.y + r.height * fy);
 }
