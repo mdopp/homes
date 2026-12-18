@@ -112,7 +112,7 @@ test('room photos: taken, a thumbnail, deleted; refusals and no answer said', as
   await expect(kueche.locator('input[type=file]')).toHaveAttribute('capture', 'environment');
   await kueche.locator('input[type=file]').setInputFiles({ name: 'kueche.png', mimeType: 'image/png', buffer: await zeichnung(page, 3000, 2000, false) });
   await expect(page.locator('#raum-kueche').getByText('Foto gespeichert.')).toBeVisible();
-  await expect(page.locator('#raum-kueche summary')).toHaveText('Küche · 1 Foto');
+  await expect(page.locator('#raum-kueche summary')).toHaveText('Küche · 1 Foto · Möbel erkennen (Probe)');
   const klein = page.locator('#raum-kueche .fotos img');
   await expect.poll(() => klein.evaluate((i) => i.complete && i.naturalWidth)).toBe(320);
   const gross = await page.locator('#raum-kueche .fotos a').getAttribute('href');
