@@ -380,7 +380,7 @@ func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick
 		if len(fotos) > 1 {
 			anzahl = fmt.Sprintf(sp.T(texte.HauskarteFotosN), len(fotos))
 		}
-		b.WriteString(`<details class=raum id="raum-` + esc(id) + `"` + map[bool]string{true: " open"}[hier] + `><summary><b>` + esc(namen[id]) + `</b> · ` + esc(anzahl) + `</summary>`)
+		b.WriteString(`<details class=raum id="raum-` + esc(id) + `"` + map[bool]string{true: " open"}[hier] + `><summary><b>` + esc(namen[id]) + `</b> · ` + esc(anzahl) + map[bool]string{true: ` · <span class=erkennen-hin>` + esc(sp.T(texte.ErkennenKnopf)) + `</span>`}[len(fotos) > 0 && cfg.Erkennen != nil] + `</summary>`)
 		if t, ok := map[string]texte.ID{"foto": texte.HauskarteFotoGespeichert, "weg": texte.HauskarteFotoGeloescht}[r.URL.Query().Get("gemacht")]; ok && hier {
 			b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
 		}

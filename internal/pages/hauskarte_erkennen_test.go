@@ -98,6 +98,8 @@ func TestErkennenPerViewer(t *testing.T) {
 		}
 		kueche := body[strings.Index(body, `id="raum-kueche"`):]
 		kueche = kueche[:strings.Index(kueche, "</details>")]
+		// the closed fold already names the probe (owner 2026-12-19: „Ich sehe nicht wo ich das starten sollte“)
+		mustContain(t, kueche, `<span class=erkennen-hin>Möbel erkennen (Probe)</span></summary>`)
 		mustContain(t, kueche, `<form method=post action=/hauskarte/erkennen>`, `<button class=zweit data-laeuft="Startet …">Möbel erkennen (Probe)</button>`,
 			"Schickt die Fotos dieses Raums (höchstens die 6 neuesten)", "Die Fotos verlassen die Box nicht.", `<h3>Qwen 3.6</h3>`, "Raumhöhe etwa 2,4 m (mittel) · Tür",
 			`<b>Sofa</b> 2,0×0,9×0,8 · links an der Wand`, `>stimmt</button>`, `>stimmt nicht</button>`, `placeholder="Fehlt etwas? Zum Beispiel: Sofa"`,
