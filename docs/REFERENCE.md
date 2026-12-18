@@ -3328,6 +3328,43 @@ robot vacuum drew a map, and from its page). The page has:
   hand. HA does not report what the robot answered. The command lives in
   `schalter.KarteLoeschen`, outside `schalter.Do`, so `/napi/ha/call`
   cannot send it.
+- Floor plans and room photos (owner 2026-12-18: „Grundriss hinzufügen“
+  per floor, „Foto machen“ per room), an admin's only, under the floor
+  (`internal/pages/hauskarte_bilder.go`, kept by `internal/plaetze`):
+  - „Grundriss hinzufügen“ takes a picture (the phone's picker, the camera
+    among it). The page's script makes it a JPEG of at most 2048 px, turned
+    as the camera held it, and posts it (`POST /hauskarte/grundriss`,
+    multipart `etage`, `datei`; at most 20 MB). A PDF is refused with the
+    sentence to send a photo or screenshot of the plan. Homes keeps a new
+    JPEG made from the pixels alone (no EXIF, no place):
+    `HOMES_DATA/grundrisse/<floor>.jpg`, its size in `grundrisse.json`.
+    Then „Grundriss ändern“ and „Grundriss entfernen“ (`tun=weg`, asked
+    first).
+  - „Auf die Karte legen“ (`?ausrichten=1`, only while a robot's loaded
+    map is on the floor): the plan and the map one under the other; two
+    points on the plan, then the same two on the map, each numbered where
+    it was tapped; „Neu anfangen“; „Speichern“ posts `tun=ausrichten` with
+    the points as fractions of each picture and the map's height per
+    width. Homes keeps the similarity (`s`, `w` in radians, `x`, `y`: a
+    plan point in plan-width units goes to the map in map-width units)
+    with the robot and its map's name. Two points closer than 2 % are
+    refused. A floor without a map keeps the plan unaligned and says so.
+    Aligned, the chip „Grundriss“ (`?grundriss=1`) lays the plan over the
+    map, under the Wi-Fi and the devices.
+  - „Fotos der Räume“: each room of the floor folded with its count, the
+    thumbnails (320 px) with „Löschen“ (asked first), and „Foto machen“
+    (`capture=environment`; `POST /hauskarte/foto`, `raum`, `datei`), kept
+    as `raumfotos/<area>/<id>.jpg` (2048 px) and `<id>.klein.jpg`, at most
+    30 per room. Room height and stairs are no field: they come from the
+    photos later; until then 2.5 m.
+  - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
+    "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
+    {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,
+    fotos: [id…]}]}]}`, HA's floors in order, then the rooms of no floor.
+  - Refusals, each a sentence: a PDF or a picture Homes cannot read (415),
+    over 20 MB (413), a floor, room or map gone since the page was drawn
+    (409), a full room (409), the file not written (502). Another person
+    sees none of it and gets 403 for the pictures and the JSON.
 
 The vacuum's page carries the same rooms card. `/napi/geraet`'s `sauger`
 adds `kann_raeume`, `raeume: [{area_id, name}]` and `hauskarte`.

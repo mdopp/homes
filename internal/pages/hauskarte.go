@@ -75,11 +75,11 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		if err == nil && ok {
 			vs = sauger.Find(sp, states, reg, cfg.jetzt())
 		}
-		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
+		if !ordnen && r.URL.Query().Get("ausrichten") == "" { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
 			b.WriteString(liveRefresh("seite", saugerKarteAlle(vs, 20)))
 		}
 		e := neueEtagen(reg, cfg.Plaetze, vs, r.URL.Query().Get("etage"))
-		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))
+		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + bilderStyle + "<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(sp, e))
 		switch {
 		case err != nil || !ok:
 			log.Printf("homes: hauskarte: states %v, registry read %v", err, ok)
@@ -87,9 +87,13 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		case len(vs) == 0:
 			b.WriteString("<p class=k>" + html.EscapeString(sp.T(texte.HauskarteKeine)) + "</p>")
 		}
-		b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen))
-		if ordnen {
-			b.WriteString(ordnenSkript)
+		switch teil, ok := grundrissAusrichtenTeil(r, cfg, sp, e, vs, states); {
+		case ok: // laying the floor's plan on the map (owner 2026-12-18)
+			b.WriteString(teil + bilderSkript)
+		case ordnen:
+			b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen) + ordnenSkript)
+		default: // an admin's: the floor's plan, the rooms' photos (owner 2026-12-18)
+			b.WriteString(hauskarteEtage(r, cfg, sp, e, vs, states, ordnen) + hauskarteBilder(r, cfg, sp, e, vs))
 		}
 		writePage(w, http.StatusOK, b)
 	}
@@ -160,6 +164,9 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 		if !ordnen && wlanFuer(cfg, e, v) {
 			w = hauskarteWLAN(r, cfg, sp, v, e)
 		}
+		if !ordnen && admin && cfg.Plaetze != nil {
+			w = grundrissEbene(r, cfg, sp, v, e, w)
+		}
 		b.WriteString(hauskarteFigur(sp, v, states, e, cfg.Plaetze, ordnen, admin, w))
 	}
 	if ordnen {
@@ -192,18 +199,14 @@ func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etag
 			log.Printf("homes: hauskarte: places: %v", err)
 		}
 	}
-	stand := ""
-	if i := indexOfState(states, v.Karte); i >= 0 {
-		stand = "?v=" + url.QueryEscape(states[i].State) // a new picture when HA has one: where the robot is now
-	}
 	var b strings.Builder
 	if ordnen {
 		b.WriteString(`<h2>` + html.EscapeString(sp.T(texte.HauskarteOrdnen)) + `</h2>`)
 	}
 	b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteHinweis), v.Name())) + `</p>` + w.chip + `<figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] +
 		`" data-karte="` + html.EscapeString(v.Karte) + `" data-etage="` + html.EscapeString(etage) + `" data-speichert="` + html.EscapeString(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` +
-		html.EscapeString(sp.T(texte.HauskartePlatzFehler)) + `"><img src="` + html.EscapeString(cards.ThingPage(v.Vacuum.EntityID)+saugerKartePfad+stand) + `" alt="` +
-		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen><div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene + `</div><div class="ebene geraete">` +
+		html.EscapeString(sp.T(texte.HauskartePlatzFehler)) + `"><img src="` + html.EscapeString(karteBild(v, states)) + `" alt="` +
+		html.EscapeString(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen>` + w.plan + `<div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene + `</div><div class="ebene geraete">` +
 		hauskartePunkte(sp, states, reg, ps, ordnen) + `</div></div></figure>` + w.unter)
 	switch {
 	case ordnen:
@@ -218,6 +221,15 @@ func hauskarteFigur(sp texte.Sprache, v sauger.Sauger, states []ha.State, e etag
 		b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteKeinePlaetze)+" "+sp.T(texte.HauskarteOrdnenAdmin)) + `</p>`)
 	}
 	return b.String()
+}
+
+// karteBild is v's map picture through Homes, its address new when HA has
+// a new picture: where the robot is now.
+func karteBild(v sauger.Sauger, states []ha.State) string {
+	if i := indexOfState(states, v.Karte); i >= 0 {
+		return cards.ThingPage(v.Vacuum.EntityID) + saugerKartePfad + "?v=" + url.QueryEscape(states[i].State)
+	}
+	return cards.ThingPage(v.Vacuum.EntityID) + saugerKartePfad
 }
 
 // indexOfState is where id is in states; -1 when it is not.

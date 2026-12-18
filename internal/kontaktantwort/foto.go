@@ -24,13 +24,18 @@ const (
 var ErrFoto = errors.New("kein JPEG- oder PNG-Bild")
 
 // Foto is the uploaded b as it is kept.
-func Foto(b []byte) ([]byte, error) {
+func Foto(b []byte) ([]byte, error) { return Bild(b, FotoBytes, FotoKante) }
+
+// Bild is b, a JPEG or PNG of at most groesse bytes and FotoPixel, as a
+// new JPEG of at most kante pixels made from its pixels alone (also the
+// Hauskarte's floor plans and room photos, package plaetze).
+func Bild(b []byte, groesse, kante int) ([]byte, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
-	if err != nil || len(b) > FotoBytes || (format != "jpeg" && format != "png") || cfg.Width < 1 || cfg.Height < 1 ||
+	if err != nil || len(b) > groesse || (format != "jpeg" && format != "png") || cfg.Width < 1 || cfg.Height < 1 ||
 		cfg.Width > 20000 || cfg.Height > 20000 || cfg.Width*cfg.Height > FotoPixel {
 		return nil, ErrFoto
 	}
-	out, err := gesichter.Klein(b, FotoKante)
+	out, err := gesichter.Klein(b, kante)
 	if err != nil {
 		return nil, ErrFoto
 	}

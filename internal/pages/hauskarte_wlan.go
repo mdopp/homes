@@ -30,9 +30,10 @@ import (
 // wlanParam is the query switch of the layer.
 const wlanParam = "wlan"
 
-// wlanTeil is what the layer adds around the map: the chip above it, the
-// layer in its slot, the legend or why there is none under it.
-type wlanTeil struct{ chip, ebene, unter string }
+// wlanTeil is what the layers add around the map: the chips above it, the
+// layer in its slot, the legend or why there is none under it; the floor's
+// plan under them (hauskarte_bilder.go).
+type wlanTeil struct{ chip, ebene, unter, plan string }
 
 // wlanFuer says whether v gets the chip: Bumper is wired and v is the
 // box's Ecovacs robot (Bumper serves Ecovacs robots only).
@@ -45,7 +46,7 @@ func wlanFuer(cfg StartConfig, e etagenBlick, v sauger.Sauger) bool {
 // together, and the layer, or the sentence why there is none.
 func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, e etagenBlick) wlanTeil {
 	an := r.URL.Query().Get(wlanParam) != ""
-	t := wlanTeil{chip: wlanChip(sp, e, an)}
+	t := wlanTeil{chip: ebenenChip(e, wlanParam, sp.T(texte.HauskarteWLAN), sp.T(texte.HauskarteWLANLaedt), an)}
 	if !an {
 		return t
 	}
@@ -71,19 +72,18 @@ func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.
 	return t
 }
 
-// wlanChip is the switch: a GET of the same floor with or without the
-// layer; while the page loads it says „WLAN lädt …“.
-func wlanChip(sp texte.Sprache, e etagenBlick, an bool) string {
+// ebenenChip is a layer's switch: a GET of the same floor with or without
+// the layer param; while the page loads it says laedt („WLAN lädt …“).
+func ebenenChip(e etagenBlick, param, name, laedt string, an bool) string {
 	var b strings.Builder
 	b.WriteString(`<form class=wlan-wahl method=get action=` + HauskartePath + `>`)
 	if e.etage != "" {
 		b.WriteString(`<input type=hidden name=etage value="` + html.EscapeString(e.etage) + `">`)
 	}
 	if !an {
-		b.WriteString(`<input type=hidden name=` + wlanParam + ` value=1>`)
+		b.WriteString(`<input type=hidden name=` + param + ` value=1>`)
 	}
-	b.WriteString(`<button class=chip aria-pressed=` + strconv.FormatBool(an) + ` data-laeuft="` + html.EscapeString(sp.T(texte.HauskarteWLANLaedt)) + `">` +
-		html.EscapeString(sp.T(texte.HauskarteWLAN)) + `</button></form>`)
+	b.WriteString(`<button class=chip aria-pressed=` + strconv.FormatBool(an) + ` data-laeuft="` + html.EscapeString(laedt) + `">` + html.EscapeString(name) + `</button></form>`)
 	return b.String()
 }
 
