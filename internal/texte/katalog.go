@@ -1075,6 +1075,8 @@ const (
 	ErkennenDazu                  ID = "hauskarte.erkennen-dazu"
 	ErkennenDazuKnopf             ID = "hauskarte.erkennen-dazu-knopf"
 	ErkennenNochmal               ID = "hauskarte.erkennen-nochmal"
+	ErkennenStartetNoch           ID = "hauskarte.erkennen-startet-noch"
+	ErkennenStartNicht            ID = "hauskarte.erkennen-start-nicht"
 	ErkennenKeines                ID = "hauskarte.erkennen-keines"
 	ErkennenNurEines              ID = "hauskarte.erkennen-nur-eines"
 	ErkennenGesehen               ID = "hauskarte.erkennen-gesehen"
@@ -2308,6 +2310,8 @@ var de = map[ID]string{
 	ErkennenDazu:                  "Fehlt etwas? Zum Beispiel: Sofa",
 	ErkennenDazuKnopf:             "Ergänzen",
 	ErkennenNochmal:               "%s schaut noch einmal hin … %d von %d.",
+	ErkennenStartetNoch:           "%s startet noch … neuer Versuch, %d von %d.",
+	ErkennenStartNicht:            "Das Modell konnte nicht starten (die Grafikkarte war noch belegt). Versuch es gleich noch einmal.",
 	ErkennenKeines:                "Keines der beiden Modelle hat diesmal eine brauchbare Antwort gegeben. Probier es später noch einmal.",
 	ErkennenNurEines:              "Nur ein Modell hat geantwortet; darum ist alles nur vermutet. Sag bei jedem Ding „stimmt“ oder „stimmt nicht“.",
 	ErkennenGesehen:               "%d Dinge in %d s",
@@ -2763,6 +2767,8 @@ var uebersetzt = map[ID]map[string]string{
 	ErkennenDazu:                  {"en": "Something missing? For example: sofa", "es": "¿Falta algo? Por ejemplo: sofá", "fr": "Il manque quelque chose ? Par exemple : canapé"},
 	ErkennenDazuKnopf:             {"en": "Add", "es": "Añadir", "fr": "Ajouter"},
 	ErkennenNochmal:               {"en": "%s is taking another look … %d of %d.", "es": "%s vuelve a mirar … %d de %d.", "fr": "%s regarde encore une fois … %d sur %d."},
+	ErkennenStartetNoch:           {"en": "%s is still starting … trying again, %d of %d.", "es": "%s todavía está arrancando … nuevo intento, %d de %d.", "fr": "%s démarre encore … nouvel essai, %d sur %d."},
+	ErkennenStartNicht:            {"en": "The model could not start (the graphics card was still busy). Try again in a moment.", "es": "El modelo no pudo arrancar (la tarjeta gráfica aún estaba ocupada). Vuelve a intentarlo en un momento.", "fr": "Le modèle n'a pas pu démarrer (la carte graphique était encore occupée). Réessaie dans un instant."},
 	ErkennenKeines:                {"en": "Neither model gave a usable answer this time. Try again later.", "es": "Ninguno de los dos modelos dio esta vez una respuesta útil. Inténtalo más tarde.", "fr": "Aucun des deux modèles n'a donné de réponse utilisable cette fois. Réessaie plus tard."},
 	ErkennenNurEines:              {"en": "Only one model answered, so everything is only a guess. Say „right“ or „wrong“ for each thing.", "es": "Solo respondió un modelo; por eso todo es solo una suposición. Di „correcto“ o „incorrecto“ en cada cosa.", "fr": "Un seul modèle a répondu ; tout est donc seulement supposé. Dis « juste » ou « faux » pour chaque chose."},
 	ErkennenGesehen:               {"en": "%d things in %d s", "es": "%d cosas en %d s", "fr": "%d choses en %d s"},

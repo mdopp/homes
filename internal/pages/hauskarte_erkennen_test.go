@@ -41,7 +41,7 @@ func erkennenHaus(t *testing.T) (StartConfig, *proxyfake.Server) {
 		return proxyfake.Antwort{Content: erkanntQwen}, model == "qwen3.6-35b-a3b" && f.ProModell[model].Content == qwenSchleife && bytes.Contains(body, []byte("höchstens 30 Dinge"))
 	}
 	cfg.Erkennen = erkennen.Open(t.TempDir(), &judge.Client{URL: f.Base(), Model: "qwen3.6-35b-a3b", Key: "model-key"})
-	cfg.Erkennen.Laden, cfg.Erkennen.Zeit, cfg.Erkennen.Takt = time.Second, 300*time.Millisecond, 10*time.Millisecond
+	cfg.Erkennen.Laden, cfg.Erkennen.Zeit, cfg.Erkennen.Takt, cfg.Erkennen.Ruhe = time.Second, 300*time.Millisecond, 10*time.Millisecond, 10*time.Millisecond
 	return cfg, f
 }
 
@@ -237,4 +237,25 @@ func TestErkennenLaedt(t *testing.T) {
 	erkennenFertig(t, cfg)
 	mustContain(t, kuecheAls(t, cfg, "ben", "admins"), `<li class=bad><b>Inkling 2 Mini</b>: Die Box bietet dieses Modell gerade nicht an; übersprungen.</li>`,
 		`<li class=bad><b>Qwen 3.6</b>: Keine Antwort innerhalb von 1 Min.; abgebrochen.</li>`)
+}
+
+// Qwen's load fails (the GPU still held): while it is asked again the step says it starts still;
+// when it never starts, its line says so in a sentence, never the bare error, and only Inkling answered.
+func TestErkennenStartetNicht(t *testing.T) {
+	cfg, f := erkennenHaus(t)
+	cfg.Erkennen.Laden, cfg.Erkennen.Pausen = 3*time.Second, []time.Duration{400 * time.Millisecond, 400 * time.Millisecond}
+	f.ProModell["qwen3.6-35b-a3b"] = proxyfake.Antwort{Status: http.StatusInternalServerError, Text: "model name=qwen3.6-35b-a3b failed to load"}
+	f.Antwortet = nil
+	if rec := erkennenPost(t, cfg, url.Values{"tun": {"start"}, "raum": {"kueche"}, "etage": {"eg"}}, "mdopp", "family,admins", true); rec.Code != http.StatusSeeOther {
+		t.Fatalf("start: %d %s", rec.Code, rec.Body)
+	}
+	for bis := time.Now().Add(5 * time.Second); !cfg.Erkennen.Jetzt().Startet && time.Now().Before(bis); {
+		time.Sleep(2 * time.Millisecond)
+	}
+	mustContain(t, kuecheAls(t, cfg, "mdopp", "family,admins"), `<p class="k erkennen-stand" role=status>Qwen 3.6 startet noch … neuer Versuch, 2 von 2. Die Sprache ist währenddessen etwas langsamer.</p>`)
+	erkennenFertig(t, cfg)
+	kueche := kuecheAls(t, cfg, "mdopp", "family,admins")
+	mustContain(t, kueche, `<li class=bad><b>Qwen 3.6</b>: Das Modell konnte nicht starten (die Grafikkarte war noch belegt). Versuch es gleich noch einmal.</li>`,
+		"Nur ein Modell hat geantwortet")
+	mustNotContain(t, kueche, "mit einem Fehler geantwortet")
 }

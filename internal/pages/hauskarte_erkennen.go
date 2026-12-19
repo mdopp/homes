@@ -104,6 +104,8 @@ func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos i
 		satz := fmt.Sprintf(sp.T(texte.ErkennenSchaut), s.Name, cmp.Or(map[int]string{1: sp.T(texte.HauskarteFotosEins)}[s.Fotos], fmt.Sprintf(sp.T(texte.HauskarteFotosN), s.Fotos)), s.I, s.N)
 		if s.Nochmal {
 			satz = fmt.Sprintf(sp.T(texte.ErkennenNochmal), s.Name, s.I, s.N)
+		} else if s.Startet {
+			satz = fmt.Sprintf(sp.T(texte.ErkennenStartetNoch), s.Name, s.I, s.N)
 		} else if s.Laedt {
 			satz = fmt.Sprintf(sp.T(texte.ErkennenLaedt), s.Name, s.I, s.N)
 		}
@@ -155,6 +157,9 @@ func erkennenModell(cfg StartConfig, sp texte.Sprache, a erkennen.Antwort) strin
 			"zeit": fmt.Sprintf(sp.T(texte.ErkennenZeit), int(math.Ceil(cfg.Erkennen.Zeit.Minutes())))}[a.Fehler]
 		if grund := map[string]texte.ID{"liste": texte.ErkennenGrundListe, "schleife": texte.ErkennenGrundSchleife, "abgeschnitten": texte.ErkennenGrundLang}[a.Grund]; grund != "" {
 			satz = fmt.Sprintf(sp.T(texte.ErkennenUnbrauchbar), sp.T(grund))
+		}
+		if a.Grund == "laden" {
+			satz = sp.T(texte.ErkennenStartNicht)
 		}
 		satz = cmp.Or(satz, sp.T(texte.ErkennenKaputt))
 	}

@@ -37,7 +37,7 @@ func verbindenHaus(t *testing.T) StartConfig {
 	f.Lease, f.Leihen = proxyfake.Lease{State: "none", Alias: "qwen3.6-35b-a3b"}, true
 	f.ProModell = map[string]proxyfake.Antwort{"inkling-2-mini": {Content: erkanntInkling}, "qwen3.6-35b-a3b": {Content: erkanntQwen}}
 	cfg.Erkennen = erkennen.Open(t.TempDir(), &judge.Client{URL: f.Base(), Model: "qwen3.6-35b-a3b", Key: "model-key"})
-	cfg.Erkennen.Laden, cfg.Erkennen.Zeit, cfg.Erkennen.Takt = time.Second, 300*time.Millisecond, 10*time.Millisecond
+	cfg.Erkennen.Laden, cfg.Erkennen.Zeit, cfg.Erkennen.Takt, cfg.Erkennen.Ruhe = time.Second, 300*time.Millisecond, 10*time.Millisecond, 10*time.Millisecond
 	erkennenStart(t, cfg)
 	for _, name := range []string{"Hängeleuchte über dem Esstisch", "Fernseher"} {
 		if rec := erkennenPost(t, cfg, url.Values{"raum": {"kueche"}, "name": {name}}, "ben", "admins", true); rec.Code != http.StatusSeeOther {

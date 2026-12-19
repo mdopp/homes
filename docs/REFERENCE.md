@@ -3444,7 +3444,15 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     once more with „Nur JSON, jedes Ding höchstens einmal, höchstens 30
     Dinge.“ appended; broken again, that model is missing for the room, said
     by name with why, its words behind a fold. An answer with an error or
-    none in time is not asked again. The page says the step („Inkling 2 Mini
+    none in time is not asked again; but llama not getting the model loaded
+    (HTTP 500 „failed to load“, or 503 while loading: on the box the GPU
+    still held Inkling's memory, 2026-12-19) is asked again after 20 s, then
+    40 s, within the 3 minutes to load („Qwen 3.6 startet noch … neuer
+    Versuch“); failed every time, its line says „Das Modell konnte nicht
+    starten (die Grafikkarte war noch belegt). Versuch es gleich noch
+    einmal.“ Between the two models, the lease given back, the run waits
+    until the catalogue says the one before is unloaded (llama's router
+    status), at most 10 s. The page says the step („Inkling 2 Mini
     schaut sich 3 Fotos an … 1 von 2“, „Qwen 3.6 schaut noch einmal hin … 2
     von 2“, „Die Sprache ist währenddessen etwas langsamer.“) and fetches
     itself every 3 s while it runs. One run at a time; a second start is a

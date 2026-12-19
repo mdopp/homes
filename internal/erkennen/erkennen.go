@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,7 +54,8 @@ type Ding struct {
 }
 
 // Antwort is a model's answer for a room: Fehler fehlt, besetzt (Wer holds the GPU), zeit, kaputt
-// (Grund liste: no JSON, schleife, abgeschnitten: cut at max tokens, fehler: an error; Roh: its words);
+// (Grund liste: no JSON, schleife, abgeschnitten: cut at max tokens, fehler: an error, laden: llama
+// did not get it loaded; Roh: its words);
 // Versuche: how often it was asked.
 type Antwort struct {
 	Modell, Name, Sicherheit string
@@ -67,20 +69,25 @@ type Antwort struct {
 // Brauchbar: the answer is a list (none of the reasons it is not).
 func (a Antwort) Brauchbar() bool { return a.Fehler == "" && a.Roh == "" }
 
-// Stand is a run: the model at I of N, loading, looking at Fotos, or Nochmal (the retry).
+// Stand is a run: the model at I of N, loading, looking at Fotos, Nochmal (the retry), or Startet:
+// its load failed and it is asked again after a pause.
 type Stand struct {
-	Raum, Name             string
-	I, N, Fotos            int
-	Laedt, Laeuft, Nochmal bool
+	Raum, Name                      string
+	I, N, Fotos                     int
+	Laedt, Laeuft, Nochmal, Startet bool
 }
 
 // Probe runs one at a time (one GPU) and keeps the answers.
 type Probe struct {
 	KI                *judge.Client
 	Laden, Zeit, Takt time.Duration // per model: to load, to answer (each try); how often the lease is asked
-	datei             string
-	mu                sync.Mutex
-	stand             Stand
+	// Ruhe: at most this long after a model, until llama says it is unloaded; Pausen: before each
+	// new try of a model whose load failed, within Laden since it was first asked
+	Ruhe   time.Duration
+	Pausen []time.Duration
+	datei  string
+	mu     sync.Mutex
+	stand  Stand
 }
 
 // ErrLaeuft: a run is going already.
@@ -91,7 +98,8 @@ func Open(dir string, ki *judge.Client) *Probe {
 	if ki == nil {
 		return nil
 	}
-	return &Probe{KI: ki, Laden: 3 * time.Minute, Zeit: 4 * time.Minute, Takt: 2 * time.Second, datei: filepath.Join(dir, "erkennen.json")}
+	return &Probe{KI: ki, Laden: 3 * time.Minute, Zeit: 4 * time.Minute, Takt: 2 * time.Second, Ruhe: 10 * time.Second,
+		Pausen: []time.Duration{20 * time.Second, 40 * time.Second}, datei: filepath.Join(dir, "erkennen.json")}
 }
 
 // Jetzt is the run going now (Laeuft false: none).
@@ -132,17 +140,20 @@ func (p *Probe) lauf(raum string, fotos [][]byte) {
 		namen[m.ID] = m.Name()
 	}
 	var out []Antwort
+	vorher := ""
 	for i, m := range Modelle {
 		a := Antwort{Modell: m.ID, Name: cmp.Or(namen[m.ID], m.Name), Fehler: "fehlt"}
-		p.setze(func(s *Stand) { s.I, s.Name, s.Laedt, s.Nochmal = i+1, a.Name, true, false })
+		p.setze(func(s *Stand) { s.I, s.Name, s.Laedt, s.Nochmal, s.Startet = i+1, a.Name, true, false, false })
 		los := time.Now()
 		if namen[m.ID] != "" {
-			p.frage(&a, fotos, Frage, &genommen)
-			if a.Fehler == "kaputt" && a.Grund != "fehler" {
-				log.Printf("homes: erkennen room %s model %s: broken (%s), asked once more", raum, m.ID, a.Grund)
-				p.setze(func(s *Stand) { s.Nochmal = true })
-				p.frage(&a, fotos, Frage+Streng, &genommen)
+			if m.ID == p.KI.Model { // the household's: the lease back first, then the GPU given its time
+				p.gib(&genommen)
 			}
+			p.ruhe(vorher)
+			p.modell(raum, &a, fotos, &genommen)
+		}
+		if a.Versuche > 0 && a.Fehler != "besetzt" {
+			vorher = m.ID
 		}
 		a.Sekunden = time.Since(los).Seconds()
 		log.Printf("homes: erkennen room %s model %s: %d things, error %q (%s), tries %d, %.0f s", raum, m.ID, len(a.Dinge), a.Fehler, a.Grund, a.Versuche, a.Sekunden)
@@ -158,6 +169,45 @@ func (p *Probe) lauf(raum string, fotos [][]byte) {
 		return nil
 	}); err != nil {
 		log.Printf("homes: erkennen room %s: %v", raum, err)
+	}
+}
+
+// modell asks a's model: a load that failed again after each pause (within Laden), a broken answer
+// once more, stricter; an answer with an error not again.
+func (p *Probe) modell(raum string, a *Antwort, fotos [][]byte, genommen *bool) {
+	los := time.Now()
+	p.frage(a, fotos, Frage, genommen)
+	for _, pause := range p.Pausen {
+		if a.Grund != "laden" || time.Since(los)+pause > p.Laden {
+			break
+		}
+		log.Printf("homes: erkennen room %s model %s: not loaded, asked again in %s", raum, a.Modell, pause)
+		p.setze(func(s *Stand) { s.Laedt, s.Startet = true, true })
+		time.Sleep(pause)
+		p.frage(a, fotos, Frage, genommen)
+	}
+	if a.Fehler == "kaputt" && a.Grund != "fehler" && a.Grund != "laden" {
+		log.Printf("homes: erkennen room %s model %s: broken (%s), asked once more", raum, a.Modell, a.Grund)
+		p.setze(func(s *Stand) { s.Nochmal, s.Startet = true, false })
+		p.frage(a, fotos, Frage+Streng, genommen)
+	}
+}
+
+// ruhe waits after the model vorher until llama says it is unloaded, at most Ruhe: its memory on
+// the GPU may not be free yet (2026-12-19: Qwen's load ran out of memory right after Inkling's answer).
+func (p *Probe) ruhe(vorher string) {
+	if vorher == "" {
+		return
+	}
+	for bis := time.Now().Add(p.Ruhe); time.Now().Before(bis); time.Sleep(p.Takt) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ms, err := (&judge.Katalog{URL: p.KI.URL}).Modelle(ctx)
+		cancel()
+		if err == nil && slices.ContainsFunc(ms, func(m judge.Modell) bool {
+			return m.ID == vorher && m.Status.Value != "" && m.Status.Value != "loaded" && m.Status.Value != "loading"
+		}) {
+			return
+		}
 	}
 }
 
@@ -191,7 +241,7 @@ func (p *Probe) frage(a *Antwort, fotos [][]byte, frage string, genommen *bool) 
 		err = nil
 	}
 	if err == nil {
-		p.setze(func(s *Stand) { s.Laedt = false })
+		p.setze(func(s *Stand) { s.Laedt, s.Startet = false, false })
 		zctx, zcancel := context.WithTimeout(ctx, p.Zeit)
 		defer zcancel()
 		roh, cut, serr := p.KI.Sehen(zctx, a.Modell, frage, fotos)
@@ -206,9 +256,12 @@ func (p *Probe) frage(a *Antwort, fotos [][]byte, frage string, genommen *bool) 
 		a.Fehler, a.Wer = "besetzt", nl.Holder
 	case errors.As(err, &nl), errors.Is(err, context.DeadlineExceeded):
 		a.Fehler = "zeit"
+	case judge.LadeFehler(err):
+		a.Fehler, a.Grund = "kaputt", "laden"
 	default:
 		a.Fehler, a.Grund = "kaputt", "fehler"
 	}
+	log.Printf("homes: erkennen model %s: %s (%s): %v", a.Modell, a.Fehler, a.Grund, err)
 }
 
 // rohDing is a thing as a model writes it: the size may be a string, a list or a number.

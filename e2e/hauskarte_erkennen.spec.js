@@ -4,8 +4,8 @@
 // („Startet …“), its steps said while it runs (Inkling, Qwen, Qwen once
 // more after a repetition loop), the button off meanwhile, then one list:
 // what both saw sure, what one saw vermutet; a thing confirmed, one said
-// wrong, a missing one added. Qwen broken twice or never answering is said
-// by name, and everything is vermutet. Pictures of the running step and of
+// wrong, a missing one added. Qwen broken twice, never answering or never
+// loading is said by name, and everything is vermutet. Pictures of the running step and of
 // the result.
 const { test, expect } = require('@playwright/test');
 
@@ -84,8 +84,9 @@ test('furniture: idle, running per step, done; one list, sure and vermutet; corr
   await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-fertig.png');
 });
 
-for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), auch nicht beim zweiten Versuch'], ['zeit', 'Keine Antwort innerhalb von 1 Min.; abgebrochen.']]) {
-  test(`furniture: Qwen ${art} is said by name, Inkling's things are vermutet`, async ({ page }) => {
+for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), auch nicht beim zweiten Versuch'], ['zeit', 'Keine Antwort innerhalb von 1 Min.; abgebrochen.'],
+  ['laden', 'Das Modell konnte nicht starten (die Grafikkarte war noch belegt). Versuch es gleich noch einmal.']]) {
+  test(`furniture: Qwen ${art} is said by name, Inkling's things are vermutet`, async ({ page }, info) => {
     await page.request.get(`/demo/erkennen?qwen=${art}`);
     try {
       const r = await raum(page);
@@ -95,6 +96,7 @@ for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), a
       await expect(qwen).toContainText(satz, { timeout: 30_000 });
       await expect(page.locator('#raum-wohnzimmer')).toContainText('Nur ein Modell hat geantwortet; darum ist alles nur vermutet.');
       await expect(page.locator('#raum-wohnzimmer .erkennen-dinge li', { hasText: 'Kaminofen' })).toContainText('vermutet: nur Inkling 2 Mini');
+      await bild(page.locator('#raum-wohnzimmer .erkennen'), info, `erkennen-${art}.png`);
     } finally {
       await page.request.get('/demo/erkennen');
     }

@@ -10,6 +10,7 @@
 package proxyfake
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"io"
@@ -69,10 +70,10 @@ type Server struct {
 	haushalt  string
 }
 
-// Antwort is one model's chat completion: its content, a status, a delay;
+// Antwort is one model's chat completion: its content, a status (with Text, its error's message), a delay;
 // Abgeschnitten: it stopped at max_tokens (finish_reason length).
 type Antwort struct {
-	Content       string
+	Content, Text string
 	Status        int
 	Hang          time.Duration
 	Abgeschnitten bool
@@ -118,7 +119,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"), Body: body})
-	lease, content, status, hang, modelle, ende := s.Lease, s.Content, s.Status, s.Hang, s.Modelle, "stop"
+	lease, content, status, hang, modelle, ende, text := s.Lease, s.Content, s.Status, s.Hang, s.Modelle, "stop", "Modell im Modus nicht erlaubt."
 	var req struct{ Model, Holder string }
 	json.Unmarshal(body, &req)
 	a, ok := s.ProModell[req.Model]
@@ -128,7 +129,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if ok {
-		content, status, hang, ende = a.Content, a.Status, a.Hang, map[bool]string{true: "length", false: "stop"}[a.Abgeschnitten]
+		content, status, hang, ende, text = a.Content, a.Status, a.Hang, map[bool]string{true: "length", false: "stop"}[a.Abgeschnitten], cmp.Or(a.Text, text)
 	}
 	if s.Leihen && r.URL.Path == "/api/model-lease" && (r.Method == http.MethodPost || r.Method == http.MethodDelete) {
 		if lease.Holder != "" && lease.Holder != req.Holder {
@@ -160,7 +161,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if status != 0 {
 			w.WriteHeader(status)
-			json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"message": "Modell im Modus nicht erlaubt.", "mode": lease.Model}})
+			json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"message": text, "mode": lease.Model}})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"object": "chat.completion", "model": req.Model,
