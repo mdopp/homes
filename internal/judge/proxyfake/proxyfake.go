@@ -64,14 +64,18 @@ type Server struct {
 	Leihen bool
 	// ProModell answers a chat for that model in place of Content, Status, Hang.
 	ProModell map[string]Antwort
+	// Antwortet, when set and true, answers a chat for model by its request body, before ProModell.
+	Antwortet func(model string, body []byte) (Antwort, bool)
 	haushalt  string
 }
 
-// Antwort is one model's chat completion: its content, a status, a delay.
+// Antwort is one model's chat completion: its content, a status, a delay;
+// Abgeschnitten: it stopped at max_tokens (finish_reason length).
 type Antwort struct {
-	Content string
-	Status  int
-	Hang    time.Duration
+	Content       string
+	Status        int
+	Hang          time.Duration
+	Abgeschnitten bool
 }
 
 // New starts a fake whose lease is the household model, loaded and ready
@@ -114,11 +118,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{Method: r.Method, Path: r.URL.Path, Auth: r.Header.Get("Authorization"), Body: body})
-	lease, content, status, hang, modelle := s.Lease, s.Content, s.Status, s.Hang, s.Modelle
+	lease, content, status, hang, modelle, ende := s.Lease, s.Content, s.Status, s.Hang, s.Modelle, "stop"
 	var req struct{ Model, Holder string }
 	json.Unmarshal(body, &req)
-	if a, ok := s.ProModell[req.Model]; ok {
-		content, status, hang = a.Content, a.Status, a.Hang
+	a, ok := s.ProModell[req.Model]
+	if s.Antwortet != nil {
+		if b, ja := s.Antwortet(req.Model, body); ja {
+			a, ok = b, true
+		}
+	}
+	if ok {
+		content, status, hang, ende = a.Content, a.Status, a.Hang, map[bool]string{true: "length", false: "stop"}[a.Abgeschnitten]
 	}
 	if s.Leihen && r.URL.Path == "/api/model-lease" && (r.Method == http.MethodPost || r.Method == http.MethodDelete) {
 		if lease.Holder != "" && lease.Holder != req.Holder {
@@ -154,10 +164,20 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"object": "chat.completion", "model": req.Model,
-			"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": content}}}})
+			"choices": []map[string]any{{"index": 0, "finish_reason": ende, "message": map[string]any{"role": "assistant", "content": content}}}})
 	case s.Leihen && r.URL.Path == "/api/model-lease":
 		json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
+}
+
+// KatalogMit is Katalog with one more preset outside the household, in the shared window.
+func KatalogMit(id, short string) []byte {
+	var k struct{ Data []map[string]any }
+	json.Unmarshal(Katalog, &k)
+	k.Data = append(k.Data, map[string]any{"id": id, "label": short, "short": short, "household": false, "allowed_in_mode": false, "ctx": 32768,
+		"window": map[string]any{"label": "geteilt", "name": "shared", "stops": []string{}, "voice": "gpu"}})
+	b, _ := json.Marshal(map[string]any{"data": k.Data})
+	return b
 }

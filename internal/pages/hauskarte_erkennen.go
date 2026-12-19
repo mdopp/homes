@@ -19,16 +19,17 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// „Möbel erkennen (Probe)“ (owner 2026-12-18), an admin's, in a room's sheet with photos: its newest,
-// at most 1024 pixels, to each vision model (package erkennen); the step while it runs; then one card
-// per model, each thing „stimmt“ / „stimmt nicht“, a missing one added; each model's count below.
+// „Möbel erkennen“ (owner 2026-12-18; 2026-12-19: Inkling 2 Mini + Qwen 3.6), an admin's, in a room's
+// sheet with photos: its newest, at most 1024 pixels, to the two models in turn (package erkennen); the
+// step while it runs; then one list, what both saw sure, what one saw vermutet, each thing „stimmt“ /
+// „stimmt nicht“, a missing one added; a model with no usable answer said by name.
 
 const (
 	erkennenPfad  = HauskartePath + "/erkennen"
 	erkennenFotos = 6
 )
 
-// hauskarteErkennen is an admin's POST: tun=start, a thing judged (i, urteil) or added (name); then the room.
+// hauskarteErkennen is an admin's POST: tun=start, a thing judged (name, urteil) or added (name); then the room.
 func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	sp, raum := texte.Von(r), r.FormValue("raum")
 	if r.Method != http.MethodPost || !fromHomes(r) || cfg.Erkennen == nil {
@@ -39,8 +40,7 @@ func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 	if r.FormValue("tun") == "start" {
 		err = erkennenStarten(cfg, raum)
 	} else {
-		i, _ := strconv.Atoi(r.FormValue("i"))
-		err = cfg.Erkennen.Urteilen(raum, r.FormValue("modell"), i, r.FormValue("urteil"), r.FormValue("name"))
+		err = cfg.Erkennen.Urteilen(raum, r.FormValue("name"), r.FormValue("urteil"))
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		err = errGeaendert
@@ -76,7 +76,7 @@ func erkennenStarten(cfg StartConfig, raum string) error {
 	return cfg.Erkennen.Starten(raum, fotos)
 }
 
-// erkennenTeil is the room's probe: the button, the step while it runs here, each model's answer.
+// erkennenTeil is the room's part: the button, the step while it runs here, then each model's line and the one list.
 func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos int) string {
 	if cfg.Erkennen == nil || fotos == 0 {
 		return ""
@@ -84,67 +84,104 @@ func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos i
 	esc, felder := html.EscapeString, verborgen("etage", etage)+verborgen("raum", raum)
 	var b strings.Builder
 	s := cfg.Erkennen.Jetzt()
-	b.WriteString(`<div class=erkennen><form method=post action=` + erkennenPfad + `>` + felder + verborgen("tun", "start") + `<button class=zweit` + map[bool]string{true: " disabled"}[s.Laeuft && s.Raum == raum] + ` data-laeuft="` +
+	hier := s.Laeuft && s.Raum == raum
+	b.WriteString(`<div class=erkennen><form method=post action=` + erkennenPfad + `>` + felder + verborgen("tun", "start") + `<button class=zweit` + map[bool]string{true: " disabled"}[hier] + ` data-laeuft="` +
 		esc(sp.T(texte.ErkennenStartet)) + `">` + esc(sp.T(texte.ErkennenKnopf)) + `</button></form>`)
-	if s.Laeuft && s.Raum == raum {
-		satz := fmt.Sprintf(sp.T(texte.ErkennenSchaut), s.Name, cmp.Or(map[int]string{1: sp.T(texte.HauskarteFotosEins)}[s.Fotos], fmt.Sprintf(sp.T(texte.HauskarteFotosN), s.Fotos)), s.I, s.N)
-		if s.Laedt {
-			satz = fmt.Sprintf(sp.T(texte.ErkennenLaedt), s.Name, s.I, s.N)
-		}
-		b.WriteString(`<p class="k erkennen-stand" role=status>` + esc(satz+" "+sp.T(texte.ErkennenSprache)) + `</p>`)
-	} else {
-		b.WriteString(`<p class=k>` + esc(fmt.Sprintf(sp.T(texte.ErkennenHinweis), erkennenFotos)) + `</p>`)
-	}
 	all, err := cfg.Erkennen.Alle()
 	if err != nil {
 		log.Printf("homes: hauskarte erkennen: %v", err)
 	}
-	b.WriteString(`<div class=erkennen-modelle>`)
-	for _, a := range all[raum] {
-		b.WriteString(erkennenKarte(cfg, sp, felder+verborgen("modell", a.Modell), a))
+	switch {
+	case hier:
+		satz := fmt.Sprintf(sp.T(texte.ErkennenSchaut), s.Name, cmp.Or(map[int]string{1: sp.T(texte.HauskarteFotosEins)}[s.Fotos], fmt.Sprintf(sp.T(texte.HauskarteFotosN), s.Fotos)), s.I, s.N)
+		if s.Nochmal {
+			satz = fmt.Sprintf(sp.T(texte.ErkennenNochmal), s.Name, s.I, s.N)
+		} else if s.Laedt {
+			satz = fmt.Sprintf(sp.T(texte.ErkennenLaedt), s.Name, s.I, s.N)
+		}
+		return b.String() + `<p class="k erkennen-stand" role=status>` + esc(satz+" "+sp.T(texte.ErkennenSprache)) + `</p></div>`
+	case len(all[raum]) == 0:
+		return b.String() + `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.ErkennenHinweis), erkennenFotos)) + `</p></div>`
 	}
-	return b.String() + `</div></div>`
+	b.WriteString(`<ul class="k erkennen-modelle">`)
+	brauchbar := 0
+	for _, a := range all[raum] {
+		if a.Modell != erkennen.Hand {
+			brauchbar += map[bool]int{true: 1}[a.Brauchbar()]
+			b.WriteString(erkennenModell(cfg, sp, a))
+		}
+	}
+	b.WriteString(`</ul>`)
+	liste := erkennen.Liste(all[raum])
+	switch {
+	case brauchbar == 0 && len(liste) == 0:
+		b.WriteString(`<p class=bad role=status>` + esc(sp.T(texte.ErkennenKeines)) + `</p>`)
+	case brauchbar == 1:
+		b.WriteString(`<p class=k>` + esc(sp.T(texte.ErkennenNurEines)) + `</p>`)
+	}
+	b.WriteString(`<ul class=erkennen-dinge>`)
+	for _, e := range liste {
+		b.WriteString(erkennenDing(sp, felder, e))
+	}
+	return b.String() + `</ul><form class=erkennen-dazu method=post action=` + erkennenPfad + `>` + felder + `<input name=name required maxlength=80 aria-label="` +
+		esc(sp.T(texte.ErkennenDazu)) + `" placeholder="` + esc(sp.T(texte.ErkennenDazu)) + `"><button class=zweit data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` +
+		esc(sp.T(texte.ErkennenDazuKnopf)) + `</button></form></div>`
 }
 
-// erkennenKarte is one model's answer: time, height, what it saw, or why none.
-func erkennenKarte(cfg StartConfig, sp texte.Sprache, felder string, a erkennen.Antwort) string {
+// erkennenModell is one model's line: what it saw and how long it took, or in plain words why nothing.
+func erkennenModell(cfg StartConfig, sp texte.Sprache, a erkennen.Antwort) string {
 	esc := html.EscapeString
-	kopf := []string{fmt.Sprintf(sp.T(texte.ErkennenDauer), int(a.Sekunden+0.5))}
+	satz := fmt.Sprintf(sp.T(texte.ErkennenGesehen), len(a.Dinge), int(a.Sekunden+0.5))
 	if a.HoeheM > 0 {
-		kopf = append(kopf, fmt.Sprintf(sp.T(texte.ErkennenHoehe), strings.ReplaceAll(strconv.FormatFloat(a.HoeheM, 'f', 1, 64), ".", ","), a.Sicherheit))
+		satz += " · " + fmt.Sprintf(sp.T(texte.ErkennenHoehe), strings.ReplaceAll(strconv.FormatFloat(a.HoeheM, 'f', 1, 64), ".", ","), a.Sicherheit)
 	}
 	for i, ja := range []bool{a.Tuer, a.Fenster, a.Treppe} {
 		if ja {
-			kopf = append(kopf, sp.T([]texte.ID{texte.ErkennenTuer, texte.ErkennenFenster, texte.ErkennenTreppe}[i]))
+			satz += " · " + sp.T([]texte.ID{texte.ErkennenTuer, texte.ErkennenFenster, texte.ErkennenTreppe}[i])
 		}
 	}
-	b := `<article class="erkennen-modell karte"><h3>` + esc(a.Name) + `</h3><p class=k>` + esc(strings.Join(kopf, " · ")) + `</p>`
-	if satz := map[string]string{"fehlt": sp.T(texte.ErkennenFehlt), "besetzt": fmt.Sprintf(sp.T(texte.ErkennenBesetzt), a.Wer), "kaputt": sp.T(texte.ErkennenKaputt),
-		"zeit": fmt.Sprintf(sp.T(texte.ErkennenZeit), int(math.Ceil(cfg.Erkennen.Zeit.Minutes())))}[a.Fehler]; a.Fehler != "" {
-		return b + `<p class=bad>` + esc(cmp.Or(satz, sp.T(texte.ErkennenKaputt))) + `</p></article>`
+	klasse, roh := "", ""
+	if !a.Brauchbar() {
+		klasse = ` class=bad`
+		satz = map[string]string{"fehlt": sp.T(texte.ErkennenFehlt), "besetzt": fmt.Sprintf(sp.T(texte.ErkennenBesetzt), a.Wer),
+			"zeit": fmt.Sprintf(sp.T(texte.ErkennenZeit), int(math.Ceil(cfg.Erkennen.Zeit.Minutes())))}[a.Fehler]
+		if grund := map[string]texte.ID{"liste": texte.ErkennenGrundListe, "schleife": texte.ErkennenGrundSchleife, "abgeschnitten": texte.ErkennenGrundLang}[a.Grund]; grund != "" {
+			satz = fmt.Sprintf(sp.T(texte.ErkennenUnbrauchbar), sp.T(grund))
+		}
+		satz = cmp.Or(satz, sp.T(texte.ErkennenKaputt))
 	}
 	if a.Roh != "" {
-		b += `<p class=k>` + esc(sp.T(texte.ErkennenRoh)) + `</p><pre>` + esc(a.Roh) + `</pre>`
+		roh = `<details><summary>` + esc(sp.T(texte.ErkennenRoh)) + `</summary><pre>` + esc(a.Roh) + `</pre></details>`
 	}
-	b += `<ul class=erkennen-dinge>`
-	for i, d := range a.Dinge {
-		b += `<li><b>` + esc(d.Name) + `</b> ` + esc(strings.Trim(d.Groesse+" · "+d.Wo, " ·")) + `<span class=knoepfe>`
-		if d.Ergaenzt {
-			b += `<em>` + esc(sp.T(texte.ErkennenFehlte)) + `</em></span></li>`
-			continue
-		}
-		for _, u := range []string{"ja", "nein"} {
-			b += `<form method=post action=` + erkennenPfad + `>` + felder + verborgen("i", strconv.Itoa(i)) + verborgen("urteil", u) + `<button class=zweit aria-pressed=` +
-				strconv.FormatBool(d.Urteil == u) + `>` + esc(sp.T(map[string]texte.ID{"ja": texte.ErkennenJa, "nein": texte.ErkennenNein}[u])) + `</button></form>`
-		}
-		b += `</span></li>`
-	}
-	return b + `</ul><form class=erkennen-dazu method=post action=` + erkennenPfad + `>` + felder + verborgen("i", "-1") + `<input name=name required maxlength=80 aria-label="` +
-		esc(sp.T(texte.ErkennenDazu)) + `" placeholder="` + esc(sp.T(texte.ErkennenDazu)) + `"><button class=zweit data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` +
-		esc(sp.T(texte.ErkennenDazuKnopf)) + `</button></form></article>`
+	return `<li` + klasse + `><b>` + esc(a.Name) + `</b>: ` + esc(satz) + roh + `</li>`
 }
 
-// erkennenTakt is how often the Hauskarte fetches itself again: every 3 s while a probe runs, else n.
+// erkennenDing is one thing of the list: its name and the others it was given, size and place,
+// sure or vermutet (by whom), the owner's „stimmt“ / „stimmt nicht“ pressed where he said it.
+func erkennenDing(sp texte.Sprache, felder string, e erkennen.Eintrag) string {
+	esc := html.EscapeString
+	marke := `<span class="schild sicher">` + esc(sp.T(texte.ErkennenSicher)) + `</span>`
+	switch {
+	case e.Urteil == "nein":
+		marke = ""
+	case e.Ergaenzt:
+		marke = `<span class="schild sicher">` + esc(sp.T(texte.ErkennenErgaenzt)) + `</span>`
+	case !e.Sicher():
+		marke = `<span class=schild>` + esc(fmt.Sprintf(sp.T(texte.ErkennenVermutet), strings.Join(e.Von, ", "))) + `</span>`
+	}
+	zeile := strings.Trim(e.Groesse+" · "+e.Wo, " ·")
+	if len(e.Auch) > 0 {
+		zeile = strings.Trim(fmt.Sprintf(sp.T(texte.ErkennenAuch), strings.Join(e.Auch, ", "))+" · "+zeile, " ·")
+	}
+	b := `<li` + map[bool]string{true: ` class=nein`}[e.Urteil == "nein"] + `><b>` + esc(e.Name) + `</b> ` + marke + ` <span class=k>` + esc(zeile) + `</span><span class=knoepfe>`
+	for _, u := range []string{"ja", "nein"} {
+		b += `<form method=post action=` + erkennenPfad + `>` + felder + verborgen("name", e.Name) + verborgen("urteil", u) + `<button class=zweit aria-pressed=` +
+			strconv.FormatBool(e.Urteil == u) + `>` + esc(sp.T(map[string]texte.ID{"ja": texte.ErkennenJa, "nein": texte.ErkennenNein}[u])) + `</button></form>`
+	}
+	return b + `</span></li>`
+}
+
+// erkennenTakt is how often the Hauskarte fetches itself again: every 3 s while a run goes, else n.
 func erkennenTakt(cfg StartConfig, n int) int {
 	if cfg.Erkennen != nil && cfg.Erkennen.Jetzt().Laeuft {
 		return 3
@@ -152,29 +189,9 @@ func erkennenTakt(cfg StartConfig, n int) int {
 	return n
 }
 
-// erkennenBilanz is each model across the rooms, under them.
-func erkennenBilanz(cfg StartConfig, sp texte.Sprache) string {
-	if cfg.Erkennen == nil {
-		return ""
-	}
-	out := erkennenStyle
-	all, _ := cfg.Erkennen.Alle()
-	bs := erkennen.Bilanzen(all)
-	if len(bs) == 0 {
-		return out
-	}
-	out += `<section class=karte id=erkennen><h2>` + html.EscapeString(sp.T(texte.ErkennenBilanz)) + `</h2><p class=k>` + html.EscapeString(sp.T(texte.ErkennenBilanzHinweis)) + `</p><ul>`
-	for _, b := range bs {
-		zeile := fmt.Sprintf(sp.T(texte.ErkennenBilanzOffen), b.Name, b.Genannt, b.Fehlten, int(b.Sekunden+0.5), b.Raeume)
-		if b.Ja+b.Nein > 0 {
-			zeile = fmt.Sprintf(sp.T(texte.ErkennenBilanzZeile), b.Name, b.Ja*100/(b.Ja+b.Nein), b.Ja, b.Ja+b.Nein, b.Fehlten, int(b.Sekunden+0.5), b.Raeume)
-		}
-		out += `<li>` + html.EscapeString(zeile) + `</li>`
-	}
-	return out + `</ul></section>`
-}
-
-const erkennenStyle = `<style>.erkennen{margin:10px 0}.erkennen-modelle{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}.erkennen-modell h3{margin:0 0 4px}
+const erkennenStyle = `<style>.erkennen{margin:10px 0}.erkennen-modelle{padding:0;list-style:none;margin:8px 0}.erkennen-modelle li{margin:2px 0}
 .erkennen-dinge{padding:0;list-style:none}.erkennen-dinge li{padding:6px 0;border-top:1px solid var(--edge)}.erkennen-dinge .knoepfe{display:flex;gap:6px;margin-top:4px}
+.erkennen-dinge li.nein>b{text-decoration:line-through;opacity:.6}.erkennen .schild{font-size:.8em;padding:1px 6px;border-radius:8px;border:1px solid var(--edge)}
+.erkennen .schild.sicher{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .erkennen-dinge form{margin:0}.erkennen [aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}.erkennen pre{white-space:pre-wrap;font-size:.8em;max-height:12em;overflow:auto}
 .erkennen-dazu{display:flex;gap:6px}.erkennen-dazu input{flex:1;min-width:0}.erkennen .bad{color:var(--bad)}</style>`

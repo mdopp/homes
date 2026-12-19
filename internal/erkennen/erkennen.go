@@ -1,5 +1,6 @@
-// Package erkennen is „Möbel erkennen (Probe)“ (owner 2026-12-18): a room's photos to each of the
-// box's vision models in turn, through its own model proxy only; answers and the owner's ticks in erkennen.json.
+// Package erkennen is „Möbel erkennen“ (owner 2026-12-18; 2026-12-19: „Inkling 2 Mini + Qwen 3.6“):
+// a room's photos to two vision models in turn, through the box's own model proxy only; a broken
+// answer asked once more, stricter; their answers merged (moebel.go), the owner's word kept, in erkennen.json.
 package erkennen
 
 import (
@@ -19,15 +20,28 @@ import (
 	"github.com/mdopp/homes/internal/judge"
 )
 
-// Modelle are the box's vision models, the household's first (no lease).
-var Modelle = []string{"qwen3.6-35b-a3b", "gemma-4-12b", "gemma-4-e4b", "inkling-2-mini"}
+// Modell is a vision model asked, with its name where the box's catalogue has none.
+type Modell struct{ ID, Name string }
+
+// Modelle are asked in this order (owner 2026-12-19, measured on six rooms: Inkling answers every
+// room and rarely invents; Qwen finds the most single things but broke 2 of 6 answers).
+var Modelle = []Modell{{"inkling-2-mini", "Inkling 2 Mini"}, {"qwen3.6-35b-a3b", "Qwen 3.6"}}
+
+// Hand is the Antwort holding the owner's word: „stimmt“, „stimmt nicht“, a thing added.
+const Hand = "hand"
 
 // Frage is what each model is asked.
 const Frage = "Du siehst Fotos eines Raums. Nenne die Möbel und festen Dinge, die zu sehen sind: name, groesse (ungefähr in Metern, Breite×Tiefe×Höhe, z. B. „1,2×0,6×0,8“) " +
 	"und wo (wo im Raum, z. B. „links an der Wand“). Sag, ob eine Tür, ein Fenster oder eine Treppe zu sehen ist, und schätze die Raumhöhe in Metern; " +
 	"eine Tür ist etwa 2,0 m hoch. Antworte nur mit JSON: {\"dinge\":[{\"name\",\"groesse\",\"wo\"}],\"tuer\":bool,\"fenster\":bool,\"treppe\":bool,\"raumhoehe_m\":Zahl,\"sicherheit\":\"hoch|mittel|niedrig\"}"
 
-// Ding is one thing a model saw, or the owner added (Ergaenzt: the model missed it).
+// Streng is appended to Frage for the one retry of a broken answer.
+const Streng = " Nur JSON, jedes Ding höchstens einmal, höchstens 30 Dinge."
+
+// schleife: a name more often than this in one answer is a repetition loop (Qwen once named one cabinet 44 times).
+const schleife = 5
+
+// Ding is one thing a model saw, or the owner added (Ergaenzt: the models missed it).
 type Ding struct {
 	Name     string `json:"name"`
 	Groesse  string `json:"groesse,omitempty"`
@@ -36,35 +50,41 @@ type Ding struct {
 	Ergaenzt bool   `json:"ergaenzt,omitempty"`
 }
 
-// Antwort is a model's answer for a room; Fehler fehlt, besetzt (Wer holds the GPU), zeit, kaputt; Roh: no JSON.
+// Antwort is a model's answer for a room: Fehler fehlt, besetzt (Wer holds the GPU), zeit, kaputt
+// (Grund liste: no JSON, schleife, abgeschnitten: cut at max tokens, fehler: an error; Roh: its words);
+// Versuche: how often it was asked.
 type Antwort struct {
 	Modell, Name, Sicherheit string
 	Sekunden, HoeheM         float64
-	Fehler, Wer, Roh         string `json:",omitempty"`
+	Fehler, Wer, Roh, Grund  string `json:",omitempty"`
+	Versuche                 int    `json:",omitempty"`
 	Dinge                    []Ding
 	Tuer, Fenster, Treppe    bool
 }
 
-// Stand is a probe running: the model at I of N, loading or looking at Fotos.
+// Brauchbar: the answer is a list (none of the reasons it is not).
+func (a Antwort) Brauchbar() bool { return a.Fehler == "" && a.Roh == "" }
+
+// Stand is a run: the model at I of N, loading, looking at Fotos, or Nochmal (the retry).
 type Stand struct {
-	Raum, Name    string
-	I, N, Fotos   int
-	Laedt, Laeuft bool
+	Raum, Name             string
+	I, N, Fotos            int
+	Laedt, Laeuft, Nochmal bool
 }
 
-// Probe runs one probe at a time (one GPU) and keeps the answers.
+// Probe runs one at a time (one GPU) and keeps the answers.
 type Probe struct {
 	KI                *judge.Client
-	Laden, Zeit, Takt time.Duration // per model: to load, to answer; how often the lease is asked
+	Laden, Zeit, Takt time.Duration // per model: to load, to answer (each try); how often the lease is asked
 	datei             string
 	mu                sync.Mutex
 	stand             Stand
 }
 
-// ErrLaeuft: a probe runs already.
+// ErrLaeuft: a run is going already.
 var ErrLaeuft = errors.New("a probe runs")
 
-// Open is the probe keeping its answers in dir; nil without a model proxy.
+// Open keeps its answers in dir; nil without a model proxy.
 func Open(dir string, ki *judge.Client) *Probe {
 	if ki == nil {
 		return nil
@@ -72,13 +92,13 @@ func Open(dir string, ki *judge.Client) *Probe {
 	return &Probe{KI: ki, Laden: 3 * time.Minute, Zeit: 4 * time.Minute, Takt: 2 * time.Second, datei: filepath.Join(dir, "erkennen.json")}
 }
 
-// Jetzt is the probe running now (Laeuft false: none).
+// Jetzt is the run going now (Laeuft false: none).
 func (p *Probe) Jetzt() (s Stand) {
 	p.setze(func(jetzt *Stand) { s = *jetzt })
 	return s
 }
 
-// Starten begins the probe of raum with its photos, in the background.
+// Starten begins raum's run with its photos, in the background.
 func (p *Probe) Starten(raum string, fotos [][]byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -96,15 +116,12 @@ func (p *Probe) setze(f func(*Stand)) {
 	f(&p.stand)
 }
 
-// lauf asks each model in turn and keeps the answers; a lease taken goes back on every way out.
+// lauf asks each model in turn, a broken answer once more, stricter, and keeps the answers beside
+// the owner's word from before; a lease taken goes back on every way out.
 func (p *Probe) lauf(raum string, fotos [][]byte) {
 	genommen := false
 	defer func() {
-		if genommen {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			log.Printf("homes: erkennen: lease given back: %v", p.KI.Gib(ctx))
-		}
+		p.gib(&genommen)
 		p.setze(func(s *Stand) { *s = Stand{} })
 	}()
 	namen := map[string]string{}
@@ -113,84 +130,161 @@ func (p *Probe) lauf(raum string, fotos [][]byte) {
 		namen[m.ID] = m.Name()
 	}
 	var out []Antwort
-	for i, id := range Modelle {
-		a := Antwort{Modell: id, Name: cmp.Or(namen[id], id), Fehler: "fehlt"}
-		p.setze(func(s *Stand) { s.I, s.Name, s.Laedt = i+1, a.Name, true })
+	for i, m := range Modelle {
+		a := Antwort{Modell: m.ID, Name: cmp.Or(namen[m.ID], m.Name), Fehler: "fehlt"}
+		p.setze(func(s *Stand) { s.I, s.Name, s.Laedt, s.Nochmal = i+1, a.Name, true, false })
 		los := time.Now()
-		if namen[id] != "" {
-			a.Fehler = ""
-			genommen = p.frage(&a, fotos) || genommen
+		if namen[m.ID] != "" {
+			p.frage(&a, fotos, Frage, &genommen)
+			if a.Fehler == "kaputt" && a.Grund != "fehler" {
+				log.Printf("homes: erkennen room %s model %s: broken (%s), asked once more", raum, m.ID, a.Grund)
+				p.setze(func(s *Stand) { s.Nochmal = true })
+				p.frage(&a, fotos, Frage+Streng, &genommen)
+			}
 		}
 		a.Sekunden = time.Since(los).Seconds()
-		log.Printf("homes: erkennen room %s model %s: %d things, error %q, raw %v, %.0f s", raum, id, len(a.Dinge), a.Fehler, a.Roh != "", a.Sekunden)
+		log.Printf("homes: erkennen room %s model %s: %d things, error %q (%s), tries %d, %.0f s", raum, m.ID, len(a.Dinge), a.Fehler, a.Grund, a.Versuche, a.Sekunden)
 		out = append(out, a)
 	}
-	if err := p.aendern(func(all map[string][]Antwort) error { all[raum] = out; return nil }); err != nil {
+	if err := p.aendern(func(all map[string][]Antwort) error {
+		for _, a := range all[raum] {
+			if a.Modell == Hand {
+				out = append(out, a)
+			}
+		}
+		all[raum] = out
+		return nil
+	}); err != nil {
 		log.Printf("homes: erkennen room %s: %v", raum, err)
 	}
 }
 
-// frage takes the lease for a's model (not the household's), waits for it, asks it; true: it took the lease.
-func (p *Probe) frage(a *Antwort, fotos [][]byte) (genommen bool) {
+// gib gives the lease back if this run took it.
+func (p *Probe) gib(genommen *bool) {
+	if *genommen {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		log.Printf("homes: erkennen: lease given back: %v", p.KI.Gib(ctx))
+		*genommen = false
+	}
+}
+
+// frage asks a's model with frage: the lease taken for a model not the household's (and given back
+// before the household's is asked), waited for, the answer read; genommen: the run holds the lease.
+func (p *Probe) frage(a *Antwort, fotos [][]byte, frage string, genommen *bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), p.Laden+p.Zeit)
 	defer cancel()
+	a.Versuche++
 	var nl *judge.NotLoaded
 	err := error(nil)
 	if a.Modell != p.KI.Model {
-		err, genommen = p.KI.Nimm(ctx, a.Modell, 1200), true
+		err, *genommen = p.KI.Nimm(ctx, a.Modell, 1200), true
+	} else {
+		p.gib(genommen)
 	}
-	bis := time.Now().Add(p.Laden)
-	for err == nil {
+	for bis := time.Now().Add(p.Laden); err == nil; time.Sleep(p.Takt) { // until loaded, someone else holds it, or Laden is up
 		if err = p.KI.Bereit(ctx, a.Modell); err == nil || !errors.As(err, &nl) || nl.Holder != judge.Leaser && nl.Holder != "" || time.Now().After(bis) {
 			break
 		}
-		time.Sleep(p.Takt)
+		err = nil
 	}
 	if err == nil {
 		p.setze(func(s *Stand) { s.Laedt = false })
 		zctx, zcancel := context.WithTimeout(ctx, p.Zeit)
 		defer zcancel()
-		var roh string
-		if roh, err = p.KI.Sehen(zctx, a.Modell, Frage, fotos); err == nil {
-			lesen(a, roh)
-			return genommen
+		roh, cut, serr := p.KI.Sehen(zctx, a.Modell, frage, fotos)
+		if err = serr; err == nil {
+			lesen(a, roh, cut)
+			return
 		}
 	}
+	a.Dinge, a.Roh, a.Grund = nil, "", ""
 	switch {
 	case errors.As(err, &nl) && nl.Holder != judge.Leaser && nl.Holder != "":
 		a.Fehler, a.Wer = "besetzt", nl.Holder
 	case errors.As(err, &nl), errors.Is(err, context.DeadlineExceeded):
 		a.Fehler = "zeit"
 	default:
-		a.Fehler = "kaputt"
+		a.Fehler, a.Grund = "kaputt", "fehler"
 	}
-	return genommen
 }
 
-// lesen takes what it can of the model's words; no JSON keeps them raw.
-func lesen(a *Antwort, roh string) {
-	var j struct {
-		Dinge []struct {
-			Name    string
-			Groesse json.RawMessage
-			Wo      string
+// rohDing is a thing as a model writes it: the size may be a string, a list or a number.
+type rohDing struct {
+	Name    string
+	Groesse json.RawMessage
+	Wo      string
+}
+
+// gelesen is a model's JSON answer.
+type gelesen struct {
+	Dinge                 *[]rohDing
+	Tuer, Fenster, Treppe bool
+	Raumhoehe             json.RawMessage `json:"raumhoehe_m"`
+	Sicherheit            string
+}
+
+// finden is the first JSON object in roh that has „dinge“: alone, in a code fence or amid prose.
+func finden(roh string) (gelesen, bool) {
+	for i, n := 0, 0; n < 50; n++ {
+		von := strings.IndexByte(roh[i:], '{')
+		if von < 0 {
+			break
 		}
-		Tuer, Fenster, Treppe bool
-		Raumhoehe             json.RawMessage `json:"raumhoehe_m"`
-		Sicherheit            string
+		i += von
+		var j gelesen
+		if json.NewDecoder(strings.NewReader(roh[i:])).Decode(&j) == nil && j.Dinge != nil {
+			return j, true
+		}
+		i++
 	}
-	von, bis := strings.Index(roh, "{"), strings.LastIndex(roh, "}")
-	if von < 0 || bis < von || json.Unmarshal([]byte(roh[von:bis+1]), &j) != nil {
-		a.Roh = roh
+	return gelesen{}, false
+}
+
+// lesen takes the model's words: a list, each thing once; cut at max tokens, no list or one name
+// more than schleife times is kaputt with its reason, and the words kept (shortened) to look at.
+func lesen(a *Antwort, roh string, abgeschnitten bool) {
+	*a = Antwort{Modell: a.Modell, Name: a.Name, Versuche: a.Versuche}
+	j, ok := finden(roh)
+	zahl, gesehen := map[string]int{}, map[string]bool{}
+	if ok {
+		for _, d := range *j.Dinge {
+			k := Schluessel(d.Name)
+			if k == "" {
+				continue
+			}
+			if zahl[k]++; !gesehen[k] { // duplicates collapse
+				gesehen[k] = true
+				a.Dinge = append(a.Dinge, Ding{Name: strings.TrimSpace(d.Name), Groesse: strings.Trim(string(d.Groesse), `"`), Wo: d.Wo})
+			}
+		}
+	}
+	switch {
+	case abgeschnitten:
+		a.Grund = "abgeschnitten"
+	case !ok:
+		a.Grund = "liste"
+	default:
+		for _, n := range zahl {
+			if n > schleife {
+				a.Grund = "schleife"
+			}
+		}
+	}
+	if a.Grund != "" {
+		a.Fehler, a.Dinge, a.Roh = "kaputt", nil, kurz(roh, 4000)
 		return
-	}
-	for _, d := range j.Dinge {
-		if strings.TrimSpace(d.Name) != "" {
-			a.Dinge = append(a.Dinge, Ding{Name: d.Name, Groesse: strings.Trim(string(d.Groesse), `"`), Wo: d.Wo})
-		}
 	}
 	a.HoeheM, _ = strconv.ParseFloat(strings.ReplaceAll(strings.Trim(string(j.Raumhoehe), `"`), ",", "."), 64)
 	a.Tuer, a.Fenster, a.Treppe, a.Sicherheit = j.Tuer, j.Fenster, j.Treppe, j.Sicherheit
+}
+
+// kurz is s up to n bytes, cut at a whole letter.
+func kurz(s string, n int) string {
+	for len(s) > n {
+		s = strings.ToValidUTF8(s[:n], "")
+	}
+	return s
 }
 
 // Alle are the answers per room.
@@ -218,54 +312,32 @@ func (p *Probe) aendern(f func(map[string][]Antwort) error) error {
 	return err
 }
 
-// Urteilen keeps the owner's word on thing i of modell's answer for raum, or adds the thing name it missed.
-func (p *Probe) Urteilen(raum, modell string, i int, urteil, name string) error {
-	return p.aendern(func(all map[string][]Antwort) error {
-		for k, a := range all[raum] {
-			switch {
-			case a.Modell != modell:
-			case i >= 0 && i < len(a.Dinge) && (urteil == "ja" || urteil == "nein"):
-				all[raum][k].Dinge[i].Urteil = urteil
-				return nil
-			case strings.TrimSpace(name) != "":
-				all[raum][k].Dinge = append(a.Dinge, Ding{Name: strings.TrimSpace(name), Ergaenzt: true})
-				return nil
-			}
-		}
+// Urteilen keeps the owner's word on the thing name in raum: urteil ja or nein, or "" to add it
+// (the models missed it). It holds over every model and over the next run; a room never asked is ErrNotExist.
+func (p *Probe) Urteilen(raum, name, urteil string) error {
+	name = strings.TrimSpace(name)
+	if Schluessel(name) == "" || urteil != "ja" && urteil != "nein" && urteil != "" {
 		return os.ErrNotExist
-	})
-}
-
-// Bilanz is one model across the rooms: things named, „stimmt“, „stimmt nicht“, missed, rooms, time.
-type Bilanz struct {
-	Modell, Name                       string
-	Genannt, Ja, Nein, Fehlten, Raeume int
-	Sekunden                           float64 // on average, per answered room
-}
-
-// Bilanzen are the models in Modelle's order, each with an answer somewhere.
-func Bilanzen(all map[string][]Antwort) []Bilanz {
-	var out []Bilanz
-	for _, id := range Modelle {
-		b := Bilanz{Modell: id, Name: id}
-		for _, as := range all {
-			for _, a := range as {
-				if a.Modell != id || a.Fehler != "" {
-					continue
-				}
-				b.Name, b.Raeume, b.Sekunden = a.Name, b.Raeume+1, b.Sekunden+a.Sekunden
-				for _, d := range a.Dinge {
-					b.Genannt += map[bool]int{false: 1}[d.Ergaenzt]
-					b.Fehlten += map[bool]int{true: 1}[d.Ergaenzt]
-					b.Ja += map[bool]int{true: 1}[d.Urteil == "ja"]
-					b.Nein += map[bool]int{true: 1}[d.Urteil == "nein"]
-				}
+	}
+	return p.aendern(func(all map[string][]Antwort) error {
+		as := all[raum]
+		if len(as) == 0 {
+			return os.ErrNotExist
+		}
+		h := len(as) - 1
+		if as[h].Modell != Hand {
+			as, h = append(as, Antwort{Modell: Hand}), len(as)
+		}
+		d := Ding{Name: name, Urteil: urteil, Ergaenzt: urteil == ""}
+		for i, alt := range as[h].Dinge {
+			if Schluessel(alt.Name) == Schluessel(name) {
+				d.Ergaenzt = d.Ergaenzt || alt.Ergaenzt && urteil != "nein"
+				as[h].Dinge = append(as[h].Dinge[:i], as[h].Dinge[i+1:]...)
+				break
 			}
 		}
-		if b.Raeume > 0 {
-			b.Sekunden /= float64(b.Raeume)
-			out = append(out, b)
-		}
-	}
-	return out
+		as[h].Dinge = append(as[h].Dinge, d)
+		all[raum] = as
+		return nil
+	})
 }

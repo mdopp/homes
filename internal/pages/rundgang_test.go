@@ -67,11 +67,10 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 			t.Fatal(err)
 		}
 	}
-	probe := []erkennen.Antwort{
-		{Modell: "a", Dinge: []erkennen.Ding{{Name: "Sofa", Groesse: "2,2×0,9×0,85"}, {Name: "Esstisch"}, {Name: "Lampe"}, {Name: "Hocker"}}},
-		{Modell: "b", Dinge: []erkennen.Ding{{Name: "sofa"}, {Name: "Regal", Urteil: "ja"}, {Name: "Esstisch", Urteil: "nein"}}},
-		{Modell: "c", Dinge: []erkennen.Ding{{Name: "Sofa"}, {Name: "Lampe"}, {Name: "Klavier", Ergaenzt: true}}},
-		{Modell: "d", Fehler: "zeit"},
+	probe := []erkennen.Antwort{ // both models, then the owner's word
+		{Modell: "inkling-2-mini", Dinge: []erkennen.Ding{{Name: "Sofa", Groesse: "2,2×0,9×0,85"}, {Name: "Esstisch"}, {Name: "Holzbank"}, {Name: "Hocker"}}},
+		{Modell: "qwen3.6-35b-a3b", Dinge: []erkennen.Ding{{Name: "sofa"}, {Name: "Sitzbank"}, {Name: "Regal"}, {Name: "Esstisch"}}},
+		{Modell: erkennen.Hand, Dinge: []erkennen.Ding{{Name: "Esstisch", Urteil: "nein"}, {Name: "Regal", Urteil: "ja"}, {Name: "Klavier", Ergaenzt: true}}},
 	}
 	b, _ := json.Marshal(map[string][]erkennen.Antwort{"wohnzimmer": probe})
 	if err := os.WriteFile(filepath.Join(dir, "erkennen.json"), b, 0o600); err != nil {
@@ -176,7 +175,7 @@ func TestRundgangHaus(t *testing.T) {
 	for _, m := range eg.Raeume[1].Moebel {
 		moebel = append(moebel, m.Name+"/"+m.Art+"/"+map[bool]string{true: "vermutet", false: "sicher"}[m.Vermutet])
 	}
-	if got, want := strings.Join(moebel, ","), "Sofa/sofa/vermutet,Lampe/ding/vermutet,Regal/regal/sicher,Klavier/ding/sicher"; got != want {
+	if got, want := strings.Join(moebel, ","), "Sofa/sofa/sicher,Holzbank/ding/sicher,Hocker/stuhl/vermutet,Regal/regal/sicher,Klavier/ding/sicher"; got != want {
 		t.Errorf("furniture\n got %s\nwant %s", got, want)
 	}
 	if m := eg.Raeume[1].Moebel[0]; m.Breite != 2.2 || m.Hoehe != 0.85 {

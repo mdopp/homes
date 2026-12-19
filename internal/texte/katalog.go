@@ -1061,7 +1061,6 @@ const (
 	ErkennenSchaut                ID = "hauskarte.erkennen-schaut"
 	ErkennenSprache               ID = "hauskarte.erkennen-sprache"
 	ErkennenLaeuftSchon           ID = "hauskarte.erkennen-laeuft-schon"
-	ErkennenDauer                 ID = "hauskarte.erkennen-dauer"
 	ErkennenHoehe                 ID = "hauskarte.erkennen-hoehe"
 	ErkennenTuer                  ID = "hauskarte.erkennen-tuer"
 	ErkennenFenster               ID = "hauskarte.erkennen-fenster"
@@ -1073,13 +1072,20 @@ const (
 	ErkennenRoh                   ID = "hauskarte.erkennen-roh"
 	ErkennenJa                    ID = "hauskarte.erkennen-ja"
 	ErkennenNein                  ID = "hauskarte.erkennen-nein"
-	ErkennenFehlte                ID = "hauskarte.erkennen-fehlte"
 	ErkennenDazu                  ID = "hauskarte.erkennen-dazu"
 	ErkennenDazuKnopf             ID = "hauskarte.erkennen-dazu-knopf"
-	ErkennenBilanz                ID = "hauskarte.erkennen-bilanz"
-	ErkennenBilanzHinweis         ID = "hauskarte.erkennen-bilanz-hinweis"
-	ErkennenBilanzZeile           ID = "hauskarte.erkennen-bilanz-zeile"
-	ErkennenBilanzOffen           ID = "hauskarte.erkennen-bilanz-offen"
+	ErkennenNochmal               ID = "hauskarte.erkennen-nochmal"
+	ErkennenKeines                ID = "hauskarte.erkennen-keines"
+	ErkennenNurEines              ID = "hauskarte.erkennen-nur-eines"
+	ErkennenGesehen               ID = "hauskarte.erkennen-gesehen"
+	ErkennenGrundListe            ID = "hauskarte.erkennen-grund-liste"
+	ErkennenGrundSchleife         ID = "hauskarte.erkennen-grund-schleife"
+	ErkennenGrundLang             ID = "hauskarte.erkennen-grund-lang"
+	ErkennenUnbrauchbar           ID = "hauskarte.erkennen-unbrauchbar"
+	ErkennenSicher                ID = "hauskarte.erkennen-sicher"
+	ErkennenErgaenzt              ID = "hauskarte.erkennen-ergaenzt"
+	ErkennenVermutet              ID = "hauskarte.erkennen-vermutet"
+	ErkennenAuch                  ID = "hauskarte.erkennen-auch"
 	HauskarteFotoAlt              ID = "hauskarte.foto-alt"
 	HauskarteBildGeaendert        ID = "hauskarte.bild-geaendert"
 	HauskarteLoescht              ID = "hauskarte.loescht"
@@ -2266,14 +2272,13 @@ var de = map[ID]string{
 	HauskarteFotoGespeichert:      "Foto gespeichert.",
 	HauskarteFotoGeloescht:        "Foto gelöscht.",
 	HauskarteFotoVoll:             "Für diesen Raum sind schon %d Fotos da. Lösch erst eines.",
-	ErkennenKnopf:                 "Möbel erkennen (Probe)",
+	ErkennenKnopf:                 "Möbel erkennen",
 	ErkennenStartet:               "Startet …",
-	ErkennenHinweis:               "Schickt die Fotos dieses Raums (höchstens die %d neuesten) nacheinander an die Bildmodelle der Box, um zu sehen, welches Möbel am besten erkennt. Die Fotos verlassen die Box nicht. Das dauert einige Minuten; eine neue Probe ersetzt die alte dieses Raums.",
+	ErkennenHinweis:               "Inkling 2 Mini und dann Qwen 3.6 schauen sich die Fotos dieses Raums an (höchstens die %d neuesten). Was beide sehen, gilt als sicher; was nur eines sieht, als vermutet. Die Fotos verlassen die Box nicht. Das dauert ein paar Minuten; ein neuer Durchgang ersetzt den alten, deine Korrekturen bleiben.",
 	ErkennenLaedt:                 "%s wird geladen … %d von %d.",
 	ErkennenSchaut:                "%s schaut sich %s an … %d von %d.",
 	ErkennenSprache:               "Die Sprache ist währenddessen etwas langsamer.",
-	ErkennenLaeuftSchon:           "Gerade läuft schon eine Probe. Warte, bis sie fertig ist, und tipp dann noch einmal.",
-	ErkennenDauer:                 "%d s",
+	ErkennenLaeuftSchon:           "Gerade schauen die Modelle schon Fotos an. Warte, bis sie fertig sind, und tipp dann noch einmal.",
 	ErkennenHoehe:                 "Raumhöhe etwa %s m (%s)",
 	ErkennenTuer:                  "Tür",
 	ErkennenFenster:               "Fenster",
@@ -2282,16 +2287,23 @@ var de = map[ID]string{
 	ErkennenBesetzt:               "Die Grafikkarte nutzt gerade %s; dieses Modell wurde übersprungen. Probier es später noch einmal.",
 	ErkennenZeit:                  "Keine Antwort innerhalb von %d Min.; abgebrochen.",
 	ErkennenKaputt:                "Das Modell hat mit einem Fehler geantwortet; von ihm gibt es diesmal nichts.",
-	ErkennenRoh:                   "Die Antwort war keine Liste; so hat das Modell geantwortet:",
+	ErkennenRoh:                   "So hat das Modell geantwortet",
 	ErkennenJa:                    "stimmt",
 	ErkennenNein:                  "stimmt nicht",
-	ErkennenFehlte:                "fehlte",
 	ErkennenDazu:                  "Fehlt etwas? Zum Beispiel: Sofa",
 	ErkennenDazuKnopf:             "Ergänzen",
-	ErkennenBilanz:                "Möbel erkennen: welches Modell passt?",
-	ErkennenBilanzHinweis:         "Über alle Räume: wie viele der beurteilten Dinge stimmen, was fehlte und wie lange ein Raum im Schnitt dauerte.",
-	ErkennenBilanzZeile:           "%s: %d %% stimmen (%d von %d beurteilten), %d fehlten, im Schnitt %d s, Räume: %d",
-	ErkennenBilanzOffen:           "%s: %d genannt, noch nichts beurteilt, %d fehlten, im Schnitt %d s, Räume: %d",
+	ErkennenNochmal:               "%s schaut noch einmal hin … %d von %d.",
+	ErkennenKeines:                "Keines der beiden Modelle hat diesmal eine brauchbare Antwort gegeben. Probier es später noch einmal.",
+	ErkennenNurEines:              "Nur ein Modell hat geantwortet; darum ist alles nur vermutet. Sag bei jedem Ding „stimmt“ oder „stimmt nicht“.",
+	ErkennenGesehen:               "%d Dinge in %d s",
+	ErkennenGrundListe:            "keine Liste",
+	ErkennenGrundSchleife:         "dasselbe Ding immer wieder",
+	ErkennenGrundLang:             "zu lang, abgebrochen",
+	ErkennenUnbrauchbar:           "keine brauchbare Antwort (%s), auch nicht beim zweiten Versuch; von ihm gibt es diesmal nichts.",
+	ErkennenSicher:                "sicher",
+	ErkennenErgaenzt:              "von dir ergänzt",
+	ErkennenVermutet:              "vermutet: nur %s",
+	ErkennenAuch:                  "auch: %s",
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
@@ -2700,14 +2712,13 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteFotoGespeichert:      {"en": "Photo saved.", "es": "Foto guardada.", "fr": "Photo enregistrée."},
 	HauskarteFotoGeloescht:        {"en": "Photo deleted.", "es": "Foto borrada.", "fr": "Photo supprimée."},
 	HauskarteFotoVoll:             {"en": "This room already has %d photos. Delete one first.", "es": "Esta habitación ya tiene %d fotos. Borra una primero.", "fr": "Cette pièce a déjà %d photos. Supprimes-en une d'abord."},
-	ErkennenKnopf:                 {"en": "Recognise furniture (trial)", "es": "Reconocer muebles (prueba)", "fr": "Reconnaître les meubles (essai)"},
+	ErkennenKnopf:                 {"en": "Recognise furniture", "es": "Reconocer muebles", "fr": "Reconnaître les meubles"},
 	ErkennenStartet:               {"en": "Starting …", "es": "Iniciando …", "fr": "Démarre …"},
-	ErkennenHinweis:               {"en": "Sends this room's photos (at most the %d newest) to the box's picture models one after another, to see which recognises furniture best. The photos never leave the box. It takes a few minutes; a new trial replaces this room's last one.", "es": "Envía las fotos de esta habitación (como mucho las %d más recientes), una tras otra, a los modelos de imagen de la caja para ver cuál reconoce mejor los muebles. Las fotos no salen de la caja. Tarda unos minutos; una prueba nueva sustituye a la anterior de esta habitación.", "fr": "Envoie les photos de cette pièce (au plus les %d plus récentes), l'une après l'autre, aux modèles d'image de la box, pour voir lequel reconnaît le mieux les meubles. Les photos ne quittent pas la box. Cela prend quelques minutes ; un nouvel essai remplace le précédent de cette pièce."},
+	ErkennenHinweis:               {"en": "Inkling 2 Mini and then Qwen 3.6 look at this room's photos (at most the %d newest). What both see counts as sure; what only one sees, as a guess. The photos never leave the box. It takes a few minutes; a new run replaces the last one, your corrections stay.", "es": "Inkling 2 Mini y después Qwen 3.6 miran las fotos de esta habitación (como mucho las %d más recientes). Lo que ven los dos cuenta como seguro; lo que ve solo uno, como supuesto. Las fotos no salen de la caja. Tarda unos minutos; una pasada nueva sustituye a la anterior, tus correcciones se quedan.", "fr": "Inkling 2 Mini puis Qwen 3.6 regardent les photos de cette pièce (au plus les %d plus récentes). Ce que les deux voient compte comme sûr ; ce qu'un seul voit, comme supposé. Les photos ne quittent pas la box. Cela prend quelques minutes ; un nouveau passage remplace le précédent, tes corrections restent."},
 	ErkennenLaedt:                 {"en": "Loading %s … %d of %d.", "es": "Cargando %s … %d de %d.", "fr": "Chargement de %s … %d sur %d."},
 	ErkennenSchaut:                {"en": "%s is looking at %s … %d of %d.", "es": "%s está mirando %s … %d de %d.", "fr": "%s regarde %s … %d sur %d."},
 	ErkennenSprache:               {"en": "Meanwhile the voice is a little slower.", "es": "Mientras tanto, la voz va algo más lenta.", "fr": "Pendant ce temps, la voix est un peu plus lente."},
-	ErkennenLaeuftSchon:           {"en": "A trial is already running. Wait until it is done, then tap again.", "es": "Ya hay una prueba en marcha. Espera a que termine y vuelve a tocar.", "fr": "Un essai est déjà en cours. Attends qu'il soit fini, puis touche à nouveau."},
-	ErkennenDauer:                 {"en": "%d s", "es": "%d s", "fr": "%d s"},
+	ErkennenLaeuftSchon:           {"en": "The models are already looking at photos. Wait until they are done, then tap again.", "es": "Los modelos ya están mirando fotos. Espera a que terminen y vuelve a tocar.", "fr": "Les modèles regardent déjà des photos. Attends qu'ils aient fini, puis touche à nouveau."},
 	ErkennenHoehe:                 {"en": "Room height about %s m (%s)", "es": "Altura de la habitación unos %s m (%s)", "fr": "Hauteur de la pièce environ %s m (%s)"},
 	ErkennenTuer:                  {"en": "door", "es": "puerta", "fr": "porte"},
 	ErkennenFenster:               {"en": "window", "es": "ventana", "fr": "fenêtre"},
@@ -2716,16 +2727,23 @@ var uebersetzt = map[ID]map[string]string{
 	ErkennenBesetzt:               {"en": "%s is using the graphics card right now; this model was skipped. Try again later.", "es": "%s está usando la tarjeta gráfica ahora mismo; se omitió este modelo. Inténtalo más tarde.", "fr": "%s utilise la carte graphique en ce moment ; ce modèle a été ignoré. Réessaie plus tard."},
 	ErkennenZeit:                  {"en": "No answer within %d min; stopped.", "es": "Sin respuesta en %d min; cancelado.", "fr": "Pas de réponse en %d min ; arrêté."},
 	ErkennenKaputt:                {"en": "The model answered with an error; nothing from it this time.", "es": "El modelo respondió con un error; esta vez no hay nada suyo.", "fr": "Le modèle a répondu par une erreur ; rien de lui cette fois."},
-	ErkennenRoh:                   {"en": "The answer was no list; this is what the model said:", "es": "La respuesta no era una lista; esto dijo el modelo:", "fr": "La réponse n'était pas une liste ; voici ce que le modèle a dit :"},
+	ErkennenRoh:                   {"en": "What the model answered", "es": "Lo que respondió el modelo", "fr": "Ce que le modèle a répondu"},
 	ErkennenJa:                    {"en": "right", "es": "correcto", "fr": "juste"},
 	ErkennenNein:                  {"en": "wrong", "es": "incorrecto", "fr": "faux"},
-	ErkennenFehlte:                {"en": "missed", "es": "faltaba", "fr": "manquait"},
 	ErkennenDazu:                  {"en": "Something missing? For example: sofa", "es": "¿Falta algo? Por ejemplo: sofá", "fr": "Il manque quelque chose ? Par exemple : canapé"},
 	ErkennenDazuKnopf:             {"en": "Add", "es": "Añadir", "fr": "Ajouter"},
-	ErkennenBilanz:                {"en": "Recognising furniture: which model fits?", "es": "Reconocer muebles: ¿qué modelo encaja?", "fr": "Reconnaître les meubles : quel modèle convient ?"},
-	ErkennenBilanzHinweis:         {"en": "Across all rooms: how many of the judged things are right, what was missed and how long a room took on average.", "es": "En todas las habitaciones: cuántas de las cosas valoradas son correctas, qué faltó y cuánto tardó de media una habitación.", "fr": "Sur toutes les pièces : combien des choses jugées sont justes, ce qui manquait et combien de temps une pièce a pris en moyenne."},
-	ErkennenBilanzZeile:           {"en": "%s: %d %% right (%d of %d judged), %d missed, %d s on average, rooms: %d", "es": "%s: %d %% correctas (%d de %d valoradas), %d faltaron, %d s de media, habitaciones: %d", "fr": "%s : %d %% justes (%d sur %d jugées), %d manquaient, %d s en moyenne, pièces : %d"},
-	ErkennenBilanzOffen:           {"en": "%s: %d named, nothing judged yet, %d missed, %d s on average, rooms: %d", "es": "%s: %d nombradas, aún nada valorado, %d faltaron, %d s de media, habitaciones: %d", "fr": "%s : %d nommées, rien de jugé encore, %d manquaient, %d s en moyenne, pièces : %d"},
+	ErkennenNochmal:               {"en": "%s is taking another look … %d of %d.", "es": "%s vuelve a mirar … %d de %d.", "fr": "%s regarde encore une fois … %d sur %d."},
+	ErkennenKeines:                {"en": "Neither model gave a usable answer this time. Try again later.", "es": "Ninguno de los dos modelos dio esta vez una respuesta útil. Inténtalo más tarde.", "fr": "Aucun des deux modèles n'a donné de réponse utilisable cette fois. Réessaie plus tard."},
+	ErkennenNurEines:              {"en": "Only one model answered, so everything is only a guess. Say „right“ or „wrong“ for each thing.", "es": "Solo respondió un modelo; por eso todo es solo una suposición. Di „correcto“ o „incorrecto“ en cada cosa.", "fr": "Un seul modèle a répondu ; tout est donc seulement supposé. Dis « juste » ou « faux » pour chaque chose."},
+	ErkennenGesehen:               {"en": "%d things in %d s", "es": "%d cosas en %d s", "fr": "%d choses en %d s"},
+	ErkennenGrundListe:            {"en": "no list", "es": "ninguna lista", "fr": "pas de liste"},
+	ErkennenGrundSchleife:         {"en": "the same thing over and over", "es": "la misma cosa una y otra vez", "fr": "la même chose encore et encore"},
+	ErkennenGrundLang:             {"en": "too long, cut off", "es": "demasiado larga, cortada", "fr": "trop longue, coupée"},
+	ErkennenUnbrauchbar:           {"en": "no usable answer (%s), not on the second try either; nothing from it this time.", "es": "ninguna respuesta útil (%s), tampoco en el segundo intento; esta vez no hay nada suyo.", "fr": "pas de réponse utilisable (%s), pas non plus au second essai ; rien de lui cette fois."},
+	ErkennenSicher:                {"en": "sure", "es": "seguro", "fr": "sûr"},
+	ErkennenErgaenzt:              {"en": "added by you", "es": "añadido por ti", "fr": "ajouté par toi"},
+	ErkennenVermutet:              {"en": "a guess: only %s", "es": "supuesto: solo %s", "fr": "supposé : seulement %s"},
+	ErkennenAuch:                  {"en": "also: %s", "es": "también: %s", "fr": "aussi : %s"},
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},

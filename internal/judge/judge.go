@@ -4,7 +4,7 @@
 // (laib ADR 0011), asked only while it is the one in place — ready in the
 // window, or the default with no window held: the tidy-up reads the lease,
 // never takes it, never asks for another model, so it never makes the card
-// swap. Only „Möbel erkennen (Probe)“ takes the lease, as holder „homes“, and
+// swap. Only „Möbel erkennen“ takes the lease, as holder „homes“, and
 // gives it back (sehen.go; owner 2026-12-18: „In Homes, 500 Zeilen“). One call, temperature
 // 0, the answer held to a JSON schema; anything else is an error and the
 // caller keeps what it had.
