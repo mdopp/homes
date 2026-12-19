@@ -53,7 +53,7 @@ func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 		http.Error(w, satz, code)
 		return
 	}
-	http.Redirect(w, r, HauskartePath+"?"+url.Values{"etage": {r.FormValue("etage")}, "raum": {raum}}.Encode()+"#raum-"+raum, http.StatusSeeOther)
+	http.Redirect(w, r, HauskartePath+"?"+url.Values{"einrichten": {"1"}, "etage": {r.FormValue("etage")}, "raum": {raum}}.Encode()+"#raum-"+raum, http.StatusSeeOther)
 }
 
 // erkennenStarten sends raum's newest photos, made smaller, to the probe.

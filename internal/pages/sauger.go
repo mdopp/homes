@@ -332,7 +332,7 @@ func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err e
 	case len(raeume) == 0:
 		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeOhne), name)) + ` `)
 		if admin {
-			b.WriteString(`<a href="` + HauskartePath + `#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
+			b.WriteString(`<a href="` + HauskartePath + `?einrichten=1#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
 		} else {
 			b.WriteString(html.EscapeString(sp.T(texte.RaeumeAdmin)) + `</p>`)
 		}

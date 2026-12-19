@@ -7,6 +7,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/mdopp/homes/internal/sauger"
@@ -104,5 +105,5 @@ func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 			return
 		}
 	}
-	http.Redirect(w, r, HauskartePath+"?karte-geloescht="+id+"#karte-loeschen", http.StatusSeeOther)
+	http.Redirect(w, r, HauskartePath+"?einrichten=1&karte-geloescht="+url.QueryEscape(id)+"#karte-loeschen", http.StatusSeeOther)
 }

@@ -5,7 +5,7 @@
 // taps and shown over it with the chip „Grundriss“; a room's photo is
 // taken, shown as a thumbnail and deleted; a picture Homes cannot read,
 // no connection and no answer in a minute are each said; another person
-// sees none of it. Pictures of the plan on the map and of a room's photos.
+// sees none of it, not even in the setup's address. Pictures of the plan on the map and of a room's photos.
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -41,7 +41,7 @@ async function tippe(page, sel, fx, fy) { // the point scrolled into view first:
 }
 
 test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over it, removed', async ({ page }, info) => {
-  await page.goto('/hauskarte?etage=eg');
+  await page.goto('/hauskarte?einrichten=1&etage=eg');
   const teil = page.locator('#grundriss');
   await expect(teil.getByText('Grundriss hinzufügen')).toBeVisible();
   // a PDF: said at once, nothing sent
@@ -98,7 +98,8 @@ test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over
   await chip.click();
   await expect(page).not.toHaveURL(/grundriss=1/);
   await expect(page.locator('.ebene.grundriss')).toHaveCount(0);
-  // removed, after the question
+  // removed in the setup, after the question
+  await page.getByRole('link', { name: 'Einrichtung ansehen' }).click();
   page.once('dialog', (d) => d.accept());
   await page.locator('#grundriss').getByRole('button', { name: 'Grundriss entfernen' }).click();
   await expect(page.locator('#grundriss').getByText('Grundriss entfernt.')).toBeVisible();
@@ -106,7 +107,7 @@ test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over
 });
 
 test('room photos: taken, a thumbnail, deleted; refusals and no answer said', async ({ page }, info) => {
-  await page.goto('/hauskarte?etage=eg');
+  await page.goto('/hauskarte?einrichten=1&etage=eg');
   const kueche = page.locator('#raum-kueche');
   await kueche.locator('summary').click();
   await expect(kueche.locator('input[type=file]')).toHaveAttribute('capture', 'environment');
@@ -138,7 +139,7 @@ test('room photos: taken, a thumbnail, deleted; refusals and no answer said', as
 
 test('room photos: no answer in a minute is said', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/hauskarte?etage=eg');
+  await page.goto('/hauskarte?einrichten=1&etage=eg');
   await page.route('**/hauskarte/foto', () => {}); // an answer that never comes
   await page.locator('#raum-flur summary').click();
   await page.locator('#raum-flur input[type=file]').setInputFiles({ name: 'f.png', mimeType: 'image/png', buffer: await zeichnung(page, 400, 300, false) });
@@ -149,9 +150,9 @@ test('room photos: no answer in a minute is said', async ({ page }) => {
 
 test('another person sees neither plans nor photos', async ({ page, context }) => {
   await context.addCookies([{ name: 'wer', value: 'ben', url: 'http://127.0.0.1:8651' }]);
-  await page.goto('/hauskarte?etage=eg');
+  await page.goto('/hauskarte?einrichten=1&etage=eg');
   await expect(page.locator('figure.hauskarte')).toBeVisible();
-  await expect(page.locator('#grundriss, #raumfotos')).toHaveCount(0);
+  await expect(page.locator('#grundriss, #raumfotos, #einrichten')).toHaveCount(0);
   const r = await page.request.get('/hauskarte/daten');
   expect(r.status()).toBe(403);
 });

@@ -92,9 +92,9 @@ func TestSaugerFahrenSchalten(t *testing.T) {
 func TestSaugerRaeume(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
 	for _, v := range []struct{ user, groups, want string }{
-		{"mdopp", "family,admins", `<a href="/hauskarte#zuordnen">Räume zuordnen</a>`},
+		{"mdopp", "family,admins", `<a href="/hauskarte?einrichten=1#zuordnen">Räume zuordnen</a>`},
 		{"anna", "family", "Das macht einmal ein Admin auf der Hauskarte."},
-		{"ben", "family,admins", `<a href="/hauskarte#zuordnen">Räume zuordnen</a>`},
+		{"ben", "family,admins", `<a href="/hauskarte?einrichten=1#zuordnen">Räume zuordnen</a>`},
 	} {
 		_, body, _ := familyPageAs(t, Ding, cfg, "GET", "/raeume/"+robert, v.user, v.groups)
 		mustContain(t, abschnitt(t, body, "raeume"), "Nur einen Raum saugen", "Die Räume, die Robert kennt, sind noch keinem Raum im Haus zugeordnet.", v.want)
@@ -129,14 +129,18 @@ func TestSaugerRaeume(t *testing.T) {
 
 // The Hauskarte: his map through Homes in a figure with room for layers,
 // his rooms; for an admin the mapping with each of his rooms and the
-// house's rooms, for anna none of it. The page is under Räume while a
-// map exists.
+// house's rooms in the setup, not on the map's page; for anna none of it.
+// The page is under Räume while a map exists.
 func TestHauskartePage(t *testing.T) {
 	_, cfg := hauskarteHaus(t)
 	_, admin, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
 	mustContain(t, admin, "<h1>Hauskarte</h1>", "Die Karte, die Robert beim Saugen von der Wohnung gezeichnet hat.",
 		`<figure class="hauskarte" data-karte="image.`+hafake.Deebot+`_karte"`, `<img src="/raeume/`+robert+`/karte?v=`,
-		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div></div></figure>`, "Nur einen Raum saugen")
+		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div></div></figure>`, "Nur einen Raum saugen",
+		`<a href="/hauskarte?einrichten=1">Einrichtung ansehen</a>`)
+	mustNotContain(t, admin, "id=zuordnen", "<select")
+	_, admin, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "mdopp", "family,admins")
+	mustNotContain(t, admin, "<figure", "Nur einen Raum saugen")
 	z := abschnitt(t, admin, "zuordnen")
 	mustContain(t, z, "<h2>Räume zuordnen</h2>", `<form method=post action=/hauskarte>`, `<span>Küche</span><select name="seg.422199614_1"><option value="">– keiner –</option>`,
 		`<option value="flur">Flur</option><option value="kueche">Küche</option><option value="wohnzimmer">Wohnzimmer</option>`, "<span>Bad</span>",
@@ -144,7 +148,10 @@ func TestHauskartePage(t *testing.T) {
 	mustNotContain(t, z, "Erdgeschoss") // one group: not said
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
 	mustContain(t, anna, `<figure class="hauskarte"`, "Das macht einmal ein Admin auf der Hauskarte.")
-	mustNotContain(t, anna, "id=zuordnen", "<select")
+	mustNotContain(t, anna, "id=zuordnen", "<select", "Einrichtung")
+	_, anna, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "anna", "family")
+	mustContain(t, anna, `<figure class="hauskarte"`) // another person's is the map
+	mustNotContain(t, anna, "id=zuordnen", "<select", "Einrichtung")
 	_, raeume, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
 	mustContain(t, raeume, `<a href=/hauskarte>Hauskarte</a>`)
 	code, _, _ := familyPage(t, Hauskarte, cfg, "GET", "/hauskarte/x", "family")
@@ -178,7 +185,7 @@ func TestHauskarteZuordnen(t *testing.T) {
 		t.Fatalf("from elsewhere: %d", rec.Code)
 	}
 	rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", admin)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?gespeichert="+robert+"#zuordnen" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?einrichten=1&gespeichert="+robert+"#zuordnen" {
 		t.Fatalf("saved: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	want := map[string]any{"kueche": []any{"422199614_1"}, "wohnzimmer": []any{"422199614_2", "422199614_3"}}
@@ -189,8 +196,9 @@ func TestHauskarteZuordnen(t *testing.T) {
 	if seen, _ := opts["last_seen_segments"].([]any); len(seen) != 4 {
 		t.Errorf("seen %v", opts["last_seen_segments"])
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?gespeichert="+robert, "mdopp", "family,admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&gespeichert="+robert, "mdopp", "family,admins")
 	mustContain(t, abschnitt(t, body, "zuordnen"), `<option value="kueche" selected>Küche</option>`, "Gespeichert.")
+	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
 	mustContain(t, abschnitt(t, body, "raeume"), "Nur Küche saugen", "Nur Wohnzimmer saugen")
 
 	for _, bad := range []url.Values{{"geraet": {robert}, "seg.99": {"kueche"}}, {"geraet": {robert}, "seg.422199614_1": {"keller"}}, {"geraet": {"vacuum.anderer"}}} {

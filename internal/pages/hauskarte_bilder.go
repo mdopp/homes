@@ -201,7 +201,7 @@ func bilderAendern(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	log.Printf("homes: hauskarte %s %q floor %q room %q by %s", r.URL.Path, tun, etage, raum, r.Header.Get("Remote-User"))
-	http.Redirect(w, r, HauskartePath+"?"+ziel.Encode()+map[bool]string{true: "#raum-" + raum, false: "#grundriss"}[raum != ""], http.StatusSeeOther)
+	http.Redirect(w, r, hauskarteZurueck(r, ziel, map[bool]string{true: "#raum-" + raum, false: "#grundriss"}[raum != ""]), http.StatusSeeOther)
 }
 
 // hochgeladen is the form's file „datei“; none, one too large or a PDF is an error.
@@ -297,15 +297,6 @@ func liegtAuf(g plaetze.Grundriss, v sauger.Sauger) bool {
 	return g.Ausrichtung != nil && g.Ausrichtung.Sauger == v.Vacuum.EntityID && g.Ausrichtung.Karte == v.AktiveKarte.State
 }
 
-// hauskarteBilder is an admin's part under the floor: its plan, then its
-// rooms' photos.
-func hauskarteBilder(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string {
-	if !isAdmin(r) || cfg.Plaetze == nil {
-		return ""
-	}
-	return grundrissTeil(r, cfg, sp, e, vs) + raumFotos(r, cfg, sp, e) + erkennenBilanz(cfg, sp) + bilderSkript
-}
-
 // grundrissTeil is the floor's plan: „Grundriss hinzufügen“, or the plan
 // with whether it lies on the map, „Auf die Karte legen“, „Grundriss
 // ändern“ and „Grundriss entfernen“; what was just done above them.
@@ -325,11 +316,11 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 	if t, ok := map[string]texte.ID{"grundriss": texte.HauskarteGrundrissGespeichert, "weg": texte.HauskarteGrundrissEntfernt, "ausrichten": texte.HauskarteAusgerichtet}[r.URL.Query().Get("gemacht")]; ok && r.URL.Query().Get("raum") == "" {
 		b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
 	}
-	felder := verborgen("etage", e.etage)
+	felder := verborgen("etage", e.etage) + verborgen("einrichten", "1")
 	if !hat {
 		return b.String() + `<p class=k>` + esc(sp.T(texte.HauskarteGrundrissHinweis)) + `</p>` + bildForm(sp, grundrissPfad, texte.HauskarteGrundrissHinzu, felder, false) + `</section>`
 	}
-	b.WriteString(`<img class=grundriss-bild src="` + esc(grundrissBild(e.etage, g)) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAlt), etageName(e))) + `">`)
+	b.WriteString(`<img class=grundriss-bild src="` + esc(grundrissBild(e.etage, g)) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAlt), e.name(e.etage))) + `">`)
 	anders := g.Ausrichtung != nil && !ausrichtungHier(e, vs, *g.Ausrichtung)
 	switch {
 	case anders: // laid on a map that is not this floor's (owner 2026-12-18)
@@ -348,16 +339,6 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 		esc(sp.T(texte.HauskarteGrundrissFrage)) + `">` + felder + verborgen("tun", "weg") + `<button class="zweit gefahr" data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` +
 		esc(sp.T(texte.HauskarteGrundrissEntfernen)) + `</button></form></section>`)
 	return b.String()
-}
-
-// etageName is the floor shown's name.
-func etageName(e etagenBlick) string {
-	for _, f := range e.reg.Floors {
-		if f.ID == e.etage && f.Name != "" {
-			return f.Name
-		}
-	}
-	return e.etage
 }
 
 // raumFotos is each room of the floor shown, folded, with its photos'
@@ -384,7 +365,7 @@ func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick
 		if t, ok := map[string]texte.ID{"foto": texte.HauskarteFotoGespeichert, "weg": texte.HauskarteFotoGeloescht}[r.URL.Query().Get("gemacht")]; ok && hier {
 			b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
 		}
-		felder := verborgen("etage", e.etage) + verborgen("raum", id)
+		felder := verborgen("etage", e.etage) + verborgen("raum", id) + verborgen("einrichten", "1")
 		b.WriteString(`<div class=fotos>`)
 		for _, f := range fotos {
 			pfad := raumFotoPfad + "/" + id + "/" + f
@@ -435,14 +416,14 @@ func grundrissAusrichtenTeil(r *http.Request, cfg StartConfig, sp texte.Sprache,
 		b.WriteString(` data-` + strconv.Itoa(i) + `="` + esc(sp.T(t)) + `"`)
 	}
 	b.WriteString(`>` + esc(sp.T(texte.HauskarteAusrichtenG1)) + `</p><figure class=ausrichten-bild data-was=g><img src="` + esc(grundrissBild(e.etage, g)) + `" alt="` +
-		esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAlt), etageName(e))) + `" draggable=false></figure><figure class=ausrichten-bild data-was=k><img src="` +
+		esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAlt), e.name(e.etage))) + `" draggable=false></figure><figure class=ausrichten-bild data-was=k><img src="` +
 		esc(karteBild(v, states)) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false></figure><form method=post action=` + grundrissPfad + `>` +
 		verborgen("tun", "ausrichten") + verborgen("etage", e.etage) + verborgen("sauger", v.Vacuum.EntityID) + verborgen("karte", v.AktiveKarte.State) + verborgen("seite", ""))
 	for _, n := range []string{"g1x", "g1y", "g2x", "g2y", "k1x", "k1y", "k2x", "k2y"} {
 		b.WriteString(verborgen(n, ""))
 	}
 	b.WriteString(`<div class=knoepfe><button disabled data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` + esc(sp.T(texte.RaeumeSpeichern)) + `</button><button type=button class=zweit data-neu>` +
-		esc(sp.T(texte.HauskarteAusrichtenNeu)) + `</button></div></form><p><a href="` + esc(HauskartePath+"?"+e.q()+"#grundriss") + `">` + esc(sp.T(texte.HauskarteAusrichtenZurueck)) + `</a></p></section>`)
+		esc(sp.T(texte.HauskarteAusrichtenNeu)) + `</button></div></form><p><a href="` + esc(HauskartePath+"?"+e.q()) + `">` + esc(sp.T(texte.HauskarteAusrichtenZurueck)) + `</a></p></section>`)
 	return b.String(), true
 }
 

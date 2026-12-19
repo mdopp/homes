@@ -76,7 +76,7 @@ func TestErkennenPerViewer(t *testing.T) {
 		t.Fatalf("anna's start: %d", rec.Code)
 	}
 	rec := erkennenPost(t, cfg, start, "mdopp", "family,admins", true)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/hauskarte?etage=eg&raum=kueche#raum-kueche" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/hauskarte?einrichten=1&etage=eg&raum=kueche#raum-kueche" {
 		t.Fatalf("start: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	erkennenFertig(t, cfg)
@@ -91,7 +91,7 @@ func TestErkennenPerViewer(t *testing.T) {
 		user, groups string
 		admin        bool
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
-		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", v.user, v.groups)
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", v.user, v.groups)
 		if !v.admin {
 			mustNotContain(t, body, "Möbel erkennen", "Sofa", "erkennen-modell", "id=erkennen")
 			continue
@@ -118,7 +118,7 @@ func TestErkennenPerViewer(t *testing.T) {
 			t.Errorf("ben: %d %s", rec.Code, rec.Body)
 		}
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", "mdopp", "family,admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", "mdopp", "family,admins")
 	mustContain(t, body, `aria-pressed=true>stimmt</button>`, `aria-pressed=true>stimmt nicht</button>`, `<b>Lampe</b> <span class=knoepfe><em>fehlte</em>`)
 	mustContain(t, abschnitt(t, body, "erkennen"), "<h2>Möbel erkennen: welches Modell passt?</h2>", "<li>Qwen 3.6: 50 % stimmen (1 von 2 beurteilten), 1 fehlten, im Schnitt 0 s, Räume: 1</li>")
 	if leases := f.Lease; leases.Holder != "" {
@@ -144,7 +144,7 @@ func TestErkennenLaeuft(t *testing.T) {
 	for cfg.Erkennen.Jetzt().Laedt {
 		time.Sleep(2 * time.Millisecond)
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", "mdopp", admin)
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", "mdopp", admin)
 	mustContain(t, body, `<p class="k erkennen-stand" role=status>Qwen 3.6 schaut sich 2 Fotos an … 1 von 4. Die Sprache ist währenddessen etwas langsamer.</p>`, `<div hidden data-auffrischen=3 data-live=seite></div>`)
 	mustContain(t, body, `<button class=zweit disabled data-laeuft="Startet …">Möbel erkennen (Probe)</button>`)
 	rec := erkennenPost(t, cfg, url.Values{"tun": {"start"}, "raum": {"kueche"}, "etage": {"eg"}}, "mdopp", admin, true)
@@ -166,9 +166,9 @@ func TestErkennenLaedt(t *testing.T) {
 	if rec := erkennenPost(t, cfg, url.Values{"tun": {"start"}, "raum": {"kueche"}, "etage": {"eg"}}, "ben", "admins", true); rec.Code != http.StatusSeeOther {
 		t.Fatalf("start: %d %s", rec.Code, rec.Body)
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", "ben", "admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", "ben", "admins")
 	mustContain(t, body, "Qwen 3.6 wird geladen … 1 von 4. Die Sprache ist währenddessen etwas langsamer.")
 	erkennenFertig(t, cfg)
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", "ben", "admins")
+	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", "ben", "admins")
 	mustContain(t, body, `<h3>Qwen 3.6</h3><p class=k>0 s</p><p class=bad>Keine Antwort innerhalb von 1 Min.; abgebrochen.</p>`)
 }

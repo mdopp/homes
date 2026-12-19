@@ -103,10 +103,8 @@ func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[
 	type ding struct{ id, name, raum string }
 	var ds []ding
 	reg := e.reg
-	for _, s := range states {
-		if _, placed := ps[s.EntityID]; !placed && platzbar(s, reg) && e.hier(s.EntityID) {
-			ds = append(ds, ding{s.EntityID, kurzname(reg.Name(s)), trimRunes(oneLine(reg.Rooms[s.EntityID]), 40)})
-		}
+	for _, s := range nichtPlatziert(states, e, ps) {
+		ds = append(ds, ding{s.EntityID, kurzname(reg.Name(s)), trimRunes(oneLine(reg.Rooms[s.EntityID]), 40)})
 	}
 	slices.SortFunc(ds, func(a, c ding) int {
 		if (a.raum == "") != (c.raum == "") {
@@ -131,6 +129,14 @@ func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[
 	b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteOrdnenHinweis)) + `</p><p><a class=knopf href="` + html.EscapeString(HauskartePath+map[bool]string{true: "?" + e.q()}[e.etage != ""]) + `">` +
 		html.EscapeString(sp.T(texte.HauskarteFertig)) + `</a></p></section>`)
 	return b.String()
+}
+
+// nichtPlatziert are the floor's devices that can be placed and are not in ps.
+func nichtPlatziert(states []ha.State, e etagenBlick, ps map[string]plaetze.Platz) []ha.State {
+	return slices.DeleteFunc(slices.Clone(states), func(s ha.State) bool {
+		_, placed := ps[s.EntityID]
+		return placed || !platzbar(s, e.reg) || !e.hier(s.EntityID)
+	})
 }
 
 // hauskartePlatz saves where an admin put a device (tun=platz, x, y,
