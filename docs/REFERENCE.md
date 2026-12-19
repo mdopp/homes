@@ -4102,8 +4102,13 @@ app's or Jellyfin's). One h1, then:
 Every family page carries one inline script in its head (`hausScript`,
 `internal/pages/skript.go`; owner 2026-10-24: scripts are welcome). A POST
 form goes in the background: the pressed switch flips at once, a button
-with `data-laeuft` says what runs, the answer replaces the page in place
-(scroll, focus and open folds kept, the address follows a redirect). A
+with `data-laeuft` says what runs, the answer goes into the page in place,
+the address following a redirect. Only what changed is touched (owner
+2026-12-19: „… alles springt.“): the new body is laid over the old one node
+by node, matched by `id` or `data-teil`, else by place; a node the same as
+before stays, so scroll, focus, open folds and sheets and pictures stay; a
+picture with a new address is loaded first, then shown in the same element;
+a page fetched again that is the same touches nothing. A
 refusal the server says as `text/plain` (`/schalten` does when asked with
 `X-Homes-Skript`) is shown at the bottom and the page stays. `data-frage`
 asks before a removal, `data-kopieren` copies the field before it, a
@@ -4113,7 +4118,8 @@ while a scan moves). Pages that show Home Assistant's things are pushed
 instead (owner 2026-10-24): with `data-live` the script listens on
 `GET /live` (server-sent events, behind Authelia like every page; one
 `state_changed` subscription to HA while anyone listens, sensors left
-out) and fetches the page in place as soon as a thing on it changes —
+out) and fetches the page in place as soon as a thing on it changes (its
+id on the page as a whole word) —
 Räume, a thing (`seite`), Start any thing (`alle`); their N=120
 is only the fallback and for the Kalender tile's line and Deine Aufgaben. `data-ganz`
 leaves a form to the browser.
