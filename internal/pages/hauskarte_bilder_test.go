@@ -85,7 +85,7 @@ func TestHauskarteBilderPerViewer(t *testing.T) {
 		user, groups string
 		admin        bool
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
-		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg", v.user, v.groups)
 		code, _, _ := familyPageAs(t, HauskarteBilder, cfg, "GET", HauskarteDatenPath, v.user, v.groups)
 		fcode, _, _ := familyPageAs(t, HauskarteBilder, cfg, "GET", raumFotoPfad+"/kueche/"+id+".klein.jpg", v.user, v.groups)
 		post := bildPost(t, cfg, raumFotoPfad, url.Values{"raum": {"kueche"}, "etage": {"eg"}}, testJPEG(t, 40, 30), v.user, v.groups)
@@ -96,7 +96,7 @@ func TestHauskarteBilderPerViewer(t *testing.T) {
 			}
 			continue
 		}
-		mustContain(t, abschnitt(t, body, "grundriss"), `<h2>Grundriss</h2>`, `action=/hauskarte/grundriss><input type=hidden name=etage value="eg"><label class=knopf>Grundriss hinzufügen<input type=file name=datei required data-bild accept="image/*,application/pdf"`)
+		mustContain(t, abschnitt(t, body, "grundriss"), `<h2>Grundriss</h2>`, `action=/hauskarte/grundriss><input type=hidden name=etage value="eg"><input type=hidden name=einrichten value="1"><label class=knopf>Grundriss hinzufügen<input type=file name=datei required data-bild accept="image/*,application/pdf"`)
 		fotos := abschnitt(t, body, "raumfotos")
 		mustContain(t, fotos, `<details class=raum id="raum-flur"><summary><b>Flur</b> · noch kein Foto</summary>`, `<summary><b>Küche</b> · `,
 			`<img src="/hauskarte/foto/kueche/`+id+`.klein.jpg" alt="Foto von Küche" loading=lazy>`, `accept="image/*" capture=environment`, "2,5 m")
@@ -115,15 +115,15 @@ func TestHauskarteBilderPerViewer(t *testing.T) {
 func TestGrundrissHochladenAusrichtenEntfernen(t *testing.T) {
 	_, cfg, store := etagenHaus(t)
 	admin := "family,admins"
-	rec := bildPost(t, cfg, grundrissPfad, url.Values{"etage": {"eg"}}, testJPEG(t, 4000, 2000), "mdopp", admin)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?etage=eg&gemacht=grundriss#grundriss" {
+	rec := bildPost(t, cfg, grundrissPfad, url.Values{"etage": {"eg"}, "einrichten": {"1"}}, testJPEG(t, 4000, 2000), "mdopp", admin)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?einrichten=1&etage=eg&gemacht=grundriss#grundriss" {
 		t.Fatalf("upload: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	c, b := groesse(t, store.GrundrissPfad("eg"))
 	if c.Width != 2048 || c.Height != 1024 || bytes.Contains(b, []byte("Exif")) || bytes.Contains(b, []byte("GPS")) {
 		t.Errorf("kept %dx%d, EXIF %v", c.Width, c.Height, bytes.Contains(b, []byte("Exif")))
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&gemacht=grundriss", "mdopp", admin)
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&gemacht=grundriss", "mdopp", admin)
 	teil := abschnitt(t, body, "grundriss")
 	mustContain(t, teil, `<p class=k role=status>Grundriss gespeichert.</p>`, `<img class=grundriss-bild src="/hauskarte/grundriss/eg.jpg?v=`,
 		`alt="Grundriss der Etage Erdgeschoss"`, "Der Grundriss liegt noch nicht auf der Karte von Robert.", `href="/hauskarte?ausrichten=1&amp;etage=eg">Auf die Karte legen</a>`,
@@ -150,8 +150,11 @@ func TestGrundrissHochladenAusrichtenEntfernen(t *testing.T) {
 	}
 	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&grundriss=1&gemacht=ausrichten", "mdopp", admin)
 	mustContain(t, body, `<div class=ebenen><div class="ebene grundriss"><img src="/hauskarte/grundriss/eg.jpg?v=`, `cqw) rotate(`, `<button class=chip aria-pressed=true data-laeuft="Grundriss">Grundriss</button>`,
-		"Der Grundriss liegt jetzt auf der Karte.", "Der Grundriss liegt auf der Karte von Robert.")
+		"Der Grundriss liegt jetzt auf der Karte.")
+	mustNotContain(t, body, "<b>Auf die Karte legen</b>") // the step is done
 	before(t, body, `class="ebene grundriss"`, `class="ebene wlan"`)
+	_, setup, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg", "mdopp", admin)
+	mustContain(t, abschnitt(t, setup, "grundriss"), "Der Grundriss liegt auf der Karte von Robert.")
 	_, ohne, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "mdopp", admin)
 	mustContain(t, ohne, `<button class=chip aria-pressed=false data-laeuft="Grundriss">Grundriss</button>`)
 	mustNotContain(t, ohne, `class="ebene grundriss"`)
@@ -175,28 +178,31 @@ func TestGrundrissHochladenAusrichtenEntfernen(t *testing.T) {
 		t.Fatalf("daten %v: %s", err, daten)
 	}
 
-	if rec := bildPost(t, cfg, grundrissPfad, url.Values{"tun": {"weg"}, "etage": {"eg"}}, nil, "mdopp", admin); rec.Code != http.StatusSeeOther {
+	if rec := bildPost(t, cfg, grundrissPfad, url.Values{"tun": {"weg"}, "etage": {"eg"}, "einrichten": {"1"}}, nil, "mdopp", admin); rec.Code != http.StatusSeeOther {
 		t.Fatalf("remove: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := os.Stat(store.GrundrissPfad("eg")); !os.IsNotExist(err) {
 		t.Errorf("the plan's file stays: %v", err)
 	}
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&gemacht=weg", "mdopp", admin)
+	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&gemacht=weg", "mdopp", admin)
 	mustContain(t, abschnitt(t, body, "grundriss"), "Grundriss entfernt.", "Grundriss hinzufügen")
 	mustNotContain(t, body, `class="ebene grundriss"`)
 }
 
 // A floor no robot's loaded map is on keeps its plan without alignment
-// and says so; no „Auf die Karte legen“, and the alignment page is the
-// floor as usual.
+// and says so in the setup; no „Auf die Karte legen“ there or as the
+// card's step, and the alignment page is the floor as usual.
 func TestGrundrissOhneKarte(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	if rec := bildPost(t, cfg, grundrissPfad, url.Values{"etage": {"og"}}, testPNG(300, 200), "mdopp", "admins"); rec.Code != http.StatusSeeOther {
 		t.Fatalf("upload: %d %s", rec.Code, rec.Body)
 	}
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og&ausrichten=1", "mdopp", "admins")
+	mustContain(t, body, "Für diese Etage gibt es noch keine Karte.", "id=einrichten")
+	mustNotContain(t, body, "Auf die Karte legen", "id=ausrichten", "Grundriss hinzufügen")
+	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=og", "mdopp", "admins")
 	mustContain(t, abschnitt(t, body, "grundriss"), "Für diese Etage ist gerade keine Karte eines Saugroboters geladen. Der Grundriss ist gespeichert, aber nicht auf eine Karte gelegt.")
-	mustNotContain(t, body, "Auf die Karte legen", "id=ausrichten")
+	mustNotContain(t, body, "Auf die Karte legen")
 }
 
 // Refused, each with its sentence, nothing kept: a PDF, a file that is no
@@ -268,8 +274,8 @@ func TestBilderNein(t *testing.T) {
 // room open; a full room is refused; deleting says „Foto gelöscht.“.
 func TestRaumFotos(t *testing.T) {
 	_, cfg, store := etagenHaus(t)
-	rec := bildPost(t, cfg, raumFotoPfad, url.Values{"raum": {"kueche"}, "etage": {"eg"}}, testJPEG(t, 3000, 4000), "mdopp", "family,admins")
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?etage=eg&gemacht=foto&raum=kueche#raum-kueche" {
+	rec := bildPost(t, cfg, raumFotoPfad, url.Values{"raum": {"kueche"}, "etage": {"eg"}, "einrichten": {"1"}}, testJPEG(t, 3000, 4000), "mdopp", "family,admins")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?einrichten=1&etage=eg&gemacht=foto&raum=kueche#raum-kueche" {
 		t.Fatalf("upload: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	fs, _ := store.Fotos("kueche")
@@ -281,7 +287,7 @@ func TestRaumFotos(t *testing.T) {
 	if gross.Width != 1536 || gross.Height != 2048 || klein.Height != 320 || bytes.Contains(b, []byte("GPS")) {
 		t.Errorf("kept %dx%d, thumbnail %dx%d", gross.Width, gross.Height, klein.Width, klein.Height)
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&gemacht=foto&raum=kueche", "ben", "admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&gemacht=foto&raum=kueche", "ben", "admins")
 	mustContain(t, body, `<details class=raum id="raum-kueche" open><summary><b>Küche</b> · 1 Foto</summary><p class=k role=status>Foto gespeichert.</p>`,
 		`<a href="/hauskarte/foto/kueche/`+fs[0]+`.jpg">`, `<input type=hidden name=id value="`+fs[0]+`">`, `data-frage="Dieses Foto löschen?"`)
 	mustNotContain(t, abschnitt(t, body, "grundriss"), "Foto gespeichert.", "Grundriss gespeichert.")
@@ -294,14 +300,14 @@ func TestRaumFotos(t *testing.T) {
 		!strings.Contains(rec.Body.String(), "Für diesen Raum sind schon 30 Fotos da. Lösch erst eines.") {
 		t.Errorf("full: %d %s", rec.Code, rec.Body)
 	}
-	rec = bildPost(t, cfg, raumFotoPfad, url.Values{"tun": {"weg"}, "raum": {"kueche"}, "etage": {"eg"}, "id": {fs[0]}}, nil, "ben", "admins")
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?etage=eg&gemacht=weg&raum=kueche#raum-kueche" {
+	rec = bildPost(t, cfg, raumFotoPfad, url.Values{"tun": {"weg"}, "raum": {"kueche"}, "etage": {"eg"}, "id": {fs[0]}, "einrichten": {"1"}}, nil, "ben", "admins")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?einrichten=1&etage=eg&gemacht=weg&raum=kueche#raum-kueche" {
 		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
 	}
 	if _, err := os.Stat(store.FotoPfad("kueche", fs[0], true)); !os.IsNotExist(err) {
 		t.Errorf("thumbnail stays: %v", err)
 	}
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&gemacht=weg&raum=kueche", "ben", "admins")
+	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&gemacht=weg&raum=kueche", "ben", "admins")
 	mustContain(t, body, `<summary><b>Küche</b> · 29 Fotos</summary><p class=k role=status>Foto gelöscht.</p>`)
 	if code, _, _ := familyPageAs(t, HauskarteBilder, cfg, "GET", raumFotoPfad+"/kueche/"+fs[0]+".jpg", "ben", "admins"); code != http.StatusNotFound {
 		t.Errorf("deleted photo served: %d", code)

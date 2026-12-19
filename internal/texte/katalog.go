@@ -994,16 +994,27 @@ const (
 	HauskarteKarteOhneName        ID = "hauskarte.karte-ohne-name" // a map whose name is only the robot's number (owner 2026-12-19: „Das ist etwas verwirrend“)
 	HauskarteZuletzt              ID = "hauskarte.zuletzt"
 	HauskarteKeinBild             ID = "hauskarte.kein-bild"
-	HauskarteNameSagt             ID = "hauskarte.name-sagt"
 	HauskarteKarte                ID = "hauskarte.karte"
 	HauskarteKarten               ID = "hauskarte.karten"
 	HauskarteGleicheEtage         ID = "hauskarte.gleiche-etage"
 	HauskarteGleicheEtageKeine    ID = "hauskarte.gleiche-etage-keine"
-	HauskarteVergessen            ID = "hauskarte.vergessen"
-	HauskarteVergessenKnopf       ID = "hauskarte.vergessen-knopf"
-	HauskarteVergisst             ID = "hauskarte.vergisst"
 	HauskarteKarteNehmen          ID = "hauskarte.karte-nehmen"
 	HauskarteLiegtAuf             ID = "hauskarte.liegt-auf"
+)
+
+// The Hauskarte's guided setup (pages hauskarte_einrichten.go; owner 2026-12-19: „deutlich geführter … und entschlackt“).
+const (
+	HauskarteEinrichten         ID = "hauskarte.einrichten" // the card's title: „Einrichten: noch 3 Schritte“
+	HauskarteSchritt            ID = "hauskarte.schritt"
+	HauskarteSchritte           ID = "hauskarte.schritte"
+	HauskarteSpaeter            ID = "hauskarte.spaeter"
+	HauskarteEinrichtungAnsehen ID = "hauskarte.einrichtung-ansehen"
+	HauskarteSelbst             ID = "hauskarte.selbst" // a map Homes put on a floor itself
+	HauskarteAendern            ID = "hauskarte.aendern"
+	HauskarteRaumOhneFoto       ID = "hauskarte.raum-ohne-foto"
+	HauskarteGeraeteOffen       ID = "hauskarte.geraete-offen"
+	HauskarteGeraet             ID = "hauskarte.geraet"
+	HauskarteGeraete            ID = "hauskarte.geraete"
 )
 
 // The Hauskarte's floor plans and room photos (pages hauskarte_bilder.go; owner 2026-12-18: „Grundriss hinzufügen“, „Foto machen“).
@@ -2309,16 +2320,23 @@ var de = map[ID]string{
 	HauskarteKarteOhneName:        "Karte ohne Namen",
 	HauskarteZuletzt:              "zuletzt gesehen %s",
 	HauskarteKeinBild:             "noch kein Bild – Homes sieht sie, sobald %s sie lädt",
-	HauskarteNameSagt:             "der Name sagt %s",
 	HauskarteKarte:                "Karte",
 	HauskarteKarten:               "Karten",
 	HauskarteGleicheEtage:         "%s liegen auf dieser Etage, sie zeigt %s. Nimm die richtige, dann liegt nur sie hier.",
 	HauskarteGleicheEtageKeine:    "%s liegen auf dieser Etage, sie zeigt keine: Homes hat noch kein Bild davon. Nimm die richtige, dann liegt nur sie hier.",
-	HauskarteVergessen:            "%s kennt %s dieser Etage nicht mehr.",
-	HauskarteVergessenKnopf:       "Vergessen",
-	HauskarteVergisst:             "Vergisst …",
 	HauskarteKarteNehmen:          "Als Karte dieser Etage nehmen",
 	HauskarteLiegtAuf:             "liegt auf %s",
+	HauskarteEinrichten:           "Einrichten: noch %s",
+	HauskarteSchritt:              "Schritt",
+	HauskarteSchritte:             "Schritte",
+	HauskarteSpaeter:              "Später",
+	HauskarteEinrichtungAnsehen:   "Einrichtung ansehen",
+	HauskarteSelbst:               "%s liegt jetzt auf %s",
+	HauskarteAendern:              "ändern",
+	HauskarteRaumOhneFoto:         "%s hat noch kein Foto. Es bleibt auf der Box, ohne Ort und Aufnahmedaten.",
+	HauskarteGeraeteOffen:         "Noch ohne Platz auf der Karte: %s.",
+	HauskarteGeraet:               "Gerät",
+	HauskarteGeraete:              "Geräte",
 	KarteLoeschen:                 "Karte löschen …",
 	KarteLoeschenWas:              "Wenn du die Karte löschst, ist das weg:",
 	KarteLoeschenKarte:            "die Karte, die %s von der Wohnung gezeichnet hat",
@@ -2742,16 +2760,23 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteKarteOhneName:        {"en": "Map without a name", "es": "Mapa sin nombre", "fr": "Carte sans nom"},
 	HauskarteZuletzt:              {"en": "last seen %s", "es": "visto por última vez el %s", "fr": "vue pour la dernière fois le %s"},
 	HauskarteKeinBild:             {"en": "no picture yet – Homes sees it as soon as %s loads it", "es": "aún sin imagen – Homes lo verá en cuanto %s lo cargue", "fr": "pas encore d'image – Homes la verra dès que %s la chargera"},
-	HauskarteNameSagt:             {"en": "the name says %s", "es": "el nombre dice %s", "fr": "le nom dit %s"},
 	HauskarteKarte:                {"en": "map", "es": "mapa", "fr": "carte"},
 	HauskarteKarten:               {"en": "maps", "es": "mapas", "fr": "cartes"},
 	HauskarteGleicheEtage:         {"en": "%s are on this floor, it shows %s. Take the right one, then only it is here.", "es": "%s están en esta planta, muestra %s. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il montre %s. Prends la bonne, alors seule elle restera ici."},
 	HauskarteGleicheEtageKeine:    {"en": "%s are on this floor, it shows none: Homes has no picture of them yet. Take the right one, then only it is here.", "es": "%s están en esta planta, no muestra ninguno: Homes aún no tiene imagen. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il n'en montre aucune : Homes n'en a pas encore d'image. Prends la bonne, alors seule elle restera ici."},
-	HauskarteVergessen:            {"en": "%s no longer knows %s of this floor.", "es": "%s ya no conoce %s de esta planta.", "fr": "%s ne connaît plus %s de cet étage."},
-	HauskarteVergessenKnopf:       {"en": "Forget", "es": "Olvidar", "fr": "Oublier"},
-	HauskarteVergisst:             {"en": "Forgetting …", "es": "Olvidando …", "fr": "Oublie …"},
 	HauskarteKarteNehmen:          {"en": "Take as this floor's map", "es": "Usar como mapa de esta planta", "fr": "Prendre comme carte de cet étage"},
 	HauskarteLiegtAuf:             {"en": "is on %s", "es": "está en %s", "fr": "est sur %s"},
+	HauskarteEinrichten:           {"en": "Set up: %s left", "es": "Configurar: quedan %s", "fr": "Configurer : encore %s"},
+	HauskarteSchritt:              {"en": "step", "es": "paso", "fr": "étape"},
+	HauskarteSchritte:             {"en": "steps", "es": "pasos", "fr": "étapes"},
+	HauskarteSpaeter:              {"en": "Later", "es": "Más tarde", "fr": "Plus tard"},
+	HauskarteEinrichtungAnsehen:   {"en": "See the setup", "es": "Ver la configuración", "fr": "Voir la configuration"},
+	HauskarteSelbst:               {"en": "%s is now on %s", "es": "%s está ahora en %s", "fr": "%s est maintenant sur %s"},
+	HauskarteAendern:              {"en": "change", "es": "cambiar", "fr": "modifier"},
+	HauskarteRaumOhneFoto:         {"en": "%s has no photo yet. It stays on the box, without place or capture data.", "es": "%s aún no tiene foto. Se queda en la caja, sin lugar ni datos de captura.", "fr": "%s n'a pas encore de photo. Elle reste sur la box, sans lieu ni données de prise de vue."},
+	HauskarteGeraeteOffen:         {"en": "Not on the map yet: %s.", "es": "Aún sin sitio en el mapa: %s.", "fr": "Pas encore placés sur la carte : %s."},
+	HauskarteGeraet:               {"en": "device", "es": "aparato", "fr": "appareil"},
+	HauskarteGeraete:              {"en": "devices", "es": "aparatos", "fr": "appareils"},
 	KarteLoeschen:                 {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},
 	KarteLoeschenWas:              {"en": "If you delete the map, this is gone:", "es": "Si borras el mapa, se pierde esto:", "fr": "Si tu supprimes la carte, ceci disparaît :"},
 	KarteLoeschenKarte:            {"en": "the map %s drew of the home", "es": "el mapa de la casa que dibujó %s", "fr": "la carte du logement que %s a dessinée"},

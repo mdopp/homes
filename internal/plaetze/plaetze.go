@@ -7,7 +7,8 @@
 // as one robot's image shows the map of whichever floor it is on. A place
 // without a floor is on the robot's own floor (placed before floors, or
 // in a house without any). Which floor each of a robot's maps is on is a
-// second file, etagen.json (Etagen). Homes reads both on each ask.
+// second file, etagen.json (Etagen); what Homes decided itself about the
+// maps a third, kartenstand.json (Abgleichen). Homes reads them on each ask.
 package plaetze
 
 import (
@@ -52,13 +53,13 @@ type Platz struct {
 
 // Store is the places file in Homes' data folder.
 type Store struct {
-	path, etagen, dir string
-	mu                sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
+	path, etagen, stand, dir string
+	mu                       sync.Mutex // one write at a time; a read needs none (a write replaces the file whole)
 }
 
 // Open names the store in dir; the files need not be there.
 func Open(dir string) *Store {
-	return &Store{path: filepath.Join(dir, File), etagen: filepath.Join(dir, EtagenFile), dir: dir}
+	return &Store{path: filepath.Join(dir, File), etagen: filepath.Join(dir, EtagenFile), stand: filepath.Join(dir, StandFile), dir: dir}
 }
 
 // auf says p is on the map karte, on the floor etage; eigene: etage is

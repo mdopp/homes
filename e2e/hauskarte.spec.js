@@ -41,7 +41,7 @@ test('live: the lamp glows, a tap switches it in place, a refusal is said', asyn
 });
 
 test('edit mode: drag from the tray, tap then spot, drag off the map', async ({ page }, info) => {
-  await page.goto('/hauskarte');
+  await page.goto('/hauskarte?einrichten=1');
   await page.getByRole('link', { name: 'Geräte platzieren' }).click();
   await expect(page.locator('figure.hauskarte.ordnen')).toBeVisible();
   const img = page.locator('figure.hauskarte img');
@@ -133,60 +133,99 @@ test('wlan: the chip lays the coverage on the map, states said', async ({ page, 
 });
 
 // Robert's two maps (owner 2026-12-18: „Die Karte von Robert sieht aus
-// wie von der Fahrt im Büro“): Homes keeps the picture of the map shown;
-// with the Büro's map loaded the Erdgeschoss shows that kept picture, its
-// age said, and the new map is no floor's: the admin is asked on top,
-// with its picture, and his answer puts it upstairs, live there.
-test('maps: the kept picture downstairs, the new map asked for', async ({ page, request }, info) => {
+// wie von der Fahrt im Büro“; 2026-12-19: „Mit den ganzen Infos kann das
+// System doch fast alles selbst machen“): the Erdgeschoss' map is put
+// there by Homes itself, by its rooms, and says so in one quiet line; the
+// Büro's new map is asked for as the first step on the Obergeschoss, which
+// has none, with its picture, and the answer puts it there; with the
+// Büro's map loaded the Erdgeschoss shows the picture Homes kept, its age
+// said.
+test('maps: one placed by itself, the new one asked for, the kept picture downstairs', async ({ page, request }, info) => {
   await page.goto('/hauskarte');
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  const frage = page.locator('section.neue-karte');
-  await expect(frage).toContainText('Robert hat 1 Karte ohne Etage. Ist eine davon die Karte von Erdgeschoss? Dann tipp sie an.');
+  const selbst = page.locator('#einrichten p.selbst');
+  await expect(selbst).toHaveText('Karte ohne Namen 422199614 liegt jetzt auf Erdgeschoss – ändern');
+  await expect(page.locator('[data-schritt=karte]')).toHaveCount(0); // this floor has its map
+  await page.locator('nav.etagen').getByText('Obergeschoss').click();
+  const frage = page.locator('[data-schritt=karte]');
+  await expect(frage.locator('h2')).toHaveText(/^Einrichten: noch \d Schritte$/);
+  await expect(frage).toContainText('Robert hat 1 Karte ohne Etage. Ist eine davon die Karte von Obergeschoss? Dann tipp sie an.');
   await expect(frage).toContainText('Karte ohne Namen 1059044456');
+  await expect(frage).not.toContainText('422199614');
+  await bild(page, info, 'hauskarte-frage.png', { fullPage: true });
+  await frage.locator('label.kachel').first().click();
+  await frage.getByRole('button', { name: 'Als Karte dieser Etage nehmen' }).click();
+  await expect(page.locator('#einrichten > p[role=status]')).toHaveText('Gespeichert.');
+  await expect(page.locator('[data-schritt=karte]')).toHaveCount(0);
   await request.get('/demo/karte?id=1059044456');
   await page.reload();
+  await expect(page.locator('figure.hauskarte:not(.bewahrt) img')).toBeVisible();
+  await bild(page, info, 'hauskarte-buero.png', { fullPage: true });
+  await page.locator('nav.etagen').getByText('Erdgeschoss').click();
   await expect(page.getByText(/^Stand vom \d\d\.\d\d\., Robert hat gerade eine andere Karte geladen\.$/)).toBeVisible();
   const alt = page.locator('figure.hauskarte.bewahrt img');
   await expect.poll(() => alt.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(page.locator('figure.hauskarte:not(.bewahrt)')).toHaveCount(0);
-  await expect(frage.locator('label.kachel')).toContainText('gerade geladen');
-  await expect.poll(() => frage.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await bild(page, info, 'hauskarte-karten.png', { fullPage: true });
-  await page.locator('nav.etagen').getByText('Obergeschoss').click();
-  await expect(frage).toContainText('Ist eine davon die Karte von Obergeschoss?');
-  await frage.locator('label.kachel').first().click();
-  await frage.getByRole('button', { name: 'Als Karte dieser Etage nehmen' }).click();
-  await expect(page.locator('section.neue-karte')).toHaveCount(0);
-  await expect(page.locator('figure.hauskarte:not(.bewahrt) img')).toBeVisible();
-  await bild(page, info, 'hauskarte-buero.png', { fullPage: true });
   await request.get('/demo/karte?id=422199614'); // as the demo had it
 });
 
-// „Karte dieser Etage“ (owner 2026-12-19: „Warum sortiere ich alle Ebenen
-// ein wo ich doch angeblich gerade auf einer Ebene bin?“): this floor's
-// map among Robert's as tiles, its picture each, the floor's own chosen, a
-// number for a name read „Karte ohne Namen“, no list of every floor; the
-// map Robert no longer reports is said on its floor, and Vergessen takes it.
-test('maps: this floor picks its map from tiles, a forgotten one goes', async ({ page }, info) => {
-  await page.goto('/hauskarte#etagen');
+// The setup, one step at a time (owner 2026-12-19: „deutlich geführter …
+// und entschlackt“): under the floor the card with its next step alone;
+// „Später“ goes to the next and round again; a plan added on the card
+// („Lädt hoch …“, then said) makes laying it on the map the next step;
+// „Einrichtung ansehen“ has the rest, this floor's map among Robert's as
+// tiles, no list of every floor and nothing to forget by hand; removing
+// the plan there puts its step back.
+test('setup: the next step alone, Später, a plan from the card, the rest behind one link', async ({ page }, info) => {
+  await page.goto('/hauskarte?etage=eg');
+  const karte = page.locator('section.einrichten-schritt');
+  await expect(karte.locator('h2')).toHaveText('Einrichten: noch 3 Schritte');
+  await expect(karte.locator('p b')).toHaveText('Grundriss hinzufügen');
+  await expect(page.locator('#grundriss, #raumfotos, #etagen, #zuordnen, #karte-loeschen')).toHaveCount(0);
+  await bild(page, info, 'hauskarte-einrichten.png', { fullPage: true });
+  for (const schritt of ['Fotos der Räume', 'Geräte platzieren', 'Grundriss hinzufügen']) {
+    await karte.getByRole('link', { name: 'Später' }).click();
+    await expect(page.locator('section.einrichten-schritt p b')).toHaveText(schritt);
+  }
+  await page.route('**/hauskarte/grundriss', async (route) => { await new Promise((ok) => setTimeout(ok, 1200)); route.continue(); });
+  await karte.locator('input[type=file]').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: await plan(page) });
+  await expect(karte.getByRole('button', { name: 'Lädt hoch …' })).toBeVisible();
+  await expect(page.locator('#einrichten > p[role=status]')).toHaveText('Grundriss gespeichert.');
+  await expect(page.locator('section.einrichten-schritt p b')).toHaveText('Auf die Karte legen');
+  await expect(page.locator('section.einrichten-schritt').getByRole('link', { name: 'Auf die Karte legen' })).toBeVisible();
+  await page.unroute('**/hauskarte/grundriss');
+  await page.getByRole('link', { name: 'Einrichtung ansehen' }).click();
+  await expect(page).toHaveURL(/einrichten=1/);
+  await expect(page.locator('figure.hauskarte')).toHaveCount(0);
   const liste = page.locator('#etagen');
   await expect(liste.locator('h2')).toHaveText('Karte dieser Etage');
   await expect(liste.locator('select')).toHaveCount(0);
-  const kacheln = liste.locator('label.kachel');
-  await expect(kacheln).toHaveCount(2);
+  await expect(liste.locator('label.kachel')).toHaveCount(2);
   const eigene = liste.locator('label.kachel:has(input:checked)');
   await expect(eigene).toContainText('Karte ohne Namen 422199614');
   await expect(eigene).toContainText('gerade geladen');
-  await expect.poll(() => eigene.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  await expect(liste).not.toContainText('Karte „1059044456“');
-  await expect(liste).not.toContainText('nicht mehr');
-  await bild(liste, info, 'hauskarte-kartenwahl.png');
+  await expect(page.locator('#zuordnen, #grundriss, #raumfotos, #karte-loeschen')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Vergessen' })).toHaveCount(0);
+  await bild(page, info, 'hauskarte-einrichtung.png', { fullPage: true });
+  page.once('dialog', (d) => d.accept());
+  await page.locator('#grundriss').getByRole('button', { name: 'Grundriss entfernen' }).click();
+  await expect(page.locator('#grundriss').getByText('Grundriss entfernt.')).toBeVisible();
+  await page.getByRole('link', { name: 'Zurück zur Hauskarte' }).click();
+  await expect(page.locator('section.einrichten-schritt p b')).toHaveText('Grundriss hinzufügen');
   await page.locator('nav.etagen').getByText('Keller').click();
-  const keller = page.locator('#etagen');
-  await expect(keller).toContainText('Robert kennt 1 Karte dieser Etage nicht mehr.');
-  await keller.getByRole('button', { name: 'Vergessen' }).click();
-  await expect(page.locator('#etagen')).toContainText('Gespeichert.');
-  await expect(page.locator('#etagen')).not.toContainText('nicht mehr');
-  await expect(page.locator('#etagen').getByRole('button', { name: 'Vergessen' })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('nicht mehr');
 });
+
+// plan is a floor plan's walls drawn in the page, as PNG bytes.
+async function plan(page) {
+  const url = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 600; c.height = 400;
+    const g = c.getContext('2d');
+    g.fillStyle = 'white'; g.fillRect(0, 0, 600, 400); g.strokeStyle = 'black'; g.lineWidth = 8; g.strokeRect(20, 20, 560, 360);
+    return c.toDataURL('image/png');
+  });
+  return Buffer.from(url.split(',')[1], 'base64');
+}

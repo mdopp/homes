@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 )
 
 const karte = "image.robert_karte"
@@ -222,5 +223,67 @@ func TestEtagen(t *testing.T) {
 	}
 	if err := s.SetzeEtage("vacuum.robert", "1", "eg"); err == nil {
 		t.Error("a broken file was written over")
+	}
+}
+
+// Abgleichen (owner 2026-12-19: Homes decides what it can): a map Homes
+// decides goes on its floor and is judged, with when; a map on a floor
+// the robot no longer reports is noted the first time and taken off its
+// floor after Vergessen, not a day before, while one that comes back is
+// noted no more; nothing changed writes nothing; a judged map on no floor
+// that is gone is dropped; another robot's stay; a name that is no vacuum
+// and a broken file are errors, and nothing is written.
+func TestAbgleichen(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	r, t0 := "vacuum.robert", time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	for k, f := range map[string]string{"1.OG": "eg", "Keller": "keller", "alt": "keller", "weg": "eg"} {
+		s.SetzeEtage(r, k, f)
+	}
+	s.SetzeEtage("vacuum.rudi", "1", "eg")
+	if weg, err := s.Abgleichen(r, []string{"1.OG", "Keller", "weg", "neu"}, map[string]string{"1.OG": "1_og"}, t0); err != nil || len(weg) != 0 {
+		t.Fatalf("first: %v %v", weg, err)
+	}
+	m, _ := s.Etagen(r)
+	st, _ := s.Staende(r)
+	if fmt.Sprint(m) != "map[1.OG:1_og Keller:keller alt:keller weg:eg]" || st["1.OG"] != (Stand{Etage: "1_og", Am: t0}) || st["alt"] != (Stand{Fehlt: t0}) || len(st) != 2 {
+		t.Fatalf("decided: %v %v", m, st)
+	}
+	fi, _ := os.Stat(filepath.Join(dir, StandFile))
+	for _, tag := range []time.Duration{1, 13 * 24} {
+		if weg, err := s.Abgleichen(r, []string{"1.OG", "Keller", "weg"}, nil, t0.Add(tag*time.Hour)); err != nil || len(weg) != 0 {
+			t.Fatalf("day %v: %v %v", tag, weg, err)
+		}
+	}
+	if fj, _ := os.Stat(filepath.Join(dir, StandFile)); !fj.ModTime().Equal(fi.ModTime()) {
+		t.Error("nothing changed, yet written")
+	}
+	weg, err := s.Abgleichen(r, []string{"1.OG", "Keller"}, nil, t0.Add(Vergessen))
+	m, _ = s.Etagen(r)
+	st, _ = s.Staende(r)
+	if err != nil || fmt.Sprint(weg) != "[alt]" || fmt.Sprint(m) != "map[1.OG:1_og Keller:keller weg:eg]" || st["weg"] != (Stand{Fehlt: t0.Add(Vergessen)}) {
+		t.Fatalf("after 14 days: %v %v %v %v", weg, err, m, st)
+	}
+	s.Abgleichen(r, []string{"1.OG", "Keller", "weg"}, nil, t0.Add(Vergessen+time.Hour))
+	if st, _ = s.Staende(r); st["weg"] != (Stand{}) {
+		t.Errorf("back again, still noted: %v", st)
+	}
+	s.SetzeEtage(r, "1.OG", "")
+	s.Abgleichen(r, []string{"Keller", "weg"}, nil, t0.Add(Vergessen+2*time.Hour))
+	if st, _ = s.Staende(r); len(st) != 1 {
+		t.Errorf("a judged map on no floor, gone, stayed: %v", st)
+	}
+	if m, _ := s.Etagen("vacuum.rudi"); m["1"] != "eg" {
+		t.Errorf("another robot's: %v", m)
+	}
+	if _, err := s.Abgleichen("Robert", nil, nil, t0); !errors.Is(err, ErrName) {
+		t.Errorf("no vacuum: %v", err)
+	}
+	os.WriteFile(filepath.Join(dir, StandFile), []byte("{kaputt"), 0o600)
+	if _, err := s.Abgleichen(r, nil, nil, t0.Add(30*Vergessen)); err == nil {
+		t.Error("a broken file read as none")
+	}
+	if m, _ := s.Etagen(r); len(m) != 2 {
+		t.Errorf("written despite a broken file: %v", m)
 	}
 }

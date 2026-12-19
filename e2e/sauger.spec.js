@@ -270,17 +270,21 @@ test('the joystick: a hidden page stops it', async ({ page }) => {
   await page.mouse.up();
 });
 
-// The Hauskarte: the map, an admin maps the robot's rooms once, then „Nur Küche saugen“ is there and answers.
+// The Hauskarte: the map, an admin maps the robot's rooms once in the
+// setup, then on the map „Nur Küche saugen“ is there and answers.
 test('Hauskarte: the map, the rooms mapped once, then one room cleaned', async ({ page }, info) => {
   await page.goto('/hauskarte');
-  await mark(page);
   await expect(page.locator('h1')).toHaveText('Hauskarte');
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await page.getByRole('link', { name: 'Einrichtung ansehen' }).click();
   await page.locator('select[name="seg.422199614_1"]').selectOption('kueche');
   await page.locator('select[name="seg.422199614_2"]').selectOption('wohnzimmer');
   await page.locator('#zuordnen').getByRole('button', { name: 'Speichern' }).click();
   await expect(page.locator('#zuordnen')).toContainText('Gespeichert.');
+  await page.getByRole('link', { name: 'Zurück zur Hauskarte' }).click();
+  await expect(page.locator('figure.hauskarte img')).toBeVisible();
+  await mark(page);
   const nur = page.getByRole('button', { name: 'Nur Küche saugen' });
   await expect(nur).toBeVisible();
   await bild(page, info, 'hauskarte.png', { fullPage: true });

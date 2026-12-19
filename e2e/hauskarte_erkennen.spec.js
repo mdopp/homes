@@ -31,7 +31,7 @@ async function foto(page) { // a room's photo drawn in the page, as PNG bytes
 }
 
 async function raum(page) {
-  await page.goto('/hauskarte?etage=eg&raum=wohnzimmer#raum-wohnzimmer');
+  await page.goto('/hauskarte?einrichten=1&etage=eg&raum=wohnzimmer#raum-wohnzimmer');
   const r = page.locator('#raum-wohnzimmer');
   if (!(await r.locator('.fotos img').count())) {
     await r.locator('input[type=file]').setInputFiles({ name: 'w.png', mimeType: 'image/png', buffer: await foto(page) });

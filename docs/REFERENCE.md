@@ -3202,7 +3202,8 @@ data, so nothing else gets through, from the pages or from `/napi/ha/call`.
 
 **Devices on the Hauskarte** (owner 2026-12-16).
 - **Placing.** An admin places each device once on the robot's map.
-  „Geräte platzieren“ opens `/hauskarte?ordnen=1`, with a tray under the
+  „Geräte platzieren“ (a step of the setup's card, and in the setup)
+  opens `/hauskarte?ordnen=1`, with a tray under the
   map that lists every device not placed yet by room. Lamps, switches,
   covers, locks, players, climate, vacuums and windows or doors
   (binary_sensor of class window, door, opening or garage_door) can be
@@ -3278,7 +3279,7 @@ robot vacuum drew a map, and from its page). The page has:
   40 schwach) is ecovacs-deebot.js'; not yet seen from the household's T9.
 - „Nur einen Raum saugen“: a button per room of the house, which calls
   `vacuum.clean_area` with that area's id (`raum`).
-- For an admin, „Räume zuordnen“: each of the robot's own rooms (HA's
+- For an admin, in the setup, „Räume zuordnen“: each of the robot's own rooms (HA's
   segments, `vacuum/get_segments`, an administrator's call) with a choice of
   the house's rooms. Saving writes HA's own mapping, the vacuum's entity
   registry options `vacuum: {area_mapping, last_seen_segments}`, the same
@@ -3297,30 +3298,46 @@ robot vacuum drew a map, and from its page). The page has:
   a floor with no map says „Für diese Etage gibt es noch keine Karte. Lass
   Robert dort einmal saugen.“ Every floor lists its rooms, each a link to
   its card on Räume.
-  - Which map a floor is: an admin's „Karte dieser Etage“ (owner
-    2026-12-19), on that floor only: each map the „Aktive Karte“ select
-    lists as a tile to tap (`tun=etagen`, `geraet`, `karte`, `auf`), with
-    its picture (live for the loaded one, else the last Homes kept, with
-    „zuletzt gesehen“) or „noch kein Bild“; a name of digits only reads
-    „Karte ohne Namen“; a tile says „liegt auf …“ for a map on another
-    floor and „der Name sagt …“ when its name („1.OG“ ≈ „1 OG“ ≈ `1_og`)
-    names yet another. The map the floor shows is chosen; with none, the
-    one whose name says this floor, listed first. Taking a map makes it the
-    floor's alone (`etagen.json`, `internal/plaetze`): the floor's other
-    maps go to no floor. With several maps on a floor the page says which
-    it shows: the loaded one, else the first with a kept picture. Maps on
-    no floor are asked about on top of every floor, as tiles. A map the
-    floor pointed at that the robot no longer lists is said there with
-    „Vergessen“ (`vergessen=1`, idempotent), which takes it out of
-    `etagen.json`. A robot's one map, none set, is on the floor of its own
-    room.
+  - Which map a floor is, decided by Homes itself where it can tell
+    (owner 2026-12-19: „Mit den ganzen Infos kann das System doch fast
+    alles selbst machen“), on every view, whoever's, once per map
+    (`kartenEntscheiden`): a map whose name says a floor goes there, even
+    from another floor (names compared without case, dots, spaces,
+    dashes, underscores, each kind of floor by its short word: „1.OG“ ≈
+    „1 OG“ ≈ `1_og`, „EG“ ≈ Erdgeschoss, „KG“ ≈ Keller); a map on no
+    floor whose rooms, as the robot reports them (`vacuum/get_segments`,
+    those of the map by their `group`, or all for the loaded map when no
+    group names a map), are by name rooms of one floor alone goes there.
+    Each is logged and kept in `kartenstand.json` (`internal/plaetze`:
+    per robot and map the floor Homes chose and when, and since when the
+    robot no longer reports it); a map in it is not decided again, so an
+    admin's later change stays. For two weeks an admin reads one quiet
+    line on every floor, „Karte „1.OG“ liegt jetzt auf 1 OG – ändern“,
+    „ändern“ to that floor's setup. A map on a floor the robot no longer
+    lists (while HA lists its maps) leaves the floor by itself after 14
+    days (`plaetze.Vergessen`), logged; nobody is asked.
+  - What Homes cannot tell, an admin: on a floor without a map while a
+    robot has maps on no floor, the setup card's first step asks whether
+    one is this floor's, as tiles with their pictures. In the setup,
+    „Karte dieser Etage“ on that floor only: each map the „Aktive Karte“
+    select lists as a tile to tap (`tun=etagen`, `geraet`, `karte`,
+    `auf`), with its picture (live for the loaded one, else the last Homes
+    kept, with „zuletzt gesehen“) or „noch kein Bild“; a name of digits
+    only reads „Karte ohne Namen“; a tile says „liegt auf …“ for a map on
+    another floor. The map the floor shows is chosen. Taking a map makes
+    it the floor's alone (`etagen.json`): the floor's other maps go to no
+    floor; the answer lands where it was given (the card, or the setup
+    with `einrichten=1`), saying „Gespeichert.“. With several maps on a
+    floor the setup says which it shows: the loaded one, else the first
+    with a kept picture. A robot's one map, none set and its rooms not on
+    one floor, is on the floor of its own room.
   - A place (`plaetze.json`) names its floor (`etage`); a place without
     one (placed before floors) is on the robot's own floor. The edit
     mode's tray offers the floor's devices and those without a room.
   - Without floors in HA (or an HA before 2024.4) the page is one floor,
-    as before, with no chips; an admin reads how to make floors in HA,
+    as before, with no chips; an admin reads in the setup how to make floors in HA,
     with a link to HA's areas page when `HOMES_HA_PUBLIC_URL` is set.
-- For an admin, „Karte löschen …“ (owner 2026-12-16), so the robot maps
+- For an admin, last in the setup, „Karte löschen …“ (owner 2026-12-16), so the robot maps
   the home afresh. It opens a confirmation that names what goes: the map,
   which of its rooms belongs to which room of the house, and the devices'
   places on this map. „Ja, Karte löschen“ posts `tun=karte-loeschen`,
@@ -3338,9 +3355,31 @@ robot vacuum drew a map, and from its page). The page has:
   hand. HA does not report what the robot answered. The command lives in
   `schalter.KarteLoeschen`, outside `schalter.Do`, so `/napi/ha/call`
   cannot send it.
+- The setup, guided (owner 2026-12-19: „… die Seite deutlich geführter
+  werden und entschlackt“; `internal/pages/hauskarte_einrichten.go`). A
+  floor's main view is the floor chips, the map with the robot and the
+  devices, the rooms, and for an admin under them one card, „Einrichten:
+  noch 3 Schritte“, with the next open step alone, in this order: the
+  floor's map (above), „Grundriss hinzufügen“ (the upload, below),
+  „Auf die Karte legen“ (while a plan is not laid on one of this floor's
+  maps and one is loaded), „Fotos der Räume“ (the first room without a
+  photo, by name: „Küche hat noch kein Foto.“ and „Foto machen“), „Geräte
+  platzieren“ („Noch ohne Platz auf der Karte: 3 Geräte.“, while the
+  floor's map is loaded). „Später“ (`?nach=<step>`) shows the next open
+  step after it, round again after the last; with one step left there is
+  none. A step done is gone, the card with the last one. A step's change
+  lands back on the floor at the card (`#einrichten`), saying what was
+  done („Grundriss gespeichert.“, „Foto gespeichert.“). Under it always
+  the link „Einrichtung ansehen“ (`?einrichten=1`): the whole setup,
+  without the map — „Zurück zur Hauskarte“, per robot „Karte dieser
+  Etage“ and „Räume zuordnen“, „Grundriss“, „Fotos der Räume“ with the
+  furniture probe, „Geräte platzieren“, „Karte löschen …“; its forms
+  carry `einrichten=1` and land back there. Another person sees none of
+  it, also at `?einrichten=1`, and reads the floor as before.
 - Floor plans and room photos (owner 2026-12-18: „Grundriss hinzufügen“
-  per floor, „Foto machen“ per room), an admin's only, under the floor
-  (`internal/pages/hauskarte_bilder.go`, kept by `internal/plaetze`):
+  per floor, „Foto machen“ per room), an admin's only, the card's steps
+  and in the setup (`internal/pages/hauskarte_bilder.go`, kept by
+  `internal/plaetze`):
   - „Grundriss hinzufügen“ takes a picture (the phone's picker, the camera
     among it). The page's script makes it a JPEG of at most 2048 px, turned
     as the camera held it, and posts it (`POST /hauskarte/grundriss`,

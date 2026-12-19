@@ -22,11 +22,13 @@ import (
 // The Hauskarte's floors (owner 2026-12-16: „zu den Hauskarten gehört
 // natürlich auch die Etage“): HA's floor registry, in HA's order, one
 // chip each at the top; each floor its own map, rooms and devices. A
-// floor's map is a robot's map put on it by an admin (package plaetze,
-// etagen.json); a map he has not put on a floor is on none, and an admin
-// is asked where it lies (owner 2026-12-18: a new map of the Büro had
-// landed on the Erdgeschoss) — only a robot's one map, while none is
-// put, is on the floor of its own room. A robot's image shows only the
+// floor's map is a robot's map put on it (package plaetze, etagen.json):
+// by Homes itself where its name or its rooms say the floor, else by an
+// admin, who is asked where it lies (owner 2026-12-18: a new map of the
+// Büro had landed on the Erdgeschoss); a map put on none is on none — only
+// a robot's one map, while none is put, is on the floor of its own room.
+// A map the robot no longer reports leaves its floor by itself after
+// plaetze.Vergessen (kartenEntscheiden). A robot's image shows only the
 // map it has loaded, so a floor whose map is not the loaded one shows the
 // last picture Homes kept of it (hauskarte_karten.go) or says so, and a
 // floor without any says how to get one; its rooms are listed either way. Without floors in HA the page is one floor,
@@ -206,36 +208,33 @@ func nachName(namen map[string]string) []string {
 	return slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
 }
 
-// etagenForm is an admin's „Karte dieser Etage“: v's maps to tap, the
-// floor's own chosen (karteWahl); the maps of this floor v no longer
-// knows, to forget. Without floors, how to make them in HA.
+// keineEtagen tells an admin, in a house without floors in HA, how to make them there.
+func keineEtagen(cfg StartConfig, sp texte.Sprache) string {
+	esc := html.EscapeString
+	b := `<section class="karte hauskarte-etagen" id=etagen><h2>` + esc(sp.T(texte.HauskarteKartenEtagen)) + `</h2><p class=k>` + esc(sp.T(texte.HauskarteKeineEtagen)) + `</p>`
+	if cfg.HAPublicURL != "" {
+		b += `<p><a href="` + esc(strings.TrimRight(cfg.HAPublicURL, "/")+"/config/areas/dashboard") + `">` + esc(sp.T(texte.HauskarteEtagenAnlegen)) + `</a></p>`
+	}
+	return b + `</section>`
+}
+
+// etagenForm is an admin's „Karte dieser Etage“ in the setup: v's maps to
+// tap, the floor's own chosen (karteWahl).
 func etagenForm(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, states []ha.State, gespeichert bool) string {
 	esc := html.EscapeString
-	var b strings.Builder
-	b.WriteString(`<section class="karte hauskarte-etagen" id=etagen><h2>` + esc(sp.T(texte.HauskarteKartenEtagen)) + `</h2>`)
-	if len(e.reg.Floors) == 0 {
-		b.WriteString(`<p class=k>` + esc(sp.T(texte.HauskarteKeineEtagen)) + `</p>`)
-		if cfg.HAPublicURL != "" {
-			b.WriteString(`<p><a href="` + esc(strings.TrimRight(cfg.HAPublicURL, "/")+"/config/areas/dashboard") + `">` + esc(sp.T(texte.HauskarteEtagenAnlegen)) + `</a></p>`)
-		}
-		return b.String() + `</section>`
-	}
-	b.WriteString(`<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteKartenEtagenHinweis), v.Name())) + `</p>` + karteWahl(cfg, sp, e, v, states, saugerKarten(v)))
-	if weg := vergessene(v, e.gesetzt[v.Vacuum.EntityID], e.etage); len(weg) > 0 {
-		b.WriteString(`<form method=post action="` + HauskartePath + `?` + esc(e.q()) + `" class=vergessen>` + verborgen("tun", "etagen") + verborgen("geraet", v.Vacuum.EntityID) + verborgen("auf", e.etage) + verborgen("vergessen", "1") +
-			`<span class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteVergessen), v.Name(), texte.Anzahl(len(weg), sp.T(texte.HauskarteKarte), sp.T(texte.HauskarteKarten)))) + `</span><button data-laeuft="` + esc(sp.T(texte.HauskarteVergisst)) + `">` + esc(sp.T(texte.HauskarteVergessenKnopf)) + `</button></form>`)
-	}
+	b := `<section class="karte hauskarte-etagen" id=etagen><h2>` + esc(sp.T(texte.HauskarteKartenEtagen)) + `</h2><p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteKartenEtagenHinweis), v.Name())) +
+		`</p>` + karteWahl(cfg, sp, e, v, states, saugerKarten(v), verborgen("einrichten", "1"))
 	if gespeichert {
-		b.WriteString(`<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`)
+		b += `<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`
 	}
-	return b.String() + `</section>`
+	return b + `</section>`
 }
 
 // hauskarteEtagen saves an admin's map of a floor (tun=etagen, geraet,
-// karte, auf: the floor; the floor's other maps leave it) or forgets the
-// floor's maps the robot no longer knows (vergessen=1), from Homes' own page; then the page again,
-// saying „Gespeichert.“. A robot, map or floor that is gone since the page
-// was drawn is a 409, the file not written a 502, each with its sentence.
+// karte, auf: the floor; the floor's other maps leave it), from Homes' own
+// page; then the page again, saying „Gespeichert.“. A robot, map or floor
+// that is gone since the page was drawn is a 409, the file not written a
+// 502, each with its sentence.
 func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	if !fromHomes(r) || !isAdmin(r) || cfg.Plaetze == nil {
 		http.Error(w, "Die Karten legt ein Admin auf die Etagen, auf Homes' eigener Seite.", http.StatusForbidden)
@@ -252,25 +251,17 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 	id := r.PostForm.Get("geraet")
 	v, found := sauger.Of(texte.Von(r), states, reg, id, cfg.jetzt())
-	e := etagenBlick{reg: reg}
 	m, _ := cfg.Plaetze.Etagen(id)
 	karte, auf := r.PostForm.Get("karte"), r.PostForm.Get("auf")
-	wahl := map[string]string{}
-	switch {
-	case r.PostForm.Get("vergessen") != "": // the floor's maps the robot no longer knows leave it (owner 2026-12-19)
-		for _, k := range vergessene(v, m, auf) {
-			wahl[k] = ""
-		}
-	case !found || !slices.Contains(saugerKarten(v), karte) || !e.gibt(auf):
+	if !found || !slices.Contains(saugerKarten(v), karte) || !(etagenBlick{reg: reg}).gibt(auf) {
 		http.Error(w, "Die Karten oder Etagen haben sich inzwischen geändert. Lade die Seite neu und wähl noch einmal.", http.StatusConflict)
 		return
-	default: // the map chosen is the floor's alone
-		for k, f := range m {
-			if f == auf {
-				wahl[k] = ""
-			}
+	}
+	wahl := map[string]string{karte: auf} // the map chosen is the floor's alone
+	for k, f := range m {
+		if f == auf && k != karte {
+			wahl[k] = ""
 		}
-		wahl[karte] = auf
 	}
 	for _, karte := range slices.Sorted(maps.Keys(wahl)) {
 		if err := cfg.Plaetze.SetzeEtage(id, karte, wahl[karte]); err != nil {
@@ -279,11 +270,94 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			return
 		}
 	}
-	q := url.Values{"etagen-gespeichert": {id}}
-	if f := r.URL.Query().Get("etage"); f != "" {
-		q.Set("etage", f)
+	log.Printf("homes: hauskarte %s: map %q put on floor %q by %s", id, karte, auf, r.Header.Get("Remote-User"))
+	http.Redirect(w, r, hauskarteZurueck(r, url.Values{"etage": {cmp.Or(r.URL.Query().Get("etage"), auf)}, "etagen-gespeichert": {id}}, "#etagen"), http.StatusSeeOther)
+}
+
+// kartenEntscheiden puts each robot's maps on the floors where Homes can
+// tell itself (owner 2026-12-19: „Mit den ganzen Infos kann das System
+// doch fast alles selbst machen“), once per map, so an admin's later
+// change stays: a map whose name says a floor goes there („1.OG“ ≈ „1 OG“,
+// „EG“ ≈ Erdgeschoss), even from another floor; a map on no floor whose
+// rooms, as the robot reports them, are rooms of one floor alone goes
+// there. A map on a floor the robot no longer reports leaves it after
+// plaetze.Vergessen. Each logged; without floors or the store, nothing.
+func kartenEntscheiden(r *http.Request, cfg StartConfig, reg ha.Registry, vs []sauger.Sauger) {
+	if cfg.Plaetze == nil || len(reg.Floors) == 0 {
+		return
 	}
-	http.Redirect(w, r, HauskartePath+"?"+q.Encode()+"#etagen", http.StatusSeeOther)
+	e := etagenBlick{reg: reg}
+	for _, v := range vs {
+		id, karten := v.Vacuum.EntityID, saugerKarten(v)
+		m, err := cfg.Plaetze.Etagen(id)
+		st, serr := cfg.Plaetze.Staende(id)
+		if err != nil || serr != nil {
+			log.Printf("homes: hauskarte %s: floors of the maps: %v %v", id, err, serr)
+			continue
+		}
+		neu := e.entscheiden(r, cfg, v, m, st)
+		if _, alle := v.AktiveKarte.Attributes["options"].([]any); !alle { // without HA's list of the maps, none is missing
+			karten = append(karten, slices.Collect(maps.Keys(m))...)
+		}
+		weg, err := cfg.Plaetze.Abgleichen(id, karten, neu, cfg.jetzt())
+		for _, k := range weg {
+			log.Printf("homes: hauskarte %s: map %q forgotten, not reported for %v", id, k, plaetze.Vergessen)
+		}
+		if err != nil {
+			log.Printf("homes: hauskarte %s: maps' floors: %v", id, err)
+		}
+	}
+}
+
+// entscheiden are the floors Homes can tell for v's maps it has not
+// judged (st) yet: the floor a map's name says, else, for a map on no
+// floor (m), the floor of its rooms, the robot's rooms read once.
+func (e etagenBlick) entscheiden(r *http.Request, cfg StartConfig, v sauger.Sauger, m map[string]string, st map[string]plaetze.Stand) map[string]string {
+	var segs []ha.Segment
+	var err error
+	neu, gelesen := map[string]string{}, false
+	for _, k := range saugerKarten(v) {
+		if _, beurteilt := st[k]; beurteilt {
+			continue
+		}
+		f := e.namensEtage(k)
+		if f == "" && m[k] == "" && v.KannRaeume() {
+			if !gelesen {
+				fetch(r, func(ctx context.Context) { segs, err = cfg.HA.Segmente(ctx, v.Vacuum.EntityID) })
+				gelesen = true
+			}
+			f = e.raeumeEtage(v, k, segs)
+		}
+		if f != "" && f != m[k] {
+			neu[k] = f
+			log.Printf("homes: hauskarte %s: map %q put on floor %q by itself (was %q)", v.Vacuum.EntityID, k, f, m[k])
+		}
+	}
+	if err != nil {
+		log.Printf("homes: hauskarte %s: rooms: %v", v.Vacuum.EntityID, err)
+	}
+	return neu
+}
+
+// raeumeEtage is the one floor the rooms of v's map k lie on, as the
+// robot reports them (segs; those of k by their group, or all for the map
+// it has loaded when no group names one of its maps), matched by name to
+// the house's rooms; "" when they lie on none or on several.
+func (e etagenBlick) raeumeEtage(v sauger.Sauger, k string, segs []ha.Segment) string {
+	ohneGruppe := !slices.ContainsFunc(segs, func(s ha.Segment) bool { return slices.Contains(saugerKarten(v), s.Group) })
+	etagen, hier := map[string]string{}, map[string]bool{}
+	for name, id := range e.reg.AreaIDs {
+		etagen[strings.ToLower(strings.TrimSpace(name))] = e.reg.AreaFloors[id]
+	}
+	for _, s := range segs {
+		if f := etagen[strings.ToLower(strings.TrimSpace(s.Name))]; e.gibt(f) && (s.Group == k || ohneGruppe && k == v.AktiveKarte.State) {
+			hier[f] = true
+		}
+	}
+	if len(hier) != 1 {
+		return ""
+	}
+	return slices.Collect(maps.Keys(hier))[0]
 }
 
 // etagenStyle: the floor chips at the top; the floor's rooms; an admin's maps as tiles to tap.
@@ -291,5 +365,4 @@ const etagenStyle = `<style>.etagen,.etage-raeume .chips{display:flex;flex-wrap:
 .etagen .chip,.etage-raeume .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
 .etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:0 0 10px}.kachel{display:flex;flex-direction:column;gap:4px;padding:8px;border:2px solid var(--line);border-radius:14px;cursor:pointer}
-.kachel:has(input:checked){border-color:var(--accent)}.kachel img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:var(--card)}.kachel small{font-weight:400;color:var(--muted)}
-.hauskarte-etagen .vergessen{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 0}</style>`
+.kachel:has(input:checked){border-color:var(--accent)}.kachel img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:var(--card)}.kachel small{font-weight:400;color:var(--muted)}</style>`

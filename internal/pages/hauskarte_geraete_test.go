@@ -55,8 +55,8 @@ func TestHauskarteLive(t *testing.T) {
 			`<div class="platz sauger aus" style="left:50.00%;top:50.00%" data-seite="/raeume/`+robert+`">`)
 		mustNotContain(t, body, "sensor.temperatur", "light.flur", "id=ablage", "data-platz=")
 	}
-	_, admin, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
-	mustContain(t, admin, `<a href="/hauskarte?ordnen=1">Geräte platzieren</a>`)
+	_, admin, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "mdopp", "family,admins")
+	mustContain(t, admin, `<a class=knopf href="/hauskarte?ordnen=1">Geräte platzieren</a>`)
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "anna", "family")
 	mustNotContain(t, anna, "?ordnen=1", "id=ablage", "<script>(function(){var f=document.querySelector('figure.hauskarte.ordnen')")
 }

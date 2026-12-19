@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -44,10 +43,10 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	// living room's blind, the bathroom window (open) and Robert placed;
 	// the hall lamp, the office lamp and the coffee machine wait in the tray
 	fake.Set("binary_sensor.bad_fenster", "on", map[string]any{"friendly_name": "Badfenster", "device_class": "window"})
-	// his two maps (owner 2026-12-18): the Erdgeschoss', on its floor, and
-	// the Büro's upstairs, new, on none yet; /demo/karte?id=1059044456 loads
-	// the Büro's, ?id=422199614 the Erdgeschoss' again and puts the Büro's
-	// back on no floor
+	// his two maps (owner 2026-12-18): the Erdgeschoss', which Homes puts
+	// there itself by its rooms (owner 2026-12-19), and the Büro's upstairs,
+	// new, on none yet; /demo/karte?id=1059044456 loads the Büro's,
+	// ?id=422199614 the Erdgeschoss' again and puts the Büro's back on no floor
 	karten := map[string]hafake.Bild{"422199614": hafake.DeebotKarte, "1059044456": bueroKarte}
 	aktiv := "select." + hafake.Deebot + "_aktive_karte"
 	fake.Set(aktiv, "422199614", map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
@@ -66,8 +65,8 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		fake.Change("image."+hafake.Deebot+"_karte", time.Now().UTC().Format(time.RFC3339), map[string]any{"friendly_name": hafake.DeebotGeraet + " Karte"})
 	})
 	if cfg.Plaetze != nil {
-		// and one he no longer reports, still on the Keller (owner 2026-12-19): Vergessen takes it off
-		if err := errors.Join(cfg.Plaetze.SetzeEtage(robert, "422199614", "eg"), cfg.Plaetze.SetzeEtage(robert, "1614473801", "keller")); err != nil {
+		// and one he no longer reports, still on the Keller: it leaves by itself after two weeks (owner 2026-12-19)
+		if err := cfg.Plaetze.SetzeEtage(robert, "1614473801", "keller"); err != nil {
 			log.Printf("homesdemo: floors of Robert's maps: %v", err)
 		}
 		karte := "image." + hafake.Deebot + "_karte"
