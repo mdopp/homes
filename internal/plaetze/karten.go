@@ -1,11 +1,16 @@
 package plaetze
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"image/png"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -109,4 +114,62 @@ func (s *Store) KartenBehalten(vacuum string, karten []string) error {
 		}
 	}
 	return err
+}
+
+// KartenID is how map karte is named to the Rundgang (laib-apps
+// apps/rundgang, its haus.json's `roboterkarte`): its name in hex, as its
+// kept file is called.
+func KartenID(karte string) string { return hex.EncodeToString([]byte(karte)) }
+
+// KarteAuf is a robot's map put on a floor whose picture Homes keeps.
+type KarteAuf struct {
+	Sauger, Karte string
+	Bild          KarteBild
+}
+
+// KartenAuf are the maps put on floor etage (etagen.json, an admin's or
+// Homes' own decision) that Homes keeps a picture of, by robot and map;
+// none for none or a file that does not read.
+func (s *Store) KartenAuf(etage string) []KarteAuf {
+	all, err := s.etagenAlle()
+	if err != nil || etage == "" {
+		return nil
+	}
+	var out []KarteAuf
+	for v, m := range all {
+		for k, f := range m {
+			if kb, ok := s.KarteBewahrt(v, k); ok && f == etage {
+				out = append(out, KarteAuf{Sauger: v, Karte: k, Bild: kb})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Sauger+"\x00"+out[i].Karte < out[j].Sauger+"\x00"+out[j].Karte })
+	return out
+}
+
+// svgPNG is the PNG a robot's SVG carries (deebot-client draws one).
+var svgPNG = regexp.MustCompile(`href="data:image/png;base64,([A-Za-z0-9+/=\s]+)"`)
+
+// Groesse is the size of the kept picture in its pixels: a PNG's, an SVG's
+// embedded PNG's; false when it has none that reads. Only its header is
+// read: what its pixels mean is the Rundgang's (ADR 0008).
+func (kb KarteBild) Groesse() ([2]int, bool) {
+	b, err := os.ReadFile(kb.Pfad)
+	if err != nil {
+		return [2]int{}, false
+	}
+	if kb.Typ == "image/svg+xml" {
+		m := svgPNG.FindSubmatch(b)
+		if m == nil {
+			return [2]int{}, false
+		}
+		if b, err = base64.StdEncoding.DecodeString(strings.Join(strings.Fields(string(m[1])), "")); err != nil {
+			return [2]int{}, false
+		}
+	}
+	c, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil || c.Width <= 0 || c.Height <= 0 {
+		return [2]int{}, false
+	}
+	return [2]int{c.Width, c.Height}, true
 }

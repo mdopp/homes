@@ -1,6 +1,10 @@
 package plaetze
 
 import (
+	"bytes"
+	"encoding/base64"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,4 +67,57 @@ func TestKarteBewahren(t *testing.T) {
 	if err := s.KartenBehalten("vacuum.keiner", nil); err != nil {
 		t.Errorf("none kept: %v", err)
 	}
+}
+
+// Die Karten einer Etage für den Rundgang: die auf sie gelegten, deren
+// Bild Homes bewahrt, je Sauger und Karte; eine ohne Bild, eine auf einer
+// anderen Etage nicht. Die Größe eines PNG und des PNG in einem SVG; ein
+// SVG ohne Bild darin hat keine. Die Kennung ist der Name in Hex.
+func TestKartenAuf(t *testing.T) {
+	s := Open(t.TempDir())
+	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	png1 := kleinesPNG(t, 152, 224)
+	svg := []byte(`<svg viewBox="-69 -102 152 224"><image height="224" href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(kleinesPNG(t, 30, 20)) + `" width="152"/></svg>`)
+	for _, c := range []struct {
+		v, k, etage string
+		bild        []byte
+		typ         string
+	}{{"vacuum.robert", "1059044456", "keller", svg, "image/svg+xml"}, {"vacuum.robert", "Büro", "keller", png1, "image/png"},
+		{"vacuum.robert", "EG", "erdgeschoss", png1, "image/png"}, {"vacuum.robert", "ohne Bild", "keller", nil, ""}, {"vacuum.rosa", "leer", "keller", []byte(`<svg viewBox="0 0 1 1"></svg>`), "image/svg+xml"}} {
+		if err := s.SetzeEtage(c.v, c.k, c.etage); err != nil {
+			t.Fatal(err)
+		}
+		if c.bild != nil {
+			if err := s.KarteBewahren(c.v, c.k, c.bild, c.typ, stand); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	ks := s.KartenAuf("keller")
+	if len(ks) != 3 || ks[0].Karte != "1059044456" || ks[1].Karte != "Büro" || ks[2].Sauger != "vacuum.rosa" {
+		t.Fatalf("%+v", ks)
+	}
+	for i, want := range []struct {
+		px [2]int
+		ok bool
+	}{{[2]int{30, 20}, true}, {[2]int{152, 224}, true}, {[2]int{}, false}} {
+		if px, ok := ks[i].Bild.Groesse(); px != want.px || ok != want.ok {
+			t.Errorf("%s: %v %v, want %v", ks[i].Karte, px, ok, want)
+		}
+	}
+	if id := KartenID("1059044456"); id != "31303539303434343536" {
+		t.Errorf("id %s", id)
+	}
+	if ks := s.KartenAuf(""); ks != nil {
+		t.Errorf("no floor: %+v", ks)
+	}
+}
+
+func kleinesPNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }

@@ -38,7 +38,11 @@ import (
 //     robot never gets stands something big), as HA drew it, the robot taken
 //     out; the floor's "karte" says its type, when it was drawn and the
 //     alignment (plaetze.Ausrichtung). What it means is the Rundgang's: Homes
-//     keeps no geometry (ADR 0008).
+//     keeps no geometry (ADR 0008). Whether or not a plan is aligned, the
+//     floor's "roboterkarten" are the maps put on it (etagen.json) that Homes
+//     keeps a picture of, each with its id and size; ?sauger=&karte=<id>
+//     serves that one (owner 2026-12-19: the Rundgang lays the map on the
+//     house itself, the plan photo of a double house being hard to use).
 //
 // Homes knows a device's place in the plan's pixels only where its floor's
 // plan is aligned on the robot's map and it was placed there; else none,
@@ -86,6 +90,7 @@ type rundgangEtage struct {
 	Name      string           `json:"name"`
 	Grundriss *[2]int          `json:"grundriss_px,omitempty"` // the plan picture's width and height
 	Karte     *rundgangKarte   `json:"karte,omitempty"`
+	Karten    []rundgangBild   `json:"roboterkarten,omitempty"`
 	Geraete   []rundgangGeraet `json:"geraete"`
 	Raeume    []rundgangRaum   `json:"raeume"`
 }
@@ -102,6 +107,18 @@ type rundgangKarte struct {
 	X     float64   `json:"x"`
 	Y     float64   `json:"y"`
 	Seite float64   `json:"seite"`
+}
+
+// rundgangBild is a robot's map put on the floor, its picture kept: the
+// robot, the map's id (plaetze.KartenID) and name, the picture's type,
+// time and size in its pixels (an SVG's: its embedded PNG's).
+type rundgangBild struct {
+	Sauger string    `json:"sauger"`
+	Karte  string    `json:"karte"`
+	Name   string    `json:"name"`
+	Typ    string    `json:"typ"`
+	Stand  time.Time `json:"stand"`
+	BildPx *[2]int   `json:"bild_px,omitempty"`
 }
 
 // Rundgang serves RundgangPfad; nil-safe parts: no places, no probe.
@@ -201,6 +218,7 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 			e.Karte = &rundgangKarte{Typ: kb.Typ, Stand: kb.Stand.UTC(), S: a.S, W: a.W, X: a.X, Y: a.Y, Seite: a.Seite}
 		}
 	}
+	e.Karten = q.cfg.roboterkarten(f.ID)
 	auf := func(area string) bool { return area != "" && (f.ID == "" || q.reg.AreaFloors[area] == f.ID) }
 	ist := map[string]string{} // a device and the thing it is
 	for _, id := range nachName(q.namen) {
@@ -231,6 +249,22 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 		e.Geraete = append(e.Geraete, d)
 	}
 	return e
+}
+
+// roboterkarten are the maps put on floor etage whose picture Homes keeps.
+func (cfg StartConfig) roboterkarten(etage string) []rundgangBild {
+	if cfg.Plaetze == nil {
+		return nil
+	}
+	var out []rundgangBild
+	for _, k := range cfg.Plaetze.KartenAuf(etage) {
+		b := rundgangBild{Sauger: k.Sauger, Karte: plaetze.KartenID(k.Karte), Name: k.Karte, Typ: k.Bild.Typ, Stand: k.Bild.Stand.UTC()}
+		if px, ok := k.Bild.Groesse(); ok {
+			b.BildPx = &px
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // fotos are a room's photos' ids; none without the store.
@@ -339,14 +373,15 @@ func (cfg StartConfig) karteVon(g plaetze.Grundriss) (plaetze.KarteBild, bool) {
 	return cfg.Plaetze.KarteBewahrt(g.Ausrichtung.Sauger, g.Ausrichtung.Karte)
 }
 
-// rundgangKarteSenden is the kept picture of the map floor's plan lies on; 404 for none.
+// rundgangKarteSenden is the kept picture of a map of floor: with
+// ?sauger=&karte=<id> that one of its maps, else the one its plan lies on,
+// else its first; 404 for none.
 func rundgangKarteSenden(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	etage := strings.TrimPrefix(r.URL.Path, RundgangPfad+"/karte/")
 	var b []byte
 	err := os.ErrNotExist
 	if cfg.Plaetze != nil && plaetze.Name(etage) {
-		gs, gerr := cfg.Plaetze.Grundrisse()
-		if kb, ok := cfg.karteVon(gs[etage]); gerr == nil && ok {
+		if kb, ok := cfg.bildAuf(etage, r.URL.Query().Get("sauger"), r.URL.Query().Get("karte")); ok {
 			b, err = os.ReadFile(kb.Pfad)
 			w.Header().Set("Content-Type", kb.Typ)
 		}
@@ -359,6 +394,27 @@ func rundgangKarteSenden(w http.ResponseWriter, r *http.Request, cfg StartConfig
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
+}
+
+// bildAuf is the picture of floor etage's map as rundgangKarteSenden picks it.
+func (cfg StartConfig) bildAuf(etage, sauger, id string) (plaetze.KarteBild, bool) {
+	ks := cfg.Plaetze.KartenAuf(etage)
+	if sauger != "" || id != "" {
+		for _, k := range ks {
+			if k.Sauger == sauger && plaetze.KartenID(k.Karte) == id {
+				return k.Bild, true
+			}
+		}
+		return plaetze.KarteBild{}, false
+	}
+	gs, err := cfg.Plaetze.Grundrisse()
+	if kb, ok := cfg.karteVon(gs[etage]); err == nil && ok {
+		return kb, true
+	}
+	if len(ks) > 0 {
+		return ks[0].Bild, true
+	}
+	return plaetze.KarteBild{}, false
 }
 
 // rundgangFoto is one room photo, or its thumbnail with ?klein=1.
