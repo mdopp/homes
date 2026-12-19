@@ -3595,7 +3595,7 @@ Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorizatio
 Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
+  [w, h], karte?: {typ, stand, s, w, x, y, seite}, geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
   plan_px?: [x, y], geschaetzt?, moebel?}], raeume: [{id, name, fotos: [id…],
   moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?, wo?, geraet?}]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`).
@@ -3634,6 +3634,19 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   failed → 502 with the family pages' sentence.
 - `GET /intern/rundgang/foto/<room>/<id>.jpg` (`?klein=1` its thumbnail) →
   the room's photo (`image/jpeg`); 404 `{satz}` for one that is not there.
+- `karte` of a floor, and `GET /intern/rundgang/karte/<floor>` (owner
+  2026-12-19: where the robot never gets stands something big; the
+  Rundgang finds the furniture's real footprints there): only where the
+  floor's plan is aligned on a robot's map and Homes keeps a picture of that
+  map (`plaetze.KarteBewahrt`, the robot and his path taken out). `typ`
+  (`image/svg+xml` or `image/png`) and `stand` (when HA drew it) are the
+  picture's; `s, w, x, y, seite` the alignment (`plaetze.Ausrichtung`): a
+  point p of the plan, in plan widths, y down, is `s·e^{iw}·p + (x + iy)` on
+  the picture, in its widths, its height `seite` widths. The route serves
+  the picture as kept (`nosniff`, `no-store`); 404 `{satz}` „Für dieses
+  Geschoss liegt der Grundriss auf keiner Karte des Saugers.“ for a floor
+  without plan, alignment or picture. Homes reads nothing in it: which
+  pixel is floor, wall or never reached is the Rundgang's (ADR 0008).
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 
