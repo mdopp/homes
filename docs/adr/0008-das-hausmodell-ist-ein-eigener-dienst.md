@@ -91,6 +91,13 @@ it runs without Claude.
    result and sends the person's verdicts back. Homes loses the GPU lease.
 4. **Guided plan tracing** for households without a trace.
 5. **Walkable stairs**, the half floor to Kind II first.
+6. **Openings checked against the photos.** A box vision model reads each
+   room's photos for doors and windows to the outside and their kind
+   (sliding glass front, swing door, window, roof window); where that
+   disagrees with the plan or the trace, the service says so and asks
+   instead of building it silently wrong (owner, 2026-12-19: „Das solltest
+   du auch im Foto sehen“). Outside rooms (terrace, balcony, roof terrace)
+   are open: a parapet, no ceiling, no wall beyond.
 
 Each step is its own PR pair (service, Homes), shipped behind the same
 cards as today; Homes stays usable after every step.
