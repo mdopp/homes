@@ -3595,7 +3595,8 @@ Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorizatio
 Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], karte?: {typ, stand, s, w, x, y, seite}, geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
+  [w, h], karte?: {typ, stand, s, w, x, y, seite}, roboterkarten?: [{sauger,
+  karte, name, typ, stand, bild_px?: [w, h]}], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
   plan_px?: [x, y], geschaetzt?, moebel?}], raeume: [{id, name, fotos: [id…],
   moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?, wo?, geraet?}]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`).
@@ -3647,6 +3648,18 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   Geschoss liegt der Grundriss auf keiner Karte des Saugers.“ for a floor
   without plan, alignment or picture. Homes reads nothing in it: which
   pixel is floor, wall or never reached is the Rundgang's (ADR 0008).
+- `roboterkarten` of a floor (owner 2026-12-19: the Rundgang lays Robert's
+  map on the house itself; the plan photo of a double house, turned, is hard
+  to align): whether or not a plan is aligned, every map put on the floor
+  (`etagen.json`, an admin's or Homes' own decision, `kartenstand.json`)
+  whose picture Homes keeps, by robot and map: `karte` the map's id, its
+  name in hex as its kept file is called (`plaetze.KartenID`), `name` as the
+  robot calls it, `typ` and `stand` the picture's, `bild_px` its size in its
+  pixels (an SVG's: its embedded PNG's; only the header is read). `GET
+  /intern/rundgang/karte/<floor>?sauger=<vacuum>&karte=<id>` serves that
+  picture (404 for one not on the floor); without the query the map the
+  plan is aligned on, else the floor's first. A different id than the
+  Rundgang's house file names means the robot drew a new map.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 

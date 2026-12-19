@@ -2,7 +2,10 @@ package pages
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"log"
 	"math"
 	"net/http/httptest"
@@ -302,5 +305,49 @@ func TestRundgangKarte(t *testing.T) {
 	}
 	if k := karte(); k != nil {
 		t.Errorf("an alignment without its picture's side: %+v", k)
+	}
+}
+
+// Roberts Karten einer Etage, ob ein Grundriss ausgerichtet ist oder nicht
+// (owner 2026-12-19: der Rundgang legt die Karte selbst aufs Haus): die
+// Etage nennt jede auf sie gelegte Karte, deren Bild Homes bewahrt, mit
+// Sauger, Kennung, Name, Typ, Stand und Größe; /karte/<etage> gibt ohne
+// Ausrichtung die erste, mit ?sauger=&karte= genau die genannte, mit einer
+// fremden Kennung 404. Eine Karte einer anderen Etage steht dort nicht.
+func TestRundgangRoboterkarten(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, 152, 224))); err != nil {
+		t.Fatal(err)
+	}
+	svg := []byte(`<svg viewBox="-69 -102 152 224"><image height="224" href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(buf.Bytes()) + `" width="152"/></svg>`)
+	for k, etage := range map[string]string{"1059044456": "obergeschoss", "EG": "erdgeschoss"} {
+		if err := cfg.Plaetze.SetzeEtage("vacuum.robert", k, etage); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.Plaetze.KarteBewahren("vacuum.robert", k, svg, "image/svg+xml", stand); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got rundgangJSON
+	rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	og := got.Etagen[1].Karten
+	if len(og) != 1 || og[0].Sauger != "vacuum.robert" || og[0].Karte != "31303539303434343536" || og[0].Name != "1059044456" || og[0].Typ != "image/svg+xml" ||
+		!og[0].Stand.Equal(stand) || og[0].BildPx == nil || *og[0].BildPx != [2]int{152, 224} || got.Etagen[1].Karte != nil {
+		t.Fatalf("the Obergeschoss' maps: %+v", og)
+	}
+	if eg := got.Etagen[0].Karten; len(eg) != 1 || eg[0].Name != "EG" {
+		t.Errorf("the Erdgeschoss' maps: %+v", eg)
+	}
+	for p, code := range map[string]int{"/karte/obergeschoss": 200, "/karte/obergeschoss?sauger=vacuum.robert&karte=31303539303434343536": 200,
+		"/karte/obergeschoss?sauger=vacuum.robert&karte=4547": 404, "/karte/obergeschoss?karte=31303539303434343536": 404, "/karte/keller": 404} {
+		rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil)
+		if rec.Code != code || code == 200 && (!bytes.Equal(rec.Body.Bytes(), svg) || rec.Header().Get("Content-Type") != "image/svg+xml") {
+			t.Errorf("%s: %d %q", p, rec.Code, rec.Header())
+		}
 	}
 }
