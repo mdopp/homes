@@ -888,7 +888,6 @@ const (
 	SaugerFahrenZuLange   ID = "sauger.fahren-zu-lange"
 	SaugerSteht           ID = "sauger.steht"    // after the stop settled
 	Hauskarte             ID = "hauskarte.titel" // the page
-	HauskarteHinweis      ID = "hauskarte.hinweis"
 	HauskarteKeine        ID = "hauskarte.keine"
 	HauskarteLink         ID = "hauskarte.link"
 	RaeumeTitel           ID = "sauger.raeume"     // the rooms' card
@@ -929,7 +928,6 @@ const (
 
 // The devices on the Hauskarte (pages hauskarte_geraete.go; owner 2026-12-16).
 const (
-	HauskarteOrdnen        ID = "hauskarte.ordnen" // the edit mode's link and title (owner 2026-12-16)
 	HauskarteOrdnenHinweis ID = "hauskarte.ordnen-hinweis"
 	HauskarteFertig        ID = "hauskarte.fertig" // leaves the edit mode
 	HauskarteAblage        ID = "hauskarte.ablage" // the tray
@@ -979,14 +977,11 @@ const (
 	HauskarteEtagen               ID = "hauskarte.etagen" // the chips' name, for a screen reader
 	HauskarteEtageOhneKarte       ID = "hauskarte.etage-ohne-karte"
 	HauskarteAndereEtage          ID = "hauskarte.andere-etage"
-	HauskarteEtageRaeume          ID = "hauskarte.etage-raeume"
-	HauskarteEtageKeineRaeume     ID = "hauskarte.etage-keine-raeume"
 	HauskarteKartenEtagen         ID = "hauskarte.karten-etagen" // an admin's: which map is on which floor
 	HauskarteKartenEtagenHinweis  ID = "hauskarte.karten-etagen-hinweis"
 	HauskarteKarteName            ID = "hauskarte.karte-name"
 	HauskarteKarteGeladen         ID = "hauskarte.karte-geladen"
 	HauskarteBewahrt              ID = "hauskarte.bewahrt"
-	HauskarteNeueKarte            ID = "hauskarte.neue-karte"
 	HauskarteGrundrissAndereKarte ID = "hauskarte.grundriss-andere-karte"
 	HauskarteNeuAusrichten        ID = "hauskarte.neu-ausrichten"
 	HauskarteKeineEtagen          ID = "hauskarte.keine-etagen"
@@ -998,23 +993,24 @@ const (
 	HauskarteKarten               ID = "hauskarte.karten"
 	HauskarteGleicheEtage         ID = "hauskarte.gleiche-etage"
 	HauskarteGleicheEtageKeine    ID = "hauskarte.gleiche-etage-keine"
-	HauskarteKarteNehmen          ID = "hauskarte.karte-nehmen"
 	HauskarteLiegtAuf             ID = "hauskarte.liegt-auf"
 )
 
-// The Hauskarte's guided setup (pages hauskarte_einrichten.go; owner 2026-12-19: „deutlich geführter … und entschlackt“).
+// The Hauskarte as the control (pages hauskarte_blatt.go, hauskarte_einrichten.go; owner 2026-12-19: „Sehr gut. Ja.“).
 const (
-	HauskarteEinrichten         ID = "hauskarte.einrichten" // the card's title: „Einrichten: noch 3 Schritte“
-	HauskarteSchritt            ID = "hauskarte.schritt"
-	HauskarteSchritte           ID = "hauskarte.schritte"
-	HauskarteSpaeter            ID = "hauskarte.spaeter"
-	HauskarteEinrichtungAnsehen ID = "hauskarte.einrichtung-ansehen"
-	HauskarteSelbst             ID = "hauskarte.selbst" // a map Homes put on a floor itself
-	HauskarteAendern            ID = "hauskarte.aendern"
-	HauskarteRaumOhneFoto       ID = "hauskarte.raum-ohne-foto"
-	HauskarteGeraeteOffen       ID = "hauskarte.geraete-offen"
-	HauskarteGeraet             ID = "hauskarte.geraet"
-	HauskarteGeraete            ID = "hauskarte.geraete"
+	HauskarteBearbeiten     ID = "hauskarte.bearbeiten" // the pencil on the map, the edit mode's title
+	HauskarteRundgang       ID = "hauskarte.rundgang"   // the 3D walk through the house
+	HauskarteNurHier        ID = "hauskarte.nur-hier"   // a room sheet's clean
+	HauskarteGeraeteEbene   ID = "hauskarte.geraete-ebene"
+	HauskarteEbenen         ID = "hauskarte.ebenen" // the layers' switch, for a screen reader
+	HauskarteSchliessen     ID = "hauskarte.schliessen"
+	HauskarteRaumLeer       ID = "hauskarte.raum-leer"
+	HauskarteRaumMarke      ID = "hauskarte.raum-marke" // a room in the tray
+	HauskarteOffen          ID = "hauskarte.offen"      // „Noch offen: … – jetzt einrichten“
+	HauskarteOffenKarte     ID = "hauskarte.offen-karte"
+	HauskarteOffenGrundriss ID = "hauskarte.offen-grundriss"
+	HauskarteOffenGeraete   ID = "hauskarte.offen-geraete"
+	HauskarteOffenRaeumeVon ID = "hauskarte.offen-raeume-von"
 )
 
 // The Hauskarte's floor plans and room photos (pages hauskarte_bilder.go; owner 2026-12-18: „Grundriss hinzufügen“, „Foto machen“).
@@ -1050,9 +1046,7 @@ const (
 	HauskarteAusgerichtet         ID = "hauskarte.ausgerichtet"
 	HauskarteGrundrissAlt         ID = "hauskarte.grundriss-alt"
 	HauskarteRaumFotos            ID = "hauskarte.raum-fotos"
-	HauskarteRaumFotosHinweis     ID = "hauskarte.raum-fotos-hinweis"
 	HauskarteFotoMachen           ID = "hauskarte.foto-machen"
-	HauskarteFotosKeins           ID = "hauskarte.fotos-keins"
 	HauskarteFotosEins            ID = "hauskarte.fotos-eins"
 	HauskarteFotosN               ID = "hauskarte.fotos-n"
 	HauskarteFotoLoeschen         ID = "hauskarte.foto-loeschen"
@@ -2179,7 +2173,6 @@ var de = map[ID]string{
 	SaugerFahrenZuLange:           "%s antwortet nicht. Er hält von selbst an, wenn kein Befehl mehr kommt.",
 	SaugerSteht:                   "steht",
 	Hauskarte:                     "Hauskarte",
-	HauskarteHinweis:              "Die Karte, die %s beim Saugen von der Wohnung gezeichnet hat.",
 	HauskarteKeine:                "Noch kein Saugroboter hat eine Karte des Hauses gezeichnet.",
 	HauskarteLink:                 "Zur Hauskarte",
 	RaeumeTitel:                   "Nur einen Raum saugen",
@@ -2212,7 +2205,6 @@ var de = map[ID]string{
 	OptMittel:                     "Mittel",
 	OptViel:                       "Viel",
 	OptSehrViel:                   "Sehr viel",
-	HauskarteOrdnen:               "Geräte platzieren",
 	HauskarteOrdnenHinweis:        "Zieh jedes Gerät an seinen Platz auf der Karte – oder tipp es an und dann auf die Stelle. Zieh es von der Karte, um es wegzunehmen.",
 	HauskarteFertig:               "Fertig",
 	HauskarteAblage:               "Noch nicht auf der Karte",
@@ -2235,8 +2227,6 @@ var de = map[ID]string{
 	HauskarteEtagen:               "Etagen",
 	HauskarteEtageOhneKarte:       "Für diese Etage gibt es noch keine Karte. Lass %s dort einmal saugen.",
 	HauskarteAndereEtage:          "%s hat gerade die Karte einer anderen Etage geladen. Die Karte dieser Etage zeigt er, sobald er wieder hier saugt.",
-	HauskarteEtageRaeume:          "Räume auf dieser Etage",
-	HauskarteEtageKeineRaeume:     "Auf dieser Etage ist in Home Assistant noch kein Raum.",
 	HauskarteGrundriss:            "Grundriss",
 	HauskarteGrundrissHinzu:       "Grundriss hinzufügen",
 	HauskarteGrundrissAendern:     "Grundriss ändern",
@@ -2267,10 +2257,8 @@ var de = map[ID]string{
 	HauskarteAusrichtenZuNah:      "Die zwei Punkte liegen zu nah beieinander. Fang neu an und nimm zwei Punkte weit auseinander.",
 	HauskarteAusgerichtet:         "Der Grundriss liegt jetzt auf der Karte. Passt er nicht, leg ihn noch einmal auf.",
 	HauskarteGrundrissAlt:         "Grundriss der Etage %s",
-	HauskarteRaumFotos:            "Fotos der Räume",
-	HauskarteRaumFotosHinweis:     "Später erkennt Homes auf den Fotos, wie hoch ein Raum ist und wo Treppen sind; bis dahin rechnet es mit 2,5 m. Die Fotos bleiben auf der Box, ohne Ort und Aufnahmedaten.",
+	HauskarteRaumFotos:            "Fotos",
 	HauskarteFotoMachen:           "Foto machen",
-	HauskarteFotosKeins:           "noch kein Foto",
 	HauskarteFotosEins:            "1 Foto",
 	HauskarteFotosN:               "%d Fotos",
 	HauskarteFotoLoeschen:         "Löschen",
@@ -2312,7 +2300,6 @@ var de = map[ID]string{
 	HauskarteKarteName:            "Karte „%s“",
 	HauskarteKarteGeladen:         "gerade geladen",
 	HauskarteBewahrt:              "Stand vom %s, %s hat gerade eine andere Karte geladen.",
-	HauskarteNeueKarte:            "%s hat %s ohne Etage. Ist eine davon die Karte von %s? Dann tipp sie an.",
 	HauskarteGrundrissAndereKarte: "Der Grundriss wurde auf einer anderen Karte ausgerichtet (%s), nicht auf der Karte dieser Etage. Leg ihn neu darauf.",
 	HauskarteNeuAusrichten:        "Neu ausrichten",
 	HauskarteKeineEtagen:          "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an (Einstellungen → Bereiche → Etage hinzufügen) und gib jedem Raum seine Etage. Dann zeigt die Hauskarte jede Etage für sich.",
@@ -2324,19 +2311,20 @@ var de = map[ID]string{
 	HauskarteKarten:               "Karten",
 	HauskarteGleicheEtage:         "%s liegen auf dieser Etage, sie zeigt %s. Nimm die richtige, dann liegt nur sie hier.",
 	HauskarteGleicheEtageKeine:    "%s liegen auf dieser Etage, sie zeigt keine: Homes hat noch kein Bild davon. Nimm die richtige, dann liegt nur sie hier.",
-	HauskarteKarteNehmen:          "Als Karte dieser Etage nehmen",
 	HauskarteLiegtAuf:             "liegt auf %s",
-	HauskarteEinrichten:           "Einrichten: noch %s",
-	HauskarteSchritt:              "Schritt",
-	HauskarteSchritte:             "Schritte",
-	HauskarteSpaeter:              "Später",
-	HauskarteEinrichtungAnsehen:   "Einrichtung ansehen",
-	HauskarteSelbst:               "%s liegt jetzt auf %s",
-	HauskarteAendern:              "ändern",
-	HauskarteRaumOhneFoto:         "%s hat noch kein Foto. Es bleibt auf der Box, ohne Ort und Aufnahmedaten.",
-	HauskarteGeraeteOffen:         "Noch ohne Platz auf der Karte: %s.",
-	HauskarteGeraet:               "Gerät",
-	HauskarteGeraete:              "Geräte",
+	HauskarteBearbeiten:           "Karte bearbeiten",
+	HauskarteRundgang:             "Durchs Haus gehen",
+	HauskarteNurHier:              "Nur hier saugen",
+	HauskarteGeraeteEbene:         "Geräte",
+	HauskarteEbenen:               "Was die Karte zeigt",
+	HauskarteSchliessen:           "Schließen",
+	HauskarteRaumLeer:             "In diesem Raum ist noch kein Gerät.",
+	HauskarteRaumMarke:            "Raum",
+	HauskarteOffen:                "Noch offen: %s – jetzt einrichten",
+	HauskarteOffenKarte:           "Karte für diese Etage",
+	HauskarteOffenGrundriss:       "Grundriss für diese Etage",
+	HauskarteOffenGeraete:         "Geräte auf die Karte legen",
+	HauskarteOffenRaeumeVon:       "Welcher Raum ist das bei %s?",
 	KarteLoeschen:                 "Karte löschen …",
 	KarteLoeschenWas:              "Wenn du die Karte löschst, ist das weg:",
 	KarteLoeschenKarte:            "die Karte, die %s von der Wohnung gezeichnet hat",
@@ -2618,7 +2606,6 @@ var uebersetzt = map[ID]map[string]string{
 	SaugerFahrenZuLange:           {"en": "%s does not answer. It stops by itself when no more commands come.", "es": "%s no responde. Se detiene solo cuando no llegan más órdenes.", "fr": "%s ne répond pas. Il s'arrête tout seul quand plus aucune commande n'arrive."},
 	SaugerSteht:                   {"en": "stopped", "es": "parado", "fr": "à l'arrêt"},
 	Hauskarte:                     {"en": "House map", "es": "Mapa de la casa", "fr": "Plan de la maison"},
-	HauskarteHinweis:              {"en": "The map %s drew of the home while cleaning.", "es": "El mapa que %s dibujó de la casa al aspirar.", "fr": "Le plan que %s a dessiné du logement en aspirant."},
 	HauskarteKeine:                {"en": "No robot vacuum has drawn a map of the home yet.", "es": "Ningún robot aspirador ha dibujado aún un mapa de la casa.", "fr": "Aucun robot aspirateur n'a encore dessiné de plan de la maison."},
 	HauskarteLink:                 {"en": "To the house map", "es": "Al mapa de la casa", "fr": "Vers le plan de la maison"},
 	RaeumeTitel:                   {"en": "Clean one room only", "es": "Aspirar solo una habitación", "fr": "N'aspirer qu'une pièce"},
@@ -2651,7 +2638,6 @@ var uebersetzt = map[ID]map[string]string{
 	OptMittel:                     {"en": "Medium", "es": "Medio", "fr": "Moyen"},
 	OptViel:                       {"en": "High", "es": "Mucho", "fr": "Élevé"},
 	OptSehrViel:                   {"en": "Very high", "es": "Muchísimo", "fr": "Très élevé"},
-	HauskarteOrdnen:               {"en": "Place devices", "es": "Colocar aparatos", "fr": "Placer les appareils"},
 	HauskarteOrdnenHinweis:        {"en": "Drag each device to its place on the map – or tap it, then the spot. Drag it off the map to take it away.", "es": "Arrastra cada aparato a su sitio en el mapa, o tócalo y luego el lugar. Arrástralo fuera del mapa para quitarlo.", "fr": "Fais glisser chaque appareil à sa place sur le plan – ou touche-le, puis l'endroit. Fais-le glisser hors du plan pour l'enlever."},
 	HauskarteFertig:               {"en": "Done", "es": "Listo", "fr": "Terminé"},
 	HauskarteAblage:               {"en": "Not on the map yet", "es": "Aún no en el mapa", "fr": "Pas encore sur le plan"},
@@ -2675,8 +2661,6 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteEtagen:               {"en": "Floors", "es": "Plantas", "fr": "Étages"},
 	HauskarteEtageOhneKarte:       {"en": "There is no map for this floor yet. Let %s clean there once.", "es": "Aún no hay mapa de esta planta. Deja que %s limpie allí una vez.", "fr": "Il n'y a pas encore de carte pour cet étage. Laisse %s y nettoyer une fois."},
 	HauskarteAndereEtage:          {"en": "%s has another floor's map loaded right now. It shows this floor's map once it cleans here again.", "es": "%s tiene cargado ahora el mapa de otra planta. Mostrará el de esta planta cuando vuelva a limpiar aquí.", "fr": "%s a chargé la carte d'un autre étage. Il montrera celle de cet étage dès qu'il y nettoiera de nouveau."},
-	HauskarteEtageRaeume:          {"en": "Rooms on this floor", "es": "Habitaciones de esta planta", "fr": "Pièces de cet étage"},
-	HauskarteEtageKeineRaeume:     {"en": "This floor has no room in Home Assistant yet.", "es": "Esta planta aún no tiene ninguna habitación en Home Assistant.", "fr": "Cet étage n'a encore aucune pièce dans Home Assistant."},
 	HauskarteGrundriss:            {"en": "Floor plan", "es": "Plano", "fr": "Plan"},
 	HauskarteGrundrissHinzu:       {"en": "Add floor plan", "es": "Añadir plano", "fr": "Ajouter un plan"},
 	HauskarteGrundrissAendern:     {"en": "Change floor plan", "es": "Cambiar plano", "fr": "Changer le plan"},
@@ -2707,10 +2691,8 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteAusrichtenZuNah:      {"en": "The two points are too close together. Start over and pick two points far apart.", "es": "Los dos puntos están demasiado juntos. Empieza de nuevo y elige dos puntos alejados.", "fr": "Les deux points sont trop proches. Recommence avec deux points éloignés."},
 	HauskarteAusgerichtet:         {"en": "The floor plan now lies on the map. If it does not fit, lay it on again.", "es": "El plano ya está sobre el mapa. Si no encaja, colócalo de nuevo.", "fr": "Le plan est maintenant posé sur la carte. S'il ne colle pas, pose-le à nouveau."},
 	HauskarteGrundrissAlt:         {"en": "Floor plan of %s", "es": "Plano de %s", "fr": "Plan de %s"},
-	HauskarteRaumFotos:            {"en": "Photos of the rooms", "es": "Fotos de las habitaciones", "fr": "Photos des pièces"},
-	HauskarteRaumFotosHinweis:     {"en": "Later Homes will read from the photos how high a room is and where stairs are; until then it assumes 2.5 m. The photos stay on the box, without place or camera data.", "es": "Más adelante Homes verá en las fotos la altura de cada habitación y dónde hay escaleras; hasta entonces cuenta con 2,5 m. Las fotos se quedan en la caja, sin lugar ni datos de la cámara.", "fr": "Plus tard, Homes lira sur les photos la hauteur d'une pièce et où sont les escaliers ; d'ici là il compte 2,5 m. Les photos restent sur la box, sans lieu ni données de l'appareil."},
+	HauskarteRaumFotos:            {"en": "Photos", "es": "Fotos", "fr": "Photos"},
 	HauskarteFotoMachen:           {"en": "Take a photo", "es": "Hacer una foto", "fr": "Prendre une photo"},
-	HauskarteFotosKeins:           {"en": "no photo yet", "es": "aún sin foto", "fr": "pas encore de photo"},
 	HauskarteFotosEins:            {"en": "1 photo", "es": "1 foto", "fr": "1 photo"},
 	HauskarteFotosN:               {"en": "%d photos", "es": "%d fotos", "fr": "%d photos"},
 	HauskarteFotoLoeschen:         {"en": "Delete", "es": "Borrar", "fr": "Supprimer"},
@@ -2752,7 +2734,6 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteKarteName:            {"en": "Map „%s“", "es": "Mapa «%s»", "fr": "Carte « %s »"},
 	HauskarteKarteGeladen:         {"en": "loaded now", "es": "cargado ahora", "fr": "chargée maintenant"},
 	HauskarteBewahrt:              {"en": "As of %s, %s has another map loaded right now.", "es": "Estado del %s, %s tiene cargado ahora otro mapa.", "fr": "État du %s, %s a chargé une autre carte en ce moment."},
-	HauskarteNeueKarte:            {"en": "%s has %s without a floor. Is one of them the map of %s? Then tap it.", "es": "%s tiene %s sin planta. ¿Es uno de ellos el mapa de %s? Entonces tócalo.", "fr": "%s a %s sans étage. L'une d'elles est-elle la carte de %s ? Alors touche-la."},
 	HauskarteGrundrissAndereKarte: {"en": "The floor plan was aligned on another map (%s), not on this floor's map. Lay it on again.", "es": "El plano se alineó sobre otro mapa (%s), no sobre el mapa de esta planta. Vuelve a colocarlo.", "fr": "Le plan a été aligné sur une autre carte (%s), pas sur celle de cet étage. Pose-le de nouveau."},
 	HauskarteNeuAusrichten:        {"en": "Align again", "es": "Alinear de nuevo", "fr": "Réaligner"},
 	HauskarteKeineEtagen:          {"en": "Does the house have several floors? Add them in Home Assistant (Settings → Areas → Add floor) and give each room its floor. Then the house map shows each floor on its own.", "es": "¿La casa tiene varias plantas? Créalas en Home Assistant (Ajustes → Áreas → Añadir planta) y asigna a cada habitación su planta. Así el plano muestra cada planta por separado.", "fr": "La maison a plusieurs étages ? Crée-les dans Home Assistant (Paramètres → Pièces → Ajouter un étage) et donne à chaque pièce son étage. Le plan montre alors chaque étage à part."},
@@ -2764,19 +2745,20 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteKarten:               {"en": "maps", "es": "mapas", "fr": "cartes"},
 	HauskarteGleicheEtage:         {"en": "%s are on this floor, it shows %s. Take the right one, then only it is here.", "es": "%s están en esta planta, muestra %s. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il montre %s. Prends la bonne, alors seule elle restera ici."},
 	HauskarteGleicheEtageKeine:    {"en": "%s are on this floor, it shows none: Homes has no picture of them yet. Take the right one, then only it is here.", "es": "%s están en esta planta, no muestra ninguno: Homes aún no tiene imagen. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il n'en montre aucune : Homes n'en a pas encore d'image. Prends la bonne, alors seule elle restera ici."},
-	HauskarteKarteNehmen:          {"en": "Take as this floor's map", "es": "Usar como mapa de esta planta", "fr": "Prendre comme carte de cet étage"},
 	HauskarteLiegtAuf:             {"en": "is on %s", "es": "está en %s", "fr": "est sur %s"},
-	HauskarteEinrichten:           {"en": "Set up: %s left", "es": "Configurar: quedan %s", "fr": "Configurer : encore %s"},
-	HauskarteSchritt:              {"en": "step", "es": "paso", "fr": "étape"},
-	HauskarteSchritte:             {"en": "steps", "es": "pasos", "fr": "étapes"},
-	HauskarteSpaeter:              {"en": "Later", "es": "Más tarde", "fr": "Plus tard"},
-	HauskarteEinrichtungAnsehen:   {"en": "See the setup", "es": "Ver la configuración", "fr": "Voir la configuration"},
-	HauskarteSelbst:               {"en": "%s is now on %s", "es": "%s está ahora en %s", "fr": "%s est maintenant sur %s"},
-	HauskarteAendern:              {"en": "change", "es": "cambiar", "fr": "modifier"},
-	HauskarteRaumOhneFoto:         {"en": "%s has no photo yet. It stays on the box, without place or capture data.", "es": "%s aún no tiene foto. Se queda en la caja, sin lugar ni datos de captura.", "fr": "%s n'a pas encore de photo. Elle reste sur la box, sans lieu ni données de prise de vue."},
-	HauskarteGeraeteOffen:         {"en": "Not on the map yet: %s.", "es": "Aún sin sitio en el mapa: %s.", "fr": "Pas encore placés sur la carte : %s."},
-	HauskarteGeraet:               {"en": "device", "es": "aparato", "fr": "appareil"},
-	HauskarteGeraete:              {"en": "devices", "es": "aparatos", "fr": "appareils"},
+	HauskarteBearbeiten:           {"en": "Edit map", "es": "Editar mapa", "fr": "Modifier la carte"},
+	HauskarteRundgang:             {"en": "Walk through the house", "es": "Recorrer la casa", "fr": "Parcourir la maison"},
+	HauskarteNurHier:              {"en": "Clean only here", "es": "Aspirar solo aquí", "fr": "Aspirer seulement ici"},
+	HauskarteGeraeteEbene:         {"en": "Devices", "es": "Aparatos", "fr": "Appareils"},
+	HauskarteEbenen:               {"en": "What the map shows", "es": "Lo que muestra el mapa", "fr": "Ce que montre la carte"},
+	HauskarteSchliessen:           {"en": "Close", "es": "Cerrar", "fr": "Fermer"},
+	HauskarteRaumLeer:             {"en": "There is no device in this room yet.", "es": "En esta habitación aún no hay ningún aparato.", "fr": "Il n'y a encore aucun appareil dans cette pièce."},
+	HauskarteRaumMarke:            {"en": "Room", "es": "Habitación", "fr": "Pièce"},
+	HauskarteOffen:                {"en": "Still open: %s – set it up now", "es": "Pendiente: %s – configurar ahora", "fr": "Reste à faire : %s – configurer maintenant"},
+	HauskarteOffenKarte:           {"en": "a map for this floor", "es": "mapa de esta planta", "fr": "carte de cet étage"},
+	HauskarteOffenGrundriss:       {"en": "a floor plan for this floor", "es": "plano de esta planta", "fr": "plan de cet étage"},
+	HauskarteOffenGeraete:         {"en": "put the devices on the map", "es": "poner los aparatos en el mapa", "fr": "placer les appareils sur la carte"},
+	HauskarteOffenRaeumeVon:       {"en": "Which room is this for %s?", "es": "¿Qué habitación es esta para %s?", "fr": "Quelle pièce est-ce pour %s ?"},
 	KarteLoeschen:                 {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},
 	KarteLoeschenWas:              {"en": "If you delete the map, this is gone:", "es": "Si borras el mapa, se pierde esto:", "fr": "Si tu supprimes la carte, ceci disparaît :"},
 	KarteLoeschenKarte:            {"en": "the map %s drew of the home", "es": "el mapa de la casa que dibujó %s", "fr": "la carte du logement que %s a dessinée"},

@@ -31,8 +31,9 @@ async function foto(page) { // a room's photo drawn in the page, as PNG bytes
 }
 
 async function raum(page) {
-  await page.goto('/hauskarte?einrichten=1&etage=eg&raum=wohnzimmer#raum-wohnzimmer');
+  await page.goto('/hauskarte?etage=eg&raum=wohnzimmer');
   const r = page.locator('#raum-wohnzimmer');
+  await expect(r).toBeVisible();
   if (!(await r.locator('.fotos img').count())) {
     await r.locator('input[type=file]').setInputFiles({ name: 'w.png', mimeType: 'image/png', buffer: await foto(page) });
     await expect(page.locator('#raum-wohnzimmer').getByText('Foto gespeichert.')).toBeVisible();
@@ -76,8 +77,9 @@ test('furniture probe: idle, running, done; ticks and a missing thing; the count
   await page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill('Teppich');
   await page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).getByRole('button', { name: 'Ergänzen' }).click();
   await expect(page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).locator('li', { hasText: 'Teppich' })).toContainText('fehlte');
+  await bild(page.locator('#raum-wohnzimmer'), info, 'erkennen-fertig.png');
+  await page.goto('/hauskarte?ordnen=1&etage=eg'); // the count per model is in the edit mode
   await expect(page.locator('#erkennen')).toContainText('Qwen 3.6: 50 % stimmen (1 von 2 beurteilten), 1 fehlten');
-  await bild(page, info, 'erkennen-fertig.png', { fullPage: true });
 });
 
 test('furniture probe: a model that never answers is said, the rest goes on', async ({ page }) => {

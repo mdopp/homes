@@ -12,168 +12,235 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// The Hauskarte's setup, guided (owner 2026-12-19: „Mit den ganzen Infos
-// kann das System doch fast alles selbst machen und die Seite deutlich
-// geführter werden und entschlackt.“): Homes puts the maps on the floors
-// itself where it can tell (kartenEntscheiden) and says so in a quiet
-// line; under an admin's floor one card, „Einrichten: noch N Schritte“,
-// shows the next open step alone, in schrittFolge's order, with „Später“
-// for the next one. A step done is gone, the card with the last one. The
-// rest of the setup is behind „Einrichtung ansehen“ (?einrichten=1).
+// The Hauskarte's edit mode (owner 2026-12-19: „Sehr gut. Ja.“ to the map
+// as the control): an admin's pencil on the map opens the same map with
+// its devices and rooms to drag (?ordnen=1), and under it this floor's map
+// among the robot's as pictures to tap, the floor's plan, and the robot's
+// rooms Homes could not match by name itself. Homes decides what is clear
+// on its own (kartenEntscheiden, raeumeErraten); what is still open is one
+// line above the map, „Noch offen: … – jetzt einrichten“, the first open
+// step alone, opening the edit mode at it.
 
-// schrittFolge is the order of the setup's steps.
-var schrittFolge = []string{"karte", "grundriss", "ausrichten", "fotos", "geraete"}
-
-// schritt is one open step: its id (schrittFolge), its title, what it asks.
-type schritt struct {
-	id    string
-	titel texte.ID
-	teil  string
-}
-
-// einrichtenSchritte are the floor's open steps, in order: a map for a
-// floor without one while a robot has a map on no floor; the floor's
-// plan; laying it on the floor's loaded map; a photo of the first room
-// without one; placing the floor's devices not placed yet.
-func einrichtenSchritte(cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger, states []ha.State) []schritt {
-	esc := html.EscapeString
-	var out []schritt
-	if teil := neueKarten(cfg, sp, e, vs, states); e.etage != "" && !slices.ContainsFunc(vs, e.hat) && teil != "" {
-		out = append(out, schritt{"karte", texte.HauskarteKartenEtagen, teil})
+// offen is an admin's line above the map: the floor's first open step — a
+// map for a floor without one while a robot has one on no floor, the
+// floor's plan, laying it on the floor's loaded map, the robot's rooms
+// Homes could not match, the floor's devices not placed yet; "" when none
+// is open or for another person.
+func (k karteSicht) offen() string {
+	if !k.admin || k.cfg.Plaetze == nil || len(k.vs) == 0 {
+		return ""
 	}
-	gs, err := cfg.Plaetze.Grundrisse()
+	gs, err := k.cfg.Plaetze.Grundrisse()
 	if err != nil {
 		log.Printf("homes: hauskarte: plans: %v", err)
 	}
-	g, hat := gs[e.etage]
-	v, karte := etagenKarte(e, vs)
+	g, hat := gs[k.e.etage]
+	v, karte := etagenKarte(k.e, k.vs)
+	ordnen := k.e.pfad("ordnen=1")
+	var was, wohin string
 	switch {
-	case e.etage != "" && !hat:
-		out = append(out, schritt{"grundriss", texte.HauskarteGrundrissHinzu, `<p class=k>` + esc(sp.T(texte.HauskarteGrundrissHinweis)) + `</p>` +
-			bildForm(sp, grundrissPfad, texte.HauskarteGrundrissHinzu, verborgen("etage", e.etage), false)})
-	case e.etage != "" && karte && (g.Ausrichtung == nil || !ausrichtungHier(e, vs, *g.Ausrichtung)):
-		satz := fmt.Sprintf(sp.T(texte.HauskarteGrundrissLose), v.Name())
-		if g.Ausrichtung != nil {
-			satz = fmt.Sprintf(sp.T(texte.HauskarteGrundrissAndereKarte), karteNennen(sp, g.Ausrichtung.Karte))
-		}
-		out = append(out, schritt{"ausrichten", texte.HauskarteAusrichten, `<p class=k>` + esc(satz) + `</p><p><a class=knopf href="` +
-			esc(HauskartePath+"?ausrichten=1&"+e.q()) + `">` + esc(sp.T(texte.HauskarteAusrichten)) + `</a></p>`})
+	case k.e.etage != "" && !slices.ContainsFunc(k.vs, k.e.hat) && ohneEtage(k.e, k.vs):
+		was, wohin = k.sp.T(texte.HauskarteOffenKarte), ordnen+"#etagen"
+	case k.e.etage != "" && !hat:
+		was, wohin = k.sp.T(texte.HauskarteOffenGrundriss), ordnen+"#grundriss"
+	case k.e.etage != "" && karte && (g.Ausrichtung == nil || !ausrichtungHier(k.e, k.vs, *g.Ausrichtung)):
+		was, wohin = k.sp.T(texte.HauskarteAusrichten), HauskartePath+"?ausrichten=1&"+k.e.q()
+	case slices.ContainsFunc(k.vs, func(v sauger.Sauger) bool { return len(k.z[v.Vacuum.EntityID].offen()) > 0 }):
+		was, wohin = k.sp.T(texte.RaeumeZuordnen), ordnen+"#zuordnen"
+	case karte && k.unplatziert(v) > 0:
+		was, wohin = k.sp.T(texte.HauskarteOffenGeraete), ordnen
+	default:
+		return ""
 	}
-	namen := e.namen()
-	if i := slices.IndexFunc(nachName(namen), func(id string) bool { f, _ := cfg.Plaetze.Fotos(id); return len(f) == 0 }); i >= 0 {
-		id := nachName(namen)[i]
-		out = append(out, schritt{"fotos", texte.HauskarteRaumFotos, `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteRaumOhneFoto), namen[id])) + `</p>` +
-			bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, verborgen("etage", e.etage)+verborgen("raum", id), true)})
+	return `<p class=offen><a href="` + html.EscapeString(wohin) + `">` + html.EscapeString(fmt.Sprintf(k.sp.T(texte.HauskarteOffen), was)) + `</a></p>`
+}
+
+// unplatziert is how many of the floor's devices are not on v's loaded map.
+func (k karteSicht) unplatziert(v sauger.Sauger) int {
+	etage, eigene := k.e.platzEtage(v)
+	ps, err := k.cfg.Plaetze.Auf(v.Karte, etage, eigene)
+	if err != nil {
+		return 0
 	}
-	if karte {
-		etage, eigene := e.platzEtage(v)
-		ps, err := cfg.Plaetze.Auf(v.Karte, etage, eigene)
-		if n := len(nichtPlatziert(states, e, ps)); err == nil && n > 0 {
-			out = append(out, schritt{"geraete", texte.HauskarteOrdnen, `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGeraeteOffen), texte.Anzahl(n, sp.T(texte.HauskarteGeraet), sp.T(texte.HauskarteGeraete)))) +
-				`</p><p><a class=knopf href="` + esc(e.pfad("ordnen=1")) + `">` + esc(sp.T(texte.HauskarteOrdnen)) + `</a></p>`})
+	return len(nichtPlatziert(k.states, k.e, ps))
+}
+
+// ohneEtage says a robot has a map on no floor.
+func ohneEtage(e etagenBlick, vs []sauger.Sauger) bool {
+	return slices.ContainsFunc(vs, func(v sauger.Sauger) bool {
+		return slices.ContainsFunc(saugerKarten(v), func(k string) bool { return e.von(v, k) == "" })
+	})
+}
+
+// bearbeiten is the edit mode of the floor shown: the map with its tray,
+// this floor's map among each robot's (or how to make floors in HA), the
+// floor's plan, the robots' rooms not matched yet, the furniture probe's
+// count, Fertig.
+func (k karteSicht) bearbeiten() string {
+	esc, q := html.EscapeString, k.r.URL.Query()
+	var b strings.Builder
+	b.WriteString(`<h2>` + esc(k.sp.T(texte.HauskarteBearbeiten)) + `</h2>`)
+	b.WriteString(k.gemacht())
+	for _, v := range k.vs {
+		if k.e.zeigt(v) && v.Karte != "" {
+			b.WriteString(k.figur(v, wlanTeil{}, true))
 		}
+	}
+	if len(k.e.reg.Floors) == 0 {
+		b.WriteString(keineEtagen(k.cfg, k.sp))
+	}
+	for _, v := range k.vs {
+		if len(k.e.reg.Floors) > 0 {
+			b.WriteString(etagenForm(k.cfg, k.sp, k.e, v, k.states, q.Get("etagen-gespeichert") == v.Vacuum.EntityID))
+		}
+	}
+	b.WriteString(grundrissTeil(k.cfg, k.sp, k.e, k.vs))
+	for _, v := range k.vs {
+		b.WriteString(k.zuordnenForm(v, q.Get("gespeichert") == v.Vacuum.EntityID))
+	}
+	return b.String() + erkennenBilanz(k.cfg, k.sp) + `<p class=fertig><a class=knopf href="` + esc(HauskartePath+map[bool]string{true: "?" + k.e.q()}[k.e.etage != ""]) + `">` +
+		esc(k.sp.T(texte.HauskarteFertig)) + `</a></p>`
+}
+
+// gemacht is what was just done to the floor's plan; "" for nothing or a room's photo.
+func (k karteSicht) gemacht() string {
+	q := k.r.URL.Query()
+	if t, ok := map[string]texte.ID{"grundriss": texte.HauskarteGrundrissGespeichert, "weg": texte.HauskarteGrundrissEntfernt, "ausrichten": texte.HauskarteAusgerichtet}[q.Get("gemacht")]; ok && q.Get("raum") == "" {
+		return `<p class=k role=status>` + html.EscapeString(k.sp.T(t)) + `</p>`
+	}
+	return ""
+}
+
+// zuordnungStand is a robot's rooms and how they are matched to the house's, or why not.
+type zuordnungStand struct {
+	z   sauger.Zuordnung
+	err error
+}
+
+// offen are the robot's rooms matched to none of the house's.
+func (s zuordnungStand) offen() []ha.Segment {
+	if s.err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(s.z.Segmente), func(seg ha.Segment) bool { return s.z.Area[seg.ID] != "" })
+}
+
+// zuordnungenLesen reads each robot's matching, saving first what is clear
+// by name (raeumeErraten), logged.
+func zuordnungenLesen(r *http.Request, cfg StartConfig, vs []sauger.Sauger, namen map[string]string) map[string]zuordnungStand {
+	out := map[string]zuordnungStand{}
+	for _, v := range vs {
+		if !v.KannRaeume() {
+			continue
+		}
+		id := v.Vacuum.EntityID
+		var s zuordnungStand
+		fetch(r, func(ctx context.Context) {
+			if s.z, s.err = v.ZuordnungLesen(ctx, cfg.HA); s.err != nil {
+				return
+			}
+			if neu := raeumeErraten(s.z, namen); len(neu) > 0 {
+				wahl := zuordnungMit(s.z, neu)
+				if err := v.ZuordnungSetzen(ctx, cfg.HA, wahl, namen); err != nil {
+					log.Printf("homes: hauskarte %s: rooms matched by name: %v", id, err)
+					return
+				}
+				log.Printf("homes: hauskarte %s: rooms matched by name by itself: %v", id, neu)
+				s.z.Area = wahl
+			}
+		})
+		if s.err != nil {
+			log.Printf("homes: hauskarte %s: mapping %v", id, s.err)
+		}
+		out[id] = s
 	}
 	return out
 }
 
-// einrichtenKarte is an admin's part under the floor: what was just done,
-// the maps Homes put on a floor itself lately (each with „ändern“), the
-// card with the next open step after the one put off (nach) and „Später“,
-// and the way to the whole setup. Nothing for another person.
-func einrichtenKarte(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger, states []ha.State) string {
-	if !isAdmin(r) {
-		return ""
+// zuordnungMit is the matching of the robot's rooms of now with neu over it.
+func zuordnungMit(z sauger.Zuordnung, neu map[string]string) map[string]string {
+	wahl := map[string]string{}
+	for _, s := range z.Segmente {
+		wahl[s.ID] = z.Area[s.ID]
 	}
-	esc, q := html.EscapeString, r.URL.Query()
-	var b strings.Builder
-	b.WriteString(`<div class=einrichten id=einrichten>`)
-	if t, ok := map[string]texte.ID{"grundriss": texte.HauskarteGrundrissGespeichert, "ausrichten": texte.HauskarteAusgerichtet, "foto": texte.HauskarteFotoGespeichert}[q.Get("gemacht")]; ok {
-		b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
-	} else if q.Get("etagen-gespeichert") != "" {
-		b.WriteString(`<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`)
-	}
-	if cfg.Plaetze != nil {
-		b.WriteString(selbstGelegt(cfg, sp, e, vs))
-		offen := einrichtenSchritte(cfg, sp, e, vs, states)
-		nach := slices.Index(schrittFolge, q.Get("nach"))
-		i := max(0, slices.IndexFunc(offen, func(s schritt) bool { return slices.Index(schrittFolge, s.id) > nach }))
-		if len(offen) > 0 {
-			b.WriteString(`<section class="karte einrichten-schritt" data-schritt=` + offen[i].id + `><h2>` + esc(fmt.Sprintf(sp.T(texte.HauskarteEinrichten),
-				texte.Anzahl(len(offen), sp.T(texte.HauskarteSchritt), sp.T(texte.HauskarteSchritte)))) + `</h2><p><b>` + esc(sp.T(offen[i].titel)) + `</b></p>` + offen[i].teil)
-			if len(offen) > 1 {
-				b.WriteString(`<p><a href="` + esc(HauskartePath+"?"+url.Values{"etage": {e.etage}, "nach": {offen[i].id}}.Encode()+"#einrichten") + `">` + esc(sp.T(texte.HauskarteSpaeter)) + `</a></p>`)
-			}
-			b.WriteString(`</section>` + bilderSkript)
-		}
-	}
-	b.WriteString(`<p><a href="` + esc(e.pfad("einrichten=1")) + `">` + esc(sp.T(texte.HauskarteEinrichtungAnsehen)) + `</a></p></div>`)
-	return b.String()
+	maps.Copy(wahl, neu)
+	return wahl
 }
 
-// selbstGelegt is a quiet line for each map Homes put on a floor itself
-// within plaetze.Vergessen and that is still there, with „ändern“ to the
-// setup of that floor.
-func selbstGelegt(cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string {
-	esc := html.EscapeString
-	var b strings.Builder
-	for _, v := range vs {
-		st, err := cfg.Plaetze.Staende(v.Vacuum.EntityID)
-		if err != nil {
-			log.Printf("homes: hauskarte %s: what Homes decided: %v", v.Vacuum.EntityID, err)
-		}
-		for _, k := range slices.Sorted(maps.Keys(st)) {
-			if f := st[k].Etage; f != "" && e.gesetzt[v.Vacuum.EntityID][k] == f && cfg.jetzt().Sub(st[k].Am) < plaetze.Vergessen {
-				b.WriteString(`<p class="k selbst">` + esc(fmt.Sprintf(sp.T(texte.HauskarteSelbst), karteNennen(sp, k), e.name(f))) + ` – <a href="` +
-					esc(HauskartePath+"?einrichten=1&etage="+url.QueryEscape(f)+"#etagen") + `">` + esc(sp.T(texte.HauskarteAendern)) + `</a></p>`)
-			}
+// raeumeErraten are the robot's rooms matched to none whose name says one
+// of the house's rooms alone (owner 2026-12-19: „Entscheide, was klar
+// ist“): Küche = Kueche = küche, Bad ≈ Badezimmer, Wohnzimmer ≈ Wohnen.
+func raeumeErraten(z sauger.Zuordnung, namen map[string]string) map[string]string {
+	nachWort := map[string][]string{}
+	for id, n := range namen {
+		nachWort[raumWort(n)] = append(nachWort[raumWort(n)], id)
+	}
+	neu := map[string]string{}
+	for _, s := range z.Segmente {
+		if ids := nachWort[raumWort(s.Name)]; z.Area[s.ID] == "" && len(ids) == 1 && raumWort(s.Name) != "" {
+			neu[s.ID] = ids[0]
 		}
 	}
-	return b.String()
+	return neu
 }
 
-// einrichtenAnsicht is the whole setup of the floor shown, an admin's:
-// per robot which map is the floor's and which of its rooms is which of
-// the house's; the floor's plan; the rooms' photos and the furniture
-// probe; placing the devices; deleting a robot's map, last.
-func einrichtenAnsicht(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger, states []ha.State) string {
-	esc, q := html.EscapeString, r.URL.Query()
+// raumWoerter are the rooms' other names, by the word compared.
+var raumWoerter = map[string]string{"badezimmer": "bad", "wohnen": "wohnzimmer", "schlafen": "schlafzimmer", "essen": "esszimmer", "arbeitszimmer": "buero", "kinder": "kinderzimmer"}
+
+// raumWort is a room's name as names are compared: no case, ä as ae, only letters and digits, each room by one word.
+func raumWort(s string) string {
+	s = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss").Replace(strings.ToLower(s))
+	s = strings.Map(func(c rune) rune {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			return c
+		}
+		return -1
+	}, s)
+	if w, ok := raumWoerter[s]; ok {
+		return w
+	}
+	return s
+}
+
+// zuordnenForm asks an admin, for v's rooms Homes could not match by
+// name, which of the house's each is; nothing when all are matched.
+func (k karteSicht) zuordnenForm(v sauger.Sauger, gespeichert bool) string {
+	esc, sp, s := html.EscapeString, k.sp, k.z[v.Vacuum.EntityID]
+	offen := s.offen()
 	var b strings.Builder
-	b.WriteString(`<p><a href="` + esc(HauskartePath+"?"+e.q()) + `">` + esc(sp.T(texte.HauskarteAusrichtenZurueck)) + `</a></p>`)
-	if cfg.Plaetze != nil && len(e.reg.Floors) == 0 {
-		b.WriteString(keineEtagen(cfg, sp))
+	switch {
+	case gespeichert:
+		b.WriteString(`<p class=k role=status id=zuordnen>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`)
+	case s.err != nil && v.KannRaeume():
+		return `<p class=k role=status id=zuordnen>` + esc(fmt.Sprintf(sp.T(texte.RaeumeStumm), v.Name())) + `</p>`
 	}
-	for _, v := range vs {
-		if len(vs) > 1 {
-			b.WriteString("<h2>" + esc(v.Name()) + "</h2>")
-		}
-		if cfg.Plaetze != nil && len(e.reg.Floors) > 0 {
-			b.WriteString(etagenForm(cfg, sp, e, v, states, q.Get("etagen-gespeichert") == v.Vacuum.EntityID))
-		}
-		if v.KannRaeume() {
-			var z sauger.Zuordnung
-			var err error
-			fetch(r, func(ctx context.Context) { z, err = v.ZuordnungLesen(ctx, cfg.HA) })
-			if err != nil {
-				log.Printf("homes: hauskarte %s: mapping %v", v.Vacuum.EntityID, err)
-			}
-			b.WriteString(hauskarteForm(sp, v, z, err, e.namen(), q.Get("gespeichert") == v.Vacuum.EntityID))
-		}
+	if len(offen) == 0 {
+		return b.String()
 	}
-	if cfg.Plaetze != nil {
-		b.WriteString(grundrissTeil(r, cfg, sp, e, vs) + raumFotos(r, cfg, sp, e) + erkennenBilanz(cfg, sp))
-		if _, ok := etagenKarte(e, vs); ok {
-			b.WriteString(`<p><a class=knopf href="` + esc(e.pfad("ordnen=1")) + `">` + esc(sp.T(texte.HauskarteOrdnen)) + `</a></p>`)
+	namen := areaNamen(k.e.reg)
+	b.WriteString(`<section class="karte hauskarte-zuordnen" id=zuordnen><h2>` + esc(fmt.Sprintf(sp.T(texte.HauskarteOffenRaeumeVon), v.Name())) + `</h2><p class=k>` +
+		esc(fmt.Sprintf(sp.T(texte.RaeumeZuordnenHinweis), v.Name())) + `</p><form method=post action="` + esc(HauskartePath+"?"+k.e.q()) + `">` + verborgen("geraet", v.Vacuum.EntityID))
+	gruppen := map[string]bool{}
+	for _, seg := range s.z.Segmente {
+		gruppen[seg.Group] = true
+	}
+	for _, seg := range offen {
+		label := seg.Name
+		if len(gruppen) > 1 && seg.Group != "" {
+			label += " · " + seg.Group
 		}
+		b.WriteString(`<label class=zuordnung><span>` + esc(label) + `</span><select name="seg.` + esc(seg.ID) + `"><option value="">` + esc(sp.T(texte.RaeumeKeiner)) + `</option>`)
+		for _, a := range nachName(namen) {
+			b.WriteString(`<option value="` + esc(a) + `">` + esc(namen[a]) + `</option>`)
+		}
+		b.WriteString(`</select></label>`)
 	}
-	for _, v := range vs {
-		b.WriteString(hauskarteLoeschenTeil(sp, v, q.Get("karte-geloescht") == v.Vacuum.EntityID))
-	}
-	return b.String() + bilderSkript
+	b.WriteString(`<button data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` + esc(sp.T(texte.RaeumeSpeichern)) + `</button></form></section>`)
+	return b.String()
 }
 
 // pfad is the page with q on the floor shown.
@@ -181,13 +248,13 @@ func (e etagenBlick) pfad(q string) string {
 	return HauskartePath + "?" + q + map[bool]string{true: "&" + e.q()}[e.etage != ""]
 }
 
-// hauskarteZurueck is where an admin's change lands: the setup at anker when it
-// was made there (einrichten=1 with the form), else the floor at its card.
+// hauskarteZurueck is where an admin's change lands: the edit mode at anker
+// when it was made there (ordnen=1 with the form), else the floor, its
+// room's sheet open when the change was a room's.
 func hauskarteZurueck(r *http.Request, q url.Values, anker string) string {
-	if r.FormValue("einrichten") != "" {
-		q.Set("einrichten", "1")
-	} else {
-		anker = "#einrichten"
+	if r.FormValue("ordnen") == "" {
+		return HauskartePath + "?" + q.Encode()
 	}
+	q.Set("ordnen", "1")
 	return HauskartePath + "?" + q.Encode() + anker
 }

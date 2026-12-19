@@ -19,7 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// „Möbel erkennen (Probe)“ (owner 2026-12-18), an admin's, in a room's fold with photos: its newest,
+// „Möbel erkennen (Probe)“ (owner 2026-12-18), an admin's, in a room's sheet with photos: its newest,
 // at most 1024 pixels, to each vision model (package erkennen); the step while it runs; then one card
 // per model, each thing „stimmt“ / „stimmt nicht“, a missing one added; each model's count below.
 
@@ -53,7 +53,7 @@ func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 		http.Error(w, satz, code)
 		return
 	}
-	http.Redirect(w, r, HauskartePath+"?"+url.Values{"einrichten": {"1"}, "etage": {r.FormValue("etage")}, "raum": {raum}}.Encode()+"#raum-"+raum, http.StatusSeeOther)
+	http.Redirect(w, r, HauskartePath+"?"+url.Values{"etage": {r.FormValue("etage")}, "raum": {raum}}.Encode(), http.StatusSeeOther) // the room's sheet open
 }
 
 // erkennenStarten sends raum's newest photos, made smaller, to the probe.

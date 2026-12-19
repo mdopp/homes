@@ -26,8 +26,7 @@ import (
 // karteLoeschenZeit is how long Homes waits for HA to take the command.
 var karteLoeschenZeit = 20 * time.Second
 
-// hauskarteLoeschenTeil is an admin's way to delete v's map, under its
-// mapping: done (geloescht), a line why not now, or the button that opens
+// hauskarteLoeschenTeil is an admin's way to delete v's map, in his sheet: done (geloescht), a line why not now, or the button that opens
 // the confirmation and its yes.
 func hauskarteLoeschenTeil(sp texte.Sprache, v sauger.Sauger, geloescht bool) string {
 	esc := html.EscapeString
@@ -105,5 +104,5 @@ func hauskarteLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 			return
 		}
 	}
-	http.Redirect(w, r, HauskartePath+"?einrichten=1&karte-geloescht="+url.QueryEscape(id)+"#karte-loeschen", http.StatusSeeOther)
+	http.Redirect(w, r, HauskartePath+"?"+url.Values{"karte-geloescht": {id}, "sauger": {id}}.Encode(), http.StatusSeeOther) // his sheet open, saying so
 }

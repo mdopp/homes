@@ -17,11 +17,12 @@ import (
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
 // The devices on the Hauskarte (owner 2026-12-16): placed once by an
-// admin, dragged onto the robot's map (?ordnen=1), each kept in Homes'
+// admin, dragged onto the robot's map (?ordnen=1) as the rooms' names, each kept in Homes'
 // data (package plaetze: x and y as fractions of the map, the map's image
 // entity as its floor); then the map shows them live — a lamp that is on
 // glows, a blind open or shut, a window open, the robot cleaning (the map
@@ -63,8 +64,9 @@ func platzArt(s ha.State) string {
 }
 
 // hauskartePunkte are the placed devices over the map karte, each where
-// it sits; in the edit mode each one a handle to drag, else its tap.
-func hauskartePunkte(sp texte.Sprache, states []ha.State, reg ha.Registry, ps map[string]plaetze.Platz, ordnen bool) string {
+// it sits; in the edit mode each one a handle to drag, else its tap: a
+// lamp switches, a robot of vs opens his sheet, anything else its page.
+func hauskartePunkte(sp texte.Sprache, states []ha.State, reg ha.Registry, ps map[string]plaetze.Platz, ordnen bool, vs []sauger.Sauger) string {
 	var b strings.Builder
 	for _, s := range states {
 		p, ok := ps[s.EntityID]
@@ -84,6 +86,8 @@ func hauskartePunkte(sp texte.Sprache, states []ha.State, reg ha.Registry, ps ma
 		if a := umschalten(s, HauskartePath); a != nil {
 			a.Label, a.Bild, a.Switch = fmt.Sprintf(sp.T(texte.HauskarteSchalten), name, wort), "punkt", false
 			b.WriteString(a.Form())
+		} else if i := slices.IndexFunc(vs, func(v sauger.Sauger) bool { return v.Vacuum.EntityID == s.EntityID }); i >= 0 {
+			b.WriteString(`<button type=button class=punkt popovertarget="` + html.EscapeString(blattID(vs[i])) + `" aria-label="` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteOeffnen), name, wort)) + `"></button>`)
 		} else {
 			b.WriteString(`<a class=punkt href="` + html.EscapeString(page) + `" aria-label="` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteOeffnen), name, wort)) + `"></a>`)
 		}
@@ -96,13 +100,17 @@ func hauskartePunkte(sp texte.Sprache, states []ha.State, reg ha.Registry, ps ma
 func prozent(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) + "%" }
 
 // hauskarteAblage is the edit mode's tray, right under the map so both
-// fit on a phone: every device not on the map yet, by room, one strip to
-// swipe through, each a handle to drag onto the map (or to tap, then tap
-// its spot); the line that says what happens; Fertig.
-func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[string]plaetze.Platz) string {
+// fit on a phone: every room (raeume: their ids) and device not on the map
+// yet, rooms first, devices by room, one strip to swipe through, each a
+// handle to drag onto the map (or to tap, then tap its spot); the line
+// that says what happens.
+func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[string]plaetze.Platz, raeume []string) string {
 	type ding struct{ id, name, raum string }
-	var ds []ding
+	var ds, rs []ding
 	reg := e.reg
+	for _, id := range raeume {
+		rs = append(rs, ding{"area." + id, e.namen()[id], sp.T(texte.HauskarteRaumMarke)})
+	}
 	for _, s := range nichtPlatziert(states, e, ps) {
 		ds = append(ds, ding{s.EntityID, kurzname(reg.Name(s)), trimRunes(oneLine(reg.Rooms[s.EntityID]), 40)})
 	}
@@ -112,6 +120,7 @@ func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[
 		}
 		return cmp.Or(cmp.Compare(strings.ToLower(a.raum), strings.ToLower(c.raum)), cmp.Compare(strings.ToLower(a.name), strings.ToLower(c.name)))
 	})
+	ds = append(rs, ds...)
 	var b strings.Builder
 	b.WriteString(`<p class=platz-stand id=platz-stand role=status aria-live=polite></p><section class=ablage id=ablage aria-label="` +
 		html.EscapeString(sp.T(texte.HauskarteAblage)) + `"><p class=k>` + html.EscapeString(sp.T(texte.HauskarteAblage)) + `</p>`)
@@ -126,8 +135,7 @@ func hauskarteAblage(sp texte.Sprache, states []ha.State, e etagenBlick, ps map[
 		}
 		b.WriteString(`</div>`)
 	}
-	b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteOrdnenHinweis)) + `</p><p><a class=knopf href="` + html.EscapeString(HauskartePath+map[bool]string{true: "?" + e.q()}[e.etage != ""]) + `">` +
-		html.EscapeString(sp.T(texte.HauskarteFertig)) + `</a></p></section>`)
+	b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteOrdnenHinweis)) + `</p></section>`)
 	return b.String()
 }
 
@@ -150,6 +158,7 @@ func hauskartePlatz(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 	sp, id := texte.Von(r), r.PostForm.Get("geraet")
 	var err error
+	raum, istRaum := strings.CutPrefix(id, "area.") // a room's name on the map (owner 2026-12-19)
 	if r.PostForm.Get("tun") == "weg" {
 		err = cfg.Plaetze.Weg(id)
 	} else {
@@ -160,7 +169,10 @@ func hauskartePlatz(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		x, xerr := strconv.ParseFloat(r.PostForm.Get("x"), 64)
 		y, yerr := strconv.ParseFloat(r.PostForm.Get("y"), 64)
 		etage := r.PostForm.Get("etage")
-		if err != nil || !ok || !platzbar(s, reg) || xerr != nil || yerr != nil || etage != "" && !(etagenBlick{reg: reg}).gibt(etage) {
+		if istRaum {
+			s, err = ha.State{EntityID: id}, nil
+		}
+		if istRaum && (!ok || areaNamen(reg)[raum] == "") || !istRaum && (err != nil || !ok || !platzbar(s, reg)) || xerr != nil || yerr != nil || etage != "" && !(etagenBlick{reg: reg}).gibt(etage) {
 			http.Error(w, "Dieses Gerät lässt sich nicht auf die Karte legen. Lade die Seite neu.", http.StatusBadRequest)
 			return
 		}

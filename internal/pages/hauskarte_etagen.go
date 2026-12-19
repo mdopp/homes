@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/sauger"
@@ -31,7 +30,7 @@ import (
 // plaetze.Vergessen (kartenEntscheiden). A robot's image shows only the
 // map it has loaded, so a floor whose map is not the loaded one shows the
 // last picture Homes kept of it (hauskarte_karten.go) or says so, and a
-// floor without any says how to get one; its rooms are listed either way. Without floors in HA the page is one floor,
+// floor without any says how to get one; its rooms are there to open either way. Without floors in HA the page is one floor,
 // with no chips, and an admin reads how to make floors in HA.
 
 // etagenBlick is the floors as one page sees them.
@@ -184,25 +183,6 @@ func etageOhneKarte(sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string 
 	return `<p class=k role=status>` + html.EscapeString(fmt.Sprintf(sp.T(texte.HauskarteEtageOhneKarte), vs[0].Name())) + `</p>`
 }
 
-// etageRaeume lists the floor's rooms, each to its card on Räume, so its
-// devices are a tap away with or without a map.
-func etageRaeume(sp texte.Sprache, e etagenBlick) string {
-	namen := e.namen()
-	ids := nachName(namen)
-	var b strings.Builder
-	b.WriteString(`<section class="karte etage-raeume" id=etage-raeume><h2>` + html.EscapeString(sp.T(texte.HauskarteEtageRaeume)) + `</h2>`)
-	if len(ids) == 0 {
-		b.WriteString(`<p class=k>` + html.EscapeString(sp.T(texte.HauskarteEtageKeineRaeume)) + `</p></section>`)
-		return b.String()
-	}
-	b.WriteString(`<div class=chips>`)
-	for _, id := range ids {
-		b.WriteString(`<a class=chip href="/raeume#` + html.EscapeString((&cards.Card{Title: roomTitle(namen[id])}).ID()) + `">` + html.EscapeString(namen[id]) + `</a>`)
-	}
-	b.WriteString(`</div></section>`)
-	return b.String()
-}
-
 // nachName are the ids of namen (id → name), by name.
 func nachName(namen map[string]string) []string {
 	return slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
@@ -218,12 +198,12 @@ func keineEtagen(cfg StartConfig, sp texte.Sprache) string {
 	return b + `</section>`
 }
 
-// etagenForm is an admin's „Karte dieser Etage“ in the setup: v's maps to
+// etagenForm is an admin's „Karte dieser Etage“ in the edit mode: v's maps to
 // tap, the floor's own chosen (karteWahl).
 func etagenForm(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, states []ha.State, gespeichert bool) string {
 	esc := html.EscapeString
 	b := `<section class="karte hauskarte-etagen" id=etagen><h2>` + esc(sp.T(texte.HauskarteKartenEtagen)) + `</h2><p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteKartenEtagenHinweis), v.Name())) +
-		`</p>` + karteWahl(cfg, sp, e, v, states, saugerKarten(v), verborgen("einrichten", "1"))
+		`</p>` + karteWahl(cfg, sp, e, v, states, saugerKarten(v), verborgen("ordnen", "1"))
 	if gespeichert {
 		b += `<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`
 	}
@@ -347,10 +327,10 @@ func (e etagenBlick) raeumeEtage(v sauger.Sauger, k string, segs []ha.Segment) s
 	ohneGruppe := !slices.ContainsFunc(segs, func(s ha.Segment) bool { return slices.Contains(saugerKarten(v), s.Group) })
 	etagen, hier := map[string]string{}, map[string]bool{}
 	for name, id := range e.reg.AreaIDs {
-		etagen[strings.ToLower(strings.TrimSpace(name))] = e.reg.AreaFloors[id]
+		etagen[raumWort(name)] = e.reg.AreaFloors[id]
 	}
 	for _, s := range segs {
-		if f := etagen[strings.ToLower(strings.TrimSpace(s.Name))]; e.gibt(f) && (s.Group == k || ohneGruppe && k == v.AktiveKarte.State) {
+		if f := etagen[raumWort(s.Name)]; e.gibt(f) && (s.Group == k || ohneGruppe && k == v.AktiveKarte.State) {
 			hier[f] = true
 		}
 	}
@@ -360,9 +340,9 @@ func (e etagenBlick) raeumeEtage(v sauger.Sauger, k string, segs []ha.Segment) s
 	return slices.Collect(maps.Keys(hier))[0]
 }
 
-// etagenStyle: the floor chips at the top; the floor's rooms; an admin's maps as tiles to tap.
-const etagenStyle = `<style>.etagen,.etage-raeume .chips{display:flex;flex-wrap:wrap;gap:8px}.etagen{margin:0 0 14px}
-.etagen .chip,.etage-raeume .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
+// etagenStyle: the floor pills at the top; an admin's maps as tiles to tap.
+const etagenStyle = `<style>.etagen{display:flex;flex-wrap:wrap;gap:8px}.etagen{margin:0 0 14px}
+.etagen .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
 .etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:0 0 10px}.kachel{display:flex;flex-direction:column;gap:4px;padding:8px;border:2px solid var(--line);border-radius:14px;cursor:pointer}
 .kachel:has(input:checked){border-color:var(--accent)}.kachel img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:var(--card)}.kachel small{font-weight:400;color:var(--muted)}</style>`

@@ -38,12 +38,12 @@ func etagenHaus(t *testing.T) (*hafake.HA, StartConfig, *plaetze.Store) {
 	return fake, StartConfig{HA: hc, Plaetze: store}, store
 }
 
-// The floors on top as chips in HA's order, Robert's own floor shown
+// The floors on top as pills in HA's order, Robert's own floor shown
 // first: its map, its devices (the lamp placed before floors among them),
-// its rooms to tap; not the Obergeschoss' lamp or rooms. The same for
-// every viewer; an admin (the owner, an admin who is not the owner) has
-// the card with the next step under it and the way to the whole setup,
-// where the floor's map is chosen; never another person.
+// its rooms' sheets; not the Obergeschoss' lamp or rooms, no list of rooms
+// under a map. The same for every viewer; an admin (the owner, an admin
+// who is not the owner) has the pencil and, in the edit mode, the floor's
+// map among Robert's as pictures, his number never shown; never another person.
 func TestHauskarteEtagenPerViewer(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	for _, v := range []struct {
@@ -52,44 +52,42 @@ func TestHauskarteEtagenPerViewer(t *testing.T) {
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
 		mustContain(t, body, `<nav class="chips etagen" aria-label="Etagen"><a class=chip href="/hauskarte?etage=og">Obergeschoss</a><a class=chip href="/hauskarte?etage=eg" aria-current=page>Erdgeschoss</a><a class=chip href="/hauskarte?etage=keller">Keller</a></nav>`,
-			`data-karte="`+karteID+`" data-etage="eg"`, `data-seite="/raeume/light.kueche"`, `<h2>Räume auf dieser Etage</h2>`,
-			`<a class=chip href="/raeume#karte-flur">Flur</a>`, `<a class=chip href="/raeume#karte-kueche">Küche</a>`)
-		mustNotContain(t, body, `data-seite="/raeume/light.bad"`, `>Bad</a>`, "Kinderzimmer", "noch keine Karte")
+			`data-karte="`+karteID+`" data-etage="eg"`, `data-seite="/raeume/light.kueche"`, `<div popover id="raum-flur" class=blatt>`, `<div popover id="raum-kueche" class=blatt>`,
+			`<button type=button class=raum-marke popovertarget="raum-kueche" style="left:50.00%;top:50.00%" data-x="0.5" data-y="0.5">Küche</button>`)
+		mustNotContain(t, body, `data-seite="/raeume/light.bad"`, `id="raum-bad"`, "Kinderzimmer", "noch keine Karte", "class=raum-liste", "Räume auf dieser Etage")
 		before(t, body, "<h1>", `class="chips etagen"`)
 		before(t, body, `class="chips etagen"`, "<figure")
 		if v.admin {
-			mustContain(t, abschnitt(t, body, "einrichten"), `<h2>Einrichten: noch 3 Schritte</h2><p><b>Grundriss hinzufügen</b></p>`, `<a href="/hauskarte?etage=eg&amp;nach=grundriss#einrichten">Später</a>`)
-			mustContain(t, body, `<a href="/hauskarte?einrichten=1&amp;etage=eg">Einrichtung ansehen</a>`)
-			mustNotContain(t, body, "id=etagen", "id=zuordnen", "id=grundriss", "id=raumfotos", "id=karte-loeschen", "Karte dieser Etage", "Etagen in Home Assistant anlegen")
-			before(t, body, "<h2>Räume auf dieser Etage</h2>", "id=einrichten")
-			_, setup, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", v.user, v.groups)
-			mustContain(t, abschnitt(t, setup, "etagen"), `<h2>Karte dieser Etage</h2>`, `<input type=hidden name=tun value="etagen">`, `<input type=hidden name=auf value="eg"><input type=hidden name=einrichten value="1">`,
-				`<input type=radio name=karte value="422199614" required checked><img src="/raeume/`+robert+`/karte`, `<b>Karte ohne Namen <small>422199614</small></b><small>gerade geladen</small></label>`)
-			mustNotContain(t, setup, "liegt auf", "Etagen in Home Assistant anlegen", "<figure")
+			mustContain(t, body, `class=stift`)
+			_, setup, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", v.user, v.groups)
+			mustContain(t, abschnitt(t, setup, "etagen"), `<h2>Karte dieser Etage</h2>`, `<input type=hidden name=tun value="etagen">`, `<input type=hidden name=auf value="eg"><input type=hidden name=ordnen value="1">`,
+				`<input type=radio name=karte value="422199614" required data-nimmt="Speichert …" checked><img src="/raeume/`+robert+`/karte`, `<b>Karte ohne Namen</b><small>gerade geladen</small></label>`)
+			mustNotContain(t, setup, "liegt auf", "Etagen in Home Assistant anlegen", ">422199614<", "Als Karte dieser Etage nehmen")
 		} else {
-			mustNotContain(t, body, "id=etagen", "Karte dieser Etage", "name=karte", "id=einrichten", "Einrichtung ansehen")
+			mustNotContain(t, body, "id=etagen", "Karte dieser Etage", "name=karte", "class=stift")
 		}
 	}
 }
 
-// A floor without a map says so plainly and still lists its rooms; one
-// without rooms says that; „nur diesen Raum saugen“ and the map are not
-// there. Robert's mapping offers only his floor's rooms.
+// A floor without a map says so plainly and has its rooms to open; one
+// without rooms has none; the map and „Nur hier saugen“ are not there.
+// Robert's rooms are matched to the whole house's by name.
 func TestHauskarteEtageOhneKarte(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
 		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
 		mustContain(t, og, `<a class=chip href="/hauskarte?etage=og" aria-current=page>Obergeschoss</a>`,
 			`<p class=k role=status>Für diese Etage gibt es noch keine Karte. Lass Robert dort einmal saugen.</p>`,
-			`<a class=chip href="/raeume#karte-bad">Bad</a>`, `<a class=chip href="/raeume#karte-kinderzimmer">Kinderzimmer</a>`)
-		mustNotContain(t, og, "<figure", "Nur einen Raum saugen", "id=zuordnen", "id=karte-loeschen", `>Küche</a>`)
+			`<div class=raum-liste><button type=button class=chip popovertarget="raum-bad">Bad</button><button type=button class=chip popovertarget="raum-kinderzimmer">Kinderzimmer</button></div>`,
+			`<div popover id="raum-bad" class=blatt>`, "Badlicht")
+		mustNotContain(t, og, "<figure", "id=zuordnen", `id="raum-kueche"`)
 		_, keller, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=keller", v.user, v.groups)
-		mustContain(t, keller, "Für diese Etage gibt es noch keine Karte.", "Auf dieser Etage ist in Home Assistant noch kein Raum.")
+		mustContain(t, keller, "Für diese Etage gibt es noch keine Karte.", `<div class=raum-liste></div>`)
 	}
-	_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg", "mdopp", "family,admins")
+	_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
 	zuordnen := abschnitt(t, eg, "zuordnen")
-	mustContain(t, zuordnen, `<option value="flur">Flur</option>`, `<option value="kueche">Küche</option>`)
-	mustNotContain(t, zuordnen, `value="bad"`, `value="kinderzimmer"`)
+	mustContain(t, zuordnen, "<span>Wohnzimmer</span>", `<option value="bad">Bad</option>`, `<option value="flur">Flur</option>`)
+	mustNotContain(t, zuordnen, "<span>Bad</span>", "<span>Küche</span>")
 	_, fremd, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=dach", "anna", "family")
 	mustContain(t, fremd, `href="/hauskarte?etage=eg" aria-current=page`) // a floor HA does not have: Robert's own
 }
@@ -125,23 +123,22 @@ func TestHauskarteEtagenZuordnen(t *testing.T) {
 	}
 	post(t, Hauskarte(cfg), HauskartePath+"?etage=keller", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"Keller"}, "auf": {"keller"}}, "ben", map[string]string{"Remote-Groups": "admins"})
 	rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=eg", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"422199614"}, "auf": {"og"}}, "ben", map[string]string{"Remote-Groups": "admins"})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?etage=eg&etagen-gespeichert="+url.QueryEscape(robert)+"#einrichten" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?etage=eg&etagen-gespeichert="+url.QueryEscape(robert) {
 		t.Fatalf("saved: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	if m, _ := store.Etagen(robert); m["422199614"] != "og" || m["Keller"] != "keller" {
 		t.Errorf("stored %v", m)
 	}
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, body, `href="/hauskarte?etage=og" aria-current=page`, `data-etage="og"`, `data-seite="/raeume/light.bad"`, `>Bad</a>`)
+	mustContain(t, body, `href="/hauskarte?etage=og" aria-current=page`, `data-etage="og"`, `data-seite="/raeume/light.bad"`, `popovertarget="raum-bad"`)
 	mustNotContain(t, body, `data-seite="/raeume/light.kueche"`)
 	_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&etagen-gespeichert="+robert, "ben", "admins")
 	mustContain(t, eg, "Für diese Etage gibt es noch keine Karte.")
-	mustContain(t, abschnitt(t, eg, "einrichten"), `<p class=k role=status>Gespeichert.</p>`)
-	_, eg, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&etagen-gespeichert="+robert, "ben", "admins")
+	_, eg, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg&etagen-gespeichert="+robert, "ben", "admins")
 	mustContain(t, abschnitt(t, eg, "etagen"), `<small>gerade geladen</small><small>liegt auf Obergeschoss</small>`, `<b>Karte „Keller“</b><small>noch kein Bild – Homes sieht sie, sobald Robert sie lädt</small><small>liegt auf Keller</small>`, "Gespeichert.")
-	rec = post(t, Hauskarte(cfg), HauskartePath+"?etage=eg", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"Keller"}, "auf": {"keller"}, "einrichten": {"1"}}, "ben", map[string]string{"Remote-Groups": "admins"})
-	if rec.Header().Get("Location") != HauskartePath+"?einrichten=1&etage=eg&etagen-gespeichert="+url.QueryEscape(robert)+"#etagen" {
-		t.Errorf("from the setup, back to it: %s", rec.Header().Get("Location"))
+	rec = post(t, Hauskarte(cfg), HauskartePath+"?etage=eg", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"Keller"}, "auf": {"keller"}, "ordnen": {"1"}}, "ben", map[string]string{"Remote-Groups": "admins"})
+	if rec.Header().Get("Location") != HauskartePath+"?etage=eg&etagen-gespeichert="+url.QueryEscape(robert)+"&ordnen=1#etagen" {
+		t.Errorf("from the edit mode, back to it: %s", rec.Header().Get("Location"))
 	}
 	_, keller, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=keller", "anna", "family")
 	mustContain(t, keller, "Robert hat gerade die Karte einer anderen Etage geladen. Die Karte dieser Etage zeigt er, sobald er wieder hier saugt.")
@@ -149,8 +146,9 @@ func TestHauskarteEtagenZuordnen(t *testing.T) {
 }
 
 // Placing on a floor: the place keeps it; a floor HA does not have is
-// refused. The tray offers only the floor's devices (and those without a
-// room), and Fertig leads back to the floor.
+// refused. The tray offers only the floor's rooms and devices (and those
+// without a room), and Fertig leads back to the floor. A room's name is
+// placed the same way; a room HA does not have is refused.
 func TestHauskarteEtagenPlatzieren(t *testing.T) {
 	_, cfg, store := etagenHaus(t)
 	hdr := map[string]string{"Remote-Groups": "family,admins", "X-Homes-Skript": "1"}
@@ -168,13 +166,21 @@ func TestHauskarteEtagenPlatzieren(t *testing.T) {
 	store.Weg("light.flur")
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
 	mustContain(t, body, `data-etage="eg"`, `<button type=button class=ablage-ding data-platz="light.flur"`, `<a class=knopf href="/hauskarte?etage=eg">Fertig</a>`, "etage:f.dataset.etage")
-	mustNotContain(t, body, `data-platz="light.bad"`)
-	_, start, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg", "mdopp", "family,admins")
-	mustContain(t, start, `<a class=knopf href="/hauskarte?ordnen=1&amp;etage=eg">Geräte platzieren</a>`)
+	mustNotContain(t, body, `data-platz="light.bad"`, `data-platz="area.bad"`)
+	form = url.Values{"tun": {"platz"}, "geraet": {"area.flur"}, "x": {"0.3"}, "y": {"0.7"}, "karte": {karteID}, "etage": {"eg"}}
+	if rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", hdr); rec.Code != http.StatusNoContent {
+		t.Fatalf("a room placed: %d %s", rec.Code, rec.Body)
+	}
+	form.Set("geraet", "area.dach")
+	if rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", hdr); rec.Code != http.StatusBadRequest {
+		t.Errorf("a room HA does not have: %d", rec.Code)
+	}
+	_, view, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "anna", "family")
+	mustContain(t, view, `<button type=button class=raum-marke popovertarget="raum-flur" style="left:30.00%;top:70.00%" data-x="0.3" data-y="0.7">Flur</button>`)
 }
 
-// Without floors in HA the page is one floor as before: no chips, no
-// floor's rooms; an admin reads in the setup how to make floors in HA,
+// Without floors in HA the page is one floor as before: no pills, no
+// list of rooms; an admin reads in the edit mode how to make floors in HA,
 // with the link when Homes knows HA's address; another person reads
 // nothing of it.
 func TestHauskarteOhneEtagen(t *testing.T) {
@@ -186,8 +192,8 @@ func TestHauskarteOhneEtagen(t *testing.T) {
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
 		mustContain(t, body, `data-etage=""`, `data-seite="/raeume/light.kueche"`)
-		mustNotContain(t, body, `class="chips etagen"`, "id=etage-raeume", "noch keine Karte", "mehrere Etagen")
-		_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", v.user, v.groups)
+		mustNotContain(t, body, `class="chips etagen"`, "class=raum-liste", "noch keine Karte", "mehrere Etagen")
+		_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", v.user, v.groups)
 		if v.admin {
 			mustContain(t, abschnitt(t, body, "etagen"), "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an",
 				`<a href="https://ha.example.org/config/areas/dashboard">Etagen in Home Assistant anlegen</a>`)
@@ -197,7 +203,7 @@ func TestHauskarteOhneEtagen(t *testing.T) {
 		}
 	}
 	cfg.HAPublicURL = ""
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "mdopp", "family,admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "mdopp", "family,admins")
 	mustContain(t, body, "Hat das Haus mehrere Etagen?")
 	mustNotContain(t, body, "Etagen in Home Assistant anlegen")
 }
@@ -241,9 +247,9 @@ func boxKarten(t *testing.T) (*hafake.HA, StartConfig, *plaetze.Store) {
 // The box as the owner saw it (2026-12-19), set right by the first view,
 // whoever's: „1.OG“ moves from the Erdgeschoss to 1 OG by its name, the
 // others stay, the map Robert no longer reports is noted, all logged
-// once. An admin (the owner, an admin who is not the owner) reads one
-// quiet line on every floor, with „ändern“ to that floor's setup; another
-// person none. The floors show the same for everyone.
+// once; no line tells of it. In the edit mode an admin (the owner, an
+// admin who is not the owner) has 1 OG's maps as pictures, no number
+// shown; the floors show the same for everyone.
 func TestHauskarteKartenSelbstPerViewer(t *testing.T) {
 	_, cfg, store := boxKarten(t)
 	jetzt := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
@@ -260,27 +266,19 @@ func TestHauskarteKartenSelbstPerViewer(t *testing.T) {
 		t.Errorf("not logged: %s", l)
 	}
 	mustContain(t, anna, `<figure class="hauskarte bewahrt"><img src="/raeume/`+robert+`/karte?karte=Erdgeschoss&amp;s=`)
-	mustNotContain(t, anna, "liegt jetzt auf", "id=einrichten")
+	mustNotContain(t, anna, "liegt jetzt auf")
 	familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	if l := logs(); strings.Contains(l, "by itself") {
+	if l := logs(); strings.Contains(l, "put on floor") {
 		t.Errorf("decided twice: %s", l)
 	}
-	zeile := `<p class="k selbst">Karte „1.OG“ liegt jetzt auf 1 OG – <a href="/hauskarte?einrichten=1&amp;etage=1_og#etagen">ändern</a></p>`
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
-		for _, etage := range []string{"eg", "1_og", "keller"} {
-			_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage="+etage, v.user, v.groups)
-			mustContain(t, abschnitt(t, body, "einrichten"), zeile)
-		}
-		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=1_og", v.user, v.groups)
+		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=1_og", v.user, v.groups)
 		etagen := abschnitt(t, og, "etagen")
-		mustContain(t, etagen, `<p class=k>2 Karten liegen auf dieser Etage, sie zeigt Karte ohne Namen `+zweite+`. Nimm die richtige, dann liegt nur sie hier.</p>`,
-			`<input type=radio name=karte value="`+zweite+`" required checked>`, `<b>Karte „1.OG“</b><small>noch kein Bild – Homes sieht sie, sobald Robert sie lädt</small></label>`,
+		mustContain(t, etagen, `<p class=k>2 Karten liegen auf dieser Etage, sie zeigt Karte ohne Namen. Nimm die richtige, dann liegt nur sie hier.</p>`,
+			`<input type=radio name=karte value="`+zweite+`" required data-nimmt="Speichert …" checked>`, `<b>Karte „1.OG“</b><small>noch kein Bild – Homes sieht sie, sobald Robert sie lädt</small></label>`,
 			`<b>Karte „Erdgeschoss“</b><small>zuletzt gesehen 15.12.2026</small><small>liegt auf Erdgeschoss</small></label>`)
-		mustNotContain(t, og, "der Name sagt", "Vergessen", "nicht mehr", "1614473801")
+		mustNotContain(t, og, "der Name sagt", "Vergessen", "nicht mehr", "1614473801", ">"+zweite+"<", "liegt jetzt auf")
 	}
-	jetzt = jetzt.Add(plaetze.Vergessen)
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "mdopp", "family,admins")
-	mustNotContain(t, body, "liegt jetzt auf") // news for two weeks, not for ever
 }
 
 // A map an admin put elsewhere stays there: Homes decides a map once. A
@@ -289,16 +287,14 @@ func TestHauskarteKartenSelbstPerViewer(t *testing.T) {
 func TestHauskarteNameSagtEtage(t *testing.T) {
 	fake, cfg, store := boxKarten(t)
 	familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	if rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=keller", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"1.OG"}, "auf": {"keller"}, "einrichten": {"1"}}, "ben", map[string]string{"Remote-Groups": "admins"}); rec.Code != http.StatusSeeOther {
+	if rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=keller", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {"1.OG"}, "auf": {"keller"}, "ordnen": {"1"}}, "ben", map[string]string{"Remote-Groups": "admins"}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("taken: %d %s", rec.Code, rec.Body)
 	}
 	fake.Set(selectID, zweite, map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{"1.OG", "Erdgeschoss", zweite, erste, "KG"}})
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=keller", "mdopp", "family,admins")
-	if m, _ := store.Etagen(robert); m["1.OG"] != "keller" || m["KG"] != "keller" || m["1614473801"] != "" {
+	familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=keller", "mdopp", "family,admins")
+	if m, _ := store.Etagen(robert); m["1.OG"] != "keller" || m["KG"] != "keller" || m["1614473801"] != "" { // the admin moved „1.OG“ since: it stays
 		t.Errorf("stored: %v", m)
 	}
-	mustContain(t, body, `Karte „KG“ liegt jetzt auf Keller`)
-	mustNotContain(t, body, "Karte „1.OG“ liegt jetzt auf") // the admin moved it since
 	for _, c := range []struct{ name, etage string }{{"1.og", "1_og"}, {"1 OG", "1_og"}, {"1_OG", "1_og"}, {"keller", "keller"}, {"KG", "keller"}, {"Kellergeschoss", "keller"},
 		{"Erd-geschoss", "eg"}, {"EG", "eg"}, {"eg", "eg"}, {"2.OG", ""}, {"", ""}} {
 		if got := (etagenBlick{reg: ha.Registry{Floors: []ha.Floor{{ID: "1_og", Name: "1 OG"}, {ID: "eg", Name: "Erdgeschoss"}, {ID: "keller"}}}}).namensEtage(c.name); got != c.etage {
@@ -330,7 +326,7 @@ func TestHauskarteKarteVergessenSelbst(t *testing.T) {
 	if l := logs(); !strings.Contains(l, `map "1614473801" forgotten, not reported for 336h0m0s`) {
 		t.Errorf("not logged: %s", l)
 	}
-	mustNotContain(t, keller, "1614473801", "Vergessen", "nicht mehr")
+	mustNotContain(t, keller, "1614473801", "Vergessen") // his sheet says he is silent, of the map nothing
 	store.SetzeEtage(robert, "alt", "keller")
 	fake.Set(selectID, zweite, map[string]any{"friendly_name": "Robert Aktive Karte"})
 	jetzt = jetzt.Add(30 * 24 * time.Hour)

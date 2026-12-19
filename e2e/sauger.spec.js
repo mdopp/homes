@@ -270,26 +270,31 @@ test('the joystick: a hidden page stops it', async ({ page }) => {
   await page.mouse.up();
 });
 
-// The Hauskarte: the map, an admin maps the robot's rooms once in the
-// setup, then on the map „Nur Küche saugen“ is there and answers.
-test('Hauskarte: the map, the rooms mapped once, then one room cleaned', async ({ page }, info) => {
+// The Hauskarte: the robot's rooms whose names say it are matched by
+// Homes itself; the one left is asked in the edit mode; then the Küche's
+// sheet has „Nur hier saugen“, and it answers in place.
+test('Hauskarte: rooms matched by name, the rest asked once, then one room cleaned', async ({ page }, info) => {
   await page.goto('/hauskarte');
   await expect(page.locator('h1')).toHaveText('Hauskarte');
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  await page.getByRole('link', { name: 'Einrichtung ansehen' }).click();
-  await page.locator('select[name="seg.422199614_1"]').selectOption('kueche');
-  await page.locator('select[name="seg.422199614_2"]').selectOption('wohnzimmer');
-  await page.locator('#zuordnen').getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.locator('#zuordnen')).toContainText('Gespeichert.');
-  await page.getByRole('link', { name: 'Zurück zur Hauskarte' }).click();
+  await page.getByRole('link', { name: 'Karte bearbeiten' }).click();
+  const frage = page.locator('#zuordnen');
+  await expect(frage.locator('select')).toHaveCount(1); // Küche, Wohnzimmer and Flur said by their names; Bad not
+  await frage.locator('select').selectOption({ index: 1 });
+  await frage.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText('Gespeichert.')).toBeVisible();
+  await expect(page.locator('#zuordnen select')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Fertig' }).click();
   await expect(page.locator('figure.hauskarte img')).toBeVisible();
   await mark(page);
-  const nur = page.getByRole('button', { name: 'Nur Küche saugen' });
+  await page.locator('.raum-marke', { hasText: 'Küche' }).click();
+  const nur = page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' });
   await expect(nur).toBeVisible();
-  await bild(page, info, 'hauskarte.png', { fullPage: true });
+  await bild(page, info, 'hauskarte.png');
   await nur.click();
-  await expect(page.getByRole('button', { name: 'Nur Küche saugen' })).toBeEnabled();
+  await expect(page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' })).toBeEnabled();
+  await expect(page.locator('#raum-kueche')).toBeVisible();
   expect(await stays(page)).toBe(true);
 });
 

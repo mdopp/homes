@@ -25,8 +25,8 @@ import (
 // keeps a copy of that map (package plaetze), when picture and map surely
 // belong together (sauger.KarteStand). A floor whose map is not loaded
 // shows that copy, with its age and why it is not live, nothing of the
-// robot on it. A map put on no floor is shown on none; an admin is asked
-// on a floor without a map whether it is that floor's (neueKarten).
+// robot on it. A map put on no floor is shown on none; an admin picks a
+// floor's map in the edit mode (karteWahl).
 
 // karteBewahren keeps bild (typ), just fetched for v, as v's loaded map
 // when v read again still names that map and the picture is newer than
@@ -90,32 +90,14 @@ func bewahrtBild(v sauger.Sauger, k string, stand int64) string {
 	return cards.ThingPage(v.Vacuum.EntityID) + saugerKartePfad + "?karte=" + url.QueryEscape(k) + "&s=" + strconv.FormatInt(stand, 10)
 }
 
-// neueKarten asks, as the setup's step on a floor without a map, whether
-// one of a robot's maps that is on no floor is this floor's: their
-// pictures to tap (karteWahl); "" when no robot has such a map.
-func neueKarten(cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger, states []ha.State) string {
-	for _, v := range vs {
-		if neu := slices.DeleteFunc(saugerKarten(v), func(k string) bool { return e.von(v, k) != "" }); len(neu) > 0 {
-			frage := fmt.Sprintf(sp.T(texte.HauskarteNeueKarte), v.Name(), texte.Anzahl(len(neu), sp.T(texte.HauskarteKarte), sp.T(texte.HauskarteKarten)), e.name(e.etage))
-			return `<p class=k>` + html.EscapeString(frage) + `</p>` + karteWahl(cfg, sp, e, v, states, neu, "")
-		}
-	}
-	return ""
-}
-
-// karteName is how map k is called: a name of digits only (the robot
-// gave it none) is „Karte ohne Namen“, with its number apart.
-func karteName(sp texte.Sprache, k string) (string, string) {
-	if k != "" && strings.Trim(k, "0123456789") == "" {
-		return sp.T(texte.HauskarteKarteOhneName), k
-	}
-	return fmt.Sprintf(sp.T(texte.HauskarteKarteName), k), ""
-}
-
-// karteNennen is map k's name in a sentence, a number after „Karte ohne Namen“.
+// karteNennen is how map k is called: a name of digits only (the robot
+// gave it none) is „Karte ohne Namen“, its number never shown (owner
+// 2026-12-19); its picture tells it apart.
 func karteNennen(sp texte.Sprache, k string) string {
-	n, nr := karteName(sp, k)
-	return strings.TrimSpace(n + " " + nr)
+	if k != "" && strings.Trim(k, "0123456789") == "" {
+		return sp.T(texte.HauskarteKarteOhneName)
+	}
+	return fmt.Sprintf(sp.T(texte.HauskarteKarteName), k)
 }
 
 // gezeigteKarte is the map of v the floor shown shows: the loaded one when
@@ -135,13 +117,16 @@ func gezeigteKarte(cfg StartConfig, e etagenBlick, v sauger.Sauger) string {
 // karteWahl is an admin's choice of the floor's map among v's maps
 // karten (owner 2026-12-19: „Warum sortiere ich alle Ebenen ein wo ich
 // doch angeblich gerade auf einer Ebene bin?“): one tile each, the one
-// the floor shows chosen; when several are on it, which it shows. Taken
-// (hauskarteEtagen), a map is this floor's alone; felder go with the form.
+// the floor shows chosen (else the first on it, a map Homes has no picture
+// of yet); when several are on it, which it shows. A tap
+// takes it at once (hauskarteEtagen): a map is this floor's alone; felder
+// go with the form.
 // A map whose name says a floor Homes put there itself (kartenEntscheiden).
 func karteWahl(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, states []ha.State, karten []string, felder string) string {
 	esc := html.EscapeString
 	wahl, b := gezeigteKarte(cfg, e, v), ""
-	if hier := slices.DeleteFunc(slices.Clone(karten), func(k string) bool { return e.von(v, k) != e.etage }); len(hier) > 1 {
+	hier := slices.DeleteFunc(slices.Clone(karten), func(k string) bool { return e.von(v, k) != e.etage })
+	if len(hier) > 1 {
 		anzahl := texte.Anzahl(len(hier), sp.T(texte.HauskarteKarte), sp.T(texte.HauskarteKarten))
 		b = `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGleicheEtageKeine), anzahl)) + `</p>`
 		if wahl != "" {
@@ -149,10 +134,13 @@ func karteWahl(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger
 		}
 	}
 	b += `<form method=post action="` + HauskartePath + `?` + esc(e.q()) + `">` + verborgen("tun", "etagen") + verborgen("geraet", v.Vacuum.EntityID) + verborgen("auf", e.etage) + felder + `<div class=kacheln>`
+	if wahl == "" && len(hier) > 0 {
+		wahl = hier[0]
+	}
 	for _, k := range karten {
 		b += karteKachel(cfg, sp, e, v, k, states, k == wahl)
 	}
-	return b + `</div><button data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` + esc(sp.T(texte.HauskarteKarteNehmen)) + `</button></form>`
+	return b + `</div><p class="k bild-stand" role=status></p></form>`
 }
 
 // karteKachel is v's map k as a tile to tap: its picture, its name, when
@@ -160,8 +148,7 @@ func karteWahl(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger
 // is another.
 func karteKachel(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, k string, states []ha.State, gewaehlt bool) string {
 	esc := html.EscapeString
-	n, nr := karteName(sp, k)
-	b := `<label class=kachel><input type=radio name=karte value="` + esc(k) + `" required` + map[bool]string{true: " checked"}[gewaehlt] + `>`
+	b := `<label class=kachel><input type=radio name=karte value="` + esc(k) + `" required data-nimmt="` + esc(sp.T(texte.RaeumeSpeichert)) + `"` + map[bool]string{true: " checked"}[gewaehlt] + `>`
 	bild, zeilen := "", []string{}
 	kb, ok := cfg.Plaetze.KarteBewahrt(v.Vacuum.EntityID, k)
 	switch {
@@ -179,7 +166,7 @@ func karteKachel(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Saug
 	if f := e.von(v, k); f != "" && f != e.etage {
 		zeilen = append(zeilen, fmt.Sprintf(sp.T(texte.HauskarteLiegtAuf), e.name(f)))
 	}
-	b += `<b>` + esc(n) + map[bool]string{true: ` <small>` + esc(nr) + `</small>`}[nr != ""] + `</b>`
+	b += `<b>` + esc(karteNennen(sp, k)) + `</b>`
 	for _, z := range zeilen {
 		b += `<small>` + esc(z) + `</small>`
 	}
