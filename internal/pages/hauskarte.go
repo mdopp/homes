@@ -91,7 +91,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		}
 		k.e = neueEtagen(reg, cfg.Plaetze, k.vs, q.Get("etage"))
 		k.lesen()
-		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + bilderStyle + blattStyle + erkennenStyle + "<h1>" + html.EscapeString(k.sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(k.sp, k.e))
+		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + bilderStyle + blattStyle + erkennenStyle + verbindenStyle + "<h1>" + html.EscapeString(k.sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(k.sp, k.e))
 		switch {
 		case err != nil || !ok:
 			log.Printf("homes: hauskarte: states %v, registry read %v", err, ok)

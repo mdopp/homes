@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/erkennen"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/texte"
@@ -29,7 +30,8 @@ const (
 	erkennenFotos = 6
 )
 
-// hauskarteErkennen is an admin's POST: tun=start, a thing judged (name, urteil) or added (name); then the room.
+// hauskarteErkennen is an admin's POST: tun=start, a thing judged (name, urteil) or added (name), linked (tun=verbinden,
+// name, geraet; still: its line hidden); then the room.
 func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	sp, raum := texte.Von(r), r.FormValue("raum")
 	if r.Method != http.MethodPost || !fromHomes(r) || cfg.Erkennen == nil {
@@ -37,9 +39,15 @@ func hauskarteErkennen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 		return
 	}
 	var err error
-	if r.FormValue("tun") == "start" {
+	switch g := r.FormValue("geraet"); r.FormValue("tun") {
+	case "start":
 		err = erkennenStarten(cfg, raum)
-	} else {
+	case "verbinden": // which device a thing is, or its „nicht schaltbar“ hidden (hauskarte_verbinden.go)
+		err = os.ErrNotExist
+		if g == "" || g == erkennen.Keine || ha.EntityRE.MatchString(g) {
+			err = cfg.Erkennen.Verbinden(raum, r.FormValue("name"), g, r.FormValue("still") != "")
+		}
+	default:
 		err = cfg.Erkennen.Urteilen(raum, r.FormValue("name"), r.FormValue("urteil"))
 	}
 	if errors.Is(err, os.ErrNotExist) {

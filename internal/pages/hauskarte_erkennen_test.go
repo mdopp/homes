@@ -129,7 +129,7 @@ func TestErkennenPerViewer(t *testing.T) {
 			`<li><b>Holzbank</b> <span class="schild sicher">sicher</span> <span class=k>auch: Sitzbank · am Fenster</span>`,
 			`<li><b>Stehlampe</b> <span class=schild>vermutet: nur Qwen 3.6</span>`, `<input type=hidden name=name value="Regal"><input type=hidden name=urteil value="ja">`,
 			`aria-pressed=false>stimmt</button>`, `aria-pressed=false>stimmt nicht</button>`, `placeholder="Fehlt etwas? Zum Beispiel: Sofa"`)
-		mustNotContain(t, kueche, "Nur ein Modell", "Schrank", "<details>")
+		mustNotContain(t, kueche, "Nur ein Modell", "Schrank", "<pre>")
 		mustNotContain(t, blatt(t, body, "raum-flur"), "Möbel erkennen") // the Flur has no photo
 		mustContain(t, body, erkennenStyle)
 		mustNotContain(t, body, "data-auffrischen=3 ")

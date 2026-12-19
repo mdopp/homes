@@ -19,6 +19,8 @@ type Moebel struct {
 	Tiefe    float64 `json:"tiefe_m"`
 	Hoehe    float64 `json:"hoehe_m"`
 	Vermutet bool    `json:"vermutet,omitempty"`
+	Wo       string  `json:"wo,omitempty"`     // where in the room the models saw it
+	Geraet   string  `json:"geraet,omitempty"` // the HA device it is (Verbinden)
 }
 
 // arten are the kinds the Rundgang knows, each found by a word in the
@@ -40,6 +42,7 @@ var arten = []struct {
 	{"herd", "herd ofen spüle kühlschrank geschirrspüler waschmaschine trockner", 0.6, 0.6, 0.9},
 	{"pflanze", "pflanze", 0.4, 0.4, 1.0},
 	{"teppich", "teppich", 2.0, 1.4, 0.02},
+	{"lampe", "lampe lampen leuchte leuchten leuchter spot spots strahler", 0.4, 0.4, 1.6},
 }
 
 // ArtVon is the kind of a thing by its name, and its usual size: the
@@ -68,6 +71,8 @@ type Eintrag struct {
 	Von         []string
 	Urteil      string // ja, nein, "": not judged
 	Ergaenzt    bool
+	Geraet      string // the owner's: the HA device it is, or Keine
+	Still       bool   // the owner's: its „nicht schaltbar“ line hidden
 }
 
 // Sicher: the owner said „stimmt“ or added it, or two models named it; never after „stimmt nicht“.
@@ -163,6 +168,7 @@ func (g *gruppe) nimm(a Antwort, d Ding, von bool) {
 		g.von[a.Modell], g.e.Von = true, append(g.e.Von, cmp.Or(a.Name, a.Modell))
 	}
 	g.e.Urteil, g.e.Ergaenzt = cmp.Or(d.Urteil, g.e.Urteil), g.e.Ergaenzt || d.Ergaenzt
+	g.e.Geraet, g.e.Still = cmp.Or(d.Geraet, g.e.Geraet), g.e.Still || d.Still
 	g.e.Groesse, g.e.Wo = cmp.Or(g.e.Groesse, d.Groesse), cmp.Or(g.e.Wo, d.Wo)
 }
 
@@ -175,7 +181,7 @@ func MoebelVon(as []Antwort) []Moebel {
 		if e.Urteil == "nein" {
 			continue
 		}
-		m := Moebel{Name: strings.TrimSpace(e.Name), Vermutet: !e.Sicher()}
+		m := Moebel{Name: strings.TrimSpace(e.Name), Vermutet: !e.Sicher(), Wo: e.Wo}
 		m.Art, m.Breite, m.Tiefe, m.Hoehe = ArtVon(m.Name)
 		if g := masse(e.Groesse); len(g) == 3 {
 			m.Breite, m.Tiefe, m.Hoehe = g[0], g[1], g[2]

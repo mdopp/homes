@@ -1085,6 +1085,21 @@ const (
 	ErkennenSicher                ID = "hauskarte.erkennen-sicher"
 	ErkennenErgaenzt              ID = "hauskarte.erkennen-ergaenzt"
 	ErkennenVermutet              ID = "hauskarte.erkennen-vermutet"
+	VerbindenTitel                ID = "hauskarte.verbinden-titel"
+	VerbindenFrageLicht           ID = "hauskarte.verbinden-frage-licht"
+	VerbindenFrageRollo           ID = "hauskarte.verbinden-frage-rollo"
+	VerbindenFrageMedien          ID = "hauskarte.verbinden-frage-medien"
+	VerbindenFrageMehr            ID = "hauskarte.verbinden-frage-mehr"
+	VerbindenKeine                ID = "hauskarte.verbinden-keine"
+	VerbindenIst                  ID = "hauskarte.verbinden-ist"
+	VerbindenSind                 ID = "hauskarte.verbinden-sind"
+	VerbindenVonHomes             ID = "hauskarte.verbinden-von-homes"
+	VerbindenVonDir               ID = "hauskarte.verbinden-von-dir"
+	VerbindenAendern              ID = "hauskarte.verbinden-aendern"
+	VerbindenNicht                ID = "hauskarte.verbinden-nicht"
+	VerbindenNichtMehr            ID = "hauskarte.verbinden-nicht-mehr"
+	VerbindenAusblenden           ID = "hauskarte.verbinden-ausblenden"
+	VerbindenVerloren             ID = "hauskarte.verbinden-verloren"
 	ErkennenAuch                  ID = "hauskarte.erkennen-auch"
 	HauskarteFotoAlt              ID = "hauskarte.foto-alt"
 	HauskarteBildGeaendert        ID = "hauskarte.bild-geaendert"
@@ -2303,6 +2318,21 @@ var de = map[ID]string{
 	ErkennenSicher:                "sicher",
 	ErkennenErgaenzt:              "von dir ergänzt",
 	ErkennenVermutet:              "vermutet: nur %s",
+	VerbindenTitel:                "Was davon schaltbar ist",
+	VerbindenFrageLicht:           "Welche Lampe ist %s?",
+	VerbindenFrageRollo:           "Welches Rollo ist %s?",
+	VerbindenFrageMedien:          "Welches Gerät ist %s?",
+	VerbindenFrageMehr:            "Welche Geräte sind %s?",
+	VerbindenKeine:                "keine davon",
+	VerbindenIst:                  "%s ist „%s“.",
+	VerbindenSind:                 "%s sind „%s“.",
+	VerbindenVonHomes:             "von Homes zugeordnet",
+	VerbindenVonDir:               "von dir zugeordnet",
+	VerbindenAendern:              "Ändern",
+	VerbindenNicht:                "%s ist nicht schaltbar. Mit einer smarten Steckdose ginge das.",
+	VerbindenNichtMehr:            "%s sind nicht schaltbar. Mit einer smarten Steckdose ginge das.",
+	VerbindenAusblenden:           "Ausblenden",
+	VerbindenVerloren:             "Das Gerät „%s“, das du gewählt hattest, ist in Home Assistant nicht mehr in diesem Raum.",
 	ErkennenAuch:                  "auch: %s",
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
@@ -2743,6 +2773,21 @@ var uebersetzt = map[ID]map[string]string{
 	ErkennenSicher:                {"en": "sure", "es": "seguro", "fr": "sûr"},
 	ErkennenErgaenzt:              {"en": "added by you", "es": "añadido por ti", "fr": "ajouté par toi"},
 	ErkennenVermutet:              {"en": "a guess: only %s", "es": "supuesto: solo %s", "fr": "supposé : seulement %s"},
+	VerbindenTitel:                {"en": "What of it can be switched", "es": "Qué se puede encender", "fr": "Ce qui se commande"},
+	VerbindenFrageLicht:           {"en": "Which lamp is %s?", "es": "¿Qué lámpara es %s?", "fr": "Quelle lampe est %s ?"},
+	VerbindenFrageRollo:           {"en": "Which blind is %s?", "es": "¿Qué persiana es %s?", "fr": "Quel volet est %s ?"},
+	VerbindenFrageMedien:          {"en": "Which device is %s?", "es": "¿Qué aparato es %s?", "fr": "Quel appareil est %s ?"},
+	VerbindenFrageMehr:            {"en": "Which devices are %s?", "es": "¿Qué aparatos son %s?", "fr": "Quels appareils sont %s ?"},
+	VerbindenKeine:                {"en": "none of them", "es": "ninguno", "fr": "aucun"},
+	VerbindenIst:                  {"en": "%s is „%s“.", "es": "%s es „%s“.", "fr": "%s est „%s“."},
+	VerbindenSind:                 {"en": "%s are „%s“.", "es": "%s son „%s“.", "fr": "%s sont „%s“."},
+	VerbindenVonHomes:             {"en": "matched by Homes", "es": "asignado por Homes", "fr": "associé par Homes"},
+	VerbindenVonDir:               {"en": "matched by you", "es": "asignado por ti", "fr": "associé par toi"},
+	VerbindenAendern:              {"en": "Change", "es": "Cambiar", "fr": "Modifier"},
+	VerbindenNicht:                {"en": "%s can't be switched. A smart plug would change that.", "es": "%s no se puede encender ni apagar. Con un enchufe inteligente se podría.", "fr": "%s ne se commande pas. Une prise connectée le permettrait."},
+	VerbindenNichtMehr:            {"en": "%s can't be switched. A smart plug would change that.", "es": "%s no se pueden encender ni apagar. Con un enchufe inteligente se podría.", "fr": "%s ne se commandent pas. Une prise connectée le permettrait."},
+	VerbindenAusblenden:           {"en": "Hide", "es": "Ocultar", "fr": "Masquer"},
+	VerbindenVerloren:             {"en": "The device „%s“ you chose is no longer in this room in Home Assistant.", "es": "El aparato „%s“ que elegiste ya no está en esta habitación en Home Assistant.", "fr": "L’appareil „%s“ que tu avais choisi n’est plus dans cette pièce dans Home Assistant."},
 	ErkennenAuch:                  {"en": "also: %s", "es": "también: %s", "fr": "aussi : %s"},
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
