@@ -3457,18 +3457,42 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     von 2“, „Die Sprache ist währenddessen etwas langsamer.“) and fetches
     itself every 3 s while it runs. One run at a time; a second start is a
     409 sentence. Then a line per model (things, time, room height, door,
-    window, stairs, or why none) and one list, by `erkennen.Liste`: a thing
+    window, stairs, or why none) and one list, by `erkennen.Liste`, in two
+    stages (owner 2026-12-19: „Einiges entdecken beide Systeme, aber nennen
+    es unterschiedlich, und dann steht es zweimal da.“). Stage 1: a thing
     both models name is one thing, „sicher“, under Inkling's name with the
     other beside it („auch: Sitzbank“); a thing one names is „vermutet: nur
-    …“; names alike are case, umlauts (also ae/oe/ue) and plural aside, an
-    alternative with „/“, a head word that ends the other (Lampe ·
-    Stehlampe, Bank aus Holz · Holzbank), begins it (Kamin · Kaminofen) or
-    ends alike in four letters (Holzbank · Sitzbank, Pendelleuchte ·
-    Hängeleuchte); each thing of a model is paired at most once, the same
-    name before a like one; one model's duplicates collapse. With one model
+    …“; names alike are case, umlauts (also ae/oe/ue) and plural aside,
+    brackets' counts and places aside („Hängeleuchten (2 stück)“), a colour
+    kept as the thing's (two chairs, blue and green, stay two; „Stuhl mit
+    blauer Jacke“ · „Stuhl (blau)“), an alternative with „/“ or „+“, a
+    synonym (`erkennen.synonyme`: Pendel-, Hänge-, Deckenleuchte · Leuchte,
+    Radiator · Heizkörper, Messerhalter · Messerleiste, Küchenschränke
+    (oben) · Oberschränke, Arbeitsplatte · Arbeitsfläche · Küchenzeile,
+    Regal (offen) · Offene Regale, Einbau-Backofen · Backofen), a head word
+    that ends the other (Lampe · Stehlampe, Bank aus Holz · Holzbank),
+    begins it (Kamin · Kaminofen) or ends alike in four letters (Holzbank ·
+    Sitzbank); each thing of a model is paired at most once (but for both
+    halves of the other's „A/B“), the same name before a like one; one
+    model's duplicates collapse; a model's „A/B“ of which the other named one
+    half only is named by that half („Einbau-Backofen/Mikrowelle“ and
+    „Backofen“ are „Backofen“, the Mikrowelle a thing of its own). Stage 2,
+    at the end of a run with both models' lists: what each model alone named
+    goes, as two numbered lists without photos, to the household model
+    (`HOMES_LLM_MODEL`, `qwen3.6-35b-a3b` on the box, through the same
+    proxy, only while the lease says it is in place: no lease taken, no
+    swap; 4 minutes), asked for JSON groups `{"gruppen":[{"name","aus","von"}]}`
+    („Qwen 3.6 legt zusammen, was beide Modelle verschieden genannt haben
+    …“). Its answer is used only when every number of each list is in
+    exactly one group, at most one of each list per group, nothing else, and
+    each name is of its things' words; else, or on no answer in time, stage
+    1 stands (said in the log). Its groups (the answer `zusammen` in
+    `erkennen.json`) merge those things into one, sure, under its name. The
+    log says per thing which stage merged it. With one model
     missing everything is vermutet, and the page says so. Each thing
     „stimmt“ / „stimmt nicht“ (`name`, `urteil`) and a missing one added
-    (`name`): the owner's word, on the thing of that very name, outweighs
+    (`name`): the owner's word, on the thing that has that very name among
+    its names (also stage 2's name), outweighs
     the models and is kept over the next run (the answer `hand` in
     `erkennen.json`, internal/erkennen); a new run replaces the models'
     answers. The four-model comparison and its count per model are gone.

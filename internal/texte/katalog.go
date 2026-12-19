@@ -1103,6 +1103,7 @@ const (
 	VerbindenAusblenden           ID = "hauskarte.verbinden-ausblenden"
 	VerbindenVerloren             ID = "hauskarte.verbinden-verloren"
 	ErkennenAuch                  ID = "hauskarte.erkennen-auch"
+	ErkennenOrdnet                ID = "hauskarte.erkennen-ordnet"
 	HauskarteFotoAlt              ID = "hauskarte.foto-alt"
 	HauskarteBildGeaendert        ID = "hauskarte.bild-geaendert"
 	HauskarteLoescht              ID = "hauskarte.loescht"
@@ -2338,6 +2339,7 @@ var de = map[ID]string{
 	VerbindenAusblenden:           "Ausblenden",
 	VerbindenVerloren:             "Das Gerät „%s“, das du gewählt hattest, ist in Home Assistant nicht mehr in diesem Raum.",
 	ErkennenAuch:                  "auch: %s",
+	ErkennenOrdnet:                "%s legt zusammen, was beide Modelle verschieden genannt haben …",
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
@@ -2795,6 +2797,7 @@ var uebersetzt = map[ID]map[string]string{
 	VerbindenAusblenden:           {"en": "Hide", "es": "Ocultar", "fr": "Masquer"},
 	VerbindenVerloren:             {"en": "The device „%s“ you chose is no longer in this room in Home Assistant.", "es": "El aparato „%s“ que elegiste ya no está en esta habitación en Home Assistant.", "fr": "L’appareil „%s“ que tu avais choisi n’est plus dans cette pièce dans Home Assistant."},
 	ErkennenAuch:                  {"en": "also: %s", "es": "también: %s", "fr": "aussi : %s"},
+	ErkennenOrdnet:                {"en": "%s is merging what the two models named differently …", "es": "%s está juntando lo que los dos modelos llamaron de forma distinta …", "fr": "%s regroupe ce que les deux modèles ont nommé différemment …"},
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},

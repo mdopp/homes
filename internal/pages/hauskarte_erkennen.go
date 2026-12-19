@@ -102,7 +102,9 @@ func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos i
 	switch {
 	case hier:
 		satz := fmt.Sprintf(sp.T(texte.ErkennenSchaut), s.Name, cmp.Or(map[int]string{1: sp.T(texte.HauskarteFotosEins)}[s.Fotos], fmt.Sprintf(sp.T(texte.HauskarteFotosN), s.Fotos)), s.I, s.N)
-		if s.Nochmal {
+		if s.Ordnet {
+			satz = fmt.Sprintf(sp.T(texte.ErkennenOrdnet), s.Name)
+		} else if s.Nochmal {
 			satz = fmt.Sprintf(sp.T(texte.ErkennenNochmal), s.Name, s.I, s.N)
 		} else if s.Startet {
 			satz = fmt.Sprintf(sp.T(texte.ErkennenStartetNoch), s.Name, s.I, s.N)
@@ -116,7 +118,7 @@ func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos i
 	b.WriteString(`<ul class="k erkennen-modelle">`)
 	brauchbar := 0
 	for _, a := range all[raum] {
-		if a.Modell != erkennen.Hand {
+		if a.VomModell() {
 			brauchbar += map[bool]int{true: 1}[a.Brauchbar()]
 			b.WriteString(erkennenModell(cfg, sp, a))
 		}

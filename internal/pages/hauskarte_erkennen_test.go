@@ -105,7 +105,7 @@ func TestErkennenPerViewer(t *testing.T) {
 		t.Fatalf("start: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	erkennenFertig(t, cfg)
-	if c := f.Chats(); len(c) != 3 || bytes.Count(c[0].Body, []byte("data:image/jpeg;base64,")) != 2 {
+	if c := f.Chats(); len(c) != 4 || bytes.Count(c[0].Body, []byte("data:image/jpeg;base64,")) != 2 || !bytes.Contains(c[3].Body, []byte(`Liste A:\n[1] Regal`)) {
 		t.Fatalf("chats: %d", len(c))
 	}
 	tick := url.Values{"raum": {"kueche"}, "etage": {"eg"}, "name": {"Regal"}, "urteil": {"ja"}}
@@ -193,6 +193,9 @@ func TestErkennenLaeuft(t *testing.T) {
 	cfg.Erkennen.Zeit = 10 * time.Second
 	f.ProModell["inkling-2-mini"] = proxyfake.Antwort{Content: erkanntInkling, Hang: 2 * time.Second}
 	f.Antwortet = func(model string, body []byte) (proxyfake.Antwort, bool) {
+		if bytes.Contains(body, []byte("Liste A:")) { // stage 2, the household model merging what is left
+			return proxyfake.Antwort{Content: `{"gruppen":[]}`, Hang: time.Second}, true
+		}
 		return proxyfake.Antwort{Content: erkanntQwen, Hang: 2 * time.Second}, model == "qwen3.6-35b-a3b" && bytes.Contains(body, []byte("höchstens 30 Dinge"))
 	}
 	admin := "family,admins"
@@ -213,6 +216,10 @@ func TestErkennenLaeuft(t *testing.T) {
 		time.Sleep(2 * time.Millisecond)
 	}
 	mustContain(t, kuecheAls(t, cfg, "mdopp", admin), `<p class="k erkennen-stand" role=status>Qwen 3.6 schaut noch einmal hin … 2 von 2. Die Sprache ist währenddessen etwas langsamer.</p>`)
+	for bis := time.Now().Add(5 * time.Second); !cfg.Erkennen.Jetzt().Ordnet && time.Now().Before(bis); {
+		time.Sleep(2 * time.Millisecond)
+	}
+	mustContain(t, kuecheAls(t, cfg, "mdopp", admin), `<p class="k erkennen-stand" role=status>Qwen 3.6 legt zusammen, was beide Modelle verschieden genannt haben … Die Sprache ist währenddessen etwas langsamer.</p>`)
 	erkennenFertig(t, cfg)
 	rec = erkennenPost(t, cfg, url.Values{"tun": {"start"}, "raum": {"flur"}, "etage": {"eg"}}, "mdopp", admin, true)
 	if rec.Code != http.StatusConflict || cfg.Erkennen.Jetzt().Laeuft {

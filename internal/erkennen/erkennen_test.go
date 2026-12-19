@@ -103,7 +103,8 @@ func TestLaufInklingDannQwenNochmal(t *testing.T) {
 		t.Errorf("lease: %q, want %q, left with %q", got, want, f.Lease.Holder)
 	}
 	chats := f.Chats()
-	if len(chats) != 3 || !bytes.Contains(chats[0].Body, []byte(`"url":"data:image/jpeg;base64,/9hmb3Rv"`)) || !bytes.Contains(chats[0].Body, []byte(`"model":"`+inkling+`"`)) ||
+	if len(chats) != 4 || !bytes.Contains(chats[3].Body, []byte(`Liste A:\n[1] Sofa\n\nListe B:\n[1] Couch`)) || // stage 2, its answer the loop: stage 1 stands
+		len(Liste(as)) != 3 || !bytes.Contains(chats[0].Body, []byte(`"url":"data:image/jpeg;base64,/9hmb3Rv"`)) || !bytes.Contains(chats[0].Body, []byte(`"model":"`+inkling+`"`)) ||
 		chats[0].Auth != "Bearer model-key" || bytes.Contains(chats[1].Body, []byte("höchstens 30")) {
 		t.Fatalf("chats: %d %s", len(chats), chats[0].Body)
 	}

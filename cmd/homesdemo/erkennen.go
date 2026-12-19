@@ -16,7 +16,8 @@ import (
 // then Qwen 3.6): Inkling sees a sofa, a wooden bench, a shelf and a stove; Qwen first repeats one
 // cabinet until it is cut off, asked once more it sees the sofa, a bench, the fireplace and a lamp.
 // Each try has 8 s to answer (the retry takes 4, long enough to see its step). /demo/erkennen?qwen=zeit makes Qwen never answer, ?qwen=kaputt
-// answer words that are no list both times; without it Qwen answers as above again.
+// answer words that are no list both times; without it Qwen answers as above again. Merging what is
+// left (stage 2, 4 s: the page fetches itself every 3), the household model keeps the shelf and the lamp apart.
 func erkennenDemo(mux *http.ServeMux, dir string) *erkennen.Probe {
 	f := proxyfake.New("qwen3.6-35b-a3b")
 	f.Modelle = proxyfake.KatalogMit("inkling-2-mini", "Inkling 2 Mini")
@@ -28,7 +29,11 @@ func erkennenDemo(mux *http.ServeMux, dir string) *erkennen.Probe {
 			`{"name":"Kaminofen","wo":"in der Ecke"}],"tuer":true,"fenster":true,"treppe":false,"raumhoehe_m":2.5,"sicherheit":"mittel"}` + "\n```"}}
 	nochmal := proxyfake.Antwort{Hang: 4 * time.Second, Content: `Hier ist die Liste: {"dinge":[{"name":"Sofas","wo":"links"},{"name":"Sitzbank"},` +
 		`{"name":"Kamin"},{"name":"Stehlampe","groesse":"0,4×0,4×1,6","wo":"hinter dem Sofa"}],"tuer":true,"fenster":true,"raumhoehe_m":"2,6","sicherheit":"hoch"}`}
-	f.Antwortet = func(model string, body []byte) (proxyfake.Antwort, bool) { // the retry, stricter
+	ordnen := proxyfake.Antwort{Hang: 4 * time.Second, Content: `{"gruppen":[{"name":"Regal","aus":[1],"von":[]},{"name":"Stehlampe","aus":[],"von":[1]}]}`}
+	f.Antwortet = func(model string, body []byte) (proxyfake.Antwort, bool) { // the retry, stricter; stage 2: the shelf and the lamp stay two
+		if bytes.Contains(body, []byte("Liste A:")) {
+			return ordnen, true
+		}
 		a := f.ProModell[model]
 		return nochmal, model == "qwen3.6-35b-a3b" && a.Abgeschnitten && bytes.Contains(body, []byte("höchstens 30 Dinge"))
 	}

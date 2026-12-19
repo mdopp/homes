@@ -56,7 +56,7 @@ type Ding struct {
 // Antwort is a model's answer for a room: Fehler fehlt, besetzt (Wer holds the GPU), zeit, kaputt
 // (Grund liste: no JSON, schleife, abgeschnitten: cut at max tokens, fehler: an error, laden: llama
 // did not get it loaded; Roh: its words);
-// Versuche: how often it was asked.
+// Versuche: how often it was asked. The Zusammen answer holds the household model's Gruppen.
 type Antwort struct {
 	Modell, Name, Sicherheit string
 	Sekunden, HoeheM         float64
@@ -64,17 +64,21 @@ type Antwort struct {
 	Versuche                 int    `json:",omitempty"`
 	Dinge                    []Ding
 	Tuer, Fenster, Treppe    bool
+	Gruppen                  []Gruppe `json:",omitempty"`
 }
+
+// VomModell: a vision model's answer, not the owner's word or the household model's groups.
+func (a Antwort) VomModell() bool { return a.Modell != Hand && a.Modell != Zusammen }
 
 // Brauchbar: the answer is a list (none of the reasons it is not).
 func (a Antwort) Brauchbar() bool { return a.Fehler == "" && a.Roh == "" }
 
 // Stand is a run: the model at I of N, loading, looking at Fotos, Nochmal (the retry), or Startet:
-// its load failed and it is asked again after a pause.
+// its load failed and it is asked again after a pause; Ordnet: the household model merges the two lists.
 type Stand struct {
-	Raum, Name                      string
-	I, N, Fotos                     int
-	Laedt, Laeuft, Nochmal, Startet bool
+	Raum, Name                              string
+	I, N, Fotos                             int
+	Laedt, Laeuft, Nochmal, Startet, Ordnet bool
 }
 
 // Probe runs one at a time (one GPU) and keeps the answers.
@@ -159,6 +163,11 @@ func (p *Probe) lauf(raum string, fotos [][]byte) {
 		log.Printf("homes: erkennen room %s model %s: %d things, error %q (%s), tries %d, %.0f s", raum, m.ID, len(a.Dinge), a.Fehler, a.Grund, a.Versuche, a.Sekunden)
 		out = append(out, a)
 	}
+	p.gib(&genommen) // stage 2 asks the household model only, as it is in place
+	if z, ok := p.ordnen(raum, cmp.Or(namen[p.KI.Model], p.KI.Model), out); ok {
+		out = append(out, z)
+	}
+	erzaehlen(raum, out)
 	if err := p.aendern(func(all map[string][]Antwort) error {
 		for _, a := range all[raum] {
 			if a.Modell == Hand {

@@ -37,8 +37,13 @@ func TestAehnlich(t *testing.T) {
 		want int
 	}{
 		{"Sofa", "sofa", 3}, {"Stühle", "Stuhl", 3}, {"Bänke", "Bank", 3}, {"Lampen", "lampe", 3}, {"Sofa/Couch", "Couch", 3}, {"Kühlschrank", "Kuehlschrank", 3},
-		{"Bank", "Holzbank", 2}, {"Bank aus Holz", "Holzbank", 2}, {"Lampe", "Stehlampe", 2}, {"Kaminofen", "Ofen", 2}, {"Weißes Regal", "Regal an der Wand", 2},
-		{"Holzbank", "Sitzbank", 1}, {"Kaminofen", "Kamin", 1}, {"Pendelleuchte", "Hängeleuchte", 1},
+		{"Bank", "Holzbank", 2}, {"Bank aus Holz", "Holzbank", 2}, {"Lampe", "Stehlampe", 2}, {"Kaminofen", "Ofen", 2}, {"Weißes Regal", "Bücherregal an der Wand", 2},
+		{"Holzbank", "Sitzbank", 1}, {"Kaminofen", "Kamin", 1}, {"Oberschränke", "Hochschränke", 1},
+		{"Weißes Regal", "Regal an der Wand", 3}, {"Pendelleuchte", "Hängeleuchten (2 stück)", 3}, {"Radiator", "Heizkörper", 3}, {"Küchenmesserhalter", "Messerleiste", 3},
+		{"Küchenschränke (oben)", "Oberschränke", 3}, {"Regal (offen, oben rechts)", "Offene Regale", 3}, {"Arbeitsplatte", "Küchenzeile/Arbeitsfläche", 3},
+		{"Backofen", "Einbau-Backofen/Mikrowelle", 3}, {"Küchenzeile (unterschränke + arbeitsplatte)", "Küchenzeile", 3}, {"Sofa + Sessel", "Sessel", 3},
+		{"Stuhl (blau)", "Stuhl mit blauer Jacke", 3}, {"Stuhl (grün)", "grüner Stuhl", 3}, {"Stühle (2)", "zwei Stühle", 3},
+		{"Stuhl (blau)", "grüner Stuhl", 0}, {"Stuhl (blau)", "Stuhl (grün)", 0}, {"Oberschränke", "Unterschränke/Schubladen", 1}, {"Regal (offen)", "Schrank (offen)", 0},
 		{"Sofa", "Tisch", 0}, {"Regal an der Wand", "Bild an der Wand", 0}, {"Stuhl", "Tisch", 0}, {"Fenster", "Kissen", 0}, {"", "Sofa", 0},
 	} {
 		if got, back := Aehnlich(c.a, c.b), Aehnlich(c.b, c.a); got != c.want || back != got {
@@ -47,6 +52,13 @@ func TestAehnlich(t *testing.T) {
 	}
 	if Schluessel("  Stühle ") != "stuhl" || Schluessel("Sofa/Couch") != "sofa/couch" || Schluessel(" - ") != "" {
 		t.Errorf("Schluessel: %q %q", Schluessel("Stühle"), Schluessel("Sofa/Couch"))
+	}
+	// the same name: brackets' counts and places aside, the colour kept; a synonym is like, not the same
+	for _, c := range [][3]string{{"Hängeleuchten (2 stück)", "hangeleucht"}, {"Stuhl (blau)", "stuhl·blau"}, {"Stuhl mit blauer Jacke", "stuhl·blau"},
+		{"Pendelleuchte", "pendelleucht"}, {"Regal (offen, oben rechts)", "regal"}, {"Einbau-Backofen/Mikrowelle", "einbau backof/mikrowell"}} {
+		if got := Schluessel(c[0]); got != c[1] {
+			t.Errorf("Schluessel(%q) = %q, want %q", c[0], got, c[1])
+		}
 	}
 }
 
