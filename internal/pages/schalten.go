@@ -236,7 +236,7 @@ func wertOf(v string) (wert int, given, ok bool) {
 // Automationen (one room on it), or the page of a thing that has one;
 // anything else is Start.
 func backTo(path string) string {
-	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) || path == HauskartePath {
+	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) || inHauskarte.MatchString(path) {
 		return path
 	}
 	if id, ok := strings.CutPrefix(path, cards.ThingPages); ok && ha.EntityRE.MatchString(id) {
@@ -249,6 +249,9 @@ func backTo(path string) string {
 
 // inRaeume is Räume, or one room's card on it (cards.Card.ID).
 var inRaeume = regexp.MustCompile(`^/raeume(#karte(-[a-z0-9]+)*)?$`)
+
+// inHauskarte is the Hauskarte, its floor, layers and open sheet as the address had them.
+var inHauskarte = regexp.MustCompile(`^` + HauskartePath + `(\?[A-Za-z0-9_.%=&-]*)?$`)
 
 // inAutomationen is Automationen, or one room's card on it.
 var inAutomationen = regexp.MustCompile(`^` + AutomationenPath + `(#karte(-[a-z0-9]+)*)?$`)

@@ -165,23 +165,10 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 	byRoom := map[string][]roomThing{}
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
 	for _, s := range states {
-		domain, _, _ := strings.Cut(s.EntityID, ".")
-		kind, ok := roomKinds[domain]
-		if !ok {
-			continue
-		}
-		if _, group := s.Attributes["entity_id"].([]any); group {
-			continue // a group is not a thing in a room; its members are
-		}
-		if reg.Hidden[s.EntityID] || twins[s.EntityID] || playing[s.EntityID] { // what plays is on top, once
-			continue
-		}
 		room := oneLine(reg.Rooms[s.EntityID])
-		t := roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil}
-		if domain == "vacuum" {
-			t.row = saugerZeile(sp, s, states, reg, now, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID())
+		if t, ok := raumDing(sp, s, states, reg, now, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID(), false); ok && !twins[s.EntityID] && !playing[s.EntityID] { // what plays is on top, once
+			byRoom[room] = append(byRoom[room], t)
 		}
-		byRoom[room] = append(byRoom[room], t)
 	}
 	for _, e := range extra {
 		byRoom[e.room] = append(byRoom[e.room], roomThing{kind: len(roomKinds), id: e.entity, name: e.name, row: &e.row})
@@ -198,13 +185,7 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 	})
 	out := make([]cards.Card, 0, len(names))
 	for _, n := range names {
-		things := byRoom[n]
-		sort.SliceStable(things, func(i, j int) bool {
-			if things[i].kind != things[j].kind {
-				return things[i].kind < things[j].kind
-			}
-			return strings.ToLower(things[i].name) < strings.ToLower(things[j].name)
-		})
+		things := nachArt(byRoom[n])
 		c := cards.Card{Title: roomTitle(n)}
 		back := "/raeume#" + c.ID()
 		for i, t := range things {
@@ -217,6 +198,37 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 		out = append(out, c)
 	}
 	return out
+}
+
+// raumDing is s as a thing on its room's card, its buttons landing on
+// back; false for what a room does not show: no kind of roomKinds (a
+// switch too with schalter, as the Hauskarte's room sheet), a group, what
+// HA hides.
+func raumDing(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time, back string, schalter bool) (roomThing, bool) {
+	domain, _, _ := strings.Cut(s.EntityID, ".")
+	kind, ok := roomKinds[domain]
+	if domain == "switch" && schalter {
+		kind, ok = 0, true
+	}
+	if _, group := s.Attributes["entity_id"].([]any); !ok || group || reg.Hidden[s.EntityID] { // a group is not a thing in a room; its members are
+		return roomThing{}, false
+	}
+	t := roomThing{kind, s.EntityID, friendly(s), geraetewort.Text(sp, s, reg.TempUnit), s, nil}
+	if domain == "vacuum" {
+		t.row = saugerZeile(sp, s, states, reg, now, back)
+	}
+	return t, true
+}
+
+// nachArt is things by kind, each kind by name.
+func nachArt(things []roomThing) []roomThing {
+	sort.SliceStable(things, func(i, j int) bool {
+		if things[i].kind != things[j].kind {
+			return things[i].kind < things[j].kind
+		}
+		return strings.ToLower(things[i].name) < strings.ToLower(things[j].name)
+	})
+	return things
 }
 
 // roomTitle is a room card's title: the room's name, „Ohne Raum“ for none.
@@ -260,7 +272,7 @@ func (t roomThing) ownRow(back string) cards.Row {
 	}
 	row := cards.Row{Text: t.name, Detail: t.detail, Href: cards.ThingPage(t.id)}
 	switch domain, _, _ := strings.Cut(t.id, "."); domain {
-	case "light": // a tap switches; a dimmer has its slider too (haus#64)
+	case "light", "switch": // a tap switches; a dimmer has its slider too (haus#64)
 		row.Action = umschalten(t.state, back)
 		row.Slider = dimmer(t.state, back)
 	case "cover": // Hoch, Stopp, Runter and the position (haus#64)

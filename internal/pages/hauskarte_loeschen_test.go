@@ -20,28 +20,26 @@ const aktiveKarte = "select." + hafake.Deebot + "_aktive_karte"
 // The way to delete Robert's map is an admin's (the owner, an admin who is
 // not the owner), never another person's: a button that opens the
 // confirmation, which names what goes — the map, the rooms' matching, the
-// devices' places — and only its yes sends; in the setup, last, not on
-// the map's page or in the edit mode.
+// devices' places — and only its yes sends; in Robert's sheet, last, not
+// in the edit mode.
 func TestKarteLoeschenPerViewer(t *testing.T) {
 	_, cfg, _ := geraeteHaus(t)
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
-		_, karte, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
-		mustNotContain(t, karte, "id=karte-loeschen", "Karte löschen")
-		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", v.user, v.groups)
-		teil := abschnitt(t, body, "karte-loeschen")
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
+		teil := abschnitt(t, blatt(t, body, "blatt-"+robert), "karte-loeschen")
 		mustContain(t, teil, `<button type=button class="klappt zweit gefahr" aria-expanded=false aria-controls="karte-loeschen-`+robert+`">Karte löschen …</button>`,
 			`<div id="karte-loeschen-`+robert+`" class=klappe hidden><p>Wenn du die Karte löschst, ist das weg:</p>`,
 			`<li>die Karte, die Robert von der Wohnung gezeichnet hat</li>`, `<li>welcher seiner Räume zu welchem Raum des Hauses gehört</li>`,
 			`<li>die Plätze der Geräte auf dieser Karte</li>`, `Beim nächsten Saugen fährt Robert die ganze Wohnung ab und zeichnet eine neue Karte.`,
 			`<input type=hidden name=tun value=karte-loeschen><input type=hidden name=geraet value="`+robert+`"><input type=hidden name=karte value="422199614">`,
 			`<button class=gefahr data-laeuft="löscht die Karte …">Ja, Karte löschen</button>`)
-		before(t, body, "id=zuordnen", "id=karte-loeschen")
+		before(t, blatt(t, body, "blatt-"+robert), "id=pflege", "id=karte-loeschen")
 	}
-	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "anna", "family")
+	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
 	mustNotContain(t, anna, "id=karte-loeschen", "tun value=karte-loeschen", "Karte löschen")
 	_, ordnen, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "mdopp", "family,admins")
 	mustNotContain(t, ordnen, "id=karte-loeschen", "tun value=karte-loeschen")
-	req := httptest.NewRequest("GET", HauskartePath+"?einrichten=1", nil)
+	req := httptest.NewRequest("GET", HauskartePath, nil)
 	req.Header.Set("Remote-User", "mdopp")
 	req.Header.Set("Remote-Groups", "family,admins")
 	req.Header.Set("Accept-Language", "en")
@@ -55,7 +53,7 @@ func TestKarteLoeschenPerViewer(t *testing.T) {
 func TestKarteLoeschenNichtJetzt(t *testing.T) {
 	fake, cfg, _ := geraeteHaus(t)
 	page := func() string {
-		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1", "mdopp", "family,admins")
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
 		return body
 	}
 	vac := map[string]any{"friendly_name": "Robert", "supported_features": 13180.0 + 16384}
@@ -73,14 +71,15 @@ func TestKarteLoeschenNichtJetzt(t *testing.T) {
 
 // Yes: the one command goes to HA — send_command setCachedMapInfo, act del,
 // the map's id — the devices on that map are taken off it (another map's
-// stay), and the page says Robert draws the map anew; no button again.
+// stay), and the page says in his sheet, open, that Robert draws the map
+// anew; no button again.
 func TestKarteLoeschenJa(t *testing.T) {
 	fake, cfg, store := geraeteHaus(t)
 	if err := store.Setze("light.flur", plaetze.Platz{X: 0.5, Y: 0.5, Karte: "image.oben_karte"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := post(t, Hauskarte(cfg), HauskartePath, loeschForm("422199614"), "ben", map[string]string{"Remote-Groups": "admins"})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?einrichten=1&karte-geloescht="+robert+"#karte-loeschen" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?karte-geloescht="+robert+"&sauger="+robert {
 		t.Fatalf("deleted: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	calls := fake.Calls()
@@ -94,8 +93,8 @@ func TestKarteLoeschenJa(t *testing.T) {
 	if ps, _ := store.Auf("image.oben_karte", "", true); len(ps) != 1 {
 		t.Errorf("another map's places went too: %v", ps)
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&karte-geloescht="+robert, "ben", "admins")
-	mustContain(t, body, `<p class=k role=status id=karte-loeschen>Robert zeichnet die Karte beim nächsten Saugen neu.</p>`)
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?karte-geloescht="+robert+"&sauger="+robert, "ben", "admins")
+	mustContain(t, blatt(t, body, "blatt-"+robert), `id="blatt-`+robert+`" class=blatt data-offen>`, `<p class=k role=status id=karte-loeschen>Robert zeichnet die Karte beim nächsten Saugen neu.</p>`)
 	mustNotContain(t, body, "Ja, Karte löschen")
 }
 

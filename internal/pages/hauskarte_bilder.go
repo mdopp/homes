@@ -51,8 +51,9 @@ var (
 // (POST …/grundriss, …/foto). Each an admin's.
 func HauskarteBilder(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !isAdmin(r) || cfg.Plaetze == nil || cfg.HA == nil {
-			http.Error(w, "Grundrisse und Fotos der Räume sieht und ändert ein Admin.", http.StatusForbidden)
+		plan := r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, grundrissPfad+"/") // a floor's plan is a layer of everyone's map (owner 2026-12-19)
+		if !isAdmin(r) && !plan || cfg.Plaetze == nil || cfg.HA == nil {
+			http.Error(w, "Fotos der Räume sieht und ändert ein Admin, Grundrisse ändert er.", http.StatusForbidden)
 			return
 		}
 		if r.URL.Path == erkennenPfad {
@@ -201,7 +202,7 @@ func bilderAendern(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	log.Printf("homes: hauskarte %s %q floor %q room %q by %s", r.URL.Path, tun, etage, raum, r.Header.Get("Remote-User"))
-	http.Redirect(w, r, hauskarteZurueck(r, ziel, map[bool]string{true: "#raum-" + raum, false: "#grundriss"}[raum != ""]), http.StatusSeeOther)
+	http.Redirect(w, r, hauskarteZurueck(r, ziel, "#grundriss"), http.StatusSeeOther)
 }
 
 // hochgeladen is the form's file „datei“; none, one too large or a PDF is an error.
@@ -297,10 +298,10 @@ func liegtAuf(g plaetze.Grundriss, v sauger.Sauger) bool {
 	return g.Ausrichtung != nil && g.Ausrichtung.Sauger == v.Vacuum.EntityID && g.Ausrichtung.Karte == v.AktiveKarte.State
 }
 
-// grundrissTeil is the floor's plan: „Grundriss hinzufügen“, or the plan
-// with whether it lies on the map, „Auf die Karte legen“, „Grundriss
-// ändern“ and „Grundriss entfernen“; what was just done above them.
-func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string {
+// grundrissTeil is the edit mode's floor plan: „Grundriss hinzufügen“, or
+// the plan with whether it lies on the map, „Auf die Karte legen“,
+// „Grundriss ändern“ and „Grundriss entfernen“.
+func grundrissTeil(cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) string {
 	if e.etage == "" {
 		return ""
 	}
@@ -313,10 +314,7 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 	v, karte := etagenKarte(e, vs)
 	var b strings.Builder
 	b.WriteString(`<section class="karte grundriss" id=grundriss><h2>` + esc(sp.T(texte.HauskarteGrundriss)) + `</h2>`)
-	if t, ok := map[string]texte.ID{"grundriss": texte.HauskarteGrundrissGespeichert, "weg": texte.HauskarteGrundrissEntfernt, "ausrichten": texte.HauskarteAusgerichtet}[r.URL.Query().Get("gemacht")]; ok && r.URL.Query().Get("raum") == "" {
-		b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
-	}
-	felder := verborgen("etage", e.etage) + verborgen("einrichten", "1")
+	felder := verborgen("etage", e.etage) + verborgen("ordnen", "1")
 	if !hat {
 		return b.String() + `<p class=k>` + esc(sp.T(texte.HauskarteGrundrissHinweis)) + `</p>` + bildForm(sp, grundrissPfad, texte.HauskarteGrundrissHinzu, felder, false) + `</section>`
 	}
@@ -339,43 +337,6 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 		esc(sp.T(texte.HauskarteGrundrissFrage)) + `">` + felder + verborgen("tun", "weg") + `<button class="zweit gefahr" data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` +
 		esc(sp.T(texte.HauskarteGrundrissEntfernen)) + `</button></form></section>`)
 	return b.String()
-}
-
-// raumFotos is each room of the floor shown, folded, with its photos'
-// thumbnails, each with „Löschen“, and „Foto machen“; the room just
-// changed open, saying what happened.
-func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick) string {
-	esc, namen := html.EscapeString, e.namen()
-	if len(namen) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	b.WriteString(`<section class="karte raum-fotos" id=raumfotos><h2>` + esc(sp.T(texte.HauskarteRaumFotos)) + `</h2><p class=k>` + esc(sp.T(texte.HauskarteRaumFotosHinweis)) + `</p>`)
-	for _, id := range nachName(namen) {
-		fotos, err := cfg.Plaetze.Fotos(id)
-		if err != nil {
-			log.Printf("homes: hauskarte: photos of %s: %v", id, err)
-		}
-		hier := r.URL.Query().Get("raum") == id
-		anzahl := map[int]string{0: sp.T(texte.HauskarteFotosKeins), 1: sp.T(texte.HauskarteFotosEins)}[len(fotos)]
-		if len(fotos) > 1 {
-			anzahl = fmt.Sprintf(sp.T(texte.HauskarteFotosN), len(fotos))
-		}
-		b.WriteString(`<details class=raum id="raum-` + esc(id) + `"` + map[bool]string{true: " open"}[hier] + `><summary><b>` + esc(namen[id]) + `</b> · ` + esc(anzahl) + map[bool]string{true: ` · <span class=erkennen-hin>` + esc(sp.T(texte.ErkennenKnopf)) + `</span>`}[len(fotos) > 0 && cfg.Erkennen != nil] + `</summary>`)
-		if t, ok := map[string]texte.ID{"foto": texte.HauskarteFotoGespeichert, "weg": texte.HauskarteFotoGeloescht}[r.URL.Query().Get("gemacht")]; ok && hier {
-			b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
-		}
-		felder := verborgen("etage", e.etage) + verborgen("raum", id) + verborgen("einrichten", "1")
-		b.WriteString(`<div class=fotos>`)
-		for _, f := range fotos {
-			pfad := raumFotoPfad + "/" + id + "/" + f
-			b.WriteString(`<figure><a href="` + esc(pfad+".jpg") + `"><img src="` + esc(pfad+".klein.jpg") + `" alt="` + esc(fmt.Sprintf(sp.T(texte.HauskarteFotoAlt), namen[id])) +
-				`" loading=lazy></a><form method=post action=` + raumFotoPfad + ` data-frage="` + esc(sp.T(texte.HauskarteFotoFrage)) + `">` + felder + verborgen("tun", "weg") + verborgen("id", f) +
-				`<button class=zweit data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` + esc(sp.T(texte.HauskarteFotoLoeschen)) + `</button></form></figure>`)
-		}
-		b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + erkennenTeil(cfg, sp, e.etage, id, len(fotos)) + `</details>`)
-	}
-	return b.String() + `</section>`
 }
 
 // verborgen is a hidden field.
@@ -428,7 +389,7 @@ func grundrissAusrichtenTeil(r *http.Request, cfg StartConfig, sp texte.Sprache,
 }
 
 // grundrissEbene adds the plan to the map's layers when it lies on v's
-// loaded map: the chip „Grundriss“, and while it is on, the plan placed by
+// loaded map: its segment „Grundriss“, and while it is on, the plan placed by
 // its alignment (in units of the layer's width: cqw).
 func grundrissEbene(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, e etagenBlick, w wlanTeil) wlanTeil {
 	gs, _ := cfg.Plaetze.Grundrisse()
@@ -436,9 +397,8 @@ func grundrissEbene(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger
 	if e.etage == "" || !hat || !liegtAuf(g, v) {
 		return w
 	}
-	an := r.URL.Query().Get("grundriss") != ""
-	w.chip += ebenenChip(e, "grundriss", sp.T(texte.HauskarteGrundriss), sp.T(texte.HauskarteGrundriss), an)
-	if a := g.Ausrichtung; an {
+	w.grundriss = true
+	if a := g.Ausrichtung; r.URL.Query().Get("grundriss") != "" {
 		w.plan = `<div class="ebene grundriss"><img src="` + html.EscapeString(grundrissBild(e.etage, g)) + `" alt="" style="transform:translate(` + koord(a.X*100) + `cqw,` +
 			koord(a.Y*100) + `cqw) rotate(` + koord(a.W) + `rad) scale(` + koord(a.S) + `)"></div>`
 	}
@@ -447,7 +407,8 @@ func grundrissEbene(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger
 
 // bilderSkript: a picture chosen is made at most 2048 pixels on its longer
 // side, a JPEG, turned as the camera held it, and sent at once (a PDF is
-// refused with its sentence); laying the plan on the map takes the four
+// refused with its sentence); a map's tile taken at once, „Speichert …“
+// meanwhile; laying the plan on the map takes the four
 // taps in their order, a number where each was, Speichern once all four
 // are there.
 const bilderSkript = `<script>(function(){document.querySelectorAll('input[data-bild]').forEach(function(i){i.addEventListener('change',function(){var f=i.form,st=f.querySelector('.bild-stand'),b=f.querySelector('button'),w=b.textContent,x=i.files&&i.files[0];
@@ -456,6 +417,7 @@ b.hidden=false;b.disabled=true;b.textContent=i.dataset.verkleinert;function los(
 createImageBitmap(x,{imageOrientation:'from-image'}).then(function(bm){var k=Math.min(1,2048/Math.max(bm.width,bm.height)),c=document.createElement('canvas'),g;c.width=Math.max(1,Math.round(bm.width*k));c.height=Math.max(1,Math.round(bm.height*k));
 g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(bm,0,0,c.width,c.height);return new Promise(function(ok){c.toBlob(ok,'image/jpeg',0.88)})})
 .then(function(bl){if(!bl)return;var d=new DataTransfer();d.items.add(new File([bl],'bild.jpg',{type:'image/jpeg'}));i.files=d.files},function(){}).then(los)})});
+document.querySelectorAll('input[data-nimmt]').forEach(function(i){i.addEventListener('change',function(){var st=i.form.querySelector('.bild-stand');if(st)st.textContent=i.dataset.nimmt;i.form.requestSubmit()})});
 var s=document.getElementById('ausrichten');if(!s)return;var st=s.querySelector('.ausrichten-stand'),f=s.querySelector('form'),ok=f.querySelector('button:not([type])'),n=0,ord='ggkk';
 function sag(){st.textContent=st.getAttribute('data-'+n)}
 s.addEventListener('click',function(e){var fig=e.target.closest('.ausrichten-bild');if(!fig||n>3||fig.dataset.was!==ord[n])return;var r=fig.querySelector('img').getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;

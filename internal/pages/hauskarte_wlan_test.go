@@ -25,24 +25,24 @@ func wlanHaus(t *testing.T) (*hafake.HA, *bumperfake.Fake, StartConfig) {
 	return fake, b, cfg
 }
 
-// Off, the chip only: a GET that switches it on, nothing asked of Bumper.
-// On, the levels over the map in the picture's own frame, their legend,
-// when they were measured, and the chip pressed: its GET switches it off.
-// The floor stays in both.
+// Off, its segment only: a GET that switches it on, nothing asked of
+// Bumper. On, the levels over the map in the picture's own frame, their
+// legend, when they were measured, and the segment pressed: its GET
+// switches it off. The floor stays in both.
 func TestHauskarteWLAN(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
 	_, aus, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath, "family")
-	mustContain(t, aus, `<form class=wlan-wahl method=get action=/hauskarte><input type=hidden name=wlan value=1><button class=chip aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button></form><figure`,
+	mustContain(t, aus, `<form method=get action=/hauskarte><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button></form>`,
 		`<div class="ebene wlan" hidden></div>`)
 	mustNotContain(t, aus, "<ul class=wlan-legende>", "<rect")
 	_, an, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
-	mustContain(t, an, `<button class=chip aria-pressed=true data-laeuft="WLAN lädt …">WLAN</button>`,
+	mustContain(t, an, `<form method=get action=/hauskarte><button aria-pressed=true data-laeuft="WLAN lädt …">WLAN</button>`,
 		`<div class="ebene wlan"><svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid meet" aria-hidden=true><g class=gut><rect x="8" y="8" width="50" height="40"/></g><g class=mittel>`,
 		`<g class=schwach><rect x="88" y="8" width="24" height="64"/>`,
 		`</figure><ul class=wlan-legende><li><span class="farbe gut"></span>gut</li><li><span class="farbe mittel"></span>mittel</li><li><span class="farbe schwach"></span>schwach</li></ul>`,
 		"So gut war das WLAN, als Robert am 16.12. 11:04 gesaugt hat.")
-	mustNotContain(t, an, `name=wlan value=1`)
+	mustNotContain(t, an, `name=wlan value="1"`)
 	req := httptest.NewRequest("GET", HauskartePath+"?wlan=1", nil)
 	req.Header.Set("Remote-Groups", "family")
 	req.Header.Set("Accept-Language", "en")
@@ -108,24 +108,24 @@ func TestHauskarteWLANZuLangsam(t *testing.T) {
 	}
 }
 
-// No chip without Bumper and in the edit mode; the floor goes with the
-// chip's GET; none for a robot that is no Ecovacs (Bumper serves only those).
+// No segment without Bumper and in the edit mode; the floor goes with the
+// segment's GET; none for a robot that is no Ecovacs (Bumper serves only those).
 func TestHauskarteWLANWo(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
 	ohne := cfg
 	ohne.WLAN = nil
 	_, body, _ := familyPage(t, Hauskarte, ohne, "GET", HauskartePath+"?wlan=1", "family")
-	mustNotContain(t, body, "<form class=wlan-wahl", "<rect")
+	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	cfg.Plaetze = plaetze.Open(t.TempDir())
 	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&wlan=1", "mdopp", "family,admins")
-	mustNotContain(t, body, "<form class=wlan-wahl", "<rect")
+	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	_, ecfg, _ := etagenHaus(t)
 	ecfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg", "family")
-	mustContain(t, body, `<form class=wlan-wahl method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=wlan value=1>`)
+	mustContain(t, body, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button>`)
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg&wlan=1", "family")
-	mustContain(t, body, `<input type=hidden name=etage value="eg"><button class=chip aria-pressed=true`, "<rect")
+	mustContain(t, body, `<input type=hidden name=etage value="eg"><button aria-pressed=true data-laeuft="WLAN lädt …">WLAN</button>`, "<rect")
 	v := sauger.Sauger{Vacuum: ha.State{EntityID: robert}, Karte: "image.x"}
 	for platform, want := range map[string]bool{"ecovacs": true, "roborock": false, "": false} {
 		e := etagenBlick{reg: ha.Registry{Platforms: map[string]string{robert: platform}}}

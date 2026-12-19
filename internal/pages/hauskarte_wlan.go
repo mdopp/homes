@@ -19,35 +19,34 @@ import (
 // The Wi-Fi coverage on the Hauskarte (owner 2026-12-16: „WLAN-Abdeckung
 // als Ebene auf der Hauskarte: ja“): the robot vacuum measures the Wi-Fi
 // while it cleans; Bumper's bumper-wlan asks it for that map after each
-// clean (package bumper). A chip „WLAN“ over the map of an Ecovacs robot
+// clean (package bumper). The segment „WLAN“ on the map of an Ecovacs robot
 // lays it on the map as three levels, gut, mittel, schwach, in the
-// house's colours, with their legend and when it was measured. The chip
+// house's colours, with their legend and when it was measured. The segment
 // is a GET (?wlan=1), so the page fetched again in place while the robot
 // drives keeps it. The levels are in the frame of HA's map picture
 // (deebot-client's viewBox): the layer is an SVG with that picture's own
 // viewBox, so it sits where the picture sits, at every size.
 
-// wlanParam is the query switch of the layer.
-const wlanParam = "wlan"
+// wlanTeil is what the layers add around the map: the layer in its slot,
+// the legend or why there is none under it; the floor's plan under them
+// (hauskarte_bilder.go); whether each layer exists, for its segment.
+type wlanTeil struct {
+	ebene, unter, plan string
+	wlan, grundriss    bool
+}
 
-// wlanTeil is what the layers add around the map: the chips above it, the
-// layer in its slot, the legend or why there is none under it; the floor's
-// plan under them (hauskarte_bilder.go).
-type wlanTeil struct{ chip, ebene, unter, plan string }
-
-// wlanFuer says whether v gets the chip: Bumper is wired and v is the
+// wlanFuer says whether v gets the layer: Bumper is wired and v is the
 // box's Ecovacs robot (Bumper serves Ecovacs robots only).
 func wlanFuer(cfg StartConfig, e etagenBlick, v sauger.Sauger) bool {
 	return cfg.WLAN != nil && v.Karte != "" && e.reg.Platforms[v.Vacuum.EntityID] == "ecovacs"
 }
 
-// hauskarteWLAN is the layer's part for v: only the chip while it is off;
+// hauskarteWLAN is the layer's part for v: only that it exists while it is off;
 // while on, the map from bumper-wlan and HA's picture's viewBox, fetched
 // together, and the layer, or the sentence why there is none.
 func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, e etagenBlick) wlanTeil {
-	an := r.URL.Query().Get(wlanParam) != ""
-	t := wlanTeil{chip: ebenenChip(e, wlanParam, sp.T(texte.HauskarteWLAN), sp.T(texte.HauskarteWLANLaedt), an)}
-	if !an {
+	t := wlanTeil{wlan: true}
+	if r.URL.Query().Get("wlan") == "" {
 		return t
 	}
 	var ebene bumper.Ebene
@@ -70,21 +69,6 @@ func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.
 		t.unter = wlanLegende(sp) + wlanSagt(fmt.Sprintf(sp.T(texte.HauskarteWLANGemessen), v.Name(), ebene.Gemessen.In(loc).Format("02.01. 15:04")), false)
 	}
 	return t
-}
-
-// ebenenChip is a layer's switch: a GET of the same floor with or without
-// the layer param; while the page loads it says laedt („WLAN lädt …“).
-func ebenenChip(e etagenBlick, param, name, laedt string, an bool) string {
-	var b strings.Builder
-	b.WriteString(`<form class=wlan-wahl method=get action=` + HauskartePath + `>`)
-	if e.etage != "" {
-		b.WriteString(`<input type=hidden name=etage value="` + html.EscapeString(e.etage) + `">`)
-	}
-	if !an {
-		b.WriteString(`<input type=hidden name=` + param + ` value=1>`)
-	}
-	b.WriteString(`<button class=chip aria-pressed=` + strconv.FormatBool(an) + ` data-laeuft="` + html.EscapeString(laedt) + `">` + html.EscapeString(name) + `</button></form>`)
-	return b.String()
 }
 
 // viewBoxRE is the root's viewBox of an SVG: four numbers.
@@ -140,10 +124,9 @@ func wlanSagt(text string, fehler bool) string {
 	return `<p class="k wlan-stand` + map[bool]string{true: " bad"}[fehler] + `" role=status>` + html.EscapeString(text) + `</p>`
 }
 
-// wlanStyle: the chip pressed or not, the levels over the map, half
+// wlanStyle: the levels over the map, half
 // through, and their legend.
-const wlanStyle = `<style>.wlan-wahl{margin:0 0 10px}.wlan-wahl .chip{min-height:44px;padding:6px 16px;border-radius:999px;border:0;background:var(--accent-soft);color:var(--accent);font-weight:600}
-.wlan-wahl .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}.hauskarte .ebene.wlan svg{display:block;width:100%;height:100%}.hauskarte .ebene.wlan rect{opacity:.5}
+const wlanStyle = `<style>.hauskarte .ebene.wlan svg{display:block;width:100%;height:100%}.hauskarte .ebene.wlan rect{opacity:.5}
 .ebene.wlan .gut,.wlan-legende .gut{fill:var(--ok);background:var(--ok)}.ebene.wlan .mittel,.wlan-legende .mittel{fill:var(--warn);background:var(--warn)}.ebene.wlan .schwach,.wlan-legende .schwach{fill:var(--bad);background:var(--bad)}
 .wlan-legende{display:flex;gap:16px;list-style:none;margin:0 0 6px;padding:0}.wlan-legende li{display:flex;align-items:center;gap:6px}.wlan-legende .farbe{display:inline-block;width:14px;height:14px;border-radius:4px;opacity:.7}
 .wlan-stand.bad{color:var(--bad)}</style>`

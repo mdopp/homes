@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
@@ -47,6 +48,8 @@ func (cfg StartConfig) gewechselt(w http.ResponseWriter, r *http.Request, id, ba
 			cfg.Witness.Saw(r.Header.Get("Remote-User"), call, id, said)
 			if back == cards.ThingPage(id) {
 				back += "?gewechselt=" + url.QueryEscape(teil) + "#pflege"
+			} else if strings.HasPrefix(back, HauskartePath) { // his sheet on the Hauskarte
+				back += map[bool]string{true: "&", false: "?"}[strings.Contains(back, "?")] + "gewechselt=" + url.QueryEscape(teil)
 			}
 			http.Redirect(w, r, back, http.StatusSeeOther)
 			return

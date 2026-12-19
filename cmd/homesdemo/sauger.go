@@ -94,6 +94,9 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 			wlan.Status(0)
 		}
 	})
+	if cfg.AppsURL == "" { // „Durchs Haus gehen“ under the map (owner 2026-12-19): the box's apps, here nowhere
+		cfg.AppsURL = "https://apps.demo.invalid"
+	}
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
 	mux.HandleFunc(pages.HauskartePath+"/", pages.HauskarteBilder(cfg)) // the floors' plans and the rooms' photos, kept in the demo's temp folder (owner 2026-12-18)
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {

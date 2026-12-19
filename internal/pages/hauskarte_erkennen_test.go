@@ -60,7 +60,7 @@ func erkennenFertig(t *testing.T, cfg StartConfig) {
 }
 
 // The probe is an admin's: the owner and an admin who is not the owner
-// see „Möbel erkennen (Probe)“ in the fold of a room with photos (the
+// see „Möbel erkennen (Probe)“ in the sheet of a room with photos (the
 // Küche, not the Flur), start it, see each model's card and tick; another
 // person sees none of it and is refused a start and a tick, as is a POST
 // from another site.
@@ -76,7 +76,7 @@ func TestErkennenPerViewer(t *testing.T) {
 		t.Fatalf("anna's start: %d", rec.Code)
 	}
 	rec := erkennenPost(t, cfg, start, "mdopp", "family,admins", true)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/hauskarte?einrichten=1&etage=eg&raum=kueche#raum-kueche" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/hauskarte?etage=eg&raum=kueche" {
 		t.Fatalf("start: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	erkennenFertig(t, cfg)
@@ -91,21 +91,18 @@ func TestErkennenPerViewer(t *testing.T) {
 		user, groups string
 		admin        bool
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
-		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", v.user, v.groups)
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", v.user, v.groups)
 		if !v.admin {
 			mustNotContain(t, body, "Möbel erkennen", "Sofa", "erkennen-modell", "id=erkennen")
 			continue
 		}
-		kueche := body[strings.Index(body, `id="raum-kueche"`):]
-		kueche = kueche[:strings.Index(kueche, "</details>")]
-		// the closed fold already names the probe (owner 2026-12-19: „Ich sehe nicht wo ich das starten sollte“)
-		mustContain(t, kueche, `<span class=erkennen-hin>Möbel erkennen (Probe)</span></summary>`)
-		mustContain(t, kueche, `<form method=post action=/hauskarte/erkennen>`, `<button class=zweit data-laeuft="Startet …">Möbel erkennen (Probe)</button>`,
+		kueche := blatt(t, body, "raum-kueche") // open: the address names it
+		mustContain(t, kueche, `id="raum-kueche" class=blatt data-offen>`, `<form method=post action=/hauskarte/erkennen>`, `<button class=zweit data-laeuft="Startet …">Möbel erkennen (Probe)</button>`,
 			"Schickt die Fotos dieses Raums (höchstens die 6 neuesten)", "Die Fotos verlassen die Box nicht.", `<h3>Qwen 3.6</h3>`, "Raumhöhe etwa 2,4 m (mittel) · Tür",
 			`<b>Sofa</b> 2,0×0,9×0,8 · links an der Wand`, `>stimmt</button>`, `>stimmt nicht</button>`, `placeholder="Fehlt etwas? Zum Beispiel: Sofa"`,
 			`<h3>Gemma 4 12B</h3>`, "Keine Antwort innerhalb von 1 Min.; abgebrochen.", "Das Modell hat mit einem Fehler geantwortet",
 			`<h3>inkling-2-mini</h3>`, "Die Box bietet dieses Modell gerade nicht an; übersprungen.")
-		mustNotContain(t, body[:strings.Index(body, `id="raum-kueche"`)], "Möbel erkennen (Probe)") // the Flur has no photo
+		mustNotContain(t, blatt(t, body, "raum-flur"), "Möbel erkennen (Probe)") // the Flur has no photo
 		mustNotContain(t, body, "data-auffrischen=3 ", "Fenster")
 		if rec := erkennenPost(t, cfg, tick, v.user, v.groups, true); rec.Code != http.StatusSeeOther {
 			t.Errorf("%s's tick: %d %s", v.user, rec.Code, rec.Body)
@@ -118,9 +115,10 @@ func TestErkennenPerViewer(t *testing.T) {
 			t.Errorf("ben: %d %s", rec.Code, rec.Body)
 		}
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?einrichten=1&etage=eg&raum=kueche", "mdopp", "family,admins")
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=kueche", "mdopp", "family,admins")
 	mustContain(t, body, `aria-pressed=true>stimmt</button>`, `aria-pressed=true>stimmt nicht</button>`, `<b>Lampe</b> <span class=knoepfe><em>fehlte</em>`)
-	mustContain(t, abschnitt(t, body, "erkennen"), "<h2>Möbel erkennen: welches Modell passt?</h2>", "<li>Qwen 3.6: 50 % stimmen (1 von 2 beurteilten), 1 fehlten, im Schnitt 0 s, Räume: 1</li>")
+	_, setup, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
+	mustContain(t, abschnitt(t, setup, "erkennen"), "<h2>Möbel erkennen: welches Modell passt?</h2>", "<li>Qwen 3.6: 50 % stimmen (1 von 2 beurteilten), 1 fehlten, im Schnitt 0 s, Räume: 1</li>")
 	if leases := f.Lease; leases.Holder != "" {
 		t.Errorf("lease left with %q", leases.Holder)
 	}

@@ -1,11 +1,12 @@
 // The floor plan and the rooms' photos on the Hauskarte (owner 2026-12-18:
 // „Grundriss hinzufügen“ per floor, „Foto machen“ per room), an admin's,
 // in a browser on a phone: a PDF is refused with its sentence, a plan is
-// uploaded („Lädt hoch …“ while it goes), laid on Robert's map by four
-// taps and shown over it with the chip „Grundriss“; a room's photo is
-// taken, shown as a thumbnail and deleted; a picture Homes cannot read,
-// no connection and no answer in a minute are each said; another person
-// sees none of it, not even in the setup's address. Pictures of the plan on the map and of a room's photos.
+// uploaded in the edit mode („Lädt hoch …“ while it goes), laid on
+// Robert's map by four taps and shown over it with the segment
+// „Grundriss“; a room's photo is taken in its sheet, shown as a thumbnail
+// and deleted; a picture Homes cannot read, no connection and no answer in
+// a minute are each said; another person sees no photo and no edit mode,
+// not even in its address. Pictures of the plan on the map and of a room's photos.
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -41,7 +42,7 @@ async function tippe(page, sel, fx, fy) { // the point scrolled into view first:
 }
 
 test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over it, removed', async ({ page }, info) => {
-  await page.goto('/hauskarte?einrichten=1&etage=eg');
+  await page.goto('/hauskarte?ordnen=1&etage=eg');
   const teil = page.locator('#grundriss');
   await expect(teil.getByText('Grundriss hinzufügen')).toBeVisible();
   // a PDF: said at once, nothing sent
@@ -53,7 +54,7 @@ test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over
   await teil.locator('input[type=file]').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: await zeichnung(page, 800, 500, true) });
   await expect(teil.getByRole('button', { name: 'Lädt hoch …' })).toBeVisible();
   halten = false;
-  await expect(page.locator('#grundriss').getByText('Grundriss gespeichert.')).toBeVisible();
+  await expect(page.getByText('Grundriss gespeichert.')).toBeVisible();
   await expect(page.locator('#grundriss').getByText('Der Grundriss liegt noch nicht auf der Karte von Robert.')).toBeVisible();
   await expect.poll(() => page.locator('img.grundriss-bild').evaluate((i) => i.complete && i.naturalWidth)).toBe(800);
   // laid on the map: two points on the plan, the same two on the map
@@ -83,7 +84,7 @@ test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over
   await speichern.click();
   await expect(page).toHaveURL(/grundriss=1/);
   await expect(page.getByText('Der Grundriss liegt jetzt auf der Karte.', { exact: false })).toBeVisible();
-  const chip = page.locator('form.wlan-wahl button', { hasText: 'Grundriss' });
+  const chip = page.locator('.ebenen-wahl button', { hasText: 'Grundriss' });
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   const plan = page.locator('figure.hauskarte .ebene.grundriss img');
   await expect(plan).toBeVisible();
@@ -98,28 +99,30 @@ test('floor plan: a PDF is refused, a plan uploaded, laid on the map, shown over
   await chip.click();
   await expect(page).not.toHaveURL(/grundriss=1/);
   await expect(page.locator('.ebene.grundriss')).toHaveCount(0);
-  // removed in the setup, after the question
-  await page.getByRole('link', { name: 'Einrichtung ansehen' }).click();
+  // removed in the edit mode, after the question
+  await page.getByRole('link', { name: 'Karte bearbeiten' }).click();
   page.once('dialog', (d) => d.accept());
   await page.locator('#grundriss').getByRole('button', { name: 'Grundriss entfernen' }).click();
-  await expect(page.locator('#grundriss').getByText('Grundriss entfernt.')).toBeVisible();
+  await expect(page.getByText('Grundriss entfernt.')).toBeVisible();
   await expect(page.locator('#grundriss').getByText('Grundriss hinzufügen')).toBeVisible();
 });
 
 test('room photos: taken, a thumbnail, deleted; refusals and no answer said', async ({ page }, info) => {
-  await page.goto('/hauskarte?einrichten=1&etage=eg');
+  await page.goto('/hauskarte?etage=eg');
+  await page.locator('.raum-marke', { hasText: 'Küche' }).click();
   const kueche = page.locator('#raum-kueche');
-  await kueche.locator('summary').click();
+  await expect(kueche).toBeVisible();
   await expect(kueche.locator('input[type=file]')).toHaveAttribute('capture', 'environment');
   await kueche.locator('input[type=file]').setInputFiles({ name: 'kueche.png', mimeType: 'image/png', buffer: await zeichnung(page, 3000, 2000, false) });
   await expect(page.locator('#raum-kueche').getByText('Foto gespeichert.')).toBeVisible();
-  await expect(page.locator('#raum-kueche summary')).toHaveText('Küche · 1 Foto · Möbel erkennen (Probe)');
+  await expect(page.locator('#raum-kueche .fotos figure')).toHaveCount(1);
+  await expect(page.locator('#raum-kueche').getByRole('button', { name: 'Möbel erkennen (Probe)' })).toBeVisible();
   const klein = page.locator('#raum-kueche .fotos img');
   await expect.poll(() => klein.evaluate((i) => i.complete && i.naturalWidth)).toBe(320);
   const gross = await page.locator('#raum-kueche .fotos a').getAttribute('href');
   const groesse = await page.evaluate(async (u) => { const b = await createImageBitmap(await (await fetch(u)).blob()); return [b.width, b.height]; }, gross);
   expect(groesse, 'kept at most 2048 pixels long').toEqual([2048, 1365]);
-  await bild(page, info, 'raum-fotos.png', { fullPage: true });
+  await bild(page, info, 'raum-fotos.png');
   // a picture Homes cannot read: said at the bottom, nothing kept
   await page.locator('#raum-kueche input[type=file]').setInputFiles({ name: 'kaputt.png', mimeType: 'image/png', buffer: Buffer.from('kein Bild') });
   await expect(page.getByText('Dieses Bild kann Homes nicht lesen.', { exact: false })).toBeVisible();
@@ -134,25 +137,26 @@ test('room photos: taken, a thumbnail, deleted; refusals and no answer said', as
   page.once('dialog', (d) => d.accept());
   await page.locator('#raum-kueche .fotos').getByRole('button', { name: 'Löschen' }).click();
   await expect(page.locator('#raum-kueche').getByText('Foto gelöscht.')).toBeVisible();
-  await expect(page.locator('#raum-kueche summary')).toHaveText('Küche · noch kein Foto');
+  await expect(page.locator('#raum-kueche .fotos figure')).toHaveCount(0);
 });
 
 test('room photos: no answer in a minute is said', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/hauskarte?einrichten=1&etage=eg');
+  await page.goto('/hauskarte?etage=eg&raum=flur');
   await page.route('**/hauskarte/foto', () => {}); // an answer that never comes
-  await page.locator('#raum-flur summary').click();
+  await expect(page.locator('#raum-flur')).toBeVisible();
   await page.locator('#raum-flur input[type=file]').setInputFiles({ name: 'f.png', mimeType: 'image/png', buffer: await zeichnung(page, 400, 300, false) });
   await expect(page.locator('#raum-flur').getByRole('button', { name: 'Lädt hoch …' })).toBeVisible();
   await page.clock.runFor(61_000);
   await expect(page.getByText('Homes hat nach einer Minute noch nicht geantwortet.', { exact: false })).toBeVisible();
 });
 
-test('another person sees neither plans nor photos', async ({ page, context }) => {
+test('another person sees no photos and no edit mode', async ({ page, context }) => {
   await context.addCookies([{ name: 'wer', value: 'ben', url: 'http://127.0.0.1:8651' }]);
-  await page.goto('/hauskarte?einrichten=1&etage=eg');
-  await expect(page.locator('figure.hauskarte')).toBeVisible();
-  await expect(page.locator('#grundriss, #raumfotos, #einrichten')).toHaveCount(0);
+  await page.goto('/hauskarte?ordnen=1&etage=eg&raum=kueche');
+  await expect(page.locator('figure.hauskarte:not(.ordnen)')).toBeVisible();
+  await expect(page.locator('#raum-kueche')).toBeVisible();
+  await expect(page.locator('#grundriss, .raum-fotos, a.stift, p.offen, #ablage')).toHaveCount(0);
   const r = await page.request.get('/hauskarte/daten');
   expect(r.status()).toBe(403);
 });

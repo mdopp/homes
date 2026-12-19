@@ -124,7 +124,7 @@ func saugerSeite(sp texte.Sprache, v sauger.Sauger, gewechselt string, now time.
 	if stumm {
 		b.WriteString(saugerStummHinweis(sp, v))
 	}
-	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v, gewechselt) + saugerLetzte(sp, v, now, loc))
+	b.WriteString(saugerKarteHTML(sp, v) + saugerPflege(sp, v, gewechselt, back) + saugerLetzte(sp, v, now, loc))
 	return b.String()
 }
 
@@ -179,8 +179,8 @@ func saugerKarteHTML(sp texte.Sprache, v sauger.Sauger) string {
 // opens its one question, whose yes posts to /schalten (send_command
 // resetLifeSpan, schalter.Gewechselt) and comes back with gewechselt=<its
 // type>: that part then says it is set to 100 % shortly, without the
-// button (so its question closes), until HA shows it.
-func saugerPflege(sp texte.Sprache, v sauger.Sauger, gewechselt string) string {
+// button (so its question closes), until HA shows it; back is where the yes lands.
+func saugerPflege(sp texte.Sprache, v sauger.Sauger, gewechselt, back string) string {
 	if len(v.Pflege) == 0 {
 		return ""
 	}
@@ -198,7 +198,7 @@ func saugerPflege(sp texte.Sprache, v sauger.Sauger, gewechselt string) string {
 		}
 		b.WriteString(`<li` + class + `><span class=teil>` + html.EscapeString(t.Name) + `</span><span class=wert>` + html.EscapeString(says) +
 			`</span><span class=bahn role=meter aria-valuemin=0 aria-valuemax=100 aria-valuenow=` + strconv.Itoa(p) + ` aria-label="` + html.EscapeString(t.Name) +
-			`"><span style="width:` + strconv.Itoa(p) + `%"></span></span>` + map[bool]string{true: status, false: saugerGewechselt(sp, v, t)}[status != ""] + `</li>`)
+			`"><span style="width:` + strconv.Itoa(p) + `%"></span></span>` + map[bool]string{true: status, false: saugerGewechselt(sp, v, t, back)}[status != ""] + `</li>`)
 	}
 	b.WriteString(`</ul></section>`)
 	return b.String()
@@ -206,7 +206,7 @@ func saugerPflege(sp texte.Sprache, v sauger.Sauger, gewechselt string) string {
 
 // saugerGewechselt is a care part's „Gewechselt“ and its question with its
 // yes; none for a part Homes does not reset or while HA does not reach it.
-func saugerGewechselt(sp texte.Sprache, v sauger.Sauger, t sauger.Teil) string {
+func saugerGewechselt(sp texte.Sprache, v sauger.Sauger, t sauger.Teil, back string) string {
 	frage := v.Frage(sp, t)
 	if frage == "" || !v.Erreichbar() {
 		return ""
@@ -215,7 +215,7 @@ func saugerGewechselt(sp texte.Sprache, v sauger.Sauger, t sauger.Teil) string {
 	return `<button type=button class="klappt zweit" aria-expanded=false aria-controls=` + klappe + `>` + esc(sp.T(texte.SaugerGewechselt)) +
 		`</button><div id=` + klappe + ` class=klappe hidden><p>` + esc(frage) + `</p><form method=post action=` + cards.SwitchPath +
 		`><input type=hidden name=geraet value="` + esc(v.Vacuum.EntityID) + `"><input type=hidden name=tun value=vacuum.send_command><input type=hidden name=teil value=` +
-		t.Typ + `><input type=hidden name=zurueck value="` + esc(cards.ThingPage(v.Vacuum.EntityID)) + `"><button data-laeuft="` + esc(sp.T(texte.SaugerSetztZurueck)) + `">` +
+		t.Typ + `><input type=hidden name=zurueck value="` + esc(back) + `"><button data-laeuft="` + esc(sp.T(texte.SaugerSetztZurueck)) + `">` +
 		esc(sp.T(texte.SaugerGewechseltJa)) + `</button></form></div>`
 }
 
@@ -332,7 +332,7 @@ func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err e
 	case len(raeume) == 0:
 		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeOhne), name)) + ` `)
 		if admin {
-			b.WriteString(`<a href="` + HauskartePath + `?einrichten=1#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
+			b.WriteString(`<a href="` + HauskartePath + `?ordnen=1#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
 		} else {
 			b.WriteString(html.EscapeString(sp.T(texte.RaeumeAdmin)) + `</p>`)
 		}
