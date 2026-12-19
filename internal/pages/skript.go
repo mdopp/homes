@@ -5,9 +5,18 @@ import "strconv"
 // homesScript is the family pages' one script (owner, 2026-10-24: scripts
 // are welcome): every form posts in the background instead of reloading
 // the page. The pressed button answers at once — a switch flips, a button
-// with data-laeuft says what runs — and the answer replaces the page in
-// place: the scroll stays, the focus stays, open folds stay open, the
-// address follows a redirect. A refusal the server says in a sentence
+// with data-laeuft says what runs — and the answer goes into the page in
+// place: the address follows a redirect, and only what changed is touched
+// (owner 2026-12-19: „Das einmal die Sekunde neu laden ist ein
+// kontinuierlicher Reset der Seite und alles springt.“). The new body is
+// laid over the old one node by node, matched by id or data-teil, else by
+// place; a node the same as before stays as it is, so an open sheet, a
+// fold, the focus, the scroll and a picture stay; a picture whose address
+// changed is loaded first and then shown, never blank in between. A page
+// fetched again that is the same as the last one touches nothing at all.
+// A form's fields take the answer's values. The page's scripts run again
+// after a change; a listener a script adds again (the same code, on the
+// same element) replaces the one it added before, never doubles it. A refusal the server says in a sentence
 // (text/plain) is shown at the bottom and the page stays as it was, a select
 // that sent itself (aria-busy) back on what it showed.
 //
@@ -15,7 +24,8 @@ import "strconv"
 // it is fetched again every N seconds, in place, while the page is seen
 // and nobody is typing or pressing. With data-live it also listens on
 // LivePath and is fetched again as soon as a thing on it changes (Home
-// Assistant pushes it), so N is only the fallback.
+// Assistant pushes it; its id on the page as a whole word, light.flur not
+// in light.flur_2), so N is only the fallback.
 //
 // An open sheet (a popover: a slider's, owner 2026-11-03) stays open
 // across the swap, and its button says aria-expanded. A button of class
@@ -46,25 +56,43 @@ function keep(){var a=document.activeElement,f=null;if(a&&a!==document.body){f={
 var open=[];document.querySelectorAll('details[open]>summary').forEach(function(s){open.push(s.textContent)});var pop=[];try{document.querySelectorAll('[popover]').forEach(function(p){if(p.id&&p.matches(':popover-open'))pop.push(p.id)})}catch(e){}
 var auf=[];document.querySelectorAll('button.klappt[aria-expanded=true]').forEach(function(b){auf.push(b.getAttribute('aria-controls'))});return {x:scrollX,y:scrollY,f:f,open:open,pop:pop,auf:auf}}
 function klappe(b,an){var d=document.getElementById(b.getAttribute('aria-controls'));if(!d)return;d.hidden=!an;b.setAttribute('aria-expanded',an?'true':'false')}
-function restore(k,same){document.querySelectorAll('details>summary').forEach(function(s){if(k.open.indexOf(s.textContent)>=0)s.parentNode.open=true});
-document.querySelectorAll('button.klappt').forEach(function(b){if(k.auf.indexOf(b.getAttribute('aria-controls'))>=0)klappe(b,true)});k.pop.forEach(function(id){var p=document.getElementById(id);if(p&&p.showPopover)try{p.showPopover()}catch(e){}});
-scrollTo(same?k.x:0,same?k.y:0);var f=k.f;if(!f)return;var el=f.id?document.getElementById(f.id):null;
+function restore(k){document.querySelectorAll('details>summary').forEach(function(s){if(k.open.indexOf(s.textContent)>=0&&!s.parentNode.open)s.parentNode.open=true});
+document.querySelectorAll('button.klappt').forEach(function(b){if(k.auf.indexOf(b.getAttribute('aria-controls'))>=0)klappe(b,true)});k.pop.forEach(function(id){var p=document.getElementById(id);if(p&&p.showPopover)try{if(!p.matches(':popover-open'))p.showPopover()}catch(e){}});
+var f=k.f,a=document.activeElement;if(!f)return;if(a&&a!==document.body)return;var el=f.id?document.getElementById(f.id):null;
 if(!el&&f.name)document.querySelectorAll('[name="'+f.name+'"]').forEach(function(e){if(!el&&act(e)===f.act&&e.type!=='hidden')el=e});
 if(el&&el.focus)el.focus({preventScroll:true})}
 function weg(an){document.documentElement.classList.toggle('weg',an)}
-function swap(text,url){weg(false);var d=new DOMParser().parseFromString(text,'text/html');var same=new URL(url,location.href).pathname===location.pathname;var k=keep();
-document.title=d.title;document.body.innerHTML=d.body.innerHTML;if(url!==location.href)history.replaceState(null,'',url);
+var add=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(t,f,o){if(typeof f==='function'){if(!this.homesHoert)this.homesHoert={};var m=this.homesHoert,k=t+' '+!!(o===true?o:o&&o.capture)+' '+f;if(m[k])this.removeEventListener(t,m[k],o);m[k]=f}return add.call(this,t,f,o)};
+function key(n){return n.nodeType===1?or(n.id,or(n.getAttribute('data-teil'),'')):''}
+function gleich(a,b){return a.nodeType===b.nodeType&&a.nodeName===b.nodeName&&key(a)===key(b)}
+function bild(o,src){if(o.homesSoll===src)return;o.homesSoll=src;var i=new Image();i.onload=i.onerror=function(){if(o.homesSoll===src)o.setAttribute('src',src)};i.src=src}
+function wert(o,n){var t=o.tagName;if(t==='SELECT'){if(o.value!==n.value)o.value=n.value}else if(t==='TEXTAREA'){if(o.value!==n.value)o.value=n.value}
+else if(t==='INPUT'){if(['checkbox','radio'].indexOf(o.type)>=0){if(o.checked!==n.checked)o.checked=n.checked}else if(o.type==='file'){if(o.value)o.value=''}else if(o.value!==n.value)o.value=n.value}}
+function werte(o,n){var a=o.querySelectorAll('input,select,textarea'),b=n.querySelectorAll('input,select,textarea');if(a.length===b.length)a.forEach(function(x,i){wert(x,b[i])})}
+function morph(o,n){if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}if(o.outerHTML===n.outerHTML){werte(o,n);return}
+[].slice.call(o.attributes).forEach(function(a){if(!n.hasAttribute(a.name)&&!(a.name==='open'&&o.tagName==='DETAILS'))o.removeAttribute(a.name)});
+[].forEach.call(n.attributes,function(a){if(o.getAttribute(a.name)===a.value)return;if(a.name==='src'&&o.tagName==='IMG')bild(o,a.value);else o.setAttribute(a.name,a.value)});
+kids(o,n);wert(o,n)}
+function kids(o,n){var m={},c=o.firstChild,x;for(x=c;x;x=x.nextSibling)if(key(x))m[key(x)]=x;
+[].slice.call(n.childNodes).forEach(function(b){var k=key(b),t=k?m[k]:c&&!key(c)&&gleich(c,b)?c:null;if(t&&!gleich(t,b))t=null;
+if(!t){o.insertBefore(document.importNode(b,true),c);return}delete m[k];if(t===c)c=c.nextSibling;else o.insertBefore(t,c);morph(t,b)});
+while(c){x=c.nextSibling;if(c.id!=='homes-hinweis')o.removeChild(c);c=x}}
+var drawn=null;document.addEventListener('DOMContentLoaded',function(){drawn=document.body.innerHTML});
+function swap(text,url,frisch){weg(false);var d=new DOMParser().parseFromString(text,'text/html'),neu=d.body.innerHTML;
+if(frisch&&neu===drawn&&d.title===document.title){plan();return}drawn=neu;var same=new URL(url,location.href).pathname===location.pathname,k=keep();
+if(document.title!==d.title)document.title=d.title;if(url!==location.href)history.replaceState(null,'',url);kids(document.body,d.body);
 document.body.querySelectorAll('script').forEach(function(o){var s=document.createElement('script');s.textContent=o.textContent;o.parentNode.replaceChild(s,o)});
-namen();restore(k,same);plan()}
+namen();restore(k);if(!same)scrollTo(0,0);else if(scrollX!==k.x)scrollTo(k.x,k.y);else if(scrollY!==k.y)scrollTo(k.x,k.y);plan()}
+function auf(id){var h=document.body.innerHTML,i=-1;while((i=h.indexOf(id,i+1))>=0)if(!/[\w.]/.test(h.charAt(i+id.length))&&!/[\w.]/.test(h.charAt(i-1)))return true;return false}
 function heard(e){var m=document.querySelector('[data-live]');if(!m)return;
-if(m.getAttribute('data-live')!=='alle'&&document.body.innerHTML.indexOf(e.data)<0)return;clearTimeout(timer);timer=setTimeout(fresh,400)}
+if(m.getAttribute('data-live')!=='alle'&&!auf(e.data))return;clearTimeout(timer);timer=setTimeout(fresh,400)}
 function plan(){clearTimeout(timer);var m=document.querySelector('[data-auffrischen]');if(!m)return;
 if(m.hasAttribute('data-live')&&!es&&window.EventSource){es=new EventSource('/live');es.addEventListener('geaendert',heard)
 es.onerror=function(){setTimeout(function(){if(es.readyState!==1)weg(true)},3*sec)};es.onopen=function(){if(document.documentElement.classList.contains('weg'))fresh()}}timer=setTimeout(fresh,or(+m.getAttribute('data-auffrischen'),15)*sec)}
 function typing(){var a=document.activeElement;return a&&['INPUT','TEXTAREA','SELECT'].indexOf(a.tagName)>=0&&a.type!=='hidden'&&a.type!=='submit'}
 function fresh(){if(document.hidden){timer=setTimeout(fresh,3*sec);return}if(busy){timer=setTimeout(fresh,3*sec);return}
 if(typing()){timer=setTimeout(fresh,3*sec);return}if(Date.now()-last<4*sec){timer=setTimeout(fresh,3*sec);return}
-fetch(location.href,{credentials:'same-origin',headers:{'X-Homes-Skript':'1'}}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){if(!busy)swap(t,location.href)}).catch(function(){weg(true);timer=setTimeout(fresh,30*sec)})}
+fetch(location.href,{credentials:'same-origin',headers:{'X-Homes-Skript':'1'}}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){if(!busy)swap(t,location.href,1)}).catch(function(){weg(true);timer=setTimeout(fresh,30*sec)})}
 function flip(b){b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true')}
 document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('button.klappt'):null;if(b)klappe(b,b.getAttribute('aria-expanded')!=='true')});
 document.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('button[data-kopieren]'):null;if(!b)return;var i=b.previousElementSibling;if(!i)return;

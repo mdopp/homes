@@ -93,7 +93,7 @@ func TestDieselbeNeinWerDann(t *testing.T) {
 // as rows to tap and drops the field's list; the page keeps the datalist
 // for a browser without script (archiv#41), also on a page swapped in. e2e drives it at 411 px.
 func TestNamenVorschlaege(t *testing.T) {
-	for _, want := range []string{"querySelectorAll('input[list]').forEach(feld)", "namen();restore(k,same)", "removeAttribute('list')", ".slice(0,6)", "replace(/ä/g,'ae')", "b.textContent=n", "u.addEventListener('mousedown',function(e){e.preventDefault()})"} {
+	for _, want := range []string{"querySelectorAll('input[list]').forEach(feld)", "namen();restore(k)", "removeAttribute('list')", ".slice(0,6)", "replace(/ä/g,'ae')", "b.textContent=n", "u.addEventListener('mousedown',function(e){e.preventDefault()})"} {
 		if !strings.Contains(homesScript, want) {
 			t.Fatalf("the script has no %q", want)
 		}

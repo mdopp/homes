@@ -93,7 +93,7 @@ func erkennenTeil(cfg StartConfig, sp texte.Sprache, etage, raum string, fotos i
 	var b strings.Builder
 	s := cfg.Erkennen.Jetzt()
 	hier := s.Laeuft && s.Raum == raum
-	b.WriteString(`<div class=erkennen><form method=post action=` + erkennenPfad + `>` + felder + verborgen("tun", "start") + `<button class=zweit` + map[bool]string{true: " disabled"}[hier] + ` data-laeuft="` +
+	b.WriteString(`<div class=erkennen data-teil="erkennen-` + esc(raum) + `"><form method=post action=` + erkennenPfad + `>` + felder + verborgen("tun", "start") + `<button class=zweit` + map[bool]string{true: " disabled"}[hier] + ` data-laeuft="` +
 		esc(sp.T(texte.ErkennenStartet)) + `">` + esc(sp.T(texte.ErkennenKnopf)) + `</button></form>`)
 	all, err := cfg.Erkennen.Alle()
 	if err != nil {

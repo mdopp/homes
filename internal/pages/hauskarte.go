@@ -199,7 +199,7 @@ func (k karteSicht) figur(v sauger.Sauger, w wlanTeil, ordnen bool) string {
 	raeume, ohne := k.raumMarken(ps, ordnen)
 	var b strings.Builder
 	b.WriteString(`<figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] + `" data-karte="` + esc(v.Karte) + `" data-etage="` + esc(etage) + `" data-speichert="` +
-		esc(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` + esc(sp.T(texte.HauskartePlatzFehler)) + `"><img src="` + esc(karteBild(v, k.states)) + `" alt="` +
+		esc(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` + esc(sp.T(texte.HauskartePlatzFehler)) + `" data-teil="karte-` + esc(v.Karte) + `"><img src="` + esc(karteBild(v, k.states)) + `" alt="` +
 		esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen>` + w.plan + `<div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene +
 		`</div><div class="ebene geraete"` + map[bool]string{true: " hidden"}[!ordnen && !an["geraete"]] + `>` + hauskartePunkte(sp, k.states, k.e.reg, ps, ordnen, k.vs) + `</div><div class="ebene raeume">` + raeume + `</div></div>`)
 	if !ordnen {
