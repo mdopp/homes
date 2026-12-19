@@ -113,3 +113,15 @@ func TestBilderStore(t *testing.T) {
 		t.Errorf("plans left %v", gs)
 	}
 }
+
+// Der Platz auf Roberts Karte führt zurück auf den Punkt des Plans, von dem er kam.
+func TestAufPlan(t *testing.T) {
+	a, _ := NeueAusrichtung(complex(0.1, 0.2), complex(0.8, 0.5), complex(0.4, 0.3), complex(0.2, 1.1))
+	a.Seite = 1.7
+	for _, g := range []complex128{0, complex(0.3, 0.6), complex(1, 0.75)} {
+		k := complex(a.S, 0)*cmplx.Rect(1, a.W)*g + complex(a.X, a.Y)
+		if got := a.AufPlan(real(k), imag(k)/a.Seite); cmplx.Abs(got-g) > 1e-9 {
+			t.Errorf("%v: back at %v", g, got)
+		}
+	}
+}

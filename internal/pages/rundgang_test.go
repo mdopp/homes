@@ -1,0 +1,251 @@
+package pages
+
+import (
+	"bytes"
+	"encoding/json"
+	"log"
+	"math"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mdopp/homes/internal/erkennen"
+	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/plaetze"
+)
+
+const rundgangSchluessel = "rundgang-schluessel"
+
+// rundgangHausTest is a house of two floors: the Erdgeschoss with its
+// plan (1000×800 px) aligned on Robert's map, the Wohnzimmer's lamp (on,
+// red) placed on that map, its blind (open) and the radio (playing) not
+// placed, the garage door, a lamp HA hides, a temperature sensor; the
+// Obergeschoss without a plan, its bathroom lamp (off) placed all the
+// same. The Wohnzimmer has two photos and the furniture probe's answers.
+func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtung) {
+	t.Helper()
+	fake, hc := house(t)
+	fake.ApplyCalls(true)
+	fake.SetFloors([]map[string]any{{"floor_id": "erdgeschoss", "name": "Erdgeschoss"}, {"floor_id": "obergeschoss", "name": "Obergeschoss"}})
+	fake.SetRegistries([]map[string]any{{"area_id": "wohnzimmer", "name": "Wohnzimmer", "floor_id": "erdgeschoss"}, {"area_id": "garage", "name": "Garage", "floor_id": "erdgeschoss"},
+		{"area_id": "bad", "name": "Bad", "floor_id": "obergeschoss"}}, nil,
+		[]map[string]any{{"entity_id": "light.wohnzimmer", "area_id": "wohnzimmer"}, {"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"},
+			{"entity_id": "media_player.radio", "area_id": "wohnzimmer"}, {"entity_id": "light.versteckt", "area_id": "wohnzimmer", "hidden_by": "user"},
+			{"entity_id": "sensor.temperatur", "area_id": "wohnzimmer"}, {"entity_id": "cover.garage", "area_id": "garage"}, {"entity_id": "light.bad", "area_id": "bad"}})
+	fake.Set("light.wohnzimmer", "on", map[string]any{"friendly_name": "Stehlampe", "rgb_color": []any{255.0, 0.0, 0.0}})
+	fake.Set("cover.wohnzimmer", "open", map[string]any{"friendly_name": "Wohnzimmerrollo", "device_class": "shutter", "supported_features": 11.0})
+	fake.Set("media_player.radio", "playing", map[string]any{"friendly_name": "Radio", "supported_features": 1.0 + 4 + 16384})
+	fake.Set("light.versteckt", "off", map[string]any{"friendly_name": "Versteckte Lampe"})
+	fake.Set("sensor.temperatur", "21", map[string]any{"friendly_name": "Temperatur"})
+	fake.Set("cover.garage", "closed", map[string]any{"friendly_name": "Garagentor", "device_class": "garage", "supported_features": 3.0})
+	fake.Set("light.bad", "off", map[string]any{"friendly_name": "Badlicht"})
+	dir := t.TempDir()
+	store := plaetze.Open(dir)
+	if err := store.GrundrissSetzen("erdgeschoss", testJPEG(t, 1000, 800), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := plaetze.NeueAusrichtung(complex(0.1, 0.1), complex(0.9, 0.7), complex(0.3, 0.2), complex(0.5, 0.65))
+	a.Seite = 1.5
+	if err := store.Ausrichten("erdgeschoss", a); err != nil {
+		t.Fatal(err)
+	}
+	// the lamp sits where the plan's pixel (250, 400) lies on the map: plan (0.25, 0.4) in plan widths
+	k := complex(a.S, 0) * complex(math.Cos(a.W), math.Sin(a.W)) * complex(0.25, 0.4)
+	k += complex(a.X, a.Y)
+	for id, p := range map[string]plaetze.Platz{"light.wohnzimmer": {X: real(k), Y: imag(k) / a.Seite, Karte: karteID, Etage: "erdgeschoss"},
+		"light.bad": {X: 0.5, Y: 0.5, Karte: karteID, Etage: "obergeschoss"}} {
+		if err := store.Setze(id, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if _, err := store.FotoSetzen("wohnzimmer", testJPEG(t, 40, 30), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	probe := []erkennen.Antwort{
+		{Modell: "a", Dinge: []erkennen.Ding{{Name: "Sofa", Groesse: "2,2×0,9×0,85"}, {Name: "Esstisch"}, {Name: "Lampe"}, {Name: "Hocker"}}},
+		{Modell: "b", Dinge: []erkennen.Ding{{Name: "sofa"}, {Name: "Regal", Urteil: "ja"}, {Name: "Esstisch", Urteil: "nein"}}},
+		{Modell: "c", Dinge: []erkennen.Ding{{Name: "Sofa"}, {Name: "Lampe"}, {Name: "Klavier", Ergaenzt: true}}},
+		{Modell: "d", Fehler: "zeit"},
+	}
+	b, _ := json.Marshal(map[string][]erkennen.Antwort{"wohnzimmer": probe})
+	if err := os.WriteFile(filepath.Join(dir, "erkennen.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return fake, StartConfig{HA: hc, Plaetze: store, Erkennen: erkennen.Open(dir, &judge.Client{})}, a
+}
+
+func rundgangReq(t *testing.T, cfg StartConfig, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+rundgangSchluessel)
+	for k, v := range hdr {
+		if v == "" {
+			req.Header.Del(k)
+		} else {
+			req.Header.Set(k, v)
+		}
+	}
+	rec := httptest.NewRecorder()
+	Rundgang(cfg, rundgangSchluessel).ServeHTTP(rec, req)
+	return rec
+}
+
+// Nur der Rundgang, mit seinem Schlüssel, und nie über die öffentliche
+// Route: ohne oder mit falschem Schlüssel 401, mit Caddys Köpfen 403;
+// ohne eingestellten Schlüssel fragt niemand.
+func TestRundgangNurMitSchluessel(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	for _, c := range []struct {
+		hdr  map[string]string
+		code int
+	}{
+		{map[string]string{"Authorization": ""}, 401}, {map[string]string{"Authorization": "Bearer falsch"}, 401},
+		{map[string]string{"X-Forwarded-For": "203.0.113.9"}, 403}, {map[string]string{"Remote-User": "anna"}, 403}, {map[string]string{"X-Homes-Proxy": "x"}, 403},
+	} {
+		for _, p := range []string{RundgangPfad + ".json", RundgangPfad + "/foto/wohnzimmer/x.jpg"} {
+			if rec := rundgangReq(t, cfg, "GET", p, "", c.hdr); rec.Code != c.code || !strings.Contains(rec.Body.String(), `"satz"`) {
+				t.Errorf("%s %v: %d %s", p, c.hdr, rec.Code, rec.Body)
+			}
+		}
+		if rec := rundgangReq(t, cfg, "POST", RundgangPfad+"/schalten", `{"geraet":"light.wohnzimmer","person":"anna"}`, c.hdr); rec.Code != c.code {
+			t.Errorf("schalten %v: %d", c.hdr, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", RundgangPfad+".json", nil)
+	req.Header.Set("Authorization", "Bearer ")
+	Rundgang(cfg, "").ServeHTTP(rec, req)
+	if rec.Code != 401 {
+		t.Errorf("no token set: %d", rec.Code)
+	}
+}
+
+type rundgangJSON struct {
+	Etagen []rundgangEtage `json:"etagen"`
+}
+
+// Das Haus, wie der Rundgang es zeichnet: je Etage die Größe ihres Plans,
+// die Geräte mit Art, Raum, Zustand, Farbe und ob ein Tippen sie schaltet;
+// wo ein Gerät auf der ausgerichteten Etage seinen Platz hat, liegt es im
+// Plan auf dem Pixel, von dem es kam; sonst geschätzt (ohne Plan auch,
+// wenn es einen Platz hat). Nie, was HA versteckt, nie ein Sensor. Die
+// Räume mit ihren Fotos und ihren Möbeln.
+func TestRundgangHaus(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
+	var got rundgangJSON
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil || len(got.Etagen) != 2 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	eg, og := got.Etagen[0], got.Etagen[1]
+	if eg.ID != "erdgeschoss" || eg.Grundriss == nil || *eg.Grundriss != [2]int{1000, 800} || og.Grundriss != nil {
+		t.Fatalf("floors: %+v %+v", eg, og)
+	}
+	ding := map[string]rundgangGeraet{}
+	for _, d := range append(eg.Geraete, og.Geraete...) {
+		ding[d.ID] = d
+	}
+	if len(ding) != 5 || ding["light.versteckt"].ID != "" || ding["sensor.temperatur"].ID != "" {
+		t.Fatalf("devices: %+v", ding)
+	}
+	l := ding["light.wohnzimmer"]
+	if l.PlanPx == nil || math.Abs(l.PlanPx[0]-250) > 0.5 || math.Abs(l.PlanPx[1]-400) > 0.5 || l.Geschaetzt {
+		t.Errorf("the lamp's place on the plan: %+v %v", l, l.PlanPx)
+	}
+	if l.Art != "licht" || !l.An || l.Raum != "wohnzimmer" || !l.Schaltbar || len(l.Farbe) != 3 || l.Farbe[0] != 255 || l.Name != "Stehlampe" {
+		t.Errorf("the lamp: %+v", l)
+	}
+	for id, want := range map[string]string{"cover.wohnzimmer": "rollo", "media_player.radio": "lautsprecher", "cover.garage": "rollo", "light.bad": "licht"} {
+		if d := ding[id]; d.Art != want || d.PlanPx != nil || !d.Geschaetzt {
+			t.Errorf("%s: %+v", id, d)
+		}
+	}
+	if ding["cover.garage"].Schaltbar || !ding["cover.wohnzimmer"].Schaltbar || !ding["media_player.radio"].Schaltbar {
+		t.Errorf("what a tap switches: %+v", ding)
+	}
+	if len(eg.Raeume) != 2 || eg.Raeume[1].ID != "wohnzimmer" || len(eg.Raeume[1].Fotos) != 2 || len(og.Raeume) != 1 || og.Raeume[0].Moebel == nil {
+		t.Fatalf("rooms: %+v / %+v", eg.Raeume, og.Raeume)
+	}
+	var moebel []string
+	for _, m := range eg.Raeume[1].Moebel {
+		moebel = append(moebel, m.Name+"/"+m.Art+"/"+map[bool]string{true: "vermutet", false: "sicher"}[m.Vermutet])
+	}
+	if got, want := strings.Join(moebel, ","), "Sofa/sofa/vermutet,Lampe/ding/vermutet,Regal/regal/sicher,Klavier/ding/sicher"; got != want {
+		t.Errorf("furniture\n got %s\nwant %s", got, want)
+	}
+	if m := eg.Raeume[1].Moebel[0]; m.Breite != 2.2 || m.Hoehe != 0.85 {
+		t.Errorf("the sofa's size from the model: %+v", m)
+	}
+}
+
+// Ein Tippen schaltet für die Person, die der Rundgang nennt, wie eine
+// Seite der Familie: die Lampe aus, das Rollo zu, das Radio auf Pause;
+// im Journal steht die Person. Ohne Person, ein Garagentor, was HA
+// versteckt, ein Sensor: ein deutscher Satz, und HA hört nichts.
+func TestRundgangSchalten(t *testing.T) {
+	fake, cfg, _ := rundgangHausTest(t)
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	for _, c := range []struct{ body, satz string }{
+		{`{"geraet":"light.wohnzimmer"}`, saysRundgangWer}, {`{"geraet":"light.wohnzimmer","person":"anna mit leerzeichen"}`, saysRundgangWer},
+		{`{"geraet":"cover.garage","person":"anna"}`, saysRundgangTor}, {`{"geraet":"light.versteckt","person":"anna"}`, saysRundgangNicht},
+		{`{"geraet":"sensor.temperatur","person":"anna"}`, saysRundgangNicht}, {`kein json`, saysRundgangNicht},
+	} {
+		rec := rundgangReq(t, cfg, "POST", RundgangPfad+"/schalten", c.body, nil)
+		if rec.Code/100 != 4 || !strings.Contains(rec.Body.String(), c.satz) {
+			t.Errorf("%s: %d %s", c.body, rec.Code, rec.Body)
+		}
+	}
+	if len(fake.Calls()) != 0 {
+		t.Fatalf("HA heard %v", calls(fake))
+	}
+	for _, id := range []string{"light.wohnzimmer", "cover.wohnzimmer", "media_player.radio", "light.bad"} {
+		rec := rundgangReq(t, cfg, "POST", RundgangPfad+"/schalten", `{"geraet":"`+id+`","person":"anna"}`, nil)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"geraet":{"id":"`+id) {
+			t.Errorf("%s: %d %s", id, rec.Code, rec.Body)
+		}
+	}
+	if got, want := strings.Join(calls(fake), ","), "light.turn_off light.wohnzimmer,cover.close_cover cover.wohnzimmer,media_player.media_pause media_player.radio,light.turn_on light.bad"; got != want {
+		t.Fatalf("calls\n got %s\nwant %s", got, want)
+	}
+	if !strings.Contains(logs.String(), "ha person=anna service=light.turn_off entity=light.wohnzimmer") {
+		t.Errorf("no witness line: %s", logs.String())
+	}
+	rec := rundgangReq(t, cfg, "POST", RundgangPfad+"/schalten", `{"geraet":"light.bad","person":"anna"}`, nil)
+	if !strings.Contains(rec.Body.String(), `"an":false`) || !strings.Contains(rec.Body.String(), `"satz":"Badlicht: aus"`) {
+		t.Errorf("the state after: %s", rec.Body)
+	}
+}
+
+// Fotos: das Bild und sein kleines; ein Raum oder eine Datei, die es
+// nicht gibt, sagt es, nie ein Pfad außerhalb.
+func TestRundgangFoto(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	ids, _ := cfg.Plaetze.Fotos("wohnzimmer")
+	for _, p := range []string{"/foto/wohnzimmer/" + ids[0] + ".jpg", "/foto/wohnzimmer/" + ids[0] + ".jpg?klein=1"} {
+		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
+	}
+	for _, p := range []string{"/foto/wohnzimmer/20260101-000000-abcdef.jpg", "/foto/../grundrisse/erdgeschoss.jpg", "/foto/bad/x.jpg"} {
+		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil); rec.Code != 404 || !strings.Contains(rec.Body.String(), "gibt es nicht") {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+}
+
+// Ohne Home Assistant: ein Satz, kein Absturz.
+func TestRundgangOhneHaus(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	cfg.HA = nil
+	if rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil); rec.Code != 503 || !strings.Contains(rec.Body.String(), "antworten gerade nicht") {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}

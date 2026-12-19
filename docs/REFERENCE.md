@@ -3496,6 +3496,53 @@ for is 400, one HA does not know 404.
   `X-Homes-Skript` the sentence as text, else the page with it. 429 over
   20 switches per invitation or 60 requests per address in a burst.
 
+## Der Rundgang fragt Homes (owner 2026-12-19)
+
+The Rundgang (laib-apps `apps/rundgang`, the walk through the house in the
+browser) shows the real furniture and the real devices, and switches them
+(owner 2026-12-19: „Auf der Darstellung sieht man nichts von den Fotos, also
+nichts von der Einrichtung. Und damit auch nichts Echtes, was geschaltet
+werden kann.“). Service to service, on Homes' own port, refused through
+Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorization:
+Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
+
+- `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
+  [w, h], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
+  plan_px?: [x, y], geschaetzt?}], raeume: [{id, name, fotos: [id…],
+  moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?}]}]}]}`, the
+  floors in HA's order (a house without floors: one with id `""`).
+  - `art` of a device: `licht`, `schalter`, `rollo`, `lautsprecher`,
+    `fenster`, `sauger`, `heizung`; what HA hides and sensors are left out.
+    `raum` is the HA area's id; `zustand` the device's word (`geraetewort`);
+    `farbe` a lamp's `rgb_color`; `schaltbar` what one tap does (below).
+  - `plan_px`: the device's place on the floor's plan picture, in its
+    pixels, y down: its place on the robot's map (`plaetze`) taken back
+    through the floor's alignment (`Ausrichtung.AufPlan`). Only where the
+    floor has a plan, the plan is aligned and the device was placed; else
+    none and `geschaetzt: true` (the Rundgang puts it into its room). Homes
+    knows no metres: where the plan picture lies in the house is the
+    Rundgang's plan (`haus.json`).
+  - `moebel` (`erkennen.MoebelVon`, from „Möbel erkennen (Probe)“): each
+    thing a person said „stimmt“ to or added; never one said „stimmt
+    nicht“ to; else what more than half of the models that answered named,
+    `vermutet: true`. Same thing = same name, case aside. Size: the model's
+    „B×T×H“ where it reads (1 cm to 6 m each), else the kind's (`art` by the
+    name's last part: Bett 1.6×2.0×0.5, Sofa 2.0×0.9×0.8, Tisch 1.4×0.8×0.75,
+    Schrank 1.2×0.6×2.0, Regal, Stuhl, …; unknown „ding“ 0.5 each way). No
+    place in the room: the probe says none.
+- `POST /intern/rundgang/schalten` `{geraet, person}` → 200 `{satz, geraet}`
+  (the device as above, read again) — one tap, for the person the
+  Rundgang's login named, the family pages' rule: a lamp or a switch on/off,
+  a blind open/closed (`schalter.CoverFree`; a garage, door or gate → 403
+  „Tore und Türen schaltest du in Homes, dort fragt es vorher nach.“), a
+  player playing/paused, through `pageDoes` and `schalter.Do` unconfirmed,
+  the journal's line under the person (`Witness`). No or no valid person →
+  403 „Der Rundgang hat nicht gesagt, wer schaltet.“; hidden, a sensor,
+  anything else → 403 „Das lässt sich im Rundgang nicht schalten.“; HA
+  failed → 502 with the family pages' sentence.
+- `GET /intern/rundgang/foto/<room>/<id>.jpg` (`?klein=1` its thumbnail) →
+  the room's photo (`image/jpeg`); 404 `{satz}` for one that is not there.
+
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 
 The Werkstatt asks one phone for one measurement with `werkstatt messen
