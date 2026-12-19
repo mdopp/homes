@@ -118,12 +118,13 @@ async function foto(page) {
   return Buffer.from(url.split(',')[1], 'base64');
 }
 
-// While „Möbel erkennen“ runs the page is fetched every few seconds; its
+// While „Möbel erkennen“ runs (in the Esszimmer: the other tests use the Küche and the
+// Wohnzimmer) the page is fetched every few seconds; its
 // line changes, the sheet stays open, the map and the photos stay.
 test('recognition: its line changes, the sheet, the map and the photos stay', async ({ page }, info) => {
   await page.request.get('/demo/erkennen');
-  await page.goto('/hauskarte?etage=eg&raum=wohnzimmer');
-  const r = page.locator('#raum-wohnzimmer');
+  await page.goto('/hauskarte?etage=eg&raum=esszimmer');
+  const r = page.locator('#raum-esszimmer');
   await expect(r).toBeVisible();
   if (!(await r.locator('.fotos img').count())) {
     await r.locator('input[type=file]').setInputFiles({ name: 'w.png', mimeType: 'image/png', buffer: await foto(page) });
@@ -133,11 +134,14 @@ test('recognition: its line changes, the sheet, the map and the photos stay', as
   const stand = r.locator('.erkennen-stand');
   await expect(stand).toHaveText(/1 von 2/);
   await marken(page);
-  await page.evaluate(() => { document.querySelectorAll('#raum-wohnzimmer .fotos img').forEach((i) => { i.homesMarke = 1; }); });
+  await page.evaluate(() => { document.querySelectorAll('#raum-esszimmer .fotos img').forEach((i) => { i.homesMarke = 1; }); });
   await expect(stand).toHaveText(/2 von 2/, { timeout: 15_000 });
   await bild(page, info, 'auffrischen-erkennen.png');
-  expect(await offen(page, 'raum-wohnzimmer'), 'the sheet stays open').toBe(true);
+  expect(await offen(page, 'raum-esszimmer'), 'the sheet stays open').toBe(true);
   expect(await gleich(page)).toEqual({ bleibt: true, karte: true, blaetter: true });
-  expect(await page.evaluate(() => [...document.querySelectorAll('#raum-wohnzimmer .fotos img')].every((i) => i.homesMarke === 1)), 'the photos stay').toBe(true);
+  expect(await page.evaluate(() => [...document.querySelectorAll('#raum-esszimmer .fotos img')].every((i) => i.homesMarke === 1)), 'the photos stay').toBe(true);
   await expect(r.getByRole('button', { name: 'Möbel erkennen', exact: true })).toBeEnabled({ timeout: 20_000 });
+  page.on('dialog', (d) => d.accept()); // the photo taken away again, for the other tests
+  await r.locator('.fotos').getByRole('button', { name: 'Löschen' }).click();
+  await expect(r.locator('.fotos figure')).toHaveCount(0);
 });
