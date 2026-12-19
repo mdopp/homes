@@ -248,3 +248,59 @@ func TestRundgangOhneHaus(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+// Roberts Karte für den Rundgang (owner 2026-12-19: wo der Roboter nie
+// hinkommt, steht etwas Großes): liegt der Grundriss einer Etage auf einer
+// Karte, deren Bild Homes bewahrt, sagt die Etage Typ, Stand und die
+// Ausrichtung, und /karte/<etage> gibt das Bild, wie Homes es hat. Ohne
+// Bild, ohne Ausrichtung, für eine Etage ohne Plan oder einen Namen, unter
+// dem Homes nichts ablegt: keine Karte und 404 mit einem Satz.
+func TestRundgangKarte(t *testing.T) {
+	_, cfg, a := rundgangHausTest(t)
+	karte := func() *rundgangKarte {
+		var got rundgangJSON
+		rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Etagen[1].Karte != nil {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return got.Etagen[0].Karte
+	}
+	if k := karte(); k != nil {
+		t.Errorf("an alignment without a robot's map kept: %+v", k)
+	}
+	if rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/erdgeschoss", "", nil); rec.Code != 404 || !strings.Contains(rec.Body.String(), "keiner Karte") {
+		t.Errorf("no picture: %d %s", rec.Code, rec.Body)
+	}
+	a.Sauger, a.Karte = "vacuum.robert", "Erdgeschoss"
+	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
+		t.Fatal(err)
+	}
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><image href="data:image/png;base64,AAAA"/></svg>`)
+	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
+		t.Fatal(err)
+	}
+	k := karte()
+	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 {
+		t.Fatalf("the floor's map: %+v (want %+v)", k, a)
+	}
+	rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/erdgeschoss", "", nil)
+	if rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), svg) || rec.Header().Get("Content-Type") != "image/svg+xml" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("the picture: %d %q %s", rec.Code, rec.Header(), rec.Body)
+	}
+	for _, p := range []string{"obergeschoss", "../erdgeschoss", "Erdgeschoss", ""} {
+		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/"+p, "", nil); rec.Code != 404 || rec.Header().Get("Content-Type") != "application/json; charset=utf-8" {
+			t.Errorf("%q: %d %q", p, rec.Code, rec.Header())
+		}
+	}
+	if rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/erdgeschoss", "", map[string]string{"Authorization": "Bearer falsch"}); rec.Code != 401 {
+		t.Errorf("wrong key: %d", rec.Code)
+	}
+	a.Seite = 0 // an alignment made before the picture's side was known
+	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
+		t.Fatal(err)
+	}
+	if k := karte(); k != nil {
+		t.Errorf("an alignment without its picture's side: %+v", k)
+	}
+}
