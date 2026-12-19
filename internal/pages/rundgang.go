@@ -27,8 +27,9 @@ import (
 // through Caddy, with the bearer only it holds (HOMES_RUNDGANG_TOKEN):
 //
 //   - GET  RundgangPfad + ".json": per floor its plan's size, the devices
-//     (kind, room, state, where they sit on the plan) and the rooms (their
-//     photos' ids, their furniture from the probe, erkennen.MoebelVon);
+//     (kind, room, state, where they sit on the plan, the probe's thing
+//     each is) and the rooms (their photos' ids, their furniture from the
+//     probe, erkennen.MoebelVon, each with the device it is, Verbinden);
 //   - POST RundgangPfad + "/schalten" {geraet, person}: one tap, switched
 //     for the person the Rundgang's login named, as a family page does;
 //   - GET  RundgangPfad + "/foto/<room>/<id>.jpg" (?klein=1): a room's photo.
@@ -64,6 +65,7 @@ type rundgangGeraet struct {
 	Schaltbar  bool        `json:"schaltbar"`
 	PlanPx     *[2]float64 `json:"plan_px,omitempty"`
 	Geschaetzt bool        `json:"geschaetzt,omitempty"`
+	Moebel     string      `json:"moebel,omitempty"` // the recognised thing it is (its furniture's geraet names it back)
 }
 
 type rundgangRaum struct {
@@ -173,10 +175,19 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 		e.Grundriss = &[2]int{g.Breite, g.Hoehe}
 	}
 	auf := func(area string) bool { return area != "" && (f.ID == "" || q.reg.AreaFloors[area] == f.ID) }
+	ist := map[string]string{} // a device and the thing it is
 	for _, id := range nachName(q.namen) {
 		if auf(id) {
 			fotos, _ := q.cfg.fotos(id)
-			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id], Fotos: append([]string{}, fotos...), Moebel: erkennen.MoebelVon(q.proben[id])})
+			ms := erkennen.MoebelVon(q.proben[id])
+			for _, v := range raumVerbindungen(q.proben[id], q.states, q.reg, id, q.namen[id]) {
+				for i := range ms {
+					if v.Geraet != "" && ms[i].Name == strings.TrimSpace(v.Ding) {
+						ms[i].Geraet, ist[v.Geraet] = v.Geraet, ms[i].Name
+					}
+				}
+			}
+			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id], Fotos: append([]string{}, fotos...), Moebel: ms})
 		}
 	}
 	for _, s := range q.states {
@@ -189,7 +200,7 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 			k := g.Ausrichtung.AufPlan(p.X, p.Y)
 			d.PlanPx = &[2]float64{real(k) * float64(g.Breite), imag(k) * float64(g.Breite)}
 		}
-		d.Geschaetzt = d.PlanPx == nil
+		d.Geschaetzt, d.Moebel = d.PlanPx == nil, ist[s.EntityID]
 		e.Geraete = append(e.Geraete, d)
 	}
 	return e

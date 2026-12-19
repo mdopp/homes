@@ -100,3 +100,49 @@ for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), a
     }
   });
 }
+
+// What the models saw is the real device (owner 2026-12-19): two players added to the list and one
+// in the room are asked once each, with a chip for it and „keine davon“; the answer saves in place
+// („Speichert …“ on the chip) and shows „von dir zugeordnet“; the one left over is said not switchable,
+// in one line, until „Ausblenden“; the Stehlampe (no lamp in the room) is that line until „stimmt nicht“.
+test('devices: asked, linked, not switchable, hidden', async ({ page }, info) => {
+  await page.request.get('/demo/erkennen');
+  const r = await raum(page);
+  await r.getByRole('button', { name: 'Möbel erkennen', exact: true }).click();
+  await expect(page.locator('#raum-wohnzimmer .erkennen-stand')).toBeVisible();
+  await expect(page.locator('#raum-wohnzimmer .erkennen-stand')).toHaveCount(0, { timeout: 30_000 });
+  const ding = (name) => page.locator('#raum-wohnzimmer .erkennen-dinge li', { hasText: name });
+  await expect(ding('Stehlampe')).toBeVisible();
+  if (await ding('Stehlampe').getByRole('button', { name: 'stimmt nicht' }).getAttribute('aria-pressed') === 'true') {
+    await ding('Stehlampe').getByRole('button', { name: 'stimmt', exact: true }).click(); // a run before said „stimmt nicht“
+    await expect(ding('Stehlampe').getByRole('button', { name: 'stimmt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+  const teil = page.locator('#raum-wohnzimmer .verbinden');
+  const zeile = (text) => teil.locator('li', { hasText: text });
+  await expect(zeile('Die Stehlampe ist nicht schaltbar. Mit einer smarten Steckdose ginge das.')).toBeVisible();
+  for (const name of ['Fernseher', 'Soundbar']) {
+    await page.locator('#raum-wohnzimmer').getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill(name);
+    await page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Ergänzen' }).click();
+    await expect(ding(name)).toContainText('von dir ergänzt');
+  }
+  const frage = zeile('Welches Gerät ist der Fernseher?');
+  await expect(frage).toBeVisible();
+  await expect(zeile('Welches Gerät ist die Soundbar?')).toBeVisible();
+  await expect(frage.getByRole('button')).toHaveText(['Wohnzimmer', 'keine davon']);
+  await bild(teil, info, 'verbinden-frage.png');
+  let halten = true; // the answer held a moment: the chip says it saves
+  await page.route('**/hauskarte/erkennen', async (route) => { if (halten) await new Promise((ok) => setTimeout(ok, 800)); route.continue(); });
+  await frage.getByRole('button', { name: 'Wohnzimmer' }).click();
+  await expect(page.locator('#raum-wohnzimmer .verbinden').getByRole('button', { name: 'Speichert …' })).toBeVisible();
+  halten = false;
+  await expect(zeile('Der Fernseher ist „Wohnzimmer“.')).toContainText('von dir zugeordnet');
+  const uebrig = zeile('Die Soundbar ist nicht schaltbar. Mit einer smarten Steckdose ginge das.');
+  await expect(uebrig).toBeVisible();
+  await expect(teil.locator('li.frage')).toHaveCount(0);
+  await bild(teil, info, 'verbinden-fertig.png');
+  await uebrig.getByRole('button', { name: 'Ausblenden' }).click();
+  await expect(zeile('Soundbar')).toHaveCount(0);
+  await ding('Stehlampe').getByRole('button', { name: 'stimmt nicht' }).click();
+  await expect(zeile('Stehlampe')).toHaveCount(0);
+  await expect(zeile('Der Fernseher ist „Wohnzimmer“.')).toBeVisible();
+});

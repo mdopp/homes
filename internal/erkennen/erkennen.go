@@ -48,6 +48,8 @@ type Ding struct {
 	Wo       string `json:"wo,omitempty"`
 	Urteil   string `json:"urteil,omitempty"` // ja, nein; "": not yet
 	Ergaenzt bool   `json:"ergaenzt,omitempty"`
+	Geraet   string `json:"geraet,omitempty"` // the owner's: the HA device it is, or Keine
+	Still    bool   `json:"still,omitempty"`  // the owner's: its „nicht schaltbar“ line hidden
 }
 
 // Antwort is a model's answer for a room: Fehler fehlt, besetzt (Wer holds the GPU), zeit, kaputt
@@ -315,8 +317,29 @@ func (p *Probe) aendern(f func(map[string][]Antwort) error) error {
 // Urteilen keeps the owner's word on the thing name in raum: urteil ja or nein, or "" to add it
 // (the models missed it). It holds over every model and over the next run; a room never asked is ErrNotExist.
 func (p *Probe) Urteilen(raum, name, urteil string) error {
+	if urteil != "ja" && urteil != "nein" && urteil != "" {
+		return os.ErrNotExist
+	}
+	return p.wort(raum, name, func(d *Ding) { d.Urteil, d.Ergaenzt = urteil, urteil == "" || d.Ergaenzt && urteil != "nein" })
+}
+
+// Verbinden keeps the owner's word on which HA device the thing name in raum is: an entity id,
+// Keine (none of them), or "" (Homes matches it again); still hides its „nicht schaltbar“ line.
+func (p *Probe) Verbinden(raum, name, geraet string, still bool) error {
+	log.Printf("homes: erkennen room %s thing %q: device %q, line hidden %v (the owner's)", raum, name, geraet, still)
+	return p.wort(raum, name, func(d *Ding) {
+		if still {
+			d.Still = true
+		} else {
+			d.Geraet = geraet
+		}
+	})
+}
+
+// wort changes the owner's word on the thing name in raum (the Hand answer's, made when missing), the rest of it kept.
+func (p *Probe) wort(raum, name string, f func(*Ding)) error {
 	name = strings.TrimSpace(name)
-	if Schluessel(name) == "" || urteil != "ja" && urteil != "nein" && urteil != "" {
+	if Schluessel(name) == "" {
 		return os.ErrNotExist
 	}
 	return p.aendern(func(all map[string][]Antwort) error {
@@ -328,14 +351,15 @@ func (p *Probe) Urteilen(raum, name, urteil string) error {
 		if as[h].Modell != Hand {
 			as, h = append(as, Antwort{Modell: Hand}), len(as)
 		}
-		d := Ding{Name: name, Urteil: urteil, Ergaenzt: urteil == ""}
+		d := Ding{}
 		for i, alt := range as[h].Dinge {
 			if Schluessel(alt.Name) == Schluessel(name) {
-				d.Ergaenzt = d.Ergaenzt || alt.Ergaenzt && urteil != "nein"
-				as[h].Dinge = append(as[h].Dinge[:i], as[h].Dinge[i+1:]...)
+				d, as[h].Dinge = alt, append(as[h].Dinge[:i], as[h].Dinge[i+1:]...)
 				break
 			}
 		}
+		d.Name = name
+		f(&d)
 		as[h].Dinge = append(as[h].Dinge, d)
 		all[raum] = as
 		return nil

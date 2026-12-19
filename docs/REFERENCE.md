@@ -3464,6 +3464,26 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     the models and is kept over the next run (the answer `hand` in
     `erkennen.json`, internal/erkennen); a new run replaces the models'
     answers. The four-model comparison and its count per model are gone.
+  - „Was davon schaltbar ist“ (owner's yes of 2026-12-19), under the list,
+    admins only (`erkennen.Verbinden`, `hauskarte_verbinden.go`): a thing
+    whose name's last part says a kind — Licht (Leuchte, Lampe, Spots,
+    Strahler, LED- or Lichtleiste), Rollo (Rollo, Jalousie, Rollladen, also
+    „Fenster mit Rollo“), Medien (Fernseher, TV, Lautsprecher, Soundbar,
+    Radio) — is matched to the room's HA devices of that kind: lights and
+    switches named Licht/Lampe/Leuchte, covers but never garage, door or
+    gate, media players; none HA hides. The owner's word first, then a pair
+    whose names agree (room words aside; each the other's only best:
+    „Stehlampe“ · „Stehlampe Wohnzimmer“, „über dem Esstisch“ · „Esstisch“),
+    then one thing and one device left. Linked: „Die Stehlampe ist
+    „Küchenlicht“.“ with „von Homes zugeordnet“ or „von dir zugeordnet“ and
+    „Ändern“; still open with devices left: „Welche Lampe ist die
+    Hängeleuchte über dem Esstisch?“, one chip per free device and „keine
+    davon“; none left (or „keine davon“): „Die Stehlampe ist nicht
+    schaltbar. Mit einer smarten Steckdose ginge das.“ with „Ausblenden“.
+    `POST /hauskarte/erkennen` `tun=verbinden`, `name`, `geraet` (an entity,
+    `keine`, or empty: Homes matches again) or `still=1`; kept on the
+    thing's name in the `hand` answer (`geraet`, `still`), over new runs. A
+    device the owner chose that left the room is said, and asked again.
   - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
     "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
     {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,
@@ -3544,8 +3564,8 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
   [w, h], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
-  plan_px?: [x, y], geschaetzt?}], raeume: [{id, name, fotos: [id…],
-  moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?}]}]}]}`, the
+  plan_px?: [x, y], geschaetzt?, moebel?}], raeume: [{id, name, fotos: [id…],
+  moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?, wo?, geraet?}]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`).
   - `art` of a device: `licht`, `schalter`, `rollo`, `lautsprecher`,
     `fenster`, `sauger`, `heizung`; what HA hides and sensors are left out.
@@ -3564,8 +3584,12 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
     nicht“ to. Size: the model's
     „B×T×H“ where it reads (1 cm to 6 m each), else the kind's (`art` by the
     name's last part: Bett 1.6×2.0×0.5, Sofa 2.0×0.9×0.8, Tisch 1.4×0.8×0.75,
-    Schrank 1.2×0.6×2.0, Regal, Stuhl, …; unknown „ding“ 0.5 each way). No
-    place in the room: the probe says none.
+    Schrank 1.2×0.6×2.0, Regal, Stuhl, Lampe 0.4×0.4×1.6, …; unknown „ding“
+    0.5 each way). No place in the room: the probe says none, `wo` is the
+    models' words for it („über dem Esstisch“).
+  - The link (as in the room sheet, „Was davon schaltbar ist“): a thing's
+    `geraet` is the device it is, that device's `moebel` the thing's name;
+    neither where nothing is linked.
 - `POST /intern/rundgang/schalten` `{geraet, person}` → 200 `{satz, geraet}`
   (the device as above, read again) — one tap, for the person the
   Rundgang's login named, the family pages' rule: a lamp or a switch on/off,

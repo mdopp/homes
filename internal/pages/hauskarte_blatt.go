@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
@@ -156,7 +157,7 @@ func (k karteSicht) raumBlatt(id, name string) string {
 		}
 	}
 	if k.admin && k.cfg.Plaetze != nil {
-		b.WriteString(raumFotos(k.r, k.cfg, k.sp, k.e, id, name))
+		b.WriteString(raumFotos(k.r, k.cfg, k.sp, k.e, id, name, k.states))
 	}
 	return b.String() + `</div>`
 }
@@ -188,9 +189,9 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 }
 
 // raumFotos is an admin's photos of room id in its sheet: each a
-// thumbnail with „Löschen“, „Foto machen“, the furniture probe; what was
+// thumbnail with „Löschen“, „Foto machen“, the furniture probe and what of it is which device; what was
 // just done above them.
-func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, id, name string) string {
+func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, id, name string, states []ha.State) string {
 	esc := html.EscapeString
 	fotos, err := cfg.Plaetze.Fotos(id)
 	if err != nil {
@@ -209,7 +210,7 @@ func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick
 			`" loading=lazy></a><form method=post action=` + raumFotoPfad + ` data-frage="` + esc(sp.T(texte.HauskarteFotoFrage)) + `">` + felder + verborgen("tun", "weg") + verborgen("id", f) +
 			`<button class=zweit data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` + esc(sp.T(texte.HauskarteFotoLoeschen)) + `</button></form></figure>`)
 	}
-	b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + erkennenTeil(cfg, sp, e.etage, id, len(fotos)) + `</section>`)
+	b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + erkennenTeil(cfg, sp, e.etage, id, len(fotos)) + verbindenTeil(cfg, sp, e.etage, id, name, states, e.reg) + `</section>`)
 	return b.String()
 }
 
