@@ -1,15 +1,17 @@
 package erkennen
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Moebel is one piece of a room's furniture as the Rundgang draws it
 // (owner 2026-12-19: „Auf der Darstellung sieht man nichts von den Fotos,
 // also nichts von der Einrichtung“): its name, its kind, its size in
-// metres, and Vermutet when no person said „stimmt“, only most models.
+// metres, and Vermutet when only one model named it and no person said „stimmt“.
 type Moebel struct {
 	Name     string  `json:"name"`
 	Art      string  `json:"art"`
@@ -57,59 +59,211 @@ func ArtVon(name string) (art string, b, t, h float64) {
 	return "ding", 0.5, 0.5, 0.5
 }
 
-// MoebelVon is a room's furniture from the models' answers: each thing a
-// person said „stimmt“ to or added, sure; none a person said „stimmt
-// nicht“ to; else what more than half of the models that answered named,
-// Vermutet. Things are the same by their name, case aside; the size is
-// the model's „B×T×H“ where it reads, else the kind's.
-func MoebelVon(as []Antwort) []Moebel {
-	type stimme struct {
-		ding          Ding
-		modelle       int
-		ja, nein, neu bool
+// Eintrag is one thing of a room as the models and the owner see it together: its name (the first
+// model's), the other names it was given (Auch), the models that named it (Von), the owner's word.
+type Eintrag struct {
+	Name        string
+	Auch        []string
+	Groesse, Wo string
+	Von         []string
+	Urteil      string // ja, nein, "": not judged
+	Ergaenzt    bool
+}
+
+// Sicher: the owner said „stimmt“ or added it, or two models named it; never after „stimmt nicht“.
+func (e Eintrag) Sicher() bool {
+	return e.Urteil != "nein" && (e.Urteil == "ja" || e.Ergaenzt || len(e.Von) >= 2)
+}
+
+// Liste is a room's things from its answers (owner 2026-12-19): a thing two models name is one
+// thing, by its name alike (Aehnlich), each model's thing paired at most once, the same name
+// exactly before a like one; the owner's word (the Hand answer, and old ticks on a model's thing)
+// goes on the thing of that very name and outweighs the models. A word of the owner on a thing
+// no model names any more is dropped, unless he said it is there.
+func Liste(as []Antwort) []Eintrag {
+	var l liste
+	hand := slices.IndexFunc(as, func(a Antwort) bool { return a.Modell == Hand })
+	if hand >= 0 { // the owner's word last: it outweighs
+		as = append(slices.Delete(slices.Clone(as), hand, hand+1), as[hand])
 	}
-	var reihe []string
-	by := map[string]*stimme{}
-	antworten := 0
 	for _, a := range as {
-		if a.Fehler != "" || a.Roh != "" {
-			continue
+		if a.Brauchbar() {
+			l.antwort(a)
 		}
-		antworten++
-		gesehen := map[string]bool{}
-		for _, d := range a.Dinge {
-			k := strings.ToLower(strings.TrimSpace(d.Name))
-			s := by[k]
-			if s == nil {
-				s = &stimme{ding: d}
-				by[k] = s
-				reihe = append(reihe, k)
-			}
-			if !gesehen[k] && !d.Ergaenzt {
-				s.modelle++
-			}
-			gesehen[k] = true
-			s.ja, s.nein, s.neu = s.ja || d.Urteil == "ja", s.nein || d.Urteil == "nein", s.neu || d.Ergaenzt
-			if s.ding.Groesse == "" {
-				s.ding.Groesse = d.Groesse
+	}
+	out := []Eintrag{}
+	for _, g := range l {
+		if len(g.e.Von) > 0 || g.e.Sicher() {
+			out = append(out, g.e)
+		}
+	}
+	return out
+}
+
+// gruppe is one thing of Liste: the names it was given and the models that gave them.
+type gruppe struct {
+	e     Eintrag
+	namen []string
+	von   map[string]bool
+}
+
+type liste []*gruppe
+
+// passend is the thing of the same name, or (genau false) the likest one modell has not named yet.
+func (l liste) passend(name, modell string, genau bool) *gruppe {
+	var best *gruppe
+	bestN := 0
+	for _, g := range l {
+		for _, n := range g.namen {
+			if a := Aehnlich(n, name); a == 3 && genau && best == nil || !genau && a > bestN && !g.von[modell] {
+				best, bestN = g, a
 			}
 		}
 	}
+	return best
+}
+
+// antwort takes one answer's things: the same name first, then (a model's, not the owner's) a like
+// one or a thing of its own; the owner's word on a thing none named is a thing of its own if he said it is there.
+func (l *liste) antwort(a Antwort) {
+	offen := slices.Clone(a.Dinge)
+	for runde := range 2 {
+		for i, d := range offen {
+			von := a.Modell != Hand && !d.Ergaenzt
+			g := l.passend(d.Name, a.Modell, true)
+			switch {
+			case d.Name == "" || g == nil && (runde == 0 || !von):
+				continue
+			case g == nil:
+				if g = l.passend(d.Name, a.Modell, false); g == nil {
+					g = &gruppe{e: Eintrag{Name: d.Name}, von: map[string]bool{}}
+					*l = append(*l, g)
+				}
+			}
+			g.nimm(a, d, von)
+			offen[i].Name = ""
+		}
+	}
+	for _, d := range offen {
+		if d.Name != "" && (d.Ergaenzt || d.Urteil == "ja") {
+			g := &gruppe{e: Eintrag{Name: d.Name}, von: map[string]bool{}}
+			*l = append(*l, g)
+			g.nimm(a, d, false)
+		}
+	}
+}
+
+// nimm puts d of a on the thing: its name beside the others, its model (von), the owner's word, size and place.
+func (g *gruppe) nimm(a Antwort, d Ding, von bool) {
+	if len(g.namen) > 0 && !slices.ContainsFunc(g.namen, func(n string) bool { return Aehnlich(n, d.Name) == 3 }) {
+		g.e.Auch = append(g.e.Auch, d.Name)
+	}
+	g.namen = append(g.namen, d.Name)
+	if von && !g.von[a.Modell] {
+		g.von[a.Modell], g.e.Von = true, append(g.e.Von, cmp.Or(a.Name, a.Modell))
+	}
+	g.e.Urteil, g.e.Ergaenzt = cmp.Or(d.Urteil, g.e.Urteil), g.e.Ergaenzt || d.Ergaenzt
+	g.e.Groesse, g.e.Wo = cmp.Or(g.e.Groesse, d.Groesse), cmp.Or(g.e.Wo, d.Wo)
+}
+
+// MoebelVon is a room's furniture for the Rundgang by Liste's rule: sure what the owner confirmed
+// or added or two models named, Vermutet what one model named, none the owner said „stimmt nicht“
+// to; the size is the model's „B×T×H“ where it reads, else the kind's.
+func MoebelVon(as []Antwort) []Moebel {
 	out := []Moebel{}
-	for _, k := range reihe {
-		s := by[k]
-		sicher := s.ja || s.neu
-		if !sicher && (s.nein || 2*s.modelle <= antworten) {
+	for _, e := range Liste(as) {
+		if e.Urteil == "nein" {
 			continue
 		}
-		m := Moebel{Name: strings.TrimSpace(s.ding.Name), Vermutet: !sicher}
+		m := Moebel{Name: strings.TrimSpace(e.Name), Vermutet: !e.Sicher()}
 		m.Art, m.Breite, m.Tiefe, m.Hoehe = ArtVon(m.Name)
-		if g := masse(s.ding.Groesse); len(g) == 3 {
+		if g := masse(e.Groesse); len(g) == 3 {
 			m.Breite, m.Tiefe, m.Hoehe = g[0], g[1], g[2]
 		}
 		out = append(out, m)
 	}
 	return out
+}
+
+// falten is a name in small letters, umlauts (also written ae, oe, ue) as their vowel, ß as ss.
+var falten = strings.NewReplacer("ä", "a", "ö", "o", "ü", "u", "ae", "a", "oe", "o", "ue", "u", "ß", "ss")
+
+// praepositionen end a name's head: „Bank aus Holz“ is a Bank, „Regal an der Wand“ a Regal.
+var praepositionen = map[string]bool{"an": true, "am": true, "auf": true, "aus": true, "bei": true, "hinter": true, "im": true, "in": true, "mit": true,
+	"neben": true, "ohne": true, "uber": true, "unter": true, "vor": true, "zwischen": true, "fur": true}
+
+// stamm is a word without its plural's ending: Stühle → stuhl, Lampen → lamp, Bänke → bank.
+func stamm(w string) string {
+	for _, e := range []string{"en", "er", "e", "n", "s"} {
+		if strings.HasSuffix(w, e) && len(w)-len(e) >= 3 {
+			return w[:len(w)-len(e)]
+		}
+	}
+	return w
+}
+
+// formen are a name's alternatives (split at „/“), each its words singular, and the head of each:
+// the last word before a preposition (an adjective comes before the noun), as written and singular.
+func formen(name string) (alts, koepfe []string) {
+	for alt := range strings.SplitSeq(falten.Replace(strings.ToLower(name)), "/") {
+		var ws []string
+		kopf := ""
+		for w := range strings.FieldsFuncSeq(alt, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if praepositionen[w] && kopf != "" {
+				break
+			}
+			ws, kopf = append(ws, stamm(w)), w
+		}
+		if len(ws) > 0 {
+			alts, koepfe = append(alts, strings.Join(ws, " ")), append(koepfe, kopf, stamm(kopf))
+		}
+	}
+	return alts, koepfe
+}
+
+// Schluessel is a name as the same name: case, umlauts and the plural aside; "" for no word.
+func Schluessel(name string) string {
+	alts, _ := formen(name)
+	return strings.Join(alts, "/")
+}
+
+// Aehnlich says how alike two names are: 3 the same (an alternative of each alike, case, umlauts
+// and plural aside), 2 one head ends the other (Lampe, Stehlampe), 1 one head begins the other
+// (Kamin, Kaminofen) or both end alike in four letters or more (Holzbank, Sitzbank; Pendelleuchte,
+// Hängeleuchte), 0 not alike.
+func Aehnlich(a, b string) int {
+	aa, ka := formen(a)
+	ab, kb := formen(b)
+	for _, x := range aa {
+		if slices.Contains(ab, x) {
+			return 3
+		}
+	}
+	best := 0
+	for _, x := range ka {
+		for _, y := range kb {
+			k, l := x, y
+			if len(k) > len(l) {
+				k, l = l, k
+			}
+			switch {
+			case len(k) >= 3 && strings.HasSuffix(l, k):
+				return 2
+			case len(k) >= 4 && strings.HasPrefix(l, k), gleichesEnde(x, y) >= 4:
+				best = 1
+			}
+		}
+	}
+	return best
+}
+
+// gleichesEnde is how many letters a and b end alike.
+func gleichesEnde(a, b string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[len(a)-1-n] == b[len(b)-1-n] {
+		n++
+	}
+	return n
 }
 
 // masse reads „1,2×0,6×0,8“ (or with x, *): three sizes between 1 cm and 6 m, else none.

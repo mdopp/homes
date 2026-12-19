@@ -1,11 +1,12 @@
-// „Möbel erkennen (Probe)“ on the Hauskarte (owner 2026-12-18), an admin's,
-// in a browser on a phone, against the demo's fake model proxy: a room's
-// photo taken, the probe started („Startet …“), its step said while it
-// runs, the button off meanwhile, then one card per model
-// (a list, words that are no list, a failure, a model not offered), a
-// thing ticked and a missing one added, the count per model below; a
-// model that never answers is said as such. Pictures of the running step
-// and of the result.
+// „Möbel erkennen“ on the Hauskarte (owner 2026-12-18; 2026-12-19: Inkling
+// 2 Mini, then Qwen 3.6), an admin's, in a browser on a phone, against the
+// demo's fake model proxy: a room's photo taken, the run started
+// („Startet …“), its steps said while it runs (Inkling, Qwen, Qwen once
+// more after a repetition loop), the button off meanwhile, then one list:
+// what both saw sure, what one saw vermutet; a thing confirmed, one said
+// wrong, a missing one added. Qwen broken twice or never answering is said
+// by name, and everything is vermutet. Pictures of the running step and of
+// the result.
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -41,10 +42,10 @@ async function raum(page) {
   return page.locator('#raum-wohnzimmer');
 }
 
-test('furniture probe: idle, running, done; ticks and a missing thing; the count per model', async ({ page }, info) => {
+test('furniture: idle, running per step, done; one list, sure and vermutet; corrected in place', async ({ page }, info) => {
   await page.request.get('/demo/erkennen');
   const r = await raum(page);
-  const knopf = r.getByRole('button', { name: 'Möbel erkennen (Probe)' });
+  const knopf = r.getByRole('button', { name: 'Möbel erkennen', exact: true });
   await expect(knopf).toBeVisible();
   await expect(r.getByText(/Die Fotos verlassen die Box nicht/)).toBeVisible();
   let halten = true; // the start's answer held a moment: the button says it runs
@@ -53,45 +54,49 @@ test('furniture probe: idle, running, done; ticks and a missing thing; the count
   await expect(page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Startet …' })).toBeVisible();
   halten = false;
   const stand = page.locator('#raum-wohnzimmer .erkennen-stand');
-  await expect(stand).toHaveText(/schaut sich 1 Foto an … 1 von 4\. Die Sprache ist währenddessen etwas langsamer\./);
-  await bild(page.locator('#raum-wohnzimmer'), info, 'erkennen-laeuft.png');
-  // no second start while it runs
-  await expect(page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Möbel erkennen (Probe)' })).toBeDisabled();
-  // done: the page follows by itself, one card per model
-  const karten = page.locator('#raum-wohnzimmer .erkennen-modell');
-  await expect(karten).toHaveCount(4, { timeout: 20_000 });
+  await expect(stand).toHaveText(/^Inkling 2 Mini (wird geladen|schaut sich 1 Foto an) … 1 von 2\. Die Sprache ist währenddessen etwas langsamer\.$/);
+  await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-laeuft.png');
+  await expect(page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Möbel erkennen', exact: true })).toBeDisabled(); // no second start
+  await expect(stand).toHaveText(/^Qwen 3\.6 schaut noch einmal hin … 2 von 2\./, { timeout: 15_000 });
+  // done: the page follows by itself, one list
+  const dinge = page.locator('#raum-wohnzimmer .erkennen-dinge li');
+  await expect(dinge).toHaveCount(5, { timeout: 20_000 });
   await expect(stand).toHaveCount(0);
-  await expect(karten.nth(0).locator('h3')).toHaveText('Qwen 3.6');
-  await expect(karten.nth(0)).toContainText('Raumhöhe etwa 2,5 m (mittel) · Tür · Fenster');
-  await expect(karten.nth(0)).toContainText('Sofa 2,2×0,9×0,8 · links an der Wand');
-  await expect(karten.nth(1)).toContainText('Die Antwort war keine Liste');
-  await expect(karten.nth(1).locator('pre')).toHaveText('Ich sehe ein Sofa und einen Tisch.');
-  await expect(karten.nth(2)).toContainText('Das Modell hat mit einem Fehler geantwortet');
-  await expect(karten.nth(3)).toContainText('Die Box bietet dieses Modell gerade nicht an; übersprungen.');
-  // ticks and a missing thing, in place
-  const sofa = karten.nth(0).locator('li', { hasText: /^Sofa / });
-  await sofa.getByRole('button', { name: 'stimmt', exact: true }).click();
-  await expect(page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).locator('li', { hasText: /^Sofa / }).getByRole('button', { name: 'stimmt', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).locator('li', { hasText: 'Regal' }).getByRole('button', { name: 'stimmt nicht' }).click();
-  await expect(page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).locator('li', { hasText: 'Regal' }).getByRole('button', { name: 'stimmt nicht' })).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill('Teppich');
-  await page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).getByRole('button', { name: 'Ergänzen' }).click();
-  await expect(page.locator('#raum-wohnzimmer .erkennen-modell').nth(0).locator('li', { hasText: 'Teppich' })).toContainText('fehlte');
-  await bild(page.locator('#raum-wohnzimmer'), info, 'erkennen-fertig.png');
-  await page.goto('/hauskarte?ordnen=1&etage=eg'); // the count per model is in the edit mode
-  await expect(page.locator('#erkennen')).toContainText('Qwen 3.6: 50 % stimmen (1 von 2 beurteilten), 1 fehlten');
+  const modelle = page.locator('#raum-wohnzimmer .erkennen-modelle li');
+  await expect(modelle.nth(0)).toHaveText(/^Inkling 2 Mini: 4 Dinge in \d+ s · Raumhöhe etwa 2,5 m \(mittel\) · Tür · Fenster$/);
+  await expect(modelle.nth(1)).toContainText('Qwen 3.6: 4 Dinge in');
+  await expect(dinge.nth(0)).toContainText('Sofa sicher 2,2×0,9×0,8 · links an der Wand');
+  await expect(dinge.nth(1)).toContainText('Holzbank sicher auch: Sitzbank · 1,4×0,4×0,45 · am Fenster');
+  await expect(dinge.nth(2)).toContainText('Regal vermutet: nur Inkling 2 Mini');
+  await expect(dinge.nth(3)).toContainText('Kaminofen sicher auch: Kamin · in der Ecke');
+  await expect(dinge.nth(4)).toContainText('Stehlampe vermutet: nur Qwen 3.6');
+  // corrected in place
+  const ding = (name) => page.locator('#raum-wohnzimmer .erkennen-dinge li', { hasText: name });
+  await ding('Regal').getByRole('button', { name: 'stimmt', exact: true }).click();
+  await expect(ding('Regal').getByRole('button', { name: 'stimmt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ding('Regal')).toContainText('Regal sicher');
+  await ding('Stehlampe').getByRole('button', { name: 'stimmt nicht' }).click();
+  await expect(ding('Stehlampe').getByRole('button', { name: 'stimmt nicht' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ding('Stehlampe')).toHaveClass('nein');
+  await page.locator('#raum-wohnzimmer').getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill('Teppich');
+  await page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Ergänzen' }).click();
+  await expect(ding('Teppich')).toContainText('von dir ergänzt');
+  await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-fertig.png');
 });
 
-test('furniture probe: a model that never answers is said, the rest goes on', async ({ page }) => {
-  await page.request.get('/demo/erkennen?zeit=1');
-  try {
-    const r = await raum(page);
-    await r.getByRole('button', { name: 'Möbel erkennen (Probe)' }).click();
-    await expect(page.locator('#raum-wohnzimmer .erkennen-stand')).toBeVisible();
-    const gemma = page.locator('#raum-wohnzimmer .erkennen-modell', { hasText: 'Gemma 4 12B' });
-    await expect(gemma).toContainText('Keine Antwort innerhalb von 1 Min.; abgebrochen.', { timeout: 30_000 });
-    await expect(page.locator('#raum-wohnzimmer .erkennen-modell').nth(0)).toContainText('Sofa');
-  } finally {
-    await page.request.get('/demo/erkennen');
-  }
-});
+for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), auch nicht beim zweiten Versuch'], ['zeit', 'Keine Antwort innerhalb von 1 Min.; abgebrochen.']]) {
+  test(`furniture: Qwen ${art} is said by name, Inkling's things are vermutet`, async ({ page }) => {
+    await page.request.get(`/demo/erkennen?qwen=${art}`);
+    try {
+      const r = await raum(page);
+      await r.getByRole('button', { name: 'Möbel erkennen', exact: true }).click();
+      await expect(page.locator('#raum-wohnzimmer .erkennen-stand')).toBeVisible();
+      const qwen = page.locator('#raum-wohnzimmer .erkennen-modelle li', { hasText: 'Qwen 3.6' });
+      await expect(qwen).toContainText(satz, { timeout: 30_000 });
+      await expect(page.locator('#raum-wohnzimmer')).toContainText('Nur ein Modell hat geantwortet; darum ist alles nur vermutet.');
+      await expect(page.locator('#raum-wohnzimmer .erkennen-dinge li', { hasText: 'Kaminofen' })).toContainText('vermutet: nur Inkling 2 Mini');
+    } finally {
+      await page.request.get('/demo/erkennen');
+    }
+  });
+}

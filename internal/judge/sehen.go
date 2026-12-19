@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Möbel erkennen (Probe): a model outside the household is a named holder's lease (laib ADR 0011), which
+// Möbel erkennen: a model outside the household is a named holder's lease (laib ADR 0011), which
 // Homes may take for it and gives back (owner 2026-12-18: „In Homes, 500 Zeilen“).
 
 // Leaser is the lease's holder for the probe.
@@ -43,8 +43,8 @@ func (c *Client) Bereit(ctx context.Context, model string) error { return c.load
 
 func (c *Client) lease() string { return strings.TrimSuffix(c.URL, "/v1") + "/api/model-lease" }
 
-// Sehen asks model about the JPEGs bilder and returns its words, verbatim.
-func (c *Client) Sehen(ctx context.Context, model, frage string, bilder [][]byte) (string, error) {
+// Sehen asks model about the JPEGs bilder and returns its words, verbatim; abgeschnitten: it stopped at max_tokens.
+func (c *Client) Sehen(ctx context.Context, model, frage string, bilder [][]byte) (text string, abgeschnitten bool, err error) {
 	inhalt := []map[string]any{{"type": "text", "text": frage}}
 	for _, b := range bilder {
 		inhalt = append(inhalt, map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b)}})
@@ -52,17 +52,20 @@ func (c *Client) Sehen(ctx context.Context, model, frage string, bilder [][]byte
 	body, err := json.Marshal(map[string]any{"model": model, "temperature": 0, "max_tokens": 2000, "messages": []map[string]any{{"role": "user", "content": inhalt}},
 		"response_format": map[string]string{"type": "json_object"}, "chat_template_kwargs": map[string]any{"enable_thinking": false}})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	raw, err := c.do(ctx, http.MethodPost, c.URL+"/chat/completions", c.Key, body)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	var ans struct {
-		Choices []struct{ Message struct{ Content string } }
+		Choices []struct {
+			Message      struct{ Content string }
+			FinishReason string `json:"finish_reason"`
+		}
 	}
 	if json.Unmarshal(raw, &ans) != nil || len(ans.Choices) == 0 {
-		return "", fmt.Errorf("judge: %s answered no chat completion", model)
+		return "", false, fmt.Errorf("judge: %s answered no chat completion", model)
 	}
-	return ans.Choices[0].Message.Content, nil
+	return ans.Choices[0].Message.Content, ans.Choices[0].FinishReason == "length", nil
 }

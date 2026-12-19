@@ -94,7 +94,7 @@ type site struct {
 	anmeldung   *werkstatt.Anmeldung // laib#1561: Box → „Claude neu anmelden“; nil, none
 	favorites   *favoriten.Store     // haus#12, haus#35: each person's things on Start, pinned with ☆
 	plaetze     *plaetze.Store       // where each device sits on the Hauskarte (owner 2026-12-16)
-	erkennen    *erkennen.Probe      // „Möbel erkennen (Probe)“ on the Hauskarte (owner 2026-12-18)
+	erkennen    *erkennen.Probe      // „Möbel erkennen“ on the Hauskarte (owner 2026-12-18, 2026-12-19)
 	bote        *bote.Client         // haus#12: the Sprechen field's Bote; nil, no field
 	samba       *samba.Dir           // haus#52: the network drive's passwords; nil, no page
 	sambaHost   string

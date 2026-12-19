@@ -3427,29 +3427,43 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     30 per room; a change lands back with the sheet open (`raum=`). Room
     height and stairs are no field: they come from the photos later; until
     then 2.5 m.
-  - „Möbel erkennen (Probe)“ (owner 2026-12-18), in a room's sheet with
-    photos (`POST /hauskarte/erkennen`, `tun=start`, `raum`): its newest
-    six photos, at most 1024 px, to each of the box's vision models in
-    turn (`qwen3.6-35b-a3b`, `gemma-4-12b`, `gemma-4-e4b`,
-    `inkling-2-mini`; one the proxy's catalogue lacks is skipped and said),
-    through the model proxy only (`HOMES_LLM_URL`, `HOMES_LLM_KEY`). A model
-    outside the household takes the proxy's lease as holder `homes`
-    (`ttl_s` 1200), given back at the end on every path (owner 2026-12-18:
-    „In Homes, 500 Zeilen“); a GPU held by someone else is said, nothing is
-    taken from them. Per model 3 minutes to load and 4 to answer; the page
-    says the step („Gemma 4 12B schaut sich 3 Fotos an … 2 von 4“, „Die
-    Sprache ist währenddessen etwas langsamer.“) and fetches itself every
-    3 s while it runs. One probe at a time; a second start is a 409
-    sentence. Then one card per model: what it named (name, size, where),
-    door, window, stairs, the room height it guessed and how sure, its
-    time, or why there is none (not offered, GPU busy, no answer in time,
-    an error; words that are no JSON are shown as they came). Each thing
-    „stimmt“ / „stimmt nicht“ and a missing one added in a line
-    (`modell`, `i`, `urteil` or `name`). „Möbel erkennen: welches Modell
-    passt?“ in the edit mode: per model the share of judged things that
-    are right, the ones it missed, its average time, its rooms. Kept in
-    `erkennen.json` (internal/erkennen); a new probe replaces the room's
-    last one.
+  - „Möbel erkennen“ (owner 2026-12-18; 2026-12-19: „Inkling 2 Mini +
+    Qwen 3.6“, measured on six rooms), in a room's sheet with photos
+    (`POST /hauskarte/erkennen`, `tun=start`, `raum`): its newest six
+    photos, at most 1024 px, to `inkling-2-mini`, then `qwen3.6-35b-a3b`,
+    with the same question (one the proxy's catalogue lacks is skipped and
+    said), through the model proxy only (`HOMES_LLM_URL`, `HOMES_LLM_KEY`),
+    temperature 0, at most 2000 tokens. A model outside the household takes
+    the proxy's lease as holder `homes` (`ttl_s` 1200), given back before the
+    household's model is asked and at the end on every path; a GPU held by
+    someone else is said, nothing is taken from them. Per model 3 minutes to
+    load and 4 to answer (each try). The answer is read where its JSON is —
+    alone, in a code fence or amid prose; it is broken when it has no JSON
+    with `dinge`, stopped at max tokens (`finish_reason: length`) or names one
+    thing more than five times (a repetition loop); a broken answer is asked
+    once more with „Nur JSON, jedes Ding höchstens einmal, höchstens 30
+    Dinge.“ appended; broken again, that model is missing for the room, said
+    by name with why, its words behind a fold. An answer with an error or
+    none in time is not asked again. The page says the step („Inkling 2 Mini
+    schaut sich 3 Fotos an … 1 von 2“, „Qwen 3.6 schaut noch einmal hin … 2
+    von 2“, „Die Sprache ist währenddessen etwas langsamer.“) and fetches
+    itself every 3 s while it runs. One run at a time; a second start is a
+    409 sentence. Then a line per model (things, time, room height, door,
+    window, stairs, or why none) and one list, by `erkennen.Liste`: a thing
+    both models name is one thing, „sicher“, under Inkling's name with the
+    other beside it („auch: Sitzbank“); a thing one names is „vermutet: nur
+    …“; names alike are case, umlauts (also ae/oe/ue) and plural aside, an
+    alternative with „/“, a head word that ends the other (Lampe ·
+    Stehlampe, Bank aus Holz · Holzbank), begins it (Kamin · Kaminofen) or
+    ends alike in four letters (Holzbank · Sitzbank, Pendelleuchte ·
+    Hängeleuchte); each thing of a model is paired at most once, the same
+    name before a like one; one model's duplicates collapse. With one model
+    missing everything is vermutet, and the page says so. Each thing
+    „stimmt“ / „stimmt nicht“ (`name`, `urteil`) and a missing one added
+    (`name`): the owner's word, on the thing of that very name, outweighs
+    the models and is kept over the next run (the answer `hand` in
+    `erkennen.json`, internal/erkennen); a new run replaces the models'
+    answers. The four-model comparison and its count per model are gone.
   - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
     "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
     {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,
@@ -3544,10 +3558,10 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
     none and `geschaetzt: true` (the Rundgang puts it into its room). Homes
     knows no metres: where the plan picture lies in the house is the
     Rundgang's plan (`haus.json`).
-  - `moebel` (`erkennen.MoebelVon`, from „Möbel erkennen (Probe)“): each
-    thing a person said „stimmt“ to or added; never one said „stimmt
-    nicht“ to; else what more than half of the models that answered named,
-    `vermutet: true`. Same thing = same name, case aside. Size: the model's
+  - `moebel` (`erkennen.MoebelVon`, from „Möbel erkennen“, the page's
+    rule): sure what the owner said „stimmt“ to or added, or both models
+    named; `vermutet: true` what one model named; never one said „stimmt
+    nicht“ to. Size: the model's
     „B×T×H“ where it reads (1 cm to 6 m each), else the kind's (`art` by the
     name's last part: Bett 1.6×2.0×0.5, Sofa 2.0×0.9×0.8, Tisch 1.4×0.8×0.75,
     Schrank 1.2×0.6×2.0, Regal, Stuhl, …; unknown „ding“ 0.5 each way). No

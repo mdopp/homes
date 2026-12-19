@@ -102,7 +102,7 @@ func (k karteSicht) bearbeiten() string {
 	for _, v := range k.vs {
 		b.WriteString(k.zuordnenForm(v, q.Get("gespeichert") == v.Vacuum.EntityID))
 	}
-	return b.String() + erkennenBilanz(k.cfg, k.sp) + `<p class=fertig><a class=knopf href="` + esc(HauskartePath+map[bool]string{true: "?" + k.e.q()}[k.e.etage != ""]) + `">` +
+	return b.String() + `<p class=fertig><a class=knopf href="` + esc(HauskartePath+map[bool]string{true: "?" + k.e.q()}[k.e.etage != ""]) + `">` +
 		esc(k.sp.T(texte.HauskarteFertig)) + `</a></p>`
 }
 

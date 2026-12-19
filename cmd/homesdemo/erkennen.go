@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/erkennen"
@@ -10,29 +12,35 @@ import (
 	"github.com/mdopp/homes/internal/judge/proxyfake"
 )
 
-// erkennenDemo is „Möbel erkennen (Probe)“ against a fake model proxy
-// (owner 2026-12-18): Qwen 3.6 sees a sofa, a shelf and a lamp after a
-// moment, Gemma 4 12B answers words that are no list, Gemma 4 E4B fails,
-// Inkling is not offered. Each model has 3 s to answer;
-// /demo/erkennen?zeit=1 makes Gemma 4 12B never answer, without it it
-// answers again.
+// erkennenDemo is „Möbel erkennen“ against a fake model proxy (owner 2026-12-19: Inkling 2 Mini,
+// then Qwen 3.6): Inkling sees a sofa, a wooden bench, a shelf and a stove; Qwen first repeats one
+// cabinet until it is cut off, asked once more it sees the sofa, a bench, the fireplace and a lamp.
+// Each try has 8 s to answer (the retry takes 4, long enough to see its step). /demo/erkennen?qwen=zeit makes Qwen never answer, ?qwen=kaputt
+// answer words that are no list both times; without it Qwen answers as above again.
 func erkennenDemo(mux *http.ServeMux, dir string) *erkennen.Probe {
 	f := proxyfake.New("qwen3.6-35b-a3b")
+	f.Modelle = proxyfake.KatalogMit("inkling-2-mini", "Inkling 2 Mini")
 	f.Lease, f.Leihen = proxyfake.Lease{State: "none", Alias: "qwen3.6-35b-a3b"}, true
-	gemma := proxyfake.Antwort{Content: "Ich sehe ein Sofa und einen Tisch.", Hang: 800 * time.Millisecond}
-	f.ProModell = map[string]proxyfake.Antwort{"gemma-4-12b": gemma, "gemma-4-e4b": {Status: http.StatusInternalServerError},
-		"qwen3.6-35b-a3b": {Hang: 1500 * time.Millisecond, Content: `{"dinge":[{"name":"Sofa","groesse":"2,2×0,9×0,8","wo":"links an der Wand"},` +
-			`{"name":"Regal","groesse":"0,8×0,3×1,9","wo":"rechts neben dem Fenster"},{"name":"Stehlampe","groesse":"0,4×0,4×1,6","wo":"hinter dem Sofa"}],` +
-			`"tuer":true,"fenster":true,"treppe":false,"raumhoehe_m":2.5,"sicherheit":"mittel"}`}}
+	schleife := proxyfake.Antwort{Hang: 800 * time.Millisecond, Abgeschnitten: true, Content: `{"dinge":[` + strings.Repeat(`{"name":"Schrank","groesse":"1×0,6×2","wo":"links"},`, 40)}
+	f.ProModell = map[string]proxyfake.Antwort{"qwen3.6-35b-a3b": schleife,
+		"inkling-2-mini": {Hang: 1500 * time.Millisecond, Content: "```json\n" + `{"dinge":[{"name":"Sofa","groesse":"2,2×0,9×0,8","wo":"links an der Wand"},` +
+			`{"name":"Holzbank","groesse":"1,4×0,4×0,45","wo":"am Fenster"},{"name":"Regal","groesse":"0,8×0,3×1,9","wo":"rechts neben dem Fenster"},` +
+			`{"name":"Kaminofen","wo":"in der Ecke"}],"tuer":true,"fenster":true,"treppe":false,"raumhoehe_m":2.5,"sicherheit":"mittel"}` + "\n```"}}
+	nochmal := proxyfake.Antwort{Hang: 4 * time.Second, Content: `Hier ist die Liste: {"dinge":[{"name":"Sofas","wo":"links"},{"name":"Sitzbank"},` +
+		`{"name":"Kamin"},{"name":"Stehlampe","groesse":"0,4×0,4×1,6","wo":"hinter dem Sofa"}],"tuer":true,"fenster":true,"raumhoehe_m":"2,6","sicherheit":"hoch"}`}
+	f.Antwortet = func(model string, body []byte) (proxyfake.Antwort, bool) { // the retry, stricter
+		a := f.ProModell[model]
+		return nochmal, model == "qwen3.6-35b-a3b" && a.Abgeschnitten && bytes.Contains(body, []byte("höchstens 30 Dinge"))
+	}
 	p := erkennen.Open(dir, &judge.Client{URL: f.Base(), Model: "qwen3.6-35b-a3b", Key: "demo"})
-	p.Laden, p.Zeit, p.Takt = 3*time.Second, 3*time.Second, 100*time.Millisecond
+	p.Laden, p.Zeit, p.Takt = 3*time.Second, 8*time.Second, 100*time.Millisecond
 	mux.HandleFunc("/demo/erkennen", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("zeit") != "" {
-			f.Setze("gemma-4-12b", proxyfake.Antwort{Hang: time.Minute})
-		} else {
-			f.Setze("gemma-4-12b", gemma)
+		qwen := r.URL.Query().Get("qwen")
+		f.Setze("qwen3.6-35b-a3b", map[string]proxyfake.Antwort{"zeit": {Hang: time.Minute}, "kaputt": {Content: "Ich sehe ein Sofa und einen Tisch."}}[qwen])
+		if qwen == "" {
+			f.Setze("qwen3.6-35b-a3b", schleife)
 		}
-		log.Printf("homesdemo: erkennen, Gemma 4 12B never answers: %v", r.URL.Query().Get("zeit") != "")
+		log.Printf("homesdemo: erkennen, Qwen 3.6: %q", qwen)
 	})
 	return p
 }
