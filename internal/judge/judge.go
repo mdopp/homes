@@ -172,39 +172,17 @@ func prompt(question string, items []Item) string {
 // empty list is the model's answer, not an error: what to do with it is
 // the caller's.
 func (c *Client) Pick(ctx context.Context, question string, items []Item) ([]int, error) {
-	if err := c.loaded(ctx); err != nil {
-		return nil, err
-	}
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": []string{"ids"},
 		"properties": map[string]any{"ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer", "minimum": 1, "maximum": len(items)}}}}
-	body, err := json.Marshal(map[string]any{
-		"model": c.Model, "temperature": 0, "max_tokens": 64,
-		"messages":             []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": prompt(question, items)}},
-		"response_format":      map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "auswahl", "schema": schema}},
-		"chat_template_kwargs": map[string]any{"enable_thinking": false},
-	})
+	content, err := c.JSON(ctx, "auswahl", system, prompt(question, items), schema, 64)
 	if err != nil {
 		return nil, err
-	}
-	raw, err := c.do(ctx, http.MethodPost, c.URL+"/chat/completions", c.Key, body)
-	if err != nil {
-		return nil, err
-	}
-	var ans struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return nil, fmt.Errorf("judge: not a chat completion: %v", err)
 	}
 	var picked struct {
 		IDs *[]int `json:"ids"`
 	}
-	if err := json.Unmarshal([]byte(ans.Choices[0].Message.Content), &picked); err != nil || picked.IDs == nil {
-		return nil, fmt.Errorf("judge: the answer is not {\"ids\":[…]}: %q", cut(ans.Choices[0].Message.Content))
+	if err := json.Unmarshal([]byte(content), &picked); err != nil || picked.IDs == nil {
+		return nil, fmt.Errorf("judge: the answer is not {\"ids\":[…]}: %q", cut(content))
 	}
 	keep := make([]bool, len(items))
 	for _, id := range *picked.IDs {
@@ -220,6 +198,39 @@ func (c *Client) Pick(ctx context.Context, question string, items []Item) ([]int
 		}
 	}
 	return out, nil
+}
+
+// JSON asks the house model once, at temperature 0 and without thinking, with system and frage,
+// the answer held to schema (named name) in at most n tokens, and returns its words verbatim. Only
+// while it is the one in place (ErrNotLoaded otherwise): it never takes the lease or makes the card swap.
+func (c *Client) JSON(ctx context.Context, name, system, frage string, schema map[string]any, n int) (string, error) {
+	if err := c.loaded(ctx); err != nil {
+		return "", err
+	}
+	body, err := json.Marshal(map[string]any{
+		"model": c.Model, "temperature": 0, "max_tokens": n,
+		"messages":             []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": frage}},
+		"response_format":      map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": name, "schema": schema}},
+		"chat_template_kwargs": map[string]any{"enable_thinking": false},
+	})
+	if err != nil {
+		return "", err
+	}
+	raw, err := c.do(ctx, http.MethodPost, c.URL+"/chat/completions", c.Key, body)
+	if err != nil {
+		return "", err
+	}
+	var ans struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
+		return "", fmt.Errorf("judge: not a chat completion: %v", err)
+	}
+	return ans.Choices[0].Message.Content, nil
 }
 
 func cut(s string) string {
@@ -247,9 +258,6 @@ const gistSystem = "Du fasst eine Webseite für die Notizen eines Haushalts zusa
 // place (ErrNotLoaded otherwise); an answer that is not the schema's is
 // an error and the caller keeps the page's own words.
 func (c *Client) Summarize(ctx context.Context, title, text string) (Gist, error) {
-	if err := c.loaded(ctx); err != nil {
-		return Gist{}, err
-	}
 	if r := []rune(text); len(r) > 6000 {
 		text = string(r[:6000])
 	}
@@ -258,32 +266,13 @@ func (c *Client) Summarize(ctx context.Context, title, text string) (Gist, error
 			"art":  map[string]any{"type": "string", "enum": []string{"notiz", "rezept", "album", "reise"}},
 			"kern": map[string]any{"type": "string", "maxLength": 900},
 			"tags": map[string]any{"type": "array", "maxItems": 4, "items": map[string]any{"type": "string", "maxLength": 30}}}}
-	body, err := json.Marshal(map[string]any{
-		"model": c.Model, "temperature": 0, "max_tokens": 400,
-		"messages":             []map[string]string{{"role": "system", "content": gistSystem}, {"role": "user", "content": "Titel: " + title + "\n\n" + text}},
-		"response_format":      map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "zusammenfassung", "schema": schema}},
-		"chat_template_kwargs": map[string]any{"enable_thinking": false},
-	})
+	content, err := c.JSON(ctx, "zusammenfassung", gistSystem, "Titel: "+title+"\n\n"+text, schema, 400)
 	if err != nil {
 		return Gist{}, err
-	}
-	raw, err := c.do(ctx, http.MethodPost, c.URL+"/chat/completions", c.Key, body)
-	if err != nil {
-		return Gist{}, err
-	}
-	var ans struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return Gist{}, fmt.Errorf("judge: not a chat completion: %v", err)
 	}
 	var g Gist
-	if err := json.Unmarshal([]byte(ans.Choices[0].Message.Content), &g); err != nil || strings.TrimSpace(g.Kern) == "" {
-		return Gist{}, fmt.Errorf("judge: the answer is no gist: %q", cut(ans.Choices[0].Message.Content))
+	if err := json.Unmarshal([]byte(content), &g); err != nil || strings.TrimSpace(g.Kern) == "" {
+		return Gist{}, fmt.Errorf("judge: the answer is no gist: %q", cut(content))
 	}
 	return g, nil
 }

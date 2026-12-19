@@ -36,7 +36,8 @@ func (v Verbindung) Nicht() bool { return v.Geraet == "" && !v.Frage }
 // Strahler, LED- or Lichtleiste), rollo (a Rollo, Jalousie or Rollladen, also „Fenster mit Rollo“),
 // medien (Fernseher, TV, Lautsprecher, Soundbar, Radio); "" for anything else.
 func GeraetArt(name string) string {
-	alts, koepfe := formen(name)
+	f := formen(name)
+	alts, koepfe := f.alts, f.koepfe
 	if len(koepfe) < 2 {
 		return ""
 	}
@@ -177,8 +178,7 @@ func naehe(ding, geraet, raum string) int {
 // Artikel is the German article a sentence puts before a thing's name, by its last part: die
 // Stehlampe, der Fernseher, das Rollo; mehrzahl for a plural (die Spots).
 func Artikel(name string) (artikel string, mehrzahl bool) {
-	_, koepfe := formen(name)
-	kopf := ""
+	koepfe, kopf := formen(name).koepfe, ""
 	if len(koepfe) > 0 {
 		kopf = koepfe[0]
 	}

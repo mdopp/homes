@@ -2,7 +2,7 @@
 // 2 Mini, then Qwen 3.6), an admin's, in a browser on a phone, against the
 // demo's fake model proxy: a room's photo taken, the run started
 // („Startet …“), its steps said while it runs (Inkling, Qwen, Qwen once
-// more after a repetition loop), the button off meanwhile, then one list:
+// more after a repetition loop, Qwen merging what is left), the button off meanwhile, then one list:
 // what both saw sure, what one saw vermutet; a thing confirmed, one said
 // wrong, a missing one added. Qwen broken twice, never answering or never
 // loading is said by name, and everything is vermutet. Pictures of the running step and of
@@ -58,6 +58,8 @@ test('furniture: idle, running per step, done; one list, sure and vermutet; corr
   await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-laeuft.png');
   await expect(page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Möbel erkennen', exact: true })).toBeDisabled(); // no second start
   await expect(stand).toHaveText(/^Qwen 3\.6 schaut noch einmal hin … 2 von 2\./, { timeout: 15_000 });
+  await expect(stand).toHaveText(/^Qwen 3\.6 legt zusammen, was beide Modelle verschieden genannt haben …/, { timeout: 15_000 }); // stage 2
+  await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-zusammen.png');
   // done: the page follows by itself, one list
   const dinge = page.locator('#raum-wohnzimmer .erkennen-dinge li');
   await expect(dinge).toHaveCount(5, { timeout: 20_000 });
