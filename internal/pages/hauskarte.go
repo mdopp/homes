@@ -126,11 +126,11 @@ func hauskarteEtage(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagen
 		return b.String()
 	}
 	if e.etage == "" {
-		return b.String() + etagenForm(sp, e, vs[0], cfg.HAPublicURL, false)
+		return b.String() + etagenForm(cfg, sp, e, vs[0], states, false)
 	}
 	for _, v := range vs {
 		if !e.zeigt(v) { // a robot whose map is on this floor has the form under its map
-			b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
+			b.WriteString(etagenForm(cfg, sp, e, v, states, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
 		}
 	}
 	return b.String()
@@ -175,7 +175,7 @@ func hauskarteSauger(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauge
 		return b.String() // the edit mode is the map and its tray alone
 	}
 	if admin && cfg.Plaetze != nil && len(e.reg.Floors) > 0 { // which floor the map is on, right under it (owner 2026-12-16: „ich kann nicht sagen wohin eine Karte gehört“)
-		b.WriteString(etagenForm(sp, e, v, cfg.HAPublicURL, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
+		b.WriteString(etagenForm(cfg, sp, e, v, states, r.URL.Query().Get("etagen-gespeichert") == v.Vacuum.EntityID))
 	}
 	b.WriteString(saugerRaeume(sp, v, raeume, rerr, admin, HauskartePath))
 	if admin && v.KannRaeume() {
@@ -335,5 +335,5 @@ func hauskarteZuordnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) 
 // hauskarteStyle: the map as wide as the page, its layers over it; the
 // mapping's rows; deleting the map in the colour of danger.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
-.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form,.hauskarte-etagen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung,.hauskarte-etagen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form,.hauskarte-etagen form,.neue-karte form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .hauskarte-loeschen{margin:16px 0}.hauskarte-loeschen button.gefahr{color:var(--bad)}.hauskarte-loeschen form button.gefahr{background:var(--bad);color:var(--bg)}</style>`
