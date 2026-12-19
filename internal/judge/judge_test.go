@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -274,5 +275,28 @@ func TestLaedt(t *testing.T) {
 	var none *Client
 	if none.Laedt(context.Background()) {
 		t.Error("no model said loading")
+	}
+}
+
+// A load failure is llama's 500 „failed to load“ or its 503 while loading; any other answer is not.
+func TestLadeFehler(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		text   string
+		laden  bool
+	}{{500, `{"error":{"message":"model name=qwen3.6-35b-a3b failed to load"}}`, true}, {503, "Loading model", true},
+		{500, "internal", false}, {409, "failed to load", false}, {200, "", false}} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(c.status)
+			w.Write([]byte(c.text))
+		}))
+		_, err := (&Client{}).do(context.Background(), http.MethodPost, srv.URL, "", nil)
+		srv.Close()
+		if LadeFehler(err) != c.laden || c.status != 200 && !strings.Contains(fmt.Sprint(err), fmt.Sprintf("HTTP %d", c.status)) {
+			t.Errorf("%d %q: %v", c.status, c.text, err)
+		}
+	}
+	if LadeFehler(context.DeadlineExceeded) {
+		t.Error("a timeout is no load failure")
 	}
 }

@@ -33,7 +33,7 @@ func probe(t *testing.T) (*Probe, *proxyfake.Server) {
 	f.Modelle = proxyfake.KatalogMit(inkling, "Inkling 2 Mini")
 	f.Lease, f.Leihen = proxyfake.Lease{State: "none", Alias: haushalt}, true
 	p := Open(t.TempDir(), &judge.Client{URL: f.Base(), Model: haushalt, Key: "model-key"})
-	p.Laden, p.Zeit, p.Takt = 2*time.Second, 2*time.Second, 10*time.Millisecond
+	p.Laden, p.Zeit, p.Takt, p.Ruhe, p.Pausen = 2*time.Second, 2*time.Second, 10*time.Millisecond, 50*time.Millisecond, []time.Duration{20 * time.Millisecond, 40 * time.Millisecond}
 	return p, f
 }
 
@@ -256,7 +256,7 @@ func TestProbeLadenZuLang(t *testing.T) {
 	}))
 	defer srv.Close()
 	p := Open(t.TempDir(), &judge.Client{URL: srv.URL + "/v1", Model: haushalt, Key: "model-key"})
-	p.Laden, p.Takt = 50*time.Millisecond, 10*time.Millisecond
+	p.Laden, p.Takt, p.Ruhe = 50*time.Millisecond, 10*time.Millisecond, 10*time.Millisecond
 	for _, a := range fertig(t, p, "bad") {
 		if a.Fehler != "zeit" {
 			t.Errorf("%s: %+v", a.Modell, a)
@@ -331,7 +331,7 @@ func TestProbeWartetAufsLaden(t *testing.T) {
 	}))
 	defer srv.Close()
 	p := Open(t.TempDir(), &judge.Client{URL: srv.URL + "/v1", Model: "anderes", Key: "model-key"})
-	p.Laden, p.Takt = time.Second, 10*time.Millisecond
+	p.Laden, p.Takt, p.Ruhe = time.Second, 10*time.Millisecond, 10*time.Millisecond
 	if a := fertig(t, p, "bad")[0]; a.Fehler != "" || len(a.Dinge) != 2 {
 		t.Errorf("Inkling: %+v", a)
 	}
@@ -339,5 +339,121 @@ func TestProbeWartetAufsLaden(t *testing.T) {
 	defer mu.Unlock()
 	if gefragt < 4 {
 		t.Errorf("the lease asked %d times", gefragt)
+	}
+}
+
+// nichtGeladen is llama's answer when Qwen's instance ran out of GPU memory while loading (2026-12-19).
+var nichtGeladen = proxyfake.Antwort{Status: http.StatusInternalServerError, Text: "model name=" + haushalt + " failed to load"}
+
+// erst answers model's first n chats with a, the rest as ProModell says.
+func erst(f *proxyfake.Server, model string, n int, a proxyfake.Antwort) {
+	var mu sync.Mutex
+	f.Antwortet = func(m string, _ []byte) (proxyfake.Antwort, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		if m != model || n == 0 {
+			return proxyfake.Antwort{}, false
+		}
+		n--
+		return a, true
+	}
+}
+
+// Qwen's load fails once (the GPU still held by Inkling): the step says it starts still, it is asked
+// again after the pause and answers; both models are in the room's list, the sofa sure.
+func TestLadenFehltEinmal(t *testing.T) {
+	p, f := probe(t)
+	p.Pausen = []time.Duration{300 * time.Millisecond, 300 * time.Millisecond}
+	f.ProModell = map[string]proxyfake.Antwort{inkling: {Content: sofa}, haushalt: {Content: sofa}}
+	erst(f, haushalt, 1, nichtGeladen)
+	if err := p.Starten("kueche", nil); err != nil {
+		t.Fatal(err)
+	}
+	var s Stand
+	for bis := time.Now().Add(5 * time.Second); !s.Startet && time.Now().Before(bis); time.Sleep(2 * time.Millisecond) {
+		s = p.Jetzt()
+	}
+	if !s.Startet || !s.Laedt || s.Name != "Qwen 3.6" || s.I != 2 || s.Nochmal {
+		t.Errorf("step: %+v", s)
+	}
+	for p.Jetzt().Laeuft {
+		time.Sleep(5 * time.Millisecond)
+	}
+	all, _ := p.Alle()
+	as := all["kueche"]
+	if q := as[1]; q.Fehler != "" || q.Grund != "" || q.Versuche != 2 || len(q.Dinge) != 2 {
+		t.Errorf("Qwen: %+v", q)
+	}
+	l := Liste(as)
+	if len(l) != 2 || l[0].Name != "Sofa" || len(l[0].Von) != 2 || !l[0].Sicher() {
+		t.Errorf("list: %+v", l)
+	}
+	if n := len(f.Chats()); n != 3 {
+		t.Errorf("chats: %d, want 1 for Inkling and 2 for Qwen", n)
+	}
+}
+
+// Qwen's load fails on every try: asked once and after each pause, never with the stricter
+// question; it is kaputt for „laden“, and only Inkling's things are in the list, vermutet.
+func TestLadenFehltImmer(t *testing.T) {
+	p, f := probe(t)
+	f.ProModell = map[string]proxyfake.Antwort{inkling: {Content: sofa}, haushalt: nichtGeladen}
+	as := fertig(t, p, "kueche")
+	if q := as[1]; q.Fehler != "kaputt" || q.Grund != "laden" || q.Versuche != 3 || q.Roh != "" || q.Brauchbar() {
+		t.Errorf("Qwen: %+v", q)
+	}
+	chats := f.Chats()
+	if len(chats) != 4 || bytes.Contains(chats[3].Body, []byte("höchstens 30")) {
+		t.Errorf("chats: %d, want 1 for Inkling and 3 for Qwen, none stricter", len(chats))
+	}
+	if l := Liste(as); len(l) != 2 || l[0].Sicher() || len(l[0].Von) != 1 {
+		t.Errorf("list: %+v", l)
+	}
+}
+
+// Still loading (503) is a load failure too; a pause that would end past Laden is not waited for.
+func TestLadenNurImBudget(t *testing.T) {
+	p, f := probe(t)
+	p.Laden, p.Pausen = 100*time.Millisecond, []time.Duration{30 * time.Millisecond, time.Second}
+	f.ProModell = map[string]proxyfake.Antwort{inkling: {Content: sofa}, haushalt: {Status: http.StatusServiceUnavailable, Text: "Loading model"}}
+	los := time.Now()
+	as := fertig(t, p, "flur")
+	if q := as[1]; q.Grund != "laden" || q.Versuche != 2 || time.Since(los) > 900*time.Millisecond {
+		t.Errorf("Qwen: %+v after %s", q, time.Since(los))
+	}
+}
+
+// Between two models the run waits until llama says the one before is unloaded, at most Ruhe:
+// with no word on it the whole Ruhe, with „unloaded“ not at all; the lease goes back before.
+func TestRuheZwischenModellen(t *testing.T) {
+	for _, c := range []struct {
+		status string
+		warten bool
+	}{{"", true}, {"loaded", true}, {"unloaded", false}} {
+		p, f := probe(t)
+		p.Ruhe = 600 * time.Millisecond
+		var k struct{ Data []map[string]any }
+		_ = json.Unmarshal(proxyfake.KatalogMit(inkling, "Inkling 2 Mini"), &k)
+		for _, m := range k.Data {
+			if m["id"] == inkling && c.status != "" {
+				m["status"] = map[string]string{"value": c.status}
+			}
+		}
+		f.Modelle, _ = json.Marshal(k)
+		f.ProModell = map[string]proxyfake.Antwort{inkling: {Content: sofa}, haushalt: {Content: sofa}}
+		los := time.Now()
+		as := fertig(t, p, "bad")
+		if d := time.Since(los); d >= 600*time.Millisecond != c.warten || d > 1500*time.Millisecond || as[1].Fehler != "" {
+			t.Errorf("status %q: the run took %s, Qwen %+v", c.status, d, as[1])
+		}
+		var nach []string // after Inkling's chat: the lease back before llama is asked about it
+		for _, r := range f.Seen() {
+			if len(nach) > 0 || r.Path == "/v1/chat/completions" {
+				nach = append(nach, r.Method+" "+r.Path)
+			}
+		}
+		if len(nach) < 3 || nach[1] != "DELETE /api/model-lease" || nach[2] != "GET /v1/models" {
+			t.Errorf("status %q: after Inkling %q", c.status, nach)
+		}
 	}
 }

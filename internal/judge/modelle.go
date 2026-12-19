@@ -20,6 +20,10 @@ type Modell struct {
 	Ctx       int64    `json:"ctx"`
 	Household bool     `json:"household"`
 	Window    *Fenster `json:"window"`
+	// Status is llama's router's word on it, passed through the catalogue: loaded, loading, unloaded; "" unknown
+	Status struct {
+		Value string `json:"value"`
+	} `json:"status"`
 }
 
 // Fenster is the window a preset's lease opens: what it stops and where the voice runs.

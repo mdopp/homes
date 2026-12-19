@@ -33,10 +33,11 @@ func erkennenDemo(mux *http.ServeMux, dir string) *erkennen.Probe {
 		return nochmal, model == "qwen3.6-35b-a3b" && a.Abgeschnitten && bytes.Contains(body, []byte("höchstens 30 Dinge"))
 	}
 	p := erkennen.Open(dir, &judge.Client{URL: f.Base(), Model: "qwen3.6-35b-a3b", Key: "demo"})
-	p.Laden, p.Zeit, p.Takt = 3*time.Second, 8*time.Second, 100*time.Millisecond
+	p.Laden, p.Zeit, p.Takt, p.Ruhe, p.Pausen = 3*time.Second, 8*time.Second, 100*time.Millisecond, time.Second, []time.Duration{time.Second, time.Second}
 	mux.HandleFunc("/demo/erkennen", func(w http.ResponseWriter, r *http.Request) {
 		qwen := r.URL.Query().Get("qwen")
-		f.Setze("qwen3.6-35b-a3b", map[string]proxyfake.Antwort{"zeit": {Hang: time.Minute}, "kaputt": {Content: "Ich sehe ein Sofa und einen Tisch."}}[qwen])
+		f.Setze("qwen3.6-35b-a3b", map[string]proxyfake.Antwort{"zeit": {Hang: time.Minute}, "kaputt": {Content: "Ich sehe ein Sofa und einen Tisch."},
+			"laden": {Status: http.StatusInternalServerError, Text: "model name=qwen3.6-35b-a3b failed to load"}}[qwen])
 		if qwen == "" {
 			f.Setze("qwen3.6-35b-a3b", schleife)
 		}
