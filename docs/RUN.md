@@ -54,6 +54,12 @@ its amendment 2026-12-05, laib#1359): only that key is answered;
 unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 `messungen.json`, and Box → Haushalt has no row „Messungen“.
 
+`HOMES_RUNDGANG_TOKEN` is the Rundgang's bearer (laib-apps' `rundgang`
+template generates `RUNDGANG_HOMES_TOKEN`, Homes borrows it): only that key
+is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten` and
+`/intern/rundgang/foto/…` ([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
+unset, or without Home Assistant (module `geraete`), Homes serves none of them.
+
 `HOMES_APPS_URL` is Laib's list of the box's pages and apps
 (`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile
 „Apps“, `/apps`, and `/napi/kann`'s area `apps` with `apps_url`. Unset or

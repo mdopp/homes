@@ -86,6 +86,14 @@ func (s *Store) Auf(karte, etage string, eigene bool) (map[string]Platz, error) 
 	return out, nil
 }
 
+// Alle are every device's place, on whichever map and floor (the
+// Rundgang's); entries that are not an entity id or not on a map left out.
+func (s *Store) Alle() (map[string]Platz, error) {
+	all, err := s.read()
+	maps.DeleteFunc(all, func(id string, p Platz) bool { return !ha.EntityRE.MatchString(id) || !gueltig(p) })
+	return all, err
+}
+
 // gueltig says p lies on its map.
 func gueltig(p Platz) bool {
 	return p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= 1 && !math.IsNaN(p.X) && !math.IsNaN(p.Y) && ha.EntityRE.MatchString(p.Karte)

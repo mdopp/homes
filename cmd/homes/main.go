@@ -131,6 +131,7 @@ type site struct {
 	appSHA                   string          // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
 	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
 	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
+	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
 // routes is Homes' whole surface: /napi for the app, /mcp/haushalt for the
@@ -171,6 +172,11 @@ func routes(s site) http.Handler {
 	}
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): no login and no proxy secret (Laib's route lets /gast/ past Authelia, at home only); the token and the address decide
 		mux.Handle(pages.GastPrefix, pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, Inverted: s.inverted, Loc: s.hh.Loc}))
+	}
+	if s.rundgangToken != "" && s.napi.HA != nil { // the Rundgang asks for the house and switches (pages/rundgang.go), like messen never through Caddy
+		h := pages.Rundgang(familyOf(s), s.rundgangToken)
+		mux.Handle(pages.RundgangPfad+".json", h)
+		mux.Handle(pages.RundgangPfad+"/", h)
 	}
 	mux.Handle(pages.AssetLinksPath, pages.RequireProxy(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
 	// counted behind the proxy secret: only what Caddy let through is a page view (haus#50)
@@ -605,7 +611,7 @@ func main() {
 		domain: einrichten.Domain(os.Getenv("HOMES_PUBLIC_URL")), archive: archive, gesichter: gesichter.FromEnv(dataDir),
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
-		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir)}
+		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)

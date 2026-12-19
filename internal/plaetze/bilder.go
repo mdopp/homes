@@ -88,6 +88,13 @@ func NeueAusrichtung(g1, g2, k1, k2 complex128) (Ausrichtung, bool) {
 	return Ausrichtung{S: cmplx.Abs(a), W: cmplx.Phase(a), X: real(t), Y: imag(t)}, true
 }
 
+// AufPlan is the map picture's point (x, y as fractions of its width and
+// height, as a place keeps them) on the plan, in units of the plan's width
+// (y down): the alignment taken back.
+func (a Ausrichtung) AufPlan(x, y float64) complex128 {
+	return (complex(x, y*a.Seite) - complex(a.X, a.Y)) / cmplx.Rect(a.S, a.W)
+}
+
 // Grundrisse are the floors' plans. No file is none.
 func (s *Store) Grundrisse() (map[string]Grundriss, error) {
 	var all map[string]Grundriss
