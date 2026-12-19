@@ -396,6 +396,8 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   await expect(page.locator('[data-seite="/raeume/light.buero"] .bild path')).toHaveCount(2); // the lit lamp
   await page.getByRole('switch', { name: 'Bürolicht' }).click();
   await expect(page.getByRole('switch', { name: 'Bürolicht' })).toHaveAttribute('aria-checked', 'false');
+  // the answer moves Bürolicht back behind Küchenlicht: tap the blind only once the tiles stand still
+  await expect(page.locator('.kachel').nth(3)).toHaveAttribute('data-seite', '/raeume/light.buero');
 
   await page.getByRole('button', { name: 'Esszimmerjalousien', exact: true }).click();
   const blatt = page.getByRole('dialog', { name: 'Esszimmerjalousien' });
