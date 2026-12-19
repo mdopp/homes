@@ -73,7 +73,7 @@ func TestHauskarteBewahrtPerViewer(t *testing.T) {
 		_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
 		mustContain(t, eg, `<p class=k role=status>Stand vom 15.12., Robert hat gerade eine andere Karte geladen.</p><figure class="hauskarte bewahrt"><img src="/raeume/`+robert+`/karte?karte=`+erste+`&amp;s=`,
 			`<a class=chip href="/raeume#karte-flur">Flur</a>`)
-		mustNotContain(t, eg, `data-karte=`, "Karte einer anderen Etage", "noch keine Karte", "hat eine neue Karte")
+		mustNotContain(t, eg, `data-karte=`, "Karte einer anderen Etage", "noch keine Karte", "ohne Etage")
 		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
 		mustContain(t, og, `data-karte="`+karteID+`" data-etage="og"`)
 		mustNotContain(t, og, "Stand vom")
@@ -154,29 +154,23 @@ func TestHauskarteNeueKartePerViewer(t *testing.T) {
 			mustNotContain(t, andere, "<figure", "Stand vom")
 		}
 		if !v.admin {
-			mustNotContain(t, body, "hat eine neue Karte", `<section class="karte neue-karte">`)
+			mustNotContain(t, body, "ohne Etage", `<section class="karte neue-karte">`)
 			continue
 		}
-		frage := "Robert hat eine neue Karte (Karte „" + zweite + "“, gerade geladen). Auf welcher Etage liegt sie?"
-		mustContain(t, body, `<section class="karte neue-karte"><p><b>`+frage+`</b></p><img src="/raeume/`+robert+`/karte?v=`,
-			`<select name="k.`+zweite+`" required aria-label="`+frage+`"><option value="">Noch keine Etage</option><option value="og">Obergeschoss</option>`)
-		mustNotContain(t, body, "Karte „"+erste+"“). Auf welcher")
+		mustContain(t, body, `<section class="karte neue-karte"><p><b>Robert hat 1 Karte ohne Etage. Ist eine davon die Karte von Erdgeschoss? Dann tipp sie an.</b></p><form`,
+			`<input type=radio name=karte value="`+zweite+`" required><img src="/raeume/`+robert+`/karte?v=`, `<b>Karte ohne Namen <small>`+zweite+`</small></b><small>gerade geladen</small></label></div>`)
+		mustNotContain(t, body[:strings.Index(body, "Stand vom")], `value="`+erste+`"`) // the question offers only the map on no floor
 		before(t, body, `class="chips etagen"`, `<section class="karte neue-karte">`)
 		before(t, body, `<section class="karte neue-karte">`, "Stand vom")
-		mustContain(t, abschnitt(t, body, "etagen"), `<span>Karte „`+zweite+`“ · gerade geladen</span><select name="k.`+zweite+`"><option value="">Noch keine Etage</option>`)
+		mustContain(t, abschnitt(t, body, "etagen"), `<input type=radio name=karte value="`+erste+`" required checked>`, `<input type=radio name=karte value="`+zweite+`" required>`)
 	}
-	rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=eg", url.Values{"tun": {"etagen"}, "geraet": {robert}, "k." + zweite: {"og"}}, "ben", map[string]string{"Remote-Groups": "admins"})
+	rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=og", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {zweite}, "auf": {"og"}}, "ben", map[string]string{"Remote-Groups": "admins"})
 	if m, _ := store.Etagen(robert); rec.Code != http.StatusSeeOther || m[zweite] != "og" || m[erste] != "eg" {
 		t.Fatalf("answered: %d %v %s", rec.Code, m, rec.Body)
 	}
 	_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", "mdopp", "family,admins")
 	mustContain(t, og, `data-karte="`+karteID+`" data-etage="og"`)
-	mustNotContain(t, og, "hat eine neue Karte")
-	// „Noch keine Etage“ takes a map off its floor again
-	post(t, Hauskarte(cfg), HauskartePath, url.Values{"tun": {"etagen"}, "geraet": {robert}, "k." + zweite: {""}}, "ben", map[string]string{"Remote-Groups": "admins"})
-	if m, _ := store.Etagen(robert); m[zweite] != "" {
-		t.Errorf("still on a floor: %v", m)
-	}
+	mustNotContain(t, og, "ohne Etage")
 }
 
 // A robot's one map, no floor put: it is on the floor of his own room, as
@@ -185,7 +179,7 @@ func TestHauskarteEineKarteGeraten(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
 	mustContain(t, body, `data-karte="`+karteID+`" data-etage="eg"`)
-	mustNotContain(t, body, "hat eine neue Karte", "Noch keine Etage")
+	mustNotContain(t, body, "ohne Etage", `<section class="karte neue-karte">`)
 }
 
 // „Karte löschen“ takes the picture Homes kept of that map with it.
@@ -214,7 +208,7 @@ func TestGrundrissAndereKarte(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "mdopp", "family,admins")
-	mustContain(t, abschnitt(t, body, "grundriss"), "Der Grundriss wurde auf einer anderen Karte ausgerichtet (Karte „"+zweite+"“), nicht auf der Karte dieser Etage.",
+	mustContain(t, abschnitt(t, body, "grundriss"), "Der Grundriss wurde auf einer anderen Karte ausgerichtet (Karte ohne Namen "+zweite+"), nicht auf der Karte dieser Etage.",
 		`<a class=knopf href="/hauskarte?ausrichten=1&amp;etage=eg">Neu ausrichten</a>`)
 	if err := store.Ausrichten("eg", plaetze.Ausrichtung{Sauger: robert, Karte: erste, S: 1, Seite: 0.66}); err != nil {
 		t.Fatal(err)

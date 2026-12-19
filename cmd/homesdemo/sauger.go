@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -65,8 +66,9 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		fake.Change("image."+hafake.Deebot+"_karte", time.Now().UTC().Format(time.RFC3339), map[string]any{"friendly_name": hafake.DeebotGeraet + " Karte"})
 	})
 	if cfg.Plaetze != nil {
-		if err := cfg.Plaetze.SetzeEtage(robert, "422199614", "eg"); err != nil {
-			log.Printf("homesdemo: floor of Robert's map: %v", err)
+		// and one he no longer reports, still on the Keller (owner 2026-12-19): Vergessen takes it off
+		if err := errors.Join(cfg.Plaetze.SetzeEtage(robert, "422199614", "eg"), cfg.Plaetze.SetzeEtage(robert, "1614473801", "keller")); err != nil {
+			log.Printf("homesdemo: floors of Robert's maps: %v", err)
 		}
 		karte := "image." + hafake.Deebot + "_karte"
 		for id, p := range map[string][2]float64{"light.kueche": {0.22, 0.3}, "cover.wohnzimmer": {0.7, 0.25}, "binary_sensor.bad_fenster": {0.88, 0.8}, robert: {0.5, 0.72}} {

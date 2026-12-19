@@ -206,52 +206,34 @@ func nachName(namen map[string]string) []string {
 	return slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
 }
 
-// etagenForm is an admin's: each of v's maps with a choice of the floors,
-// its floor chosen; one Speichern. Without floors, how to make them in HA.
-func etagenForm(sp texte.Sprache, e etagenBlick, v sauger.Sauger, haURL string, gespeichert bool) string {
+// etagenForm is an admin's „Karte dieser Etage“: v's maps to tap, the
+// floor's own chosen (karteWahl); the maps of this floor v no longer
+// knows, to forget. Without floors, how to make them in HA.
+func etagenForm(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, states []ha.State, gespeichert bool) string {
 	esc := html.EscapeString
 	var b strings.Builder
 	b.WriteString(`<section class="karte hauskarte-etagen" id=etagen><h2>` + esc(sp.T(texte.HauskarteKartenEtagen)) + `</h2>`)
 	if len(e.reg.Floors) == 0 {
 		b.WriteString(`<p class=k>` + esc(sp.T(texte.HauskarteKeineEtagen)) + `</p>`)
-		if haURL != "" {
-			b.WriteString(`<p><a href="` + esc(strings.TrimRight(haURL, "/")+"/config/areas/dashboard") + `">` + esc(sp.T(texte.HauskarteEtagenAnlegen)) + `</a></p>`)
+		if cfg.HAPublicURL != "" {
+			b.WriteString(`<p><a href="` + esc(strings.TrimRight(cfg.HAPublicURL, "/")+"/config/areas/dashboard") + `">` + esc(sp.T(texte.HauskarteEtagenAnlegen)) + `</a></p>`)
 		}
 		return b.String() + `</section>`
 	}
-	b.WriteString(`<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteKartenEtagenHinweis), v.Name())) + `</p><form method=post action="` + HauskartePath + `?` + esc(e.q()) +
-		`"><input type=hidden name=tun value=etagen><input type=hidden name=geraet value="` + esc(v.Vacuum.EntityID) + `">`)
-	for _, k := range saugerKarten(v) {
-		label := fmt.Sprintf(sp.T(texte.HauskarteKarteName), k)
-		if k == v.AktiveKarte.State {
-			label += " · " + sp.T(texte.HauskarteKarteGeladen)
-		}
-		b.WriteString(`<label class=zuordnung><span>` + esc(label) + `</span>` + etageAuswahl(sp, e, v, k, "") + `</label>`)
+	b.WriteString(`<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteKartenEtagenHinweis), v.Name())) + `</p>` + karteWahl(cfg, sp, e, v, states, saugerKarten(v)))
+	if weg := vergessene(v, e.gesetzt[v.Vacuum.EntityID], e.etage); len(weg) > 0 {
+		b.WriteString(`<form method=post action="` + HauskartePath + `?` + esc(e.q()) + `" class=vergessen>` + verborgen("tun", "etagen") + verborgen("geraet", v.Vacuum.EntityID) + verborgen("auf", e.etage) + verborgen("vergessen", "1") +
+			`<span class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteVergessen), v.Name(), texte.Anzahl(len(weg), sp.T(texte.HauskarteKarte), sp.T(texte.HauskarteKarten)))) + `</span><button data-laeuft="` + esc(sp.T(texte.HauskarteVergisst)) + `">` + esc(sp.T(texte.HauskarteVergessenKnopf)) + `</button></form>`)
 	}
-	b.WriteString(`<button data-laeuft="` + esc(sp.T(texte.RaeumeSpeichert)) + `">` + esc(sp.T(texte.RaeumeSpeichern)) + `</button></form>`)
 	if gespeichert {
 		b.WriteString(`<p class=k role=status>` + esc(sp.T(texte.RaeumeGespeichert)) + `</p>`)
 	}
 	return b.String() + `</section>`
 }
 
-// etageAuswahl is the choice of a floor for v's map k, its floor chosen;
-// „Noch keine Etage“ first while it has none (attr: the select's own,
-// " required" to make choosing one a must).
-func etageAuswahl(sp texte.Sprache, e etagenBlick, v sauger.Sauger, k, attr string) string {
-	esc := html.EscapeString
-	b := `<select name="k.` + esc(k) + `"` + attr + `>`
-	if e.von(v, k) == "" {
-		b += `<option value="">` + esc(sp.T(texte.HauskarteKeineEtage)) + `</option>`
-	}
-	for _, f := range e.reg.Floors {
-		b += `<option value="` + esc(f.ID) + `"` + map[bool]string{true: " selected"}[e.von(v, k) == f.ID] + `>` + esc(cmp.Or(f.Name, f.ID)) + `</option>`
-	}
-	return b + `</select>`
-}
-
-// hauskarteEtagen saves an admin's floors of a robot's maps (tun=etagen,
-// geraet, k.<map>=<floor>), from Homes' own page; then the page again,
+// hauskarteEtagen saves an admin's map of a floor (tun=etagen, geraet,
+// karte, auf: the floor; the floor's other maps leave it) or forgets the
+// floor's maps the robot no longer knows (vergessen=1), from Homes' own page; then the page again,
 // saying „Gespeichert.“. A robot, map or floor that is gone since the page
 // was drawn is a 409, the file not written a 502, each with its sentence.
 func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
@@ -271,17 +253,24 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	id := r.PostForm.Get("geraet")
 	v, found := sauger.Of(texte.Von(r), states, reg, id, cfg.jetzt())
 	e := etagenBlick{reg: reg}
+	m, _ := cfg.Plaetze.Etagen(id)
+	karte, auf := r.PostForm.Get("karte"), r.PostForm.Get("auf")
 	wahl := map[string]string{}
-	for k, vals := range r.PostForm {
-		if karte, ok := strings.CutPrefix(k, "k."); ok && len(vals) == 1 {
-			wahl[karte] = vals[0]
+	switch {
+	case r.PostForm.Get("vergessen") != "": // the floor's maps the robot no longer knows leave it (owner 2026-12-19)
+		for _, k := range vergessene(v, m, auf) {
+			wahl[k] = ""
 		}
-	}
-	for karte, f := range wahl {
-		if !found || !slices.Contains(saugerKarten(v), karte) || f != "" && !e.gibt(f) { // "": on no floor yet
-			http.Error(w, "Die Karten oder Etagen haben sich inzwischen geändert. Lade die Seite neu und wähl noch einmal.", http.StatusConflict)
-			return
+	case !found || !slices.Contains(saugerKarten(v), karte) || !e.gibt(auf):
+		http.Error(w, "Die Karten oder Etagen haben sich inzwischen geändert. Lade die Seite neu und wähl noch einmal.", http.StatusConflict)
+		return
+	default: // the map chosen is the floor's alone
+		for k, f := range m {
+			if f == auf {
+				wahl[k] = ""
+			}
 		}
+		wahl[karte] = auf
 	}
 	for _, karte := range slices.Sorted(maps.Keys(wahl)) {
 		if err := cfg.Plaetze.SetzeEtage(id, karte, wahl[karte]); err != nil {
@@ -297,8 +286,10 @@ func hauskarteEtagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	http.Redirect(w, r, HauskartePath+"?"+q.Encode()+"#etagen", http.StatusSeeOther)
 }
 
-// etagenStyle: the floor chips at the top; the floor's rooms.
+// etagenStyle: the floor chips at the top; the floor's rooms; an admin's maps as tiles to tap.
 const etagenStyle = `<style>.etagen,.etage-raeume .chips{display:flex;flex-wrap:wrap;gap:8px}.etagen{margin:0 0 14px}
 .etagen .chip,.etage-raeume .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:6px 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
-.etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}.neue-karte img{display:block;width:100%;max-height:30vh;object-fit:contain;border-radius:14px;background:var(--card);margin:0 0 10px}
-.neue-karte form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}</style>`
+.etagen .chip[aria-current=page]{background:var(--accent);color:var(--accent-ink)}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:0 0 10px}.kachel{display:flex;flex-direction:column;gap:4px;padding:8px;border:2px solid var(--line);border-radius:14px;cursor:pointer}
+.kachel:has(input:checked){border-color:var(--accent)}.kachel img{display:block;width:100%;aspect-ratio:1;object-fit:contain;border-radius:8px;background:var(--card)}.kachel small{font-weight:400;color:var(--muted)}
+.hauskarte-etagen .vergessen{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 0}</style>`

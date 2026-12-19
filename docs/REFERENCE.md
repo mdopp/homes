@@ -3297,13 +3297,23 @@ robot vacuum drew a map, and from its page). The page has:
   a floor with no map says „Für diese Etage gibt es noch keine Karte. Lass
   Robert dort einmal saugen.“ Every floor lists its rooms, each a link to
   its card on Räume.
-  - Which floor a map is on: an admin's form „Karten und Etagen“, one
-    choice per map the „Aktive Karte“ select lists (by its name, or its
-    id while it has none), saved in Homes' data, `etagen.json`
-    (`internal/plaetze`). A map not set there is on the floor of the
-    robot's own room, else the first floor. HA shows only the loaded
-    map's picture, so another floor's map is not shown until the robot
-    has it loaded.
+  - Which map a floor is: an admin's „Karte dieser Etage“ (owner
+    2026-12-19), on that floor only: each map the „Aktive Karte“ select
+    lists as a tile to tap (`tun=etagen`, `geraet`, `karte`, `auf`), with
+    its picture (live for the loaded one, else the last Homes kept, with
+    „zuletzt gesehen“) or „noch kein Bild“; a name of digits only reads
+    „Karte ohne Namen“; a tile says „liegt auf …“ for a map on another
+    floor and „der Name sagt …“ when its name („1.OG“ ≈ „1 OG“ ≈ `1_og`)
+    names yet another. The map the floor shows is chosen; with none, the
+    one whose name says this floor, listed first. Taking a map makes it the
+    floor's alone (`etagen.json`, `internal/plaetze`): the floor's other
+    maps go to no floor. With several maps on a floor the page says which
+    it shows: the loaded one, else the first with a kept picture. Maps on
+    no floor are asked about on top of every floor, as tiles. A map the
+    floor pointed at that the robot no longer lists is said there with
+    „Vergessen“ (`vergessen=1`, idempotent), which takes it out of
+    `etagen.json`. A robot's one map, none set, is on the floor of its own
+    room.
   - A place (`plaetze.json`) names its floor (`etage`); a place without
     one (placed before floors) is on the robot's own floor. The edit
     mode's tray offers the floor's devices and those without a room.

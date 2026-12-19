@@ -987,11 +987,23 @@ const (
 	HauskarteKarteGeladen         ID = "hauskarte.karte-geladen"
 	HauskarteBewahrt              ID = "hauskarte.bewahrt"
 	HauskarteNeueKarte            ID = "hauskarte.neue-karte"
-	HauskarteKeineEtage           ID = "hauskarte.keine-etage"
 	HauskarteGrundrissAndereKarte ID = "hauskarte.grundriss-andere-karte"
 	HauskarteNeuAusrichten        ID = "hauskarte.neu-ausrichten"
 	HauskarteKeineEtagen          ID = "hauskarte.keine-etagen"
 	HauskarteEtagenAnlegen        ID = "hauskarte.etagen-anlegen"
+	HauskarteKarteOhneName        ID = "hauskarte.karte-ohne-name" // a map whose name is only the robot's number (owner 2026-12-19: „Das ist etwas verwirrend“)
+	HauskarteZuletzt              ID = "hauskarte.zuletzt"
+	HauskarteKeinBild             ID = "hauskarte.kein-bild"
+	HauskarteNameSagt             ID = "hauskarte.name-sagt"
+	HauskarteKarte                ID = "hauskarte.karte"
+	HauskarteKarten               ID = "hauskarte.karten"
+	HauskarteGleicheEtage         ID = "hauskarte.gleiche-etage"
+	HauskarteGleicheEtageKeine    ID = "hauskarte.gleiche-etage-keine"
+	HauskarteVergessen            ID = "hauskarte.vergessen"
+	HauskarteVergessenKnopf       ID = "hauskarte.vergessen-knopf"
+	HauskarteVergisst             ID = "hauskarte.vergisst"
+	HauskarteKarteNehmen          ID = "hauskarte.karte-nehmen"
+	HauskarteLiegtAuf             ID = "hauskarte.liegt-auf"
 )
 
 // The Hauskarte's floor plans and room photos (pages hauskarte_bilder.go; owner 2026-12-18: „Grundriss hinzufügen“, „Foto machen“).
@@ -2284,17 +2296,29 @@ var de = map[ID]string{
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
-	HauskarteKartenEtagen:         "Karten und Etagen",
-	HauskarteKartenEtagenHinweis:  "Zu jeder Karte, die %s kennt, die Etage, auf der sie liegt. Eine Karte ohne Etage zeigt die Hauskarte nicht.",
+	HauskarteKartenEtagen:         "Karte dieser Etage",
+	HauskarteKartenEtagenHinweis:  "Welche Karte von %s ist diese Etage? Tipp sie an.",
 	HauskarteKarteName:            "Karte „%s“",
 	HauskarteKarteGeladen:         "gerade geladen",
 	HauskarteBewahrt:              "Stand vom %s, %s hat gerade eine andere Karte geladen.",
-	HauskarteNeueKarte:            "%s hat eine neue Karte (%s). Auf welcher Etage liegt sie?",
-	HauskarteKeineEtage:           "Noch keine Etage",
+	HauskarteNeueKarte:            "%s hat %s ohne Etage. Ist eine davon die Karte von %s? Dann tipp sie an.",
 	HauskarteGrundrissAndereKarte: "Der Grundriss wurde auf einer anderen Karte ausgerichtet (%s), nicht auf der Karte dieser Etage. Leg ihn neu darauf.",
 	HauskarteNeuAusrichten:        "Neu ausrichten",
 	HauskarteKeineEtagen:          "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an (Einstellungen → Bereiche → Etage hinzufügen) und gib jedem Raum seine Etage. Dann zeigt die Hauskarte jede Etage für sich.",
 	HauskarteEtagenAnlegen:        "Etagen in Home Assistant anlegen",
+	HauskarteKarteOhneName:        "Karte ohne Namen",
+	HauskarteZuletzt:              "zuletzt gesehen %s",
+	HauskarteKeinBild:             "noch kein Bild – Homes sieht sie, sobald %s sie lädt",
+	HauskarteNameSagt:             "der Name sagt %s",
+	HauskarteKarte:                "Karte",
+	HauskarteKarten:               "Karten",
+	HauskarteGleicheEtage:         "%s liegen auf dieser Etage, sie zeigt %s. Nimm die richtige, dann liegt nur sie hier.",
+	HauskarteGleicheEtageKeine:    "%s liegen auf dieser Etage, sie zeigt keine: Homes hat noch kein Bild davon. Nimm die richtige, dann liegt nur sie hier.",
+	HauskarteVergessen:            "%s kennt %s dieser Etage nicht mehr.",
+	HauskarteVergessenKnopf:       "Vergessen",
+	HauskarteVergisst:             "Vergisst …",
+	HauskarteKarteNehmen:          "Als Karte dieser Etage nehmen",
+	HauskarteLiegtAuf:             "liegt auf %s",
 	KarteLoeschen:                 "Karte löschen …",
 	KarteLoeschenWas:              "Wenn du die Karte löschst, ist das weg:",
 	KarteLoeschenKarte:            "die Karte, die %s von der Wohnung gezeichnet hat",
@@ -2705,17 +2729,29 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},
-	HauskarteKartenEtagen:         {"en": "Maps and floors", "es": "Mapas y plantas", "fr": "Cartes et étages"},
-	HauskarteKartenEtagenHinweis:  {"en": "For each map %s knows, the floor it is on. A map without a floor is not shown on the house map.", "es": "Para cada mapa que conoce %s, la planta en la que está. Un mapa sin planta no aparece en el mapa de la casa.", "fr": "Pour chaque carte que %s connaît, l'étage où elle se trouve. Une carte sans étage n'apparaît pas sur la carte de la maison."},
+	HauskarteKartenEtagen:         {"en": "This floor's map", "es": "Mapa de esta planta", "fr": "Carte de cet étage"},
+	HauskarteKartenEtagenHinweis:  {"en": "Which of %s's maps is this floor? Tap it.", "es": "¿Qué mapa de %s es esta planta? Tócalo.", "fr": "Quelle carte de %s est cet étage ? Touche-la."},
 	HauskarteKarteName:            {"en": "Map „%s“", "es": "Mapa «%s»", "fr": "Carte « %s »"},
 	HauskarteKarteGeladen:         {"en": "loaded now", "es": "cargado ahora", "fr": "chargée maintenant"},
 	HauskarteBewahrt:              {"en": "As of %s, %s has another map loaded right now.", "es": "Estado del %s, %s tiene cargado ahora otro mapa.", "fr": "État du %s, %s a chargé une autre carte en ce moment."},
-	HauskarteNeueKarte:            {"en": "%s has a new map (%s). Which floor is it on?", "es": "%s tiene un mapa nuevo (%s). ¿En qué planta está?", "fr": "%s a une nouvelle carte (%s). À quel étage se trouve-t-elle ?"},
-	HauskarteKeineEtage:           {"en": "No floor yet", "es": "Aún sin planta", "fr": "Pas encore d'étage"},
+	HauskarteNeueKarte:            {"en": "%s has %s without a floor. Is one of them the map of %s? Then tap it.", "es": "%s tiene %s sin planta. ¿Es uno de ellos el mapa de %s? Entonces tócalo.", "fr": "%s a %s sans étage. L'une d'elles est-elle la carte de %s ? Alors touche-la."},
 	HauskarteGrundrissAndereKarte: {"en": "The floor plan was aligned on another map (%s), not on this floor's map. Lay it on again.", "es": "El plano se alineó sobre otro mapa (%s), no sobre el mapa de esta planta. Vuelve a colocarlo.", "fr": "Le plan a été aligné sur une autre carte (%s), pas sur celle de cet étage. Pose-le de nouveau."},
 	HauskarteNeuAusrichten:        {"en": "Align again", "es": "Alinear de nuevo", "fr": "Réaligner"},
 	HauskarteKeineEtagen:          {"en": "Does the house have several floors? Add them in Home Assistant (Settings → Areas → Add floor) and give each room its floor. Then the house map shows each floor on its own.", "es": "¿La casa tiene varias plantas? Créalas en Home Assistant (Ajustes → Áreas → Añadir planta) y asigna a cada habitación su planta. Así el plano muestra cada planta por separado.", "fr": "La maison a plusieurs étages ? Crée-les dans Home Assistant (Paramètres → Pièces → Ajouter un étage) et donne à chaque pièce son étage. Le plan montre alors chaque étage à part."},
 	HauskarteEtagenAnlegen:        {"en": "Add floors in Home Assistant", "es": "Crear plantas en Home Assistant", "fr": "Créer des étages dans Home Assistant"},
+	HauskarteKarteOhneName:        {"en": "Map without a name", "es": "Mapa sin nombre", "fr": "Carte sans nom"},
+	HauskarteZuletzt:              {"en": "last seen %s", "es": "visto por última vez el %s", "fr": "vue pour la dernière fois le %s"},
+	HauskarteKeinBild:             {"en": "no picture yet – Homes sees it as soon as %s loads it", "es": "aún sin imagen – Homes lo verá en cuanto %s lo cargue", "fr": "pas encore d'image – Homes la verra dès que %s la chargera"},
+	HauskarteNameSagt:             {"en": "the name says %s", "es": "el nombre dice %s", "fr": "le nom dit %s"},
+	HauskarteKarte:                {"en": "map", "es": "mapa", "fr": "carte"},
+	HauskarteKarten:               {"en": "maps", "es": "mapas", "fr": "cartes"},
+	HauskarteGleicheEtage:         {"en": "%s are on this floor, it shows %s. Take the right one, then only it is here.", "es": "%s están en esta planta, muestra %s. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il montre %s. Prends la bonne, alors seule elle restera ici."},
+	HauskarteGleicheEtageKeine:    {"en": "%s are on this floor, it shows none: Homes has no picture of them yet. Take the right one, then only it is here.", "es": "%s están en esta planta, no muestra ninguno: Homes aún no tiene imagen. Elige el correcto y solo él quedará aquí.", "fr": "%s sont sur cet étage, il n'en montre aucune : Homes n'en a pas encore d'image. Prends la bonne, alors seule elle restera ici."},
+	HauskarteVergessen:            {"en": "%s no longer knows %s of this floor.", "es": "%s ya no conoce %s de esta planta.", "fr": "%s ne connaît plus %s de cet étage."},
+	HauskarteVergessenKnopf:       {"en": "Forget", "es": "Olvidar", "fr": "Oublier"},
+	HauskarteVergisst:             {"en": "Forgetting …", "es": "Olvidando …", "fr": "Oublie …"},
+	HauskarteKarteNehmen:          {"en": "Take as this floor's map", "es": "Usar como mapa de esta planta", "fr": "Prendre comme carte de cet étage"},
+	HauskarteLiegtAuf:             {"en": "is on %s", "es": "está en %s", "fr": "est sur %s"},
 	KarteLoeschen:                 {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},
 	KarteLoeschenWas:              {"en": "If you delete the map, this is gone:", "es": "Si borras el mapa, se pierde esto:", "fr": "Si tu supprimes la carte, ceci disparaît :"},
 	KarteLoeschenKarte:            {"en": "the map %s drew of the home", "es": "el mapa de la casa que dibujó %s", "fr": "la carte du logement que %s a dessinée"},

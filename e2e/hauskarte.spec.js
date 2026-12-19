@@ -142,21 +142,51 @@ test('maps: the kept picture downstairs, the new map asked for', async ({ page, 
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   const frage = page.locator('section.neue-karte');
-  await expect(frage).toContainText('Robert hat eine neue Karte (Karte „1059044456“). Auf welcher Etage liegt sie?');
+  await expect(frage).toContainText('Robert hat 1 Karte ohne Etage. Ist eine davon die Karte von Erdgeschoss? Dann tipp sie an.');
+  await expect(frage).toContainText('Karte ohne Namen 1059044456');
   await request.get('/demo/karte?id=1059044456');
   await page.reload();
   await expect(page.getByText(/^Stand vom \d\d\.\d\d\., Robert hat gerade eine andere Karte geladen\.$/)).toBeVisible();
   const alt = page.locator('figure.hauskarte.bewahrt img');
   await expect.poll(() => alt.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await expect(page.locator('figure.hauskarte:not(.bewahrt)')).toHaveCount(0);
-  await expect(frage).toContainText('(Karte „1059044456“, gerade geladen)');
+  await expect(frage.locator('label.kachel')).toContainText('gerade geladen');
   await expect.poll(() => frage.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await bild(page, info, 'hauskarte-karten.png', { fullPage: true });
-  await frage.locator('select').selectOption('og');
-  await frage.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.locator('section.neue-karte')).toHaveCount(0);
   await page.locator('nav.etagen').getByText('Obergeschoss').click();
+  await expect(frage).toContainText('Ist eine davon die Karte von Obergeschoss?');
+  await frage.locator('label.kachel').first().click();
+  await frage.getByRole('button', { name: 'Als Karte dieser Etage nehmen' }).click();
+  await expect(page.locator('section.neue-karte')).toHaveCount(0);
   await expect(page.locator('figure.hauskarte:not(.bewahrt) img')).toBeVisible();
   await bild(page, info, 'hauskarte-buero.png', { fullPage: true });
   await request.get('/demo/karte?id=422199614'); // as the demo had it
+});
+
+// „Karte dieser Etage“ (owner 2026-12-19: „Warum sortiere ich alle Ebenen
+// ein wo ich doch angeblich gerade auf einer Ebene bin?“): this floor's
+// map among Robert's as tiles, its picture each, the floor's own chosen, a
+// number for a name read „Karte ohne Namen“, no list of every floor; the
+// map Robert no longer reports is said on its floor, and Vergessen takes it.
+test('maps: this floor picks its map from tiles, a forgotten one goes', async ({ page }, info) => {
+  await page.goto('/hauskarte#etagen');
+  const liste = page.locator('#etagen');
+  await expect(liste.locator('h2')).toHaveText('Karte dieser Etage');
+  await expect(liste.locator('select')).toHaveCount(0);
+  const kacheln = liste.locator('label.kachel');
+  await expect(kacheln).toHaveCount(2);
+  const eigene = liste.locator('label.kachel:has(input:checked)');
+  await expect(eigene).toContainText('Karte ohne Namen 422199614');
+  await expect(eigene).toContainText('gerade geladen');
+  await expect.poll(() => eigene.locator('img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(liste).not.toContainText('Karte „1059044456“');
+  await expect(liste).not.toContainText('nicht mehr');
+  await bild(liste, info, 'hauskarte-kartenwahl.png');
+  await page.locator('nav.etagen').getByText('Keller').click();
+  const keller = page.locator('#etagen');
+  await expect(keller).toContainText('Robert kennt 1 Karte dieser Etage nicht mehr.');
+  await keller.getByRole('button', { name: 'Vergessen' }).click();
+  await expect(page.locator('#etagen')).toContainText('Gespeichert.');
+  await expect(page.locator('#etagen')).not.toContainText('nicht mehr');
+  await expect(page.locator('#etagen').getByRole('button', { name: 'Vergessen' })).toHaveCount(0);
 });

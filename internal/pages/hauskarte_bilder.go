@@ -333,7 +333,7 @@ func grundrissTeil(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenB
 	anders := g.Ausrichtung != nil && !ausrichtungHier(e, vs, *g.Ausrichtung)
 	switch {
 	case anders: // laid on a map that is not this floor's (owner 2026-12-18)
-		b.WriteString(`<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAndereKarte), fmt.Sprintf(sp.T(texte.HauskarteKarteName), g.Ausrichtung.Karte))) + `</p>`)
+		b.WriteString(`<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGrundrissAndereKarte), karteNennen(sp, g.Ausrichtung.Karte))) + `</p>`)
 	case !karte:
 		b.WriteString(`<p class=k>` + esc(sp.T(texte.HauskarteGrundrissOhneKarte)) + `</p>`)
 	case liegtAuf(g, v):
