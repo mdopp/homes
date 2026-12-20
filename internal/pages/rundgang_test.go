@@ -15,20 +15,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdopp/homes/internal/erkennen"
 	"github.com/mdopp/homes/internal/ha/hafake"
-	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/plaetze"
 )
 
 const rundgangSchluessel = "rundgang-schluessel"
+
+// erkennenAltJSON is Homes' erkennen.json as the furniture probe left it: both models, then the owner's word.
+const erkennenAltJSON = `{"wohnzimmer":[{"Modell":"inkling-2-mini","Dinge":[{"name":"Sofa","groesse":"2,2×0,9×0,85"}]},{"Modell":"hand","Dinge":[{"name":"Sofa","urteil":"ja"}]}]}`
 
 // rundgangHausTest is a house of two floors: the Erdgeschoss with its
 // plan (1000×800 px) aligned on Robert's map, the Wohnzimmer's lamp (on,
 // red) placed on that map, its blind (open) and the radio (playing) not
 // placed, the garage door, a lamp HA hides, a temperature sensor; the
 // Obergeschoss without a plan, its bathroom lamp (off) placed all the
-// same. The Wohnzimmer has two photos and the furniture probe's answers.
+// same. The Wohnzimmer has two photos (1600×1200); Homes keeps erkennen.json
+// from before the recognition moved to the Rundgang (ADR 0008 step 3).
 func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtung) {
 	t.Helper()
 	fake, hc := house(t)
@@ -66,20 +68,14 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 		}
 	}
 	for range 2 {
-		if _, err := store.FotoSetzen("wohnzimmer", testJPEG(t, 40, 30), time.Now()); err != nil {
+		if _, err := store.FotoSetzen("wohnzimmer", testJPEG(t, 1600, 1200), time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	probe := []erkennen.Antwort{ // both models, then the owner's word
-		{Modell: "inkling-2-mini", Dinge: []erkennen.Ding{{Name: "Sofa", Groesse: "2,2×0,9×0,85"}, {Name: "Esstisch"}, {Name: "Holzbank"}, {Name: "Hocker"}}},
-		{Modell: "qwen3.6-35b-a3b", Dinge: []erkennen.Ding{{Name: "sofa"}, {Name: "Sitzbank"}, {Name: "Regal"}, {Name: "Esstisch"}}},
-		{Modell: erkennen.Hand, Dinge: []erkennen.Ding{{Name: "Esstisch", Urteil: "nein"}, {Name: "Regal", Urteil: "ja"}, {Name: "Klavier", Ergaenzt: true}}},
-	}
-	b, _ := json.Marshal(map[string][]erkennen.Antwort{"wohnzimmer": probe})
-	if err := os.WriteFile(filepath.Join(dir, "erkennen.json"), b, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "erkennen.json"), []byte(erkennenAltJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return fake, StartConfig{HA: hc, Plaetze: store, Erkennen: erkennen.Open(dir, &judge.Client{})}, a
+	return fake, StartConfig{HA: hc, Plaetze: store, Daten: dir}, a
 }
 
 func rundgangReq(t *testing.T, cfg StartConfig, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
@@ -136,8 +132,9 @@ type rundgangJSON struct {
 // die Geräte mit Art, Raum, Zustand, Farbe und ob ein Tippen sie schaltet;
 // wo ein Gerät auf der ausgerichteten Etage seinen Platz hat, liegt es im
 // Plan auf dem Pixel, von dem es kam; sonst geschätzt (ohne Plan auch,
-// wenn es einen Platz hat). Nie, was HA versteckt, nie ein Sensor. Die
-// Räume mit ihren Fotos und ihren Möbeln.
+// wenn es einen Platz hat); ein Garagentor heißt tor. Nie, was HA versteckt,
+// nie ein Sensor. Die Räume mit ihren Fotos; die Möbel von den Fotos hat
+// der Rundgang selbst (ADR 0008 Schritt 3), Homes schickt keine.
 func TestRundgangHaus(t *testing.T) {
 	_, cfg, _ := rundgangHausTest(t)
 	rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
@@ -171,18 +168,14 @@ func TestRundgangHaus(t *testing.T) {
 	if ding["cover.garage"].Schaltbar || !ding["cover.wohnzimmer"].Schaltbar || !ding["media_player.radio"].Schaltbar {
 		t.Errorf("what a tap switches: %+v", ding)
 	}
-	if len(eg.Raeume) != 2 || eg.Raeume[1].ID != "wohnzimmer" || len(eg.Raeume[1].Fotos) != 2 || len(og.Raeume) != 1 || og.Raeume[0].Moebel == nil {
+	if !ding["cover.garage"].Tor || ding["cover.wohnzimmer"].Tor || ding["light.wohnzimmer"].Tor {
+		t.Errorf("a garage is tor, a blind not: %+v", ding)
+	}
+	if len(eg.Raeume) != 2 || eg.Raeume[1].ID != "wohnzimmer" || len(eg.Raeume[1].Fotos) != 2 || len(og.Raeume) != 1 {
 		t.Fatalf("rooms: %+v / %+v", eg.Raeume, og.Raeume)
 	}
-	var moebel []string
-	for _, m := range eg.Raeume[1].Moebel {
-		moebel = append(moebel, m.Name+"/"+m.Art+"/"+map[bool]string{true: "vermutet", false: "sicher"}[m.Vermutet])
-	}
-	if got, want := strings.Join(moebel, ","), "Sofa/sofa/sicher,Holzbank/ding/sicher,Hocker/stuhl/vermutet,Regal/regal/sicher,Klavier/ding/sicher"; got != want {
-		t.Errorf("furniture\n got %s\nwant %s", got, want)
-	}
-	if m := eg.Raeume[1].Moebel[0]; m.Breite != 2.2 || m.Hoehe != 0.85 {
-		t.Errorf("the sofa's size from the model: %+v", m)
+	if bytes.Contains(rec.Body.Bytes(), []byte(`"moebel"`)) {
+		t.Errorf("Homes sends furniture: %s", rec.Body)
 	}
 }
 
@@ -226,20 +219,69 @@ func TestRundgangSchalten(t *testing.T) {
 	}
 }
 
-// Fotos: das Bild und sein kleines; ein Raum oder eine Datei, die es
-// nicht gibt, sagt es, nie ein Pfad außerhalb.
+// Fotos: das Bild, sein kleines und, für „Möbel erkennen“, höchstens 1024
+// Pixel groß; ein Raum oder eine Datei, die es nicht gibt, sagt es, nie ein
+// Pfad außerhalb.
 func TestRundgangFoto(t *testing.T) {
 	_, cfg, _ := rundgangHausTest(t)
 	ids, _ := cfg.Plaetze.Fotos("wohnzimmer")
-	for _, p := range []string{"/foto/wohnzimmer/" + ids[0] + ".jpg", "/foto/wohnzimmer/" + ids[0] + ".jpg?klein=1"} {
-		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" {
+	for p, breit := range map[string]int{"/foto/wohnzimmer/" + ids[0] + ".jpg": 1600, "/foto/wohnzimmer/" + ids[0] + ".jpg?klein=1": 0, "/foto/wohnzimmer/" + ids[0] + ".jpg?px=1024": 1024,
+		"/foto/wohnzimmer/" + ids[0] + ".jpg?px=99999": 1600} {
+		rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil)
+		if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" {
 			t.Errorf("%s: %d", p, rec.Code)
+		}
+		if b, err := jpegBreite(rec.Body.Bytes()); breit > 0 && (err != nil || b != breit) {
+			t.Errorf("%s: %d px wide, want %d (%v)", p, b, breit, err)
 		}
 	}
 	for _, p := range []string{"/foto/wohnzimmer/20260101-000000-abcdef.jpg", "/foto/../grundrisse/erdgeschoss.jpg", "/foto/bad/x.jpg"} {
 		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+p, "", nil); rec.Code != 404 || !strings.Contains(rec.Body.String(), "gibt es nicht") {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
 		}
+	}
+}
+
+// jpegBreite is a JPEG's width.
+func jpegBreite(b []byte) (int, error) {
+	c, _, err := image.DecodeConfig(bytes.NewReader(b))
+	return c.Width, err
+}
+
+// Die alten Ergebnisse von „Möbel erkennen“ gehen einmal an den Rundgang (ADR 0008 Schritt 3): GET gibt
+// erkennen.json, wie es ist, DELETE löscht es, sobald der Rundgang es hat; danach (und ohne Datei) 410, und
+// nochmal löschen ändert nichts. Nur mit dem Schlüssel des Rundgangs, nie über Caddy.
+func TestRundgangErkennenAlt(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	pfad := RundgangPfad + "/erkennen-alt.json"
+	if rec := rundgangReq(t, cfg, "GET", pfad, "", map[string]string{"X-Forwarded-For": "203.0.113.9"}); rec.Code != 403 {
+		t.Errorf("through Caddy: %d", rec.Code)
+	}
+	if rec := rundgangReq(t, cfg, "DELETE", pfad, "", map[string]string{"Authorization": "Bearer falsch"}); rec.Code != 401 {
+		t.Errorf("wrong key: %d", rec.Code)
+	}
+	for range 2 {
+		if rec := rundgangReq(t, cfg, "GET", pfad, "", nil); rec.Code != 200 || rec.Body.String() != erkennenAltJSON {
+			t.Fatalf("handed over: %d %s", rec.Code, rec.Body)
+		}
+	}
+	if rec := rundgangReq(t, cfg, "POST", pfad, "", nil); rec.Code != 405 {
+		t.Errorf("POST: %d", rec.Code)
+	}
+	if rec := rundgangReq(t, cfg, "DELETE", pfad, "", nil); rec.Code != 200 {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.Daten, "erkennen.json")); !os.IsNotExist(err) {
+		t.Errorf("Homes' copy stays: %v", err)
+	}
+	for _, m := range []string{"GET", "DELETE"} {
+		if rec := rundgangReq(t, cfg, m, pfad, "", nil); rec.Code != 410 || !strings.Contains(rec.Body.String(), "keine alten Ergebnisse") {
+			t.Errorf("%s after: %d %s", m, rec.Code, rec.Body)
+		}
+	}
+	cfg.Daten = ""
+	if rec := rundgangReq(t, cfg, "GET", pfad, "", nil); rec.Code != 410 {
+		t.Errorf("no data dir: %d", rec.Code)
 	}
 }
 

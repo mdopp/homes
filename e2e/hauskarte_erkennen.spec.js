@@ -1,10 +1,10 @@
 // „Möbel erkennen“ on the Hauskarte (owner 2026-12-18; 2026-12-19: Inkling
 // 2 Mini, then Qwen 3.6), an admin's, in a browser on a phone, against the
-// demo's fake model proxy: a room's photo taken, the run started
+// demo's fake Rundgang, which runs it (ADR 0008 step 3): a room's photo taken, the run started
 // („Startet …“), its steps said while it runs (Inkling, Qwen, Qwen once
 // more after a repetition loop, Qwen merging what is left), the button off meanwhile, then one list:
 // what both saw sure, what one saw vermutet; a thing confirmed, one said
-// wrong, a missing one added. Qwen broken twice, never answering or never
+// wrong, a missing one added, one renamed. Qwen broken twice, never answering or never
 // loading is said by name, and everything is vermutet. Pictures of the running step and of
 // the result.
 const { test, expect } = require('@playwright/test');
@@ -62,11 +62,11 @@ test('furniture: idle, running per step, done; one list, sure and vermutet; corr
   await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-zusammen.png');
   // done: the page follows by itself, one list
   const dinge = page.locator('#raum-wohnzimmer .erkennen-dinge li');
-  await expect(dinge).toHaveCount(5, { timeout: 20_000 });
+  await expect(dinge).toHaveCount(7, { timeout: 20_000 });
   await expect(stand).toHaveCount(0);
   const modelle = page.locator('#raum-wohnzimmer .erkennen-modelle li');
   await expect(modelle.nth(0)).toHaveText(/^Inkling 2 Mini: 4 Dinge in \d+ s · Raumhöhe etwa 2,5 m \(mittel\) · Tür · Fenster$/);
-  await expect(modelle.nth(1)).toContainText('Qwen 3.6: 4 Dinge in');
+  await expect(modelle.nth(1)).toContainText('Qwen 3.6: 6 Dinge in');
   await expect(dinge.nth(0)).toContainText('Sofa sicher 2,2×0,9×0,8 · links an der Wand');
   await expect(dinge.nth(1)).toContainText('Holzbank sicher auch: Sitzbank · 1,4×0,4×0,45 · am Fenster');
   await expect(dinge.nth(2)).toContainText('Regal vermutet: nur Inkling 2 Mini');
@@ -83,6 +83,13 @@ test('furniture: idle, running per step, done; one list, sure and vermutet; corr
   await page.locator('#raum-wohnzimmer').getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill('Teppich');
   await page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Ergänzen' }).click();
   await expect(ding('Teppich')).toContainText('von dir ergänzt');
+  // renamed in place: his name first, the models' beside it (owner 2026-12-20: „Schreibtisch“ is the Esstisch)
+  await ding('Holzbank').getByText('Umbenennen').click();
+  const neu = ding('Holzbank').getByLabel('Neuer Name');
+  await expect(neu).toHaveValue('Holzbank');
+  await neu.fill('Sitzbank am Fenster');
+  await ding('Holzbank').getByRole('button', { name: 'Speichern' }).click();
+  await expect(ding('Sitzbank am Fenster')).toContainText('Sitzbank am Fenster sicher auch: Holzbank, Sitzbank');
   await bild(page.locator('#raum-wohnzimmer .erkennen'), info, 'erkennen-fertig.png');
 });
 
@@ -105,7 +112,7 @@ for (const [art, satz] of [['kaputt', 'keine brauchbare Antwort (keine Liste), a
   });
 }
 
-// What the models saw is the real device (owner 2026-12-19): two players added to the list and one
+// What the models saw is the real device (owner 2026-12-19): two players on the list and one
 // in the room are asked once each, with a chip for it and „keine davon“; the answer saves in place
 // („Speichert …“ on the chip) and shows „von dir zugeordnet“; the one left over is said not switchable,
 // in one line, until „Ausblenden“; the Stehlampe (no lamp in the room) is that line until „stimmt nicht“.
@@ -124,11 +131,6 @@ test('devices: asked, linked, not switchable, hidden', async ({ page }, info) =>
   const teil = page.locator('#raum-wohnzimmer .verbinden');
   const zeile = (text) => teil.locator('li', { hasText: text });
   await expect(zeile('Die Stehlampe ist nicht schaltbar. Mit einer smarten Steckdose ginge das.')).toBeVisible();
-  for (const name of ['Fernseher', 'Soundbar']) {
-    await page.locator('#raum-wohnzimmer').getByPlaceholder('Fehlt etwas? Zum Beispiel: Sofa').fill(name);
-    await page.locator('#raum-wohnzimmer').getByRole('button', { name: 'Ergänzen' }).click();
-    await expect(ding(name)).toContainText('von dir ergänzt');
-  }
   const frage = zeile('Welches Gerät ist der Fernseher?');
   await expect(frage).toBeVisible();
   await expect(zeile('Welches Gerät ist die Soundbar?')).toBeVisible();

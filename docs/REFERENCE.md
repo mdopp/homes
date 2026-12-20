@@ -3428,94 +3428,53 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     height and stairs are no field: they come from the photos later; until
     then 2.5 m.
   - „Möbel erkennen“ (owner 2026-12-18; 2026-12-19: „Inkling 2 Mini +
-    Qwen 3.6“, measured on six rooms), in a room's sheet with photos
-    (`POST /hauskarte/erkennen`, `tun=start`, `raum`): its newest six
-    photos, at most 1024 px, to `inkling-2-mini`, then `qwen3.6-35b-a3b`,
-    with the same question (one the proxy's catalogue lacks is skipped and
-    said), through the model proxy only (`HOMES_LLM_URL`, `HOMES_LLM_KEY`),
-    temperature 0, at most 2000 tokens. A model outside the household takes
-    the proxy's lease as holder `homes` (`ttl_s` 1200), given back before the
-    household's model is asked and at the end on every path; a GPU held by
-    someone else is said, nothing is taken from them. Per model 3 minutes to
-    load and 4 to answer (each try). The answer is read where its JSON is —
-    alone, in a code fence or amid prose; it is broken when it has no JSON
-    with `dinge`, stopped at max tokens (`finish_reason: length`) or names one
-    thing more than five times (a repetition loop); a broken answer is asked
-    once more with „Nur JSON, jedes Ding höchstens einmal, höchstens 30
-    Dinge.“ appended; broken again, that model is missing for the room, said
-    by name with why, its words behind a fold. An answer with an error or
-    none in time is not asked again; but llama not getting the model loaded
-    (HTTP 500 „failed to load“, or 503 while loading: on the box the GPU
-    still held Inkling's memory, 2026-12-19) is asked again after 20 s, then
-    40 s, within the 3 minutes to load („Qwen 3.6 startet noch … neuer
-    Versuch“); failed every time, its line says „Das Modell konnte nicht
-    starten (die Grafikkarte war noch belegt). Versuch es gleich noch
-    einmal.“ Between the two models, the lease given back, the run waits
-    until the catalogue says the one before is unloaded (llama's router
-    status), at most 10 s. The page says the step („Inkling 2 Mini
-    schaut sich 3 Fotos an … 1 von 2“, „Qwen 3.6 schaut noch einmal hin … 2
-    von 2“, „Die Sprache ist währenddessen etwas langsamer.“) and fetches
-    itself every 3 s while it runs. One run at a time; a second start is a
-    409 sentence. Then a line per model (things, time, room height, door,
-    window, stairs, or why none) and one list, by `erkennen.Liste`, in two
-    stages (owner 2026-12-19: „Einiges entdecken beide Systeme, aber nennen
-    es unterschiedlich, und dann steht es zweimal da.“). Stage 1: a thing
-    both models name is one thing, „sicher“, under Inkling's name with the
-    other beside it („auch: Sitzbank“); a thing one names is „vermutet: nur
-    …“; names alike are case, umlauts (also ae/oe/ue) and plural aside,
-    brackets' counts and places aside („Hängeleuchten (2 stück)“), a colour
-    kept as the thing's (two chairs, blue and green, stay two; „Stuhl mit
-    blauer Jacke“ · „Stuhl (blau)“), an alternative with „/“ or „+“, a
-    synonym (`erkennen.synonyme`: Pendel-, Hänge-, Deckenleuchte · Leuchte,
-    Radiator · Heizkörper, Messerhalter · Messerleiste, Küchenschränke
-    (oben) · Oberschränke, Arbeitsplatte · Arbeitsfläche · Küchenzeile,
-    Regal (offen) · Offene Regale, Einbau-Backofen · Backofen), a head word
-    that ends the other (Lampe · Stehlampe, Bank aus Holz · Holzbank),
-    begins it (Kamin · Kaminofen) or ends alike in four letters (Holzbank ·
-    Sitzbank); each thing of a model is paired at most once (but for both
-    halves of the other's „A/B“), the same name before a like one; one
-    model's duplicates collapse; a model's „A/B“ of which the other named one
-    half only is named by that half („Einbau-Backofen/Mikrowelle“ and
-    „Backofen“ are „Backofen“, the Mikrowelle a thing of its own). Stage 2,
-    at the end of a run with both models' lists: what each model alone named
-    goes, as two numbered lists without photos, to the household model
-    (`HOMES_LLM_MODEL`, `qwen3.6-35b-a3b` on the box, through the same
-    proxy, only while the lease says it is in place: no lease taken, no
-    swap; 4 minutes), asked for JSON groups `{"gruppen":[{"name","aus","von"}]}`
-    („Qwen 3.6 legt zusammen, was beide Modelle verschieden genannt haben
-    …“). Its answer is used only when every number of each list is in
-    exactly one group, at most one of each list per group, nothing else, and
-    each name is of its things' words; else, or on no answer in time, stage
-    1 stands (said in the log). Its groups (the answer `zusammen` in
-    `erkennen.json`) merge those things into one, sure, under its name. The
-    log says per thing which stage merged it. With one model
-    missing everything is vermutet, and the page says so. Each thing
-    „stimmt“ / „stimmt nicht“ (`name`, `urteil`) and a missing one added
-    (`name`): the owner's word, on the thing that has that very name among
-    its names (also stage 2's name), outweighs
-    the models and is kept over the next run (the answer `hand` in
-    `erkennen.json`, internal/erkennen); a new run replaces the models'
-    answers. The four-model comparison and its count per model are gone.
+    Qwen 3.6“, measured on six rooms), in a room's sheet with photos,
+    admins only. The Rundgang runs it and keeps its results (ADR 0008
+    step 3; laib-apps `apps/rundgang`, its README and ABLAEUFE A-48 to
+    A-50: the two models through the model proxy with its lease, the
+    retries, the merge in two stages, the devices' links); Homes asks no
+    model for it and keeps none of it (`internal/rundgang`, its client,
+    `HOMES_RUNDGANG_URL` and `HOMES_RUNDGANG_TOKEN`; without either, no
+    part and every POST 403). `POST /hauskarte/erkennen` `tun=start`,
+    `raum`: the ids of the room's newest six photos go to the Rundgang
+    (`POST /intern/erkennen/start`), which fetches them from Homes at
+    1024 px (below) and answers at once. Each page asks the Rundgang once
+    (`GET /intern/erkennen`, 4 s): while a run goes in this room the sheet
+    says its step („Inkling 2 Mini wird geladen … 1 von 2“, „… schaut sich
+    3 Fotos an …“, „Qwen 3.6 schaut noch einmal hin … 2 von 2“, „Qwen 3.6
+    startet noch … neuer Versuch“, „Qwen 3.6 legt zusammen, was beide
+    Modelle verschieden genannt haben …“, each with „Die Sprache ist
+    währenddessen etwas langsamer.“), the button is off and the page
+    fetches itself every 3 s; then a line per model (things, time, room
+    height, door, window, stairs, or why none in a sentence: not offered,
+    the GPU held by someone, no answer within the Rundgang's minutes, an
+    error, no list — its words behind „So hat das Modell geantwortet“ —,
+    not started) and the one list: „sicher“ what both named or the owner
+    confirmed, „vermutet: nur …“ what one named, the other names beside it
+    („auch: Sitzbank“), „von dir ergänzt“. With one model missing
+    everything is vermutet and the page says so; with none, that too. Each
+    thing „stimmt“ / „stimmt nicht“ (`name`, `urteil`), „Umbenennen“
+    (`tun=umbenennen`, `name`, `neu`, at most 80 characters, one line;
+    empty gives the models' name back; owner 2026-12-20: the kitchen's
+    „Schreibtisch“ is the Esstisch: his name first, the models' beside
+    it), a missing one added (`name`); each goes to the Rundgang
+    (`POST /intern/erkennen/wort`) and the sheet opens again. Refusals,
+    each a sentence: a second start (409), a room or thing gone since the
+    page was drawn (409), a name that is none (400), no model on the box
+    (503), the Rundgang not answering (502; the sheet then says so in
+    place of the list).
   - „Was davon schaltbar ist“ (owner's yes of 2026-12-19), under the list,
-    admins only (`erkennen.Verbinden`, `hauskarte_verbinden.go`): a thing
-    whose name's last part says a kind — Licht (Leuchte, Lampe, Spots,
-    Strahler, LED- or Lichtleiste), Rollo (Rollo, Jalousie, Rollladen, also
-    „Fenster mit Rollo“), Medien (Fernseher, TV, Lautsprecher, Soundbar,
-    Radio) — is matched to the room's HA devices of that kind: lights and
-    switches named Licht/Lampe/Leuchte, covers but never garage, door or
-    gate, media players; none HA hides. The owner's word first, then a pair
-    whose names agree (room words aside; each the other's only best:
-    „Stehlampe“ · „Stehlampe Wohnzimmer“, „über dem Esstisch“ · „Esstisch“),
-    then one thing and one device left. Linked: „Die Stehlampe ist
-    „Küchenlicht“.“ with „von Homes zugeordnet“ or „von dir zugeordnet“ and
-    „Ändern“; still open with devices left: „Welche Lampe ist die
+    admins only (`hauskarte_verbinden.go`), as the Rundgang matched the
+    things to the room's HA devices (lights, switches named
+    Licht/Lampe/Leuchte, covers but never a gate, players): linked „Die
+    Stehlampe ist „Küchenlicht“.“ with „von Homes zugeordnet“ or „von dir
+    zugeordnet“ and „Ändern“; still open: „Welche Lampe ist die
     Hängeleuchte über dem Esstisch?“, one chip per free device and „keine
-    davon“; none left (or „keine davon“): „Die Stehlampe ist nicht
-    schaltbar. Mit einer smarten Steckdose ginge das.“ with „Ausblenden“.
-    `POST /hauskarte/erkennen` `tun=verbinden`, `name`, `geraet` (an entity,
-    `keine`, or empty: Homes matches again) or `still=1`; kept on the
-    thing's name in the `hand` answer (`geraet`, `still`), over new runs. A
-    device the owner chose that left the room is said, and asked again.
+    davon“; none left: „Die Stehlampe ist nicht schaltbar. Mit einer
+    smarten Steckdose ginge das.“ with „Ausblenden“. `POST
+    /hauskarte/erkennen` `tun=verbinden`, `name`, `geraet` (an entity,
+    `keine`, or empty: matched again) or `still=1`, sent to the Rundgang.
+    A device the owner chose that left the room is said, and asked again.
   - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
     "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
     {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,
@@ -3597,9 +3556,11 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
   [w, h], karte?: {typ, stand, s, w, x, y, seite}, roboterkarten?: [{sauger,
   karte, name, typ, stand, bild_px?: [w, h]}], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
-  plan_px?: [x, y], geschaetzt?, moebel?}], raeume: [{id, name, fotos: [id…],
-  moebel: [{name, art, breite_m, tiefe_m, hoehe_m, vermutet?, wo?, geraet?}]}]}]}`, the
-  floors in HA's order (a house without floors: one with id `""`).
+  plan_px?: [x, y], geschaetzt?, tor?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
+  floors in HA's order (a house without floors: one with id `""`). The
+  furniture from the photos is the Rundgang's own (ADR 0008 step 3);
+  `tor` marks a cover that is a garage, a door or a gate, never a thing of
+  the photos.
   - `art` of a device: `licht`, `schalter`, `rollo`, `lautsprecher`,
     `fenster`, `sauger`, `heizung`; what HA hides and sensors are left out.
     `raum` is the HA area's id; `zustand` the device's word (`geraetewort`);
@@ -3611,18 +3572,6 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
     none and `geschaetzt: true` (the Rundgang puts it into its room). Homes
     knows no metres: where the plan picture lies in the house is the
     Rundgang's plan (`haus.json`).
-  - `moebel` (`erkennen.MoebelVon`, from „Möbel erkennen“, the page's
-    rule): sure what the owner said „stimmt“ to or added, or both models
-    named; `vermutet: true` what one model named; never one said „stimmt
-    nicht“ to. Size: the model's
-    „B×T×H“ where it reads (1 cm to 6 m each), else the kind's (`art` by the
-    name's last part: Bett 1.6×2.0×0.5, Sofa 2.0×0.9×0.8, Tisch 1.4×0.8×0.75,
-    Schrank 1.2×0.6×2.0, Regal, Stuhl, Lampe 0.4×0.4×1.6, …; unknown „ding“
-    0.5 each way). No place in the room: the probe says none, `wo` is the
-    models' words for it („über dem Esstisch“).
-  - The link (as in the room sheet, „Was davon schaltbar ist“): a thing's
-    `geraet` is the device it is, that device's `moebel` the thing's name;
-    neither where nothing is linked.
 - `POST /intern/rundgang/schalten` `{geraet, person}` → 200 `{satz, geraet}`
   (the device as above, read again) — one tap, for the person the
   Rundgang's login named, the family pages' rule: a lamp or a switch on/off,
@@ -3633,8 +3582,14 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   403 „Der Rundgang hat nicht gesagt, wer schaltet.“; hidden, a sensor,
   anything else → 403 „Das lässt sich im Rundgang nicht schalten.“; HA
   failed → 502 with the family pages' sentence.
-- `GET /intern/rundgang/foto/<room>/<id>.jpg` (`?klein=1` its thumbnail) →
+- `GET /intern/rundgang/foto/<room>/<id>.jpg` (`?klein=1` its thumbnail;
+  `?px=` 64 to 2048: at most that many pixels, 1024 for „Möbel erkennen“) →
   the room's photo (`image/jpeg`); 404 `{satz}` for one that is not there.
+- `GET /intern/rundgang/erkennen-alt.json`, once (ADR 0008 step 3): Homes'
+  `erkennen.json` from before „Möbel erkennen“ moved, as it is, for the
+  Rundgang to take over; `DELETE` when it has it, and Homes deletes its
+  copy (logged); `410 {satz}` when there is none. Homes never reads it
+  itself.
 - `karte` of a floor, and `GET /intern/rundgang/karte/<floor>` (owner
   2026-12-19: where the robot never gets stands something big; the
   Rundgang finds the furniture's real footprints there): only where the

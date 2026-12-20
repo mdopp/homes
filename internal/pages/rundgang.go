@@ -8,13 +8,15 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/erkennen"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
@@ -27,12 +29,18 @@ import (
 // through Caddy, with the bearer only it holds (HOMES_RUNDGANG_TOKEN):
 //
 //   - GET  RundgangPfad + ".json": per floor its plan's size, the devices
-//     (kind, room, state, where they sit on the plan, the probe's thing
-//     each is) and the rooms (their photos' ids, their furniture from the
-//     probe, erkennen.MoebelVon, each with the device it is, Verbinden);
+//     (kind, room, state, where they sit on the plan; a garage, a door or a
+//     gate marked tor) and the rooms (their photos' ids). The furniture
+//     from the photos is the Rundgang's own (ADR 0008 step 3);
 //   - POST RundgangPfad + "/schalten" {geraet, person}: one tap, switched
 //     for the person the Rundgang's login named, as a family page does;
 //   - GET  RundgangPfad + "/foto/<room>/<id>.jpg" (?klein=1): a room's photo;
+//     ?px=1024: made at most that many pixels, as „Möbel erkennen“ shows it
+//     to the models;
+//   - GET  RundgangPfad + "/erkennen-alt.json", once: Homes' erkennen.json from
+//     before the recognition moved (ADR 0008 step 3), for the Rundgang to take
+//     over; DELETE when it has it, and Homes deletes its copy; 410 when there
+//     is none (erkennenAlt);
 //   - GET  RundgangPfad + "/karte/<floor>": the picture Homes keeps of the
 //     robot's map the floor's plan is aligned on (owner 2026-12-19: where the
 //     robot never gets stands something big), as HA drew it, the robot taken
@@ -75,14 +83,13 @@ type rundgangGeraet struct {
 	Schaltbar  bool        `json:"schaltbar"`
 	PlanPx     *[2]float64 `json:"plan_px,omitempty"`
 	Geschaetzt bool        `json:"geschaetzt,omitempty"`
-	Moebel     string      `json:"moebel,omitempty"` // the recognised thing it is (its furniture's geraet names it back)
+	Tor        bool        `json:"tor,omitempty"` // a garage, a door or a gate: never a thing of the photos
 }
 
 type rundgangRaum struct {
-	ID     string            `json:"id"`
-	Name   string            `json:"name"`
-	Fotos  []string          `json:"fotos"`
-	Moebel []erkennen.Moebel `json:"moebel"`
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Fotos []string `json:"fotos"`
 }
 
 type rundgangEtage struct {
@@ -121,7 +128,7 @@ type rundgangBild struct {
 	BildPx *[2]int   `json:"bild_px,omitempty"`
 }
 
-// Rundgang serves RundgangPfad; nil-safe parts: no places, no probe.
+// Rundgang serves RundgangPfad; nil-safe parts: no places.
 func Rundgang(cfg StartConfig, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -140,6 +147,8 @@ func Rundgang(cfg StartConfig, token string) http.HandlerFunc {
 			rundgangFoto(w, r, cfg)
 		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/karte/") && r.Method == http.MethodGet:
 			rundgangKarteSenden(w, r, cfg)
+		case r.URL.Path == RundgangPfad+"/erkennen-alt.json":
+			erkennenAlt(w, r, cfg)
 		default:
 			rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "GET " + RundgangPfad + ".json, POST " + RundgangPfad + "/schalten, GET " + RundgangPfad + "/karte/<etage>"})
 		}
@@ -188,21 +197,17 @@ type rundgangQuellen struct {
 	cfg    StartConfig
 	ps     map[string]plaetze.Platz
 	gs     map[string]plaetze.Grundriss
-	proben map[string][]erkennen.Antwort
 }
 
-// lesen reads the places, the plans and the probe; a file that does not
-// read is logged, and the rest still shown.
+// lesen reads the places and the plans; a file that does not read is
+// logged, and the rest still shown.
 func (q *rundgangQuellen) lesen() {
-	var err, gerr, perr error
+	var err, gerr error
 	if q.cfg.Plaetze != nil {
 		q.ps, err = q.cfg.Plaetze.Alle()
 		q.gs, gerr = q.cfg.Plaetze.Grundrisse()
 	}
-	if q.cfg.Erkennen != nil {
-		q.proben, perr = q.cfg.Erkennen.Alle()
-	}
-	if err = errors.Join(err, gerr, perr); err != nil {
+	if err = errors.Join(err, gerr); err != nil {
 		log.Printf("homes: rundgang: Homes' own files: %v", err)
 	}
 }
@@ -220,19 +225,10 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 	}
 	e.Karten = q.cfg.roboterkarten(f.ID)
 	auf := func(area string) bool { return area != "" && (f.ID == "" || q.reg.AreaFloors[area] == f.ID) }
-	ist := map[string]string{} // a device and the thing it is
 	for _, id := range nachName(q.namen) {
 		if auf(id) {
 			fotos, _ := q.cfg.fotos(id)
-			ms := erkennen.MoebelVon(q.proben[id])
-			for _, v := range raumVerbindungen(q.proben[id], q.states, q.reg, id, q.namen[id]) {
-				for i := range ms {
-					if v.Geraet != "" && ms[i].Name == strings.TrimSpace(v.Ding) {
-						ms[i].Geraet, ist[v.Geraet] = v.Geraet, ms[i].Name
-					}
-				}
-			}
-			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id], Fotos: append([]string{}, fotos...), Moebel: ms})
+			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id], Fotos: append([]string{}, fotos...)})
 		}
 	}
 	for _, s := range q.states {
@@ -245,7 +241,7 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 			k := g.Ausrichtung.AufPlan(p.X, p.Y)
 			d.PlanPx = &[2]float64{real(k) * float64(g.Breite), imag(k) * float64(g.Breite)}
 		}
-		d.Geschaetzt, d.Moebel = d.PlanPx == nil, ist[s.EntityID]
+		d.Geschaetzt = d.PlanPx == nil
 		e.Geraete = append(e.Geraete, d)
 	}
 	return e
@@ -291,7 +287,8 @@ func rundgangDing(sp texte.Sprache, s ha.State, reg ha.Registry, area string) (r
 		}
 	}
 	_, call := rundgangRuf(s)
-	d.Schaltbar = call != ""
+	dc, _ := s.Attributes["device_class"].(string)
+	d.Schaltbar, d.Tor = call != "", domain == "cover" && (dc == "garage" || dc == "door" || dc == "gate")
 	return d, true
 }
 
@@ -428,6 +425,9 @@ func rundgangFoto(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			b, err = os.ReadFile(pfad)
 		}
 	}
+	if px, _ := strconv.Atoi(r.URL.Query().Get("px")); err == nil && px >= 64 && px <= 2048 { // „Möbel erkennen“: smaller for the models
+		b, err = kontaktantwort.Bild(b, plaetze.BildBytes, px)
+	}
 	if err != nil {
 		rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "Dieses Foto gibt es nicht mehr."})
 		return
@@ -435,4 +435,30 @@ func rundgangFoto(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Write(b)
+}
+
+// erkennenAlt is the one-time door to Homes' erkennen.json from before „Möbel erkennen“ moved to the Rundgang (ADR
+// 0008 step 3; AGENTS.md: a one-time migration, not read under both): GET hands it over as it is, DELETE once the
+// Rundgang has it deletes it, logged; 410 when there is none (taken over, or never made), so asking again changes
+// nothing. Homes itself never reads it.
+func erkennenAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	pfad := filepath.Join(cfg.Daten, "erkennen.json")
+	b, err := os.ReadFile(pfad)
+	switch {
+	case cfg.Daten == "" || errors.Is(err, os.ErrNotExist):
+		rundgangAntwort(w, http.StatusGone, map[string]any{"satz": "Homes hat keine alten Ergebnisse von „Möbel erkennen“ mehr."})
+	case err != nil:
+		log.Printf("homes: erkennen.json for the Rundgang: %v", err)
+		rundgangAntwort(w, http.StatusInternalServerError, map[string]any{"satz": "Die alten Ergebnisse lassen sich nicht lesen."})
+	case r.Method == http.MethodGet:
+		log.Printf("homes: erkennen.json handed to the Rundgang (%d bytes)", len(b))
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
+	case r.Method == http.MethodDelete:
+		err = os.Remove(pfad)
+		log.Printf("homes: erkennen.json: the Rundgang has it, deleted here: %v", err)
+		rundgangAntwort(w, map[bool]int{true: http.StatusOK, false: http.StatusInternalServerError}[err == nil], map[string]any{"satz": "Gelöscht."})
+	default:
+		rundgangAntwort(w, http.StatusMethodNotAllowed, map[string]any{"satz": "GET oder DELETE."})
+	}
 }

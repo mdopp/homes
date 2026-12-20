@@ -56,9 +56,14 @@ unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 
 `HOMES_RUNDGANG_TOKEN` is the Rundgang's bearer (laib-apps' `rundgang`
 template generates `RUNDGANG_HOMES_TOKEN`, Homes borrows it): only that key
-is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten` and
-`/intern/rundgang/foto/…` ([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
+is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten`,
+`/intern/rundgang/foto/…` and `/intern/rundgang/erkennen-alt.json`
+([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
 unset, or without Home Assistant (module `geraete`), Homes serves none of them.
+`HOMES_RUNDGANG_URL` is the Rundgang's own port
+(`http://host.containers.internal:18640`, laib's `${RUNDGANG_URL}`): with the
+same key Homes asks it for „Möbel erkennen“ (ADR 0008 step 3); unset or not an
+http(s) address, the room sheets have no „Möbel erkennen“.
 
 `HOMES_APPS_URL` is Laib's list of the box's pages and apps
 (`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile

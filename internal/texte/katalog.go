@@ -1104,6 +1104,11 @@ const (
 	VerbindenVerloren             ID = "hauskarte.verbinden-verloren"
 	ErkennenAuch                  ID = "hauskarte.erkennen-auch"
 	ErkennenOrdnet                ID = "hauskarte.erkennen-ordnet"
+	ErkennenUmbenennen            ID = "hauskarte.erkennen-umbenennen"
+	ErkennenNeuerName             ID = "hauskarte.erkennen-neuer-name"
+	ErkennenNameFalsch            ID = "hauskarte.erkennen-name-falsch"
+	ErkennenKeinModell            ID = "hauskarte.erkennen-kein-modell"
+	ErkennenRundgangWeg           ID = "hauskarte.erkennen-rundgang-weg"
 	HauskarteFotoAlt              ID = "hauskarte.foto-alt"
 	HauskarteBildGeaendert        ID = "hauskarte.bild-geaendert"
 	HauskarteLoescht              ID = "hauskarte.loescht"
@@ -2340,6 +2345,11 @@ var de = map[ID]string{
 	VerbindenVerloren:             "Das Gerät „%s“, das du gewählt hattest, ist in Home Assistant nicht mehr in diesem Raum.",
 	ErkennenAuch:                  "auch: %s",
 	ErkennenOrdnet:                "%s legt zusammen, was beide Modelle verschieden genannt haben …",
+	ErkennenUmbenennen:            "Umbenennen",
+	ErkennenNeuerName:             "Neuer Name",
+	ErkennenNameFalsch:            "Ein Name braucht Buchstaben, passt in eine Zeile und hat höchstens 80 Zeichen. Leer lassen gibt den Namen der Modelle zurück.",
+	ErkennenKeinModell:            "Auf der Box läuft gerade kein Bildmodell, darum geht „Möbel erkennen“ nicht. Was schon erkannt ist, bleibt hier.",
+	ErkennenRundgangWeg:           "Der Rundgang antwortet gerade nicht, darum zeigt Homes hier nichts von „Möbel erkennen“. Lade die Seite gleich noch einmal.",
 	HauskarteFotoAlt:              "Foto von %s",
 	HauskarteBildGeaendert:        "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu.",
 	HauskarteLoescht:              "Löscht …",
@@ -2798,6 +2808,11 @@ var uebersetzt = map[ID]map[string]string{
 	VerbindenVerloren:             {"en": "The device „%s“ you chose is no longer in this room in Home Assistant.", "es": "El aparato „%s“ que elegiste ya no está en esta habitación en Home Assistant.", "fr": "L’appareil „%s“ que tu avais choisi n’est plus dans cette pièce dans Home Assistant."},
 	ErkennenAuch:                  {"en": "also: %s", "es": "también: %s", "fr": "aussi : %s"},
 	ErkennenOrdnet:                {"en": "%s is merging what the two models named differently …", "es": "%s está juntando lo que los dos modelos llamaron de forma distinta …", "fr": "%s regroupe ce que les deux modèles ont nommé différemment …"},
+	ErkennenUmbenennen:            {"en": "Rename", "es": "Cambiar nombre", "fr": "Renommer"},
+	ErkennenNeuerName:             {"en": "New name", "es": "Nombre nuevo", "fr": "Nouveau nom"},
+	ErkennenNameFalsch:            {"en": "A name needs letters, fits on one line and has at most 80 characters. Leave it empty to get the models' name back.", "es": "Un nombre necesita letras, cabe en una línea y tiene como mucho 80 caracteres. Déjalo vacío para recuperar el nombre de los modelos.", "fr": "Un nom a besoin de lettres, tient sur une ligne et fait au plus 80 caractères. Laisse-le vide pour retrouver le nom des modèles."},
+	ErkennenKeinModell:            {"en": "No image model is running on the box right now, so furniture recognition is not possible. What was recognised stays here.", "es": "Ahora mismo no hay ningún modelo de imagen en la caja, así que no se pueden reconocer muebles. Lo ya reconocido se queda aquí.", "fr": "Aucun modèle d'image ne tourne sur la box pour l'instant, la reconnaissance des meubles n'est donc pas possible. Ce qui a été reconnu reste ici."},
+	ErkennenRundgangWeg:           {"en": "The Rundgang is not answering right now, so Homes shows nothing of the furniture recognition here. Reload the page in a moment.", "es": "El Rundgang no responde ahora mismo, así que Homes no muestra aquí nada del reconocimiento de muebles. Vuelve a cargar la página en un momento.", "fr": "Le Rundgang ne répond pas pour l'instant, Homes n'affiche donc rien de la reconnaissance des meubles ici. Recharge la page dans un instant."},
 	HauskarteFotoAlt:              {"en": "Photo of %s", "es": "Foto de %s", "fr": "Photo de %s"},
 	HauskarteBildGeaendert:        {"en": "The floor, the room or the map has changed in the meantime. Reload the page.", "es": "La planta, la habitación o el mapa ha cambiado mientras tanto. Recarga la página.", "fr": "L'étage, la pièce ou la carte a changé entre-temps. Recharge la page."},
 	HauskarteLoescht:              {"en": "Deleting …", "es": "Borrando …", "fr": "Suppression …"},

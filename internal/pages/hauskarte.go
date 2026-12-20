@@ -44,6 +44,7 @@ type karteSicht struct {
 	raeume map[string][]sauger.Raum
 	rerr   map[string]error
 	z      map[string]zuordnungStand
+	erk    erkennenDaten // „Möbel erkennen“ as the Rundgang has it, asked once per page
 }
 
 // Hauskarte is the page; a POST is an admin's change.
@@ -86,8 +87,9 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			k.vs = sauger.Find(k.sp, k.states, reg, cfg.jetzt())
 			kartenEntscheiden(r, cfg, reg, k.vs) // where a map lies, as far as Homes can tell itself (owner 2026-12-19)
 		}
+		k.erk = erkennenHolen(r, cfg, k.admin)
 		if !ordnen && q.Get("ausrichten") == "" { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
-			b.WriteString(liveRefresh("seite", saugerKarteAlle(k.vs, erkennenTakt(cfg, 20))))
+			b.WriteString(liveRefresh("seite", saugerKarteAlle(k.vs, erkennenTakt(k.erk, 20))))
 		}
 		k.e = neueEtagen(reg, cfg.Plaetze, k.vs, q.Get("etage"))
 		k.lesen()
