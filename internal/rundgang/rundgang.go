@@ -7,6 +7,7 @@ package rundgang
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,15 +30,15 @@ type Client struct {
 // FromEnv is the Rundgang from HOMES_RUNDGANG_URL and HOMES_RUNDGANG_TOKEN, or nil: Laib renders the token only
 // while the Rundgang is installed. A token without an http(s) address is none either, said in the log.
 func FromEnv() *Client {
-	c := &Client{URL: strings.TrimRight(strings.TrimSpace(os.Getenv("HOMES_RUNDGANG_URL")), "/"), Token: strings.TrimSpace(os.Getenv("HOMES_RUNDGANG_TOKEN"))}
-	if c.Token == "" || c.URL == "" {
+	adr, tok := strings.TrimSpace(os.Getenv("HOMES_RUNDGANG_URL")), strings.TrimSpace(os.Getenv("HOMES_RUNDGANG_TOKEN"))
+	if adr == "" || tok == "" {
 		return nil
 	}
-	if u, err := url.Parse(c.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_RUNDGANG_URL is not an http(s) address: no „Möbel erkennen“")
-		return nil
+	if u, err := url.Parse(adr); err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" {
+		return &Client{URL: strings.TrimRight(adr, "/"), Token: tok}
 	}
-	return c
+	log.Printf("homes: HOMES_RUNDGANG_URL is not an http(s) address: no „Möbel erkennen“")
+	return nil
 }
 
 // Sicht is what the room sheets show: the run going now (nil: none), the minutes a model has to answer,
@@ -177,36 +178,26 @@ func (c *Client) Sagen(ctx context.Context, w Wort) error {
 	return err
 }
 
+// fehler is each refusal of the Rundgang by its status (400 only for a word: a name that is none).
+var fehler = map[int]error{http.StatusConflict: ErrLaeuft, http.StatusNotFound: ErrWeg, http.StatusBadRequest: ErrName, http.StatusServiceUnavailable: ErrKeinModell}
+
 func (c *Client) frage(ctx context.Context, method, pfad string, body []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.URL+pfad, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("Content-Type", "application/json")
-	hc := c.HTTP
-	if hc == nil {
-		hc = http.DefaultClient
-	}
-	res, err := hc.Do(req)
+	req.Header = http.Header{"Authorization": {"Bearer " + c.Token}, "Content-Type": {"application/json"}}
+	res, err := cmp.Or(c.HTTP, http.DefaultClient).Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
 	out, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
-	switch {
-	case err != nil:
-		return nil, err
-	case res.StatusCode == http.StatusOK || res.StatusCode == http.StatusAccepted:
-		return out, nil
-	case res.StatusCode == http.StatusConflict:
-		return nil, ErrLaeuft
-	case res.StatusCode == http.StatusNotFound:
-		return nil, ErrWeg
-	case res.StatusCode == http.StatusBadRequest && method == http.MethodPost && pfad == "/intern/erkennen/wort":
-		return nil, ErrName
-	case res.StatusCode == http.StatusServiceUnavailable:
-		return nil, ErrKeinModell
+	if e, ok := fehler[res.StatusCode]; ok && (res.StatusCode != http.StatusBadRequest || strings.HasSuffix(pfad, "/wort")) {
+		return nil, e
 	}
-	return nil, fmt.Errorf("rundgang: %s %s: %s %.200s", method, pfad, res.Status, out)
+	if err == nil && res.StatusCode != http.StatusOK && res.StatusCode != http.StatusAccepted {
+		err = fmt.Errorf("rundgang: %s %s: %s %.200s", method, pfad, res.Status, out)
+	}
+	return out, err
 }
