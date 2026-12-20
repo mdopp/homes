@@ -1035,14 +1035,15 @@ const (
 	HauskarteGrundrissOhneKarte   ID = "hauskarte.grundriss-ohne-karte"
 	HauskarteAusrichten           ID = "hauskarte.ausrichten"
 	HauskarteAusrichtenHinweis    ID = "hauskarte.ausrichten-hinweis"
-	HauskarteAusrichtenG1         ID = "hauskarte.ausrichten-g1"
-	HauskarteAusrichtenG2         ID = "hauskarte.ausrichten-g2"
-	HauskarteAusrichtenK1         ID = "hauskarte.ausrichten-k1"
-	HauskarteAusrichtenK2         ID = "hauskarte.ausrichten-k2"
-	HauskarteAusrichtenFertig     ID = "hauskarte.ausrichten-fertig"
-	HauskarteAusrichtenNeu        ID = "hauskarte.ausrichten-neu"
-	HauskarteAusrichtenZurueck    ID = "hauskarte.ausrichten-zurueck"
-	HauskarteAusrichtenZuNah      ID = "hauskarte.ausrichten-zu-nah"
+	HauskarteKarteDeutlicher      ID = "hauskarte.karte-deutlicher"     // the slider's left end: the map shows through
+	HauskarteGrundrissDeutlicher  ID = "hauskarte.grundriss-deutlicher" // its right end: the plan covers it
+	HauskarteDrehenLinks          ID = "hauskarte.drehen-links"         // the fine buttons' words for a screen reader
+	HauskarteDrehenRechts         ID = "hauskarte.drehen-rechts"
+	HauskarteKleiner              ID = "hauskarte.kleiner"
+	HauskarteGroesser             ID = "hauskarte.groesser"
+	HauskarteSpiegeln             ID = "hauskarte.spiegeln"
+	HauskarteAusrichtenAbbrechen  ID = "hauskarte.ausrichten-abbrechen"
+	HauskarteAusrichtenOhneKarte  ID = "hauskarte.ausrichten-ohne-karte" // the map's picture did not load
 	HauskarteAusgerichtet         ID = "hauskarte.ausgerichtet"
 	HauskarteGrundrissAlt         ID = "hauskarte.grundriss-alt"
 	HauskarteRaumFotos            ID = "hauskarte.raum-fotos"
@@ -2275,16 +2276,17 @@ var de = map[ID]string{
 	HauskarteGrundrissLose:        "Der Grundriss liegt noch nicht auf der Karte von %s.",
 	HauskarteGrundrissOhneKarte:   "Für diese Etage ist gerade keine Karte eines Saugroboters geladen. Der Grundriss ist gespeichert, aber nicht auf eine Karte gelegt.",
 	HauskarteAusrichten:           "Auf die Karte legen",
-	HauskarteAusrichtenHinweis:    "Tipp zwei Punkte auf dem Grundriss an, die du auf der Karte von %s wiederfindest, am besten zwei weit auseinanderliegende Hausecken. Dann tippst du dieselben zwei Punkte in derselben Reihenfolge auf der Karte an.",
-	HauskarteAusrichtenG1:         "Tipp Punkt 1 auf dem Grundriss an.",
-	HauskarteAusrichtenG2:         "Tipp Punkt 2 auf dem Grundriss an.",
-	HauskarteAusrichtenK1:         "Tipp jetzt Punkt 1 auf der Karte an.",
-	HauskarteAusrichtenK2:         "Tipp Punkt 2 auf der Karte an.",
-	HauskarteAusrichtenFertig:     "Alle vier Punkte sind gesetzt. Speichern legt den Grundriss auf die Karte.",
-	HauskarteAusrichtenNeu:        "Neu anfangen",
-	HauskarteAusrichtenZurueck:    "Zurück zur Hauskarte",
-	HauskarteAusrichtenZuNah:      "Die zwei Punkte liegen zu nah beieinander. Fang neu an und nimm zwei Punkte weit auseinander.",
-	HauskarteAusgerichtet:         "Der Grundriss liegt jetzt auf der Karte. Passt er nicht, leg ihn noch einmal auf.",
+	HauskarteAusrichtenHinweis:    "Zieh den Grundriss mit einem Finger, bis er auf der Karte von %s liegt. Mit zwei Fingern vergrößerst und drehst du ihn. Die Knöpfe darunter schieben fein nach.",
+	HauskarteKarteDeutlicher:      "Karte deutlicher",
+	HauskarteGrundrissDeutlicher:  "Grundriss deutlicher",
+	HauskarteDrehenLinks:          "Um 1 Grad nach links drehen",
+	HauskarteDrehenRechts:         "Um 1 Grad nach rechts drehen",
+	HauskarteKleiner:              "1 Prozent kleiner",
+	HauskarteGroesser:             "1 Prozent größer",
+	HauskarteSpiegeln:             "Spiegeln",
+	HauskarteAusrichtenAbbrechen:  "Abbrechen",
+	HauskarteAusrichtenOhneKarte:  "Die Karte von %s lädt gerade nicht. Lade die Seite neu.",
+	HauskarteAusgerichtet:         "Gespeichert. Der Grundriss liegt jetzt auf der Karte. Passt er nicht, leg ihn noch einmal auf.",
 	HauskarteGrundrissAlt:         "Grundriss der Etage %s",
 	HauskarteRaumFotos:            "Fotos",
 	HauskarteFotoMachen:           "Foto machen",
@@ -2738,16 +2740,17 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteGrundrissLose:        {"en": "The floor plan is not on %s's map yet.", "es": "El plano aún no está sobre el mapa de %s.", "fr": "Le plan n'est pas encore posé sur la carte de %s."},
 	HauskarteGrundrissOhneKarte:   {"en": "No robot vacuum map is loaded for this floor right now. The floor plan is saved, but not laid on a map.", "es": "Ahora no hay ningún mapa de robot aspirador cargado para esta planta. El plano está guardado, pero no colocado sobre un mapa.", "fr": "Aucune carte d'aspirateur robot n'est chargée pour cet étage. Le plan est enregistré, mais pas posé sur une carte."},
 	HauskarteAusrichten:           {"en": "Lay on the map", "es": "Colocar sobre el mapa", "fr": "Poser sur la carte"},
-	HauskarteAusrichtenHinweis:    {"en": "Tap two points on the floor plan that you can find on %s's map, ideally two corners of the house far apart. Then tap the same two points in the same order on the map.", "es": "Toca dos puntos del plano que encuentres en el mapa de %s, mejor dos esquinas de la casa alejadas. Luego toca los mismos dos puntos en el mismo orden en el mapa.", "fr": "Touche deux points du plan que tu retrouves sur la carte de %s, de préférence deux coins de la maison éloignés. Puis touche les mêmes deux points dans le même ordre sur la carte."},
-	HauskarteAusrichtenG1:         {"en": "Tap point 1 on the floor plan.", "es": "Toca el punto 1 en el plano.", "fr": "Touche le point 1 sur le plan."},
-	HauskarteAusrichtenG2:         {"en": "Tap point 2 on the floor plan.", "es": "Toca el punto 2 en el plano.", "fr": "Touche le point 2 sur le plan."},
-	HauskarteAusrichtenK1:         {"en": "Now tap point 1 on the map.", "es": "Ahora toca el punto 1 en el mapa.", "fr": "Touche maintenant le point 1 sur la carte."},
-	HauskarteAusrichtenK2:         {"en": "Tap point 2 on the map.", "es": "Toca el punto 2 en el mapa.", "fr": "Touche le point 2 sur la carte."},
-	HauskarteAusrichtenFertig:     {"en": "All four points are set. Save lays the floor plan on the map.", "es": "Los cuatro puntos están puestos. Guardar coloca el plano sobre el mapa.", "fr": "Les quatre points sont placés. Enregistrer pose le plan sur la carte."},
-	HauskarteAusrichtenNeu:        {"en": "Start over", "es": "Empezar de nuevo", "fr": "Recommencer"},
-	HauskarteAusrichtenZurueck:    {"en": "Back to the house map", "es": "Volver al mapa de la casa", "fr": "Retour au plan de la maison"},
-	HauskarteAusrichtenZuNah:      {"en": "The two points are too close together. Start over and pick two points far apart.", "es": "Los dos puntos están demasiado juntos. Empieza de nuevo y elige dos puntos alejados.", "fr": "Les deux points sont trop proches. Recommence avec deux points éloignés."},
-	HauskarteAusgerichtet:         {"en": "The floor plan now lies on the map. If it does not fit, lay it on again.", "es": "El plano ya está sobre el mapa. Si no encaja, colócalo de nuevo.", "fr": "Le plan est maintenant posé sur la carte. S'il ne colle pas, pose-le à nouveau."},
+	HauskarteAusrichtenHinweis:    {"en": "Drag the floor plan with one finger until it lies on %s's map. Two fingers enlarge and turn it. The buttons below nudge it finely.", "es": "Arrastra el plano con un dedo hasta que quede sobre el mapa de %s. Con dos dedos lo amplías y lo giras. Los botones de abajo lo ajustan con precisión.", "fr": "Fais glisser le plan avec un doigt jusqu'à ce qu'il soit sur la carte de %s. Avec deux doigts, tu l'agrandis et le tournes. Les boutons en dessous l'ajustent finement."},
+	HauskarteKarteDeutlicher:      {"en": "Map clearer", "es": "Mapa más visible", "fr": "Carte plus visible"},
+	HauskarteGrundrissDeutlicher:  {"en": "Floor plan clearer", "es": "Plano más visible", "fr": "Plan plus visible"},
+	HauskarteDrehenLinks:          {"en": "Turn 1 degree to the left", "es": "Girar 1 grado a la izquierda", "fr": "Tourner d'1 degré vers la gauche"},
+	HauskarteDrehenRechts:         {"en": "Turn 1 degree to the right", "es": "Girar 1 grado a la derecha", "fr": "Tourner d'1 degré vers la droite"},
+	HauskarteKleiner:              {"en": "1 percent smaller", "es": "1 por ciento más pequeño", "fr": "1 pour cent plus petit"},
+	HauskarteGroesser:             {"en": "1 percent larger", "es": "1 por ciento más grande", "fr": "1 pour cent plus grand"},
+	HauskarteSpiegeln:             {"en": "Mirror", "es": "Reflejar", "fr": "Inverser"},
+	HauskarteAusrichtenAbbrechen:  {"en": "Cancel", "es": "Cancelar", "fr": "Annuler"},
+	HauskarteAusrichtenOhneKarte:  {"en": "%s's map is not loading right now. Reload the page.", "es": "El mapa de %s no se carga ahora. Recarga la página.", "fr": "La carte de %s ne se charge pas pour l'instant. Recharge la page."},
+	HauskarteAusgerichtet:         {"en": "Saved. The floor plan now lies on the map. If it does not fit, lay it on again.", "es": "Guardado. El plano ya está sobre el mapa. Si no encaja, colócalo de nuevo.", "fr": "Enregistré. Le plan est maintenant posé sur la carte. S'il ne colle pas, pose-le à nouveau."},
 	HauskarteGrundrissAlt:         {"en": "Floor plan of %s", "es": "Plano de %s", "fr": "Plan de %s"},
 	HauskarteRaumFotos:            {"en": "Photos", "es": "Fotos", "fr": "Photos"},
 	HauskarteFotoMachen:           {"en": "Take a photo", "es": "Hacer una foto", "fr": "Prendre une photo"},

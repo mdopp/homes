@@ -3411,14 +3411,24 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     Then „Grundriss ändern“ and „Grundriss entfernen“ (`tun=weg`, asked
     first).
   - „Auf die Karte legen“ (`?ausrichten=1`, only while a robot's loaded
-    map is on the floor): the plan and the map one under the other; two
-    points on the plan, then the same two on the map, each numbered where
-    it was tapped; „Neu anfangen“; „Speichern“ posts `tun=ausrichten` with
-    the points as fractions of each picture and the map's height per
-    width. Homes keeps the similarity (`s`, `w` in radians, `x`, `y`: a
-    plan point in plan-width units goes to the map in map-width units)
-    with the robot and its map's name. Two points closer than 2 % are
-    refused. A floor without a map keeps the plan unaligned and says so.
+    map is on the floor; owner 2026-12-20: „beide halbtransparent …
+    übereinander legen und dann per Finger drehen, zoomen und an die
+    richtige Stelle ziehen“): the map underneath, the plan over it at
+    50 % (a slider „Karte deutlicher – Grundriss deutlicher“). One finger
+    drags the plan, two fingers scale and turn it (a mouse: drag, wheel
+    scales, shift and wheel turns, about the pointer); „↺ 1°“, „↻ 1°“,
+    „− 1 %“, „+ 1 %“ about the plan's middle; „Spiegeln“ turns it over
+    left to right (a robot's map can be a mirror image of the plan). It
+    starts where it lies on this map, else fitted into the map and
+    centred. „Speichern“ („Speichert …“) posts `tun=ausrichten` with `s`,
+    `w` in radians, `x`, `y` (a plan point p in plan-width units goes to
+    s·rot(w)·p + (x, y) on the map in map-width units; with `spiegel=1`
+    p is turned over first, its y taken as −y), and `seite`, the map's
+    height per width; Homes keeps that with the robot and its map's name
+    and lands on the map with the plan shown, „Gespeichert. …“. A value
+    no hand makes is refused as a changed page. „Abbrechen“ goes back to
+    the edit mode. A floor without a map keeps the plan unaligned and
+    says so.
     Aligned, the segment „Grundriss“ (`?grundriss=1`) lays the plan over
     the map, under the Wi-Fi and the devices, for everyone.
   - „Fotos“ in a room's sheet: the thumbnails (320 px) with „Löschen“ (asked first), and „Foto machen“
@@ -3554,7 +3564,7 @@ Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorizatio
 Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], karte?: {typ, stand, s, w, x, y, seite}, roboterkarten?: [{sauger,
+  [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?}, roboterkarten?: [{sauger,
   karte, name, typ, stand, bild_px?: [w, h]}], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
   plan_px?: [x, y], geschaetzt?, tor?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`). The
@@ -3598,7 +3608,9 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   (`image/svg+xml` or `image/png`) and `stand` (when HA drew it) are the
   picture's; `s, w, x, y, seite` the alignment (`plaetze.Ausrichtung`): a
   point p of the plan, in plan widths, y down, is `s·e^{iw}·p + (x + iy)` on
-  the picture, in its widths, its height `seite` widths. The route serves
+  the picture, in its widths, its height `seite` widths; with `spiegel:
+  true` (since 2026-12-20; absent is false) p is conj(p) first, the plan
+  turned over. The route serves
   the picture as kept (`nosniff`, `no-store`); 404 `{satz}` „Für dieses
   Geschoss liegt der Grundriss auf keiner Karte des Saugers.“ for a floor
   without plan, alignment or picture. Homes reads nothing in it: which

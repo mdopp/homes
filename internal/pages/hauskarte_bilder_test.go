@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -134,9 +135,12 @@ func TestHauskarteBilderPerViewer(t *testing.T) {
 
 // An admin adds the floor's plan: kept as a JPEG of at most 2048 pixels
 // without the file's EXIF, said „Grundriss gespeichert.“, not yet on
-// Robert's map; laid on it by two points on each, the similarity kept and
-// the plan drawn over the map with the segment „Grundriss“, for everyone;
-// in the JSON; then removed.
+// Robert's map; laid on it by hand (the map under the plan half seen
+// through, the fine buttons, Spiegeln, Abbrechen back to the edit mode),
+// starting fitted; the similarity kept as sent, turned over, and the plan
+// drawn over the map with the segment „Grundriss“, for everyone, turned
+// over there too; the page laid again starts where it lies; in the JSON;
+// then removed.
 func TestGrundrissHochladenAusrichtenEntfernen(t *testing.T) {
 	_, cfg, store := etagenHaus(t)
 	admin := "family,admins"
@@ -159,29 +163,36 @@ func TestGrundrissHochladenAusrichtenEntfernen(t *testing.T) {
 	mustNotContain(t, view, ">Grundriss</button>") // not on the map before it lies on it
 
 	_, seite, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&ausrichten=1", "mdopp", admin)
-	mustContain(t, abschnitt(t, seite, "ausrichten"), `data-0="Tipp Punkt 1 auf dem Grundriss an."`, `<figure class=ausrichten-bild data-was=g><img src="/hauskarte/grundriss/eg.jpg?v=`,
-		`<figure class=ausrichten-bild data-was=k><img src="/raeume/`+robert+`/karte`, `<input type=hidden name=karte value="422199614">`, `<button disabled data-laeuft="Speichert …">Speichern</button>`)
-	mustNotContain(t, seite, "<div hidden data-auffrischen", "<div popover") // nothing swaps the page under the taps
+	teil = abschnitt(t, seite, "ausrichten")
+	mustContain(t, teil, "Zieh den Grundriss mit einem Finger, bis er auf der Karte von Robert liegt.", `<div class=ausrichten-feld data-h="0.5" data-ohne-karte="Die Karte von Robert lädt gerade nicht. Lade die Seite neu.">`,
+		`<img class=ausrichten-karte src="/raeume/`+robert+`/karte`, `<img class=ausrichten-plan src="/hauskarte/grundriss/eg.jpg?v=`,
+		`<span>Karte deutlicher</span><input type=range min=10 max=90 step=5 value=50 aria-label="Grundriss deutlicher"><span>Grundriss deutlicher</span>`,
+		`<button type=button class=zweit data-dreh=-1 aria-label="Um 1 Grad nach links drehen">↺ 1°</button>`, `aria-label="Um 1 Grad nach rechts drehen">↻ 1°</button>`,
+		`aria-label="1 Prozent kleiner">− 1 %</button>`, `aria-label="1 Prozent größer">+ 1 %</button>`, `<button type=button class=zweit data-spiegeln aria-pressed=false>Spiegeln</button>`,
+		`<input type=hidden name=karte value="422199614">`, `<input type=hidden name=spiegel value="">`, `<button disabled data-laeuft="Speichert …">Speichern</button>`,
+		`<a class=abbrechen href="/hauskarte?ordnen=1&amp;etage=eg#grundriss">Abbrechen</a>`)
+	mustNotContain(t, teil, "data-s=", "Tipp Punkt", "Neu anfangen")         // not laid yet: the page fits it itself
+	mustNotContain(t, seite, "<div hidden data-auffrischen", "<div popover") // nothing swaps the page under the fingers
 
-	// plan (0,0) and (1,0.5) – its full width – onto map (0.25,0.5) and (0.25,1.0) at seite 0.5: turned a quarter, half as large
-	punkte := url.Values{"tun": {"ausrichten"}, "etage": {"eg"}, "sauger": {robert}, "karte": {"422199614"}, "seite": {"0.5"},
-		"g1x": {"0"}, "g1y": {"0"}, "g2x": {"1"}, "g2y": {"1"}, "k1x": {"0.25"}, "k1y": {"0.5"}, "k2x": {"0.25"}, "k2y": {"1"}}
-	if rec := bildPost(t, cfg, grundrissPfad, punkte, nil, "ben", "admins"); rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Location"), "grundriss=1") {
+	// turned a quarter, half as large, over on its back, its corner at (0.25, 0.25) of the map's width
+	lage := url.Values{"tun": {"ausrichten"}, "etage": {"eg"}, "sauger": {robert}, "karte": {"422199614"}, "seite": {"0.5"},
+		"s": {"0.5"}, "w": {strconv.FormatFloat(math.Pi/2+4*math.Pi, 'f', -1, 64)}, "x": {"0.25"}, "y": {"0.25"}, "spiegel": {"1"}}
+	if rec := bildPost(t, cfg, grundrissPfad, lage, nil, "ben", "admins"); rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Location"), "grundriss=1") {
 		t.Fatalf("align: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	gs, _ := store.Grundrisse()
 	a := gs["eg"].Ausrichtung
-	// plan units: (0,0) → (1,0.5); map units: (0.25,0.25) → (0.25,0.5): length √1.25 → 0.25, angle atan2(0.5,1) → 90°
-	if a == nil || a.Sauger != robert || a.Karte != "422199614" || math.Abs(a.S-0.25/math.Sqrt(1.25)) > 1e-9 ||
-		math.Abs(a.W-(math.Pi/2-math.Atan2(0.5, 1))) > 1e-9 || math.Abs(a.X-0.25) > 1e-9 || math.Abs(a.Y-0.25) > 1e-9 || a.Seite != 0.5 {
+	if a == nil || a.Sauger != robert || a.Karte != "422199614" || a.S != 0.5 || math.Abs(a.W-math.Pi/2) > 1e-9 || a.X != 0.25 || a.Y != 0.25 || a.Seite != 0.5 || !a.Spiegel {
 		t.Fatalf("alignment %+v", a)
 	}
+	_, seite, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&ausrichten=1", "mdopp", admin)
+	mustContain(t, abschnitt(t, seite, "ausrichten"), `data-s="0.5" data-w="1.5707963267948966" data-x="0.25" data-y="0.25" data-spiegel="1"`)
 	for _, v := range []struct{ user, groups string }{{"mdopp", admin}, {"anna", "family"}, {"ben", "admins"}} {
 		_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&grundriss=1&gemacht=ausrichten", v.user, v.groups)
-		mustContain(t, body, `<div class=ebenen><div class="ebene grundriss"><img src="/hauskarte/grundriss/eg.jpg?v=`, `cqw) rotate(`,
+		mustContain(t, body, `<div class=ebenen><div class="ebene grundriss"><img src="/hauskarte/grundriss/eg.jpg?v=`, `style="transform:translate(25cqw,25cqw) rotate(1.5707963267948966rad) scale(0.5,-0.5)"`,
 			`<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=geraete value="aus"><input type=hidden name=grundriss value="1"><button aria-pressed=true data-laeuft="Geräte …">Geräte</button></form>`,
 			`<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><button aria-pressed=true data-laeuft="Grundriss …">Grundriss</button></form>`,
-			"Der Grundriss liegt jetzt auf der Karte.")
+			"Gespeichert. Der Grundriss liegt jetzt auf der Karte.")
 		mustNotContain(t, body, "Noch offen: Auf die Karte legen") // the step is done
 		before(t, body, `class="ebene grundriss"`, `class="ebene wlan"`)
 		_, ohne, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
@@ -239,14 +250,17 @@ func TestGrundrissOhneKarte(t *testing.T) {
 }
 
 // Refused, each with its sentence, nothing kept: a PDF, a file that is no
-// picture, none, one too large, a floor or room HA does not have, points
-// too close, a map other than the page showed, a floor without a plan,
-// not from Homes' page.
+// picture, none, one too large, a floor or room HA does not have, a lay
+// no hand makes (no size, not a number, far off the map), a map other
+// than the page showed, a floor without a plan, not from Homes' page.
 func TestBilderNein(t *testing.T) {
 	_, cfg, store := etagenHaus(t)
-	punkte := func(k1x, karte string) url.Values {
-		return url.Values{"tun": {"ausrichten"}, "etage": {"eg"}, "sauger": {robert}, "karte": {karte}, "seite": {"0.6"},
-			"g1x": {"0.1"}, "g1y": {"0.1"}, "g2x": {"0.9"}, "g2y": {"0.9"}, "k1x": {k1x}, "k1y": {"0.2"}, "k2x": {"0.21"}, "k2y": {"0.2"}}
+	lage := func(karte string, mehr ...string) url.Values {
+		v := url.Values{"tun": {"ausrichten"}, "etage": {"eg"}, "sauger": {robert}, "karte": {karte}, "seite": {"0.6"}, "s": {"0.8"}, "w": {"0.1"}, "x": {"0.1"}, "y": {"0.05"}}
+		for i := 0; i+1 < len(mehr); i += 2 {
+			v.Set(mehr[i], mehr[i+1])
+		}
+		return v
 	}
 	for _, c := range []struct {
 		name, target string
@@ -261,7 +275,7 @@ func TestBilderNein(t *testing.T) {
 		{"too large", raumFotoPfad, url.Values{"raum": {"flur"}}, bytes.Repeat([]byte{1}, plaetze.BildBytes+100<<10), http.StatusRequestEntityTooLarge, "Das Bild ist zu groß: höchstens 20 MB."},
 		{"floor", grundrissPfad, url.Values{"etage": {"dach"}}, testPNG(10, 10), http.StatusConflict, "Die Etage, der Raum oder die Karte hat sich inzwischen geändert. Lade die Seite neu."},
 		{"room", raumFotoPfad, url.Values{"raum": {"../plaetze"}}, testPNG(10, 10), http.StatusConflict, "hat sich inzwischen geändert"},
-		{"no plan", grundrissPfad, punkte("0.8", "422199614"), nil, http.StatusConflict, "hat sich inzwischen geändert"},
+		{"no plan", grundrissPfad, lage("422199614"), nil, http.StatusConflict, "hat sich inzwischen geändert"},
 	} {
 		rec := bildPost(t, cfg, c.target, c.felder, c.datei, "ben", "admins")
 		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.satz) {
@@ -279,9 +293,13 @@ func TestBilderNein(t *testing.T) {
 		code   int
 		satz   string
 	}{
-		{punkte("0.2", "422199614"), http.StatusBadRequest, "Die zwei Punkte liegen zu nah beieinander."},
-		{punkte("0.8", "andere"), http.StatusConflict, "hat sich inzwischen geändert"},
-		{punkte("1.5", "422199614"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("andere"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "s", "0"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "s", "NaN"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "x", "Inf"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "x", "11"), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "seite", ""), http.StatusConflict, "hat sich inzwischen geändert"},
+		{lage("422199614", "w", "1e9"), http.StatusConflict, "hat sich inzwischen geändert"},
 	} {
 		if rec := bildPost(t, cfg, grundrissPfad, c.felder, nil, "ben", "admins"); rec.Code != c.code || !strings.Contains(rec.Body.String(), c.satz) {
 			t.Errorf("%v: %d %s", c.felder, rec.Code, rec.Body)

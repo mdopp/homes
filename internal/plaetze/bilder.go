@@ -65,34 +65,31 @@ type Grundriss struct {
 // Ausrichtung lays a plan on a robot's map, a similarity: a point p of
 // the plan, in units of the plan's width (y down), is S·rot(W)·p + (X, Y)
 // on the map picture, in units of its width (y down; its height is Seite
-// widths). Sauger and Karte are the robot and its map, as its „Aktive
-// Karte“ names it, the plan was aligned on.
+// widths); with Spiegel the plan is turned over first, p's y taken as -y
+// (S·rot(W)·conj(p) + (X, Y); robot maps can be mirror images of a plan,
+// owner 2026-12-20). Sauger and Karte are the robot and its map, as its
+// „Aktive Karte“ names it, the plan was aligned on. An alignment kept
+// before Spiegel existed has none: it was not turned over.
 type Ausrichtung struct {
-	Sauger string  `json:"sauger"`
-	Karte  string  `json:"karte"`
-	S      float64 `json:"s"`
-	W      float64 `json:"w"`
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	Seite  float64 `json:"seite"`
-}
-
-// NeueAusrichtung is the similarity that takes the plan's points g1, g2
-// to the map's k1, k2; false when either pair lies too close together.
-func NeueAusrichtung(g1, g2, k1, k2 complex128) (Ausrichtung, bool) {
-	if cmplx.Abs(g2-g1) < 0.02 || cmplx.Abs(k2-k1) < 0.02 {
-		return Ausrichtung{}, false
-	}
-	a := (k2 - k1) / (g2 - g1)
-	t := k1 - a*g1
-	return Ausrichtung{S: cmplx.Abs(a), W: cmplx.Phase(a), X: real(t), Y: imag(t)}, true
+	Sauger  string  `json:"sauger"`
+	Karte   string  `json:"karte"`
+	S       float64 `json:"s"`
+	W       float64 `json:"w"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Seite   float64 `json:"seite"`
+	Spiegel bool    `json:"spiegel,omitempty"`
 }
 
 // AufPlan is the map picture's point (x, y as fractions of its width and
 // height, as a place keeps them) on the plan, in units of the plan's width
 // (y down): the alignment taken back.
 func (a Ausrichtung) AufPlan(x, y float64) complex128 {
-	return (complex(x, y*a.Seite) - complex(a.X, a.Y)) / cmplx.Rect(a.S, a.W)
+	p := (complex(x, y*a.Seite) - complex(a.X, a.Y)) / cmplx.Rect(a.S, a.W)
+	if a.Spiegel {
+		return cmplx.Conj(p)
+	}
+	return p
 }
 
 // Grundrisse are the floors' plans. No file is none.
