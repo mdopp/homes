@@ -87,19 +87,19 @@ func TestSaugerFahrenSchalten(t *testing.T) {
 }
 
 // „Nur einen Raum saugen“ on his page, per viewer as device pages are
-// everyone's: without a mapping the owner and an admin get the way to
-// map it, anna (no admin) the sentence that an admin does; with one,
+// everyone's: without a mapping everyone, the owner, another person and
+// an admin, the same sentence how Homes matches them (by name); with one,
 // everyone a button per room, which calls clean_area with that area and
 // lands back.
 func TestSaugerRaeume(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
 	for _, v := range []struct{ user, groups, want string }{
-		{"mdopp", "family,admins", `<a href="/hauskarte?ordnen=1#zuordnen">Räume zuordnen</a>`},
-		{"anna", "family", "Das macht einmal ein Admin auf der Hauskarte."},
-		{"ben", "family,admins", `<a href="/hauskarte?ordnen=1#zuordnen">Räume zuordnen</a>`},
+		{"mdopp", "family,admins", ""}, {"anna", "family", ""}, {"ben", "family,admins", ""},
 	} {
 		_, body, _ := familyPageAs(t, Ding, cfg, "GET", "/raeume/"+robert, v.user, v.groups)
-		mustContain(t, abschnitt(t, body, "raeume"), "Nur einen Raum saugen", "Die Räume, die Robert kennt, sind noch keinem Raum im Haus zugeordnet.", v.want)
+		mustContain(t, abschnitt(t, body, "raeume"), "Nur einen Raum saugen",
+			"Die Räume, die Robert kennt, sind noch keinem Raum im Haus zugeordnet. Benenn die Räume in der App des Saugroboters so wie im Haus, dann ordnet Homes sie selbst zu.")
+		mustNotContain(t, body, "#zuordnen", "Räume zuordnen")
 	}
 	if err := haVon(fake).SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1"}, "wohnzimmer": {"422199614_2", "422199614_3"}}, nil); err != nil {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestHauskartePage(t *testing.T) {
 	mustContain(t, anna, "<h1>Hauskarte</h1>", `<figure class="hauskarte" data-karte="image.`+hafake.Deebot+`_karte"`, `<img src="/raeume/`+robert+`/karte?v=`,
 		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div><div class="ebene raeume"></div></div>`,
 		`<div popover id="raum-kueche" class=blatt>`, `<div popover id="raum-flur" class=blatt>`, `<div popover id="blatt-`+robert+`" class=blatt>`,
-		`<button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button>`, "In diesem Raum ist noch kein Gerät.", "Das macht einmal ein Admin auf der Hauskarte.")
+		`<button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button>`, "In diesem Raum ist noch kein Gerät.", "dann ordnet Homes sie selbst zu.")
 	mustNotContain(t, anna, "beim Saugen von der Wohnung gezeichnet", "Räume auf dieser Etage", `<p><a href="/raeume/`, "einrichten", "Noch offen", "class=stift", "Durchs Haus gehen", "Nur hier saugen", "<select")
 	if mapping(fake) != nil {
 		t.Fatalf("another person's view matched the rooms: %v", mapping(fake))
@@ -205,58 +205,26 @@ func TestHauskarteWithoutRobot(t *testing.T) {
 	mustNotContain(t, raeume, "/hauskarte")
 }
 
-// An admin's answer for the rooms Homes could not match is saved where
-// HA's own dialog saves it, with his rooms of now as the ones seen and the
-// rooms not asked keeping theirs; then the edit mode says „Gespeichert.“
-// and asks no more. Not an admin, not from Homes: 403, nothing saved; a
-// room or an area that is not there: 409; HA refusing: 502, a sentence.
-func TestHauskarteZuordnen(t *testing.T) {
+// Robert's room no name matches (the Bad: none of the house's) is asked
+// nowhere (owner 2026-12-20: five rows of „Default“, „Und was soll das
+// sein?“): no list, no open step, for the owner and another admin; the
+// rooms a name matches are saved by Homes itself. The old list's answer
+// is no route any more and saves nothing.
+func TestHauskarteFragtKeineListe(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
 	cfg.Plaetze = plaetze.Open(t.TempDir())
-	admin := map[string]string{"Remote-Groups": "family,admins"}
-	form := url.Values{"geraet": {robert}, "seg.422199614_4": {"flur"}}
-	if rec := post(t, Hauskarte(cfg), HauskartePath, form, "anna", map[string]string{"Remote-Groups": "family"}); rec.Code != http.StatusForbidden || mapping(fake) != nil {
-		t.Fatalf("not an admin: %d %v", rec.Code, mapping(fake))
-	}
-	if rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", map[string]string{"Remote-Groups": "family,admins", "Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
-		t.Fatalf("from elsewhere: %d", rec.Code)
-	}
-	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} { // the owner and another admin are asked for the Bad alone
+	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", v.user, v.groups)
-		z := abschnitt(t, body, "zuordnen")
-		mustContain(t, z, "<h2>Welcher Raum ist das bei Robert?</h2>", `<form method=post action="/hauskarte?">`, `<span>Bad</span><select name="seg.422199614_4"><option value="">– keiner –</option>`,
-			`<option value="flur">Flur</option><option value="kueche">Küche</option><option value="wohnzimmer">Wohnzimmer</option>`, `<button data-laeuft="Speichert …">Speichern</button>`)
-		mustNotContain(t, z, "<span>Küche</span>", "Erdgeschoss")
+		mustNotContain(t, body, "id=zuordnen", "<select", "– keiner –", "Welcher Raum ist das")
 		_, view, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
-		mustContain(t, view, `<p class=offen><a href="/hauskarte?ordnen=1#zuordnen">Noch offen: Räume zuordnen – jetzt einrichten</a></p>`)
+		mustNotContain(t, view, "Räume zuordnen", "#zuordnen")
 	}
-	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "anna", "family")
-	mustNotContain(t, anna, "id=zuordnen", "Noch offen", "Karte bearbeiten")
-	rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", admin)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != HauskartePath+"?gespeichert="+url.QueryEscape(robert)+"&ordnen=1#zuordnen" {
-		t.Fatalf("saved: %d %s %s", rec.Code, rec.Header().Get("Location"), rec.Body)
-	}
-	want := map[string]any{"flur": []any{"422199614_3", "422199614_4"}, "kueche": []any{"422199614_1"}, "wohnzimmer": []any{"422199614_2"}}
+	want := map[string]any{"flur": []any{"422199614_3"}, "kueche": []any{"422199614_1"}, "wohnzimmer": []any{"422199614_2"}}
 	if got := mapping(fake); !reflect.DeepEqual(got, want) {
-		t.Errorf("mapping %#v", got)
+		t.Errorf("matched by name %#v", got)
 	}
-	opts := fake.Entity(robert)["options"].(map[string]any)["vacuum"].(map[string]any)
-	if seen, _ := opts["last_seen_segments"].([]any); len(seen) != 4 {
-		t.Errorf("seen %v", opts["last_seen_segments"])
-	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&gespeichert="+robert, "mdopp", "family,admins")
-	mustContain(t, body, `<p class=k role=status id=zuordnen>Gespeichert.</p>`)
-	mustNotContain(t, body, "<select")
-
-	for _, bad := range []url.Values{{"geraet": {robert}, "seg.99": {"kueche"}}, {"geraet": {robert}, "seg.422199614_1": {"keller"}}, {"geraet": {"vacuum.anderer"}}} {
-		if rec := post(t, Hauskarte(cfg), HauskartePath, bad, "mdopp", admin); rec.Code != http.StatusConflict {
-			t.Errorf("%v: %d", bad, rec.Code)
-		}
-	}
-	fake.Set(robert, "docked", map[string]any{"friendly_name": "Robert", "supported_features": 13180.0}) // HA cannot (any more)
-	if rec := post(t, Hauskarte(cfg), HauskartePath, form, "mdopp", map[string]string{"Remote-Groups": "family,admins", "X-Homes-Skript": "1"}); rec.Code != http.StatusBadGateway ||
-		!strings.Contains(rec.Body.String(), "Das ließ sich nicht speichern") {
-		t.Errorf("refused: %d %q", rec.Code, rec.Body)
+	if rec := post(t, Hauskarte(cfg), HauskartePath, url.Values{"geraet": {robert}, "seg.422199614_4": {"flur"}}, "mdopp", map[string]string{"Remote-Groups": "family,admins"}); rec.Code != http.StatusNotFound || !reflect.DeepEqual(mapping(fake), want) {
+		t.Errorf("the old answer: %d %#v", rec.Code, mapping(fake))
 	}
 }
 

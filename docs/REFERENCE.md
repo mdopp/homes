@@ -3285,15 +3285,20 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   open), for an admin „Karte löschen …“.
 - The edit mode (`?ordnen=1`, admins; the pencil, or the open line at its
   step): the same map with its devices and rooms to drag, then per robot
-  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss“, „Welcher
-  Raum ist das bei Robert?“ for the rooms not matched by name, the
-  furniture probe's count per model, „Fertig“. Another person gets the
+  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss“, the
+  furniture probe's count per model, „Fertig“. A robot's rooms are
+  matched to the house's by their names, by Homes itself; one no name
+  matches (Ecovacs' unnamed rooms are all „Default“) is asked nowhere
+  (owner 2026-12-20: „Und was soll das sein?“), and the robot's sheet says
+  to name the rooms in the robot's app as in the house. Matching them by
+  place needs the robot's room outlines, which HA does not give (its
+  `get_segments` has id, name and group; deebot-client leaves the rooms
+  out of its map picture). Another person gets the
   plain map at `?ordnen=1`.
 - What is open, one line for an admin, „Noch offen: … – jetzt
   einrichten“, the first of: „Karte für diese Etage“ (no map of a robot's
   is on it while one is on no floor), „Grundriss für diese Etage“, „Auf
-  die Karte legen“ (a plan not aligned), „Räume zuordnen“ (a robot's room
-  not matched), „Geräte auf die Karte legen“ (devices not placed while the
+  die Karte legen“ (a plan not aligned), „Geräte auf die Karte legen“ (devices not placed while the
   floor's map is loaded); each opens the edit mode at that step.
 - Wi-Fi coverage (owner 2026-12-16: „WLAN-Abdeckung als Ebene auf der
   Hauskarte“). The robot measures the Wi-Fi while it cleans; the bumper
@@ -3323,13 +3328,15 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   compared without case, spaces and signs, ä as ae (Küche = Kueche), and by
   their word (Bad ≈ Badezimmer, Wohnzimmer ≈ Wohnen, Schlafzimmer ≈
   Schlafen, Kinderzimmer ≈ Kinder, Esszimmer ≈ Essen, Büro ≈ Arbeitszimmer); a
-  name that fits two rooms or none is asked in the edit mode, with a
-  choice of the house's rooms. Saving writes HA's own mapping, the vacuum's entity
+  name that fits two rooms or none is asked nowhere (a list of „Default“
+  rows helped nobody, owner 2026-12-20); it stays unmatched until it is
+  named in the robot's app. Saving writes HA's own mapping, the vacuum's entity
   registry options `vacuum: {area_mapping, last_seen_segments}`, the same
   place HA's entity settings dialog writes. This needs HA with
   `VacuumEntityFeature.CLEAN_AREA` (16384) on the vacuum.
 - Without CLEAN_AREA the page says that single rooms cannot be cleaned.
-- Anyone who is not an admin reads that an admin does the mapping once.
+- Without a mapping everyone reads that the robot's rooms are matched by
+  their names, and to name them in the robot's app as in the house.
 - Floors (owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die
   Etage“). HA's floor registry (`config/floor_registry/list`; each area's
   `floor_id`) gives a chip per floor at the top, in HA's order and by
@@ -3411,14 +3418,24 @@ robot vacuum drew a map, and from its page). The map is the control (owner
     Then „Grundriss ändern“ and „Grundriss entfernen“ (`tun=weg`, asked
     first).
   - „Auf die Karte legen“ (`?ausrichten=1`, only while a robot's loaded
-    map is on the floor): the plan and the map one under the other; two
-    points on the plan, then the same two on the map, each numbered where
-    it was tapped; „Neu anfangen“; „Speichern“ posts `tun=ausrichten` with
-    the points as fractions of each picture and the map's height per
-    width. Homes keeps the similarity (`s`, `w` in radians, `x`, `y`: a
-    plan point in plan-width units goes to the map in map-width units)
-    with the robot and its map's name. Two points closer than 2 % are
-    refused. A floor without a map keeps the plan unaligned and says so.
+    map is on the floor; owner 2026-12-20: „beide halbtransparent …
+    übereinander legen und dann per Finger drehen, zoomen und an die
+    richtige Stelle ziehen“): the map underneath, the plan over it at
+    50 % (a slider „Karte deutlicher – Grundriss deutlicher“). One finger
+    drags the plan, two fingers scale and turn it (a mouse: drag, wheel
+    scales, shift and wheel turns, about the pointer); „↺ 1°“, „↻ 1°“,
+    „− 1 %“, „+ 1 %“ about the plan's middle; „Spiegeln“ turns it over
+    left to right (a robot's map can be a mirror image of the plan). It
+    starts where it lies on this map, else fitted into the map and
+    centred. „Speichern“ („Speichert …“) posts `tun=ausrichten` with `s`,
+    `w` in radians, `x`, `y` (a plan point p in plan-width units goes to
+    s·rot(w)·p + (x, y) on the map in map-width units; with `spiegel=1`
+    p is turned over first, its y taken as −y), and `seite`, the map's
+    height per width; Homes keeps that with the robot and its map's name
+    and lands on the map with the plan shown, „Gespeichert. …“. A value
+    no hand makes is refused as a changed page. „Abbrechen“ goes back to
+    the edit mode. A floor without a map keeps the plan unaligned and
+    says so.
     Aligned, the segment „Grundriss“ (`?grundriss=1`) lays the plan over
     the map, under the Wi-Fi and the devices, for everyone.
   - „Fotos“ in a room's sheet: the thumbnails (320 px) with „Löschen“ (asked first), and „Foto machen“
@@ -3554,7 +3571,7 @@ Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorizatio
 Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], karte?: {typ, stand, s, w, x, y, seite}, roboterkarten?: [{sauger,
+  [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?}, roboterkarten?: [{sauger,
   karte, name, typ, stand, bild_px?: [w, h]}], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
   plan_px?: [x, y], geschaetzt?, tor?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`). The
@@ -3598,7 +3615,9 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   (`image/svg+xml` or `image/png`) and `stand` (when HA drew it) are the
   picture's; `s, w, x, y, seite` the alignment (`plaetze.Ausrichtung`): a
   point p of the plan, in plan widths, y down, is `s·e^{iw}·p + (x + iy)` on
-  the picture, in its widths, its height `seite` widths. The route serves
+  the picture, in its widths, its height `seite` widths; with `spiegel:
+  true` (since 2026-12-20; absent is false) p is conj(p) first, the plan
+  turned over. The route serves
   the picture as kept (`nosniff`, `no-store`); 404 `{satz}` „Für dieses
   Geschoss liegt der Grundriss auf keiner Karte des Saugers.“ for a floor
   without plan, alignment or picture. Homes reads nothing in it: which

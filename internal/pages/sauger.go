@@ -318,9 +318,10 @@ func saugerFahren(sp texte.Sprache, v sauger.Sauger) string {
 
 // saugerRaeume is „Nur einen Raum saugen“: a button per room of the house
 // HA's mapping names (vacuum.clean_area), or why there is none — HA cannot
-// clean single rooms with it, did not say, or nobody matched the robot's
-// rooms yet (an admin does, once, on the Hauskarte).
-func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err error, admin bool, back string) string {
+// clean single rooms with it, did not say, or none of the robot's rooms
+// is matched yet (Homes matches them by their names: named in the
+// robot's app as in the house, they match by themselves).
+func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err error, back string) string {
 	name := v.Name()
 	var b strings.Builder
 	b.WriteString(`<section class="karte sauger-raeume" id=raeume><h2>` + html.EscapeString(sp.T(texte.RaeumeTitel)) + `</h2>`)
@@ -330,12 +331,7 @@ func saugerRaeume(sp texte.Sprache, v sauger.Sauger, raeume []sauger.Raum, err e
 	case err != nil:
 		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeStumm), name)) + `</p>`)
 	case len(raeume) == 0:
-		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeOhne), name)) + ` `)
-		if admin {
-			b.WriteString(`<a href="` + HauskartePath + `?ordnen=1#zuordnen">` + html.EscapeString(sp.T(texte.RaeumeZuordnen)) + `</a></p>`)
-		} else {
-			b.WriteString(html.EscapeString(sp.T(texte.RaeumeAdmin)) + `</p>`)
-		}
+		b.WriteString(`<p class=k>` + html.EscapeString(fmt.Sprintf(sp.T(texte.RaeumeOhne), name)+" "+sp.T(texte.RaeumeAdmin)) + `</p>`)
 	case v.Erreichbar():
 		b.WriteString(`<div class=raum-knoepfe>`)
 		for _, r := range raeume {

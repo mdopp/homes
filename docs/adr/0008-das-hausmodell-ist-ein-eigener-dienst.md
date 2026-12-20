@@ -52,7 +52,8 @@ it runs without Claude.
    - walls from the robot's maps (obstacle and wall pixels → wall lines,
      scaled by the robot's own resolution), for every floor the robot has
      cleaned;
-   - a floor plan, where one exists, aligned by two points and traced
+   - a floor plan, where one exists, aligned on the robot's map (in Homes by hand, the plan dragged, turned,
+     scaled and perhaps mirrored over the map; owner 2026-12-20) and traced
      guided by the person (corners snap to the robot's walls; each room
      checked against the area printed on the plan), the plan's room names
      and areas read by a box vision model as a proposal;

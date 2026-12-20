@@ -105,15 +105,17 @@ type rundgangEtage struct {
 // rundgangKarte is the robot's map the floor's plan lies on: its picture's
 // type and time (served at RundgangPfad + "/karte/<floor>") and the
 // alignment, a point p of the plan in plan widths (y down) being
-// S·rot(W)·p + (X, Y) on the picture in its widths (its height Seite widths).
+// S·rot(W)·p + (X, Y) on the picture in its widths (its height Seite
+// widths); with Spiegel the plan turned over first, p's y taken as -y.
 type rundgangKarte struct {
-	Typ   string    `json:"typ"`
-	Stand time.Time `json:"stand"`
-	S     float64   `json:"s"`
-	W     float64   `json:"w"`
-	X     float64   `json:"x"`
-	Y     float64   `json:"y"`
-	Seite float64   `json:"seite"`
+	Typ     string    `json:"typ"`
+	Stand   time.Time `json:"stand"`
+	S       float64   `json:"s"`
+	W       float64   `json:"w"`
+	X       float64   `json:"x"`
+	Y       float64   `json:"y"`
+	Seite   float64   `json:"seite"`
+	Spiegel bool      `json:"spiegel,omitempty"`
 }
 
 // rundgangBild is a robot's map put on the floor, its picture kept: the
@@ -220,7 +222,7 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 		e.Grundriss = &[2]int{g.Breite, g.Hoehe}
 		if kb, ok := q.cfg.karteVon(g); ok {
 			a := g.Ausrichtung
-			e.Karte = &rundgangKarte{Typ: kb.Typ, Stand: kb.Stand.UTC(), S: a.S, W: a.W, X: a.X, Y: a.Y, Seite: a.Seite}
+			e.Karte = &rundgangKarte{Typ: kb.Typ, Stand: kb.Stand.UTC(), S: a.S, W: a.W, X: a.X, Y: a.Y, Seite: a.Seite, Spiegel: a.Spiegel}
 		}
 	}
 	e.Karten = q.cfg.roboterkarten(f.ID)

@@ -25,7 +25,7 @@ const rundgangSchluessel = "rundgang-schluessel"
 const erkennenAltJSON = `{"wohnzimmer":[{"Modell":"inkling-2-mini","Dinge":[{"name":"Sofa","groesse":"2,2×0,9×0,85"}]},{"Modell":"hand","Dinge":[{"name":"Sofa","urteil":"ja"}]}]}`
 
 // rundgangHausTest is a house of two floors: the Erdgeschoss with its
-// plan (1000×800 px) aligned on Robert's map, the Wohnzimmer's lamp (on,
+// plan (1000×800 px) aligned on Robert's map turned over, the Wohnzimmer's lamp (on,
 // red) placed on that map, its blind (open) and the radio (playing) not
 // placed, the garage door, a lamp HA hides, a temperature sensor; the
 // Obergeschoss without a plan, its bathroom lamp (off) placed all the
@@ -53,13 +53,12 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 	if err := store.GrundrissSetzen("erdgeschoss", testJPEG(t, 1000, 800), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	a, _ := plaetze.NeueAusrichtung(complex(0.1, 0.1), complex(0.9, 0.7), complex(0.3, 0.2), complex(0.5, 0.65))
-	a.Seite = 1.5
+	a := plaetze.Ausrichtung{S: 0.5, W: 0.3, X: 0.3, Y: 0.5, Seite: 1.5, Spiegel: true} // laid on turned over, as the cellar's map was (owner 2026-12-20)
 	if err := store.Ausrichten("erdgeschoss", a); err != nil {
 		t.Fatal(err)
 	}
-	// the lamp sits where the plan's pixel (250, 400) lies on the map: plan (0.25, 0.4) in plan widths
-	k := complex(a.S, 0) * complex(math.Cos(a.W), math.Sin(a.W)) * complex(0.25, 0.4)
+	// the lamp sits where the plan's pixel (250, 400) lies on the map: plan (0.25, 0.4) in plan widths, turned over to (0.25, -0.4)
+	k := complex(a.S, 0) * complex(math.Cos(a.W), math.Sin(a.W)) * complex(0.25, -0.4)
 	k += complex(a.X, a.Y)
 	for id, p := range map[string]plaetze.Platz{"light.wohnzimmer": {X: real(k), Y: imag(k) / a.Seite, Karte: karteID, Etage: "erdgeschoss"},
 		"light.bad": {X: 0.5, Y: 0.5, Karte: karteID, Etage: "obergeschoss"}} {
@@ -326,7 +325,7 @@ func TestRundgangKarte(t *testing.T) {
 		t.Fatal(err)
 	}
 	k := karte()
-	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 {
+	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 || !k.Spiegel {
 		t.Fatalf("the floor's map: %+v (want %+v)", k, a)
 	}
 	rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/erdgeschoss", "", nil)

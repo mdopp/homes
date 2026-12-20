@@ -180,7 +180,7 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 	if _, stumm := v.Stumm(); stumm {
 		b.WriteString(saugerStummHinweis(k.sp, v))
 	}
-	b.WriteString(saugerRaeume(k.sp, v, k.raeume[id], k.rerr[id], k.admin, back) + saugerPflege(k.sp, v, q.Get("gewechselt"), back+sep+"sauger="+id))
+	b.WriteString(saugerRaeume(k.sp, v, k.raeume[id], k.rerr[id], back) + saugerPflege(k.sp, v, q.Get("gewechselt"), back+sep+"sauger="+id))
 	if k.admin {
 		b.WriteString(hauskarteLoeschenTeil(k.sp, v, q.Get("karte-geloescht") == id))
 	}

@@ -21,26 +21,54 @@ func bild(w, h int) []byte {
 	return b.Bytes()
 }
 
-// The similarity takes both points where they were tapped, any turn and
-// size; two points on top of each other are no alignment.
-func TestNeueAusrichtung(t *testing.T) {
-	for _, c := range [][4]complex128{{0, 1, 0.5 + 0.5i, 0.5 + 0.7i}, {0.1 + 0.2i, 0.9 + 0.3i, 0.8 + 0.1i, 0.1 + 0.6i}, {0, 1i, 1, 0}} {
-		a, ok := NeueAusrichtung(c[0], c[1], c[2], c[3])
-		if !ok {
-			t.Fatalf("%v: none", c)
-		}
-		m := func(p complex128) complex128 { return complex(a.S, 0)*cmplx.Exp(complex(0, a.W))*p + complex(a.X, a.Y) }
-		if cmplx.Abs(m(c[0])-c[2]) > 1e-12 || cmplx.Abs(m(c[1])-c[3]) > 1e-12 {
-			t.Errorf("%v: %+v puts them at %v, %v", c, a, m(c[0]), m(c[1]))
+// An alignment is kept as it was given, the mirror flag with it, and read
+// back the same; one kept before the flag existed (no "spiegel") reads
+// as not turned over; a new plan drops it.
+func TestAusrichtungGespeichert(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	if err := s.GrundrissSetzen("keller", bild(300, 200), time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	a := Ausrichtung{Sauger: "vacuum.r", Karte: "4547", S: 0.8, W: -2.5, X: 0.9, Y: 0.1, Seite: 0.75, Spiegel: true}
+	if err := s.Ausrichten("keller", a); err != nil {
+		t.Fatal(err)
+	}
+	if gs, err := s.Grundrisse(); err != nil || gs["keller"].Ausrichtung == nil || *gs["keller"].Ausrichtung != a {
+		t.Fatalf("kept %+v %v", gs["keller"].Ausrichtung, err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, GrundrisseFile))
+	if !bytes.Contains(b, []byte(`"spiegel": true`)) {
+		t.Errorf("file %s", b)
+	}
+	alt := []byte(`{"eg":{"breite":100,"hoehe":50,"stand":"2026-12-18T09:00:00Z","ausrichtung":{"sauger":"vacuum.r","karte":"1","s":1,"w":0,"x":0,"y":0,"seite":0.5}}}`)
+	if err := os.WriteFile(filepath.Join(dir, GrundrisseFile), alt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if gs, err := s.Grundrisse(); err != nil || gs["eg"].Ausrichtung == nil || gs["eg"].Ausrichtung.Spiegel || gs["eg"].Ausrichtung.S != 1 {
+		t.Errorf("an old alignment: %+v %v", gs["eg"].Ausrichtung, err)
+	}
+}
+
+// Der Platz auf Roberts Karte führt zurück auf den Punkt des Plans, von dem
+// er kam, gespiegelt oder nicht; gespiegelt landet er auf der anderen Seite.
+func TestAufPlan(t *testing.T) {
+	for _, sp := range []bool{false, true} {
+		a := Ausrichtung{S: 0.7, W: 1.1, X: 0.4, Y: 0.3, Seite: 1.7, Spiegel: sp}
+		for _, g := range []complex128{0, complex(0.3, 0.6), complex(1, 0.75)} {
+			q := g
+			if sp {
+				q = cmplx.Conj(g)
+			}
+			k := complex(a.S, 0)*cmplx.Rect(1, a.W)*q + complex(a.X, a.Y)
+			if got := a.AufPlan(real(k), imag(k)/a.Seite); cmplx.Abs(got-g) > 1e-9 {
+				t.Errorf("mirror %v, %v: back at %v", sp, g, got)
+			}
 		}
 	}
-	if a, _ := NeueAusrichtung(0, 1, 0, 1i); math.Abs(a.W-math.Pi/2) > 1e-12 || a.S != 1 {
-		t.Errorf("a quarter turn: %+v", a)
-	}
-	for _, c := range [][4]complex128{{0.5, 0.51, 0, 1}, {0, 1, 0.3, 0.3 + 0.01i}} {
-		if _, ok := NeueAusrichtung(c[0], c[1], c[2], c[3]); ok {
-			t.Errorf("%v: too close, yet aligned", c)
-		}
+	gerade, gespiegelt := Ausrichtung{S: 1, Seite: 1}, Ausrichtung{S: 1, Seite: 1, Spiegel: true}
+	if p, q := gerade.AufPlan(0.2, 0.3), gespiegelt.AufPlan(0.2, 0.3); math.Abs(imag(p)-0.3) > 1e-12 || math.Abs(imag(q)+0.3) > 1e-12 || real(p) != real(q) {
+		t.Errorf("turned over: %v, %v", p, q)
 	}
 }
 
@@ -111,17 +139,5 @@ func TestBilderStore(t *testing.T) {
 	}
 	if gs, _ := s.Grundrisse(); len(gs) != 0 {
 		t.Errorf("plans left %v", gs)
-	}
-}
-
-// Der Platz auf Roberts Karte führt zurück auf den Punkt des Plans, von dem er kam.
-func TestAufPlan(t *testing.T) {
-	a, _ := NeueAusrichtung(complex(0.1, 0.2), complex(0.8, 0.5), complex(0.4, 0.3), complex(0.2, 1.1))
-	a.Seite = 1.7
-	for _, g := range []complex128{0, complex(0.3, 0.6), complex(1, 0.75)} {
-		k := complex(a.S, 0)*cmplx.Rect(1, a.W)*g + complex(a.X, a.Y)
-		if got := a.AufPlan(real(k), imag(k)/a.Seite); cmplx.Abs(got-g) > 1e-9 {
-			t.Errorf("%v: back at %v", g, got)
-		}
 	}
 }
