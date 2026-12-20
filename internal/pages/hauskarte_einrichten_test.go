@@ -105,14 +105,14 @@ func TestRaeumeEtage(t *testing.T) {
 
 // The line above an admin's floor (owner 2026-12-19: „Noch offen:
 // Grundriss für diese Etage – jetzt einrichten“): the first open step
-// alone, in order — the plan, laying it on the map, Robert's rooms Homes
-// could not match by name (the Wohnzimmer is none of the house's), the
-// devices not placed — each opening the edit mode at it; a step done is
+// alone, in order — the plan, laying it on the map, the devices not
+// placed — each opening the edit mode at it; a step done is
 // gone, with the last one the line. The same for the owner and an admin
-// who is not the owner; never another person's.
+// who is not the owner; never another person's. Robert's room no name
+// matches (the Wohnzimmer is none of the house's) is no open step.
 func TestHauskarteOffen(t *testing.T) {
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
-		fake, cfg, store := etagenHaus(t)
+		_, cfg, store := etagenHaus(t)
 		offen := func() string {
 			t.Helper()
 			_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
@@ -133,12 +133,6 @@ func TestHauskarteOffen(t *testing.T) {
 			t.Errorf("then: %s", got)
 		}
 		if err := store.Ausrichten("eg", plaetze.Ausrichtung{Sauger: robert, Karte: "422199614", S: 1, Seite: 0.66}); err != nil {
-			t.Fatal(err)
-		}
-		if got := offen(); got != `<p class=offen><a href="/hauskarte?ordnen=1&amp;etage=eg#zuordnen">Noch offen: Räume zuordnen – jetzt einrichten</a></p>` {
-			t.Errorf("then: %s", got)
-		}
-		if err := haVon(fake).SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1", "422199614_2"}, "flur": {"422199614_3"}, "bad": {"422199614_4"}}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if got := offen(); got != `<p class=offen><a href="/hauskarte?ordnen=1&amp;etage=eg">Noch offen: Geräte auf die Karte legen – jetzt einrichten</a></p>` {
@@ -162,8 +156,8 @@ func TestHauskarteOffen(t *testing.T) {
 
 // The edit mode, an admin's (the owner, an admin who is not the owner):
 // the same map with handles and its tray, rooms first, then this floor's
-// map as pictures to tap, the plan, Robert's rooms not matched, Fertig, in
-// that order; no sheets, no pencil, no „Durchs Haus gehen“. A photo taken
+// map as pictures to tap, the plan, Fertig, in that order; Robert's rooms
+// no name matches are not asked (owner 2026-12-20); no sheets, no pencil, no „Durchs Haus gehen“. A photo taken
 // in a room's sheet lands back on the floor with that sheet open.
 func TestHauskarteBearbeiten(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
@@ -172,12 +166,12 @@ func TestHauskarteBearbeiten(t *testing.T) {
 		_, view, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
 		mustContain(t, view, `<a class=stift href="/hauskarte?ordnen=1&amp;etage=eg" aria-label="Karte bearbeiten">✎</a>`)
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", v.user, v.groups)
-		order := []string{"<h2>Karte bearbeiten</h2>", `<figure class="hauskarte ordnen"`, "id=ablage", "id=etagen", "id=grundriss", "id=zuordnen", `<a class=knopf href="/hauskarte?etage=eg">Fertig</a>`}
+		order := []string{"<h2>Karte bearbeiten</h2>", `<figure class="hauskarte ordnen"`, "id=ablage", "id=etagen", "id=grundriss", `<a class=knopf href="/hauskarte?etage=eg">Fertig</a>`}
 		for i := 1; i < len(order); i++ {
 			before(t, body, order[i-1], order[i])
 		}
 		mustContain(t, body, `<input type=hidden name=ordnen value="1">`, `<button type=button class=ablage-ding data-platz="area.flur"`, `<div class="platz raum" style="left:50.00%;top:50.00%"><button type=button class=punkt data-platz="area.kueche">Küche</button></div>`)
-		mustNotContain(t, body, "<div popover", `popovertarget="raum`, `popovertarget="blatt`, "class=stift", "Durchs Haus gehen", "einrichten", "data-schritt")
+		mustNotContain(t, body, "<div popover", `popovertarget="raum`, `popovertarget="blatt`, "class=stift", "Durchs Haus gehen", "einrichten", "data-schritt", "id=zuordnen", "<select", "– keiner –")
 		before(t, body, `data-platz="area.flur"`, `data-platz="light.flur"`)
 	}
 	rec := bildPost(t, cfg, raumFotoPfad, url.Values{"etage": {"eg"}, "raum": {"flur"}}, testJPEG(t, 40, 30), "mdopp", "family,admins")

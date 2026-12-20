@@ -125,7 +125,7 @@ func dingSaugerMehr(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger
 	if err != nil {
 		log.Printf("homes: gerät page: %q: its rooms: %v", v.Vacuum.EntityID, err)
 	}
-	return fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, isAdmin(r), cards.ThingPage(v.Vacuum.EntityID)) +
+	return fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, cards.ThingPage(v.Vacuum.EntityID)) +
 		`<p><a href=` + HauskartePath + `>` + html.EscapeString(sp.T(texte.HauskarteLink)) + `</a></p>`
 }
 

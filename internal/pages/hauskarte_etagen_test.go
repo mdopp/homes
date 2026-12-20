@@ -73,7 +73,7 @@ func TestHauskarteEtagenPerViewer(t *testing.T) {
 // without rooms has none; the map and „Nur hier saugen“ are not there.
 // Robert's rooms are matched to the whole house's by name.
 func TestHauskarteEtageOhneKarte(t *testing.T) {
-	_, cfg, _ := etagenHaus(t)
+	fake, cfg, _ := etagenHaus(t)
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
 		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
 		mustContain(t, og, `<a class=chip href="/hauskarte?etage=og" aria-current=page>Obergeschoss</a>`,
@@ -85,9 +85,11 @@ func TestHauskarteEtageOhneKarte(t *testing.T) {
 		mustContain(t, keller, "Für diese Etage gibt es noch keine Karte.", `<div class=raum-liste></div>`)
 	}
 	_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
-	zuordnen := abschnitt(t, eg, "zuordnen")
-	mustContain(t, zuordnen, "<span>Wohnzimmer</span>", `<option value="bad">Bad</option>`, `<option value="flur">Flur</option>`)
-	mustNotContain(t, zuordnen, "<span>Bad</span>", "<span>Küche</span>")
+	mustNotContain(t, eg, "id=zuordnen", "<select", "Wohnzimmer") // the room no name matches is not asked
+	m, err := haVon(fake).Raumzuordnung(t.Context(), robert)
+	if err != nil || len(m["bad"]) != 1 || len(m["kueche"]) != 1 || len(m["flur"]) != 1 || len(m) != 3 {
+		t.Errorf("matched by name: %v %v", m, err)
+	}
 	_, fremd, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=dach", "anna", "family")
 	mustContain(t, fremd, `href="/hauskarte?etage=eg" aria-current=page`) // a floor HA does not have: Robert's own
 }

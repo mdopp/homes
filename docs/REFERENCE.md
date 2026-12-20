@@ -3285,15 +3285,20 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   open), for an admin „Karte löschen …“.
 - The edit mode (`?ordnen=1`, admins; the pencil, or the open line at its
   step): the same map with its devices and rooms to drag, then per robot
-  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss“, „Welcher
-  Raum ist das bei Robert?“ for the rooms not matched by name, the
-  furniture probe's count per model, „Fertig“. Another person gets the
+  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss“, the
+  furniture probe's count per model, „Fertig“. A robot's rooms are
+  matched to the house's by their names, by Homes itself; one no name
+  matches (Ecovacs' unnamed rooms are all „Default“) is asked nowhere
+  (owner 2026-12-20: „Und was soll das sein?“), and the robot's sheet says
+  to name the rooms in the robot's app as in the house. Matching them by
+  place needs the robot's room outlines, which HA does not give (its
+  `get_segments` has id, name and group; deebot-client leaves the rooms
+  out of its map picture). Another person gets the
   plain map at `?ordnen=1`.
 - What is open, one line for an admin, „Noch offen: … – jetzt
   einrichten“, the first of: „Karte für diese Etage“ (no map of a robot's
   is on it while one is on no floor), „Grundriss für diese Etage“, „Auf
-  die Karte legen“ (a plan not aligned), „Räume zuordnen“ (a robot's room
-  not matched), „Geräte auf die Karte legen“ (devices not placed while the
+  die Karte legen“ (a plan not aligned), „Geräte auf die Karte legen“ (devices not placed while the
   floor's map is loaded); each opens the edit mode at that step.
 - Wi-Fi coverage (owner 2026-12-16: „WLAN-Abdeckung als Ebene auf der
   Hauskarte“). The robot measures the Wi-Fi while it cleans; the bumper
@@ -3323,13 +3328,15 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   compared without case, spaces and signs, ä as ae (Küche = Kueche), and by
   their word (Bad ≈ Badezimmer, Wohnzimmer ≈ Wohnen, Schlafzimmer ≈
   Schlafen, Kinderzimmer ≈ Kinder, Esszimmer ≈ Essen, Büro ≈ Arbeitszimmer); a
-  name that fits two rooms or none is asked in the edit mode, with a
-  choice of the house's rooms. Saving writes HA's own mapping, the vacuum's entity
+  name that fits two rooms or none is asked nowhere (a list of „Default“
+  rows helped nobody, owner 2026-12-20); it stays unmatched until it is
+  named in the robot's app. Saving writes HA's own mapping, the vacuum's entity
   registry options `vacuum: {area_mapping, last_seen_segments}`, the same
   place HA's entity settings dialog writes. This needs HA with
   `VacuumEntityFeature.CLEAN_AREA` (16384) on the vacuum.
 - Without CLEAN_AREA the page says that single rooms cannot be cleaned.
-- Anyone who is not an admin reads that an admin does the mapping once.
+- Without a mapping everyone reads that the robot's rooms are matched by
+  their names, and to name them in the robot's app as in the house.
 - Floors (owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die
   Etage“). HA's floor registry (`config/floor_registry/list`; each area's
   `floor_id`) gives a chip per floor at the top, in HA's order and by

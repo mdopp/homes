@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -10,7 +9,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
@@ -43,7 +41,6 @@ type karteSicht struct {
 	admin  bool
 	raeume map[string][]sauger.Raum
 	rerr   map[string]error
-	z      map[string]zuordnungStand
 	erk    erkennenDaten // „Möbel erkennen“ as the Rundgang has it, asked once per page
 }
 
@@ -64,7 +61,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			case "etagen": // an admin puts a robot's map on the floor (owner 2026-12-16)
 				hauskarteEtagen(w, r, cfg)
 			default:
-				hauskarteZuordnen(w, r, cfg)
+				http.NotFound(w, r)
 			}
 			return
 		}
@@ -116,9 +113,9 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 // lesen fetches each robot's rooms of the house and, for an admin, how
 // its rooms are matched, the clear ones matched by Homes itself.
 func (k *karteSicht) lesen() {
-	k.raeume, k.rerr, k.z = map[string][]sauger.Raum{}, map[string]error{}, map[string]zuordnungStand{}
+	k.raeume, k.rerr = map[string][]sauger.Raum{}, map[string]error{}
 	if k.admin {
-		k.z = zuordnungenLesen(k.r, k.cfg, k.vs, areaNamen(k.e.reg))
+		zuordnungenLesen(k.r, k.cfg, k.vs, areaNamen(k.e.reg))
 	}
 	for _, v := range k.vs {
 		id := v.Vacuum.EntityID
@@ -271,63 +268,8 @@ func areaNamen(reg ha.Registry) map[string]string {
 	return out
 }
 
-// hauskarteZuordnen saves an admin's mapping in HA, from Homes' own page;
-// then the page again, saying „Gespeichert.“. A room or an area that is
-// gone since the page was drawn is a 409; HA not taking it a 502, each
-// with its sentence (the page script shows it where the button was).
-func hauskarteZuordnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) || !isAdmin(r) {
-		http.Error(w, "Die Räume des Saugroboters ordnet ein Admin zu, auf Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
-	states, err := cfg.HA.States(ctx)
-	reg, ok := cfg.HA.CachedRegistry(ctx)
-	if err != nil || !ok {
-		http.Error(w, saysNoHouse, http.StatusServiceUnavailable)
-		return
-	}
-	sp := texte.Von(r)
-	id := r.PostForm.Get("geraet")
-	v, found := sauger.Of(sp, states, reg, id, cfg.jetzt())
-	if !found {
-		http.Error(w, "Diesen Saugroboter gibt es nicht mehr. Lade die Seite neu.", http.StatusConflict)
-		return
-	}
-	neu := map[string]string{}
-	for k, vals := range r.PostForm {
-		if seg, ok := strings.CutPrefix(k, "seg."); ok && len(vals) == 1 {
-			neu[seg] = vals[0]
-		}
-	}
-	z, err := v.ZuordnungLesen(ctx, cfg.HA) // the rooms not asked keep theirs
-	if err == nil {
-		err = v.ZuordnungSetzen(ctx, cfg.HA, zuordnungMit(z, neu), areaNamen(reg))
-	}
-	if err != nil {
-		log.Printf("homes: hauskarte %s: mapping: %v", id, err)
-		if errors.Is(err, sauger.ErrUnbekannt) {
-			http.Error(w, "Die Räume haben sich inzwischen geändert. Lade die Seite neu und ordne sie noch einmal zu.", http.StatusConflict)
-			return
-		}
-		http.Error(w, sp.T(texte.RaeumeFehler), http.StatusBadGateway)
-		return
-	}
-	ziel := url.Values{"ordnen": {"1"}, "gespeichert": {id}}
-	if f := r.URL.Query().Get("etage"); f != "" {
-		ziel.Set("etage", f)
-	}
-	http.Redirect(w, r, HauskartePath+"?"+ziel.Encode()+"#zuordnen", http.StatusSeeOther)
-}
-
 // hauskarteStyle: the map as wide as the page, its layers over it; the
-// mapping's rows; deleting the map in the colour of danger.
+// deleting the map in the colour of danger.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
-.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-zuordnen form,.hauskarte-etagen form{display:grid;gap:10px}.hauskarte-zuordnen .zuordnung{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-etagen form{display:grid;gap:10px}
 .hauskarte-loeschen{margin:16px 0}.hauskarte-loeschen button.gefahr{color:var(--bad)}.hauskarte-loeschen form button.gefahr{background:var(--bad);color:var(--bg)}</style>`

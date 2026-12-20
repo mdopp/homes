@@ -271,20 +271,18 @@ test('the joystick: a hidden page stops it', async ({ page }) => {
 });
 
 // The Hauskarte: the robot's rooms whose names say it are matched by
-// Homes itself; the one left is asked in the edit mode; then the Küche's
-// sheet has „Nur hier saugen“, and it answers in place.
-test('Hauskarte: rooms matched by name, the rest asked once, then one room cleaned', async ({ page }, info) => {
+// Homes itself; the one no name says (Bad) is not asked as a list (owner
+// 2026-12-20); then the Küche's sheet has „Nur hier saugen“, and it
+// answers in place.
+test('Hauskarte: rooms matched by name, no list asked, then one room cleaned', async ({ page }, info) => {
   await page.goto('/hauskarte');
   await expect(page.locator('h1')).toHaveText('Hauskarte');
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
   await page.getByRole('link', { name: 'Karte bearbeiten' }).click();
-  const frage = page.locator('#zuordnen');
-  await expect(frage.locator('select')).toHaveCount(1); // Küche, Wohnzimmer and Flur said by their names; Bad not
-  await frage.locator('select').selectOption({ index: 1 });
-  await frage.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByText('Gespeichert.')).toBeVisible();
-  await expect(page.locator('#zuordnen select')).toHaveCount(0);
+  await expect(page.locator('#grundriss')).toBeVisible();
+  await expect(page.locator('#zuordnen, select')).toHaveCount(0);
+  await expect(page.getByText('– keiner –')).toHaveCount(0);
   await page.getByRole('link', { name: 'Fertig' }).click();
   await expect(page.locator('figure.hauskarte img')).toBeVisible();
   await mark(page);

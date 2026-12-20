@@ -873,37 +873,34 @@ const (
 // A robot vacuum's joystick and its rooms, the Hauskarte (pages sauger.go,
 // hauskarte.go; owner 2026-12-15).
 const (
-	SaugerFahren          ID = "sauger.fahren" // the joystick's card
-	SaugerFahrenHinweis   ID = "sauger.fahren-hinweis"
-	SaugerVor             ID = "sauger.vor" // the joystick's buttons, for a screen reader
-	SaugerZurueck         ID = "sauger.zurueck"
-	SaugerLinks           ID = "sauger.links"
-	SaugerRechts          ID = "sauger.rechts"
-	SaugerStopp           ID = "sauger.stopp"
-	SaugerFaehrtVor       ID = "sauger.faehrt-vor" // while a button is held
-	SaugerFaehrtZurueck   ID = "sauger.faehrt-zurueck"
-	SaugerDrehtLinks      ID = "sauger.dreht-links"
-	SaugerDrehtRechts     ID = "sauger.dreht-rechts"
-	SaugerFahrenFehler    ID = "sauger.fahren-fehler"
-	SaugerFahrenZuLange   ID = "sauger.fahren-zu-lange"
-	SaugerSteht           ID = "sauger.steht"    // after the stop settled
-	Hauskarte             ID = "hauskarte.titel" // the page
-	HauskarteKeine        ID = "hauskarte.keine"
-	HauskarteLink         ID = "hauskarte.link"
-	RaeumeTitel           ID = "sauger.raeume"     // the rooms' card
-	RaeumeNur             ID = "sauger.raeume-nur" // a room's button
-	RaeumeLaeuft          ID = "sauger.raeume-laeuft"
-	RaeumeKannNicht       ID = "sauger.raeume-kann-nicht"
-	RaeumeOhne            ID = "sauger.raeume-ohne"
-	RaeumeAdmin           ID = "sauger.raeume-admin"
-	RaeumeZuordnen        ID = "sauger.raeume-zuordnen" // the mapping's card and link
-	RaeumeZuordnenHinweis ID = "sauger.raeume-zuordnen-hinweis"
-	RaeumeKeiner          ID = "sauger.raeume-keiner" // the mapping's empty choice
-	RaeumeSpeichern       ID = "sauger.raeume-speichern"
-	RaeumeSpeichert       ID = "sauger.raeume-speichert"
-	RaeumeGespeichert     ID = "sauger.raeume-gespeichert"
-	RaeumeStumm           ID = "sauger.raeume-stumm"
-	RaeumeFehler          ID = "sauger.raeume-fehler"
+	SaugerFahren        ID = "sauger.fahren" // the joystick's card
+	SaugerFahrenHinweis ID = "sauger.fahren-hinweis"
+	SaugerVor           ID = "sauger.vor" // the joystick's buttons, for a screen reader
+	SaugerZurueck       ID = "sauger.zurueck"
+	SaugerLinks         ID = "sauger.links"
+	SaugerRechts        ID = "sauger.rechts"
+	SaugerStopp         ID = "sauger.stopp"
+	SaugerFaehrtVor     ID = "sauger.faehrt-vor" // while a button is held
+	SaugerFaehrtZurueck ID = "sauger.faehrt-zurueck"
+	SaugerDrehtLinks    ID = "sauger.dreht-links"
+	SaugerDrehtRechts   ID = "sauger.dreht-rechts"
+	SaugerFahrenFehler  ID = "sauger.fahren-fehler"
+	SaugerFahrenZuLange ID = "sauger.fahren-zu-lange"
+	SaugerSteht         ID = "sauger.steht"    // after the stop settled
+	Hauskarte           ID = "hauskarte.titel" // the page
+	HauskarteKeine      ID = "hauskarte.keine"
+	HauskarteLink       ID = "hauskarte.link"
+	RaeumeTitel         ID = "sauger.raeume"     // the rooms' card
+	RaeumeNur           ID = "sauger.raeume-nur" // a room's button
+	RaeumeLaeuft        ID = "sauger.raeume-laeuft"
+	RaeumeKannNicht     ID = "sauger.raeume-kann-nicht"
+	RaeumeOhne          ID = "sauger.raeume-ohne"
+	RaeumeAdmin         ID = "sauger.raeume-admin"
+	RaeumeSpeichern     ID = "sauger.raeume-speichern"
+	RaeumeSpeichert     ID = "sauger.raeume-speichert"
+	RaeumeGespeichert   ID = "sauger.raeume-gespeichert"
+	RaeumeStumm         ID = "sauger.raeume-stumm"
+	RaeumeFehler        ID = "sauger.raeume-fehler"
 )
 
 // A device's settings (pages einstellungen.go; owner 2026-12-16).
@@ -1010,7 +1007,6 @@ const (
 	HauskarteOffenKarte     ID = "hauskarte.offen-karte"
 	HauskarteOffenGrundriss ID = "hauskarte.offen-grundriss"
 	HauskarteOffenGeraete   ID = "hauskarte.offen-geraete"
-	HauskarteOffenRaeumeVon ID = "hauskarte.offen-raeume-von"
 )
 
 // The Hauskarte's floor plans and room photos (pages hauskarte_bilder.go; owner 2026-12-18: „Grundriss hinzufügen“, „Foto machen“).
@@ -2210,10 +2206,7 @@ var de = map[ID]string{
 	RaeumeLaeuft:                  "startet …",
 	RaeumeKannNicht:               "Einzelne Räume kann Home Assistant mit %s nicht saugen lassen: er saugt immer die ganze Wohnung.",
 	RaeumeOhne:                    "Die Räume, die %s kennt, sind noch keinem Raum im Haus zugeordnet.",
-	RaeumeAdmin:                   "Das macht einmal ein Admin auf der Hauskarte.",
-	RaeumeZuordnen:                "Räume zuordnen",
-	RaeumeZuordnenHinweis:         "Zu jedem Raum, den %s kennt, der Raum im Haus. Danach kann jeder „nur diesen Raum“ saugen lassen. Home Assistant merkt es sich.",
-	RaeumeKeiner:                  "– keiner –",
+	RaeumeAdmin:                   "Benenn die Räume in der App des Saugroboters so wie im Haus, dann ordnet Homes sie selbst zu.",
 	RaeumeSpeichern:               "Speichern",
 	RaeumeSpeichert:               "Speichert …",
 	RaeumeGespeichert:             "Gespeichert.",
@@ -2384,7 +2377,6 @@ var de = map[ID]string{
 	HauskarteOffenKarte:           "Karte für diese Etage",
 	HauskarteOffenGrundriss:       "Grundriss für diese Etage",
 	HauskarteOffenGeraete:         "Geräte auf die Karte legen",
-	HauskarteOffenRaeumeVon:       "Welcher Raum ist das bei %s?",
 	KarteLoeschen:                 "Karte löschen …",
 	KarteLoeschenWas:              "Wenn du die Karte löschst, ist das weg:",
 	KarteLoeschenKarte:            "die Karte, die %s von der Wohnung gezeichnet hat",
@@ -2673,10 +2665,7 @@ var uebersetzt = map[ID]map[string]string{
 	RaeumeLaeuft:                  {"en": "starting …", "es": "arrancando …", "fr": "démarre …"},
 	RaeumeKannNicht:               {"en": "Home Assistant cannot have %s clean single rooms: it always cleans the whole home.", "es": "Home Assistant no puede hacer que %s aspire habitaciones sueltas: siempre aspira toda la casa.", "fr": "Home Assistant ne peut pas faire aspirer des pièces seules à %s : il aspire toujours tout le logement."},
 	RaeumeOhne:                    {"en": "The rooms %s knows are not matched to the home's rooms yet.", "es": "Las habitaciones que conoce %s aún no están asignadas a las de la casa.", "fr": "Les pièces que %s connaît ne sont pas encore associées à celles de la maison."},
-	RaeumeAdmin:                   {"en": "An admin does that once on the house map.", "es": "Lo hace una vez un administrador en el mapa de la casa.", "fr": "Un administrateur le fait une fois sur le plan de la maison."},
-	RaeumeZuordnen:                {"en": "Match rooms", "es": "Asignar habitaciones", "fr": "Associer les pièces"},
-	RaeumeZuordnenHinweis:         {"en": "For each room %s knows, the room in the home. Then anyone can have “this room only” cleaned. Home Assistant remembers it.", "es": "Para cada habitación que conoce %s, la habitación de la casa. Después cualquiera puede pedir que aspire «solo esta habitación». Home Assistant lo recuerda.", "fr": "Pour chaque pièce que %s connaît, la pièce de la maison. Ensuite chacun peut faire aspirer « seulement cette pièce ». Home Assistant s'en souvient."},
-	RaeumeKeiner:                  {"en": "– none –", "es": "– ninguna –", "fr": "– aucune –"},
+	RaeumeAdmin:                   {"en": "Name the rooms in the robot vacuum's app as in the house, then Homes matches them by itself.", "es": "Nombra las habitaciones en la app del robot aspirador como en la casa y Homes las asignará solo.", "fr": "Nomme les pièces dans l'app du robot aspirateur comme dans la maison, et Homes les associera tout seul."},
 	RaeumeSpeichern:               {"en": "Save", "es": "Guardar", "fr": "Enregistrer"},
 	RaeumeSpeichert:               {"en": "Saving …", "es": "Guardando …", "fr": "Enregistre …"},
 	RaeumeGespeichert:             {"en": "Saved.", "es": "Guardado.", "fr": "Enregistré."},
@@ -2848,7 +2837,6 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteOffenKarte:           {"en": "a map for this floor", "es": "mapa de esta planta", "fr": "carte de cet étage"},
 	HauskarteOffenGrundriss:       {"en": "a floor plan for this floor", "es": "plano de esta planta", "fr": "plan de cet étage"},
 	HauskarteOffenGeraete:         {"en": "put the devices on the map", "es": "poner los aparatos en el mapa", "fr": "placer les appareils sur la carte"},
-	HauskarteOffenRaeumeVon:       {"en": "Which room is this for %s?", "es": "¿Qué habitación es esta para %s?", "fr": "Quelle pièce est-ce pour %s ?"},
 	KarteLoeschen:                 {"en": "Delete map …", "es": "Borrar mapa …", "fr": "Supprimer la carte …"},
 	KarteLoeschenWas:              {"en": "If you delete the map, this is gone:", "es": "Si borras el mapa, se pierde esto:", "fr": "Si tu supprimes la carte, ceci disparaît :"},
 	KarteLoeschenKarte:            {"en": "the map %s drew of the home", "es": "el mapa de la casa que dibujó %s", "fr": "la carte du logement que %s a dessinée"},
