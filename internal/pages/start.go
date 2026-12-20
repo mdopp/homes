@@ -29,7 +29,6 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/energie"
-	"github.com/mdopp/homes/internal/erkennen"
 	"github.com/mdopp/homes/internal/erreichbar"
 	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/favoriten"
@@ -49,6 +48,7 @@ import (
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/qmd"
 	"github.com/mdopp/homes/internal/reitti"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
@@ -90,7 +90,7 @@ type StartConfig struct {
 	Notes       *notes.Dir
 	Library     *qmd.Client       // Notizen's search by meaning (haus#13); nil: by words, said so
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
-	Erkennen    *erkennen.Probe   // „Möbel erkennen“ on the Hauskarte (owner 2026-12-18, 2026-12-19); nil: none
+	Rundgang    *rundgang.Client  // „Möbel erkennen“ on the Hauskarte, run by the Rundgang (ADR 0008 step 3); nil: none
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
 	Plaetze     *plaetze.Store    // where each device sits on the Hauskarte (owner 2026-12-16); nil: none placed, no edit mode

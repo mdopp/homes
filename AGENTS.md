@@ -156,7 +156,7 @@ backends: [`docs/RUN.md`](docs/RUN.md).
 (`internal/paperless/paperlessfake`), a fake Vermittler in front of qmd
 (`internal/qmd/qmdfake`, built from the prototype's answers on qmd
 2.8.3 in `internal/qmd/testdata`), a fake model proxy
-(`internal/judge/proxyfake`), a fake Bote (`internal/bote/botefake`, Hermes' API server) and a temp folder for the notes; the shapes are pinned to the app's `data/*.kt`
+(`internal/judge/proxyfake`), a fake Rundgang (`internal/rundgang/rundgangfake`, „Möbel erkennen“), a fake Bote (`internal/bote/botefake`, Hermes' API server) and a temp folder for the notes; the shapes are pinned to the app's `data/*.kt`
 parsers in mdopp/homes-android. `HOMES_QMD_REAL=<a running qmd>
 HOMES_QMD_REAL_NOTES=<its notes folder> go test ./internal/library -run Real`
 checks against a real qmd by hand; CI never does.

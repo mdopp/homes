@@ -37,7 +37,6 @@ import (
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
-	"github.com/mdopp/homes/internal/erkennen"
 	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gast"
@@ -59,6 +58,7 @@ import (
 	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
@@ -94,7 +94,7 @@ type site struct {
 	anmeldung   *werkstatt.Anmeldung // laib#1561: Box → „Claude neu anmelden“; nil, none
 	favorites   *favoriten.Store     // haus#12, haus#35: each person's things on Start, pinned with ☆
 	plaetze     *plaetze.Store       // where each device sits on the Hauskarte (owner 2026-12-16)
-	erkennen    *erkennen.Probe      // „Möbel erkennen“ on the Hauskarte (owner 2026-12-18, 2026-12-19)
+	rundgang    *rundgang.Client     // „Möbel erkennen“, run by the Rundgang (ADR 0008 step 3); nil: no Rundgang
 	bote        *bote.Client         // haus#12: the Sprechen field's Bote; nil, no field
 	samba       *samba.Dir           // haus#52: the network drive's passwords; nil, no page
 	sambaHost   string
@@ -219,7 +219,7 @@ func familyOf(s site) pages.StartConfig {
 	// the family's pages (haus#12): each card only from a backend that is set; a
 	// page whose backend is not set says what is missing (laib#418)
 	family := pages.StartConfig{Auftraege: s.napi.Brett != nil && !s.napi.OhneAuftraege, Brett: s.napi.Brett, Podcasts: s.podcasts, Gesehen: s.gesehen, Laib: s.ops, Witness: s.napi.Witness, LaibURL: s.laibURL, HA: s.napi.HA, Energy: s.napi.Energy, Calendar: s.hh.Calendar, Contacts: s.hh.Contacts,
-		Notes: s.hh.Notes, Library: s.hh.Library, Judge: s.hh.Judge, Docs: s.hh.Documents, Loc: s.hh.Loc, Favorites: s.favorites, Plaetze: s.plaetze, Erkennen: s.erkennen, WLAN: bumper.FromEnv(), Bote: s.bote,
+		Notes: s.hh.Notes, Library: s.hh.Library, Judge: s.hh.Judge, Docs: s.hh.Documents, Loc: s.hh.Loc, Favorites: s.favorites, Plaetze: s.plaetze, Rundgang: s.rundgang, WLAN: bumper.FromEnv(), Bote: s.bote,
 		Samba: s.samba, SambaHost: s.sambaHost, Usage: s.usage, PublicURL: s.publicURL, Welcome: s.welcome, STT: s.stt,
 		HAPublicURL: s.haPublic, Inverted: s.inverted, RadicalePublicURL: s.radicale, Views: s.views,
 		DocumentsMail: s.docsMail, PaperlessPublicURL: s.paperlessPublic, PaperlessLANOnly: s.paperlessLAN, Sicherung: s.napi.Sicherung,
@@ -601,7 +601,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: log.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, plaetze: plaetze.Open(dataDir), erkennen: erkennen.Open(dataDir, hh.Judge), bote: b, notify: nt, podcasts: pods, gesehen: gs,
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, plaetze: plaetze.Open(dataDir), rundgang: rundgang.FromEnv(), bote: b, notify: nt, podcasts: pods, gesehen: gs,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},

@@ -2,12 +2,11 @@
 // question (haus#13): the memory library's tidy-up, optional and never
 // blocking. The model is Laib's household model behind its model proxy
 // (laib ADR 0011), asked only while it is the one in place — ready in the
-// window, or the default with no window held: the tidy-up reads the lease,
-// never takes it, never asks for another model, so it never makes the card
-// swap. Only „Möbel erkennen“ takes the lease, as holder „homes“, and
-// gives it back (sehen.go; owner 2026-12-18: „In Homes, 500 Zeilen“). One call, temperature
-// 0, the answer held to a JSON schema; anything else is an error and the
-// caller keeps what it had.
+// window, or the default with no window held: Homes reads the lease, never
+// takes it, never asks for another model, so it never makes the card swap
+// („Möbel erkennen“, which takes it, is the Rundgang's: Homes ADR 0008).
+// One call, temperature 0, the answer held to a JSON schema; anything else
+// is an error and the caller keeps what it had.
 package judge
 
 import (
@@ -91,7 +90,7 @@ func (c *Client) do(ctx context.Context, method, u, key string, body []byte) ([]
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, &HTTPFehler{Method: method, URL: u, Status: resp.StatusCode, Text: string(out[:min(len(out), 2000)])}
+		return nil, fmt.Errorf("judge: %s %s: HTTP %d", method, u, resp.StatusCode)
 	}
 	if len(out) > maxAnswer {
 		return nil, fmt.Errorf("judge: %s: the answer is over %d bytes", u, maxAnswer)
@@ -275,23 +274,6 @@ func (c *Client) Summarize(ctx context.Context, title, text string) (Gist, error
 		return Gist{}, fmt.Errorf("judge: the answer is no gist: %q", cut(content))
 	}
 	return g, nil
-}
-
-// HTTPFehler is an answer that is not 200: its status and the start of its words.
-type HTTPFehler struct {
-	Method, URL, Text string
-	Status            int
-}
-
-func (e *HTTPFehler) Error() string {
-	return fmt.Sprintf("judge: %s %s: HTTP %d", e.Method, e.URL, e.Status)
-}
-
-// LadeFehler: err is llama not getting the model loaded (2026-12-19, the GPU still held by the
-// model before: HTTP 500 „failed to load“) or still loading it (503); asked again later, it may answer.
-func LadeFehler(err error) bool {
-	var h *HTTPFehler
-	return errors.As(err, &h) && (h.Status == http.StatusServiceUnavailable || h.Status == http.StatusInternalServerError && strings.Contains(h.Text, "failed to load"))
 }
 
 // NotLoaded is the lease saying another model, or another holder, has the

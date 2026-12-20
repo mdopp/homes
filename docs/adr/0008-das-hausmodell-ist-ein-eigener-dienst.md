@@ -89,6 +89,14 @@ it runs without Claude.
 3. **Recognition moves.** Inkling + Qwen 3.6, retries, merge and the device
    linking move to the service; Homes' room sheet shows the service's
    result and sends the person's verdicts back. Homes loses the GPU lease.
+   *Done 2026-12-20:* laib-apps `apps/rundgang` (`erkennen/`, `ki/`,
+   `erkennung.go`) runs it and fetches the photos from Homes at 1024 px
+   (pulled, not pushed: the Rundgang already reads Homes' photos, Homes'
+   button answers at once, and Homes needs no address of the photos'
+   way); Homes' sheet shows `GET /intern/erkennen` and sends the words,
+   now with a rename (owner 2026-12-20). Homes' `erkennen.json` went to the
+   Rundgang once (`/intern/rundgang/erkennen-alt.json`, deleted in Homes
+   when the Rundgang has it); the door goes in a later PR.
 4. **Guided plan tracing** for households without a trace.
 5. **Walkable stairs**, the half floor to Kind II first.
 6. **Openings checked against the photos.** A box vision model reads each

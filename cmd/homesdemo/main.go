@@ -330,7 +330,7 @@ func main() {
 			`{"id":"fragen","titel":"Im Archiv: 2 Fragen offen","warum":"Als Nächstes: Wie steht Ben zu Clara?","link":"https://archiv.example/tresor"}]}`))
 	})
 	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation waits for an admin (ADR 0004 §8)
-	cfg.Erkennen = erkennenDemo(mux, dir)               // „Möbel erkennen“ on the Hauskarte (owner 2026-12-18, 2026-12-19)
+	cfg.Rundgang = erkennenDemo(mux)                    // „Möbel erkennen“ on the Hauskarte, the Rundgang a fake (ADR 0008 step 3)
 	saugerDemo(mux, cfg, fake)                          // the robot vacuum and the automations (owner 2026-12-15), after the tag's automations
 	wartenDemo.Tags = aufgaben.Tags
 	mux.HandleFunc(warten.Pfad, pages.Wartet(start))
