@@ -44,7 +44,6 @@ import (
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/qmd"
 	"github.com/mdopp/homes/internal/reitti"
@@ -92,7 +91,6 @@ type StartConfig struct {
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
-	Plaetze     *plaetze.Store    // what Homes kept of the house model before the Rundgang did, for its one-time door (ADR 0008); nil: none
 	Rundgang    *rundgang.Client  // the house model: the Hauskarte's maps, floors and places (ADR 0008); nil: no maps, the devices as a list
 	WLAN        *bumper.Client    // the robot's Wi-Fi map on the Hauskarte (Bumper's bumper-wlan, owner 2026-12-16); nil: no chip „WLAN“
 	Bote        *bote.Client      // the Sprechen field's (haus#12); nil: no field, no tab

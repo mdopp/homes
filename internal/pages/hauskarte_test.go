@@ -164,7 +164,7 @@ func TestSaugerRaeume(t *testing.T) {
 // Robert's rooms to the house's by name (Küche, Wohnzimmer, Flur; Bad is
 // none of the house's) and saves it; then everyone has „Nur hier saugen“
 // in those rooms' sheets. No pencil without a store to place devices in,
-// no „Durchs Haus gehen“ without the apps' address. The page is under
+// no „Im Haus ansehen“ without the apps' address. The page is under
 // Räume while a map exists.
 func TestHauskartePage(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
@@ -174,7 +174,7 @@ func TestHauskartePage(t *testing.T) {
 		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div><div class="ebene raeume"></div></div>`,
 		`<div popover id="raum-kueche" class=blatt>`, `<div popover id="raum-flur" class=blatt>`, `<div popover id="blatt-`+robert+`" class=blatt>`,
 		`<button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button>`, "In diesem Raum ist noch kein Gerät.", "dann ordnet Homes sie selbst zu.")
-	mustNotContain(t, anna, "beim Saugen von der Wohnung gezeichnet", "Räume auf dieser Etage", `<p><a href="/raeume/`, "einrichten", "Noch offen", "class=stift", "Durchs Haus gehen", "Nur hier saugen", "<select")
+	mustNotContain(t, anna, "beim Saugen von der Wohnung gezeichnet", "Räume auf dieser Etage", `<p><a href="/raeume/`, "einrichten", "Noch offen", "class=stift", "Im Haus ansehen", "class=haus-knoepfe", "Nur hier saugen", "<select")
 	if mapping(fake) != nil {
 		t.Fatalf("another person's view matched the rooms: %v", mapping(fake))
 	}
@@ -196,8 +196,8 @@ func TestHauskartePage(t *testing.T) {
 	mustContain(t, anna, "Nur hier saugen", "Nur Küche saugen")
 	cfg.AppsURL = "https://apps.box.test"
 	_, anna, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, anna, `<p class=rundgang><a class=knopf href="https://apps.box.test/rundgang/">Durchs Haus gehen</a></p>`)
-	before(t, anna, "</figure>", "Durchs Haus gehen")
+	mustContain(t, anna, `<p class=haus-knoepfe><a class=knopf href="https://apps.box.test/rundgang/">Im Haus ansehen</a></p>`)
+	before(t, anna, "</figure>", "Im Haus ansehen")
 	_, raeume, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
 	mustContain(t, raeume, `<a href=/hauskarte>Hauskarte</a>`)
 	code, _, _ := familyPage(t, Hauskarte, cfg, "GET", "/hauskarte/x", "family")

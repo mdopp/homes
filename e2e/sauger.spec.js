@@ -279,7 +279,7 @@ test('Hauskarte: rooms matched by name, no list asked, then one room cleaned', a
   await expect(page.locator('h1')).toHaveText('Hauskarte');
   const karte = page.locator('figure.hauskarte img');
   await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  await expect(page.getByRole('link', { name: 'Grundriss im Haus einrichten' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Einrichten', exact: true })).toBeVisible();
   await expect(page.locator('#zuordnen, select')).toHaveCount(0);
   await expect(page.getByText('– keiner –')).toHaveCount(0);
   await mark(page);

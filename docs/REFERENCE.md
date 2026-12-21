@@ -3203,9 +3203,8 @@ data, so nothing else gets through, from the pages or from `/napi/ha/call`.
 **Devices on the Hauskarte** (owner 2026-12-16; their places are the
 Rundgang's since 2026-12-21, ADR 0008).
 - **Placing.** Devices are placed in the Rundgang (its „Einrichten ›
-  Möbel & Geräte“; an admin's link „Geräte im Haus platzieren“ under the
-  map, `HOMES_APPS_URL` + `/rundgang/?einrichten=moebel`). Homes keeps no
-  place: it reads each floor's places from the Rundgang's
+  Möbel & Geräte“, reached by an admin's „Einrichten“ under the map).
+  Homes keeps no place: it reads each floor's places from the Rundgang's
   `/intern/hauskarte.json` (`plaetze`: entity → {x, y, karte}, x and y as
   fractions of that map's picture). Lamps, switches, covers, locks,
   players, climate, vacuums and windows or doors (binary_sensor of class
@@ -3251,10 +3250,9 @@ Robert“ (the device is Bumper's account); the page says „Robert“.
 robot vacuum drew a map, and from its page). The map is the control (owner
 2026-12-19: „Sehr gut. Ja.“ to the redesign; `internal/pages/hauskarte.go`,
 `hauskarte_blatt.go`):
-- On top the floor pills, then the map, large, then for an admin the
-  links into the Rundgang's „Einrichten“ (below), then one button „Durchs
-  Haus gehen“ (`HOMES_APPS_URL` + `/rundgang/`; none without it). Nothing
-  else: no explaining sentence, no map number.
+- On top the floor pills, then the map, large, then one row of buttons
+  into the Rundgang (below). Nothing else: no explaining sentence, no map
+  number.
 - Where the maps come from (owner 2026-12-21, ADR 0008): the Rundgang
   keeps Robert's maps, which floor each lies on and the devices' places;
   Homes asks it for them on every view (`GET <HOMES_RUNDGANG_URL>/intern/hauskarte.json`,
@@ -3296,12 +3294,13 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   saugen“, the care parts' „gewechselt“ (landing back with his sheet
   open). Deleting a robot's map is the robot app's (Homes no longer
   offers it, owner 2026-12-21).
-- An admin's links under the map, while a robot is there (owner
-  2026-12-21, ADR 0008; none without `HOMES_APPS_URL`): „Karten und Etagen
-  im Haus einrichten“ (`/rundgang/?einrichten=ebenen`: which map lies on
-  which floor, a kept map deleted), „Geräte im Haus platzieren“
-  (`?einrichten=moebel`), „Grundriss im Haus einrichten“
-  (`?einrichten=grundriss`: the plan's upload and its alignment). Homes
+- The row under the map, while a robot is there (owner 2026-12-21, ADR
+  0008; none without `HOMES_APPS_URL`): „Im Haus ansehen“ for everyone
+  (`HOMES_APPS_URL` + `/rundgang/`, the walk through the house), and for
+  an admin beside it, quieter, „Einrichten“ (`/rundgang/?einrichten=grundriss`:
+  the Rundgang's mode with the tabs Grundriss, Räume, Möbel & Geräte and
+  Ebenen, where the plan, the rooms' photos and furniture, the devices'
+  places and which map lies on which floor are set up). Homes
   has no edit mode any more (`?ordnen=1` is the plain map), and
   `/hauskarte` answers only GET. A robot's rooms are matched to the
   house's by their names, by Homes itself; one no name matches (Ecovacs'
@@ -3369,8 +3368,8 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   pictures itself. Homes has no upload, no alignment, no photos and no
   furniture list of its own any more (`/hauskarte/grundriss`,
   `/hauskarte/foto/…`, `/hauskarte/erkennen` and `/hauskarte/daten` are
-  gone); what it took before goes to the Rundgang once
-  (`/intern/rundgang/bilder-alt.json`, below).
+  gone); what it took before went to the Rundgang once, and those one-time
+  doors are gone too (2026-12-21).
 
 The vacuum's page carries the same rooms card. `/napi/geraet`'s `sauger`
 adds `kann_raeume`, `raeume: [{area_id, name}]` and `hauskarte`.
@@ -3433,33 +3432,31 @@ for is 400, one HA does not know 404.
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 
 The Rundgang (laib-apps `apps/rundgang`, the walk through the house in the
-browser) shows the real furniture and the real devices, and switches them
-(owner 2026-12-19: „Auf der Darstellung sieht man nichts von den Fotos, also
-nichts von der Einrichtung. Und damit auch nichts Echtes, was geschaltet
-werden kann.“). Service to service, on Homes' own port, refused through
-Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorization:
-Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
+browser) keeps the house model: plans, photos, furniture, Robert's maps,
+their floors and the devices' places (ADR 0008). Homes tells it what Home
+Assistant says and switches for it (owner 2026-12-19: „Auf der Darstellung
+sieht man nichts von den Fotos, also nichts von der Einrichtung. Und damit
+auch nichts Echtes, was geschaltet werden kann.“). Service to service, on
+Homes' own port, refused through Caddy (`X-Homes-Proxy`, `X-Forwarded-For`,
+`Remote-User` → 403), `Authorization: Bearer <HOMES_RUNDGANG_TOKEN>`
+(missing or wrong → 401); `internal/pages/rundgang.go`,
+`rundgang_sauger.go`. Any other path → 404 `{satz}`.
 
-- `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?, karte?}, roboterkarten?: [{sauger,
-  karte, name, typ, stand, bild_px?: [w, h]}], wlan?: {karte, gemessen, stufen: {gut, mittel,
-  schwach: [[x, y, w, h]…]}}, geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
-  plan_px?: [x, y], geschaetzt?, tor?, ha_geraet?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
-  floors in HA's order (a house without floors: one with id `""`). The
-  furniture from the photos is the Rundgang's own (ADR 0008 step 3);
-  `tor` marks a cover that is a garage, a door or a gate, never a thing of
-  the photos.
+- `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, geraete: [{id,
+  name, art, raum, zustand, an, farbe?, schaltbar, tor?, ha_geraet?}],
+  raeume: [{id, name}]}]}`, the floors in HA's order (a house without
+  floors: one with id `""`), the rooms its HA areas. Where a device sits,
+  the furniture, the plans and the maps are the Rundgang's own; `tor`
+  marks a cover that is a garage, a door or a gate.
   - `art` of a device: `licht`, `schalter`, `rollo`, `lautsprecher`,
     `fenster`, `sauger`, `heizung`; what HA hides and sensors are left out.
     `raum` is the HA area's id; `zustand` the device's word (`geraetewort`);
     `farbe` a lamp's `rgb_color`; `schaltbar` what one tap does (below).
-  - `plan_px`: the device's place on the floor's plan picture, in its
-    pixels, y down: its place on the robot's map (`plaetze`) taken back
-    through the floor's alignment (`Ausrichtung.AufPlan`). Only where the
-    floor has a plan, the plan is aligned and the device was placed; else
-    none and `geschaetzt: true` (the Rundgang puts it into its room). Homes
-    knows no metres: where the plan picture lies in the house is the
-    Rundgang's plan (`haus.json`).
+  - `ha_geraet`: the physical device its entity belongs to, HA's device
+    id, or `zwilling:<identifier>` where devices of several integrations
+    share an identifier (`ha.Registry.Twins`: Cast and Music Assistant of
+    one speaker); the Rundgang draws one symbol for the entities of one
+    (owner 2026-12-21: the TV as media_player.tv, tv_2, wohnzimmer_tv …).
 - `POST /intern/rundgang/schalten` `{geraet, person}` → 200 `{satz, geraet}`
   (the device as above, read again) — one tap, for the person the
   Rundgang's login named, the family pages' rule: a lamp or a switch on/off,
@@ -3470,61 +3467,6 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   403 „Der Rundgang hat nicht gesagt, wer schaltet.“; hidden, a sensor,
   anything else → 403 „Das lässt sich im Rundgang nicht schalten.“; HA
   failed → 502 with the family pages' sentence.
-- `GET /intern/rundgang/foto/<room>/<id>.jpg` (`?klein=1` its thumbnail;
-  `?px=` 64 to 2048: at most that many pixels, 1024 for „Möbel erkennen“) →
-  the room's photo (`image/jpeg`); 404 `{satz}` for one that is not there.
-- `GET /intern/rundgang/erkennen-alt.json`, once (ADR 0008 step 3): Homes'
-  `erkennen.json` from before „Möbel erkennen“ moved, as it is, for the
-  Rundgang to take over; `DELETE` when it has it, and Homes deletes its
-  copy (logged); `410 {satz}` when there is none. Homes never reads it
-  itself.
-- `GET /intern/rundgang/bilder-alt.json`, until the Rundgang has them all
-  (owner 2026-12-21, ADR 0008: the house's setup moved to the Rundgang):
-  the plans and room photos the Hauskarte took before, `200 {"grundrisse":
-  {"<floor>": {"breite": w, "hoehe": h}}, "fotos": {"<area>": ["<id>",
-  …]}}` — a floor only with both its line in `grundrisse.json` and
-  `grundrisse/<floor>.jpg`, a room only with photos, the ids without
-  `.jpg`, never a thumbnail; `410 {satz}` „Homes hat keine alten
-  Grundrisse und Raumfotos mehr.“ when there are neither. A plan's picture
-  is `GET /intern/rundgang/bilder-alt/grundriss/<floor>.jpg` (`image/jpeg`;
-  `404 {satz}` for a floor without one or no HA floor id), a photo `GET
-  /intern/rundgang/foto/<area>/<id>.jpg` as ever (full size without a
-  query). `DELETE /intern/rundgang/bilder-alt.json`, sent only once the
-  Rundgang has every file, deletes `grundrisse/`, `grundrisse.json` (the
-  plans' alignment with it) and `raumfotos/` under `HOMES_DATA`, logged
-  with the counts, `200 {satz}`; then (and with nothing there) `410`.
-  Until the DELETE, `/intern/rundgang.json` keeps `grundriss_px`, `karte`
-  and `plan_px` as before (the Rundgang converts them on its side first);
-  after it there is no plan, so none of them, and the rooms' `fotos` are
-  empty. Any other method `405`.
-- `karte` of a floor, and `GET /intern/rundgang/karte/<floor>` (owner
-  2026-12-19: where the robot never gets stands something big; the
-  Rundgang finds the furniture's real footprints there): only where the
-  floor's plan is aligned on a robot's map and Homes keeps a picture of that
-  map (`plaetze.KarteBewahrt`, the robot and his path taken out). `typ`
-  (`image/svg+xml` or `image/png`) and `stand` (when HA drew it) are the
-  picture's; `s, w, x, y, seite` the alignment (`plaetze.Ausrichtung`): a
-  point p of the plan, in plan widths, y down, is `s·e^{iw}·p + (x + iy)` on
-  the picture, in its widths, its height `seite` widths; with `spiegel:
-  true` (since 2026-12-20; absent is false) p is conj(p) first, the plan
-  turned over. The route serves
-  the picture as kept (`nosniff`, `no-store`); 404 `{satz}` „Für dieses
-  Geschoss liegt der Grundriss auf keiner Karte des Saugers.“ for a floor
-  without plan, alignment or picture. Homes reads nothing in it: which
-  pixel is floor, wall or never reached is the Rundgang's (ADR 0008).
-- `roboterkarten` of a floor (owner 2026-12-19: the Rundgang lays Robert's
-  map on the house itself; the plan photo of a double house, turned, is hard
-  to align): whether or not a plan is aligned, every map put on the floor
-  (`etagen.json`, an admin's or Homes' own decision, `kartenstand.json`)
-  whose picture Homes keeps, by robot and map: `karte` the map's id, its
-  name in hex as its kept file is called (`plaetze.KartenID`), `name` as the
-  robot calls it, `typ` and `stand` the picture's, `bild_px` its size in its
-  pixels (an SVG's: its embedded PNG's; only the header is read). `GET
-  /intern/rundgang/karte/<floor>?sauger=<vacuum>&karte=<id>` serves that
-  picture (404 for one not on the floor); without the query the map the
-  plan is aligned on, else the floor's first. A different id than the
-  Rundgang's house file names means the robot drew a new map. `karte.karte`
-  is the name of the map the plan is aligned on.
 - `GET /intern/rundgang/sauger.json` (owner 2026-12-21, ADR 0008: the
   Rundgang keeps Robert's maps, Homes relays HA and keeps nothing) → `200
   {"sauger": [{id, name, etage, karte, karten, bild, wlan}]}`, the robots
@@ -3534,9 +3476,16 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   select lists, `bild` `{typ, stand}` of HA's map picture now
   (`image/svg+xml` or `image/png`, `stand` when HA drew it) or `null`
   (none, or a picture that is no map), `wlan` Robert's last Wi-Fi
-  measurement as a floor's `wlan` above (with its map's name in `karte`),
-  or `null` (no Bumper, another robot, none yet, Bumper not answering).
-  No robot: `[]`; HA failing: 502 `{satz}`.
+  measurement (below) or `null` (no Bumper, another robot, none yet,
+  Bumper not answering). No robot: `[]`; HA failing: 502 `{satz}`.
+  - `wlan` (owner 2026-12-21: „Wäre cool, wenn man Roberts
+    WLAN-Abdeckung auch beim Haus begehen sieht.“): from Bumper's
+    bumper-wlan (`HOMES_BUMPER_URL`, asked at most once a minute), only
+    for an Ecovacs robot: `karte` the map it was measured on (bumper-wlan's
+    `mid`), `gemessen`, `stufen` `{gut, mittel, schwach: [[x, y, w, h]…]}`
+    each level's rectangles in the map picture's viewBox, as the
+    Hauskarte's layer draws them. The Rundgang has no key to Bumper; this
+    is its only way to it.
 - `GET /intern/rundgang/sauger/<vacuum>/bild` → HA's map picture now, the
   robot and his path taken out (`sauger.OhneRoboter`), its
   `Content-Type`, `X-Karte: <the loaded map's name, URL path-escaped>`,
@@ -3545,37 +3494,12 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   was chosen (`sauger.KarteStand`: it may still show the last map). The
   robot is read before and after the picture; a map changed between is a
   404 too.
-- `GET /intern/rundgang/hausmodell-alt.json`, until the Rundgang has it all
-  (owner 2026-12-21, ADR 0008: Robert's maps, their floors and the
-  devices' places moved to the Rundgang) → `200 {"etagen": <etagen.json>,
-  "kartenstand": <kartenstand.json>, "plaetze": <plaetze.json>, "karten":
-  [{sauger, karte, typ, stand}]}`, each file as it is (`{}` when missing),
-  `karten` the map pictures Homes kept, sorted, `karte` the map's name;
-  `410 {satz}` „Homes hat kein altes Hausmodell mehr.“ when there is none
-  of them. A picture is `GET
-  /intern/rundgang/hausmodell-alt/karte/<vacuum>/<hex of the map name>`
-  (its type; `404 {satz}` for a name that is none or a picture Homes does
-  not keep). `DELETE /intern/rundgang/hausmodell-alt.json`, sent only once
-  the Rundgang has every picture, deletes `etagen.json`,
-  `kartenstand.json`, `plaetze.json` and `karten/` under `HOMES_DATA`,
-  logged with the counts, `200 {satz}`; then `410`. Any other method
-  `405`. After it, `/intern/rundgang.json` has no `plan_px`, `karte`,
-  `roboterkarten` and no floor's `wlan` (their sources are gone), and
-  `/intern/rundgang/karte/<floor>` is 404; both go in the cleanup PR.
-- `ha_geraet` of a device: the physical device its entity belongs to, HA's
-  device id, or `zwilling:<identifier>` where devices of several integrations
-  share an identifier (`ha.Registry.Twins`: Cast and Music Assistant of one
-  speaker); the Rundgang draws one symbol for the entities of one (owner
-  2026-12-21: the TV as media_player.tv, tv_2, wohnzimmer_tv …).
-- `wlan` of a floor (owner 2026-12-21: „Wäre cool, wenn man Roberts
-  WLAN-Abdeckung auch beim Haus begehen sieht.“): Robert's last Wi-Fi
-  measurement from Bumper's bumper-wlan (`HOMES_BUMPER_URL`, asked at most
-  once a minute), only on the floor whose map it was measured on (a map put
-  on it, or the one its plan is aligned on): `karte` the map's name
-  (bumper-wlan's `mid`), `gemessen`, and each level's rectangles in the map
-  picture's viewBox, as the Hauskarte's layer draws them. None before the
-  first measurement, without Bumper, or while it does not answer (the log
-  says why). The Rundgang has no key to Bumper; this is its only way to it.
+- Gone with the cleanup of 2026-12-21 (ADR 0008), each now 404: the
+  one-time doors `/intern/rundgang/erkennen-alt.json`, `bilder-alt…` and
+  `hausmodell-alt…`, the room photos `/intern/rundgang/foto/…`, the kept
+  maps `/intern/rundgang/karte/<floor>`, and in `/intern/rundgang.json`
+  the fields `grundriss_px`, `karte`, `roboterkarten`, a floor's `wlan`,
+  a device's `plan_px` and `geschaetzt` and a room's `fotos`.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 

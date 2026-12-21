@@ -202,6 +202,35 @@ house model. This changes the paragraph „What stays in Homes“ above.
   `wlan` and `/intern/rundgang/karte/<floor>`, which stay until then and
   are simply empty once the files are gone.
 
+## 2026-12-21: the cleanup
+
+The box has moved (the Rundgang took everything; Homes' data path no
+longer holds `raumfotos/`, `grundrisse/`, `karten/`, `kartenstand.json`,
+`plaetze.json`, `etagen.json`, `erkennen.json`), and no other box exists.
+The owner, 2026-12-21: „Mach weiter mit dem Aufräumen.“ After laib-apps'
+Rundgang stopped reading them, Homes removed:
+
+- the one-time doors `erkennen-alt`, `bilder-alt` and `hausmodell-alt`,
+  and `internal/plaetze`, which only they still read;
+- from `/intern/rundgang.json` everything made from the old house data:
+  `grundriss_px`, `karte`, `roboterkarten`, a floor's `wlan`, a device's
+  `plan_px` and `geschaetzt`, a room's `fotos`; and the routes
+  `/intern/rundgang/foto/…` and `/intern/rundgang/karte/<floor>`;
+- the Hauskarte's four links under the map. In their place one row: „Im
+  Haus ansehen“ for everyone, and for an admin „Einrichten“ (the
+  Rundgang's mode at its first tab); the room sheet keeps an admin's „Im
+  Haus einrichten“ at that room.
+
+**What Homes holds for the house now.** The Home Assistant connection:
+devices with their live state, colour, kind, room and physical device,
+HA's floors and areas, switching under the per-person rules
+(`/intern/rundgang.json`, `/intern/rundgang/schalten`). The relay of the
+robots and Robert's Wi-Fi from Bumper (`/intern/rundgang/sauger.json`,
+`/intern/rundgang/sauger/<vacuum>/bild`), because the Rundgang holds
+neither key. And the Hauskarte, `/hauskarte`, which reads the Rundgang's
+maps and places (`internal/rundgang`, `/intern/hauskarte.json`). No
+geometry, no pictures of its own, no house files.
+
 ## Consequences
 
 - Homes gets smaller again; the caps raised in December come down with

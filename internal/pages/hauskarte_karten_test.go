@@ -50,14 +50,14 @@ func etagenModell(unten string) rundgang.Haus {
 // The floors on top as pills in HA's order, the floor of Robert's loaded
 // map shown first: that map live from HA, its devices from the Rundgang
 // (not another map's), its rooms' sheets; not the Obergeschoss' lamp or
-// rooms, no list of rooms under a map. The same for every viewer; an admin
-// (the owner, an admin who is not the owner) has the links into the
-// Rundgang's „Einrichten“, never another person.
+// rooms, no list of rooms under a map. The same for every viewer. Under the
+// map one row: „Im Haus ansehen“ into the Rundgang for everyone, and only
+// for an admin (the owner, an admin who is not the owner) „Einrichten“, the
+// Rundgang's mode at its first tab; none of the four buttons of before.
 func TestHauskarteEtagenPerViewer(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
-	links := []string{`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=ebenen">Karten und Etagen im Haus einrichten</a></p>`,
-		`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=moebel">Geräte im Haus platzieren</a></p>`,
-		`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=grundriss">Grundriss im Haus einrichten</a></p>`}
+	ansehen := `<a class=knopf href="https://apps.box.test/rundgang/">Im Haus ansehen</a>`
+	einrichten := `<a class="knopf leise" href="https://apps.box.test/rundgang/?einrichten=grundriss">Einrichten</a>`
 	for _, v := range []struct {
 		user, groups string
 		admin        bool
@@ -70,21 +70,23 @@ func TestHauskarteEtagenPerViewer(t *testing.T) {
 		mustNotContain(t, body, `data-seite="/raeume/light.bad"`, `id="raum-bad"`, "Kinderzimmer", "noch keine Karte", "class=raum-liste", "Stand vom", "class=stift", "ordnen=1")
 		before(t, body, "<h1>", `class="chips etagen"`)
 		before(t, body, `class="chips etagen"`, "<figure")
-		for _, l := range links {
-			if strings.Contains(body, l) != v.admin {
-				t.Errorf("%s: %s %v", v.user, l, !v.admin)
-			}
-		}
+		mustNotContain(t, body, "Durchs Haus gehen", "Karten und Etagen im Haus einrichten", "Geräte im Haus platzieren", "Grundriss im Haus einrichten", "einrichten=ebenen", "einrichten=moebel")
 		if v.admin {
-			before(t, body, "</figure>", links[0])
-			before(t, body, links[0], links[1])
+			mustContain(t, body, `<p class=haus-knoepfe>`+ansehen+einrichten+`</p>`)
 		} else {
-			mustNotContain(t, body, "einrichten=", "Noch kein Gerät hat seinen Platz")
+			mustContain(t, body, `<p class=haus-knoepfe>`+ansehen+`</p>`)
+			mustNotContain(t, body, "einrichten=", "Einrichten<", "Noch kein Gerät hat seinen Platz")
+		}
+		before(t, body, "</figure>", `<p class=haus-knoepfe>`)
+		if n := strings.Count(body, `class=haus-knoepfe`); n != 1 {
+			t.Errorf("%s: %d rows of buttons", v.user, n)
 		}
 	}
 	cfg.AppsURL = ""
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
-	mustNotContain(t, body, "einrichten=", "class=im-haus")
+	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
+		mustNotContain(t, body, "einrichten=", "class=im-haus", "class=haus-knoepfe", "/rundgang/")
+	}
 }
 
 // A floor whose map Robert has not loaded shows it as the Rundgang kept it,

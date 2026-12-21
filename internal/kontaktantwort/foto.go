@@ -27,8 +27,7 @@ var ErrFoto = errors.New("kein JPEG- oder PNG-Bild")
 func Foto(b []byte) ([]byte, error) { return Bild(b, FotoBytes, FotoKante) }
 
 // Bild is b, a JPEG or PNG of at most groesse bytes and FotoPixel, as a
-// new JPEG of at most kante pixels made from its pixels alone (also the
-// Hauskarte's floor plans and room photos, package plaetze).
+// new JPEG of at most kante pixels made from its pixels alone.
 func Bild(b []byte, groesse, kante int) ([]byte, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(b))
 	if err != nil || len(b) > groesse || (format != "jpeg" && format != "png") || cfg.Width < 1 || cfg.Height < 1 ||

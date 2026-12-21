@@ -77,7 +77,7 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 			wlan.Status(0)
 		}
 	})
-	if cfg.AppsURL == "" { // „Durchs Haus gehen“ under the map (owner 2026-12-19): the box's apps, here nowhere
+	if cfg.AppsURL == "" { // „Im Haus ansehen“ under the map (owner 2026-12-19): the box's apps, here nowhere
 		cfg.AppsURL = "https://apps.demo.invalid"
 	}
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
