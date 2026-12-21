@@ -3205,19 +3205,30 @@ Rundgang's since 2026-12-21, ADR 0008).
 - **Placing.** Devices are placed in the Rundgang (its „Einrichten ›
   Möbel & Geräte“, reached by an admin's „Einrichten“ under the plan).
   Homes keeps no place: it draws each device where the floor's stored
-  plan (`zeichnung.geraete`: entity, its symbol's x, y and its place ax,
-  ay in metres) puts it, with a thin line to its place when the two
-  differ. Lamps, switches, covers, locks, players, climate, vacuums and
+  plan (`zeichnung.geraete`: entity, its kind, its symbol's x, y and its
+  place ax, ay in metres) puts it, with a thin line and a dot to its place
+  when the two differ (the Rundgang laid them none on another).
+- **The same symbols** (2026-12-21: „the same drawing“). Each device is the
+  Rundgang's round symbol of its kind (its `geraete.js` symbolMalen, the
+  kind the list's `art`, else by HA's domain): a bulb, a screen, a speaker,
+  a blind's slats, a switch's knob, a radiator, the robot, a sensor; 26 of
+  the 390 px the list is built for wide, so as big against the plan as in
+  the Rundgang. No name is written on the plan: it is the symbol's title and
+  its button's words, and a long press opens its page. Lamps, switches, covers, locks, players, climate, vacuums and
   windows or doors (binary_sensor of class window, door, opening or
   garage_door) are drawn; sensors, hidden entities and entities HA does
   not know are not, and a device twice in the list once.
 - **Live view.** The plan shows them live, the same for everyone:
-  - a lamp or switch that is on glows, and a tap switches it in place
-    (landing back on the floor as shown);
-  - a blind shows ▲ open or ▼ shut, and a window that is open is red;
-  - the robot's dot is lit while he cleans, and a tap opens his sheet;
-    while he does not answer, one short line beside it instead of his
-    name, „Robert antwortet nicht – Stand 17:48“ (a day before: its
+  - a lamp that is on glows and is filled in its colour (the nearest
+    colour chip's, else `--warn`), a switch's knob is up while on, and a
+    tap switches either in place (landing back on the floor as shown;
+    while it runs the ring is dashed in the accent);
+  - a blind's slats are up while it is open, three down while it is shut;
+    a player that plays is ringed in `--ok`; a window that is open is
+    ringed in `--bad`;
+  - the robot's symbol is ringed in the accent while he cleans, and a tap
+    opens his sheet; while he does not answer, one short line under it,
+    the only words beside a symbol, „Robert antwortet nicht – Stand 17:48“ (a day before: its
     date).
 - **Taps.** A tap on any other device opens its page; a long press opens
   every device's page. The page follows by push, and windows (sensors
@@ -3265,7 +3276,8 @@ house, the Rundgang's family top view; `internal/pages/hauskarte.go`,
   bearer `HOMES_RUNDGANG_TOKEN`, `internal/rundgang`, 4 s at most) and draws
   the list as inline SVG, `viewBox="0 0 W H"` with X = x − x0, Y = y1 − y:
   rooms in `--line` (not walkable `--edge`, an outbuilding `--ok-soft`, its
-  name in `--muted`), stairs `--warn-soft`, furniture outlined in
+  name in `--muted`), stairs `--warn-soft` with „Treppe“ where the list
+  writes it (`treppen[].etikett`, the biggest stairwell's), furniture outlined in
   `--muted`, walls `--muted` as thick as they are; the rooms' names and the
   devices lie over it as HTML, placed in percent of the frame.
 - A floor without a stored plan, a Rundgang that sends none yet (one of

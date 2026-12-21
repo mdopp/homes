@@ -47,8 +47,9 @@ func gelegt(name string) rundgang.Karte {
 
 // planEG is the Erdgeschoss as the Rundgang draws it: the Küche (its name
 // written), the Flur (no name), a room of no HA area, the Garage outside,
-// the heating one cannot walk; a stair, a wall, a table; the kitchen lamp
-// pushed aside from its place, Robert, a lamp HA does not know.
+// the heating one cannot walk; two stairs, the bigger one with „Treppe“
+// written, a wall, a table; the kitchen lamp pushed aside from its place,
+// Robert, a lamp HA does not know.
 func planEG() *rundgang.Zeichnung {
 	return &rundgang.Zeichnung{Etage: "erdgeschoss", HAEtage: "eg", Name: "Erdgeschoss", Rahmen: [4]float64{0, 0, 12, 8},
 		Raeume: []rundgang.ZRaum{
@@ -58,11 +59,12 @@ func planEG() *rundgang.Zeichnung {
 			{Umriss: []rundgang.Punkt{{9, 4}, {12, 4}, {12, 8}, {9, 8}}, Art: "draussen", Name: "Garage", Area: "garage", Etikett: &rundgang.Punkt{10.5, 6}},
 			{Umriss: []rundgang.Punkt{{1, 1}, {2, 2}}, Art: "raum", Name: "Strich"},
 		},
-		Treppen: []rundgang.ZFlaeche{{Umriss: []rundgang.Punkt{{6.5, 0.5}, {7.5, 0.5}, {7.5, 3}, {6.5, 3}}}},
-		Waende:  []rundgang.ZWand{{A: rundgang.Punkt{6, 0}, B: rundgang.Punkt{6, 8}, D: 0.12}, {A: rundgang.Punkt{0, 0}, B: rundgang.Punkt{12, 0}, D: 0.01}},
-		Moebel:  []rundgang.ZFlaeche{{Umriss: []rundgang.Punkt{{1, 1}, {2, 1}, {2, 2}, {1, 2}}}},
-		Geraete: []rundgang.ZGeraet{{Entity: "light.kueche", Art: "lampe", X: 3, Y: 6, AX: 3, AY: 7}, {Entity: robert, Art: "sauger", X: 9, Y: 2, AX: 9, AY: 2},
-			{Entity: "light.unbekannt", Art: "lampe", X: 1, Y: 1, AX: 1, AY: 1}},
+		Treppen: []rundgang.ZFlaeche{{Umriss: []rundgang.Punkt{{6.5, 0.5}, {7.5, 0.5}, {7.5, 3}, {6.5, 3}}, Etikett: &rundgang.Punkt{7, 2}},
+			{Umriss: []rundgang.Punkt{{11, 0.5}, {11.5, 0.5}, {11.5, 1}}}},
+		Waende: []rundgang.ZWand{{A: rundgang.Punkt{6, 0}, B: rundgang.Punkt{6, 8}, D: 0.12}, {A: rundgang.Punkt{0, 0}, B: rundgang.Punkt{12, 0}, D: 0.01}},
+		Moebel: []rundgang.ZFlaeche{{Umriss: []rundgang.Punkt{{1, 1}, {2, 1}, {2, 2}, {1, 2}}}},
+		Geraete: []rundgang.ZGeraet{{Entity: "light.kueche", Art: "licht", X: 3, Y: 6, AX: 3, AY: 7}, {Entity: robert, Art: "sauger", X: 9, Y: 2, AX: 9, AY: 2},
+			{Entity: "light.unbekannt", Art: "licht", X: 1, Y: 1, AX: 1, AY: 1}},
 	}
 }
 
@@ -70,7 +72,7 @@ func planEG() *rundgang.Zeichnung {
 func planOG() *rundgang.Zeichnung {
 	return &rundgang.Zeichnung{Etage: "1_og", HAEtage: "og", Name: "1 OG", Rahmen: [4]float64{0, 0, 6, 4},
 		Raeume:  []rundgang.ZRaum{{Umriss: []rundgang.Punkt{{0, 0}, {6, 0}, {6, 4}, {0, 4}}, Art: "raum", Name: "Bad", Area: "bad", Etikett: &rundgang.Punkt{3, 3}}},
-		Geraete: []rundgang.ZGeraet{{Entity: "light.bad", Art: "lampe", X: 3, Y: 2, AX: 3, AY: 2}}}
+		Geraete: []rundgang.ZGeraet{{Entity: "light.bad", Art: "licht", X: 3, Y: 2, AX: 3, AY: 2}}}
 }
 
 // etagenModell is etagenHaus' Rundgang: the Keller without a plan, the Erdgeschoss with Robert's loaded map, the
@@ -128,8 +130,11 @@ func TestHauskarteEtagenPerViewer(t *testing.T) {
 // to its sheet (an outline of two points none, a room of no area no
 // link); the stair, the furniture, each wall as thick as it is (a thin one
 // still seen); each name where the list writes it, escaped, none where it
-// writes none; each device HA knows at its symbol, live, with a thin line
-// to its place when the two differ; Robert opens his sheet.
+// writes none, „Treppe“ where the list writes it (once, the other stair
+// has none); each device HA knows as its kind's symbol, live, no name
+// written beside it (its button says it, and its title), with a thin line
+// and a dot to its place when the two differ, as thin as the Rundgang's;
+// Robert opens his sheet.
 func TestHauskartePlanGezeichnet(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "anna", "family")
@@ -139,13 +144,16 @@ func TestHauskartePlanGezeichnet(t *testing.T) {
 		`<path class="raum zu" d="M6 4L9 4L9 0Z"/>`, `<path class="raum draussen" d="M9 4L12 4L12 0L9 0Z"/>`, `<path class="raum " d=""/>`,
 		`<path class=treppe d="M6.5 7.5L7.5 7.5L7.5 5L6.5 5Z"/>`, `<path class=moebel d="M1 7L2 7L2 6L1 6Z"/>`,
 		`<line class=wand x1="6" y1="8" x2="6" y2="0" stroke-width="0.12"/>`, `<line class=wand x1="0" y1="8" x2="12" y2="8" stroke-width="0.05"/>`,
-		`<line class=linie x1="3" y1="2" x2="3" y2="1"/>`,
+		`<line class=linie x1="3" y1="2" x2="3" y2="1" stroke-width="0.031"/><circle class=linie-ort cx="3" cy="1" r="0.062"/>`,
+		`<span class="raum-name treppe-name" style="left:58.33%;top:75.00%">Treppe</span>`,
 		`<span class="raum-name " style="left:25.00%;top:50.00%">Küche</span>`, `<span class="raum-name " style="left:62.50%;top:25.00%">Heizung &lt;alt&gt;</span>`,
 		`<span class="raum-name draussen" style="left:87.50%;top:25.00%">Garage</span>`,
-		`<div class="platz schaltbar an" style="left:25.00%;top:25.00%" data-seite="/raeume/light.kueche"><form method=post action=/schalten><input type=hidden name=geraet value="light.kueche"><input type=hidden name=tun value="light.turn_off"><input type=hidden name=zurueck value="/hauskarte?etage=eg">`,
-		`<div class="platz sauger aus" style="left:75.00%;top:75.00%" data-seite="/raeume/`+robert+`"><button type=button class=punkt popovertarget="blatt-`+robert+`" aria-label="Robert: `,
-		`<span class=platz-name>Robert</span>`)
-	mustNotContain(t, body, "light.unbekannt", ">Flur</span>", "Heizung <alt>", `aria-label="Garage"`, "class=platz-stumm", `<line class=linie x1="9"`)
+		`<div class="platz art-licht schaltbar an" style="left:25.00%;top:25.00%" title="Küchenlicht" data-seite="/raeume/light.kueche"><svg class=symbol viewBox="-13 -13 26 26" aria-hidden=true><circle class=ring r=13 /><g><circle cx="0" cy="-2" r="5"/><path d="M-2.5 4L2.5 4"/><path d="M-2 6.5L2 6.5"/></g></svg><form method=post action=/schalten><input type=hidden name=geraet value="light.kueche"><input type=hidden name=tun value="light.turn_off"><input type=hidden name=zurueck value="/hauskarte?etage=eg">`,
+		`<div class="platz art-sauger sauger aus" style="left:75.00%;top:75.00%" title="Robert" data-seite="/raeume/`+robert+`"><svg class=symbol viewBox="-13 -13 26 26" aria-hidden=true><circle class=ring r=13 /><g><circle cx="0" cy="0" r="6"/><circle cx="0" cy="-2" r="1.5" class=voll/></g></svg><button type=button class=punkt popovertarget="blatt-`+robert+`" aria-label="Robert: `)
+	if n := strings.Count(body, "treppe-name"); n != 1 {
+		t.Errorf("„Treppe“ %d times", n)
+	}
+	mustNotContain(t, body, "light.unbekannt", "class=platz-name", `<line class=linie x1="9"`, `<circle class=linie-ort cx="9"`, ">Flur</span>", "Heizung <alt>", `aria-label="Garage"`, "class=platz-stumm", `<line class=linie x1="9"`)
 	before(t, body, `class="raum "`, "class=treppe")
 	before(t, body, "class=treppe", "class=moebel")
 	before(t, body, "class=moebel", "class=wand")
@@ -162,8 +170,8 @@ func TestHauskarteRaumTipp(t *testing.T) {
 	mustNotContain(t, body, "raum-marke", "getBoundingClientRect", `<div popover id="raum-flur" class=blatt data-offen>`)
 }
 
-// Robert's state only when it matters: answering, his name under his
-// symbol and nothing else; silent since 9:20 today, one short line beside
+// Robert's state only when it matters: answering, his symbol and nothing
+// else (his name only in his button's words); silent since 9:20 today, one short line beside
 // his symbol instead, nothing above the plan; on a floor whose plan he is
 // not on, the same line on his chip at the plan's foot; a day later the
 // date. His sheet keeps its hint.
@@ -176,7 +184,7 @@ func TestHauskarteRobertStumm(t *testing.T) {
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
 		_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
 		mustContain(t, eg, `aria-label="Robert: `, `<span class=platz-stumm>Robert antwortet nicht – Stand 09:20</span></div>`)
-		mustNotContain(t, eg, "<span class=platz-name>Robert</span>", "Robert: keine Antwort", `<button type=button class=chip popovertarget="blatt-`+robert+`">`)
+		mustNotContain(t, eg, "class=platz-name", "Robert: keine Antwort", `<button type=button class=chip popovertarget="blatt-`+robert+`">`)
 		before(t, eg, "</figure>", "Robert meldet sich nicht mehr") // the hint in his sheet only
 		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
 		mustContain(t, og, `<div class=karte-knoepfe>`, `<button type=button class=chip popovertarget="blatt-`+robert+`">Robert antwortet nicht – Stand 09:20</button></div></figure>`)

@@ -924,6 +924,7 @@ const (
 	HauskarteSchalten  ID = "hauskarte.schalten"  // a light's dot, for a screen reader
 	HauskartePlan      ID = "hauskarte.plan"      // the plan, for a screen reader
 	HauskarteKarteVon  ID = "hauskarte.karte-von" // the layer of the robot's map laid on the plan
+	HauskarteTreppe    ID = "hauskarte.treppe"    // the stairs' label on the plan, where the Rundgang writes it
 	HauskarteStumm     ID = "hauskarte.stumm"     // beside the robot while he does not answer
 	HauskarteStummOhne ID = "hauskarte.stumm-ohne"
 	HauskarteOeffnen   ID = "hauskarte.oeffnen" // any other dot
@@ -2078,6 +2079,7 @@ var de = map[ID]string{
 	HauskarteSchalten:            "%s: %s – tippen schaltet, lange drücken öffnet das Gerät",
 	HauskartePlan:                "Plan: %s",
 	HauskarteKarteVon:            "%ss Karte",
+	HauskarteTreppe:              "Treppe",
 	HauskarteStumm:               "%s antwortet nicht – Stand %s",
 	HauskarteStummOhne:           "%s antwortet nicht",
 	HauskarteOeffnen:             "%s: %s – tippen öffnet das Gerät",
@@ -2395,6 +2397,7 @@ var uebersetzt = map[ID]map[string]string{
 	OptSehrViel:             {"en": "Very high", "es": "Muchísimo", "fr": "Très élevé"},
 	HauskartePlan:           {"en": "Plan: %s", "es": "Plano: %s", "fr": "Plan : %s"},
 	HauskarteKarteVon:       {"en": "%s's map", "es": "Mapa de %s", "fr": "Carte de %s"},
+	HauskarteTreppe:         {"en": "Stairs", "es": "Escalera", "fr": "Escalier"},
 	HauskarteStumm:          {"en": "%s does not answer – as of %s", "es": "%s no responde – estado %s", "fr": "%s ne répond pas – état %s"},
 	HauskarteStummOhne:      {"en": "%s does not answer", "es": "%s no responde", "fr": "%s ne répond pas"},
 	HauskarteSchalten:       {"en": "%s: %s – tap switches, long press opens the device", "es": "%s: %s – tocar conmuta, mantener abre el aparato", "fr": "%s : %s – toucher bascule, appui long ouvre l'appareil"},
