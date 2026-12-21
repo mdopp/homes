@@ -25,12 +25,30 @@ async function bild(target, info, name, opts = {}) {
 }
 
 const punkt = (page, id) => page.locator(`.platz[data-seite="/raeume/${id}"]`);
-// raum taps room id on the plan, where nothing lies over it
 // a room is tapped near its lower left corner, where no device's dot or name lies
 async function raum(page, id) {
   const p = page.locator(`svg.plan a[data-blatt="raum-${id}"] path`);
   const b = await p.boundingBox();
   await p.click({ position: { x: 8, y: b.height - 8 } });
+}
+
+// symboleWieImRundgang: each device a round symbol of its kind, as wide against the plan as the Rundgang's (26 of its
+// 390 px), none on another, no name written beside one (only Robert's line, while he is silent)
+async function symboleWieImRundgang(page) {
+  const breite = (await page.locator('svg.plan').boundingBox()).width;
+  const boxen = await page.locator('.platz').evaluateAll((ps) => ps.map((p) => { const b = p.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }));
+  expect(boxen.length).toBeGreaterThan(5);
+  for (const [, , w, h] of boxen) {
+    expect(Math.abs(w - (breite * 26) / 390)).toBeLessThan(1);
+    expect(Math.abs(w - h)).toBeLessThan(1);
+  }
+  for (let i = 0; i < boxen.length; i++) for (let j = i + 1; j < boxen.length; j++) {
+    const [a, b] = [boxen[i], boxen[j]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    expect(d, 'two symbols on each other').toBeGreaterThanOrEqual(a[2]);
+  }
+  await expect(page.locator('.platz svg.symbol')).toHaveCount(boxen.length);
+  await expect(page.locator('.platz-name')).toHaveCount(0);
+  await expect(page.locator('.platz')).toHaveText(Array(boxen.length).fill(''));
 }
 
 test('each floor: the plan as the Rundgang draws it, chips in its order', async ({ page }, info) => {
@@ -43,14 +61,16 @@ test('each floor: the plan as the Rundgang draws it, chips in its order', async 
   await expect(plan.locator('a[data-blatt]')).toHaveCount(5); // Küche, Wohnzimmer, Esszimmer, Flur, Garage: the Bad has no HA area
   await expect(plan.locator('path.treppe')).toHaveCount(1);
   expect(await plan.locator('line.wand').count()).toBeGreaterThan(8);
-  await expect(page.locator('.raum-name')).toHaveText(['Küche', 'Wohnzimmer', 'Esszimmer', 'Bad', 'Garage']);
+  await expect(page.locator('.raum-name')).toHaveText(['Küche', 'Wohnzimmer', 'Esszimmer', 'Bad', 'Garage', 'Treppe']);
   await expect(page.locator('.raum-name.draussen')).toHaveText('Garage');
   await expect(page.locator('p.k[role=status]')).toHaveCount(0); // no sentence above the plan
-  // the lock's symbol pushed aside from its door: a thin line between them
-  await expect(plan.locator('line.linie')).toHaveCount(5);
+  // a symbol pushed aside from its place (the blinds from their windows, the lock from its door …): a thin line and a dot there
+  await expect(plan.locator('line.linie')).toHaveCount(6);
+  await expect(plan.locator('circle.linie-ort')).toHaveCount(6);
+  await symboleWieImRundgang(page);
   await bild(page, info, 'hauskarte-erdgeschoss.png', { fullPage: true });
   await etagen.getByText('Keller').click();
-  await expect(page.locator('.raum-name')).toHaveText(['Waschkeller', 'Kellerflur', 'Heizung', 'Vorrat']);
+  await expect(page.locator('.raum-name')).toHaveText(['Waschkeller', 'Kellerflur', 'Heizung', 'Vorrat', 'Treppe']);
   await expect(page.locator('svg.plan path.raum.zu')).toHaveCount(1);
   await expect(page.locator('.ebenen-wahl')).toHaveCount(0); // nothing to switch on it, no map laid
   await bild(page, info, 'hauskarte-keller.png', { fullPage: true });

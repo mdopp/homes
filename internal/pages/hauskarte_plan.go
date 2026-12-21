@@ -102,6 +102,12 @@ func (k karteSicht) plan(z *rundgang.Zeichnung) string {
 			b.WriteString(`<span class="raum-name ` + map[bool]string{true: "draussen"}[r.Art == "draussen"] + `" style="left:` + prozent(x/w) + `;top:` + prozent(y/h) + `">` + esc(r.Name) + `</span>`)
 		}
 	}
+	for _, t := range z.Treppen { // „Treppe“ where the Rundgang writes it, on the biggest stairwell only
+		if t.Etikett != nil {
+			x, y := pt(*t.Etikett)
+			b.WriteString(`<span class="raum-name treppe-name" style="left:` + prozent(x/w) + `;top:` + prozent(y/h) + `">` + esc(sp.T(texte.HauskarteTreppe)) + `</span>`)
+		}
+	}
 	b.WriteString(`</div><div class="ebene geraete"` + map[bool]string{true: " hidden"}[!an["geraete"]] + `>` + geraete.punkte + `</div></div></div>`)
 	b.WriteString(`<div class=karte-knoepfe>` + k.ebenenWahl(an, geraete.punkte != "", k.kartenName(), wlan))
 	for _, v := range k.vs {
@@ -133,6 +139,9 @@ func pfad(umriss []rundgang.Punkt, pt func(rundgang.Punkt) (float64, float64)) s
 
 // runde is a length to the centimetre, as the Rundgang stores it.
 func runde(f float64) float64 { return math.Round(f*100) / 100 }
+
+// runde3 is a length to the millimetre: a line's width.
+func runde3(f float64) float64 { return math.Round(f*1000) / 1000 }
 
 // kartenLage is map m laid under the walls: its picture („Roberts Karte“,
 // half through) and its Wi-Fi in the picture's own frame, in one group
@@ -176,6 +185,7 @@ type planGeraete struct {
 // page; a switch lands back on the floor as shown.
 func (k karteSicht) planGeraete(z *rundgang.Zeichnung, x0, w, y1, h float64) planGeraete {
 	out := planGeraete{da: map[string]bool{}}
+	px := w * symbolGroesse / 26 // a css px of the Rundgang's phone view, in metres
 	var p, l strings.Builder
 	for _, g := range z.Geraete {
 		i := indexOfState(k.states, g.Entity)
@@ -184,9 +194,10 @@ func (k karteSicht) planGeraete(z *rundgang.Zeichnung, x0, w, y1, h float64) pla
 		}
 		out.da[g.Entity] = true
 		x, y := (g.X-x0)/w, (y1-g.Y)/h
-		p.WriteString(k.punkt(k.states[i], x, y))
-		if g.X != g.AX || g.Y != g.AY {
-			l.WriteString(`<line class=linie x1="` + koord(runde(g.X-x0)) + `" y1="` + koord(runde(y1-g.Y)) + `" x2="` + koord(runde(g.AX-x0)) + `" y2="` + koord(runde(y1-g.AY)) + `"/>`)
+		p.WriteString(k.punkt(k.states[i], x, y, g.Art))
+		if math.Hypot(g.X-g.AX, g.Y-g.AY) > px { // pushed aside: a thin line to where it stands, a dot there
+			l.WriteString(`<line class=linie x1="` + koord(runde(g.X-x0)) + `" y1="` + koord(runde(y1-g.Y)) + `" x2="` + koord(runde(g.AX-x0)) + `" y2="` + koord(runde(y1-g.AY)) +
+				`" stroke-width="` + koord(runde3(px)) + `"/><circle class=linie-ort cx="` + koord(runde(g.AX-x0)) + `" cy="` + koord(runde(y1-g.AY)) + `" r="` + koord(runde3(2*px)) + `"/>`)
 		}
 	}
 	out.punkte, out.linien = p.String(), l.String()
@@ -222,7 +233,7 @@ func (k karteSicht) saugerChip(v sauger.Sauger) string {
 const planStyle = `<style>.plan-flaeche{position:relative}.plan{display:block;width:100%;height:auto;border-radius:14px;background:var(--card)}
 .plan .raum{fill:var(--line)}.plan .raum.zu{fill:var(--edge)}.plan .raum.draussen{fill:var(--ok-soft)}.plan .treppe{fill:var(--warn-soft)}
 .plan .moebel{fill:var(--line);stroke:var(--muted);stroke-width:1px;vector-effect:non-scaling-stroke}.plan .wand{stroke:var(--muted);stroke-linecap:butt}
-.plan a{cursor:pointer}.plan a:focus-visible .raum{fill:var(--accent-soft)}.plan .linie{stroke:var(--muted);stroke-width:1px;vector-effect:non-scaling-stroke}
-.plan .karte-bild{opacity:.5}.plan .treppe,.plan .moebel,.plan .wand,.plan .linie,.plan .karte-lage{pointer-events:none}.hauskarte .ebene.namen{pointer-events:none}
+.plan a{cursor:pointer}.plan a:focus-visible .raum{fill:var(--accent-soft)}.plan .linie{stroke:var(--muted)}.plan .linie-ort{fill:var(--muted)}
+.plan .karte-bild{opacity:.5}.plan .treppe,.plan .moebel,.plan .wand,.plan .linie,.plan .linie-ort,.plan .karte-lage{pointer-events:none}.hauskarte .ebene.namen{pointer-events:none}
 .raum-name{position:absolute;transform:translate(-50%,-50%);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap}.raum-name.draussen{color:var(--muted)}
-.platz-stumm{margin-top:2px;padding:0 6px;border-radius:6px;background:var(--bad-soft);color:var(--bad);font-size:11px;line-height:16px;white-space:nowrap}</style>`
+.platz:has(.platz-stumm){z-index:1}.platz-stumm{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:max-content;max-width:110px;margin-top:3px;padding:1px 6px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--bad);color:var(--bad);font-size:11px;line-height:14px;text-align:center;pointer-events:none}</style>`

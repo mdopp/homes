@@ -4,7 +4,7 @@ import "github.com/mdopp/homes/internal/rundgang"
 
 // The demo house's plans as the Rundgang stores them (owner 2026-12-21: one
 // picture of the house), made up, in metres, x right, y up: the Keller with
-// its stair and a room one cannot walk; the Erdgeschoss as Robert's map
+// its stair (its label where the Rundgang writes it) and a room one cannot walk; the Erdgeschoss as Robert's map
 // draws it (Küche, Wohnzimmer and Esszimmer open, Flur with the stair, Bad,
 // the Garage outside), the devices on it, the Bad's window pushed aside
 // from its place; the 1 OG with the Büro, whose map Robert drew alone.
@@ -53,7 +53,7 @@ func aussen(haustuer bool) []rundgang.ZWand {
 
 // demoZeichnungen are the three floors' plans, by HA floor.
 func demoZeichnungen(robert string) map[string]*rundgang.Zeichnung {
-	treppe := flaechen([4]float64{5.0, 1.0, 5.9, 3.2})
+	treppe := []rundgang.ZFlaeche{{Umriss: rechteck(5.0, 1.0, 6.4, 3.2), Etikett: &rundgang.Punkt{5.7, 2.1}}}
 	return map[string]*rundgang.Zeichnung{
 		"keller": {Etage: "keller", HAEtage: "keller", Name: "Keller", Rahmen: [4]float64{0.4, 0.4, 11.6, 7.6},
 			Raeume: []rundgang.ZRaum{
@@ -80,11 +80,11 @@ func demoZeichnungen(robert string) map[string]*rundgang.Zeichnung {
 				[4]float64{7.8, 3.4, 11.2, 3.4}, [4]float64{8.0, 3.4, 8.0, 2.4}, [4]float64{8.0, 1.6, 8.0, 0.8})...),
 			Moebel: flaechen([4]float64{0.9, 3.0, 1.5, 7.1}, [4]float64{2.2, 1.8, 3.6, 3.0}, [4]float64{5.2, 6.3, 7.4, 7.0}, [4]float64{9.0, 4.6, 10.6, 5.8}, [4]float64{10.3, 0.9, 11.1, 2.6}),
 			Geraete: []rundgang.ZGeraet{
-				geraet("light.kueche", "lampe", 2.8, 6.4, 2.8, 6.4), geraet("switch.kaffee", "steckdose", 2.6, 4.9, 2.6, 4.9),
-				geraet("cover.wohnzimmer", "rollo", 6.4, 6.7, 6.4, 7.2), geraet("media_player.wz", "lautsprecher", 5.7, 4.2, 5.7, 4.2),
-				geraet("cover.esszimmer", "rollo", 9.6, 6.7, 9.6, 7.2), geraet("binary_sensor.bad_fenster", "fenster", 10.4, 2.0, 11.2, 2.0),
-				geraet(robert, "sauger", 6.3, 2.5, 6.3, 2.5), geraet("light.flur", "lampe", 7.6, 1.2, 7.6, 1.2),
-				geraet("lock.haustuer", "schloss", 6.5, 0.15, 6.5, 0.8), geraet("cover.garage", "tor", 13.0, 2.0, 13.0, 0.8),
+				geraet("light.kueche", "licht", 2.8, 6.2, 2.8, 6.2), geraet("switch.kaffee", "schalter", 1.8, 4.9, 1.2, 4.9),
+				geraet("cover.wohnzimmer", "rollo", 6.4, 6.5, 6.4, 7.2), geraet("media_player.wz", "lautsprecher", 5.6, 4.3, 5.6, 4.3),
+				geraet("cover.esszimmer", "rollo", 9.6, 6.5, 9.6, 7.2), geraet("binary_sensor.bad_fenster", "sensor", 10.4, 2.0, 11.2, 2.0),
+				geraet(robert, "sauger", 7.3, 2.5, 7.3, 2.5), geraet("light.flur", "licht", 7.3, 1.3, 7.3, 1.3),
+				geraet("lock.haustuer", "sensor", 6.4, 0.1, 6.4, 0.8), geraet("cover.garage", "rollo", 13.0, 2.0, 13.0, 0.8),
 			},
 		},
 		"og": {Etage: "1_og", HAEtage: "og", Name: "1 OG", Rahmen: [4]float64{0.4, 0.4, 11.6, 7.6},
@@ -99,7 +99,7 @@ func demoZeichnungen(robert string) map[string]*rundgang.Zeichnung {
 			Waende: append(aussen(false), waende(0.12, [4]float64{0.8, 3.4, 4.0, 3.4}, [4]float64{4.8, 3.4, 6.2, 3.4}, [4]float64{7.0, 3.4, 11.2, 3.4},
 				[4]float64{5.6, 3.4, 5.6, 7.2}, [4]float64{4.8, 0.8, 4.8, 2.6}, [4]float64{8.0, 0.8, 8.0, 2.4})...),
 			Moebel:  flaechen([4]float64{1.0, 6.3, 3.4, 7.0}, [4]float64{7.0, 4.4, 9.0, 6.6}),
-			Geraete: []rundgang.ZGeraet{geraet("light.buero", "lampe", 3.2, 5.4, 3.2, 5.4)},
+			Geraete: []rundgang.ZGeraet{geraet("light.buero", "licht", 3.2, 5.4, 3.2, 5.4)},
 		},
 	}
 }

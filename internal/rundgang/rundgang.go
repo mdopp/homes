@@ -96,9 +96,12 @@ type ZRaum struct {
 	Etikett *Punkt  `json:"etikett"`
 }
 
-// ZFlaeche is an outline: a stair or a piece of furniture.
+// ZFlaeche is an outline: a stair or a piece of furniture. The biggest
+// stairwell carries where „Treppe“ is written (Etikett; nil for the others,
+// for one too small for it, and for furniture).
 type ZFlaeche struct {
-	Umriss []Punkt `json:"umriss"`
+	Umriss  []Punkt `json:"umriss"`
+	Etikett *Punkt  `json:"etikett,omitempty"`
 }
 
 // ZWand is a solid piece of wall from A to B, D metres thick.
