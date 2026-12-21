@@ -49,7 +49,8 @@ test('pushes: the sheet stays open, the scroll stays, the plan is not drawn agai
   await expect(page.locator('svg.plan')).toBeVisible();
   await page.evaluate(() => scrollTo(0, 120));
   const y = await page.evaluate(() => scrollY);
-  await page.locator('svg.plan a[data-blatt="raum-kueche"] path').click({ position: { x: 20, y: 20 } });
+  const kueche = page.locator('svg.plan a[data-blatt="raum-kueche"] path'); // its lower left corner, where no dot lies
+  await kueche.click({ position: { x: 8, y: (await kueche.boundingBox()).height - 8 } });
   const blatt = page.locator('#raum-kueche');
   await expect(blatt).toBeVisible();
   await marken(page);

@@ -282,7 +282,8 @@ test('Hauskarte: rooms matched by name, no list asked, then one room cleaned', a
   await expect(page.locator('#zuordnen, select')).toHaveCount(0);
   await expect(page.getByText('– keiner –')).toHaveCount(0);
   await mark(page);
-  await page.locator('svg.plan a[data-blatt="raum-kueche"] path').click({ position: { x: 20, y: 20 } });
+  const kueche = page.locator('svg.plan a[data-blatt="raum-kueche"] path'); // its lower left corner, where no dot lies
+  await kueche.click({ position: { x: 8, y: (await kueche.boundingBox()).height - 8 } });
   const nur = page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' });
   await expect(nur).toBeVisible();
   await bild(page, info, 'hauskarte.png');

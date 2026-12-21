@@ -26,7 +26,12 @@ async function bild(target, info, name, opts = {}) {
 
 const punkt = (page, id) => page.locator(`.platz[data-seite="/raeume/${id}"]`);
 // raum taps room id on the plan, where nothing lies over it
-const raum = (page, id) => page.locator(`svg.plan a[data-blatt="raum-${id}"] path`).click({ position: { x: 20, y: 20 } });
+// a room is tapped near its lower left corner, where no device's dot or name lies
+async function raum(page, id) {
+  const p = page.locator(`svg.plan a[data-blatt="raum-${id}"] path`);
+  const b = await p.boundingBox();
+  await p.click({ position: { x: 8, y: b.height - 8 } });
+}
 
 test('each floor: the plan as the Rundgang draws it, chips in its order', async ({ page }, info) => {
   await page.goto('/hauskarte');
