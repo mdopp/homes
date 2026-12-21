@@ -13,7 +13,6 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
@@ -23,7 +22,7 @@ import (
 // Hausebene, nicht auf Roboterebene“; 2026-12-19: „Die Karte ist die
 // Bedienung“): each floor's robot maps with the devices on them, floor
 // pills on top, the layers switched on the map itself (Geräte, WLAN),
-// under it „Durchs Haus gehen“. Which maps lie on a floor and where each
+// under it „Im Haus ansehen“ and, for an admin, „Einrichten“. Which maps lie on a floor and where each
 // device sits on them is the Rundgang's (owner 2026-12-21, ADR 0008: Homes
 // holds no house model): Homes asks it on each view (hauskarte_karten.go)
 // and draws a map Robert has loaded live from Home Assistant, any other as
@@ -31,7 +30,7 @@ import (
 // (hauskarte_blatt.go), a tap on a lamp switches it, a tap on Robert opens
 // his. When the Rundgang does not answer, one sentence stands where the
 // map would be, and the floor's rooms with their devices to switch under
-// it. An admin's links lead into the Rundgang's „Einrichten“.
+// it.
 const HauskartePath = "/hauskarte"
 
 // karteSicht is one view of the page: who asks, the house, the floor shown,
@@ -87,7 +86,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		case len(k.vs) == 0:
 			b.WriteString("<p class=k>" + html.EscapeString(k.sp.T(texte.HauskarteKeine)) + "</p>")
 		}
-		b.WriteString(k.etage() + k.einrichten() + k.rundgang() + k.blaetter() + blattSkript)
+		b.WriteString(k.etage() + k.imHausKnoepfe() + k.blaetter() + blattSkript)
 		writePage(w, http.StatusOK, b)
 	}
 }
@@ -192,7 +191,7 @@ func (k karteSicht) figur(m rundgang.Karte) string {
 		_, loc := k.cfg.clock()
 		b.WriteString(`<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteBewahrt), m.Stand.In(loc).Format("02.01."), k.saugerName(m.Sauger))) + `</p>`)
 	}
-	b.WriteString(`<figure class="hauskarte` + map[bool]string{false: " bewahrt"}[k.live(m)] + `" data-teil="karte-` + esc(m.Sauger+"-"+plaetze.KartenID(m.Karte)) + `"><img src="` + esc(src) + `" alt="` +
+	b.WriteString(`<figure class="hauskarte` + map[bool]string{false: " bewahrt"}[k.live(m)] + `" data-teil="karte-` + esc(m.Sauger+"-"+kartenID(m.Karte)) + `"><img src="` + esc(src) + `" alt="` +
 		esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), k.saugerName(m.Sauger))) + `" draggable=false><div class=ebenen><div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene +
 		`</div><div class="ebene geraete"` + map[bool]string{true: " hidden"}[!an["geraete"]] + `>` + hauskartePunkte(sp, k.zurueck(), k.states, k.e.reg, ps, k.vs) + `</div><div class="ebene raeume">` + k.raumMarken(ps) + `</div></div>`)
 	b.WriteString(`<div class=karte-knoepfe>` + k.ebenenWahl(an, len(ps) > 0, w.wlan))
@@ -206,39 +205,35 @@ func (k karteSicht) figur(m rundgang.Karte) string {
 	return b.String()
 }
 
-// einrichten is an admin's way into the Rundgang's „Einrichten“, where the
-// house is set up (owner 2026-12-21, ADR 0008): the maps and their floors,
-// the devices' places, the plan; in a house without floors in HA, how to
-// make them there. None for another person or without the apps' address.
-func (k karteSicht) einrichten() string {
-	if !k.admin || len(k.vs) == 0 {
+// imHausKnoepfe are the ways into the Rundgang under the map (owner
+// 2026-12-21, ADR 0008: the house is set up there): „Im Haus ansehen“, its
+// walk through the house, for everyone; „Einrichten“, its mode with the
+// tabs Grundriss, Räume, Möbel & Geräte and Ebenen, for an admin, quieter
+// beside it; in a house without floors in HA, for an admin, how to make
+// them there. None without a robot (no map, nothing to walk) or the apps'
+// address.
+func (k karteSicht) imHausKnoepfe() string {
+	if len(k.vs) == 0 {
 		return ""
 	}
-	b := k.cfg.imHaus("ebenen", "", "im-haus", k.sp.T(texte.HauskarteEbenenImHaus)) + k.cfg.imHaus("moebel", "", "im-haus", k.sp.T(texte.HauskarteMoebelImHaus)) +
-		k.cfg.imHaus("grundriss", "", "im-haus", k.sp.T(texte.HauskarteGrundrissImHaus))
-	if len(k.e.reg.Floors) == 0 {
+	b := ""
+	if k.cfg.AppsURL != "" {
+		b = `<p class=haus-knoepfe><a class=knopf href="` + html.EscapeString(k.cfg.rundgangZiel("", "")) + `">` + html.EscapeString(k.sp.T(texte.HauskarteImHausAnsehen)) + `</a>`
+		if k.admin {
+			b += `<a class="knopf leise" href="` + html.EscapeString(k.cfg.rundgangZiel("grundriss", "")) + `">` + html.EscapeString(k.sp.T(texte.HauskarteEinrichten)) + `</a>`
+		}
+		b += `</p>`
+	}
+	if k.admin && len(k.e.reg.Floors) == 0 {
 		b += keineEtagen(k.cfg, k.sp)
 	}
 	return b
 }
 
-// rundgang is „Durchs Haus gehen“: the 3D walk through the house among
-// the box's apps (apps.<domain>/rundgang/); none without the apps' address.
-func (k karteSicht) rundgang() string {
-	if len(k.vs) == 0 {
-		return ""
-	}
-	return k.cfg.imHaus("", "", "rundgang", k.sp.T(texte.HauskarteRundgang))
-}
-
-// imHaus is a link into the Rundgang, as a paragraph of class klasse: its
-// top view, or with tab its mode „Einrichten“ at that tab (grundriss,
-// raeume, moebel, ebenen; owner 2026-12-21, ADR 0008), with raum at that
-// room (its HA area); "" without the apps' address.
-func (cfg StartConfig) imHaus(tab, raum, klasse, wort string) string {
-	if cfg.AppsURL == "" {
-		return ""
-	}
+// rundgangZiel is the Rundgang's address: its top view, or with tab its
+// mode „Einrichten“ at that tab (grundriss, raeume, moebel, ebenen; owner
+// 2026-12-21, ADR 0008), with raum at that room (its HA area).
+func (cfg StartConfig) rundgangZiel(tab, raum string) string {
 	ziel := cfg.AppsURL + "/rundgang/"
 	if tab != "" {
 		ziel += "?einrichten=" + url.QueryEscape(tab)
@@ -246,7 +241,16 @@ func (cfg StartConfig) imHaus(tab, raum, klasse, wort string) string {
 	if raum != "" {
 		ziel += "&raum=" + url.QueryEscape(raum)
 	}
-	return `<p class=` + klasse + `><a class=knopf href="` + html.EscapeString(ziel) + `">` + html.EscapeString(wort) + `</a></p>`
+	return ziel
+}
+
+// imHaus is a link into the Rundgang's „Einrichten“ at tab and raum, as a
+// paragraph of class im-haus; "" without the apps' address.
+func (cfg StartConfig) imHaus(tab, raum, wort string) string {
+	if cfg.AppsURL == "" {
+		return ""
+	}
+	return `<p class=im-haus><a class=knopf href="` + html.EscapeString(cfg.rundgangZiel(tab, raum)) + `">` + html.EscapeString(wort) + `</a></p>`
 }
 
 // zurueck is where a button on the page lands: the floor and its layers as shown.
@@ -287,7 +291,8 @@ func areaNamen(reg ha.Registry) map[string]string {
 }
 
 // hauskarteStyle: the map as wide as the page, its layers over it; the
-// links into the Rundgang as buttons.
+// links into the Rundgang as buttons, side by side, „Einrichten“ quieter.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
 .hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}
-a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}</style>`
+a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}
+.haus-knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}a.knopf.leise{background:var(--accent-soft);color:var(--accent)}</style>`

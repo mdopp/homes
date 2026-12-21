@@ -125,7 +125,7 @@ func (k karteSicht) raumBlatt(id, name string) string {
 		}
 	}
 	if k.admin {
-		b.WriteString(k.cfg.imHaus("raeume", id, "im-haus", k.sp.T(texte.HauskarteImHaus)))
+		b.WriteString(k.cfg.imHaus("raeume", id, k.sp.T(texte.HauskarteImHaus)))
 	}
 	return b.String() + `</div>`
 }
@@ -195,7 +195,7 @@ const blattStyle = `<style>.karte-knoepfe{position:absolute;bottom:8px;left:8px;
 .blatt{border:0;padding:16px;background:var(--bg);color:var(--ink);box-shadow:0 -4px 24px var(--line);width:min(36rem,100%);max-height:85vh;overflow:auto;box-sizing:border-box}
 .blatt:popover-open{position:fixed;inset:auto 0 0 0;margin:0 auto;border-radius:18px 18px 0 0}.blatt .zu{float:right;min-height:40px;min-width:40px;padding:0;border-radius:50%;font-size:1.3rem}
 @media (min-width:700px){.blatt:popover-open{inset:0;margin:auto;height:fit-content;border-radius:18px}}.blatt form{margin:8px 0}.blatt h3{margin:16px 0 6px}
-.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.rundgang,.im-haus{margin:12px 0}</style>`
+.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.im-haus{margin:12px 0}</style>`
 
 // verborgen is a hidden field.
 func verborgen(name, wert string) string {

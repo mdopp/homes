@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"log"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 )
@@ -90,8 +90,11 @@ func (k karteSicht) live(m rundgang.Karte) bool {
 
 // bildVom is where map m's kept picture is served, its address new with each new picture.
 func (cfg StartConfig) bildVom(m rundgang.Karte) string {
-	return HauskarteKartePfad + m.Sauger + "/" + plaetze.KartenID(m.Karte) + "?s=" + strconv.FormatInt(m.Stand.Unix(), 10)
+	return HauskarteKartePfad + m.Sauger + "/" + kartenID(m.Karte) + "?s=" + strconv.FormatInt(m.Stand.Unix(), 10)
 }
+
+// kartenID is a map's name in hex, as the Rundgang names its picture.
+func kartenID(karte string) string { return hex.EncodeToString([]byte(karte)) }
 
 // hexName is a map's name in hex, as the Rundgang names its picture.
 var hexName = regexp.MustCompile(`^[0-9a-f]{1,200}$`)

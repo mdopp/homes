@@ -56,10 +56,8 @@ unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 
 `HOMES_RUNDGANG_TOKEN` is the Rundgang's bearer (laib-apps' `rundgang`
 template generates `RUNDGANG_HOMES_TOKEN`, Homes borrows it): only that key
-is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten`,
-`/intern/rundgang/foto/…`, `/intern/rundgang/sauger…`,
-`/intern/rundgang/erkennen-alt.json`, `/intern/rundgang/bilder-alt…` and
-`/intern/rundgang/hausmodell-alt…`
+is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten` and
+`/intern/rundgang/sauger…`
 ([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
 unset, or without Home Assistant (module `geraete`), Homes serves none of them.
 

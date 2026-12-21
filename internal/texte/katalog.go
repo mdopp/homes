@@ -953,15 +953,13 @@ const (
 
 // The Hauskarte as the control (pages hauskarte_blatt.go, hauskarte_einrichten.go; owner 2026-12-19: „Sehr gut. Ja.“).
 const (
-	HauskarteRundgang        ID = "hauskarte.rundgang"          // the 3D walk through the house
-	HauskarteImHaus          ID = "hauskarte.im-haus"           // a room's sheet: its tab of the Rundgang's „Einrichten“ (ADR 0008)
-	HauskarteGrundrissImHaus ID = "hauskarte.grundriss-im-haus" // an admin's: the plan's tab of the Rundgang's „Einrichten“
-	HauskarteEbenenImHaus    ID = "hauskarte.ebenen-im-haus"    // an admin's: the maps and their floors, its tab „Ebenen“
-	HauskarteMoebelImHaus    ID = "hauskarte.moebel-im-haus"    // an admin's: the devices' places, its tab „Möbel & Geräte“
-	HauskarteOhneRundgang    ID = "hauskarte.ohne-rundgang"     // where the map would be: no Rundgang on this box
-	HauskarteRundgangWeg     ID = "hauskarte.rundgang-weg"      // … the Rundgang does not answer
-	HauskarteRundgangLangsam ID = "hauskarte.rundgang-langsam"  // … not in time
-	HauskarteNurHier         ID = "hauskarte.nur-hier"          // a room sheet's clean
+	HauskarteImHausAnsehen   ID = "hauskarte.im-haus-ansehen"  // the Rundgang: the 3D walk through the house
+	HauskarteEinrichten      ID = "hauskarte.einrichten"       // an admin's: the Rundgang's „Einrichten“ (ADR 0008)
+	HauskarteImHaus          ID = "hauskarte.im-haus"          // a room's sheet: its tab of the Rundgang's „Einrichten“ (ADR 0008)
+	HauskarteOhneRundgang    ID = "hauskarte.ohne-rundgang"    // where the map would be: no Rundgang on this box
+	HauskarteRundgangWeg     ID = "hauskarte.rundgang-weg"     // … the Rundgang does not answer
+	HauskarteRundgangLangsam ID = "hauskarte.rundgang-langsam" // … not in time
+	HauskarteNurHier         ID = "hauskarte.nur-hier"         // a room sheet's clean
 	HauskarteGeraeteEbene    ID = "hauskarte.geraete-ebene"
 	HauskarteEbenen          ID = "hauskarte.ebenen" // the layers' switch, for a screen reader
 	HauskarteSchliessen      ID = "hauskarte.schliessen"
@@ -2100,11 +2098,9 @@ var de = map[ID]string{
 	HauskarteKeineEtagen:         "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an (Einstellungen → Bereiche → Etage hinzufügen) und gib jedem Raum seine Etage. Dann zeigt die Hauskarte jede Etage für sich.",
 	HauskarteEtagenAnlegen:       "Etagen in Home Assistant anlegen",
 	HauskarteKarte:               "Karte",
-	HauskarteRundgang:            "Durchs Haus gehen",
+	HauskarteImHausAnsehen:       "Im Haus ansehen",
+	HauskarteEinrichten:          "Einrichten",
 	HauskarteImHaus:              "Im Haus einrichten",
-	HauskarteGrundrissImHaus:     "Grundriss im Haus einrichten",
-	HauskarteEbenenImHaus:        "Karten und Etagen im Haus einrichten",
-	HauskarteMoebelImHaus:        "Geräte im Haus platzieren",
 	HauskarteOhneRundgang:        "Die Karten der Etagen zeichnet der Rundgang, und den gibt es auf dieser Box nicht. Die Geräte schaltest du hier in der Liste.",
 	HauskarteRundgangWeg:         "Die Karte fehlt gerade, weil der Rundgang, der sie zeichnet, nicht antwortet. Die Geräte schaltest du hier in der Liste; die Karte kommt von selbst zurück, sobald er wieder da ist.",
 	HauskarteRundgangLangsam:     "Die Karte fehlt gerade, weil der Rundgang nicht rechtzeitig geantwortet hat. Die Geräte schaltest du hier in der Liste; lad die Seite in einer Minute noch einmal.",
@@ -2425,11 +2421,9 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteKeineEtagen:     {"en": "Does the house have several floors? Add them in Home Assistant (Settings → Areas → Add floor) and give each room its floor. Then the house map shows each floor on its own.", "es": "¿La casa tiene varias plantas? Créalas en Home Assistant (Ajustes → Áreas → Añadir planta) y asigna a cada habitación su planta. Así el plano muestra cada planta por separado.", "fr": "La maison a plusieurs étages ? Crée-les dans Home Assistant (Paramètres → Pièces → Ajouter un étage) et donne à chaque pièce son étage. Le plan montre alors chaque étage à part."},
 	HauskarteEtagenAnlegen:   {"en": "Add floors in Home Assistant", "es": "Crear plantas en Home Assistant", "fr": "Créer des étages dans Home Assistant"},
 	HauskarteKarte:           {"en": "map", "es": "mapa", "fr": "carte"},
-	HauskarteRundgang:        {"en": "Walk through the house", "es": "Recorrer la casa", "fr": "Parcourir la maison"},
+	HauskarteImHausAnsehen:   {"en": "View the house", "es": "Ver la casa", "fr": "Voir la maison"},
+	HauskarteEinrichten:      {"en": "Set up", "es": "Configurar", "fr": "Configurer"},
 	HauskarteImHaus:          {"en": "Set up in the house", "es": "Configurar en la casa", "fr": "Configurer dans la maison"},
-	HauskarteGrundrissImHaus: {"en": "Set up the floor plan in the house", "es": "Configurar el plano en la casa", "fr": "Configurer le plan dans la maison"},
-	HauskarteEbenenImHaus:    {"en": "Set up maps and floors in the house", "es": "Configurar mapas y plantas en la casa", "fr": "Configurer les cartes et les étages dans la maison"},
-	HauskarteMoebelImHaus:    {"en": "Place the devices in the house", "es": "Colocar los aparatos en la casa", "fr": "Placer les appareils dans la maison"},
 	HauskarteOhneRundgang:    {"en": "The floors' maps are drawn by the house tour, and this box does not have it. Switch the devices here in the list.", "es": "Los mapas de las plantas los dibuja el recorrido de la casa, y esta caja no lo tiene. Enciende los aparatos aquí en la lista.", "fr": "Les cartes des étages sont dessinées par la visite de la maison, et cette box ne l'a pas. Commande les appareils ici dans la liste."},
 	HauskarteRundgangWeg:     {"en": "The map is missing right now because the house tour, which draws it, does not answer. Switch the devices here in the list; the map comes back by itself once it is there again.", "es": "Ahora falta el mapa porque el recorrido de la casa, que lo dibuja, no responde. Enciende los aparatos aquí en la lista; el mapa vuelve solo en cuanto responda de nuevo.", "fr": "La carte manque en ce moment parce que la visite de la maison, qui la dessine, ne répond pas. Commande les appareils ici dans la liste ; la carte revient d'elle-même dès qu'elle répond de nouveau."},
 	HauskarteRundgangLangsam: {"en": "The map is missing right now because the house tour did not answer in time. Switch the devices here in the list; reload the page in a minute.", "es": "Ahora falta el mapa porque el recorrido de la casa no respondió a tiempo. Enciende los aparatos aquí en la lista; vuelve a cargar la página dentro de un minuto.", "fr": "La carte manque en ce moment parce que la visite de la maison n'a pas répondu à temps. Commande les appareils ici dans la liste ; recharge la page dans une minute."},

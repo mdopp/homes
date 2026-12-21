@@ -2,10 +2,10 @@
 // Bedienung“), in a browser on a phone: live, the kitchen lamp glows and a
 // tap switches it in place, a refusal is said; a tap on a room's name
 // opens its sheet with its devices, switched there, and „Nur hier
-// saugen“; Robert's dot opens his; the pencil opens the edit mode on the
-// same map, where an admin drags the hall lamp from the tray onto the
-// map, taps the coffee machine and then its spot, drags one off again.
-// Pictures of the live map, a room's sheet and the edit mode.
+// saugen“; Robert's dot opens his. Under the map „Im Haus ansehen“ for
+// everyone and „Einrichten“ for an admin, both into the Rundgang.
+// Pictures of the live map, a room's sheet and the page as an admin and
+// as a family member.
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -196,21 +196,38 @@ test('the Rundgang down or slow: a sentence, the devices in a list', async ({ pa
   await expect(page.locator('figure.hauskarte')).toBeVisible();
 });
 
-// An admin's way into the Rundgang's „Einrichten“ (owner 2026-12-21, ADR
-// 0008): the maps and floors, the devices' places, the plan, each a link
-// under the map; no edit mode of Homes' own, no tray, no pencil.
-// „Durchs Haus gehen“ is there too.
-test('setup is the Rundgang’s: an admin’s links, no edit mode', async ({ page }, info) => {
+// The ways into the Rundgang under the map (owner 2026-12-21, ADR 0008:
+// the house is set up there): one row, „Im Haus ansehen“ for everyone and,
+// for an admin only, „Einrichten“ at its first tab; none of the four
+// buttons of before, no edit mode of Homes' own, no tray, no pencil.
+const ROW_OLD = ['Durchs Haus gehen', 'Karten und Etagen im Haus einrichten', 'Geräte im Haus platzieren', 'Grundriss im Haus einrichten'];
+
+test('under the map: an admin has „Im Haus ansehen“ and „Einrichten“', async ({ page }, info) => {
   await page.goto('/hauskarte?etage=eg');
-  await expect(page.getByRole('link', { name: 'Durchs Haus gehen' })).toHaveAttribute('href', /\/rundgang\/$/);
-  await expect(page.getByRole('link', { name: 'Karten und Etagen im Haus einrichten' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=ebenen');
-  await expect(page.getByRole('link', { name: 'Geräte im Haus platzieren' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=moebel');
-  await expect(page.getByRole('link', { name: 'Grundriss im Haus einrichten' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=grundriss');
+  const reihe = page.locator('p.haus-knoepfe');
+  await expect(reihe.getByRole('link')).toHaveCount(2);
+  await expect(reihe.getByRole('link', { name: 'Im Haus ansehen' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/');
+  await expect(reihe.getByRole('link', { name: 'Einrichten', exact: true })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=grundriss');
+  for (const name of ROW_OLD) await expect(page.getByRole('link', { name })).toHaveCount(0);
   await expect(page.locator('a.stift, #ablage, #etagen, input[type=file]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Karte bearbeiten' })).toHaveCount(0);
   await page.goto('/hauskarte?ordnen=1');
   await expect(page.locator('figure.hauskarte.ordnen, #ablage')).toHaveCount(0);
-  await bild(page, info, 'hauskarte-einrichten.png', { fullPage: true });
+  await page.goto('/hauskarte?etage=eg');
+  await expect.poll(() => page.locator('figure.hauskarte img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await bild(page, info, 'hauskarte-admin.png', { fullPage: true });
+});
+
+test('under the map: a family member has only „Im Haus ansehen“', async ({ page, context }, info) => {
+  await context.addCookies([{ name: 'wer', value: 'ben', url: info.project.use.baseURL }]);
+  await page.goto('/hauskarte?etage=eg');
+  const reihe = page.locator('p.haus-knoepfe');
+  await expect(reihe.getByRole('link')).toHaveCount(1);
+  await expect(reihe.getByRole('link', { name: 'Im Haus ansehen' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/');
+  await expect(page.getByRole('link', { name: 'Einrichten', exact: true })).toHaveCount(0);
+  await expect(page.locator('a[href*="einrichten="]')).toHaveCount(0);
+  for (const name of ROW_OLD) await expect(page.getByRole('link', { name })).toHaveCount(0);
+  await expect.poll(() => page.locator('figure.hauskarte img').evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await bild(page, info, 'hauskarte-familie.png', { fullPage: true });
 });
 
 // A room's sheet for another person (not an admin): its devices, no „Im
@@ -223,7 +240,7 @@ test('a room sheet: another person has no „Im Haus einrichten“', async ({ pa
   await expect(blatt.getByRole('button', { name: 'Nur hier saugen' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Im Haus einrichten' })).toHaveCount(0);
   await expect(page.locator('.im-haus, .raum-fotos, a.stift')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Karten und Etagen im Haus einrichten' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Einrichten', exact: true })).toHaveCount(0);
   for (const p of ['/hauskarte/daten', '/hauskarte/foto/kueche/20261218-090000-abcdef.jpg']) {
     expect((await page.request.get(p)).status(), p).toBe(404);
   }

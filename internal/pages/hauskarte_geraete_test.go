@@ -4,12 +4,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/ha/hafake"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/rundgang"
 )
 
@@ -69,8 +67,7 @@ func TestHauskarteLive(t *testing.T) {
 // and the old POST of a place is refused with nothing written.
 func TestHauskartePlatzIstWeg(t *testing.T) {
 	_, cfg := geraeteHaus(t)
-	dir := t.TempDir()
-	cfg.Plaetze = plaetze.Open(dir)
+	cfg.Daten = t.TempDir()
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "mdopp", "family,admins")
 	mustContain(t, body, `<figure class="hauskarte" data-teil=`, "data-live=seite")
 	mustNotContain(t, body, "id=ablage", "data-platz=", "ordnen", "Fertig")
@@ -78,8 +75,8 @@ func TestHauskartePlatzIstWeg(t *testing.T) {
 	if rec := post(t, Hauskarte(cfg), HauskartePath, place, "mdopp", map[string]string{"Remote-Groups": "family,admins", "X-Homes-Skript": "1"}); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("a place posted: %d %s", rec.Code, rec.Body)
 	}
-	if _, err := os.Stat(filepath.Join(dir, plaetze.File)); !os.IsNotExist(err) {
-		t.Errorf("plaetze.json written: %v", err)
+	if es, err := os.ReadDir(cfg.Daten); err != nil || len(es) != 0 {
+		t.Errorf("a place written: %v %v", es, err)
 	}
 }
 

@@ -47,8 +47,7 @@ func saugerRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
 		return
 	}
-	q := rundgangQuellen{cfg: cfg}
-	q.wlanLesen(r.Context())
+	wlan := rundgangWLANLesen(r.Context(), cfg.WLAN)
 	vs := sauger.Find(texte.Von(r), states, reg, cfg.jetzt())
 	out := make([]relaisSauger, len(vs))
 	var reads []func(context.Context)
@@ -60,7 +59,7 @@ func saugerRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 				out[i].Karten = append(out[i].Karten, k)
 			}
 		}
-		if w := q.wlan; w != nil && cfg.WLAN != nil && reg.Platforms[id] == "ecovacs" { // Bumper serves Ecovacs robots only
+		if w := wlan; w != nil && reg.Platforms[id] == "ecovacs" { // Bumper serves Ecovacs robots only
 			out[i].WLAN = &rundgangWLAN{Karte: w.Karte, Gemessen: w.Gemessen.UTC(), Stufen: w.Stufen}
 		}
 		stand, serr := time.Parse(time.RFC3339Nano, v.Stand)
