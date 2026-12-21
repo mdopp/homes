@@ -199,3 +199,11 @@ func (e etagenBlick) name(id string) string {
 	}
 	return id
 }
+
+// verborgen is a hidden field.
+func verborgen(name, wert string) string {
+	return `<input type=hidden name=` + name + ` value="` + html.EscapeString(wert) + `">`
+}
+
+// nimmtSkript: a map's tile in the edit mode taken at once, „Speichert …“ meanwhile.
+const nimmtSkript = `<script>document.querySelectorAll('input[data-nimmt]').forEach(function(i){i.addEventListener('change',function(){var st=i.form.querySelector('.bild-stand');if(st)st.textContent=i.dataset.nimmt;i.form.requestSubmit()})})</script>`

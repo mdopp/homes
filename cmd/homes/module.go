@@ -69,8 +69,8 @@ func katalog(s site) []modul.Modul {
 	}
 	ms := []modul.Modul{
 		bau(modul.Modul{Name: "geraete", Backend: "home-assistant",
-			Env:   []string{"HOMES_HA_URL", "HOMES_HA_TOKEN", "HOMES_HA_PUBLIC_URL", "HOMES_COVER_INVERTED", "HOMES_BUMPER_URL", "HOMES_BUMPER_KEY", "HOMES_RUNDGANG_TOKEN", "HOMES_RUNDGANG_URL"}, // Bumper: the Hauskarte's Wi-Fi layer; the Rundgang: the house to walk through, „Möbel erkennen“
-			Start: []string{"im-haus", "meine-geraete"}, App: modul.Angebot{Widgets: []string{"geraet"}, Mehr: []string{"ausloeser"}}},                                                             // Mehr → Auslöser: NFC tags and the charger (ADR 0004)
+			Env:   []string{"HOMES_HA_URL", "HOMES_HA_TOKEN", "HOMES_HA_PUBLIC_URL", "HOMES_COVER_INVERTED", "HOMES_BUMPER_URL", "HOMES_BUMPER_KEY", "HOMES_RUNDGANG_TOKEN"}, // Bumper: the Hauskarte's Wi-Fi layer; the Rundgang: the house to walk through and its setup
+			Start: []string{"im-haus", "meine-geraete"}, App: modul.Angebot{Widgets: []string{"geraet"}, Mehr: []string{"ausloeser"}}},                                       // Mehr → Auslöser: NFC tags and the charger (ADR 0004)
 			n.HA != nil, "Auf dieser Box läuft kein Home Assistant."),
 		bau(modul.Modul{Name: "energie", Backend: "home-assistant", Braucht: []string{"geraete"},
 			Env: []string{"HOMES_ENERGY_FLOW", "HOMES_ENERGY_TOTALS", "HOMES_ENERGY_STATS"}}, // no widget since 2026-11-28 (owner): the app's tile opens /energie, reads /napi/portal/energy

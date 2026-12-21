@@ -98,7 +98,6 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		cfg.AppsURL = "https://apps.demo.invalid"
 	}
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
-	mux.HandleFunc(pages.HauskartePath+"/", pages.HauskarteBilder(cfg)) // the floors' plans and the rooms' photos, kept in the demo's temp folder (owner 2026-12-18)
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
 		attrs := map[string]any{"friendly_name": "Robert"}
 		if now, err := cfg.HA.State(r.Context(), robert); err == nil { // his attributes stay (CLEAN_AREA, his rooms)

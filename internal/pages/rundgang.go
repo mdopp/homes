@@ -44,6 +44,13 @@ import (
 //     before the recognition moved (ADR 0008 step 3), for the Rundgang to take
 //     over; DELETE when it has it, and Homes deletes its copy; 410 when there
 //     is none (erkennenAlt);
+//   - GET  RundgangPfad + "/bilder-alt.json", until it has them all: the
+//     plans and room photos the Hauskarte took before the house's setup
+//     moved to the Rundgang (owner 2026-12-21, ADR 0008): each floor's plan's
+//     size, each room's photos' ids; the plan's picture at
+//     RundgangPfad + "/bilder-alt/grundriss/<floor>.jpg", a photo at
+//     /foto/<room>/<id>.jpg as ever; DELETE when it has every file, and
+//     Homes deletes its own; 410 when there are none (bilderAlt);
 //   - GET  RundgangPfad + "/karte/<floor>": the picture Homes keeps of the
 //     robot's map the floor's plan is aligned on (owner 2026-12-19: where the
 //     robot never gets stands something big), as HA drew it, the robot taken
@@ -176,6 +183,10 @@ func Rundgang(cfg StartConfig, token string) http.HandlerFunc {
 			rundgangKarteSenden(w, r, cfg)
 		case r.URL.Path == RundgangPfad+"/erkennen-alt.json":
 			erkennenAlt(w, r, cfg)
+		case r.URL.Path == RundgangPfad+"/bilder-alt.json":
+			bilderAlt(w, r, cfg)
+		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/bilder-alt/grundriss/") && r.Method == http.MethodGet:
+			bilderAltGrundriss(w, r, cfg)
 		default:
 			rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "GET " + RundgangPfad + ".json, POST " + RundgangPfad + "/schalten, GET " + RundgangPfad + "/karte/<etage>"})
 		}
@@ -543,4 +554,53 @@ func erkennenAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	default:
 		rundgangAntwort(w, http.StatusMethodNotAllowed, map[string]any{"satz": "GET oder DELETE."})
 	}
+}
+
+// bilderAlt is the one-time door to the plans and room photos the Hauskarte took before the house's setup moved to
+// the Rundgang (owner 2026-12-21, ADR 0008; a one-time migration, as erkennenAlt): GET says what there is, each floor's
+// plan's size and each room's photos' ids; DELETE once the Rundgang has every file deletes them all here, the plans'
+// alignment with them, logged; 410 when there are none (taken over, or never made), so asking again changes nothing.
+func bilderAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	var gs map[string]plaetze.Grundriss
+	var fotos map[string][]string
+	var err error
+	if cfg.Plaetze != nil {
+		gs, fotos, err = cfg.Plaetze.BilderAlt()
+	}
+	switch {
+	case err != nil:
+		log.Printf("homes: plans and room photos for the Rundgang: %v", err)
+		rundgangAntwort(w, http.StatusInternalServerError, map[string]any{"satz": "Die alten Grundrisse und Fotos lassen sich nicht lesen."})
+	case len(gs) == 0 && len(fotos) == 0:
+		rundgangAntwort(w, http.StatusGone, map[string]any{"satz": "Homes hat keine alten Grundrisse und Raumfotos mehr."})
+	case r.Method == http.MethodGet:
+		plaene := map[string]map[string]int{}
+		for etage, g := range gs {
+			plaene[etage] = map[string]int{"breite": g.Breite, "hoehe": g.Hoehe}
+		}
+		rundgangAntwort(w, http.StatusOK, map[string]any{"grundrisse": plaene, "fotos": fotos})
+	case r.Method == http.MethodDelete:
+		p, f, err := cfg.Plaetze.BilderWeg()
+		log.Printf("homes: plans and room photos: the Rundgang has them, deleted here: %d plans, %d photos: %v", p, f, err)
+		rundgangAntwort(w, map[bool]int{true: http.StatusOK, false: http.StatusInternalServerError}[err == nil], map[string]any{"satz": "Gelöscht."})
+	default:
+		rundgangAntwort(w, http.StatusMethodNotAllowed, map[string]any{"satz": "GET oder DELETE."})
+	}
+}
+
+// bilderAltGrundriss is one floor's plan picture for bilderAlt; 404 for a floor without one or no floor's name.
+func bilderAltGrundriss(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	etage, jpg := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, RundgangPfad+"/bilder-alt/grundriss/"), ".jpg")
+	var b []byte
+	err := os.ErrNotExist
+	if cfg.Plaetze != nil && jpg && plaetze.Name(etage) {
+		b, err = os.ReadFile(cfg.Plaetze.GrundrissPfad(etage))
+	}
+	if err != nil {
+		rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "Für dieses Geschoss hat Homes keinen Grundriss."})
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
 }

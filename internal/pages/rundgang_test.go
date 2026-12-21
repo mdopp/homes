@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"log"
 	"math"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,13 +55,9 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 	fake.Set("light.bad", "off", map[string]any{"friendly_name": "Badlicht"})
 	dir := t.TempDir()
 	store := plaetze.Open(dir)
-	if err := store.GrundrissSetzen("erdgeschoss", testJPEG(t, 1000, 800), time.Now()); err != nil {
-		t.Fatal(err)
-	}
 	a := plaetze.Ausrichtung{S: 0.5, W: 0.3, X: 0.3, Y: 0.5, Seite: 1.5, Spiegel: true} // laid on turned over, as the cellar's map was (owner 2026-12-20)
-	if err := store.Ausrichten("erdgeschoss", a); err != nil {
-		t.Fatal(err)
-	}
+	planLegen(t, store, "erdgeschoss", testJPEG(t, 1000, 800), 1000, 800)
+	ausrichtenTest(t, store, "erdgeschoss", a)
 	// the lamp sits where the plan's pixel (250, 400) lies on the map: plan (0.25, 0.4) in plan widths, turned over to (0.25, -0.4)
 	k := complex(a.S, 0) * complex(math.Cos(a.W), math.Sin(a.W)) * complex(0.25, -0.4)
 	k += complex(a.X, a.Y)
@@ -68,15 +67,68 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 			t.Fatal(err)
 		}
 	}
-	for range 2 {
-		if _, err := store.FotoSetzen("wohnzimmer", testJPEG(t, 1600, 1200), time.Now()); err != nil {
-			t.Fatal(err)
-		}
+	for _, id := range []string{"20261218-090000-abcdef", "20261218-090100-012345"} {
+		fotoLegen(t, store, "wohnzimmer", id, testJPEG(t, 1600, 1200))
 	}
 	if err := os.WriteFile(filepath.Join(dir, "erkennen.json"), []byte(erkennenAltJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return fake, StartConfig{HA: hc, Plaetze: store, Daten: dir}, a
+}
+
+// planLegen keeps a plan of etage w×h as the Hauskarte kept one before the setup moved to the Rundgang (ADR 0008):
+// its picture b and its line in grundrisse.json.
+func planLegen(t *testing.T, s *plaetze.Store, etage string, b []byte, w, h int) {
+	t.Helper()
+	pfad := s.GrundrissPfad(etage)
+	gs, err := s.Grundrisse()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs[etage] = plaetze.Grundriss{Breite: w, Hoehe: h, Stand: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
+	j, _ := json.Marshal(gs)
+	if err := errors.Join(os.MkdirAll(filepath.Dir(pfad), 0o700), os.WriteFile(pfad, b, 0o600), os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(pfad)), plaetze.GrundrisseFile), j, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ausrichtenTest keeps a as etage's plan's alignment, as the Hauskarte kept it.
+func ausrichtenTest(t *testing.T, s *plaetze.Store, etage string, a plaetze.Ausrichtung) {
+	t.Helper()
+	gs, err := s.Grundrisse()
+	g, ok := gs[etage]
+	if err != nil || !ok {
+		t.Fatalf("no plan of %s: %v", etage, err)
+	}
+	g.Ausrichtung = &a
+	gs[etage] = g
+	j, _ := json.Marshal(gs)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(filepath.Dir(s.GrundrissPfad(etage))), plaetze.GrundrisseFile), j, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// fotoLegen keeps photo id of raum, and its thumbnail, as the Hauskarte kept them.
+func fotoLegen(t *testing.T, s *plaetze.Store, raum, id string, b []byte) {
+	t.Helper()
+	for _, klein := range []bool{false, true} {
+		pfad := s.FotoPfad(raum, id, klein)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(pfad), 0o700), os.WriteFile(pfad, b, 0o600)); pfad == "" || err != nil {
+			t.Fatalf("%q: %v", pfad, err)
+		}
+	}
+}
+
+// testJPEG is a w×h photo whose file carries an EXIF block with a place.
+func testJPEG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+		t.Fatal(err)
+	}
+	exif := append([]byte("Exif\x00\x00"), []byte("GPS 52.5200N 13.4050E")...)
+	seg := append([]byte{0xFF, 0xE1, byte((len(exif) + 2) >> 8), byte(len(exif) + 2)}, exif...)
+	return append(append(append([]byte{}, b.Bytes()[:2]...), seg...), b.Bytes()[2:]...)
 }
 
 func rundgangReq(t *testing.T, cfg StartConfig, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
@@ -286,6 +338,100 @@ func TestRundgangErkennenAlt(t *testing.T) {
 	}
 }
 
+// Die Grundrisse und Raumfotos, die die Hauskarte vor dem Umzug der Einrichtung in den Rundgang aufnahm (owner
+// 2026-12-21, ADR 0008), gehen einmal an den Rundgang: die Liste nennt je Etage die Größe ihres Plans und je Raum die
+// Kennungen seiner Fotos (nie ein kleines), der Plan kommt als Bild, ein Foto wie immer über /foto; ein Geschoss ohne
+// Plan oder ein Name, unter dem Homes nichts ablegt, ist 404. Bis zum DELETE bleibt rundgang.json, wie es war; DELETE
+// löscht Pläne, ihre Ausrichtung und Fotos, im Log gezählt, und die Plätze bleiben; danach 410, nochmal löschen ändert
+// nichts, und rundgang.json hat keinen Plan und keine Fotos mehr. Nur mit dem Schlüssel des Rundgangs, nie über Caddy.
+func TestRundgangBilderAlt(t *testing.T) {
+	_, cfg, _ := rundgangHausTest(t)
+	logs := logZeilen(t)
+	liste, plan := RundgangPfad+"/bilder-alt.json", RundgangPfad+"/bilder-alt/grundriss/"
+	for _, m := range []string{"GET", "DELETE"} {
+		if rec := rundgangReq(t, cfg, m, liste, "", map[string]string{"Authorization": "Bearer falsch"}); rec.Code != 401 {
+			t.Errorf("%s with a wrong key: %d", m, rec.Code)
+		}
+		if rec := rundgangReq(t, cfg, m, liste, "", map[string]string{"Authorization": ""}); rec.Code != 401 {
+			t.Errorf("%s without a key: %d", m, rec.Code)
+		}
+		if rec := rundgangReq(t, cfg, m, liste, "", map[string]string{"X-Forwarded-For": "203.0.113.9"}); rec.Code != 403 {
+			t.Errorf("%s through Caddy: %d", m, rec.Code)
+		}
+	}
+	if rec := rundgangReq(t, cfg, "GET", plan+"erdgeschoss.jpg", "", map[string]string{"Authorization": "Bearer falsch"}); rec.Code != 401 {
+		t.Errorf("the plan with a wrong key: %d", rec.Code)
+	}
+	ids, _ := cfg.Plaetze.Fotos("wohnzimmer")
+	for range 2 {
+		rec := rundgangReq(t, cfg, "GET", liste, "", nil)
+		want := `{"fotos":{"wohnzimmer":["` + ids[0] + `","` + ids[1] + `"]},"grundrisse":{"erdgeschoss":{"breite":1000,"hoehe":800}}}`
+		if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want || rec.Header().Get("Content-Type") != "application/json; charset=utf-8" {
+			t.Fatalf("the list: %d %s, want %s", rec.Code, rec.Body, want)
+		}
+	}
+	rec := rundgangReq(t, cfg, "GET", plan+"erdgeschoss.jpg", "", nil)
+	if b, _ := os.ReadFile(cfg.Plaetze.GrundrissPfad("erdgeschoss")); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" || !bytes.Equal(rec.Body.Bytes(), b) {
+		t.Errorf("the plan: %d %q", rec.Code, rec.Header())
+	}
+	for _, p := range []string{"obergeschoss.jpg", "../plaetze.json", "..%2Fgrundrisse.json", "Erdgeschoss.jpg", "erdgeschoss", "erdgeschoss.jpg/x", ".jpg", ""} {
+		if rec := rundgangReq(t, cfg, "GET", plan+p, "", nil); rec.Code != 404 || !strings.Contains(rec.Body.String(), `"satz"`) {
+			t.Errorf("%q: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/foto/wohnzimmer/"+ids[1]+".jpg", "", nil); rec.Code != 200 {
+		t.Errorf("a photo: %d", rec.Code)
+	} else if w, err := jpegBreite(rec.Body.Bytes()); err != nil || w != 1600 {
+		t.Errorf("a photo %d px wide: %v", w, err)
+	}
+	haus := func() rundgangEtage {
+		t.Helper()
+		var got rundgangJSON
+		if rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil); rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return got.Etagen[0]
+	}
+	if e := haus(); e.Grundriss == nil || !slices.ContainsFunc(e.Geraete, func(d rundgangGeraet) bool { return d.PlanPx != nil }) {
+		t.Errorf("before the delete: %+v", e)
+	}
+	if rec := rundgangReq(t, cfg, "POST", liste, "", nil); rec.Code != 405 {
+		t.Errorf("POST: %d", rec.Code)
+	}
+	logs()
+	if rec := rundgangReq(t, cfg, "DELETE", liste, "", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"satz"`) {
+		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
+	}
+	if l := logs(); !strings.Contains(l, "deleted here: 1 plans, 2 photos") {
+		t.Errorf("logged: %s", l)
+	}
+	for _, rel := range []string{plaetze.GrundrisseFile, "grundrisse", "raumfotos"} {
+		if _, err := os.Stat(filepath.Join(cfg.Daten, rel)); !os.IsNotExist(err) {
+			t.Errorf("%s stays: %v", rel, err)
+		}
+	}
+	if ps, err := cfg.Plaetze.Alle(); err != nil || len(ps) != 2 {
+		t.Errorf("the places went too: %v %v", ps, err)
+	}
+	for _, m := range []string{"GET", "DELETE"} {
+		if rec := rundgangReq(t, cfg, m, liste, "", nil); rec.Code != 410 || !strings.Contains(rec.Body.String(), "keine alten Grundrisse") {
+			t.Errorf("%s after: %d %s", m, rec.Code, rec.Body)
+		}
+	}
+	if rec := rundgangReq(t, cfg, "GET", plan+"erdgeschoss.jpg", "", nil); rec.Code != 404 {
+		t.Errorf("the plan after: %d", rec.Code)
+	}
+	e := haus()
+	if e.Grundriss != nil || e.Karte != nil || len(e.Raeume) == 0 || slices.ContainsFunc(e.Raeume, func(r rundgangRaum) bool { return len(r.Fotos) > 0 }) ||
+		slices.ContainsFunc(e.Geraete, func(d rundgangGeraet) bool { return d.PlanPx != nil || !d.Geschaetzt }) {
+		t.Errorf("after the delete: %+v", e)
+	}
+	cfg.Plaetze = nil
+	if rec := rundgangReq(t, cfg, "GET", liste, "", nil); rec.Code != 410 {
+		t.Errorf("no store: %d", rec.Code)
+	}
+}
+
 // Ohne Home Assistant: ein Satz, kein Absturz.
 func TestRundgangOhneHaus(t *testing.T) {
 	_, cfg, _ := rundgangHausTest(t)
@@ -318,9 +464,7 @@ func TestRundgangKarte(t *testing.T) {
 		t.Errorf("no picture: %d %s", rec.Code, rec.Body)
 	}
 	a.Sauger, a.Karte = "vacuum.robert", "Erdgeschoss"
-	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
-		t.Fatal(err)
-	}
+	ausrichtenTest(t, cfg.Plaetze, "erdgeschoss", a)
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><image href="data:image/png;base64,AAAA"/></svg>`)
 	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
@@ -343,9 +487,7 @@ func TestRundgangKarte(t *testing.T) {
 		t.Errorf("wrong key: %d", rec.Code)
 	}
 	a.Seite = 0 // an alignment made before the picture's side was known
-	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
-		t.Fatal(err)
-	}
+	ausrichtenTest(t, cfg.Plaetze, "erdgeschoss", a)
 	if k := karte(); k != nil {
 		t.Errorf("an alignment without its picture's side: %+v", k)
 	}
@@ -420,9 +562,7 @@ func TestRundgangWLAN(t *testing.T) {
 		}
 	}
 	a.Sauger, a.Karte = "vacuum.robert", "Erdgeschoss"
-	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
-		t.Fatal(err)
-	}
+	ausrichtenTest(t, cfg.Plaetze, "erdgeschoss", a)
 	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
 		t.Fatal(err)
 	}

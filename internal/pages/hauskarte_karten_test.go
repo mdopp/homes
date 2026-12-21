@@ -202,24 +202,3 @@ func TestKarteLoeschenBewahrt(t *testing.T) {
 		t.Error("the deleted map's picture stayed")
 	}
 }
-
-// A floor's plan aligned on a map that is not this floor's says so and
-// offers „Neu ausrichten“; aligned on this floor's map it does not.
-func TestGrundrissAndereKarte(t *testing.T) {
-	_, cfg, store := zweiKarten(t, map[string]string{erste: "eg", zweite: "og"})
-	if err := store.GrundrissSetzen("eg", testJPEG(t, 40, 30), cfg.jetzt()); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Ausrichten("eg", plaetze.Ausrichtung{Sauger: robert, Karte: zweite, S: 1, Seite: 0.66}); err != nil {
-		t.Fatal(err)
-	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
-	mustContain(t, abschnitt(t, body, "grundriss"), "Der Grundriss wurde auf einer anderen Karte ausgerichtet (Karte ohne Namen), nicht auf der Karte dieser Etage.",
-		`<a class=knopf href="/hauskarte?ausrichten=1&amp;etage=eg">Neu ausrichten</a>`)
-	if err := store.Ausrichten("eg", plaetze.Ausrichtung{Sauger: robert, Karte: erste, S: 1, Seite: 0.66}); err != nil {
-		t.Fatal(err)
-	}
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
-	mustContain(t, abschnitt(t, body, "grundriss"), "Der Grundriss liegt auf der Karte von Robert.", ">Auf die Karte legen</a>")
-	mustNotContain(t, body, "anderen Karte ausgerichtet", "Neu ausrichten")
-}

@@ -18,7 +18,8 @@ import (
 // The Hauskarte's edit mode (owner 2026-12-19: „Sehr gut. Ja.“ to the map
 // as the control): an admin's pencil on the map opens the same map with
 // its devices and rooms to drag (?ordnen=1), and under it this floor's map
-// among the robot's as pictures to tap, and the floor's plan. Homes
+// among the robot's as pictures to tap, and „Grundriss im Haus
+// einrichten“: the plan is the Rundgang's (owner 2026-12-21, ADR 0008). Homes
 // decides what is clear on its own (kartenEntscheiden, raeumeErraten: the
 // robot's rooms by their names); a robot's room no name says stays
 // unmatched and is not asked as a list (owner 2026-12-20: five rows of
@@ -28,34 +29,34 @@ import (
 
 // offen is an admin's line above the map: the floor's first open step — a
 // map for a floor without one while a robot has one on no floor, the
-// floor's plan, laying it on the floor's loaded map, the floor's devices
-// not placed yet; "" when none
-// is open or for another person.
+// floor's devices not placed yet; "" when none is open or for another
+// person. The plan is no step of Homes' any more: the Rundgang's.
 func (k karteSicht) offen() string {
 	if !k.admin || k.cfg.Plaetze == nil || len(k.vs) == 0 {
 		return ""
 	}
-	gs, err := k.cfg.Plaetze.Grundrisse()
-	if err != nil {
-		log.Printf("homes: hauskarte: plans: %v", err)
-	}
-	g, hat := gs[k.e.etage]
 	v, karte := etagenKarte(k.e, k.vs)
 	ordnen := k.e.pfad("ordnen=1")
 	var was, wohin string
 	switch {
 	case k.e.etage != "" && !slices.ContainsFunc(k.vs, k.e.hat) && ohneEtage(k.e, k.vs):
 		was, wohin = k.sp.T(texte.HauskarteOffenKarte), ordnen+"#etagen"
-	case k.e.etage != "" && !hat:
-		was, wohin = k.sp.T(texte.HauskarteOffenGrundriss), ordnen+"#grundriss"
-	case k.e.etage != "" && karte && (g.Ausrichtung == nil || !ausrichtungHier(k.e, k.vs, *g.Ausrichtung)):
-		was, wohin = k.sp.T(texte.HauskarteAusrichten), HauskartePath+"?ausrichten=1&"+k.e.q()
 	case karte && k.unplatziert(v) > 0:
 		was, wohin = k.sp.T(texte.HauskarteOffenGeraete), ordnen
 	default:
 		return ""
 	}
 	return `<p class=offen><a href="` + html.EscapeString(wohin) + `">` + html.EscapeString(fmt.Sprintf(k.sp.T(texte.HauskarteOffen), was)) + `</a></p>`
+}
+
+// etagenKarte is the robot whose loaded map is on the floor shown; false for none.
+func etagenKarte(e etagenBlick, vs []sauger.Sauger) (sauger.Sauger, bool) {
+	for _, v := range vs {
+		if v.Karte != "" && e.zeigt(v) {
+			return v, true
+		}
+	}
+	return sauger.Sauger{}, false
 }
 
 // unplatziert is how many of the floor's devices are not on v's loaded map.
@@ -76,13 +77,12 @@ func ohneEtage(e etagenBlick, vs []sauger.Sauger) bool {
 }
 
 // bearbeiten is the edit mode of the floor shown: the map with its tray,
-// this floor's map among each robot's (or how to make floors in HA), the
-// floor's plan, Fertig.
+// this floor's map among each robot's (or how to make floors in HA),
+// „Grundriss im Haus einrichten“, Fertig.
 func (k karteSicht) bearbeiten() string {
 	esc, q := html.EscapeString, k.r.URL.Query()
 	var b strings.Builder
 	b.WriteString(`<h2>` + esc(k.sp.T(texte.HauskarteBearbeiten)) + `</h2>`)
-	b.WriteString(k.gemacht())
 	for _, v := range k.vs {
 		if k.e.zeigt(v) && v.Karte != "" {
 			b.WriteString(k.figur(v, wlanTeil{}, true))
@@ -96,18 +96,9 @@ func (k karteSicht) bearbeiten() string {
 			b.WriteString(etagenForm(k.cfg, k.sp, k.e, v, k.states, q.Get("etagen-gespeichert") == v.Vacuum.EntityID))
 		}
 	}
-	b.WriteString(grundrissTeil(k.cfg, k.sp, k.e, k.vs))
+	b.WriteString(k.cfg.imHaus("grundriss", "", "im-haus", k.sp.T(texte.HauskarteGrundrissImHaus)))
 	return b.String() + `<p class=fertig><a class=knopf href="` + esc(HauskartePath+map[bool]string{true: "?" + k.e.q()}[k.e.etage != ""]) + `">` +
 		esc(k.sp.T(texte.HauskarteFertig)) + `</a></p>`
-}
-
-// gemacht is what was just done to the floor's plan; "" for nothing or a room's photo.
-func (k karteSicht) gemacht() string {
-	q := k.r.URL.Query()
-	if t, ok := map[string]texte.ID{"grundriss": texte.HauskarteGrundrissGespeichert, "weg": texte.HauskarteGrundrissEntfernt, "ausrichten": texte.HauskarteAusgerichtet}[q.Get("gemacht")]; ok && q.Get("raum") == "" {
-		return `<p class=k role=status>` + html.EscapeString(k.sp.T(t)) + `</p>`
-	}
-	return ""
 }
 
 // zuordnungenLesen reads each robot's matching and saves what is clear

@@ -111,6 +111,52 @@ it runs without Claude.
 Each step is its own PR pair (service, Homes), shipped behind the same
 cards as today; Homes stays usable after every step.
 
+## 2026-12-21: the house's setup moves to the Rundgang
+
+The owner, 2026-12-21: „Ja, dann mach weiter.“ — to moving all of the
+house's setup out of Homes. This changes decision 3: Homes no longer
+takes the photos and the plans.
+
+- **What moved.** The Rundgang's top view has a mode „Einrichten“ with the
+  tabs Grundriss, Räume, Möbel & Geräte and Ebenen (laib-apps
+  `apps/rundgang`). It keeps the plan pictures and the room photos itself,
+  takes the plan's upload and lays it on the robot's map by hand, names
+  the rooms and their HA area, takes and deletes photos, and runs „Möbel
+  erkennen“ with „stimmt“ / „stimmt nicht“ / „Umbenennen“ and the
+  devices' links. Homes loses its own plan upload, the alignment by
+  gesture, the plan as a layer of the Hauskarte, the room sheet's photos
+  and „Foto machen“, „Möbel erkennen“ and „Was davon schaltbar ist“
+  (`hauskarte_bilder.go`, `hauskarte_erkennen.go`,
+  `hauskarte_verbinden.go`, `internal/rundgang`, `/hauskarte/daten`). In
+  their place an admin has links: the room sheet's „Im Haus einrichten“
+  (`<apps>/rundgang/?einrichten=raeume&raum=<area>`) and the edit mode's
+  „Grundriss im Haus einrichten“ (`?einrichten=grundriss`).
+- **The door.** What Homes took before goes to the Rundgang once, pulled
+  as „Möbel erkennen“'s results were (`erkennen-alt`):
+  `GET /intern/rundgang/bilder-alt.json` lists each floor's plan size and
+  each room's photo ids, `GET /intern/rundgang/bilder-alt/grundriss/<floor>.jpg`
+  and the existing `/intern/rundgang/foto/<area>/<id>.jpg` serve the
+  files, and `DELETE` once the Rundgang has every file deletes them in
+  Homes (plans, their alignment, photos), logged; then `410`. The
+  Rundgang asks every minute until it gets `410`.
+- **The order.** The Rundgang first (it asks for `bilder-alt` and copes
+  with `410` from a Homes that has none or not yet the door), then this
+  Homes, then, once the box has moved, a cleanup PR that removes the
+  doors (`erkennen-alt`, `bilder-alt`) and what only they read. Until the
+  `DELETE`, `/intern/rundgang.json` keeps `grundriss_px`, `karte` and the
+  devices' `plan_px` exactly as before, so the Rundgang can convert them
+  to its own plan first; after it there is no plan in Homes and they
+  simply are absent.
+- **What stays in Homes, and why.** The Hauskarte (`/hauskarte`) for
+  switching floor by floor, everyone's, which the Android app opens from
+  a robot's sheet; Robert's maps and the kept pictures of them
+  (`karten/`), the floors they lie on (`etagen.json`,
+  `kartenstand.json`), the devices' places on them (`plaetze.json`) and
+  the Wi-Fi layer: they are made from Home Assistant and the robot, which
+  Homes already speaks to, and they serve the family's switching, not the
+  3D model. The Rundgang keeps reading them through
+  `/intern/rundgang.json` and `/intern/rundgang/karte/<floor>`.
+
 ## Consequences
 
 - Homes gets smaller again; the caps raised in December come down with

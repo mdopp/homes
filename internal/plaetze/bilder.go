@@ -1,12 +1,8 @@
 package plaetze
 
 import (
-	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"image"
 	"math/cmplx"
 	"os"
 	"path/filepath"
@@ -14,39 +10,24 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/mdopp/homes/internal/jsonfile"
-	"github.com/mdopp/homes/internal/kontaktantwort"
 )
 
-// The Hauskarte's pictures (owner 2026-12-18: „Grundriss hinzufügen“ per
-// floor, „Foto machen“ per room), for the house's 3D world later: they
-// stay in Homes' data folder, on the box. A floor's plan is
+// The pictures the Hauskarte took before the house's setup moved to the
+// Rundgang (owner 2026-12-21, Homes ADR 0008): a floor's plan is
 // grundrisse/<floor>.jpg, its size and its alignment on a robot's map in
 // grundrisse.json; a room's photos are raumfotos/<area>/<id>.jpg, each
-// with a small <id>.klein.jpg beside it. Every picture is kept as a new
-// JPEG made from its pixels alone (kontaktantwort.Bild): nothing of the
-// file (EXIF, where it was taken) stays.
+// with a small <id>.klein.jpg beside it. Homes takes no new ones: it
+// serves them to the Rundgang until the Rundgang has them all, then
+// deletes them (BilderWeg).
 
 // GrundrisseFile is the floors' plans: {"<floor>": Grundriss}.
 const GrundrisseFile = "grundrisse.json"
 
-// BildBytes is the most one uploaded picture may have; BildKante the
-// longer side it is kept at, KleinKante its thumbnail's; MaxFotos the
-// most photos of one room.
-const (
-	BildBytes  = 20 << 20
-	BildKante  = 2048
-	KleinKante = 320
-	MaxFotos   = 30
-)
+// BildBytes is the most one picture Homes serves made smaller may have.
+const BildBytes = 20 << 20
 
-// ErrKeinGrundriss is an alignment of a floor without a plan; ErrName a
-// floor, room or photo that is no name Homes keeps a file under.
-var (
-	ErrKeinGrundriss = errors.New("no floor plan")
-	ErrName          = errors.New("not a floor, room or photo name")
-)
+// ErrName is a floor, room or photo that is no name Homes keeps a file under.
+var ErrName = errors.New("not a floor, room or photo name")
 
 var (
 	nameRE = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)               // HA's floor and area ids
@@ -104,99 +85,9 @@ func (s *Store) Grundrisse() (map[string]Grundriss, error) {
 	return all, nil
 }
 
-// GrundrissSetzen keeps b as etage's plan, in place of one there was
-// (its alignment goes with it). A picture Homes cannot read is
-// kontaktantwort.ErrFoto.
-func (s *Store) GrundrissSetzen(etage string, b []byte, jetzt time.Time) error {
-	if !nameRE.MatchString(etage) {
-		return ErrName
-	}
-	jpg, err := kontaktantwort.Bild(b, BildBytes, BildKante)
-	if err != nil {
-		return err
-	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(jpg))
-	if err != nil {
-		return err
-	}
-	return s.grundrissAendern(etage, func(all map[string]Grundriss) error {
-		all[etage] = Grundriss{Breite: cfg.Width, Hoehe: cfg.Height, Stand: jetzt.UTC()}
-		return schreiben(s.GrundrissPfad(etage), jpg)
-	})
-}
-
-// Ausrichten keeps a as etage's alignment.
-func (s *Store) Ausrichten(etage string, a Ausrichtung) error {
-	return s.grundrissAendern(etage, func(all map[string]Grundriss) error {
-		g, ok := all[etage]
-		if !ok {
-			return ErrKeinGrundriss
-		}
-		g.Ausrichtung = &a
-		all[etage] = g
-		return nil
-	})
-}
-
-// GrundrissWeg removes etage's plan; none changes nothing.
-func (s *Store) GrundrissWeg(etage string) error {
-	return s.grundrissAendern(etage, func(all map[string]Grundriss) error {
-		delete(all, etage)
-		if err := os.Remove(s.GrundrissPfad(etage)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		return nil
-	})
-}
-
-// grundrissAendern changes the plans' file by f, one change at a time.
-func (s *Store) grundrissAendern(etage string, f func(map[string]Grundriss) error) error {
-	if !nameRE.MatchString(etage) {
-		return ErrName
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	all, err := s.Grundrisse()
-	if err == nil {
-		err = f(all)
-	}
-	if err != nil {
-		return err
-	}
-	return jsonfile.Save(filepath.Join(s.dir, GrundrisseFile), all)
-}
-
 // GrundrissPfad is where etage's plan is kept (a name checked before).
 func (s *Store) GrundrissPfad(etage string) string {
 	return filepath.Join(s.dir, "grundrisse", etage+".jpg")
-}
-
-// FotoSetzen keeps b as a new photo of the room raum, its id returned.
-// One past MaxFotos is ErrFull, a picture Homes cannot read
-// kontaktantwort.ErrFoto.
-func (s *Store) FotoSetzen(raum string, b []byte, jetzt time.Time) (string, error) {
-	have, err := s.Fotos(raum)
-	if err != nil {
-		return "", err
-	}
-	if len(have) >= MaxFotos {
-		return "", ErrFull
-	}
-	jpg, err := kontaktantwort.Bild(b, BildBytes, BildKante)
-	if err != nil {
-		return "", err
-	}
-	klein, err := kontaktantwort.Bild(jpg, BildBytes, KleinKante)
-	if err != nil {
-		return "", err
-	}
-	tail := make([]byte, 3)
-	_, _ = rand.Read(tail)
-	id := jetzt.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(tail)
-	if err := schreiben(s.FotoPfad(raum, id, true), klein); err != nil {
-		return "", err
-	}
-	return id, schreiben(s.FotoPfad(raum, id, false), jpg)
 }
 
 // Fotos are the room's photos' ids, oldest first. No folder is none.
@@ -218,19 +109,6 @@ func (s *Store) Fotos(raum string) ([]string, error) {
 	return out, err
 }
 
-// FotoWeg removes one photo of the room; one not there changes nothing.
-func (s *Store) FotoWeg(raum, id string) error {
-	if !nameRE.MatchString(raum) || !fotoRE.MatchString(id) {
-		return ErrName
-	}
-	for _, klein := range []bool{false, true} {
-		if err := os.Remove(s.FotoPfad(raum, id, klein)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
-}
-
 // FotoPfad is where a photo (or its thumbnail) is kept; "" for a room or
 // id that is no name Homes keeps a file under.
 func (s *Store) FotoPfad(raum, id string, klein bool) string {
@@ -238,6 +116,50 @@ func (s *Store) FotoPfad(raum, id string, klein bool) string {
 		return ""
 	}
 	return filepath.Join(s.dir, "raumfotos", raum, id+map[bool]string{true: ".klein"}[klein]+".jpg")
+}
+
+// BilderAlt is what Homes still keeps of the house's pictures, for the
+// Rundgang to take once: each floor whose plan has its picture and its
+// line in grundrisse.json, and each room with photos, their ids.
+func (s *Store) BilderAlt() (map[string]Grundriss, map[string][]string, error) {
+	gs, err := s.Grundrisse()
+	if err != nil {
+		return nil, nil, err
+	}
+	for etage := range gs {
+		if _, err := os.Stat(s.GrundrissPfad(etage)); !nameRE.MatchString(etage) || err != nil {
+			delete(gs, etage)
+		}
+	}
+	fotos := map[string][]string{}
+	es, err := os.ReadDir(filepath.Join(s.dir, "raumfotos"))
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	for _, e := range es {
+		if ids, ferr := s.Fotos(e.Name()); e.IsDir() && ferr == nil && len(ids) > 0 {
+			fotos[e.Name()] = ids
+		}
+	}
+	return gs, fotos, err
+}
+
+// BilderWeg deletes the plans (their alignment with them) and the rooms'
+// photos, all of them; how many plans and photos there were.
+func (s *Store) BilderWeg() (plaene, fotos int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	gs, fs, err := s.BilderAlt()
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, ids := range fs {
+		fotos += len(ids)
+	}
+	for _, p := range []string{GrundrisseFile, "grundrisse", "raumfotos"} {
+		err = errors.Join(err, os.RemoveAll(filepath.Join(s.dir, p)))
+	}
+	return len(gs), fotos, err
 }
 
 // Name says n is a floor or room Homes keeps pictures under.

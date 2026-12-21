@@ -144,9 +144,10 @@ func TestHauskartePlatzSetzen(t *testing.T) {
 // devices for every viewer: its lamp with its switch, landing back on the
 // floor as shown; its ×; a switch done lands there, one HA refuses or does
 // not take is a sentence for the script, the sheet staying. Only an admin
-// has the photos in it.
+// has „Im Haus einrichten“ in it.
 func TestHauskarteRaumBlatt(t *testing.T) {
 	fake, cfg, _ := etagenHaus(t)
+	cfg.AppsURL = "https://apps.box.test"
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&wlan=1", v.user, v.groups)
 		k := blatt(t, body, "raum-kueche")
@@ -154,8 +155,8 @@ func TestHauskarteRaumBlatt(t *testing.T) {
 			`<h2 id=karte-kueche>Küche</h2>`, `<input type=hidden name=geraet value="light.kueche"><input type=hidden name=tun value="light.turn_off"><input type=hidden name=zurueck value="/hauskarte?etage=eg&amp;wlan=1">`,
 			`role=switch aria-checked=true`, "Küchenlicht")
 		mustNotContain(t, k, "Flurlicht", "data-offen")
-		if admin := v.groups != "family"; admin != strings.Contains(k, "<section class=raum-fotos>") {
-			t.Errorf("%s: photos %v", v.user, !admin)
+		if admin := v.groups != "family"; admin != strings.Contains(k, "<p class=im-haus>") {
+			t.Errorf("%s: „Im Haus einrichten“ %v", v.user, !admin)
 		}
 	}
 	form := url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_off"}, "zurueck": {"/hauskarte?etage=eg"}}

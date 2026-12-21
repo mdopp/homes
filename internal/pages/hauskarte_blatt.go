@@ -1,10 +1,7 @@
 package pages
 
 import (
-	"fmt"
 	"html"
-	"log"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -17,8 +14,9 @@ import (
 // The Hauskarte's sheets (owner 2026-12-19: „Was zu einem Raum gehört,
 // ist an vier Stellen verteilt“): a tap on a room of the map opens its
 // sheet, from below on a phone, with everything of it — its devices to
-// switch, „Nur hier saugen“, for an admin its photos, „Foto machen“ and the
-// furniture probe; a tap on Robert opens his — Saugen, Pause, Zur Station,
+// switch, „Nur hier saugen“, for an admin „Im Haus einrichten“ (its photos
+// and furniture are set up in the Rundgang, owner 2026-12-21); a tap on
+// Robert opens his — Saugen, Pause, Zur Station,
 // a single room, the care parts, for an admin deleting his map. A sheet is
 // a popover: it stays open while the page is fetched again in place. A
 // room sits on the map where an admin put its name (its place under
@@ -64,27 +62,27 @@ func (k karteSicht) raumMarken(ps map[string]plaetze.Platz, ordnen bool) (string
 }
 
 // ebenenAn is which layers are on: the devices unless geraete=aus, the
-// Wi-Fi with wlan=1, the plan with grundriss=1.
+// Wi-Fi with wlan=1.
 func (k karteSicht) ebenenAn() map[string]bool {
 	q := k.r.URL.Query()
-	return map[string]bool{"geraete": q.Get("geraete") != "aus", "wlan": q.Get("wlan") != "", "grundriss": q.Get("grundriss") != ""}
+	return map[string]bool{"geraete": q.Get("geraete") != "aus", "wlan": q.Get("wlan") != ""}
 }
 
 // ebenenWahl is the layers' switch on the map, one segment each that
-// exists (Geräte · WLAN · Grundriss): a GET of the same floor with that
+// exists (Geräte · WLAN): a GET of the same floor with that
 // layer turned, the others as they are; „lädt …“ on it meanwhile.
-func (k karteSicht) ebenenWahl(an map[string]bool, geraete, wlan, grundriss bool) string {
+func (k karteSicht) ebenenWahl(an map[string]bool, geraete, wlan bool) string {
 	esc := html.EscapeString
 	var da []string
-	for i, ok := range []bool{geraete, wlan, grundriss} {
+	for i, ok := range []bool{geraete, wlan} {
 		if ok {
-			da = append(da, []string{"geraete", "wlan", "grundriss"}[i])
+			da = append(da, []string{"geraete", "wlan"}[i])
 		}
 	}
 	if len(da) == 0 {
 		return ""
 	}
-	name := map[string]texte.ID{"geraete": texte.HauskarteGeraeteEbene, "wlan": texte.HauskarteWLAN, "grundriss": texte.HauskarteGrundriss}
+	name := map[string]texte.ID{"geraete": texte.HauskarteGeraeteEbene, "wlan": texte.HauskarteWLAN}
 	b := `<div class=ebenen-wahl role=group aria-label="` + esc(k.sp.T(texte.HauskarteEbenen)) + `">`
 	for _, n := range da {
 		b += `<form method=get action=` + HauskartePath + `>` + map[bool]string{true: verborgen("etage", k.e.etage)}[k.e.etage != ""]
@@ -126,8 +124,8 @@ func (k karteSicht) blattKopf(id string, offen bool) string {
 }
 
 // raumBlatt is room id's sheet: its devices with their buttons, „Nur hier
-// saugen“ for each robot whose rooms it is one of; an admin's photos, „Foto
-// machen“ and the furniture probe.
+// saugen“ for each robot whose rooms it is one of; an admin's „Im Haus
+// einrichten“, the room's tab in the Rundgang.
 func (k karteSicht) raumBlatt(id, name string) string {
 	esc, back := html.EscapeString, k.zurueck()
 	var b strings.Builder
@@ -155,8 +153,8 @@ func (k karteSicht) raumBlatt(id, name string) string {
 			}
 		}
 	}
-	if k.admin && k.cfg.Plaetze != nil {
-		b.WriteString(raumFotos(k.r, k.cfg, k.sp, k.e, id, name, k.erk))
+	if k.admin {
+		b.WriteString(k.cfg.imHaus("raeume", id, "im-haus", k.sp.T(texte.HauskarteImHaus)))
 	}
 	return b.String() + `</div>`
 }
@@ -187,39 +185,13 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 	return b.String() + `</div>`
 }
 
-// raumFotos is an admin's photos of room id in its sheet: each a
-// thumbnail with „Löschen“, „Foto machen“, the furniture probe and what of it is which device; what was
-// just done above them.
-func raumFotos(r *http.Request, cfg StartConfig, sp texte.Sprache, e etagenBlick, id, name string, erk erkennenDaten) string {
-	esc := html.EscapeString
-	fotos, err := cfg.Plaetze.Fotos(id)
-	if err != nil {
-		log.Printf("homes: hauskarte: photos of %s: %v", id, err)
-	}
-	var b strings.Builder
-	b.WriteString(`<section class=raum-fotos><h3>` + esc(sp.T(texte.HauskarteRaumFotos)) + `</h3>`)
-	if t, ok := map[string]texte.ID{"foto": texte.HauskarteFotoGespeichert, "weg": texte.HauskarteFotoGeloescht}[r.FormValue("gemacht")]; ok && r.FormValue("raum") == id {
-		b.WriteString(`<p class=k role=status>` + esc(sp.T(t)) + `</p>`)
-	}
-	felder := verborgen("etage", e.etage) + verborgen("raum", id)
-	b.WriteString(`<div class=fotos>`)
-	for _, f := range fotos {
-		pfad := raumFotoPfad + "/" + id + "/" + f
-		b.WriteString(`<figure><a href="` + esc(pfad+".jpg") + `"><img src="` + esc(pfad+".klein.jpg") + `" alt="` + esc(fmt.Sprintf(sp.T(texte.HauskarteFotoAlt), name)) +
-			`" loading=lazy></a><form method=post action=` + raumFotoPfad + ` data-frage="` + esc(sp.T(texte.HauskarteFotoFrage)) + `">` + felder + verborgen("tun", "weg") + verborgen("id", f) +
-			`<button class=zweit data-laeuft="` + esc(sp.T(texte.HauskarteLoescht)) + `">` + esc(sp.T(texte.HauskarteFotoLoeschen)) + `</button></form></figure>`)
-	}
-	b.WriteString(`</div>` + bildForm(sp, raumFotoPfad, texte.HauskarteFotoMachen, felder, true) + erkennenTeil(erk, sp, e.etage, id, len(fotos)) + verbindenTeil(erk, sp, e.etage, id) + `</section>`)
-	return b.String()
-}
-
 // blattSkript opens the sheet the address names, takes it out of the
 // address once closed (a page fetched again does not open it again), and
 // opens the nearest room's on a tap of the map beside every room's name.
 const blattSkript = `<script>(function(){var o=document.querySelector('.blatt[data-offen]');if(o&&o.showPopover)try{if(!o.matches(':popover-open'))o.showPopover()}catch(e){}
 if(window.homesBlatt)return;window.homesBlatt=1;
 document.addEventListener('toggle',function(e){var p=e.target;if(!(p.classList&&p.classList.contains('blatt'))||e.newState!=='closed')return;var u=new URL(location.href);
-['raum','sauger','gemacht','gewechselt','karte-geloescht'].forEach(function(n){u.searchParams.delete(n)});history.replaceState(null,'',u)},true);
+['raum','sauger','gewechselt','karte-geloescht'].forEach(function(n){u.searchParams.delete(n)});history.replaceState(null,'',u)},true);
 document.addEventListener('click',function(e){var i=e.target.closest&&e.target.closest('figure.hauskarte:not(.ordnen)>img');if(!i)return;var r=i.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,best=null,d=1e9;
 i.parentNode.querySelectorAll('.raum-marke').forEach(function(m){var dx=m.dataset.x-x,dy=(m.dataset.y-y)*r.height/r.width,n=dx*dx+dy*dy;if(n<d){d=n;best=m}});
 var p=best&&document.getElementById(best.getAttribute('popovertarget'));if(p&&p.showPopover)p.showPopover()})})()</script>`
@@ -237,5 +209,4 @@ const blattStyle = `<style>.karte-knoepfe{position:absolute;bottom:8px;left:8px;
 .blatt{border:0;padding:16px;background:var(--bg);color:var(--ink);box-shadow:0 -4px 24px var(--line);width:min(36rem,100%);max-height:85vh;overflow:auto;box-sizing:border-box}
 .blatt:popover-open{position:fixed;inset:auto 0 0 0;margin:0 auto;border-radius:18px 18px 0 0}.blatt .zu{float:right;min-height:40px;min-width:40px;padding:0;border-radius:50%;font-size:1.3rem}
 @media (min-width:700px){.blatt:popover-open{inset:0;margin:auto;height:fit-content;border-radius:18px}}.blatt form{margin:8px 0}.blatt h3{margin:16px 0 6px}
-.raum-fotos .fotos{display:flex;flex-wrap:wrap;gap:10px}.raum-fotos figure{margin:0;display:grid;gap:4px;justify-items:start}.raum-fotos figure img{width:120px;height:90px;object-fit:cover;border-radius:10px;background:var(--card)}.raum-fotos figure form{margin:0}
-.offen{margin:0 0 10px}.offen a{color:var(--accent);font-weight:600}.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.rundgang,.fertig{margin:12px 0}</style>`
+.offen{margin:0 0 10px}.offen a{color:var(--accent);font-weight:600}.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.rundgang,.fertig,.im-haus{margin:12px 0}</style>`

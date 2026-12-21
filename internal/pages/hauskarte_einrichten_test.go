@@ -2,8 +2,6 @@ package pages
 
 import (
 	"log"
-	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -103,13 +101,13 @@ func TestRaeumeEtage(t *testing.T) {
 	}
 }
 
-// The line above an admin's floor (owner 2026-12-19: „Noch offen:
-// Grundriss für diese Etage – jetzt einrichten“): the first open step
-// alone, in order — the plan, laying it on the map, the devices not
-// placed — each opening the edit mode at it; a step done is
-// gone, with the last one the line. The same for the owner and an admin
-// who is not the owner; never another person's. Robert's room no name
-// matches (the Wohnzimmer is none of the house's) is no open step.
+// The line above an admin's floor (owner 2026-12-19: „Noch offen: … –
+// jetzt einrichten“): the first open step alone — the devices not placed —
+// opening the edit mode at it; a step done is gone, with the last one the
+// line. The plan is no step of Homes' (owner 2026-12-21: the Rundgang sets
+// it up, ADR 0008). The same for the owner and an admin who is not the
+// owner; never another person's. Robert's room no name matches (the
+// Wohnzimmer is none of the house's) is no open step.
 func TestHauskarteOffen(t *testing.T) {
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
 		_, cfg, store := etagenHaus(t)
@@ -122,21 +120,8 @@ func TestHauskarteOffen(t *testing.T) {
 			}
 			return ""
 		}
-		if got := offen(); got != `<p class=offen><a href="/hauskarte?ordnen=1&amp;etage=eg#grundriss">Noch offen: Grundriss für diese Etage – jetzt einrichten</a></p>` {
-			t.Errorf("first: %s", got)
-		}
-		rec := bildPost(t, cfg, grundrissPfad, url.Values{"etage": {"eg"}, "ordnen": {"1"}}, testJPEG(t, 40, 30), v.user, v.groups)
-		if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || loc != HauskartePath+"?etage=eg&gemacht=grundriss&ordnen=1#grundriss" {
-			t.Fatalf("a plan from the edit mode: %d %s", rec.Code, loc)
-		}
-		if got := offen(); got != `<p class=offen><a href="/hauskarte?ausrichten=1&amp;etage=eg">Noch offen: Auf die Karte legen – jetzt einrichten</a></p>` {
-			t.Errorf("then: %s", got)
-		}
-		if err := store.Ausrichten("eg", plaetze.Ausrichtung{Sauger: robert, Karte: "422199614", S: 1, Seite: 0.66}); err != nil {
-			t.Fatal(err)
-		}
 		if got := offen(); got != `<p class=offen><a href="/hauskarte?ordnen=1&amp;etage=eg">Noch offen: Geräte auf die Karte legen – jetzt einrichten</a></p>` {
-			t.Errorf("then: %s", got)
+			t.Errorf("first: %s", got)
 		}
 		store.Setze("light.flur", plaetze.Platz{X: 0.2, Y: 0.2, Karte: karteID, Etage: "eg"})
 		store.Setze(robert, plaetze.Platz{X: 0.5, Y: 0.6, Karte: karteID, Etage: "eg"})
@@ -144,41 +129,73 @@ func TestHauskarteOffen(t *testing.T) {
 			t.Errorf("all done: %s", got)
 		}
 		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
-		mustContain(t, og, `Noch offen: Grundriss für diese Etage`, `<a class=knopf href="/hauskarte?ordnen=1&amp;etage=og">Karte bearbeiten</a>`) // a floor without a map has no pencil on one
+		mustContain(t, og, `<a class=knopf href="/hauskarte?ordnen=1&amp;etage=og">Karte bearbeiten</a>`) // a floor without a map has no pencil on one
+		mustNotContain(t, og, "Noch offen", "Grundriss für diese Etage")
 	}
 	_, cfg, _ := etagenHaus(t)
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", "anna", "family")
 	mustNotContain(t, anna, "Noch offen", "einrichten", "class=bild-laden", "class=stift", "Karte bearbeiten")
 	_, anna, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&ordnen=1", "anna", "family")
 	mustContain(t, anna, `<figure class="hauskarte"`) // another person's edit mode is the map
-	mustNotContain(t, anna, "ordnen\"", "id=etagen", "id=grundriss", "Karte bearbeiten")
+	mustNotContain(t, anna, "ordnen\"", "id=etagen", "Karte bearbeiten", "class=im-haus")
 }
 
 // The edit mode, an admin's (the owner, an admin who is not the owner):
 // the same map with handles and its tray, rooms first, then this floor's
-// map as pictures to tap, the plan, Fertig, in that order; Robert's rooms
-// no name matches are not asked (owner 2026-12-20); no sheets, no pencil, no „Durchs Haus gehen“. A photo taken
-// in a room's sheet lands back on the floor with that sheet open.
+// map as pictures to tap, „Grundriss im Haus einrichten“ (the Rundgang's
+// tab, owner 2026-12-21), Fertig, in that order; Robert's rooms no name
+// matches are not asked (owner 2026-12-20); no sheets, no pencil, no
+// „Durchs Haus gehen“, no upload of Homes' own. Without the apps' address,
+// no link into the Rundgang.
 func TestHauskarteBearbeiten(t *testing.T) {
 	_, cfg, _ := etagenHaus(t)
 	cfg.AppsURL = "https://apps.box.test"
+	imHaus := `<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=grundriss">Grundriss im Haus einrichten</a></p>`
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
 		_, view, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
 		mustContain(t, view, `<a class=stift href="/hauskarte?ordnen=1&amp;etage=eg" aria-label="Karte bearbeiten">✎</a>`)
+		mustNotContain(t, view, "?einrichten=grundriss")
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", v.user, v.groups)
-		order := []string{"<h2>Karte bearbeiten</h2>", `<figure class="hauskarte ordnen"`, "id=ablage", "id=etagen", "id=grundriss", `<a class=knopf href="/hauskarte?etage=eg">Fertig</a>`}
+		order := []string{"<h2>Karte bearbeiten</h2>", `<figure class="hauskarte ordnen"`, "id=ablage", "id=etagen", imHaus, `<a class=knopf href="/hauskarte?etage=eg">Fertig</a>`}
 		for i := 1; i < len(order); i++ {
 			before(t, body, order[i-1], order[i])
 		}
 		mustContain(t, body, `<input type=hidden name=ordnen value="1">`, `<button type=button class=ablage-ding data-platz="area.flur"`, `<div class="platz raum" style="left:50.00%;top:50.00%"><button type=button class=punkt data-platz="area.kueche">Küche</button></div>`)
-		mustNotContain(t, body, "<div popover", `popovertarget="raum`, `popovertarget="blatt`, "class=stift", "Durchs Haus gehen", "einrichten", "data-schritt", "id=zuordnen", "<select", "– keiner –")
+		mustNotContain(t, body, "<div popover", `popovertarget="raum`, `popovertarget="blatt`, "class=stift", "Durchs Haus gehen", "jetzt einrichten", "data-schritt", "id=zuordnen", "<select", "– keiner –",
+			"id=grundriss", "type=file", "/hauskarte/grundriss")
 		before(t, body, `data-platz="area.flur"`, `data-platz="light.flur"`)
 	}
-	rec := bildPost(t, cfg, raumFotoPfad, url.Values{"etage": {"eg"}, "raum": {"flur"}}, testJPEG(t, 40, 30), "mdopp", "family,admins")
-	if loc := rec.Header().Get("Location"); loc != HauskartePath+"?etage=eg&gemacht=foto&raum=flur" {
-		t.Errorf("a photo from the sheet: %d %s", rec.Code, loc)
+	cfg.AppsURL = ""
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=eg", "mdopp", "family,admins")
+	mustContain(t, body, "id=etagen")
+	mustNotContain(t, body, "class=im-haus", "einrichten=")
+}
+
+// A room's sheet (owner 2026-12-21: its photos and furniture are set up in
+// the Rundgang): an admin's — the owner's, another admin's — ends in „Im
+// Haus einrichten“, the Rundgang's tab Räume at that room; another person's
+// has none, and none has Homes' photos, „Foto machen“ or „Möbel erkennen“;
+// without the apps' address no one's.
+func TestRaumBlattImHaus(t *testing.T) {
+	_, cfg, _ := etagenHaus(t)
+	cfg.AppsURL = "https://apps.box.test"
+	link := `<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=raeume&amp;raum=flur">Im Haus einrichten</a></p>`
+	for _, v := range []struct {
+		user, groups string
+		sieht        bool
+	}{{"mdopp", "family,admins", true}, {"ben", "admins", true}, {"anna", "family", false}} {
+		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=flur", v.user, v.groups)
+		mustContain(t, body, `<div popover id="raum-flur" class=blatt data-offen>`)
+		mustNotContain(t, body, "raum-fotos", "Foto machen", "Möbel erkennen", "type=file", "/hauskarte/foto")
+		if v.sieht {
+			mustContain(t, body, link)
+			before(t, body, `<div popover id="raum-flur"`, link)
+			before(t, body, link, `<div popover id="raum-kueche"`)
+		} else {
+			mustNotContain(t, body, "class=im-haus", "einrichten=")
+		}
 	}
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&gemacht=foto&raum=flur", "mdopp", "family,admins")
-	mustContain(t, body, `<div popover id="raum-flur" class=blatt data-offen>`, `<p class=k role=status>Foto gespeichert.</p>`)
-	mustNotContain(t, body, `<div popover id="raum-kueche" class=blatt data-offen>`)
+	cfg.AppsURL = ""
+	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg&raum=flur", "mdopp", "family,admins")
+	mustNotContain(t, body, "class=im-haus", "einrichten=")
 }
