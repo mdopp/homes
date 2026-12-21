@@ -3571,8 +3571,9 @@ Caddy (`X-Homes-Proxy`, `X-Forwarded-For`, `Remote-User` → 403), `Authorizatio
 Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundgang.go`.
 
 - `GET /intern/rundgang.json` → `{stand, etagen: [{id, name, grundriss_px?:
-  [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?}, roboterkarten?: [{sauger,
-  karte, name, typ, stand, bild_px?: [w, h]}], geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
+  [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?, karte?}, roboterkarten?: [{sauger,
+  karte, name, typ, stand, bild_px?: [w, h]}], wlan?: {karte, gemessen, stufen: {gut, mittel,
+  schwach: [[x, y, w, h]…]}}, geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
   plan_px?: [x, y], geschaetzt?, tor?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`). The
   furniture from the photos is the Rundgang's own (ADR 0008 step 3);
@@ -3633,7 +3634,17 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   /intern/rundgang/karte/<floor>?sauger=<vacuum>&karte=<id>` serves that
   picture (404 for one not on the floor); without the query the map the
   plan is aligned on, else the floor's first. A different id than the
-  Rundgang's house file names means the robot drew a new map.
+  Rundgang's house file names means the robot drew a new map. `karte.karte`
+  is the name of the map the plan is aligned on.
+- `wlan` of a floor (owner 2026-12-21: „Wäre cool, wenn man Roberts
+  WLAN-Abdeckung auch beim Haus begehen sieht.“): Robert's last Wi-Fi
+  measurement from Bumper's bumper-wlan (`HOMES_BUMPER_URL`, asked at most
+  once a minute), only on the floor whose map it was measured on (a map put
+  on it, or the one its plan is aligned on): `karte` the map's name
+  (bumper-wlan's `mid`), `gemessen`, and each level's rectangles in the map
+  picture's viewBox, as the Hauskarte's layer draws them. None before the
+  first measurement, without Bumper, or while it does not answer (the log
+  says why). The Rundgang has no key to Bumper; this is its only way to it.
 
 ## Messungen: das Telefon misst für die Werkstatt (homes ADR 0006, owner 2026-12-03)
 

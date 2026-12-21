@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/bumper"
+	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/plaetze"
 )
@@ -325,7 +327,7 @@ func TestRundgangKarte(t *testing.T) {
 		t.Fatal(err)
 	}
 	k := karte()
-	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 || !k.Spiegel {
+	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 || !k.Spiegel || k.Karte != "Erdgeschoss" {
 		t.Fatalf("the floor's map: %+v (want %+v)", k, a)
 	}
 	rec := rundgangReq(t, cfg, "GET", RundgangPfad+"/karte/erdgeschoss", "", nil)
@@ -390,5 +392,71 @@ func TestRundgangRoboterkarten(t *testing.T) {
 		if rec.Code != code || code == 200 && (!bytes.Equal(rec.Body.Bytes(), svg) || rec.Header().Get("Content-Type") != "image/svg+xml") {
 			t.Errorf("%s: %d %q", p, rec.Code, rec.Header())
 		}
+	}
+}
+
+// Roberts WLAN-Messung im Rundgang (owner 2026-12-21: „Wäre cool, wenn man
+// Roberts WLAN-Abdeckung auch beim Haus begehen sieht.“): die Etage, auf der
+// die gemessene Karte liegt (gelegt oder die des ausgerichteten Grundrisses),
+// bekommt sie mit Name der Karte, Zeit und Rechtecken; eine andere Etage
+// nicht; eine Messung einer Karte, die auf keiner Etage liegt, nirgends;
+// ohne Messung oder ohne Bumper fehlt das Feld, und der Rest steht.
+func TestRundgangWLAN(t *testing.T) {
+	_, cfg, a := rundgangHausTest(t)
+	b := bumperfake.New()
+	t.Cleanup(b.Server.Close)
+	cfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
+	alt := rundgangWLANZeit
+	rundgangWLANZeit = 0 // each answer asks anew
+	t.Cleanup(func() { rundgangWLANZeit = alt })
+	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><image href="data:image/png;base64,AAAA"/></svg>`)
+	for k, etage := range map[string]string{"1059044456": "obergeschoss"} {
+		if err := cfg.Plaetze.SetzeEtage("vacuum.robert", k, etage); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.Plaetze.KarteBewahren("vacuum.robert", k, svg, "image/svg+xml", stand); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Sauger, a.Karte = "vacuum.robert", "Erdgeschoss"
+	if err := cfg.Plaetze.Ausrichten("erdgeschoss", a); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
+		t.Fatal(err)
+	}
+	etagen := func() []rundgangEtage {
+		var got rundgangJSON
+		rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return got.Etagen
+	}
+	if e := etagen(); e[0].WLAN != nil || e[1].WLAN != nil {
+		t.Errorf("nothing measured yet: %+v %+v", e[0].WLAN, e[1].WLAN)
+	}
+	gemessen := time.Date(2026, 12, 19, 11, 23, 2, 0, time.UTC)
+	stufen := map[string][][4]float64{"gut": {{1, 2, 3, 4}}, "mittel": {}, "schwach": {{5, 6, 7, 8}}}
+	b.Setze(&bumperfake.Ebene{Gemessen: gemessen, Karte: "1059044456", Stufen: stufen})
+	e := etagen()
+	if w := e[1].WLAN; w == nil || w.Karte != "1059044456" || !w.Gemessen.Equal(gemessen) || len(w.Stufen["gut"]) != 1 || w.Stufen["schwach"][0] != [4]float64{5, 6, 7, 8} {
+		t.Errorf("the Obergeschoss, its map put on it: %+v", w)
+	}
+	if e[0].WLAN != nil {
+		t.Errorf("not on the Erdgeschoss: %+v", e[0].WLAN)
+	}
+	b.Setze(&bumperfake.Ebene{Gemessen: gemessen, Karte: "Erdgeschoss", Stufen: stufen})
+	if e := etagen(); e[0].WLAN == nil || e[1].WLAN != nil {
+		t.Errorf("the map the Erdgeschoss' plan lies on: %+v %+v", e[0].WLAN, e[1].WLAN)
+	}
+	b.Setze(&bumperfake.Ebene{Gemessen: gemessen, Karte: "201046556", Stufen: stufen})
+	if e := etagen(); e[0].WLAN != nil || e[1].WLAN != nil {
+		t.Errorf("a map on no floor: %+v %+v", e[0].WLAN, e[1].WLAN)
+	}
+	b.Status(500)
+	if e := etagen(); e[0].WLAN != nil || len(e[0].Geraete) == 0 {
+		t.Errorf("Bumper failing: the rest stands, no Wi-Fi: %+v", e[0])
 	}
 }

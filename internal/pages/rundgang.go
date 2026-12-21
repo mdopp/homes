@@ -10,10 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/mdopp/homes/internal/bumper"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/kontaktantwort"
@@ -51,6 +54,13 @@ import (
 //     keeps a picture of, each with its id and size; ?sauger=&karte=<id>
 //     serves that one (owner 2026-12-19: the Rundgang lays the map on the
 //     house itself, the plan photo of a double house being hard to use).
+//     A floor's "wlan" is Robert's last Wi-Fi measurement (Bumper's
+//     bumper-wlan, asked at most once a minute) when its map is one put on
+//     that floor or the one its plan is aligned on (owner 2026-12-21: „Wäre
+//     cool, wenn man Roberts WLAN-Abdeckung auch beim Haus begehen sieht.“):
+//     its map's name, when, and each level's rectangles in the map picture's
+//     viewBox; the Rundgang lays them as it lays that map. The Rundgang holds
+//     no key to Bumper: it gets the measurement only through Homes.
 //
 // Homes knows a device's place in the plan's pixels only where its floor's
 // plan is aligned on the robot's map and it was placed there; else none,
@@ -98,6 +108,7 @@ type rundgangEtage struct {
 	Grundriss *[2]int          `json:"grundriss_px,omitempty"` // the plan picture's width and height
 	Karte     *rundgangKarte   `json:"karte,omitempty"`
 	Karten    []rundgangBild   `json:"roboterkarten,omitempty"`
+	WLAN      *rundgangWLAN    `json:"wlan,omitempty"`
 	Geraete   []rundgangGeraet `json:"geraete"`
 	Raeume    []rundgangRaum   `json:"raeume"`
 }
@@ -116,6 +127,16 @@ type rundgangKarte struct {
 	Y       float64   `json:"y"`
 	Seite   float64   `json:"seite"`
 	Spiegel bool      `json:"spiegel,omitempty"`
+	Karte   string    `json:"karte,omitempty"` // the map's name as the robot calls it (plaetze.Ausrichtung.Karte)
+}
+
+// rundgangWLAN is Robert's Wi-Fi measured on a map of the floor: the map's
+// name (bumper-wlan's mid), when, each level's rectangles [x, y, w, h] in
+// the map picture's viewBox.
+type rundgangWLAN struct {
+	Karte    string                  `json:"karte"`
+	Gemessen time.Time               `json:"gemessen"`
+	Stufen   map[string][][4]float64 `json:"stufen"`
 }
 
 // rundgangBild is a robot's map put on the floor, its picture kept: the
@@ -179,6 +200,7 @@ func rundgangHaus(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 	q := rundgangQuellen{reg: reg, states: states, sp: texte.Von(r), namen: areaNamen(reg), cfg: cfg}
 	q.lesen()
+	q.wlanLesen(r.Context())
 	floors := append([]ha.Floor{}, reg.Floors...)
 	if len(floors) == 0 {
 		floors = []ha.Floor{{}}
@@ -199,6 +221,7 @@ type rundgangQuellen struct {
 	cfg    StartConfig
 	ps     map[string]plaetze.Platz
 	gs     map[string]plaetze.Grundriss
+	wlan   *bumper.Ebene
 }
 
 // lesen reads the places and the plans; a file that does not read is
@@ -214,6 +237,48 @@ func (q *rundgangQuellen) lesen() {
 	}
 }
 
+// rundgangWLANZeit is how long one measurement of bumper-wlan is kept: the
+// Rundgang asks every few seconds, the robot measures once a clean.
+var rundgangWLANZeit = time.Minute
+
+var rundgangWLANStand struct {
+	sync.Mutex
+	url string
+	bis time.Time
+	e   *bumper.Ebene
+}
+
+// wlanLesen is bumper-wlan's last measurement, at most once a minute; none
+// without Bumper, before the first measurement or when it does not answer
+// (said in the log, the rest of the answer stands).
+func (q *rundgangQuellen) wlanLesen(ctx context.Context) {
+	c := q.cfg.WLAN
+	if c == nil {
+		return
+	}
+	st := &rundgangWLANStand
+	st.Lock()
+	defer st.Unlock()
+	if st.url == c.URL && time.Now().Before(st.bis) {
+		q.wlan = st.e
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	e, err := c.WLAN(ctx)
+	switch {
+	case err != nil && !errors.Is(err, bumper.ErrNochNicht):
+		log.Printf("homes: rundgang: wifi map: %v", err)
+		return // asked again next time
+	case err != nil || e.Leer():
+		st.e = nil
+	default:
+		st.e = &e
+	}
+	st.url, st.bis = c.URL, time.Now().Add(rundgangWLANZeit)
+	q.wlan = st.e
+}
+
 // etage is floor f: its plan's size, its rooms, its devices.
 func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 	e := rundgangEtage{ID: f.ID, Name: f.Name, Geraete: []rundgangGeraet{}, Raeume: []rundgangRaum{}}
@@ -222,10 +287,13 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 		e.Grundriss = &[2]int{g.Breite, g.Hoehe}
 		if kb, ok := q.cfg.karteVon(g); ok {
 			a := g.Ausrichtung
-			e.Karte = &rundgangKarte{Typ: kb.Typ, Stand: kb.Stand.UTC(), S: a.S, W: a.W, X: a.X, Y: a.Y, Seite: a.Seite, Spiegel: a.Spiegel}
+			e.Karte = &rundgangKarte{Typ: kb.Typ, Stand: kb.Stand.UTC(), S: a.S, W: a.W, X: a.X, Y: a.Y, Seite: a.Seite, Spiegel: a.Spiegel, Karte: a.Karte}
 		}
 	}
 	e.Karten = q.cfg.roboterkarten(f.ID)
+	if w := q.wlan; w != nil && (e.Karte != nil && e.Karte.Karte == w.Karte || slices.ContainsFunc(e.Karten, func(b rundgangBild) bool { return b.Name == w.Karte })) {
+		e.WLAN = &rundgangWLAN{Karte: w.Karte, Gemessen: w.Gemessen.UTC(), Stufen: w.Stufen}
+	}
 	auf := func(area string) bool { return area != "" && (f.ID == "" || q.reg.AreaFloors[area] == f.ID) }
 	for _, id := range nachName(q.namen) {
 		if auf(id) {
