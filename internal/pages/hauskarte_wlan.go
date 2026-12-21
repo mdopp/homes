@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/bumper"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -19,13 +20,16 @@ import (
 // The Wi-Fi coverage on the Hauskarte (owner 2026-12-16: „WLAN-Abdeckung
 // als Ebene auf der Hauskarte: ja“): the robot vacuum measures the Wi-Fi
 // while it cleans; Bumper's bumper-wlan asks it for that map after each
-// clean (package bumper). The segment „WLAN“ on the map of an Ecovacs robot
-// lays it on the map as three levels, gut, mittel, schwach, in the
-// house's colours, with their legend and when it was measured. The segment
+// clean (package bumper), one measurement per map. The segment „WLAN“ on
+// each map of an Ecovacs robot lays that map's own measurement on it (a
+// floor never shows another floor's) as three levels, gut, mittel,
+// schwach, in the house's colours, with their legend and when it was
+// measured. The segment
 // is a GET (?wlan=1), so the page fetched again in place while the robot
 // drives keeps it. The levels are in the frame of HA's map picture
 // (deebot-client's viewBox): the layer is an SVG with that picture's own
-// viewBox, so it sits where the picture sits, at every size.
+// viewBox, so it sits where the picture sits, at every size: HA's for the
+// map Robert has loaded, the Rundgang's kept one for the others.
 
 // wlanTeil is what the layers add around the map: the layer in its slot,
 // the legend or why there is none under it; whether it exists, for its
@@ -38,30 +42,39 @@ type wlanTeil struct {
 // wlanFuer says whether v gets the layer: Bumper is wired and v is the
 // box's Ecovacs robot (Bumper serves Ecovacs robots only).
 func wlanFuer(cfg StartConfig, e etagenBlick, v sauger.Sauger) bool {
-	return cfg.WLAN != nil && v.Karte != "" && e.reg.Platforms[v.Vacuum.EntityID] == "ecovacs"
+	return cfg.WLAN != nil && e.reg.Platforms[v.Vacuum.EntityID] == "ecovacs"
 }
 
-// hauskarteWLAN is the layer's part for v: only that it exists while it is off;
-// while on, the map from bumper-wlan and HA's picture's viewBox, fetched
-// together, and the layer, or the sentence why there is none.
-func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, e etagenBlick) wlanTeil {
+// hauskarteWLAN is the layer's part for v's map m: only that it exists
+// while it is off; while on, m's own measurement from bumper-wlan and the
+// viewBox of the picture shown (HA's while m is live, else the Rundgang's
+// kept one), fetched together, and the layer, or the sentence why there
+// is none.
+func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, m rundgang.Karte, live bool) wlanTeil {
 	t := wlanTeil{wlan: true}
 	if r.URL.Query().Get("wlan") == "" {
 		return t
 	}
-	var ebene bumper.Ebene
+	var alle []bumper.Ebene
 	var werr, berr error
 	var bild []byte
-	fetch(r, func(ctx context.Context) { ebene, werr = cfg.WLAN.WLAN(ctx) }, func(ctx context.Context) { bild, _, berr = cfg.HA.Bild(ctx, v.Karte) })
+	fetch(r, func(ctx context.Context) { alle, werr = cfg.WLAN.WLAN(ctx) }, func(ctx context.Context) {
+		if live {
+			bild, _, berr = cfg.HA.Bild(ctx, v.Karte)
+		} else {
+			bild, _, berr = cfg.Rundgang.Bild(ctx, m.Sauger, kartenID(m.Karte))
+		}
+	})
 	box, ok := viewBox(bild)
+	ebene, da := bumper.Fuer(alle, m.Karte)
 	switch {
-	case errors.Is(werr, bumper.ErrNochNicht) || (werr == nil && ebene.Leer()):
+	case errors.Is(werr, bumper.ErrNochNicht) || (werr == nil && !da):
 		t.unter = wlanSagt(fmt.Sprintf(sp.T(texte.HauskarteWLANNochNie), v.Name()), false)
 	case werr != nil:
 		log.Printf("homes: hauskarte %s: wifi map: %v", v.Vacuum.EntityID, werr)
 		t.unter = wlanSagt(sp.T(texte.HauskarteWLANFehler), true)
 	case berr != nil || !ok:
-		log.Printf("homes: hauskarte %s: wifi map: the map picture %q has no viewBox (%v)", v.Vacuum.EntityID, v.Karte, berr)
+		log.Printf("homes: hauskarte %s: wifi map: the picture of map %q (live %v) has no viewBox (%v)", v.Vacuum.EntityID, m.Karte, live, berr)
 		t.unter = wlanSagt(sp.T(texte.HauskarteWLANBild), true)
 	default:
 		_, loc := cfg.clock()

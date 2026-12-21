@@ -169,8 +169,8 @@ func (k karteSicht) liste() string {
 	return b.String()
 }
 
-// figur is map m with its layers over it: the Wi-Fi coverage while it is
-// the robot's loaded map, the devices placed on it, live, and the rooms;
+// figur is map m with its layers over it: the Wi-Fi coverage measured on
+// that very map, the devices placed on it, live, and the rooms;
 // on it the layers' switch; for another person that an admin places the
 // devices when none is.
 func (k karteSicht) figur(m rundgang.Karte) string {
@@ -182,9 +182,9 @@ func (k karteSicht) figur(m rundgang.Karte) string {
 	src := k.cfg.bildVom(m)
 	if k.live(m) {
 		src = karteBild(v, k.states)
-		if wlanFuer(k.cfg, k.e, v) {
-			w = hauskarteWLAN(k.r, k.cfg, sp, v, k.e)
-		}
+	}
+	if wlanFuer(k.cfg, k.e, v) {
+		w = hauskarteWLAN(k.r, k.cfg, sp, v, m, k.live(m))
 	}
 	var b strings.Builder
 	if !k.live(m) { // the map as the Rundgang kept it, while the robot has another loaded (owner 2026-12-18)

@@ -16,17 +16,20 @@ import (
 // The robots for the Rundgang (owner 2026-12-21, Homes ADR 0008: Homes
 // holds no house model): Homes relays what Home Assistant says of each
 // robot and stores nothing; the Rundgang keeps his maps from it, decides
-// their floors and lays Robert's Wi-Fi on them.
+// their floors and lays Robert's Wi-Fi on them: `wlan` his newest
+// measurement, `wlan_karten` every map's (bumper-wlan keeps one per map,
+// laib-apps#63), each by the map's id and name as HA names the map.
 
 // relaisSauger is one robot in RundgangPfad + "/sauger.json".
 type relaisSauger struct {
-	ID     string        `json:"id"`
-	Name   string        `json:"name"`
-	Etage  string        `json:"etage"`  // the HA floor of his area; "" for none
-	Karte  string        `json:"karte"`  // the map loaded, as HA names it; "" for none
-	Karten []string      `json:"karten"` // every map he reports
-	Bild   *relaisBild   `json:"bild"`   // HA's picture of the loaded map now; nil for none
-	WLAN   *rundgangWLAN `json:"wlan"`   // his last Wi-Fi measurement; nil for none
+	ID         string         `json:"id"`
+	Name       string         `json:"name"`
+	Etage      string         `json:"etage"`       // the HA floor of his area; "" for none
+	Karte      string         `json:"karte"`       // the map loaded, as HA names it; "" for none
+	Karten     []string       `json:"karten"`      // every map he reports
+	Bild       *relaisBild    `json:"bild"`        // HA's picture of the loaded map now; nil for none
+	WLAN       *rundgangWLAN  `json:"wlan"`        // his newest Wi-Fi measurement; nil for none
+	WLANKarten []rundgangWLAN `json:"wlan_karten"` // every map's measurement, newest first; [] for none
 }
 
 // relaisBild is HA's picture of a robot's loaded map: its type, when HA drew it.
@@ -59,8 +62,14 @@ func saugerRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 				out[i].Karten = append(out[i].Karten, k)
 			}
 		}
-		if w := wlan; w != nil && reg.Platforms[id] == "ecovacs" { // Bumper serves Ecovacs robots only
-			out[i].WLAN = &rundgangWLAN{Karte: w.Karte, Gemessen: w.Gemessen.UTC(), Stufen: w.Stufen}
+		out[i].WLANKarten = []rundgangWLAN{}
+		if reg.Platforms[id] == "ecovacs" { // Bumper serves Ecovacs robots only
+			for _, w := range wlan {
+				out[i].WLANKarten = append(out[i].WLANKarten, rundgangWLAN{Karte: w.Karte, Name: w.Name, Gemessen: w.Gemessen.UTC(), Stufen: w.Stufen})
+			}
+			if len(wlan) > 0 {
+				out[i].WLAN = &out[i].WLANKarten[0]
+			}
 		}
 		stand, serr := time.Parse(time.RFC3339Nano, v.Stand)
 		if v.Karte == "" || serr != nil {

@@ -46,12 +46,25 @@ func FromEnv() *Client {
 // Stufen are the levels, best first.
 var Stufen = []string{"gut", "mittel", "schwach"}
 
-// Ebene is the robot's last Wi-Fi map: each level's rectangles [x, y, w, h]
-// in the frame of HA's map picture.
+// Ebene is the Wi-Fi the robot measured on one of its maps: the map's id
+// (mid, the name HA gives a map without one) and its name where the robot
+// has one, each level's rectangles [x, y, w, h] in the frame of HA's
+// picture of that map.
 type Ebene struct {
 	Gemessen time.Time               `json:"gemessen"`
 	Karte    string                  `json:"mid"`
+	Name     string                  `json:"name,omitempty"`
 	Stufen   map[string][][4]float64 `json:"stufen"`
+}
+
+// Fuer is the measurement of the map HA names karte (its id or its name); false for none.
+func Fuer(alle []Ebene, karte string) (Ebene, bool) {
+	for _, e := range alle {
+		if karte != "" && (e.Karte == karte || e.Name == karte) {
+			return e, true
+		}
+	}
+	return Ebene{}, false
 }
 
 // Leer says no level has a rectangle: the robot measured nothing.
@@ -68,13 +81,18 @@ func (e Ebene) Leer() bool {
 // cleaned since it was installed, or did not answer.
 var ErrNochNicht = errors.New("bumper-wlan: noch nicht gemessen")
 
-// WLAN is the last Wi-Fi map. The error is ErrNochNicht, or what went
-// wrong, for the log (the page says its own sentence).
-func (c *Client) WLAN(ctx context.Context) (Ebene, error) {
-	var e Ebene
+// WLAN is every map's measurement, newest first, the empty left out
+// (laib-apps#63: one per map in `karten`; a bumper-wlan of before has only
+// the newest). The error is ErrNochNicht (also for only empty ones), or
+// what went wrong, for the log (the page says its own sentence).
+func (c *Client) WLAN(ctx context.Context) ([]Ebene, error) {
+	var e struct {
+		Ebene
+		Karten []Ebene `json:"karten"`
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/wlan", nil)
 	if err != nil {
-		return e, err
+		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Key)
 	hc := c.HTTP
@@ -83,20 +101,32 @@ func (c *Client) WLAN(ctx context.Context) (Ebene, error) {
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return e, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	switch {
 	case err != nil:
-		return e, err
+		return nil, err
 	case resp.StatusCode == http.StatusNotFound:
-		return e, ErrNochNicht
+		return nil, ErrNochNicht
 	case resp.StatusCode != http.StatusOK:
-		return e, fmt.Errorf("bumper-wlan: %s", resp.Status)
+		return nil, fmt.Errorf("bumper-wlan: %s", resp.Status)
 	}
 	if err := json.Unmarshal(body, &e); err != nil {
-		return e, fmt.Errorf("bumper-wlan: %w", err)
+		return nil, fmt.Errorf("bumper-wlan: %w", err)
 	}
-	return e, nil
+	if e.Karten == nil {
+		e.Karten = []Ebene{e.Ebene}
+	}
+	var out []Ebene
+	for _, k := range e.Karten {
+		if !k.Leer() {
+			out = append(out, k)
+		}
+	}
+	if len(out) == 0 {
+		return nil, ErrNochNicht
+	}
+	return out, nil
 }

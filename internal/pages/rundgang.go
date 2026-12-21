@@ -85,11 +85,13 @@ type rundgangEtage struct {
 	Raeume  []rundgangRaum   `json:"raeume"`
 }
 
-// rundgangWLAN is Robert's Wi-Fi measured on a map of the floor: the map's
-// name (bumper-wlan's mid), when, each level's rectangles [x, y, w, h] in
-// the map picture's viewBox.
+// rundgangWLAN is Robert's Wi-Fi measured on one of his maps: the map's id
+// (bumper-wlan's mid, the name HA gives a map without one), its name where
+// the robot has one, when, each level's rectangles [x, y, w, h] in the map
+// picture's viewBox.
 type rundgangWLAN struct {
 	Karte    string                  `json:"karte"`
+	Name     string                  `json:"name,omitempty"`
 	Gemessen time.Time               `json:"gemessen"`
 	Stufen   map[string][][4]float64 `json:"stufen"`
 }
@@ -167,13 +169,14 @@ var rundgangWLANStand struct {
 	sync.Mutex
 	url string
 	bis time.Time
-	e   *bumper.Ebene
+	e   []bumper.Ebene
 }
 
-// rundgangWLANLesen is bumper-wlan's last measurement, at most once a
-// minute; none without Bumper, before the first measurement or when it
-// does not answer (said in the log, the rest of the answer stands).
-func rundgangWLANLesen(ctx context.Context, c *bumper.Client) *bumper.Ebene {
+// rundgangWLANLesen is bumper-wlan's measurements, one per map, newest
+// first, at most once a minute; none without Bumper, before the first
+// measurement or when it does not answer (said in the log, the rest of
+// the answer stands).
+func rundgangWLANLesen(ctx context.Context, c *bumper.Client) []bumper.Ebene {
 	if c == nil {
 		return nil
 	}
@@ -190,10 +193,10 @@ func rundgangWLANLesen(ctx context.Context, c *bumper.Client) *bumper.Ebene {
 	case err != nil && !errors.Is(err, bumper.ErrNochNicht):
 		log.Printf("homes: rundgang: wifi map: %v", err)
 		return nil // asked again next time
-	case err != nil || e.Leer():
+	case err != nil:
 		st.e = nil
 	default:
-		st.e = &e
+		st.e = e
 	}
 	st.url, st.bis = c.URL, time.Now().Add(rundgangWLANZeit)
 	return st.e

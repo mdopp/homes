@@ -60,10 +60,11 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	})
 	cfg.Rundgang = rundgangDemo(mux, robert, karten)
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
-	// the Wi-Fi Robert measured (Bumper's bumper-wlan, owner 2026-12-16);
+	// the Wi-Fi Robert measured (Bumper's bumper-wlan, owner 2026-12-16),
+	// one per map: the Erdgeschoss' and the Büro's upstairs;
 	// /demo/wlan?zustand=leer|fehler|da sets what it answers
 	wlan := bumperfake.New()
-	wlan.Setze(&bumperfake.Demo)
+	wlan.SetzeAlle(bumperfake.Demo, bumperfake.DemoOben)
 	cfg.WLAN = &bumper.Client{URL: wlan.Server.URL, Key: bumperfake.Key, HTTP: wlan.Server.Client()}
 	mux.HandleFunc("/demo/wlan", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("zustand") {
@@ -73,7 +74,7 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		case "fehler":
 			wlan.Status(http.StatusBadGateway)
 		default:
-			wlan.Setze(&bumperfake.Demo)
+			wlan.SetzeAlle(bumperfake.Demo, bumperfake.DemoOben)
 			wlan.Status(0)
 		}
 	})
