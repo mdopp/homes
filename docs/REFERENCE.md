@@ -3574,7 +3574,7 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   [w, h], karte?: {typ, stand, s, w, x, y, seite, spiegel?, karte?}, roboterkarten?: [{sauger,
   karte, name, typ, stand, bild_px?: [w, h]}], wlan?: {karte, gemessen, stufen: {gut, mittel,
   schwach: [[x, y, w, h]…]}}, geraete: [{id, name, art, raum, zustand, an, farbe?, schaltbar,
-  plan_px?: [x, y], geschaetzt?, tor?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
+  plan_px?: [x, y], geschaetzt?, tor?, ha_geraet?}], raeume: [{id, name, fotos: [id…]}]}]}`, the
   floors in HA's order (a house without floors: one with id `""`). The
   furniture from the photos is the Rundgang's own (ADR 0008 step 3);
   `tor` marks a cover that is a garage, a door or a gate, never a thing of
@@ -3636,6 +3636,11 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   plan is aligned on, else the floor's first. A different id than the
   Rundgang's house file names means the robot drew a new map. `karte.karte`
   is the name of the map the plan is aligned on.
+- `ha_geraet` of a device: the physical device its entity belongs to, HA's
+  device id, or `zwilling:<identifier>` where devices of several integrations
+  share an identifier (`ha.Registry.Twins`: Cast and Music Assistant of one
+  speaker); the Rundgang draws one symbol for the entities of one (owner
+  2026-12-21: the TV as media_player.tv, tv_2, wohnzimmer_tv …).
 - `wlan` of a floor (owner 2026-12-21: „Wäre cool, wenn man Roberts
   WLAN-Abdeckung auch beim Haus begehen sieht.“): Robert's last Wi-Fi
   measurement from Bumper's bumper-wlan (`HOMES_BUMPER_URL`, asked at most
