@@ -94,6 +94,10 @@ type rundgangGeraet struct {
 	PlanPx     *[2]float64 `json:"plan_px,omitempty"`
 	Geschaetzt bool        `json:"geschaetzt,omitempty"`
 	Tor        bool        `json:"tor,omitempty"` // a garage, a door or a gate: never a thing of the photos
+	// HAGeraet is the physical device the entity belongs to: HA's device, or, where devices of several integrations
+	// share an identifier (Cast and Music Assistant of one speaker), that identifier for all of them; the Rundgang
+	// draws one symbol for them (owner 2026-12-21: the TV listed as media_player.tv, tv_2, wohnzimmer_tv …)
+	HAGeraet string `json:"ha_geraet,omitempty"`
 }
 
 type rundgangRaum struct {
@@ -342,13 +346,21 @@ func (cfg StartConfig) fotos(raum string) ([]string, error) {
 }
 
 // rundgangDing is a device as the Rundgang shows it; false for a kind it does not draw.
+// haGeraet: the physical device of entity id, its twins' shared identifier first (ha.Registry.Twins)
+func haGeraet(reg ha.Registry, id string) string {
+	if t := reg.Twins[id]; t != "" {
+		return "zwilling:" + t
+	}
+	return reg.Devices[id]
+}
+
 func rundgangDing(sp texte.Sprache, s ha.State, reg ha.Registry, area string) (rundgangGeraet, bool) {
 	domain, _, _ := strings.Cut(s.EntityID, ".")
 	art, ok := rundgangArten[domain]
 	if !ok {
 		return rundgangGeraet{}, false
 	}
-	d := rundgangGeraet{ID: s.EntityID, Name: kurzname(reg.Name(s)), Art: art, Raum: area, Zustand: geraetewort.Text(sp, s, reg.TempUnit),
+	d := rundgangGeraet{ID: s.EntityID, Name: kurzname(reg.Name(s)), Art: art, Raum: area, Zustand: geraetewort.Text(sp, s, reg.TempUnit), HAGeraet: haGeraet(reg, s.EntityID),
 		An: s.State == "on" || s.State == "open" || s.State == "opening" || s.State == "playing" || s.State == "cleaning" || s.State == "heat"}
 	if rgb, ok := s.Attributes["rgb_color"].([]any); ok && len(rgb) == 3 {
 		for _, c := range rgb {

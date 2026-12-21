@@ -460,3 +460,33 @@ func TestRundgangWLAN(t *testing.T) {
 		t.Errorf("Bumper failing: the rest stands, no Wi-Fi: %+v", e[0])
 	}
 }
+
+// Ein Gerät, mehrere Einträge (owner 2026-12-21: der Fernseher steht als media_player.tv, tv_2, wohnzimmer_tv … in HA):
+// jedes Gerät nennt sein HA-Gerät; zwei Geräte verschiedener Integrationen mit derselben Kennung (Cast und Music
+// Assistant eines Lautsprechers) nennen dieselbe; ein Eintrag ohne Gerät nennt keines.
+func TestRundgangHAGeraet(t *testing.T) {
+	fake, cfg, _ := rundgangHausTest(t)
+	fake.SetRegistries([]map[string]any{{"area_id": "wohnzimmer", "name": "Wohnzimmer", "floor_id": "erdgeschoss"}},
+		[]map[string]any{{"id": "d-cast", "area_id": "wohnzimmer", "identifiers": []any{[]any{"cast", "ddd3b6870701aaaa"}}},
+			{"id": "d-ma", "area_id": "wohnzimmer", "identifiers": []any{[]any{"music_assistant", "ddd3b687-0701-aaaa"}}},
+			{"id": "d-lampe", "area_id": "wohnzimmer", "identifiers": []any{[]any{"hue", "lampe-1"}}}},
+		[]map[string]any{{"entity_id": "media_player.tv", "device_id": "d-cast"}, {"entity_id": "media_player.tv_2", "device_id": "d-ma"},
+			{"entity_id": "light.wohnzimmer", "device_id": "d-lampe"}, {"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"}})
+	fake.Set("media_player.tv", "off", map[string]any{"friendly_name": "TV"})
+	fake.Set("media_player.tv_2", "off", map[string]any{"friendly_name": "TV"})
+	var got rundgangJSON
+	rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	ha := map[string]string{}
+	for _, d := range got.Etagen[0].Geraete {
+		ha[d.ID] = d.HAGeraet
+	}
+	if ha["media_player.tv"] == "" || ha["media_player.tv"] != ha["media_player.tv_2"] || !strings.HasPrefix(ha["media_player.tv"], "zwilling:") {
+		t.Errorf("one speaker, two integrations: %v", ha)
+	}
+	if ha["light.wohnzimmer"] != "d-lampe" || ha["cover.wohnzimmer"] != "" {
+		t.Errorf("its own device, none: %v", ha)
+	}
+}
