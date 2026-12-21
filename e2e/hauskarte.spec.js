@@ -128,6 +128,22 @@ test('wlan: the segment lays the coverage on the map, states said', async ({ pag
   const [img, svg] = await Promise.all([page.locator('figure.hauskarte img').boundingBox(), ebene.boundingBox()]);
   expect(Math.abs(img.x - svg.x) + Math.abs(img.width - svg.width) + Math.abs(img.height - svg.height), 'the layer covers the picture').toBeLessThan(2);
   await bild(page.locator('figure.hauskarte'), info, 'hauskarte-wlan.png');
+  // upstairs, Robert's kept map of the Büro: its own measurement, not the
+  // Erdgeschoss' (bumper-wlan keeps one per map, laib-apps#63)
+  await page.locator('nav.etagen').getByText('Obergeschoss').click();
+  await expect(page).toHaveURL(/etage=og/);
+  await chip.click();
+  await expect(page).toHaveURL(/wlan=1/);
+  await expect(ebene).toBeVisible();
+  await expect(ebene).toHaveAttribute('viewBox', '0 0 60 40');
+  await expect(ebene.locator('g.gut rect')).toHaveCount(1);
+  await expect(ebene.locator('g.schwach rect')).toHaveCount(1);
+  await expect(page.getByText('So gut war das WLAN, als Robert am 15.12.', { exact: false })).toBeVisible();
+  await bild(page.locator('figure.hauskarte'), info, 'hauskarte-wlan-oben.png');
+  await page.locator('nav.etagen').getByText('Erdgeschoss').click();
+  await expect(page).toHaveURL(/etage=eg/);
+  await chip.click();
+  await expect(ebene).toHaveAttribute('viewBox', '0 0 120 80');
   await request.get('/demo/wlan?zustand=leer');
   await page.reload();
   await expect(page.getByText('Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.')).toBeVisible();

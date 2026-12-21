@@ -107,8 +107,10 @@ func TestHauskarteWLANZuLangsam(t *testing.T) {
 	}
 }
 
-// No segment without Bumper or on a map Robert has not loaded; the floor goes with the
-// segment's GET; none for a robot that is no Ecovacs (Bumper serves only those).
+// No segment without Bumper; the floor goes with the segment's GET; none
+// for a robot that is no Ecovacs (Bumper serves only those). A map Robert
+// has not loaded has the segment too, its layer on the Rundgang's kept
+// picture (TestHauskarteWLANJeEtage).
 func TestHauskarteWLANWo(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
@@ -118,8 +120,6 @@ func TestHauskarteWLANWo(t *testing.T) {
 	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	_, ecfg, _ := etagenHaus(t)
 	ecfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
-	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
-	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg", "family")
 	mustContain(t, body, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button>`)
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg&wlan=1", "family")
@@ -131,9 +131,47 @@ func TestHauskarteWLANWo(t *testing.T) {
 			t.Errorf("platform %q: %v", platform, got)
 		}
 	}
-	if wlanFuer(cfg, etagenBlick{reg: ha.Registry{Platforms: map[string]string{robert: "ecovacs"}}}, sauger.Sauger{Vacuum: v.Vacuum}) {
-		t.Error("a robot without a map has no layer to lay")
+	if wlanFuer(cfg, etagenBlick{reg: ha.Registry{Platforms: map[string]string{robert: "ecovacs"}}}, sauger.Sauger{}) {
+		t.Error("a map of a robot HA does not show has no layer")
 	}
+}
+
+// Each floor shows its own map's measurement, never another floor's
+// (2026-12-21: Robert measured the 1 OG, then the EG, and the 1 OG's was
+// gone; bumper-wlan keeps one per map since laib-apps#63): the EG, Robert's
+// loaded map, its measurement on HA's picture; the Obergeschoss, his kept
+// map „Oben“, its own on the Rundgang's picture, found by the map's name
+// too; a floor whose map was never measured says so, and nothing of the
+// other's is drawn. A bumper-wlan of before (the newest only) still gives
+// the floor of that map its layer.
+func TestHauskarteWLANJeEtage(t *testing.T) {
+	_, ecfg, _ := etagenHaus(t)
+	b := bumperfake.New()
+	t.Cleanup(b.Server.Close)
+	ecfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
+	oben := bumperfake.Ebene{Gemessen: bumperfake.DemoOben.Gemessen, Karte: "31415926", Name: "Oben", Stufen: map[string][][4]float64{"schwach": {{3, 4, 5, 6}}}}
+	b.SetzeAlle(bumperfake.Demo, oben)
+	_, eg, _ := familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg&wlan=1", "family")
+	mustContain(t, eg, `<g class=gut><rect x="8" y="8" width="50" height="40"/></g>`, "So gut war das WLAN, als Robert am 16.12. 11:04 gesaugt hat.")
+	mustNotContain(t, eg, `<rect x="3" y="4"`)
+	_, og, _ := familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
+	mustContain(t, og, `<div class="ebene wlan"><svg viewBox="0 0 120 80"`, `<g class=gut></g><g class=mittel></g><g class=schwach><rect x="3" y="4" width="5" height="6"/></g>`,
+		"So gut war das WLAN, als Robert am 15.12. 17:40 gesaugt hat.")
+	mustNotContain(t, og, `<rect x="8" y="8"`)
+	b.SetzeAlle(bumperfake.Demo)
+	_, og, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
+	mustContain(t, og, `aria-pressed=true`, `<div class="ebene wlan" hidden></div>`, "Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.")
+	mustNotContain(t, og, "<rect", "<ul class=wlan-legende>")
+	vorher := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // the newest only
+		w.Write([]byte(`{"mid":"31415926","name":"Oben","gemessen":"2026-12-15T16:40:00Z","stufen":{"schwach":[[3,4,5,6]]}}`))
+	}))
+	t.Cleanup(vorher.Close)
+	ecfg.WLAN = &bumper.Client{URL: vorher.URL, Key: "k"}
+	_, og, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
+	_, eg, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg&wlan=1", "family")
+	mustContain(t, og, `<rect x="3" y="4"`)
+	mustContain(t, eg, "Noch keine WLAN-Karte")
+	mustNotContain(t, eg, "<rect")
 }
 
 func TestViewBox(t *testing.T) {

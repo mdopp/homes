@@ -3316,17 +3316,22 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   `apps/bumper-wlan`) asks it for that map (`getMapInfo` type `st`) after
   each clean and serves it as rectangles of three levels in the frame of
   HA's map picture (`internal/bumper`, `HOMES_BUMPER_URL`,
-  `HOMES_BUMPER_KEY`). Above the map of an Ecovacs robot (HA platform
+  `HOMES_BUMPER_KEY`), one measurement per map (its `mid`, its `name` where
+  the robot has one; laib-apps#63). Each map of a floor lays its own
+  measurement, found by the map's name as HA names it (the `mid`, or the
+  robot's name of it), never another floor's (2026-12-21: Robert measured
+  the 1 OG, then the EG): the loaded map on HA's picture, a kept one on the
+  Rundgang's picture. Above each map of an Ecovacs robot (HA platform
   `ecovacs`), the segment „WLAN“, a GET (`?wlan=1`, the floor kept), so the
   page refreshed in place keeps it; while the page loads it says „WLAN
   lädt …“. On, the levels lie over the map as an SVG with the map
   picture's own `viewBox` (the overlay sits where the picture sits, at any
   size), half through, in `--ok`, `--warn`, `--bad`; under the map the
   legend gut / mittel / schwach and „So gut war das WLAN, als Robert am …
-  gesaugt hat.“ No map yet (or an empty one): „Noch keine WLAN-Karte:
-  Robert misst beim nächsten Saugen.“ Bumper failing or too slow: „Die
+  gesaugt hat.“ No measurement of this map yet (or an empty one): „Noch
+  keine WLAN-Karte: Robert misst beim nächsten Saugen.“ Bumper failing or too slow: „Die
   WLAN-Karte ist gerade nicht zu bekommen, …“; HA's picture without a
-  `viewBox`: „Die WLAN-Karte lässt sich gerade nicht über die Karte legen,
+  `viewBox` (or the Rundgang's kept one): „Die WLAN-Karte lässt sich gerade nicht über die Karte legen,
   …“; the map stays. No segment without Bumper, for another robot, or in the
   edit mode. Which value is which level (11–30 gut, 31–40 mittel, above
   40 schwach) is ecovacs-deebot.js'; not yet seen from the household's T9.
@@ -3469,20 +3474,22 @@ Homes' own port, refused through Caddy (`X-Homes-Proxy`, `X-Forwarded-For`,
   failed → 502 with the family pages' sentence.
 - `GET /intern/rundgang/sauger.json` (owner 2026-12-21, ADR 0008: the
   Rundgang keeps Robert's maps, Homes relays HA and keeps nothing) → `200
-  {"sauger": [{id, name, etage, karte, karten, bild, wlan}]}`, the robots
+  {"sauger": [{id, name, etage, karte, karten, bild, wlan, wlan_karten}]}`, the robots
   HA shows now, by entity id: `name` as on the pages, `etage` the HA floor
   of the robot's own area (`""` none), `karte` the map loaded now as HA
   names it (its „Aktive Karte“ select, `""` none), `karten` every map the
   select lists, `bild` `{typ, stand}` of HA's map picture now
   (`image/svg+xml` or `image/png`, `stand` when HA drew it) or `null`
-  (none, or a picture that is no map), `wlan` Robert's last Wi-Fi
+  (none, or a picture that is no map), `wlan` Robert's newest Wi-Fi
   measurement (below) or `null` (no Bumper, another robot, none yet,
-  Bumper not answering). No robot: `[]`; HA failing: 502 `{satz}`.
+  Bumper not answering), `wlan_karten` every map's measurement, newest
+  first, each as `wlan` (`[]` for none). No robot: `[]`; HA failing: 502 `{satz}`.
   - `wlan` (owner 2026-12-21: „Wäre cool, wenn man Roberts
     WLAN-Abdeckung auch beim Haus begehen sieht.“): from Bumper's
     bumper-wlan (`HOMES_BUMPER_URL`, asked at most once a minute), only
     for an Ecovacs robot: `karte` the map it was measured on (bumper-wlan's
-    `mid`), `gemessen`, `stufen` `{gut, mittel, schwach: [[x, y, w, h]…]}`
+    `mid`, HA's name of a map without one), `name` the robot's name of the
+    map where it has one (else absent), `gemessen`, `stufen` `{gut, mittel, schwach: [[x, y, w, h]…]}`
     each level's rectangles in the map picture's viewBox, as the
     Hauskarte's layer draws them. The Rundgang has no key to Bumper; this
     is its only way to it.
