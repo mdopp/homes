@@ -10,38 +10,38 @@ import (
 	"github.com/mdopp/homes/internal/bumper"
 	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/rundgang/rundgangfake"
 	"github.com/mdopp/homes/internal/sauger"
 )
 
-// wlanHaus is hauskarteHaus with Bumper's bumper-wlan, no map yet.
-func wlanHaus(t *testing.T) (*hafake.HA, *bumperfake.Fake, StartConfig) {
+// wlanHaus is etagenHaus with Bumper's bumper-wlan, no measurement yet.
+func wlanHaus(t *testing.T) (*rundgangfake.Server, *bumperfake.Fake, StartConfig) {
 	t.Helper()
-	fake, cfg := hauskarteHaus(t)
+	_, cfg, rg := etagenHaus(t)
 	b := bumperfake.New()
 	t.Cleanup(b.Server.Close)
 	cfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
-	return fake, b, cfg
+	return rg, b, cfg
 }
 
 // Off, its segment only: a GET that switches it on, nothing asked of
-// Bumper. On, the levels over the map in the picture's own frame, their
-// legend, when they were measured, and the segment pressed: its GET
-// switches it off. The floor stays in both.
+// Bumper. On, the levels in the laid map's group, in its picture's own
+// frame stretched over the picture's fractions, their legend under the
+// plan, when they were measured, and the segment pressed: its GET switches
+// it off. The floor stays in both.
 func TestHauskarteWLAN(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
 	_, aus, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath, "family")
-	mustContain(t, aus, `<form method=get action=/hauskarte><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button></form>`,
-		`<div class="ebene wlan" hidden></div>`)
-	mustNotContain(t, aus, "<ul class=wlan-legende>", "<rect")
+	mustContain(t, aus, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button></form>`)
+	mustNotContain(t, aus, "<ul class=wlan-legende>", "<rect", "class=karte-lage")
 	_, an, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
-	mustContain(t, an, `<form method=get action=/hauskarte><button aria-pressed=true data-laeuft="WLAN lädt …">WLAN</button>`,
-		`<div class="ebene wlan"><svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid meet" aria-hidden=true><g class=gut><rect x="8" y="8" width="50" height="40"/></g><g class=mittel>`,
+	mustContain(t, an, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><button aria-pressed=true data-laeuft="WLAN lädt …">WLAN</button>`,
+		`<g class=karte-lage transform="matrix(12 0 0 8 0 0)"><svg class=wlan width=1 height=1 viewBox="0 0 120 80" preserveAspectRatio=none aria-hidden=true><g class=gut><rect x="8" y="8" width="50" height="40"/></g><g class=mittel>`,
 		`<g class=schwach><rect x="88" y="8" width="24" height="64"/>`,
 		`</figure><ul class=wlan-legende><li><span class="farbe gut"></span>gut</li><li><span class="farbe mittel"></span>mittel</li><li><span class="farbe schwach"></span>schwach</li></ul>`,
 		"So gut war das WLAN, als Robert am 16.12. 11:04 gesaugt hat.")
-	mustNotContain(t, an, `name=wlan value="1"`)
+	mustNotContain(t, an, `<input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">`, "<image")
 	req := httptest.NewRequest("GET", HauskartePath+"?wlan=1", nil)
 	req.Header.Set("Remote-Groups", "family")
 	req.Header.Set("Accept-Language", "en")
@@ -58,29 +58,29 @@ func TestHauskarteWLANNochNie(t *testing.T) {
 	for _, e := range []*bumperfake.Ebene{nil, {Gemessen: time.Now(), Stufen: map[string][][4]float64{"gut": nil}}} {
 		b.Setze(e)
 		_, body, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
-		mustContain(t, body, `aria-pressed=true`, `<div class="ebene wlan" hidden></div>`, `<p class="k wlan-stand" role=status>Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.</p>`)
-		mustNotContain(t, body, "<ul class=wlan-legende>", "<rect")
+		mustContain(t, body, `aria-pressed=true`, `<p class="k wlan-stand" role=status>Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.</p>`)
+		mustNotContain(t, body, "<ul class=wlan-legende>", "<rect", "class=wlan ")
 	}
 }
 
-// Bumper failing, not answering in time, or HA's picture no SVG with a
-// viewBox: the page says why in a sentence, the chip stays pressed, the
-// map stays; never a raw error.
+// Bumper failing, not answering in time, or the Rundgang's picture no SVG
+// with a viewBox: the page says why in a sentence, the chip stays pressed,
+// the plan stays; never a raw error.
 func TestHauskarteWLANFehler(t *testing.T) {
-	fake, b, cfg := wlanHaus(t)
+	rg, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
 	b.Status(http.StatusInternalServerError)
 	_, body, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
-	mustContain(t, body, `aria-pressed=true`, `<img src="/raeume/`+robert+`/karte`, `<p class="k wlan-stand bad" role=status>Die WLAN-Karte ist gerade nicht zu bekommen, weil die Box den Saugroboter-Dienst nicht erreicht.`)
+	mustContain(t, body, `aria-pressed=true`, `<svg class=plan`, `<p class="k wlan-stand bad" role=status>Die WLAN-Karte ist gerade nicht zu bekommen, weil die Box den Saugroboter-Dienst nicht erreicht.`)
 	mustNotContain(t, body, "<rect", "500")
 	b.Status(0)
 	cfg.WLAN.URL = "http://127.0.0.1:1" // nobody there
 	_, body, _ = familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
 	mustContain(t, body, "Die WLAN-Karte ist gerade nicht zu bekommen")
 	cfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
-	fake.SetBild("image."+hafake.Deebot+"_karte", hafake.Bild{Typ: "image/png", Daten: []byte("\x89PNG")})
+	rg.Legen(robert, "422199614", rundgangfake.Bild{Typ: "image/png", Daten: []byte("\x89PNG")})
 	_, body, _ = familyPage(t, Hauskarte, cfg, "GET", HauskartePath+"?wlan=1", "family")
-	mustContain(t, body, `<p class="k wlan-stand bad" role=status>Die WLAN-Karte lässt sich gerade nicht über die Karte legen, weil Home Assistant kein passendes Bild der Karte liefert.`)
+	mustContain(t, body, `<p class="k wlan-stand bad" role=status>Die WLAN-Karte lässt sich gerade nicht über den Plan legen, weil der Rundgang kein passendes Bild der Karte liefert.`)
 	mustNotContain(t, body, "<rect")
 }
 
@@ -109,8 +109,7 @@ func TestHauskarteWLANZuLangsam(t *testing.T) {
 
 // No segment without Bumper; the floor goes with the segment's GET; none
 // for a robot that is no Ecovacs (Bumper serves only those). A map Robert
-// has not loaded has the segment too, its layer on the Rundgang's kept
-// picture (TestHauskarteWLANJeEtage).
+// has not loaded has the segment too (TestHauskarteWLANJeEtage).
 func TestHauskarteWLANWo(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
 	b.Setze(&bumperfake.Demo)
@@ -139,9 +138,8 @@ func TestHauskarteWLANWo(t *testing.T) {
 // Each floor shows its own map's measurement, never another floor's
 // (2026-12-21: Robert measured the 1 OG, then the EG, and the 1 OG's was
 // gone; bumper-wlan keeps one per map since laib-apps#63): the EG, Robert's
-// loaded map, its measurement on HA's picture; the Obergeschoss, his kept
-// map „Oben“, its own on the Rundgang's picture, found by the map's name
-// too; a floor whose map was never measured says so, and nothing of the
+// loaded map, its measurement; the 1 OG, his map „Oben“, its own, found
+// by the map's name too; a floor whose map was never measured says so, and nothing of the
 // other's is drawn. A bumper-wlan of before (the newest only) still gives
 // the floor of that map its layer.
 func TestHauskarteWLANJeEtage(t *testing.T) {
@@ -155,12 +153,12 @@ func TestHauskarteWLANJeEtage(t *testing.T) {
 	mustContain(t, eg, `<g class=gut><rect x="8" y="8" width="50" height="40"/></g>`, "So gut war das WLAN, als Robert am 16.12. 11:04 gesaugt hat.")
 	mustNotContain(t, eg, `<rect x="3" y="4"`)
 	_, og, _ := familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
-	mustContain(t, og, `<div class="ebene wlan"><svg viewBox="0 0 120 80"`, `<g class=gut></g><g class=mittel></g><g class=schwach><rect x="3" y="4" width="5" height="6"/></g>`,
+	mustContain(t, og, `<svg class=wlan width=1 height=1 viewBox="0 0 120 80"`, `<g class=gut></g><g class=mittel></g><g class=schwach><rect x="3" y="4" width="5" height="6"/></g>`,
 		"So gut war das WLAN, als Robert am 15.12. 17:40 gesaugt hat.")
 	mustNotContain(t, og, `<rect x="8" y="8"`)
 	b.SetzeAlle(bumperfake.Demo)
 	_, og, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
-	mustContain(t, og, `aria-pressed=true`, `<div class="ebene wlan" hidden></div>`, "Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.")
+	mustContain(t, og, `aria-pressed=true`, "Noch keine WLAN-Karte: Robert misst beim nächsten Saugen.")
 	mustNotContain(t, og, "<rect", "<ul class=wlan-legende>")
 	vorher := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // the newest only
 		w.Write([]byte(`{"mid":"31415926","name":"Oben","gemessen":"2026-12-15T16:40:00Z","stufen":{"schwach":[[3,4,5,6]]}}`))

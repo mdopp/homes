@@ -157,10 +157,10 @@ func TestSaugerRaeume(t *testing.T) {
 }
 
 // The Hauskarte (owner 2026-12-19: „Die Karte ist die Bedienung“), per
-// viewer — the owner, another person, an admin who is not the owner: the
-// map through Homes in a figure with room for layers, no sentence above
-// it, no bare link to Robert, no rooms' chips; a sheet per room and one
-// for Robert, „Nur einen Raum saugen“ in his. Only an admin's view matches
+// viewer — the owner, another person, an admin who is not the owner: a
+// house without floors has no plan, so its rooms as a list with Robert's
+// chip, no sentence above it, no bare link to Robert; a sheet per room and
+// one for Robert, „Nur einen Raum saugen“ in his. Only an admin's view matches
 // Robert's rooms to the house's by name (Küche, Wohnzimmer, Flur; Bad is
 // none of the house's) and saves it; then everyone has „Nur hier saugen“
 // in those rooms' sheets. No pencil without a store to place devices in,
@@ -170,11 +170,10 @@ func TestHauskartePage(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
 	logs := logZeilen(t)
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, anna, "<h1>Hauskarte</h1>", `<figure class="hauskarte" data-teil="karte-`+robert+`-343232313939363134"><img src="/raeume/`+robert+`/karte?v=`,
-		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div><div class="ebene raeume"></div></div>`,
+	mustContain(t, anna, "<h1>Hauskarte</h1>", `<div class=raum-liste><button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button></div>`,
 		`<div popover id="raum-kueche" class=blatt>`, `<div popover id="raum-flur" class=blatt>`, `<div popover id="blatt-`+robert+`" class=blatt>`,
 		`<button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button>`, "In diesem Raum ist noch kein Gerät.", "dann ordnet Homes sie selbst zu.")
-	mustNotContain(t, anna, "beim Saugen von der Wohnung gezeichnet", "Räume auf dieser Etage", `<p><a href="/raeume/`, "einrichten", "Noch offen", "class=stift", "Im Haus ansehen", "class=haus-knoepfe", "Nur hier saugen", "<select")
+	mustNotContain(t, anna, "beim Saugen von der Wohnung gezeichnet", "Räume auf dieser Etage", `<p><a href="/raeume/`, "einrichten", "Noch offen", "class=stift", "Im Haus ansehen", "class=haus-knoepfe", "Nur hier saugen", "<select", "<figure", "<p class=k role=status>", `class="chips etagen"`)
 	if mapping(fake) != nil {
 		t.Fatalf("another person's view matched the rooms: %v", mapping(fake))
 	}
@@ -197,7 +196,7 @@ func TestHauskartePage(t *testing.T) {
 	cfg.AppsURL = "https://apps.box.test"
 	_, anna, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
 	mustContain(t, anna, `<p class=haus-knoepfe><a class=knopf href="https://apps.box.test/rundgang/">Im Haus ansehen</a></p>`)
-	before(t, anna, "</figure>", "Im Haus ansehen")
+	before(t, anna, "class=raum-liste", "Im Haus ansehen")
 	_, raeume, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
 	mustContain(t, raeume, `<a href=/hauskarte>Hauskarte</a>`)
 	code, _, _ := familyPage(t, Hauskarte, cfg, "GET", "/hauskarte/x", "family")

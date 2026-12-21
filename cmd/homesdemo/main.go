@@ -79,7 +79,8 @@ func main() {
 	fake.ApplyCalls(true)
 	fake.SetRegistries(
 		[]map[string]any{{"area_id": "flur", "name": "Flur", "floor_id": "eg"}, {"area_id": "kueche", "name": "Küche", "floor_id": "eg"}, {"area_id": "wohnzimmer", "name": "Wohnzimmer", "floor_id": "eg"},
-			{"area_id": "buero", "name": "Büro", "floor_id": "og"}, {"area_id": "esszimmer", "name": "Esszimmer", "floor_id": "eg"}, {"area_id": "garage", "name": "Garage", "floor_id": "eg"}},
+			{"area_id": "buero", "name": "Büro", "floor_id": "og"}, {"area_id": "esszimmer", "name": "Esszimmer", "floor_id": "eg"}, {"area_id": "garage", "name": "Garage", "floor_id": "eg"},
+			{"area_id": "waschkeller", "name": "Waschkeller", "floor_id": "keller"}, {"area_id": "garten", "name": "Garten", "floor_id": "draussen"}},
 		nil,
 		[]map[string]any{
 			{"entity_id": "light.flur", "area_id": "flur"},
@@ -90,13 +91,16 @@ func main() {
 			// Anna's favourites on Start, the app's preview of the tiles (homes-android#245)
 			{"entity_id": "light.buero", "area_id": "buero"}, {"entity_id": "cover.esszimmer", "area_id": "esszimmer"},
 			{"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"}, {"entity_id": "cover.garage", "area_id": "garage"}, {"entity_id": "lock.haustuer", "area_id": "flur"},
+			{"entity_id": "light.garten", "area_id": "garten"}, // Draußen: a floor the Rundgang has no plan of, a chip as it has a lamp
 			// a Voice PE still on another word: the Aktivierungswort page says Laib selects „Okay Nabu“ (owner 2026-10-30, 2026-12-04)
 			{"entity_id": "select.voice_pe_aktivierungswort", "area_id": "kueche", "translation_key": "wake_word", "entity_category": "config"},
 		})
-	// the Hauskarte's floors (owner 2026-12-16): Robert's map downstairs, none upstairs or in the cellar yet
-	fake.SetFloors([]map[string]any{{"floor_id": "keller", "name": "Keller"}, {"floor_id": "eg", "name": "Erdgeschoss"}, {"floor_id": "og", "name": "Obergeschoss"}})
+	// the Hauskarte's floors (owner 2026-12-16): the Rundgang's three with their plans, and the garden outside
+	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0},
+		{"floor_id": "keller", "name": "Keller", "level": -1}, {"floor_id": "draussen", "name": "Draußen"}})
 	fake.Set("select.voice_pe_aktivierungswort", "Hey Jarvis", map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis"}})
 	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flurlicht"})
+	fake.Set("light.garten", "off", map[string]any{"friendly_name": "Gartenlicht"})
 	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht", "brightness": 153, // a colour lamp: its sheet has the colour chips (owner 2026-12-09)
 		"supported_color_modes": []string{"color_temp", "hs"}, "color_mode": "color_temp", "color_temp_kelvin": 4000})
 	fake.Set("switch.kaffee", "off", map[string]any{"friendly_name": "Kaffeemaschine"})

@@ -63,11 +63,11 @@ unset, or without Home Assistant (module `geraete`), Homes serves none of them.
 
 `HOMES_RUNDGANG_URL` is the Rundgang's own address on the box (its port
 18640, e.g. `http://host.containers.internal:18640`), asked with the same
-`HOMES_RUNDGANG_TOKEN`: the Hauskarte reads each floor's maps and the
-devices' places from it (`/intern/hauskarte.json`, the pictures at
-`/intern/hauskarte/karte/…`; ADR 0008, 2026-12-21). Unset, not an http(s)
-address, or without the token, the Hauskarte says the map is the
-Rundgang's and lists the devices instead.
+`HOMES_RUNDGANG_TOKEN`: the Hauskarte reads each floor's plan, its name
+and Robert's maps laid on it from it (`/intern/hauskarte.json`, the
+pictures at `/intern/hauskarte/karte/…`; ADR 0008, 2026-12-21). Unset, not
+an http(s) address, or without the token, the Hauskarte lists each floor's
+devices instead.
 
 `HOMES_APPS_URL` is Laib's list of the box's pages and apps
 (`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile

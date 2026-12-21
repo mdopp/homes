@@ -2,8 +2,8 @@
 // einmal die Sekunde neu laden ist ein kontinuierlicher Reset der Seite und
 // alles springt.“), on the Hauskarte, in a browser on a phone: a room's
 // sheet stays open while things change elsewhere, the scroll stays, the
-// map's picture is the same element (never loaded again) while its address
-// is the same, a switch changed elsewhere turns in place; a change of a
+// plan is the same element (never drawn again), a switch changed elsewhere
+// turns in place; a change of a
 // thing not on the page fetches nothing, a page fetched again that is the
 // same touches nothing. A picture of the sheet after the changes.
 const { test, expect } = require('@playwright/test');
@@ -29,7 +29,7 @@ async function bild(target, info, name, opts = {}) {
 async function marken(page) {
   await page.evaluate(() => {
     window.homesBleibt = 1;
-    document.querySelector('figure.hauskarte img').homesMarke = 1;
+    document.querySelector('svg.plan').homesMarke = 1;
     document.querySelectorAll('.blatt').forEach((b) => { b.homesMarke = 1; });
     window.homesAenderungen = 0;
     new MutationObserver((l) => { window.homesAenderungen += l.length; }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -37,20 +37,20 @@ async function marken(page) {
 }
 const gleich = (page) => page.evaluate(() => ({
   bleibt: window.homesBleibt === 1,
-  karte: document.querySelector('figure.hauskarte img').homesMarke === 1,
+  karte: document.querySelector('svg.plan').homesMarke === 1,
   blaetter: [...document.querySelectorAll('.blatt')].every((b) => b.homesMarke === 1),
 }));
 const offen = (page, id) => page.evaluate((id) => document.getElementById(id).matches(':popover-open'), id);
 
-test('pushes: the sheet stays open, the scroll stays, the map is not drawn again, a switch turns in place', async ({ page, request }, info) => {
+test('pushes: the sheet stays open, the scroll stays, the plan is not drawn again, a switch turns in place', async ({ page, request }, info) => {
   const geholt = [];
   page.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname === '/hauskarte' && r.headers()['x-homes-skript']) geholt.push(Date.now()); });
   await page.goto('/hauskarte');
-  const karte = page.locator('figure.hauskarte img');
-  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('svg.plan')).toBeVisible();
   await page.evaluate(() => scrollTo(0, 120));
   const y = await page.evaluate(() => scrollY);
-  await page.locator('.raum-marke', { hasText: 'Küche' }).click();
+  const kueche = page.locator('svg.plan a[data-blatt="raum-kueche"] path'); // its lower left corner, where no dot lies
+  await kueche.click({ position: { x: 8, y: (await kueche.boundingBox()).height - 8 } });
   const blatt = page.locator('#raum-kueche');
   await expect(blatt).toBeVisible();
   await marken(page);
@@ -83,25 +83,4 @@ test('pushes: the sheet stays open, the scroll stays, the map is not drawn again
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => window.homesAenderungen), 'a page the same as before touches nothing').toBe(0);
   expect(await offen(page, 'raum-kueche')).toBe(true);
-});
-
-// The map's picture: a new picture from HA (its address new) is loaded
-// first and then shown in the same element, never blank in between.
-test('the map: a new picture goes into the same element once loaded', async ({ page, request }) => {
-  test.setTimeout(90_000);
-  await page.goto('/hauskarte');
-  const karte = page.locator('figure.hauskarte img');
-  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
-  const vorher = await karte.getAttribute('src');
-  await marken(page);
-  await page.evaluate(() => {
-    const i = document.querySelector('figure.hauskarte img');
-    window.homesLeer = 0;
-    new MutationObserver(() => { if (!(i.complete && i.naturalWidth > 0)) window.homesLeer++; }).observe(i, { attributes: true });
-  });
-  await page.waitForTimeout(1100); // the picture's address is HA's time of it, in seconds
-  await request.get('/demo/karte?id=422199614'); // the Erdgeschoss' map again: the same picture, drawn anew
-  await expect(karte).not.toHaveAttribute('src', vorher, { timeout: 30_000 });
-  expect(await gleich(page)).toMatchObject({ bleibt: true, karte: true });
-  expect(await page.evaluate(() => window.homesLeer), 'never blank').toBe(0);
 });

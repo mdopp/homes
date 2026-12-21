@@ -246,12 +246,20 @@ func TestFloors(t *testing.T) {
 	if err != nil || reg.Floors != nil || reg.Rooms["light.k"] != "Küche" {
 		t.Fatalf("an HA before floors: %v %+v", err, reg.Floors)
 	}
-	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0}, {"floor_id": "", "name": "kaputt"}})
+	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0}, {"floor_id": "", "name": "kaputt"}, {"floor_id": "draussen", "name": "Draußen", "level": nil}})
 	if reg, err = c.registries(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []Floor{{"og", "Obergeschoss"}, {"eg", "Erdgeschoss"}}; fmt.Sprint(reg.Floors) != fmt.Sprint(want) {
-		t.Errorf("floors %+v, want %+v", reg.Floors, want)
+	var got []string
+	for _, f := range reg.Floors {
+		level := "-"
+		if f.Level != nil {
+			level = fmt.Sprint(*f.Level)
+		}
+		got = append(got, f.ID+" "+f.Name+" "+level)
+	}
+	if want := "[og Obergeschoss 1 eg Erdgeschoss 0 draussen Draußen -]"; fmt.Sprint(got) != want {
+		t.Errorf("floors %v, want %s", got, want)
 	}
 	if fmt.Sprint(reg.AreaFloors) != "map[bad:og kueche:eg]" {
 		t.Errorf("areas' floors %v", reg.AreaFloors)

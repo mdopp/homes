@@ -108,9 +108,9 @@ var bueroKarte = hafake.Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="ht
 	`<path d="M6 6h48v28H6z" fill="dimgray" fill-opacity=".25" stroke="gray" stroke-width="1.5"/><use href="#d" x="30" y="20"/></svg>`)}
 
 // rundgangDemo is the Rundgang that keeps the house model (owner 2026-12-21,
-// ADR 0008): Robert's Erdgeschoss map with the kitchen lamp, the living
-// room's blind, the bathroom window (open) and Robert placed on it, the
-// Büro's upstairs with the office lamp, the Keller without one;
+// ADR 0008): each floor's plan (plan.go) with the devices on it, Robert's
+// Erdgeschoss map and the Büro's upstairs laid on theirs, the Keller
+// without a map;
 // /demo/rundgang?zustand=weg|langsam|da makes it fail, answer too late
 // (6 s, past the Hauskarte's wait) or answer again.
 func rundgangDemo(mux *http.ServeMux, robert string, karten map[string]hafake.Bild) *rundgang.Client {
@@ -120,14 +120,13 @@ func rundgangDemo(mux *http.ServeMux, robert string, karten map[string]hafake.Bi
 		rg.Legen(robert, k, rundgangfake.Bild{Typ: b.Typ, Daten: sauger.OhneRoboter(b.Daten, b.Typ)})
 	}
 	karte := func(k string, px [2]int) rundgang.Karte {
-		return rundgang.Karte{Sauger: robert, Karte: k, Typ: "image/svg+xml", Stand: stand, Px: px, Bild: rundgangfake.Pfad(robert, k)}
+		return rundgang.Karte{Sauger: robert, Karte: k, Typ: "image/svg+xml", Stand: stand, Px: px, Bild: rundgangfake.Pfad(robert, k), Lage: demoLage[k]}
 	}
+	z := demoZeichnungen(robert)
 	rg.Setze(rundgang.Haus{Etagen: []rundgang.Etage{
-		{ID: "keller", Karten: []rundgang.Karte{}, Plaetze: map[string]rundgang.Platz{}},
-		{ID: "eg", Karten: []rundgang.Karte{karte("422199614", [2]int{120, 80})}, Plaetze: map[string]rundgang.Platz{
-			"light.kueche": {X: 0.22, Y: 0.3, Karte: "422199614"}, "cover.wohnzimmer": {X: 0.7, Y: 0.25, Karte: "422199614"},
-			"binary_sensor.bad_fenster": {X: 0.88, Y: 0.8, Karte: "422199614"}, robert: {X: 0.5, Y: 0.72, Karte: "422199614"}}},
-		{ID: "og", Karten: []rundgang.Karte{karte("1059044456", [2]int{60, 40})}, Plaetze: map[string]rundgang.Platz{"light.buero": {X: 0.5, Y: 0.5, Karte: "1059044456"}}},
+		{ID: "keller", Name: "Keller", Zeichnung: z["keller"], Karten: []rundgang.Karte{}},
+		{ID: "eg", Name: "Erdgeschoss", Zeichnung: z["eg"], Karten: []rundgang.Karte{karte("422199614", [2]int{120, 80})}},
+		{ID: "og", Name: "1 OG", Zeichnung: z["og"], Karten: []rundgang.Karte{karte("1059044456", [2]int{60, 40})}},
 	}})
 	mux.HandleFunc("/demo/rundgang", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("zustand") {

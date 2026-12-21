@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
-	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -18,56 +17,32 @@ import (
 // and furniture are set up in the Rundgang, owner 2026-12-21); a tap on
 // Robert opens his — Saugen, Pause, Zur Station,
 // a single room, the care parts. A sheet is a popover: it stays open while
-// the page is fetched again in place. A room sits on the map amid its
-// placed devices; a tap on the map elsewhere opens the nearest room's.
+// the page is fetched again in place. A room of the plan is a link to the
+// page with its sheet open, which the script opens in place.
 
-// raumAnker is where room id sits on the map: the middle of its placed
-// devices; false for none.
-func (k karteSicht) raumAnker(ps map[string]rundgang.Platz, id string) (float64, float64, bool) {
-	name, n, x, y := k.e.namen()[id], 0.0, 0.0, 0.0
-	for ent, p := range ps {
-		if r := k.e.reg.Rooms[ent]; r != "" && r == name {
-			n, x, y = n+1, x+p.X, y+p.Y
-		}
-	}
-	return x / max(n, 1), y / max(n, 1), n > 0
-}
-
-// raumMarken are the floor's rooms on the map, each its name where it
-// sits: a tap opens its sheet.
-func (k karteSicht) raumMarken(ps map[string]rundgang.Platz) string {
-	esc, namen := html.EscapeString, k.e.namen()
-	var b strings.Builder
-	for _, id := range nachName(namen) {
-		if x, y, ok := k.raumAnker(ps, id); ok {
-			b.WriteString(`<button type=button class=raum-marke popovertarget="raum-` + esc(id) + `" style="left:` + prozent(x) + `;top:` + prozent(y) + `" data-x="` + koord(x) + `" data-y="` + koord(y) + `">` + esc(namen[id]) + `</button>`)
-		}
-	}
-	return b.String()
-}
-
-// ebenenAn is which layers are on: the devices unless geraete=aus, the
-// Wi-Fi with wlan=1.
+// ebenenAn is which layers are on: the devices unless geraete=aus, Robert's
+// map with karte=1, the Wi-Fi with wlan=1.
 func (k karteSicht) ebenenAn() map[string]bool {
 	q := k.r.URL.Query()
-	return map[string]bool{"geraete": q.Get("geraete") != "aus", "wlan": q.Get("wlan") != ""}
+	return map[string]bool{"geraete": q.Get("geraete") != "aus", "karte": q.Get("karte") != "", "wlan": q.Get("wlan") != ""}
 }
 
-// ebenenWahl is the layers' switch on the map, one segment each that
-// exists (Geräte · WLAN): a GET of the same floor with that
-// layer turned, the others as they are; „lädt …“ on it meanwhile.
-func (k karteSicht) ebenenWahl(an map[string]bool, geraete, wlan bool) string {
+// ebenenWahl is the layers' switch at the plan's foot, one segment each
+// that exists (Geräte · Roberts Karte · WLAN; karte is its name, "" for
+// none): a GET of the same floor with that layer turned, the others as
+// they are; „lädt …“ on it meanwhile.
+func (k karteSicht) ebenenWahl(an map[string]bool, geraete bool, karte string, wlan bool) string {
 	esc := html.EscapeString
 	var da []string
-	for i, ok := range []bool{geraete, wlan} {
+	for i, ok := range []bool{geraete, karte != "", wlan} {
 		if ok {
-			da = append(da, []string{"geraete", "wlan"}[i])
+			da = append(da, []string{"geraete", "karte", "wlan"}[i])
 		}
 	}
 	if len(da) == 0 {
 		return ""
 	}
-	name := map[string]texte.ID{"geraete": texte.HauskarteGeraeteEbene, "wlan": texte.HauskarteWLAN}
+	wort := map[string]string{"geraete": k.sp.T(texte.HauskarteGeraeteEbene), "karte": karte, "wlan": k.sp.T(texte.HauskarteWLAN)}
 	b := `<div class=ebenen-wahl role=group aria-label="` + esc(k.sp.T(texte.HauskarteEbenen)) + `">`
 	for _, n := range da {
 		b += `<form method=get action=` + HauskartePath + `>` + map[bool]string{true: verborgen("etage", k.e.etage)}[k.e.etage != ""]
@@ -78,8 +53,8 @@ func (k karteSicht) ebenenWahl(an map[string]bool, geraete, wlan bool) string {
 				b += verborgen(m, "1")
 			}
 		}
-		laedt := map[bool]string{true: k.sp.T(texte.HauskarteWLANLaedt), false: k.sp.T(name[n]) + " …"}[n == "wlan"]
-		b += `<button aria-pressed=` + strconv.FormatBool(an[n]) + ` data-laeuft="` + esc(laedt) + `">` + esc(k.sp.T(name[n])) + `</button></form>`
+		laedt := map[bool]string{true: k.sp.T(texte.HauskarteWLANLaedt), false: wort[n] + " …"}[n == "wlan"]
+		b += `<button aria-pressed=` + strconv.FormatBool(an[n]) + ` data-laeuft="` + esc(laedt) + `">` + esc(wort[n]) + `</button></form>`
 	}
 	return b + `</div>`
 }
@@ -174,24 +149,20 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 
 // blattSkript opens the sheet the address names, takes it out of the
 // address once closed (a page fetched again does not open it again), and
-// opens the nearest room's on a tap of the map beside every room's name.
+// opens a room's in place when the plan's room is tapped.
 const blattSkript = `<script>(function(){var o=document.querySelector('.blatt[data-offen]');if(o&&o.showPopover)try{if(!o.matches(':popover-open'))o.showPopover()}catch(e){}
 if(window.homesBlatt)return;window.homesBlatt=1;
 document.addEventListener('toggle',function(e){var p=e.target;if(!(p.classList&&p.classList.contains('blatt'))||e.newState!=='closed')return;var u=new URL(location.href);
 ['raum','sauger','gewechselt'].forEach(function(n){u.searchParams.delete(n)});history.replaceState(null,'',u)},true);
-document.addEventListener('click',function(e){var i=e.target.closest&&e.target.closest('figure.hauskarte>img');if(!i)return;var r=i.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,best=null,d=1e9;
-i.parentNode.querySelectorAll('.raum-marke').forEach(function(m){var dx=m.dataset.x-x,dy=(m.dataset.y-y)*r.height/r.width,n=dx*dx+dy*dy;if(n<d){d=n;best=m}});
-var p=best&&document.getElementById(best.getAttribute('popovertarget'));if(p&&p.showPopover)p.showPopover()})})()</script>`
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-blatt]'),p=a&&document.getElementById(a.getAttribute('data-blatt'));if(!p||!p.showPopover)return;e.preventDefault();p.showPopover()})})()</script>`
 
-// blattStyle: the layers' switch on the map's foot, the rooms' names on
-// it, a sheet from below on a phone (a dialog in the middle on a wide
+// blattStyle: the layers' switch at the plan's foot, a sheet from below on a phone (a dialog in the middle on a wide
 // screen), the rooms and robots of a floor without its map, the links into
 // the Rundgang.
-const blattStyle = `<style>.karte-knoepfe{position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:6px;align-items:flex-end;pointer-events:none}.karte-knoepfe>*{pointer-events:auto}
+const blattStyle = `<style>.karte-knoepfe{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
 .ebenen-wahl{display:flex;border-radius:999px;background:var(--panel);box-shadow:0 1px 4px var(--line);overflow:hidden}.ebenen-wahl form{margin:0}
 .ebenen-wahl button{min-height:36px;padding:0 12px;border:0;border-radius:0;background:none;color:var(--ink);font-size:.85rem;font-weight:600}.ebenen-wahl button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .karte-knoepfe .chip{min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--panel);color:var(--ink);font-weight:600}
-.hauskarte .ebene.raeume{pointer-events:none}.raum-marke{position:absolute;transform:translate(-50%,-180%);pointer-events:auto;min-height:28px;min-width:0;padding:0 10px;border:1px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);font-size:.8rem;font-weight:700;white-space:nowrap}
 .blatt{border:0;padding:16px;background:var(--bg);color:var(--ink);box-shadow:0 -4px 24px var(--line);width:min(36rem,100%);max-height:85vh;overflow:auto;box-sizing:border-box}
 .blatt:popover-open{position:fixed;inset:auto 0 0 0;margin:0 auto;border-radius:18px 18px 0 0}.blatt .zu{float:right;min-height:40px;min-width:40px;padding:0;border-radius:50%;font-size:1.3rem}
 @media (min-width:700px){.blatt:popover-open{inset:0;margin:auto;height:fit-content;border-radius:18px}}.blatt form{margin:8px 0}.blatt h3{margin:16px 0 6px}

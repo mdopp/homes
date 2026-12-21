@@ -231,6 +231,29 @@ neither key. And the Hauskarte, `/hauskarte`, which reads the Rundgang's
 maps and places (`internal/rundgang`, `/intern/hauskarte.json`). No
 geometry, no pictures of its own, no house files.
 
+## 2026-12-21: one picture of the house
+
+The owner (via the coordinator), seen live on the box: the Hauskarte drew
+Robert's raw map while the Rundgang's family top view drew the plan — two
+pictures of one house — and stacked sentences above it; the floor chips
+differed from the Rundgang's. Now:
+
+- **The Rundgang stores what its top view draws.** One function in its
+  browser code turns a floor into a display list (`zeichnung`, in metres:
+  rooms, stairs, wall pieces, furniture, devices where the view puts them);
+  its canvas paints from it and an admin's page stores it on the Rundgang.
+  `/intern/hauskarte.json` carries each floor's `name` and `zeichnung` and
+  each laid map's `lage`. Homes draws the list as inline SVG: one drawing,
+  two renderers of the same list; no geometry in Homes.
+- **Robert's map is a layer** („Roberts Karte“, with „WLAN“ in the same
+  frame), no longer the picture; a floor without a stored plan is its
+  rooms as a list, without a sentence.
+- **The same floors everywhere:** the Rundgang's, bottom up, with its
+  names, then „Draußen“ only while something there can be switched.
+- **One short line, only when it matters:** „Robert antwortet nicht –
+  Stand 17:48“ beside him; the admin's hint and the sentences above the
+  map are gone.
+
 ## Consequences
 
 - Homes gets smaller again; the caps raised in December come down with

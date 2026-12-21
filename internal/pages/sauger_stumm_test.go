@@ -27,8 +27,8 @@ func robertStumm(t *testing.T, fake *hafake.HA, cfg StartConfig, at time.Time) {
 // another room. Charging and silent for 40 minutes, his tile on Start says
 // since when he said nothing, grey, without a button; his row in his room
 // the same without its tap; his page has no button (not Finden either),
-// not his last battery or area as now, and says why; the Hauskarte says
-// its picture is his last word. Answering again, all of it comes back.
+// not his last battery or area as now, and says why; on the Hauskarte his
+// chip says it in one short line, his sheet why. Answering again, all of it comes back.
 func TestSaugerStumm(t *testing.T) {
 	fake, cfg := saugerHaus(t)
 	setRobert(fake, "docked")
@@ -49,8 +49,11 @@ func TestSaugerStumm(t *testing.T) {
 	mustNotContain(t, seite, "vacuum.start", "vacuum.pause", "vacuum.return_to_base", "vacuum.locate", "vacuum.clean_area", "data-fahrt", "46 %", "12,5 m²", "lädt", "Gewechselt</button>", "id=einstellungen")
 
 	_, karte, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath, "family")
-	mustContain(t, karte, "Robert: keine Antwort seit 09:20", "Robert meldet sich nicht mehr")
-	mustNotContain(t, karte, "vacuum.clean_area")
+	mustContain(t, karte, `">Robert antwortet nicht – Stand 09:20</button>`, "Robert meldet sich nicht mehr")
+	mustNotContain(t, karte, "vacuum.clean_area", "Robert: keine Antwort")
+	if n := strings.Count(karte, "Robert meldet sich nicht mehr"); n != 1 {
+		t.Errorf("the hint %d times, not only in his sheet", n)
+	}
 
 	// a day on, the date instead of the time
 	cfg.Now = func() time.Time { return startNow(t).Add(24 * time.Hour) }

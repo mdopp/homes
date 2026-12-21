@@ -16,15 +16,14 @@ import (
 	"github.com/mdopp/homes/internal/sauger"
 )
 
-// The Hauskarte's maps come from the Rundgang (owner 2026-12-21, Homes ADR
-// 0008: „so viel wie möglich aus Homes“): it keeps Robert's maps, decides
-// or is told which floor each lies on, and where each device sits on
-// them; GET /intern/hauskarte.json says it per floor, and each kept
-// picture is fetched through Homes (HauskarteKartePfad), the browser never
-// reaching the Rundgang's port. A map Robert has loaded is drawn live from
-// Home Assistant instead, the devices laid on it the same way. Homes asks
-// on each view, at most hauskarteRundgangZeit; what is not there in time
-// is said on the page (hauskarte.go ohneKarte).
+// The Hauskarte's plans and maps come from the Rundgang (owner 2026-12-21,
+// Homes ADR 0008: „so viel wie möglich aus Homes“): it keeps each floor's
+// plan as its top view draws it, Robert's maps, which floor each lies on
+// and how it is laid on the plan; GET /intern/hauskarte.json says it per
+// floor, and each kept picture is fetched through Homes
+// (HauskarteKartePfad), the browser never reaching the Rundgang's port.
+// Homes asks on each view, at most hauskarteRundgangZeit; without an answer
+// in time the floors are listed (hauskarte.go liste).
 
 // HauskarteKartePfad + "<vacuum>/<map's name in hex>" is a map picture the Rundgang keeps.
 const HauskarteKartePfad = HauskartePath + "/karte/"
@@ -32,36 +31,20 @@ const HauskarteKartePfad = HauskartePath + "/karte/"
 // hauskarteRundgangZeit is how long the page waits for the Rundgang.
 var hauskarteRundgangZeit = 4 * time.Second
 
-// hausVomRundgang is the Rundgang's model of the house; none without a Rundgang, its error logged.
-func hausVomRundgang(ctx context.Context, cfg StartConfig) (rundgang.Haus, error) {
+// hausVomRundgang is the Rundgang's model of the house; none without a Rundgang or when it does not answer in
+// time, its error logged.
+func hausVomRundgang(ctx context.Context, cfg StartConfig) rundgang.Haus {
 	if cfg.Rundgang == nil {
-		return rundgang.Haus{}, nil
+		return rundgang.Haus{}
 	}
 	ctx, cancel := context.WithTimeout(ctx, hauskarteRundgangZeit)
 	defer cancel()
 	h, err := cfg.Rundgang.Hauskarte(ctx)
 	if err != nil {
 		log.Printf("homes: hauskarte: the Rundgang's house: %v", err)
+		return rundgang.Haus{}
 	}
-	return h, err
-}
-
-// karten are the maps of the floor shown.
-func (e etagenBlick) karten() []rundgang.Karte {
-	f, _ := e.haus.Von(e.etage)
-	return f.Karten
-}
-
-// plaetze are the devices placed on map m of the floor shown: entity → its place.
-func (e etagenBlick) plaetze(m rundgang.Karte) map[string]rundgang.Platz {
-	f, _ := e.haus.Von(e.etage)
-	out := map[string]rundgang.Platz{}
-	for id, p := range f.Plaetze {
-		if p.Karte == m.Karte && ha.EntityRE.MatchString(id) && p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= 1 {
-			out[id] = p
-		}
-	}
-	return out
+	return h
 }
 
 // saugerVon is the robot whose entity is id; false for one HA does not show.
@@ -80,12 +63,6 @@ func (k karteSicht) saugerName(id string) string {
 		return v.Name()
 	}
 	return id
-}
-
-// live says map m is the one its robot has loaded now, so HA's picture shows it as it is.
-func (k karteSicht) live(m rundgang.Karte) bool {
-	v, ok := k.saugerVon(m.Sauger)
-	return ok && v.Karte != "" && v.AktiveKarte.State == m.Karte
 }
 
 // bildVom is where map m's kept picture is served, its address new with each new picture.
