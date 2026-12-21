@@ -13,53 +13,58 @@ import (
 
 var karteID = "image." + hafake.Deebot + "_karte"
 
-// geraeteHaus is the Hauskarte's house whose Rundgang has placed the
-// kitchen lamp (on), the living room's blind (open), the bathroom window
-// (open), Robert and a temperature sensor on his map, and a lamp off any
-// map; the hall lamp and the door lock have no place.
+// geraeteHaus is etagenHaus whose Erdgeschoss plan has the kitchen lamp
+// (on), the living room's blind (open), the bathroom window (open), Robert,
+// a temperature sensor and a motion sensor on it; the hall lamp is not on
+// the plan, the door lock is on it twice.
 func geraeteHaus(t *testing.T) (*hafake.HA, StartConfig) {
 	t.Helper()
-	fake, cfg := hauskarteHaus(t)
-	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht"})
-	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flurlicht"})
+	fake, cfg, rg := etagenHaus(t)
 	fake.Set("cover.wohnzimmer", "open", map[string]any{"friendly_name": "Wohnzimmerrollo", "device_class": "shutter"})
 	fake.Set("binary_sensor.bad_fenster", "on", map[string]any{"friendly_name": "Badfenster", "device_class": "window"})
 	fake.Set("binary_sensor.bewegung", "on", map[string]any{"friendly_name": "Bewegung", "device_class": "motion"})
 	fake.Set("lock.haustuer", "locked", map[string]any{"friendly_name": "Haustür"})
 	fake.Set("sensor.temperatur", "21", map[string]any{"friendly_name": "Temperatur"})
-	ps := map[string]rundgang.Platz{"light.flur": {X: 1.5, Y: 0.5, Karte: "422199614"}}
-	for id, p := range map[string][2]float64{"light.kueche": {0.25, 0.5}, "cover.wohnzimmer": {0.75, 0.4}, "binary_sensor.bad_fenster": {0.1, 0.9}, robert: {0.5, 0.5}, "sensor.temperatur": {0.3, 0.3}} {
-		ps[id] = rundgang.Platz{X: p[0], Y: p[1], Karte: "422199614"}
+	h := etagenModell()
+	z := h.Etagen[1].Zeichnung
+	z.Geraete = nil
+	for id, p := range map[string][2]float64{"light.kueche": {3, 4}, "cover.wohnzimmer": {9, 4.8}, "binary_sensor.bad_fenster": {1.2, 0.8}, robert: {6, 4},
+		"sensor.temperatur": {3.6, 5.6}, "binary_sensor.bewegung": {2, 2}, "lock.haustuer": {11, 1}} {
+		z.Geraete = append(z.Geraete, rundgang.ZGeraet{Entity: id, X: p[0], Y: p[1], AX: p[0], AY: p[1]})
 	}
-	rundgangMit(t, &cfg, rundgang.Haus{Etagen: []rundgang.Etage{{Karten: []rundgang.Karte{robertsKarte("422199614")}, Plaetze: ps}}})
+	z.Geraete = append(z.Geraete, rundgang.ZGeraet{Entity: "lock.haustuer", X: 1, Y: 1, AX: 1, AY: 1})
+	rg.Setze(h)
 	return fake, cfg
 }
 
-// Live, the same for every viewer (owner 2026-12-16): each placed device
-// where it sits; the lamp that is on glows and a tap switches it off,
-// landing back on the map; the blind open, the window open, the robot,
-// whose tap opens his sheet; each one's page on a long press; the sensor
-// not, though it has a place; the Wi-Fi slot is there and empty; the
-// layers' switch has „Geräte“ alone, a tap hides them. The page follows
-// HA live. No one has a pencil: the places are the Rundgang's.
+// Live, the same for every viewer (owner 2026-12-16): each device of the
+// plan where it sits; the lamp that is on glows and a tap switches it off,
+// landing back on the plan; the blind open, the window open, the robot,
+// whose tap opens his sheet, the lock a link to its page; each one's page
+// on a long press; no sensor, though the plan has them; a device twice on
+// the plan once. The layers' switch has „Geräte“, a tap hides them. The
+// page follows HA live.
 func TestHauskarteLive(t *testing.T) {
 	_, cfg := geraeteHaus(t)
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
-		mustContain(t, body, `data-live=seite`, `<div class="ebene wlan" hidden></div>`,
+		mustContain(t, body, `data-live=seite`,
 			`<div class="platz schaltbar an" style="left:25.00%;top:50.00%" data-seite="/raeume/light.kueche"><form method=post action=/schalten><input type=hidden name=geraet value="light.kueche"><input type=hidden name=tun value="light.turn_off"><input type=hidden name=zurueck value="/hauskarte"><button data-laeuft="" class=punkt aria-label="Küchenlicht: an`,
 			`<span class=platz-name>Küchenlicht</span>`,
 			`<div class="platz rollo offen" style="left:75.00%;top:40.00%" data-seite="/raeume/cover.wohnzimmer"><a class=punkt href="/raeume/cover.wohnzimmer" aria-label="Wohnzimmerrollo: `,
 			`<div class="platz fenster offen" style="left:10.00%;top:90.00%" data-seite="/raeume/binary_sensor.bad_fenster">`,
 			`<div class="platz sauger aus" style="left:50.00%;top:50.00%" data-seite="/raeume/`+robert+`"><button type=button class=punkt popovertarget="blatt-`+robert+`" aria-label="Robert: `,
-			`<div class=ebenen-wahl role=group aria-label="Was die Karte zeigt"><form method=get action=/hauskarte><input type=hidden name=geraete value="aus"><button aria-pressed=true data-laeuft="Geräte …">Geräte</button></form></div>`,
-			`<button type=button class=raum-marke popovertarget="raum-flur" style="left:50.00%;top:50.00%" data-x="0.5" data-y="0.5">Flur</button>`) // amid its devices: Robert in the Flur
-		mustNotContain(t, body, "sensor.temperatur", `data-seite="/raeume/light.flur"`, "id=ablage", "data-platz=", `<button type=button class=chip popovertarget="blatt-`, "class=stift", "ordnen=1")
+			`<div class="platz ding" style="left:91.67%;top:87.50%" data-seite="/raeume/lock.haustuer"><a class=punkt href="/raeume/lock.haustuer"`,
+			`<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=geraete value="aus"><button aria-pressed=true data-laeuft="Geräte …">Geräte</button></form>`)
+		mustNotContain(t, body, "sensor.temperatur", "binary_sensor.bewegung", `data-seite="/raeume/light.flur"`, `<button type=button class=chip popovertarget="blatt-`, "class=stift", "ordnen=1")
+		if n := strings.Count(body, `data-seite="/raeume/lock.haustuer"`); n != 1 {
+			t.Errorf("the lock %d times", n)
+		}
 		_, aus, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?geraete=aus", v.user, v.groups)
-		mustContain(t, aus, `<div class="ebene geraete" hidden>`, `<form method=get action=/hauskarte><button aria-pressed=false data-laeuft="Geräte …">Geräte</button></form>`)
+		mustContain(t, aus, `<div class="ebene geraete" hidden>`, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><button aria-pressed=false data-laeuft="Geräte …">Geräte</button></form>`)
 	}
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "anna", "family")
-	mustNotContain(t, anna, "?ordnen=1", "id=ablage", "<script>(function(){var f=document.querySelector('figure.hauskarte.ordnen')")
+	mustNotContain(t, anna, "?ordnen=1", "id=ablage")
 }
 
 // Placing a device is the Rundgang's (owner 2026-12-21, ADR 0008): the
@@ -69,7 +74,7 @@ func TestHauskartePlatzIstWeg(t *testing.T) {
 	_, cfg := geraeteHaus(t)
 	cfg.Daten = t.TempDir()
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", "mdopp", "family,admins")
-	mustContain(t, body, `<figure class="hauskarte" data-teil=`, "data-live=seite")
+	mustContain(t, body, `<figure class=hauskarte data-teil=`, "data-live=seite")
 	mustNotContain(t, body, "id=ablage", "data-platz=", "ordnen", "Fertig")
 	place := url.Values{"tun": {"platz"}, "geraet": {"light.flur"}, "x": {"0.4"}, "y": {"0.6"}, "karte": {karteID}}
 	if rec := post(t, Hauskarte(cfg), HauskartePath, place, "mdopp", map[string]string{"Remote-Groups": "family,admins", "X-Homes-Skript": "1"}); rec.Code != http.StatusMethodNotAllowed {

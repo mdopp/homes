@@ -3203,20 +3203,22 @@ data, so nothing else gets through, from the pages or from `/napi/ha/call`.
 **Devices on the Hauskarte** (owner 2026-12-16; their places are the
 Rundgang's since 2026-12-21, ADR 0008).
 - **Placing.** Devices are placed in the Rundgang (its „Einrichten ›
-  Möbel & Geräte“, reached by an admin's „Einrichten“ under the map).
-  Homes keeps no place: it reads each floor's places from the Rundgang's
-  `/intern/hauskarte.json` (`plaetze`: entity → {x, y, karte}, x and y as
-  fractions of that map's picture). Lamps, switches, covers, locks,
-  players, climate, vacuums and windows or doors (binary_sensor of class
-  window, door, opening or garage_door) are drawn; sensors and hidden
-  entities are not, nor a place outside the picture.
-- **Live view.** The map shows them live, the same for everyone:
+  Möbel & Geräte“, reached by an admin's „Einrichten“ under the plan).
+  Homes keeps no place: it draws each device where the floor's stored
+  plan (`zeichnung.geraete`: entity, its symbol's x, y and its place ax,
+  ay in metres) puts it, with a thin line to its place when the two
+  differ. Lamps, switches, covers, locks, players, climate, vacuums and
+  windows or doors (binary_sensor of class window, door, opening or
+  garage_door) are drawn; sensors, hidden entities and entities HA does
+  not know are not, and a device twice in the list once.
+- **Live view.** The plan shows them live, the same for everyone:
   - a lamp or switch that is on glows, and a tap switches it in place
     (landing back on the floor as shown);
   - a blind shows ▲ open or ▼ shut, and a window that is open is red;
-  - the robot's dot is lit while he cleans, and a tap opens his sheet.
-    The map picture itself shows where he is, and is fetched anew when
-    HA's image entity changes.
+  - the robot's dot is lit while he cleans, and a tap opens his sheet;
+    while he does not answer, one short line beside it instead of his
+    name, „Robert antwortet nicht – Stand 17:48“ (a day before: its
+    date).
 - **Taps.** A tap on any other device opens its page; a long press opens
   every device's page. The page follows by push, and windows (sensors
   send none) by a 20 s poll.
@@ -3247,61 +3249,67 @@ name in front. On the box, HA's friendly name is „homeassistant@bumper.local
 Robert“ (the device is Bumper's account); the page says „Robert“.
 
 **Hauskarte** (`/hauskarte`, module `geraete`, linked from Räume while a
-robot vacuum drew a map, and from its page). The map is the control (owner
-2026-12-19: „Sehr gut. Ja.“ to the redesign; `internal/pages/hauskarte.go`,
-`hauskarte_blatt.go`):
-- On top the floor pills, then the map, large, then one row of buttons
-  into the Rundgang (below). Nothing else: no explaining sentence, no map
-  number.
-- Where the maps come from (owner 2026-12-21, ADR 0008): the Rundgang
-  keeps Robert's maps, which floor each lies on and the devices' places;
-  Homes asks it for them on every view (`GET <HOMES_RUNDGANG_URL>/intern/hauskarte.json`,
-  bearer `HOMES_RUNDGANG_TOKEN`, `internal/rundgang`, 4 s at most). A map
-  Robert has loaded now is drawn live from HA (where he is, the Wi-Fi
-  layer); any other map of the floor is the Rundgang's kept picture,
-  fetched through Homes (`/hauskarte/karte/<vacuum>/<hex of the map
-  name>?s=<stand>`, from the Rundgang's `/intern/hauskarte/karte/…`;
-  404 for a name that is none or a picture it lacks, 502 with a German
-  sentence when it fails), under the line „Stand vom …, Robert hat gerade
-  eine andere Karte geladen.“
-- Without the Rundgang (no `HOMES_RUNDGANG_URL`), with it down, or slower
-  than 4 s, the page says so in one sentence where the map would be
-  („Die Karte fehlt gerade, weil der Rundgang, der sie zeichnet, nicht
-  antwortet. …“, „… nicht rechtzeitig geantwortet hat. …“, „Die Karte
-  zeichnet der Rundgang; …“) and lists the floor's robots and rooms with
-  their devices to switch, as on Räume; nothing else waits for it.
-- The map in a figure with layers over it (`.ebenen`): the Wi-Fi
-  coverage, the devices placed on it, the rooms' names. On the map's foot
-  a segmented switch „Geräte · WLAN“ with only the layers there are
-  (Wi-Fi for an Ecovacs robot with Bumper, on his loaded map), each a GET
-  (`geraete=aus`, `wlan=1`, the floor and the others kept) that says
-  „… “ on itself while it loads; a kept map has a chip with the robot's
-  name that opens his sheet.
-- A tap on a room's name, or on the map near it (the nearest name), opens
-  the room's sheet (a popover, from below on a phone, in the middle on a
-  wide screen; `?raum=<area>` opens it, closing takes it out of the
-  address; it stays open while the page is fetched again in place): its
-  devices with their switches and buttons as on Räume (pressed state,
-  „Das hat nicht geklappt …“ on a refusal, back on the floor with its
-  layers and the sheet), „Nur hier saugen“ per robot whose room maps to
-  it (`vacuum.clean_area`), and for an admin „Im Haus einrichten“: the
-  Rundgang's „Einrichten“ at the tab Räume and this room
-  (`HOMES_APPS_URL` + `/rundgang/?einrichten=raeume&raum=<area>`; none
-  without the apps' address), where its photos, its name and „Möbel
-  erkennen“ are set up (owner 2026-12-21, ADR 0008). A floor without a map has its rooms
-  listed with their devices. Robert's dot opens his sheet (`?sauger=`):
-  what he does with Saugen, Pause, Zur Station, Finden, „Nur einen Raum
-  saugen“, the care parts' „gewechselt“ (landing back with his sheet
-  open). Deleting a robot's map is the robot app's (Homes no longer
-  offers it, owner 2026-12-21).
-- The row under the map, while a robot is there (owner 2026-12-21, ADR
+robot vacuum drew a map, and from its page). The plan is the control (owner
+2026-12-19: „Sehr gut. Ja.“ to the redesign; 2026-12-21: one picture of the
+house, the Rundgang's family top view; `internal/pages/hauskarte.go`,
+`hauskarte_plan.go`, `hauskarte_blatt.go`):
+- On top the floor pills, then the plan, large, the layers' switch at its
+  foot, then one row of buttons into the Rundgang (below). Nothing else: no
+  sentence above the plan.
+- Where the plan comes from (owner 2026-12-21, ADR 0008): the Rundgang
+  draws each floor's plan in its family top view and stores what it drew
+  as a list (`zeichnung`, in metres: the frame, rooms with their kind
+  `raum`/`zu`/`draussen`, HA area and where the name is written, stairs,
+  solid wall pieces with their thickness, furniture, devices). Homes asks
+  for it on every view (`GET <HOMES_RUNDGANG_URL>/intern/hauskarte.json`,
+  bearer `HOMES_RUNDGANG_TOKEN`, `internal/rundgang`, 4 s at most) and draws
+  the list as inline SVG, `viewBox="0 0 W H"` with X = x − x0, Y = y1 − y:
+  rooms in `--line` (not walkable `--edge`, an outbuilding `--ok-soft`, its
+  name in `--muted`), stairs `--warn-soft`, furniture outlined in
+  `--muted`, walls `--muted` as thick as they are; the rooms' names and the
+  devices lie over it as HTML, placed in percent of the frame.
+- A floor without a stored plan, a Rundgang that sends none yet (one of
+  before round 7), no Rundgang (no `HOMES_RUNDGANG_URL`), one that is down
+  or slower than 4 s: no picture and no sentence, the floor's robots and
+  rooms with their devices to switch, as on Räume; nothing else waits for it.
+- At the plan's foot a segmented switch with only the layers there are:
+  „Geräte“ (on unless `geraete=aus`), „Roberts Karte“ (a map of the floor
+  the Rundgang laid on the plan, `karte=1`) and „WLAN“ (`wlan=1`, for such
+  a map of an Ecovacs robot with Bumper); each a GET with the floor and the
+  others kept, saying „… “ on itself while it loads. „Roberts Karte“ is the
+  map's kept picture, fetched through Homes (`/hauskarte/karte/<vacuum>/<hex
+  of the map name>?s=<stand>`, from the Rundgang's
+  `/intern/hauskarte/karte/…`; 404 for a name that is none or a picture it
+  lacks, 502 with a German sentence when it fails), as an SVG `<image>`
+  under the stairs, furniture and walls, half through, in a group turned
+  by the map's `lage` (metres = (a0·fx + a1·fy + a2, a3·fx + a4·fy + a5),
+  fx, fy the picture's fractions): `matrix(a0 −a3 a1 −a4 a2−x0 y1−a5)`. The
+  robot's chip, for his sheet, is there while he is not on the plan, and
+  carries his short line while he does not answer.
+- A tap on a room of the plan opens the room's sheet: the room is a link
+  to the page with `?raum=<area>`, which the page's script opens in place
+  (a popover, from below on a phone, in the middle on a wide screen;
+  closing takes it out of the address; it stays open while the page is
+  fetched again in place). The sheet: its devices with their switches and
+  buttons as on Räume (pressed state, „Das hat nicht geklappt …“ on a
+  refusal, back on the floor with its layers and the sheet), „Nur hier
+  saugen“ per robot whose room maps to it (`vacuum.clean_area`), and for an
+  admin „Im Haus einrichten“: the Rundgang's „Einrichten“ at the tab Räume
+  and this room (`HOMES_APPS_URL` + `/rundgang/?einrichten=raeume&raum=<area>`;
+  none without the apps' address), where its photos, its name and „Möbel
+  erkennen“ are set up (owner 2026-12-21, ADR 0008). Robert's dot opens his
+  sheet (`?sauger=`): what he does with Saugen, Pause, Zur Station, Finden,
+  „Nur einen Raum saugen“, the care parts' „gewechselt“ (landing back with
+  his sheet open), and while he does not answer why. Deleting a robot's map
+  is the robot app's (Homes no longer offers it, owner 2026-12-21).
+- The row under the plan, while a robot is there (owner 2026-12-21, ADR
   0008; none without `HOMES_APPS_URL`): „Im Haus ansehen“ for everyone
   (`HOMES_APPS_URL` + `/rundgang/`, the walk through the house), and for
   an admin beside it, quieter, „Einrichten“ (`/rundgang/?einrichten=grundriss`:
   the Rundgang's mode with the tabs Grundriss, Räume, Möbel & Geräte and
   Ebenen, where the plan, the rooms' photos and furniture, the devices'
   places and which map lies on which floor are set up). Homes
-  has no edit mode any more (`?ordnen=1` is the plain map), and
+  has no edit mode any more (`?ordnen=1` is the plain plan), and
   `/hauskarte` answers only GET. A robot's rooms are matched to the
   house's by their names, by Homes itself; one no name matches (Ecovacs'
   unnamed rooms are all „Default“) is asked nowhere (owner 2026-12-20:
@@ -3317,24 +3325,21 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   each clean and serves it as rectangles of three levels in the frame of
   HA's map picture (`internal/bumper`, `HOMES_BUMPER_URL`,
   `HOMES_BUMPER_KEY`), one measurement per map (its `mid`, its `name` where
-  the robot has one; laib-apps#63). Each map of a floor lays its own
-  measurement, found by the map's name as HA names it (the `mid`, or the
-  robot's name of it), never another floor's (2026-12-21: Robert measured
-  the 1 OG, then the EG): the loaded map on HA's picture, a kept one on the
-  Rundgang's picture. Above each map of an Ecovacs robot (HA platform
-  `ecovacs`), the segment „WLAN“, a GET (`?wlan=1`, the floor kept), so the
-  page refreshed in place keeps it; while the page loads it says „WLAN
-  lädt …“. On, the levels lie over the map as an SVG with the map
-  picture's own `viewBox` (the overlay sits where the picture sits, at any
-  size), half through, in `--ok`, `--warn`, `--bad`; under the map the
-  legend gut / mittel / schwach and „So gut war das WLAN, als Robert am …
-  gesaugt hat.“ No measurement of this map yet (or an empty one): „Noch
-  keine WLAN-Karte: Robert misst beim nächsten Saugen.“ Bumper failing or too slow: „Die
-  WLAN-Karte ist gerade nicht zu bekommen, …“; HA's picture without a
-  `viewBox` (or the Rundgang's kept one): „Die WLAN-Karte lässt sich gerade nicht über die Karte legen,
-  …“; the map stays. No segment without Bumper, for another robot, or in the
-  edit mode. Which value is which level (11–30 gut, 31–40 mittel, above
-  40 schwach) is ecovacs-deebot.js'; not yet seen from the household's T9.
+  the robot has one; laib-apps#63). Each map laid on a floor's plan lays
+  its own measurement, found by the map's name as HA names it (the `mid`,
+  or the robot's name of it), never another floor's (2026-12-21: Robert
+  measured the 1 OG, then the EG). On, the levels lie as an SVG with the
+  Rundgang's kept picture's own `viewBox`, stretched over the picture's
+  fractions inside the map's group (so they sit where the picture sits,
+  with or without „Roberts Karte“), half through, in `--ok`, `--warn`,
+  `--bad`; under the plan the legend gut / mittel / schwach and „So gut
+  war das WLAN, als Robert am … gesaugt hat.“ No measurement of this map
+  yet (or an empty one): „Noch keine WLAN-Karte: Robert misst beim
+  nächsten Saugen.“ Bumper failing or too slow: „Die WLAN-Karte ist gerade
+  nicht zu bekommen, …“; the kept picture without a `viewBox`: „Die
+  WLAN-Karte lässt sich gerade nicht über den Plan legen, …“; the plan
+  stays. Which value is which level (11–30 gut, 31–40 mittel, above 40
+  schwach) is ecovacs-deebot.js'; not yet seen from the household's T9.
 - „Nur einen Raum saugen“ (Robert's sheet) and „Nur hier saugen“ (a room's)
   call `vacuum.clean_area` with that area's id (`raum`).
 - Which of the robot's own rooms (HA's segments, `vacuum/get_segments`, an
@@ -3353,19 +3358,20 @@ robot vacuum drew a map, and from its page). The map is the control (owner
 - Without a mapping everyone reads that the robot's rooms are matched by
   their names, and to name them in the robot's app as in the house.
 - Floors (owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die
-  Etage“). HA's floor registry (`config/floor_registry/list`; each area's
-  `floor_id`) gives a chip per floor at the top, in HA's order and by
-  HA's names (`?etage=<floor_id>`). The page opens on the floor holding
-  the first robot's loaded map in the Rundgang, else the robot's own
-  area's floor. A floor shows each map the Rundgang put on it, with the
-  devices placed on that map, and „Nur einen Raum saugen“ and the rooms'
-  matching with that floor's areas only; a floor with no map says „Für
-  diese Etage gibt es noch keine Karte. Lass Robert dort einmal saugen.“
-  and lists its rooms. Which map lies on which floor, decided by itself
-  or by an admin, is the Rundgang's (ADR 0008); without floors in HA (or
-  an HA before 2024.4) the page is one floor, with no pills, and an admin
-  reads how to make floors in HA, with a link to HA's areas page when
-  `HOMES_HA_PUBLIC_URL` is set.
+  Etage“; 2026-12-21: the same names in the same order everywhere). A
+  chip per floor at the top (`?etage=<HA floor_id>`): first the
+  Rundgang's floors with a plan, in its order (bottom up: Keller ·
+  Erdgeschoss · 1 OG) and with its names (`etagen[].name`); then each HA
+  floor it has no plan of („Draußen“), by HA's `level` (none last), only
+  while a lamp or switch there can be switched. Without the Rundgang (or
+  when it does not answer), HA's floors by `level` (none last), each by
+  the same rule. The page opens on the floor holding the first robot's
+  loaded map in the Rundgang, else the robot's own area's floor, else the
+  first chip. A floor shows its plan with its devices, and „Nur einen Raum
+  saugen“ and the rooms' matching with that floor's areas only; a floor
+  without one lists its rooms. Without floors (in HA and the Rundgang) the
+  page is one floor, with no pills, and an admin reads how to make floors
+  in HA, with a link to HA's areas page when `HOMES_HA_PUBLIC_URL` is set.
 - Floor plans, room photos, „Möbel erkennen“ and linking furniture to
   devices are set up in the Rundgang since 2026-12-21 (owner: „Ja, dann
   mach weiter.“; ADR 0008), its top view's mode „Einrichten“ with the tabs

@@ -1,6 +1,6 @@
 // Package rundgang is Homes' client of the Rundgang (mdopp/laib-apps apps/rundgang), which keeps the house model
-// (Homes ADR 0008; owner 2026-12-21: Homes holds none): Robert's kept maps, which floor each lies on, and where
-// each device sits on them. The Hauskarte draws each floor from it. Service to service on the Rundgang's own port
+// (Homes ADR 0008; owner 2026-12-21: Homes holds none): each floor's plan as its top view draws it, Robert's kept
+// maps and which floor each lies on. The Hauskarte draws each floor from it. Service to service on the Rundgang's own port
 // with the key the two share (RUNDGANG_HOMES_TOKEN), never through Laib or Caddy.
 package rundgang
 
@@ -41,34 +41,81 @@ func FromEnv() *Client {
 	return nil
 }
 
-// Haus is the house as the Hauskarte draws it: per HA floor its maps and the devices' places on them.
+// Haus is the house as the Hauskarte draws it: the Rundgang's floors bottom up, then HA floors with only a map.
 type Haus struct {
 	Etagen []Etage `json:"etagen"`
 }
 
-// Etage is one HA floor: every robot map put on it, each device's place as a fraction of its map's picture.
+// Etage is one HA floor: its name as the Rundgang's chip says it ("" for one it has no plan of), its plan drawn
+// (nil until the Rundgang stored one) and every robot map put on it.
 type Etage struct {
-	ID      string           `json:"id"`
-	Karten  []Karte          `json:"karten"`
-	Plaetze map[string]Platz `json:"plaetze"`
+	ID        string     `json:"id"`
+	Name      string     `json:"name,omitempty"`
+	Zeichnung *Zeichnung `json:"zeichnung,omitempty"`
+	Karten    []Karte    `json:"karten"`
 }
 
 // Karte is a robot's map the Rundgang keeps: the robot, the map's name as HA names it, the picture's type, when it
-// was drawn, its size in pixels, where the Rundgang serves it.
+// was drawn, its size in pixels, where the Rundgang serves it; Lage, when it is laid on the plan, turns a point of
+// the picture (fx, fy in 0..1 of it) into the plan's metres: (L0·fx + L1·fy + L2, L3·fx + L4·fy + L5).
 type Karte struct {
-	Sauger string    `json:"sauger"`
-	Karte  string    `json:"karte"`
-	Typ    string    `json:"typ"`
-	Stand  time.Time `json:"stand"`
-	Px     [2]int    `json:"px"`
-	Bild   string    `json:"bild"`
+	Sauger string      `json:"sauger"`
+	Karte  string      `json:"karte"`
+	Typ    string      `json:"typ"`
+	Stand  time.Time   `json:"stand"`
+	Px     [2]int      `json:"px"`
+	Bild   string      `json:"bild"`
+	Lage   *[6]float64 `json:"lage,omitempty"`
 }
 
-// Platz is a device on a map: X and Y in 0..1 of the map picture, the map's name.
-type Platz struct {
-	X     float64 `json:"x"`
-	Y     float64 `json:"y"`
-	Karte string  `json:"karte"`
+// Punkt is a point of the plan in metres, x right, y up.
+type Punkt [2]float64
+
+// Zeichnung is one floor's plan as the Rundgang's family top view draws it at „Ganzes Geschoss“ (laib-apps
+// apps/rundgang plan.js): the one drawing both draw, in metres.
+type Zeichnung struct {
+	Etage   string     `json:"etage"`
+	HAEtage string     `json:"ha_etage"`
+	Name    string     `json:"name"`
+	Rahmen  [4]float64 `json:"rahmen"` // x0, y0, x1, y1
+	Raeume  []ZRaum    `json:"raeume"`
+	Treppen []ZFlaeche `json:"treppen"`
+	Waende  []ZWand    `json:"waende"`
+	Moebel  []ZFlaeche `json:"moebel"`
+	Geraete []ZGeraet  `json:"geraete"`
+	Hash    string     `json:"hash"`
+}
+
+// ZRaum is a room of the plan: "raum" walkable, "zu" not, "draussen" an outbuilding; its HA area; where its name
+// is written (nil: left out).
+type ZRaum struct {
+	Umriss  []Punkt `json:"umriss"`
+	Art     string  `json:"art"`
+	Name    string  `json:"name"`
+	Area    string  `json:"area"`
+	Etikett *Punkt  `json:"etikett"`
+}
+
+// ZFlaeche is an outline: a stair or a piece of furniture.
+type ZFlaeche struct {
+	Umriss []Punkt `json:"umriss"`
+}
+
+// ZWand is a solid piece of wall from A to B, D metres thick.
+type ZWand struct {
+	A Punkt   `json:"a"`
+	B Punkt   `json:"b"`
+	D float64 `json:"d"`
+}
+
+// ZGeraet is a device's symbol at X, Y (pushed aside so none covers another), its place at AX, AY.
+type ZGeraet struct {
+	Entity string  `json:"entity"`
+	Art    string  `json:"art"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	AX     float64 `json:"ax"`
+	AY     float64 `json:"ay"`
 }
 
 // Von is floor id's part of the house; false for a floor the Rundgang does not name.

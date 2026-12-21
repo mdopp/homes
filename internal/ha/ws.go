@@ -328,10 +328,11 @@ type Registry struct {
 	AreaFloors map[string]string
 }
 
-// Floor is one floor of the house as HA's floor registry names it.
+// Floor is one floor of the house as HA's floor registry names it, its level (nil when HA has none).
 type Floor struct {
-	ID   string `json:"floor_id"`
-	Name string `json:"name"`
+	ID    string `json:"floor_id"`
+	Name  string `json:"name"`
+	Level *int   `json:"level"`
 }
 
 // Name is what a thing is called on its own page (owner 2026-12-16: the

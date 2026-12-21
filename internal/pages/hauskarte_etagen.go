@@ -15,70 +15,104 @@ import (
 )
 
 // The Hauskarte's floors (owner 2026-12-16: „zu den Hauskarten gehört
-// natürlich auch die Etage“): HA's floor registry, in HA's order, one
-// chip each at the top; each floor its own maps, rooms and devices. Which
-// robot map lies on which floor is the Rundgang's (owner 2026-12-21, ADR
-// 0008; an admin sets it in its „Einrichten › Ebenen“); a floor without
-// one says so, its rooms there to switch either way. Without floors in HA
-// the page is one floor, with no chips, and an admin reads how to make
-// floors in HA.
+// natürlich auch die Etage“; 2026-12-21: the same names in the same order
+// everywhere): one chip each at the top, first the Rundgang's floors in its
+// order (bottom up) with its names, then an HA floor it has no plan of
+// („Draußen“) only while something there can be switched. Without the
+// Rundgang, HA's floors by their level, the same rule for each. Without
+// floors the page is one floor, with no chips, and an admin reads how to
+// make floors in HA.
 
 // etagenBlick is the floors as one page sees them.
 type etagenBlick struct {
 	reg   ha.Registry
-	haus  rundgang.Haus // the Rundgang's maps and places, per floor
+	haus  rundgang.Haus // the Rundgang's plans and maps, per floor
+	chips []etagenChip  // the floors to choose, in order
 	etage string        // the floor shown; "" without floors
 }
 
-// neueEtagen picks the floor shown: wahl when it is one of HA's, else the
-// floor the Rundgang puts the first robot's loaded map on, else that
+// etagenChip is a floor to choose: its HA id and its name.
+type etagenChip struct{ id, name string }
+
+// neueEtagen picks the floor shown: wahl when it is one of the chips, else
+// the floor the Rundgang puts the first robot's loaded map on, else that
 // robot's own, else the first.
-func neueEtagen(reg ha.Registry, haus rundgang.Haus, vs []sauger.Sauger, wahl string) etagenBlick {
-	e := etagenBlick{reg: reg, haus: haus}
-	if len(reg.Floors) == 0 {
+func neueEtagen(reg ha.Registry, haus rundgang.Haus, states []ha.State, vs []sauger.Sauger, wahl string) etagenBlick {
+	e := etagenBlick{reg: reg, haus: haus, chips: etagenChips(reg, haus, states)}
+	if len(e.chips) == 0 {
 		return e
 	}
-	switch {
-	case e.gibt(wahl):
-		e.etage = wahl
-	case len(vs) > 0:
-		e.etage = cmp.Or(e.von(vs[0]), e.eigene(vs[0]))
-	default:
-		e.etage = reg.Floors[0].ID
+	e.etage = e.chips[0].id
+	kandidaten := []string{wahl}
+	if len(vs) > 0 {
+		kandidaten = append(kandidaten, e.von(vs[0]), e.eigene(vs[0]))
+	}
+	for _, id := range kandidaten {
+		if e.gibt(id) {
+			e.etage = id
+			break
+		}
 	}
 	return e
+}
+
+// etagenChips are the floors to choose: the Rundgang's with a plan, in its
+// order and with its names; then HA's others by level (unknown last), each
+// only while a device there can be switched.
+func etagenChips(reg ha.Registry, haus rundgang.Haus, states []ha.State) []etagenChip {
+	var out []etagenChip
+	plan := map[string]bool{}
+	for _, f := range haus.Etagen {
+		if f.ID != "" && !plan[f.ID] && (f.Name != "" || f.Zeichnung != nil) {
+			plan[f.ID] = true
+			out = append(out, etagenChip{f.ID, trimRunes(oneLine(cmp.Or(f.Name, f.ID)), 40)})
+		}
+	}
+	schaltbar := map[string]bool{}
+	for _, s := range states {
+		if domain, _, _ := strings.Cut(s.EntityID, "."); (domain == "light" || domain == "switch") && platzbar(s, reg) {
+			schaltbar[reg.AreaFloors[reg.AreaIDs[reg.Rooms[s.EntityID]]]] = true
+		}
+	}
+	rest := slices.Clone(reg.Floors)
+	slices.SortStableFunc(rest, func(a, b ha.Floor) int {
+		if a.Level == nil || b.Level == nil {
+			return map[bool]int{true: 1}[a.Level == nil] - map[bool]int{true: 1}[b.Level == nil]
+		}
+		return cmp.Compare(*a.Level, *b.Level)
+	})
+	for _, f := range rest {
+		if !plan[f.ID] && schaltbar[f.ID] {
+			out = append(out, etagenChip{f.ID, trimRunes(oneLine(cmp.Or(f.Name, f.ID)), 40)})
+		}
+	}
+	return out
 }
 
 // von is the floor the Rundgang puts v's loaded map on; "" for none.
 func (e etagenBlick) von(v sauger.Sauger) string {
 	for _, f := range e.haus.Etagen {
-		if e.gibt(f.ID) && slices.ContainsFunc(f.Karten, func(k rundgang.Karte) bool { return k.Sauger == v.Vacuum.EntityID && k.Karte == v.AktiveKarte.State }) {
+		if slices.ContainsFunc(f.Karten, func(k rundgang.Karte) bool { return k.Sauger == v.Vacuum.EntityID && k.Karte == v.AktiveKarte.State }) {
 			return f.ID
 		}
 	}
 	return ""
 }
 
-// gibt says id is one of HA's floors.
+// gibt says id is one of the chips.
 func (e etagenBlick) gibt(id string) bool {
-	return id != "" && slices.ContainsFunc(e.reg.Floors, func(f ha.Floor) bool { return f.ID == id })
+	return id != "" && slices.ContainsFunc(e.chips, func(c etagenChip) bool { return c.id == id })
 }
 
-// eigene is the floor of v's own room, else the first; "" without floors.
+// eigene is the floor of v's own room; "" for none.
 func (e etagenBlick) eigene(v sauger.Sauger) string {
-	if f := e.reg.AreaFloors[e.reg.AreaIDs[e.reg.Rooms[v.Vacuum.EntityID]]]; e.gibt(f) {
-		return f
-	}
-	if len(e.reg.Floors) == 0 {
-		return ""
-	}
-	return e.reg.Floors[0].ID
+	return e.reg.AreaFloors[e.reg.AreaIDs[e.reg.Rooms[v.Vacuum.EntityID]]]
 }
 
 // namen is an area's id → its name, of the floor shown (all without floors).
 func (e etagenBlick) namen() map[string]string {
 	out := areaNamen(e.reg)
-	if len(e.reg.Floors) > 0 {
+	if e.etage != "" {
 		maps.DeleteFunc(out, func(id, _ string) bool { return e.reg.AreaFloors[id] != e.etage })
 	}
 	return out
@@ -100,18 +134,16 @@ func saugerKarten(v sauger.Sauger) []string {
 	return out
 }
 
-// etagenWahl is the chips at the top, one per floor in HA's order, the one
-// shown pressed; nothing without floors.
+// etagenWahl is the chips at the top, the one shown pressed; nothing without floors.
 func etagenWahl(sp texte.Sprache, e etagenBlick) string {
-	if len(e.reg.Floors) == 0 {
+	if len(e.chips) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(`<nav class="chips etagen" aria-label="` + html.EscapeString(sp.T(texte.HauskarteEtagen)) + `">`)
-	for _, f := range e.reg.Floors {
-		cur := map[bool]string{true: ` aria-current=page`}[f.ID == e.etage]
-		b.WriteString(`<a class=chip href="` + HauskartePath + `?etage=` + html.EscapeString(url.QueryEscape(f.ID)) + `"` + cur + `>` +
-			html.EscapeString(trimRunes(oneLine(cmp.Or(f.Name, f.ID)), 40)) + `</a>`)
+	for _, c := range e.chips {
+		cur := map[bool]string{true: ` aria-current=page`}[c.id == e.etage]
+		b.WriteString(`<a class=chip href="` + HauskartePath + `?etage=` + html.EscapeString(url.QueryEscape(c.id)) + `"` + cur + `>` + html.EscapeString(c.name) + `</a>`)
 	}
 	b.WriteString(`</nav>`)
 	return b.String()

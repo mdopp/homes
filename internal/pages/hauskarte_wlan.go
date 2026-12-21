@@ -21,15 +21,15 @@ import (
 // als Ebene auf der Hauskarte: ja“): the robot vacuum measures the Wi-Fi
 // while it cleans; Bumper's bumper-wlan asks it for that map after each
 // clean (package bumper), one measurement per map. The segment „WLAN“ on
-// each map of an Ecovacs robot lays that map's own measurement on it (a
-// floor never shows another floor's) as three levels, gut, mittel,
-// schwach, in the house's colours, with their legend and when it was
-// measured. The segment
-// is a GET (?wlan=1), so the page fetched again in place while the robot
-// drives keeps it. The levels are in the frame of HA's map picture
-// (deebot-client's viewBox): the layer is an SVG with that picture's own
-// viewBox, so it sits where the picture sits, at every size: HA's for the
-// map Robert has loaded, the Rundgang's kept one for the others.
+// each map of an Ecovacs robot laid on the floor's plan lays that map's own
+// measurement on it (a floor never shows another floor's) as three levels,
+// gut, mittel, schwach, in the house's colours, with their legend and when
+// it was measured. The segment is a GET (?wlan=1), so the page fetched
+// again in place keeps it. The levels are in the frame of the map's
+// picture (deebot-client's viewBox): the layer is an SVG with the
+// Rundgang's kept picture's own viewBox, in the group that lays the
+// picture on the plan (hauskarte_plan.go kartenLage), so it sits where the
+// picture would.
 
 // wlanTeil is what the layers add around the map: the layer in its slot,
 // the legend or why there is none under it; whether it exists, for its
@@ -47,10 +47,9 @@ func wlanFuer(cfg StartConfig, e etagenBlick, v sauger.Sauger) bool {
 
 // hauskarteWLAN is the layer's part for v's map m: only that it exists
 // while it is off; while on, m's own measurement from bumper-wlan and the
-// viewBox of the picture shown (HA's while m is live, else the Rundgang's
-// kept one), fetched together, and the layer, or the sentence why there
-// is none.
-func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, m rundgang.Karte, live bool) wlanTeil {
+// viewBox of the Rundgang's kept picture, fetched together, and the layer,
+// or the sentence why there is none.
+func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, m rundgang.Karte) wlanTeil {
 	t := wlanTeil{wlan: true}
 	if r.URL.Query().Get("wlan") == "" {
 		return t
@@ -58,13 +57,7 @@ func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.
 	var alle []bumper.Ebene
 	var werr, berr error
 	var bild []byte
-	fetch(r, func(ctx context.Context) { alle, werr = cfg.WLAN.WLAN(ctx) }, func(ctx context.Context) {
-		if live {
-			bild, _, berr = cfg.HA.Bild(ctx, v.Karte)
-		} else {
-			bild, _, berr = cfg.Rundgang.Bild(ctx, m.Sauger, kartenID(m.Karte))
-		}
-	})
+	fetch(r, func(ctx context.Context) { alle, werr = cfg.WLAN.WLAN(ctx) }, func(ctx context.Context) { bild, _, berr = cfg.Rundgang.Bild(ctx, m.Sauger, kartenID(m.Karte)) })
 	box, ok := viewBox(bild)
 	ebene, da := bumper.Fuer(alle, m.Karte)
 	switch {
@@ -74,7 +67,7 @@ func hauskarteWLAN(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.
 		log.Printf("homes: hauskarte %s: wifi map: %v", v.Vacuum.EntityID, werr)
 		t.unter = wlanSagt(sp.T(texte.HauskarteWLANFehler), true)
 	case berr != nil || !ok:
-		log.Printf("homes: hauskarte %s: wifi map: the picture of map %q (live %v) has no viewBox (%v)", v.Vacuum.EntityID, m.Karte, live, berr)
+		log.Printf("homes: hauskarte %s: wifi map: the Rundgang's picture of map %q has no viewBox (%v)", v.Vacuum.EntityID, m.Karte, berr)
 		t.unter = wlanSagt(sp.T(texte.HauskarteWLANBild), true)
 	default:
 		_, loc := cfg.clock()
@@ -103,10 +96,10 @@ func viewBox(svg []byte) (string, bool) {
 	return string(m[1]) + " " + string(m[2]) + " " + string(m[3]) + " " + string(m[4]), true
 }
 
-// wlanEbene is the layer: each level's rectangles in the picture's frame.
+// wlanEbene is the layer: each level's rectangles in the picture's frame, the frame over the picture's fractions.
 func wlanEbene(box string, e bumper.Ebene) string {
 	var b strings.Builder
-	b.WriteString(`<svg viewBox="` + box + `" preserveAspectRatio="xMidYMid meet" aria-hidden=true>`)
+	b.WriteString(`<svg class=wlan width=1 height=1 viewBox="` + box + `" preserveAspectRatio=none aria-hidden=true>`)
 	for _, s := range bumper.Stufen {
 		b.WriteString(`<g class=` + s + `>`)
 		for _, r := range e.Stufen[s] {
@@ -132,14 +125,14 @@ func wlanLegende(sp texte.Sprache) string {
 	return b.String()
 }
 
-// wlanSagt is a line under the map; a failure in the colour of one.
+// wlanSagt is a line under the plan; a failure in the colour of one.
 func wlanSagt(text string, fehler bool) string {
 	return `<p class="k wlan-stand` + map[bool]string{true: " bad"}[fehler] + `" role=status>` + html.EscapeString(text) + `</p>`
 }
 
-// wlanStyle: the levels over the map, half
+// wlanStyle: the levels on the plan, half
 // through, and their legend.
-const wlanStyle = `<style>.hauskarte .ebene.wlan svg{display:block;width:100%;height:100%}.hauskarte .ebene.wlan rect{opacity:.5}
-.ebene.wlan .gut,.wlan-legende .gut{fill:var(--ok);background:var(--ok)}.ebene.wlan .mittel,.wlan-legende .mittel{fill:var(--warn);background:var(--warn)}.ebene.wlan .schwach,.wlan-legende .schwach{fill:var(--bad);background:var(--bad)}
+const wlanStyle = `<style>.plan .wlan rect{opacity:.5}
+.plan .wlan .gut,.wlan-legende .gut{fill:var(--ok);background:var(--ok)}.plan .wlan .mittel,.wlan-legende .mittel{fill:var(--warn);background:var(--warn)}.plan .wlan .schwach,.wlan-legende .schwach{fill:var(--bad);background:var(--bad)}
 .wlan-legende{display:flex;gap:16px;list-style:none;margin:0 0 6px;padding:0}.wlan-legende li{display:flex;align-items:center;gap:6px}.wlan-legende .farbe{display:inline-block;width:14px;height:14px;border-radius:4px;opacity:.7}
 .wlan-stand.bad{color:var(--bad)}</style>`

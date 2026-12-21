@@ -277,13 +277,12 @@ test('the joystick: a hidden page stops it', async ({ page }) => {
 test('Hauskarte: rooms matched by name, no list asked, then one room cleaned', async ({ page }, info) => {
   await page.goto('/hauskarte');
   await expect(page.locator('h1')).toHaveText('Hauskarte');
-  const karte = page.locator('figure.hauskarte img');
-  await expect.poll(() => karte.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('svg.plan')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Einrichten', exact: true })).toBeVisible();
   await expect(page.locator('#zuordnen, select')).toHaveCount(0);
   await expect(page.getByText('– keiner –')).toHaveCount(0);
   await mark(page);
-  await page.locator('.raum-marke', { hasText: 'Küche' }).click();
+  await page.locator('svg.plan a[data-blatt="raum-kueche"] path').click({ position: { x: 20, y: 20 } });
   const nur = page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' });
   await expect(nur).toBeVisible();
   await bild(page, info, 'hauskarte.png');
