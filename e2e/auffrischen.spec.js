@@ -5,8 +5,7 @@
 // map's picture is the same element (never loaded again) while its address
 // is the same, a switch changed elsewhere turns in place; a change of a
 // thing not on the page fetches nothing, a page fetched again that is the
-// same touches nothing; a run of „Möbel erkennen“ changes its line only.
-// Pictures of the sheet after the changes and while recognition runs.
+// same touches nothing. A picture of the sheet after the changes.
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -105,43 +104,4 @@ test('the map: a new picture goes into the same element once loaded', async ({ p
   await expect(karte).not.toHaveAttribute('src', vorher, { timeout: 30_000 });
   expect(await gleich(page)).toMatchObject({ bleibt: true, karte: true });
   expect(await page.evaluate(() => window.homesLeer), 'never blank').toBe(0);
-});
-
-async function foto(page) {
-  const url = await page.evaluate(() => {
-    const c = document.createElement('canvas');
-    c.width = 640; c.height = 480;
-    const g = c.getContext('2d');
-    g.fillStyle = 'white'; g.fillRect(0, 0, 640, 480); g.fillStyle = 'brown'; g.fillRect(60, 260, 300, 120);
-    return c.toDataURL('image/png');
-  });
-  return Buffer.from(url.split(',')[1], 'base64');
-}
-
-// While „Möbel erkennen“ runs (in the Esszimmer: the other tests use the Küche and the
-// Wohnzimmer) the page is fetched every few seconds; its
-// line changes, the sheet stays open, the map and the photos stay.
-test('recognition: its line changes, the sheet, the map and the photos stay', async ({ page }, info) => {
-  await page.request.get('/demo/erkennen');
-  await page.goto('/hauskarte?etage=eg&raum=esszimmer');
-  const r = page.locator('#raum-esszimmer');
-  await expect(r).toBeVisible();
-  if (!(await r.locator('.fotos img').count())) {
-    await r.locator('input[type=file]').setInputFiles({ name: 'w.png', mimeType: 'image/png', buffer: await foto(page) });
-    await expect(r.getByText('Foto gespeichert.')).toBeVisible();
-  }
-  await r.getByRole('button', { name: 'Möbel erkennen', exact: true }).click();
-  const stand = r.locator('.erkennen-stand');
-  await expect(stand).toHaveText(/1 von 2/);
-  await marken(page);
-  await page.evaluate(() => { document.querySelectorAll('#raum-esszimmer .fotos img').forEach((i) => { i.homesMarke = 1; }); });
-  await expect(stand).toHaveText(/2 von 2/, { timeout: 15_000 });
-  await bild(page, info, 'auffrischen-erkennen.png');
-  expect(await offen(page, 'raum-esszimmer'), 'the sheet stays open').toBe(true);
-  expect(await gleich(page)).toEqual({ bleibt: true, karte: true, blaetter: true });
-  expect(await page.evaluate(() => [...document.querySelectorAll('#raum-esszimmer .fotos img')].every((i) => i.homesMarke === 1)), 'the photos stay').toBe(true);
-  await expect(r.getByRole('button', { name: 'Möbel erkennen', exact: true })).toBeEnabled({ timeout: 20_000 });
-  page.on('dialog', (d) => d.accept()); // the photo taken away again, for the other tests
-  await r.locator('.fotos').getByRole('button', { name: 'Löschen' }).click();
-  await expect(r.locator('.fotos figure')).toHaveCount(0);
 });

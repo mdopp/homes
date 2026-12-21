@@ -54,7 +54,8 @@ test('sheets: a room sheet opens from the map, switches, closes; Robert from his
   await expect(blatt).toBeVisible();
   await expect(blatt.locator('h2')).toHaveText('Küche');
   await expect(blatt.getByRole('button', { name: 'Nur hier saugen' })).toBeVisible();
-  await expect(blatt.getByText('Foto machen')).toBeVisible();
+  await expect(blatt.getByRole('link', { name: 'Im Haus einrichten' })).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=raeume&raum=kueche');
+  await expect(blatt.getByText('Foto machen')).toHaveCount(0);
   await bild(page, info, 'hauskarte-raum.png');
   const licht = blatt.getByRole('switch', { name: 'Küchenlicht' });
   const vorher = await licht.getAttribute('aria-checked');
@@ -219,43 +220,38 @@ test('maps: one placed by itself, the new one a tap in the edit mode, the kept p
   await request.get('/demo/karte?id=422199614'); // as the demo had it
 });
 
-// What is still open, one line above the map (owner 2026-12-19): on the
-// Erdgeschoss „Grundriss für diese Etage“ opens the edit mode at the plan;
-// a plan added there („Lädt hoch …“, then said) makes laying it on the
-// map the open line; removed again, the plan's line is back. „Durchs Haus
-// gehen“ is the one button under the map; no setup card, no „Später“.
-test('open line: one step above the map, into the edit mode at that step', async ({ page }, info) => {
+// What is still open, one line above the map (owner 2026-12-19): never
+// the plan, which is set up in the Rundgang (owner 2026-12-21, ADR 0008);
+// the edit mode leads there with „Grundriss im Haus einrichten“ and has no
+// upload of its own. „Durchs Haus gehen“ is the one button under the map;
+// no setup card, no „Später“.
+test('open line and edit mode: the plan is the Rundgang’s', async ({ page }, info) => {
   await page.goto('/hauskarte?etage=eg');
   await expect(page.getByRole('link', { name: 'Durchs Haus gehen' })).toHaveAttribute('href', /\/rundgang\/$/);
   await expect(page.getByRole('link', { name: 'Später' })).toHaveCount(0);
   await expect(page.locator('#grundriss, #etagen, #zuordnen')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Noch offen: Grundriss für diese Etage – jetzt einrichten' }).click();
-  await expect(page).toHaveURL(/ordnen=1.*#grundriss$/);
-  const teil = page.locator('#grundriss');
-  await page.route('**/hauskarte/grundriss', async (route) => { await new Promise((ok) => setTimeout(ok, 1200)); route.continue(); });
-  await teil.locator('input[type=file]').setInputFiles({ name: 'plan.png', mimeType: 'image/png', buffer: await plan(page) });
-  await expect(teil.getByRole('button', { name: 'Lädt hoch …' })).toBeVisible();
-  await expect(page.getByText('Grundriss gespeichert.')).toBeVisible();
-  await page.unroute('**/hauskarte/grundriss');
+  await expect(page.getByText('Grundriss', { exact: false })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Karte bearbeiten' }).click();
+  await expect(page).toHaveURL(/ordnen=1/);
+  const imHaus = page.getByRole('link', { name: 'Grundriss im Haus einrichten' });
+  await expect(imHaus).toHaveAttribute('href', 'https://apps.demo.invalid/rundgang/?einrichten=grundriss');
+  await expect(page.locator('#grundriss, input[type=file], .ausrichten')).toHaveCount(0);
   await bild(page, info, 'hauskarte-bearbeiten.png', { fullPage: true });
   await page.getByRole('link', { name: 'Fertig' }).click();
-  await expect(page.locator('p.offen')).toContainText('Noch offen: Auf die Karte legen');
-  await page.getByRole('link', { name: 'Karte bearbeiten' }).click();
-  page.once('dialog', (d) => d.accept());
-  await page.locator('#grundriss').getByRole('button', { name: 'Grundriss entfernen' }).click();
-  await expect(page.locator('#grundriss').getByText('Grundriss hinzufügen')).toBeVisible();
-  await page.getByRole('link', { name: 'Fertig' }).click();
-  await expect(page.locator('p.offen')).toContainText('Grundriss für diese Etage');
+  await expect(page).not.toHaveURL(/ordnen=1/);
 });
 
-// plan is a floor plan's walls drawn in the page, as PNG bytes.
-async function plan(page) {
-  const url = await page.evaluate(() => {
-    const c = document.createElement('canvas');
-    c.width = 600; c.height = 400;
-    const g = c.getContext('2d');
-    g.fillStyle = 'white'; g.fillRect(0, 0, 600, 400); g.strokeStyle = 'black'; g.lineWidth = 8; g.strokeRect(20, 20, 560, 360);
-    return c.toDataURL('image/png');
-  });
-  return Buffer.from(url.split(',')[1], 'base64');
-}
+// A room's sheet for another person (not an admin): its devices, no „Im
+// Haus einrichten“, no photos; the old setup's addresses are gone.
+test('a room sheet: another person has no „Im Haus einrichten“', async ({ page, context }, info) => {
+  await context.addCookies([{ name: 'wer', value: 'ben', url: info.project.use.baseURL }]);
+  await page.goto('/hauskarte?raum=kueche');
+  const blatt = page.locator('#raum-kueche');
+  await expect(blatt).toBeVisible();
+  await expect(blatt.getByRole('button', { name: 'Nur hier saugen' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Im Haus einrichten' })).toHaveCount(0);
+  await expect(page.locator('.im-haus, .raum-fotos, a.stift')).toHaveCount(0);
+  for (const p of ['/hauskarte/daten', '/hauskarte/foto/kueche/20261218-090000-abcdef.jpg']) {
+    expect((await page.request.get(p)).status(), p).toBe(404);
+  }
+});

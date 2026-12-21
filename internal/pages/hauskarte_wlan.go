@@ -28,11 +28,11 @@ import (
 // viewBox, so it sits where the picture sits, at every size.
 
 // wlanTeil is what the layers add around the map: the layer in its slot,
-// the legend or why there is none under it; the floor's plan under them
-// (hauskarte_bilder.go); whether each layer exists, for its segment.
+// the legend or why there is none under it; whether it exists, for its
+// segment.
 type wlanTeil struct {
-	ebene, unter, plan string
-	wlan, grundriss    bool
+	ebene, unter string
+	wlan         bool
 }
 
 // wlanFuer says whether v gets the layer: Bumper is wired and v is the

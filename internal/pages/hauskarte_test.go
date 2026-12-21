@@ -246,3 +246,17 @@ func abschnitt(t *testing.T, body, id string) string {
 	}
 	return rest
 }
+
+// blatt is the sheet with id, up to the next sheet.
+func blatt(t *testing.T, body, id string) string {
+	t.Helper()
+	i := strings.Index(body, `<div popover id="`+id+`"`)
+	if i < 0 {
+		t.Fatalf("no sheet %s on the page:\n%s", id, body)
+	}
+	rest := body[i+1:]
+	if j := strings.Index(rest, `<div popover id=`); j >= 0 {
+		rest = rest[:j]
+	}
+	return rest
+}

@@ -3263,11 +3263,10 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   (`HOMES_APPS_URL` + `/rundgang/`; none without it). Nothing else: no
   explaining sentence, no list of rooms, no map number.
 - The robot's map, fetched through Homes, in a figure with layers over it
-  (`.ebenen`): the floor plan, the Wi-Fi coverage, the devices placed on
-  it, the rooms' names. On the map's foot a segmented switch „Geräte ·
-  WLAN · Grundriss“ with only the layers there are (Wi-Fi for an Ecovacs
-  robot with Bumper, the plan once it lies on this floor's map), each a GET
-  (`geraete=aus`, `wlan=1`, `grundriss=1`, the floor and the others kept)
+  (`.ebenen`): the Wi-Fi coverage, the devices placed on it, the rooms'
+  names. On the map's foot a segmented switch „Geräte · WLAN“ with only
+  the layers there are (Wi-Fi for an Ecovacs robot with Bumper), each a GET
+  (`geraete=aus`, `wlan=1`, the floor and the others kept)
   that says „… “ on itself while it loads; for an admin beside it a pencil
   „Karte bearbeiten“.
 - A tap on a room's name, or on the map near it (the nearest name), opens
@@ -3277,16 +3276,21 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   devices with their switches and buttons as on Räume (pressed state,
   „Das hat nicht geklappt …“ on a refusal, back on the floor with its
   layers and the sheet), „Nur hier saugen“ per robot whose room maps to
-  it (`vacuum.clean_area`), and for an admin its photos, „Foto machen“
-  and the furniture probe. A floor without a map has its rooms as pills
+  it (`vacuum.clean_area`), and for an admin „Im Haus einrichten“: the
+  Rundgang's „Einrichten“ at the tab Räume and this room
+  (`HOMES_APPS_URL` + `/rundgang/?einrichten=raeume&raum=<area>`; none
+  without the apps' address), where its photos, its name and „Möbel
+  erkennen“ are set up (owner 2026-12-21, ADR 0008). A floor without a map has its rooms as pills
   that open the same sheets. Robert's dot opens his sheet (`?sauger=`):
   what he does with Saugen, Pause, Zur Station, Finden, „Nur einen Raum
   saugen“, the care parts' „gewechselt“ (landing back with his sheet
   open), for an admin „Karte löschen …“.
 - The edit mode (`?ordnen=1`, admins; the pencil, or the open line at its
   step): the same map with its devices and rooms to drag, then per robot
-  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss“, the
-  furniture probe's count per model, „Fertig“. A robot's rooms are
+  „Karte dieser Etage“ (tiles; a tap saves at once), „Grundriss im Haus
+  einrichten“ (`HOMES_APPS_URL` + `/rundgang/?einrichten=grundriss`, the
+  Rundgang's tab Grundriss: the plan's upload and its alignment; none
+  without the apps' address), „Fertig“. A robot's rooms are
   matched to the house's by their names, by Homes itself; one no name
   matches (Ecovacs' unnamed rooms are all „Default“) is asked nowhere
   (owner 2026-12-20: „Und was soll das sein?“), and the robot's sheet says
@@ -3297,9 +3301,9 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   plain map at `?ordnen=1`.
 - What is open, one line for an admin, „Noch offen: … – jetzt
   einrichten“, the first of: „Karte für diese Etage“ (no map of a robot's
-  is on it while one is on no floor), „Grundriss für diese Etage“, „Auf
-  die Karte legen“ (a plan not aligned), „Geräte auf die Karte legen“ (devices not placed while the
-  floor's map is loaded); each opens the edit mode at that step.
+  is on it while one is on no floor), „Geräte auf die Karte legen“
+  (devices not placed while the floor's map is loaded); each opens the
+  edit mode at that step. The plan is no step of Homes' (the Rundgang's).
 - Wi-Fi coverage (owner 2026-12-16: „WLAN-Abdeckung als Ebene auf der
   Hauskarte“). The robot measures the Wi-Fi while it cleans; the bumper
   service's bumper-wlan (mdopp/laib-apps `templates/bumper`,
@@ -3403,104 +3407,15 @@ robot vacuum drew a map, and from its page). The map is the control (owner
   hand. HA does not report what the robot answered. The command lives in
   `schalter.KarteLoeschen`, outside `schalter.Do`, so `/napi/ha/call`
   cannot send it.
-- Floor plans and room photos (owner 2026-12-18: „Grundriss hinzufügen“
-  per floor, „Foto machen“ per room), an admin's only, the plan in the
-  edit mode, the photos in the room's sheet; the aligned plan is a layer
-  everyone sees (`internal/pages/hauskarte_bilder.go`, kept by
-  `internal/plaetze`):
-  - „Grundriss hinzufügen“ takes a picture (the phone's picker, the camera
-    among it). The page's script makes it a JPEG of at most 2048 px, turned
-    as the camera held it, and posts it (`POST /hauskarte/grundriss`,
-    multipart `etage`, `datei`; at most 20 MB). A PDF is refused with the
-    sentence to send a photo or screenshot of the plan. Homes keeps a new
-    JPEG made from the pixels alone (no EXIF, no place):
-    `HOMES_DATA/grundrisse/<floor>.jpg`, its size in `grundrisse.json`.
-    Then „Grundriss ändern“ and „Grundriss entfernen“ (`tun=weg`, asked
-    first).
-  - „Auf die Karte legen“ (`?ausrichten=1`, only while a robot's loaded
-    map is on the floor; owner 2026-12-20: „beide halbtransparent …
-    übereinander legen und dann per Finger drehen, zoomen und an die
-    richtige Stelle ziehen“): the map underneath, the plan over it at
-    50 % (a slider „Karte deutlicher – Grundriss deutlicher“). One finger
-    drags the plan, two fingers scale and turn it (a mouse: drag, wheel
-    scales, shift and wheel turns, about the pointer); „↺ 1°“, „↻ 1°“,
-    „− 1 %“, „+ 1 %“ about the plan's middle; „Spiegeln“ turns it over
-    left to right (a robot's map can be a mirror image of the plan). It
-    starts where it lies on this map, else fitted into the map and
-    centred. „Speichern“ („Speichert …“) posts `tun=ausrichten` with `s`,
-    `w` in radians, `x`, `y` (a plan point p in plan-width units goes to
-    s·rot(w)·p + (x, y) on the map in map-width units; with `spiegel=1`
-    p is turned over first, its y taken as −y), and `seite`, the map's
-    height per width; Homes keeps that with the robot and its map's name
-    and lands on the map with the plan shown, „Gespeichert. …“. A value
-    no hand makes is refused as a changed page. „Abbrechen“ goes back to
-    the edit mode. A floor without a map keeps the plan unaligned and
-    says so.
-    Aligned, the segment „Grundriss“ (`?grundriss=1`) lays the plan over
-    the map, under the Wi-Fi and the devices, for everyone.
-  - „Fotos“ in a room's sheet: the thumbnails (320 px) with „Löschen“ (asked first), and „Foto machen“
-    (`capture=environment`; `POST /hauskarte/foto`, `raum`, `datei`), kept
-    as `raumfotos/<area>/<id>.jpg` (2048 px) and `<id>.klein.jpg`, at most
-    30 per room; a change lands back with the sheet open (`raum=`). Room
-    height and stairs are no field: they come from the photos later; until
-    then 2.5 m.
-  - „Möbel erkennen“ (owner 2026-12-18; 2026-12-19: „Inkling 2 Mini +
-    Qwen 3.6“, measured on six rooms), in a room's sheet with photos,
-    admins only. The Rundgang runs it and keeps its results (ADR 0008
-    step 3; laib-apps `apps/rundgang`, its README and ABLAEUFE A-48 to
-    A-50: the two models through the model proxy with its lease, the
-    retries, the merge in two stages, the devices' links); Homes asks no
-    model for it and keeps none of it (`internal/rundgang`, its client,
-    `HOMES_RUNDGANG_URL` and `HOMES_RUNDGANG_TOKEN`; without either, no
-    part and every POST 403). `POST /hauskarte/erkennen` `tun=start`,
-    `raum`: the ids of the room's newest six photos go to the Rundgang
-    (`POST /intern/erkennen/start`), which fetches them from Homes at
-    1024 px (below) and answers at once. Each page asks the Rundgang once
-    (`GET /intern/erkennen`, 4 s): while a run goes in this room the sheet
-    says its step („Inkling 2 Mini wird geladen … 1 von 2“, „… schaut sich
-    3 Fotos an …“, „Qwen 3.6 schaut noch einmal hin … 2 von 2“, „Qwen 3.6
-    startet noch … neuer Versuch“, „Qwen 3.6 legt zusammen, was beide
-    Modelle verschieden genannt haben …“, each with „Die Sprache ist
-    währenddessen etwas langsamer.“), the button is off and the page
-    fetches itself every 3 s; then a line per model (things, time, room
-    height, door, window, stairs, or why none in a sentence: not offered,
-    the GPU held by someone, no answer within the Rundgang's minutes, an
-    error, no list — its words behind „So hat das Modell geantwortet“ —,
-    not started) and the one list: „sicher“ what both named or the owner
-    confirmed, „vermutet: nur …“ what one named, the other names beside it
-    („auch: Sitzbank“), „von dir ergänzt“. With one model missing
-    everything is vermutet and the page says so; with none, that too. Each
-    thing „stimmt“ / „stimmt nicht“ (`name`, `urteil`), „Umbenennen“
-    (`tun=umbenennen`, `name`, `neu`, at most 80 characters, one line;
-    empty gives the models' name back; owner 2026-12-20: the kitchen's
-    „Schreibtisch“ is the Esstisch: his name first, the models' beside
-    it), a missing one added (`name`); each goes to the Rundgang
-    (`POST /intern/erkennen/wort`) and the sheet opens again. Refusals,
-    each a sentence: a second start (409), a room or thing gone since the
-    page was drawn (409), a name that is none (400), no model on the box
-    (503), the Rundgang not answering (502; the sheet then says so in
-    place of the list).
-  - „Was davon schaltbar ist“ (owner's yes of 2026-12-19), under the list,
-    admins only (`hauskarte_verbinden.go`), as the Rundgang matched the
-    things to the room's HA devices (lights, switches named
-    Licht/Lampe/Leuchte, covers but never a gate, players): linked „Die
-    Stehlampe ist „Küchenlicht“.“ with „von Homes zugeordnet“ or „von dir
-    zugeordnet“ and „Ändern“; still open: „Welche Lampe ist die
-    Hängeleuchte über dem Esstisch?“, one chip per free device and „keine
-    davon“; none left: „Die Stehlampe ist nicht schaltbar. Mit einer
-    smarten Steckdose ginge das.“ with „Ausblenden“. `POST
-    /hauskarte/erkennen` `tun=verbinden`, `name`, `geraet` (an entity,
-    `keine`, or empty: matched again) or `still=1`, sent to the Rundgang.
-    A device the owner chose that left the room is said, and asked again.
-  - `GET /hauskarte/daten` (admins): `{"raumhoehe_m": 2.5, "foto":
-    "/hauskarte/foto/{raum}/{id}.jpg", "etagen": [{id, name, grundriss:
-    {breite, hoehe, stand, ausrichtung} | null, bild, raeume: [{id, name,
-    fotos: [id…]}]}]}`, HA's floors in order, then the rooms of no floor.
-  - Refusals, each a sentence: a PDF or a picture Homes cannot read (415),
-    over 20 MB (413), a floor, room or map gone since the page was drawn
-    (409), a full room (409), the file not written (502). Another person
-    sees no photo and no change and gets 403 for the photos, the JSON and
-    every POST; a floor's plan picture is everyone's.
+- Floor plans, room photos, „Möbel erkennen“ and linking furniture to
+  devices are set up in the Rundgang since 2026-12-21 (owner: „Ja, dann
+  mach weiter.“; ADR 0008), its top view's mode „Einrichten“ with the tabs
+  Grundriss, Räume, Möbel & Geräte and Ebenen; the Rundgang keeps the
+  pictures itself. Homes has no upload, no alignment, no photos and no
+  furniture list of its own any more (`/hauskarte/grundriss`,
+  `/hauskarte/foto/…`, `/hauskarte/erkennen` and `/hauskarte/daten` are
+  gone); what it took before goes to the Rundgang once
+  (`/intern/rundgang/bilder-alt.json`, below).
 
 The vacuum's page carries the same rooms card. `/napi/geraet`'s `sauger`
 adds `kann_raeume`, `raeume: [{area_id, name}]` and `hauskarte`.
@@ -3608,6 +3523,25 @@ Bearer <HOMES_RUNDGANG_TOKEN>` (missing or wrong → 401); `internal/pages/rundg
   Rundgang to take over; `DELETE` when it has it, and Homes deletes its
   copy (logged); `410 {satz}` when there is none. Homes never reads it
   itself.
+- `GET /intern/rundgang/bilder-alt.json`, until the Rundgang has them all
+  (owner 2026-12-21, ADR 0008: the house's setup moved to the Rundgang):
+  the plans and room photos the Hauskarte took before, `200 {"grundrisse":
+  {"<floor>": {"breite": w, "hoehe": h}}, "fotos": {"<area>": ["<id>",
+  …]}}` — a floor only with both its line in `grundrisse.json` and
+  `grundrisse/<floor>.jpg`, a room only with photos, the ids without
+  `.jpg`, never a thumbnail; `410 {satz}` „Homes hat keine alten
+  Grundrisse und Raumfotos mehr.“ when there are neither. A plan's picture
+  is `GET /intern/rundgang/bilder-alt/grundriss/<floor>.jpg` (`image/jpeg`;
+  `404 {satz}` for a floor without one or no HA floor id), a photo `GET
+  /intern/rundgang/foto/<area>/<id>.jpg` as ever (full size without a
+  query). `DELETE /intern/rundgang/bilder-alt.json`, sent only once the
+  Rundgang has every file, deletes `grundrisse/`, `grundrisse.json` (the
+  plans' alignment with it) and `raumfotos/` under `HOMES_DATA`, logged
+  with the counts, `200 {satz}`; then (and with nothing there) `410`.
+  Until the DELETE, `/intern/rundgang.json` keeps `grundriss_px`, `karte`
+  and `plan_px` as before (the Rundgang converts them on its side first);
+  after it there is no plan, so none of them, and the rooms' `fotos` are
+  empty. Any other method `405`.
 - `karte` of a floor, and `GET /intern/rundgang/karte/<floor>` (owner
   2026-12-19: where the robot never gets stands something big; the
   Rundgang finds the furniture's real footprints there): only where the
