@@ -10,19 +10,46 @@ import (
 
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
-	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
+	"github.com/mdopp/homes/internal/rundgang/rundgangfake"
 	"github.com/mdopp/homes/internal/sauger"
 )
 
 // hauskarteHaus is Robert in the Flur with the house's rooms Flur, Küche,
-// Wohnzimmer; HA keeps no mapping of his rooms yet.
+// Wohnzimmer, no floors; HA keeps no mapping of his rooms yet. The
+// Rundgang keeps his one map, no device placed on it.
 func hauskarteHaus(t *testing.T) (*hafake.HA, StartConfig) {
 	t.Helper()
 	fake, hc := house(t)
 	fake.ApplyCalls(true)
 	fake.SetRegistries([]map[string]any{{"area_id": "flur", "name": "Flur"}, {"area_id": "kueche", "name": "Küche"}, {"area_id": "wohnzimmer", "name": "Wohnzimmer"}}, nil, nil)
 	fake.AddDeebot("flur", time.Date(2026, 10, 13, 14, 0, 0, 0, berlin(t)))
-	return fake, StartConfig{HA: hc}
+	cfg := StartConfig{HA: hc}
+	rundgangMit(t, &cfg, rundgang.Haus{Etagen: []rundgang.Etage{{Karten: []rundgang.Karte{robertsKarte("422199614")}}}})
+	return fake, cfg
+}
+
+// karteStand is when the Rundgang kept Robert's maps in the tests.
+var karteStand = time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+
+// robertsKarte is Robert's map name as the Rundgang keeps it.
+func robertsKarte(name string) rundgang.Karte {
+	return rundgang.Karte{Sauger: robert, Karte: name, Typ: "image/svg+xml", Stand: karteStand, Px: [2]int{120, 80}, Bild: rundgangfake.Pfad(robert, name)}
+}
+
+// rundgangMit gives cfg a Rundgang that keeps h, each of its maps' pictures hafake's map.
+func rundgangMit(t *testing.T, cfg *StartConfig, h rundgang.Haus) *rundgangfake.Server {
+	t.Helper()
+	rg := rundgangfake.New()
+	t.Cleanup(rg.Close)
+	rg.Setze(h)
+	for _, e := range h.Etagen {
+		for _, k := range e.Karten {
+			rg.Legen(k.Sauger, k.Karte, rundgangfake.Bild{Typ: hafake.DeebotKarte.Typ, Daten: hafake.DeebotKarte.Daten})
+		}
+	}
+	cfg.Rundgang = rg.Client()
+	return rg
 }
 
 func mapping(fake *hafake.HA) any {
@@ -143,7 +170,7 @@ func TestHauskartePage(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
 	logs := logZeilen(t)
 	_, anna, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, anna, "<h1>Hauskarte</h1>", `<figure class="hauskarte" data-karte="image.`+hafake.Deebot+`_karte"`, `<img src="/raeume/`+robert+`/karte?v=`,
+	mustContain(t, anna, "<h1>Hauskarte</h1>", `<figure class="hauskarte" data-teil="karte-`+robert+`-343232313939363134"><img src="/raeume/`+robert+`/karte?v=`,
 		`<div class=ebenen><div class="ebene wlan" hidden></div><div class="ebene geraete"></div><div class="ebene raeume"></div></div>`,
 		`<div popover id="raum-kueche" class=blatt>`, `<div popover id="raum-flur" class=blatt>`, `<div popover id="blatt-`+robert+`" class=blatt>`,
 		`<button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button>`, "In diesem Raum ist noch kein Gerät.", "dann ordnet Homes sie selbst zu.")
@@ -212,7 +239,6 @@ func TestHauskarteWithoutRobot(t *testing.T) {
 // is no route any more and saves nothing.
 func TestHauskarteFragtKeineListe(t *testing.T) {
 	fake, cfg := hauskarteHaus(t)
-	cfg.Plaetze = plaetze.Open(t.TempDir())
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1", v.user, v.groups)
 		mustNotContain(t, body, "id=zuordnen", "<select", "– keiner –", "Welcher Raum ist das")
@@ -223,7 +249,7 @@ func TestHauskarteFragtKeineListe(t *testing.T) {
 	if got := mapping(fake); !reflect.DeepEqual(got, want) {
 		t.Errorf("matched by name %#v", got)
 	}
-	if rec := post(t, Hauskarte(cfg), HauskartePath, url.Values{"geraet": {robert}, "seg.422199614_4": {"flur"}}, "mdopp", map[string]string{"Remote-Groups": "family,admins"}); rec.Code != http.StatusNotFound || !reflect.DeepEqual(mapping(fake), want) {
+	if rec := post(t, Hauskarte(cfg), HauskartePath, url.Values{"geraet": {robert}, "seg.422199614_4": {"flur"}}, "mdopp", map[string]string{"Remote-Groups": "family,admins"}); rec.Code != http.StatusMethodNotAllowed || !reflect.DeepEqual(mapping(fake), want) {
 		t.Errorf("the old answer: %d %#v", rec.Code, mapping(fake))
 	}
 }

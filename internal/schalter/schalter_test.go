@@ -3,7 +3,6 @@ package schalter
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/mdopp/homes/internal/ha"
@@ -67,7 +66,7 @@ func TestOneRuleForWhatHomesSwitches(t *testing.T) {
 		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "move", "params": map[string]any{"type": "heap"}}, true, 400, "unsupported_service"},
 		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "resetLifeSpan"}, true, 400, "unsupported_service"},
 		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "resetLifeSpan", "params": map[string]any{"type": "heap"}, "x": 1}, true, 400, "unsupported_service"},
-		// deleting a map is the Hauskarte's alone (KarteLoeschen), never through Do, confirmed or not
+		// deleting a robot's map is never through Do, confirmed or not
 		{"vacuum.robert", "vacuum.send_command", map[string]any{"command": "setCachedMapInfo", "params": map[string]any{"act": "del", "mid": "422199614"}}, true, 400, "unsupported_service"},
 		{"vacuum.robert", "vacuum.clean_area", map[string]any{"cleaning_area_id": []any{"kueche", "1_og"}}, false, 0, ""},
 		{"vacuum.robert", "vacuum.clean_area", map[string]any{"cleaning_area_id": []any{}}, false, 400, "unsupported_service"},
@@ -171,37 +170,5 @@ func TestAPlayerDoesExactlyFourThings(t *testing.T) {
 		if _, err := Do(context.Background(), hc, e, "media_player.volume_up", nil, true); err == nil {
 			t.Errorf("volume_up on %s was done", e)
 		}
-	}
-}
-
-// Deleting a robot's map (owner 2026-12-16): send_command setCachedMapInfo
-// with act del and the map's id, exactly; no other entity, no id that is
-// not one, and HA hears nothing then; HA's refusal comes back.
-func TestKarteLoeschen(t *testing.T) {
-	fake, hc := house(t)
-	if err := KarteLoeschen(context.Background(), hc, "vacuum.robert", "422199614"); err != nil {
-		t.Fatal(err)
-	}
-	calls := fake.Calls()
-	if len(calls) != 1 || calls[0].Domain != "vacuum" || calls[0].Service != "send_command" {
-		t.Fatalf("calls %+v", calls)
-	}
-	want := `map[command:setCachedMapInfo entity_id:vacuum.robert params:map[act:del mid:422199614]]`
-	if got := fmt.Sprint(calls[0].Data); got != want {
-		t.Errorf("data %s, want %s", got, want)
-	}
-	for _, c := range [][2]string{{"light.kueche", "1"}, {"vacuum.robert", ""}, {"vacuum.robert", "Erdgeschoss"}, {"vacuum.robert", "1,2"}, {"vacuum.Robert", "1"}} {
-		var no *Refusal
-		if err := KarteLoeschen(context.Background(), hc, c[0], c[1]); !errors.As(err, &no) || no.Code != 400 {
-			t.Errorf("%v: %v", c, err)
-		}
-	}
-	if n := len(fake.Calls()); n != 1 {
-		t.Errorf("a refused delete reached HA: %d calls", n)
-	}
-	fake.FailCalls(500)
-	var refused *ha.Error
-	if err := KarteLoeschen(context.Background(), hc, "vacuum.robert", "422199614"); !errors.As(err, &refused) {
-		t.Errorf("HA's refusal: %v", err)
 	}
 }

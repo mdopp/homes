@@ -2,104 +2,20 @@ package pages
 
 import (
 	"context"
-	"fmt"
-	"html"
 	"log"
 	"maps"
 	"net/http"
-	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/sauger"
-	"github.com/mdopp/homes/internal/texte"
 )
 
-// The Hauskarte's edit mode (owner 2026-12-19: „Sehr gut. Ja.“ to the map
-// as the control): an admin's pencil on the map opens the same map with
-// its devices and rooms to drag (?ordnen=1), and under it this floor's map
-// among the robot's as pictures to tap, and „Grundriss im Haus
-// einrichten“: the plan is the Rundgang's (owner 2026-12-21, ADR 0008). Homes
-// decides what is clear on its own (kartenEntscheiden, raeumeErraten: the
-// robot's rooms by their names); a robot's room no name says stays
-// unmatched and is not asked as a list (owner 2026-12-20: five rows of
-// „Default“ — „Und was soll das sein?“). What is still open is one
-// line above the map, „Noch offen: … – jetzt einrichten“, the first open
-// step alone, opening the edit mode at it.
-
-// offen is an admin's line above the map: the floor's first open step — a
-// map for a floor without one while a robot has one on no floor, the
-// floor's devices not placed yet; "" when none is open or for another
-// person. The plan is no step of Homes' any more: the Rundgang's.
-func (k karteSicht) offen() string {
-	if !k.admin || k.cfg.Plaetze == nil || len(k.vs) == 0 {
-		return ""
-	}
-	v, karte := etagenKarte(k.e, k.vs)
-	ordnen := k.e.pfad("ordnen=1")
-	var was, wohin string
-	switch {
-	case k.e.etage != "" && !slices.ContainsFunc(k.vs, k.e.hat) && ohneEtage(k.e, k.vs):
-		was, wohin = k.sp.T(texte.HauskarteOffenKarte), ordnen+"#etagen"
-	case karte && k.unplatziert(v) > 0:
-		was, wohin = k.sp.T(texte.HauskarteOffenGeraete), ordnen
-	default:
-		return ""
-	}
-	return `<p class=offen><a href="` + html.EscapeString(wohin) + `">` + html.EscapeString(fmt.Sprintf(k.sp.T(texte.HauskarteOffen), was)) + `</a></p>`
-}
-
-// etagenKarte is the robot whose loaded map is on the floor shown; false for none.
-func etagenKarte(e etagenBlick, vs []sauger.Sauger) (sauger.Sauger, bool) {
-	for _, v := range vs {
-		if v.Karte != "" && e.zeigt(v) {
-			return v, true
-		}
-	}
-	return sauger.Sauger{}, false
-}
-
-// unplatziert is how many of the floor's devices are not on v's loaded map.
-func (k karteSicht) unplatziert(v sauger.Sauger) int {
-	etage, eigene := k.e.platzEtage(v)
-	ps, err := k.cfg.Plaetze.Auf(v.Karte, etage, eigene)
-	if err != nil {
-		return 0
-	}
-	return len(nichtPlatziert(k.states, k.e, ps))
-}
-
-// ohneEtage says a robot has a map on no floor.
-func ohneEtage(e etagenBlick, vs []sauger.Sauger) bool {
-	return slices.ContainsFunc(vs, func(v sauger.Sauger) bool {
-		return slices.ContainsFunc(saugerKarten(v), func(k string) bool { return e.von(v, k) == "" })
-	})
-}
-
-// bearbeiten is the edit mode of the floor shown: the map with its tray,
-// this floor's map among each robot's (or how to make floors in HA),
-// „Grundriss im Haus einrichten“, Fertig.
-func (k karteSicht) bearbeiten() string {
-	esc, q := html.EscapeString, k.r.URL.Query()
-	var b strings.Builder
-	b.WriteString(`<h2>` + esc(k.sp.T(texte.HauskarteBearbeiten)) + `</h2>`)
-	for _, v := range k.vs {
-		if k.e.zeigt(v) && v.Karte != "" {
-			b.WriteString(k.figur(v, wlanTeil{}, true))
-		}
-	}
-	if len(k.e.reg.Floors) == 0 {
-		b.WriteString(keineEtagen(k.cfg, k.sp))
-	}
-	for _, v := range k.vs {
-		if len(k.e.reg.Floors) > 0 {
-			b.WriteString(etagenForm(k.cfg, k.sp, k.e, v, k.states, q.Get("etagen-gespeichert") == v.Vacuum.EntityID))
-		}
-	}
-	b.WriteString(k.cfg.imHaus("grundriss", "", "im-haus", k.sp.T(texte.HauskarteGrundrissImHaus)))
-	return b.String() + `<p class=fertig><a class=knopf href="` + esc(HauskartePath+map[bool]string{true: "?" + k.e.q()}[k.e.etage != ""]) + `">` +
-		esc(k.sp.T(texte.HauskarteFertig)) + `</a></p>`
-}
+// The robot's rooms and the house's (owner 2026-12-19: „Entscheide, was
+// klar ist“): Home Assistant keeps which of Robert's rooms is which of
+// the house's; Homes matches what the names say itself, when an admin
+// looks at the Hauskarte (raeumeErraten), and asks nothing as a list
+// (owner 2026-12-20: five rows of „Default“ — „Und was soll das sein?“).
+// The rest of the house's setup is the Rundgang's (ADR 0008).
 
 // zuordnungenLesen reads each robot's matching and saves what is clear
 // by name (raeumeErraten), logged.
@@ -169,20 +85,4 @@ func raumWort(s string) string {
 		return w
 	}
 	return s
-}
-
-// pfad is the page with q on the floor shown.
-func (e etagenBlick) pfad(q string) string {
-	return HauskartePath + "?" + q + map[bool]string{true: "&" + e.q()}[e.etage != ""]
-}
-
-// hauskarteZurueck is where an admin's change lands: the edit mode at anker
-// when it was made there (ordnen=1 with the form), else the floor, its
-// room's sheet open when the change was a room's.
-func hauskarteZurueck(r *http.Request, q url.Values, anker string) string {
-	if r.FormValue("ordnen") == "" {
-		return HauskartePath + "?" + q.Encode()
-	}
-	q.Set("ordnen", "1")
-	return HauskartePath + "?" + q.Encode() + anker
 }

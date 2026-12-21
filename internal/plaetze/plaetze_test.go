@@ -1,289 +1,112 @@
 package plaetze
 
 import (
-	"errors"
-	"fmt"
-	"maps"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 )
 
 const karte = "image.robert_karte"
 
-// A device placed once is where it was put, on its map; moved, it moves;
-// taken away, it is gone; another map's devices are not this one's.
-func TestPlaceMoveTakeAway(t *testing.T) {
-	s := Open(t.TempDir())
-	if ps, err := s.Auf(karte, "", true); err != nil || len(ps) != 0 {
+// karteLegen keeps a picture of vacuum's map name as Homes kept them before the Rundgang did, drawn at stand.
+func karteLegen(t *testing.T, dir, vacuum, name, ext string, b []byte, stand time.Time) {
+	t.Helper()
+	rel := filepath.Join("karten", vacuum, hex.EncodeToString([]byte(name))+ext)
+	legen(t, dir, map[string]string{rel: string(b)})
+	if err := os.Chtimes(filepath.Join(dir, rel), stand, stand); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Every place as it was kept, on whichever map and floor; an entry that is
+// no entity id or off its map left out; no file is none.
+func TestAlle(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	if ps, err := s.Alle(); err != nil || len(ps) != 0 {
 		t.Fatalf("no file: %v %v", ps, err)
 	}
-	must := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	must(s.Setze("light.kueche", Platz{X: 0.123456, Y: 0.5, Karte: karte}))
-	must(s.Setze("cover.wohnzimmer", Platz{X: 1, Y: 0, Karte: karte}))
-	must(s.Setze("light.og", Platz{X: 0.5, Y: 0.5, Karte: "image.oben_karte"}))
-	must(s.Setze("light.kueche", Platz{X: 0.2, Y: 0.3, Karte: karte}))
-	ps, err := s.Auf(karte, "", true)
-	must(err)
-	want := map[string]Platz{"light.kueche": {0.2, 0.3, karte, ""}, "cover.wohnzimmer": {1, 0, karte, ""}}
-	if !reflect.DeepEqual(ps, want) {
-		t.Fatalf("got %v, want %v", ps, want)
-	}
-	must(s.Weg("light.kueche"))
-	must(s.Weg("light.nie"))
-	if ps, _ := s.Auf(karte, "", true); len(ps) != 1 {
-		t.Errorf("after taking away: %v", ps)
-	}
-	if ps, _ := s.Auf("image.oben_karte", "", true); len(ps) != 1 {
-		t.Errorf("the other floor: %v", ps)
+	legen(t, dir, map[string]string{File: `{"light.kueche":{"x":0.2,"y":0.3,"karte":"` + karte + `"},"light.og":{"x":0.5,"y":0.5,"karte":"` + karte + `","etage":"og"},` +
+		`"kein id":{"x":0.5,"y":0.5,"karte":"` + karte + `"},"light.weg":{"x":1.5,"y":0.5,"karte":"` + karte + `"},"light.ohne":{"x":0.5,"y":0.5,"karte":""}}`})
+	ps, err := s.Alle()
+	want := map[string]Platz{"light.kueche": {0.2, 0.3, karte, ""}, "light.og": {0.5, 0.5, karte, "og"}}
+	if err != nil || !reflect.DeepEqual(ps, want) {
+		t.Errorf("got %v %v, want %v", ps, err, want)
 	}
 }
 
-// A spot off the map, a name that is no entity, a map that is none: refused, the file as it was.
-func TestOffTheMapIsRefused(t *testing.T) {
-	s := Open(t.TempDir())
-	for _, c := range []struct {
-		id string
-		p  Platz
-	}{
-		{"light.kueche", Platz{X: 1.2, Y: 0.5, Karte: karte}},
-		{"light.kueche", Platz{X: 0.5, Y: -0.1, Karte: karte}},
-		{"light.kueche", Platz{X: 0.5, Y: 0.5, Karte: ""}},
-		{"Licht Küche", Platz{X: 0.5, Y: 0.5, Karte: karte}},
-	} {
-		if err := s.Setze(c.id, c.p); !errors.Is(err, ErrNotOnMap) {
-			t.Errorf("%v: %v", c, err)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(s.path)); !os.IsNotExist(err) {
-		t.Errorf("a refused place wrote the file: %v", err)
-	}
-}
-
-// Past Max a new device is refused; one already placed still moves.
-func TestFull(t *testing.T) {
-	s := Open(t.TempDir())
-	all := map[string]Platz{}
-	for i := range Max {
-		all["light.l"+string(rune('a'+i%26))+string(rune('a'+i/26))] = Platz{X: 0.5, Y: 0.5, Karte: karte}
-	}
-	b := []byte("{")
-	first := true
-	for id := range all {
-		if !first {
-			b = append(b, ',')
-		}
-		first = false
-		b = append(b, []byte(`"`+id+`":{"x":0.5,"y":0.5,"karte":"`+karte+`"}`)...)
-	}
-	b = append(b, '}')
-	if err := os.WriteFile(s.path, b, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Setze("light.neu", Platz{X: 0.1, Y: 0.1, Karte: karte}); !errors.Is(err, ErrFull) {
-		t.Errorf("past max: %v", err)
-	}
-	if err := s.Setze("light.laa", Platz{X: 0.1, Y: 0.1, Karte: karte}); err != nil {
-		t.Errorf("moving one placed: %v", err)
-	}
-}
-
-// A file that does not read is an error, never „none“, and is not written over.
+// A file that does not read is an error, never „none“: the door says so
+// and deletes nothing.
 func TestBrokenFile(t *testing.T) {
-	s := Open(t.TempDir())
-	if err := os.WriteFile(s.path, []byte("{kaputt"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Auf(karte, "", true); err == nil {
+	dir := t.TempDir()
+	s := Open(dir)
+	legen(t, dir, map[string]string{File: "{kaputt"})
+	if _, err := s.Alle(); err == nil {
 		t.Error("a broken file read as none")
 	}
-	if err := s.Setze("light.kueche", Platz{X: 0.5, Y: 0.5, Karte: karte}); err == nil {
-		t.Error("a broken file was written over")
+	if _, _, err := s.HausmodellAlt(); err == nil {
+		t.Error("the door read a broken file as none")
+	}
+	if _, _, err := s.HausmodellWeg(); err == nil {
+		t.Error("a broken file was deleted unread")
 	}
 	if b, _ := os.ReadFile(s.path); string(b) != "{kaputt" {
 		t.Errorf("file now %q", b)
 	}
 }
 
-// A map drawn anew (owner 2026-12-16): every device on it is taken off,
-// another map's stay; an empty map or no file changes nothing; a file
-// that does not read is an error and stays as it was.
-func TestLeeren(t *testing.T) {
+// The door's list: nothing there is none; each file as it is, {} for one
+// that is not there; each kept picture with its robot, its map's name, its
+// type and time, a file being written, another type or a name that is no
+// map left out. Deleting takes all of it, and then there is none.
+func TestHausmodellAltUndWeg(t *testing.T) {
 	dir := t.TempDir()
 	s := Open(dir)
-	if err := s.Leeren(karte, "", true); err != nil {
-		t.Fatalf("no file: %v", err)
+	if a, da, err := s.HausmodellAlt(); err != nil || da || len(a.Karten) != 0 {
+		t.Fatalf("none: %+v %v %v", a, da, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, File)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("no file and nothing to take off wrote one: %v", err)
+	stand := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	legen(t, dir, map[string]string{EtagenFile: `{"vacuum.robert":{"Büro":"og"}}`, File: `{"light.kueche":{"x":0.2,"y":0.3,"karte":"` + karte + `"},"light.flur":{"x":0.4,"y":0.3,"karte":"` + karte + `"}}`,
+		"karten/vacuum.robert/.halb.svg-1": "x", "karten/vacuum.robert/zz.svg": "x", "karten/vacuum.robert/" + hex.EncodeToString([]byte("Büro")) + ".jpg": "x", "karten/kein-sauger/" + hex.EncodeToString([]byte("EG")) + ".png": "x"})
+	karteLegen(t, dir, "vacuum.robert", "Büro", ".png", []byte("png"), stand)
+	karteLegen(t, dir, "vacuum.robert", "422199614", ".svg", []byte("<svg/>"), stand.Add(time.Hour))
+	a, da, err := s.HausmodellAlt()
+	if err != nil || !da {
+		t.Fatal(da, err)
 	}
-	for id, k := range map[string]string{"light.kueche": karte, "cover.wohnzimmer": karte, "light.og": "image.oben_karte"} {
-		if err := s.Setze(id, Platz{X: 0.5, Y: 0.5, Karte: k}); err != nil {
-			t.Fatal(err)
+	b, _ := json.Marshal(a)
+	want := `{"etagen":{"vacuum.robert":{"Büro":"og"}},"kartenstand":{},"plaetze":{"light.kueche":{"x":0.2,"y":0.3,"karte":"image.robert_karte"},"light.flur":{"x":0.4,"y":0.3,"karte":"image.robert_karte"}},` +
+		`"karten":[{"sauger":"vacuum.robert","karte":"422199614","typ":"image/svg+xml","stand":"2026-12-18T10:00:00Z"},{"sauger":"vacuum.robert","karte":"Büro","typ":"image/png","stand":"2026-12-18T09:00:00Z"}]}`
+	if string(b) != want {
+		t.Errorf("got  %s\nwant %s", b, want)
+	}
+	if kb, ok := s.KarteAlt("vacuum.robert", hex.EncodeToString([]byte("Büro"))); !ok || kb.Typ != "image/png" {
+		t.Errorf("picture: %+v %v", kb, ok)
+	}
+	for _, c := range [][2]string{{"vacuum.robert", "zz"}, {"vacuum.robert", "4255524F"}, {"../x", hex.EncodeToString([]byte("Büro"))}, {"vacuum.rosa", hex.EncodeToString([]byte("Büro"))}} {
+		if _, ok := s.KarteAlt(c[0], c[1]); ok {
+			t.Errorf("%v served", c)
 		}
 	}
-	if err := s.Leeren(karte, "", true); err != nil {
-		t.Fatal(err)
+	ps, ks, err := s.HausmodellWeg()
+	if err != nil || ps != 2 || ks != 2 {
+		t.Errorf("deleted %d places, %d pictures: %v", ps, ks, err)
 	}
-	if ps, _ := s.Auf(karte, "", true); len(ps) != 0 {
-		t.Errorf("left on the map: %v", ps)
-	}
-	if ps, _ := s.Auf("image.oben_karte", "", true); len(ps) != 1 {
-		t.Errorf("the other map lost its devices: %v", ps)
-	}
-	os.WriteFile(filepath.Join(dir, File), []byte("{kaputt"), 0o600)
-	if err := s.Leeren("image.oben_karte", "", true); err == nil {
-		t.Error("a broken file was emptied")
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, File)); string(b) != "{kaputt" {
-		t.Errorf("a broken file was changed: %q", b)
-	}
-}
-
-// Floors (owner 2026-12-16): one robot's image shows the map of the floor
-// it is on, so a place names its floor. A floor's places are its own; the
-// robot's own floor also has the places that name none (placed before
-// floors); emptying one floor leaves the others.
-func TestPlaetzeJeEtage(t *testing.T) {
-	s := Open(t.TempDir())
-	for id, e := range map[string]string{"light.alt": "", "light.eg": "eg", "light.og": "og"} {
-		if err := s.Setze(id, Platz{X: 0.5, Y: 0.5, Karte: karte, Etage: e}); err != nil {
-			t.Fatal(err)
+	for _, p := range []string{EtagenFile, File, "karten"} {
+		if _, err := os.Stat(filepath.Join(dir, p)); !os.IsNotExist(err) {
+			t.Errorf("%s still there: %v", p, err)
 		}
 	}
-	ids := func(etage string, eigene bool) string {
-		ps, err := s.Auf(karte, etage, eigene)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return fmt.Sprint(slices.Sorted(maps.Keys(ps)))
+	if _, da, err := s.HausmodellAlt(); da || err != nil {
+		t.Errorf("after: %v %v", da, err)
 	}
-	if got := ids("eg", true); got != "[light.alt light.eg]" {
-		t.Errorf("the robot's own floor: %s", got)
-	}
-	if got := ids("og", false); got != "[light.og]" {
-		t.Errorf("another floor: %s", got)
-	}
-	if got := ids("", true); got != "[light.alt]" {
-		t.Errorf("no floors: %s", got)
-	}
-	if err := s.Leeren(karte, "og", false); err != nil {
-		t.Fatal(err)
-	}
-	if got, other := ids("og", false), ids("eg", true); got != "[]" || other != "[light.alt light.eg]" {
-		t.Errorf("after emptying og: og %s, eg %s", got, other)
-	}
-}
-
-// Which floor each of a robot's maps is on: set, moved, taken back to the
-// robot's own floor; another robot's are its own; nonsense refused and the
-// file kept; a broken file is an error.
-func TestEtagen(t *testing.T) {
-	dir := t.TempDir()
-	s := Open(dir)
-	if m, err := s.Etagen("vacuum.robert"); err != nil || len(m) != 0 {
-		t.Fatalf("no file: %v %v", m, err)
-	}
-	for _, c := range [][3]string{{"vacuum.robert", "422199614", "eg"}, {"vacuum.robert", "Keller", "keller"}, {"vacuum.robert", "422199614", "og"}, {"vacuum.rudi", "1", "eg"}} {
-		if err := s.SetzeEtage(c[0], c[1], c[2]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if m, _ := s.Etagen("vacuum.robert"); fmt.Sprint(m) != "map[422199614:og Keller:keller]" {
-		t.Errorf("robert's: %v", m)
-	}
-	if err := s.SetzeEtage("vacuum.robert", "Keller", ""); err != nil {
-		t.Fatal(err)
-	}
-	if m, _ := s.Etagen("vacuum.robert"); fmt.Sprint(m) != "map[422199614:og]" {
-		t.Errorf("Keller back on his own floor: %v", m)
-	}
-	for _, c := range [][3]string{{"Robert", "1", "eg"}, {"vacuum.robert", "", "eg"}} {
-		if err := s.SetzeEtage(c[0], c[1], c[2]); !errors.Is(err, ErrNotOnMap) {
-			t.Errorf("%v: %v", c, err)
-		}
-	}
-	for i := range maxKarten {
-		s.SetzeEtage("vacuum.voll", fmt.Sprint(i), "eg")
-	}
-	if err := s.SetzeEtage("vacuum.voll", "noch eine", "eg"); !errors.Is(err, ErrFull) {
-		t.Errorf("past the most maps: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, EtagenFile), []byte("{kaputt"), 0o600)
-	if _, err := s.Etagen("vacuum.robert"); err == nil {
-		t.Error("a broken file read as none")
-	}
-	if err := s.SetzeEtage("vacuum.robert", "1", "eg"); err == nil {
-		t.Error("a broken file was written over")
-	}
-}
-
-// Abgleichen (owner 2026-12-19: Homes decides what it can): a map Homes
-// decides goes on its floor and is judged, with when; a map on a floor
-// the robot no longer reports is noted the first time and taken off its
-// floor after Vergessen, not a day before, while one that comes back is
-// noted no more; nothing changed writes nothing; a judged map on no floor
-// that is gone is dropped; another robot's stay; a name that is no vacuum
-// and a broken file are errors, and nothing is written.
-func TestAbgleichen(t *testing.T) {
-	dir := t.TempDir()
-	s := Open(dir)
-	r, t0 := "vacuum.robert", time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
-	for k, f := range map[string]string{"1.OG": "eg", "Keller": "keller", "alt": "keller", "weg": "eg"} {
-		s.SetzeEtage(r, k, f)
-	}
-	s.SetzeEtage("vacuum.rudi", "1", "eg")
-	if weg, err := s.Abgleichen(r, []string{"1.OG", "Keller", "weg", "neu"}, map[string]string{"1.OG": "1_og"}, t0); err != nil || len(weg) != 0 {
-		t.Fatalf("first: %v %v", weg, err)
-	}
-	m, _ := s.Etagen(r)
-	st, _ := s.Staende(r)
-	if fmt.Sprint(m) != "map[1.OG:1_og Keller:keller alt:keller weg:eg]" || st["1.OG"] != (Stand{Etage: "1_og", Am: t0}) || st["alt"] != (Stand{Fehlt: t0}) || len(st) != 2 {
-		t.Fatalf("decided: %v %v", m, st)
-	}
-	fi, _ := os.Stat(filepath.Join(dir, StandFile))
-	for _, tag := range []time.Duration{1, 13 * 24} {
-		if weg, err := s.Abgleichen(r, []string{"1.OG", "Keller", "weg"}, nil, t0.Add(tag*time.Hour)); err != nil || len(weg) != 0 {
-			t.Fatalf("day %v: %v %v", tag, weg, err)
-		}
-	}
-	if fj, _ := os.Stat(filepath.Join(dir, StandFile)); !fj.ModTime().Equal(fi.ModTime()) {
-		t.Error("nothing changed, yet written")
-	}
-	weg, err := s.Abgleichen(r, []string{"1.OG", "Keller"}, nil, t0.Add(Vergessen))
-	m, _ = s.Etagen(r)
-	st, _ = s.Staende(r)
-	if err != nil || fmt.Sprint(weg) != "[alt]" || fmt.Sprint(m) != "map[1.OG:1_og Keller:keller weg:eg]" || st["weg"] != (Stand{Fehlt: t0.Add(Vergessen)}) {
-		t.Fatalf("after 14 days: %v %v %v %v", weg, err, m, st)
-	}
-	s.Abgleichen(r, []string{"1.OG", "Keller", "weg"}, nil, t0.Add(Vergessen+time.Hour))
-	if st, _ = s.Staende(r); st["weg"] != (Stand{}) {
-		t.Errorf("back again, still noted: %v", st)
-	}
-	s.SetzeEtage(r, "1.OG", "")
-	s.Abgleichen(r, []string{"Keller", "weg"}, nil, t0.Add(Vergessen+2*time.Hour))
-	if st, _ = s.Staende(r); len(st) != 1 {
-		t.Errorf("a judged map on no floor, gone, stayed: %v", st)
-	}
-	if m, _ := s.Etagen("vacuum.rudi"); m["1"] != "eg" {
-		t.Errorf("another robot's: %v", m)
-	}
-	if _, err := s.Abgleichen("Robert", nil, nil, t0); !errors.Is(err, ErrName) {
-		t.Errorf("no vacuum: %v", err)
-	}
-	os.WriteFile(filepath.Join(dir, StandFile), []byte("{kaputt"), 0o600)
-	if _, err := s.Abgleichen(r, nil, nil, t0.Add(30*Vergessen)); err == nil {
-		t.Error("a broken file read as none")
-	}
-	if m, _ := s.Etagen(r); len(m) != 2 {
-		t.Errorf("written despite a broken file: %v", m)
+	// only a picture is something to hand over, too
+	karteLegen(t, dir, "vacuum.robert", "Büro", ".png", []byte("png"), stand)
+	if a, da, _ := s.HausmodellAlt(); !da || string(a.Plaetze) != "{}" {
+		t.Errorf("a picture alone: %v %s", da, a.Plaetze)
 	}
 }

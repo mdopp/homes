@@ -232,11 +232,10 @@ func saugerLetzte(sp texte.Sprache, v sauger.Sauger, now time.Time, loc *time.Lo
 }
 
 // saugerKarte serves a vacuum's map from HA's image entity of its device,
-// that one alone: no other image or camera goes out through here, and
-// keeps a copy of it (karteBewahren); ?karte=<another of its maps> is the
-// copy kept of that one. HA's picture of an Ecovacs map is SVG: it is
-// served so that nothing in it runs (a sandbox, no script, no load from
-// elsewhere).
+// that one alone: no other image or camera goes out through here. HA's
+// picture of an Ecovacs map is SVG: it is served so that nothing in it
+// runs (a sandbox, no script, no load from elsewhere). The maps it has not
+// loaded are the Rundgang's (HauskarteKarte).
 func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string) {
 	var states []ha.State
 	var err error
@@ -248,17 +247,11 @@ func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id str
 		http.NotFound(w, r)
 		return
 	}
-	if k := r.URL.Query().Get("karte"); k != "" && k != v.AktiveKarte.State {
-		bewahrteKarteSenden(w, r, cfg, v, k)
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), backendWait)
 	defer cancel()
 	bild, typ, err := cfg.HA.Bild(ctx, v.Karte)
 	if err == nil && !sauger.KarteSenden(w, bild, typ) {
 		err = fmt.Errorf("not a map: %s", typ)
-	} else if err == nil {
-		karteBewahren(ctx, cfg, texte.Von(r), v, bild, typ)
 	}
 	if err != nil {
 		log.Printf("homes: sauger %q: map %q: %v", id, v.Karte, err)

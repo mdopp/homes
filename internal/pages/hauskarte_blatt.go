@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
-	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -17,18 +17,13 @@ import (
 // switch, „Nur hier saugen“, for an admin „Im Haus einrichten“ (its photos
 // and furniture are set up in the Rundgang, owner 2026-12-21); a tap on
 // Robert opens his — Saugen, Pause, Zur Station,
-// a single room, the care parts, for an admin deleting his map. A sheet is
-// a popover: it stays open while the page is fetched again in place. A
-// room sits on the map where an admin put its name (its place under
-// „area.<id>“ in package plaetze), else amid its placed devices; a tap on
-// the map elsewhere opens the nearest room's.
+// a single room, the care parts. A sheet is a popover: it stays open while
+// the page is fetched again in place. A room sits on the map amid its
+// placed devices; a tap on the map elsewhere opens the nearest room's.
 
-// raumAnker is where room id sits on the map: its own place, else the
-// middle of its placed devices; false for neither.
-func (k karteSicht) raumAnker(ps map[string]plaetze.Platz, id string) (float64, float64, bool) {
-	if p, ok := ps["area."+id]; ok {
-		return p.X, p.Y, true
-	}
+// raumAnker is where room id sits on the map: the middle of its placed
+// devices; false for none.
+func (k karteSicht) raumAnker(ps map[string]rundgang.Platz, id string) (float64, float64, bool) {
 	name, n, x, y := k.e.namen()[id], 0.0, 0.0, 0.0
 	for ent, p := range ps {
 		if r := k.e.reg.Rooms[ent]; r != "" && r == name {
@@ -39,26 +34,16 @@ func (k karteSicht) raumAnker(ps map[string]plaetze.Platz, id string) (float64, 
 }
 
 // raumMarken are the floor's rooms on the map, each its name where it
-// sits: a tap opens its sheet, in the edit mode a handle to drag; and the
-// rooms on no spot yet (the tray's).
-func (k karteSicht) raumMarken(ps map[string]plaetze.Platz, ordnen bool) (string, []string) {
+// sits: a tap opens its sheet.
+func (k karteSicht) raumMarken(ps map[string]rundgang.Platz) string {
 	esc, namen := html.EscapeString, k.e.namen()
 	var b strings.Builder
-	var ohne []string
 	for _, id := range nachName(namen) {
-		x, y, ok := k.raumAnker(ps, id)
-		if !ok {
-			ohne = append(ohne, id)
-			continue
+		if x, y, ok := k.raumAnker(ps, id); ok {
+			b.WriteString(`<button type=button class=raum-marke popovertarget="raum-` + esc(id) + `" style="left:` + prozent(x) + `;top:` + prozent(y) + `" data-x="` + koord(x) + `" data-y="` + koord(y) + `">` + esc(namen[id]) + `</button>`)
 		}
-		style := `left:` + prozent(x) + `;top:` + prozent(y)
-		if ordnen {
-			b.WriteString(`<div class="platz raum" style="` + style + `"><button type=button class=punkt data-platz="area.` + esc(id) + `">` + esc(namen[id]) + `</button></div>`)
-			continue
-		}
-		b.WriteString(`<button type=button class=raum-marke popovertarget="raum-` + esc(id) + `" style="` + style + `" data-x="` + koord(x) + `" data-y="` + koord(y) + `">` + esc(namen[id]) + `</button>`)
 	}
-	return b.String(), ohne
+	return b.String()
 }
 
 // ebenenAn is which layers are on: the devices unless geraete=aus, the
@@ -129,21 +114,7 @@ func (k karteSicht) blattKopf(id string, offen bool) string {
 func (k karteSicht) raumBlatt(id, name string) string {
 	esc, back := html.EscapeString, k.zurueck()
 	var b strings.Builder
-	b.WriteString(k.blattKopf("raum-"+id, k.r.URL.Query().Get("raum") == id))
-	c := cards.Card{Title: roomTitle(name)}
-	var things []roomThing
-	for _, s := range k.states {
-		if t, ok := raumDing(k.sp, s, k.states, k.e.reg, k.cfg.jetzt(), back, true); ok && oneLine(k.e.reg.Rooms[s.EntityID]) == oneLine(name) {
-			things = append(things, t)
-		}
-	}
-	for _, t := range nachArt(things) {
-		c.Rows = append(c.Rows, t.ownRow(back))
-	}
-	if c.Empty() {
-		b.WriteString(`<section class=karte><h2>` + esc(c.Title) + `</h2><p class=k>` + esc(k.sp.T(texte.HauskarteRaumLeer)) + `</p></section>`)
-	}
-	b.WriteString(c.HTML())
+	b.WriteString(k.blattKopf("raum-"+id, k.r.URL.Query().Get("raum") == id) + k.raumKarte(name))
 	for _, v := range k.vs {
 		for _, rr := range k.raeume[v.Vacuum.EntityID] {
 			if rr.AreaID == id && v.Erreichbar() {
@@ -159,9 +130,28 @@ func (k karteSicht) raumBlatt(id, name string) string {
 	return b.String() + `</div>`
 }
 
+// raumKarte is the room name's card: its devices with their buttons, or
+// that it has none.
+func (k karteSicht) raumKarte(name string) string {
+	back := k.zurueck()
+	c := cards.Card{Title: roomTitle(name)}
+	var things []roomThing
+	for _, s := range k.states {
+		if t, ok := raumDing(k.sp, s, k.states, k.e.reg, k.cfg.jetzt(), back, true); ok && oneLine(k.e.reg.Rooms[s.EntityID]) == oneLine(name) {
+			things = append(things, t)
+		}
+	}
+	for _, t := range nachArt(things) {
+		c.Rows = append(c.Rows, t.ownRow(back))
+	}
+	if c.Empty() {
+		return `<section class=karte><h2>` + html.EscapeString(c.Title) + `</h2><p class=k>` + html.EscapeString(k.sp.T(texte.HauskarteRaumLeer)) + `</p></section>`
+	}
+	return c.HTML()
+}
+
 // saugerBlatt is v's sheet: what he does now with Saugen, Pause, Zur
-// Station and Finden; a single room; his care parts; an admin's deleting
-// his map.
+// Station and Finden; a single room; his care parts.
 func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 	q, id := k.r.URL.Query(), v.Vacuum.EntityID
 	back := k.zurueck()
@@ -179,9 +169,6 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 		b.WriteString(saugerStummHinweis(k.sp, v))
 	}
 	b.WriteString(saugerRaeume(k.sp, v, k.raeume[id], k.rerr[id], back) + saugerPflege(k.sp, v, q.Get("gewechselt"), back+sep+"sauger="+id))
-	if k.admin {
-		b.WriteString(hauskarteLoeschenTeil(k.sp, v, q.Get("karte-geloescht") == id))
-	}
 	return b.String() + `</div>`
 }
 
@@ -191,22 +178,26 @@ func (k karteSicht) saugerBlatt(v sauger.Sauger) string {
 const blattSkript = `<script>(function(){var o=document.querySelector('.blatt[data-offen]');if(o&&o.showPopover)try{if(!o.matches(':popover-open'))o.showPopover()}catch(e){}
 if(window.homesBlatt)return;window.homesBlatt=1;
 document.addEventListener('toggle',function(e){var p=e.target;if(!(p.classList&&p.classList.contains('blatt'))||e.newState!=='closed')return;var u=new URL(location.href);
-['raum','sauger','gewechselt','karte-geloescht'].forEach(function(n){u.searchParams.delete(n)});history.replaceState(null,'',u)},true);
-document.addEventListener('click',function(e){var i=e.target.closest&&e.target.closest('figure.hauskarte:not(.ordnen)>img');if(!i)return;var r=i.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,best=null,d=1e9;
+['raum','sauger','gewechselt'].forEach(function(n){u.searchParams.delete(n)});history.replaceState(null,'',u)},true);
+document.addEventListener('click',function(e){var i=e.target.closest&&e.target.closest('figure.hauskarte>img');if(!i)return;var r=i.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,best=null,d=1e9;
 i.parentNode.querySelectorAll('.raum-marke').forEach(function(m){var dx=m.dataset.x-x,dy=(m.dataset.y-y)*r.height/r.width,n=dx*dx+dy*dy;if(n<d){d=n;best=m}});
 var p=best&&document.getElementById(best.getAttribute('popovertarget'));if(p&&p.showPopover)p.showPopover()})})()</script>`
 
-// blattStyle: the layers' switch and the pencil on the map's foot, the rooms'
-// names on it, a sheet from below on a phone (a dialog in the middle on a
-// wide screen), the line of what is open, „Durchs Haus gehen“.
+// blattStyle: the layers' switch on the map's foot, the rooms' names on
+// it, a sheet from below on a phone (a dialog in the middle on a wide
+// screen), the rooms and robots of a floor without its map, the links into
+// the Rundgang.
 const blattStyle = `<style>.karte-knoepfe{position:absolute;bottom:8px;left:8px;right:8px;display:flex;gap:6px;align-items:flex-end;pointer-events:none}.karte-knoepfe>*{pointer-events:auto}
 .ebenen-wahl{display:flex;border-radius:999px;background:var(--panel);box-shadow:0 1px 4px var(--line);overflow:hidden}.ebenen-wahl form{margin:0}
 .ebenen-wahl button{min-height:36px;padding:0 12px;border:0;border-radius:0;background:none;color:var(--ink);font-size:.85rem;font-weight:600}.ebenen-wahl button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .karte-knoepfe .chip{min-height:36px;padding:0 12px;border:0;border-radius:999px;background:var(--panel);color:var(--ink);font-weight:600}
-.stift{margin-left:auto;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--panel);color:var(--ink);text-decoration:none;font-size:1.1rem;box-shadow:0 1px 4px var(--line)}
 .hauskarte .ebene.raeume{pointer-events:none}.raum-marke{position:absolute;transform:translate(-50%,-180%);pointer-events:auto;min-height:28px;min-width:0;padding:0 10px;border:1px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--accent);font-size:.8rem;font-weight:700;white-space:nowrap}
-.platz.raum{transform:translate(-50%,-180%)}.platz.raum .punkt{width:auto;height:auto;min-height:28px;padding:0 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:700;white-space:nowrap}.platz.raum .punkt::after{display:none}
 .blatt{border:0;padding:16px;background:var(--bg);color:var(--ink);box-shadow:0 -4px 24px var(--line);width:min(36rem,100%);max-height:85vh;overflow:auto;box-sizing:border-box}
 .blatt:popover-open{position:fixed;inset:auto 0 0 0;margin:0 auto;border-radius:18px 18px 0 0}.blatt .zu{float:right;min-height:40px;min-width:40px;padding:0;border-radius:50%;font-size:1.3rem}
 @media (min-width:700px){.blatt:popover-open{inset:0;margin:auto;height:fit-content;border-radius:18px}}.blatt form{margin:8px 0}.blatt h3{margin:16px 0 6px}
-.offen{margin:0 0 10px}.offen a{color:var(--accent);font-weight:600}.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.rundgang,.fertig,.im-haus{margin:12px 0}</style>`
+.raum-liste{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.raum-liste .chip{min-height:44px;padding:6px 16px;border:0;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}.rundgang,.im-haus{margin:12px 0}</style>`
+
+// verborgen is a hidden field.
+func verborgen(name, wert string) string {
+	return `<input type=hidden name=` + name + ` value="` + html.EscapeString(wert) + `">`
+}

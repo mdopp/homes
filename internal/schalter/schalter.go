@@ -177,27 +177,6 @@ func Gewechselt(typ string) map[string]any {
 	return map[string]any{"command": "resetLifeSpan", "params": map[string]any{"type": typ}}
 }
 
-// kartenRE is a robot's map id as the ecovacs integration's „Aktive
-// Karte“ shows an unnamed map: digits only.
-var kartenRE = regexp.MustCompile(`^[0-9]{1,20}$`)
-
-// KarteLoeschen deletes the map mid of the robot vacuum entityID, so it
-// maps the home afresh on its next run (owner 2026-12-16): send_command
-// with command setCachedMapInfo, params {act: del, mid} — the Ecovacs
-// app's own command for deleting one map, as ecovacs-deebot.js
-// (SetCachedMapInfo) and ecovacs-stack (deleteMap, on a T9 AIVI) send it.
-// Not part of Do: the widgets' /napi/ha/call can never send it; only the
-// Hauskarte, an admin's, after its confirmation. HA's own error when it
-// does not take the call; HA does not say what the robot answered.
-func KarteLoeschen(ctx context.Context, c *ha.Client, entityID, mid string) error {
-	if !strings.HasPrefix(entityID, "vacuum.") || !ha.EntityRE.MatchString(entityID) || !kartenRE.MatchString(mid) {
-		return refuse(http.StatusBadRequest, "not a vacuum's map")
-	}
-	_, err := c.Call(ctx, "vacuum", "send_command", map[string]any{"entity_id": entityID, "command": "setCachedMapInfo",
-		"params": map[string]any{"act": "del", "mid": mid}})
-	return err
-}
-
 // CleanArea is clean_area's data for one HA area.
 func CleanArea(area string) map[string]any {
 	return map[string]any{"cleaning_area_id": []any{area}}

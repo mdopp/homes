@@ -2,7 +2,6 @@ package plaetze
 
 import (
 	"errors"
-	"fmt"
 	"math/cmplx"
 	"os"
 	"path/filepath"
@@ -164,30 +163,3 @@ func (s *Store) BilderWeg() (plaene, fotos int, err error) {
 
 // Name says n is a floor or room Homes keeps pictures under.
 func Name(n string) bool { return nameRE.MatchString(n) }
-
-// schreiben puts b at path whole or not at all (written beside it, then
-// renamed over it), its folder made, readable by Homes' user only.
-func schreiben(path string, b []byte) error {
-	if path == "" {
-		return ErrName
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(b)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
-	}
-	return os.Rename(tmp.Name(), path)
-}

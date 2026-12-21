@@ -61,12 +61,8 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 	// the lamp sits where the plan's pixel (250, 400) lies on the map: plan (0.25, 0.4) in plan widths, turned over to (0.25, -0.4)
 	k := complex(a.S, 0) * complex(math.Cos(a.W), math.Sin(a.W)) * complex(0.25, -0.4)
 	k += complex(a.X, a.Y)
-	for id, p := range map[string]plaetze.Platz{"light.wohnzimmer": {X: real(k), Y: imag(k) / a.Seite, Karte: karteID, Etage: "erdgeschoss"},
-		"light.bad": {X: 0.5, Y: 0.5, Karte: karteID, Etage: "obergeschoss"}} {
-		if err := store.Setze(id, p); err != nil {
-			t.Fatal(err)
-		}
-	}
+	jsonLegen(t, dir, plaetze.File, map[string]plaetze.Platz{"light.wohnzimmer": {X: real(k), Y: imag(k) / a.Seite, Karte: karteID, Etage: "erdgeschoss"},
+		"light.bad": {X: 0.5, Y: 0.5, Karte: karteID, Etage: "obergeschoss"}})
 	for _, id := range []string{"20261218-090000-abcdef", "20261218-090100-012345"} {
 		fotoLegen(t, store, "wohnzimmer", id, testJPEG(t, 1600, 1200))
 	}
@@ -74,6 +70,24 @@ func rundgangHausTest(t *testing.T) (*hafake.HA, StartConfig, plaetze.Ausrichtun
 		t.Fatal(err)
 	}
 	return fake, StartConfig{HA: hc, Plaetze: store, Daten: dir}, a
+}
+
+// jsonLegen keeps v as Homes' file name in dir, as Homes kept the house model before the Rundgang did (ADR 0008).
+func jsonLegen(t *testing.T, dir, name string, v any) {
+	t.Helper()
+	j, _ := json.Marshal(v)
+	if err := os.WriteFile(filepath.Join(dir, name), j, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// karteAltLegen keeps b (an SVG) as vacuum's map name's picture, drawn at stand, as Homes kept them.
+func karteAltLegen(t *testing.T, dir, vacuum, name string, b []byte, stand time.Time) {
+	t.Helper()
+	pfad := filepath.Join(dir, "karten", vacuum, plaetze.KartenID(name)+".svg")
+	if err := errors.Join(os.MkdirAll(filepath.Dir(pfad), 0o700), os.WriteFile(pfad, b, 0o600), os.Chtimes(pfad, stand, stand)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // planLegen keeps a plan of etage w×h as the Hauskarte kept one before the setup moved to the Rundgang (ADR 0008):
@@ -159,7 +173,7 @@ func TestRundgangNurMitSchluessel(t *testing.T) {
 		{map[string]string{"Authorization": ""}, 401}, {map[string]string{"Authorization": "Bearer falsch"}, 401},
 		{map[string]string{"X-Forwarded-For": "203.0.113.9"}, 403}, {map[string]string{"Remote-User": "anna"}, 403}, {map[string]string{"X-Homes-Proxy": "x"}, 403},
 	} {
-		for _, p := range []string{RundgangPfad + ".json", RundgangPfad + "/foto/wohnzimmer/x.jpg"} {
+		for _, p := range []string{RundgangPfad + ".json", RundgangPfad + "/foto/wohnzimmer/x.jpg", RundgangPfad + "/sauger.json", RundgangPfad + "/sauger/" + robert + "/bild", RundgangPfad + "/hausmodell-alt.json", RundgangPfad + "/hausmodell-alt/karte/vacuum.robert/4547"} {
 			if rec := rundgangReq(t, cfg, "GET", p, "", c.hdr); rec.Code != c.code || !strings.Contains(rec.Body.String(), `"satz"`) {
 				t.Errorf("%s %v: %d %s", p, c.hdr, rec.Code, rec.Body)
 			}
@@ -467,9 +481,7 @@ func TestRundgangKarte(t *testing.T) {
 	ausrichtenTest(t, cfg.Plaetze, "erdgeschoss", a)
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><image href="data:image/png;base64,AAAA"/></svg>`)
 	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
-	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
-		t.Fatal(err)
-	}
+	karteAltLegen(t, cfg.Daten, "vacuum.robert", "Erdgeschoss", svg, stand)
 	k := karte()
 	if k == nil || k.Typ != "image/svg+xml" || !k.Stand.Equal(stand) || k.S != a.S || k.W != a.W || k.X != a.X || k.Y != a.Y || k.Seite != 1.5 || !k.Spiegel || k.Karte != "Erdgeschoss" {
 		t.Fatalf("the floor's map: %+v (want %+v)", k, a)
@@ -507,13 +519,9 @@ func TestRundgangRoboterkarten(t *testing.T) {
 		t.Fatal(err)
 	}
 	svg := []byte(`<svg viewBox="-69 -102 152 224"><image height="224" href="data:image/png;base64,` + base64.StdEncoding.EncodeToString(buf.Bytes()) + `" width="152"/></svg>`)
-	for k, etage := range map[string]string{"1059044456": "obergeschoss", "EG": "erdgeschoss"} {
-		if err := cfg.Plaetze.SetzeEtage("vacuum.robert", k, etage); err != nil {
-			t.Fatal(err)
-		}
-		if err := cfg.Plaetze.KarteBewahren("vacuum.robert", k, svg, "image/svg+xml", stand); err != nil {
-			t.Fatal(err)
-		}
+	jsonLegen(t, cfg.Daten, plaetze.EtagenFile, map[string]map[string]string{"vacuum.robert": {"1059044456": "obergeschoss", "EG": "erdgeschoss"}})
+	for _, k := range []string{"1059044456", "EG"} {
+		karteAltLegen(t, cfg.Daten, "vacuum.robert", k, svg, stand)
 	}
 	var got rundgangJSON
 	rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)
@@ -553,19 +561,11 @@ func TestRundgangWLAN(t *testing.T) {
 	t.Cleanup(func() { rundgangWLANZeit = alt })
 	stand := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><image href="data:image/png;base64,AAAA"/></svg>`)
-	for k, etage := range map[string]string{"1059044456": "obergeschoss"} {
-		if err := cfg.Plaetze.SetzeEtage("vacuum.robert", k, etage); err != nil {
-			t.Fatal(err)
-		}
-		if err := cfg.Plaetze.KarteBewahren("vacuum.robert", k, svg, "image/svg+xml", stand); err != nil {
-			t.Fatal(err)
-		}
-	}
+	jsonLegen(t, cfg.Daten, plaetze.EtagenFile, map[string]map[string]string{"vacuum.robert": {"1059044456": "obergeschoss"}})
+	karteAltLegen(t, cfg.Daten, "vacuum.robert", "1059044456", svg, stand)
 	a.Sauger, a.Karte = "vacuum.robert", "Erdgeschoss"
 	ausrichtenTest(t, cfg.Plaetze, "erdgeschoss", a)
-	if err := cfg.Plaetze.KarteBewahren("vacuum.robert", "Erdgeschoss", svg, "image/svg+xml", stand); err != nil {
-		t.Fatal(err)
-	}
+	karteAltLegen(t, cfg.Daten, "vacuum.robert", "Erdgeschoss", svg, stand)
 	etagen := func() []rundgangEtage {
 		var got rundgangJSON
 		rec := rundgangReq(t, cfg, "GET", RundgangPfad+".json", "", nil)

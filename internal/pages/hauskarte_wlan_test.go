@@ -11,7 +11,6 @@ import (
 	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
-	"github.com/mdopp/homes/internal/plaetze"
 	"github.com/mdopp/homes/internal/sauger"
 )
 
@@ -108,7 +107,7 @@ func TestHauskarteWLANZuLangsam(t *testing.T) {
 	}
 }
 
-// No segment without Bumper and in the edit mode; the floor goes with the
+// No segment without Bumper or on a map Robert has not loaded; the floor goes with the
 // segment's GET; none for a robot that is no Ecovacs (Bumper serves only those).
 func TestHauskarteWLANWo(t *testing.T) {
 	_, b, cfg := wlanHaus(t)
@@ -117,11 +116,10 @@ func TestHauskarteWLANWo(t *testing.T) {
 	ohne.WLAN = nil
 	_, body, _ := familyPage(t, Hauskarte, ohne, "GET", HauskartePath+"?wlan=1", "family")
 	mustNotContain(t, body, ">WLAN</button>", "<rect")
-	cfg.Plaetze = plaetze.Open(t.TempDir())
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&wlan=1", "mdopp", "family,admins")
-	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	_, ecfg, _ := etagenHaus(t)
 	ecfg.WLAN = &bumper.Client{URL: b.Server.URL, Key: bumperfake.Key, HTTP: b.Server.Client()}
+	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=og&wlan=1", "family")
+	mustNotContain(t, body, ">WLAN</button>", "<rect")
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg", "family")
 	mustContain(t, body, `<form method=get action=/hauskarte><input type=hidden name=etage value="eg"><input type=hidden name=wlan value="1"><button aria-pressed=false data-laeuft="WLAN lädt …">WLAN</button>`)
 	_, body, _ = familyPage(t, Hauskarte, ecfg, "GET", HauskartePath+"?etage=eg&wlan=1", "family")

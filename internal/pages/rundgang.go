@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -51,7 +52,23 @@ import (
 //     RundgangPfad + "/bilder-alt/grundriss/<floor>.jpg", a photo at
 //     /foto/<room>/<id>.jpg as ever; DELETE when it has every file, and
 //     Homes deletes its own; 410 when there are none (bilderAlt);
-//   - GET  RundgangPfad + "/karte/<floor>": the picture Homes keeps of the
+//   - GET  RundgangPfad + "/sauger.json": the robots as HA shows them now,
+//     for the Rundgang to keep their maps (owner 2026-12-21, ADR 0008: Homes
+//     keeps none): each one's id, name, the HA floor of its area, its loaded
+//     map and every map it reports, when HA drew its picture and its type
+//     (null while HA has none), Robert's last Wi-Fi measurement (null for
+//     none); GET RundgangPfad + "/sauger/<vacuum>/bild" is that picture,
+//     the robot taken out, header X-Karte the map it shows, 404 while HA has
+//     none or it does not surely show the loaded map (saugerRelais);
+//   - GET  RundgangPfad + "/hausmodell-alt.json", until it has it all: what
+//     Homes kept of the house model before the Rundgang did (ADR 0008):
+//     etagen.json, kartenstand.json, plaetze.json as they are and the map
+//     pictures kept, each at RundgangPfad +
+//     "/hausmodell-alt/karte/<vacuum>/<map's name in hex>"; DELETE when it
+//     has every picture, and Homes deletes its own; 410 when there is none
+//     (hausmodellAlt);
+//   - GET  RundgangPfad + "/karte/<floor>", while Homes still has the old
+//     files (hausmodell-alt): the picture Homes kept of the
 //     robot's map the floor's plan is aligned on (owner 2026-12-19: where the
 //     robot never gets stands something big), as HA drew it, the robot taken
 //     out; the floor's "karte" says its type, when it was drawn and the
@@ -181,14 +198,22 @@ func Rundgang(cfg StartConfig, token string) http.HandlerFunc {
 			rundgangFoto(w, r, cfg)
 		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/karte/") && r.Method == http.MethodGet:
 			rundgangKarteSenden(w, r, cfg)
+		case r.URL.Path == RundgangPfad+"/sauger.json" && r.Method == http.MethodGet:
+			saugerRelais(w, r, cfg)
+		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/sauger/") && strings.HasSuffix(r.URL.Path, "/bild") && r.Method == http.MethodGet:
+			saugerBildRelais(w, r, cfg)
 		case r.URL.Path == RundgangPfad+"/erkennen-alt.json":
 			erkennenAlt(w, r, cfg)
 		case r.URL.Path == RundgangPfad+"/bilder-alt.json":
 			bilderAlt(w, r, cfg)
 		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/bilder-alt/grundriss/") && r.Method == http.MethodGet:
 			bilderAltGrundriss(w, r, cfg)
+		case r.URL.Path == RundgangPfad+"/hausmodell-alt.json":
+			hausmodellAlt(w, r, cfg)
+		case strings.HasPrefix(r.URL.Path, RundgangPfad+"/hausmodell-alt/karte/") && r.Method == http.MethodGet:
+			hausmodellAltKarte(w, r, cfg)
 		default:
-			rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "GET " + RundgangPfad + ".json, POST " + RundgangPfad + "/schalten, GET " + RundgangPfad + "/karte/<etage>"})
+			rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "GET " + RundgangPfad + ".json, POST " + RundgangPfad + "/schalten, GET " + RundgangPfad + "/sauger.json"})
 		}
 	}
 }
@@ -556,51 +581,109 @@ func erkennenAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 }
 
-// bilderAlt is the one-time door to the plans and room photos the Hauskarte took before the house's setup moved to
-// the Rundgang (owner 2026-12-21, ADR 0008; a one-time migration, as erkennenAlt): GET says what there is, each floor's
-// plan's size and each room's photos' ids; DELETE once the Rundgang has every file deletes them all here, the plans'
-// alignment with them, logged; 410 when there are none (taken over, or never made), so asking again changes nothing.
-func bilderAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	var gs map[string]plaetze.Grundriss
-	var fotos map[string][]string
-	var err error
-	if cfg.Plaetze != nil {
-		gs, fotos, err = cfg.Plaetze.BilderAlt()
-	}
+// tuerAlt is a one-time door (a migration done once, AGENTS.md; as erkennenAlt): what there is (lesen; false:
+// none, taken over or never made: 410, so asking again changes nothing), GET hands it over, DELETE once the Rundgang
+// has it all deletes it here (weg: what went, for the log), logged; a file that does not read a 500 with kaputt.
+type tuerAlt struct {
+	was, keine, kaputt string
+	lesen              func() (any, bool, error)
+	weg                func() (string, error)
+}
+
+func (t tuerAlt) oeffnen(w http.ResponseWriter, r *http.Request) {
+	liste, da, err := t.lesen()
 	switch {
 	case err != nil:
-		log.Printf("homes: plans and room photos for the Rundgang: %v", err)
-		rundgangAntwort(w, http.StatusInternalServerError, map[string]any{"satz": "Die alten Grundrisse und Fotos lassen sich nicht lesen."})
-	case len(gs) == 0 && len(fotos) == 0:
-		rundgangAntwort(w, http.StatusGone, map[string]any{"satz": "Homes hat keine alten Grundrisse und Raumfotos mehr."})
+		log.Printf("homes: %s for the Rundgang: %v", t.was, err)
+		rundgangAntwort(w, http.StatusInternalServerError, map[string]any{"satz": t.kaputt})
+	case !da:
+		rundgangAntwort(w, http.StatusGone, map[string]any{"satz": t.keine})
 	case r.Method == http.MethodGet:
-		plaene := map[string]map[string]int{}
-		for etage, g := range gs {
-			plaene[etage] = map[string]int{"breite": g.Breite, "hoehe": g.Hoehe}
-		}
-		rundgangAntwort(w, http.StatusOK, map[string]any{"grundrisse": plaene, "fotos": fotos})
+		rundgangAntwort(w, http.StatusOK, liste)
 	case r.Method == http.MethodDelete:
-		p, f, err := cfg.Plaetze.BilderWeg()
-		log.Printf("homes: plans and room photos: the Rundgang has them, deleted here: %d plans, %d photos: %v", p, f, err)
+		was, err := t.weg()
+		log.Printf("homes: %s: the Rundgang has them, deleted here: %s: %v", t.was, was, err)
 		rundgangAntwort(w, map[bool]int{true: http.StatusOK, false: http.StatusInternalServerError}[err == nil], map[string]any{"satz": "Gelöscht."})
 	default:
 		rundgangAntwort(w, http.StatusMethodNotAllowed, map[string]any{"satz": "GET oder DELETE."})
 	}
 }
 
+// bilderAlt is the one-time door to the plans and room photos the Hauskarte took before the house's setup moved to
+// the Rundgang (owner 2026-12-21, ADR 0008): GET says each floor's plan's size and each room's photos' ids; DELETE
+// deletes them all here, the plans' alignment with them.
+func bilderAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	tuerAlt{was: "plans and room photos", keine: "Homes hat keine alten Grundrisse und Raumfotos mehr.", kaputt: "Die alten Grundrisse und Fotos lassen sich nicht lesen.",
+		lesen: func() (any, bool, error) {
+			if cfg.Plaetze == nil {
+				return nil, false, nil
+			}
+			gs, fotos, err := cfg.Plaetze.BilderAlt()
+			plaene := map[string]map[string]int{}
+			for etage, g := range gs {
+				plaene[etage] = map[string]int{"breite": g.Breite, "hoehe": g.Hoehe}
+			}
+			return map[string]any{"grundrisse": plaene, "fotos": fotos}, len(gs) > 0 || len(fotos) > 0, err
+		},
+		weg: func() (string, error) {
+			p, f, err := cfg.Plaetze.BilderWeg()
+			return fmt.Sprintf("%d plans, %d photos", p, f), err
+		}}.oeffnen(w, r)
+}
+
+// hausmodellAlt is the one-time door to what Homes kept of the house model before the Rundgang did (owner
+// 2026-12-21, ADR 0008: Homes holds none): GET hands over etagen.json, kartenstand.json, plaetze.json as they are and
+// the list of the map pictures kept; DELETE deletes them all here.
+func hausmodellAlt(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	tuerAlt{was: "the house model (floors of the maps, places, map pictures)", keine: "Homes hat kein altes Hausmodell mehr.", kaputt: "Das alte Hausmodell lässt sich nicht lesen.",
+		lesen: func() (any, bool, error) {
+			if cfg.Plaetze == nil {
+				return nil, false, nil
+			}
+			return cfg.Plaetze.HausmodellAlt()
+		},
+		weg: func() (string, error) {
+			p, k, err := cfg.Plaetze.HausmodellWeg()
+			return fmt.Sprintf("%d places, %d map pictures", p, k), err
+		}}.oeffnen(w, r)
+}
+
 // bilderAltGrundriss is one floor's plan picture for bilderAlt; 404 for a floor without one or no floor's name.
 func bilderAltGrundriss(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	etage, jpg := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, RundgangPfad+"/bilder-alt/grundriss/"), ".jpg")
-	var b []byte
-	err := os.ErrNotExist
+	pfad := ""
 	if cfg.Plaetze != nil && jpg && plaetze.Name(etage) {
-		b, err = os.ReadFile(cfg.Plaetze.GrundrissPfad(etage))
+		pfad = cfg.Plaetze.GrundrissPfad(etage)
+	}
+	dateiAlt(w, pfad, "image/jpeg", "Für dieses Geschoss hat Homes keinen Grundriss.")
+}
+
+// hausmodellAltKarte is one map picture for hausmodellAlt, as it was kept; 404 for one Homes does not keep or a
+// name that is none.
+func hausmodellAltKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	vacuum, id, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, RundgangPfad+"/hausmodell-alt/karte/"), "/")
+	kb, ok := plaetze.KarteBild{}, false
+	if cfg.Plaetze != nil && ha.EntityRE.MatchString(vacuum) {
+		kb, ok = cfg.Plaetze.KarteAlt(vacuum, id)
+	}
+	if !ok {
+		kb.Pfad = ""
+	}
+	dateiAlt(w, kb.Pfad, kb.Typ, "Diese Karte hat Homes nicht.")
+}
+
+// dateiAlt serves the file at pfad as typ, for a one-time door; 404 with satz for none ("").
+func dateiAlt(w http.ResponseWriter, pfad, typ, satz string) {
+	b, err := []byte(nil), os.ErrNotExist
+	if pfad != "" {
+		b, err = os.ReadFile(pfad)
 	}
 	if err != nil {
-		rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "Für dieses Geschoss hat Homes keinen Grundriss."})
+		rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": satz})
 		return
 	}
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", typ)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
 }
