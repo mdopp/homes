@@ -156,6 +156,51 @@ takes the photos and the plans.
   Homes already speaks to, and they serve the family's switching, not the
   3D model. The Rundgang keeps reading them through
   `/intern/rundgang.json` and `/intern/rundgang/karte/<floor>`.
+  *Changed the same day* (below): the maps, their floors and the places
+  moved to the Rundgang too; the Hauskarte and the Wi-Fi relay stay.
+
+## 2026-12-21: Homes holds no house model
+
+The owner, 2026-12-21, asked whether as much as possible moves out of
+Homes, not just the setup's pages. So Robert's kept maps (`karten/`), which
+floor each lies on (`etagen.json`, `kartenstand.json`) and the devices'
+places on them (`plaetze.json`) are the Rundgang's now; Homes keeps no
+house model. This changes the paragraph „What stays in Homes“ above.
+
+- **What Homes keeps, and why.** The Home Assistant connection (its token;
+  devices, their states and switching, HA's floors and areas, the robot's
+  live map picture) and the Wi-Fi relay from Bumper: the Rundgang holds
+  neither key, and the family's switching goes through Homes' per-person
+  rules. And the Hauskarte, `/hauskarte`, everyone's, which the Android
+  app opens: it draws what the Rundgang serves.
+- **The relay.** Homes tells the Rundgang what HA says now and stores
+  nothing: `GET /intern/rundgang/sauger.json` (each robot: name, its
+  area's floor, the map loaded, every map, its picture's type and age,
+  its Wi-Fi) and `GET /intern/rundgang/sauger/<vacuum>/bild` (the picture,
+  the robot taken out, `X-Karte` the map it shows). The Rundgang keeps a
+  map's picture when it is newer than its own.
+- **The Hauskarte reads the Rundgang** (`HOMES_RUNDGANG_URL`, the same
+  token, `internal/rundgang`): `GET /intern/hauskarte.json` gives each
+  floor's maps and the devices' places as fractions of a map's picture,
+  `GET /intern/hauskarte/karte/<vacuum>/<hex>` a kept picture, which
+  Homes passes on at `/hauskarte/karte/…`. A map Robert has loaded is
+  drawn live from HA, with the Rundgang's places on it. The Rundgang down
+  or slower than 4 s: one sentence and the floor's devices as a list, to
+  switch. Homes' edit mode, its device placing, the floor assignment and
+  its matching of maps to floors, the kept maps' tiles and „Karte
+  löschen …“ go; an admin has links into the Rundgang's „Einrichten“
+  (`?einrichten=ebenen`, `?einrichten=moebel`, `?einrichten=grundriss`).
+- **The door.** `GET /intern/rundgang/hausmodell-alt.json` lists the
+  three files as they are and the kept pictures, `GET
+  /intern/rundgang/hausmodell-alt/karte/<vacuum>/<hex>` serves one,
+  `DELETE` deletes all of it, logged; then `410`. Same token and same
+  Caddy refusal as `bilder-alt`.
+- **The order.** The Rundgang first (laib-apps `feat/rundgang-hausmodell`:
+  it serves `/intern/hauskarte.json`, takes the door and copes with a
+  Homes without it), then this Homes, then the cleanup PR: the doors, and
+  `/intern/rundgang.json`'s `plan_px`, `karte`, `roboterkarten`, floor
+  `wlan` and `/intern/rundgang/karte/<floor>`, which stay until then and
+  are simply empty once the files are gone.
 
 ## Consequences
 

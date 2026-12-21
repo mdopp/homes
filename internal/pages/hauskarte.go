@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"log"
@@ -13,26 +14,29 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
 // HauskartePath is the house map (owner 2026-12-15: „eine Hauskarte auf
 // Hausebene, nicht auf Roboterebene“; 2026-12-19: „Die Karte ist die
-// Bedienung“): the map a robot vacuum drew of the home, fetched through
-// Homes, floor pills on top, the layers switched on the map itself
-// (Geräte, WLAN), under it „Durchs Haus gehen“. The plan and the rooms'
-// photos are set up in the Rundgang (owner 2026-12-21, ADR 0008): an
-// admin's links lead there. A tap on a room
-// opens its sheet (hauskarte_blatt.go), a tap on a lamp switches it, a tap
-// on Robert opens his. An admin's pencil turns the same map into the edit
-// mode (?ordnen=1, hauskarte_einrichten.go); what is still open is one
-// line above the map.
+// Bedienung“): each floor's robot maps with the devices on them, floor
+// pills on top, the layers switched on the map itself (Geräte, WLAN),
+// under it „Durchs Haus gehen“. Which maps lie on a floor and where each
+// device sits on them is the Rundgang's (owner 2026-12-21, ADR 0008: Homes
+// holds no house model): Homes asks it on each view (hauskarte_karten.go)
+// and draws a map Robert has loaded live from Home Assistant, any other as
+// the Rundgang kept it. A tap on a room opens its sheet
+// (hauskarte_blatt.go), a tap on a lamp switches it, a tap on Robert opens
+// his. When the Rundgang does not answer, one sentence stands where the
+// map would be, and the floor's rooms with their devices to switch under
+// it. An admin's links lead into the Rundgang's „Einrichten“.
 const HauskartePath = "/hauskarte"
 
 // karteSicht is one view of the page: who asks, the house, the floor shown,
-// the robots with their rooms of the house (raeume) and, for an admin, how
-// their rooms are matched to the house's (z).
+// the robots with their rooms of the house (raeume), the Rundgang's model
+// of the house (haus) or why there is none (herr).
 type karteSicht struct {
 	r      *http.Request
 	cfg    StartConfig
@@ -43,27 +47,14 @@ type karteSicht struct {
 	admin  bool
 	raeume map[string][]sauger.Raum
 	rerr   map[string]error
+	herr   error
 }
 
-// Hauskarte is the page; a POST is an admin's change.
+// Hauskarte is the page.
 func Hauskarte(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != HauskartePath {
 			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/raeume", "Alle Räume"}.write(w, r, cfg)
-			return
-		}
-		if r.Method == http.MethodPost && cfg.HA != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
-			switch r.FormValue("tun") {
-			case "platz", "weg": // a device or a room placed on the map (owner 2026-12-16)
-				hauskartePlatz(w, r, cfg)
-			case "karte-loeschen": // an admin deletes the robot's map (owner 2026-12-16)
-				hauskarteLoeschen(w, r, cfg)
-			case "etagen": // an admin puts a robot's map on the floor (owner 2026-12-16)
-				hauskarteEtagen(w, r, cfg)
-			default:
-				http.NotFound(w, r)
-			}
 			return
 		}
 		if !showOnly(w, r, "Hauskarte") {
@@ -76,19 +67,17 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		k := karteSicht{r: r, cfg: cfg, sp: texte.Von(r), admin: isAdmin(r)}
 		var err error
 		var reg ha.Registry
+		var haus rundgang.Haus
 		var ok bool
-		fetch(r, func(ctx context.Context) { k.states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
-		q := r.URL.Query()
-		ordnen := q.Get("ordnen") != "" && k.admin && cfg.Plaetze != nil
+		fetch(r, func(ctx context.Context) { k.states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
+			func(ctx context.Context) { haus, k.herr = hausVomRundgang(ctx, cfg) })
 		b := familyHead(r, cfg, k.sp.T(texte.Hauskarte))
 		if err == nil && ok {
 			k.vs = sauger.Find(k.sp, k.states, reg, cfg.jetzt())
-			kartenEntscheiden(r, cfg, reg, k.vs) // where a map lies, as far as Homes can tell itself (owner 2026-12-19)
 		}
-		if !ordnen { // live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
-			b.WriteString(liveRefresh("seite", saugerKarteAlle(k.vs, 20)))
-		}
-		k.e = neueEtagen(reg, cfg.Plaetze, k.vs, q.Get("etage"))
+		// live: a lamp switched elsewhere glows here by push, a window by the poll (sensors send no push); the map every few seconds while Robert drives
+		b.WriteString(liveRefresh("seite", saugerKarteAlle(k.vs, 20)))
+		k.e = neueEtagen(reg, haus, k.vs, r.URL.Query().Get("etage"))
 		k.lesen()
 		b.WriteString(saugerStyle + fahrenStyle + hauskarteStyle + platzStyle + etagenStyle + wlanStyle + blattStyle + "<h1>" + html.EscapeString(k.sp.T(texte.Hauskarte)) + "</h1>" + etagenWahl(k.sp, k.e))
 		switch {
@@ -98,11 +87,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		case len(k.vs) == 0:
 			b.WriteString("<p class=k>" + html.EscapeString(k.sp.T(texte.HauskarteKeine)) + "</p>")
 		}
-		if ordnen {
-			b.WriteString(k.bearbeiten() + ordnenSkript + nimmtSkript)
-		} else {
-			b.WriteString(k.offen() + k.etage() + k.rundgang() + k.blaetter() + blattSkript)
-		}
+		b.WriteString(k.etage() + k.einrichten() + k.rundgang() + k.blaetter() + blattSkript)
 		writePage(w, http.StatusOK, b)
 	}
 }
@@ -126,94 +111,115 @@ func (k *karteSicht) lesen() {
 	}
 }
 
-// etage is the floor shown: each robot whose loaded map is on it, else
-// the map Homes kept of it or why there is none, with its rooms to open.
+// etage is the floor shown: a robot that says nothing first (his map
+// shows where he last was, not where he is; owner 2026-12-17), then each
+// of the floor's maps with its layers, the robot's own name over it when
+// the house has several; else the sentence why there is none and the
+// floor's rooms with their devices.
 func (k karteSicht) etage() string {
 	var b strings.Builder
-	gezeigt := 0
 	for _, v := range k.vs {
-		if k.e.zeigt(v) {
-			b.WriteString(k.sauger(v))
-			gezeigt++
+		if seit, stumm := v.Stumm(); stumm {
+			b.WriteString("<p class=k>" + html.EscapeString(v.Name()+": "+sauger.StummText(k.sp, seit, k.cfg.jetzt())) + "</p>" + saugerStummHinweis(k.sp, v))
 		}
 	}
-	if len(k.vs) == 0 || gezeigt > 0 {
+	if len(k.vs) == 0 && k.herr == nil && len(k.e.karten()) == 0 {
 		return b.String()
 	}
-	if bewahrt, ok := bewahrteKarte(k.cfg, k.sp, k.e, k.vs); ok { // the floor's map as Homes kept it, while another is loaded (owner 2026-12-18)
-		b.WriteString(bewahrt)
-	} else {
-		b.WriteString(etageOhneKarte(k.sp, k.e, k.vs))
+	if satz := k.ohneKarte(); satz != "" {
+		return b.String() + `<p class=k role=status>` + html.EscapeString(satz) + `</p>` + k.liste()
 	}
-	if k.admin && k.cfg.Plaetze != nil { // the pencil, with no map to sit on
-		b.WriteString(`<p><a class=knopf href="` + html.EscapeString(k.e.pfad("ordnen=1")) + `">` + html.EscapeString(k.sp.T(texte.HauskarteBearbeiten)) + `</a></p>`)
+	for _, m := range k.e.karten() {
+		if len(k.vs) > 1 {
+			b.WriteString("<h2>" + html.EscapeString(k.saugerName(m.Sauger)) + "</h2>")
+		}
+		b.WriteString(k.figur(m))
 	}
-	b.WriteString(`<div class=raum-liste>`)
-	for _, id := range nachName(k.e.namen()) {
-		b.WriteString(`<button type=button class=chip popovertarget="raum-` + html.EscapeString(id) + `">` + html.EscapeString(k.e.namen()[id]) + `</button>`)
-	}
-	return b.String() + `</div>`
+	return b.String()
 }
 
-// sauger is one robot's part of the floor: its map with its layers.
-func (k karteSicht) sauger(v sauger.Sauger) string {
-	var b strings.Builder
-	if len(k.vs) > 1 {
-		b.WriteString("<h2>" + html.EscapeString(v.Name()) + "</h2>")
-	}
-	if seit, stumm := v.Stumm(); stumm { // the map shows where it last was, not where it is (owner 2026-12-17)
-		b.WriteString("<p class=k>" + html.EscapeString(v.Name()+": "+sauger.StummText(k.sp, seit, k.cfg.jetzt())) + "</p>" + saugerStummHinweis(k.sp, v))
-	}
-	if v.Karte == "" {
-		return b.String() + "<p class=k>" + html.EscapeString(fmt.Sprintf(k.sp.T(texte.SaugerKeineKarte), v.Name())) + "</p>"
-	}
-	var w wlanTeil
-	if wlanFuer(k.cfg, k.e, v) {
-		w = hauskarteWLAN(k.r, k.cfg, k.sp, v, k.e)
-	}
-	return b.String() + k.figur(v, w, false)
-}
-
-// figur is the map with its layers over it: the Wi-Fi coverage,
-// the devices placed on it, live, and the rooms; on it the layers' switch
-// and an admin's pencil; then the edit mode's tray, or for another person
-// that an admin places the devices.
-func (k karteSicht) figur(v sauger.Sauger, w wlanTeil, ordnen bool) string {
-	esc, sp := html.EscapeString, k.sp
-	ps := map[string]plaetze.Platz{}
-	etage, eigene := k.e.platzEtage(v)
-	if k.cfg.Plaetze != nil {
-		var err error
-		if ps, err = k.cfg.Plaetze.Auf(v.Karte, etage, eigene); err != nil {
-			log.Printf("homes: hauskarte: places: %v", err)
-		}
-	}
-	an := k.ebenenAn()
-	raeume, ohne := k.raumMarken(ps, ordnen)
-	var b strings.Builder
-	b.WriteString(`<figure class="hauskarte` + map[bool]string{true: " ordnen"}[ordnen] + `" data-karte="` + esc(v.Karte) + `" data-etage="` + esc(etage) + `" data-speichert="` +
-		esc(sp.T(texte.HauskarteSpeichert)) + `" data-fehler="` + esc(sp.T(texte.HauskartePlatzFehler)) + `" data-teil="karte-` + esc(v.Karte) + `"><img src="` + esc(karteBild(v, k.states)) + `" alt="` +
-		esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" draggable=false><div class=ebenen><div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene +
-		`</div><div class="ebene geraete"` + map[bool]string{true: " hidden"}[!ordnen && !an["geraete"]] + `>` + hauskartePunkte(sp, k.states, k.e.reg, ps, ordnen, k.vs) + `</div><div class="ebene raeume">` + raeume + `</div></div>`)
-	if !ordnen {
-		b.WriteString(`<div class=karte-knoepfe>` + k.ebenenWahl(an, len(ps) > 0, w.wlan))
-		if _, da := ps[v.Vacuum.EntityID]; !da { // his sheet even while he is on no spot of the map
-			b.WriteString(`<button type=button class=chip popovertarget="` + esc(blattID(v)) + `">` + esc(v.Name()) + `</button>`)
-		}
-		if k.admin && k.cfg.Plaetze != nil {
-			b.WriteString(`<a class=stift href="` + esc(k.e.pfad("ordnen=1")) + `" aria-label="` + esc(sp.T(texte.HauskarteBearbeiten)) + `">✎</a>`)
-		}
-		b.WriteString(`</div>`)
-	}
-	b.WriteString(`</figure>` + w.unter)
+// ohneKarte is why the floor shown has no map: no Rundgang, one that did
+// not answer or not in time, none put on it; "" when it has one.
+func (k karteSicht) ohneKarte() string {
 	switch {
-	case ordnen:
-		b.WriteString(hauskarteAblage(sp, k.states, k.e, ps, ohne))
-	case k.cfg.Plaetze == nil || k.admin:
-	case len(ps) == 0:
+	case k.cfg.Rundgang == nil:
+		return k.sp.T(texte.HauskarteOhneRundgang)
+	case errors.Is(k.herr, context.DeadlineExceeded):
+		return k.sp.T(texte.HauskarteRundgangLangsam)
+	case k.herr != nil:
+		return k.sp.T(texte.HauskarteRundgangWeg)
+	case len(k.e.karten()) > 0:
+		return ""
+	}
+	return fmt.Sprintf(k.sp.T(texte.HauskarteEtageOhneKarte), k.vs[0].Name()) // a floor without a map, a robot there (etage)
+}
+
+// liste is the floor without its map: each room's devices to switch, each
+// robot's sheet to open.
+func (k karteSicht) liste() string {
+	var b strings.Builder
+	b.WriteString(`<div class=raum-liste>`)
+	for _, v := range k.vs {
+		b.WriteString(`<button type=button class=chip popovertarget="` + html.EscapeString(blattID(v)) + `">` + html.EscapeString(v.Name()) + `</button>`)
+	}
+	b.WriteString(`</div>`)
+	namen := k.e.namen()
+	for _, id := range nachName(namen) {
+		b.WriteString(k.raumKarte(namen[id]))
+	}
+	return b.String()
+}
+
+// figur is map m with its layers over it: the Wi-Fi coverage while it is
+// the robot's loaded map, the devices placed on it, live, and the rooms;
+// on it the layers' switch; for another person that an admin places the
+// devices when none is.
+func (k karteSicht) figur(m rundgang.Karte) string {
+	esc, sp := html.EscapeString, k.sp
+	v, _ := k.saugerVon(m.Sauger)
+	ps := k.e.plaetze(m)
+	an := k.ebenenAn()
+	var w wlanTeil
+	src := k.cfg.bildVom(m)
+	if k.live(m) {
+		src = karteBild(v, k.states)
+		if wlanFuer(k.cfg, k.e, v) {
+			w = hauskarteWLAN(k.r, k.cfg, sp, v, k.e)
+		}
+	}
+	var b strings.Builder
+	if !k.live(m) { // the map as the Rundgang kept it, while the robot has another loaded (owner 2026-12-18)
+		_, loc := k.cfg.clock()
+		b.WriteString(`<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteBewahrt), m.Stand.In(loc).Format("02.01."), k.saugerName(m.Sauger))) + `</p>`)
+	}
+	b.WriteString(`<figure class="hauskarte` + map[bool]string{false: " bewahrt"}[k.live(m)] + `" data-teil="karte-` + esc(m.Sauger+"-"+plaetze.KartenID(m.Karte)) + `"><img src="` + esc(src) + `" alt="` +
+		esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), k.saugerName(m.Sauger))) + `" draggable=false><div class=ebenen><div class="ebene wlan"` + map[bool]string{true: " hidden"}[w.ebene == ""] + `>` + w.ebene +
+		`</div><div class="ebene geraete"` + map[bool]string{true: " hidden"}[!an["geraete"]] + `>` + hauskartePunkte(sp, k.zurueck(), k.states, k.e.reg, ps, k.vs) + `</div><div class="ebene raeume">` + k.raumMarken(ps) + `</div></div>`)
+	b.WriteString(`<div class=karte-knoepfe>` + k.ebenenWahl(an, len(ps) > 0, w.wlan))
+	if _, da := ps[m.Sauger]; !da && v.Vacuum.EntityID != "" { // his sheet even while he is on no spot of the map
+		b.WriteString(`<button type=button class=chip popovertarget="` + esc(blattID(v)) + `">` + esc(v.Name()) + `</button>`)
+	}
+	b.WriteString(`</div></figure>` + w.unter)
+	if len(ps) == 0 && !k.admin {
 		b.WriteString(`<p class=k>` + esc(sp.T(texte.HauskarteKeinePlaetze)+" "+sp.T(texte.HauskarteOrdnenAdmin)) + `</p>`)
 	}
 	return b.String()
+}
+
+// einrichten is an admin's way into the Rundgang's „Einrichten“, where the
+// house is set up (owner 2026-12-21, ADR 0008): the maps and their floors,
+// the devices' places, the plan; in a house without floors in HA, how to
+// make them there. None for another person or without the apps' address.
+func (k karteSicht) einrichten() string {
+	if !k.admin || len(k.vs) == 0 {
+		return ""
+	}
+	b := k.cfg.imHaus("ebenen", "", "im-haus", k.sp.T(texte.HauskarteEbenenImHaus)) + k.cfg.imHaus("moebel", "", "im-haus", k.sp.T(texte.HauskarteMoebelImHaus)) +
+		k.cfg.imHaus("grundriss", "", "im-haus", k.sp.T(texte.HauskarteGrundrissImHaus))
+	if len(k.e.reg.Floors) == 0 {
+		b += keineEtagen(k.cfg, k.sp)
+	}
+	return b
 }
 
 // rundgang is „Durchs Haus gehen“: the 3D walk through the house among
@@ -281,8 +287,7 @@ func areaNamen(reg ha.Registry) map[string]string {
 }
 
 // hauskarteStyle: the map as wide as the page, its layers over it; the
-// deleting the map in the colour of danger.
+// links into the Rundgang as buttons.
 const hauskarteStyle = `<style>.hauskarte{position:relative;margin:0 0 16px}.hauskarte img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;border-radius:14px;background:var(--card)}
-.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}.hauskarte.ordnen img{touch-action:none}.hauskarte-etagen form{display:grid;gap:10px}
-.hauskarte-loeschen{margin:16px 0}.hauskarte-loeschen button.gefahr{color:var(--bad)}.hauskarte-loeschen form button.gefahr{background:var(--bad);color:var(--bg)}
-a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}.bild-stand:empty{display:none}.bild-stand.bad{color:var(--bad)}</style>`
+.hauskarte .ebenen{position:absolute;inset:0;pointer-events:none}
+a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}</style>`

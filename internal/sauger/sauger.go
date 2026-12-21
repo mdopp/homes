@@ -200,17 +200,6 @@ func name(s ha.State) string {
 	return s.EntityID
 }
 
-// KartenID is the id of the map in use, for deleting it: the active map's
-// state while it is an id (digits; the integration shows a named map by
-// its name, whose id HA does not say); "" when it is not known.
-func (v Sauger) KartenID() string {
-	id := v.AktiveKarte.State
-	if id == "" || len(id) > 20 || strings.Trim(id, "0123456789") != "" {
-		return ""
-	}
-	return id
-}
-
 // Name is the vacuum's name: „Robert“.
 func (v Sauger) Name() string { return cmp.Or(v.Titel, name(v.Vacuum)) }
 

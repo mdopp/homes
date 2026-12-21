@@ -149,7 +149,7 @@ func TestSaugerGewechseltNein(t *testing.T) {
 // From his sheet on the Hauskarte the yes lands back there, his sheet open
 // and the part marked, so it says it is set to 100 % shortly.
 func TestSaugerGewechseltAufDerHauskarte(t *testing.T) {
-	_, cfg, _ := geraeteHaus(t)
+	_, cfg := geraeteHaus(t)
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
 	mustContain(t, blatt(t, body, "blatt-"+robert), `<input type=hidden name=teil value=heap><input type=hidden name=zurueck value="/hauskarte?sauger=`+robert+`">`)
 	form := gewechseltForm("heap")

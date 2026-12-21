@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,7 +10,9 @@ import (
 	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/pages"
-	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
+	"github.com/mdopp/homes/internal/rundgang/rundgangfake"
+	"github.com/mdopp/homes/internal/sauger"
 )
 
 // saugerDemo is the box's robot vacuum and the house's automations (owner
@@ -39,14 +40,10 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 	fake.Set("automation.kueche_nachts", "off", map[string]any{"id": "kueche_nachts", "friendly_name": "Küchenlicht nachts aus", "last_triggered": ran(40 * time.Hour)})
 	fake.Set("automation.1700000000001", "on", map[string]any{"id": "1700000000001", "friendly_name": "Gute Nacht", "last_triggered": ran(11 * time.Hour)})
 	fake.Set("automation.urlaub", "unavailable", map[string]any{"friendly_name": "Urlaubsmodus"})
-	// the Hauskarte's devices (owner 2026-12-16): the kitchen lamp, the
-	// living room's blind, the bathroom window (open) and Robert placed;
-	// the hall lamp, the office lamp and the coffee machine wait in the tray
 	fake.Set("binary_sensor.bad_fenster", "on", map[string]any{"friendly_name": "Badfenster", "device_class": "window"})
-	// his two maps (owner 2026-12-18): the Erdgeschoss', which Homes puts
-	// there itself by its rooms (owner 2026-12-19), and the Büro's upstairs,
-	// new, on none yet; /demo/karte?id=1059044456 loads the Büro's,
-	// ?id=422199614 the Erdgeschoss' again and puts the Büro's back on no floor
+	// his two maps (owner 2026-12-18): the Erdgeschoss' and the Büro's
+	// upstairs; /demo/karte?id=1059044456 loads the Büro's, ?id=422199614
+	// the Erdgeschoss' again
 	karten := map[string]hafake.Bild{"422199614": hafake.DeebotKarte, "1059044456": bueroKarte}
 	aktiv := "select." + hafake.Deebot + "_aktive_karte"
 	fake.Set(aktiv, "422199614", map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
@@ -57,25 +54,11 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 			http.NotFound(w, r)
 			return
 		}
-		if id == "422199614" && cfg.Plaetze != nil {
-			_ = cfg.Plaetze.SetzeEtage(robert, "1059044456", "")
-		}
 		fake.SetBild("image."+hafake.Deebot+"_karte", bild)
 		fake.Change(aktiv, id, map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
 		fake.Change("image."+hafake.Deebot+"_karte", time.Now().UTC().Format(time.RFC3339), map[string]any{"friendly_name": hafake.DeebotGeraet + " Karte"})
 	})
-	if cfg.Plaetze != nil {
-		// and one he no longer reports, still on the Keller: it leaves by itself after two weeks (owner 2026-12-19)
-		if err := cfg.Plaetze.SetzeEtage(robert, "1614473801", "keller"); err != nil {
-			log.Printf("homesdemo: floors of Robert's maps: %v", err)
-		}
-		karte := "image." + hafake.Deebot + "_karte"
-		for id, p := range map[string][2]float64{"light.kueche": {0.22, 0.3}, "cover.wohnzimmer": {0.7, 0.25}, "binary_sensor.bad_fenster": {0.88, 0.8}, robert: {0.5, 0.72}} {
-			if err := cfg.Plaetze.Setze(id, plaetze.Platz{X: p[0], Y: p[1], Karte: karte}); err != nil {
-				log.Printf("homesdemo: place %s: %v", id, err)
-			}
-		}
-	}
+	cfg.Rundgang = rundgangDemo(mux, robert, karten)
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
 	// the Wi-Fi Robert measured (Bumper's bumper-wlan, owner 2026-12-16);
 	// /demo/wlan?zustand=leer|fehler|da sets what it answers
@@ -98,6 +81,7 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		cfg.AppsURL = "https://apps.demo.invalid"
 	}
 	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
+	mux.HandleFunc(pages.HauskarteKartePfad, pages.HauskarteKarte(cfg))
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
 		attrs := map[string]any{"friendly_name": "Robert"}
 		if now, err := cfg.HA.State(r.Context(), robert); err == nil { // his attributes stay (CLEAN_AREA, his rooms)
@@ -121,3 +105,41 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 // bueroKarte is the map Robert drew of the Büro alone, cleaning only it.
 var bueroKarte = hafake.Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">` +
 	`<path d="M6 6h48v28H6z" fill="dimgray" fill-opacity=".25" stroke="gray" stroke-width="1.5"/><use href="#d" x="30" y="20"/></svg>`)}
+
+// rundgangDemo is the Rundgang that keeps the house model (owner 2026-12-21,
+// ADR 0008): Robert's Erdgeschoss map with the kitchen lamp, the living
+// room's blind, the bathroom window (open) and Robert placed on it, the
+// Büro's upstairs with the office lamp, the Keller without one;
+// /demo/rundgang?zustand=weg|langsam|da makes it fail, answer too late
+// (6 s, past the Hauskarte's wait) or answer again.
+func rundgangDemo(mux *http.ServeMux, robert string, karten map[string]hafake.Bild) *rundgang.Client {
+	rg := rundgangfake.New()
+	stand := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	for k, b := range karten {
+		rg.Legen(robert, k, rundgangfake.Bild{Typ: b.Typ, Daten: sauger.OhneRoboter(b.Daten, b.Typ)})
+	}
+	karte := func(k string, px [2]int) rundgang.Karte {
+		return rundgang.Karte{Sauger: robert, Karte: k, Typ: "image/svg+xml", Stand: stand, Px: px, Bild: rundgangfake.Pfad(robert, k)}
+	}
+	rg.Setze(rundgang.Haus{Etagen: []rundgang.Etage{
+		{ID: "keller", Karten: []rundgang.Karte{}, Plaetze: map[string]rundgang.Platz{}},
+		{ID: "eg", Karten: []rundgang.Karte{karte("422199614", [2]int{120, 80})}, Plaetze: map[string]rundgang.Platz{
+			"light.kueche": {X: 0.22, Y: 0.3, Karte: "422199614"}, "cover.wohnzimmer": {X: 0.7, Y: 0.25, Karte: "422199614"},
+			"binary_sensor.bad_fenster": {X: 0.88, Y: 0.8, Karte: "422199614"}, robert: {X: 0.5, Y: 0.72, Karte: "422199614"}}},
+		{ID: "og", Karten: []rundgang.Karte{karte("1059044456", [2]int{60, 40})}, Plaetze: map[string]rundgang.Platz{"light.buero": {X: 0.5, Y: 0.5, Karte: "1059044456"}}},
+	}})
+	mux.HandleFunc("/demo/rundgang", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("zustand") {
+		case "weg":
+			rg.Langsam(0)
+			rg.Status(http.StatusServiceUnavailable)
+		case "langsam":
+			rg.Status(0)
+			rg.Langsam(6 * time.Second)
+		default:
+			rg.Status(0)
+			rg.Langsam(0)
+		}
+	})
+	return rg.Client()
+}

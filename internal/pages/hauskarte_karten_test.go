@@ -3,202 +3,194 @@ package pages
 import (
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
-	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
+	"github.com/mdopp/homes/internal/rundgang/rundgangfake"
 )
 
-// zweiKarten: Robert has two maps, the Erdgeschoss' (422199614, loaded)
-// and the Büro's upstairs (1059044456); his picture is deebot-client's
-// SVG with the charger, his path and himself.
-const (
-	ohneRobert  = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><defs><g id="d"><circle r="5"/></g></defs><image href="data:image/png;base64,AAAA"/>`
-	erdgeschoss = ohneRobert + `<g transform-origin="50% 50%" transform="scale(1 -1)"><path stroke="#fff" d="M 1 2 L 3 4" fill="none"/></g><use href="#c" x="10" y="10"/><use href="#d" x="40.5" y="22"/></svg>`
-	buero       = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><path d="M2 2h26v16H2z"/></svg>`
-	erste       = "422199614"
-	zweite      = "1059044456"
-	selectID    = "select." + hafake.Deebot + "_aktive_karte"
-)
-
-func zweiKarten(t *testing.T, gesetzt map[string]string) (*hafake.HA, StartConfig, *plaetze.Store) {
+// etagenHaus is a house with floors in HA's order Obergeschoss,
+// Erdgeschoss, Keller: Flur and Küche downstairs (Robert lives in the
+// Flur), Bad and Kinderzimmer upstairs, the Waschkeller below. The
+// Rundgang keeps Robert's two maps: the one he has loaded on the
+// Erdgeschoss with the kitchen lamp on it, „Oben“ on the Obergeschoss with
+// the bathroom lamp; the Keller has none.
+func etagenHaus(t *testing.T) (*hafake.HA, StartConfig, *rundgangfake.Server) {
 	t.Helper()
-	fake, cfg, store := etagenHaus(t)
-	fake.Set(selectID, erste, map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{erste, zweite}})
-	fake.SetBild(karteID, hafake.Bild{Typ: "image/svg+xml", Daten: []byte(erdgeschoss)})
-	for k, f := range gesetzt {
-		if err := store.SetzeEtage(robert, k, f); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return fake, cfg, store
+	fake, hc := house(t)
+	fake.ApplyCalls(true)
+	fake.SetRegistries([]map[string]any{{"area_id": "flur", "name": "Flur", "floor_id": "eg"}, {"area_id": "kueche", "name": "Küche", "floor_id": "eg"},
+		{"area_id": "bad", "name": "Bad", "floor_id": "og"}, {"area_id": "kinderzimmer", "name": "Kinderzimmer", "floor_id": "og"}, {"area_id": "waschkeller", "name": "Waschkeller", "floor_id": "keller"}}, nil,
+		[]map[string]any{{"entity_id": "light.kueche", "area_id": "kueche"}, {"entity_id": "light.flur", "area_id": "flur"}, {"entity_id": "light.bad", "area_id": "bad"}, {"entity_id": "light.wasch", "area_id": "waschkeller"}})
+	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0}, {"floor_id": "keller", "name": "Keller", "level": -1}})
+	fake.AddDeebot("flur", time.Date(2026, 10, 13, 14, 0, 0, 0, berlin(t)))
+	fake.Set("select."+hafake.Deebot+"_aktive_karte", "422199614", map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{"422199614", "Oben"}})
+	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht"})
+	fake.Set("light.flur", "off", map[string]any{"friendly_name": "Flurlicht"})
+	fake.Set("light.bad", "off", map[string]any{"friendly_name": "Badlicht"})
+	fake.Set("light.wasch", "off", map[string]any{"friendly_name": "Waschkellerlicht"})
+	cfg := StartConfig{HA: hc, AppsURL: "https://apps.box.test"}
+	rg := rundgangMit(t, &cfg, etagenModell("eg"))
+	return fake, cfg, rg
 }
 
-// karteHolen asks Homes for Robert's map (?karte=… for a kept one), as the page's <img> does.
-func karteHolen(t *testing.T, cfg StartConfig, query string) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest("GET", "/raeume/"+robert+"/karte"+query, nil)
-	req.Header.Set("Remote-User", "anna")
-	rec := httptest.NewRecorder()
-	Ding(cfg).ServeHTTP(rec, req)
-	return rec
+// etagenModell is etagenHaus' Rundgang with Robert's loaded map on floor unten.
+func etagenModell(unten string) rundgang.Haus {
+	return rundgang.Haus{Etagen: []rundgang.Etage{
+		{ID: "og", Karten: []rundgang.Karte{robertsKarte("Oben")}, Plaetze: map[string]rundgang.Platz{"light.bad": {X: 0.5, Y: 0.5, Karte: "Oben"}}},
+		{ID: unten, Karten: []rundgang.Karte{robertsKarte("422199614")}, Plaetze: map[string]rundgang.Platz{"light.kueche": {X: 0.5, Y: 0.5, Karte: "422199614"}, "light.bad": {X: 0.1, Y: 0.1, Karte: "Oben"}}},
+		{ID: "keller", Karten: []rundgang.Karte{}},
+	}}
 }
 
-// wechseln loads Robert's other map: the select names it, HA draws it.
-func wechseln(fake *hafake.HA, karte, bild, stand string) {
-	fake.Set(selectID, karte, map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{erste, zweite}})
-	fake.Set(karteID, stand, map[string]any{"friendly_name": "Robert Karte"})
-	fake.SetBild(karteID, hafake.Bild{Typ: "image/svg+xml", Daten: []byte(bild)})
-}
-
-// Robert cleaned the Büro and has its map loaded (owner 2026-12-18): the
-// Erdgeschoss shows the picture Homes kept of its map, its age said,
-// without Robert or his path on it and nothing live; the Obergeschoss
-// shows the Büro live. The same for every viewer.
-func TestHauskarteBewahrtPerViewer(t *testing.T) {
-	fake, cfg, store := zweiKarten(t, map[string]string{erste: "eg", zweite: "og"})
-	if rec := karteHolen(t, cfg, ""); rec.Code != 200 || rec.Body.String() != erdgeschoss {
-		t.Fatalf("live map: %d %q", rec.Code, rec.Body)
-	}
-	kb, ok := store.KarteBewahrt(robert, erste)
-	if !ok || kb.Typ != "image/svg+xml" || kb.Stand.Format("2006-01-02 15:04") != "2026-12-15 09:12" {
-		t.Fatalf("kept: %+v %v", kb, ok)
-	}
-	wechseln(fake, zweite, buero, "2026-12-18T10:00:00+00:00")
-	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
-		_, eg, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=eg", v.user, v.groups)
-		mustContain(t, eg, `<p class=k role=status>Stand vom 15.12., Robert hat gerade eine andere Karte geladen.</p><figure class="hauskarte bewahrt"><img src="/raeume/`+robert+`/karte?karte=`+erste+`&amp;s=`,
-			`<button type=button class=chip popovertarget="raum-flur">Flur</button>`)
-		mustNotContain(t, eg, `data-karte=`, "Karte einer anderen Etage", "noch keine Karte", "ohne Etage")
-		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
-		mustContain(t, og, `data-karte="`+karteID+`" data-etage="og"`)
-		mustNotContain(t, og, "Stand vom")
-	}
-	rec := karteHolen(t, cfg, "?karte="+erste)
-	if body := rec.Body.String(); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") ||
-		body != ohneRobert+`<use href="#c" x="10" y="10"/></svg>` {
-		t.Errorf("kept map: %d %v %q", rec.Code, rec.Header(), body)
-	}
-	if rec := karteHolen(t, cfg, "?karte=999"); rec.Code != http.StatusNotFound {
-		t.Errorf("a map never kept: %d", rec.Code)
-	}
-	if rec := karteHolen(t, cfg, "?karte="+zweite); rec.Body.String() != buero { // the loaded one is live
-		t.Errorf("loaded map: %q", rec.Body)
-	}
-	// a map gone from Robert's „Aktive Karte“ takes its picture with it
-	fake.Set(selectID, zweite, map[string]any{"options": []any{zweite}})
-	karteHolen(t, cfg, "")
-	if _, ok := store.KarteBewahrt(robert, erste); ok {
-		t.Error("the picture of a map Robert no longer has stayed")
-	}
-	if _, ok := store.KarteBewahrt(robert, zweite); !ok {
-		t.Error("the Büro's map was not kept")
-	}
-}
-
-// A picture is kept only when it surely is the map the select names: not
-// while HA still shows the picture from before the change, not when the
-// select changes while the picture is fetched; the picture still goes out.
-func TestKarteBewahrenNurPassend(t *testing.T) {
-	fake, cfg, store := zweiKarten(t, nil)
-	fake.Set(karteID, "2026-10-01T08:00:00+00:00", map[string]any{"friendly_name": "Robert Karte"}) // drawn before the select's change
-	if rec := karteHolen(t, cfg, ""); rec.Code != 200 {
-		t.Fatalf("old picture: %d", rec.Code)
-	}
-	if _, ok := store.KarteBewahrt(robert, erste); ok {
-		t.Error("a picture older than the select's change was kept")
-	}
-	fake.Set(karteID, "2026-12-15T09:12:00+00:00", map[string]any{"friendly_name": "Robert Karte"})
-	ziel, _ := url.Parse(fake.URL)
-	proxy := httputil.NewSingleHostReverseProxy(ziel)
-	vorne := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/image_proxy/") { // Robert loads the other map while Homes fetches the picture
-			fake.Set(selectID, zweite, map[string]any{"options": []any{erste, zweite}})
-		}
-		proxy.ServeHTTP(w, r)
-	}))
-	t.Cleanup(vorne.Close)
-	mitte := cfg
-	mitte.HA = &ha.Client{URL: vorne.URL, Token: "ha-token"}
-	if rec := karteHolen(t, mitte, ""); rec.Code != 200 || rec.Body.String() != erdgeschoss {
-		t.Fatalf("raced picture: %d %q", rec.Code, rec.Body)
-	}
-	for _, k := range []string{erste, zweite} {
-		if _, ok := store.KarteBewahrt(robert, k); ok {
-			t.Errorf("a picture fetched while the map changed was kept as %s", k)
-		}
-	}
-}
-
-// A new map Homes cannot place itself (a number for a name, its rooms on
-// two floors) and no admin put on a floor (owner 2026-12-18: the Büro's
-// map landed on the Erdgeschoss): no floor shows it, nothing is stored;
-// on a floor without a map an admin (the owner, an admin who is not the
-// owner) reads „Noch offen: Karte für diese Etage“, and the edit mode has
-// it among Robert's maps as a picture to tap, none taken; the
-// Erdgeschoss, which has its map, asks nothing; another person reads
-// nothing of it. A tap puts it there and lands in the edit mode, saying
-// so; the step is gone.
-func TestHauskarteNeueKartePerViewer(t *testing.T) {
-	fake, cfg, store := zweiKarten(t, map[string]string{erste: "eg"})
-	karteHolen(t, cfg, "")
-	wechseln(fake, zweite, buero, "2026-12-18T10:00:00+00:00")
+// The floors on top as pills in HA's order, the floor of Robert's loaded
+// map shown first: that map live from HA, its devices from the Rundgang
+// (not another map's), its rooms' sheets; not the Obergeschoss' lamp or
+// rooms, no list of rooms under a map. The same for every viewer; an admin
+// (the owner, an admin who is not the owner) has the links into the
+// Rundgang's „Einrichten“, never another person.
+func TestHauskarteEtagenPerViewer(t *testing.T) {
+	_, cfg, _ := etagenHaus(t)
+	links := []string{`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=ebenen">Karten und Etagen im Haus einrichten</a></p>`,
+		`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=moebel">Geräte im Haus platzieren</a></p>`,
+		`<p class=im-haus><a class=knopf href="https://apps.box.test/rundgang/?einrichten=grundriss">Grundriss im Haus einrichten</a></p>`}
 	for _, v := range []struct {
 		user, groups string
 		admin        bool
 	}{{"mdopp", "family,admins", true}, {"anna", "family", false}, {"ben", "admins", true}} {
 		_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, v.user, v.groups)
-		mustContain(t, body, `href="/hauskarte?etage=eg" aria-current=page`, "Stand vom 15.12., Robert hat gerade eine andere Karte geladen.")
-		mustNotContain(t, body, `data-karte=`, "Karte für diese Etage")
-		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
-		mustNotContain(t, og, "<figure", "Stand vom")
-		if !v.admin {
-			mustNotContain(t, og, "Noch offen", "name=karte")
-			continue
+		mustContain(t, body, `<nav class="chips etagen" aria-label="Etagen"><a class=chip href="/hauskarte?etage=og">Obergeschoss</a><a class=chip href="/hauskarte?etage=eg" aria-current=page>Erdgeschoss</a><a class=chip href="/hauskarte?etage=keller">Keller</a></nav>`,
+			`<figure class="hauskarte" data-teil="karte-`+robert+`-343232313939363134"><img src="/raeume/`+robert+`/karte?v=`, `data-seite="/raeume/light.kueche"`,
+			`<div popover id="raum-flur" class=blatt>`, `<div popover id="raum-kueche" class=blatt>`,
+			`<button type=button class=raum-marke popovertarget="raum-kueche" style="left:50.00%;top:50.00%" data-x="0.5" data-y="0.5">Küche</button>`)
+		mustNotContain(t, body, `data-seite="/raeume/light.bad"`, `id="raum-bad"`, "Kinderzimmer", "noch keine Karte", "class=raum-liste", "Stand vom", "class=stift", "ordnen=1")
+		before(t, body, "<h1>", `class="chips etagen"`)
+		before(t, body, `class="chips etagen"`, "<figure")
+		for _, l := range links {
+			if strings.Contains(body, l) != v.admin {
+				t.Errorf("%s: %s %v", v.user, l, !v.admin)
+			}
 		}
-		mustContain(t, og, `<p class=offen><a href="/hauskarte?ordnen=1&amp;etage=og#etagen">Noch offen: Karte für diese Etage – jetzt einrichten</a></p>`)
-		_, setup, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?ordnen=1&etage=og", v.user, v.groups)
-		mustContain(t, abschnitt(t, setup, "etagen"), `<input type=radio name=karte value="`+zweite+`" required data-nimmt="Speichert …"><img src="/raeume/`+robert+`/karte?v=`,
-			`<b>Karte ohne Namen</b><small>gerade geladen</small></label>`, `<small>liegt auf Erdgeschoss</small>`)
-		mustNotContain(t, setup, " checked>", "Als Karte dieser Etage nehmen")
+		if v.admin {
+			before(t, body, "</figure>", links[0])
+			before(t, body, links[0], links[1])
+		} else {
+			mustNotContain(t, body, "einrichten=", "Noch kein Gerät hat seinen Platz")
+		}
 	}
-	if m, _ := store.Etagen(robert); len(m) != 1 {
-		t.Fatalf("stored before the answer: %v", m)
-	}
-	rec := post(t, Hauskarte(cfg), HauskartePath+"?etage=og", url.Values{"tun": {"etagen"}, "geraet": {robert}, "karte": {zweite}, "auf": {"og"}, "ordnen": {"1"}}, "ben", map[string]string{"Remote-Groups": "admins"})
-	if m, _ := store.Etagen(robert); rec.Code != http.StatusSeeOther || m[zweite] != "og" || m[erste] != "eg" || rec.Header().Get("Location") != HauskartePath+"?etage=og&etagen-gespeichert="+url.QueryEscape(robert)+"&ordnen=1#etagen" {
-		t.Fatalf("answered: %d %v %v", rec.Code, m, rec.Header())
-	}
-	_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", rec.Header().Get("Location"), "mdopp", "family,admins")
-	mustContain(t, og, `data-karte="`+karteID+`" data-etage="og"`, `<p class=k role=status>Gespeichert.</p>`)
-	_, og, _ = familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", "mdopp", "family,admins")
-	mustNotContain(t, og, "Karte für diese Etage")
-}
-
-// A robot's one map, no floor put: it is on the floor of his own room, as
-// on a fresh install; nobody is asked.
-func TestHauskarteEineKarteGeraten(t *testing.T) {
-	_, cfg, _ := etagenHaus(t)
+	cfg.AppsURL = ""
 	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "mdopp", "family,admins")
-	mustContain(t, body, `data-karte="`+karteID+`" data-etage="eg"`)
-	mustNotContain(t, body, "Karte für diese Etage")
+	mustNotContain(t, body, "einrichten=", "class=im-haus")
 }
 
-// „Karte löschen“ takes the picture Homes kept of that map with it.
-func TestKarteLoeschenBewahrt(t *testing.T) {
-	_, cfg, store := zweiKarten(t, map[string]string{erste: "eg", zweite: "og"})
-	karteHolen(t, cfg, "")
-	if _, ok := store.KarteBewahrt(robert, erste); !ok {
-		t.Fatal("not kept")
+// A floor whose map Robert has not loaded shows it as the Rundgang kept it,
+// fetched through Homes, saying how old it is and why it is not live, its
+// devices on it to switch, back on that floor; no Wi-Fi there. Robert's map loaded upstairs:
+// the page opens there, and downstairs is the kept one.
+func TestHauskarteBewahrtVomRundgang(t *testing.T) {
+	fake, cfg, rg := etagenHaus(t)
+	cfg.Loc = berlin(t)
+	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
+		_, og, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=og", v.user, v.groups)
+		mustContain(t, og, `<p class=k role=status>Stand vom 20.12., Robert hat gerade eine andere Karte geladen.</p><figure class="hauskarte bewahrt" data-teil="karte-`+robert+`-4f62656e"><img src="/hauskarte/karte/`+robert+`/4f62656e?s=`,
+			`<div class="platz schaltbar aus" style="left:50.00%;top:50.00%" data-seite="/raeume/light.bad"><form method=post action=/schalten><input type=hidden name=geraet value="light.bad"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/hauskarte?etage=og">`)
+		mustNotContain(t, og, `data-seite="/raeume/light.kueche"`, "/karte?v=")
 	}
-	if rec := post(t, Hauskarte(cfg), HauskartePath, loeschForm(erste), "mdopp", map[string]string{"Remote-Groups": "family,admins"}); rec.Code != http.StatusSeeOther {
-		t.Fatalf("deleted: %d %s", rec.Code, rec.Body)
+	rg.Setze(etagenModell("og"))
+	fake.Set("select."+hafake.Deebot+"_aktive_karte", "Oben", map[string]any{"friendly_name": "Robert Aktive Karte", "options": []any{"422199614", "Oben"}})
+	_, body, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath, "family")
+	mustContain(t, body, `<a class=chip href="/hauskarte?etage=og" aria-current=page>`, `<figure class="hauskarte" data-teil="karte-`+robert+`-4f62656e"><img src="/raeume/`+robert+`/karte?v=`)
+}
+
+// A floor the Rundgang has no map of says so plainly and lists its rooms
+// with their devices to switch, Robert's sheet to open; never a figure.
+func TestHauskarteEtageOhneKarte(t *testing.T) {
+	_, cfg, _ := etagenHaus(t)
+	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"anna", "family"}, {"ben", "admins"}} {
+		_, keller, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath+"?etage=keller", v.user, v.groups)
+		mustContain(t, keller, `<p class=k role=status>Für diese Etage gibt es noch keine Karte. Lass Robert dort einmal saugen.</p><div class=raum-liste><button type=button class=chip popovertarget="blatt-`+robert+`">Robert</button></div>`,
+			`<h2 id=karte-waschkeller>Waschkeller</h2>`, `<input type=hidden name=geraet value="light.wasch"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/hauskarte?etage=keller">`)
+		mustNotContain(t, keller, "<figure", "Küchenlicht")
 	}
-	if _, ok := store.KarteBewahrt(robert, erste); ok {
-		t.Error("the deleted map's picture stayed")
+}
+
+// When the Rundgang does not answer, or not in time, the page says so in
+// one sentence where the map would be and lists the floor's rooms with
+// their switches; never a raw error, never waiting longer than its time;
+// a box without a Rundgang says that. Answering again, the map is back.
+func TestHauskarteRundgangWegLangsam(t *testing.T) {
+	_, cfg, rg := etagenHaus(t)
+	old := hauskarteRundgangZeit
+	hauskarteRundgangZeit = 100 * time.Millisecond
+	t.Cleanup(func() { hauskarteRundgangZeit = old })
+	liste := []string{`<div class=raum-liste><button type=button class=chip popovertarget="blatt-` + robert + `">Robert</button></div>`, `<h2 id=karte-kueche>Küche</h2>`,
+		`<input type=hidden name=geraet value="light.kueche"><input type=hidden name=tun value="light.turn_off"><input type=hidden name=zurueck value="/hauskarte">`, `<div popover id="raum-kueche" class=blatt>`}
+	ohne := cfg
+	ohne.Rundgang = nil
+	for _, c := range []struct {
+		name string
+		cfg  StartConfig
+		tun  func()
+		satz string
+	}{
+		{"weg", cfg, func() { rg.Status(http.StatusServiceUnavailable) }, "Die Karte fehlt gerade, weil der Rundgang, der sie zeichnet, nicht antwortet. Die Geräte schaltest du hier in der Liste; die Karte kommt von selbst zurück, sobald er wieder da ist."},
+		{"langsam", cfg, func() { rg.Status(0); rg.Langsam(2 * time.Second) }, "Die Karte fehlt gerade, weil der Rundgang nicht rechtzeitig geantwortet hat. Die Geräte schaltest du hier in der Liste; lad die Seite in einer Minute noch einmal."},
+		{"ohne", ohne, func() { rg.Langsam(0) }, "Die Karten der Etagen zeichnet der Rundgang, und den gibt es auf dieser Box nicht. Die Geräte schaltest du hier in der Liste."},
+	} {
+		c.tun()
+		began := time.Now()
+		code, body, _ := familyPageAs(t, Hauskarte, c.cfg, "GET", HauskartePath, "anna", "family")
+		if took := time.Since(began); code != http.StatusOK || took > time.Second {
+			t.Errorf("%s: %d after %s", c.name, code, took)
+		}
+		mustContain(t, body, append([]string{`<p class=k role=status>` + c.satz + `</p>`}, liste...)...)
+		mustNotContain(t, body, "<figure", "503", "kaputt", "context deadline", "rundgang:")
+		before(t, body, c.satz, liste[0])
+	}
+	rg.Status(0)
+	_, body, _ := familyPage(t, Hauskarte, cfg, "GET", HauskartePath, "family")
+	mustContain(t, body, `<figure class="hauskarte"`)
+	mustNotContain(t, body, "Die Karte fehlt gerade")
+}
+
+// A kept map's picture comes through Homes from the Rundgang as a robot's
+// map does (nothing in it runs); one the Rundgang does not have, a name
+// that is none or no Rundgang is a 404, a Rundgang that does not answer a
+// 502 with its sentence; nothing but GET.
+func TestHauskarteKarteBild(t *testing.T) {
+	_, cfg, rg := etagenHaus(t)
+	holen := func(cfg StartConfig, method, pfad string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, pfad, nil)
+		rec := httptest.NewRecorder()
+		HauskarteKarte(cfg).ServeHTTP(rec, req)
+		return rec
+	}
+	rec := holen(cfg, "GET", HauskarteKartePfad+robert+"/4f62656e?s=1")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") || rec.Body.String() != string(hafake.DeebotKarte.Daten) {
+		t.Errorf("picture: %d %v %.60s", rec.Code, rec.Header(), rec.Body)
+	}
+	ohne := cfg
+	ohne.Rundgang = nil
+	for _, c := range []struct {
+		cfg  StartConfig
+		pfad string
+	}{{cfg, robert + "/6e6f6e65"}, {cfg, robert + "/4F62656E"}, {cfg, "light.kueche/4f62656e"}, {cfg, "vacuum.x/../4f62656e"}, {cfg, robert}, {ohne, robert + "/4f62656e"}} {
+		if rec := holen(c.cfg, "GET", HauskarteKartePfad+c.pfad); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", c.pfad, rec.Code)
+		}
+	}
+	if rec := holen(cfg, "POST", HauskarteKartePfad+robert+"/4f62656e"); rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST: %d", rec.Code)
+	}
+	rg.Status(http.StatusServiceUnavailable)
+	if rec := holen(cfg, "GET", HauskarteKartePfad+robert+"/4f62656e"); rec.Code != http.StatusBadGateway || strings.TrimSpace(rec.Body.String()) != "Die Karte kommt gerade nicht vom Rundgang." {
+		t.Errorf("down: %d %q", rec.Code, rec.Body)
+	}
+	if rec := post(t, Hauskarte(cfg), HauskartePath, url.Values{"tun": {"karte-loeschen"}, "geraet": {robert}}, "mdopp", map[string]string{"Remote-Groups": "family,admins"}); rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("deleting a map: %d", rec.Code)
 	}
 }

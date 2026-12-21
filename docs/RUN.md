@@ -57,12 +57,19 @@ unset, Homes serves neither `/intern/messen` nor `/napi/messen`, keeps no
 `HOMES_RUNDGANG_TOKEN` is the Rundgang's bearer (laib-apps' `rundgang`
 template generates `RUNDGANG_HOMES_TOKEN`, Homes borrows it): only that key
 is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten`,
-`/intern/rundgang/foto/…`, `/intern/rundgang/erkennen-alt.json` and
-`/intern/rundgang/bilder-alt…`
+`/intern/rundgang/foto/…`, `/intern/rundgang/sauger…`,
+`/intern/rundgang/erkennen-alt.json`, `/intern/rundgang/bilder-alt…` and
+`/intern/rundgang/hausmodell-alt…`
 ([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
 unset, or without Home Assistant (module `geraete`), Homes serves none of them.
-Homes asks the Rundgang nothing itself any more (the house's setup is the
-Rundgang's, ADR 0008), so `HOMES_RUNDGANG_URL` is not read.
+
+`HOMES_RUNDGANG_URL` is the Rundgang's own address on the box (its port
+18640, e.g. `http://host.containers.internal:18640`), asked with the same
+`HOMES_RUNDGANG_TOKEN`: the Hauskarte reads each floor's maps and the
+devices' places from it (`/intern/hauskarte.json`, the pictures at
+`/intern/hauskarte/karte/…`; ADR 0008, 2026-12-21). Unset, not an http(s)
+address, or without the token, the Hauskarte says the map is the
+Rundgang's and lists the devices instead.
 
 `HOMES_APPS_URL` is Laib's list of the box's pages and apps
 (`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile

@@ -1,209 +1,126 @@
 package pages
 
 import (
-	"cmp"
 	"context"
-	"fmt"
-	"html"
+	"errors"
 	"log"
 	"net/http"
-	"net/url"
-	"os"
-	"slices"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/plaetze"
+	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/sauger"
-	"github.com/mdopp/homes/internal/texte"
 )
 
-// A robot's maps on the Hauskarte (owner 2026-12-18: „Die Karte von
-// Robert sieht aus wie von der Fahrt im Büro. Und zeigt nur den Raum.“):
-// HA's image shows only the map loaded, so each time Homes serves it, it
-// keeps a copy of that map (package plaetze), when picture and map surely
-// belong together (sauger.KarteStand). A floor whose map is not loaded
-// shows that copy, with its age and why it is not live, nothing of the
-// robot on it. A map put on no floor is shown on none; an admin picks a
-// floor's map in the edit mode (karteWahl).
+// The Hauskarte's maps come from the Rundgang (owner 2026-12-21, Homes ADR
+// 0008: „so viel wie möglich aus Homes“): it keeps Robert's maps, decides
+// or is told which floor each lies on, and where each device sits on
+// them; GET /intern/hauskarte.json says it per floor, and each kept
+// picture is fetched through Homes (HauskarteKartePfad), the browser never
+// reaching the Rundgang's port. A map Robert has loaded is drawn live from
+// Home Assistant instead, the devices laid on it the same way. Homes asks
+// on each view, at most hauskarteRundgangZeit; what is not there in time
+// is said on the page (hauskarte.go ohneKarte).
 
-// karteBewahren keeps bild (typ), just fetched for v, as v's loaded map
-// when v read again still names that map and the picture is newer than
-// its change; then drops the pictures of maps v no longer has.
-func karteBewahren(ctx context.Context, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, bild []byte, typ string) {
-	if cfg.Plaetze == nil {
-		return
+// HauskarteKartePfad + "<vacuum>/<map's name in hex>" is a map picture the Rundgang keeps.
+const HauskarteKartePfad = HauskartePath + "/karte/"
+
+// hauskarteRundgangZeit is how long the page waits for the Rundgang.
+var hauskarteRundgangZeit = 4 * time.Second
+
+// hausVomRundgang is the Rundgang's model of the house; none without a Rundgang, its error logged.
+func hausVomRundgang(ctx context.Context, cfg StartConfig) (rundgang.Haus, error) {
+	if cfg.Rundgang == nil {
+		return rundgang.Haus{}, nil
 	}
-	states, err := cfg.HA.States(ctx)
-	reg, ok := cfg.HA.CachedRegistry(ctx)
-	nach, found := sauger.Of(sp, states, reg, v.Vacuum.EntityID, cfg.jetzt())
-	stand, passt := v.KarteStand(nach)
-	if err != nil || !ok || !found || !passt {
-		return
+	ctx, cancel := context.WithTimeout(ctx, hauskarteRundgangZeit)
+	defer cancel()
+	h, err := cfg.Rundgang.Hauskarte(ctx)
+	if err != nil {
+		log.Printf("homes: hauskarte: the Rundgang's house: %v", err)
 	}
-	id := v.Vacuum.EntityID
-	if err := cfg.Plaetze.KarteBewahren(id, v.AktiveKarte.State, sauger.OhneRoboter(bild, typ), typ, stand); err != nil {
-		log.Printf("homes: sauger %s: keeping map %q: %v", id, v.AktiveKarte.State, err)
-	}
-	if _, alle := v.AktiveKarte.Attributes["options"].([]any); alle {
-		if err := cfg.Plaetze.KartenBehalten(id, saugerKarten(v)); err != nil {
-			log.Printf("homes: sauger %s: maps gone: %v", id, err)
+	return h, err
+}
+
+// karten are the maps of the floor shown.
+func (e etagenBlick) karten() []rundgang.Karte {
+	f, _ := e.haus.Von(e.etage)
+	return f.Karten
+}
+
+// plaetze are the devices placed on map m of the floor shown: entity → its place.
+func (e etagenBlick) plaetze(m rundgang.Karte) map[string]rundgang.Platz {
+	f, _ := e.haus.Von(e.etage)
+	out := map[string]rundgang.Platz{}
+	for id, p := range f.Plaetze {
+		if p.Karte == m.Karte && ha.EntityRE.MatchString(id) && p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= 1 {
+			out[id] = p
 		}
 	}
+	return out
 }
 
-// bewahrteKarteSenden serves the picture kept of v's map karte; 404 for none.
-func bewahrteKarteSenden(w http.ResponseWriter, r *http.Request, cfg StartConfig, v sauger.Sauger, karte string) {
-	if cfg.Plaetze != nil {
-		if kb, ok := cfg.Plaetze.KarteBewahrt(v.Vacuum.EntityID, karte); ok {
-			if b, err := os.ReadFile(kb.Pfad); err == nil && sauger.KarteSenden(w, b, kb.Typ) {
-				return
-			}
+// saugerVon is the robot whose entity is id; false for one HA does not show.
+func (k karteSicht) saugerVon(id string) (sauger.Sauger, bool) {
+	for _, v := range k.vs {
+		if v.Vacuum.EntityID == id {
+			return v, true
 		}
 	}
-	http.NotFound(w, r)
+	return sauger.Sauger{}, false
 }
 
-// bewahrteKarte is the floor shown with the last picture Homes kept of a
-// robot's map on it, while the robot has another loaded: when it was
-// drawn and why it is not live, above the picture alone; false for none.
-func bewahrteKarte(cfg StartConfig, sp texte.Sprache, e etagenBlick, vs []sauger.Sauger) (string, bool) {
-	if cfg.Plaetze == nil {
-		return "", false
-	}
-	_, loc := cfg.clock()
-	esc := html.EscapeString
-	for _, v := range vs {
-		if k := gezeigteKarte(cfg, e, v); k != "" && k != v.AktiveKarte.State {
-			kb, _ := cfg.Plaetze.KarteBewahrt(v.Vacuum.EntityID, k)
-			return `<p class=k role=status>` + esc(fmt.Sprintf(sp.T(texte.HauskarteBewahrt), kb.Stand.In(loc).Format("02.01."), v.Name())) + `</p><figure class="hauskarte bewahrt"><img src="` +
-				esc(bewahrtBild(v, k, kb.Stand.Unix())) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `"></figure>`, true
-		}
-	}
-	return "", false
-}
-
-// bewahrtBild is where the picture kept of v's map k is served, its
-// address new with each new picture.
-func bewahrtBild(v sauger.Sauger, k string, stand int64) string {
-	return cards.ThingPage(v.Vacuum.EntityID) + saugerKartePfad + "?karte=" + url.QueryEscape(k) + "&s=" + strconv.FormatInt(stand, 10)
-}
-
-// karteNennen is how map k is called: a name of digits only (the robot
-// gave it none) is „Karte ohne Namen“, its number never shown (owner
-// 2026-12-19); its picture tells it apart.
-func karteNennen(sp texte.Sprache, k string) string {
-	if k != "" && strings.Trim(k, "0123456789") == "" {
-		return sp.T(texte.HauskarteKarteOhneName)
-	}
-	return fmt.Sprintf(sp.T(texte.HauskarteKarteName), k)
-}
-
-// gezeigteKarte is the map of v the floor shown shows: the loaded one when
-// it is on it, else the first on it Homes kept a picture of; "" for none.
-func gezeigteKarte(cfg StartConfig, e etagenBlick, v sauger.Sauger) string {
-	if e.von(v, v.AktiveKarte.State) == e.etage {
-		return v.AktiveKarte.State
-	}
-	for _, k := range saugerKarten(v) {
-		if _, ok := cfg.Plaetze.KarteBewahrt(v.Vacuum.EntityID, k); ok && e.von(v, k) == e.etage {
-			return k
-		}
-	}
-	return ""
-}
-
-// karteWahl is an admin's choice of the floor's map among v's maps
-// karten (owner 2026-12-19: „Warum sortiere ich alle Ebenen ein wo ich
-// doch angeblich gerade auf einer Ebene bin?“): one tile each, the one
-// the floor shows chosen (else the first on it, a map Homes has no picture
-// of yet); when several are on it, which it shows. A tap
-// takes it at once (hauskarteEtagen): a map is this floor's alone; felder
-// go with the form.
-// A map whose name says a floor Homes put there itself (kartenEntscheiden).
-func karteWahl(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, states []ha.State, karten []string, felder string) string {
-	esc := html.EscapeString
-	wahl, b := gezeigteKarte(cfg, e, v), ""
-	hier := slices.DeleteFunc(slices.Clone(karten), func(k string) bool { return e.von(v, k) != e.etage })
-	if len(hier) > 1 {
-		anzahl := texte.Anzahl(len(hier), sp.T(texte.HauskarteKarte), sp.T(texte.HauskarteKarten))
-		b = `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGleicheEtageKeine), anzahl)) + `</p>`
-		if wahl != "" {
-			b = `<p class=k>` + esc(fmt.Sprintf(sp.T(texte.HauskarteGleicheEtage), anzahl, karteNennen(sp, wahl))) + `</p>`
-		}
-	}
-	b += `<form method=post action="` + HauskartePath + `?` + esc(e.q()) + `">` + verborgen("tun", "etagen") + verborgen("geraet", v.Vacuum.EntityID) + verborgen("auf", e.etage) + felder + `<div class=kacheln>`
-	if wahl == "" && len(hier) > 0 {
-		wahl = hier[0]
-	}
-	for _, k := range karten {
-		b += karteKachel(cfg, sp, e, v, k, states, k == wahl)
-	}
-	return b + `</div><p class="k bild-stand" role=status></p></form>`
-}
-
-// karteKachel is v's map k as a tile to tap: its picture, its name, when
-// Homes last saw it or that it has none yet, the floor it is on when that
-// is another.
-func karteKachel(cfg StartConfig, sp texte.Sprache, e etagenBlick, v sauger.Sauger, k string, states []ha.State, gewaehlt bool) string {
-	esc := html.EscapeString
-	b := `<label class=kachel><input type=radio name=karte value="` + esc(k) + `" required data-nimmt="` + esc(sp.T(texte.RaeumeSpeichert)) + `"` + map[bool]string{true: " checked"}[gewaehlt] + `>`
-	bild, zeilen := "", []string{}
-	kb, ok := cfg.Plaetze.KarteBewahrt(v.Vacuum.EntityID, k)
-	switch {
-	case k == v.AktiveKarte.State:
-		bild, zeilen = map[bool]string{true: karteBild(v, states)}[v.Karte != ""], append(zeilen, sp.T(texte.HauskarteKarteGeladen))
-	case ok:
-		_, loc := cfg.clock()
-		bild, zeilen = bewahrtBild(v, k, kb.Stand.Unix()), append(zeilen, fmt.Sprintf(sp.T(texte.HauskarteZuletzt), kb.Stand.In(loc).Format("02.01.2006")))
-	default:
-		zeilen = append(zeilen, fmt.Sprintf(sp.T(texte.HauskarteKeinBild), v.Name()))
-	}
-	if bild != "" {
-		b += `<img src="` + esc(bild) + `" alt="` + esc(fmt.Sprintf(sp.T(texte.SaugerKarteAlt), v.Name())) + `" loading=lazy>`
-	}
-	if f := e.von(v, k); f != "" && f != e.etage {
-		zeilen = append(zeilen, fmt.Sprintf(sp.T(texte.HauskarteLiegtAuf), e.name(f)))
-	}
-	b += `<b>` + esc(karteNennen(sp, k)) + `</b>`
-	for _, z := range zeilen {
-		b += `<small>` + esc(z) + `</small>`
-	}
-	return b + `</label>`
-}
-
-// namensEtage is the floor map k's name says, its name or id alike
-// („1.OG“ ≈ „1 OG“ ≈ 1_og, „EG“ ≈ Erdgeschoss, „KG“ ≈ Keller); "" for none.
-func (e etagenBlick) namensEtage(k string) string {
-	n := etagenWort(k)
-	for _, f := range e.reg.Floors {
-		if n != "" && (n == etagenWort(f.ID) || n == etagenWort(f.Name)) {
-			return f.ID
-		}
-	}
-	return ""
-}
-
-// etagenWort is a floor's name as names are compared: no case, no dots,
-// spaces, dashes or underscores, each kind of floor by its short word.
-func etagenWort(s string) string {
-	s = strings.NewReplacer(".", "", " ", "", "_", "", "-", "").Replace(strings.ToLower(s))
-	return strings.NewReplacer("erdgeschoss", "eg", "obergeschoss", "og", "untergeschoss", "ug", "dachgeschoss", "dg", "kellergeschoss", "kg", "keller", "kg").Replace(s)
-}
-
-// name is floor id's name, its id when it has none or HA does not have it.
-func (e etagenBlick) name(id string) string {
-	if i := slices.IndexFunc(e.reg.Floors, func(f ha.Floor) bool { return f.ID == id }); i >= 0 {
-		return cmp.Or(e.reg.Floors[i].Name, id)
+// saugerName is the robot id's name, its id when HA does not show it.
+func (k karteSicht) saugerName(id string) string {
+	if v, ok := k.saugerVon(id); ok {
+		return v.Name()
 	}
 	return id
 }
 
-// verborgen is a hidden field.
-func verborgen(name, wert string) string {
-	return `<input type=hidden name=` + name + ` value="` + html.EscapeString(wert) + `">`
+// live says map m is the one its robot has loaded now, so HA's picture shows it as it is.
+func (k karteSicht) live(m rundgang.Karte) bool {
+	v, ok := k.saugerVon(m.Sauger)
+	return ok && v.Karte != "" && v.AktiveKarte.State == m.Karte
 }
 
-// nimmtSkript: a map's tile in the edit mode taken at once, „Speichert …“ meanwhile.
-const nimmtSkript = `<script>document.querySelectorAll('input[data-nimmt]').forEach(function(i){i.addEventListener('change',function(){var st=i.form.querySelector('.bild-stand');if(st)st.textContent=i.dataset.nimmt;i.form.requestSubmit()})})</script>`
+// bildVom is where map m's kept picture is served, its address new with each new picture.
+func (cfg StartConfig) bildVom(m rundgang.Karte) string {
+	return HauskarteKartePfad + m.Sauger + "/" + plaetze.KartenID(m.Karte) + "?s=" + strconv.FormatInt(m.Stand.Unix(), 10)
+}
+
+// hexName is a map's name in hex, as the Rundgang names its picture.
+var hexName = regexp.MustCompile(`^[0-9a-f]{1,200}$`)
+
+// HauskarteKarte serves a map picture the Rundgang keeps (GET HauskarteKartePfad + "<vacuum>/<hex>"), as a robot's
+// map is served (sauger.KarteSenden: nothing in it runs); 404 for one it does not have or a name that is none, 502
+// with its sentence when the Rundgang does not answer.
+func HauskarteKarte(cfg StartConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !showOnly(w, r, "Hauskarte") {
+			return
+		}
+		vacuum, id, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, HauskarteKartePfad), "/")
+		if cfg.Rundgang == nil || !strings.HasPrefix(vacuum, "vacuum.") || !ha.EntityRE.MatchString(vacuum) || !hexName.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 2*hauskarteRundgangZeit)
+		defer cancel()
+		b, typ, err := cfg.Rundgang.Bild(ctx, vacuum, id)
+		switch {
+		case errors.Is(err, rundgang.ErrKeinBild):
+			http.NotFound(w, r)
+		case err != nil:
+			log.Printf("homes: hauskarte: map picture %s/%s from the Rundgang: %v", vacuum, id, err)
+			http.Error(w, "Die Karte kommt gerade nicht vom Rundgang.", http.StatusBadGateway)
+		case !sauger.KarteSenden(w, b, typ):
+			log.Printf("homes: hauskarte: map picture %s/%s from the Rundgang is %q, not a map", vacuum, id, typ)
+			http.Error(w, "Die Karte kommt gerade nicht vom Rundgang.", http.StatusBadGateway)
+		}
+	}
+}
