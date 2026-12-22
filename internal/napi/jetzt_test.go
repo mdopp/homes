@@ -124,6 +124,17 @@ func TestJetztWerkstatt(t *testing.T) {
 	}
 }
 
+// Nothing counted because the board did not answer: `satz` says so, and the
+// app's row with it; nothing to notify about.
+func TestJetztSagtWasNichtGelesenWurde(t *testing.T) {
+	bf, _, jetzt := jetztHaus(t, func(c *Config) { c.Laib = nil })
+	bf.Status = 502
+	m := jetzt("devM")
+	if m.Wartet == nil || m.Wartet.Anzahl != 0 || m.Wartet.Satz != "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier." || strings.Contains(texteVon(m.Zeilen), "wartet=") {
+		t.Errorf("%+v %s", m.Wartet, texteVon(m.Zeilen))
+	}
+}
+
 // Calm: nothing broken, open, waiting or on: no line at all, never null.
 func TestJetztRuhig(t *testing.T) {
 	fake, h := houseWith(t, func(c *Config) { c.Laib = nil })

@@ -302,6 +302,9 @@ func (j jetzt) box(ctx context.Context, admin bool) (gut bool, out []jetztZeile)
 func wartetAus(st warten.Stand, laibURL string) *jetztWartet {
 	w := &jetztWartet{Anzahl: st.Anzahl, Satz: st.Satz, Liste: warten.Pfad, Entscheidungen: st.Zahl(warten.Entscheidung)}
 	w.Fragen = st.Anzahl - w.Entscheidungen
+	if st.Anzahl == 0 && len(st.Stumm) > 0 { // the app's row says it too: never „nichts“ over what was not read
+		w.Satz = st.Stumm[0]
+	}
 	if laibURL != "" {
 		w.Inbox = strings.TrimRight(laibURL, "/") + "/inbox"
 	}

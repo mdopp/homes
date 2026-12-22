@@ -1815,7 +1815,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   number, `internal/warten`'s as every surface says it (`GET
   /napi/wartet` answers its items: `{"anzahl", "satz", "teile": [{art,
   anzahl, text}], "eintraege": [{art, id, titel, warum, link}], "stumm"?}`),
-  `satz` its parts, `liste` the page `/fuer-dich`; `entscheidungen` (the
+  `satz` its parts (at 0 the source that did not answer, if one did not),
+  `liste` the page `/fuer-dich`; `entscheidungen` (the
   Inbox's) and `fragen` (all the rest) add up to `anzahl` for an app that
   sums them. Each
   backend is read side by side within 3 s; a silent one is left out.
