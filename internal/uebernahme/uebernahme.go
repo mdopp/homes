@@ -170,18 +170,6 @@ func echt(d, s, prefix string, geheim map[string]string, now time.Time, p any) b
 	return err == nil && hmac.Equal(sig, m.Sum(nil)) && len(k.Nonce) >= 16 && now.Sub(k.Am) <= gilt && k.Am.Sub(now) <= gilt/4
 }
 
-// abgewiesen is why r is refused before its packet is read (0: it is not): it came through the
-// public route (X-Homes-Proxy, a forwarded address, a login), or it is no POST.
-func abgewiesen(r *http.Request) (int, string) {
-	switch {
-	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Remote-User") != "":
-		return http.StatusForbidden, "nur von der Box, nicht über die öffentliche Route"
-	case r.Method != http.MethodPost:
-		return http.StatusMethodNotAllowed, "nur POST"
-	}
-	return 0, ""
-}
-
 // antworten writes the JSON answer v with code.
 func antworten(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -266,8 +254,8 @@ func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	antwort := func(code int, grund string) {
 		antworten(w, code, map[string]any{"ok": code == http.StatusOK, "grund": grund})
 	}
-	if code, grund := abgewiesen(r); code != 0 {
-		antwort(code, grund)
+	if r.Method != http.MethodPost {
+		antwort(http.StatusMethodNotAllowed, "nur POST")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)

@@ -243,7 +243,7 @@ func TestInternFilesAndReadsBack(t *testing.T) {
 		return w
 	}
 	ok := `{"an":"anna","art":"tcp","ziel":"drucker.local","port":631,"von":"claude:x","sekunden":60}`
-	for _, h := range [][]string{{"X-Homes-Proxy", "p"}, {"X-Forwarded-For", "1.2.3.4"}, {"Remote-User", "anna"}, {"Authorization", "Bearer falsch"}} {
+	for _, h := range [][]string{{"Authorization", ""}, {"Authorization", "Bearer falsch"}} {
 		if w := post(ok, h...); w.Code != http.StatusForbidden && w.Code != http.StatusUnauthorized {
 			t.Errorf("%v: %d", h, w.Code)
 		}
@@ -320,8 +320,6 @@ func TestInternNurDieWerkstatt(t *testing.T) {
 		{"no bearer", "werkstatt-geheim", nil, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
 		{"wrong bearer", "werkstatt-geheim", []string{"Authorization", "Bearer falsch"}, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
 		{"a prefix of the key", "werkstatt-geheim", []string{"Authorization", "Bearer werkstatt"}, 401, "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."},
-		{"through Caddy", "werkstatt-geheim", append([]string{"X-Forwarded-For", "203.0.113.9"}, key...), 403, "Nur von der Box, nicht über die öffentliche Route."},
-		{"a logged-in person", "werkstatt-geheim", append([]string{"Remote-User", "anna"}, key...), 403, "Nur von der Box, nicht über die öffentliche Route."},
 	} {
 		in := &Intern{Token: c.token, Store: s, Wer: wer}
 		if code, grund := ruf(in, "POST", Pfad, ok, c.h...); code != c.code || grund != c.grund {

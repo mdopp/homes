@@ -195,7 +195,7 @@ func TestZugangAnfragen(t *testing.T) {
 	req.Header.Set("Remote-Groups", "family")
 	mustNotContain(t, offeneAufgaben(req, cfg), "Zugangsanfrage")
 	// the admins' page, and Erledigt
-	page := Zugang(cfg)
+	page := bewachtAdmin(Zugang(cfg))
 	if rec := frag(page, "GET", ZugangPath, "anna", "family", nil); rec.Code != 303 {
 		t.Errorf("the family on /zugang: %d", rec.Code)
 	}
@@ -312,7 +312,7 @@ func TestZugangNurZuhause(t *testing.T) {
 // without admins gets 403 on every button and no page.
 func TestZugangAblehnen(t *testing.T) {
 	cfg, told := teaserCfg(t)
-	pub, page := KontaktServer(cfg), Zugang(cfg)
+	pub, page := KontaktServer(cfg), bewachtAdmin(Zugang(cfg))
 	waitTold := func(n int) {
 		deadline := time.Now().Add(3 * time.Second)
 		for len(told()) < n && time.Now().Before(deadline) {
@@ -337,7 +337,7 @@ func TestZugangAblehnen(t *testing.T) {
 
 	// a person without admins: 403 on each button, nothing changed; the page is not theirs
 	for _, f := range []url.Values{{"tun": {"ablehnen"}, "id": {offen[0].ID}}, {"tun": {"erledigt"}, "id": {offen[0].ID}}, {"id": {offen[0].ID}}, {"tun": {"zulassen"}, "kontakt": {"x@example.org"}}} {
-		if rec := frag(page, "POST", ZugangPath, "ben", "family", f); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Zugangsanfragen beantworten nur Admins.") {
+		if rec := frag(page, "POST", ZugangPath, "ben", "family", f); rec.Code != 403 || !strings.Contains(rec.Body.String(), "Das dürfen nur Admins.") {
 			t.Errorf("ben %v: %d %q", f, rec.Code, rec.Body.String())
 		}
 	}

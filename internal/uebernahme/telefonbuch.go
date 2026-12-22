@@ -79,8 +79,8 @@ func (t *Telefonbuch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Zeilen        []TelefonbuchZeile
 	}
 	now := t.Now()
-	if code, grund := abgewiesen(r); code != 0 {
-		nein(code, grund)
+	if r.Method != http.MethodPost {
+		nein(http.StatusMethodNotAllowed, "nur POST")
 		return
 	} else if !echt(r.PostFormValue("d"), r.PostFormValue("s"), telefonbuchVersion, t.Geheim, now, &p) || len(p.Zeilen) == 0 {
 		nein(http.StatusUnauthorized, "kein gültiges Paket des Archivs")

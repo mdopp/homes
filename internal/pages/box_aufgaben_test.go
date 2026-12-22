@@ -143,7 +143,7 @@ func TestBoxAufgaben(t *testing.T) {
 		t.Errorf("the Box tab's old address → %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	admin := map[string]string{"Remote-Groups": "admins"}
-	rec := post(t, h, AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"3"}}, "anna", admin)
+	rec := post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"3"}}, "anna", admin)
 	if rec.Code != 200 {
 		t.Fatalf("erledigt → %d %s", rec.Code, rec.Body)
 	}
@@ -154,31 +154,31 @@ func TestBoxAufgaben(t *testing.T) {
 		t.Errorf("laib got %v", got)
 	}
 
-	rec = post(t, h, AufgabenPath, url.Values{"tun": {"spaeter"}, "id": {"1"}, "erinnern": {future}}, "anna", admin)
+	rec = post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"spaeter"}, "id": {"1"}, "erinnern": {future}}, "anna", admin)
 	mustContain(t, rec.Body.String(), "Box-Aufgabe #1 erinnert am "+future+".")
 	// Später reads its date in time.Local (on the box TZ, the house's zone too), so
 	// "not after today" is the test machine's today there.
 	for _, bad := range []url.Values{{"tun": {"spaeter"}, "id": {"1"}, "erinnern": {time.Now().Format("2006-01-02")}}, {"tun": {"spaeter"}, "id": {"1"}, "erinnern": {"1.12."}}, {"tun": {"erledigt"}}, {"tun": {"weg"}, "id": {"1"}}} {
-		if rec := post(t, h, AufgabenPath, bad, "anna", admin); rec.Code != http.StatusBadRequest {
+		if rec := post(t, bewachtAdmin(h), AufgabenPath, bad, "anna", admin); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v → %d", bad, rec.Code)
 		}
 	}
 	// laib's refusal, as laib says it, the page as it was
-	rec = post(t, h, AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"9"}}, "anna", admin)
+	rec = post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"9"}}, "anna", admin)
 	if rec.Code != http.StatusConflict || strings.TrimSpace(rec.Body.String()) != "Box-Aufgabe #9 gibt es nicht" {
 		t.Errorf("refused → %d %q", rec.Code, rec.Body)
 	}
-	if rec := post(t, h, AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", map[string]string{"Remote-Groups": "family"}); rec.Code == 200 {
+	if rec := post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", map[string]string{"Remote-Groups": "family"}); rec.Code == 200 {
 		t.Error("a non-admin ticked one off")
 	}
-	if rec := post(t, h, AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", map[string]string{"Remote-Groups": "admins", "Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
+	if rec := post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", map[string]string{"Remote-Groups": "admins", "Sec-Fetch-Site": "cross-site"}); rec.Code != http.StatusForbidden {
 		t.Errorf("cross-site → %d", rec.Code)
 	}
 
 	// laib without the verb for this hand yet: said what to do, no error page
 	fake.noTool = true
 	mustContain(t, boxFilter(t, cfg.Laib), saysAufgabenNoTool)
-	rec = post(t, h, AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", admin)
+	rec = post(t, bewachtAdmin(h), AufgabenPath, url.Values{"tun": {"erledigt"}, "id": {"1"}}, "anna", admin)
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), saysAufgabenNoTool) {
 		t.Errorf("no tool → %d %q", rec.Code, rec.Body)
 	}

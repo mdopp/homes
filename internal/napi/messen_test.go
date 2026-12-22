@@ -118,14 +118,6 @@ func TestAMeasurementWaitsForThePersonsPhonesOnly(t *testing.T) {
 	}
 }
 
-func messenStore(t *testing.T) *messen.Store {
-	s, err := messen.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
 // Without the queue (no HOMES_MESSEN_TOKEN) /napi/messen is the one 404.
 func TestNoQueueNoMeasurements(t *testing.T) {
 	h := Handler(Config{Validate: StaticValidator([]string{"anna1"})})

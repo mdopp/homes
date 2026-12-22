@@ -158,13 +158,10 @@ func TestEmpfang(t *testing.T) {
 		hdr    []string
 		code   int
 	}{
-		"wrong person":       {"anna-geheim", paket("ben", et.jetzt, et.nonce(), carla), nil, http.StatusUnauthorized},
-		"forged":             {"rate-mal", paket("anna", et.jetzt, et.nonce(), carla), nil, http.StatusUnauthorized},
-		"expired":            {"anna-geheim", paket("anna", et.jetzt.Add(-3*time.Minute), et.nonce(), carla), nil, http.StatusUnauthorized},
-		"before the start":   {"anna-geheim", paket("anna", et.e.Seit.Add(-time.Second), et.nonce(), carla), nil, http.StatusUnauthorized},
-		"public route":       {"anna-geheim", paket("anna", et.jetzt, et.nonce(), carla), []string{"X-Homes-Proxy", "s3cret", "Remote-User", "anna"}, http.StatusForbidden},
-		"forwarded":          {"anna-geheim", paket("anna", et.jetzt, et.nonce(), carla), []string{"X-Forwarded-For", "203.0.113.9"}, http.StatusForbidden},
-		"a login, no secret": {"anna-geheim", paket("anna", et.jetzt, et.nonce(), carla), []string{"Remote-User", "anna"}, http.StatusForbidden},
+		"wrong person":     {"anna-geheim", paket("ben", et.jetzt, et.nonce(), carla), nil, http.StatusUnauthorized},
+		"forged":           {"rate-mal", paket("anna", et.jetzt, et.nonce(), carla), nil, http.StatusUnauthorized},
+		"expired":          {"anna-geheim", paket("anna", et.jetzt.Add(-3*time.Minute), et.nonce(), carla), nil, http.StatusUnauthorized},
+		"before the start": {"anna-geheim", paket("anna", et.e.Seit.Add(-time.Second), et.nonce(), carla), nil, http.StatusUnauthorized},
 	} {
 		if rec := et.post(c.secret, c.p, c.hdr...); rec.Code != c.code || strings.Contains(rec.Body.String(), `"ok":true`) {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)

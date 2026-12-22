@@ -60,7 +60,7 @@ func TestRoutesGuards(t *testing.T) {
 		{"GET", "/abmelden", 403},
 		{"GET", "/healthz", 200},
 		{"GET", "/napi/box/home", 401},
-		{"POST", "/mcp/haushalt", 401},
+		{"POST", "/mcp/haushalt", 403}, // Remote-User: not the Bote, somebody signed in
 	} {
 		req := httptest.NewRequest(c.method, c.path, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 		req.Header.Set("Remote-User", "anna")

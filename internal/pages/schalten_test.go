@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/modul"
 )
 
 // post sends a family page's form as a browser on Homes' own page does:
@@ -36,12 +37,16 @@ func post(t *testing.T, h http.HandlerFunc, target string, form url.Values, user
 	return rec
 }
 
-// bewacht is h behind the guard, as every page is, with Caddy's secret sent.
-func bewacht(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// bewacht is h behind the guard, as every person's page is, with Caddy's
+// secret sent; bewachtAdmin the same as an admin's page.
+func bewacht(h http.Handler) http.HandlerFunc      { return hinter(modul.Person, h) }
+func bewachtAdmin(h http.Handler) http.HandlerFunc { return hinter(modul.Admin, h) }
+
+func hinter(k modul.Klasse, h http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("X-Homes-Proxy", "geheim")
-		Wache("geheim", h).ServeHTTP(w, r)
-	})
+		Bewacht("geheim", nil, modul.Route{Handler: h, Klasse: k}).ServeHTTP(w, r)
+	}
 }
 
 // a house to switch: two lamps on, one off, a group, a hidden lamp, a

@@ -7,40 +7,70 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/usage"
 )
 
-// Wache is the one guard before every page (a page checks none of this
-// itself):
+// Bewacht is r's handler behind the guard of its class; no handler checks
+// any of this itself.
+//
+// A page (Person, Admin) answers
 //   - only with the secret Caddy adds as X-Homes-Proxy (ADR 0012 §3): Homes'
 //     port is on the host's loopback, which every host-network container
 //     shares, and Remote-User is just a header — without the secret nobody is
-//     anybody. /healthz is free.
-//   - what changes something (any method but GET and HEAD) only for a person
-//     and only from Homes' own page (haus#35): another site, a neighbour on
-//     the same domain included, cannot act with the family's session.
-//   - no other site shows a page in a frame, guesses at its type or learns
-//     its address.
-func Wache(secret string, next http.Handler) http.Handler {
+//     anybody;
+//   - only a signed-in person, an admin's page only an admin: others land on
+//     Start;
+//   - a change (any method but GET and HEAD) only from Homes' own page
+//     (haus#35): another site, a neighbour on the same domain included,
+//     cannot act with the family's session.
+//
+// No other site shows it in a frame, guesses at its type or learns its
+// address. It is counted (Counted): only what Caddy let through is a view.
+//
+// Intern answers the box's own programs, never through the public route;
+// their key is the handler's to check.
+func Bewacht(secret string, c *usage.Counter, r modul.Route) http.Handler {
+	switch r.Klasse {
+	case modul.Person, modul.Admin:
+		return seitenWache(secret, r.Klasse == modul.Admin, Counted(c, r.Handler))
+	case modul.Geraet, modul.Offen: // a device's bearer or a guest's link: the handler's
+		return r.Handler
+	case modul.Intern:
+		return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+			for _, h := range []string{"X-Homes-Proxy", "X-Forwarded-For", "X-Forwarded-Host", "Remote-User"} {
+				if q.Header.Get(h) != "" {
+					http.Error(w, "nur von der Box, nicht über die öffentliche Route", http.StatusForbidden)
+					return
+				}
+			}
+			r.Handler.ServeHTTP(w, q)
+		})
+	}
+	return http.NotFoundHandler()
+}
+
+func seitenWache(secret string, admin bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" {
-			next.ServeHTTP(w, r)
-			return
-		}
 		got := r.Header.Get("X-Homes-Proxy")
-		if secret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
-			http.Error(w, "nur über den Proxy der Box", http.StatusForbidden)
+		if secret == "" || subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 || r.Header.Get("Remote-User") == "" {
+			http.Error(w, "nur über den Proxy der Box, angemeldet", http.StatusForbidden)
 			return
 		}
 		h := w.Header()
 		h.Set("Content-Security-Policy", "frame-ancestors 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && (r.Header.Get("Remote-User") == "" || herkunft(r) != eigene) {
+		aendert := r.Method != http.MethodGet && r.Method != http.MethodHead
+		switch {
+		case aendert && herkunft(r) != eigene:
 			http.Error(w, texte.Von(r).T("seite.fremd"), http.StatusForbidden)
-			return
+		case aendert && admin && !isAdmin(r):
+			http.Error(w, texte.Von(r).T("seite.admins"), http.StatusForbidden)
+		case !admin || adminOnly(w, r):
+			next.ServeHTTP(w, r)
 		}
-		next.ServeHTTP(w, r)
 	})
 }
 

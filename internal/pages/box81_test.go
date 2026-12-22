@@ -113,7 +113,7 @@ func TestBoxComesAtOnceAndFillsItsParts(t *testing.T) {
 	if rec := boxAt(h, "/box/teil?was=geheim", "admins"); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown part → %d", rec.Code)
 	}
-	if rec := boxAt(h, "/box/teil?was=stand", "family"); rec.Code != http.StatusSeeOther || strings.Contains(rec.Body.String(), "Inbox") {
+	if rec := boxAt(bewachtAdmin(h), "/box/teil?was=stand", "family"); rec.Code != http.StatusSeeOther || strings.Contains(rec.Body.String(), "Inbox") {
 		t.Errorf("family → %d", rec.Code)
 	}
 }

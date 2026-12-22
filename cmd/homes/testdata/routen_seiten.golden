@@ -19,7 +19,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -86,7 +86,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -153,7 +153,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -220,7 +220,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -287,7 +287,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -354,7 +354,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -421,7 +421,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -488,7 +488,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -555,7 +555,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -622,7 +622,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -689,7 +689,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -756,7 +756,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -823,7 +823,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -890,7 +890,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -957,7 +957,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1024,7 +1024,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1091,7 +1091,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1158,7 +1158,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1225,7 +1225,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1292,7 +1292,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1359,7 +1359,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1426,7 +1426,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1493,7 +1493,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1560,7 +1560,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1627,7 +1627,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1694,7 +1694,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/
@@ -1761,7 +1761,7 @@ GET /box/aufgaben → /box/aufgaben
 GET /box/geraete → /box/geraete
 GET /box/module → /box/
 GET /pair-device → /pair-device
-GET /healthz → /healthz
+GET /healthz → /
 GET / → /
 GET /raeume → /raeume
 GET /raeume/light.flur → /raeume/

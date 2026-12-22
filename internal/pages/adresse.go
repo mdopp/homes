@@ -51,7 +51,7 @@ var zuhauseFields = []string{"street", "postcode", "city", "country", "latitude"
 // Adresse is the page.
 func Adresse(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !showOnly(w, r, "Adresse") || !adminOnly(w, r) {
+		if !showOnly(w, r, "Adresse") {
 			return
 		}
 		var (
@@ -210,9 +210,6 @@ func AdresseVorschlagen(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Redirect(w, r, adressePath, http.StatusSeeOther)
-			return
-		}
-		if !adminOnly(w, r) {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)

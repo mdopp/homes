@@ -225,7 +225,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-21, the same drawing (Homes ADR 0008; the coordinator for the owner, 2026-12-21: the Hauskarte's devices as the Rundgang's symbols, no names on the plan, „Treppe“ written; Homes cap changes pre-approved), RAISED: each kind's symbol drawn as the Rundgang's geraete.js draws it (bulb, screen, speaker, blind's slats, switch's knob, radiator, robot, sensor) in its live state, a lamp in its colour, a player that plays ringed, the line to a device's place with its dot, the stairs' label; less the names under the dots; pages 28,225 -> 28,348, 28,347 used
 # 2026-12-22, the one map (the owner via the coordinator, 2026-12-22: „Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), RAISED: the Rundgang's relay says per device what a tap does (tippen), a lamp's brightness and colour chips, a cover's position, a sensor's value, a robot's battery and per room the robots that clean it alone, and does the sheet's controls (tun: hell, farbe, auf, zu, stopp, position, saugen, station, pause, hier_saugen) through the family pages' own call and checks (rundgang_tun.go); pages 28,348 -> 28,663, 28,662 used
 # 2026-12-22, one guard before every page (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“), lowered: 40 copies of the origin check gone (pages 28,663 -> 28,558)
-budget pages 28558 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the guard by class (pages 28,558 -> 28,561)
+budget pages 28561 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -304,7 +305,8 @@ budget pages 28558 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 („wie sage ich dem System, dass die Filter und Bürsten und co gewechselt sind?“: HA shows no reset button for Robert, a T9 AIVI deebot-client has no profile of; the request counts as his yes, as the raises before): napi 9,230 -> 9,237, 9,236 used, the minimum: /napi/geraet's pflege carries each part's typ and frage, so the app's sheet resets it through /napi/ha/call
 # 2026-12-16, caps lifted for the owner's wish of 2026-12-16 (a printer whose sensors are unavailable „schläft“, calm, for up to a day, then „nicht erreichbar seit …“ as before; the request counts as his yes, as the raises before): napi 9,237 -> 9,251, 9,250 used, the minimum: withText with the phone's language and the clock, the stream's printer words per language with no achtung while asleep
 # 2026-12-17, caps lifted for the owner's wish of 2026-12-17 (Robert showed „lädt, 85 %“ while he stood in another room, his connection gone: a robot vacuum that says nothing shows „keine Antwort seit …“, not its last state; the request counts as his yes, as the raises before): napi 9,251 -> 9,284, 9,283 used, the minimum: the card's gemeldet_ms, stumm_ab_ms and stumm with its words, no tippen, knoepfe, einstellungen, battery, area or mop while silent, no „steckt fest“ from a silent robot
-budget napi 9284 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): its routes as a list (napi 9,284 -> 9,287)
+budget napi 9287 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -365,7 +367,8 @@ budget napi 9284 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-21, Homes holds no house model (Homes ADR 0008, its section of 2026-12-21; owner 2026-12-21 via the coordinator: as much as possible out of Homes; Homes cap changes pre-approved): Robert's kept maps, their floors and the devices' places moved to the Rundgang, the Hauskarte draws what the Rundgang serves, Homes relays HA (sauger.json, its picture) and opens the one-time door hausmodell-alt; cmd 1,891 stays, 1,890 used: the Rundgang's client wired in, the places' store no longer a field of its own
 # 2026-12-21, the cleanup after the box moved (Homes ADR 0008, its section „the cleanup“; owner 2026-12-21: „Mach weiter mit dem Aufräumen.“; Homes cap changes pre-approved), lowered to the new size + 1: the places' store no longer wired; cmd 1,891 -> 1,890, 1,889 used
 # 2026-12-22, one guard before every page (owner 2026-12-22, as pages'; „Wenn Homes größer wird ist das OK.“): the idle timeout (cmd 1,890 -> 1,891)
-budget cmd 1891 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the table (cmd 1,891 -> 1,900)
+budget cmd 1900 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -642,7 +645,8 @@ budget connectors 21883 $connectors   # one client per service, with its fake: 1
 # 2026-12-21, the house's setup moved to the Rundgang (Homes ADR 0008, owner 2026-12-21: „Ja, dann mach weiter.“; Homes cap changes pre-approved): the plan's upload and alignment, the plan layer, the room photos, „Möbel erkennen“ and its device links gone from Homes, links into the Rundgang and the one-time door bilder-alt in their place; household 24,925 -> 24,844, 24,843 used: plaetze keeps only reading and deleting the old pictures
 # 2026-12-21, Homes holds no house model (Homes ADR 0008, its section of 2026-12-21; owner 2026-12-21 via the coordinator: as much as possible out of Homes; Homes cap changes pre-approved): Robert's kept maps, their floors and the devices' places moved to the Rundgang, the Hauskarte draws what the Rundgang serves, Homes relays HA (sauger.json, its picture) and opens the one-time door hausmodell-alt; household 24,844 -> 24,604, 24,603 used: plaetze keeps only reading the old files and deleting them, no writes, no floor decisions
 # 2026-12-21, the cleanup after the box moved (Homes ADR 0008, its section „the cleanup“; owner 2026-12-21: „Mach weiter mit dem Aufräumen.“; Homes cap changes pre-approved), lowered to the new size + 1: internal/plaetze gone (it only read and deleted the old house files for the one-time doors); household 24,604 -> 24,100, 24,099 used
-budget household 24100 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): lowered: the four copies of „never through Caddy“ gone (household 24,100 -> 24,085)
+budget household 24085 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -669,7 +673,8 @@ budget household 24100 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-09, caps lifted for the owner's wish of 2026-12-09 („Du hast mir nirgends in der App die Möglichkeit gelassen die Farbe anzupassen.“: Bambi stayed red; the request counts as his yes, as the raises before): shared 2,316 -> 2,342, 2,341 used, the minimum: cards.Farbe and the sheet's row of colour chips, each a form with its farbe, aria-pressed on the one shown now
 # 2026-12-10, caps lifted for the owner's wish of 2026-12-10 (a long press on Bambi opened its page, which showed no colour and no brightness, so colour „geht nicht“; the request counts as his yes, as the raises before): shared 2,342 -> 2,377, 2,376 used, the minimum: Slider.Direkt (the sheet's steps and chips laid out in place, its CSS), the steps and chips taken out of Sheet to be shared, Row.Direkt
 # 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): shared 2,377 -> 2,378, 2,377 used, the minimum: vacuum in cards.Domains
-budget shared 2378 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): modul.Klasse (shared 2,378 -> 2,391)
+budget shared 2391 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

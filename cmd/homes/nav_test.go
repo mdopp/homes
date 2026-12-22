@@ -37,7 +37,7 @@ func TestTheNavIsAsItWas(t *testing.T) {
 		s    site
 	}{{"fullSite", full}, {"alles", alles}, {"ohne-eingang", ohne}} {
 		h := routes(box.s)
-		for _, who := range []struct{ name, user, groups string }{{"angemeldet", "anna", "family"}, {"admin", "anna", "family,admins"}, {"anonym", "", ""}} {
+		for _, who := range []struct{ name, user, groups string }{{"angemeldet", "anna", "family"}, {"admin", "anna", "family,admins"}} {
 			for _, path := range []string{"/start", "/notizen"} {
 				body := as(h, "GET", path, who.user, who.groups, nil).Body.String()
 				b.WriteString("== " + box.name + " " + who.name + " " + path + "\n")

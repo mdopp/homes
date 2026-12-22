@@ -163,55 +163,66 @@ func refreshed(pattern string) string {
 	return "napi." + strings.Join(parts, ".")
 }
 
-// Handler serves /napi/*.
+// Handler serves /napi/*: every route of Routen behind the paired device's
+// bearer, mounted here and nowhere else.
 func Handler(c Config) http.Handler {
 	mux := http.NewServeMux()
-	auth := func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			bearer, ok := bearerOf(r)
-			if !ok || c.Validate == nil || !c.Validate(r.Context(), bearer) {
-				w.Header().Set("WWW-Authenticate", "Bearer")
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
-				return
-			}
-			if r.Pattern != "/napi/" { // a path Homes does not serve is no widget's
-				c.Usage.Count(refreshed(r.Pattern))
-			}
-			start := time.Now()
-			next(w, r)
-			langsam(r.Pattern, time.Since(start))
+	for _, r := range Routen(c) {
+		mux.HandleFunc(r.Muster, c.nurGeraet(r.Handler))
+	}
+	return mux
+}
+
+// nurGeraet lets a paired device through and counts and times its request.
+func (c Config) nurGeraet(next http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		bearer, ok := bearerOf(r)
+		if !ok || c.Validate == nil || !c.Validate(r.Context(), bearer) {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+			return
 		}
+		if r.Pattern != "/napi/" { // a path Homes does not serve is no widget's
+			c.Usage.Count(refreshed(r.Pattern))
+		}
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		langsam(r.Pattern, time.Since(start))
+	}
+}
+
+// Routen is every /napi route: the core's, then each module's (Gruppen).
+func Routen(c Config) []modul.Route {
+	var rs []modul.Route
+	add := func(muster string, h http.HandlerFunc) {
+		rs = append(rs, modul.Route{Muster: muster, Handler: h, Klasse: modul.Geraet})
 	}
 	// the assistant's name, the one thing the app takes from the box about
 	// it: its colours are fixed in the app, its icon is the app's own
 	// ({"name":"Homes"}).
-	mux.HandleFunc("GET /napi/assistent", auth(func(w http.ResponseWriter, r *http.Request) {
+	add("GET /napi/assistent", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"name": assistent.Name()})
-	}))
+	})
 	// whether all is well on the box, the app's start screen claim „Deinem
 	// Zuhause geht es gut.“ (owner 2026-11-27): the one Box key the app reads
-	mux.HandleFunc("GET "+app.BoxPrefix+"/home", auth(func(w http.ResponseWriter, r *http.Request) {
+	add("GET "+app.BoxPrefix+"/home", func(w http.ResponseWriter, r *http.Request) {
 		ready, rows, err := c.Laib.Status(r.Context())
 		if err != nil {
 			fail(w, err)
 			return
 		}
 		writeJSON(w, map[string]any{"gut": laib.Gut(ready, rows)})
-	}))
-	mux.HandleFunc("GET /napi/kann", auth(c.kann))                     // what this box can do, for the app (ADR 0001 §2)
-	mux.HandleFunc("POST /napi/kann/anfordern", auth(c.anfordern))     // a wish for what it cannot yet (§10)
-	mux.HandleFunc("GET /napi/start", auth(c.start))                   // Start's sections in their one order (owner 2026-12-06)
-	mux.HandleFunc("GET /napi/einrichtung", auth(c.einrichtung))       // the person's modules and their setup tasks
-	mux.HandleFunc("GET /napi/jetzt", auth(jetzt{c}.get))              // what matters now, the app's live notification (owner 2026-12-07)
-	mux.HandleFunc("GET /napi/wartet", auth(c.wartet))                 // what waits for the person, the badge's items (owner 2026-12-11)
-	mux.HandleFunc("POST /napi/einrichtung/apps", auth(c.einrichtung)) // the phone's installed apps tick theirs
-	mux.HandleFunc("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {
-		if uid, ok := c.uid(r); ok {
-			writeJSON(w, map[string]any{"uid": uid, "via": "homes"})
-			return
-		}
-		w.Header().Set("WWW-Authenticate", "Bearer")
-		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+	})
+	add("GET /napi/kann", c.kann)                     // what this box can do, for the app (ADR 0001 §2)
+	add("POST /napi/kann/anfordern", c.anfordern)     // a wish for what it cannot yet (§10)
+	add("GET /napi/start", c.start)                   // Start's sections in their one order (owner 2026-12-06)
+	add("GET /napi/einrichtung", c.einrichtung)       // the person's modules and their setup tasks
+	add("GET /napi/jetzt", jetzt{c}.get)              // what matters now, the app's live notification (owner 2026-12-07)
+	add("GET /napi/wartet", c.wartet)                 // what waits for the person, the badge's items (owner 2026-12-11)
+	add("POST /napi/einrichtung/apps", c.einrichtung) // the phone's installed apps tick theirs
+	add("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {
+		uid, _ := c.uid(r)
+		writeJSON(w, map[string]any{"uid": uid, "via": "homes"})
 	})
 	// the event stream is the core's (ADR 0001 H6): the house's frames with
 	// Home Assistant, the account's gemeinsam frames with konto, pings always
@@ -231,32 +242,24 @@ func Handler(c Config) http.Handler {
 	if c.Messen != nil { // a request for the person's phone wakes the running app (ADR 0006 §5)
 		c.Messen.Gemeldet = lv.messungOut
 	}
-	(&messenAPI{store: c.Messen, geraet: c.Geraet}).routes(mux, auth)
-	mux.HandleFunc("GET /napi/portal/events", auth(lv.events))
+	(&messenAPI{store: c.Messen, geraet: c.Geraet}).routes(add)
+	add("GET /napi/portal/events", lv.events)
 	if c.HA != nil { // what the stream watches, from Home Assistant
-		mux.HandleFunc("POST /napi/portal/watch", auth(lv.watch))
+		add("POST /napi/portal/watch", lv.watch)
 	}
-	mount(mux, Gruppen(c), auth)
-	// every other /napi path, passed on to nobody; a device first, so a
-	// stranger cannot tell which backends are set
-	mux.HandleFunc("/napi/", auth(noSuchPath))
-	return mux
-}
-
-// mount puts each module's routes behind the device's bearer.
-func mount(mux *http.ServeMux, gs map[string][]modul.Route, auth func(http.HandlerFunc) http.HandlerFunc) {
+	gs := Gruppen(c)
 	for _, name := range slices.Sorted(maps.Keys(gs)) {
-		for _, r := range gs[name] {
-			mux.HandleFunc(r.Muster, auth(r.Handler.ServeHTTP))
-		}
+		rs = append(rs, gs[name]...)
 	}
+	add("/napi/", noSuchPath) // every other path, passed on to nobody; a device first, so a stranger cannot tell which backends are set
+	return rs
 }
 
 // gruppen are the modules' /napi routes as they are built, by module name.
 type gruppen map[string][]modul.Route
 
 func (gs gruppen) add(name, muster string, h http.HandlerFunc) {
-	gs[name] = append(gs[name], modul.Route{Muster: muster, Handler: h})
+	gs[name] = append(gs[name], modul.Route{Muster: muster, Handler: h, Klasse: modul.Geraet})
 }
 
 // Gruppen are each module's /napi routes (ADR 0001 §1, homes#243), by

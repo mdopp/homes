@@ -68,9 +68,6 @@ func TestStartShowsWhatTheBoxLacks(t *testing.T) {
 			t.Errorf("the traces show %q:\n%s", not, frag)
 		}
 	}
-	if anon := as(h, "GET", "/start/spuren", "", "", nil).Body.String(); strings.Contains(anon, "Hier anfordern") || !strings.Contains(anon, "spur-standort") {
-		t.Errorf("signed out: the trace without the button, got:\n%s", anon)
-	}
 	// the page itself never waits for Laib: the card is a place that fills itself
 	if start := as(fresh(), "GET", "/start", "anna", "family", nil).Body.String(); !strings.Contains(start, `data-nachladen="/start/spuren"`) {
 		t.Errorf("Start lacks the traces' place")

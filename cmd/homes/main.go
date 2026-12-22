@@ -131,23 +131,40 @@ type site struct {
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
-// routes is Homes' whole surface: /napi for the app, /mcp/haushalt for the
-// Bote, and the pages behind the proxy secret.
+// routes is Homes' whole surface (tabelle), each route behind its class's guard.
 func routes(s site) http.Handler {
 	mux := http.NewServeMux()
+	for _, r := range tabelle(s) {
+		mux.Handle(r.Muster, pages.Bewacht(s.proxySecret, s.usage, r))
+	}
+	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
+		w.Header().Add("Vary", "Accept-Language")
+		mux.ServeHTTP(w, r)
+	}))
+}
+
+// tabelle is every route Homes serves, with who may ask it: /napi for the
+// app, the box's own programs, and the pages. Nothing is mounted anywhere
+// else; testdata/routen_klassen.golden is the list (routen_test.go).
+func tabelle(s site) []modul.Route {
 	s.napi.Usage, s.napi.MusicInbox = s.usage, s.musik // the app's songs and ZIPs go where the Musik page looks (haus#107)
 	// a contact's links in the phones' cards, the same as on its page (owner 2026-11-05)
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
 	karte.Archive, karte.ArchivURL = archivOf(s)
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
-	mux.Handle("/napi/", napi.Handler(s.napi))
-	// the Bote's bearer, not the proxy secret: the Bote calls the host port from its pod
-	// (laib ADR 0012 §4; the template publishes 8650 lan:false, the firewall keeps
-	// the LAN out). Not through Caddy: the route has no /mcp/ bypass.
-	mux.Handle("/mcp/haushalt", haushalt.Handler(s.hh))
-	// a relation the person answered in their own archive, posted by that archive from the box (archiv#27):
-	// like /mcp/haushalt not through Caddy, and Empfang refuses a request that came through the public route
-	if len(s.archive) > 0 {
+	rs := append(seiten(s),
+		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
+		modul.Route{Muster: "/healthz", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }), Klasse: modul.Offen},
+		modul.Route{Muster: pages.AssetLinksPath, Handler: pages.AssetLinks(s.appSHA), Klasse: modul.Offen}) // a tag's address opens the app (ADR 0004 §5)
+	// The box's own programs, each with its key, on the host port: Laib publishes 8650 lan:false
+	// (laib ADR 0012 §4), the firewall keeps the LAN out.
+	intern := func(h http.Handler, muster ...string) {
+		for _, m := range muster {
+			rs = append(rs, modul.Route{Muster: m, Handler: h, Klasse: modul.Intern})
+		}
+	}
+	intern(haushalt.Handler(s.hh), "/mcp/haushalt") // the Bote's bearer
+	if len(s.archive) > 0 {                         // a relation the person answered in their own archive, posted by that archive (archiv#27)
 		geheim := map[string]string{}
 		for person, a := range s.archive {
 			geheim[person] = a.Secret
@@ -156,32 +173,24 @@ func routes(s site) http.Handler {
 		if f := familyOf(s).Familie; f != nil { // the archive's one-time move into her book „Familie“ (ADR 0005 §6)
 			empfang.Umzug = f.Umzug
 		}
-		mux.Handle(uebernahme.Pfad, empfang)
+		intern(empfang, uebernahme.Pfad)
 		// Fürs Telefonbuch (owner 2026-11-29): the person's own phone contacts' groups, Über and Zusatz, the same way
-		mux.Handle(uebernahme.TelefonbuchPfad, &uebernahme.Telefonbuch{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()})
+		intern(&uebernahme.Telefonbuch{Geheim: geheim, Kontakte: s.hh.Contacts, Handy: s.antworten, Now: time.Now, Seit: time.Now()}, uebernahme.TelefonbuchPfad)
 	}
-	if s.zuordnen != nil { // what Dokumente could not give anyone, posted from the box (zuordnen.go)
-		mux.Handle(zuordnenPfad, s.zuordnen)
+	if s.zuordnen != nil { // what Dokumente could not give anyone (zuordnen.go)
+		intern(s.zuordnen, zuordnenPfad)
 	}
-	if s.messen != nil { // the Werkstatt files a measurement and reads it back (ADR 0006), like zuordnen never through Caddy
-		mux.Handle(messen.Pfad, s.messen)
-		mux.Handle(messen.Pfad+"/", s.messen)
+	if s.messen != nil { // the Werkstatt files a measurement and reads it back (ADR 0006)
+		intern(s.messen, messen.Pfad, messen.Pfad+"/")
 	}
-	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): no login and no proxy secret (Laib's route lets /gast/ past Authelia, at home only); the token and the address decide
-		mux.Handle(pages.GastPrefix, pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, Inverted: s.inverted, Loc: s.hh.Loc}))
+	if s.rundgangToken != "" && s.napi.HA != nil { // the Rundgang asks for the house and switches (pages/rundgang.go)
+		intern(pages.Rundgang(familyOf(s), s.rundgangToken), pages.RundgangPfad+".json", pages.RundgangPfad+"/")
 	}
-	if s.rundgangToken != "" && s.napi.HA != nil { // the Rundgang asks for the house and switches (pages/rundgang.go), like messen never through Caddy
-		h := pages.Rundgang(familyOf(s), s.rundgangToken)
-		mux.Handle(pages.RundgangPfad+".json", h)
-		mux.Handle(pages.RundgangPfad+"/", h)
+	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
+		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
+			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, Inverted: s.inverted, Loc: s.hh.Loc})})
 	}
-	mux.Handle(pages.AssetLinksPath, pages.Wache(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
-	// counted behind the proxy secret: only what Caddy let through is a page view (haus#50)
-	mux.Handle("/", pages.Wache(s.proxySecret, pages.Counted(s.usage, familyMux(s))))
-	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
-		w.Header().Add("Vary", "Accept-Language")
-		mux.ServeHTTP(w, r)
-	}))
+	return rs
 }
 
 // kontaktServer serves the one page without a login on its own listener
@@ -209,7 +218,6 @@ func kontaktServer(ctx context.Context, st site) {
 	}()
 }
 
-// familyMux is the family's pages, behind the proxy secret.
 // familyOf is what the family's pages are built from: the backends the
 // site has, and what Homes keeps itself.
 func familyOf(s site) pages.StartConfig {
@@ -290,16 +298,23 @@ func eigenOf(s site) func(string, *modul.Kann) {
 // adressLogin is a login fit for an address, as laib's templates/paperless takes one.
 var adressLogin = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 
-func familyMux(s site) *http.ServeMux {
-	pagesMux := http.NewServeMux()
+// seiten is the family's pages and the Box's.
+func seiten(s site) []modul.Route {
+	var rs []modul.Route
+	mit := func(k modul.Klasse) func(string, http.HandlerFunc) {
+		return func(muster string, h http.HandlerFunc) {
+			rs = append(rs, modul.Route{Muster: muster, Handler: h, Klasse: k})
+		}
+	}
+	person, admin := mit(modul.Person), mit(modul.Admin)
 	family := familyOf(s)
 	if s.napi.Einrichtung != nil { // the app's Deine Aufgaben, the page's rows (homes#362)
 		s.napi.Einrichtung.Liste = pages.AppListe(family)
 	}
 	start := pages.Start(family) // one: the page and its Braucht dich share laib's status (haus#67)
-	pagesMux.HandleFunc("/start", start)
+	person("/start", start)
 	live := &pages.Live{HA: family.HA} // the pages' push: Home Assistant's changes and Homes' own
-	pagesMux.Handle(pages.LivePath, live)
+	person(pages.LivePath, live.ServeHTTP)
 	if s.antworten != nil { // a correction on its way to the phone, and the phone's report (field bug 2026-11-29)
 		s.antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })
 		s.antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // a contact's card fresh from the phone (owner 2026-12-01)
@@ -315,42 +330,39 @@ func familyMux(s site) *http.ServeMux {
 	}
 	gs := pages.Gruppen(family) // each module's pages (ADR 0001 §1, homes#243)
 	for _, name := range slices.Sorted(maps.Keys(gs)) {
-		for _, r := range gs[name] {
-			pagesMux.Handle(r.Muster, r.Handler)
-		}
+		rs = append(rs, gs[name]...)
 	}
-	pagesMux.HandleFunc(pages.StartBoxPath, start)
-	pagesMux.HandleFunc(pages.SpurenPath, start) // Start's traces of what the box lacks (ADR 0001 §10)
-	pagesMux.HandleFunc(pages.AnfordernPath, pages.Anfordern(family))
-	pagesMux.HandleFunc(pages.ModulPages, pages.ModulSeite(family))     // a module, admins: where a wish leads
-	pagesMux.HandleFunc(pages.ZusammenPath, pages.Zusammen(family))     // „So hängt alles zusammen“, under Mehr
-	pagesMux.HandleFunc(pages.MeineDatenPath, pages.MeineDaten(family)) // each source of the person's data and its last arrival (homes#342)
-	pagesMux.HandleFunc(pages.ArchivPath, pages.Archiv(family))         // her archive's card: published and live (ADR 0005 §8)
-	pagesMux.HandleFunc(pages.ArchivLivePath, pages.Archiv(family))
-	pagesMux.HandleFunc("/aufgaben", pages.DeineAufgaben(family))                 // haus#188: Deine Aufgaben // the bar's fourth entry, with Abmelden (haus#67)
-	pagesMux.HandleFunc(pages.ZugangPath, pages.Zugang(family))                   // the teaser's access requests, admins (owner 2026-11-08)
-	pagesMux.HandleFunc(warten.Pfad, pages.Wartet(family))                        // what waits for the person, the badge's items (owner 2026-12-11)
-	pagesMux.HandleFunc("/willkommen", pages.Willkommen(family))                  // hello and the next steps (haus#56)
-	pagesMux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(family))          // a module's setup, ticked by hand (owner 2026-11-04)
-	pagesMux.HandleFunc("/adresse", pages.Adresse(family))                        // the household's address, admins only (laib#561)
-	pagesMux.HandleFunc("/adresse/vorschlagen", pages.AdresseVorschlagen(family)) // its form, a proposal to Laib
-	pagesMux.HandleFunc("/abmelden", pages.Abmelden(s.publicURL))                 // Authelia's logout, back to Homes (haus#61)
-	if a := s.napi.AppsURL; a != "" {                                             // the area „apps“ for an app that does not read apps_url
-		pagesMux.Handle("/apps", http.RedirectHandler(a+"/", http.StatusSeeOther))
+	person(pages.StartBoxPath, start)
+	person(pages.SpurenPath, start) // Start's traces of what the box lacks (ADR 0001 §10)
+	person(pages.AnfordernPath, pages.Anfordern(family))
+	person(pages.ModulPages, pages.ModulSeite(family))     // a module, admins: where a wish leads
+	person(pages.ZusammenPath, pages.Zusammen(family))     // „So hängt alles zusammen“, under Mehr
+	person(pages.MeineDatenPath, pages.MeineDaten(family)) // each source of the person's data and its last arrival (homes#342)
+	person(pages.ArchivPath, pages.Archiv(family))         // her archive's card: published and live (ADR 0005 §8)
+	person(pages.ArchivLivePath, pages.Archiv(family))
+	person("/aufgaben", pages.DeineAufgaben(family))                // haus#188: Deine Aufgaben // the bar's fourth entry, with Abmelden (haus#67)
+	admin(pages.ZugangPath, pages.Zugang(family))                   // the teaser's access requests, admins (owner 2026-11-08)
+	person(warten.Pfad, pages.Wartet(family))                       // what waits for the person, the badge's items (owner 2026-12-11)
+	person("/willkommen", pages.Willkommen(family))                 // hello and the next steps (haus#56)
+	person(pages.EinrichtenPages, pages.Einrichten(family))         // a module's setup, ticked by hand (owner 2026-11-04)
+	admin("/adresse", pages.Adresse(family))                        // the household's address (laib#561)
+	admin("/adresse/vorschlagen", pages.AdresseVorschlagen(family)) // its form, a proposal to Laib
+	person("/abmelden", pages.Abmelden(s.publicURL))                // Authelia's logout, back to Homes (haus#61)
+	if a := s.napi.AppsURL; a != "" {                               // the area „apps“ for an app that does not read apps_url
+		person("/apps", http.RedirectHandler(a+"/", http.StatusSeeOther).ServeHTTP)
 	}
-	pagesMux.HandleFunc(pages.SymbolPath, pages.Symbol()) // the icon and the web app manifest (owner 2026-11-02)
+	person(pages.SymbolPath, pages.Symbol()) // the icon and the web app manifest (owner 2026-11-02)
 	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Anmeldung: s.anmeldung, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)
-	pagesMux.HandleFunc("/box", box)
-	pagesMux.HandleFunc(pages.ClaudePath, pages.ClaudeAnmelden(boxCfg)) // laib#1561, admins only
-	pagesMux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))        // the card "Person einladen", admins only (haus#56)
-	pagesMux.HandleFunc(pages.AufgabenPath, pages.Aufgaben(boxCfg))     // the Box-Aufgaben: Erledigt, Später (haus#115)
-	pagesMux.HandleFunc("/box/geraete", pages.Geraete(s.store, s.publicURL, family))
-	pagesMux.HandleFunc("/pair-device", pages.PairDevice(s.store, family)) // the app's own pairing path (haus#6)
-	pagesMux.HandleFunc("/box/", box)
-	pagesMux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
-	pagesMux.HandleFunc("/", pages.Elsewhere(family)) // "/" is Start; every path not served is a 404 with the way there
-	return pagesMux
+	admin("/box", box)
+	admin(pages.ClaudePath, pages.ClaudeAnmelden(boxCfg)) // laib#1561, admins only
+	admin("/box/einladen", pages.Einladen(boxCfg))        // the card "Person einladen" (haus#56)
+	admin(pages.AufgabenPath, pages.Aufgaben(boxCfg))     // the Box-Aufgaben: Erledigt, Später (haus#115)
+	admin("/box/geraete", pages.Geraete(s.store, s.publicURL, family))
+	person("/pair-device", pages.PairDevice(s.store, family)) // the app's own pairing path (haus#6)
+	admin("/box/", box)
+	person("/", pages.Elsewhere(family)) // "/" is Start; every path not served is a 404 with the way there
+	return rs
 }
 
 // musicInboxMount is where laib's homes template mounts the music inbox

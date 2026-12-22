@@ -194,13 +194,6 @@ func teaserSeite(w http.ResponseWriter, code int, cfg StartConfig, teil string) 
 func Zugang(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		t := texte.Von(r)
-		if r.Method == http.MethodPost && !isAdmin(r) {
-			http.Error(w, t.T(texte.ZugangNurAdmins), http.StatusForbidden)
-			return
-		}
-		if !adminOnly(w, r) {
-			return
-		}
 		if cfg.Zugang == nil {
 			missing{http.StatusNotFound, saysNoSuchPage, "Box", "/box", "Zur Box"}.write(w, r, cfg)
 			return

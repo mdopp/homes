@@ -35,9 +35,6 @@ const saysClaudeSchweigt = "Die Werkstatt antwortet gerade nicht. Läuft sie? Ve
 // POST was=code the code; done goes to GET ?neu=<time> (the sessions follow).
 func ClaudeAnmelden(cfg BoxConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !adminOnly(w, r) {
-			return
-		}
 		a := cfg.Anmeldung
 		if a == nil {
 			missing{http.StatusNotFound, "Diese Box hat keine Werkstatt, die Homes anmelden kann.", "Box", "/box", "Box"}.write(w, r, cfg.Family)

@@ -61,7 +61,7 @@ func TestMessungenShowsEachState(t *testing.T) {
 		req.Header.Set("Remote-User", "anna")
 		req.Header.Set("Remote-Groups", groups)
 		rec := httptest.NewRecorder()
-		BoxPage(cfg)(rec, req)
+		bewachtAdmin(BoxPage(cfg))(rec, req)
 		if rec.Code != want {
 			t.Errorf("%s: %d, want %d", groups, rec.Code, want)
 		}

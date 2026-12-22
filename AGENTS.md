@@ -194,6 +194,13 @@ npx playwright install chromium && npx playwright test`; `go run
 
 ## Pitfalls
 
+- **Every route has a class** (`modul.Klasse`: person, admin, geraet,
+  intern, offen) and is mounted in one place (`cmd/homes` `tabelle`,
+  `napi.Routen`), behind that class's guard (`internal/pages/proxy.go`,
+  napi's `nurGeraet`). A handler checks no origin, no proxy secret and no
+  whole-page admin right itself. `TestEveryRouteKeepsItsClass` asks each
+  route wrongly; a new one shows in `testdata/routen_klassen.golden`
+  (`UPDATE_GOLDEN=1`), where the pull request shows who may ask it.
 - **The app's parsers are the contract.** A field renamed in `/napi` breaks
   phones in the field. homes-android's `NapiContractTest` pins a copy of the
   handlers; change both sides, the server first, additively.

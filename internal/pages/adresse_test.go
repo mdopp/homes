@@ -188,7 +188,7 @@ func TestAdresseWhereLaibRefusesTheTool(t *testing.T) {
 // reaches Laib; nor does another site's form.
 func TestAdresseIsForAdminsOnly(t *testing.T) {
 	cfg, l := adresseBox(t)
-	code, body, hdr := familyPage(t, Adresse, cfg, "GET", adressePath, "family")
+	code, body, hdr := familyPage(t, func(c StartConfig) http.HandlerFunc { return bewachtAdmin(Adresse(c)) }, cfg, "GET", adressePath, "family")
 	if code != http.StatusSeeOther || hdr.Get("Location") != "/start" || strings.Contains(body, "Musterweg") {
 		t.Fatalf("family: %d %v", code, hdr)
 	}
@@ -196,8 +196,8 @@ func TestAdresseIsForAdminsOnly(t *testing.T) {
 		_, body, _ = familyPage(t, Start, cfg, "GET", "/start", g)
 		mustNotContain(t, body, "href="+adressePath)
 	}
-	rec := post(t, AdresseVorschlagen(cfg), adresseSet, url.Values{"street": {"Musterweg 12"}}, "anna", map[string]string{"Remote-Groups": "family"})
-	if rec.Code == http.StatusSeeOther && rec.Header().Get("Location") != "/start" {
+	rec := post(t, bewachtAdmin(AdresseVorschlagen(cfg)), adresseSet, url.Values{"street": {"Musterweg 12"}}, "anna", map[string]string{"Remote-Groups": "family"})
+	if rec.Code != http.StatusForbidden {
 		t.Fatalf("family POST: %d %v", rec.Code, rec.Header())
 	}
 	rec = post(t, AdresseVorschlagen(cfg), adresseSet, url.Values{"street": {"Musterweg 12"}}, "anna", map[string]string{"Remote-Groups": "admins", "Sec-Fetch-Site": "cross-site"})

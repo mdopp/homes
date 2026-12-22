@@ -89,7 +89,7 @@ func (f *inviteLaib) client(t *testing.T) *laib.Client {
 
 func invite(t *testing.T, f *inviteLaib, form url.Values, groups string) *httptest.ResponseRecorder {
 	t.Helper()
-	return post(t, Einladen(BoxConfig{Laib: f.client(t), LaibURL: "https://laib.box.test"}), "/box/einladen", form, "core", map[string]string{"Remote-Groups": groups})
+	return post(t, bewachtAdmin(Einladen(BoxConfig{Laib: f.client(t), LaibURL: "https://laib.box.test"})), "/box/einladen", form, "core", map[string]string{"Remote-Groups": groups})
 }
 
 var anna = url.Values{"vorname": {"Anna"}, "nachname": {"Müller"}, "benutzer": {""}, "email": {"anna@example.org"}, "gruppe": {"family"}}

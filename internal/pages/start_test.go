@@ -688,7 +688,7 @@ func TestBoxIsForAdmins(t *testing.T) {
 		h      http.HandlerFunc
 		method string
 		path   string
-	}{{box, "GET", "/box"}, {box, "GET", "/box/inbox"}, {geraete, "GET", "/box/geraete"}, {geraete, "POST", "/box/geraete"}} {
+	}{{box, "GET", "/box"}, {box, "GET", "/box/inbox"}, {geraete, "GET", "/box/geraete"}} {
 		for _, groups := range []string{"", "family", "administrators", "family,admins-light"} {
 			req := httptest.NewRequest(c.method, c.path, strings.NewReader("name=Pixel"))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -697,7 +697,7 @@ func TestBoxIsForAdmins(t *testing.T) {
 				req.Header.Set("Remote-Groups", groups)
 			}
 			rec := httptest.NewRecorder()
-			c.h.ServeHTTP(rec, req)
+			bewachtAdmin(c.h)(rec, req)
 			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/start" {
 				t.Fatalf("%s %s as %q → %d %q, want 303 /start", c.method, c.path, groups, rec.Code, rec.Header().Get("Location"))
 			}

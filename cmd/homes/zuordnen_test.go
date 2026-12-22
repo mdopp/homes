@@ -12,7 +12,7 @@ import (
 )
 
 // laib DATA.md gap 6: Dokumente posts what it could not give anyone and takes the admins' answers back,
-// from the box with the Haushalt bearer, never through Caddy; an answer goes back only for the scan as shown.
+// from the box with the Haushalt bearer; an answer goes back only for the scan as shown.
 func TestZuordnenBetweenDokumenteAndTheAdmins(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "zuordnen.json")
 	z := openZuordnen(path, "hh")
@@ -31,9 +31,6 @@ func TestZuordnenBetweenDokumenteAndTheAdmins(t *testing.T) {
 	liste := `{"offen":[{"id":7,"zeichen":"z7","absender":"Praxis","datum":"2026-11-03","seiten":2,"seit":"10.11."}],"personen":[{"login":"anna","name":"Anna"}]}`
 	if code, _ := post(liste, map[string]string{"Authorization": "Bearer nein"}); code != http.StatusUnauthorized {
 		t.Fatalf("a wrong bearer: %d", code)
-	}
-	if code, _ := post(liste, map[string]string{"X-Homes-Proxy": "geheim"}); code != http.StatusForbidden {
-		t.Fatalf("through Caddy: %d", code)
 	}
 	if code, out := post(liste, nil); code != 200 || len(out["antworten"]) != 0 {
 		t.Fatalf("%d %v", code, out)
