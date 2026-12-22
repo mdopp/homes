@@ -14,7 +14,7 @@
 #   packages: it knows its service, nothing of the household.
 # - shared: the small shapes everyone uses (the card, Markdown, the app's
 #   names, the guarded web fetch, a name compared). It imports no Homes
-#   package.
+#   package but protokoll, the log, which imports none.
 # - household: the household's own logic, on top of connectors and shared.
 # - napi: the app's API; pages: the family's pages; cmd: the wiring.
 #   Only cmd imports pages; only cmd and pages import napi.
@@ -716,7 +716,7 @@ uses() { # uses <importer-regex> <imported-regex>: the lines that break the rule
   echo "$imports" | awk -v from="^($1)\$" -v to="^($2)\$" '$1 ~ from { for (i = 2; i <= NF; i++) if ($i ~ to) print $1 " imports " $i }'
 }
 re() { echo "$@" | sed 's/ *$//; s/ \{1,\}/|/g'; }
-leaf=$(uses "($(re $shared))(/.*)?" '(internal|cmd)/.*')
+leaf=$(uses "($(re $shared))(/.*)?" '(internal|cmd)/.*' | grep -v ' imports internal/protokoll$' || true) # the log, under all of them as the standard library's was
 [ -z "$leaf" ] || { echo "a shared package imports Homes:"; echo "$leaf"; bad=1; }
 # a connector's fake may speak its connector's own types; nothing else of Homes
 conn=$(uses "($(re $connectors))(/.*)?" '(internal|cmd)/.*' | grep -vE " imports ($(re $shared))\$" | awk '{ f = $1; sub(/\/[a-z]+fake$/, "", f); if (f == $1 || f != $3) print }' || true)
