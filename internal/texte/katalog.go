@@ -2103,6 +2103,9 @@ var de = map[ID]string{
 	HauskarteEbenen:              "Was die Karte zeigt",
 	HauskarteSchliessen:          "Schließen",
 	HauskarteRaumLeer:            "In diesem Raum ist noch kein Gerät.",
+	// the Rundgang's relay (pages rundgang_tun.go): a tun it does not know, a wert that does not fit it
+	"rundgang.tun":  "Das kann der Rundgang nicht.",
+	"rundgang.wert": "Dieser Wert passt hier nicht.",
 	// a guest's invitation (owner 2026-12-18, homes ADR 0007): the guest's page, and Box → Gäste
 	"gast.titel":              "Zu Gast",
 	"gast.hallo":              "Hallo %s",
@@ -2423,6 +2426,8 @@ var uebersetzt = map[ID]map[string]string{
 	HauskarteEbenen:         {"en": "What the map shows", "es": "Lo que muestra el mapa", "fr": "Ce que montre la carte"},
 	HauskarteSchliessen:     {"en": "Close", "es": "Cerrar", "fr": "Fermer"},
 	HauskarteRaumLeer:       {"en": "There is no device in this room yet.", "es": "En esta habitación aún no hay ningún aparato.", "fr": "Il n'y a encore aucun appareil dans cette pièce."},
+	"rundgang.tun":          {"en": "The tour cannot do that.", "es": "El recorrido no puede hacer eso.", "fr": "La visite ne peut pas faire cela."},
+	"rundgang.wert":         {"en": "This value does not fit here.", "es": "Este valor no encaja aquí.", "fr": "Cette valeur ne convient pas ici."},
 	// a guest's invitation (homes ADR 0007)
 	"gast.titel":              {"en": "Guest", "es": "Invitado", "fr": "Invité"},
 	"gast.hallo":              {"en": "Hello %s", "es": "Hola, %s", "fr": "Bonjour %s"},

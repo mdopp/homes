@@ -91,7 +91,7 @@ type rundgangJSON struct {
 // Das Haus, wie Home Assistant es kennt, für den Rundgang: je Etage ihre
 // Räume und die Geräte mit Art, Raum, Zustand, Farbe und ob ein Tippen sie
 // schaltet; ein Garagentor heißt tor. Nie, was HA versteckt, nie ein
-// Sensor. Wo ein Gerät steht, die Möbel, Pläne, Fotos und Karten hat der
+// Sensor, der nichts im Raum misst (TestRundgangBlattFelder). Wo ein Gerät steht, die Möbel, Pläne, Fotos und Karten hat der
 // Rundgang selbst (ADR 0008): Homes schickt nichts davon.
 func TestRundgangHaus(t *testing.T) {
 	_, cfg := rundgangHausTest(t)
@@ -126,7 +126,7 @@ func TestRundgangHaus(t *testing.T) {
 	if !ding["cover.garage"].Tor || ding["cover.wohnzimmer"].Tor || ding["light.wohnzimmer"].Tor {
 		t.Errorf("a garage is tor, a blind not: %+v", ding)
 	}
-	if len(eg.Raeume) != 2 || eg.Raeume[0] != (rundgangRaum{ID: "garage", Name: "Garage"}) || eg.Raeume[1].ID != "wohnzimmer" || len(og.Raeume) != 1 {
+	if len(eg.Raeume) != 2 || eg.Raeume[0].ID != "garage" || eg.Raeume[0].Name != "Garage" || eg.Raeume[1].ID != "wohnzimmer" || len(og.Raeume) != 1 {
 		t.Fatalf("rooms: %+v / %+v", eg.Raeume, og.Raeume)
 	}
 	for _, feld := range []string{`"moebel"`, `"plan_px"`, `"geschaetzt"`, `"grundriss_px"`, `"karte"`, `"roboterkarten"`, `"wlan"`, `"fotos"`} {

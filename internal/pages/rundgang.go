@@ -27,11 +27,15 @@ import (
 // The house model is the Rundgang's (ADR 0008: Homes holds none); Homes
 // tells it what Home Assistant says:
 //
-//   - GET  RundgangPfad + ".json": per HA floor its rooms (HA's areas) and
-//     the devices (kind, room, state, colour, the physical device; a garage,
-//     a door or a gate marked tor). Where a device sits is the Rundgang's;
-//   - POST RundgangPfad + "/schalten" {geraet, person}: one tap, switched
-//     for the person the Rundgang's login named, as a family page does;
+//   - GET  RundgangPfad + ".json": per HA floor its rooms (HA's areas, each
+//     with the robots that clean it alone) and the devices (kind, room,
+//     state, colour, the physical device; a garage, a door or a gate marked
+//     tor; what a tap does, a lamp's brightness and colour chips, a cover's
+//     position, a sensor's value, a robot's battery: rundgang_tun.go). Where
+//     a device sits is the Rundgang's;
+//   - POST RundgangPfad + "/schalten" {geraet, person[, tun, wert]}: one tap,
+//     or one of the sheet's controls (rundgang_tun.go), switched for the
+//     person the Rundgang's login named, as a family page does;
 //   - GET  RundgangPfad + "/sauger.json": the robots as HA shows them now,
 //     for the Rundgang to keep their maps: each one's id, name, the HA floor
 //     of its area, its loaded map and every map it reports, when HA drew its
@@ -52,7 +56,7 @@ const (
 
 // rundgangArten is a device's kind in the Rundgang, by its domain.
 var rundgangArten = map[string]string{"light": "licht", "switch": "schalter", "cover": "rollo", "media_player": "lautsprecher",
-	"binary_sensor": "fenster", "vacuum": "sauger", "climate": "heizung"}
+	"binary_sensor": "fenster", "vacuum": "sauger", "climate": "heizung", "lock": "schloss", "sensor": "sensor"}
 
 // rundgangPerson is a login as Authelia names it.
 var rundgangPerson = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
@@ -71,11 +75,14 @@ type rundgangGeraet struct {
 	// share an identifier (Cast and Music Assistant of one speaker), that identifier for all of them; the Rundgang
 	// draws one symbol for them (owner 2026-12-21: the TV listed as media_player.tv, tv_2, wohnzimmer_tv …)
 	HAGeraet string `json:"ha_geraet,omitempty"`
+	rundgangBlatt
 }
 
 type rundgangRaum struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// HierSaugen are the robots that clean this room alone, as its „Nur hier saugen“ offers them (tun hier_saugen)
+	HierSaugen []string `json:"hier_saugen,omitempty"`
 }
 
 type rundgangEtage struct {
@@ -141,7 +148,8 @@ func rundgangHaus(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
 		return
 	}
-	q := rundgangQuellen{reg: reg, states: states, sp: texte.Von(r), namen: areaNamen(reg)}
+	q := rundgangQuellen{reg: reg, states: cfg.allAsSeen(states), sp: texte.Von(r), namen: areaNamen(reg)}
+	q.sauger(r, cfg)
 	floors := append([]ha.Floor{}, reg.Floors...)
 	if len(floors) == 0 {
 		floors = []ha.Floor{{}}
@@ -159,6 +167,8 @@ type rundgangQuellen struct {
 	states []ha.State
 	sp     texte.Sprache
 	namen  map[string]string
+	akku   map[string]int      // a robot's battery, its sensor's first (sauger.Sauger.Batterie)
+	hier   map[string][]string // an area → the robots that clean it alone
 }
 
 // rundgangWLANZeit is how long one measurement of bumper-wlan is kept: the
@@ -208,12 +218,15 @@ func (q *rundgangQuellen) etage(f ha.Floor) rundgangEtage {
 	auf := func(area string) bool { return area != "" && (f.ID == "" || q.reg.AreaFloors[area] == f.ID) }
 	for _, id := range nachName(q.namen) {
 		if auf(id) {
-			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id]})
+			e.Raeume = append(e.Raeume, rundgangRaum{ID: id, Name: q.namen[id], HierSaugen: q.hier[id]})
 		}
 	}
 	for _, s := range q.states {
 		area := q.reg.AreaIDs[q.reg.Rooms[s.EntityID]]
-		if d, ok := rundgangDing(q.sp, s, q.reg, area); ok && auf(area) && platzbar(s, q.reg) {
+		if d, ok := rundgangDing(q.sp, s, q.reg, area); ok && auf(area) && (platzbar(s, q.reg) || rundgangMessbar(s, q.reg)) {
+			if a, ok := q.akku[s.EntityID]; ok {
+				d.Akku = &a
+			}
 			e.Geraete = append(e.Geraete, d)
 		}
 	}
@@ -246,6 +259,10 @@ func rundgangDing(sp texte.Sprache, s ha.State, reg ha.Registry, area string) (r
 	_, call := rundgangRuf(s)
 	dc, _ := s.Attributes["device_class"].(string)
 	d.Schaltbar, d.Tor = call != "", domain == "cover" && (dc == "garage" || dc == "door" || dc == "gate")
+	if domain == "binary_sensor" && !fensterKlassen[dc] {
+		d.Art = "sensor"
+	}
+	d.rundgangBlatt = rundgangBlattVon(sp, s, d.Zustand)
 	return d, true
 }
 
@@ -267,54 +284,4 @@ func rundgangRuf(s ha.State) (tor bool, call string) {
 		return false, "media_player." + map[bool]string{true: "media_pause", false: "media_play"}[s.State == "playing"]
 	}
 	return false, ""
-}
-
-// rundgangSchalten is one tap in the Rundgang, for the person its login
-// named: the same rule as a family page (pageDoes, then package schalter,
-// unconfirmed), never on what HA hides; who switched goes to the journal.
-func rundgangSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	var q struct{ Geraet, Person string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&q); err != nil || !ha.EntityRE.MatchString(q.Geraet) {
-		rundgangAntwort(w, http.StatusBadRequest, map[string]any{"satz": saysRundgangNicht})
-		return
-	}
-	if !rundgangPerson.MatchString(q.Person) {
-		rundgangAntwort(w, http.StatusForbidden, map[string]any{"satz": saysRundgangWer})
-		return
-	}
-	var s ha.State
-	var reg ha.Registry
-	var err error
-	fetch(r, func(ctx context.Context) { s, err = cfg.HA.State(ctx, q.Geraet) }, func(ctx context.Context) { reg, _ = cfg.HA.CachedRegistry(ctx) })
-	tor, call := rundgangRuf(s)
-	if err == nil && (reg.Hidden[q.Geraet] || call == "" || !pageDoes[call]) {
-		err = &schalter.Refusal{Code: http.StatusForbidden, Reason: "not the Rundgang's"}
-	}
-	said := ""
-	if err == nil {
-		call, _ = cfg.asHA(q.Geraet, call, 0) // a cover wired the wrong way round (haus#64)
-		said, err = schalter.Do(r.Context(), cfg.HA, q.Geraet, call, nil, false)
-	}
-	var no *schalter.Refusal
-	var refused *ha.Error
-	switch {
-	case err == nil:
-	case errors.As(err, &no):
-		log.Printf("homes: rundgang: %s may not %q on %q: %s", q.Person, call, q.Geraet, no.Reason)
-		rundgangAntwort(w, http.StatusForbidden, map[string]any{"satz": map[bool]string{true: saysRundgangTor, false: saysRundgangNicht}[tor]})
-		return
-	case errors.As(err, &refused) && refused.Status == http.StatusInternalServerError && strings.HasPrefix(q.Geraet, "media_player."):
-		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysPlayerNo})
-		return
-	default:
-		log.Printf("homes: rundgang: %s: %q on %q: %v", q.Person, call, q.Geraet, err)
-		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
-		return
-	}
-	cfg.Witness.Saw(q.Person, call, q.Geraet, said)
-	if neu, err := cfg.HA.State(r.Context(), q.Geraet); err == nil {
-		s = neu
-	}
-	d, _ := rundgangDing(texte.Von(r), s, reg, reg.AreaIDs[reg.Rooms[q.Geraet]])
-	rundgangAntwort(w, http.StatusOK, map[string]any{"satz": d.Name + ": " + d.Zustand, "geraet": d})
 }
