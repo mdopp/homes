@@ -100,6 +100,7 @@ type site struct {
 	stt         pages.STT       // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
 	haPublic    string          // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
 	inverted    map[string]bool // haus#64: covers wired the wrong way round, shown and set turned over
+	weg         *warten.Weg     // what each person put away of „Wenn du mal Zeit hast“
 	gaeste      *gast.Buch      // the guests' invitations (ADR 0007); served only with Home Assistant
 	radicale    string          // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
 	views       *ansicht.Store  // haus#66: each person's calendar colours and hidden calendars
@@ -238,7 +239,7 @@ func familyOf(s site) pages.StartConfig {
 	if s.napi.HA != nil {
 		family.Gaeste = s.gaeste // Box → Gäste (ADR 0007)
 	}
-	family.Wartet = s.napi.Wartet
+	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen
 	}
@@ -307,7 +308,7 @@ func seiten(s site) []modul.Route {
 	}
 	person, admin := mit(modul.Person), mit(modul.Admin)
 	family := familyOf(s)
-	if s.napi.Einrichtung != nil { // the app's Deine Aufgaben, the page's rows (homes#362)
+	if s.napi.Einrichtung != nil { // the app's Für dich, the page's rows (homes#362)
 		s.napi.Einrichtung.Liste = pages.AppListe(family)
 	}
 	start := pages.Start(family) // one: the page and its Braucht dich share laib's status (haus#67)
@@ -339,9 +340,12 @@ func seiten(s site) []modul.Route {
 	person(pages.MeineDatenPath, pages.MeineDaten(family)) // each source of the person's data and its last arrival (homes#342)
 	person(pages.ArchivPath, pages.Archiv(family))         // her archive's card: published and live (ADR 0005 §8)
 	person(pages.ArchivLivePath, pages.Archiv(family))
-	person("/aufgaben", pages.DeineAufgaben(family))                // haus#188: Deine Aufgaben // the bar's fourth entry, with Abmelden (haus#67)
+	eine := http.RedirectHandler(warten.Pfad, http.StatusFound).ServeHTTP // one place since 2026-12-22; old links, a phone's notification
+	person("/wartet", eine)
+	person("/aufgaben", eine)
+	admin("/box/aufgaben", eine)
 	admin(pages.ZugangPath, pages.Zugang(family))                   // the teaser's access requests, admins (owner 2026-11-08)
-	person(warten.Pfad, pages.Wartet(family))                       // what waits for the person, the badge's items (owner 2026-12-11)
+	person(warten.Pfad, pages.FuerDich(family))                     // what is for the person to do, the badge's items first (owner 2026-12-22)
 	person("/willkommen", pages.Willkommen(family))                 // hello and the next steps (haus#56)
 	person(pages.EinrichtenPages, pages.Einrichten(family))         // a module's setup, ticked by hand (owner 2026-11-04)
 	admin("/adresse", pages.Adresse(family))                        // the household's address (laib#561)
@@ -356,7 +360,6 @@ func seiten(s site) []modul.Route {
 	admin("/box", box)
 	admin(pages.ClaudePath, pages.ClaudeAnmelden(boxCfg)) // laib#1561, admins only
 	admin("/box/einladen", pages.Einladen(boxCfg))        // the card "Person einladen" (haus#56)
-	admin(pages.AufgabenPath, pages.Aufgaben(boxCfg))     // the Box-Aufgaben: Erledigt, Später (haus#115)
 	admin("/box/geraete", pages.Geraete(s.store, s.publicURL, family))
 	person("/pair-device", pages.PairDevice(s.store, family)) // the app's own pairing path (haus#6)
 	admin("/box/", box)
@@ -620,7 +623,7 @@ func main() {
 		domain: einrichten.Domain(os.Getenv("HOMES_PUBLIC_URL")), archive: archive, gesichter: gesichter.FromEnv(dataDir),
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
-		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
+		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
@@ -642,7 +645,7 @@ func main() {
 		karten: st.hh.Contacts, zaehler: counter}) // what is stored under Haus' names, once (laib#1021)
 	messenAnschliessen(&st)
 	tagsAnschliessen(ctx, st)
-	st.napi.Wartet = wartenOf(st) // what waits for a person: one count for the badge, Start, /wartet, the Box (owner 2026-12-11)
+	st.napi.Wartet = wartenOf(st) // what waits for a person: one count for the badge, Start, /fuer-dich, the Box (owner 2026-12-11)
 	telefoneAnschliessen(ctx, &st)
 	// the counter stops only once the server has: a page is counted after
 	// it is answered, so the last flush waits for the requests under way (#92)

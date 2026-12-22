@@ -72,18 +72,18 @@ func texteVon(zs []jetztZeile) string {
 func TestJetztAdmin(t *testing.T) {
 	_, _, jetzt := jetztHaus(t, nil)
 	a := jetzt("devM")
-	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag | an=An: Küche"
+	want := "geraet=Drucker: nicht erreichbar | wartet=Für dich: 1 Freigabe · 1 Auftrag fragt dich · 1 Auftrag kommt nicht weiter | an=An: Küche"
 	if got := texteVon(a.Zeilen); got != want {
 		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if a.Zeilen[0].Seite != "/raeume/sensor.drucker" || a.Zeilen[1].Seite != "/wartet" || a.Zeilen[2].Seite != "/raeume" {
+	if a.Zeilen[0].Seite != "/raeume/sensor.drucker" || a.Zeilen[1].Seite != "/fuer-dich" || a.Zeilen[2].Seite != "/raeume" {
 		t.Errorf("where a tap leads: %+v", a.Zeilen)
 	}
-	if a.Wartet == nil || a.Wartet.Anzahl != 3 || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 2 || a.Wartet.Liste != "/wartet" || a.Wartet.Inbox != "https://laib.example/inbox" {
+	if a.Wartet == nil || a.Wartet.Anzahl != 3 || a.Wartet.Entscheidungen != 1 || a.Wartet.Fragen != 2 || a.Wartet.Liste != "/fuer-dich" || a.Wartet.Inbox != "https://laib.example/inbox" {
 		t.Errorf("wartet, the badge's: %+v", a.Wartet)
 	}
 	p := jetzt("devP")
-	if got := texteVon(p.Zeilen); got != "offen=Offen: Garagentor | wartet=Wartet auf dich: 1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag | an=An: Küche" {
+	if got := texteVon(p.Zeilen); got != "offen=Offen: Garagentor | wartet=Für dich: 1 Freigabe · 1 Auftrag fragt dich · 1 Auftrag kommt nicht weiter | an=An: Küche" {
 		t.Errorf("petra, an admin who is not the owner, no favourites: %s", got)
 	}
 	if p.Zeilen[0].Seite != "/raeume/cover.garage" {
@@ -115,12 +115,23 @@ func TestJetztWerkstatt(t *testing.T) {
 	fake.Set("light.kueche", "off", map[string]any{"friendly_name": "Küche"})
 	fake.Set("cover.garage", "closed", map[string]any{"friendly_name": "Garagentor", "device_class": "garage"})
 	m := jetzt("devM")
-	want := "geraet=Drucker: nicht erreichbar | wartet=Wartet auf dich: 1 gescheiterter Auftrag | auftrag=Qwen 4 arbeitet: liest die Logs"
+	want := "geraet=Drucker: nicht erreichbar | wartet=Für dich: 1 Auftrag kommt nicht weiter | auftrag=Qwen 4 arbeitet: liest die Logs"
 	if got := texteVon(m.Zeilen); got != want {
 		t.Errorf("zeilen:\n got %s\nwant %s", got, want)
 	}
-	if m.Zeilen[1].Seite != "/wartet" || m.Zeilen[2].ID == "" {
+	if m.Zeilen[1].Seite != "/fuer-dich" || m.Zeilen[2].ID == "" {
 		t.Errorf("what waits leads to its list, the card by its id: %+v", m.Zeilen)
+	}
+}
+
+// Nothing counted because the board did not answer: `satz` says so, and the
+// app's row with it; nothing to notify about.
+func TestJetztSagtWasNichtGelesenWurde(t *testing.T) {
+	bf, _, jetzt := jetztHaus(t, func(c *Config) { c.Laib = nil })
+	bf.Status = 502
+	m := jetzt("devM")
+	if m.Wartet == nil || m.Wartet.Anzahl != 0 || m.Wartet.Satz != "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier." || strings.Contains(texteVon(m.Zeilen), "wartet=") {
+		t.Errorf("%+v %s", m.Wartet, texteVon(m.Zeilen))
 	}
 }
 

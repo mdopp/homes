@@ -32,7 +32,7 @@ func laib362(t *testing.T, old bool) *laib.Client {
 		switch req.Params.Name {
 		case "laib_aufgabe":
 			text = `{"offen":6,"faellig":0,"aufgaben":[
- {"id":20,"titel":"Zweite Platte einbauen","warum":"Anleitung: https://laib.box.test/hilfe/platte.","fuer":"admins"},
+ {"id":20,"titel":"Zweite Festplatte einbauen","warum":"Anleitung: https://laib.box.test/hilfe/platte.","fuer":"admins"},
  {"id":21,"titel":"Post-Passwort eintragen","fuer":"admins","weg":{"schluessel":"WHO_MAIL","link":"https://laib.box.test/schluessel?name=WHO_MAIL"}},
  {"id":22,"titel":"Später erst","fuer":"admins","erinnern":"2099-01-01"},
  {"id":23,"titel":"Für alle","fuer":"alle"},
@@ -89,81 +89,90 @@ func cfg362(t *testing.T, old bool) StartConfig {
 		Plugins: plugin.Open([]plugin.Instance{anna, {Plugin: "archiv", Person: "clara", URL: "http://127.0.0.1:1", Key: "clara-geheim"}}, "")}
 }
 
-// homes#362: Deine Aufgaben is the one list, per viewer, in the owner's
-// order — keys, questions, setup; the decisions waiting are not tasks but
-// /wartet's, Start's row of their own (owner 2026-12-11). The owner (an admin, with an
-// archive) sees all of it; an admin who is not the owner the box's but not
-// anna's archive; another person only theirs and the household's. A key
-// leads to its form on Laib's page and back; a task that waits for a key
-// is one row with it; Laib's addresses are links; a deferred one waits.
-func TestDeineAufgabenPerViewer(t *testing.T) {
-	cfg := cfg362(t, false)
-	_, owner, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family,admins")
-	offen := section(t, owner, "karte-offen")
-	back := "&amp;zurueck=https%3A%2F%2Fwww.box.test%2Faufgaben"
-	mustContain(t, offen, `<a href="https://laib.box.test/schluessel?name=WHO_MAIL`+back+`">Whoami: Post</a>`, "Damit whoami Post liest.", ">Schlüssel eintragen</a>",
-		`<a href="https://laib.box.test/schluessel?name=ARCHIV_IMAP`+back+`">Archiv: Postfach</a>`, "Ohne ihn wartet archiv-anna.",
-		`<a href="https://archiv.box.test/tresor">Im Archiv: 3 Fragen offen</a>`, ">Archiv öffnen</a>",
-		`<li id=aufgabe-20><b>Zweite Platte einbauen</b><span class=text>Anleitung: <a href="https://laib.box.test/hilfe/platte">https://laib.box.test/hilfe/platte</a>.</span>`,
-		`<li id=aufgabe-23><b>Für alle</b>`)
-	mustNotContain(t, owner, "Post-Passwort eintragen", "Später erst", "Bens Sache", "Discogs-Schlüssel", "aufräumen", "Entscheidung", "laib.box.test/inbox")
-	before(t, offen, "Whoami", "Im Archiv")
-	before(t, offen, "Im Archiv", "Zweite Platte")
-	mustContain(t, owner, `<a href="/aufgaben?nur=box">Box</a>`, "<h1>Deine Aufgaben <span class=anzahl")
-
-	_, admin, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "clara", "family,admins")
-	mustContain(t, admin, "Whoami: Post", "Zweite Platte einbauen", "Für alle")
-	mustNotContain(t, admin, "Entscheidung")
-	mustNotContain(t, admin, "3 Fragen offen", "Im Archiv", "Bens Sache") // her own archive does not answer: no row, no error
-
-	_, ben, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "ben", "family")
-	mustContain(t, section(t, ben, "karte-offen"), `<a href="/netzlaufwerk">Bens Sache</a>`, `Für alle`,
-		`<a href="https://laib.box.test/schluessel?name=DISCOGS`+back+`">Discogs-Schlüssel</a>`)
-	mustNotContain(t, ben, "Entscheidung", "Whoami", "Archiv: Postfach", "Im Archiv", "Zweite Platte", "?nur=box")
-	before(t, ben, "Discogs-Schlüssel", "Bens Sache") // a key before setup
-
-	// Start: one line, the first and how many (owner 2026-12-06); what waits a row of its own above, per viewer
-	for _, p := range []string{"anna", "clara"} {
-		_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, p, "family,admins")
-		mustContain(t, start, `<a class="karte aufgaben-zeile wartet-zeile" href=/wartet><span class=was><b>Wartet auf dich</b><span class=naechste>2 Entscheidungen in der Inbox</span></span><span class="zahl dringend" data-anzahl>2</span></a>`,
-			`<span class=naechste>Whoami: Post</span>`)
-		before(t, start, "Wartet auf dich", "Deine Aufgaben")
-		mustNotContain(t, start, "Zweite Platte")
+// zeitTeil is „Wenn du mal Zeit hast“ of the page, "" without it.
+func zeitTeil(body string) string {
+	i := strings.Index(body, `<details class="karte zeit">`)
+	if i < 0 {
+		return ""
 	}
-	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family,admins")
-	mustContain(t, start, `<span class="zahl dringend">5 Aufgaben offen</span>`)
-	_, ben, _ = familyPageAs(t, Start, cfg, "GET", StartBoxPath, "ben", "family")
-	mustNotContain(t, ben, "Wartet auf dich", "Entscheidung")
+	s, _, _ := strings.Cut(body[i:], "<details class=weggelegt>")
+	return s
 }
 
-// The Box filter is the admins' Box-Aufgaben with Erledigt and Später; a
-// task that waits for a key leads to its form; a person without admins
-// gets the list itself.
-func TestDeineAufgabenBoxFilter(t *testing.T) {
+// Owner 2026-12-22: „nur noch eine Stelle, ‚Für dich‘“. Per viewer: what
+// waits for a decision with the one number, the rest folded, without a
+// number, what protects the data first, three at once and the others
+// behind „Alle anzeigen“. The owner (an admin, with an archive) sees all of
+// it; an admin who is not the owner the box's but not anna's archive;
+// another person only theirs and the household's. A key leads to its form
+// on Laib's page and back; a task that waits for a key is one row with it;
+// Laib's addresses are links; what was put off lies under „Weggelegt“.
+func TestFuerDichPerViewer(t *testing.T) {
 	cfg := cfg362(t, false)
-	_, box, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", boxAufgabenPfad, "anna", "admins")
-	mustContain(t, box, `<a href="/aufgaben?nur=box" aria-current=page>Box</a>`, "<li id=aufgabe-20>", "<li id=aufgabe-22>", "Erledigt</button>",
-		`<a href="https://laib.box.test/schluessel?name=WHO_MAIL&amp;zurueck=https%3A%2F%2Fwww.box.test%2Faufgaben%3Fnur%3Dbox">Post-Passwort eintragen</a>`,
-		`<a href="https://laib.box.test/schluessel?name=ARCHIV_IMAP&amp;zurueck=`)
-	_, ben, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", boxAufgabenPfad, "ben", "family")
-	mustNotContain(t, ben, "Zweite Platte", "Erledigt</button>")
-	mustContain(t, ben, "Bens Sache")
+	_, owner, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "anna", "family,admins")
+	mustContain(t, section(t, owner, "entscheiden"), "Entscheiden <span class=orange data-anzahl>2</span>", `href="https://laib.box.test/inbox#1">Entscheiden</a>`)
+	zeit := zeitTeil(owner)
+	back := "&amp;zurueck=https%3A%2F%2Fwww.box.test%2Ffuer-dich"
+	mustContain(t, zeit, `<b>Whoami: Post</b><p>Damit whoami Post liest.</p>`, `<a class=haupt href="https://laib.box.test/schluessel?name=WHO_MAIL`+back+`">Schlüssel eintragen</a>`,
+		`<b>Archiv: Postfach</b><p>Ohne ihn wartet archiv-anna.</p>`, `<a class=haupt href="https://archiv.box.test/tresor">Archiv öffnen</a>`,
+		` id=aufgabe-20><b>Zweite Festplatte einbauen</b><p>Anleitung: <a href="https://laib.box.test/hilfe/platte">https://laib.box.test/hilfe/platte</a>.</p>`, ` id=aufgabe-23><b>Für alle</b>`)
+	mustNotContain(t, zeit, "Post-Passwort eintragen", "Später erst", "data-anzahl", "orange")
+	mustNotContain(t, owner, "Bens Sache", "Discogs-Schlüssel")
+	oben, alle, _ := strings.Cut(zeit, "<details class=alle><summary>Alle anzeigen</summary>")
+	if strings.Count(oben, "<li ") != 3 || strings.Count(alle, "<li ") != 2 {
+		t.Errorf("three at once, the rest behind Alle anzeigen:\n%s", zeit)
+	}
+	before(t, zeit, "Zweite Festplatte", "Whoami") // what protects the data first
+	before(t, zeit, "Whoami", "Im Archiv")
+	before(t, zeit, "Im Archiv", "Für alle")
+	_, weg, _ := strings.Cut(owner, "<details class=weggelegt>")
+	mustContain(t, weg, "<span>Später erst</span>", "Zurückholen</button>")
+
+	_, admin, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "clara", "family,admins")
+	mustContain(t, admin, "Whoami: Post", "Zweite Festplatte einbauen", "Für alle", "data-anzahl>2<") // her own archive never answered: no row, no line
+	mustNotContain(t, admin, "3 Fragen offen", "Im Archiv", "Bens Sache")
+
+	_, ben, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "ben", "family")
+	mustContain(t, ben, "Gerade gibt es nichts zu entscheiden.", `<a class=haupt href="/netzlaufwerk">Ansehen</a>`, "Für alle", "<b>Discogs-Schlüssel</b>")
+	mustNotContain(t, ben, "data-anzahl", "Whoami", "Archiv: Postfach", "Im Archiv", "Zweite Festplatte", "Später erst")
+	before(t, ben, "Discogs-Schlüssel", "Bens Sache") // a key before setup
+
+	// Start: the one row, its number the decisions' alone
+	for _, p := range []string{"anna", "clara"} {
+		_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, p, "family,admins")
+		mustContain(t, start, `<a class="karte aufgaben-zeile" href=/fuer-dich><span class=was><b>Für dich</b><span class=naechste>2 Freigaben</span></span><span class="zahl dringend" data-anzahl>2</span></a>`)
+		mustNotContain(t, start, "Zweite Festplatte", "Whoami", "Aufgaben offen", "Wartet auf dich")
+	}
+	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "ben", "family")
+	mustContain(t, start, `<span class=naechste>Nichts zu entscheiden</span></span></a>`)
+	mustNotContain(t, start, "data-anzahl", "Freigabe")
+}
+
+// „Erledigt“ is there only where nobody can measure it: a task Laib checks
+// itself (fertig_wenn) leads there instead; a setup and a page lead there.
+func TestErledigtNurWoNiemandMisst(t *testing.T) {
+	knopf := func(a aufgabe) string { return zeitZeilen(func(id string) string { return id }, []aufgabe{a}) }
+	mustContain(t, knopf(aufgabe{titel: "Platte einstecken", laib: 4}), "<button class=haupt data-laeuft=\"erledigt.laeuft\">erledigt</button>")
+	mustNotContain(t, knopf(aufgabe{titel: "Platte einstecken", laib: 4, fertigWenn: "status platte"}), "erledigt")
+	b := knopf(aufgabe{titel: "Platte einstecken", laib: 4, fertigWenn: "status platte", href: "https://laib.box.test/#aufgabe-4", extern: "In Laib öffnen"})
+	mustContain(t, b, `<a class=haupt href="https://laib.box.test/#aufgabe-4">In Laib öffnen</a>`)
+	mustNotContain(t, b, "erledigt")
 }
 
 // A Laib before laib#1195 (the box's v2.24.0) and an archive before the
 // plugin contract: no key rows, no tasks, no quiet line, no error.
-func TestDeineAufgabenWithAnOlderLaib(t *testing.T) {
+func TestFuerDichWithAnOlderLaib(t *testing.T) {
 	cfg := cfg362(t, true)
-	_, body, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family,admins")
-	mustContain(t, body, "Zweite Platte einbauen")
-	mustNotContain(t, body, "Entscheidung", "Archiv: Postfach", "Im Archiv", "Archiv", saysAufgabenNicht, "Whoami", "antwortet gerade nicht")
+	_, body, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "anna", "family,admins")
+	mustContain(t, body, "Zweite Festplatte einbauen")
+	mustNotContain(t, body, "Archiv: Postfach", "Im Archiv", "Archiv", "lassen sich gerade nicht lesen", "Whoami", "antwortet gerade nicht")
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family,admins")
 	mustNotContain(t, start, "Archiv: Postfach")
-	mustContain(t, start, "2 Entscheidungen in der Inbox")
+	mustContain(t, start, "2 Freigaben")
 }
 
 // /napi/einrichtung carries the same rows (homes#362): each with its whole
-// address, keys and questions before the modules (a decision is /wartet's); an admin's
+// address, what protects the data, keys and questions before the rest, none urgent; an admin's
 // rows for whom Homes saw among the admins, another person's own only.
 func TestAppListeIsThePageList(t *testing.T) {
 	cfg := cfg362(t, false)
@@ -180,19 +189,18 @@ func TestAppListeIsThePageList(t *testing.T) {
 	}
 	familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family,admins") // a page seen with Authelia's admins
 	zs := liste(context.Background(), "anna")
-	if got := strings.Join(names(zs), " "); got != "schluessel-WHO_MAIL schluessel-ARCHIV_IMAP plugin-archiv-fragen aufgabe-20 aufgabe-23" {
+	if got := strings.Join(names(zs), " "); got != "aufgabe-20 schluessel-WHO_MAIL schluessel-ARCHIV_IMAP plugin-archiv-fragen aufgabe-23" {
 		t.Fatalf("the owner's rows: %s", got)
 	}
-	if z := zs[0]; !strings.HasPrefix(z.Link, "https://laib.box.test/schluessel?name=WHO_MAIL") || !z.Vorn || z.Titel != "Whoami: Post" {
+	if z := zs[1]; !strings.HasPrefix(z.Link, "https://laib.box.test/schluessel?name=WHO_MAIL") || !z.Vorn || z.Titel != "Whoami: Post" {
 		t.Errorf("%+v", z)
 	}
-	if z := zs[4]; z.Link != "https://www.box.test/aufgaben#aufgabe-23" || z.Vorn {
+	if z := zs[4]; z.Link != "https://www.box.test/fuer-dich#aufgabe-23" || z.Vorn {
 		t.Errorf("%+v", z)
 	}
-	// dringend (homes-android#290): a missing key; a question, a task not
-	for i, want := range []bool{true, true, false, false, false} {
-		if zs[i].Dringend != want {
-			t.Errorf("%s: dringend %v", zs[i].Name, zs[i].Dringend)
+	for _, z := range zs { // orange is what waits for a decision, never one of these (owner 2026-12-22)
+		if z.Dringend {
+			t.Errorf("%s: dringend", z.Name)
 		}
 	}
 	if got := strings.Join(names(liste(context.Background(), "ben")), " "); got != "aufgabe-25 aufgabe-23 aufgabe-24" {
@@ -222,7 +230,7 @@ func TestDokumenteLeadsToScannenAndZuordnen(t *testing.T) {
 
 // archiv ADR 0001 §4, homes ADR 0003: the archive's tasks are its owner's
 // only. Handed over while her vault was open, they stay with their text
-// while it is locked („Stand: gestern“), on Deine Aufgaben, Start and in
+// while it is locked („Stand: gestern“), on „Für dich“ and in
 // the app; a key among the keys, the questions among the questions. ben
 // (family) and clara (an admin) never see them, and Homes does not even
 // ask anna's archive for them. The archive silent: the same rows and one
@@ -243,16 +251,16 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	answer = `{"vertrag":1,"name":"Archiv","icon":"archiv","link":"https://archiv.box.test/tresor"}` // locked now: no tasks to say
 	jetzt = gestern.Add(14 * time.Hour)
 
-	_, page, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family")
-	offen := section(t, page, "karte-offen")
-	mustContain(t, offen, `<a href="https://archiv.box.test/tresor/quellen">Im Archiv fehlt ein Schlüssel</a>`,
-		`<a href="https://archiv.box.test/tresor">Wie steht Ben zu Clara?</a>`, "Stand: gestern · Vorschlag, weil",
-		`<a href="https://archiv.box.test/tresor/pflege">4 Dinge zum Aufräumen im Archiv</a>`)
+	_, page, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "anna", "family")
+	offen := zeitTeil(page)
+	mustContain(t, offen, "<b>Im Archiv fehlt ein Schlüssel</b>", `href="https://archiv.box.test/tresor/quellen"`,
+		"<b>Wie steht Ben zu Clara?</b>", "Stand: gestern · Vorschlag, weil",
+		"<b>4 Dinge zum Aufräumen im Archiv</b>", `href="https://archiv.box.test/tresor/pflege"`)
 	mustNotContain(t, page, "antwortet gerade nicht")
 	before(t, offen, "fehlt ein Schlüssel", "Wie steht Ben")
 	before(t, offen, "Wie steht Ben", "Für alle")
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family")
-	mustContain(t, start, `<span class=naechste>Im Archiv fehlt ein Schlüssel</span>`)
+	mustContain(t, start, "Nichts zu entscheiden")
 	if *asked != 3 {
 		t.Fatalf("anna's archive asked %d times for one hand-over and anna's two pages", *asked)
 	}
@@ -260,7 +268,7 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	mustContain(t, mehr, `href="https://archiv.box.test/tresor"`, ">Archiv<")
 
 	for _, v := range [][2]string{{"ben", "family"}, {"clara", "family,admins"}} {
-		_, page, _ := familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, v[0], v[1])
+		_, page, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, v[0], v[1])
 		_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, v[0], v[1])
 		_, mehr, _ := familyPageAs(t, Start, cfg, "GET", "/start", v[0], v[1])
 		mustNotContain(t, page+start+mehr, "Im Archiv", "Aufräumen", "/tresor", "Wie steht", ">Archiv<")
@@ -276,8 +284,8 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	}
 
 	answer = "kaputt" // the archive breaks: what it handed over stays, one quiet line, nothing breaks
-	_, page, _ = familyPageAs(t, DeineAufgaben, cfg, "GET", aufgabenPath, "anna", "family")
-	mustContain(t, page, "<p class=k>Archiv antwortet gerade nicht.</p>", "Wie steht Ben zu Clara?", "Stand: gestern")
+	_, page, _ = familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "anna", "family")
+	mustContain(t, page, "<p class=gelb role=status>Archiv antwortet gerade nicht.</p>", "Wie steht Ben zu Clara?", "Stand: gestern")
 	_, mehr, _ = familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
 	mustContain(t, mehr, "Archiv antwortet gerade nicht.")
 }

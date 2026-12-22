@@ -25,7 +25,7 @@ import (
 // household. An admin's change is written once they confirmed it in
 // place; anyone else's waits for an admin: every admin is told on their
 // chat channel (bote-notify, laib#1360) with the link to the decision, and it is a
-// task on their „Deine Aufgaben“; the first admin's answer counts, and the
+// task on their „Für dich“; the first admin's answer counts, and the
 // person is told what came of it. Nothing waits longer than Frist.
 //
 // This is the household approving a change to one of its HA automations,
@@ -169,7 +169,7 @@ func (d *Dienst) wuenschen(ctx context.Context, p plan, wer Wer) (Freigabe, erro
 }
 
 // sag tells person one line through bote-notify (laib#1360); a failure, or
-// no Bote, is logged, the wish stays on the admins' Deine Aufgaben.
+// no Bote, is logged, the wish stays on the admins' Für dich.
 func (d *Dienst) sag(ctx context.Context, person, text string) {
 	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()

@@ -331,7 +331,7 @@ After naming, „Was soll ‚<Name>‘ tun?“:
   admin is confirmed in place. A change by anyone else waits: Homes tells
   every admin on their chat channel (bote-notify, Signal first; `laib tell` until the 2026-12-05 amendment) „Anna
   möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden“ with the link to the
-  decision on Homes (a task in „Deine Aufgaben“, Freigeben / Ablehnen);
+  decision on Homes (a task in „Für dich“, Freigeben / Ablehnen);
   the first admin's answer counts, the person sees „wartet auf
   Freigabe“, then what came of it. A new automation by a non-admin goes
   to the admins the same way as a wish: the admin continues with the Bote
@@ -433,7 +433,7 @@ out (laib#1358, laib#1360).
   to bote-notify itself (`HOMES_NOTIFY_URL`, `HOMES_NOTIFY_KEY` =
   `BOTE_NOTIFY_TOKEN`), as it already calls the Bote's API; no
   `laib tell`. The recipients, the text and the 7 days are unchanged.
-  Without the Bote the wish waits on the admins' Deine Aufgaben, and
+  Without the Bote the wish waits on the admins' Für dich, and
   Homes' log says nobody was told.
 
 ## Consequences

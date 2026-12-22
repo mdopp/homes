@@ -193,20 +193,16 @@ func TestAPersonsWishWaitsAndTheFirstAdminAnswers(t *testing.T) {
 	mustNotContain(t, tagGet(t, Tag(r.cfg), loc, "anna").Body.String(), "<div hidden data-auffrischen=10>")
 }
 
-// What waits (/wartet, owner 2026-12-11): the wish waits for each admin,
-// the owner and another, until answered; not for the person who asked, nor
-// anyone else; it is no task of Deine Aufgaben's.
+// On „Für dich“ the wish waits for each admin, the owner and another,
+// until answered; not for the person who asked, nor anyone else.
 func TestTheWishWaitsForTheAdmins(t *testing.T) {
 	r := newTagRig(t)
 	r.cfg.Wartet = &warten.Quellen{Tags: r.cfg.Tags}
 	got, _ := r.cfg.Tags.Aendern(t.Context(), tagaktion.Wunsch{Art: tagaktion.Verbinden, Tag: tagBuero, Automation: "1700000000001"}, tagaktion.Wer{Login: "anna"}, true)
 	for user, sees := range map[string]bool{"michael": true, "petra": true, "anna": false, "ben": false} {
-		body := tagGet(t, Wartet(r.cfg), warten.Pfad, user).Body.String()
+		body := tagGet(t, FuerDich(r.cfg), warten.Pfad, user).Body.String()
 		if has := strings.Contains(body, TagFreigabePath+got.Freigabe); has != sees {
 			t.Errorf("%s sees the wish: %v", user, has)
-		}
-		if strings.Contains(tagGet(t, DeineAufgaben(r.cfg), "/aufgaben", user).Body.String(), TagFreigabePath) {
-			t.Errorf("%s: the wish among Deine Aufgaben", user)
 		}
 	}
 }

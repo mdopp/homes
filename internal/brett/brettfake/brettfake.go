@@ -371,6 +371,20 @@ func (b *Brett) Wissen() string {
 	return task(b.neu("Wissen", "Das weiß die Werkstatt über dich und diese Box.", "qwen", "blocked", "werkstatt-wissen"))["id"].(string)
 }
 
+// Karte is a card in status, not through the door.
+func (b *Brett) Karte(titel, status string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return task(b.neu(titel, "", "qwen", status, ""))["id"].(string)
+}
+
+// Leeren takes every card off the board.
+func (b *Brett) Leeren() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.shows, b.order = map[string]map[string]any{}, nil
+}
+
 // Schreibt is a line on card id as Hermes' CLI writes it, any author (the Werkstatt, a worker).
 func (b *Brett) Schreibt(id, author, body string) {
 	b.mu.Lock()

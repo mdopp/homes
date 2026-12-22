@@ -13,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/samba/sambafake"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // haus#52, laib#296: each person sets their own network-drive password on
@@ -153,16 +154,16 @@ func TestNetzlaufwerkInTheReadersLanguage(t *testing.T) {
 }
 
 // owner 2026-11-07: Start has no Netzlaufwerk line; a password not set yet
-// is a task, Start's Aufgaben line names it; one set is nothing on Start.
-func TestStartLeadsToTheNetzlaufwerk(t *testing.T) {
+// is a task on „Für dich“, where Start's row leads; one set is none.
+func TestFuerDichLeadsToTheNetzlaufwerk(t *testing.T) {
 	_, cfg := netzlaufwerk(t, true)
 	for user, want := range map[string]bool{"anna": true, "ben": false} {
-		req := httptest.NewRequest("GET", "/start", nil)
+		req := httptest.NewRequest("GET", warten.Pfad, nil)
 		req.Header.Set("Remote-User", user)
 		rec := httptest.NewRecorder()
-		Start(cfg).ServeHTTP(rec, req)
-		if got := strings.Contains(rec.Body.String(), `<span class=naechste>Netzlaufwerk-Passwort festlegen</span>`); got != want {
-			t.Errorf("%s: the task on Start %v, want %v", user, got, want)
+		FuerDich(cfg).ServeHTTP(rec, req)
+		if got := strings.Contains(rec.Body.String(), `<a class=haupt href="/netzlaufwerk">Einrichten</a>`); got != want {
+			t.Errorf("%s: the task %v, want %v", user, got, want)
 		}
 	}
 }

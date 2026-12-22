@@ -18,7 +18,7 @@ import (
 
 // achtung is the Übersicht's top (owner 2026-11-06: „Was braucht mich?“):
 // only what needs the admin, red before yellow — the services not green,
-// laib diag's red and yellow findings, the due Box-Aufgaben, what waits
+// laib diag's red and yellow findings, what waits
 // for him (internal/warten, the badge's number) — else one calm line, and the guarantees (haus#2). What runs
 // the box — its load, the Operator and its skills, the morning report, the
 // journal — is on Laib's own page, linked below (laib ADR 0035, owner
@@ -32,7 +32,7 @@ func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 	fetchCtx(ctx, func(ctx context.Context) { ready, rows, err = cfg.Laib.Status(ctx) },
 		func(ctx context.Context) { found, derr = cfg.Laib.Befunde(ctx) },
 		func(ctx context.Context) {
-			waiting = cfg.Family.Wartet.Fuer(ctx, r.Header.Get("Remote-User"), isAdmin(r))
+			waiting = cfg.Family.Wartet.Fuer(ctx, texte.Von(r), r.Header.Get("Remote-User"), isAdmin(r))
 		})
 	if err != nil {
 		return "<h1>Box</h1><p class=rot>" + saysLaibSilent + "</p>" + einzelheiten(err.Error())
@@ -67,14 +67,11 @@ func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 	if ready.Drift > 0 { // the running box differs from what Laib rendered
 		add("gelb", fmt.Sprintf(texte.Von(r).T("box.drift"), ready.Drift))
 	}
-	if ready.AufgabenFaellig > 0 { // the Box-Aufgaben's badge (haus#115)
-		add("gelb", "<a href=\""+boxAufgabenPfad+"\">"+texte.Anzahl(ready.AufgabenFaellig, texte.Von(r).T("box.faellig"), texte.Von(r).T("box.faellig.n"))+"</a>")
-	}
 	for _, s := range waiting.Stumm {
 		add("gelb", html.EscapeString(s))
 	}
 	if waiting.Anzahl > 0 { // the badge's number and its list (internal/warten); deciding stays Laib's page's (ADR 0012, haus#157)
-		add("k", `<a href="`+warten.Pfad+`">Wartet auf dich: `+html.EscapeString(waiting.Satz)+"</a>")
+		add("k", `<a href="`+warten.Pfad+`">`+texte.Von(r).T(texte.NavAufgaben)+": "+html.EscapeString(waiting.Satz)+"</a>")
 	}
 	foot := kept(ready, isAdmin(r), cfg)
 	if found.At != nil {

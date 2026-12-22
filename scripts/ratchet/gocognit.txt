@@ -1,6 +1,6 @@
 # scripts/ratchet.py gocognit: functions over 30, the number is the score
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 50
+# total 49
 32 cmd/homes/main.go: main.main
 37 internal/caldav/carddav.go: caldav.(*Client).cards
 36 internal/caldav/vcard.go: caldav.Contacts
@@ -25,7 +25,6 @@
 45 internal/napi/upload.go: napi.(*uploads).store
 32 internal/notes/kopf.go: notes.(*Dir).byHead
 31 internal/notes/notes.go: notes.(*Dir).Read
-37 internal/pages/box_aufgaben.go: pages.aufgabenCard
 31 internal/pages/ding.go: pages.Ding
 34 internal/pages/discogs.go: pages.Discogs
 31 internal/pages/dokumente.go: pages.Dokumente

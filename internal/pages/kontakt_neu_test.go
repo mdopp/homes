@@ -279,7 +279,7 @@ func TestKontaktAntwortMeldung(t *testing.T) {
 		t.Errorf("no Laib: %s", rec.Body.String())
 	}
 	if n := len(cfg.Antworten.ZuPruefen("anna")); n != 4 {
-		t.Errorf("%d answers on Deine Aufgaben, want 4", n)
+		t.Errorf("%d answers on Für dich, want 4", n)
 	}
 }
 

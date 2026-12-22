@@ -1,18 +1,18 @@
-// Package warten is what waits for a person, one truth for every place that
-// counts it (owner 2026-12-11: „Die App sagt mir in der Übersicht, dass 3
-// Dinge auf mich warten … aber wo und welche … finde ich nirgends. … Ein
-// Frontend muss immer konsistent sein!“). The app's badge and its
-// notification (/napi/jetzt), Start's row, the list /wartet and
-// /napi/wartet all say Fuer's number and its parts, never one of their own.
+// Package warten is what goes on only when a person says so, one truth for
+// every place that counts it (owner 2026-12-11: „Ein Frontend muss immer
+// konsistent sein!“; 2026-12-22: „nur noch eine Stelle“). The orange number
+// of Start's row „Für dich“, the page, the app's badge, its notification
+// (/napi/jetzt) and /napi/wartet all say Fuer's, never one of their own; the
+// app's Aufträge tile and the board say its share, the cards.
 //
-// What waits for a person is what nobody else moves on until she does: for
-// an admin, Laib's open Inbox entries (a decision), the Auftragsbrett's
-// cards that ask her (a question), failed (a failure) or wait for her check
-// (a review), a visitor asking for access, a wish for a tag's automation
-// and a robot vacuum's care part to replace (owner 2026-12-15). A card that talks an Inbox entry through counts once, as
-// the entry. Another person has none of these (they are the admins', laib
-// ADR 0038 §2): her number is 0, and nothing shows. Deine Aufgaben is a
-// different thing — what she can set up or do — and says so in its words.
+// For an admin that is: Laib's open Inbox entries (a decision), the
+// Auftragsbrett's cards that ask her (a question), do not get any further (a
+// failure, or stopped with a report and no question) or wait for her check,
+// a visitor asking for access, a wish for a tag's automation. A card that
+// talks an Inbox entry through counts once, as the entry; the standing card
+// „Wissen“ only while it asks. Another person has none of these (they are
+// the admins', laib ADR 0038 §2): her number is 0. What a person can set up
+// or do when she has time is the page's second part and has no number.
 package warten
 
 import (
@@ -43,21 +43,13 @@ const (
 	Fehler       = "fehler"       // a card that failed
 	Pruefung     = "pruefung"     // a card that waits for the check
 	Anfrage      = "anfrage"      // a visitor asking for access, a wish for a tag's automation
-	Pflege       = "pflege"       // a robot vacuum's care part to replace soon (owner 2026-12-15)
 )
 
-// arten are the kinds in order, each part's words for one and for more.
-var arten = []struct{ art, eins, mehr string }{
-	{Entscheidung, "1 Entscheidung in der Inbox", "%d Entscheidungen in der Inbox"},
-	{Frage, "1 Frage auf dem Auftragsbrett", "%d Fragen auf dem Auftragsbrett"},
-	{Fehler, "1 gescheiterter Auftrag", "%d gescheiterte Aufträge"},
-	{Pruefung, "1 Auftrag zum Prüfen", "%d Aufträge zum Prüfen"},
-	{Anfrage, "1 Anfrage in Homes", "%d Anfragen in Homes"},
-	{Pflege, "1 Teil zum Tauschen", "%d Teile zum Tauschen"},
-}
+// arten are the kinds in the page's order; their words are the catalog's fuer-dich.<kind>.1 and .n.
+var arten = []string{Entscheidung, Frage, Fehler, Pruefung, Anfrage}
 
 // Pfad is the list's page in Homes.
-const Pfad = "/wartet"
+const Pfad = "/fuer-dich"
 
 type (
 	// Stand is what waits for one person: the number, its parts in words,
@@ -82,6 +74,7 @@ type (
 		ID    string `json:"id"`
 		Titel string `json:"titel"`
 		Warum string `json:"warum,omitempty"`
+		Mehr  string `json:"mehr,omitempty"` // the worker's report behind it, folded
 		Link  string `json:"link,omitempty"`
 	}
 )
@@ -100,15 +93,9 @@ type Quellen struct {
 // Wait is how long Fuer waits for any one backend.
 var Wait = 3 * time.Second
 
-// Satzteile are the sentences for a source that did not answer.
-const (
-	SagtInboxStumm = "Laibs Inbox hat nicht geantwortet: was dort wartet, fehlt hier."
-	SagtBrettStumm = "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier."
-)
-
-// Fuer is what waits for person; admin says whether she is one of the
+// Fuer is what waits for person, in sp; admin says whether she is one of the
 // box's admins. The one function every surface asks.
-func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
+func (q *Quellen) Fuer(ctx context.Context, sp texte.Sprache, person string, admin bool) Stand {
 	out := Stand{Teile: []Teil{}, Eintraege: []Eintrag{}}
 	if q == nil || person == "" || !admin {
 		return out
@@ -116,11 +103,7 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 	var inbox []laib.Proposal
 	var board *brett.Board
 	var ierr, berr error
-	var pflege []Eintrag
 	var reads []func(context.Context)
-	if q.HA != nil {
-		reads = append(reads, func(ctx context.Context) { pflege = q.pflege(ctx) })
-	}
 	if q.Laib != nil {
 		reads = append(reads, func(ctx context.Context) { inbox, ierr = q.Laib.Inbox(ctx) })
 	}
@@ -134,7 +117,7 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 	offen := map[int]bool{}
 	if ierr != nil {
 		protokoll.Printf("homes: wartet: inbox: %v", ierr)
-		out.Stumm = append(out.Stumm, SagtInboxStumm)
+		out.Stumm = append(out.Stumm, sp.T("fuer-dich.stumm.inbox"))
 	}
 	for _, p := range inbox {
 		if p.Status != "" && p.Status != "open" {
@@ -142,38 +125,37 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 		}
 		offen[p.ID] = true
 		out.Eintraege = append(out.Eintraege, Eintrag{Art: Entscheidung, ID: strconv.Itoa(p.ID), Titel: p.Titel(),
-			Warum: "Laib fragt, bevor es die Box ändert.", Link: q.laib("/inbox#" + strconv.Itoa(p.ID))})
+			Warum: sp.T("fuer-dich.warum.entscheidung"), Link: q.laib("/inbox#" + strconv.Itoa(p.ID))})
 	}
 	if berr != nil {
 		protokoll.Printf("homes: wartet: board: %v", berr)
-		out.Stumm = append(out.Stumm, SagtBrettStumm)
+		out.Stumm = append(out.Stumm, sp.T("fuer-dich.stumm.brett"))
 	} else if board != nil {
-		out.Eintraege = append(out.Eintraege, q.karten(ctx, *board, offen)...)
+		out.Eintraege = append(out.Eintraege, q.karten(ctx, sp, *board, offen)...)
 	}
-	out.Eintraege = append(out.Eintraege, q.anfragen()...)
-	out.Eintraege = append(out.Eintraege, pflege...)
+	out.Eintraege = append(out.Eintraege, q.anfragen(sp)...)
 	slices.SortStableFunc(out.Eintraege, func(a, b Eintrag) int { return rang(a.Art) - rang(b.Art) })
-	return zaehlen(out)
+	return zaehlen(sp, out)
 }
 
 // zaehlen sets the number, the parts and the sentence from the items.
-func zaehlen(s Stand) Stand {
+func zaehlen(sp texte.Sprache, s Stand) Stand {
 	var satz []string
-	for _, a := range arten {
+	for _, art := range arten {
 		n := 0
 		for _, e := range s.Eintraege {
-			if e.Art == a.art {
+			if e.Art == art {
 				n++
 			}
 		}
 		if n == 0 {
 			continue
 		}
-		text := a.eins
+		text := sp.T(texte.ID("fuer-dich." + art + ".1"))
 		if n > 1 {
-			text = strings.Replace(a.mehr, "%d", strconv.Itoa(n), 1)
+			text = fmt.Sprintf(sp.T(texte.ID("fuer-dich."+art+".n")), n)
 		}
-		s.Teile = append(s.Teile, Teil{Art: a.art, Anzahl: n, Text: text})
+		s.Teile = append(s.Teile, Teil{Art: art, Anzahl: n, Text: text})
 		satz = append(satz, text)
 		s.Anzahl += n
 	}
@@ -191,9 +173,7 @@ func (s Stand) Zahl(art string) int {
 	return 0
 }
 
-func rang(art string) int {
-	return slices.IndexFunc(arten, func(a struct{ art, eins, mehr string }) bool { return a.art == art })
-}
+func rang(art string) int { return slices.Index(arten, art) }
 
 // art is what a card's stand means for the admin, "" while it does not
 // wait for him (it runs, waits for a worker, is in Besprechung — his own
@@ -208,7 +188,7 @@ const maxKarten = 20
 // karten are the board's cards that wait for him, each read whole for its
 // exact stand and its question (the worker's last line, the failure's
 // sentence); a card that talks an open Inbox entry through is that entry.
-func (q *Quellen) karten(ctx context.Context, b brett.Board, offen map[int]bool) []Eintrag {
+func (q *Quellen) karten(ctx context.Context, sp texte.Sprache, b brett.Board, offen map[int]bool) []Eintrag {
 	var ks []brett.Karte
 	for _, col := range b.Columns {
 		for _, t := range col.Tasks {
@@ -222,7 +202,7 @@ func (q *Quellen) karten(ctx context.Context, b brett.Board, offen map[int]bool)
 		reads[i] = func(ctx context.Context) {
 			if s, err := q.Brett.Task(ctx, ks[i].ID); err == nil {
 				ks[i] = s.Karte()
-				if s.Steht() { // the standing card „Wissen“ waits only while it asks
+				if ks[i].Ruht { // the standing card „Wissen“ waits only while it asks
 					ks[i].Stand = ""
 				}
 			}
@@ -235,22 +215,35 @@ func (q *Quellen) karten(ctx context.Context, b brett.Board, offen map[int]bool)
 		if a == "" { // the card's own word says it no longer waits
 			continue
 		}
-		out = append(out, Eintrag{Art: a, ID: k.ID, Titel: k.Titel, Warum: warum(k), Link: q.homes("/auftraege/" + k.ID)})
+		e := Eintrag{Art: a, ID: k.ID, Titel: k.Titel, Warum: warum(sp, k), Link: q.homes("/auftraege/" + k.ID)}
+		if a == Fehler {
+			e.Warum, e.Mehr = sp.T("fuer-dich.warum.fehler"), bericht(k)
+		}
+		out = append(out, e)
 	}
 	return out
 }
 
-// warum is a card's question, its failure or the check it waits for, in one line.
-func warum(k brett.Karte) string {
+// warum is a card's question in one line; for the others what it is about.
+func warum(sp texte.Sprache, k brett.Karte) string {
+	if b := bericht(k); b != "" && art(k.Stand) == Frage {
+		return kurz(b)
+	}
+	return sp.T(texte.ID("fuer-dich.warum." + art(k.Stand)))
+}
+
+// bericht is a failed run's sentence, else the last thing said on the card
+// by anyone but him; "" for nothing.
+func bericht(k brett.Karte) string {
 	if k.Grund != nil && *k.Grund != "" {
-		return kurz(*k.Grund)
+		return *k.Grund
 	}
 	for i := len(k.Verlauf) - 1; i >= 0; i-- {
 		if v := k.Verlauf[i]; v.Von != "du" && strings.TrimSpace(v.Text) != "" {
-			return kurz(v.Text)
+			return strings.TrimSpace(v.Text)
 		}
 	}
-	return map[string]string{Frage: "Der Auftrag fragt dich etwas.", Fehler: "Der Auftrag ist gescheitert.", Pruefung: "Der Auftrag wartet, dass du ihn prüfst."}[art(k.Stand)]
+	return ""
 }
 
 // kurz is s in one line of at most 160 characters.
@@ -263,38 +256,41 @@ func kurz(s string) string {
 }
 
 // anfragen are Homes' own: a visitor asking for access, a wish for a tag's automation.
-func (q *Quellen) anfragen() (out []Eintrag) {
+func (q *Quellen) anfragen(sp texte.Sprache) (out []Eintrag) {
 	if q.Zugang != nil {
 		as, err := q.Zugang.Offen()
 		if err != nil {
 			protokoll.Printf("homes: wartet: zugang: %v", err)
 		}
 		for _, a := range as {
-			out = append(out, Eintrag{Art: Anfrage, ID: "zugang-" + a.ID, Titel: fmt.Sprintf(texte.T(texte.ZugangAnfrage), cmp.Or(a.Name, "?")),
-				Warum: cmp.Or(a.Kontakt, "Ja oder Nein sagt ein Admin."), Link: q.homes("/zugang")})
+			out = append(out, Eintrag{Art: Anfrage, ID: "zugang-" + a.ID, Titel: fmt.Sprintf(sp.T(texte.ZugangAnfrage), cmp.Or(a.Name, "?")),
+				Warum: cmp.Or(a.Kontakt, sp.T("fuer-dich.warum.zugang")), Link: q.homes("/zugang")})
 		}
 	}
 	for _, f := range q.Tags.Offen() {
 		out = append(out, Eintrag{Art: Anfrage, ID: "tag-" + f.ID, Titel: f.Text,
-			Warum: "Freigeben oder ablehnen; die erste Antwort eines Admins zählt.", Link: q.homes("/tag/freigabe/" + f.ID)})
+			Warum: sp.T("fuer-dich.warum.tag"), Link: q.homes("/tag/freigabe/" + f.ID)})
 	}
 	return out
 }
 
-// pflege are the robot vacuums' care parts under sauger.Tauschen, each
-// „Robert: Filter tauschen“, leading to the vacuum's page; HA not
-// answering leaves them out (its next read brings them).
-func (q *Quellen) pflege(ctx context.Context) (out []Eintrag) {
+// Pflege are the robot vacuums' care parts under sauger.Tauschen, for „Wenn
+// du mal Zeit hast“: „Robert: Filter tauschen“, leading to the vacuum's
+// page; HA not answering leaves them out (its next read brings them).
+func (q *Quellen) Pflege(ctx context.Context, sp texte.Sprache) (out []Eintrag) {
+	if q == nil || q.HA == nil {
+		return nil
+	}
 	states, err := q.HA.States(ctx)
 	if err != nil {
 		protokoll.Printf("homes: wartet: home assistant: %v", err)
 		return nil
 	}
 	reg, _ := q.HA.CachedRegistry(ctx)
-	for _, v := range sauger.Find("de", states, reg, time.Now()) {
+	for _, v := range sauger.Find(sp, states, reg, time.Now()) {
 		for _, t := range v.Bald() {
-			out = append(out, Eintrag{Art: Pflege, ID: "pflege-" + t.Entity, Titel: v.Name() + ": " + fmt.Sprintf(texte.T(texte.SaugerTauschen), t.Name),
-				Warum: fmt.Sprintf(texte.T(texte.SaugerNoch), t.Prozent) + " " + texte.T(texte.SaugerPflegeHinweis), Link: q.homes(cards.ThingPage(v.Vacuum.EntityID))})
+			out = append(out, Eintrag{ID: "pflege-" + t.Entity, Titel: v.Name() + ": " + fmt.Sprintf(sp.T(texte.SaugerTauschen), t.Name),
+				Warum: fmt.Sprintf(sp.T(texte.SaugerNoch), t.Prozent) + " " + sp.T(texte.SaugerPflegeHinweis), Link: q.homes(cards.ThingPage(v.Vacuum.EntityID))})
 		}
 	}
 	return out

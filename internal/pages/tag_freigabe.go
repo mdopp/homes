@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/tagaktion"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // TagFreigabePath is where an admin answers a wish for a tag's automation
 // (ADR 0004 §8): the link in the line every admin is told, and the task
-// on their Deine Aufgaben. Freigeben writes the change as that admin (a
+// on their Für dich. Freigeben writes the change as that admin (a
 // new automation: passed to the Bote, whose reply is theirs to go on
 // with), Ablehnen does nothing; the first admin's answer counts, the
 // person is told either way. The person who asked sees how it stands.
@@ -24,7 +25,7 @@ func TagFreigabe(cfg StartConfig) http.HandlerFunc {
 		id, user := strings.TrimPrefix(r.URL.Path, TagFreigabePath), r.Header.Get("Remote-User")
 		f, ok := cfg.Tags.Freigabe(id)
 		if !ok || f.Von != user && !isAdmin(r) {
-			missing{http.StatusNotFound, "Diesen Wunsch gibt es nicht (mehr).", "Deine Aufgaben", aufgabenPath, "Zu deinen Aufgaben"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Diesen Wunsch gibt es nicht (mehr).", "Für dich", warten.Pfad, "Für dich"}.write(w, r, cfg)
 			return
 		}
 		if r.Method != http.MethodPost {

@@ -22,7 +22,7 @@ import (
 // lassen“ for a person one has no card of. Kontakte's button (anyone's)
 // makes the link and hands it to the share sheet as „Daten prüfen lassen“
 // does; the person fills the same public form, empty; the answer waits on
-// Deine Aufgaben, its sender is told on Signal, and it is decided at
+// Für dich, its sender is told on Signal, and it is decided at
 // AntwortenPath/<id>. The answer is the sender's: since 2026-11-28 (owner:
 // „Warum ins Haushalt-Telefonbuch und nicht meins?“) for their own
 // Handy-Kontakte, on the arrival card (kontakt_ankunft.go) and written by

@@ -66,7 +66,7 @@ Under that rule the owner decided, 2026-11-10:
 Moves to the archive (a later PR, with the archive's side first):
 
 - `internal/netz` and its pages: „Steht nahe“, `/kontakte/netz`,
-  „Beziehungen klären“ and its task on Deine Aufgaben, the relation
+  „Beziehungen klären“ and its task on Für dich, the relation
   section on a contact's page that edits the net's answers.
 - The `gesichter` question flows that infer facts from one person's photos
   („Ist das …?“, „Dieselbe Person?“, „Wer ist das?“) as far as they serve

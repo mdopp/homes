@@ -453,7 +453,7 @@ test('the tag page stacks its blocks on a phone', async ({ page }, info) => {
 
 // ADR 0004 §5, §8: a tag's own page. Its button acts in place as the signed-in
 // person; another person's link shows its sentence, then waits for an admin
-// (fetched again), who answers from Deine Aufgaben; the page then says what came of it.
+// (fetched again), who answers from Für dich; the page then says what came of it.
 test('a tag page acts in place, and a link waits for an admin', async ({ page, context }, info) => {
   await page.goto('/tag/homes-b0e70e000001');
   await expect(page.getByRole('heading', { name: 'Bürotür' })).toBeVisible();
@@ -473,8 +473,8 @@ test('a tag page acts in place, and a link waits for an admin', async ({ page, c
   const waiting = page.url();
 
   await context.clearCookies();
-  await page.goto('/wartet'); // what waits for an admin's yes (owner 2026-12-11), no task of Deine Aufgaben's
-  const wunsch = page.locator('li[data-wartet]', { hasText: 'Ben möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden.' });
+  await page.goto('/fuer-dich'); // what waits for an admin's yes
+  const wunsch = page.locator('article[data-fuer-dich]', { hasText: 'Ben möchte ‚Bürotür‘ mit ‚Gute Nacht‘ verbinden.' });
   await wunsch.getByRole('link', { name: 'Beantworten' }).click(); // the card's one tap
   await expect(page.getByRole('heading', { name: 'Freigabe' })).toBeVisible();
   await page.getByRole('button', { name: 'Freigeben' }).click();
@@ -577,69 +577,55 @@ test('Daten sichern is on Meine Daten, the phone change folded', async ({ page }
   expect(await above(page, 'p.schluessel', 'details.wechsel')).toBe(true);
 });
 
-// homes#362: Deine Aufgaben is the one list — the key the box waits for (a decision waiting is
-// /wartet's, owner 2026-12-11) (its form on Laib's page, and back), the archive's questions, then setup; Laib's address in a
-// task is a link; the Box filter has the Box-Aufgaben with Erledigt and Später.
-test('Deine Aufgaben: one list in the owner\'s order, each row one tap away', async ({ page }, info) => {
+// Owner 2026-12-22, „nur noch eine Stelle“ (ADR 0010): „Wenn du mal Zeit hast“ is folded and has no
+// number; three at once, the rest behind „Alle anzeigen“; each row one button to where it is done.
+test('Für dich: what has time is folded, three at once, each row one tap away', async ({ page, request }, info) => {
+  await request.get('/demo/aufgaben');
   await page.setViewportSize({ width: 411, height: 900 });
-  await page.goto('/aufgaben');
-  const offen = page.locator('section[aria-labelledby=karte-offen]');
-  const rows = offen.locator('ul.aufgaben > li > b');
-  await expect(rows.first()).toHaveText('Dokumenten-Mails: Passwort des Postfachs');
-  await expect(offen).not.toContainText('Entscheidung');
-  const key = offen.getByRole('link', { name: 'Dokumenten-Mails: Passwort des Postfachs' });
-  await expect(key).toHaveAttribute('href', /schluessel\?name=DOKUMENTE_MAIL_PASSWORD_ANNA&zurueck=https%3A%2F%2Fhomes\.example%2Faufgaben$/);
-  await expect(offen.getByRole('link', { name: 'Im Archiv: 2 Fragen offen' })).toHaveAttribute('href', 'https://archiv.example/tresor');
-  await expect(offen.getByRole('link', { name: 'https://laib.example/hilfe/waechter' })).toBeVisible();
-  expect(await above(page, 'text=Dokumenten-Mails: Passwort', 'text=Im Archiv: 2 Fragen offen')).toBe(true);
-  expect(await above(page, 'text=Im Archiv: 2 Fragen offen', 'text=Wächter von außen einrichten')).toBe(true);
+  await page.goto('/aufgaben'); // the old address
+  await expect(page).toHaveURL(/\/fuer-dich$/);
+  const zeit = page.locator('details.zeit');
+  const rows = zeit.locator('li[data-zeit]');
+  await expect(rows.first()).toBeHidden();
+  await zeit.locator('summary').first().click();
+  await expect(rows.locator('visible=true')).toHaveCount(3);
+  await zeit.getByText('Alle anzeigen').click();
+  expect(await rows.locator('visible=true').count()).toBeGreaterThan(3);
+  const key = zeit.locator('li', { hasText: 'Dokumenten-Mails: Passwort des Postfachs' });
+  await expect(key.getByRole('link', { name: 'Schlüssel eintragen' })).toHaveAttribute('href', /schluessel\?name=DOKUMENTE_MAIL_PASSWORD_ANNA&zurueck=https%3A%2F%2Fhomes\.example%2Ffuer-dich$/);
+  await expect(zeit.locator('li', { hasText: 'Im Archiv: 2 Fragen offen' }).locator('a.haupt')).toHaveAttribute('href', 'https://archiv.example/tresor');
+  await expect(zeit.getByRole('link', { name: 'https://laib.example/hilfe/waechter' })).toBeVisible();
+  await expect(zeit.locator('[data-anzahl]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await bild(page, info, 'deine-aufgaben.png', { fullPage: true });
-  await page.getByRole('link', { name: 'Box', exact: true }).click();
-  await expect(page).toHaveURL(/\/aufgaben\?nur=box$/);
-  await expect(page.locator('#aufgabe-2')).toContainText('Wächter von außen einrichten');
-  await expect(page.locator('#aufgabe-2').getByRole('button', { name: 'Erledigt' })).toBeVisible();
-  await page.goto('/box/aufgaben');
-  await expect(page).toHaveURL(/\/aufgaben\?nur=box$/);
+  await bild(page, info, 'fuer-dich-zeit.png', { fullPage: true });
 });
 
-// Owner 2026-11-29: „wenigstens … Aufgaben zurückstellen“. Später opens three choices in the card; a
-// tap says „Stellt zurück …“ on the button, the row folds in place with its day and Rückgängig, which
-// brings it back; Laib not answering is said on the page and the button works again. A task's way is
-// its main action.
-test('a task is put off in place, brought back, and a failure is said', async ({ page, request }, info) => {
+// „Später“: one tap, four weeks; the button says it works, the page stays, open, and the row lies under
+// „Weggelegt“ until „Zurückholen“. Laib not answering is said on the page and the button works again.
+test('a thing is put off in place, brought back, and a failure is said', async ({ page, request }, info) => {
   await request.get('/demo/aufgaben');
   await request.get('/demo/laib?ms=600');
   await page.setViewportSize({ width: 411, height: 900 });
-  await page.goto('/aufgaben');
+  await page.goto('/fuer-dich');
+  await page.locator('details.zeit > summary').click();
+  await page.getByText('Alle anzeigen').click();
   await mark(page);
   const row = page.locator('#aufgabe-8');
-  await expect(row.getByRole('link', { name: 'Öffnen →' })).toHaveAttribute('href', '/willkommen');
-  const spaeter = row.getByRole('button', { name: 'Später', exact: true });
-  await expect(row.getByRole('button', { name: 'In einer Woche' })).toBeHidden();
-  await spaeter.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  await spaeter.click();
-  await expect(spaeter).toHaveAttribute('aria-expanded', 'true');
-  await expect(row.getByRole('button', { name: 'In einem Monat' })).toBeVisible();
-  await expect(row.getByLabel('Datum …')).toBeVisible();
-  const week = row.getByRole('button', { name: 'In einer Woche' });
-  await week.click();
+  await expect(row.locator('a.haupt')).toHaveAttribute('href', '/willkommen');
+  await row.getByRole('button', { name: 'Später' }).click();
   await expect(row.getByRole('button', { name: 'Stellt zurück …' })).toBeDisabled();
-  await expect(page.locator('#aufgabe-8')).toContainText(/Zurückgestellt bis \d+\. \S+/);
+  await expect(page.locator('.gesagt')).toHaveText('Kommt in vier Wochen wieder.');
+  await expect(page.locator('#aufgabe-8')).toHaveCount(0);
+  await expect(page.locator('details.zeit')).toHaveAttribute('open', '');
   expect(await stays(page)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await bild(page, info, 'aufgabe-zurueckgestellt.png');
-  await page.locator('#aufgabe-8').getByRole('button', { name: 'Rückgängig' }).click();
-  const back = page.locator('#aufgabe-8').getByRole('button', { name: 'Später', exact: true });
-  await expect(back).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' })).toBeHidden();
+  await page.locator('details.weggelegt > summary').click();
+  await bild(page, info, 'fuer-dich-weggelegt.png', { fullPage: true });
+  await page.locator('details.weggelegt').getByRole('button', { name: 'Zurückholen' }).first().click();
+  await expect(page.locator('.gesagt')).toHaveText('Wieder da.');
   await request.get('/demo/laib?fehler=1');
-  await back.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  await back.click();
-  await expect(back).toHaveAttribute('aria-expanded', 'true');
-  await page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' }).click();
+  await row.getByRole('button', { name: 'Später' }).click();
   await expect(page.locator('#homes-hinweis')).toContainText('Laib antwortet gerade nicht');
-  await expect(page.locator('#aufgabe-8').getByRole('button', { name: 'In einer Woche' })).toBeEnabled();
+  await expect(row.getByRole('button', { name: 'Später' })).toBeEnabled();
   await request.get('/demo/laib?ms=0');
   await request.get('/demo/aufgaben');
 });
@@ -897,11 +883,9 @@ test('a form in a card stacks its fields on a phone', async ({ page }) => {
 });
 
 // owner 2026-11-04: a module's setup is a task; „Ist eingerichtet“ says it
-// runs, the block then keeps its steps without the tick, in place, and the
-// counter beside Aufgaben goes down by one
-test('ticking a setup by hand shrinks the counter in place', async ({ page }) => {
-  await page.goto('/aufgaben');
-  const n = Number(await page.locator('h1 .anzahl').textContent());
+// runs, the block then keeps its steps without the tick, in place, and it
+// is gone from „Für dich“
+test('ticking a setup by hand takes it off Für dich', async ({ page }) => {
   await page.goto('/einrichten/filme');
   await mark(page);
   const block = page.locator('#einrichten-filme');
@@ -912,40 +896,36 @@ test('ticking a setup by hand shrinks the counter in place', async ({ page }) =>
   await expect(block.getByRole('button')).toHaveCount(0);
   await expect(block).toContainText('https://media.example');
   expect(await stays(page), 'ticked in place').toBe(true);
-  await page.goto('/aufgaben');
-  await expect(page.locator('h1')).toContainText(String(n - 1));
-  await expect(page.getByRole('link', { name: 'Noch einmal' })).toHaveCount(0);
-  await expect(page.locator('section[aria-labelledby=karte-erledigt]')).toContainText('Filme und Musik auf dem Handy einrichten');
+  await page.goto('/fuer-dich');
+  await expect(page.locator('body')).not.toContainText('Filme und Musik auf dem Handy einrichten');
 });
 
 // owner 2026-10-30: the wake word the speaker reports, and „Okay Nabu“ Laib selects (2026-12-04)
-// owner 2026-12-06: Start's Deine Aufgaben is one line, Homes' own tasks at once, Laib's part after
-// the page (the key first); what waits for her yes a row of its own above; the Box tile's red and yellow come with it.
-test("Start's Deine Aufgaben line fills itself after the page", async ({ page, request }) => {
+// owner 2026-12-22: Start's one row „Für dich“ is there at once, its number comes after the page; the Box
+// tile's red and yellow come with it.
+test("Start's Für dich row fills itself after the page", async ({ page, request }) => {
   await request.get('/demo/laib?ms=1500');
   await page.goto('/start');
   await mark(page);
-  const zeile = page.locator('a.aufgaben-zeile[href="/aufgaben"]');
-  await expect(zeile).toBeVisible();
-  await expect(zeile.locator('.naechste')).toHaveText('Dokumenten-Mails: Passwort des Postfachs', { timeout: 10_000 });
+  const zeile = page.locator('a.aufgaben-zeile[href="/fuer-dich"]');
+  await expect(zeile).toHaveCount(1);
+  await expect(zeile.locator('.naechste')).toContainText('1 Freigabe · 1 Auftrag fragt dich · 1 Auftrag kommt nicht weiter', { timeout: 10_000 });
   await expect(zeile.locator('.zahl')).toHaveClass(/dringend/);
-  const wartet = page.locator('a.wartet-zeile');
-  await expect(wartet).toHaveAttribute('href', '/wartet');
-  await expect(wartet.locator('.naechste')).toContainText('1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag');
   await expect(page.locator('[data-nachladen]')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Alles auf einen Blick' }).getByRole('link', { name: /^Box/ }).locator('small')).toHaveText(/^1 rot · \d gelb$/);
   expect(await stays(page), 'filled in place').toBe(true);
   await request.get('/demo/laib?ms=0');
 });
 
-test("Start's Deine Aufgaben line stays Homes' own when Laib does not answer", async ({ page, request }) => {
+test("Start's Für dich row never says nothing waits when Laib does not answer", async ({ page, request }) => {
   await request.get('/demo/laib?fehler=1');
   await page.goto('/start');
-  const zeile = page.locator('a.aufgaben-zeile[href="/aufgaben"]');
+  const zeile = page.locator('a.aufgaben-zeile[href="/fuer-dich"]');
   await expect(zeile).toBeVisible();
   await expect(page.locator('[data-nachladen]')).toHaveCount(0);
-  await expect(zeile).not.toContainText('Entscheidung');
-  await expect(page.getByText(/laib|500|Fehler/i)).toHaveCount(0);
+  await expect(zeile).not.toContainText('Freigabe');
+  await expect(zeile).not.toContainText('nichts');
+  await expect(page.getByText(/500|Fehler/i)).toHaveCount(0);
   await request.get('/demo/laib?ms=0&fehler=0');
 });
 
@@ -989,8 +969,8 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // screen, a field to type in has room, a button is big enough for a
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
-  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/musik', '/platte', '/discogs', '/aktivierungswort', '/aufgaben', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
-  '/meine-daten', '/aufgaben?nur=box', '/wartet', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
+  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/musik', '/platte', '/discogs', '/aktivierungswort', '/fuer-dich', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
+  '/meine-daten', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
   test(`layout of ${path}`, async ({ page }) => {
@@ -1030,7 +1010,7 @@ for (const path of PAGES) {
   });
 }
 
-// owner 2026-11-06: Box's tabs (the Aufgaben tab is Deine Aufgaben's Box filter since homes#362; Auslastung went to
+// owner 2026-11-06: Box's tabs (the Aufgaben tab went to „Für dich“; Auslastung went to
 // Laib's own page, laib ADR 0035, owner 2026-12-06) fit a 411 px phone without scrolling sideways; the Übersicht says
 // only what needs the admin, red before yellow, and links to Laib's page for the load, the Operator, the morning
 // report and the journal; Haushalt is a list of rows with their state, each opening its page.
@@ -1048,7 +1028,7 @@ test('Box: the tabs fit a phone, the Übersicht says what needs me, Haushalt lis
   const stand = page.locator('#box-stand');
   await expect(stand).toContainText('Machine-Learning-Container startet nicht');
   await expect(stand).toContainText('Nachrichten über Signal kommen vielleicht nicht an.');
-  await expect(stand).toContainText('Wartet auf dich: 1 Entscheidung in der Inbox');
+  await expect(stand).toContainText('Für dich: 1 Freigabe');
   await expect(stand).not.toContainText('kein Wächter');
   await expect(stand).not.toContainText('Alles in Ordnung');
   const text = await stand.innerText();
@@ -1435,7 +1415,7 @@ for (const path of ['/start', '/raeume', '/energie', '/notizen', '/musik', '/kal
 }
 
 // owner 2026-12-06 (Start „wie in der App“): Homes' mark, then Deine Geräte in the app's order with
-// who is home under it, Deine Aufgaben as one line, Alles auf einen Blick (a tile per area, a line
+// who is home under it, Für dich as one line, Alles auf einen Blick (a tile per area, a line
 // each), Gibt es hier noch nicht, the account; no bar, no date, no Sprechen field, no Heute, no Im Haus.
 test("Start is the app's start screen", async ({ page }) => {
   await page.setViewportSize({ width: 411, height: 900 });
@@ -1737,8 +1717,7 @@ test('Kontakt prüfen lassen: link, the public form, the review', async ({ page,
   await ctx.close();
 
   // the review on the contact, from the task: before → after, the e-mail flagged and so not ticked
-  await page.goto('/aufgaben');
-  await page.getByRole('link', { name: '1 Kontakt-Antwort prüfen' }).first().click();
+  await antwortPruefen(page);
   await expect(page).toHaveURL(/\/kontakte\/h6$/);
   await expect(page.getByRole('heading', { name: 'Antwort auf deinen Link' })).toBeVisible();
   const zeilen = page.locator('.aenderung');
@@ -2015,7 +1994,7 @@ test('Dokumente: the person’s own address is copied as <login>+doc+', async ({
 
 // owner 2026-11-28: „eine URL, in der die Person ihre Kontaktdaten eintragen kann“ — as „Kontakt
 // prüfen lassen“: Kontakte's button makes the link and opens the share sheet; the same public form,
-// empty, on a phone; a name needed; thanks; the link used up; on Deine Aufgaben the arrival card
+// empty, on a phone; a name needed; thanks; the link used up; on „Für dich“ the arrival card
 // (owner 2026-11-28: one card, the Signal line's address): initials, name, chips, „In meine
 // Kontakte“ when nobody in one's own contacts may be that person; it waits for one's phone
 test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', async ({ page, browser, request }, info) => {
@@ -2056,8 +2035,7 @@ test('Kontaktdaten eintragen lassen: the link, the empty form, a new contact', a
   await ctx.close();
 
   // the arrival card (owner 2026-11-28: the Signal line's address, the same card as the exchange's)
-  await page.goto('/aufgaben');
-  await page.getByRole('link', { name: '1 Kontakt-Antwort prüfen' }).first().click();
+  await antwortPruefen(page);
   await expect(page).toHaveURL(/\/kontakte\/antworten\/[0-9a-f]+$/);
   const karte = page.locator('.ankunft');
   await expect(karte.getByRole('heading', { name: 'Erika Muster' })).toBeVisible();
@@ -2099,8 +2077,7 @@ test('Kontaktdaten eintragen lassen: a person already in the book is offered to 
   await expect(person.getByRole('heading', { name: /Danke/ })).toBeVisible();
   await ctx.close();
 
-  await page.goto('/aufgaben');
-  await page.getByRole('link', { name: '1 Kontakt-Antwort prüfen' }).first().click();
+  await antwortPruefen(page);
   const karte = page.locator('.ankunft');
   await expect(karte.getByRole('heading', { name: 'Karl Opa' })).toBeVisible();
   await expect(karte.locator('.gehoert')).toContainText('Gehört zu Opa Karl?');
@@ -2359,7 +2336,7 @@ test("a family member's first day leads to the Homes app and its pairing", async
 
 // The owner, 2026-12-11: „Die App sagt mir …, dass 3 Dinge auf mich warten … aber wo und welche …
 // finde ich nirgends. … Ein Frontend muss immer konsistent sein!“ The badge's number (/napi/jetzt),
-// Start's row, the list /wartet and the Box page say the same, and each item opens itself.
+// Start's row, the page and the Box page say the same, and each item opens itself.
 test('what waits: the badge, Start, the list and the Box agree', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   const jetzt = await (await request.get('/napi/jetzt', { headers: { Authorization: 'Bearer demo' } })).json();
@@ -2367,21 +2344,31 @@ test('what waits: the badge, Start, the list and the Box agree', async ({ page, 
   expect(n).toBeGreaterThanOrEqual(3); // the demo's decision, question and failed card; a tag's wish of another test may wait too
   expect(jetzt.wartet.entscheidungen + jetzt.wartet.fragen).toBe(n);
   const zeile = jetzt.zeilen.find((z) => z.art === 'wartet');
-  expect(zeile.seite).toBe('/wartet');
-  expect(zeile.text).toBe('Wartet auf dich: ' + jetzt.wartet.satz);
+  expect(zeile.seite).toBe('/fuer-dich');
+  expect(zeile.text).toBe('Für dich: ' + jetzt.wartet.satz);
   await page.goto('/start');
-  const row = page.locator('a.wartet-zeile');
+  const row = page.locator('a.aufgaben-zeile');
   await expect(row.locator('[data-anzahl]')).toHaveText(String(n), { timeout: 10_000 });
   await row.click();
-  await expect(page).toHaveURL(/\/wartet$/);
-  await expect(page.locator('h1 .anzahl')).toHaveText(String(n));
-  await expect(page.locator('li[data-wartet]')).toHaveCount(n);
-  await expect(page.locator('[data-satz]')).toContainText(jetzt.wartet.satz);
-  await expect(page.getByRole('link', { name: 'In Laib entscheiden' })).toHaveAttribute('href', 'https://laib.example/inbox#412');
-  await expect(page.getByRole('link', { name: 'In der App antworten' })).toHaveAttribute('href', /^\/auftraege\/t_/);
+  await expect(page).toHaveURL(/\/fuer-dich$/);
+  await expect(page.locator('h2 [data-anzahl]')).toHaveText(String(n));
+  const karten = page.locator('article[data-fuer-dich]');
+  await expect(karten).toHaveCount(n);
+  await expect(karten.getByRole('link', { name: 'Entscheiden' })).toHaveAttribute('href', 'https://laib.example/inbox#412');
+  await expect(karten.getByRole('link', { name: 'Antworten', exact: true })).toHaveAttribute('href', /^\/auftraege\/t_/);
+  await expect(karten.getByRole('button', { name: 'Weiter versuchen' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await bild(page, info, 'wartet.png', { fullPage: true });
+  await bild(page, info, 'fuer-dich.png', { fullPage: true });
   const nochmal = await (await request.get('/napi/jetzt', { headers: { Authorization: 'Bearer demo' } })).json();
   await page.goto('/box');
-  await expect(page.getByRole('link', { name: 'Wartet auf dich: ' + nochmal.wartet.satz })).toHaveAttribute('href', '/wartet', { timeout: 10_000 });
+  await expect(page.getByRole('link', { name: 'Für dich: ' + nochmal.wartet.satz })).toHaveAttribute('href', '/fuer-dich', { timeout: 10_000 });
 });
+
+// antwortPruefen opens the answer to a contact's link from „Für dich“.
+async function antwortPruefen(page) {
+  await page.goto('/fuer-dich');
+  await page.locator('details.zeit > summary').click();
+  const zeile = page.locator('li[data-zeit]', { hasText: '1 Kontakt-Antwort prüfen' });
+  if (!(await zeile.isVisible())) await page.getByText('Alle anzeigen').click();
+  await zeile.locator('a.haupt').click();
+}

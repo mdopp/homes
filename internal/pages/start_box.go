@@ -2,10 +2,9 @@ package pages
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"html"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +18,7 @@ import (
 // briefly): laib's status takes a second, the rest of Start a few
 // milliseconds. Homes keeps the status statusFresh, and while it is older
 // but not past statusKeep uses it at once and reads it anew behind the
-// page; Deine Aufgaben comes whole from StartBoxPath once laib has answered.
+// page; Für dich comes whole from StartBoxPath once laib has answered.
 // Variables for the tests.
 var (
 	statusFresh = 45 * time.Second
@@ -46,7 +45,7 @@ func boxStatusFor(c *laib.Client) *boxStatus {
 	return s
 }
 
-// StartBoxPath is where Start fetches Deine Aufgaben with Laib's part.
+// StartBoxPath is where Start fetches Für dich with Laib's part.
 const StartBoxPath = "/start/box"
 
 // boxStatus is laib's status, kept for Start: one read at a time, which
@@ -115,14 +114,13 @@ type boxRead struct {
 	services []laib.Service
 }
 
-// laibTeil is what Laib adds to Deine Aufgaben; nil is not read (yet).
+// laibTeil is what Laib adds to Für dich; nil is not read (yet).
 type laibTeil struct {
 	aufgaben *laib.Aufgaben // the person's own Box-Aufgaben (laib#878)
 	plugins  []plugin.Stand // the viewer's plugins, their handed-over tasks (homes ADR 0003)
-	spaeter  spaeter        // a task just put off, its row folded in place
 }
 
-// aufgabenSpaeter is Deine Aufgaben's place on Start. Start never waits for
+// aufgabenSpaeter is Für dich's place on Start. Start never waits for
 // Laib: with Laib's list kept (laib.PeekAufgaben, a minute) the line is
 // whole; without, it is what Homes knows at once (its own tasks, the
 // plugins' as kept) and comes whole from StartBoxPath once Laib has
@@ -131,43 +129,21 @@ func aufgabenSpaeter(r *http.Request, cfg StartConfig) string {
 	user := r.Header.Get("Remote-User")
 	l := laibTeil{plugins: cfg.Plugins.Gemerkt(user)}
 	if cfg.Laib == nil || user == "" {
-		return aufgabenZeile(r, aufgabenListe(r, cfg, l))
+		return fuerDichZeile(texte.Von(r), warten.Stand{}, zeitDa(r, cfg, l))
 	}
 	if la, ok := cfg.Laib.PeekAufgaben(user); ok && !isAdmin(r) { // what waits for an admin is not kept: always fetched
 		l.aufgaben = &la
-		return aufgabenZeile(r, aufgabenListe(r, cfg, l))
+		return fuerDichZeile(texte.Von(r), warten.Stand{}, zeitDa(r, cfg, l))
 	}
-	own := aufgabenZeile(r, aufgabenListe(r, cfg, l))
+	own := fuerDichZeile(texte.Von(r), warten.Stand{}, true)
 	return nachladen(StartBoxPath, own, own)
-}
-
-// aufgabenZeile is Deine Aufgaben as the app's one row (owner 2026-11-27,
-// 2026-12-06): the title, the next open task as its line, the number open
-// — orange while one is urgent (a decision, a key the box waits for) —
-// and a tap to the whole list; "" while none is open.
-func aufgabenZeile(r *http.Request, as []aufgabe) string {
-	open := offen(as)
-	if len(open) == 0 {
-		return ""
-	}
-	sp, dringend := texte.Von(r), false
-	for _, a := range open {
-		dringend = dringend || a.art <= artSchluessel
-	}
-	zahl := sp.T(texte.StartAufgabeOffen)
-	if len(open) > 1 {
-		zahl = fmt.Sprintf(sp.T(texte.StartAufgabenOffen), len(open))
-	}
-	return aufgabenZeileStyle + `<a class="karte aufgaben-zeile" href=` + aufgabenPath + `><span class=was><b>` + html.EscapeString(sp.T(texte.NavAufgaben)) +
-		`</b><span class=naechste>` + html.EscapeString(open[0].titel) + `</span></span><span class=` + map[bool]string{true: `"zahl dringend"`, false: "zahl"}[dringend] + `>` +
-		html.EscapeString(zahl) + `</span></a>`
 }
 
 const aufgabenZeileStyle = `<style>a.aufgaben-zeile{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:12px 16px;min-height:56px;border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none}
 .aufgaben-zeile .was{flex:1;min-width:0}.aufgaben-zeile b{display:block;font-size:.95rem}.aufgaben-zeile .naechste{display:block;font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aufgaben-zeile .zahl{flex:none;padding:2px 10px;border-radius:999px;background:var(--line);color:var(--muted);font-size:.75rem;font-weight:700}.aufgaben-zeile .zahl.dringend{background:var(--accent-soft);color:var(--accent)}</style>`
 
-// startBox answers StartBoxPath: Deine Aufgaben with Laib's part (the
+// startBox answers StartBoxPath: Für dich with Laib's part (the
 // person's Box-Aufgaben, an admin's waiting decisions, the plugins') once
 // Laib has answered or backendWait has passed, and the claim as Laib says
 // it now; "" for the line when nothing is open.
@@ -192,30 +168,25 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 			status = &boxRead{ready, services}
 		}
 	}}
+	var lerr error
 	if user != "" {
-		reads = append(reads, func(ctx context.Context) {
-			if la, ok, err := cfg.Laib.KeptAufgaben(ctx, user); ok {
-				l.aufgaben = &la
-			} else if err != nil {
-				logLaibAufgaben(err)
-			}
-		}, func(ctx context.Context) { l.plugins = cfg.Plugins.Lesen(ctx, user) })
+		reads = append(reads, func(context.Context) { l, lerr = aufgabenLesen(r, cfg, true) })
 	}
 	var befunde laib.Befunde
 	var derr error
 	var st warten.Stand
 	if isAdmin(r) {
-		reads = append(reads, func(ctx context.Context) { st = cfg.Wartet.Fuer(ctx, user, true) },
+		reads = append(reads, func(ctx context.Context) { st = cfg.Wartet.Fuer(ctx, texte.Von(r), user, true) },
 			func(ctx context.Context) { befunde, derr = cfg.Laib.Befunde(ctx) })
 	}
 	fetch(r, reads...)
 	logErrs("start", map[string]error{"laib": statusErr, "befunde": derr})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	out := aufgabenZeile(r, aufgabenListe(r, cfg, l))
-	if w := wartetZeile(st); w != "" { // one style for both rows
-		out = aufgabenZeileStyle + w + strings.TrimPrefix(out, aufgabenZeileStyle)
+	if lerr != nil && !errors.Is(lerr, laib.ErrNoTool) {
+		st.Stumm = append(st.Stumm, texte.Von(r).T(saysAufgabenNicht))
 	}
+	out := fuerDichZeile(texte.Von(r), st, zeitDa(r, cfg, l))
 	out += `<span hidden data-claim="` + html.EscapeString(claimWort(texte.Von(r), status != nil && laib.Gut(status.ready, status.services))) + `"></span>`
 	if isAdmin(r) && status != nil && derr == nil {
 		z := boxZeile(status.services, befunde)

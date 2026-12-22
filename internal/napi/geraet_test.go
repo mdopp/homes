@@ -210,33 +210,26 @@ func TestJetztSauger(t *testing.T) {
 	}
 }
 
-// „Filter tauschen“ under Wartet auf dich: one count with the rest, for an
-// admin (the owner, petra); anna, no admin, has none, as with all of it.
-func TestWartetPflege(t *testing.T) {
+// „Filter tauschen“ is for when there is time (owner 2026-12-22): it is
+// asked for the page's second part and never counts.
+func TestPflegeZaehltNicht(t *testing.T) {
+	var q *warten.Quellen
 	_, fake, h := brettHaus(t, func(c *Config) {
 		c.Wartet = &warten.Quellen{Laib: c.Laib, Brett: c.Brett, HA: c.HA, HomesURL: "https://homes.example"}
+		q = c.Wartet
 	})
 	fake.AddDeebot("", time.Now())
-	for _, dev := range []string{"devM", "devP"} {
-		_, body := raw(t, h, "GET", "/napi/wartet", dev, "")
-		var st warten.Stand
-		json.Unmarshal([]byte(body), &st)
-		last := st.Eintraege[len(st.Eintraege)-1]
-		if st.Anzahl != 4 || st.Zahl(warten.Pflege) != 1 || last.Titel != "Robert: Filter tauschen" || last.Link != "https://homes.example/raeume/"+robert ||
-			!strings.HasPrefix(last.Warum, "Noch 12 % Lebensdauer.") || !strings.HasSuffix(st.Satz, "1 Teil zum Tauschen") {
-			t.Errorf("%s: %s", dev, body)
-		}
+	if _, body := raw(t, h, "GET", "/napi/wartet", "devM", ""); strings.Contains(body, "Filter tauschen") || !strings.HasPrefix(body, `{"anzahl":3,`) {
+		t.Errorf("the badge counts it: %s", body)
 	}
-	if _, body := raw(t, h, "GET", "/napi/wartet", "dev1", ""); body != `{"anzahl":0,"teile":[],"eintraege":[]}`+"\n" {
-		t.Errorf("anna: %s", body)
+	es := q.Pflege(t.Context(), "de")
+	if len(es) != 1 || es[0].Titel != "Robert: Filter tauschen" || es[0].Link != "https://homes.example/raeume/"+robert || !strings.HasPrefix(es[0].Warum, "Noch 12 % Lebensdauer.") {
+		t.Errorf("for when there is time: %+v", es)
 	}
 	// the filter put in new and back above 15 % (owner 2026-12-16): its entry goes
 	fake.Set("sensor."+hafake.Deebot+"_lebensdauer_des_filters", "100", map[string]any{"unit_of_measurement": "%"})
-	_, body := raw(t, h, "GET", "/napi/wartet", "devM", "")
-	var st warten.Stand
-	json.Unmarshal([]byte(body), &st)
-	if st.Anzahl != 3 || st.Zahl(warten.Pflege) != 0 || strings.Contains(body, "Filter tauschen") {
-		t.Errorf("after the change: %s", body)
+	if es := q.Pflege(t.Context(), "de"); len(es) != 0 {
+		t.Errorf("after the change: %+v", es)
 	}
 }
 

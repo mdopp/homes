@@ -120,11 +120,11 @@ func TestTheAuftraegeTileSaysTheBoard(t *testing.T) {
 	s.napi.Wartet = wartenOf(s)
 	admin := func(p string) bool { return p == "anna" }
 	// a question and a failed card wait for him, as the badge counts them; the card in Besprechung is his draft
-	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "2 warten auf dich" {
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "2 brauchen dich" {
 		t.Fatalf("the admin's line: %v", got)
 	}
 	bf.Arbeitet(brettfake.Frage, 1, nil)
-	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "1 läuft · 1 wartet auf dich" {
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "1 läuft · 1 braucht dich" {
 		t.Fatalf("one at work: %v", got)
 	}
 	if got := bereiche(s, admin)(t.Context(), "ben"); got["auftraege"] != "" {

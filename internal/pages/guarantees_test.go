@@ -30,6 +30,9 @@ func fakeLaibWith(t *testing.T, ready map[string]any, rows []map[string]any, mor
 		if req.Params.Name == "laib_befunde" { // diag ran, found nothing
 			text = `{"at":"2026-11-06T10:00:00Z","findings":[]}`
 		}
+		if req.Params.Name == "laib_aufgabe" { // no tasks
+			text = `{"aufgaben":[]}`
+		}
 		if m, ok := more[req.Params.Name]; ok {
 			text = m
 		}

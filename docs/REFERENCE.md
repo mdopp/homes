@@ -71,16 +71,15 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (on, open, heating, unlocked), then the rest, each in the person's order.
   Under them one quiet line who is home (`person.*`: *Anna und Ben da*,
   *Niemand zu Hause*; owner 2026-12-06: the web's only, the app has none).
-  *Wartet auf dich* (an admin's, owner 2026-12-11: „Ein Frontend muss
-  immer konsistent sein!“): one row above, its line the parts in words
-  (*2 Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett*), its
-  number the app's badge, a tap to `/wartet`; nothing waits, no row.
-  *Deine Aufgaben*: one row as the app's — the next open task, the number
-  open (*3 Aufgaben offen*, orange while one is urgent: a key the box
-  waits for), a tap to `/aufgaben`; none open, no row. Start does not wait for Laib (haus#67):
+  *Für dich* (owner 2026-12-22: one place, ADR 0010): one row, always
+  there, a tap to `/fuer-dich`. While something waits for a decision: the
+  parts in words (*2 Freigaben · 1 Auftrag fragt dich*) and the orange
+  number, the app's badge; else quiet and without a number, *Nichts zu
+  entscheiden* or *Gerade ist nichts für dich zu tun.*, or which source did
+  not answer. Start does not wait for Laib (haus#67):
   the row comes with Homes' own tasks and the plugins' as kept, and fills
   itself from `GET /start/box` (HTML: the row, the claim's marker, and for
-  an admin the Box tile's line; the status, the person's kept Box-Aufgaben,
+  an admin the Box tile's line; the status, the person's kept tasks,
   for admins `laib befunde` and `laib inbox`). Laib not answering leaves
   Homes' own.
   *Alles auf einen Blick*: every area this box has for the viewer as a tile
@@ -186,70 +185,57 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (`/podcasts`, `/sprechen`) on top while the task is open,
   and shrinks to a quiet „Auf einem weiteren Gerät einrichten“ at the
   bottom once done; a module without a page has `/einrichten/<name>`.
-  *Wartet auf dich* (`/wartet`, owner 2026-12-11: „Die App sagt mir …,
-  dass 3 Dinge auf mich warten … aber wo und welche … finde ich nirgends.
-  … Ein Frontend muss immer konsistent sein!“) is what nobody moves on
-  until the person does, counted once by `internal/warten` for every
-  place that shows it — the app's badge and notification (`GET
-  /napi/jetzt`), `GET /napi/wartet`, Start's row, this page, the Box
-  page's line, the Aufträge tile's *wartet auf dich*. For an admin: each
-  open entry of Laib's Inbox (*Entscheidung*, *In Laib entscheiden* to
+  *Für dich* (`/fuer-dich`, owner 2026-12-22, ADR 0010) is the one place
+  for what is a person's to do; `/wartet`, `/aufgaben` and `/box/aufgaben`
+  lead there (302). It has two parts.
+  *Entscheiden*, open, is what does not go on without her, counted once by
+  `internal/warten` for every place that shows it: the one orange number of
+  the app's badge and notification (`GET /napi/jetzt`), `GET /napi/wartet`,
+  Start's row, this page and the Box page's line; the Aufträge tile's
+  *braucht dich* and the board are its share, the cards. For an admin: each
+  open entry of Laib's Inbox (*Freigabe*, *Entscheiden* to
   `<Laib>/inbox#<n>`), each card of the Auftragsbrett that asks
-  (`rueckfrage`, *Frage*), failed (`blockiert`, *gescheiterter Auftrag*)
-  or waits for the check (`pruefung`), each to `<Homes>/auftraege/<id>`,
-  the app's card (a card in Besprechung is his own draft: it waits on
-  nobody; a card that talks an open Inbox entry through counts once, as
-  the entry; the Werkstatt's standing card „Wissen“, always blocked to be
-  talked to, counts only while the Werkstatt's newest line on it ends with
-  chips, i.e. while a proposed line waits for him, laib#1558), and Homes' own requests (*Zugangsanfrage* to `/zugang`, a
-  wish for a tag's automation to `/tag/freigabe/<id>`). Another person
-  has none of these: 0, and nothing shows anywhere. The page says the
-  number in its title, the parts as sentences, one card per part, each
-  item its title (the tap), why it waits (the card's question, the
-  failure's sentence) and its button; a source that does not answer is
-  said (*Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt
-  hier.*); nothing waits: *Gerade wartet nichts auf dich.*
-  *Deine Aufgaben* (`/aufgaben`, homes#362, owner 2026-11-12: „einen
-  zentralen Punkt“) is what a person can set up or do, one list per
-  viewer, in the owner's order (what waits for an admin's yes is not a
-  task: it is *Wartet auf dich*, below): (1) keys and permissions — for admins
-  the owner's keys something on the box waits for (`laib_aufgabe list`'s
-  `schluessel`, laib#1195: name, label, why, never a value; an optional
-  key nobody waits for is not there), each to its form on Laib's page
-  `…/schluessel?name=<NAME>&zurueck=<Homes>/aufgaben`, and for the Immich
-  key's owner the permissions the key lacks (*In Immich öffnen*, its API
-  keys page); (2) questions — Immich's (*Dieselbe Person?*), for admins the
-  scans nobody could be given (*Wem gehört dieser Scan?*), the contacts'
-  answers to review, and the tasks the viewer's plugins hand over
-  (below, *Plugins*; the archive's questions and clean-up, its missing key
-  among the keys), each with its text and its link into the plugin, *Stand:
-  <day>* while the plugin cannot say anew (the vault locked); (3) setup —
-  Homes' own (Netzlaufwerk-Passwort, the modules' apps, Discogs) and Laib's
-  tasks: `alle`, `person:<login>`, and for admins `admins` (laib#878,
-  formerly Box → Aufgaben only). Each row is its title (the one tap), one
-  line why (Laib's `https://…` in it are links) and, where the tap leaves
-  Homes, a button (*Schlüssel eintragen*, *<Plugin> öffnen*). A Laib task's `weg` leads: a Homes page, a conversation
-  with the Bote (*Gemeinsam mit …*), or `{"schluessel","link"}` (its key's
-  form; the key and its task are one row), or `{"laib": true}` (laib#1236;
-  for an admin *In Laib öffnen*, Laib's Status page `/#aufgabe-<id>`, as
-  for an admins' task with a `fertig_wenn` and no way); a Homes page is
-  the row's main action, *Öffnen →*; a task without a way has none. Each
-  Laib task has *Später* (owner 2026-11-29): *In einer Woche*, *In einem
-  Monat*, *Datum …*, a POST to `/aufgaben` (`id`, `bis`) that is
-  `laib_aufgabe zurueckstellen`; the row folds in place, *Zurückgestellt
-  bis 6. Dez.* with *Rückgängig* (`rueckgaengig`: put off to today, as
-  Laib has no other way back). Only the task's own may: a person's that
-  person, the admins' an admin, everyone's anyone; Laib's refusal is said
-  as Laib says it. A row is gone once done: Laib
-  ticks its own (a done Laib task is not shown), a task deferred to a later
-  day waits in the Box filter. Homes' own done setups are listed below,
-  *Erledigt*, to do again. Laib's task with the way `/netzlaufwerk` is left
-  out where Homes shows its own from the same file (laib#1168). A Laib
-  without `schluessel` (before laib#1195) or without the verb shows the rest,
-  without a word. For an admin *Alle · Box* above: `/aufgaben?nur=box` is
-  the Box-Aufgaben (below, formerly the tab Box → Aufgaben) with
-  *Erledigt* and *Später*, a key no task names on top. The number
-  open stands beside its heading and on Start's *Deine Aufgaben* row.
+  (`rueckfrage`, *Antworten*), that is stuck (`blockiert`: a failed run, or
+  a worker stopped with a report and no question, i.e. neither choices nor
+  a question mark; *Der Auftrag kommt nicht weiter. Weiter versuchen oder
+  beenden?* with both as buttons, the report behind *Mehr*) or waits for the
+  check (`pruefung`, *Ansehen*), each card's page `<Homes>/auftraege/<id>`,
+  and Homes' own requests (`/zugang`, a wish for a tag's automation,
+  `/tag/freigabe/<id>`). A card in Besprechung is his own draft and waits on
+  nobody; a card that talks an open Inbox entry through counts once, as the
+  entry; the standing card „Wissen“ counts only while its newest line ends
+  with choices (laib#1558), and then alone the board says it asks (else it
+  carries `ruht` and the app says *Zum Nachlesen*). Another person has none
+  of these: no number anywhere.
+  *Wenn du mal Zeit hast*, folded, no number, no urging: the three that
+  matter most, the rest behind *Alle anzeigen*. First what protects the
+  household's data (a second disk, a copy outside the house, the second
+  factor), then the keys the box waits for (`laib_aufgabe list`'s
+  `schluessel`, laib#1195: name, label, why, never a value; its form on
+  Laib's page `…/schluessel?name=<NAME>&zurueck=<Homes>/fuer-dich`; the key
+  and the task that waits for it are one row) and the permissions the Immich
+  key lacks, then questions (Immich's, *Wem gehört dieser Scan?* for admins,
+  the contacts' answers, what the viewer's plugins hand over, *Stand: <day>*
+  while a plugin cannot say anew), then setup — Laib's tasks (`alle`,
+  `person:<login>`, for admins `admins`), a vacuum's part to change, Homes'
+  own (Netzlaufwerk-Passwort, Discogs) — and the modules' apps last. Nothing
+  moves to *Entscheiden* by its age. Each row: its title, one sentence
+  (Laib's `https://…` in it are links), one button that leads there: a Laib
+  task's `weg` (a Homes page, a conversation with the Bote, `{"schluessel",
+  "link"}`, or `{"laib": true}`: *In Laib öffnen*, as for an admins' task
+  with a `fertig_wenn` and no way). *Erledigt* is the button only for a Laib
+  task without a way that nothing measures (no `fertig_wenn`). *Später* is
+  four weeks, one tap; *Nicht nötig* puts it away. A Laib task's go to Laib
+  (`zurueckstellen`, `ablehnen`: for everyone it was for, so asked once
+  more), only the task's own may (a person's that person, the admins' an
+  admin, everyone's anyone); the others are kept per person in
+  `HOMES_DATA/fuer-dich.json`. *Weggelegt*, folded, has them with
+  *Zurückholen* (a rejected Laib task is gone). A row is gone once done.
+  Laib's task with the way `/netzlaufwerk` is left out where Homes shows its
+  own from the same file (laib#1168). A source that does not answer is said
+  (*Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier.*).
+  Neither part has anything: *Gerade ist nichts für dich zu tun.* The page
+  speaks the reader's language (de/en/es/fr); titles are their sources'.
   `/willkommen`, where the first login lands: „Hallo <Vorname>“, the
   username, and *Deine nächsten Schritte*, the open tasks of Homes' own as
   links (or „Alles eingerichtet.“).
@@ -766,7 +752,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     OpenPLZ API's OpenStreetMap streets, ODbL; `tools/plz/plz.py` makes
     it, `PLZ-LIZENZ.md` beside it), flagged, never refused; a name
     changed completely; five changes or more. The review, on the
-    contact's page (the starter's only; a task on Deine Aufgaben while one
+    contact's page (the starter's only; a task on Für dich while one
     is open, POST `id`, `aktion`, `nimm`): each field before → after with its
     findings, the photo, the message with *An die Notiz des Kontakts
     anhängen*; ticked unless flagged, a removal (*entfernen*) and the
@@ -831,7 +817,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     (*Damit <who> deine Kontaktdaten richtig hat: prüf, was hier steht …*),
     each value with its trash button; it is a new person's otherwise, and
     all it sends counts as new, kept values too.
-    The answer is a task on Deine Aufgaben like any other answer;
+    The answer is a task on Für dich like any other answer;
     `/kontakte/antworten` leads to it at `/kontakte/antworten/<id>`, only
     for who made the link: anyone else (another person, an admin who is
     not its owner) and an address that never was get the same 404, *Diese
@@ -1019,7 +1005,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `HOMES_TEASER_PERSON` (box.yml `notify.person`) through Laib's `tell`
     as *Zugangsanfrage von <Name> (<Kontakt>): <Nachricht>*, and the form
     gives way to *Danke, deine Anfrage ist angekommen.* Admins see the
-    open ones on *Wartet auf dich* (`/wartet`, the badge's count) and on `GET /zugang`
+    open ones on *Für dich* (the badge's count) and on `GET /zugang`
     (*Zugangsanfragen*: name, contact, time, message, *Erledigt* and
     *Ablehnen*; `POST id tun=erledigt` ticks one off, `tun=ablehnen`
     (owner 2026-11-28, after spam) does the same for every open request
@@ -1084,7 +1070,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     Immich (`/photos/<id>`, a new tab). Not caught: a crop of the wrong
     thing, a blurred or turned-away face. While any pair or question is
     open, the key's owner has one
-    task, „N Personen in Immich prüfen“, on Deine Aufgaben, Mehr and in
+    task, „N Personen in Immich prüfen“, on Für dich, Mehr and in
     the app (`/napi/einrichtung`, `immich-pruefen`), gone by itself once
     none is.
   - *Wer ist das?* (owner 2026-11-09; on `/kontakte/dieselbe` above the
@@ -1529,7 +1515,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   says who sees the admin page; it is not a verdict on anything, and
   `/napi` and `/pair-device` are untouched. It does not repeat Laib's own
   page (haus#157, owner 2026-10-27) and has two tabs (owner 2026-11-06;
-  Aufgaben is Deine Aufgaben's Box filter since homes#362; Auslastung
+  Aufgaben went to *Für dich*; Auslastung
   went to Laib's own page, laib ADR 0035, owner 2026-12-06),
   which fit a 411 px phone without scrolling sideways:
   *Übersicht* (`/box`), „Was braucht mich?“: on top only what needs the
@@ -1539,8 +1525,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Box-Aufgabe; not info, not a service already listed; *Befunde gemessen
   vor 12 min* next to the guarantees; before the first run a quiet line
   says so; a Laib without `befunde` gives the red lines of `laib status`
-  and a quiet line saying the yellow ones are missing), a lock, drift, the due Box-Aufgaben, and *Wartet auf dich: …* (the
-  badge's count and parts, a link to `/wartet`, whose decisions lead to
+  and a quiet line saying the yellow ones are missing), a lock, drift, and *Für dich: …* (the
+  badge's count and parts, a link to `/fuer-dich`, whose decisions lead to
   `<laib>/inbox#<n>`, the one approval surface, laib ADR 0012) only when
   anything waits. Nothing of that: one calm line, *Alles in Ordnung.*
   with the last backup and the last change (Rückgängig on Laib's page);
@@ -1548,8 +1534,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (`<laib>/`): what runs the box — the load with its temperatures, the
   Operator and its skills, the morning report, the journal — is there,
   whole, and only there (laib ADR 0035, owner 2026-12-06; Homes asks Laib
-  for none of it); below, the Werkstatt's tickets when set. A GET
-  of `/box/aufgaben` leads (302) to `/aufgaben?nur=box`.
+  for none of it); below, the Werkstatt's tickets when set.
   *Haushalt* (`/box/haushalt`): one row each with its state — Personen
   (*1 Einladung offen*), Telefone (*3 Telefone gekoppelt*; the paired
   phones, owner 2026-12-06: „Geräte“ are Home Assistant's), Adresse
@@ -1622,10 +1607,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   admins' ones), each with an address to open or its own app:
 
   For the app's start screen (homes-android#290, owner 2026-11-27), additively:
-  a task's `aufgabe` carries `"dringend": true` when something waits for
-  it — a decision (Laib's inbox, an access request, a tag's wish) or a key
-  or permission the box lacks; a setup, a question or a Box-Aufgabe is
-  never urgent (the rows' own order, Deine Aufgaben's first two kinds).
+  a task's `aufgabe` may carry `"dringend": true`; since 2026-12-22 none
+  does (orange is what waits for a decision, ADR 0010).
   An entry whose feature is new in this release carries `"neu"`, one short
   line (a table in `internal/einrichten`: `ausloeser` „Tags benennen und
   mit Automationen verbinden“, `rezepte` „Rezepte an einem Ort“). And
@@ -1705,7 +1688,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   same line its tile on Start shows (*Zuletzt aufgezeichnet heute 08:40*,
   *Noch nicht verbunden*; for `musik` *2 Dateien nicht übernommen*, *1
   Datei wird einsortiert*, *Alles einsortiert*). Both absent elsewhere; an
-  older app ignores them. The other open rows of *Deine Aufgaben*
+  older app ignores them. The open rows of *Wenn du mal Zeit hast*
   (homes#362: the same list as the page, for the same person) are entries
   of their own, each `nur_web` true, `oeffnen` false, with `web` and
   `aufgabe.einrichten` the row's whole address (https only; a Homes page as
@@ -1726,7 +1709,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `samba-accounts/admins`, read from LLDAP every five minutes (the app sends
   no groups). On a box without it, who was an admin on a page in the last
   14 days (`HOMES_DATA/admins-gesehen.json`).
-  Laib is read as Deine Aufgaben does (its list kept a minute); Laib away,
+  Laib is read as Für dich does (its list kept a minute); Laib away,
   the rows Homes knows itself. `web` is the module's page in Homes where it has one, else its
   service's own address; absent when there is none. `app` is absent and
   `nur_web` true for a module without its own app. `aufgabe` is the
@@ -1803,7 +1786,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   as the app's): `GET /napi/start` answers `{"abschnitte": ["jetzt",
   "geraete", "aufgaben", "bereiche", "spuren"]}` (`modul.Start`), the
   sections of the web's Start in their order — *Jetzt*, *Deine Geräte*,
-  *Deine Aufgaben*, *Alles auf einen Blick*, *Gibt es hier noch nicht* —
+  *Für dich* (id `aufgaben`), *Alles auf einen Blick*, *Gibt es hier noch nicht* —
   for the app to draw its start screen by; each section shows only while
   it has something to say, and the app adds its own rows after the last.
   An id the app does not know it leaves out; a Homes without the route
@@ -1820,9 +1803,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   their page; `offen`: the house's windows, doors and gates open,
   „Offen: Fenster Bad“, the one's page or `/raeume`; `box`: each red
   service, „Jellyfin geht gerade nicht“, `/box` for an admin only), then
-  the Werkstatt, an admin's only (`wartet`: „Wartet auf dich: 2
-  Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett“, `seite`
-  `/wartet`, the list of exactly those items; `auftrag`: the newest running card's live
+  the Werkstatt, an admin's only (`wartet`: „Für dich: 2
+  Freigaben · 1 Auftrag fragt dich“, `seite`
+  `/fuer-dich`, the list of exactly those items; `auftrag`: the newest running card's live
   line, „Qwen 4 arbeitet: liest die Logs“, its `id`), then the house
   (`an`: the lamps on and the players playing, „An: Küche, Wohnzimmer und
   2 weitere“, `/raeume`). Each kind's first line goes before any kind's
@@ -1832,7 +1815,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   number, `internal/warten`'s as every surface says it (`GET
   /napi/wartet` answers its items: `{"anzahl", "satz", "teile": [{art,
   anzahl, text}], "eintraege": [{art, id, titel, warum, link}], "stumm"?}`),
-  `satz` its parts, `liste` the page `/wartet`; `entscheidungen` (the
+  `satz` its parts (at 0 the source that did not answer, if one did not),
+  `liste` the page `/fuer-dich`; `entscheidungen` (the
   Inbox's) and `fragen` (all the rest) add up to `anzahl` for an app that
   sums them. Each
   backend is read side by side within 3 s; a silent one is left out.
@@ -2137,7 +2121,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Freigabe: …","wartet":true,"freigabe":"<id>"}`; every admin is told on
   their chat channel (bote-notify) „Anna möchte ‚Bürotür‘ mit ‚Gute
   Nacht‘ verbinden. Freigeben: <HOMES_PUBLIC_URL>/tag/freigabe/<id>“ and
-  has it on *Wartet auf dich*; the first admin's answer counts.
+  has it on *Für dich*; the first admin's answer counts.
   `GET /napi/ausloeser/freigabe/{id}` (the person who asked, or an admin;
   anyone else 404) is `{"ok":true,"stand":"wartet"|"freigegeben"|
   "abgelehnt"|"verfallen","satz","wunsch"}`, for the app to poll;
@@ -2398,7 +2382,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   their own, as since #402). Homes looks in the device person's **own
   Handy-Kontakte first** (the phone's mirror, `/<person>/handy-kontakte/`,
   `kontaktantwort.Eigene`; none when the phone mirrors none), then, for
-  an admin only (as Deine Aufgaben knows
+  an admin only (as Für dich knows
   admins), in the household's shared address book (`HOMES_RADICALE_USER`'s,
   the one Kontakte lists). In each it finds the card by a number first
   (compared as `caldav.Telefon`, so `0151 …`, `+49 151 …` and `0049
@@ -2469,7 +2453,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     be open at once (a new one retires none). `text` is the message for
     the share sheet, in the request's `Accept-Language` (German where a
     word has no translation), ending in `": " + link`. The answer waits
-    for the device's person (Deine Aufgaben, `/kontakte/antworten/<id>`),
+    for the device's person (Für dich, `/kontakte/antworten/<id>`),
     for their own Handy-Kontakte; nothing is written into an address book
     from here. Any paired person (owner 2026-11-28).
   - Refusals, `{"ok": false, "error": <a German sentence>}`, as
@@ -2514,7 +2498,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     PUT makes one link of *Kontaktdaten eintragen lassen*
     (`kontaktantwort.Einladen`, for the device's person's own
     Handy-Kontakte, 7 days, once), kept for the session; its answer goes
-    to that person's review exactly as that link's does (Deine Aufgaben,
+    to that person's review exactly as that link's does (Für dich,
     `/kontakte/antworten/<id>`), and to the app's arrival card below.
   - `GET /napi/teilen/{id}` → `200 {"ok": true, "geoeffnet": bool,
     "eingetragen": bool, "gueltig_bis": "<RFC 3339>", "eingang"?: {…}}`:
@@ -2550,7 +2534,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     nicht mehr. Leg ihn neu an.* for a `ziel` not in them; `502`/`503`
     *Deine Kontakte ließen sich gerade nicht lesen. …*; `404` another
     person's session. Nothing reaches an address book without this tap
-    or the review page; *Später* in the app leaves it on Deine Aufgaben.
+    or the review page; *Später* in the app leaves it on Für dich.
   - `DELETE /napi/teilen/{id}` → `200 {"ok": true}`: ends the session at
     once; the page says *<Vorname> hat das Teilen beendet.* An ended one
     stays ended (`200` again).
@@ -3136,10 +3120,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   person who asked (its state) and for an admin (*Freigeben* /
   *Ablehnen*, the first answer counts; Freigeben writes it as that admin,
   a new automation shows the Bote's reply); anyone else 404. An open wish
-  is a row on each admin's Deine Aufgaben, first among the decisions.
+  is a row on each admin's Für dich, first among the decisions.
 
 - The Netzlaufwerk page (haus#52, laib#296): `/netzlaufwerk`, linked from
-  its tile on Start, and from Deine Aufgaben while a member has no password. Each person sets their own password for the
+  its tile on Start, and from Für dich while a member has no password. Each person sets their own password for the
   network drive (Samba): what it is for, how to connect (`\\<HOMES_SAMBA_HOST>`,
   `smb://…`), what is there („Meine Dateien“, „Gemeinsam“, the bin; who can
   read them all the same) in the reader's language, that it may equal their family password. An admin sees
@@ -3232,8 +3216,8 @@ else the vacuum's `battery_level`.
 - `/napi/jetzt`: „Robert steckt fest“ is a line with das Wichtigste (`art`
   `geraet`), „Robert ist fertig“ one for an hour after `last_job` said
   `finished*` (`art` `an`).
-- *Wartet auf dich* (admins, as all of it): a care part under 15 % is one
-  entry „Robert: Filter tauschen“, kind `pflege`, its link the vacuum's page.
+- *Für dich* (admins): a care part under 15 % is a row of *Wenn du mal Zeit
+  hast*, „Robert: Filter tauschen“, its link the vacuum's page.
 
 **Driving it by hand** (owner 2026-12-15; measured on the box: the
 ecovacs integration drives the robot on `vacuum.send_command` with
@@ -3984,7 +3968,7 @@ instead (owner 2026-10-24): with `data-live` the script listens on
 out) and fetches the page in place as soon as a thing on it changes (its
 id on the page as a whole word) —
 Räume, a thing (`seite`), Start any thing (`alle`); their N=120
-is only the fallback and for the Kalender tile's line and Deine Aufgaben. `data-ganz`
+is only the fallback and for the Kalender tile's line and Für dich. `data-ganz`
 leaves a form to the browser.
 
 ## Plugins (homes ADR 0003 §3, homes#375)
@@ -4009,7 +3993,7 @@ answers JSON: `vertrag` (1), `name`, `link` (https), and optionally
 `aufgaben` absent means „cannot say now“: Homes keeps the ones handed over
 last, with their text, in `HOMES_DATA/plugins.json` (laib docs/DATA.md),
 and shows them with *Stand: <day>*; an empty list clears them. Homes asks
-on Deine Aufgaben, Start's row and the app's list, and every 5 minutes
+on Für dich, Start's row and the app's list, and every 5 minutes
 for each person's own plugins, so the tasks arrive while the plugin is
 open even when nobody looks. A plugin that never answered, or answers 404
 (no contract), leaves no trace; one that answered before and is silent

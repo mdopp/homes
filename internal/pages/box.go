@@ -50,7 +50,7 @@ code{overflow-wrap:anywhere;font:.8rem ui-monospace,SFMono-Regular,Menlo,monospa
 type boxPage struct{ path, name, title string }
 
 // boxPages are Box's two tabs (owner 2026-11-06; the Aufgaben tab is
-// Deine Aufgaben's Box filter since homes#362; Auslastung left for Laib's
+// „Für dich“ since homes#362; Auslastung left for Laib's
 // own page, laib ADR 0035, owner 2026-12-06), then Haushalt's rows that
 // are pages of their own, under the tab Haushalt; Telefone and Adresse are
 // their own handlers.

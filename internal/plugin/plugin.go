@@ -1,7 +1,7 @@
 // Package plugin is the plugin contract (homes ADR 0003 §3, homes#375): a
 // program of its own in layer 2 that Laib registers with Homes appears in
 // it with its name, icon and link, and optionally a Start card, tasks for
-// „Deine Aufgaben“ and app widgets, each served by the plugin over HTTP.
+// „Für dich“ and app widgets, each served by the plugin over HTTP.
 // Homes knows no plugin by name: Laib's homes template wires each into the
 // environment (instances:), and removing a plugin removes its entry. Homes
 // keeps nothing of a plugin but its last answer, the tasks with their text
@@ -58,7 +58,7 @@ type Answer struct {
 	Link    string `json:"link"`            // https://, where the program opens
 	Zeile   string `json:"zeile,omitempty"` // its line under Mehr
 	Start   *Karte `json:"start,omitempty"` // a card on Start
-	// Aufgaben for „Deine Aufgaben“; absent (null), the plugin cannot say
+	// Aufgaben for „Für dich“; absent (null), the plugin cannot say
 	// now (the archive's vault is locked): Homes keeps those handed over last
 	Aufgaben *[]Aufgabe `json:"aufgaben,omitempty"`
 	Widgets  []Widget   `json:"widgets,omitempty"` // for the app (not shown by Homes' pages)
@@ -74,7 +74,7 @@ type Karte struct {
 	Link  string `json:"link,omitempty"`
 }
 
-// Aufgabe is one row of „Deine Aufgaben“, with its text: Art "frage"
+// Aufgabe is one row of „Für dich“, with its text: Art "frage"
 // (the default), "schluessel" or "einrichten" sorts it among Homes' own.
 type Aufgabe struct {
 	ID    string `json:"id"`

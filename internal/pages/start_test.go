@@ -197,7 +197,7 @@ func familyEvening(t *testing.T) StartConfig {
 // owner 2026-12-06 (the web's Start as clean as the app's): Start is
 // Homes' mark, name and claim — no date, no admin words — then modul.Start's
 // sections in the app's order, each only with something to say: Jetzt,
-// Deine Geräte, Deine Aufgaben, Alles auf einen Blick, Gibt es hier noch
+// Deine Geräte, Für dich, Alles auf einen Blick, Gibt es hier noch
 // nicht; then who is signed in. No bar, no Sprechen field, no Heute, no
 // Im Haus, no Braucht dich.
 func TestStartIsHomes(t *testing.T) {
@@ -606,7 +606,7 @@ func TestStartBoxOnStart(t *testing.T) {
 // owner 2026-12-06: the admins' Box tile carries the box's red and yellow,
 // the services' and the findings' as /box counts them („Box: 1 rot · 2
 // gelb“ moved here), orange with a red one; it comes after the page with
-// Deine Aufgaben (StartBoxPath reads the findings, Start does not wait).
+// Für dich (StartBoxPath reads the findings, Start does not wait).
 // An admin's Jetzt hint leads to /box, the family's leads nowhere and the
 // family gets no Box line.
 func TestStartBoxTileForAdmins(t *testing.T) {

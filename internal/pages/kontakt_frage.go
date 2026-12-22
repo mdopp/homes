@@ -291,7 +291,7 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 // antwortMelden tells the link's owner through bote-notify (laib#1360) that the answer to f waits (owner 2026-11-28: „Ich
 // glaube ich sollte eine Review-Nachricht bekommen“; Signal the one channel, the app no new kind):
 // one short line, the name and the address — a new person's arrival card (kontakt_ankunft.go), else
-// the contact's page; it stays on Deine Aufgaben either way. The name is the answer's, kept as Sauber
+// the contact's page; it stays on Für dich either way. The name is the answer's, kept as Sauber
 // keeps it (one line, nothing invisible), cut to 80 characters (laib#1360); a failure is logged, never the name.
 func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwort.Felder) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
