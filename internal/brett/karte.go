@@ -89,6 +89,7 @@ type (
 		Skill        *SkillVon `json:"skill,omitempty"`        // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
 		Grund        *string   `json:"grund,omitempty"`        // a failed card (blockiert): its run's one sentence, what happened and what now (laib Ablauf L-158)
 		ModellGrund  string    `json:"modell_grund,omitempty"` // who works on it and why: the newest run's modellwahl.satz (laib ADR 0040, Ablauf L-159)
+		Skills       *Skills   `json:"skills,omitempty"`       // the Werkstatt's skills this order was given and those its workers opened (laib Ablauf L-219)
 		Ruht         bool      `json:"ruht,omitempty"`         // the standing card „Wissen“ while it asks nothing: there to be talked to, no question (owner 2026-12-22)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
@@ -319,6 +320,7 @@ func Wer(author string) (von, name string) {
 // gescheitert, the Claude lane's), the context gauge of the last run that
 // reported one.
 type lauf struct {
+	skills   *Skills
 	wahl     []string
 	ergebnis string
 	grund    string
@@ -358,6 +360,41 @@ func grundAus(r Run, ergebnis, satz string) string {
 	return strings.TrimSpace(vorsatz.ReplaceAllString(wert(r.Summary), ""))
 }
 
+// Skills are the titles of the Werkstatt's skills over all runs of a card:
+// those it was given and those its workers opened themselves.
+type Skills struct {
+	Gegeben   []string `json:"gegeben"`
+	Geoeffnet []string `json:"geoeffnet"`
+}
+
+// dazu adds one run's record {gegeben: [{name, titel}], geoeffnet: […]},
+// each title once; a run without one, or of another shape, adds nothing.
+func (s *Skills) dazu(roh json.RawMessage) *Skills {
+	var m struct {
+		Gegeben, Geoeffnet []struct{ Titel string }
+	}
+	if json.Unmarshal(roh, &m) != nil || len(m.Gegeben)+len(m.Geoeffnet) == 0 {
+		return s
+	}
+	if s == nil {
+		s = &Skills{Gegeben: []string{}, Geoeffnet: []string{}}
+	}
+	for _, x := range m.Gegeben {
+		s.Gegeben = einmal(s.Gegeben, x.Titel)
+	}
+	for _, x := range m.Geoeffnet {
+		s.Geoeffnet = einmal(s.Geoeffnet, x.Titel)
+	}
+	return s
+}
+
+func einmal(l []string, titel string) []string {
+	if titel == "" || slices.Contains(l, titel) {
+		return l
+	}
+	return append(l, titel)
+}
+
 func laeufe(runs []Run) lauf {
 	var l lauf
 	runs = slices.Clone(runs)
@@ -370,10 +407,12 @@ func laeufe(runs []Run) lauf {
 			Stand    json.RawMessage       `json:"stand"`      // apart: a line of another shape must not lose the rest
 			Fehler   struct{ Satz string } `json:"fehler"`     // the Werkstatt's sentence for a run that ended without a word (laib Ablauf L-158)
 			Modell   struct{ Satz string } `json:"modellwahl"` // the Werkstatt's routing: who works on the card now and why (laib ADR 0040)
+			Skills   json.RawMessage       `json:"skills"`     // apart, as stand
 		}
 		_ = json.Unmarshal(r.Metadata, &m) // a run without metadata, or another shape, says nothing
 		l.wahl, l.ergebnis, l.jetzt = m.Wahl, m.Ergebnis, jetztAus(r, m.Stand)
 		l.grund, l.modell = grundAus(r, m.Ergebnis, m.Fehler.Satz), cmp.Or(strings.TrimSpace(m.Modell.Satz), l.modell)
+		l.skills = l.skills.dazu(m.Skills)
 		if m.Kontext != nil && m.Kontext.Fenster > 0 {
 			l.kontext = m.Kontext
 		}
@@ -401,7 +440,7 @@ func (s Show) Karte() Karte {
 	if k.Stand == "blockiert" && l.grund != "" {
 		k.Grund = &l.grund
 	}
-	k.ModellGrund = l.modell
+	k.ModellGrund, k.Skills = l.modell, l.skills
 	v := []Eintrag{}
 	if k.Brief == nil { // a brief is shown above the thread, not as a line of it; the wish is the owner's first line
 		wunsch := wert(s.Task.Body)

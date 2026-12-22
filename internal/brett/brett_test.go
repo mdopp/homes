@@ -556,3 +556,25 @@ func TestWissenSteht(t *testing.T) {
 		}
 	}
 }
+
+// TestSkillsUeberAlleLaeufe: what the order was given and what its workers
+// opened (laib Ablauf L-219), each title once over all runs; another shape
+// loses nothing else of the run.
+func TestSkillsUeberAlleLaeufe(t *testing.T) {
+	s := Show{Task: Task{ID: "t_1", Status: "done"}, Runs: []Run{{ID: 1, Metadata: json.RawMessage(`{"ergebnis":"frage"}`)}}}
+	if k := s.Karte(); k.Skills != nil {
+		t.Errorf("a card without a record has skills: %v", k.Skills)
+	}
+	s.Runs = append(s.Runs,
+		Run{ID: 2, Metadata: json.RawMessage(`{"skills":{"gegeben":[{"name":"a","titel":"Schreiben für Menschen"}],"geoeffnet":[]}}`)},
+		Run{ID: 3, Metadata: json.RawMessage(`{"skills":{"gegeben":[{"name":"a","titel":"Schreiben für Menschen"}],"geoeffnet":[{"name":"b","titel":"Geräte im Haus finden"},{"name":"b","titel":"Geräte im Haus finden"}]}}`)},
+		Run{ID: 4, Metadata: json.RawMessage(`{"skills":"x","modellwahl":{"satz":"Qwen 4 arbeitet."}}`)})
+	k := s.Karte()
+	got, _ := json.Marshal(k.Skills)
+	if string(got) != `{"gegeben":["Schreiben für Menschen"],"geoeffnet":["Geräte im Haus finden"]}` {
+		t.Errorf("skills = %s", got)
+	}
+	if k.ModellGrund != "Qwen 4 arbeitet." {
+		t.Errorf("a record of another shape lost the run's rest: %q", k.ModellGrund)
+	}
+}
