@@ -2,6 +2,7 @@
 // page stays where it was (no reload: a mark set on the window survives),
 // a refusal is said on the page, a note is written, the page follows a
 // change made elsewhere. No script error on any page.
+const { createHash, randomBytes } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
 
 let errors;
@@ -2332,6 +2333,27 @@ test("a family member's first day leads to the Homes app and its pairing", async
   await expect(page.getByRole('heading', { name: 'Alles auf einen Blick' })).toBeVisible();
   await bild(page, info, 'start-familie-411.png', { fullPage: true });
   await context.clearCookies();
+});
+
+// ADR 0011: the link to the app carries a one-time code, and only the app's secret turns it into a token, once.
+test('pairing hands the app a code only its own secret opens', async ({ page, request }) => {
+  const geheimnis = randomBytes(32).toString('base64url');
+  await page.goto('/pair-device?pruefsumme=' + createHash('sha256').update(geheimnis).digest('base64url'));
+  await page.getByPlaceholder('Name, z.B. Pixel von Anna').fill('Pixel vom e2e');
+  const antwort = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/pair-device'));
+  await page.getByRole('button', { name: 'Koppeln', exact: true }).click();
+  const link = await (await antwort).headerValue('location');
+  expect(link).toMatch(/^cloud\.dopp\.homes:\/\/pair#code=[A-Z2-7]+$/);
+  const einloesen = (g) => request.post('/napi/koppeln', { data: { code: link.split('code=')[1], geheimnis: g } });
+  expect((await einloesen('eine andere App')).status()).toBe(410);
+  const { token, id } = await (await einloesen(geheimnis)).json();
+  expect(token).toMatch(/^homes_device_/);
+  const nochmal = await einloesen(geheimnis);
+  expect(nochmal.status()).toBe(410);
+  expect((await nochmal.json()).fehler).toContain('noch einmal');
+  await page.goto('/pair-device');
+  await expect(page.getByText('Pixel vom e2e')).toBeVisible();
+  await request.post('/pair-device', { form: { entfernen: id }, headers: { 'Sec-Fetch-Site': 'same-origin' } });
 });
 
 // The owner, 2026-12-11: „Die App sagt mir …, dass 3 Dinge auf mich warten … aber wo und welche …

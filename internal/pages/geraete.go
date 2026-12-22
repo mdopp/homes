@@ -1,10 +1,12 @@
 package pages
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/devices"
@@ -13,7 +15,7 @@ import (
 
 // Geraete lists the paired phones with Entfernen and says how to pair one:
 // type the address into the app (it pairs itself through /pair-device), or
-// mint a token here and put the setup URI into a QR code the app scans. The
+// make a one-time code here and put the setup URI into a QR code the app scans. The
 // public origin is what the phone will call.
 func Geraete(store *devices.Store, publicURL string, family StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -36,14 +38,10 @@ func Geraete(store *devices.Store, publicURL string, family StartConfig) http.Ha
 				http.Error(w, "kein Remote-User: diese Seite gehört hinter Authelia", http.StatusForbidden)
 				return
 			}
-			d, tok, err := store.Mint(r.Form.Get("name"), user)
-			if err != nil {
-				http.Error(w, familySentence("geraete", err, "Der Zugang ließ sich gerade nicht anlegen. Versuch es noch einmal."), http.StatusInternalServerError)
-				return
-			}
-			qr := app.Scheme + "://setup?server=" + url.QueryEscape(origin) + "&token=" + url.QueryEscape(tok)
-			fmt.Fprintf(b, "<h2>%s angelegt</h2><p>Inhalt für einen QR-Code, den die App scannt (einmalig sichtbar):</p><p class=k><code>%s</code></p>",
-				html.EscapeString(d.Name), html.EscapeString(qr))
+			// a code, not the token, but one no secret is bound to: this page knows no phone yet (ADR 0011 §4)
+			qr := app.Scheme + "://setup?server=" + url.QueryEscape(origin) + "&code=" + store.Anbieten(r.Form.Get("name"), user, "")
+			fmt.Fprintf(b, "<h2>Zugang für %s</h2><p>Inhalt für einen QR-Code, den die Homes-App scannt. Er gilt %d Minuten und für ein einziges Telefon:</p><p class=k><code>%s</code></p>",
+				html.EscapeString(cmp.Or(strings.TrimSpace(r.Form.Get("name")), "ein Telefon")), int(devices.CodeGilt.Minutes()), html.EscapeString(qr))
 		}
 		fmt.Fprintf(b, "<h2>Neues Telefon</h2><p>In der App die Adresse <b>%s</b> eingeben. Die App öffnet die Anmeldung und koppelt sich selbst.</p>", html.EscapeString(origin))
 		b.WriteString("<p class=k>Oder hier einen Zugang für einen QR-Code anlegen. Er gehört dir (" + html.EscapeString(user) + "): das Telefon eines anderen koppelt die Person selbst über die Adresse, sonst sieht es dein Zuhause.</p><form method=post action=/box/geraete><input name=name placeholder='Name, z.B. dein Tablet'> <button data-laeuft='Legt an …'>Anlegen</button></form>") // onboarding 2026-11-30: the token is the viewer's

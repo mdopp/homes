@@ -37,9 +37,10 @@ type Device struct {
 
 // Store is the file-backed set.
 type Store struct {
-	path string
-	mu   sync.Mutex
-	list []Device
+	path  string
+	mu    sync.Mutex
+	list  []Device
+	offen map[string]*kopplung // confirmed pairings by their code's hash (koppeln.go)
 	// Weg is told of a device revoked, after the file is written: its
 	// registration in Home Assistant goes too (homes ADR 0004 §7); nil: nobody
 	Weg func(Device)

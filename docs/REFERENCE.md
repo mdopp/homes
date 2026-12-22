@@ -1580,12 +1580,19 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   not serve. Homes decides nothing (haus#1).
 
 - Pairing: in the app, enter Homes' address, `https://www.<domain>`. The app opens
-  `/pair-device` in a Custom Tab, Authelia logs the person in, they confirm,
-  and Homes redirects to `cloud.dopp.homes://pair#token=homes_device_…&id=…`,
-  the token in the fragment (haus#6). `GET /box/geraete` lists the devices,
-  revocable, and can mint a token whose setup URI
-  (`cloud.dopp.homes://setup?server=…&token=…`) goes into a QR code the app
-  scans. That URI is QR content, not a link: the app only opens `…://pair`.
+  `/pair-device?pruefsumme=<SHA-256 of its fresh secret, base64url>` in a
+  Custom Tab, Authelia logs the person in, they confirm, and Homes redirects
+  to `cloud.dopp.homes://pair#code=…`, a one-time code good for 10 minutes
+  (ADR 0011). The app fetches its token with it: `POST /napi/koppeln`
+  `{"code","geheimnis"}` → `{"token","id"}`, without a login; refused:
+  `{"fehler"}`, a sentence in the phone's language (410 a code that is
+  unknown, used, too old or not this secret's; 429 too many tries; 400; 403 a
+  browser). An app that names no `pruefsumme` still gets
+  `…://pair#token=homes_device_…&id=…` until the old way ends (ADR 0011 §5).
+  `GET /box/geraete` lists the devices, revocable, and can make such a code
+  for a QR code the app scans (`cloud.dopp.homes://setup?server=…&code=…`),
+  bound to no secret. That URI is QR content, not a link: the app only opens
+  `…://pair`.
   Tokens live hashed in `HOMES_DATA/devices.json`; `/napi/whoami` answers for
   them. A phone away for 90 days pairs again (its token lapses), and so does
   one of a person who is in neither `family` nor `admins` any more
