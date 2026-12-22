@@ -302,8 +302,8 @@ func TestThePublicPageIsRateLimited(t *testing.T) {
 		t.Errorf("posts: codes %v", codes)
 	}
 
-	for range fragePro + 1 {
-		fragVon(pub, "GET", guess, "2001:db8:1:2::5")
+	for i := range fragePro + 1 { // one connection: any address of its /64
+		fragVon(pub, "GET", guess, "2001:db8:1:2::"+strconv.Itoa(i))
 	}
 	out := logged.String()
 	for _, want := range []string{
@@ -339,8 +339,11 @@ func TestScannersDoNotEmptyThePageForEveryone(t *testing.T) {
 	for i := range frageAlle {
 		fragVon(pub, "GET", "/"+strings.Repeat("C", 43), "10.1."+strconv.Itoa(i/250)+"."+strconv.Itoa(i%250))
 	}
-	if code := fragVon(pub, "GET", "/"+token, "198.51.100.7"); code != http.StatusTooManyRequests {
+	if code := fragVon(pub, "GET", "/"+strings.Repeat("C", 43), "198.51.100.7"); code != http.StatusTooManyRequests {
 		t.Errorf("a flood of guesses from many addresses is not limited in all: %d", code)
+	}
+	if code := fragVon(pub, "GET", "/"+token, "198.51.100.8"); code != 200 {
+		t.Errorf("a flood of guesses closes a guest's link: %d", code)
 	}
 	if !strings.Contains(logged.String(), "homes: kontakt: too many requests from 198.51.100.0/24, bucket=all\n") {
 		t.Errorf("the refusal in all is not logged:\n%s", logged.String())

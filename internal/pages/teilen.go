@@ -69,7 +69,13 @@ func Teilen(cfg StartConfig) http.HandlerFunc {
 			h.Set("Allow", "GET, HEAD, POST")
 			ungueltig(http.StatusMethodNotAllowed)
 			return
-		case !d.darf(clientIP(r), r.Method == http.MethodPost, len(token) == 43):
+		case !d.darf(clientIP(r), r.Method == http.MethodPost, len(token) == 43, func() bool {
+			if cfg.Teilen == nil {
+				return false
+			}
+			_, _, err := cfg.Teilen.Zum(token, false)
+			return err == nil
+		}):
 			h.Set("Retry-After", "60")
 			frageSeite(w, http.StatusTooManyRequests, nonce, wort(texte.FrageZuViele), "<p>"+wort(texte.FrageZuVieleText)+"</p>")
 			return
