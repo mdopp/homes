@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -152,6 +153,10 @@ func (d *Dir) Phones() (map[string]string, error) {
 
 var phone = regexp.MustCompile(`^[0-9a-f]{12}$`) // a device's id (devices.Mint), as samba-accounts.sh takes it
 
+// phones lets one phone's change through at a time: the file replaced for
+// another phone would else confirm a password samba has not set yet.
+var phones sync.Mutex
+
 // SetPhone gives who's phone an account of its own, or its account a new
 // password, and says its name.
 func (d *Dir) SetPhone(who, id, password string) (string, error) {
@@ -161,21 +166,29 @@ func (d *Dir) SetPhone(who, id, password string) (string, error) {
 	if !name.MatchString(who) || !phone.MatchString(id) {
 		return "", ErrNotMember
 	}
-	written := func() time.Time { // samba writes the file anew after each password it set
-		fi, err := os.Stat(filepath.Join(d.Path, "devices"))
-		if err != nil {
-			return time.Time{}
-		}
-		return fi.ModTime()
+	phones.Lock()
+	defer phones.Unlock()
+	// samba replaces the file after each password it set, so a renewed one shows by the file, not by its text.
+	// The old one stays open: another file cannot get its number meanwhile. Its time may be the same.
+	old, err := os.Open(filepath.Join(d.Path, "devices"))
+	if err != nil {
+		return "", err
 	}
-	before := written()
+	defer old.Close()
+	before, err := old.Stat()
+	if err != nil {
+		return "", err
+	}
 	return "geraet-" + id, d.sendPhone("device "+who+" "+id+" "+base64.StdEncoding.EncodeToString([]byte(password)), func(all map[string]string) bool {
-		return all[id] == who && !written().Equal(before)
+		now, err := os.Stat(old.Name())
+		return err == nil && all[id] == who && !os.SameFile(before, now)
 	})
 }
 
 // ForgetPhone takes a phone's account away; samba ends its open connections.
 func (d *Dir) ForgetPhone(id string) error {
+	phones.Lock()
+	defer phones.Unlock()
 	all, err := d.Phones()
 	if _, ok := all[id]; !ok || err != nil {
 		return err
