@@ -2,8 +2,8 @@
 // templates/bumper): its bumper-wlan, which asks the robot vacuum over
 // Bumper's MQTT after each clean for the Wi-Fi it measured, and keeps it
 // as rectangles of three levels in the frame of Home Assistant's map
-// picture of the robot (deebot-client's viewBox). Homes lays them over
-// that picture on the Hauskarte (owner 2026-12-16). Homes asks it itself
+// picture of the robot (deebot-client's viewBox). Homes relays them to the
+// Rundgang, which lays them on its map (owner 2026-12-16, ADR 0008). Homes asks it itself
 // with its own key, never through Laib.
 package bumper
 
@@ -55,16 +55,6 @@ type Ebene struct {
 	Karte    string                  `json:"mid"`
 	Name     string                  `json:"name,omitempty"`
 	Stufen   map[string][][4]float64 `json:"stufen"`
-}
-
-// Fuer is the measurement of the map HA names karte (its id or its name); false for none.
-func Fuer(alle []Ebene, karte string) (Ebene, bool) {
-	for _, e := range alle {
-		if karte != "" && (e.Karte == karte || e.Name == karte) {
-			return e, true
-		}
-	}
-	return Ebene{}, false
 }
 
 // Leer says no level has a rectangle: the robot measured nothing.

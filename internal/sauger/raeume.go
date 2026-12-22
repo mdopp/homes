@@ -12,9 +12,9 @@ import (
 
 // The robot's rooms in the house's rooms (owner 2026-12-15: „nur diesen
 // Raum saugen“): HA's own mapping of its areas to the robot's segments,
-// which the owner sets once (on the Hauskarte, or in HA's entity
-// settings); vacuum.clean_area then cleans an area by it. Read only where
-// HA offers it: a vacuum with CLEAN_AREA.
+// which Homes sets by name when an admin looks at the robot's page, or
+// the owner in HA's entity settings; vacuum.clean_area then cleans an
+// area by it. Read only where HA offers it: a vacuum with CLEAN_AREA.
 
 // KannRaeume says HA can clean single areas with v (CLEAN_AREA).
 func (v Sauger) KannRaeume() bool {

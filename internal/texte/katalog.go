@@ -887,8 +887,9 @@ const (
 	SaugerFahrenZuLange ID = "sauger.fahren-zu-lange"
 	SaugerSteht         ID = "sauger.steht"    // after the stop settled
 	Hauskarte           ID = "hauskarte.titel" // the page
-	HauskarteKeine      ID = "hauskarte.keine"
 	HauskarteLink       ID = "hauskarte.link"
+	HauskarteFehlt      ID = "hauskarte.fehlt" // /hauskarte without the Rundgang (ADR 0008)
+	HauskarteZuRaeumen  ID = "hauskarte.zu-raeumen"
 	RaeumeTitel         ID = "sauger.raeume"     // the rooms' card
 	RaeumeNur           ID = "sauger.raeume-nur" // a room's button
 	RaeumeLaeuft        ID = "sauger.raeume-laeuft"
@@ -916,50 +917,6 @@ const (
 	OptMittel      ID = "opt.medium"
 	OptViel        ID = "opt.high"
 	OptSehrViel    ID = "opt.ultrahigh"
-)
-
-// The devices on the Hauskarte (pages hauskarte_geraete.go; owner 2026-12-16).
-const (
-	HauskarteSchalten  ID = "hauskarte.schalten"  // a light's dot, for a screen reader
-	HauskartePlan      ID = "hauskarte.plan"      // the plan, for a screen reader
-	HauskarteKarteVon  ID = "hauskarte.karte-von" // the layer of the robot's map laid on the plan
-	HauskarteTreppe    ID = "hauskarte.treppe"    // the stairs' label on the plan, where the Rundgang writes it
-	HauskarteStumm     ID = "hauskarte.stumm"     // beside the robot while he does not answer
-	HauskarteStummOhne ID = "hauskarte.stumm-ohne"
-	HauskarteOeffnen   ID = "hauskarte.oeffnen" // any other dot
-)
-
-// The Wi-Fi coverage on the Hauskarte (pages hauskarte_wlan.go; owner 2026-12-16).
-const (
-	HauskarteWLAN         ID = "hauskarte.wlan" // the chip
-	HauskarteWLANLaedt    ID = "hauskarte.wlan-laedt"
-	HauskarteWLANGut      ID = "hauskarte.wlan-gut"
-	HauskarteWLANMittel   ID = "hauskarte.wlan-mittel"
-	HauskarteWLANSchwach  ID = "hauskarte.wlan-schwach"
-	HauskarteWLANGemessen ID = "hauskarte.wlan-gemessen"
-	HauskarteWLANNochNie  ID = "hauskarte.wlan-noch-nie"
-	HauskarteWLANFehler   ID = "hauskarte.wlan-fehler"
-	HauskarteWLANBild     ID = "hauskarte.wlan-bild"
-)
-
-// The Hauskarte's floors (pages hauskarte_etagen.go; owner 2026-12-16: „zu den Hauskarten gehört natürlich auch die Etage“).
-const (
-	HauskarteEtagen        ID = "hauskarte.etagen"        // the chips' name, for a screen reader
-	HauskarteKartenEtagen  ID = "hauskarte.karten-etagen" // an admin's: which map is on which floor
-	HauskarteKeineEtagen   ID = "hauskarte.keine-etagen"
-	HauskarteEtagenAnlegen ID = "hauskarte.etagen-anlegen"
-)
-
-// The Hauskarte as the control (pages hauskarte_blatt.go, hauskarte_einrichten.go; owner 2026-12-19: „Sehr gut. Ja.“).
-const (
-	HauskarteImHausAnsehen ID = "hauskarte.im-haus-ansehen" // the Rundgang: the 3D walk through the house
-	HauskarteEinrichten    ID = "hauskarte.einrichten"      // an admin's: the Rundgang's „Einrichten“ (ADR 0008)
-	HauskarteImHaus        ID = "hauskarte.im-haus"         // a room's sheet: its tab of the Rundgang's „Einrichten“ (ADR 0008)
-	HauskarteNurHier       ID = "hauskarte.nur-hier"        // a room sheet's clean
-	HauskarteGeraeteEbene  ID = "hauskarte.geraete-ebene"
-	HauskarteEbenen        ID = "hauskarte.ebenen" // the layers' switch, for a screen reader
-	HauskarteSchliessen    ID = "hauskarte.schliessen"
-	HauskarteRaumLeer      ID = "hauskarte.raum-leer"
 )
 
 var de = map[ID]string{
@@ -1004,7 +961,6 @@ var de = map[ID]string{
 	"teilen.feld":                "Ein Feld passt nicht: der Geburtstag als JJJJ-MM-TT, jedes Feld höchstens 300 Zeichen, beim WLAN der Name.",
 	"teilen.zu-viele":            "Du teilst gerade schon fünfmal. Beende eins davon, dann geht es wieder.",
 	"teilen.zu-oft":              "Du hast in der letzten Stunde sehr oft geteilt. Versuch es in ein paar Minuten noch einmal.",
-	HauskarteWLANBild:            "Die WLAN-Karte lässt sich gerade nicht über den Plan legen, weil der Rundgang kein passendes Bild der Karte liefert. Versuch es in ein paar Minuten noch einmal.",
 	"teilen.titel":               "%s möchte etwas mit dir teilen …",
 	"teilen.wartet":              "%s wählt gerade aus, was geteilt wird.",
 	"teilen.karte":               "%s Kontakt speichern",
@@ -2049,8 +2005,9 @@ var de = map[ID]string{
 	SaugerFahrenZuLange:          "%s antwortet nicht. Er hält von selbst an, wenn kein Befehl mehr kommt.",
 	SaugerSteht:                  "steht",
 	Hauskarte:                    "Hauskarte",
-	HauskarteKeine:               "Noch kein Saugroboter hat eine Karte des Hauses gezeichnet.",
 	HauskarteLink:                "Zur Hauskarte",
+	HauskarteFehlt:               "Die Hauskarte ist hier noch nicht eingerichtet. Licht und Geräte schaltest du in der Liste der Räume.",
+	HauskarteZuRaeumen:           "Zu den Räumen",
 	RaeumeTitel:                  "Nur einen Raum saugen",
 	RaeumeNur:                    "Nur %s saugen",
 	RaeumeLaeuft:                 "startet …",
@@ -2074,33 +2031,6 @@ var de = map[ID]string{
 	OptMittel:                    "Mittel",
 	OptViel:                      "Viel",
 	OptSehrViel:                  "Sehr viel",
-	HauskarteSchalten:            "%s: %s – tippen schaltet, lange drücken öffnet das Gerät",
-	HauskartePlan:                "Plan: %s",
-	HauskarteKarteVon:            "%ss Karte",
-	HauskarteTreppe:              "Treppe",
-	HauskarteStumm:               "%s antwortet nicht – Stand %s",
-	HauskarteStummOhne:           "%s antwortet nicht",
-	HauskarteOeffnen:             "%s: %s – tippen öffnet das Gerät",
-	HauskarteWLAN:                "WLAN",
-	HauskarteWLANLaedt:           "WLAN lädt …",
-	HauskarteWLANGut:             "gut",
-	HauskarteWLANMittel:          "mittel",
-	HauskarteWLANSchwach:         "schwach",
-	HauskarteWLANGemessen:        "So gut war das WLAN, als %s am %s gesaugt hat.",
-	HauskarteWLANNochNie:         "Noch keine WLAN-Karte: %s misst beim nächsten Saugen.",
-	HauskarteWLANFehler:          "Die WLAN-Karte ist gerade nicht zu bekommen, weil die Box den Saugroboter-Dienst nicht erreicht. Versuch es in ein paar Minuten noch einmal.",
-	HauskarteEtagen:              "Etagen",
-	HauskarteKartenEtagen:        "Karte dieser Etage",
-	HauskarteKeineEtagen:         "Hat das Haus mehrere Etagen? Leg sie in Home Assistant an (Einstellungen → Bereiche → Etage hinzufügen) und gib jedem Raum seine Etage. Dann zeigt die Hauskarte jede Etage für sich.",
-	HauskarteEtagenAnlegen:       "Etagen in Home Assistant anlegen",
-	HauskarteImHausAnsehen:       "Im Haus ansehen",
-	HauskarteEinrichten:          "Einrichten",
-	HauskarteImHaus:              "Im Haus einrichten",
-	HauskarteNurHier:             "Nur hier saugen",
-	HauskarteGeraeteEbene:        "Geräte",
-	HauskarteEbenen:              "Was die Karte zeigt",
-	HauskarteSchliessen:          "Schließen",
-	HauskarteRaumLeer:            "In diesem Raum ist noch kein Gerät.",
 	// the Rundgang's relay (pages rundgang_tun.go): a tun it does not know, a wert that does not fit it
 	"rundgang.tun":  "Das kann der Rundgang nicht.",
 	"rundgang.wert": "Dieser Wert passt hier nicht.",
@@ -2381,8 +2311,9 @@ var uebersetzt = map[ID]map[string]string{
 	SaugerFahrenZuLange:     {"en": "%s does not answer. It stops by itself when no more commands come.", "es": "%s no responde. Se detiene solo cuando no llegan más órdenes.", "fr": "%s ne répond pas. Il s'arrête tout seul quand plus aucune commande n'arrive."},
 	SaugerSteht:             {"en": "stopped", "es": "parado", "fr": "à l'arrêt"},
 	Hauskarte:               {"en": "House map", "es": "Mapa de la casa", "fr": "Plan de la maison"},
-	HauskarteKeine:          {"en": "No robot vacuum has drawn a map of the home yet.", "es": "Ningún robot aspirador ha dibujado aún un mapa de la casa.", "fr": "Aucun robot aspirateur n'a encore dessiné de plan de la maison."},
 	HauskarteLink:           {"en": "To the house map", "es": "Al mapa de la casa", "fr": "Vers le plan de la maison"},
+	HauskarteFehlt:          {"en": "The house map is not set up here yet. Switch lights and devices in the list of rooms.", "es": "El mapa de la casa aún no está configurado aquí. Enciende luces y aparatos en la lista de habitaciones.", "fr": "Le plan de la maison n'est pas encore configuré ici. Allume lumières et appareils dans la liste des pièces."},
+	HauskarteZuRaeumen:      {"en": "To the rooms", "es": "A las habitaciones", "fr": "Vers les pièces"},
 	RaeumeTitel:             {"en": "Clean one room only", "es": "Aspirar solo una habitación", "fr": "N'aspirer qu'une pièce"},
 	RaeumeNur:               {"en": "Clean %s only", "es": "Aspirar solo %s", "fr": "N'aspirer que %s"},
 	RaeumeLaeuft:            {"en": "starting …", "es": "arrancando …", "fr": "démarre …"},
@@ -2406,34 +2337,6 @@ var uebersetzt = map[ID]map[string]string{
 	OptMittel:               {"en": "Medium", "es": "Medio", "fr": "Moyen"},
 	OptViel:                 {"en": "High", "es": "Mucho", "fr": "Élevé"},
 	OptSehrViel:             {"en": "Very high", "es": "Muchísimo", "fr": "Très élevé"},
-	HauskartePlan:           {"en": "Plan: %s", "es": "Plano: %s", "fr": "Plan : %s"},
-	HauskarteKarteVon:       {"en": "%s's map", "es": "Mapa de %s", "fr": "Carte de %s"},
-	HauskarteTreppe:         {"en": "Stairs", "es": "Escalera", "fr": "Escalier"},
-	HauskarteStumm:          {"en": "%s does not answer – as of %s", "es": "%s no responde – estado %s", "fr": "%s ne répond pas – état %s"},
-	HauskarteStummOhne:      {"en": "%s does not answer", "es": "%s no responde", "fr": "%s ne répond pas"},
-	HauskarteSchalten:       {"en": "%s: %s – tap switches, long press opens the device", "es": "%s: %s – tocar conmuta, mantener abre el aparato", "fr": "%s : %s – toucher bascule, appui long ouvre l'appareil"},
-	HauskarteOeffnen:        {"en": "%s: %s – tap opens the device", "es": "%s: %s – tocar abre el aparato", "fr": "%s : %s – toucher ouvre l'appareil"},
-	HauskarteWLAN:           {"en": "Wi-Fi", "es": "Wi-Fi", "fr": "Wi-Fi"},
-	HauskarteWLANLaedt:      {"en": "Wi-Fi loading …", "es": "Cargando Wi-Fi …", "fr": "Wi-Fi en chargement …"},
-	HauskarteWLANGut:        {"en": "good", "es": "buena", "fr": "bon"},
-	HauskarteWLANMittel:     {"en": "fair", "es": "media", "fr": "moyen"},
-	HauskarteWLANSchwach:    {"en": "weak", "es": "débil", "fr": "faible"},
-	HauskarteWLANGemessen:   {"en": "How good the Wi-Fi was when %s cleaned on %s.", "es": "Así era el Wi-Fi cuando %s limpió el %s.", "fr": "La qualité du Wi-Fi quand %s a nettoyé le %s."},
-	HauskarteWLANNochNie:    {"en": "No Wi-Fi map yet: %s measures it during the next clean.", "es": "Aún no hay mapa de Wi-Fi: %s lo mide en la próxima limpieza.", "fr": "Pas encore de carte Wi-Fi : %s la mesure au prochain nettoyage."},
-	HauskarteWLANFehler:     {"en": "The Wi-Fi map cannot be fetched right now because the box does not reach the robot vacuum service. Try again in a few minutes.", "es": "Ahora no se puede obtener el mapa de Wi-Fi porque la caja no llega al servicio del robot aspirador. Vuelve a intentarlo en unos minutos.", "fr": "La carte Wi-Fi n'est pas disponible pour l'instant, car la box n'atteint pas le service de l'aspirateur robot. Réessaie dans quelques minutes."},
-	HauskarteWLANBild:       {"en": "The Wi-Fi map cannot be laid over the plan right now because the house tour delivers no matching picture of the map. Try again in a few minutes.", "es": "Ahora el mapa de Wi-Fi no se puede poner sobre el plano porque el recorrido de la casa no da una imagen del mapa que encaje. Vuelve a intentarlo en unos minutos.", "fr": "La carte Wi-Fi ne peut pas être posée sur le plan pour l'instant, car la visite de la maison ne fournit pas d'image de la carte qui corresponde. Réessaie dans quelques minutes."},
-	HauskarteEtagen:         {"en": "Floors", "es": "Plantas", "fr": "Étages"},
-	HauskarteKartenEtagen:   {"en": "This floor's map", "es": "Mapa de esta planta", "fr": "Carte de cet étage"},
-	HauskarteKeineEtagen:    {"en": "Does the house have several floors? Add them in Home Assistant (Settings → Areas → Add floor) and give each room its floor. Then the house map shows each floor on its own.", "es": "¿La casa tiene varias plantas? Créalas en Home Assistant (Ajustes → Áreas → Añadir planta) y asigna a cada habitación su planta. Así el plano muestra cada planta por separado.", "fr": "La maison a plusieurs étages ? Crée-les dans Home Assistant (Paramètres → Pièces → Ajouter un étage) et donne à chaque pièce son étage. Le plan montre alors chaque étage à part."},
-	HauskarteEtagenAnlegen:  {"en": "Add floors in Home Assistant", "es": "Crear plantas en Home Assistant", "fr": "Créer des étages dans Home Assistant"},
-	HauskarteImHausAnsehen:  {"en": "View the house", "es": "Ver la casa", "fr": "Voir la maison"},
-	HauskarteEinrichten:     {"en": "Set up", "es": "Configurar", "fr": "Configurer"},
-	HauskarteImHaus:         {"en": "Set up in the house", "es": "Configurar en la casa", "fr": "Configurer dans la maison"},
-	HauskarteNurHier:        {"en": "Clean only here", "es": "Aspirar solo aquí", "fr": "Aspirer seulement ici"},
-	HauskarteGeraeteEbene:   {"en": "Devices", "es": "Aparatos", "fr": "Appareils"},
-	HauskarteEbenen:         {"en": "What the map shows", "es": "Lo que muestra el mapa", "fr": "Ce que montre la carte"},
-	HauskarteSchliessen:     {"en": "Close", "es": "Cerrar", "fr": "Fermer"},
-	HauskarteRaumLeer:       {"en": "There is no device in this room yet.", "es": "En esta habitación aún no hay ningún aparato.", "fr": "Il n'y a encore aucun appareil dans cette pièce."},
 	"rundgang.tun":          {"en": "The tour cannot do that.", "es": "El recorrido no puede hacer eso.", "fr": "La visite ne peut pas faire cela."},
 	"rundgang.wert":         {"en": "This value does not fit here.", "es": "Este valor no encaja aquí.", "fr": "Cette valeur ne convient pas ici."},
 	// a guest's invitation (homes ADR 0007)

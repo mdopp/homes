@@ -7,7 +7,6 @@ import (
 	"log"
 	"math"
 	"net/http"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -89,8 +87,8 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	if haErr == nil {                                // the way on only while HA answers: a line about it never names it (laib ADR 0021)
 		b.WriteString(cfg.homeAssistant().Weiter("/", saysInHA))
 	}
-	karte := "" // the Hauskarte, while a robot vacuum drew one (owner 2026-12-15)
-	if slices.ContainsFunc(sauger.Find(texte.Von(r), states, reg, time.Now()), func(v sauger.Sauger) bool { return v.Karte != "" }) {
+	karte := "" // the Hauskarte (owner 2026-12-15), while the box has the Rundgang's (ADR 0008)
+	if cfg.hauskarteZiel("") != "" {
 		karte = ` · <a href=` + HauskartePath + `>` + html.EscapeString(texte.Von(r).T(texte.Hauskarte)) + `</a>`
 	}
 	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a>` + karte + `</p>`) // owner 2026-12-15
@@ -166,7 +164,7 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
 	for _, s := range states {
 		room := oneLine(reg.Rooms[s.EntityID])
-		if t, ok := raumDing(sp, s, states, reg, now, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID(), false); ok && !twins[s.EntityID] && !playing[s.EntityID] { // what plays is on top, once
+		if t, ok := raumDing(sp, s, states, reg, now, "/raeume#"+(&cards.Card{Title: roomTitle(room)}).ID()); ok && !twins[s.EntityID] && !playing[s.EntityID] { // what plays is on top, once
 			byRoom[room] = append(byRoom[room], t)
 		}
 	}
@@ -201,15 +199,11 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 }
 
 // raumDing is s as a thing on its room's card, its buttons landing on
-// back; false for what a room does not show: no kind of roomKinds (a
-// switch too with schalter, as the Hauskarte's room sheet), a group, what
-// HA hides.
-func raumDing(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time, back string, schalter bool) (roomThing, bool) {
+// back; false for what a room does not show: no kind of roomKinds, a
+// group, what HA hides.
+func raumDing(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time, back string) (roomThing, bool) {
 	domain, _, _ := strings.Cut(s.EntityID, ".")
 	kind, ok := roomKinds[domain]
-	if domain == "switch" && schalter {
-		kind, ok = 0, true
-	}
 	if _, group := s.Attributes["entity_id"].([]any); !ok || group || reg.Hidden[s.EntityID] { // a group is not a thing in a room; its members are
 		return roomThing{}, false
 	}

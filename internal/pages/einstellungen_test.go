@@ -16,7 +16,7 @@ import (
 // number of passes with its field — the same for every viewer, as a
 // device's page is everyone's.
 func TestEinstellungenOnRobertsPage(t *testing.T) {
-	_, cfg := hauskarteHaus(t)
+	_, cfg := raeumeHaus(t)
 	for _, v := range []struct{ user, groups string }{{"michael", "family,admins"}, {"anna", "family"}, {"admin", "admins"}} {
 		_, body, _ := familyPageAs(t, Ding, cfg, "GET", "/raeume/"+robert, v.user, v.groups)
 		mustContain(t, body, "<h1>Robert</h1>", "<title>Robert · Homes</title>")
@@ -42,7 +42,7 @@ func TestEinstellungenOnRobertsPage(t *testing.T) {
 // every switch. Without a value, or with a slider's beside it, refused and
 // HA hears nothing; HA refusing is said in a sentence.
 func TestEinstellungenSchalten(t *testing.T) {
-	fake, cfg := hauskarteHaus(t)
+	fake, cfg := raeumeHaus(t)
 	script := map[string]string{"X-Homes-Skript": "1"}
 	back := "/raeume/" + robert
 	for _, c := range []struct {
@@ -86,7 +86,7 @@ func TestEinstellungenSchalten(t *testing.T) {
 // A thing whose device has nothing to set has no card; HA's fan speeds
 // reaching it later show it then.
 func TestNoEinstellungenWithoutAny(t *testing.T) {
-	fake, cfg := hauskarteHaus(t)
+	fake, cfg := raeumeHaus(t)
 	fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flur"})
 	_, body, _ := familyPageAs(t, Ding, cfg, "GET", "/raeume/light.flur", "anna", "family")
 	mustNotContain(t, body, "id=einstellungen")

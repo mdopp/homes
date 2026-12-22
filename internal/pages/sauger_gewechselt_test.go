@@ -145,19 +145,3 @@ func TestSaugerGewechseltNein(t *testing.T) {
 		t.Errorf("the filter's bar moved without HA: %q", got.State)
 	}
 }
-
-// From his sheet on the Hauskarte the yes lands back there, his sheet open
-// and the part marked, so it says it is set to 100 % shortly.
-func TestSaugerGewechseltAufDerHauskarte(t *testing.T) {
-	_, cfg := geraeteHaus(t)
-	_, body, _ := familyPageAs(t, Hauskarte, cfg, "GET", HauskartePath, "anna", "family")
-	mustContain(t, blatt(t, body, "blatt-"+robert), `<input type=hidden name=teil value=heap><input type=hidden name=zurueck value="/hauskarte?sauger=`+robert+`">`)
-	form := gewechseltForm("heap")
-	form.Set("zurueck", "/hauskarte?sauger="+robert)
-	rec := post(t, Schalten(cfg), "/schalten", form, "anna", nil)
-	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || loc != "/hauskarte?sauger="+robert+"&gewechselt=heap" {
-		t.Fatalf("yes: %d %s", rec.Code, loc)
-	}
-	_, body, _ = familyPageAs(t, Hauskarte, cfg, "GET", "/hauskarte?sauger="+robert+"&gewechselt=heap", "anna", "family")
-	mustContain(t, blatt(t, body, "blatt-"+robert), `class=blatt data-offen>`, "Wird gleich auf 100 % gesetzt")
-}

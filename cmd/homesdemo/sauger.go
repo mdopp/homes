@@ -6,13 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/bumper"
-	"github.com/mdopp/homes/internal/bumper/bumperfake"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/pages"
-	"github.com/mdopp/homes/internal/rundgang"
-	"github.com/mdopp/homes/internal/rundgang/rundgangfake"
-	"github.com/mdopp/homes/internal/sauger"
 )
 
 // saugerDemo is the box's robot vacuum and the house's automations (owner
@@ -58,31 +53,8 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 		fake.Change(aktiv, id, map[string]any{"friendly_name": hafake.DeebotGeraet + " Aktive Karte", "options": []any{"422199614", "1059044456"}})
 		fake.Change("image."+hafake.Deebot+"_karte", time.Now().UTC().Format(time.RFC3339), map[string]any{"friendly_name": hafake.DeebotGeraet + " Karte"})
 	})
-	cfg.Rundgang = rundgangDemo(mux, robert, karten)
 	mux.HandleFunc(pages.AutomationenPath, pages.Automationen(cfg))
-	// the Wi-Fi Robert measured (Bumper's bumper-wlan, owner 2026-12-16),
-	// one per map: the Erdgeschoss' and the Büro's upstairs;
-	// /demo/wlan?zustand=leer|fehler|da sets what it answers
-	wlan := bumperfake.New()
-	wlan.SetzeAlle(bumperfake.Demo, bumperfake.DemoOben)
-	cfg.WLAN = &bumper.Client{URL: wlan.Server.URL, Key: bumperfake.Key, HTTP: wlan.Server.Client()}
-	mux.HandleFunc("/demo/wlan", func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Query().Get("zustand") {
-		case "leer":
-			wlan.Setze(nil)
-			wlan.Status(0)
-		case "fehler":
-			wlan.Status(http.StatusBadGateway)
-		default:
-			wlan.SetzeAlle(bumperfake.Demo, bumperfake.DemoOben)
-			wlan.Status(0)
-		}
-	})
-	if cfg.AppsURL == "" { // „Im Haus ansehen“ under the map (owner 2026-12-19): the box's apps, here nowhere
-		cfg.AppsURL = "https://apps.demo.invalid"
-	}
-	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg))
-	mux.HandleFunc(pages.HauskarteKartePfad, pages.HauskarteKarte(cfg))
+	mux.HandleFunc(pages.HauskartePath, pages.Hauskarte(cfg)) // a 302 to the Rundgang's map (main: cfg.AppsURL)
 	mux.HandleFunc("/demo/sauger", func(w http.ResponseWriter, r *http.Request) {
 		attrs := map[string]any{"friendly_name": "Robert"}
 		if now, err := cfg.HA.State(r.Context(), robert); err == nil { // his attributes stay (CLEAN_AREA, his rooms)
@@ -107,39 +79,16 @@ func saugerDemo(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA) {
 var bueroKarte = hafake.Bild{Typ: "image/svg+xml", Daten: []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40">` +
 	`<path d="M6 6h48v28H6z" fill="dimgray" fill-opacity=".25" stroke="gray" stroke-width="1.5"/><use href="#d" x="30" y="20"/></svg>`)}
 
-// rundgangDemo is the Rundgang that keeps the house model (owner 2026-12-21,
-// ADR 0008): each floor's plan (plan.go) with the devices on it, Robert's
-// Erdgeschoss map and the Büro's upstairs laid on theirs, the Keller
-// without a map;
-// /demo/rundgang?zustand=weg|langsam|da makes it fail, answer too late
-// (6 s, past the Hauskarte's wait) or answer again.
-func rundgangDemo(mux *http.ServeMux, robert string, karten map[string]hafake.Bild) *rundgang.Client {
-	rg := rundgangfake.New()
-	stand := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
-	for k, b := range karten {
-		rg.Legen(robert, k, rundgangfake.Bild{Typ: b.Typ, Daten: sauger.OhneRoboter(b.Daten, b.Typ)})
-	}
-	karte := func(k string, px [2]int) rundgang.Karte {
-		return rundgang.Karte{Sauger: robert, Karte: k, Typ: "image/svg+xml", Stand: stand, Px: px, Bild: rundgangfake.Pfad(robert, k), Lage: demoLage[k]}
-	}
-	z := demoZeichnungen(robert)
-	rg.Setze(rundgang.Haus{Etagen: []rundgang.Etage{
-		{ID: "keller", Name: "Keller", Zeichnung: z["keller"], Karten: []rundgang.Karte{}},
-		{ID: "eg", Name: "Erdgeschoss", Zeichnung: z["eg"], Karten: []rundgang.Karte{karte("422199614", [2]int{120, 80})}},
-		{ID: "og", Name: "1 OG", Zeichnung: z["og"], Karten: []rundgang.Karte{karte("1059044456", [2]int{60, 40})}},
-	}})
-	mux.HandleFunc("/demo/rundgang", func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Query().Get("zustand") {
-		case "weg":
-			rg.Langsam(0)
-			rg.Status(http.StatusServiceUnavailable)
-		case "langsam":
-			rg.Status(0)
-			rg.Langsam(6 * time.Second)
-		default:
-			rg.Status(0)
-			rg.Langsam(0)
+// appsDemo stands in for the box's apps.<domain>: /demo/apps/ is Laib's
+// list, /demo/apps/rundgang/ the Rundgang's map, each one heading, so a
+// browser lands somewhere real after /hauskarte's 302 and can go back.
+func appsDemo(mux *http.ServeMux) {
+	mux.HandleFunc("/demo/apps/", func(w http.ResponseWriter, r *http.Request) {
+		name := "Apps"
+		if strings.HasPrefix(r.URL.Path, "/demo/apps/rundgang/") {
+			name = "Rundgang"
 		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte("<!doctype html><title>" + name + "</title><h1>" + name + "</h1>"))
 	})
-	return rg.Client()
 }

@@ -151,7 +151,7 @@ func rundgangAkku(vs []sauger.Sauger) map[string]int {
 }
 
 // rundgangHier is an area → the robots that clean it alone, as the
-// Hauskarte's room sheet offers „Nur hier saugen“: a robot HA reaches,
+// robot's page offers „Nur einen Raum saugen“: a robot HA reaches,
 // the area in HA's mapping of its rooms (sauger.Sauger.Raeume). A robot
 // whose mapping HA does not give is left out (said in the log).
 func (cfg StartConfig) rundgangHier(r *http.Request, vs []sauger.Sauger, reg ha.Registry) map[string][]string {

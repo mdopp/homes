@@ -235,7 +235,7 @@ func saugerLetzte(sp texte.Sprache, v sauger.Sauger, now time.Time, loc *time.Lo
 // that one alone: no other image or camera goes out through here. HA's
 // picture of an Ecovacs map is SVG: it is served so that nothing in it
 // runs (a sandbox, no script, no load from elsewhere). The maps it has not
-// loaded are the Rundgang's (HauskarteKarte).
+// loaded are the Rundgang's.
 func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string) {
 	var states []ha.State
 	var err error
