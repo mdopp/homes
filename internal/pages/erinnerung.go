@@ -3,12 +3,12 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Erinnerung is one reminder's own page (haus#28), the page a reminders
@@ -31,7 +31,7 @@ func Erinnerung(cfg StartConfig) http.HandlerFunc {
 			fetch(r, func(ctx context.Context) { todos, err = cfg.Calendar.Todos(ctx) })
 		}
 		if err != nil {
-			log.Printf("homes: erinnerung page: %q: %v", uid, err)
+			protokoll.Printf("homes: erinnerung page: %q: %v", uid, err)
 			missing{http.StatusOK, saysNoCalendar, "Kalender", "/kalender", "Kalender"}.write(w, r, cfg)
 			return
 		}

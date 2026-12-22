@@ -3,9 +3,10 @@ package ha
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Stat is one period of a statistic from HA's long-term statistics: when
@@ -26,11 +27,11 @@ var StatPeriods = map[string]bool{"hour": true, "day": true, "week": true, "mont
 // absent; the periods come oldest first, those without a change left out.
 func (c *Client) Statistics(ctx context.Context, ids []string, start, end time.Time, period string) (map[string][]Stat, error) {
 	if !StatPeriods[period] {
-		return nil, fmt.Errorf("ha: statistics period %q", period)
+		return nil, protokoll.Errorf("ha: statistics period %q", protokoll.Wort(period))
 	}
 	for _, id := range ids {
 		if !EntityRE.MatchString(id) {
-			return nil, fmt.Errorf("ha: statistic id %q", id)
+			return nil, protokoll.Errorf("ha: statistic id %q", id)
 		}
 	}
 	var raw map[string][]struct {

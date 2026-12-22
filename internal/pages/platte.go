@@ -5,7 +5,6 @@ import (
 	"errors"
 	"html"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Platte erfassen (owner 2026-10-25): 1–4 photos of a record — the back
@@ -119,7 +119,7 @@ func platteSuchen(ctx context.Context, w http.ResponseWriter, r *http.Request, c
 				case errors.As(err, &nl):
 					notes = append(notes, nl.Satz()+" Mit dem Barcode geht es trotzdem.")
 				case err != nil:
-					log.Printf("homes: platte: reading the photos: %v", err)
+					protokoll.Printf("homes: platte: reading the photos: %v", err)
 					notes = append(notes, "Die Fotos ließen sich gerade nicht lesen. Gib den Barcode oder die Katalognummer ein.")
 				default:
 					if got.Barcode != "" && discogs.EAN(got.Barcode) {
@@ -145,7 +145,7 @@ func platteSuchen(ctx context.Context, w http.ResponseWriter, r *http.Request, c
 	}
 	ts, err := rg.C.Finden(ctx, h)
 	if err != nil {
-		log.Printf("homes: platte: discogs: %v", err)
+		protokoll.Printf("homes: platte: discogs: %v", err)
 		http.Error(w, discogsSays(err), http.StatusBadGateway)
 		return
 	}
@@ -173,7 +173,7 @@ func platteHinzu(ctx context.Context, w http.ResponseWriter, r *http.Request, cf
 		return
 	}
 	if err := rg.C.Hinzufuegen(ctx, id); err != nil {
-		log.Printf("homes: platte: adding %d: %v", id, err)
+		protokoll.Printf("homes: platte: adding %d: %v", id, err)
 		http.Error(w, discogsSays(err), http.StatusBadGateway)
 		return
 	}
@@ -181,7 +181,7 @@ func platteHinzu(ctx context.Context, w http.ResponseWriter, r *http.Request, cf
 	artist, title := r.FormValue("kuenstler"), r.FormValue("titel")
 	name := strings.Trim(artist+" – "+title, " –")
 	said := "„" + name + "“ ist in deiner Discogs-Sammlung."
-	log.Printf("homes: platte: %s added %d", r.Header.Get("Remote-User"), id)
+	protokoll.Printf("homes: platte: %s added %d", r.Header.Get("Remote-User"), id)
 	if cfg.Wuensche != nil {
 		if done, err := cfg.Wuensche.Pruefen(ctx); err == nil {
 			for _, d := range done {

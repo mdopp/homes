@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -124,10 +124,10 @@ func ankunftEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 		done, err = cfg.Antworten.InsHandy(f, ct, true, nil)
 	}
 	if err != nil {
-		log.Printf("homes: kontakt-antwort %s: the arrival not decided: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-antwort %s: the arrival not decided: %v", protokoll.Wort(f.ID), err)
 		return f, sp.T(texte.AntwortNicht), false
 	}
-	log.Printf("homes: kontakt-antwort %s (ankunft) decided: %s", f.ID, cmp.Or(r.PostFormValue("aktion"), "verwerfen"))
+	protokoll.Printf("homes: kontakt-antwort %s (ankunft) decided: %s", protokoll.Wort(f.ID), cmp.Or(r.PostFormValue("aktion"), "verwerfen"))
 	return done, "", true
 }
 

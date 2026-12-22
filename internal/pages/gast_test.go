@@ -157,7 +157,7 @@ func TestGastAbgelaufen(t *testing.T) {
 }
 
 // Ein erlaubter Druck schaltet, landet wieder auf der Seite (303), wird
-// mit dem Namen geloggt und an der Einladung gezählt; ein gekippter
+// geloggt (ohne den Namen des Gasts) und an der Einladung gezählt; ein gekippter
 // Rollladen fährt richtig herum.
 func TestGastSchaltet(t *testing.T) {
 	fake, cfg, token := gastHaus(t)
@@ -177,10 +177,10 @@ func TestGastSchaltet(t *testing.T) {
 	if got := strings.Join(calls(fake), ","); got != want {
 		t.Fatalf("calls\n got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(logs.String(), `(“Oma”) switched light.turn_on on light.flur`) && !strings.Contains(logs.String(), `("Oma") switched light.turn_on on light.flur`) {
+	if !strings.Contains(logs.String(), " switched light.turn_on on #") || strings.Contains(logs.String(), "Oma") {
 		t.Errorf("the log: %s", logs.String())
 	}
-	if !strings.Contains(logs.String(), "ha person=gast-") {
+	if !strings.Contains(logs.String(), "ha person=#") {
 		t.Errorf("no witness line: %s", logs.String())
 	}
 	all, _ := cfg.Gaeste.Alle()

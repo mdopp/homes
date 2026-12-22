@@ -38,7 +38,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -51,6 +50,7 @@ import (
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/netz"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -137,7 +137,7 @@ type Person struct {
 
 // ErrUngueltig is a packet not signed for the person it names, out of
 // time, or without a line Homes can write.
-var ErrUngueltig = errors.New("uebernahme: kein gültiges Paket des Archivs")
+var ErrUngueltig = protokoll.Errorf("uebernahme: kein gültiges Paket des Archivs")
 
 // Lesen checks d and s with the secret of the person d names, at now.
 func Lesen(d, s string, geheim map[string]string, now time.Time) (Paket, error) {
@@ -275,7 +275,7 @@ func (e *Empfang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, z := range p.Zeilen {
 		if err := Schreiben(r.Context(), e.Kontakte, e.Handy, p.Person, z, p.Weg); err != nil {
-			log.Printf("homes: uebernahme: a line for %s not written: %v", p.Person, err)
+			protokoll.Printf("homes: uebernahme: a line for %s not written: %v", p.Person, err)
 			antwort(http.StatusBadGateway, "ins Adressbuch ließ sich nicht schreiben")
 			return
 		}
@@ -316,7 +316,7 @@ func (e *Empfang) umziehen(w http.ResponseWriter, r *http.Request, p Paket) {
 	}
 	n, err := e.Umzug(r.Context(), p)
 	if err != nil {
-		log.Printf("homes: uebernahme: the move for %s not written: %v", p.Person, err)
+		protokoll.Printf("homes: uebernahme: the move for %s not written: %v", p.Person, err)
 		antworten(w, http.StatusBadGateway, map[string]any{"ok": false, "grund": "ins Adressbuch „Familie“ ließ sich nicht schreiben", "neu": n})
 		return
 	}

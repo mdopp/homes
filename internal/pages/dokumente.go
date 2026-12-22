@@ -2,7 +2,6 @@ package pages
 
 import (
 	"html"
-	"log"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // DokumentePath is the Dokumente page (haus#68); a document's own page is
@@ -90,7 +90,7 @@ func Dokumente(cfg StartConfig) http.HandlerFunc {
 			}
 			placed, code, why := cfg.Ablage.Store(w, r, r.Header.Get("Remote-User")) // theirs from the start (laib DATA.md gap 6)
 			if code != 0 {
-				log.Printf("homes: dokumente: upload by %s refused: %d %s", r.Header.Get("Remote-User"), code, why)
+				protokoll.Printf("homes: dokumente: upload by %s refused: %d %s", r.Header.Get("Remote-User"), code, protokoll.Wort(why))
 				http.Redirect(w, r, DokumentePath+"?fehler="+url.QueryEscape(why), http.StatusSeeOther)
 				return
 			}

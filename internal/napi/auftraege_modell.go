@@ -3,13 +3,13 @@ package napi
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A card's model (laib ADR 0038, amendment 2026-12-05; the owner: „ich kann
@@ -88,7 +88,7 @@ func wahl(m judge.Modell) modellWahl {
 // modelle is llama's list now; nil and an error when it does not answer (or the box has no model role).
 func (a *auftraege) modelle(ctx context.Context) ([]judge.Modell, error) {
 	if a.katalog == nil {
-		return nil, fmt.Errorf("auftraege: no HOMES_LLM_URL")
+		return nil, protokoll.Errorf("auftraege: no HOMES_LLM_URL")
 	}
 	return a.katalog.Modelle(ctx)
 }
@@ -101,7 +101,7 @@ func (a *auftraege) modellListe(w http.ResponseWriter, r *http.Request) {
 	out := []modellWahl{}
 	var hinweis *string
 	if err != nil {
-		log.Printf("homes: auftraege modelle: %v", err)
+		protokoll.Printf("homes: auftraege modelle: %v", err)
 		hinweis = new(saysModelleWeg)
 	}
 	for _, m := range ms {
@@ -150,7 +150,7 @@ func (a *auftraege) modell(w http.ResponseWriter, r *http.Request) {
 	if m != claudeID {
 		ms, err := a.modelle(r.Context())
 		if err != nil {
-			log.Printf("homes: auftraege modell: %v", err)
+			protokoll.Printf("homes: auftraege modell: %v", err)
 			sagFehler(w, http.StatusServiceUnavailable, saysModelleWeg)
 			return
 		}
@@ -168,11 +168,11 @@ func (a *auftraege) modell(w http.ResponseWriter, r *http.Request) {
 	s, err := a.brett.Modell(r.Context(), id, m)
 	switch st := brett.Status(err); {
 	case st == http.StatusUnprocessableEntity:
-		log.Printf("homes: auftraege modell %s: %v", id, err)
+		protokoll.Printf("homes: auftraege modell %s: %v", id, err)
 		sagFehler(w, http.StatusBadRequest, saysModellUnbek)
 		return
 	case st == http.StatusServiceUnavailable:
-		log.Printf("homes: auftraege modell %s: %v", id, err)
+		protokoll.Printf("homes: auftraege modell %s: %v", id, err)
 		sagFehler(w, http.StatusServiceUnavailable, saysModelleWeg)
 		return
 	case err != nil:

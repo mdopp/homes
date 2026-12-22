@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/usage"
 )
 
@@ -55,12 +54,12 @@ func (u umbenennen) einmal(step string, run func() (int64, error)) error {
 	}
 	n, err := run()
 	if err != nil {
-		return fmt.Errorf("%s: %w", step, err)
+		return protokoll.Errorf("%s: %w", protokoll.Wort(step), err)
 	}
 	if err := os.MkdirAll(filepath.Join(u.dir, umbenanntDir), 0o700); err != nil {
 		return err
 	}
-	log.Printf("homes: umbenannt (laib#1021): %s, %d changed, once", step, n)
+	protokoll.Printf("homes: umbenannt (laib#1021): %s, %d changed, once", protokoll.Wort(step), n)
 	return os.WriteFile(u.marker(step), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
 }
 
@@ -109,14 +108,14 @@ func (u umbenennen) entfernt(ctx context.Context) error {
 			for _, cd := range cards {
 				ok, err := u.karten.ProdIDErsetzen(ctx, cd, alteProdID)
 				if err != nil {
-					return n, fmt.Errorf("%s: %w", cd.UID, err)
+					return n, protokoll.Errorf("%s: %w", cd.UID, err)
 				}
 				if ok {
 					n++
 				}
 			}
 			if partial {
-				return n, errors.New("the address books were read only in part")
+				return n, protokoll.Errorf("the address books were read only in part")
 			}
 			return n, nil
 		}))
@@ -142,7 +141,7 @@ func (u umbenennen) entfernt(ctx context.Context) error {
 // with a growing pause while a service does not answer.
 func umbenennenStart(ctx context.Context, u umbenennen) {
 	if err := u.lokal(); err != nil {
-		log.Printf("homes: umbenennen (laib#1021): %v (again at the next start)", err)
+		protokoll.Printf("homes: umbenennen (laib#1021): %v (again at the next start)", err)
 	}
 	go u.entferntBisFertig(ctx)
 }
@@ -155,7 +154,7 @@ func (u umbenennen) entferntBisFertig(ctx context.Context) {
 		if err == nil {
 			return
 		}
-		log.Printf("homes: umbenennen (laib#1021): %v (again in %v)", err, wait)
+		protokoll.Printf("homes: umbenennen (laib#1021): %v (again in %v)", err, wait)
 		select {
 		case <-ctx.Done():
 			return

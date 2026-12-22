@@ -13,12 +13,12 @@ package tagaktion
 
 import (
 	"encoding/json"
-	"log"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The actions a tag can carry; "" is none: the tag reports to HA.
@@ -92,7 +92,7 @@ func Open(dir string) (*Store, error) {
 		if err := jsonfile.Save(s.path, s.m); err != nil {
 			return nil, err
 		}
-		log.Printf("homes: tag-aktionen: %d action(s) renamed from scannen-* to scanner-* (ADR 0004 §8), once", n)
+		protokoll.Printf("homes: tag-aktionen: %d action(s) renamed from scannen-* to scanner-* (ADR 0004 §8), once", n)
 	}
 	return s, nil
 }

@@ -27,6 +27,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client talks to one Radicale account.
@@ -80,10 +82,10 @@ const (
 
 // ErrForeignHost is an address on a host other than the Radicale one:
 // never followed, the account's Basic auth stays home.
-var ErrForeignHost = errors.New("Radicale: Adresse auf einem anderen Host")
+var ErrForeignHost = protokoll.Errorf("Radicale: Adresse auf einem anderen Host")
 
 // ErrNoClient is a read on no client: a box without Radicale.
-var ErrNoClient = errors.New("Radicale: nicht eingerichtet")
+var ErrNoClient = protokoll.Errorf("Radicale: nicht eingerichtet")
 
 // ErrStatus is an answer the client did not expect.
 type ErrStatus struct {
@@ -136,7 +138,7 @@ func (c *Client) send(ctx context.Context, method, u, depth, body string, hdr ma
 		select {
 		case first <- struct{}{}:
 		case <-ctx.Done():
-			return nil, fmt.Errorf("Radicale nicht erreichbar: %w", ctx.Err())
+			return nil, protokoll.Errorf("Radicale nicht erreichbar: %w", ctx.Err())
 		}
 		if c.quiet() { // still: this one goes alone
 			defer func() { <-first }()
@@ -176,7 +178,7 @@ func (c *Client) sendNow(ctx context.Context, method, u, depth, body string, hdr
 	}
 	resp, err := h.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("Radicale nicht erreichbar: %w", err)
+		return nil, protokoll.Errorf("Radicale nicht erreichbar: %w", err)
 	}
 	if resp.StatusCode != http.StatusUnauthorized {
 		c.lastOK.Store(time.Now().UnixNano())
@@ -280,7 +282,7 @@ func (c *Client) collectionsAt(ctx context.Context, home string, books, lists bo
 	}
 	var ms multistatus
 	if err := xml.Unmarshal(raw, &ms); err != nil {
-		return nil, fmt.Errorf("Radicale: PROPFIND unlesbar: %w", err)
+		return nil, protokoll.Errorf("Radicale: PROPFIND unlesbar: %w", err)
 	}
 	var out []Collection
 	for _, r := range ms.Responses {
@@ -440,7 +442,7 @@ func (c *Client) target(ctx context.Context, k kind, comp string) (Collection, e
 		}
 	}
 	if comp != "" && !col.Takes(comp) {
-		return Collection{}, fmt.Errorf("Kalender: „%s“ nimmt kein %s", col.Name, comp)
+		return Collection{}, protokoll.Errorf("Kalender: „%s“ nimmt kein %s", col.Name, comp)
 	}
 	c.mu.Lock()
 	*k.cache = &col
@@ -502,7 +504,7 @@ func (c *Client) objects(ctx context.Context, col Collection, body string) ([]ob
 	}
 	var ms multistatus
 	if err := xml.Unmarshal(raw, &ms); err != nil {
-		return nil, fmt.Errorf("Radicale: REPORT unlesbar: %w", err)
+		return nil, protokoll.Errorf("Radicale: REPORT unlesbar: %w", err)
 	}
 	var out []object
 	for _, r := range ms.Responses {
@@ -653,7 +655,7 @@ func (c *Client) todos(ctx context.Context, filter string) ([]Todo, error) {
 
 // ErrChanged: the object changed since it was read (its ETag), so Homes
 // does not write over a phone's edit.
-var ErrChanged = errors.New("Kalender: die Erinnerung hat sich inzwischen geändert")
+var ErrChanged = protokoll.Errorf("Kalender: die Erinnerung hat sich inzwischen geändert")
 
 // uidQuery asks a calendar for the objects with a comp of that UID; the
 // server matches in part, withUID then whole.
@@ -831,7 +833,7 @@ func (c *Client) PutTodo(ctx context.Context, t Todo) (Collection, error) {
 }
 
 // ErrExists is an import whose name is taken: the entry is there already.
-var ErrExists = errors.New("Radicale: schon da")
+var ErrExists = protokoll.Errorf("Radicale: schon da")
 
 // ImportObject writes one calendar object as it came (an import,
 // haus#13) into the write calendar, named after its UID; one already

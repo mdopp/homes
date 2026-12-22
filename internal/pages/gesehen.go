@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // GesehenPath is Gesehen & Gehört (haus#152): what the person signed in
@@ -57,13 +57,13 @@ func Gesehen(cfg StartConfig) http.HandlerFunc {
 			res, err := cfg.Gesehen.Wuenschen(ctx, person, titel, art)
 			if err != nil {
 				if !errors.Is(err, gesehen.ErrNoTitle) {
-					log.Printf("homes: gesehen: wish %s: %v", person, err)
+					protokoll.Printf("homes: gesehen: wish %s: %v", person, err)
 					err = errors.New(saysWunschDown)
 				}
 				writeGesehen(w, r, cfg, http.StatusBadRequest, gesehenForm{problem: err.Error(), titel: titel, art: art})
 				return
 			}
-			log.Printf("homes: gesehen: %s wished a %s (on the list: %v)", person, art, res.Dazu)
+			protokoll.Printf("homes: gesehen: %s wished a %s (on the list: %v)", person, protokoll.Wort(art), res.Dazu)
 			writeGesehen(w, r, cfg, http.StatusOK, gesehenForm{done: res.Satz, art: art})
 			return
 		}
@@ -132,7 +132,7 @@ func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code 
 		b.WriteString(`</fieldset><button data-laeuft="Schaut nach …">Auf die Wunschliste</button></form><p class=k>` + html.EscapeString(saysNaechstesHow) + `</p></section>`)
 		c := cards.Card{Title: "Wunschliste " + gesehen.ListName}
 		if wE != nil {
-			log.Printf("homes: gesehen: list: %v", wE)
+			protokoll.Printf("homes: gesehen: list: %v", wE)
 			c.Add(saysWunschDown, "")
 		} else if len(wuensche) == 0 {
 			c.Add("Noch nichts gewünscht", "")
@@ -152,7 +152,7 @@ func gesehenKarte[T any](title, dienst string, xs []T, err, keinKonto error, say
 	case errors.Is(err, keinKonto):
 		c.Add(says[0], "")
 	case err != nil:
-		log.Printf("homes: gesehen: %s: %v", dienst, err)
+		protokoll.Printf("homes: gesehen: %s: %v", protokoll.Wort(dienst), err)
 		c.Add(says[1], "")
 	case len(xs) == 0:
 		c.Add(says[2], "")

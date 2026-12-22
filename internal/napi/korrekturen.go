@@ -3,13 +3,13 @@ package napi
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"net/url"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Kontakt prüfen lassen (owner 2026-11-07): the corrections of a person's
@@ -117,13 +117,13 @@ func (k *korrekturen) done(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("homes: korrektur %s: not kept: %v", r.PathValue("id"), err)
+		protokoll.Printf("homes: korrektur %s: not kept: %v", r.PathValue("id"), err)
 		fehler(w, http.StatusInternalServerError, "Die Box konnte sich das nicht merken. Die App versucht es beim nächsten Mal wieder.")
 		return
 	}
-	log.Printf("homes: korrektur %s: the phone wrote %d", f.ID, len(body.Geschrieben))
+	protokoll.Printf("homes: korrektur %s: the phone wrote %d", protokoll.Wort(f.ID), len(body.Geschrieben))
 	if err := kontaktantwort.Spiegeln(r.Context(), k.dav, person, f, body.Karte); err != nil { // field bug 2026-11-30
-		log.Printf("homes: korrektur %s: the mirror is left to the next backup: %v", f.ID, err)
+		protokoll.Printf("homes: korrektur %s: the mirror is left to the next backup: %v", protokoll.Wort(f.ID), err)
 	} else if body.Karte != "" && f.UID != "" {
 		k.store.Gespiegelt(person, f.UID)
 	}
@@ -157,7 +157,7 @@ func (k *korrekturen) karte(w http.ResponseWriter, r *http.Request, person strin
 	}
 	if k.dav != nil {
 		if err := k.dav.MirrorCard(r.Context(), "/"+url.PathEscape(person)+"/"+caldav.HandyBuch+"/", cs[0]); err != nil {
-			log.Printf("homes: karte: the mirror is left to the next backup: %v", err)
+			protokoll.Printf("homes: karte: the mirror is left to the next backup: %v", err)
 		} else {
 			k.store.Gespiegelt(person, cs[0].UID)
 		}
@@ -195,7 +195,7 @@ func (k *korrekturen) frisch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("homes: korrektur %s: fresh check not kept: %v", f.ID, err)
+		protokoll.Printf("homes: korrektur %s: fresh check not kept: %v", protokoll.Wort(f.ID), err)
 		fehler(w, http.StatusInternalServerError, "Die Box konnte sich das nicht merken. Die App versucht es beim nächsten Mal wieder.")
 		return
 	}

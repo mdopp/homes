@@ -6,10 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
-	"log"
 	"math"
 	"net/http"
 	"os"
@@ -21,6 +19,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Daten sichern (haus#207, laib ADR 0029): the Homes app
@@ -160,7 +160,7 @@ func (s *Sicherung) person(whoami func(string) (string, bool), next personHandle
 			return
 		}
 		if fi, err := os.Stat(s.dir); err != nil || !fi.IsDir() {
-			log.Printf("homes: sicherung: HOMES_ARCHIV_DIR %s is not a folder: %v", s.dir, err)
+			protokoll.Printf("homes: sicherung: HOMES_ARCHIV_DIR %s is not a folder: %v", protokoll.Wort(s.dir), err)
 			fehler(w, http.StatusServiceUnavailable, saysArchivMissing)
 			return
 		}
@@ -235,7 +235,7 @@ type ageLeser struct {
 	pos int64
 }
 
-var errNotAge = errors.New("no age file")
+var errNotAge = protokoll.Errorf("no age file")
 
 func (l *ageLeser) Read(p []byte) (int, error) {
 	n, err := l.r.Read(p)
@@ -267,7 +267,7 @@ type Stand struct {
 func (s *Sicherung) Stand(person string) (Stand, error) {
 	st := Stand{Quellen: map[string]QuelleStand{}}
 	if s == nil || !validPerson(person) { // nil: a box without the archive's inbox
-		return st, errors.New("no person")
+		return st, protokoll.Errorf("no person")
 	}
 	var root *os.Root
 	if r, err := os.OpenRoot(filepath.Join(s.dir, person)); err == nil {
@@ -327,7 +327,7 @@ func waiting(root *os.Root, quelle string) int {
 func (s *Sicherung) stand(w http.ResponseWriter, r *http.Request, person string) {
 	st, err := s.Stand(person)
 	if err != nil {
-		log.Printf("homes: sicherung: stand of %s: %v", person, err)
+		protokoll.Printf("homes: sicherung: stand of %s: %v", person, err)
 		fehler(w, http.StatusInternalServerError, saysStoreFailed)
 		return
 	}
@@ -342,7 +342,7 @@ func (s *Sicherung) schluessel(w http.ResponseWriter, r *http.Request, person st
 	case errors.Is(err, fs.ErrNotExist):
 		fehler(w, http.StatusNotFound, saysNoKey)
 	case err != nil:
-		log.Printf("homes: sicherung: key of %s: %v", person, err)
+		protokoll.Printf("homes: sicherung: key of %s: %v", person, err)
 		fehler(w, http.StatusInternalServerError, saysBadKey)
 	default:
 		answer(w, http.StatusOK, map[string]any{"empfaenger": key})
@@ -353,7 +353,7 @@ func (s *Sicherung) schluessel(w http.ResponseWriter, r *http.Request, person st
 // through os.Root; fs.ErrNotExist when there is none yet.
 func (s *Sicherung) Schluessel(person string) (string, error) {
 	if !validPerson(person) {
-		return "", errors.New("no person")
+		return "", protokoll.Errorf("no person")
 	}
 	root, err := os.OpenRoot(filepath.Join(s.dir, person))
 	if err != nil {
@@ -366,7 +366,7 @@ func (s *Sicherung) Schluessel(person string) (string, error) {
 	}
 	defer f.Close()
 	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is no file", briefkasten)
+		return "", protokoll.Errorf("%s is no file", briefkasten)
 	}
 	b, err := io.ReadAll(io.LimitReader(f, 1<<10))
 	if err != nil {
@@ -374,7 +374,7 @@ func (s *Sicherung) Schluessel(person string) (string, error) {
 	}
 	key := strings.TrimSpace(string(b))
 	if !validRecipient(key) {
-		return "", fmt.Errorf("%s holds no age recipient", briefkasten)
+		return "", protokoll.Errorf("%s holds no age recipient", briefkasten)
 	}
 	return key, nil
 }
@@ -425,7 +425,7 @@ func (s *Sicherung) fehlend(w http.ResponseWriter, r *http.Request, person strin
 	}
 	j, err := s.journal(person, in.Quelle)
 	if err != nil {
-		log.Printf("homes: sicherung: ledger of %s/%s: %v", person, in.Quelle, err)
+		protokoll.Printf("homes: sicherung: ledger of %s/%s: %v", person, in.Quelle, err)
 		fehler(w, http.StatusInternalServerError, saysStoreFailed)
 		return
 	}
@@ -625,7 +625,7 @@ func (s *Sicherung) create(w http.ResponseWriter, r *http.Request, person string
 	defer s.release(person, id)
 	root, err := s.open(person)
 	if err != nil {
-		log.Printf("homes: sicherung: inbox of %s: %v", person, err)
+		protokoll.Printf("homes: sicherung: inbox of %s: %v", person, err)
 		fehler(w, http.StatusInternalServerError, saysStoreFailed)
 		return
 	}
@@ -645,7 +645,7 @@ func (s *Sicherung) create(w http.ResponseWriter, r *http.Request, person string
 		err = s.place(root, person, id, a)
 	}
 	if err != nil {
-		log.Printf("homes: sicherung: start %s/%s/%s: %v", person, a.Quelle, a.Pfad, err)
+		protokoll.Printf("homes: sicherung: start %s/%s/%s: %v", person, protokoll.Wort(a.Quelle), a.Pfad, err)
 		fehler(w, storeStatus(err), storeSays(err))
 		return
 	}
@@ -764,9 +764,9 @@ func (s *Sicherung) patch(w http.ResponseWriter, r *http.Request, person string)
 	}
 	if rest > 0 {
 		if free, err := freeSpace(s.dir); err != nil {
-			log.Printf("homes: sicherung: free space of %s: %v", s.dir, err)
+			protokoll.Printf("homes: sicherung: free space of %s: %v", protokoll.Wort(s.dir), err)
 		} else if free < uint64(rest)+sicherungRand {
-			log.Printf("homes: sicherung: %s has %d bytes free, %s/%s wants %d more", s.dir, free, person, a.Pfad, uint64(rest)+sicherungRand)
+			protokoll.Printf("homes: sicherung: %s has %d bytes free, %s/%s wants %d more", protokoll.Wort(s.dir), free, person, a.Pfad, uint64(rest)+sicherungRand)
 			fehler(w, http.StatusInsufficientStorage, saysNoRoom)
 			return
 		}
@@ -774,14 +774,14 @@ func (s *Sicherung) patch(w http.ResponseWriter, r *http.Request, person string)
 	written, code, say := s.write(root, id, have, min(rest, sicherungMaxStueck), rest, &ageLeser{r: body, pos: have})
 	now := have + written
 	if code != 0 {
-		log.Printf("homes: sicherung: %s/%s/%s at %d: %s", person, a.Quelle, a.Pfad, now, say)
+		protokoll.Printf("homes: sicherung: %s/%s/%s at %d: %s", person, protokoll.Wort(a.Quelle), a.Pfad, now, protokoll.Wort(say))
 		answer(w, code, map[string]any{"fehler": say, "offset": now})
 		return
 	}
 	fertig := now == a.Groesse
 	if fertig {
 		if err := s.place(root, person, id, a); err != nil {
-			log.Printf("homes: sicherung: place %s/%s/%s: %v", person, a.Quelle, a.Pfad, err)
+			protokoll.Printf("homes: sicherung: place %s/%s/%s: %v", person, protokoll.Wort(a.Quelle), a.Pfad, err)
 			fehler(w, storeStatus(err), storeSays(err))
 			return
 		}
@@ -800,7 +800,7 @@ type idleReader struct {
 	stopped bool
 }
 
-var errTakenOver = errors.New("a newer piece took over")
+var errTakenOver = protokoll.Errorf("a newer piece took over")
 
 func (i *idleReader) Read(p []byte) (int, error) {
 	i.mu.Lock()
@@ -830,12 +830,12 @@ func (i *idleReader) stop() {
 func (s *Sicherung) write(root *os.Root, id string, have, limit, rest int64, body io.Reader) (int64, int, string) {
 	f, err := root.OpenFile(teil+"/"+id, os.O_WRONLY, 0)
 	if err != nil {
-		log.Printf("homes: sicherung: open part %s: %v", id, err)
+		protokoll.Printf("homes: sicherung: open part %s: %v", protokoll.Wort(id), err)
 		return 0, http.StatusInternalServerError, saysStoreFailed
 	}
 	defer f.Close()
 	if _, err := f.Seek(have, io.SeekStart); err != nil {
-		log.Printf("homes: sicherung: seek part %s: %v", id, err)
+		protokoll.Printf("homes: sicherung: seek part %s: %v", protokoll.Wort(id), err)
 		return 0, http.StatusInternalServerError, saysStoreFailed
 	}
 	n, err := io.Copy(diskWriter{f}, io.LimitReader(body, limit))
@@ -858,13 +858,13 @@ func (s *Sicherung) write(root *os.Root, id string, have, limit, rest int64, bod
 	case err == nil:
 		return n, 0, ""
 	case errors.Is(err, errNotAge):
-		log.Printf("homes: sicherung: part %s is no age file: refused", id)
+		protokoll.Printf("homes: sicherung: part %s is no age file: refused", protokoll.Wort(id))
 		return n, http.StatusUnsupportedMediaType, saysOnlyEncrypted
 	case errors.As(err, &de):
-		log.Printf("homes: sicherung: write part %s: %v", id, err)
+		protokoll.Printf("homes: sicherung: write part %s: %v", protokoll.Wort(id), err)
 		return n, storeStatus(err), storeSays(err)
 	default: // the phone's side: a cut, a timeout
-		log.Printf("homes: sicherung: part %s: %d bytes, then %v", id, n, err)
+		protokoll.Printf("homes: sicherung: part %s: %d bytes, then %v", protokoll.Wort(id), n, err)
 		return n, http.StatusRequestTimeout, saysCut
 	}
 }
@@ -901,7 +901,7 @@ func (s *Sicherung) place(root *os.Root, person, id string, a auftrag) error {
 	if a.Geaendert > 0 {
 		t := time.UnixMilli(a.Geaendert)
 		if err := root.Chtimes(to, t, t); err != nil {
-			log.Printf("homes: sicherung: mtime of %s/%s: %v", person, to, err)
+			protokoll.Printf("homes: sicherung: mtime of %s/%s: %v", person, to, err)
 		}
 	}
 	if d, err := root.Open(path.Dir(to)); err == nil { // the rename itself, durable
@@ -909,13 +909,13 @@ func (s *Sicherung) place(root *os.Root, person, id string, a auftrag) error {
 		d.Close()
 	}
 	if err := s.note(person, a); err != nil {
-		log.Printf("homes: sicherung: ledger of %s/%s: %v (%s is in place)", person, a.Quelle, err, a.Pfad)
+		protokoll.Printf("homes: sicherung: ledger of %s/%s: %v (%s is in place)", person, protokoll.Wort(a.Quelle), err, a.Pfad)
 	}
 	a.Fertig = true
 	if err := writeAuftrag(root, id, a); err != nil {
 		root.Remove(teil + "/" + id + ".json")
 	}
-	log.Printf("homes: sicherung: %s/%s/%s arrived, %d bytes", person, a.Quelle, a.Pfad, a.Groesse)
+	protokoll.Printf("homes: sicherung: %s/%s/%s arrived, %d bytes", person, protokoll.Wort(a.Quelle), a.Pfad, a.Groesse)
 	return nil
 }
 
@@ -932,7 +932,7 @@ func keepBeside(root *os.Root, to string, at time.Time) error {
 			return root.Rename(to, name)
 		}
 	}
-	return fmt.Errorf("no free name beside %s", to)
+	return protokoll.Errorf("no free name beside %s", to)
 }
 
 func storeStatus(err error) int {
@@ -1001,7 +1001,7 @@ func (s *Sicherung) journal(person, quelle string) (*journal, error) {
 			}
 		}
 		if err := sc.Err(); err != nil {
-			return nil, fmt.Errorf("%s: %w", j.file, err)
+			return nil, protokoll.Errorf("%s: %w", j.file, err)
 		}
 	}
 	s.ledgers[key] = j
@@ -1086,7 +1086,7 @@ func (s *Sicherung) aufraeumen(person string) {
 			for _, n := range []string{id, id + ".json", id + ".json.neu"} {
 				root.Remove(teil + "/" + n)
 			}
-			log.Printf("homes: sicherung: gave up %s's part %s, untouched since %s", person, id, touched.Format(time.DateOnly))
+			protokoll.Printf("homes: sicherung: gave up %s's part %s, untouched since %s", person, protokoll.Wort(id), protokoll.Wort(touched.Format(time.DateOnly)))
 		}
 		s.release(person, id)
 	}
@@ -1096,7 +1096,7 @@ func (s *Sicherung) aufraeumen(person string) {
 func (s *Sicherung) Pflegen(stop <-chan struct{}) {
 	for {
 		if err := s.Aufraeumen(); err != nil {
-			log.Printf("homes: sicherung: tidying %s: %v", s.dir, err)
+			protokoll.Printf("homes: sicherung: tidying %s: %v", protokoll.Wort(s.dir), err)
 		}
 		select {
 		case <-stop:

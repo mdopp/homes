@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A location history the person exported elsewhere and shares to the
@@ -36,7 +38,7 @@ const (
 )
 
 // ErrFormat is a file that is none of the formats Homes reads.
-var ErrFormat = errors.New("reitti: not a location history Homes reads")
+var ErrFormat = protokoll.Errorf("reitti: not a location history Homes reads")
 
 // Fund is one point of a history file. Besuch marks the start or end of a
 // stay at a place (a Timeline visit is two points, as Reitti makes it).
@@ -96,7 +98,7 @@ func wrap(f Format, err error) error {
 }
 
 // errEmit wraps emit's own error, so it is not taken for the file's.
-var errEmit = errors.New("emit")
+var errEmit = protokoll.Errorf("emit")
 
 type emitErr struct{ err error }
 
@@ -205,7 +207,7 @@ func eachIn[T any](dec *json.Decoder, each func(T) error) error {
 		return err
 	}
 	if t != json.Delim('[') {
-		return errors.New("not an array")
+		return protokoll.Errorf("not an array")
 	}
 	for dec.More() {
 		var v T

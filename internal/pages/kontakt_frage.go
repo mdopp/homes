@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"log"
 	"maps"
 	"net"
 	"net/http"
@@ -26,6 +25,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -148,7 +148,7 @@ func (d *drossel) darf(ip string, post, alle bool, gilt func() bool) bool {
 		a = a.Unmap()
 		wer, _ := a.Prefix(map[bool]int{true: 24, false: 48}[a.Is4()]) // the address as it may be logged
 		e.gemeldet = now
-		log.Printf("homes: kontakt: too many requests from %s, bucket=%s", wer, bucket)
+		protokoll.Printf("homes: kontakt: too many requests from %s, bucket=%s", protokoll.Wort(wer.String()), protokoll.Wort(bucket))
 	}
 	return false
 }
@@ -277,11 +277,11 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 		ungueltig()
 		return false
 	case err != nil:
-		log.Printf("homes: kontakt-frage %s: not kept: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-frage %s: not kept: %v", protokoll.Wort(f.ID), err)
 		frageSeite(w, http.StatusOK, nonce, titel, frageForm(action, f, st, texte.Von(r).T(texte.FrageNicht)))
 		return false
 	}
-	log.Printf("homes: kontakt-frage %s answered: %d changes", f.ID, len(as))
+	protokoll.Printf("homes: kontakt-frage %s answered: %d changes", protokoll.Wort(f.ID), len(as))
 	if cfg.PublicURL != "" {
 		go antwortMelden(cfg, f, nachher)
 	}
@@ -302,7 +302,7 @@ func antwortMelden(cfg StartConfig, f kontaktantwort.Frage, nachher kontaktantwo
 	}
 	name := trimRunes(cmp.Or(nachher.Name(), f.Vorher.Name(), texte.T(texte.AntwortMeldungJemand)), 80)
 	if err := cfg.Notify.Tell(ctx, f.Wer, fmt.Sprintf(texte.T(satz), name, strings.TrimRight(cfg.PublicURL, "/")+pfad)); err != nil {
-		log.Printf("homes: kontakt-frage %s: telling its owner: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-frage %s: telling its owner: %v", protokoll.Wort(f.ID), err)
 	}
 }
 

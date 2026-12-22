@@ -11,8 +11,6 @@ package musicbrainz
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"net/url"
 	"sort"
 	"strings"
@@ -21,6 +19,7 @@ import (
 
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is MusicBrainz's web service.
@@ -55,7 +54,7 @@ type Fund struct {
 }
 
 // ErrNichts is a wish MusicBrainz does not know.
-var ErrNichts = errors.New("MusicBrainz kennt das nicht.")
+var ErrNichts = protokoll.Errorf("MusicBrainz kennt das nicht.")
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, v any) error {
 	c.mu.Lock()
@@ -86,7 +85,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, v any) erro
 		return err
 	}
 	if err := json.Unmarshal(raw, v); err != nil {
-		return fmt.Errorf("musicbrainz %s: %w", path, err)
+		return protokoll.Errorf("musicbrainz %s: %w", path, err)
 	}
 	return nil
 }

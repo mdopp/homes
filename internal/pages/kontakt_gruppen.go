@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -76,7 +76,7 @@ func gruppeAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 	case errors.Is(err, caldav.ErrNoCard):
 		return "", texte.Von(r).T(texte.PruefenWeg)
 	case err != nil || !slices.Contains(done, true):
-		log.Printf("homes: kontakt: a group not written: %v", err)
+		protokoll.Printf("homes: kontakt: a group not written: %v", err)
 		return "", texte.Von(r).T(texte.GruppeFehler)
 	case weg != "":
 		return fmt.Sprintf(texte.Von(r).T(texte.GruppeWegGesagt), weg), ""

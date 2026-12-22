@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
@@ -163,7 +163,7 @@ func (cfg StartConfig) rundgangHier(r *http.Request, vs []sauger.Sauger, reg ha.
 			reads = append(reads, func(ctx context.Context) {
 				var err error
 				if rs[i], err = v.Raeume(ctx, cfg.HA, areaNamen(reg)); err != nil {
-					log.Printf("homes: rundgang: %s's rooms: %v", v.Vacuum.EntityID, err)
+					protokoll.Printf("homes: rundgang: %s's rooms: %v", v.Vacuum.EntityID, err)
 				}
 			})
 		}
@@ -309,12 +309,12 @@ func rundgangFehler(w http.ResponseWriter, q rundgangAuftrag, call string, tor b
 	case err == nil:
 		return false
 	case errors.As(err, &no):
-		log.Printf("homes: rundgang: %s may not %q on %q: %s", q.Person, call, q.Geraet, no.Reason)
+		protokoll.Printf("homes: rundgang: %s may not %q on %q: %s", q.Person, call, q.Geraet, protokoll.Wort(no.Reason))
 		rundgangAntwort(w, http.StatusForbidden, map[string]any{"satz": map[bool]string{true: saysRundgangTor, false: saysRundgangNicht}[tor]})
 	case errors.As(err, &refused) && refused.Status == http.StatusInternalServerError && strings.HasPrefix(q.Geraet, "media_player."):
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysPlayerNo})
 	default:
-		log.Printf("homes: rundgang: %s: %q on %q: %v", q.Person, call, q.Geraet, err)
+		protokoll.Printf("homes: rundgang: %s: %s on %s: %v", q.Person, protokoll.Wort(call), q.Geraet, err)
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
 	}
 	return true

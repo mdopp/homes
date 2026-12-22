@@ -9,12 +9,12 @@
 package energie
 
 import (
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Legs are the four flow legs, in the order the app draws them; Sense
@@ -102,7 +102,7 @@ func FromEnv() (Map, error) {
 		k, e, ok := strings.Cut(item, "=")
 		k, e = strings.TrimSpace(k), strings.TrimSpace(e)
 		if !ok || !legs[k] || !ha.EntityRE.MatchString(e) {
-			return Map{}, fmt.Errorf("HOMES_ENERGY_FLOW %q: want pv|house|grid|battery|soc=<entity_id>", item)
+			return Map{}, protokoll.Errorf("HOMES_ENERGY_FLOW %q: want pv|house|grid|battery|soc=<entity_id>", item)
 		}
 		m.Flow[k] = e
 	}
@@ -112,11 +112,11 @@ func FromEnv() (Map, error) {
 		}
 		i := strings.LastIndex(item, "=")
 		if i <= 0 {
-			return Map{}, fmt.Errorf("HOMES_ENERGY_TOTALS %q: want <label>=<entity_id>", item)
+			return Map{}, protokoll.Errorf("HOMES_ENERGY_TOTALS %q: want <label>=<entity_id>", item)
 		}
 		l, e := strings.TrimSpace(item[:i]), strings.TrimSpace(item[i+1:])
 		if l == "" || !ha.EntityRE.MatchString(e) {
-			return Map{}, fmt.Errorf("HOMES_ENERGY_TOTALS %q: want <label>=<entity_id>", item)
+			return Map{}, protokoll.Errorf("HOMES_ENERGY_TOTALS %q: want <label>=<entity_id>", item)
 		}
 		m.Totals = append(m.Totals, Total{Label: l, Entity: e})
 	}
@@ -128,7 +128,7 @@ func FromEnv() (Map, error) {
 		k, e = strings.ToLower(strings.TrimSpace(k)), strings.TrimSpace(e)
 		slot := map[string]*string{"bezug": &m.Stats.Bezug, "einspeisung": &m.Stats.Einspeisung, "solar": &m.Stats.Solar}[k]
 		if !ok || slot == nil || !ha.EntityRE.MatchString(e) {
-			return Map{}, fmt.Errorf("HOMES_ENERGY_STATS %q: want bezug|einspeisung|solar=<statistic id, sensor.…>", item)
+			return Map{}, protokoll.Errorf("HOMES_ENERGY_STATS %q: want bezug|einspeisung|solar=<statistic id, sensor.…>", item)
 		}
 		*slot = e
 	}

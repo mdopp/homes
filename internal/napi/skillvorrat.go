@@ -2,11 +2,11 @@ package napi
 
 import (
 	"context"
-	"log"
 	"sync"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // skillVorrat keeps Laib's last skill list (owner 2026-12-07: „In der App
@@ -63,7 +63,7 @@ func (v *skillVorrat) nachholen(hol func(context.Context) ([]laib.Skill, error))
 		defer v.mu.Unlock()
 		v.holt = false
 		if err != nil {
-			log.Printf("homes: skills behind the answer: %v", err)
+			protokoll.Printf("homes: skills behind the answer: %v", err)
 			return
 		}
 		v.list, v.at = list, time.Now()

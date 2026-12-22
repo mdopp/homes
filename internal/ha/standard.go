@@ -2,10 +2,11 @@ package ha
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // StandardLabel is HA's label that makes a media player its room's standard
@@ -77,7 +78,7 @@ func (c *Client) SetStandard(ctx context.Context, entity, areaID string, players
 			}
 		}
 		if err := cmd(upd, nil); err != nil {
-			return fmt.Errorf("ha: %s: %w", p, err)
+			return protokoll.Errorf("ha: %s: %w", p, err)
 		}
 	}
 	if reg, err := c.registries(ctx); err == nil {

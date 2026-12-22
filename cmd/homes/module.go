@@ -4,14 +4,15 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"github.com/mdopp/homes/internal/samba"
-	"log"
 	"maps"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/samba"
 
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/app"
@@ -168,9 +169,9 @@ func nurWo(ms []modul.Modul, name string, hat func(modul.Eintrag) bool) {
 func logModule(s *site) *modul.Liste {
 	l, err := modul.Bauen(ausschalten(s, katalog(*s), os.Getenv("HOMES_MODULE_AUS")))
 	if err != nil {
-		log.Fatalf("homes: %v", err)
+		protokoll.Fatalf("homes: %v", err)
 	}
-	log.Printf("homes: %s", l)
+	protokoll.Printf("homes: %s", protokoll.Wort(l.String()))
 	return l
 }
 
@@ -225,15 +226,15 @@ func schliesseWuensche(ctx context.Context, l *laib.Client, liste *modul.Liste, 
 		}
 		je, err := l.Wuensche(ctx, liste.Frage())
 		if err != nil {
-			log.Printf("homes: wishes of the modules on: %v", err)
+			protokoll.Printf("homes: wishes of the modules on: %v", err)
 			continue
 		}
 		for name, w := range je {
 			if liste.An(name) && (w.Stand == "angefordert" || w.Stand == "wartet" || w.Stand == "eingerichtet") {
 				if _, err := l.AufgabeErledigt(ctx, w.Aufgabe, ""); err != nil {
-					log.Printf("homes: closing the wish for %s (Box-Aufgabe #%d): %v", name, w.Aufgabe, err)
+					protokoll.Printf("homes: closing the wish for %s (Box-Aufgabe #%d): %v", protokoll.Wort(name), w.Aufgabe, err)
 				} else {
-					log.Printf("homes: %s is on: its wish (Box-Aufgabe #%d) is ticked off", name, w.Aufgabe)
+					protokoll.Printf("homes: %s is on: its wish (Box-Aufgabe #%d) is ticked off", protokoll.Wort(name), w.Aufgabe)
 				}
 			}
 		}
@@ -305,11 +306,11 @@ func ausschalten(s *site, ms []modul.Modul, liste string) []modul.Modul {
 		switch {
 		case name == "" || i < 0 && s.dienste == nil: // a link module waits for Laib's answer (dienstePflegen)
 		case i < 0:
-			log.Printf("homes: HOMES_MODULE_AUS: no module %q, ignored", name)
+			protokoll.Printf("homes: HOMES_MODULE_AUS: no module %q, ignored", protokoll.Wort(name))
 		case ms[i].Warum == modul.Fehlt: // its backend is gone too: off wins, so it is never offered (owner 2026-11-07)
 			ms[i].Warum, ms[i].Grund = modul.Aus, texte.T(texte.GrundAus)+" "+ms[i].Grund
 		case schaltbar[name] == nil:
-			log.Printf("homes: HOMES_MODULE_AUS: %s cannot be switched off yet (ADR 0001 H6), it stays on", name)
+			protokoll.Printf("homes: HOMES_MODULE_AUS: %s cannot be switched off yet (ADR 0001 H6), it stays on", protokoll.Wort(name))
 		case ms[i].An():
 			ms[i].Warum, ms[i].Grund = modul.Aus, texte.T(texte.GrundAus)
 			schaltbar[name](s)
@@ -352,7 +353,7 @@ func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(co
 		q.Admins.Liste = samba.FromEnv().Admins // the household's own list (file-share's, from LLDAP); without it, a page visit
 	}
 	if n, err := q.Haken.Umbenennen("erkannt", einrichten.Gesehen); err != nil || n > 0 { // the word before 2026-12-11, once
-		log.Printf("homes: einrichtung: %d done tasks now %q: %v", n, einrichten.Gesehen, err)
+		protokoll.Printf("homes: einrichtung: %d done tasks now %q: %v", n, protokoll.Wort(einrichten.Gesehen), err)
 	}
 	if s.publicURL != "" {
 		q.HomesApp = &modul.Einrichtung{Web: s.publicURL, App: "Homes", Paket: app.Paket, Store: app.Quelle + "/releases/latest/download/app-release.apk",

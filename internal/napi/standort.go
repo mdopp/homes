@@ -3,12 +3,12 @@ package napi
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"math"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/reitti"
 )
 
@@ -166,22 +166,22 @@ func (s *standort) post(w http.ResponseWriter, r *http.Request, person string) {
 	if len(ps) > 0 {
 		err := s.r.Send(r.Context(), k.Token, ps)
 		if errors.Is(err, reitti.ErrToken) {
-			log.Printf("homes: standort: reitti refused %s's token; %d points stay on the phone", person, len(ps))
+			protokoll.Printf("homes: standort: reitti refused %s's token; %d points stay on the phone", person, len(ps))
 			standortFehler(w, http.StatusConflict, grundAbgelehnt, saysReittiRefused)
 			return
 		}
 		if err != nil {
-			log.Printf("homes: standort: %s: %d points not taken: %v", person, len(ps), err)
+			protokoll.Printf("homes: standort: %s: %d points not taken: %v", person, len(ps), err)
 			w.Header().Set("Retry-After", "300")
 			standortFehler(w, http.StatusServiceUnavailable, grundReittiWeg, saysReittiDown)
 			return
 		}
 		if err := s.r.Angekommen(person, neuester); err != nil { // the page's „zuletzt aufgezeichnet“; the points are in Reitti all the same
-			log.Printf("homes: standort: %s: keeping when the last point came: %v", person, err)
+			protokoll.Printf("homes: standort: %s: keeping when the last point came: %v", person, err)
 		}
 	}
 	if verworfen > 0 {
-		log.Printf("homes: standort: %s: %d points to reitti, %d unreadable left out", person, len(ps), verworfen)
+		protokoll.Printf("homes: standort: %s: %d points to reitti, %d unreadable left out", person, len(ps), verworfen)
 	}
 	answer(w, http.StatusOK, map[string]any{"angenommen": len(ps), "verworfen": verworfen})
 }

@@ -2,10 +2,10 @@ package kontaktantwort
 
 import (
 	"bytes"
-	"errors"
 	"image"
 
 	"github.com/mdopp/homes/internal/gesichter"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A contact's own photo (owner 2026-11-08). The page is public, so it is
@@ -21,7 +21,7 @@ const (
 )
 
 // ErrFoto is a file that is no photo Homes takes.
-var ErrFoto = errors.New("kein JPEG- oder PNG-Bild")
+var ErrFoto = protokoll.Errorf("kein JPEG- oder PNG-Bild")
 
 // Foto is the uploaded b as it is kept.
 func Foto(b []byte) ([]byte, error) { return Bild(b, FotoBytes, FotoKante) }

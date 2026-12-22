@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A paired phone as a device of HA's mobile_app integration (homes ADR
@@ -15,7 +17,7 @@ import (
 const MobileApp = "mobile_app"
 
 // ErrGone is HA's 410 for the webhook of a registration removed in HA.
-var ErrGone = errors.New("ha: the mobile_app registration is gone")
+var ErrGone = protokoll.Errorf("ha: the mobile_app registration is gone")
 
 // Registrierung is what HA's registration asks of a device.
 type Registrierung struct {
@@ -42,7 +44,7 @@ func (c *Client) RegisterMobileApp(ctx context.Context, r Registrierung) (string
 		return "", ErrNotFound
 	}
 	if err == nil && out.WebhookID == "" {
-		err = errors.New("ha: the registration answered no webhook_id")
+		err = protokoll.Errorf("ha: the registration answered no webhook_id")
 	}
 	return out.WebhookID, err
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/mcpserver"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // kontakt_ergaenzen (haus#163): a firm from a document into the family
@@ -176,7 +177,7 @@ func readErgaenzen(a map[string]any, e *ergaenzung) (ergaenzenArgs, error) {
 	v := ergaenzenArgs{firma: oneLine(mcpserver.Str(a, "firma")), ansprechpartner: oneLine(mcpserver.Str(a, "ansprechpartner")),
 		bank: oneLine(mcpserver.Str(a, "bank")), kontoinhaber: oneLine(mcpserver.Str(a, "kontoinhaber"))}
 	if v.firma == "" {
-		return v, errors.New("firma fehlt")
+		return v, protokoll.Errorf("firma fehlt")
 	}
 	for _, f := range [][2]string{{"firma", v.firma}, {"ansprechpartner", v.ansprechpartner}, {"bank", v.bank}, {"kontoinhaber", v.kontoinhaber}} {
 		if err := tooLong(f[0], f[1], MaxField); err != nil {
@@ -270,7 +271,7 @@ func kontaktErgaenzen(ctx context.Context, c *caldav.Client, cc string, a map[st
 			continue // a phone saved the card meanwhile: read it again
 		}
 		if errors.Is(err, caldav.ErrChanged) {
-			return "", errors.New("der Kontakt wurde gerade woanders geändert; später noch einmal versuchen")
+			return "", protokoll.Errorf("der Kontakt wurde gerade woanders geändert; später noch einmal versuchen")
 		}
 		return out, err
 	}
@@ -290,7 +291,7 @@ func ergaenzenOnce(ctx context.Context, c *caldav.Client, cc string, a map[strin
 	hits := findFirm(all, v)
 	switch {
 	case len(hits) == 0 && partial:
-		return "", errors.New("das Adressbuch ist zu groß, um sicher zu sein, dass die Firma fehlt; nichts angelegt")
+		return "", protokoll.Errorf("das Adressbuch ist zu groß, um sicher zu sein, dass die Firma fehlt; nichts angelegt")
 	case len(hits) == 0:
 		return ergaenzenNew(ctx, c, v, e)
 	case len(hits) > 1:

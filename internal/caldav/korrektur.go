@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Kontakt prüfen lassen (owner 2026-11-07): the owner accepted a person's
@@ -48,7 +49,7 @@ type Korrektur struct {
 }
 
 // ErrNoCard is a card that is not in the shared address books (any more).
-var ErrNoCard = errors.New("Adressbuch: diesen Kontakt gibt es im Adressbuch nicht mehr")
+var ErrNoCard = protokoll.Errorf("Adressbuch: diesen Kontakt gibt es im Adressbuch nicht mehr")
 
 // CorrectShared writes ks into the shared card uid over the version it
 // read; another write meanwhile is read again, up to three times. The
@@ -64,7 +65,7 @@ func (c *Client) CorrectShared(ctx context.Context, uid string, ks []Korrektur) 
 }
 
 // ErrAbweichend is a card that no longer has every value the changes were made against.
-var ErrAbweichend = errors.New("Adressbuch: der Kontakt hat inzwischen andere Werte")
+var ErrAbweichend = protokoll.Errorf("Adressbuch: der Kontakt hat inzwischen andere Werte")
 
 // CorrectInBook writes ks into the card uid of the address book at book (a person's mirror of
 // the phone, HandyBuch, at CardHref(uid), else by its UID) only when every one of them can be: all or none, else

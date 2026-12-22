@@ -26,6 +26,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Person is one of Immich's people.
@@ -261,7 +263,7 @@ func (c *Client) Album(ctx context.Context, id, name, text string) (_ string, ne
 		err = json.Unmarshal(body, &answer)
 	}
 	if err == nil && answer.ID == "" {
-		err = errors.New("immich: an album without an id")
+		err = protokoll.Errorf("immich: an album without an id")
 	}
 	return answer.ID, err == nil, err
 }
@@ -390,7 +392,7 @@ func (c *Client) sendAls(ctx context.Context, method, path string, body []byte, 
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("immich: %w", err)
+		return nil, protokoll.Errorf("immich: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {

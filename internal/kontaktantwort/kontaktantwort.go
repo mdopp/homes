@@ -32,6 +32,7 @@ import (
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -150,7 +151,7 @@ func (s *Store) melden(f Frage, err error) {
 
 // ErrWeg is a link or review that is not (or no longer) there; the page
 // says it in one sentence that tells nothing more.
-var ErrWeg = errors.New("Link ungültig oder abgelaufen")
+var ErrWeg = protokoll.Errorf("Link ungültig oder abgelaufen")
 
 func (s *Store) now() time.Time {
 	if s.Now != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -251,10 +251,10 @@ func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id str
 	defer cancel()
 	bild, typ, err := cfg.HA.Bild(ctx, v.Karte)
 	if err == nil && !sauger.KarteSenden(w, bild, typ) {
-		err = fmt.Errorf("not a map: %s", typ)
+		err = protokoll.Errorf("not a map: %s", typ)
 	}
 	if err != nil {
-		log.Printf("homes: sauger %q: map %q: %v", id, v.Karte, err)
+		protokoll.Printf("homes: sauger %q: map %q: %v", id, v.Karte, err)
 		http.Error(w, fmt.Sprintf(texte.T(texte.SaugerKeineKarte), v.Name()), http.StatusBadGateway)
 	}
 }

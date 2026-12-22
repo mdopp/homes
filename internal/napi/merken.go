@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/merken"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Share → Homes (haus#120): the app is a target for a link or a text shared
@@ -84,8 +84,8 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 			case errors.Is(err, abruf.ErrNoAnswer):
 				code = http.StatusBadGateway
 			case !podcasts.Bekannt(err):
-				log.Printf("homes: napi podcast: %v", err)
-				code, err = http.StatusBadGateway, errors.New("Das Abo ließ sich gerade nicht anlegen: Audiobookshelf antwortet nicht. Später noch einmal teilen.")
+				protokoll.Printf("homes: napi podcast: %v", err)
+				code, err = http.StatusBadGateway, protokoll.Errorf("Das Abo ließ sich gerade nicht anlegen: Audiobookshelf antwortet nicht. Später noch einmal teilen.")
 			}
 			answer(code, map[string]string{"error": err.Error()})
 			return
@@ -94,7 +94,7 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 		if pub := strings.TrimRight(h.PublicURL, "/"); pub != "" {
 			page = pub + "/podcasts"
 		}
-		log.Printf("homes: napi podcast by %s", person)
+		protokoll.Printf("homes: napi podcast by %s", person)
 		answer(http.StatusOK, map[string]any{"titel": res.Title, "art": "podcast", "kurz": res.Satz, "schon": res.Schon, "teilweise": false, "notiz": page})
 		return
 	}
@@ -102,8 +102,8 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			code := http.StatusBadGateway
 			if !errors.Is(err, abruf.ErrNoAnswer) {
-				log.Printf("homes: napi musikwunsch: %v", err)
-				err = errors.New("Das ließ sich gerade nicht auf die Musik-Wunschliste schreiben. Später noch einmal teilen.")
+				protokoll.Printf("homes: napi musikwunsch: %v", err)
+				err = protokoll.Errorf("Das ließ sich gerade nicht auf die Musik-Wunschliste schreiben. Später noch einmal teilen.")
 				code = http.StatusInternalServerError
 			}
 			answer(code, map[string]string{"error": err.Error()})
@@ -113,7 +113,7 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 		if pub := strings.TrimRight(h.PublicURL, "/"); pub != "" {
 			list = pub + "/einkauf?liste=" + einkauf.MusikListe.ID()
 		}
-		log.Printf("homes: napi musikwunsch by %s", person)
+		protokoll.Printf("homes: napi musikwunsch by %s", person)
 		answer(http.StatusOK, map[string]any{"titel": "", "art": "musik", "kurz": g.Satz, "schon": g.Schon || g.Steht, "teilweise": false, "notiz": list})
 		return
 	}
@@ -124,11 +124,11 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, abruf.ErrNoAnswer): // with its reason (abruf.NoAnswer)
 			code = http.StatusBadGateway
 		case errors.Is(err, context.DeadlineExceeded):
-			code, err = http.StatusGatewayTimeout, errors.New("Homes hat länger als "+waitWords(merkenWait)+" gebraucht und aufgegeben. Später noch einmal teilen.")
+			code, err = http.StatusGatewayTimeout, protokoll.Errorf("Homes hat länger als %s gebraucht und aufgegeben. Später noch einmal teilen.", waitWords(merkenWait))
 		case errors.Is(err, abruf.ErrNoAddress), errors.Is(err, abruf.ErrPrivate):
 		default:
-			log.Printf("homes: napi merken: %v", err)
-			code, err = http.StatusInternalServerError, errors.New("Das ließ sich gerade nicht merken. Später noch einmal teilen.")
+			protokoll.Printf("homes: napi merken: %v", err)
+			code, err = http.StatusInternalServerError, protokoll.Errorf("Das ließ sich gerade nicht merken. Später noch einmal teilen.")
 		}
 		answer(code, map[string]string{"error": err.Error()})
 		return
@@ -137,7 +137,7 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 	if pub := strings.TrimRight(h.PublicURL, "/"); pub != "" {
 		note = pub + cards.NotePage(got.Name)
 	}
-	log.Printf("homes: napi merken: %s (%s)", got.Name, got.Art)
+	protokoll.Printf("homes: napi merken: %s (%s)", got.Name, protokoll.Wort(got.Art))
 	answer(http.StatusOK, map[string]any{"titel": got.Titel, "art": got.Art, "kurz": got.Kurz, "schon": got.Schon, "aktualisiert": got.Aktualisiert, "teilweise": got.Teilweise, "notiz": note})
 }
 

@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
@@ -52,7 +52,7 @@ func (cfg StartConfig) gewechselt(w http.ResponseWriter, r *http.Request, id, ba
 			return
 		}
 	}
-	log.Printf("homes: schalten: %s reset %q: %v", id, teil, err)
+	protokoll.Printf("homes: schalten: %s reset %q: %v", id, protokoll.Wort(teil), err)
 	reg, _ := cfg.HA.CachedRegistry(r.Context())
 	name := reg.Name(ha.State{EntityID: id})
 	m := missing{http.StatusBadGateway, fmt.Sprintf(sp.T(texte.SaugerGewechseltNein), name), "Räume", back, "Zurück"}

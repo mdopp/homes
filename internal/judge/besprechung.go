@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Besprechung (laib ADR 0038, amendment „Besprechung als Normalfall“, owner
@@ -140,7 +142,7 @@ func (c *Client) imHaus(ctx context.Context) error {
 		Allowed []string `json:"allowed"`
 	}
 	if err := json.Unmarshal(raw, &l); err != nil {
-		return fmt.Errorf("judge: the lease: %w", err)
+		return protokoll.Errorf("judge: the lease: %w", err)
 	}
 	if l.State == "none" || l.Alias == c.Model || slices.Contains(l.Allowed, c.Model) {
 		return nil
@@ -202,11 +204,11 @@ func (c *Client) besprich(ctx context.Context, g Gespraech, bilder bool) (Bespro
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return Besprochen{}, fmt.Errorf("judge: not a chat completion: %v", err)
+		return Besprochen{}, protokoll.Errorf("judge: not a chat completion: %v", err)
 	}
 	var b Besprochen
 	if err := json.Unmarshal([]byte(ans.Choices[0].Message.Content), &b); err != nil || strings.TrimSpace(b.Antwort) == "" {
-		return Besprochen{}, fmt.Errorf("judge: the answer is no Besprechung: %q", cut(ans.Choices[0].Message.Content))
+		return Besprochen{}, protokoll.Errorf("judge: the answer is no Besprechung: %q", cut(ans.Choices[0].Message.Content))
 	}
 	return b, nil
 }

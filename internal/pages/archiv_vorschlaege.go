@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/familie"
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/plugin"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/uebernahme"
 )
 
@@ -54,7 +54,7 @@ func archivLiveFehler(r *http.Request, cfg StartConfig, err error, zurueck strin
 	case errors.Is(err, plugin.ErrZu):
 		return archivZu(r, cfg, zurueck)
 	case err != nil:
-		log.Printf("homes: archive live for %s: %v", r.Header.Get("Remote-User"), err)
+		protokoll.Printf("homes: archive live for %s: %v", r.Header.Get("Remote-User"), err)
 		return `<p>Dein Archiv antwortet nicht. Lade die Seite gleich noch einmal.</p>`
 	}
 	return ""
@@ -131,7 +131,7 @@ func archivAntwort(r *http.Request, cfg StartConfig, vs []plugin.Vorschlag, err 
 		}
 	})
 	if err != nil {
-		log.Printf("homes: archive suggestion for %s, %s: %v", me, antwort, err)
+		protokoll.Printf("homes: archive suggestion for %s, %s: %v", me, antwort, err)
 		return "fehler"
 	}
 	return antwort
@@ -217,12 +217,12 @@ func telNehmen(r *http.Request, cfg StartConfig, vs []plugin.Vorschlag, err erro
 		}
 		if len(es) > 0 {
 			if e := cfg.Plugins.Entscheiden(ctx, gewaehlt[0].Plugin, me, es); e != nil {
-				log.Printf("homes: Fürs Telefonbuch for %s: the archive was not told: %v", me, e) // taken: the archive sees it on the card
+				protokoll.Printf("homes: Fürs Telefonbuch for %s: the archive was not told: %v", me, e) // taken: the archive sees it on the card
 			}
 		}
 	})
 	if err != nil {
-		log.Printf("homes: Fürs Telefonbuch for %s: %v", me, err)
+		protokoll.Printf("homes: Fürs Telefonbuch for %s: %v", me, err)
 		return url.Values{"m": {"fehler"}}
 	}
 	return url.Values{"m": {tu}, "n": {strconv.Itoa(len(es))}, "nicht": {strconv.Itoa(nicht)}}

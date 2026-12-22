@@ -3,9 +3,9 @@ package napi
 import (
 	"encoding/json"
 	"io"
-	"log"
 	"net/http"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -30,11 +30,11 @@ func (c Config) einrichtung(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if n, err := c.Einrichtung.Installiert(uid, in.Pakete); err != nil {
-			log.Printf("homes: einrichtung: the apps of %s: %v", uid, err)
+			protokoll.Printf("homes: einrichtung: the apps of %s: %v", uid, err)
 			refuse(w, http.StatusInternalServerError, texte.Von(r).T(texte.HakenNicht))
 			return
 		} else if n > 0 {
-			log.Printf("homes: einrichtung: %d of %s's tasks done, their apps are on the phone", n, uid)
+			protokoll.Printf("homes: einrichtung: %d of %s's tasks done, their apps are on the phone", n, uid)
 		}
 	}
 	writeJSON(w, c.Einrichtung.Napi(r.Context(), uid))

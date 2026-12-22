@@ -16,12 +16,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is one qmd, and the collections that hold the notes and the
@@ -83,14 +83,14 @@ func (c *Client) call(ctx context.Context, p string, body any) ([]byte, error) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
-		return nil, fmt.Errorf("qmd %s: HTTP %d", p, resp.StatusCode)
+		return nil, protokoll.Errorf("qmd %s: HTTP %d", protokoll.Wort(p), resp.StatusCode)
 	}
 	out, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(out) > maxAnswer {
-		return nil, fmt.Errorf("qmd %s: the answer is over %d bytes", p, maxAnswer)
+		return nil, protokoll.Errorf("qmd %s: the answer is over %d bytes", protokoll.Wort(p), maxAnswer)
 	}
 	return out, nil
 }
@@ -118,7 +118,7 @@ type query struct {
 func (c *Client) Search(ctx context.Context, text string, limit int) ([]Hit, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return nil, errors.New("qmd: an empty search")
+		return nil, protokoll.Errorf("qmd: an empty search")
 	}
 	body := query{
 		Searches:    []search{{Type: "lex", Query: text}, {Type: "vec", Query: text}},
@@ -139,7 +139,7 @@ func (c *Client) Search(ctx context.Context, text string, limit int) ([]Hit, err
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil {
-		return nil, fmt.Errorf("qmd /query: %w", err)
+		return nil, protokoll.Errorf("qmd /query: %w", err)
 	}
 	hits := []Hit{}
 	for _, r := range ans.Results {
@@ -274,10 +274,10 @@ func (c *Client) Statuses(ctx context.Context) (notes, docs Status, err error) {
 		} `json:"collections"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil {
-		return Status{}, Status{}, fmt.Errorf("qmd status: %w", err)
+		return Status{}, Status{}, protokoll.Errorf("qmd status: %w", err)
 	}
 	if ans.Collections == nil {
-		return Status{}, Status{}, errors.New("qmd status: no collections in the answer")
+		return Status{}, Status{}, protokoll.Errorf("qmd status: no collections in the answer")
 	}
 	for _, col := range *ans.Collections {
 		st := Status{Documents: col.Documents, Embedded: col.Embedded}

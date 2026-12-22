@@ -3,12 +3,12 @@ package merken
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Lied is a song or an album a music link names (owner 2026-10-25: a
@@ -56,7 +56,7 @@ func MusikLink(u *url.URL) bool {
 
 // ErrKeinLied is a music link that names no song: a YouTube video that
 // is not a music video, a page without a title.
-var ErrKeinLied = errors.New("Das ist kein Lied.")
+var ErrKeinLied = protokoll.Errorf("Das ist kein Lied.")
 
 // LiedVon reads the song behind a music link: YouTube through its oEmbed
 // (title and channel; "Wanda - Salbei (Official Video)" by wandamusikVEVO

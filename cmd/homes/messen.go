@@ -1,12 +1,12 @@
 package main
 
 import (
-	"log"
 	"os"
 	"slices"
 
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/messen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/telefon"
 )
 
@@ -22,7 +22,7 @@ func messenAnschliessen(st *site) {
 	}
 	s, err := messen.Open(st.dataDir)
 	if err != nil {
-		log.Printf("homes: messungen.json: %v: no measurements from the phones", err)
+		protokoll.Printf("homes: messungen.json: %v: no measurements from the phones", err)
 		return
 	}
 	s.Domain, st.napi.Messen = st.domain, s

@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Device is one paired phone.
@@ -80,7 +80,7 @@ func (s *Store) Aufraeumen() {
 	for _, d := range s.List() {
 		weg := s.istFort(d)
 		if s.verfallen(d) || weg && s.fort[d.ID] {
-			log.Printf("homes: devices: %s of %s forgotten (its person gone: %v)", d.ID, d.UID, weg)
+			protokoll.Printf("homes: devices: %s of %s forgotten (its person gone: %v)", protokoll.Wort(d.ID), d.UID, weg)
 			s.Revoke(d.ID)
 		} else if weg {
 			fort[d.ID] = true
@@ -182,7 +182,7 @@ func (s *Store) Revoke(id string) error {
 	i := slices.IndexFunc(s.list, func(x Device) bool { return x.ID == id })
 	if i < 0 {
 		s.mu.Unlock()
-		return errors.New("no such device")
+		return protokoll.Errorf("no such device")
 	}
 	d := s.list[i]
 	s.list = slices.Delete(s.list, i, i+1)

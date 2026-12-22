@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/immich"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A contact's picture as a suggestion, never as an answer (owner
@@ -80,7 +80,7 @@ type kontaktbild struct {
 func (b kontaktbild) offen() bool { return b.Stand == bildWartet || b.Stand == bildFrage }
 
 // ErrKeineFrage is an answer to a question not asked (any more).
-var ErrKeineFrage = errors.New("gesichter: no such question")
+var ErrKeineFrage = protokoll.Errorf("gesichter: no such question")
 
 // bilder are the JPEG pictures of root's cards by UID: PHOTO as vCard
 // 3.0's base64 or 4.0's data URI; a face Homes added (a homes- group or
@@ -336,7 +336,7 @@ func (g *Gesichter) Bestaetigen(ctx context.Context, key, person, antwort string
 			b.Asset, b.Stand, b.Nie = "", bildKeinFoto, append(b.Nie, b.Hash)
 		}
 	default:
-		return "", fmt.Errorf("gesichter: no answer %q", antwort)
+		return "", protokoll.Errorf("gesichter: no answer %q", antwort)
 	}
 	var fehlt immich.FehltRecht
 	g.mu.Lock()

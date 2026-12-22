@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/merken"
 	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The household's music wish list (owner 2026-10-25: "nur noch eigene
@@ -175,7 +175,7 @@ func (w *Wuensche) Pruefen(ctx context.Context) ([]Erfuellt, error) {
 					}
 					if wl, ok := w.Regale.For(st.WantlistVon); ok && st.Wantlist != 0 {
 						if err := wl.C.Entwuenschen(ctx, st.Wantlist); err != nil {
-							log.Printf("homes: musikwunsch: wantlist: %v", err)
+							protokoll.Printf("homes: musikwunsch: wantlist: %v", err)
 						}
 					}
 					out = append(out, Erfuellt{Person: Wer(it.Herkunft), Satz: "Die Platte „" + p.Titel + "“ ist in deiner Sammlung; ich habe „" + it.Summary + "“ auf der Wunschliste abgehakt."})
@@ -309,7 +309,7 @@ func (w *Wuensche) load() map[string]Stand {
 	}
 	if b, err := os.ReadFile(filepath.Join(w.Dir, wishFile)); err == nil {
 		if err := json.Unmarshal(b, &out); err != nil {
-			log.Printf("homes: musikwünsche: %s: %v", wishFile, err)
+			protokoll.Printf("homes: musikwünsche: %s: %v", protokoll.Wort(wishFile), err)
 		}
 	}
 	return out
@@ -320,7 +320,7 @@ func (w *Wuensche) save(all map[string]Stand) {
 		return
 	}
 	if err := jsonfile.Save(filepath.Join(w.Dir, wishFile), all); err != nil {
-		log.Printf("homes: musikwünsche: %v", err)
+		protokoll.Printf("homes: musikwünsche: %v", err)
 	}
 }
 
@@ -368,7 +368,7 @@ func (w *Wuensche) suchen(uid, artist, title string, album bool) {
 	defer cancel()
 	f, err := w.MB.Suchen(ctx, artist, title, album, w.now())
 	if err != nil && !errors.Is(err, musicbrainz.ErrNichts) {
-		log.Printf("homes: musikwunsch %q: %v", artist+" – "+title, err)
+		protokoll.Printf("homes: musikwunsch %q: %v", artist+" – "+title, err)
 	}
 	w.setzen(uid, func(st *Stand) {
 		st.Versucht = w.now()
@@ -452,7 +452,7 @@ func (w *Wuensche) Stufe(ctx context.Context, uid, step string) (string, error) 
 			case "platte":
 				tick, said = true, "Die Platte von „"+it.Summary+"“ ist da; abgehakt."
 			default:
-				return errors.New("Diesen Schritt gibt es nicht.")
+				return protokoll.Errorf("Diesen Schritt gibt es nicht.")
 			}
 			if tick {
 				it.Done = true
@@ -478,7 +478,7 @@ func (st Stand) AlbumName(title string) string {
 }
 
 // ErrKeinDiscogs is a person without a connected Discogs account.
-var ErrKeinDiscogs = errors.New("Dein Discogs ist noch nicht verbunden: unter Mehr → Discogs, einmal „Mit Discogs verbinden“.")
+var ErrKeinDiscogs = protokoll.Errorf("Dein Discogs ist noch nicht verbunden: unter Mehr → Discogs, einmal „Mit Discogs verbinden“.")
 
 // AufWantlist puts the wish's record on person's Discogs wantlist: its
 // album's main release on vinyl.
@@ -498,14 +498,14 @@ func (w *Wuensche) AufWantlist(ctx context.Context, uid, person string) (string,
 		artist, title := Teile(it.Summary)
 		album := w.Stand(uid).AlbumName(title)
 		if album == "" {
-			return "", errors.New("Auf welchem Album das ist, weiß Homes noch nicht; erst wenn es gefunden ist, geht es auf die Wantlist.")
+			return "", protokoll.Errorf("Auf welchem Album das ist, weiß Homes noch nicht; erst wenn es gefunden ist, geht es auf die Wantlist.")
 		}
 		t, ok, err := rg.C.Album(ctx, artist, album)
 		if err != nil {
 			return "", err
 		}
 		if !ok {
-			return "", errors.New("Discogs kennt „" + album + "“ von " + artist + " nicht als Platte.")
+			return "", protokoll.Errorf("Discogs kennt „%s“ von %s nicht als Platte.", album, artist)
 		}
 		if err := rg.C.Wuenschen(ctx, t.ID); err != nil {
 			return "", err

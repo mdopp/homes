@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -152,14 +152,14 @@ func passOn(r *http.Request, cfg StartConfig, do, person, fuer string) (int, str
 		st, err := cfg.Laib.ScanStatus(r.Context())
 		switch {
 		case err != nil:
-			log.Printf("homes: scannen: whose stack waits: %v", err)
+			protokoll.Printf("homes: scannen: whose stack waits: %v", err)
 			return http.StatusBadGateway, saysScanNotDone
 		case notYours(r, st):
 			return http.StatusForbidden, saysStackOthers
 		}
 	}
 	if _, err := cfg.Laib.ScanOrder(r.Context(), do, person, fuer); err != nil {
-		log.Printf("homes: scannen: %s: %v", do, err)
+		protokoll.Printf("homes: scannen: %s: %v", do, err)
 		return http.StatusBadGateway, saysScanNotDone
 	}
 	return 0, ""
@@ -188,11 +188,11 @@ func scanEinrichten(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 	p, err := cfg.Laib.ScanEinrichten(r.Context(), geraet)
 	if err != nil {
-		log.Printf("homes: scannen: einrichten by %s: %v", r.Header.Get("Remote-User"), err)
+		protokoll.Printf("homes: scannen: einrichten by %s: %v", r.Header.Get("Remote-User"), err)
 		say("nicht-moeglich", "")
 		return
 	}
-	log.Printf("homes: scannen: einrichten by %s: Vorschlag #%d", r.Header.Get("Remote-User"), p.Proposal)
+	protokoll.Printf("homes: scannen: einrichten by %s: Vorschlag #%d", r.Header.Get("Remote-User"), p.Proposal)
 	nr := ""
 	if p.Proposal > 0 {
 		nr = strconv.Itoa(p.Proposal)
@@ -427,7 +427,7 @@ func scanSection(r *http.Request, cfg StartConfig, s scanning) string {
 	var b strings.Builder
 	b.WriteString(`<section class="weg scannen" id=scannen aria-live=polite><h2>Scannen</h2>`)
 	if s.err != nil {
-		log.Printf("homes: dokumente page: scan: %v", s.err)
+		protokoll.Printf("homes: dokumente page: scan: %v", s.err)
 		b.WriteString(`<p>` + html.EscapeString(saysScanSilent) + `</p></section>`)
 		return b.String()
 	}
@@ -983,7 +983,7 @@ func shownStacks(r *http.Request, cfg StartConfig, all []laib.Stack) []shownStac
 	defer cancel()
 	field, err := cfg.Docs.ID(ctx, "custom_fields", "Stapel")
 	if err != nil {
-		log.Printf("homes: dokumente page: Paperless' field Stapel: %v", err)
+		protokoll.Printf("homes: dokumente page: Paperless' field Stapel: %v", err)
 		return out
 	}
 	var rest []int // household stacks Paperless lists nothing for by the field
@@ -998,7 +998,7 @@ func shownStacks(r *http.Request, cfg StartConfig, all []laib.Stack) []shownStac
 		}
 		docs, err := cfg.Docs.ByField(ctx, field, s.Stapel, 100)
 		if err != nil {
-			log.Printf("homes: dokumente page: stack %s in Paperless: %v", s.Stapel, err)
+			protokoll.Printf("homes: dokumente page: stack %s in Paperless: %v", s.Stapel, err)
 			return out
 		}
 		if len(docs) == 0 {
@@ -1071,7 +1071,7 @@ func stillHave(ctx context.Context, cfg StartConfig, out []shownStack, rest []in
 	}
 	have, err := cfg.Docs.Have(ctx, names)
 	if err != nil {
-		log.Printf("homes: dokumente page: which scans Paperless still has: %v", err)
+		protokoll.Printf("homes: dokumente page: which scans Paperless still has: %v", err)
 		return
 	}
 	for _, i := range rest {

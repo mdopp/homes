@@ -8,14 +8,13 @@ package gesehen
 
 import (
 	"context"
-	"errors"
-	"log"
 	"strings"
 
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Liste is the household's film and book wish list, beside the music's.
@@ -68,7 +67,7 @@ type Service struct {
 const Zeigen = 15
 
 // ErrNoTitle is a wish without a title.
-var ErrNoTitle = errors.New("Welcher Titel? Schreib den Namen des Films, der Serie oder des Buchs.")
+var ErrNoTitle = protokoll.Errorf("Welcher Titel? Schreib den Namen des Films, der Serie oder des Buchs.")
 
 // Zeile is a wish's line on the list: "Dune (Film)".
 func Zeile(titel string, art Art) string { return titel + " (" + string(art) + ")" }
@@ -103,19 +102,19 @@ func (s *Service) Wuenschen(ctx context.Context, person, titel string, art Art) 
 			}
 		}
 		if name, ok, err := s.Filme.HatFilm(ctx, titel); err != nil {
-			log.Printf("homes: gesehen: jellyfin: %v", err)
+			protokoll.Printf("homes: gesehen: jellyfin: %v", err)
 		} else if ok {
 			return Gewuenscht{Schon: true, Satz: "„" + name + "“ ist schon in Jellyfin – du kannst gleich anfangen."}, nil
 		}
 	case art == Buch && s.Buecher != nil:
 		if name, ok, err := s.Buecher.HatBuch(ctx, titel, namen.Plain); err != nil {
-			log.Printf("homes: gesehen: audiobookshelf: %v", err)
+			protokoll.Printf("homes: gesehen: audiobookshelf: %v", err)
 		} else if ok {
 			return Gewuenscht{Schon: true, Satz: "„" + name + "“ gibt es schon als Hörbuch in Audiobookshelf."}, nil
 		}
 	}
 	if s.DAV == nil {
-		return Gewuenscht{}, errors.New("Die Wunschliste gibt es auf dieser Box nicht.")
+		return Gewuenscht{}, protokoll.Errorf("Die Wunschliste gibt es auf dieser Box nicht.")
 	}
 	if err := s.DAV.EnsureList(ctx, Liste, ListName); err != nil {
 		return Gewuenscht{}, err

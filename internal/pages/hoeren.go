@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // STT is the speech-to-text the Sprechen field's microphone uses (haus#63):
@@ -85,7 +85,7 @@ func Hoeren(cfg StartConfig) http.HandlerFunc {
 		case errors.Is(err, ha.ErrNotUnderstood):
 			heard(w, http.StatusOK, "", saysNotHeard)
 		case err != nil:
-			log.Printf("homes: sprechen: speech-to-text %s: %v", cfg.STT.Provider, err)
+			protokoll.Printf("homes: sprechen: speech-to-text %s: %v", protokoll.Wort(cfg.STT.Provider), err)
 			heard(w, http.StatusBadGateway, "", saysNoSTT)
 		default:
 			cfg.Usage.Count("sprechen.mikrofon") // that the microphone was used, never what was said (haus#50)

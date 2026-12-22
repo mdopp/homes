@@ -3,13 +3,14 @@ package ha
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // ErrNotAdmin is HA refusing a command to a token whose user is no
 // administrator (websocket_api.require_admin): the Assist runs are such.
-var ErrNotAdmin = errors.New("ha: the token's user is not an administrator")
+var ErrNotAdmin = protokoll.Errorf("ha: the token's user is not an administrator")
 
 // AssistRun is one Assist run as HA's pipeline debug store keeps it: the
 // sentence and how HA's conversation answered it. Nothing else of the run

@@ -3,7 +3,6 @@ package tagaktion
 import (
 	"context"
 	"fmt"
-	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // What came of a touched tag (homes ADR 0004 §9, the owner 2026-11-27:
@@ -220,7 +220,7 @@ func uhr(v any) string {
 func (d *Dienst) letzter(ctx context.Context, v Verbindung, tag string, seit time.Time, frisch bool) (Lauf, bool) {
 	ls, err := d.laeufe(ctx, v.ID, frisch)
 	if err != nil {
-		log.Printf("homes: tag %s: the runs of %s: %v", tag, v.ID, err)
+		protokoll.Printf("homes: tag %s: the runs of %s: %v", tag, v.ID, err)
 		return Lauf{}, false
 	}
 	for i, l := range ls {
@@ -229,7 +229,7 @@ func (d *Dienst) letzter(ctx context.Context, v Verbindung, tag string, seit tim
 		}
 		s, err := d.spur(ctx, v.ID, l)
 		if err != nil {
-			log.Printf("homes: tag %s: run %s of %s: %v", tag, l.RunID, v.ID, err)
+			protokoll.Printf("homes: tag %s: run %s of %s: %v", tag, protokoll.Wort(l.RunID), v.ID, err)
 			continue
 		}
 		if t, _ := vonTag(s); t == tag {

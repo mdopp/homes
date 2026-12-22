@@ -8,8 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // File is the store's name in HOMES_DATA.
@@ -70,7 +69,7 @@ func (s *Service) load() (state, error) {
 		return st, err
 	}
 	if err := json.Unmarshal(b, &st); err != nil {
-		return st, fmt.Errorf("podcasts: %s: %w", s.path, err)
+		return st, protokoll.Errorf("podcasts: %s: %w", protokoll.Wort(s.path), err)
 	}
 	return st, nil
 }
@@ -90,7 +89,7 @@ type Ergebnis struct {
 // person noted as one to tell.
 func (s *Service) Abonnieren(ctx context.Context, person, link string) (Ergebnis, error) {
 	if person == "" {
-		return Ergebnis{}, errors.New("Abonnieren geht nur angemeldet.")
+		return Ergebnis{}, protokoll.Errorf("Abonnieren geht nur angemeldet.")
 	}
 	found, err := abs.FindFeed(ctx, s.Fetch, link)
 	if err != nil {
@@ -190,7 +189,7 @@ func (s *Service) Beenden(ctx context.Context, person, feed string) (string, err
 			}
 		}
 		if len(keep) == len(a.Personen) {
-			return "", errors.New("Diesen Podcast hast du nicht abonniert.")
+			return "", protokoll.Errorf("Diesen Podcast hast du nicht abonniert.")
 		}
 		if len(keep) > 0 {
 			st.Abos[i].Personen = keep
@@ -205,7 +204,7 @@ func (s *Service) Beenden(ctx context.Context, person, feed string) (string, err
 		st.Abos = append(st.Abos[:i], st.Abos[i+1:]...)
 		return "Abo beendet: „" + a.Title + "“. Er ist von der Box genommen.", s.save(st)
 	}
-	return "", errors.New("Diesen Podcast hast du nicht abonniert.")
+	return "", protokoll.Errorf("Diesen Podcast hast du nicht abonniert.")
 }
 
 // Nachricht is one person to tell of one new episode.
@@ -335,7 +334,7 @@ func (s *Service) erste(ctx context.Context, a Abo) bool {
 		err = s.ABS.Laden(ctx, a.Item, eps)
 	}
 	if err != nil {
-		log.Printf("homes: podcasts: %q: the first episodes: %v", a.Title, err)
+		protokoll.Printf("homes: podcasts: %q: the first episodes: %v", a.Title, err)
 		return false
 	}
 	return true
@@ -361,7 +360,7 @@ func (s *Service) Nachladen(ctx context.Context) error {
 		}
 		n, err := s.ABS.Folgen(ctx, a.Item)
 		if err != nil {
-			log.Printf("homes: podcasts: %q: %v", a.Title, err)
+			protokoll.Printf("homes: podcasts: %q: %v", a.Title, err)
 			continue
 		}
 		if n > 0 || s.erste(ctx, st.Abos[i]) {

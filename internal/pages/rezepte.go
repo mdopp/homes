@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // RezeptePath is the household's recipes (owner 2026-11-27: „Wenn ich
@@ -53,7 +53,7 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		}
 		switch {
 		case err != nil:
-			log.Printf("homes: rezepte: %v", err)
+			protokoll.Printf("homes: rezepte: %v", err)
 			b.WriteString(`<p>Die Rezepte lassen sich gerade nicht lesen. Versuch es gleich noch einmal.</p>`)
 		case len(es) == 0 && q != "":
 			b.WriteString(`<p>Kein Rezept zu „` + html.EscapeString(q) + `“. <a href=` + RezeptePath + `>Alle Rezepte</a></p>`)

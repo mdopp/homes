@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -93,7 +93,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		e, err := cfg.Gaeste.Zum(token)
 		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
-				log.Printf("homes: gast: reading the invitations: %v", err)
+				protokoll.Printf("homes: gast: reading the invitations: %v", err)
 			}
 			gastHinweis(w, sp, nonce, http.StatusNotFound, "gast.abgelaufen", "gast.abgelaufen.text")
 			return
@@ -154,18 +154,18 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	var no *schalter.Refusal
 	switch {
 	case errors.As(err, &no):
-		log.Printf("homes: gast %s refused %q on %q: %s", e.ID, do, id, no.Reason)
+		protokoll.Printf("homes: gast %s refused %q on %q: %s", protokoll.Wort(e.ID), do, id, protokoll.Wort(no.Reason))
 		say(no.Code, "gast.nicht")
 		return
 	case err != nil:
-		log.Printf("homes: gast %s: %q on %q: %v", e.ID, do, id, err)
+		protokoll.Printf("homes: gast %s: %s on %s: %v", protokoll.Wort(e.ID), protokoll.Wort(do), id, err)
 		say(http.StatusBadGateway, "gast.fehler")
 		return
 	}
-	log.Printf("homes: gast %s (%q) switched %s on %s", e.ID, e.Name, do, id)
+	protokoll.Printf("homes: gast %s (%q) switched %s on %s", protokoll.Wort(e.ID), e.Name, protokoll.Wort(do), id)
 	cfg.Witness.Saw("gast-"+e.ID, do, id, said) // the journal names the invitation, not the guest
 	if err := cfg.Gaeste.Benutzt(e.ID); err != nil {
-		log.Printf("homes: gast %s: counting the switch: %v", e.ID, err)
+		protokoll.Printf("homes: gast %s: counting the switch: %v", protokoll.Wort(e.ID), err)
 	}
 	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
 }

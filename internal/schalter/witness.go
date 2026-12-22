@@ -3,17 +3,18 @@ package schalter
 import (
 	"context"
 	"errors"
-	"log"
 	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Witness says who switched what (haus#82, haus#89): one line in Homes'
-// log, and a note in Laib's journal (kind watch) with HA's context id, so
+// log, by marks only (protokoll), and a note in Laib's journal (kind watch,
+// the owner's wish, by name) with HA's context id, so
 // HA's logbook ("Homes") and the journal together name the person. It is
 // never in the switch's way: the note goes on its own, a failed one is a
 // warning, and Laib refusing notes to the homes hand (until the owner
@@ -37,8 +38,7 @@ func (w *Witness) Saw(person, service, entity, contextID string) {
 	if !witnessName.MatchString(person) {
 		person = "?"
 	}
-	line := "ha person=" + person + " service=" + service + " entity=" + entity + " context=" + contextID
-	log.Printf("homes: %s", line)
+	protokoll.Printf("homes: ha person=%s service=%s entity=%s context=%s", person, protokoll.Wort(service), entity, protokoll.Wort(contextID))
 	if w == nil || w.Laib == nil {
 		return
 	}
@@ -47,15 +47,15 @@ func (w *Witness) Saw(person, service, entity, contextID string) {
 		defer w.notes.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), noteWait)
 		defer cancel()
-		err := w.Laib.Note(ctx, "watch", line)
+		err := w.Laib.Note(ctx, "watch", "ha person="+person+" service="+service+" entity="+entity+" context="+contextID)
 		switch {
 		case err == nil:
 		case errors.Is(err, laib.ErrNoTool):
 			if !w.refused.Swap(true) {
-				log.Printf("homes: laib takes no notes from the homes hand yet (policy note): who switched stays in this log only: %v", err)
+				protokoll.Printf("homes: laib takes no notes from the homes hand yet (policy note): who switched is in Homes' log only, as a mark: %v", err)
 			}
 		default:
-			log.Printf("homes: warning: note for %s on %s: %v", service, entity, err)
+			protokoll.Printf("homes: warning: note for %s on %s: %v", protokoll.Wort(service), entity, err)
 		}
 	}()
 }

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A Google Takeout comes as a ZIP, in parts of 2 GB by default, each file whole in one (owner
@@ -21,9 +23,9 @@ const (
 )
 
 var (
-	ErrZIPLeer     = errors.New("reitti: no location history Homes reads in the zip")
-	ErrTakeoutTeil = errors.New("reitti: no location history in this part of the takeout") // the history is in another part
-	errGenug       = errors.New("reitti: enough")                                          // stops a look once the format is known
+	ErrZIPLeer     = protokoll.Errorf("reitti: no location history Homes reads in the zip")
+	ErrTakeoutTeil = protokoll.Errorf("reitti: no location history in this part of the takeout") // the history is in another part
+	errGenug       = protokoll.Errorf("reitti: enough")                                          // stops a look once the format is known
 )
 
 // Roh are the hours a person's raw points came for (Records.json, Timeline.json, GPX,

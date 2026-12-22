@@ -12,9 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/mdopp/homes/internal/daheim"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -22,6 +20,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // HA's WebSocket API (/api/websocket): the registries and state_changed live
@@ -59,7 +60,7 @@ func (c *Client) dial(ctx context.Context) (*wsConn, error) {
 	case "https", "wss":
 		nc, err = (&tls.Dialer{NetDialer: d, Config: &tls.Config{ServerName: u.Hostname()}}).DialContext(ctx, "tcp", host)
 	default:
-		return nil, fmt.Errorf("ha: scheme %q", u.Scheme)
+		return nil, protokoll.Errorf("ha: scheme %q", u.Scheme)
 	}
 	if err != nil {
 		return nil, err
@@ -80,7 +81,7 @@ func (c *Client) dial(ctx context.Context) (*wsConn, error) {
 	sum := sha1.Sum([]byte(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
 	if resp.StatusCode != http.StatusSwitchingProtocols || resp.Header.Get("Sec-WebSocket-Accept") != base64.StdEncoding.EncodeToString(sum[:]) {
 		nc.Close()
-		return nil, fmt.Errorf("ha: websocket handshake: %s", resp.Status)
+		return nil, protokoll.Errorf("ha: websocket handshake: HTTP %d", resp.StatusCode)
 	}
 	nc.SetDeadline(time.Time{})
 	ws := &wsConn{nc: nc, br: br, ctx: ctx}
@@ -98,7 +99,7 @@ func (w *wsConn) auth(token string) error {
 		Type string `json:"type"`
 	}
 	if err := w.readJSON(&m); err != nil || m.Type != "auth_required" {
-		return fmt.Errorf("ha: websocket greeting %q: %v", m.Type, err)
+		return protokoll.Errorf("ha: websocket greeting %q: %v", m.Type, err)
 	}
 	if err := w.writeJSON(map[string]string{"type": "auth", "access_token": token}); err != nil {
 		return err
@@ -107,7 +108,7 @@ func (w *wsConn) auth(token string) error {
 		return err
 	}
 	if m.Type != "auth_ok" {
-		return fmt.Errorf("ha: websocket auth: %s", m.Type)
+		return protokoll.Errorf("ha: websocket auth: %s", m.Type)
 	}
 	return nil
 }
@@ -203,7 +204,7 @@ func (w *wsConn) read() ([]byte, error) {
 			n = binary.BigEndian.Uint64(e[:])
 		}
 		if n+uint64(len(msg)) > maxMessage {
-			return nil, errors.New("ha: websocket message too large")
+			return nil, protokoll.Errorf("ha: websocket message too large")
 		}
 		var key []byte
 		if h[1]&0x80 != 0 {
@@ -256,12 +257,12 @@ func (w *wsConn) closeOn(ctx context.Context) (stop func()) {
 }
 
 // errNotFound is HA's not_found answer (energy/get_prefs without a dashboard).
-var errNotFound = errors.New("ha: not found")
+var errNotFound = protokoll.Errorf("ha: not found")
 
 // ErrNotSupported is HA saying an entity cannot do what was asked, or that
 // it does not know the command at all (an HA too old for it; a robot
 // vacuum without CLEAN_AREA asked for its segments).
-var ErrNotSupported = errors.New("ha: not supported")
+var ErrNotSupported = protokoll.Errorf("ha: not supported")
 
 // result reads until the result for id and decodes it into out.
 func (w *wsConn) result(id int, out any) error {
@@ -283,16 +284,16 @@ func (w *wsConn) result(id int, out any) error {
 			continue
 		}
 		if !m.Success && m.Error.Code == "unauthorized" {
-			return fmt.Errorf("ha: command %d: %w", id, ErrNotAdmin)
+			return protokoll.Errorf("ha: command %d: %w", id, ErrNotAdmin)
 		}
 		if !m.Success && (m.Error.Code == "not_supported" || m.Error.Code == "unknown_command") { // an HA too old for it
-			return fmt.Errorf("ha: command %d: %s: %w", id, m.Error.Message, ErrNotSupported)
+			return protokoll.Errorf("ha: command %d: %s: %w", id, m.Error.Message, ErrNotSupported)
 		}
 		if !m.Success && m.Error.Code == "not_found" {
-			return fmt.Errorf("ha: command %d: %s: %w", id, m.Error.Message, errNotFound)
+			return protokoll.Errorf("ha: command %d: %s: %w", id, m.Error.Message, errNotFound)
 		}
 		if !m.Success {
-			return fmt.Errorf("ha: command %d: %s", id, m.Error.Message)
+			return protokoll.Errorf("ha: command %d: %s: %s", id, protokoll.Wort(m.Error.Code), m.Error.Message)
 		}
 		if out == nil || len(m.Result) == 0 {
 			return nil
@@ -682,12 +683,12 @@ func (a *registryCache) refresh(ctx context.Context, c *Client, done chan struct
 	defer a.mu.Unlock()
 	a.done = nil
 	if err != nil {
-		log.Printf("homes: HA registries: %v", err)
+		protokoll.Printf("homes: HA registries: %v", err)
 		a.next = time.Now().Add(30 * time.Second)
 		return
 	}
 	if uerr != nil {
-		log.Printf("homes: HA config (temperature unit): %v", uerr)
+		protokoll.Printf("homes: HA config (temperature unit): %v", uerr)
 		unit = a.reg.TempUnit
 	}
 	reg.TempUnit = unit
@@ -752,7 +753,7 @@ func (c *Client) SubscribeSynced(ctx context.Context, synced func(), fn func(Sta
 		}
 		switch {
 		case m.Type == "result" && m.ID == subID && m.Success != nil && !*m.Success:
-			return errors.New("ha: subscribe_events refused")
+			return protokoll.Errorf("ha: subscribe_events refused")
 		case m.Type == "result" && m.ID == subID && m.Success != nil && synced != nil:
 			go synced()
 		case m.Type == "event" && m.Event.Data.NewState != nil:

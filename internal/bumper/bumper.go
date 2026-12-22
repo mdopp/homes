@@ -10,15 +10,14 @@ package bumper
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is bumper-wlan.
@@ -37,7 +36,7 @@ func FromEnv() *Client {
 		return nil
 	}
 	if u, err := url.Parse(c.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_BUMPER_KEY is set but HOMES_BUMPER_URL is not an http(s) address: no Wi-Fi map")
+		protokoll.Printf("homes: HOMES_BUMPER_KEY is set but HOMES_BUMPER_URL is not an http(s) address: no Wi-Fi map")
 		return nil
 	}
 	return c
@@ -69,7 +68,7 @@ func (e Ebene) Leer() bool {
 
 // ErrNochNicht is a Bumper that has no Wi-Fi map yet: the robot has not
 // cleaned since it was installed, or did not answer.
-var ErrNochNicht = errors.New("bumper-wlan: noch nicht gemessen")
+var ErrNochNicht = protokoll.Errorf("bumper-wlan: noch nicht gemessen")
 
 // WLAN is every map's measurement, newest first, the empty left out
 // (laib-apps#63: one per map in `karten`; a bumper-wlan of before has only
@@ -101,10 +100,10 @@ func (c *Client) WLAN(ctx context.Context) ([]Ebene, error) {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, ErrNochNicht
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("bumper-wlan: %s", resp.Status)
+		return nil, protokoll.Errorf("bumper-wlan: HTTP %d", resp.StatusCode)
 	}
 	if err := json.Unmarshal(body, &e); err != nil {
-		return nil, fmt.Errorf("bumper-wlan: %w", err)
+		return nil, protokoll.Errorf("bumper-wlan: %w", err)
 	}
 	if e.Karten == nil {
 		e.Karten = []Ebene{e.Ebene}

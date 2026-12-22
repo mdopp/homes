@@ -9,7 +9,6 @@ package favoriten
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // File is the store's name in Homes' data folder.
@@ -32,7 +32,7 @@ const maxBytes = 1 << 20
 const MaxPerPerson = 50
 
 // ErrFull is a pin past MaxPerPerson.
-var ErrFull = errors.New("the list is full")
+var ErrFull = protokoll.Errorf("the list is full")
 
 // Store is the favorites file in Homes' data folder.
 type Store struct {
@@ -80,11 +80,11 @@ func (s *Store) read() (map[string][]string, error) {
 		return nil, err
 	}
 	if len(b) > maxBytes {
-		return nil, fmt.Errorf("%s is larger than %d bytes", s.path, maxBytes)
+		return nil, protokoll.Errorf("%s is larger than %d bytes", protokoll.Wort(s.path), maxBytes)
 	}
 	var all map[string][]string
 	if err := json.Unmarshal(b, &all); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.path, err)
+		return nil, protokoll.Errorf("%s: %w", protokoll.Wort(s.path), err)
 	}
 	if all == nil {
 		all = map[string][]string{}
@@ -98,10 +98,10 @@ func (s *Store) read() (map[string][]string, error) {
 // is never written over; the new file replaces the old one whole.
 func (s *Store) Set(person, entityID string, on bool) error {
 	if person == "" {
-		return errors.New("no person")
+		return protokoll.Errorf("no person")
 	}
 	if !ha.EntityRE.MatchString(entityID) {
-		return fmt.Errorf("%q is not an entity id", entityID)
+		return protokoll.Errorf("%q is not an entity id", entityID)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -19,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -131,7 +131,7 @@ func laibAufgaben(r *http.Request, cfg StartConfig, la laib.Aufgaben, sp spaeter
 
 func logLaibAufgaben(err error) {
 	if !errors.Is(err, laib.ErrNoTool) {
-		log.Printf("homes: einrichtung: laib: %v", err)
+		protokoll.Printf("homes: einrichtung: laib: %v", err)
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -97,7 +97,7 @@ func (h *homeAPI) call(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &no):
 		refuse(w, no.Code, no.Reason)
 	default:
-		log.Printf("homes: ha/call %s on %s: %v", body.Service, body.EntityID, err) // HA's detail stays here
+		protokoll.Printf("homes: ha/call %s on %s: %v", protokoll.Wort(body.Service), body.EntityID, err) // HA's detail stays here
 		var he *ha.Error
 		if errors.As(err, &he) && he.Status == http.StatusBadRequest {
 			refuse(w, http.StatusBadRequest, "ha_rejected")
@@ -230,7 +230,7 @@ func (h *homeAPI) favorites(w http.ResponseWriter, r *http.Request) {
 	}
 	ids, err := h.favs.For(person)
 	if err != nil {
-		log.Printf("homes: favorites of %s: %v", person, err)
+		protokoll.Printf("homes: favorites of %s: %v", person, err)
 		refuse(w, http.StatusInternalServerError, "favorites_unreadable")
 		return
 	}

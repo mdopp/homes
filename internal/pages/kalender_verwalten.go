@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/caldav"
@@ -416,7 +416,7 @@ func mayAbo(r *http.Request, cfg StartConfig, owner string) bool {
 }
 
 // errNurAdmins is a change to the family's subscriptions by a person who is no admin (mayAbo).
-var errNurAdmins = errors.New("kalender: the family account's subscriptions are an admin's")
+var errNurAdmins = protokoll.Errorf("kalender: the family account's subscriptions are an admin's")
 
 // aboCall is laib's calendar call for a subscription in owner's home, errNurAdmins when the viewer may not.
 func aboCall(r *http.Request, cfg StartConfig, owner string, call func(context.Context) (laib.Abos, error)) error {
@@ -478,11 +478,11 @@ func KalenderHinzufuegen(cfg StartConfig) http.HandlerFunc {
 				return cfg.Laib.CalendarSubscribe(ctx, laib.Abo{Person: owner, Name: slug, Kind: kind, Title: title, Every: every}, address)
 			})
 			if err != nil {
-				log.Printf("homes: kalender: %s verbindet %s %s/%s: %v", me, kind, owner, slug, err) // laib's errors carry no address
+				protokoll.Printf("homes: kalender: %s verbindet %s %s/%s: %v", me, protokoll.Wort(kind), owner, slug, err) // laib's errors carry no address
 				said(w, r, laibSaid(err))
 				return
 			}
-			log.Printf("homes: kalender: %s verbindet %s %s/%s", me, kind, owner, slug)
+			protokoll.Printf("homes: kalender: %s verbindet %s %s/%s", me, protokoll.Wort(kind), owner, slug)
 			said(w, r, "verbunden")
 		case "neu":
 			slug := calSlug(title)
@@ -495,7 +495,7 @@ func KalenderHinzufuegen(cfg StartConfig) http.HandlerFunc {
 			case errors.Is(err, caldav.ErrCalendarExists):
 				said(w, r, "gibt-es-schon")
 			case err != nil:
-				log.Printf("homes: kalender: %s legt %s an: %v", me, slug, err)
+				protokoll.Printf("homes: kalender: %s legt %s an: %v", me, slug, err)
 				said(w, r, "nicht-moeglich")
 			default:
 				said(w, r, "angelegt")
@@ -546,7 +546,7 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 				h = &hide
 			}
 			if err := cfg.Views.Set(me, path, h, color); err != nil {
-				log.Printf("homes: kalender: %s ansicht %s: %v", me, path, err)
+				protokoll.Printf("homes: kalender: %s ansicht %s: %v", me, path, err)
 				said(w, r, "nicht-moeglich")
 				return
 			}
@@ -560,11 +560,11 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 			if err := aboCall(r, cfg, owner, func(ctx context.Context) (laib.Abos, error) {
 				return cfg.Laib.CalendarEvery(ctx, owner, name[strings.Index(name, "-")+1:], every)
 			}); err != nil {
-				log.Printf("homes: kalender: %s abstand %s: %v", me, path, err)
+				protokoll.Printf("homes: kalender: %s abstand %s: %v", me, path, err)
 				said(w, r, laibSaid(err))
 				return
 			}
-			log.Printf("homes: kalender: %s abstand %s %s", me, path, every)
+			protokoll.Printf("homes: kalender: %s abstand %s %s", me, path, every)
 			said(w, r, "abstand")
 		case "trennen":
 			if cfg.Laib == nil || !abo {
@@ -575,11 +575,11 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 				return cfg.Laib.CalendarUnsubscribe(ctx, owner, name[strings.Index(name, "-")+1:])
 			})
 			if err != nil {
-				log.Printf("homes: kalender: %s trennt %s: %v", me, path, err)
+				protokoll.Printf("homes: kalender: %s trennt %s: %v", me, path, err)
 				said(w, r, laibSaid(err))
 				return
 			}
-			log.Printf("homes: kalender: %s trennt %s", me, path)
+			protokoll.Printf("homes: kalender: %s trennt %s", me, path)
 			said(w, r, "getrennt")
 		case "loeschen":
 			korb := ""
@@ -590,28 +590,28 @@ func KalenderAendern(cfg StartConfig) http.HandlerFunc {
 					e, err = cfg.Papierkorb.Rein("kalender", r.PostForm.Get("name"), me, kalenderImKorb{Path: path, Name: r.PostForm.Get("name"), Abzug: a})
 				}
 				if err != nil {
-					log.Printf("homes: kalender: %s löscht %s: papierkorb: %v", me, path, err)
+					protokoll.Printf("homes: kalender: %s löscht %s: papierkorb: %v", me, path, err)
 					said(w, r, "nicht-moeglich")
 					return
 				}
 				korb = e.ID
 			}
 			if err := cfg.Calendar.DeleteCalendar(r.Context(), path); err != nil {
-				log.Printf("homes: kalender: %s löscht %s: %v", me, path, err)
+				protokoll.Printf("homes: kalender: %s löscht %s: %v", me, path, err)
 				said(w, r, "nicht-moeglich")
 				return
 			}
-			log.Printf("homes: kalender: %s löscht %s", me, path)
+			protokoll.Printf("homes: kalender: %s löscht %s", me, path)
 			http.Redirect(w, r, kalenderVerwalten+"?gesagt=geloescht&korb="+url.QueryEscape(korb), http.StatusSeeOther)
 		case "eintrag":
 			eintragZurueck(w, r, cfg, me, path)
 		case "zurueckholen":
 			if err := kalenderZurueck(r.Context(), cfg, path, r.PostForm.Get("id")); err != nil {
-				log.Printf("homes: kalender: %s holt %s zurück: %v", me, path, err)
+				protokoll.Printf("homes: kalender: %s holt %s zurück: %v", me, path, err)
 				http.Error(w, familySentence("kalender zurück", err, "Der Kalender ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; er bleibt im Papierkorb."), http.StatusConflict)
 				return
 			}
-			log.Printf("homes: kalender: %s holt %s zurück", me, path)
+			protokoll.Printf("homes: kalender: %s holt %s zurück", me, path)
 			said(w, r, "zurueck")
 		default:
 			http.Error(w, "Unbekannte Änderung.", http.StatusBadRequest)
@@ -677,7 +677,7 @@ func eintragZurueck(w http.ResponseWriter, r *http.Request, cfg StartConfig, me,
 		err = cfg.Calendar.RestoreShared(r.Context(), d)
 	}
 	if err != nil {
-		log.Printf("homes: kalender: %s holt einen Eintrag in %s zurück: %v", me, path, err)
+		protokoll.Printf("homes: kalender: %s holt einen Eintrag in %s zurück: %v", me, path, err)
 		http.Error(w, familySentence("eintrag zurück", err, "Das ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; es bleibt im Papierkorb."), http.StatusConflict)
 		return
 	}

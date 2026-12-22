@@ -11,9 +11,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"fmt"
 	"io"
-	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -23,6 +21,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -33,10 +33,10 @@ const (
 
 // What the family reads when a page cannot be had.
 var (
-	ErrNoAddress = errors.New("Das ist keine Webadresse. Sie beginnt mit https:// oder http://.")
-	ErrPrivate   = errors.New("Diese Adresse liegt im eigenen Netz; Homes merkt sich nur Seiten aus dem Internet.")
-	ErrNoAnswer  = errors.New("Die Seite antwortet gerade nicht. Später noch einmal versuchen.")
-	ErrNoPage    = errors.New("Unter dieser Adresse ist keine Webseite.")
+	ErrNoAddress = protokoll.Errorf("Das ist keine Webadresse. Sie beginnt mit https:// oder http://.")
+	ErrPrivate   = protokoll.Errorf("Diese Adresse liegt im eigenen Netz; Homes merkt sich nur Seiten aus dem Internet.")
+	ErrNoAnswer  = protokoll.Errorf("Die Seite antwortet gerade nicht. Später noch einmal versuchen.")
+	ErrNoPage    = protokoll.Errorf("Unter dieser Adresse ist keine Webseite.")
 )
 
 // Fetcher gets pages. AllowPrivate is for the tests, whose pages are on
@@ -104,7 +104,7 @@ func (f Fetcher) client() *http.Client {
 	}
 	return &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
-			return errors.New("zu viele Weiterleitungen")
+			return protokoll.Errorf("zu viele Weiterleitungen")
 		}
 		return checkURL(req.URL)
 	}}
@@ -182,17 +182,17 @@ func (f Fetcher) Get(ctx context.Context, u *url.URL) (string, string, []byte, s
 		if errors.As(err, &ue) && errors.Is(ue.Err, ErrNoAddress) {
 			return "", "", nil, "", ErrNoAddress
 		}
-		log.Printf("homes: abruf: %s: %v", u.Host, err) // why it did not answer: the name, the way, the time
+		protokoll.Printf("homes: abruf: %s: %v", u.Host, err) // why it did not answer: the name, the way, the time
 		return "", "", nil, "", why(u.Hostname(), err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode >= 400 {
-		return "", "", nil, "", fmt.Errorf("Die Seite sagt „%d“: %w", res.StatusCode, ErrNoPage)
+		return "", "", nil, "", protokoll.Errorf("Die Seite sagt „%d“: %w", res.StatusCode, ErrNoPage)
 	}
 	ct, params, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxPage))
 	if err != nil {
-		log.Printf("homes: abruf: %s: reading: %v", u.Host, err)
+		protokoll.Printf("homes: abruf: %s: reading: %v", u.Host, err)
 		return "", "", nil, "", &NoAnswer{Reason: u.Hostname() + " hat die Seite nicht ganz geschickt; die Verbindung brach ab.", Next: "Gleich noch einmal teilen."}
 	}
 	return res.Request.URL.String(), ct, raw, params["charset"], nil

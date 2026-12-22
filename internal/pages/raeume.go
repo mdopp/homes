@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"math"
 	"net/http"
 	"sort"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -79,7 +79,7 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	states = cfg.allAsSeen(states) // a cover wired the wrong way round, turned over (haus#64)
 	logErrs("räume", map[string]error{"home assistant": haErr, "favorites": favErr})
 	if haErr == nil && !roomsOK {
-		log.Printf("homes: räume page: home assistant's rooms are not known yet; the cards are left out")
+		protokoll.Printf("homes: räume page: home assistant's rooms are not known yet; the cards are left out")
 	}
 	b := familyHead(r, cfg, "Geräte")
 	b.WriteString(liveRefresh("seite", 120))

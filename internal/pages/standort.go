@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -85,7 +85,7 @@ func Standort(cfg StartConfig) http.HandlerFunc {
 			ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 			defer cancel()
 			if err := cfg.Reitti.Verbinden(ctx, user, token); err != nil {
-				log.Printf("homes: standort: connecting %s: %v", user, err) // the error, never the token
+				protokoll.Printf("homes: standort: connecting %s: %v", user, err) // the error, never the token
 				code, say := http.StatusBadGateway, saysStandortWeg
 				var u *reitti.Unavailable
 				switch {
@@ -99,15 +99,15 @@ func Standort(cfg StartConfig) http.HandlerFunc {
 				writeStandort(w, r, cfg, code, "", say)
 				return
 			}
-			log.Printf("homes: standort: %s connected reitti", user)
+			protokoll.Printf("homes: standort: %s connected reitti", user)
 			http.Redirect(w, r, StandortPath+"?ok=verbunden", http.StatusSeeOther)
 		case "trennen":
 			if err := cfg.Reitti.Trennen(user); err != nil {
-				log.Printf("homes: standort: %s: %v", user, err)
+				protokoll.Printf("homes: standort: %s: %v", user, err)
 				writeStandort(w, r, cfg, http.StatusInternalServerError, "", saysStandortNotSaved)
 				return
 			}
-			log.Printf("homes: standort: %s disconnected reitti", user)
+			protokoll.Printf("homes: standort: %s disconnected reitti", user)
 			http.Redirect(w, r, StandortPath+"?ok=getrennt", http.StatusSeeOther)
 		default:
 			http.Error(w, "Unbekannter Knopf.", http.StatusBadRequest)

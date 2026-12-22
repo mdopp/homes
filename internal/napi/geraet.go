@@ -3,7 +3,6 @@ package napi
 import (
 	"context"
 	"errors"
-	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/einstellungen"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -160,7 +160,7 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	as, err := automationen.Fuer(ctx, h.ha, states, id, reg.Devices[id])
 	if err != nil {
-		log.Printf("homes: /napi/geraet %s: its automations: %v", id, err)
+		protokoll.Printf("homes: /napi/geraet %s: its automations: %v", id, err)
 		out["automationen_fehlt"] = sp.T(texte.AutoGeraetStumm)
 	}
 	out["automationen"] = automationRows(as)
@@ -190,7 +190,7 @@ func saugerRaeume(ctx context.Context, c *ha.Client, blatt map[string]any, v sau
 	}
 	rs, err := v.Raeume(ctx, c, namen)
 	if err != nil {
-		log.Printf("homes: /napi/geraet %s: its rooms: %v", v.Vacuum.EntityID, err)
+		protokoll.Printf("homes: /napi/geraet %s: its rooms: %v", v.Vacuum.EntityID, err)
 		return
 	}
 	raeume := []map[string]any{}
@@ -321,10 +321,10 @@ func (h *homeAPI) geraetKarte(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ha.ErrNotFound):
 		refuse(w, http.StatusNotFound, "no_map")
 	case err != nil:
-		log.Printf("homes: /napi/geraet/karte %s: %v", id, err)
+		protokoll.Printf("homes: /napi/geraet/karte %s: %v", id, err)
 		refuse(w, http.StatusBadGateway, "ha_unavailable")
 	case !sauger.KarteSenden(w, bild, typ):
-		log.Printf("homes: /napi/geraet/karte %s: not a map: %s", id, typ)
+		protokoll.Printf("homes: /napi/geraet/karte %s: not a map: %s", id, typ)
 		refuse(w, http.StatusBadGateway, "not_a_map")
 	}
 }

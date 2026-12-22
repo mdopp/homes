@@ -2,7 +2,6 @@ package familie
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Familie is every person's book „Familie“ and her decisions about it.
@@ -29,7 +29,7 @@ type Familie struct {
 var dateiMu sync.Mutex
 
 // ErrKeinePerson is a person Homes keeps no book for: none signed in, or Homes' own account.
-var ErrKeinePerson = errors.New("Familie: keine Person")
+var ErrKeinePerson = protokoll.Errorf("Familie: keine Person")
 
 func (f *Familie) now() time.Time {
 	if f.Now != nil {

@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"maps"
 	"net/url"
 	"os"
@@ -29,6 +28,7 @@ import (
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -86,7 +86,7 @@ func (h *Haken) Von(person string) map[string]Stand {
 // keeps its first Stand.
 func (h *Haken) Setzen(person, name, wie string, now time.Time) error {
 	if h == nil || person == "" {
-		return errors.New("einrichten: no ticks kept")
+		return protokoll.Errorf("einrichten: no ticks kept")
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -238,7 +238,7 @@ func (q *Quellen) SahAdmin(person string, admin bool) {
 		return
 	}
 	if err := jsonfile.Save(a.path, a.set); err != nil {
-		log.Printf("homes: admins: %v", err)
+		protokoll.Printf("homes: admins: %v", err)
 	}
 }
 
@@ -536,7 +536,7 @@ func Dienste(ctx context.Context, l *laib.Client, wait time.Duration) map[string
 	defer cancel()
 	_, rows, err := l.Status(c)
 	if err != nil {
-		log.Printf("homes: the services Laib runs, for the link modules: %v", err)
+		protokoll.Printf("homes: the services Laib runs, for the link modules: %v", err)
 		return nil
 	}
 	out := map[string]bool{}

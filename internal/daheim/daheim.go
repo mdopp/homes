@@ -13,16 +13,17 @@ package daheim
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/netip"
 	"strings"
 	"sync/atomic"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // ErrDraussen is an act on the house without the permission: from outside
 // with a device's token, or by a path that has none. The house was not asked.
-var ErrDraussen = errors.New("daheim: the house is switched only from home or signed in with a second factor")
+var ErrDraussen = protokoll.Errorf("daheim: the house is switched only from home or signed in with a second factor")
 
 type schluessel struct{}
 

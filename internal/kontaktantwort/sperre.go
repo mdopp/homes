@@ -1,12 +1,12 @@
 package kontaktantwort
 
 import (
-	"errors"
 	"os"
 	"slices"
 	"time"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -29,7 +29,7 @@ var NamenAnsTelefon = os.Getenv("HOMES_NAMEN_ANS_TELEFON") != "aus"
 const Angehalten = "angehalten"
 
 // ErrNamen is a change that is nothing but a name while names do not go to the phone.
-var ErrNamen = errors.New("Namen ändert Homes gerade nicht auf dem Telefon")
+var ErrNamen = protokoll.Errorf("Namen ändert Homes gerade nicht auf dem Telefon")
 
 // Namensart says whether art is a name or one of its parts (the first or last name, the Zusatz).
 func Namensart(art string) bool {

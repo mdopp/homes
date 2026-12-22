@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Das Homes-Konto (haus#218): the app keeps an Android account "Homes" on each
@@ -83,12 +83,12 @@ func (g *gemeinsam) person(next personHandler) http.HandlerFunc {
 func (g *gemeinsam) kontakte(w http.ResponseWriter, r *http.Request, _ string) {
 	cards, partial, err := g.dav.FamilyCards(r.Context(), r.URL.Query().Get("schreibbar") == "1")
 	if err != nil {
-		log.Printf("homes: gemeinsam: kontakte: %v", err)
+		protokoll.Printf("homes: gemeinsam: kontakte: %v", err)
 		fehler(w, http.StatusBadGateway, saysGemeinsamFail)
 		return
 	}
 	if partial {
-		log.Printf("homes: gemeinsam: kontakte: cut at %d cards", len(cards))
+		protokoll.Printf("homes: gemeinsam: kontakte: cut at %d cards", len(cards))
 		fehler(w, http.StatusInsufficientStorage, saysGemeinsamCut)
 		return
 	}
@@ -108,7 +108,7 @@ func (g *gemeinsam) kalender(w http.ResponseWriter, r *http.Request, _ string) {
 	now := g.clock()
 	cals, err := g.dav.FamilyFeed(r.Context(), now.Add(-gemeinsamBack), now.Add(gemeinsamAhead), r.URL.Query().Get("schreibbar") == "1")
 	if err != nil {
-		log.Printf("homes: gemeinsam: kalender: %v", err)
+		protokoll.Printf("homes: gemeinsam: kalender: %v", err)
 		fehler(w, http.StatusBadGateway, saysGemeinsamFail)
 		return
 	}
@@ -162,10 +162,10 @@ func (g *gemeinsam) eintrag(w http.ResponseWriter, r *http.Request, person strin
 	case errors.Is(err, papierkorb.ErrWeg):
 		fehler(w, http.StatusServiceUnavailable, saysNoKorb)
 	case err != nil:
-		log.Printf("homes: gemeinsam: %s %s %s/%s: %v", person, r.Method, kal, uid, err)
+		protokoll.Printf("homes: gemeinsam: %s %s %s/%s: %v", person, protokoll.Wort(r.Method), kal, uid, err)
 		fehler(w, http.StatusBadGateway, saysGemeinsamFail)
 	case r.Method == http.MethodDelete:
-		log.Printf("homes: gemeinsam: %s löscht %s %s/%s", person, art, kal, uid)
+		protokoll.Printf("homes: gemeinsam: %s löscht %s %s/%s", person, protokoll.Wort(art), kal, uid)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		w.Header().Set("ETag", at.ETag)

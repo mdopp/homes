@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // What the Box card "Person einladen" says (haus#56, laib#360): an admin
@@ -151,7 +151,7 @@ func Einladen(cfg BoxConfig) http.HandlerFunc {
 		inv.form = in
 		got, err := cfg.Laib.PersonInvite(r.Context(), in)
 		if err != nil {
-			log.Printf("homes: einladen: %s by %s: %v", in.User, r.Header.Get("Remote-User"), err) // no link is in an error
+			protokoll.Printf("homes: einladen: %s by %s: %v", in.User, r.Header.Get("Remote-User"), err) // no link is in an error
 			inv.problem = inviteProblem(err)
 			code := http.StatusBadGateway
 			if errors.Is(err, laib.ErrNoTool) {
@@ -163,7 +163,7 @@ func Einladen(cfg BoxConfig) http.HandlerFunc {
 		inv.done = &got
 		inv.signal = in.Signal != ""
 		inv.form = laib.Invite{} // the form is empty again for the next one
-		log.Printf("homes: einladen: %s by %s: mailed %v", in.User, r.Header.Get("Remote-User"), got.Mailed)
+		protokoll.Printf("homes: einladen: %s by %s: mailed %v", in.User, r.Header.Get("Remote-User"), got.Mailed)
 		writeBox(w, r, cfg, http.StatusOK, inv, nil)
 	}
 }
@@ -186,12 +186,12 @@ func signalLater(w http.ResponseWriter, r *http.Request, cfg BoxConfig) {
 	}
 	p, err := cfg.Laib.PersonSignal(r.Context(), user, number)
 	if err != nil {
-		log.Printf("homes: einladen: signal for %s by %s: %v", user, r.Header.Get("Remote-User"), err)
+		protokoll.Printf("homes: einladen: signal for %s by %s: %v", user, r.Header.Get("Remote-User"), err)
 		inv.problem = inviteProblem(err)
 		writeBox(w, r, cfg, http.StatusBadGateway, inv, nil)
 		return
 	}
-	log.Printf("homes: einladen: signal for %s by %s: Vorschlag #%d", user, r.Header.Get("Remote-User"), p.Proposal)
+	protokoll.Printf("homes: einladen: signal for %s by %s: Vorschlag #%d", user, r.Header.Get("Remote-User"), p.Proposal)
 	inv.numbered = &p
 	writeBox(w, r, cfg, http.StatusOK, inv, nil)
 }
@@ -263,7 +263,7 @@ func inviteCard(ctx context.Context, c *laib.Client, inv invitation) string {
 	if takes, err := c.Takes(ctx, "person_invite", "signal"); takes { // only once Laib takes it (laib#596)
 		field("signal", "Signal-Nummer", "tel", f.Signal, " autocomplete=off inputmode=tel placeholder=\"+49 170 1234567\"", saysSignalHint)
 	} else if err != nil {
-		log.Printf("homes: einladen: tools/list: %v", err)
+		protokoll.Printf("homes: einladen: tools/list: %v", err)
 	}
 	b.WriteString("<button data-laeuft=\"Lädt ein …\">Einladen</button></form><p class=k>" + html.EscapeString(saysFamilyOnly) + "</p>")
 	if takes, _ := c.Takes(ctx, "person_signal", "number"); takes { // laib#596
@@ -286,7 +286,7 @@ func inviteCard(ctx context.Context, c *laib.Client, inv invitation) string {
 	}
 	switch {
 	case perr != nil:
-		log.Printf("homes: einladen: pending: %v", perr)
+		protokoll.Printf("homes: einladen: pending: %v", perr)
 		b.WriteString("<p class=k>" + html.EscapeString(saysPendingNone) + "</p>")
 	case len(pending) > 0:
 		b.WriteString("<h3>" + html.EscapeString(saysPendingTitle) + "</h3><ul class=zeilen>")

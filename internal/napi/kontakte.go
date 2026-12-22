@@ -3,7 +3,6 @@ package napi
 import (
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Handy-Kontakte (laib ADR 0029): the Homes app sends all of a person's
@@ -107,7 +107,7 @@ func (k *kontakte) post(w http.ResponseWriter, r *http.Request) {
 	defer func() { k.mu.Lock(); delete(k.busy, person); k.mu.Unlock() }()
 	m, err := k.dav.Mirror(r.Context(), "/"+url.PathEscape(person)+"/"+kontakteBook+"/", kontakteName, cards)
 	if err != nil {
-		log.Printf("homes: kontakte: mirror of %s (%d cards, %+v so far): %v", person, len(cards), m, err)
+		protokoll.Printf("homes: kontakte: mirror of %s (%d cards, %+v so far): %v", person, len(cards), m, err)
 		if errors.Is(err, caldav.ErrChanged) {
 			fehler(w, http.StatusConflict, saysKontakteChanged)
 			return
@@ -115,7 +115,7 @@ func (k *kontakte) post(w http.ResponseWriter, r *http.Request) {
 		fehler(w, http.StatusBadGateway, saysKontakteFailed)
 		return
 	}
-	log.Printf("homes: kontakte: %s: %d cards, %d new, %d changed, %d removed", person, m.Kontakte, m.Neu, m.Geaendert, m.Entfernt)
+	protokoll.Printf("homes: kontakte: %s: %d cards, %d new, %d changed, %d removed", person, m.Kontakte, m.Neu, m.Geaendert, m.Entfernt)
 	if k.stand != nil {
 		k.stand.Gespiegelt(person, "")
 	}

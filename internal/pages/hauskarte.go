@@ -2,11 +2,11 @@ package pages
 
 import (
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -37,7 +37,7 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 			http.Redirect(w, r, ziel, http.StatusFound)
 			return
 		}
-		log.Printf("homes: hauskarte: no Rundgang here (HOMES_APPS_URL %t, HOMES_RUNDGANG_TOKEN %t)", cfg.AppsURL != "", cfg.Rundgang)
+		protokoll.Printf("homes: hauskarte: no Rundgang here (HOMES_APPS_URL %t, HOMES_RUNDGANG_TOKEN %t)", cfg.AppsURL != "", cfg.Rundgang)
 		sp := texte.Von(r)
 		b := familyHead(r, cfg, sp.T(texte.Hauskarte))
 		b.WriteString("<h1>" + html.EscapeString(sp.T(texte.Hauskarte)) + "</h1><p>" + html.EscapeString(sp.T(texte.HauskarteFehlt)) + "</p>")

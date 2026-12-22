@@ -2,7 +2,6 @@ package pages
 
 import (
 	"errors"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 )
 
@@ -114,7 +114,7 @@ func Schalten(cfg StartConfig) http.HandlerFunc {
 			http.Redirect(w, r, back, http.StatusSeeOther)
 			return
 		}
-		log.Printf("homes: schalten %q on %q: %v", do, id, err)
+		protokoll.Printf("homes: schalten %q on %q: %v", do, id, err)
 		m := missing{http.StatusOK, saysSwitchFailed, "Homes", back, "Zurück"}
 		if back != "/start" {
 			m.page = "Räume"

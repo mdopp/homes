@@ -5,10 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
-	"log"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -18,6 +16,8 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The camera capture (haus#10): the app posts a photo or PDF (ApiClient.uploadFile:
@@ -175,9 +175,9 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 		return nil, http.StatusTooManyRequests, "busy"
 	}
 	if free, err := freeSpace(u.dir); err != nil {
-		log.Printf("homes: upload: free space of %s: %v", u.dir, err)
+		protokoll.Printf("homes: upload: free space of %s: %v", protokoll.Wort(u.dir), err)
 	} else if free < uploadMinFree() {
-		log.Printf("homes: upload: %s has %d bytes free, wants %d", u.dir, free, uploadMinFree())
+		protokoll.Printf("homes: upload: %s has %d bytes free, wants %d", protokoll.Wort(u.dir), free, uploadMinFree())
 		return nil, http.StatusInsufficientStorage, "insufficient_storage"
 	}
 	// not supported by every ResponseWriter (a test recorder); the server's is
@@ -189,7 +189,7 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 	}
 	root, err := os.OpenRoot(inbox(u.dir, person))
 	if err != nil {
-		log.Printf("homes: upload: %v", err)
+		protokoll.Printf("homes: upload: %v", err)
 		return nil, http.StatusServiceUnavailable, "upload_unavailable"
 	}
 	defer root.Close()
@@ -209,7 +209,7 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 		case errors.As(err, &mbe):
 			return http.StatusRequestEntityTooLarge, "request too large"
 		case errors.As(err, &de):
-			log.Printf("homes: upload into %s: %v", u.dir, err)
+			protokoll.Printf("homes: upload into %s: %v", protokoll.Wort(u.dir), err)
 			if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
 				return http.StatusInsufficientStorage, "insufficient_storage"
 			}
@@ -217,7 +217,7 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 		case errors.Is(err, os.ErrDeadlineExceeded):
 			return http.StatusRequestTimeout, "too_slow"
 		default:
-			log.Printf("homes: upload: %v", err)
+			protokoll.Printf("homes: upload: %v", err)
 			return http.StatusBadRequest, "malformed multipart"
 		}
 	}
@@ -275,7 +275,7 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 		}
 		final, err := place(root, dir, p.tmp, stem(name), p.ext)
 		if err != nil {
-			log.Printf("homes: upload into %s: %v", u.dir, err)
+			protokoll.Printf("homes: upload into %s: %v", protokoll.Wort(u.dir), err)
 			for _, f := range placed { // all or nothing: these are ours, just made
 				root.Remove(f)
 			}
@@ -283,7 +283,7 @@ func (u *uploads) store(w http.ResponseWriter, r *http.Request, person string) (
 		}
 		placed = append(placed, final)
 	}
-	log.Printf("homes: upload stored %s", strings.Join(placed, ", "))
+	protokoll.Printf("homes: upload stored %s", strings.Join(placed, ", "))
 	return placed, 0, ""
 }
 
@@ -354,7 +354,7 @@ func place(root *os.Root, dir *os.File, tmp, stem, ext string) (string, error) {
 			return "", err
 		}
 	}
-	return "", fmt.Errorf("no free name for %s", stem)
+	return "", protokoll.Errorf("no free name for %s", stem)
 }
 
 // decomposed umlauts (a phone's NFD) as the precomposed ones; the standard

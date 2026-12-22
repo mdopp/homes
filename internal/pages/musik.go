@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html"
 	"io/fs"
-	"log"
 	"net/http"
 	"os"
 	"path"
@@ -20,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -87,7 +87,7 @@ func beetsLesen(ctx context.Context, cfg StartConfig) beetsStand {
 	var st beetsStand
 	if cfg.Laib != nil {
 		if _, own, err := cfg.Laib.ServiceStatus(ctx, "beets"); err != nil {
-			log.Printf("homes: musik: laib status beets: %v", err)
+			protokoll.Printf("homes: musik: laib status beets: %v", err)
 		} else if len(own) > 0 {
 			json.Unmarshal(own, &st)
 		}
@@ -226,12 +226,12 @@ func musikNochmal(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		}
 	}
 	if err := root.Rename(from, to); err != nil {
-		log.Printf("homes: musik: again %s: %v", from, err)
+		protokoll.Printf("homes: musik: again %s: %v", from, err)
 		http.Error(w, "Die Datei ließ sich nicht zurücklegen.", http.StatusInternalServerError)
 		return
 	}
 	tidyRun(root, run)
-	log.Printf("homes: musik: %s put %s back into the inbox", r.Header.Get("Remote-User"), name)
+	protokoll.Printf("homes: musik: %s put %s back into the inbox", r.Header.Get("Remote-User"), name)
 	writeMusik(w, r, cfg, "„"+name+"“ liegt wieder im Musik-Eingang. Die Box sortiert es in etwa einer Minute ein.", "")
 }
 
@@ -254,18 +254,18 @@ func musikLoeschen(w http.ResponseWriter, r *http.Request, cfg StartConfig, root
 			}
 		}
 		if err != nil {
-			log.Printf("homes: musik: deleting %s: %v", from, err)
+			protokoll.Printf("homes: musik: deleting %s: %v", from, err)
 			http.Error(w, "Die Datei ließ sich gerade nicht löschen; sie bleibt. Versuch es gleich noch einmal.", http.StatusInternalServerError)
 			return
 		}
 		undo = e.ID
 	} else if err := root.RemoveAll(from); err != nil {
-		log.Printf("homes: musik: deleting %s: %v", from, err)
+		protokoll.Printf("homes: musik: deleting %s: %v", from, err)
 		http.Error(w, "Die Datei ließ sich nicht löschen.", http.StatusInternalServerError)
 		return
 	}
 	tidyRun(root, run)
-	log.Printf("homes: musik: %s deleted %s", r.Header.Get("Remote-User"), from)
+	protokoll.Printf("homes: musik: %s deleted %s", r.Header.Get("Remote-User"), from)
 	writeMusik(w, r, cfg, "„"+name+"“ ist gelöscht.", undo)
 }
 
@@ -461,13 +461,13 @@ func musikZurueck(w http.ResponseWriter, r *http.Request, cfg StartConfig, id st
 	defer root.Close()
 	root.MkdirAll(keptBack+"/"+d.Lauf, 0o755)
 	if err := root.Rename(musikKorb+"/"+e.ID+"/"+d.Name, keptBack+"/"+d.Lauf+"/"+d.Name); err != nil {
-		log.Printf("homes: musik: zurück %s: %v", d.Name, err)
+		protokoll.Printf("homes: musik: zurück %s: %v", d.Name, err)
 		http.Error(w, "„"+d.Name+"“ ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal.", http.StatusConflict)
 		return
 	}
 	root.Remove(musikKorb + "/" + e.ID)
 	cfg.Papierkorb.Raus(e.ID)
-	log.Printf("homes: musik: %s put %s back", r.Header.Get("Remote-User"), d.Name)
+	protokoll.Printf("homes: musik: %s put %s back", r.Header.Get("Remote-User"), d.Name)
 	writeMusik(w, r, cfg, "„"+d.Name+"“ ist wieder da.", "")
 }
 

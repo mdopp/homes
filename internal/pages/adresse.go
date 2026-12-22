@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Adresse (laib#561) is the household's address, box.yml zuhause, for
@@ -56,7 +56,7 @@ func Adresse(cfg StartConfig) http.HandlerFunc {
 		}
 		var (
 			z   laib.Zuhause
-			err = errors.New("no laib")
+			err = protokoll.Errorf("no laib")
 		)
 		if cfg.Laib != nil {
 			fetch(r, func(ctx context.Context) { z, err = cfg.Laib.ZuhauseShow(ctx) })
@@ -79,7 +79,7 @@ func Adresse(cfg StartConfig) http.HandlerFunc {
 		case errors.Is(err, laib.ErrNoTool):
 			b.WriteString("<p>" + html.EscapeString(saysNoLaibZuhause) + "</p>")
 		case err != nil:
-			log.Printf("homes: adresse page: laib zuhause show: %v", err) // show's errors are Laib's, without the address
+			protokoll.Printf("homes: adresse page: laib zuhause show: %v", err) // show's errors are Laib's, without the address
 			b.WriteString("<p>" + saysNoAdresse + "</p>")
 		default:
 			b.WriteString(adresseNow(z))
@@ -249,11 +249,11 @@ func AdresseVorschlagen(cfg StartConfig) http.HandlerFunc {
 		p, err := cfg.Laib.ZuhauseSet(r.Context(), fields)
 		if err != nil {
 			key := zuhauseRefusal(err)
-			log.Printf("homes: adresse: %s schlägt vor: abgelehnt (%s)", me, key) // laib's words carry the values: not logged
+			protokoll.Printf("homes: adresse: %s schlägt vor: abgelehnt (%s)", me, protokoll.Wort(key)) // laib's words carry the values: not logged
 			say(key, "")
 			return
 		}
-		log.Printf("homes: adresse: %s schlägt vor: Vorschlag #%d", me, p.Proposal)
+		protokoll.Printf("homes: adresse: %s schlägt vor: Vorschlag #%d", me, p.Proposal)
 		nr := ""
 		if p.Proposal > 0 {
 			nr = strconv.Itoa(p.Proposal)

@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -96,11 +96,11 @@ func (f *fragen) einladen(w http.ResponseWriter, r *http.Request) {
 	}
 	link, frage, err := f.store.Einladen(person, "", f.basis)
 	if err != nil {
-		log.Printf("homes: kontakt einladen: the link not made: %v", err)
+		protokoll.Printf("homes: kontakt einladen: the link not made: %v", err)
 		refuse(w, http.StatusServiceUnavailable, sp.T(texte.PruefenNicht))
 		return
 	}
-	log.Printf("homes: kontakt einladen: link %s made from the app", frage.ID)
+	protokoll.Printf("homes: kontakt einladen: link %s made from the app", protokoll.Wort(frage.ID))
 	answer(w, http.StatusOK, map[string]any{"ok": true, "link": link, "text": fmt.Sprintf(sp.T(texte.EinladenText), link), "gueltig_bis": frage.Bis.UTC().Format(time.RFC3339)})
 }
 
@@ -136,7 +136,7 @@ func (f *fragen) kontakt(w http.ResponseWriter, r *http.Request, sp texte.Sprach
 	for _, wo := range wos {
 		all, err := f.karten(r, person, wo)
 		if err != nil {
-			log.Printf("homes: kontakte fragen: the %s book not read: %v", wo, err)
+			protokoll.Printf("homes: kontakte fragen: the %s book not read: %v", protokoll.Wort(wo), err)
 			refuse(w, http.StatusBadGateway, sp.T(texte.FehltNichtLesbar))
 			return caldav.Contact{}, "", false
 		}
@@ -192,11 +192,11 @@ func (f *fragen) link(w http.ResponseWriter, sp texte.Sprache, person string, ct
 		link, frage, err = f.store.Link(person, "", map[string]string{woEigen: kontaktantwort.Privat, woHaushalt: kontaktantwort.Haushalt}[wo], ct, f.basis)
 	}
 	if err != nil {
-		log.Printf("homes: kontakte fragen: the link not made: %v", err)
+		protokoll.Printf("homes: kontakte fragen: the link not made: %v", err)
 		refuse(w, http.StatusServiceUnavailable, sp.T(texte.PruefenNicht))
 		return
 	}
-	log.Printf("homes: kontakte fragen: link %s made from the app (%s)", frage.ID, wo)
+	protokoll.Printf("homes: kontakte fragen: link %s made from the app (%s)", protokoll.Wort(frage.ID), protokoll.Wort(wo))
 	vorname := cmp.Or(frage.Vorher.Vorname, frage.Name(), ct.Name)
 	text := fmt.Sprintf(sp.T(texte.PruefenText), vorname, link)
 	switch {

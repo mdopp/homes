@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/mdopp/homes/internal/immich"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Three small faces under each side of a pair on „Dieselbe Person?“
@@ -79,7 +80,7 @@ func zuschneiden(b []byte, r immich.Rahmen, kante int) ([]byte, error) {
 		SubImage(image.Rectangle) image.Image
 	})
 	if err != nil || !ok || r.Breite <= 0 || r.Hoehe <= 0 {
-		return nil, errors.Join(err, errors.New("gesichter: no photo or no box to cut"))
+		return nil, errors.Join(err, protokoll.Errorf("gesichter: no photo or no box to cut"))
 	}
 	sb := src.Bounds()
 	sx, sy := float64(sb.Dx())/float64(r.Breite), float64(sb.Dy())/float64(r.Hoehe)
@@ -87,7 +88,7 @@ func zuschneiden(b []byte, r immich.Rahmen, kante int) ([]byte, error) {
 	x := min(max(int(float64(r.X1+r.X2)/2*sx)-seite/2, 0), sb.Dx()-seite)
 	y := min(max(int(float64(r.Y1+r.Y2)/2*sy)-seite/2, 0), sb.Dy()-seite)
 	if seite < 1 {
-		return nil, errors.New("gesichter: an empty box")
+		return nil, protokoll.Errorf("gesichter: an empty box")
 	}
 	return verkleinern(sub.SubImage(image.Rect(x, y, x+seite, y+seite).Add(sb.Min)), kante)
 }

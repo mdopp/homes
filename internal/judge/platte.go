@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Bild is one photo: its bytes and its type (image/jpeg …).
@@ -80,11 +81,11 @@ func (c *Client) LiesPlatte(ctx context.Context, bilder []Bild) (Plattenhinweise
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return Plattenhinweise{}, fmt.Errorf("judge: not a chat completion: %v", err)
+		return Plattenhinweise{}, protokoll.Errorf("judge: not a chat completion: %v", err)
 	}
 	var h Plattenhinweise
 	if err := json.Unmarshal([]byte(ans.Choices[0].Message.Content), &h); err != nil {
-		return Plattenhinweise{}, fmt.Errorf("judge: the answer is no record: %q", cut(ans.Choices[0].Message.Content))
+		return Plattenhinweise{}, protokoll.Errorf("judge: the answer is no record: %q", cut(ans.Choices[0].Message.Content))
 	}
 	return h, nil
 }

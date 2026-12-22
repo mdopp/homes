@@ -17,7 +17,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -25,6 +24,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is the door.
@@ -65,7 +66,7 @@ func FromEnv() *Client {
 		return nil
 	}
 	if u, err := url.Parse(c.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_BRETT_KEY is set but HOMES_BRETT_URL is not an http(s) address: no Aufträge")
+		protokoll.Printf("homes: HOMES_BRETT_KEY is set but HOMES_BRETT_URL is not an http(s) address: no Aufträge")
 		return nil
 	}
 	return c
@@ -81,7 +82,7 @@ type Fehler struct {
 func (e *Fehler) Error() string { return fmt.Sprintf("auftragsbrett: %d %s", e.Status, e.Detail) }
 
 // ErrID is a card or file id that cannot be the board's; nothing was asked.
-var ErrID = errors.New("auftragsbrett: not an id of the board")
+var ErrID = protokoll.Errorf("auftragsbrett: not an id of the board")
 
 // Status is the refusal's status, 0 for any other error.
 func Status(err error) int {
@@ -156,7 +157,7 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 		return err
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAntwort)).Decode(out); err != nil {
-		return fmt.Errorf("auftragsbrett %s %s: %w", method, path, err)
+		return protokoll.Errorf("auftragsbrett %s %s: %w", protokoll.Wort(method), path, err)
 	}
 	return nil
 }
@@ -208,7 +209,7 @@ func (c *Client) NeuBesprechung(ctx context.Context, titel, wunsch string) (stri
 		return "", err
 	}
 	if err := c.Schreibe(ctx, id, wunsch); err != nil {
-		log.Printf("homes: auftragsbrett: %s's first line: %v", id, err)
+		protokoll.Printf("homes: auftragsbrett: %s's first line: %v", protokoll.Wort(id), err)
 	}
 	return id, nil
 }
@@ -224,7 +225,7 @@ func (c *Client) Probe(ctx context.Context, titel, text, lane string) (id string
 	if Status(err) != http.StatusUnprocessableEntity {
 		return id, err == nil, err
 	}
-	log.Printf("homes: auftragsbrett: the door takes no metadata yet, the trial %q goes without the probe flag", titel)
+	protokoll.Printf("homes: auftragsbrett: the door takes no metadata yet, the trial %q goes without the probe flag", titel)
 	delete(in, "metadata")
 	id, err = c.neu(ctx, in)
 	return id, false, err
@@ -238,7 +239,7 @@ func (c *Client) neu(ctx context.Context, in map[string]any) (string, error) {
 		return "", err
 	}
 	if out.Task.ID == "" {
-		return "", errors.New("auftragsbrett: the new card has no id")
+		return "", protokoll.Errorf("auftragsbrett: the new card has no id")
 	}
 	return out.Task.ID, nil
 }
@@ -350,7 +351,7 @@ func (c *Client) Haenge(ctx context.Context, id, name, typ string, data []byte) 
 	}
 	defer resp.Body.Close()
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAntwort)).Decode(&out); err != nil || out.Attachment == nil {
-		return Attachment{}, errors.Join(errors.New("auftragsbrett: the stored file is not in the answer"), err)
+		return Attachment{}, errors.Join(protokoll.Errorf("auftragsbrett: the stored file is not in the answer"), err)
 	}
 	return *out.Attachment, nil
 }
@@ -375,7 +376,7 @@ func (c *Client) Datei(ctx context.Context, aid string) ([]byte, error) {
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, MaxAnhang+1))
 	if err == nil && len(data) > MaxAnhang {
-		err = errors.New("auftragsbrett: the file is larger than the board's cap")
+		err = protokoll.Errorf("auftragsbrett: the file is larger than the board's cap")
 	}
 	return data, err
 }

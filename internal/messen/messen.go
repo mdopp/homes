@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Arten are the kinds a phone measures (ADR 0006 §2), nothing else.
@@ -116,10 +117,10 @@ func Open(dir string) (*Store, error) {
 
 // Fehler a person or Laib reads: a rule of §3 (400), nobody (404), too many (429).
 var (
-	ErrNiemand = errors.New("niemand")
-	ErrZuViele = errors.New("zu viele")
-	ErrWeg     = errors.New("weg")       // another phone took it, or it expired: 409
-	ErrFremd   = errors.New("unbekannt") // not this person's: 404
+	ErrNiemand = protokoll.Errorf("niemand")
+	ErrZuViele = protokoll.Errorf("zu viele")
+	ErrWeg     = protokoll.Errorf("weg")       // another phone took it, or it expired: 409
+	ErrFremd   = protokoll.Errorf("unbekannt") // not this person's: 404
 )
 
 // Regel is a rule of §3 a request broke.

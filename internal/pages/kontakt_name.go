@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -127,14 +127,14 @@ func konfliktSetzen(r *http.Request, cfg StartConfig) (said, problem string) {
 	case errors.Is(err, errKontaktWeg):
 		return "", sp.T(texte.MeineKontakteWeg)
 	case err != nil:
-		log.Printf("homes: konflikt: not kept: %v", err)
+		protokoll.Printf("homes: konflikt: not kept: %v", err)
 		return "", sp.T(texte.NameNicht)
 	}
 	return said, ""
 }
 
 // errKontaktWeg is a conflict's contact that is not in the viewer's mirror any more.
-var errKontaktWeg = errors.New("kontakt weg")
+var errKontaktWeg = protokoll.Errorf("kontakt weg")
 
 // nameSetzen is konfliktSetzen of a name.
 func nameSetzen(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (string, error) {

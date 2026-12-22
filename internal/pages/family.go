@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/gestaltung"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -194,7 +194,7 @@ func fetch(r *http.Request, reads ...func(context.Context)) {
 	began := time.Now()
 	defer func() {
 		if took := time.Since(began); took > slowFetch && r.URL != nil {
-			log.Printf("homes: %s waited %.2fs for its backends", r.URL.Path, took.Seconds())
+			protokoll.Printf("homes: %s waited %.2fs for its backends", protokoll.Wort(r.Pattern), took.Seconds())
 		}
 	}()
 	var wg sync.WaitGroup
@@ -214,7 +214,7 @@ func fetch(r *http.Request, reads ...func(context.Context)) {
 func logErrs(page string, errs map[string]error) {
 	for what, err := range errs {
 		if err != nil {
-			log.Printf("homes: %s page: %s: %v", page, what, err)
+			protokoll.Printf("homes: %s page: %s: %v", protokoll.Wort(page), protokoll.Wort(what), err)
 		}
 	}
 }

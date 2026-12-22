@@ -14,7 +14,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/url"
 	"strings"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Gemerkt is what Merken did: the note's file and title, its kind, a line
@@ -56,7 +56,7 @@ func Merken(ctx context.Context, f abruf.Fetcher, model *judge.Client, d *notes.
 	var s Seite
 	partial := err != nil
 	if partial {
-		log.Printf("homes: merken: %s: %v", u.Host, err)
+		protokoll.Printf("homes: merken: %s: %v", u.Host, err)
 		s = Seite{URL: u.String(), Titel: u.Host + u.EscapedPath()}
 	} else {
 		s = Lesen(final, page)
@@ -95,7 +95,7 @@ func gist(ctx context.Context, model *judge.Client, s Seite, partial bool) judge
 	defer cancel()
 	g, err := model.Summarize(gctx, s.Titel, first(s.Text, s.Beschreibung))
 	if err != nil {
-		log.Printf("homes: merken: the house model: %v", err)
+		protokoll.Printf("homes: merken: the house model: %v", err)
 		return judge.Gist{}
 	}
 	return g
@@ -116,7 +116,7 @@ func stempeln(ctx context.Context, d *notes.Dir, name string) {
 	k, body := notes.SplitKopf(n.Text)
 	k.Inhalt = notes.Inhalt(body)
 	if err := d.Update(name, k.With(body), n.Changed); err != nil {
-		log.Printf("homes: merken: %s: %v", name, err)
+		protokoll.Printf("homes: merken: %s: %v", name, err)
 	}
 }
 
@@ -172,7 +172,7 @@ func auffrischen(ctx context.Context, model *judge.Client, d *notes.Dir, e notes
 			k.Stand = fp
 		}
 		if err := d.Update(e.Name, k.With(body), n.Changed); err != nil {
-			log.Printf("homes: merken: %s: %v", e.Name, err)
+			protokoll.Printf("homes: merken: %s: %v", e.Name, err)
 		}
 	}
 	return schon(e, more+tagsSaid), nil

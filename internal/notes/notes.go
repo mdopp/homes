@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Dir is the notes directory.
@@ -37,19 +39,19 @@ func Open(p string) (*Dir, error) {
 		return nil, err
 	}
 	if !st.IsDir() {
-		return nil, fmt.Errorf("%s: kein Verzeichnis", p)
+		return nil, protokoll.Errorf("%s: kein Verzeichnis", p)
 	}
 	return &Dir{path: p}, nil
 }
 
 // ErrOutside is a name that would leave the directory.
-var ErrOutside = errors.New("Notizen: dieser Pfad liegt außerhalb der Notizen")
+var ErrOutside = protokoll.Errorf("Notizen: dieser Pfad liegt außerhalb der Notizen")
 
 // ErrHidden is a name with a part starting with a dot.
-var ErrHidden = errors.New("Notizen: versteckte Dateien und Ordner sind keine Notizen")
+var ErrHidden = protokoll.Errorf("Notizen: versteckte Dateien und Ordner sind keine Notizen")
 
 // ErrNotFound is a note that is not there.
-var ErrNotFound = errors.New("Notizen: keine solche Notiz")
+var ErrNotFound = protokoll.Errorf("Notizen: keine solche Notiz")
 
 // MaxTitle is the longest title, in characters.
 const MaxTitle = 200
@@ -108,13 +110,13 @@ func oneLine(s string) string {
 func (d *Dir) CreateWith(title, text string, k Kopf) (string, error) {
 	title = oneLine(title)
 	if title == "" {
-		return "", errors.New("Notizen: titel fehlt")
+		return "", protokoll.Errorf("Notizen: titel fehlt")
 	}
 	if utf8.RuneCountInString(title) > MaxTitle {
-		return "", fmt.Errorf("Notizen: der titel ist zu lang (höchstens %d Zeichen)", MaxTitle)
+		return "", protokoll.Errorf("Notizen: der titel ist zu lang (höchstens %d Zeichen)", MaxTitle)
 	}
 	if len(text) > maxText {
-		return "", fmt.Errorf("Notizen: der Text ist zu lang (höchstens %d KB)", maxText>>10)
+		return "", protokoll.Errorf("Notizen: der Text ist zu lang (höchstens %d KB)", maxText>>10)
 	}
 	root, err := os.OpenRoot(d.path)
 	if err != nil {
@@ -155,10 +157,10 @@ func (d *Dir) CreateWith(title, text string, k Kopf) (string, error) {
 			return name, nil
 		}
 		if !errors.Is(err, fs.ErrExist) {
-			return "", fmt.Errorf("Notizen: %s lässt sich nicht anlegen: %w", name, err)
+			return "", protokoll.Errorf("Notizen: %s lässt sich nicht anlegen: %w", name, err)
 		}
 	}
-	return "", fmt.Errorf("Notizen: zu viele Notizen namens %s", slug)
+	return "", protokoll.Errorf("Notizen: zu viele Notizen namens %s", slug)
 }
 
 // PutNew writes content as name, a path inside the directory (its
@@ -205,7 +207,7 @@ func (d *Dir) PutNew(name string, content []byte) (bool, error) {
 		if errors.Is(err, fs.ErrExist) {
 			return false, nil
 		}
-		return false, fmt.Errorf("Notizen: %s lässt sich nicht anlegen: %w", clean, err)
+		return false, protokoll.Errorf("Notizen: %s lässt sich nicht anlegen: %w", clean, err)
 	}
 	return true, nil
 }
@@ -244,7 +246,7 @@ func (d *Dir) Delete(name string, was time.Time) ([]byte, error) {
 }
 
 // ErrChanged is a note changed by someone else since it was read.
-var ErrChanged = errors.New("Notizen: die Notiz hat sich inzwischen geändert")
+var ErrChanged = protokoll.Errorf("Notizen: die Notiz hat sich inzwischen geändert")
 
 // MaxText is how long a note may be, for a page's field.
 const MaxText = maxText
@@ -262,7 +264,7 @@ func (d *Dir) Update(name, text string, was time.Time) error {
 		return ErrNotFound
 	}
 	if len(text) > maxText {
-		return fmt.Errorf("Notizen: der Text ist zu lang (höchstens %d KB)", maxText>>10)
+		return protokoll.Errorf("Notizen: der Text ist zu lang (höchstens %d KB)", maxText>>10)
 	}
 	root, err := os.OpenRoot(d.path)
 	if err != nil {
@@ -517,7 +519,7 @@ func Excerpt(body string, from, n int) string {
 }
 
 // errStop ends a walk early when a cap is reached.
-var errStop = errors.New("stop")
+var errStop = protokoll.Errorf("stop")
 
 // walk calls fn for every note file, hidden directories (.stfolder,
 // .stversions, .trash) left out, at most maxFiles files and maxScan bytes;
@@ -635,7 +637,7 @@ func lower(ws []string) []string {
 func (d *Dir) Search(ctx context.Context, q string, max int) (Result, error) {
 	q = strings.ToLower(strings.TrimSpace(q))
 	if q == "" {
-		return Result{}, errors.New("Notizen: wonach suchen?")
+		return Result{}, protokoll.Errorf("Notizen: wonach suchen?")
 	}
 	words := lower(Words(q))
 	if len(words) == 0 {
@@ -729,7 +731,7 @@ func checkName(ref string) (string, error) {
 func (d *Dir) Read(ctx context.Context, ref string) (Note, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
-		return Note{}, errors.New("Notizen: welche Notiz?")
+		return Note{}, protokoll.Errorf("Notizen: welche Notiz?")
 	}
 	if err := ctx.Err(); err != nil {
 		return Note{}, err

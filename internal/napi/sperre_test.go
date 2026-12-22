@@ -3,13 +3,13 @@ package napi
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/protokoll/protokollfake"
 
 	"github.com/mdopp/homes/internal/kontaktantwort"
 )
@@ -18,7 +18,7 @@ import (
 // (namenPause) switch it on (Schutz 2026-11-30).
 func TestMain(m *testing.M) {
 	kontaktantwort.NamenAnsTelefon = true
-	os.Exit(m.Run())
+	protokollfake.Main(m)
 }
 
 // namenPause runs t with names held from the phone, as the box runs by default.

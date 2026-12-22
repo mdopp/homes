@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/familie"
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -57,7 +57,7 @@ func Familie(cfg StartConfig) http.HandlerFunc {
 		b := kontakteHead(r, cfg, sp.T(texte.FamilieTitel), FamiliePath)
 		b.WriteString(familieStyle + "<h1>" + html.EscapeString(sp.T(texte.FamilieTitel)) + "</h1>" + gesagt(said, problem))
 		if err != nil {
-			log.Printf("homes: familie: %s: %v", me, err)
+			protokoll.Printf("homes: familie: %s: %v", me, err)
 			b.WriteString(gesagt("", sp.T(texte.WerIstWerNicht)))
 			writePage(w, http.StatusOK, b)
 			return
@@ -85,7 +85,7 @@ func familieFehler(r *http.Request, was, me string, err error) string {
 			return e.Error()
 		}
 	}
-	log.Printf("homes: familie: %s %s: %v", me, was, err)
+	protokoll.Printf("homes: familie: %s %s: %v", me, was, err)
 	return texte.Von(r).T(texte.WerIstWerNichtGespeichert)
 }
 

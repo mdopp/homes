@@ -2,7 +2,6 @@ package uebernahme
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	gruppen "github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Fürs Telefonbuch (owner 2026-11-29; laib docs/DATA.md flow 32): a group, „Kennengelernt über“ or
@@ -94,7 +94,7 @@ func (t *Telefonbuch) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	st, err := t.Nehmen(r.Context(), p.Person, p.Zeilen)
 	if err != nil {
-		log.Printf("homes: telefonbuch: %s's phone contacts not read: %v", p.Person, err)
+		protokoll.Printf("homes: telefonbuch: %s's phone contacts not read: %v", p.Person, err)
 		nein(http.StatusBadGateway, "Homes erreicht das Adressbuch gerade nicht")
 		return
 	}
@@ -133,7 +133,7 @@ func (t *Telefonbuch) nehmen(wer string, zs []TelefonbuchZeile, eigene []caldav.
 			as = append(as, a)
 		}
 		if _, err := t.Handy.FuersTelefon(wer, eigene[j], as); err != nil {
-			log.Printf("homes: telefonbuch: a correction for %s not kept: %v", wer, err)
+			protokoll.Printf("homes: telefonbuch: a correction for %s not kept: %v", wer, err)
 			for _, i := range is {
 				out[i].Stand = Fehler
 			}

@@ -15,8 +15,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -26,6 +24,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // App is Homes' own name in usage-metrics: every count is keyed by it, and
@@ -75,7 +75,7 @@ func FromEnv(getenv func(string) string) *Counter {
 		return nil
 	}
 	if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" || tok == "" {
-		log.Printf("homes: HOMES_USAGE_URL %q and HOMES_USAGE_TOKEN (set: %v) are both needed: nothing is counted", u, tok != "")
+		protokoll.Printf("homes: HOMES_USAGE_URL %q and HOMES_USAGE_TOKEN (set: %v) are both needed: nothing is counted", protokoll.Wort(u), tok != "")
 		return nil
 	}
 	return New(u, tok)
@@ -89,11 +89,11 @@ func (c *Counter) now() time.Time {
 }
 
 func (c *Counter) logf(format string, args ...any) {
-	if c.Log != nil {
-		c.Log(format, args...)
-		return
+	schreib := c.Log
+	if schreib == nil {
+		schreib = protokoll.Printf
 	}
-	log.Printf(format, args...)
+	schreib(format, args...)
 }
 
 // Count counts one Homes event today.
@@ -319,7 +319,7 @@ func (c *Counter) Misses(ctx context.Context, days int) (MissList, error) {
 
 func (c *Counter) read(ctx context.Context, path string, days int, out any) error {
 	if c == nil {
-		return errors.New("usage: not configured")
+		return protokoll.Errorf("usage: not configured")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+path+"?days="+strconv.Itoa(days), nil)
 	if err != nil {
@@ -328,7 +328,7 @@ func (c *Counter) read(ctx context.Context, path string, days int, out any) erro
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	resp, err := c.client().Do(req)
 	if err != nil {
-		return fmt.Errorf("usage-metrics %s: %w", path, err)
+		return protokoll.Errorf("usage-metrics %s: %w", protokoll.Wort(path), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

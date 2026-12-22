@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -83,7 +83,7 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 			unread := none
 			unread.code, unread.say = http.StatusOK, saysNoRooms
 			if err != nil {
-				log.Printf("homes: gerät page: %q: %v", id, err)
+				protokoll.Printf("homes: gerät page: %q: %v", id, err)
 				unread.say = saysNoHouse
 			}
 			unread.write(w, r, cfg)
@@ -130,7 +130,7 @@ func dingSaugerMehr(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger
 	var err error
 	fetch(r, func(ctx context.Context) { raeume, err = v.Raeume(ctx, cfg.HA, areaNamen(reg)) })
 	if err != nil {
-		log.Printf("homes: gerät page: %q: its rooms: %v", v.Vacuum.EntityID, err)
+		protokoll.Printf("homes: gerät page: %q: its rooms: %v", v.Vacuum.EntityID, err)
 	}
 	b := fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, cards.ThingPage(v.Vacuum.EntityID))
 	if cfg.hauskarteZiel("") != "" {
@@ -181,7 +181,7 @@ func dingAutomationen(r *http.Request, cfg StartConfig, states []ha.State, state
 		fetch(r, func(ctx context.Context) { autos, err = automationen.Fuer(ctx, cfg.HA, states, id, reg.Devices[id]) })
 	}
 	if err != nil {
-		log.Printf("homes: gerät page: %q: its automations: %v", id, err)
+		protokoll.Printf("homes: gerät page: %q: its automations: %v", id, err)
 	}
 	now, loc := cfg.clock()
 	return geraetAutomationen(texte.Von(r), autos, err, cards.ThingPage(id), now, loc)
@@ -253,7 +253,7 @@ func pin(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string) {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
-	log.Printf("homes: gerät page: pinning %q: %v", id, err)
+	protokoll.Printf("homes: gerät page: pinning %q: %v", id, err)
 	m := missing{http.StatusOK, saysNoFavorites, "Räume", back, backText}
 	if errors.Is(err, favoriten.ErrFull) {
 		m.say = "Auf Start ist kein Platz mehr. Nimm erst ein anderes Gerät herunter."

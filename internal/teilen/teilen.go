@@ -20,7 +20,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"io"
 	"slices"
 	"strings"
@@ -29,6 +28,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -44,11 +44,11 @@ const (
 )
 
 var (
-	ErrWeg     = errors.New("teilen: no such session")      // unknown, another person's, or long gone
-	ErrVorbei  = errors.New("teilen: the session is over")  // ended or expired
-	ErrZuViele = errors.New("teilen: too many open")        // OffenJePerson
-	ErrZuOft   = errors.New("teilen: too many new ones")    // NeueJeStunde
-	ErrFeld    = errors.New("teilen: a field has no shape") // a birthday that is no day, a value too long
+	ErrWeg     = protokoll.Errorf("teilen: no such session")      // unknown, another person's, or long gone
+	ErrVorbei  = protokoll.Errorf("teilen: the session is over")  // ended or expired
+	ErrZuViele = protokoll.Errorf("teilen: too many open")        // OffenJePerson
+	ErrZuOft   = protokoll.Errorf("teilen: too many new ones")    // NeueJeStunde
+	ErrFeld    = protokoll.Errorf("teilen: a field has no shape") // a birthday that is no day, a value too long
 )
 
 // Karte is what the sharer releases of their own card: only what is set is shown.

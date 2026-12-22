@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // noteLaib is a Laib that keeps laib_note's arguments, or refuses the
@@ -74,7 +75,8 @@ func TestWitnessNamesThePerson(t *testing.T) {
 		w.wait()
 	})
 	line := "ha person=anna service=light.turn_off entity=light.flur context=01HCTX"
-	if !strings.Contains(out, "homes: "+line+"\n") || strings.Contains(out, "person=ben") {
+	mark := func(s string) string { return protokoll.Text(protokoll.Errorf("%s", s)) }
+	if !strings.Contains(out, "homes: ha person="+mark("anna")+" service=light.turn_off entity="+mark("light.flur")+" context=01HCTX\n") || strings.Contains(out, "anna") || strings.Contains(out, "person=ben") {
 		t.Errorf("log:\n%s", out)
 	}
 	if len(f.notes) != 2 || f.notes[0]["kind"] != "watch" || f.notes[0]["text"] != line {
@@ -95,13 +97,13 @@ func TestWitnessNamesThePerson(t *testing.T) {
 	if n := strings.Count(out, "takes no notes"); n != 1 {
 		t.Errorf("refusal said %d times:\n%s", n, out)
 	}
-	if n := strings.Count(out, "ha person=ben"); n != 3 {
+	if n := strings.Count(out, "ha person="+mark("ben")); n != 3 {
 		t.Errorf("%d log lines, want 3:\n%s", n, out)
 	}
 
 	var none *Witness
 	out = logged(t, func() { none.Saw("carla", "light.turn_on", "light.bad", "x") })
-	if !strings.Contains(out, "ha person=carla service=light.turn_on entity=light.bad context=x") {
+	if !strings.Contains(out, "ha person="+mark("carla")+" service=light.turn_on entity="+mark("light.bad")+" context=x") {
 		t.Errorf("nil witness: %q", out)
 	}
 }

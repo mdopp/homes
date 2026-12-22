@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/xml"
-	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"path"
@@ -14,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The calendars Haushalt/Kalender lists and makes (haus#66, laib#495). They
@@ -92,7 +92,7 @@ func (c *Client) principals(ctx context.Context) ([]string, error) {
 	}
 	var ms multistatus
 	if err := xml.Unmarshal(raw, &ms); err != nil {
-		return nil, fmt.Errorf("Radicale: PROPFIND unlesbar: %w", err)
+		return nil, protokoll.Errorf("Radicale: PROPFIND unlesbar: %w", err)
 	}
 	base, _ := url.Parse(root)
 	var out []string
@@ -137,7 +137,7 @@ func (c *Client) mirrors(ctx context.Context) ([]Collection, error) {
 // personHome is a person's home; "" for Homes' own account.
 func (c *Client) personHome(person string) (string, error) {
 	if person == "" || person == c.User || strings.ContainsAny(person, "/?#") {
-		return "", errors.New("Kalender: keine Person")
+		return "", protokoll.Errorf("Kalender: keine Person")
 	}
 	return c.resolve(url.PathEscape(person) + "/")
 }
@@ -232,13 +232,13 @@ func (c *Client) inHome(ctx context.Context, u string, books bool) (bool, error)
 // keinBuch refuses an address book at u; nothing there is no error.
 func (c *Client) keinBuch(ctx context.Context, u string) error {
 	if ja, err := c.inHome(ctx, u, true); err != nil || ja {
-		return cmp.Or(err, errors.New("Kalender: das ist ein Adressbuch, kein Kalender"))
+		return cmp.Or(err, protokoll.Errorf("Kalender: das ist ein Adressbuch, kein Kalender"))
 	}
 	return nil
 }
 
 // ErrCalendarExists is a calendar of that name that is there already.
-var ErrCalendarExists = errors.New("Kalender: den gibt es schon")
+var ErrCalendarExists = protokoll.Errorf("Kalender: den gibt es schon")
 
 // MakeCalendar makes a calendar for the family (homes/familie-<slug>) or
 // for one person (<person>/privat-<slug>) and returns its path.
@@ -277,7 +277,7 @@ func (c *Client) MakeCalendar(ctx context.Context, person, slug, name string, fa
 // its home says what it is. One gone already is no error.
 func (c *Client) DeleteCalendar(ctx context.Context, calPath string) error {
 	if k := kindOf(path.Base(strings.TrimRight(calPath, "/"))); k != "familie" && k != "privat" {
-		return errors.New("Kalender: diesen Kalender löscht Homes nicht")
+		return protokoll.Errorf("Kalender: diesen Kalender löscht Homes nicht")
 	}
 	u, err := c.resolve(strings.TrimRight(calPath, "/") + "/")
 	if err != nil {

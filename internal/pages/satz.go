@@ -1,9 +1,10 @@
 package pages
 
 import (
-	"log"
 	"regexp"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Errors in the family's words (haus#176, as laib#855): an error that
@@ -23,7 +24,7 @@ func familySentence(where string, err error, fallback string) string {
 	if t != "" && !technisch.MatchString(t) && strings.ToUpper(t[:1]) == t[:1] && strings.ContainsAny(t[len(t)-1:], ".!?“") {
 		return t
 	}
-	log.Printf("homes: %s: %v", where, err)
+	protokoll.Printf("homes: %s: %v", protokoll.Wort(where), err)
 	return fallback
 }
 

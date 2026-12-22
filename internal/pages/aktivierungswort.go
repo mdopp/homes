@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The wake word (owner 2026-10-30: „Kannst du auf Homes darstellen, was das
@@ -71,7 +71,7 @@ func lookWake(r *http.Request, cfg StartConfig) wakeLook {
 		func(ctx context.Context) { states, err = cfg.HA.States(ctx) },
 		func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
 	if err != nil {
-		log.Printf("homes: wake word: home assistant: %v", err)
+		protokoll.Printf("homes: wake word: home assistant: %v", err)
 		return look
 	}
 	if !ok { // the registry not read yet: which selects are wake words is unknown

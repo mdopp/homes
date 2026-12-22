@@ -3,7 +3,6 @@ package pages
 import (
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/samba"
 )
 
@@ -105,7 +105,7 @@ func Netzlaufwerk(cfg StartConfig) http.HandlerFunc {
 			http.Redirect(w, r, netzlaufwerkPath+"?"+key+"="+url.QueryEscape(who), http.StatusSeeOther)
 			return
 		}
-		log.Printf("homes: netzlaufwerk: %s for %s by %s: %v", do, who, person, err) // the error, never the password
+		protokoll.Printf("homes: netzlaufwerk: %s for %s by %s: %v", protokoll.Wort(do), who, person, err) // the error, never the password
 		code, say := http.StatusServiceUnavailable, saysDriveDown
 		switch {
 		case errors.Is(err, samba.ErrPassword):
@@ -141,7 +141,7 @@ func writeNetzlaufwerk(w http.ResponseWriter, r *http.Request, cfg StartConfig, 
 	b.WriteString(gesagt(done, problem))
 	if err != nil {
 		if !errors.Is(err, samba.ErrNoShare) {
-			log.Printf("homes: netzlaufwerk: status: %v", err)
+			protokoll.Printf("homes: netzlaufwerk: status: %v", err)
 		}
 		b.WriteString("<p>" + html.EscapeString(saysNoDrive) + "</p>")
 		writePage(w, code, b)

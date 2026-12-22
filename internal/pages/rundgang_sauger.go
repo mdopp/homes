@@ -2,13 +2,13 @@ package pages
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -46,7 +46,7 @@ func saugerRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	var err error
 	fetch(r, func(ctx context.Context) { states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
 	if err != nil || !ok {
-		log.Printf("homes: rundgang: robots: states %v, registry %v", err, ok)
+		protokoll.Printf("homes: rundgang: robots: states %v, registry %v", err, ok)
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
 		return
 	}
@@ -79,7 +79,7 @@ func saugerRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 			if _, typ, err := cfg.HA.Bild(ctx, v.Karte); err == nil && (typ == "image/svg+xml" || typ == "image/png") {
 				out[i].Bild = &relaisBild{Typ: typ, Stand: stand.UTC()}
 			} else if err != nil {
-				log.Printf("homes: rundgang: %s's map picture: %v", id, err)
+				protokoll.Printf("homes: rundgang: %s's map picture: %v", id, err)
 			}
 		})
 	}
@@ -113,7 +113,7 @@ func saugerBildRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	nach, _ := lesen()
 	_, passt := v.KarteStand(nach)
 	if err != nil || !passt || typ != "image/svg+xml" && typ != "image/png" || ctx.Err() != nil {
-		log.Printf("homes: rundgang: %s's map picture: found %v, %v, sure %v, %q", id, ok, err, passt, typ)
+		protokoll.Printf("homes: rundgang: %s's map picture: found %v, %v, sure %v, %q", id, ok, err, passt, typ)
 		rundgangAntwort(w, http.StatusNotFound, map[string]any{"satz": "Von diesem Saugroboter hat Home Assistant gerade kein sicheres Bild seiner Karte."})
 		return
 	}

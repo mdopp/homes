@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/immich"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -168,10 +168,10 @@ func dieselbeAntworten(ctx context.Context, antwort string, antworten func(conte
 	case errors.Is(err, gesichter.ErrNichtZusammen):
 		return "", texte.T(texte.DieselbeNichtGemacht)
 	case err != nil:
-		log.Printf("homes: dieselbe person: %v", err)
+		protokoll.Printf("homes: dieselbe person: %v", err)
 		return "", texte.T(gesagt["stumm"])
 	case antwort == "ja":
-		log.Printf("homes: dieselbe person: ja, %q", name)
+		protokoll.Printf("homes: dieselbe person: ja, %q", name)
 		return fmt.Sprintf(texte.T(cmp.Or(gesagt["ja"], texte.DieselbeZusammen)), name), ""
 	}
 	return texte.T(gesagt[antwort]), ""

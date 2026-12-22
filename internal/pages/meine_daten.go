@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/napi"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -184,7 +184,7 @@ func gescheitert(z datenZeile, ar archivStand) datenZeile {
 func handyZeilen(cfg StartConfig, person string, ar archivStand, now time.Time, loc *time.Location) (zs []datenZeile, frei string) {
 	st, err := cfg.Sicherung.Stand(person)
 	if err != nil {
-		log.Printf("homes: meine daten: stand of %s: %v", person, err)
+		protokoll.Printf("homes: meine daten: stand of %s: %v", person, err)
 		return []datenZeile{{q: "sicherung", name: "Handy", dot: "grau", says: saysStandFehlt}}, ""
 	}
 	for _, q := range napi.Quellen {

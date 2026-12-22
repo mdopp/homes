@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -140,7 +140,7 @@ func dokumenteVon(r *http.Request, cfg StartConfig, ct caldav.Contact) string {
 		id, err := 0, error(nil)
 		fetch(r, func(ctx context.Context) { id, err = cfg.Docs.ID(ctx, "correspondents", n) })
 		if err != nil {
-			log.Printf("homes: kontakt %q: Paperless's correspondents: %v", ct.UID, err)
+			protokoll.Printf("homes: kontakt %q: Paperless's correspondents: %v", ct.UID, err)
 			break // the search still finds the name
 		}
 		if id > 0 {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -271,7 +271,7 @@ func aufraeumenPost(r *http.Request, cfg StartConfig) (said, problem string) {
 			continue
 		}
 		if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); err != nil {
-			log.Printf("homes: aufraeumen: not kept: %v", err)
+			protokoll.Printf("homes: aufraeumen: not kept: %v", err)
 			return "", sp.T(texte.KennenFehler)
 		}
 		n++
@@ -314,7 +314,7 @@ func aufraeumenAnpassen(r *http.Request, cfg StartConfig, all []caldav.Contact) 
 	if _, err := cfg.Antworten.FuersTelefon(wer, v.Contact, v.Aenderungen()); errors.Is(err, kontaktantwort.ErrNamen) {
 		return pause, ""
 	} else if err != nil {
-		log.Printf("homes: aufraeumen: not kept: %v", err)
+		protokoll.Printf("homes: aufraeumen: not kept: %v", err)
 		return "", sp.T(texte.KennenFehler)
 	}
 	return strings.TrimSpace(fmt.Sprintf(sp.T(texte.AufraeumenGesagt), 1) + " " + pause), ""

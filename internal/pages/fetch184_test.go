@@ -23,6 +23,7 @@ func TestASlowPageSaysHowLongItWaited(t *testing.T) {
 	slowFetch = 30 * time.Millisecond
 	t.Cleanup(func() { slowFetch = old })
 	r := httptest.NewRequest("GET", "/kalender", nil)
+	r.Pattern = "/kalender" // as the mux sets it: the page, never the path, which may name a note
 	fetch(r, func(context.Context) {})
 	if logs.Len() != 0 {
 		t.Fatalf("a quick page logged %q", logs.String())

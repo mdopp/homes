@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client talks to one Paperless.
@@ -71,7 +73,7 @@ func (c *Client) getN(ctx context.Context, p string, q url.Values, v any, limit 
 	u := strings.TrimRight(c.URL, "/") + p + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return errors.New("Paperless: Adresse unbrauchbar")
+		return protokoll.Errorf("Paperless: Adresse unbrauchbar")
 	}
 	req.Header.Set("Authorization", "Token "+c.Token)
 	req.Header.Set("Accept", "application/json")
@@ -83,14 +85,14 @@ func (c *Client) getN(ctx context.Context, p string, q url.Values, v any, limit 
 	}
 	resp, err := h.Do(req)
 	if err != nil {
-		return c.scrub(fmt.Errorf("Paperless nicht erreichbar: %w", err))
+		return c.scrub(protokoll.Errorf("Paperless nicht erreichbar: %w", err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return &ErrStatus{resp.StatusCode} // the body stays here: it may echo what we sent
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, limit)).Decode(v); err != nil {
-		return c.scrub(fmt.Errorf("Paperless: Antwort unlesbar: %w", err))
+		return c.scrub(protokoll.Errorf("Paperless: Antwort unlesbar: %w", err))
 	}
 	return nil
 }
@@ -231,7 +233,7 @@ func (c *Client) Stamps(ctx context.Context) ([]Stamp, error) {
 	var out []Stamp
 	for page := 1; ; page++ {
 		if page > maxPages {
-			return nil, fmt.Errorf("Paperless: mehr als %d Seiten Dokumente", maxPages)
+			return nil, protokoll.Errorf("Paperless: mehr als %d Seiten Dokumente", maxPages)
 		}
 		var p struct {
 			Count   int      `json:"count"`
@@ -247,7 +249,7 @@ func (c *Client) Stamps(ctx context.Context) ([]Stamp, error) {
 		}
 		if p.Next == nil || len(p.Results) == 0 {
 			if len(out) < p.Count {
-				return nil, fmt.Errorf("Paperless: %d von %d Dokumenten gelistet", len(out), p.Count)
+				return nil, protokoll.Errorf("Paperless: %d von %d Dokumenten gelistet", len(out), p.Count)
 			}
 			return out, nil
 		}
@@ -304,7 +306,7 @@ var markRE = regexp.MustCompile(`^[0-9a-f]{8}$`)
 // (nothing asked) or Paperless failing.
 func (c *Client) Filed(ctx context.Context, mark string) (int, error) {
 	if !markRE.MatchString(mark) {
-		return 0, errors.New("Paperless: keine Ablage-Marke")
+		return 0, protokoll.Errorf("Paperless: keine Ablage-Marke")
 	}
 	var page struct {
 		Count   int      `json:"count"`

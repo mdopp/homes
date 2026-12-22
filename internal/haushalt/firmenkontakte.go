@@ -10,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/mcpserver"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // firmenkontakte and kontakt_entfernen (owner 2026-11-09): Dokumente's
@@ -92,7 +93,7 @@ func handyFirmen(ctx context.Context, c *caldav.Client, wessen func() string) (s
 func kontaktEntfernen(ctx context.Context, c *caldav.Client, a map[string]any) (string, error) {
 	uid := oneLine(mcpserver.Str(a, "kennung"))
 	if uid == "" {
-		return "", errors.New("kennung fehlt")
+		return "", protokoll.Errorf("kennung fehlt")
 	}
 	all, _, err := c.Cards(ctx)
 	if err != nil {
@@ -106,15 +107,15 @@ func kontaktEntfernen(ctx context.Context, c *caldav.Client, a map[string]any) (
 		case !cd.IsFirm():
 			return "", errors.New(notOurs)
 		case !cd.AsWritten():
-			return "", errors.New("der Kontakt wurde von Hand bearbeitet; Homes entfernt ihn nicht")
+			return "", protokoll.Errorf("der Kontakt wurde von Hand bearbeitet; Homes entfernt ihn nicht")
 		}
 		if err := c.RemoveCard(ctx, cd); errors.Is(err, caldav.ErrChanged) {
-			return "", errors.New("der Kontakt wurde gerade woanders geändert; nicht entfernt")
+			return "", protokoll.Errorf("der Kontakt wurde gerade woanders geändert; nicht entfernt")
 		} else if err != nil {
 			return "", err
 		}
 		b, _ := json.Marshal(map[string]string{"status": "entfernt", "kontakt": cd.UID})
 		return "Kontakt „" + cut(orDash(cd.Name), MaxField) + "“ entfernt.\n" + string(b), nil
 	}
-	return "", errors.New("kein Kontakt mit dieser Kennung")
+	return "", protokoll.Errorf("kein Kontakt mit dieser Kennung")
 }

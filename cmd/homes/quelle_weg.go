@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
-	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The household's firm cards carried one „Quelle: <link>“ note line per
@@ -73,12 +72,12 @@ func quellenWeg(ctx context.Context, c *caldav.Client, dataDir string) (changed,
 		}
 		cd.Note = note
 		if err := c.AmendCard(ctx, cd, nil, ""); err != nil {
-			return changed, left, false, fmt.Errorf("%s: %w", cd.UID, err)
+			return changed, left, false, protokoll.Errorf("%s: %w", cd.UID, err)
 		}
 		changed++
 	}
 	if partial {
-		return changed, left, false, errors.New("the address book was read only in part")
+		return changed, left, false, protokoll.Errorf("the address book was read only in part")
 	}
 	return changed, left, false, os.WriteFile(filepath.Join(dir, "fertig"), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
 }
@@ -112,12 +111,12 @@ func quellenWegStart(ctx context.Context, c *caldav.Client, dataDir string) {
 		changed, left, already, err := quellenWeg(tctx, c, dataDir)
 		cancel()
 		if changed > 0 || left > 0 || (err == nil && !already) {
-			log.Printf("homes: Kontakte: „Quelle:“ lines taken out of %d cards (each as it was in %s), %d left (a file of several cards)", changed, filepath.Join(dataDir, quelleDir), left)
+			protokoll.Printf("homes: Kontakte: „Quelle:“ lines taken out of %d cards (each as it was in %s), %d left (a file of several cards)", changed, protokoll.Wort(filepath.Join(dataDir, quelleDir)), left)
 		}
 		if err == nil {
 			return
 		}
-		log.Printf("homes: Kontakte: taking out the „Quelle:“ lines: %v (again in %v)", err, wait)
+		protokoll.Printf("homes: Kontakte: taking out the „Quelle:“ lines: %v (again in %v)", err, wait)
 		select {
 		case <-ctx.Done():
 			return
