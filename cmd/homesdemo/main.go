@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
@@ -191,7 +192,7 @@ func main() {
 	// each module's setup a task for Anna (owner 2026-11-04): the Homes app, Audiobookshelf, Immich, Jellyfin; none ticked yet
 	cfg.Einrichtung = &einrichten.Quellen{Module: cfg.Module, Haken: einrichten.Open(dir), HomesApp: einrichten.App("Homes", "cloud.dopp.homes", "https://homes.example",
 		"https://github.com/mdopp/homes-android#readme", "schritt.homes-android", "schritt.homes", "schritt.homes-iphone"), Adresse: "https://homes.example"}
-	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)}                   // Kontakt prüfen lassen's answers: a task on Deine Aufgaben
+	cfg.Antworten = &kontaktantwort.Store{Path: filepath.Join(dir, kontaktantwort.Datei)}                   // Kontakt prüfen lassen's answers: a task on Für dich
 	cfg.Antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })         // the page follows the phone's report, as on the box
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	cfg.Gaeste = gast.Oeffnen(dir)                                                                          // Box → Gäste and a guest's page (ADR 0007); the demo is at home, 127.0.0.1
@@ -252,7 +253,7 @@ func main() {
 	demoAufgaben(demoLaib.wishes)
 	mitLaib := cfg
 	mitLaib.Laib = &laib.Client{URL: "http://" + *addr + "/demo/laib", Token: "demo"}
-	// What waits for Anna, one count for Start, /wartet, the Box and /napi/jetzt (owner 2026-12-11): the
+	// What waits for Anna, one count for Start, /fuer-dich, the Box and /napi/jetzt (owner 2026-12-11): the
 	// demo Laib's decision, the board's question and failed card (its card in Besprechung waits on nobody),
 	// a wish for a tag's automation (below)
 	brettDemo := brettfake.New()
@@ -326,7 +327,7 @@ func main() {
 	}
 	archivJetzt()
 	weitereSeiten(mux, seiten, dav, dir, store, archivJetzt)
-	// Deine Aufgaben as Anna, the owner and an admin, sees it (homes#362): the decision waiting, a key
+	// Für dich as Anna, the owner and an admin, sees it (homes#362): the decision waiting, a key
 	// the box waits for, the archive's questions, the household's task; ?nur=box the Box-Aufgaben
 	aufgaben := start
 	aufgaben.Archive, aufgaben.ArchivURL, aufgaben.PublicURL = seiten.Archive, seiten.ArchivURL, "https://homes.example"
@@ -340,8 +341,31 @@ func main() {
 	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation waits for an admin (ADR 0004 §8)
 	saugerDemo(mux, cfg, fake)                          // the robot vacuum and the automations (owner 2026-12-15), after the tag's automations
 	wartenDemo.Tags = aufgaben.Tags
-	mux.HandleFunc(warten.Pfad, pages.Wartet(start))
-	mux.HandleFunc("/aufgaben", pages.DeineAufgaben(aufgaben))
+	aufgaben.Wartet, aufgaben.Weg = wartenDemo, warten.OpenWeg(dir)
+	var ruhig atomic.Bool // nothing for anyone (?lage=leer)
+	ruhe := pages.StartConfig{Module: cfg.Module, Wartet: &warten.Quellen{}}
+	voll, still := pages.FuerDich(aufgaben), pages.FuerDich(ruhe)
+	mux.HandleFunc(warten.Pfad, func(w http.ResponseWriter, r *http.Request) {
+		map[bool]http.HandlerFunc{false: voll, true: still}[ruhig.Load()](w, r)
+	})
+	for _, alt := range []string{"/wartet", "/aufgaben"} {
+		mux.Handle(alt, http.RedirectHandler(warten.Pfad, http.StatusFound))
+	}
+	// /demo/fuer-dich: the owner's evening of 2026-12-22 (?lage=besitzer): two cards ask, no release waits, sixteen
+	// things for another day; ?lage=leer nothing at all
+	mux.HandleFunc("/demo/fuer-dich", func(w http.ResponseWriter, r *http.Request) {
+		os.Remove(filepath.Join(dir, "fuer-dich.json"))
+		brettDemo.Leeren()
+		ohneInbox.Store(true)
+		if ruhig.Store(r.URL.Query().Get("lage") == "leer"); !ruhig.Load() {
+			demoLaib.wishes.Aufgaben(demoSechzehn(), []map[string]any{{"name": "OFFSITE_KEY", "dienst": "backup", "label": "Sicherung außer Haus: Zugang eintragen",
+				"warum": "Ohne ihn liegen die Sicherungen nur zu Hause.", "link": "https://laib.example/schluessel?name=OFFSITE_KEY"}})
+			brettDemo.Schreibt(brettDemo.Wissen(), "werkstatt", "Soll sich die Werkstatt merken, dass Diagramme immer von 0 bis 100 gehen?\nwahl: [\"Übernehmen\", \"Nein\"]")
+			brettDemo.Schreibt(brettDemo.Karte("Kalender: Schulferien eintragen", "blocked"), "werkstatt",
+				"Angehalten von der Werkstatt (16:40): seit 15:58 keine Änderung am Arbeitsstand, 14 gleiche Schritte hintereinander. Stand: Entwurf für 3 von 6 Ferien liegt auf der Karte.")
+		}
+		mitLaib.Laib.ForgetAufgaben()
+	})
 	mux.HandleFunc("/demo/wunsch", func(w http.ResponseWriter, r *http.Request) { // a wish moved on in Laib: wartet, abgelehnt, …
 		demoLaib.wishes.Setze(r.URL.Query().Get("modul"), r.URL.Query().Get("stand"), "")
 		mitLaib.Laib.ForgetWuensche()
@@ -603,6 +627,28 @@ func demoAufgaben(f *laibfake.Laib) {
 		{"id": 2, "titel": "Wächter von außen einrichten", "warum": "Wie es geht: https://laib.example/hilfe/waechter", "fuer": "admins", "seit": "2026-11-01", "von": "claude"}},
 		[]map[string]any{{"name": "DOKUMENTE_MAIL_PASSWORD_ANNA", "dienst": "archiv-anna", "label": "Dokumenten-Mails: Passwort des Postfachs",
 			"warum": "Damit dein Archiv die Mails an anna+doc abholt.", "link": "https://laib.example/schluessel?name=DOKUMENTE_MAIL_PASSWORD_ANNA"}})
+}
+
+// demoSechzehn are Laib's tasks of that evening: the admins', the household's, Ben's own.
+func demoSechzehn() (out []map[string]any) {
+	for i, a := range [][4]string{
+		{"admins", "Zweite Festplatte für die Sicherung anstecken", "Dann überlebt alles auch eine kaputte Platte.", ""},
+		{"admins", "Wächter von außen einrichten", "Er meldet sich, wenn die Box ganz ausfällt.", ""},
+		{"admins", "Router: Portfreigabe für das VPN prüfen", "Unterwegs kommt sonst niemand ins Heimnetz.", ""},
+		{"admins", "Lautsprecher in der Küche neu aufspielen", "Er versteht dann „Okay Nabu“ besser.", ""},
+		{"admins", "Drucker: Toner bestellen", "Schwarz steht bei 8 %.", ""},
+		{"admins", "Alte Fotos vom USB-Stick übernehmen", "Der Stick steckt noch in der Box.", ""},
+		{"alle", "Homes-App koppeln", "Dann hast du das Haus auf dem Handy.", "/willkommen"},
+		{"person:ben", "Passwort für das Netzlaufwerk festlegen", "Damit du deine Dateien am Computer öffnen kannst.", "/netzlaufwerk"},
+		{"alle", "Notfallkontakte eintragen", "Sie stehen dann auf jedem Handy der Familie.", "/kontakte"},
+	} {
+		t := map[string]any{"id": 20 + i, "titel": a[1], "warum": a[2], "fuer": a[0], "seit": "2026-11-20", "von": "laib"}
+		if a[3] != "" {
+			t["weg"] = map[string]any{"seite": a[3]}
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // demoZuordnen is „Wem gehört dieser Scan?“ with one scan Dokumente could not give anyone.

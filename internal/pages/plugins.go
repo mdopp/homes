@@ -2,7 +2,6 @@ package pages
 
 import (
 	"cmp"
-	"html"
 	"net/http"
 
 	"github.com/mdopp/homes/internal/modul"
@@ -33,17 +32,6 @@ func pluginAufgaben(cfg StartConfig, ss []plugin.Stand) (out []aufgabe) {
 		for _, t := range *cmp.Or(s.Aufgaben, &[]plugin.Aufgabe{}) {
 			out = append(out, aufgabe{titel: t.Titel, warum: t.Warum, stand: stand, href: cmp.Or(t.Link, s.Link), extern: s.Name + " öffnen",
 				art: cmp.Or(pluginArten[t.Art], artFrage), name: "plugin-" + s.Plugin + "-" + t.ID, icon: cmp.Or(s.Icon, "aufgabe")})
-		}
-	}
-	return out
-}
-
-// pluginStill is the quiet line for each plugin that did not answer.
-func pluginStill(ss []plugin.Stand) string {
-	out := ""
-	for _, s := range ss {
-		if s.Still {
-			out += "<p class=k>" + html.EscapeString(s.Name) + " antwortet gerade nicht.</p>"
 		}
 	}
 	return out

@@ -151,7 +151,7 @@ type Quellen struct {
 	// Immich is how many of the Immich key owner's questions are open
 	// („Dieselbe Person?“, „Ist das …?“) for person: 0 for anyone else; nil none
 	Immich func(person string) int
-	// Liste is „Deine Aufgaben“ but the modules' setups (homes#362); nil: Fragen alone
+	// Liste is „Für dich“ but the modules' setups (homes#362); nil: Fragen alone
 	Liste  func(ctx context.Context, person string) []Zeile
 	Admins *Admins // who Homes saw among Authelia's admins; nil: none
 	// Nach are rows of the app's that follow a module's (the Rezepte after
@@ -177,7 +177,7 @@ var Neu = map[string]string{
 	"rezepte":   "Rezepte an einem Ort",
 }
 
-// Zeile is a row of „Deine Aufgaben“ that is no module's setup; Link is
+// Zeile is a row of „Für dich“ that is no module's setup; Link is
 // the whole address, Vorn one before the modules' setups (the page's order).
 type Zeile struct {
 	Name, Titel, Warum, Icon, Link string
@@ -440,7 +440,7 @@ type NapiAufgabe struct {
 	Dringend bool `json:"dringend,omitempty"`
 }
 
-// Napi is the person's Antwort: Deine Aufgaben's first rows, the modules,
+// Napi is the person's Antwort: Für dich's first rows, the modules,
 // its other rows (the app lists the open ones in this order, homes#362).
 func (q *Quellen) Napi(ctx context.Context, person string) Antwort {
 	out := Antwort{Version: 1, Module: []NapiModul{}, Ziele: map[string]string{}}

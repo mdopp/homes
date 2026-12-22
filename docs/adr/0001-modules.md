@@ -775,7 +775,7 @@ der App“; Sprechen: „wie im Web“; who is home: „können wir auf der
 Webseite lassen“.
 
 - **Start is the app's start screen, on both.** Its sections and their
-  one order are `modul.Start` — Jetzt, Deine Geräte, Deine Aufgaben, Alles
+  one order are `modul.Start` — Jetzt, Deine Geräte, Für dich, Alles
   auf einen Blick, Gibt es hier noch nicht — each only while it has
   something to say. The web draws them so; the app reads the same list
   from `GET /napi/start` (a new route, only added: an older Homes answers

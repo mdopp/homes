@@ -165,9 +165,10 @@ type StartConfig struct {
 	TeaserPerson string
 	Zugang       *zugang.Store
 	// Wartet is what waits for a person (internal/warten), the one count of
-	// Start's row, /wartet, the Box page and the app's badge; nil: nothing
+	// Start's row, /fuer-dich, the Box page and the app's badge; nil: nothing
 	Wartet   *warten.Quellen
-	Zuordnen Zuordnen // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil, no page
+	Weg      *warten.Weg // what each person put away of „Wenn du mal Zeit hast“; nil: nothing can be
+	Zuordnen Zuordnen    // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil, no page
 	// Plugins are the programs Laib registered with Homes (homes ADR 0003,
 	// HOMES_PLUGIN_*): their entry, Start card and tasks; nil, none
 	Plugins *plugin.Plugins
@@ -215,7 +216,7 @@ func claim(sp texte.Sprache, gut bool) string {
 // 2026-12-06: „Die Webseite sollte genau so clean werden.“): Homes' mark
 // and the claim, then modul.Start's sections in their one order — Jetzt
 // (at most two hints, each with ×, only while something wants attention),
-// Deine Geräte (the app's order), Deine Aufgaben (one line), Alles auf
+// Deine Geräte (the app's order), Für dich (one line), Alles auf
 // einen Blick (a tile per area with one line of where it stands) and Gibt
 // es hier noch nicht — and who is signed in. A section without anything to
 // say is not there. A backend not configured is not mentioned; one not
@@ -227,7 +228,7 @@ func Start(cfg StartConfig) http.HandlerFunc {
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case StartBoxPath: // Deine Aufgaben with Laib's part, after the page (haus#67)
+		case StartBoxPath: // Für dich with Laib's part, after the page (haus#67)
 			startBox(w, r, cfg, box)
 			return
 		case SpurenPath: // the traces with Laib's wishes, after the page (ADR 0001 §10)

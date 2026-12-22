@@ -32,7 +32,7 @@ import (
 // card it may be), and „In meine Kontakte“ decides it in one tap
 // (uebernehmen): the app then writes it into the phone's contact itself and
 // says so (/napi/kontakte/korrekturen/{id}). Nothing reaches an address
-// book without that tap; „Später“ leaves it on Deine Aufgaben.
+// book without that tap; „Später“ leaves it on Für dich.
 //
 //	POST   /napi/teilen {"vorname"?} → 201 {"ok":true,"id","link","gueltig_bis"}
 //	PUT    /napi/teilen/{id} {"vorname","karte":{…}|null,"wlan":{…}|null,"eintragen"} → {"ok":true}

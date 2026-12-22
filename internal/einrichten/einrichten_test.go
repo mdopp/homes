@@ -238,7 +238,7 @@ func TestDienste(t *testing.T) {
 // The key owner's open questions in Immich are one task while any is open
 // (owner 2026-11-07): with the count as it is now, for them only, in
 // /napi/einrichtung as an entry of its own leading to the questions, before
-// the modules (Deine Aufgaben's order, homes#362); none once nothing is
+// the modules (Für dich's order, homes#362); none once nothing is
 // open, nor with the fotos module off.
 func TestImmichFragenAlsAufgabe(t *testing.T) {
 	q := box(t, fotos)

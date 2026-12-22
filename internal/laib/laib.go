@@ -44,9 +44,6 @@ type Readiness struct {
 	Lock      string `json:"lock,omitempty"`
 	Drift     int    `json:"drift"`
 	Operator  string `json:"operator"` // aus | startet | läuft | stumm | antwortet nicht | fehlt
-	// the Box-Aufgaben open, and those whose reminder day has come (laib#667)
-	Aufgaben        int `json:"aufgaben"`
-	AufgabenFaellig int `json:"aufgabenFaellig"`
 	// the three guarantees (haus#2)
 	LastBackup struct {
 		At    string `json:"at"`
@@ -771,7 +768,6 @@ type Schluessel struct {
 	Aufgabe int    `json:"aufgabe,omitempty"`
 }
 
-// BoxAufgaben lists the Box-Aufgaben, the done ones too (haus#115).
 // MeineAufgaben are the tasks a person sees (laib#878): the admins', the
 // household's and their own, open and done; Homes decides who sees the admins'.
 // A list read is kept for KeptAufgaben.
@@ -786,15 +782,6 @@ func (c *Client) MeineAufgaben(ctx context.Context, von string) (Aufgaben, error
 func (c *Client) meineAufgaben(ctx context.Context, von string) (Aufgaben, error) {
 	var out Aufgaben
 	text, err := c.CallTyped(ctx, "aufgabe", map[string]any{"action": "list", "alle": true, "von": von})
-	if err != nil {
-		return out, err
-	}
-	return out, decodeJSON("aufgabe", text, &out)
-}
-
-func (c *Client) BoxAufgaben(ctx context.Context) (Aufgaben, error) {
-	var out Aufgaben
-	text, err := c.CallTyped(ctx, "aufgabe", map[string]any{"action": "list", "alle": true})
 	if err != nil {
 		return out, err
 	}

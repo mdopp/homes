@@ -89,6 +89,7 @@ type (
 		Skill        *SkillVon `json:"skill,omitempty"`        // a card made from a skill on Homes' Skills area (Bearbeiten, Ausprobieren)
 		Grund        *string   `json:"grund,omitempty"`        // a failed card (blockiert): its run's one sentence, what happened and what now (laib Ablauf L-158)
 		ModellGrund  string    `json:"modell_grund,omitempty"` // who works on it and why: the newest run's modellwahl.satz (laib ADR 0040, Ablauf L-159)
+		Ruht         bool      `json:"ruht,omitempty"`         // the standing card „Wissen“ while it asks nothing: there to be talked to, no question (owner 2026-12-22)
 		Verlauf      []Eintrag `json:"verlauf,omitempty"`
 	}
 	// SkillVon is the skill a card was made from; Probe: a trial, whose
@@ -290,7 +291,7 @@ func (b Board) Offen(wartend int) string {
 	for _, k := range b.Karten() {
 		n[map[string]string{"laeuft": "l", "bereit": "b"}[k.Stand]]++
 	}
-	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"w", "wartet auf dich", "warten auf dich"}, {"b", "bereit", "bereit"}} {
+	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"w", "braucht dich", "brauchen dich"}, {"b", "bereit", "bereit"}} {
 		if v := n[g[0]]; v > 0 {
 			z = append(z, strconv.Itoa(v)+" "+g[1+min(v-1, 1)])
 		}
@@ -440,7 +441,21 @@ func (s Show) Karte() Karte {
 		}
 	}
 	k.Verlauf = v
+	k.Ruht = s.Steht()
+	if k.Stand == "rueckfrage" && !k.Ruht && !fragt(v) { // stopped with a report, no question: not one to answer
+		k.Stand = "blockiert"
+	}
 	return k
+}
+
+// fragt says whether the card's last word to him is a question: choices, or a question mark.
+func fragt(v []Eintrag) bool {
+	for i := len(v) - 1; i >= 0; i-- {
+		if v[i].Von != "du" && strings.TrimSpace(v[i].Text) != "" {
+			return len(v[i].Wahl) > 0 || strings.Contains(v[i].Text, "?")
+		}
+	}
+	return true // nothing said yet: Hermes' block is a question
 }
 
 // summaryNach is how long after a run's end a comment of its lane still

@@ -41,7 +41,7 @@ episode, a music wish that arrived. A text is at most 1000 characters,
 control characters are dropped, the person is a login; bote-notify takes her
 first reachable channel and limits how many a minute. Unset (no Bote), no
 message goes out: the log says so once per kind, and what waited stays on
-its page (the admins' Start, Deine Aufgaben).
+its page (the admins' Start, Für dich).
 
 `HOMES_ASSISTANT` is the assistant's name and `HOMES_WAKEWORD` the wake word
 as the family says it („Okay Nabu“, „Hey Jarvis“ or „Hey Mycroft“), both

@@ -14,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/usage"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // What the family uses (haus#50, owner decision 2026-10-16): Homes counts
@@ -34,7 +35,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	EinkaufPath: "einkauf", EinkaufRezeptePath: "rezepte", MusikPath: "musik", PodcastsPath: "podcasts", GesehenPath: "gesehen",
 	DiscogsPath: "discogs", PlattePath: "platte", DokumentePath: "dokumente", DokumenteSuchePath: "dokumente-suche", ScannenPath: "scannen", TrennblattPath: "trennblatt",
 	AktivierungswortPath: "aktivierungswort", DatenPath: "daten", StandortPath: "standort", "/netzlaufwerk": "netzlaufwerk",
-	"/willkommen": "willkommen", "/adresse": "adresse", "/aufgaben": "aufgaben", "/wartet": "wartet", AufgabenPath: "box-aufgaben",
+	"/willkommen": "willkommen", "/adresse": "adresse", warten.Pfad: "fuer-dich",
 	"/box/einladen": "einladen", "/kalender/verwalten": "kalender-verwalten", "/kalender/hinzufuegen": "kalender-hinzufuegen",
 	"/kalender/aendern": "kalender-aendern",
 	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)

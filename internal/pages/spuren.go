@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // What a box lacks leaves a trace (homes ADR 0001 §10, owner 2026-11-04:
@@ -264,7 +265,7 @@ func ModulSeite(cfg StartConfig) http.HandlerFunc {
 		if x := wunschVon(ws, m.Name); x != nil {
 			c.Add(texte.Von(r).T(texte.ModulWunsch), texte.Von(r).T(texte.ID("spur."+m.Spur(x)))+" · "+x.Seit)
 		}
-		c.AddLink("Box-Aufgaben", "", boxAufgabenPfad)
+		c.AddLink("Für dich", "", warten.Pfad)
 		b.WriteString(c.HTML())
 		b.WriteString(schalterForm(m))
 		writePage(w, http.StatusOK, b)

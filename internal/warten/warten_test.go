@@ -50,11 +50,11 @@ func folge(s Stand) string {
 func TestFuerPerViewer(t *testing.T) {
 	q, lf, bf := quellen(t)
 	for _, p := range []string{"michael", "petra"} {
-		s := q.Fuer(t.Context(), p, true)
+		s := q.Fuer(t.Context(), "de", p, true)
 		if got := folge(s); got != "entscheidung:7 frage:"+brettfake.Frage+" fehler:"+brettfake.Gescheitert+" anfrage:zugang-"+mustOffen(t, q)[0].ID {
 			t.Errorf("%s: %s", p, got)
 		}
-		if s.Anzahl != 4 || s.Satz != "1 Entscheidung in der Inbox · 1 Frage auf dem Auftragsbrett · 1 gescheiterter Auftrag · 1 Anfrage in Homes" {
+		if s.Anzahl != 4 || s.Satz != "1 Freigabe · 1 Auftrag fragt dich · 1 Auftrag kommt nicht weiter · 1 Anfrage" {
 			t.Errorf("%s: %d %q", p, s.Anzahl, s.Satz)
 		}
 		if s.Eintraege[0].Link != "https://laib.example/inbox#7" || s.Eintraege[1].Link != "https://homes.example/auftraege/"+brettfake.Frage ||
@@ -69,17 +69,17 @@ func TestFuerPerViewer(t *testing.T) {
 		}
 	}
 	vorher, gefragt := len(bf.Anfragen()), len(lf.Gefragt)
-	if s := q.Fuer(t.Context(), "anna", false); s.Anzahl != 0 || s.Satz != "" || len(s.Eintraege) != 0 || len(s.Teile) != 0 || s.Teile == nil || s.Eintraege == nil {
+	if s := q.Fuer(t.Context(), "de", "anna", false); s.Anzahl != 0 || s.Satz != "" || len(s.Eintraege) != 0 || len(s.Teile) != 0 || s.Teile == nil || s.Eintraege == nil {
 		t.Errorf("anna, family: %+v", s)
 	}
 	if len(bf.Anfragen()) != vorher || len(lf.Gefragt) != gefragt {
 		t.Error("the board or Laib was asked for a family member")
 	}
-	if s := q.Fuer(t.Context(), "", true); s.Anzahl != 0 {
+	if s := q.Fuer(t.Context(), "de", "", true); s.Anzahl != 0 {
 		t.Errorf("nobody: %+v", s)
 	}
 	var keine *Quellen
-	if s := keine.Fuer(t.Context(), "michael", true); s.Anzahl != 0 || s.Eintraege == nil {
+	if s := keine.Fuer(t.Context(), "de", "michael", true); s.Anzahl != 0 || s.Eintraege == nil {
 		t.Errorf("no sources: %+v", s)
 	}
 }
@@ -104,11 +104,11 @@ func TestEinKartenGespraechZaehltEinmal(t *testing.T) {
 	}
 	bf.Arbeitet(id, 1, nil)
 	bf.Ende(id, "gescheitert", 2)
-	if got := folge(q.Fuer(t.Context(), "michael", true)); got != "entscheidung:7 frage:"+brettfake.Frage+" fehler:"+brettfake.Gescheitert {
+	if got := folge(q.Fuer(t.Context(), "de", "michael", true)); got != "entscheidung:7 frage:"+brettfake.Frage+" fehler:"+brettfake.Gescheitert {
 		t.Errorf("the talk counted twice: %s", got)
 	}
 	lf.Offen = lf.Offen[1:]
-	if got := folge(q.Fuer(t.Context(), "michael", true)); !strings.Contains(got, id) {
+	if got := folge(q.Fuer(t.Context(), "de", "michael", true)); !strings.Contains(got, id) {
 		t.Errorf("entry decided, the card still waits: %s", got)
 	}
 }
@@ -117,13 +117,13 @@ func TestEinKartenGespraechZaehltEinmal(t *testing.T) {
 func TestStummeQuelle(t *testing.T) {
 	q, _, bf := quellen(t)
 	bf.Status = 502
-	s := q.Fuer(t.Context(), "michael", true)
-	if s.Anzahl != 2 || len(s.Stumm) != 1 || s.Stumm[0] != SagtBrettStumm {
+	s := q.Fuer(t.Context(), "de", "michael", true)
+	if s.Anzahl != 2 || len(s.Stumm) != 1 || s.Stumm[0] != "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier." {
 		t.Errorf("board silent: %+v", s)
 	}
 	q.Laib = &laib.Client{URL: "http://127.0.0.1:1", Token: "x"}
-	s = q.Fuer(t.Context(), "michael", true)
-	if s.Anzahl != 1 || len(s.Stumm) != 2 || s.Stumm[0] != SagtInboxStumm {
+	s = q.Fuer(t.Context(), "de", "michael", true)
+	if s.Anzahl != 1 || len(s.Stumm) != 2 || s.Stumm[0] != "Laibs Inbox hat nicht geantwortet: was dort wartet, fehlt hier." {
 		t.Errorf("both silent: %+v", s)
 	}
 }
@@ -135,7 +135,7 @@ func TestNichtsWartet(t *testing.T) {
 	lf.Offen = []map[string]any{}
 	bf.Archiviere(brettfake.Frage)
 	bf.Archiviere(brettfake.Gescheitert)
-	s := q.Fuer(t.Context(), "michael", true)
+	s := q.Fuer(t.Context(), "de", "michael", true)
 	if s.Anzahl != 0 || s.Satz != "" || len(s.Teile) != 0 || len(s.Eintraege) != 0 || s.Stumm != nil {
 		t.Errorf("%+v", s)
 	}
@@ -143,8 +143,8 @@ func TestNichtsWartet(t *testing.T) {
 
 // The parts' words, one and more.
 func TestZaehlen(t *testing.T) {
-	s := zaehlen(Stand{Eintraege: []Eintrag{{Art: Frage}, {Art: Frage}, {Art: Pruefung}, {Art: Entscheidung}}})
-	if s.Satz != "1 Entscheidung in der Inbox · 2 Fragen auf dem Auftragsbrett · 1 Auftrag zum Prüfen" || s.Anzahl != 4 {
+	s := zaehlen("de", Stand{Eintraege: []Eintrag{{Art: Frage}, {Art: Frage}, {Art: Pruefung}, {Art: Entscheidung}}})
+	if s.Satz != "1 Freigabe · 2 Aufträge fragen dich · 1 Auftrag ist fertig zum Ansehen" || s.Anzahl != 4 {
 		t.Errorf("%q %d", s.Satz, s.Anzahl)
 	}
 	if k := kurz(strings.Repeat("ab ", 100)); len([]rune(k)) > 160 || !strings.HasSuffix(k, "…") {
@@ -158,19 +158,19 @@ func TestZaehlen(t *testing.T) {
 func TestWissenWartetNurWennSieFragt(t *testing.T) {
 	q, _, bf := quellen(t)
 	id := bf.Wissen()
-	vorher := q.Fuer(t.Context(), "michael", true)
+	vorher := q.Fuer(t.Context(), "de", "michael", true)
 	if strings.Contains(folge(vorher), id) || vorher.Anzahl != 4 || vorher.Zahl(Frage) != 1 {
 		t.Fatalf("the standing card waits while it asks nothing: %s", folge(vorher))
 	}
 	bf.Schreibt(id, "du", "Was weißt du über mich?")
 	bf.Schreibt(id, "qwen", "Dass du kurze Antworten magst.")
-	if s := q.Fuer(t.Context(), "michael", true); strings.Contains(folge(s), id) {
+	if s := q.Fuer(t.Context(), "de", "michael", true); strings.Contains(folge(s), id) {
 		t.Errorf("a talk with the worker counts: %s", folge(s))
 	}
 	bf.Schreibt(id, "werkstatt", "1 von 1 · Neu gelernt\nSoll sich jeder Arbeiter das merken: „Kurze Antworten.“?\n"+
 		"wahl: [\"Übernehmen\", \"Weglassen\", \"Ändern …\", \"Später weiter\"]")
-	s := q.Fuer(t.Context(), "michael", true)
-	if s.Anzahl != 5 || s.Zahl(Frage) != 2 || !strings.Contains(folge(s), "frage:"+id) || !strings.Contains(s.Satz, "2 Fragen auf dem Auftragsbrett") {
+	s := q.Fuer(t.Context(), "de", "michael", true)
+	if s.Anzahl != 5 || s.Zahl(Frage) != 2 || !strings.Contains(folge(s), "frage:"+id) || !strings.Contains(s.Satz, "2 Aufträge fragen dich") {
 		t.Errorf("its question does not count: %d %s %q", s.Anzahl, folge(s), s.Satz)
 	}
 	for _, e := range s.Eintraege {
@@ -179,7 +179,7 @@ func TestWissenWartetNurWennSieFragt(t *testing.T) {
 		}
 	}
 	bf.Schreibt(id, "werkstatt", "Übernommen: „Kurze Antworten.“.\nFertig, es ist nichts mehr offen.")
-	if s := q.Fuer(t.Context(), "michael", true); strings.Contains(folge(s), id) || s.Anzahl != 4 {
+	if s := q.Fuer(t.Context(), "de", "michael", true); strings.Contains(folge(s), id) || s.Anzahl != 4 {
 		t.Errorf("answered, it still waits: %s", folge(s))
 	}
 }

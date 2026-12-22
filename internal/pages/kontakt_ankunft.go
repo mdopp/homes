@@ -24,7 +24,7 @@ import (
 // initials and the name (karteKopf), what came as chips, one big „In meine
 // Kontakte“, or for one of one's own cards that may be that person „Gehört
 // zu X?“ with Zusammenführen and Neu anlegen; small „Später“ (nothing
-// decided, it stays on Deine Aufgaben) and „Verwerfen“. Decided, the check
+// decided, it stays on Für dich) and „Verwerfen“. Decided, the check
 // and what the phone will do; the phone writes it (InsHandy), as the app's
 // one tap. The sender's alone: anyone else's address is gone, as one that
 // never was (Antworten).

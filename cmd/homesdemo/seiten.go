@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -142,7 +143,7 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 	mux.HandleFunc(pages.FamiliePath, pages.Familie(cfg))
 	mux.HandleFunc(pages.FamiliePersonPath, pages.FamiliePerson(cfg))
 	// Kontakt prüfen lassen (owner 2026-11-07): the review pages here, the page without a login on a listener of its own, as on the box
-	cfg.DNS, cfg.KontaktURL = demoDNS{}, "http://"+*kontaktAddr // the store is main's, shared with Deine Aufgaben
+	cfg.DNS, cfg.KontaktURL = demoDNS{}, "http://"+*kontaktAddr // the store is main's, shared with Für dich
 	mux.HandleFunc(pages.PruefenPath, pages.Pruefen(cfg))
 	mux.HandleFunc(pages.KontaktEinladenPath, pages.KontaktEinladen(cfg))
 	mux.HandleFunc(pages.AntwortenPath, pages.Antworten(cfg))
@@ -158,7 +159,7 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 		},
 		Teilen: cfg.Teilen, Antworten: cfg.Antworten, KontaktURL: cfg.KontaktURL, Einrichtung: admins, Haushalt: haushalt.Config{Contacts: cfg.Contacts, PhoneCountry: "49"},
 		Wartet: cfg.Wartet, LaibURL: cfg.LaibURL})
-	mux.Handle("/napi/jetzt", api)  // the badge and the notification: what waits, as Start and /wartet count it (owner 2026-12-11)
+	mux.Handle("/napi/jetzt", api)  // the badge and the notification: what waits, as Start and /fuer-dich count it (owner 2026-12-11)
 	mux.Handle("/napi/wartet", api) // and its items
 	mux.Handle("/napi/teilen", api)
 	mux.Handle("/napi/teilen/", api)
@@ -182,7 +183,6 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 	mux.HandleFunc("/box", pages.BoxPage(boxCfg))
 	mux.HandleFunc("/box/", pages.BoxPage(boxCfg))
 	mux.HandleFunc("/box/einladen", pages.Einladen(boxCfg))
-	mux.HandleFunc(pages.AufgabenPath, pages.Aufgaben(boxCfg))
 	mux.HandleFunc("/adresse", pages.Adresse(cfg))
 }
 
@@ -212,9 +212,15 @@ func boxAntwort(name string, args map[string]any) (string, bool) {
 	if _, one := args["service"]; one {
 		return "", false
 	}
+	if name == "laib_inbox" && ohneInbox.Load() {
+		return "[]", true
+	}
 	text, ok := auditLaib[name]
 	return text, ok
 }
+
+// ohneInbox: nothing waits in the demo Laib's Inbox (fuerDichDemo).
+var ohneInbox atomic.Bool
 
 // auditLaib is what the demo's Laib answers for Box: a box with one red and
 // two yellow services, a card waiting, last night's report, one skill, one

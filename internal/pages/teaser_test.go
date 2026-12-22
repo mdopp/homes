@@ -493,16 +493,15 @@ func TestOeffentlichesTellAnonym(t *testing.T) {
 	}
 }
 
-// offeneAufgaben is Deine Aufgaben's open rows as a card, titles and lines.
-// offeneAufgaben is what waits for the viewer (/wartet): a request is no task of Deine Aufgaben's (owner 2026-12-11).
+// offeneAufgaben is „Für dich“ for the viewer; a request is nothing for „Wenn du mal Zeit hast“.
 func offeneAufgaben(r *http.Request, cfg StartConfig) string {
 	if a := einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{}))); strings.Contains(a, "Zugang") {
-		return "Deine Aufgaben has the request: " + a
+		return "among what has time: " + a
 	}
 	cfg.Wartet = &warten.Quellen{Zugang: cfg.Zugang}
 	rec := httptest.NewRecorder()
 	w := httptest.NewRequest("GET", warten.Pfad, nil)
 	w.Header = r.Header.Clone()
-	Wartet(cfg).ServeHTTP(rec, w)
+	FuerDich(cfg).ServeHTTP(rec, w)
 	return rec.Body.String()
 }

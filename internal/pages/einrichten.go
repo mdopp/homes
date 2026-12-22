@@ -13,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // EinrichtenPages is each module's setup (owner 2026-11-04: „die
@@ -87,7 +88,7 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 		name, user := strings.TrimPrefix(r.URL.Path, EinrichtenPages), r.Header.Get("Remote-User")
 		a, ok := cfg.Einrichtung.Eine(user, name)
 		if !ok {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Deine Aufgaben", aufgabenPath, "Deine Aufgaben"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Für dich", warten.Pfad, "Für dich"}.write(w, r, cfg)
 			return
 		}
 		if r.Method == http.MethodPost {

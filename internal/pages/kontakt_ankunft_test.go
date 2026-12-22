@@ -126,7 +126,7 @@ func TestKontaktAnkunftMerged(t *testing.T) {
 	}
 }
 
-// Discarded: Verwerfen takes nothing, the card says so without the check, Deine Aufgaben has it no
+// Discarded: Verwerfen takes nothing, the card says so without the check, Für dich has it no
 // more; and an answer not yet sent says nothing came.
 func TestKontaktAnkunftDiscardedAndWaiting(t *testing.T) {
 	cfg, _ := pruefenCfg(t)

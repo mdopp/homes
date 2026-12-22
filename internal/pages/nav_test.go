@@ -5,6 +5,7 @@ import (
 
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/warten"
 )
 
 // TestKatalogMatchesThePages: every area of modul.Katalog has its name in
@@ -14,7 +15,7 @@ func TestKatalogMatchesThePages(t *testing.T) {
 	seiten := map[string]string{"dokumente": DokumentePath, "kontakte": KontaktePath, "familie": FamiliePath, "einkauf": EinkaufPath,
 		"rezepte": RezeptePath, "platte": PlattePath, "discogs": DiscogsPath, "podcasts": PodcastsPath, "gesehen": GesehenPath, "musik": MusikPath,
 		"zusammen": ZusammenPath, "meine-daten": MeineDatenPath, "daten-sichern": DatenPath, "archiv": ArchivPath, "standort": StandortPath,
-		"aufgaben": aufgabenPath, "sprechen": "/sprechen"}
+		"aufgaben": warten.Pfad, "sprechen": "/sprechen"}
 	for _, b := range modul.Katalog {
 		if w := texte.T(texte.ID(b.Wort)); w == b.Wort || w == "" {
 			t.Errorf("%s: its word %q has no German", b.ID, b.Wort)

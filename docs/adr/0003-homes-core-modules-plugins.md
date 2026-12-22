@@ -38,7 +38,7 @@ way.
    address and login. They work without Homes. They *may* register with
    Homes through one contract and then appear in it:
    - a name, an icon and the link to the program;
-   - optionally a Start card, tasks for „Deine Aufgaben“, and app widgets,
+   - optionally a Start card, tasks for „Für dich“, and app widgets,
      each served by the plugin over HTTP in a fixed small format;
    - Homes renders what is registered and links into the plugin for
      everything else. It holds none of the plugin's data except the tasks

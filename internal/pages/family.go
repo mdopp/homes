@@ -106,7 +106,7 @@ body>*{grid-column:1/-1}body>.karte{grid-column:auto}body>.karte:is(.geraete,.be
 // writes its own h1.
 func familyHead(r *http.Request, cfg StartConfig, title string) *strings.Builder {
 	cfg.Gesichter.Merke(r.Header.Get("Remote-User"), r.Header.Get("Remote-Email")) // whose Handy-Kontakte go to Immich
-	cfg.Einrichtung.SahAdmin(r.Header.Get("Remote-User"), isAdmin(r))              // the app's Deine Aufgaben: an admin's rows too (homes#362)
+	cfg.Einrichtung.SahAdmin(r.Header.Get("Remote-User"), isAdmin(r))              // the app's Für dich: an admin's rows too (homes#362)
 	b, sp := &strings.Builder{}, texte.Von(r)                                      // the reader's language (owner 2026-11-18)
 	if title != "Homes" {
 		title = navWortIn(sp, title) + " · Homes"

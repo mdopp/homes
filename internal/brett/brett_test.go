@@ -520,12 +520,12 @@ func TestOffen(t *testing.T) {
 		b       Board
 		wartend int
 	}{
-		"nichts offen":                 {board(), 0},
-		"nichts offen ":                {board("done", "archived", "triage"), 0},
-		"1 läuft":                      {board("running", "done"), 0},
-		"2 laufen · 1 wartet auf dich": {board("running", "running", "blocked"), 1},
-		"2 warten auf dich":            {board("blocked", "review"), 2},
-		"1 läuft · 2 warten auf dich · 3 bereit": {board("running", "blocked", "triage", "todo", "ready", "scheduled"), 2},
+		"nichts offen":              {board(), 0},
+		"nichts offen ":             {board("done", "archived", "triage"), 0},
+		"1 läuft":                   {board("running", "done"), 0},
+		"2 laufen · 1 braucht dich": {board("running", "running", "blocked"), 1},
+		"2 brauchen dich":           {board("blocked", "review"), 2},
+		"1 läuft · 2 brauchen dich · 3 bereit": {board("running", "blocked", "triage", "todo", "ready", "scheduled"), 2},
 		"1 bereit": {board("ready"), 0},
 	} {
 		if got := c.b.Offen(c.wartend); got != strings.TrimSpace(want) {
@@ -538,7 +538,7 @@ func TestOffen(t *testing.T) {
 	defer srv.Close()
 	c := &Client{URL: srv.URL, Key: brettfake.Key}
 	bf.Arbeitet(brettfake.Frage, 1, nil)
-	if b, err := c.Board(t.Context()); err != nil || b.Offen(1) != "1 läuft · 1 wartet auf dich" {
+	if b, err := c.Board(t.Context()); err != nil || b.Offen(1) != "1 läuft · 1 braucht dich" {
 		t.Fatalf("one at work: %q %v", b.Offen(1), err)
 	}
 }

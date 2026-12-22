@@ -69,8 +69,8 @@ func overviewLaib(t *testing.T, services []map[string]any, inbox int, diag strin
 // owner 2026-11-06, „Was braucht mich?“: the Übersicht's top is only what
 // needs the admin, red before yellow — services not green, laib diag's
 // red and yellow findings (info and a service already shown are not),
-// the due Box-Aufgaben, what waits for him (the badge's number, its list
-// /wartet) — and the guarantees below.
+// what waits for him (the badge's number, its list) — and the guarantees
+// below; a task that fell due is no finding (owner 2026-12-22).
 func TestBoxOverviewShowsWhatNeedsTheAdmin(t *testing.T) {
 	var asked []string
 	diag := `[{"severity":"gelb","probe":"bote","detail":"Der Bote antwortet nicht auf die Probe","say":"Signal kommt vielleicht nicht an."},
@@ -81,18 +81,17 @@ func TestBoxOverviewShowsWhatNeedsTheAdmin(t *testing.T) {
 		{"name": "adguard", "state": "grün", "title": "Werbefilter"},
 		{"name": "paperless", "state": "gelb", "title": "Dokumente", "detail": "Redis langsam"},
 		{"name": "immich", "state": "rot", "title": "Fotos", "detail": "startet nicht"},
-	}, 2, diag, func(r map[string]any) { r["aufgabenFaellig"] = 1 }, &asked)
+	}, 2, diag, nil, &asked)
 	page := get(BoxPage(cfg), "admins")
 	mustContain(t, page, "<b>Dokumente</b>", "Redis langsam", "<b>Fotos</b>", "startet nicht",
-		"<b>Signal kommt vielleicht nicht an.</b>", "Der Bote antwortet nicht", "<b>raid</b>", `<a href="/aufgaben?nur=box#aufgabe-3">Box-Aufgabe #3</a>`,
-		"<a href=\"/aufgaben?nur=box\">1 Box-Aufgabe fällig</a>", `<a href="/wartet">Wartet auf dich: 2 Entscheidungen in der Inbox</a>`,
+		"<b>Signal kommt vielleicht nicht an.</b>", "Der Bote antwortet nicht", "<b>raid</b>", `<a href="/fuer-dich#aufgabe-3">Box-Aufgabe #3</a>`,
+		`<a href="/fuer-dich">Für dich: 2 Freigaben</a>`,
 		"Letzte Sicherung", "Letzte Änderung: Paperless wird installiert", "Befunde gemessen vor 12 min", `<a href="https://laib.box.test/">Auslastung, Temperaturen, Operator, Morgenbericht und Journal stehen auf der Laib-Seite ›</a>`)
-	mustNotContain(t, page, "Werbefilter", "kein Wächter", "immich.service ist failed", "Alles in Ordnung", "immich: mehr Speicher", "Laib das Verb befunde kennt")
-	before(t, page, "<b>Fotos</b>", "<b>raid</b>")             // red first
-	before(t, page, "<b>raid</b>", "<b>Dokumente</b>")         // then yellow
-	before(t, page, "<b>Signal kommt", "1 Box-Aufgabe fällig") // the due Aufgaben after the findings
-	before(t, page, "1 Box-Aufgabe fällig", "Wartet auf dich") // what waits last
-	before(t, page, "Wartet auf dich", "Letzte Sicherung")     // the guarantees below
+	mustNotContain(t, page, "Werbefilter", "kein Wächter", "immich.service ist failed", "Alles in Ordnung", "immich: mehr Speicher", "fällig", "Laib das Verb befunde kennt")
+	before(t, page, "<b>Fotos</b>", "<b>raid</b>")     // red first
+	before(t, page, "<b>raid</b>", "<b>Dokumente</b>") // then yellow
+	before(t, page, "<b>Signal kommt", "Für dich: ")   // what waits last
+	before(t, page, "Für dich: ", "Letzte Sicherung")  // the guarantees below
 }
 
 // Nothing needs the admin: one calm line with the guarantees, no list,

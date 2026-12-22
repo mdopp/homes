@@ -35,9 +35,9 @@ import (
 //
 //	{"gut": true,
 //	 "zeilen": [{"art":"geraet","text":"Drucker: nicht erreichbar","seite":"/raeume/sensor.drucker"},
-//	            {"art":"wartet","text":"Wartet auf dich: 2 Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett","seite":"/wartet"},
+//	            {"art":"wartet","text":"Für dich: 2 Freigaben · 1 Auftrag fragt dich","seite":"/fuer-dich"},
 //	            {"art":"an","text":"An: Küche, Wohnzimmer","seite":"/raeume"}],
-//	 "wartet": {"anzahl":3,"satz":"2 Entscheidungen in der Inbox · 1 Frage auf dem Auftragsbrett","liste":"/wartet",
+//	 "wartet": {"anzahl":3,"satz":"2 Freigaben · 1 Auftrag fragt dich","liste":"/fuer-dich",
 //	            "entscheidungen":2,"fragen":1,"inbox":"https://laib.…/inbox"}}   admins only
 //
 // Her favourites are hers; the windows, the lamps and the box are the
@@ -100,14 +100,14 @@ func (j jetzt) get(w http.ResponseWriter, r *http.Request) {
 		reads = append(reads, func(ctx context.Context) { out.Gut, box = j.box(ctx, admin) })
 	}
 	if admin {
-		reads = append(reads, func(ctx context.Context) { out.Wartet = wartetAus(j.c.Wartet.Fuer(ctx, person, true), j.c.LaibURL) })
+		reads = append(reads, func(ctx context.Context) { out.Wartet = wartetAus(j.c.Wartet.Fuer(ctx, sp, person, true), j.c.LaibURL) })
 		if j.c.Brett != nil && !j.c.OhneAuftraege {
 			reads = append(reads, func(ctx context.Context) { auftrag = j.laeuft(ctx) })
 		}
 	}
 	nebeneinander(r.Context(), reads)
 	werkstatt := []jetztZeile{}
-	if z := wartetZeile(out.Wartet); z != nil {
+	if z := wartetZeile(sp, out.Wartet); z != nil {
 		werkstatt = append(werkstatt, *z)
 	}
 	if auftrag != nil {
@@ -310,11 +310,11 @@ func wartetAus(st warten.Stand, laibURL string) *jetztWartet {
 
 // wartetZeile is what waits for an admin in one line, leading to the
 // list of exactly those items; nil while nothing waits.
-func wartetZeile(w *jetztWartet) *jetztZeile {
+func wartetZeile(sp texte.Sprache, w *jetztWartet) *jetztZeile {
 	if w == nil || w.Anzahl == 0 {
 		return nil
 	}
-	return &jetztZeile{Art: "wartet", Text: "Wartet auf dich: " + w.Satz, Seite: w.Liste}
+	return &jetztZeile{Art: "wartet", Text: sp.T(texte.NavAufgaben) + ": " + w.Satz, Seite: w.Liste}
 }
 
 // laeuft is the live line of the board's newest running card; nil without one.

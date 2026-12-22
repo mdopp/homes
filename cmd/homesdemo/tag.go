@@ -12,8 +12,8 @@ import (
 // tagSeiten are a tag's own page and the admins' answer to a wish (ADR
 // 0004 §5, §8): „Bürotür“, which Flurlicht starts on, „Gute Nacht“ to
 // link; a scanner tag that asks for whom. As another person (the cookie
-// wer) a link waits for an admin; as Anna (an admin) on Deine Aufgaben
-// it is answered. It returns the Dienst for Deine Aufgaben's rows.
+// wer) a link waits for an admin; as Anna (an admin) on Für dich
+// it is answered. It returns the Dienst for Für dich's rows.
 func tagSeiten(mux *http.ServeMux, cfg pages.StartConfig, fake *hafake.HA, dir string) *tagaktion.Dienst {
 	fake.AddTag("homes-b0e70e000001", "Bürotür")
 	fake.AddTag("homes-5ca11e000001", "Scanner")

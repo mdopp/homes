@@ -5,7 +5,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -72,7 +74,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -139,7 +143,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -206,7 +212,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -273,7 +281,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -340,7 +350,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -407,7 +419,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -474,7 +488,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -541,7 +557,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -608,7 +626,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -675,7 +695,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -742,7 +764,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -809,7 +833,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -876,7 +902,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -943,7 +971,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1010,7 +1040,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1077,7 +1109,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1144,7 +1178,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1211,7 +1247,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1278,7 +1316,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1345,7 +1385,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1412,7 +1454,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1479,7 +1523,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1546,7 +1592,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1613,7 +1661,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1680,7 +1730,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse
@@ -1747,7 +1799,9 @@ GET /start/spuren → /start/spuren
 GET /start/anfordern → /start/anfordern
 GET /mehr → /
 GET /module/podcasts → /module/
+GET /fuer-dich → /fuer-dich
 GET /aufgaben → /aufgaben
+GET /wartet → /wartet
 GET /live → /live
 GET /willkommen → /willkommen
 GET /adresse → /adresse

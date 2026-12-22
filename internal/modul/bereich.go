@@ -61,7 +61,7 @@ var Katalog = []Bereich{
 	{ID: "standort", Wort: "modul.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "sprechen", Wort: "modul.sprechen", Icon: "sprechen", Modul: "sprechen", Ort: Kachel, Pfad: "/sprechen", App: true}, // owner 2026-12-06: a tile, on the web and in the app
 	{ID: "netzlaufwerk", Wort: "modul.netzlaufwerk", Icon: "netzlaufwerk", Modul: "netzlaufwerk", Ort: Kachel, Pfad: "/netzlaufwerk", Wer: Angemeldet},
-	{ID: "aufgaben", Wort: "nav.aufgaben", Icon: "aufgaben", Pfad: "/aufgaben", Wer: Angemeldet}, // Start's „Deine Aufgaben“ line, as in the app
+	{ID: "aufgaben", Wort: "nav.aufgaben", Icon: "aufgaben", Pfad: "/fuer-dich", Wer: Angemeldet}, // Start's „Für dich“ row, as in the app
 	{ID: "box", Wort: "bereich.box", Icon: "box", Ort: Kachel, Pfad: "/box", Wer: NurAdmins},
 	// the phone's own (ADR 0004, laib ADR 0038 §4, owner 2026-11-28)
 	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Mehr: "ausloeser", App: true},

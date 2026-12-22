@@ -448,8 +448,10 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 		}
 		if b := s.napi.Brett; b != nil && !s.napi.OhneAuftraege && admin(person) { // an admin's Aufträge: how many run, wait for them
 			if board, err := b.Board(c); err == nil {
-				w := s.napi.Wartet.Fuer(c, person, true)
-				out["auftraege"] = board.Offen(w.Zahl(warten.Frage) + w.Zahl(warten.Fehler) + w.Zahl(warten.Pruefung))
+				w := s.napi.Wartet.Fuer(c, "de", person, true)
+				if n := w.Zahl(warten.Frage) + w.Zahl(warten.Fehler) + w.Zahl(warten.Pruefung); n > 0 || len(w.Stumm) == 0 { // never „nichts offen“ over what was not read
+					out["auftraege"] = board.Offen(n)
+				}
 			}
 		}
 		return out

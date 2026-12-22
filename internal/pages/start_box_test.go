@@ -122,14 +122,15 @@ func TestStartDoesNotWaitForLaib(t *testing.T) {
 	}
 }
 
-// Laib not answering: nobody is told anything in Deine Aufgaben's place
-// (nothing to do), only the neutral claim, never the error; nothing
+// Laib not answering: the row says that something could not be read, never
+// „nichts zu tun“ and never the error, with the neutral claim; nothing
 // configured, nothing to fetch. Anything else under /start is a 404 in the
 // family's frame.
 func TestStartBoxLineWhenLaibDoesNotAnswer(t *testing.T) {
 	h := Start(StartConfig{Laib: brokenLaib(t), Loc: berlin(t)})
 	for _, g := range []string{"family", "admins"} {
-		if rec := ask(h, StartBoxPath, g); rec.Code != 200 || rec.Body.String() != `<span hidden data-claim="Dein Zuhause, klar im Blick."></span>` { // the neutral claim: Laib did not say all is well
+		if rec := ask(h, StartBoxPath, g); rec.Code != 200 || !strings.HasSuffix(rec.Body.String(), `<span hidden data-claim="Dein Zuhause, klar im Blick."></span>`) || strings.Contains(rec.Body.String(), "nichts") ||
+			!strings.Contains(rec.Body.String(), "Die Aufgaben von der Box lassen sich gerade nicht lesen.") { // the neutral claim: Laib did not say all is well
 			t.Fatalf("%s → %d %q", g, rec.Code, rec.Body.String())
 		}
 	}
@@ -141,13 +142,13 @@ func TestStartBoxLineWhenLaibDoesNotAnswer(t *testing.T) {
 	}
 }
 
-// owner 2026-11-27 and 2026-12-06: Deine Aufgaben is the app's one row —
+// owner 2026-11-27 and 2026-12-06: Für dich is the app's one row —
 // the next open task as its line, the number open, orange while one is
 // urgent (a key the box waits for), a tap to the list; none open, no row.
 // What waits for an admin's yes is not a task: its own row „Wartet auf
 // dich“ above, the badge's number (owner 2026-12-11). One test per viewer:
 // the owner (an admin), another person, an admin who is not the owner.
-func TestStartDeineAufgabenZeile(t *testing.T) {
+func TestStartFuerDichZeile(t *testing.T) {
 	ready := allGreen(t)
 	more := map[string]string{
 		"laib_inbox": `[{"id":412,"reason":"Immich: neue Version","status":"open"}]`,
@@ -169,30 +170,24 @@ func TestStartDeineAufgabenZeile(t *testing.T) {
 
 	// the owner, an admin: what waits first, its own row; her own, the household's and the admins' tasks
 	owner := zeile("anna", "family,admins")
-	wartet := `<a class="karte aufgaben-zeile wartet-zeile" href=/wartet><span class=was><b>Wartet auf dich</b><span class=naechste>1 Entscheidung in der Inbox</span></span><span class="zahl dringend" data-anzahl>1</span></a>`
-	mustContain(t, owner, wartet, `<a class="karte aufgaben-zeile" href=/aufgaben>`, "<b>Deine Aufgaben</b>", `<span class=naechste>Signal-Nummer eintragen</span>`,
-		`<span class=zahl>3 Aufgaben offen</span>`)
-	mustNotContain(t, owner, "Bens Sache", "Für alle") // one line: the next only
+	mustContain(t, owner, `<a class="karte aufgaben-zeile" href=/fuer-dich><span class=was><b>Für dich</b><span class=naechste>1 Freigabe</span></span><span class="zahl dringend" data-anzahl>1</span></a>`)
+	mustNotContain(t, owner, "Bens Sache", "Für alle", "Signal-Nummer")
 
-	// another person, the family: her own and the household's, nothing urgent
+	// another person, the family: something for another day, no number
 	ben := zeile("ben", "family")
-	mustContain(t, ben, `<span class=naechste>Für alle</span>`, `<span class=zahl>2 Aufgaben offen</span>`)
-	mustNotContain(t, ben, "Entscheidung", `"zahl dringend"`, "Wartet auf dich")
+	mustContain(t, ben, "<span class=naechste>Nichts zu entscheiden</span></span></a>")
+	mustNotContain(t, ben, "Freigabe", `"zahl dringend"`)
 
-	// an admin who is not the owner: the decision and the admins', not anna's
-	carla := zeile("carla", "family,admins")
-	mustContain(t, carla, wartet, `<span class=zahl>2 Aufgaben offen</span>`)
+	// an admin who is not the owner: the same number
+	mustContain(t, zeile("carla", "family,admins"), "<span class=naechste>1 Freigabe</span>")
 
-	// nothing open: no row, only the claim, and for an admin the Box tile's empty line
+	// nothing at all: the row stays, quiet, with the claim, and for an admin the Box tile's empty line
 	calm := Start(StartConfig{Laib: fakeLaib(t, allGreen(t), nil), Loc: berlin(t), Now: cfg.Now})
 	for g, want := range map[string]string{"family": "", "family,admins": `<span hidden data-kachel="/box" data-zeile=""></span>`} {
-		if b := ask(calm, StartBoxPath, g).Body.String(); b != `<span hidden data-claim="Deinem Zuhause geht es gut."></span>`+want {
+		b := ask(calm, StartBoxPath, g).Body.String()
+		if !strings.Contains(b, "Gerade ist nichts für dich zu tun.") || strings.Contains(b, "data-anzahl") || !strings.HasSuffix(b, `<span hidden data-claim="Deinem Zuhause geht es gut."></span>`+want) {
 			t.Errorf("%s, all well: %q", g, b)
 		}
-	}
-	// one task: „1 Aufgabe offen“
-	if got := aufgabenZeile(httptest.NewRequest("GET", "/start", nil), []aufgabe{{titel: "Eine", art: artEinrichten}}); !strings.Contains(got, ">1 Aufgabe offen<") {
-		t.Errorf("one task: %s", got)
 	}
 }
 
