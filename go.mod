@@ -2,4 +2,6 @@ module github.com/mdopp/homes
 
 go 1.27
 
+toolchain go1.27.5
+
 require github.com/mdopp/gestaltung v0.1.0 // indirect
