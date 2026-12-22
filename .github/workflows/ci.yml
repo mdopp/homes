@@ -3,9 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
-permissions:
+permissions: # only the image job writes (its own permissions)
   contents: read
-  packages: write
 jobs:
   test:
     runs-on: ubuntu-latest
