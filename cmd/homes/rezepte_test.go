@@ -108,8 +108,8 @@ func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
 // keinAdmin: nobody is an admin of the box.
 func keinAdmin(string) bool { return false }
 
-// Owner field feedback 2026-12-07: the app's Aufträge tile says what runs
-// and what waits; only an admin's (the Aufträge are theirs), none while the
+// Owner field feedback 2026-12-07: the app's tile „Werkstatt“ says what
+// runs, never what needs him (2026-12-22: „Für dich“'s); only an admin's (the Werkstatt is theirs), none while the
 // board is silent or the Aufträge are off: the app then says its own hint.
 func TestTheAuftraegeTileSaysTheBoard(t *testing.T) {
 	s, _, _ := fullSite(t)
@@ -119,12 +119,12 @@ func TestTheAuftraegeTileSaysTheBoard(t *testing.T) {
 	s.napi.Brett = &brett.Client{URL: srv.URL, Key: brettfake.Key}
 	s.napi.Wartet = wartenOf(s)
 	admin := func(p string) bool { return p == "anna" }
-	// a question and a failed card wait for him, as the badge counts them; the card in Besprechung is his draft
-	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "2 brauchen dich" {
+	// a question and a failed card are „Für dich“'s; the card in Besprechung is his draft
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "Gerade nichts in Arbeit" {
 		t.Fatalf("the admin's line: %v", got)
 	}
 	bf.Arbeitet(brettfake.Frage, 1, nil)
-	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "1 läuft · 1 braucht dich" {
+	if got := bereiche(s, admin)(t.Context(), "anna"); got["auftraege"] != "1 läuft" {
 		t.Fatalf("one at work: %v", got)
 	}
 	if got := bereiche(s, admin)(t.Context(), "ben"); got["auftraege"] != "" {

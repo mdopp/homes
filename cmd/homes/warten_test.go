@@ -57,8 +57,8 @@ func wartenSite(t *testing.T) (site, *laibfake.Laib, *brettfake.Brett) {
 // His evening of that day: two cards of the board ask him (one is „Wissen“,
 // the other stopped with a report and no question), sixteen things for when
 // there is time. The badge and the notification's line (/napi/jetzt),
-// /napi/wartet, Start's row, the page, the Box page, the Aufträge tile and
-// the board's own list say 2, nothing of the sixteen counts; and at 0
+// /napi/wartet, Start's row, the page and the Box page say 2, the board's own
+// list labels those two; the tile „Werkstatt“ says no number of them, nothing of the sixteen counts; and at 0
 // nothing at all: no number, no line, no badge, no „0“.
 func TestEverySurfaceSaysTheOneCount(t *testing.T) {
 	s, lf, bf := wartenSite(t)
@@ -222,8 +222,8 @@ func jedeOberflaeche(t *testing.T, s site, h http.Handler, p string, st warten.S
 	}
 	tile := bereiche(s, s.napi.Einrichtung.IstAdmin)(t.Context(), p)["auftraege"]
 	karten := st.Zahl(warten.Frage) + st.Zahl(warten.Fehler) + st.Zahl(warten.Pruefung)
-	if n := zahlIn(tile, `(\d+) brauch(?:t|en) dich`); n != karten {
-		t.Errorf("%s: the Aufträge tile %q, the badge's cards %d", p, tile, karten)
+	if tile != "Gerade nichts in Arbeit" { // nothing runs here: the number lives in „Für dich“ alone (2026-12-22)
+		t.Errorf("%s: the tile „Werkstatt“ says %q", p, tile)
 	}
 	// the board's list, as the app labels its cards
 	var brettListe struct {

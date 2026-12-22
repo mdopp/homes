@@ -54,11 +54,11 @@ var auftragWait, diktatWait = 30 * time.Second, 90 * time.Second
 
 // The answers a person reads, as {"fehler":…}.
 const (
-	saysKeinBrett      = "Das Auftragsbrett ist noch nicht eingerichtet: die Werkstatt legt es bei ihrem nächsten Start an. Versuch es später noch einmal."
-	saysBrettLangsam   = "Das Auftragsbrett hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal."
-	saysBrettWeg       = "Das Auftragsbrett antwortet gerade nicht. Versuch es gleich noch einmal; hilft das nicht, sieh auf Laibs Seite nach, ob der Bote läuft."
-	saysBrettZu        = "Das Auftragsbrett lässt Homes gerade nicht hinein. Sieh auf Laibs Seite nach, ob der Bote läuft; nach seinem nächsten Start geht es wieder."
-	saysBrettNein      = "Das Auftragsbrett hat das nicht angenommen. Lade den Auftrag neu und versuch es noch einmal."
+	saysKeinBrett      = "Die Werkstatt ist noch nicht fertig eingerichtet; das geschieht bei ihrem nächsten Start. Versuch es später noch einmal."
+	saysBrettLangsam   = "Die Werkstatt hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal."
+	saysBrettWeg       = "Die Werkstatt antwortet gerade nicht. Versuch es gleich noch einmal; hilft das nicht, sieh auf Laibs Seite nach, ob der Bote läuft."
+	saysBrettZu        = "Die Werkstatt lässt Homes gerade nicht hinein. Sieh auf Laibs Seite nach, ob der Bote läuft; nach seinem nächsten Start geht es wieder."
+	saysBrettNein      = "Die Werkstatt hat das nicht angenommen. Lade den Auftrag neu und versuch es noch einmal."
 	saysAuftragWeg     = "Diesen Auftrag gibt es auf dem Brett nicht (mehr). Lade die Liste neu."
 	saysAnhangWeg      = "Diese Datei hat der Auftrag nicht. Öffne den Auftrag neu."
 	saysAuftragLeer    = "Schreib etwas hinein, bevor du es schickst."

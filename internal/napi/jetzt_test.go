@@ -130,7 +130,7 @@ func TestJetztSagtWasNichtGelesenWurde(t *testing.T) {
 	bf, _, jetzt := jetztHaus(t, func(c *Config) { c.Laib = nil })
 	bf.Status = 502
 	m := jetzt("devM")
-	if m.Wartet == nil || m.Wartet.Anzahl != 0 || m.Wartet.Satz != "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier." || strings.Contains(texteVon(m.Zeilen), "wartet=") {
+	if m.Wartet == nil || m.Wartet.Anzahl != 0 || m.Wartet.Satz != "Die Werkstatt hat nicht geantwortet: was dort wartet, fehlt hier." || strings.Contains(texteVon(m.Zeilen), "wartet=") {
 		t.Errorf("%+v %s", m.Wartet, texteVon(m.Zeilen))
 	}
 }

@@ -30,6 +30,12 @@ orange hid the one thing that waited.
 5. A source that did not answer is said; nobody is told that nothing waits
    over what was not read.
 
+6. **The area beside it is the „Werkstatt“** (owner 2026-12-22, „Ja!“; en
+   Workshop, es Taller, fr Atelier): „Aufträge“ sounded like something he
+   must do. A card stays an „Auftrag“. Its tile says only what happens there
+   („2 laufen · 1 wartet auf den Start“, „Gerade nichts in Arbeit“), no
+   number of what needs him. No other module or card is called so.
+
 ## Consequences
 
 `/wartet`, `/aufgaben`, `/box/aufgaben` redirect, for notifications a phone

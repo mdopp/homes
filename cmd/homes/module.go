@@ -25,7 +25,6 @@ import (
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/texte"
-	"github.com/mdopp/homes/internal/warten"
 )
 
 // kern are the variables of what is always on and no module (ADR 0001 §1,
@@ -124,7 +123,7 @@ func katalog(s site) []modul.Modul {
 			Env: []string{"HOMES_SAMBA_DIR", "HOMES_SAMBA_HOST"}},
 			s.samba != nil, "Auf dieser Box gibt es kein Netzlaufwerk."),
 		bau(modul.Modul{Name: "werkstatt", Env: []string{"HOMES_WERKSTATT_REPOS", "HOMES_GITHUB_API", "HOMES_WERKSTATT_ANMELDUNG_URL", "HOMES_WERKSTATT_ANMELDUNG_TOKEN"}},
-			s.tickets != nil || s.anmeldung != nil, "Für diese Box ist keine Werkstatt eingetragen."),
+			s.tickets != nil || s.anmeldung != nil, "Für diese Box sind weder Claude noch Tickets eingetragen."),
 		bau(modul.Modul{Name: "auftraege", Backend: "bote", Env: []string{"HOMES_BRETT_URL", "HOMES_BRETT_KEY"}}, // the Auftragsbrett's cards in the app, admins only, through the Bote's door (laib ADR 0038 §4)
 			n.Brett != nil, "Auf dieser Box läuft kein Bote."),
 		bau(modul.Modul{Name: "nutzung", Backend: "usage-metrics",
@@ -446,12 +445,9 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 				out["dokumente"] = map[bool]string{true: "nichts Neues diese Woche", false: strconv.Itoa(n) + " diese Woche"}[n == 0]
 			}
 		}
-		if b := s.napi.Brett; b != nil && !s.napi.OhneAuftraege && admin(person) { // an admin's Aufträge: how many run, wait for them
+		if b := s.napi.Brett; b != nil && !s.napi.OhneAuftraege && admin(person) { // an admin's Werkstatt: what happens there
 			if board, err := b.Board(c); err == nil {
-				w := s.napi.Wartet.Fuer(c, "de", person, true)
-				if n := w.Zahl(warten.Frage) + w.Zahl(warten.Fehler) + w.Zahl(warten.Pruefung); n > 0 || len(w.Stumm) == 0 { // never „nichts offen“ over what was not read
-					out["auftraege"] = board.Offen(n)
-				}
+				out["auftraege"] = board.Offen()
 			}
 		}
 		return out

@@ -23,7 +23,7 @@ const (
 	neuerAuftragTitel  = 80
 	neuerAuftragWait   = 20 * time.Second
 	saysNeuLeer        = "Schreib zuerst, worum es gehen soll: das Feld ist leer."
-	saysNeuBrettWeg    = "Das Auftragsbrett antwortet gerade nicht, angelegt ist nichts. Versuch es in ein paar Minuten noch einmal – dein Text bleibt hier stehen."
+	saysNeuBrettWeg    = "Die Werkstatt antwortet gerade nicht, angelegt ist nichts. Versuch es in ein paar Minuten noch einmal – dein Text bleibt hier stehen."
 )
 
 // NeuerAuftrag is the page and its POST: admins only, with the Aufträge on.
@@ -31,9 +31,9 @@ func NeuerAuftrag(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case !cfg.Auftraege || cfg.Brett == nil:
-			missing{http.StatusNotFound, "Aufträge gibt es auf dieser Box nicht.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Eine Werkstatt gibt es auf dieser Box nicht.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		case !isAdmin(r):
-			missing{http.StatusForbidden, "Aufträge gibt es nur für die Admins der Box.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusForbidden, "Die Werkstatt gibt es nur für die Admins der Box.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		case r.Method == http.MethodPost:
 			neuerAuftragAnlegen(w, r, cfg)
 		default:
@@ -62,7 +62,7 @@ func neuerAuftragAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig
 		return
 	}
 	protokoll.Printf("homes: neuer auftrag %s by %s", id, r.Header.Get("Remote-User"))
-	b := familyHead(r, cfg, "Aufträge")
+	b := familyHead(r, cfg, "Werkstatt")
 	b.WriteString(neuerAuftragStyle + "<h1>Auftrag angelegt</h1><p role=status>Die Karte liegt in der Besprechung. Die Box antwortet dir dort, sobald du sie öffnest.</p>" +
 		`<p><a class=knopf href="` + html.EscapeString(strings.TrimRight(cfg.PublicURL, "/")+"/auftraege/"+id) + `">In der Homes-App öffnen</a></p>`)
 	writePage(w, http.StatusOK, b)
@@ -70,7 +70,7 @@ func neuerAuftragAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig
 
 // neuerAuftragSeite is the field with text, and problem above it when there is one.
 func neuerAuftragSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, text, problem string) {
-	b := familyHead(r, cfg, "Aufträge")
+	b := familyHead(r, cfg, "Werkstatt")
 	b.WriteString(neuerAuftragStyle + `<h1>Neuer Auftrag</h1>`)
 	if problem != "" {
 		b.WriteString(`<p class=problem role=alert>` + html.EscapeString(problem) + `</p>`)

@@ -30,7 +30,7 @@ func TestBoxShowsTheWerkstattTickets(t *testing.T) {
 	t.Cleanup(gh.Close)
 	tk := &werkstatt.Tickets{API: gh.URL, Repos: []string{"mdopp/laib"}}
 	page := getAt(BoxWith(fakeLaib(t, map[string]any{"state": "bereit"}, nil), "https://laib.box.test", tk), "/box?ganz=1", "admins")
-	for _, want := range []string{"Werkstatt", "Tippfehler im README", "https://github.com/mdopp/laib/issues/7", "Lease &lt;hängt&gt;", "wartet auf Claude"} {
+	for _, want := range []string{"Offene Tickets", "Tippfehler im README", "https://github.com/mdopp/laib/issues/7", "Lease &lt;hängt&gt;", "wartet auf Claude"} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("the Werkstatt card lacks %q:\n%s", want, page)
 		}
@@ -40,7 +40,7 @@ func TestBoxShowsTheWerkstattTickets(t *testing.T) {
 // No Werkstatt configured: no card, and the page does not break.
 func TestBoxWithoutAWerkstattHasNoCard(t *testing.T) {
 	page := getAt(BoxWith(fakeLaib(t, map[string]any{"state": "bereit"}, nil), "https://laib.box.test", nil), "/box?ganz=1", "admins")
-	if strings.Contains(page, "Werkstatt") {
+	if strings.Contains(page, "Offene Tickets") {
 		t.Fatalf("a card without a Werkstatt:\n%s", page)
 	}
 }
@@ -49,7 +49,7 @@ func TestBoxWithoutAWerkstattHasNoCard(t *testing.T) {
 func TestBoxSaysWhenGitHubDoesNotAnswer(t *testing.T) {
 	tk := &werkstatt.Tickets{API: "http://127.0.0.1:1", Repos: []string{"mdopp/laib"}}
 	page := getAt(BoxWith(fakeLaib(t, map[string]any{"state": "bereit"}, nil), "https://laib.box.test", tk), "/box?ganz=1", "admins")
-	if !strings.Contains(page, "Werkstatt") || !strings.Contains(page, "nicht erreichbar") || !strings.Contains(page, "id=box-stand") {
+	if !strings.Contains(page, "Offene Tickets") || !strings.Contains(page, "nicht erreichbar") || !strings.Contains(page, "id=box-stand") {
 		t.Fatalf("GitHub down must be said plainly and not break the page:\n%s", page)
 	}
 }

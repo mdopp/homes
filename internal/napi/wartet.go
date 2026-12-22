@@ -15,7 +15,7 @@ import (
 //	{"anzahl":2,"satz":"1 Freigabe · 1 Auftrag fragt dich",
 //	 "teile":[{"art":"entscheidung","anzahl":1,"text":"1 Freigabe"},…],
 //	 "eintraege":[{"art":"entscheidung","id":"848","titel":"…","warum":"…","link":"https://laib.…/inbox#848"},…],
-//	 "stumm":["Das Auftragsbrett hat nicht geantwortet: …"]}
+//	 "stumm":["Die Werkstatt hat nicht geantwortet: …"]}
 func (c Config) wartet(w http.ResponseWriter, r *http.Request) {
 	person := personOf(r, c.Whoami)
 	sag(w, c.Wartet.Fuer(r.Context(), texte.Von(r), person, person != "" && c.Einrichtung.IstAdmin(person)))
