@@ -515,6 +515,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("homes: devices: %v", err)
 	}
+	store.Fort = samba.FromEnv().Fort                                        // whose phones are refused: nobody's of the household any more, the module on or off
 	assistent.Set(os.Getenv("HOMES_ASSISTANT"), os.Getenv("HOMES_WAKEWORD")) // box.yml assistant: and wakeword: (said); "Homes", "Okay Nabu" without
 	cfg := napi.Config{Laib: ops, Witness: &schalter.Witness{Laib: ops}}     // who switched what (haus#89)
 	cfg.Whoami = func(b string) (string, bool) {
@@ -658,6 +659,7 @@ func main() {
 	startLeaf(ctx, st)
 	go schliesseWuensche(ctx, ops, st.napi.Module, time.Minute) // a wish for what is on now is done (ADR 0001 §10)
 	go dienstePflegen(ctx, start, st.napi.Module, 30*time.Second, time.Hour)
+	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	mux := routes(st)

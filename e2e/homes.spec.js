@@ -2348,7 +2348,6 @@ test("a family member's first day leads to the Homes app and its pairing", async
   await bild(page, info, 'einrichten-homes-411.png', { fullPage: true });
   await page.goto('/pair-device');
   await expect(page.getByRole('heading', { name: 'Dieses Telefon koppeln' })).toBeVisible();
-  await expect(page.getByText('„Kopplung aufheben“')).toBeVisible();
   await expect(page.getByText('Box → Geräte')).toHaveCount(0);
   await bild(page, info, 'koppeln-familie-411.png', { fullPage: true });
   await page.goto('/start');

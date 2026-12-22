@@ -49,12 +49,7 @@ func Geraete(store *devices.Store, publicURL string, family StartConfig) http.Ha
 		b.WriteString("<p class=k>Oder hier einen Zugang für einen QR-Code anlegen. Er gehört dir (" + html.EscapeString(user) + "): das Telefon eines anderen koppelt die Person selbst über die Adresse, sonst sieht es dein Zuhause.</p><form method=post action=/box/geraete><input name=name placeholder='Name, z.B. dein Tablet'> <button data-laeuft='Legt an …'>Anlegen</button></form>") // onboarding 2026-11-30: the token is the viewer's
 		b.WriteString("<h2>Verbunden</h2><table>")
 		for _, d := range store.List() {
-			last := "nie"
-			if !d.LastSeen.IsZero() {
-				last = d.LastSeen.Local().Format("02.01. 15:04")
-			}
-			fmt.Fprintf(b, "<tr><td>%s</td><td class=k>%s · seit %s · zuletzt %s</td><td><form method=post action=/box/geraete data-frage='Diese Kopplung entfernen? Die App auf dem Handy kommt dann nicht mehr ins Haus.'><input type=hidden name=entfernen value=%s><button data-laeuft='Entfernt …'>Entfernen</button></form></td></tr>",
-				html.EscapeString(d.Name), html.EscapeString(d.UID), d.Created.Local().Format("02.01.2006"), last, d.ID)
+			b.WriteString(telefonZeile(r, d, "/box/geraete", d.UID))
 		}
 		b.WriteString("</table>")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

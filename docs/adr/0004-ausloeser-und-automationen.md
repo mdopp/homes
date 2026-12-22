@@ -367,10 +367,10 @@ After naming, „Was soll ‚<Name>‘ tun?“:
   /napi/ausloeser/freigabe/{id}` is its `stand` (`wartet`, `freigegeben`,
   `abgelehnt`, `verfallen`) and `satz` (docs/REFERENCE.md has every field).
   The config before a link is kept in `HOMES_DATA/tag-verbindungen.json`.
-- *Who is an admin.* Authelia's `admins` group as Homes last saw the
-  person on a page (`HOMES_DATA/admins.json`, as the app's Deine Aufgaben
-  already uses); the admins told are those Homes has seen. An admin who
-  never opened Homes is not told, but every admin sees the task on Deine
+- *Who is an admin.* The LLDAP group `admins` as file-share lists it
+  (`samba-accounts/admins`, five minutes old at most); on a box without
+  that list, who was an admin on a page in the last 14 days (changed
+  2026-12-22: before, whoever once was). Every admin sees the task on Deine
   Aufgaben. Wishes are `HOMES_DATA/tag-freigaben.json`.
 - *Not a verdict.* Homes approving a change to the household's own HA
   automation is the household's decision, made by its admins; Homes'

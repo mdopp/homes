@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // auftraege are the app's Aufträge (laib ADR 0038 §4), admins only: the
@@ -53,7 +54,6 @@ var auftragWait, diktatWait = 30 * time.Second, 90 * time.Second
 
 // The answers a person reads, as {"fehler":…}.
 const (
-	saysNurAdmins      = "Aufträge gibt es nur für die Admins der Box."
 	saysKeinBrett      = "Das Auftragsbrett ist noch nicht eingerichtet: die Werkstatt legt es bei ihrem nächsten Start an. Versuch es später noch einmal."
 	saysBrettLangsam   = "Das Auftragsbrett hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal."
 	saysBrettWeg       = "Das Auftragsbrett antwortet gerade nicht. Versuch es gleich noch einmal; hilft das nicht, sieh auf Laibs Seite nach, ob der Bote läuft."
@@ -99,7 +99,7 @@ func (a *auftraege) routes(gs gruppen) {
 func (a *auftraege) nur(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if p := personOf(r, a.whoami); p == "" || a.admin == nil || !a.admin(p) {
-			sagFehler(w, http.StatusForbidden, saysNurAdmins)
+			sagFehler(w, http.StatusForbidden, texte.Von(r).T("auftraege.nur-admins"))
 			return
 		}
 		if id := r.PathValue("id"); id != "" && !brett.GueltigeID(id) {

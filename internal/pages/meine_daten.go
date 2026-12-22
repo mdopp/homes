@@ -90,7 +90,8 @@ func MeineDaten(cfg StartConfig) http.HandlerFunc {
 		if s, ok := archivPlugin(r, cfg, false); ok { // her archive's card, as last published (ADR 0005 §8)
 			b.WriteString(archivStyle + archivKarte(r, cfg, s, false))
 		}
-		b.WriteString(sichernTeil(r, cfg, person)) // Daten sichern's, one page since homes#362
+		b.WriteString(sichernTeil(r, cfg, person))                                                                                    // Daten sichern's, one page since homes#362
+		b.WriteString(`<p class=k><a href=/pair-device#telefone>` + html.EscapeString(texte.Von(r).T("telefone.deine")) + `</a></p>`) // to remove a lost one oneself
 		writePage(w, http.StatusOK, b)
 	}
 }

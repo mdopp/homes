@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/mdopp/homes/internal/samba"
 	"log"
 	"maps"
 	"os"
@@ -347,6 +348,9 @@ func startLeaf(ctx context.Context, s site) {
 func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(context.Context, string) (bool, error)) *einrichten.Quellen {
 	q := &einrichten.Quellen{Module: s.napi.Module, Haken: einrichten.Open(s.dataDir), Gekoppelt: gekoppelt, Adresse: s.publicURL, Ziele: map[string]string{},
 		Admins: einrichten.OpenAdmins(s.dataDir), Gesehen: gesehen}
+	if q.Admins != nil {
+		q.Admins.Liste = samba.FromEnv().Admins // the household's own list (file-share's, from LLDAP); without it, a page visit
+	}
 	if n, err := q.Haken.Umbenennen("erkannt", einrichten.Gesehen); err != nil || n > 0 { // the word before 2026-12-11, once
 		log.Printf("homes: einrichtung: %d done tasks now %q: %v", n, einrichten.Gesehen, err)
 	}
