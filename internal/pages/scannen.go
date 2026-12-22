@@ -482,9 +482,9 @@ func scanSection(r *http.Request, cfg StartConfig, s scanning) string {
 	if eingang == "" {
 		eingang = "scan-eingang"
 	}
-	where := `\data\` + eingang + ` auf dem Netzlaufwerk`
+	where := `\Gemeinsam\` + eingang + ` auf dem Netzlaufwerk`
 	if cfg.SambaHost != "" {
-		where = `\\` + cfg.SambaHost + `\data\` + eingang
+		where = `\\` + cfg.SambaHost + `\Gemeinsam\` + eingang
 	}
 	b.WriteString(`<p class=k>Oder den Scanner in den Ordner <span class=adresse>` + html.EscapeString(where) + `</span> scannen lassen (nur zu Hause im WLAN). ` + html.EscapeString(saysStackHow) + `</p>`)
 	b.WriteString(separators())
@@ -747,7 +747,7 @@ func scannerSetup(r *http.Request, cfg StartConfig, st laib.Scan, o scanOrder) s
 		eingang = "scan-eingang"
 	}
 	b.WriteString(`<p class=k>` + html.EscapeString(saysFolderSetup) + `</p><ul class=k>` +
-		`<li>Freigabe <span class=adresse>` + html.EscapeString(host+`\data`) + `</span>, Ordner <span class=adresse>` + html.EscapeString(eingang) + `</span></li>` +
+		`<li>Freigabe <span class=adresse>` + html.EscapeString(host+`\Gemeinsam`) + `</span>, Ordner <span class=adresse>` + html.EscapeString(eingang) + `</span></li>` +
 		`<li>Benutzer und Passwort: ein Konto fürs <a href=` + netzlaufwerkPath + `>Netzlaufwerk</a></li></ul>`)
 	b.WriteString(`</details>`)
 	return b.String()

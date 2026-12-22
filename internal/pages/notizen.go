@@ -267,7 +267,7 @@ func notePage(w http.ResponseWriter, r *http.Request, cfg StartConfig, ref strin
 // What writing a note says (owner, 2026-10-24): where notes come from, and
 // each outcome in a sentence. The assistant by name, as the one to tell it.
 func saysNotesHow() string {
-	return "Notizen entstehen, wenn du " + assistent.Name() + " sagst „Merk dir …“ (unter Sprechen oder per Signal), hier mit „Neue Notiz“ oder als Datei im Ordner notes auf dem Netzlaufwerk. " +
+	return "Notizen entstehen, wenn du " + assistent.Name() + " sagst „Merk dir …“ (unter Sprechen oder per Signal), hier mit „Neue Notiz“ oder als Datei im Ordner notes unter „Gemeinsam“ auf dem Netzlaufwerk. " +
 		assistent.Name() + " findet sie wieder, wenn du fragst."
 }
 

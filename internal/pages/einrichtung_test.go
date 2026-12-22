@@ -34,7 +34,7 @@ func TestEinrichtungKommtUndGeht(t *testing.T) {
 	mustNotContain(t, start, "aufgaben-zeile", "Netzlaufwerk-Passwort")
 
 	_, body, _ := familyPage(t, DeineAufgaben, cfg, "GET", aufgabenPath, "family")
-	mustContain(t, body, "<h1>Deine Aufgaben</h1>", "Alles erledigt.", "<h2 id=karte-erledigt>Erledigt</h2>", "Noch einmal: Damit du die Dateien", `<a href="/discogs">Discogs verbinden</a>`)
+	mustContain(t, body, "<h1>Deine Aufgaben</h1>", "Alles erledigt.", "<h2 id=karte-erledigt>Erledigt</h2>", "Noch einmal: Damit du deine Dateien", `<a href="/discogs">Discogs verbinden</a>`)
 }
 
 // laib#878: Laib's tasks for the person and the household join Deine
