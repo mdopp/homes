@@ -5,9 +5,9 @@
 package app
 
 const (
-	// Scheme is the app's deep-link scheme: <scheme>://pair#token=…&id=… opens
-	// the app after pairing, <scheme>://setup?server=…&token=… is what its QR
-	// scanner reads.
+	// Scheme is the app's deep-link scheme: <scheme>://pair#code=… opens the app
+	// after pairing, <scheme>://setup?server=…&code=… is what its QR scanner
+	// reads (ADR 0011).
 	Scheme = "cloud.dopp.homes"
 	// TokenPrefix starts every device token Homes mints; the app checks it
 	// before it stores one, and Homes takes no bearer without it.

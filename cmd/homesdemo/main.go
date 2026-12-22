@@ -226,6 +226,7 @@ func main() {
 	if err == nil { // haus#172: pairing and removing a phone, end to end
 		mux.HandleFunc("/box/geraete", pages.Geraete(store, "https://homes.example", cfg))
 		mux.HandleFunc("/pair-device", pages.PairDevice(store, cfg))
+		mux.HandleFunc("POST "+pages.KoppelnPath, pages.Koppeln(store))
 	}
 	mux.HandleFunc(pages.DiscogsPath, pages.Discogs(cfg))
 	// Standortverlauf, Anna connected (owner 2026-11-04): her newest point came 20 minutes ago;

@@ -100,6 +100,7 @@ intern /mcp/haushalt
 offen /.well-known/assetlinks.json
 offen /gast/
 offen /healthz
+offen POST /napi/koppeln
 person /
 person /abmelden
 person /aktivierungswort

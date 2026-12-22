@@ -154,6 +154,7 @@ func tabelle(s site) []modul.Route {
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
+		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
 		modul.Route{Muster: "/healthz", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }), Klasse: modul.Offen},
 		modul.Route{Muster: pages.AssetLinksPath, Handler: pages.AssetLinks(s.appSHA), Klasse: modul.Offen}) // a tag's address opens the app (ADR 0004 §5)
 	// The box's own programs, each with its key, on the host port: Laib publishes 8650 lan:false
