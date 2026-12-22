@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -60,11 +60,11 @@ func KontaktEinladen(cfg StartConfig) http.HandlerFunc {
 		von, _, _ := strings.Cut(strings.TrimSpace(r.Header.Get("Remote-Name")), " ")
 		link, f, err := cfg.Antworten.Einladen(r.Header.Get("Remote-User"), von, cfg.KontaktURL)
 		if err != nil {
-			log.Printf("homes: kontakt einladen: the link not made: %v", err)
+			protokoll.Printf("homes: kontakt einladen: the link not made: %v", err)
 			http.Error(w, texte.Von(r).T(texte.PruefenNicht), http.StatusServiceUnavailable)
 			return
 		}
-		log.Printf("homes: kontakt einladen: link %s made", f.ID)
+		protokoll.Printf("homes: kontakt einladen: link %s made", protokoll.Wort(f.ID))
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintf(w, texte.Von(r).T(texte.EinladenText), link)
 	}
@@ -170,7 +170,7 @@ func neuKandidaten(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) []k
 		all, _, err = cfg.Contacts.Contacts(ctx)
 	})
 	if err != nil {
-		log.Printf("homes: kontakt-antwort %s: no cards to match: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-antwort %s: no cards to match: %v", protokoll.Wort(f.ID), err)
 	}
 	return kontaktantwort.Kandidaten(all, f, cfg.PhoneCountry)
 }
@@ -206,7 +206,7 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 		})
 		as, said = f.Aenderungen, fmt.Sprintf(sp.T(texte.NeuAngelegt), name)
 		if uid == "" {
-			log.Printf("homes: kontakt-antwort %s: the new card not written: %v", f.ID, err)
+			protokoll.Printf("homes: kontakt-antwort %s: the new card not written: %v", protokoll.Wort(f.ID), err)
 			return f, "", sp.T(texte.NeuNichtAngelegt)
 		}
 	case "ergaenzen":
@@ -224,7 +224,7 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 		as, stand, said = f.Aenderungen, kontaktantwort.Stand(f, false, nil), sp.T(texte.AntwortVerworfen)
 	}
 	if err != nil && !errors.Is(err, kontaktantwort.ErrWeg) {
-		log.Printf("homes: kontakt-antwort %s: not written: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-antwort %s: not written: %v", protokoll.Wort(f.ID), err)
 	}
 	if stand == nil {
 		return f, "", sp.T(texte.AntwortNicht)
@@ -233,7 +233,7 @@ func neuEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage) (k
 	if err != nil {
 		return f, "", sp.T(texte.AntwortNicht)
 	}
-	log.Printf("homes: kontakt-antwort %s (neu) decided: %s", f.ID, cmp.Or(r.PostFormValue("aktion"), "verwerfen"))
+	protokoll.Printf("homes: kontakt-antwort %s (neu) decided: %s", protokoll.Wort(f.ID), cmp.Or(r.PostFormValue("aktion"), "verwerfen"))
 	n := map[string]int{}
 	for _, s := range stand {
 		n[s]++

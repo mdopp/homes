@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Opening a printer's own page connects it again (owner 2026-11-14: „Beim
@@ -189,7 +189,7 @@ func pruefen(ctx context.Context, cfg StartConfig, id string, reg ha.Registry, i
 	var out strings.Builder
 	s := before
 	if err != nil {
-		log.Printf("homes: drucker %q: reload_config_entry: %v", id, err) // a 401 or 403: the token's user is no administrator
+		protokoll.Printf("homes: drucker %q: reload_config_entry: %v", id, err) // a 401 or 403: the token's user is no administrator
 		out.WriteString("<p class=k>" + saysNoReload + "</p>")
 	} else {
 		s = frisch(ctx, cfg, id, before)
@@ -279,7 +279,7 @@ func entryHost(ctx context.Context, cfg StartConfig, reg ha.Registry, id string)
 	host, err := cfg.HA.EntryHost(ctx, entry)
 	cancel()
 	if err != nil || host == "" {
-		log.Printf("homes: drucker %q: its config entry's address: %v; the one kept", id, err)
+		protokoll.Printf("homes: drucker %q: its config entry's address: %v; the one kept", id, err)
 		return druckerGemerkt(cfg.Daten)[key]
 	}
 	druckerMerken(cfg.Daten, key, host)
@@ -313,7 +313,7 @@ func druckerMerken(dir, key, host string) {
 	druckerDatei.Lock()
 	defer druckerDatei.Unlock()
 	if err := jsonfile.Save(filepath.Join(dir, "drucker.json"), m); err != nil {
-		log.Printf("homes: drucker.json: %v", err)
+		protokoll.Printf("homes: drucker.json: %v", err)
 	}
 }
 

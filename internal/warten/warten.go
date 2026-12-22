@@ -19,7 +19,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +29,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/texte"
@@ -133,7 +133,7 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 	nebeneinander(ctx, reads)
 	offen := map[int]bool{}
 	if ierr != nil {
-		log.Printf("homes: wartet: inbox: %v", ierr)
+		protokoll.Printf("homes: wartet: inbox: %v", ierr)
 		out.Stumm = append(out.Stumm, SagtInboxStumm)
 	}
 	for _, p := range inbox {
@@ -145,7 +145,7 @@ func (q *Quellen) Fuer(ctx context.Context, person string, admin bool) Stand {
 			Warum: "Laib fragt, bevor es die Box ändert.", Link: q.laib("/inbox#" + strconv.Itoa(p.ID))})
 	}
 	if berr != nil {
-		log.Printf("homes: wartet: board: %v", berr)
+		protokoll.Printf("homes: wartet: board: %v", berr)
 		out.Stumm = append(out.Stumm, SagtBrettStumm)
 	} else if board != nil {
 		out.Eintraege = append(out.Eintraege, q.karten(ctx, *board, offen)...)
@@ -267,7 +267,7 @@ func (q *Quellen) anfragen() (out []Eintrag) {
 	if q.Zugang != nil {
 		as, err := q.Zugang.Offen()
 		if err != nil {
-			log.Printf("homes: wartet: zugang: %v", err)
+			protokoll.Printf("homes: wartet: zugang: %v", err)
 		}
 		for _, a := range as {
 			out = append(out, Eintrag{Art: Anfrage, ID: "zugang-" + a.ID, Titel: fmt.Sprintf(texte.T(texte.ZugangAnfrage), cmp.Or(a.Name, "?")),
@@ -287,7 +287,7 @@ func (q *Quellen) anfragen() (out []Eintrag) {
 func (q *Quellen) pflege(ctx context.Context) (out []Eintrag) {
 	states, err := q.HA.States(ctx)
 	if err != nil {
-		log.Printf("homes: wartet: home assistant: %v", err)
+		protokoll.Printf("homes: wartet: home assistant: %v", err)
 		return nil
 	}
 	reg, _ := q.HA.CachedRegistry(ctx)

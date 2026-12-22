@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -16,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Sicherung zurückholen (haus#209, laib ADR 0029 amendment 2026-11-01 §3–4):
@@ -74,16 +75,16 @@ func ArchivInternFromEnv(getenv func(string) string) map[string]ArchivIntern {
 	for _, f := range strings.Fields(getenv("HOMES_ARCHIV_INTERN")) {
 		person, u, ok := strings.Cut(f, "=")
 		if !ok || !validPerson(person) {
-			log.Printf("homes: HOMES_ARCHIV_INTERN: %q is no <person>=<url>", f)
+			protokoll.Printf("homes: HOMES_ARCHIV_INTERN: %q is no <person>=<url>", f)
 			continue
 		}
 		if pu, err := url.Parse(u); err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
-			log.Printf("homes: HOMES_ARCHIV_INTERN: %q is no http(s) address for %s", u, person)
+			protokoll.Printf("homes: HOMES_ARCHIV_INTERN: %q is no http(s) address for %s", u, person)
 			continue
 		}
 		secret := getenv("HOMES_ARCHIV_SECRET_" + strings.ToUpper(strings.ReplaceAll(person, "-", "_")))
 		if secret == "" {
-			log.Printf("homes: HOMES_ARCHIV_INTERN: no secret for %s: their media cannot come back", person)
+			protokoll.Printf("homes: HOMES_ARCHIV_INTERN: no secret for %s: their media cannot come back", person)
 			continue
 		}
 		out[person] = ArchivIntern{URL: strings.TrimRight(u, "/"), Secret: secret}
@@ -119,7 +120,7 @@ func (s *Sicherung) Letzte(person string) (map[string][]LetzteDatei, error) {
 		out[q] = []LetzteDatei{}
 	}
 	if !validPerson(person) {
-		return out, errors.New("no person")
+		return out, protokoll.Errorf("no person")
 	}
 	root, err := os.OpenRoot(filepath.Join(s.dir, person))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -164,7 +165,7 @@ func (s *Sicherung) Letzte(person string) (map[string][]LetzteDatei, error) {
 				n, err := ageKlarGroesse(f, fi.Size())
 				f.Close()
 				if err != nil {
-					log.Printf("homes: sicherung: letzte of %s: %s: %v", person, rel, err)
+					protokoll.Printf("homes: sicherung: letzte of %s: %s: %v", person, rel, err)
 					return nil
 				}
 				e.Groesse = n
@@ -193,10 +194,10 @@ func ageKlarGroesse(r io.Reader, size int64) (int64, error) {
 		line, err := br.ReadSlice('\n')
 		hdr += int64(len(line))
 		if err != nil || i > 64 {
-			return 0, errors.New("no age header")
+			return 0, protokoll.Errorf("no age header")
 		}
 		if i == 0 && !bytes.HasPrefix(line, []byte("age-encryption.org/v1")) {
-			return 0, errors.New("no age file")
+			return 0, protokoll.Errorf("no age file")
 		}
 		if bytes.HasPrefix(line, []byte("--- ")) {
 			break
@@ -217,7 +218,7 @@ func ageKlar(size, hdr int64) (int64, error) {
 	const nonce, chunk, tag = 16, 64 << 10, 16
 	payload := size - hdr - nonce
 	if payload < tag {
-		return 0, errors.New("age file cut short")
+		return 0, protokoll.Errorf("age file cut short")
 	}
 	chunks := (payload + chunk + tag - 1) / (chunk + tag)
 	return payload - chunks*tag, nil
@@ -227,7 +228,7 @@ func ageKlar(size, hdr int64) (int64, error) {
 func (s *Sicherung) letzteListe(w http.ResponseWriter, r *http.Request, person string) {
 	q, err := s.Letzte(person)
 	if err != nil {
-		log.Printf("homes: sicherung: letzte of %s: %v", person, err)
+		protokoll.Printf("homes: sicherung: letzte of %s: %v", person, err)
 		fehler(w, http.StatusInternalServerError, saysStoreFailed)
 		return
 	}
@@ -300,7 +301,7 @@ func (s *Sicherung) ausArchiv(w http.ResponseWriter, r *http.Request, person, qu
 	}
 	resp, err := archivClient.Do(req)
 	if err != nil {
-		log.Printf("homes: sicherung: archive of %s: %v", person, err)
+		protokoll.Printf("homes: sicherung: archive of %s: %v", person, err)
 		fehler(w, http.StatusServiceUnavailable, saysArchivSchweigt)
 		return
 	}
@@ -321,7 +322,7 @@ func (s *Sicherung) ausArchiv(w http.ResponseWriter, r *http.Request, person, qu
 	case http.StatusNotFound:
 		fehler(w, http.StatusNotFound, saysLetzteNichtDa)
 	default:
-		log.Printf("homes: sicherung: archive of %s answered %d for %s/%s", person, resp.StatusCode, quelle, rel)
+		protokoll.Printf("homes: sicherung: archive of %s answered %d for %s/%s", person, resp.StatusCode, quelle, rel)
 		fehler(w, http.StatusBadGateway, saysArchivSchweigt)
 	}
 }

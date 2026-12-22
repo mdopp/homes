@@ -2,13 +2,13 @@ package pages
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Dokument is a document's page (haus#28), the page a row on Dokumente or a Bote answer
@@ -65,7 +65,7 @@ func filed(w http.ResponseWriter, r *http.Request, cfg StartConfig, mark string)
 		defer cancel()
 		id, err := cfg.Docs.Filed(ctx, mark)
 		if err != nil {
-			log.Printf("homes: dokumente: filed %s: %v", mark, err)
+			protokoll.Printf("homes: dokumente: filed %s: %v", mark, err)
 		}
 		if to := cfg.Docs.Page(id); id > 0 && to != "" {
 			http.Redirect(w, r, to, http.StatusFound)

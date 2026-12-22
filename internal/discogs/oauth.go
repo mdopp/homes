@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // App is the household's Discogs app ("Joshua", its consumer key and
@@ -108,7 +108,7 @@ func (a *App) Anfrage(ctx context.Context, callback string) (token, secret, auth
 	}
 	token, secret = v.Get("oauth_token"), v.Get("oauth_token_secret")
 	if token == "" || secret == "" {
-		return "", "", "", errors.New("discogs: no request token")
+		return "", "", "", protokoll.Errorf("discogs: no request token")
 	}
 	return token, secret, strings.TrimRight(a.Web, "/") + "/oauth/authorize?oauth_token=" + url.QueryEscape(token), nil
 }
@@ -121,7 +121,7 @@ func (a *App) Zugang(ctx context.Context, token, secret, verifier string) (strin
 		return "", "", err
 	}
 	if v.Get("oauth_token") == "" || v.Get("oauth_token_secret") == "" {
-		return "", "", errors.New("discogs: no access token")
+		return "", "", protokoll.Errorf("discogs: no access token")
 	}
 	return v.Get("oauth_token"), v.Get("oauth_token_secret"), nil
 }
@@ -227,7 +227,7 @@ func (r *Regale) Verbinden(ctx context.Context, user, callback string) (string, 
 
 // ErrFremd is a return from Discogs that is not this person's connection
 // (another person's, an old one, or none Homes started).
-var ErrFremd = errors.New("Diese Verbindung hat Homes nicht für dich begonnen. Tipp noch einmal auf „Mit Discogs verbinden“.")
+var ErrFremd = protokoll.Errorf("Diese Verbindung hat Homes nicht für dich begonnen. Tipp noch einmal auf „Mit Discogs verbinden“.")
 
 // Fertig finishes user's connection with what Discogs sent back, and keeps
 // the account: its name answers.

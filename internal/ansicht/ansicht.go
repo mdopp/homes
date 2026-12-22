@@ -9,7 +9,6 @@ package ansicht
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,6 +18,7 @@ import (
 	"sync"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // File is the store's name in Homes' data folder.
@@ -81,11 +81,11 @@ func (s *Store) read() (map[string]One, error) {
 		return nil, err
 	}
 	if len(b) > maxBytes {
-		return nil, fmt.Errorf("%s is larger than %d bytes", s.path, maxBytes)
+		return nil, protokoll.Errorf("%s is larger than %d bytes", protokoll.Wort(s.path), maxBytes)
 	}
 	all := map[string]One{}
 	if err := json.Unmarshal(b, &all); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.path, err)
+		return nil, protokoll.Errorf("%s: %w", protokoll.Wort(s.path), err)
 	}
 	return all, nil
 }
@@ -135,10 +135,10 @@ func (s *Store) Umschreiben(neu func(string) string) (int, error) {
 // colour ("" leaves it; "-" takes it back to none). Nobody else's changes.
 func (s *Store) Set(person, path string, hide *bool, color string) error {
 	if person == "" || !strings.HasPrefix(path, "/") || !strings.HasSuffix(path, "/") || len(path) > 300 {
-		return errors.New("ansicht: no person or no calendar")
+		return protokoll.Errorf("ansicht: no person or no calendar")
 	}
 	if color != "" && color != "-" && !ColorRE.MatchString(color) {
-		return fmt.Errorf("ansicht: %q is no colour", color)
+		return protokoll.Errorf("ansicht: %q is no colour", color)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A room's standard speaker (owner 2026-11-12: „ein Ausgabegerät in einem Raum zum Standard
@@ -123,7 +123,7 @@ func raeumeStandard(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		area = reg.AreaIDs[room]
 	}
 	if err := cfg.HA.SetStandard(ctx, entity, area, players); err != nil {
-		log.Printf("homes: räume: standard speaker of %s: %v", room, err)
+		protokoll.Printf("homes: räume: standard speaker of %s: %v", room, err)
 		say := "Home Assistant hat den Standard-Lautsprecher gerade nicht übernommen. Versuch es gleich noch einmal."
 		if errors.Is(err, ha.ErrNotAdmin) {
 			say = "Home Assistant lässt Homes keine Labels setzen: Homes' Benutzer dort ist kein Administrator."
@@ -131,6 +131,6 @@ func raeumeStandard(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		http.Error(w, say, http.StatusBadGateway)
 		return
 	}
-	log.Printf("homes: räume: %s set the standard speaker of %s to %q", r.Header.Get("Remote-User"), room, entity)
+	protokoll.Printf("homes: räume: %s set the standard speaker of %s to %q", r.Header.Get("Remote-User"), room, entity)
 	writeRaeume(w, r, cfg, room)
 }

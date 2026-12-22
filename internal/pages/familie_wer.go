@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -51,7 +51,7 @@ func WerIstWer(cfg StartConfig) http.HandlerFunc {
 		b.WriteString(dieselbeStyle + werIstWerStyle + "<h1>" + html.EscapeString(sp.T(texte.WerIstWer)) + "</h1>" + gesagt(said, problem))
 		switch {
 		case err != nil:
-			log.Printf("homes: wer ist wer: %s: %v", me, err)
+			protokoll.Printf("homes: wer ist wer: %s: %v", me, err)
 			b.WriteString(gesagt("", sp.T(texte.WerIstWerNicht)))
 		case len(st.Fragen) == 0:
 			b.WriteString("<p class=k>" + html.EscapeString(sp.T(texte.WerIstWerLeer)) + "</p>")
@@ -83,7 +83,7 @@ func werIstWerAntwort(r *http.Request, cfg StartConfig, me, email string) (said,
 	case errors.Is(err, familie.ErrFrageWeg):
 		return "", sp.T(texte.WerIstWerWeg)
 	case err != nil:
-		log.Printf("homes: wer ist wer: %s antwortet %s: %v", me, antwort, err)
+		protokoll.Printf("homes: wer ist wer: %s antwortet %s: %v", me, antwort, err)
 		return "", sp.T(texte.WerIstWerNichtGespeichert)
 	case antwort == familie.Spaeter:
 		return sp.T(texte.WerIstWerSpaeterGesagt), ""

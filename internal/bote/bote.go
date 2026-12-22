@@ -15,10 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/mdopp/homes/internal/daheim"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,6 +23,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is the Bote's API.
@@ -54,7 +54,7 @@ func (c *Client) ohneSchalter(adresse, key string) *Client {
 	u, err := url.Parse(l.URL)
 	b, _ := url.Parse(c.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.EqualFold(u.Host, b.Host) || l.Key == c.Key {
-		log.Printf("homes: HOMES_BOTE_UNTERWEGS_URL or _KEY is unusable or the Bote's own: no Sprechen away from home")
+		protokoll.Printf("homes: HOMES_BOTE_UNTERWEGS_URL or _KEY is unusable or the Bote's own: no Sprechen away from home")
 		return nil
 	}
 	return l
@@ -71,7 +71,7 @@ func FromEnv() *Client {
 	}
 	u, err := url.Parse(c.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_BOTE_KEY is set but HOMES_BOTE_URL is not an http(s)://…/v1 address: no Sprechen field")
+		protokoll.Printf("homes: HOMES_BOTE_KEY is set but HOMES_BOTE_URL is not an http(s)://…/v1 address: no Sprechen field")
 		return nil
 	}
 	c.Unterwegs = c.ohneSchalter(os.Getenv("HOMES_BOTE_UNTERWEGS_URL"), os.Getenv("HOMES_BOTE_UNTERWEGS_KEY"))
@@ -84,7 +84,7 @@ type Person struct {
 }
 
 // ErrNoAnswer is a chat completion without text.
-var ErrNoAnswer = errors.New("bote: the reply has no text")
+var ErrNoAnswer = protokoll.Errorf("bote: the reply has no text")
 
 // maxReply caps what is read of one reply.
 const maxReply = 1 << 20
@@ -173,10 +173,10 @@ func completion(resp *http.Response) (string, error) {
 		return "", err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("bote: HTTP %d", resp.StatusCode)
+		return "", protokoll.Errorf("bote: HTTP %d", resp.StatusCode)
 	}
 	if len(raw) > maxReply {
-		return "", fmt.Errorf("bote: the reply is over %d bytes", maxReply)
+		return "", protokoll.Errorf("bote: the reply is over %d bytes", maxReply)
 	}
 	var ans struct {
 		Choices []struct {
@@ -186,7 +186,7 @@ func completion(resp *http.Response) (string, error) {
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return "", fmt.Errorf("bote: not a chat completion")
+		return "", protokoll.Errorf("bote: not a chat completion")
 	}
 	reply := strings.TrimSpace(ans.Choices[0].Message.Content)
 	if reply == "" {
@@ -292,10 +292,10 @@ func (r *reading) event(data string) error {
 		Error json.RawMessage `json:"error"`
 	}
 	if err := json.Unmarshal([]byte(data), &ev); err != nil {
-		return fmt.Errorf("bote: not a chat completion chunk")
+		return protokoll.Errorf("bote: not a chat completion chunk")
 	}
 	if len(ev.Error) > 0 && string(ev.Error) != "null" {
-		return fmt.Errorf("bote: the run failed")
+		return protokoll.Errorf("bote: the run failed")
 	}
 	for _, ch := range ev.Choices {
 		if ch.Delta.Reasoning != "" && r.v != nil {
@@ -330,7 +330,7 @@ func (r *reading) add(s string) error {
 
 func (r *reading) write(s string) error {
 	if r.all.Len()+len(s) > maxReply {
-		return fmt.Errorf("bote: the reply is over %d bytes", maxReply)
+		return protokoll.Errorf("bote: the reply is over %d bytes", maxReply)
 	}
 	if r.all.Len() == 0 { // the reply starts at its first word
 		if s = strings.TrimLeft(s, " \t\r\n"); s == "" {
@@ -378,7 +378,7 @@ const (
 )
 
 // errLangsam ends a turn whose first sign of life did not come within erstes.
-var errLangsam = errors.New("bote: no first word in time")
+var errLangsam = protokoll.Errorf("bote: no first word in time")
 
 // Zug is one sentence to the Bote as p and what came back, for the
 // Sprechen field and the app's Sprechen tile alike. Leaving the page does
@@ -406,7 +406,7 @@ func (c *Client) Zug(ctx context.Context, p Person, text string, erstes, ganz ti
 	if err == nil {
 		return reply, Ganz
 	}
-	log.Printf("homes: bote as %q: %v", p.User, err)
+	protokoll.Printf("homes: bote as %q: %v", p.User, err)
 	switch {
 	case reply != "":
 		return reply, Abgebrochen

@@ -30,6 +30,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Target is where an import writes, and what it leaves out.
@@ -109,7 +110,7 @@ func open(paths []string) (*archive, func(), error) {
 		r, err := zip.OpenReader(p)
 		if err != nil {
 			done()
-			return nil, nil, fmt.Errorf("%s: keine lesbare ZIP-Datei: %w", p, err)
+			return nil, nil, protokoll.Errorf("%s: keine lesbare ZIP-Datei: %w", p, err)
 		}
 		closers = append(closers, r)
 		for _, f := range r.File {
@@ -131,7 +132,7 @@ func open(paths []string) (*archive, func(), error) {
 func (a *archive) read(name string, max int64) ([]byte, error) {
 	f := a.files[name]
 	if f.UncompressedSize64 > uint64(max) {
-		return nil, fmt.Errorf("%s: größer als %d MB", name, max>>20)
+		return nil, protokoll.Errorf("%s: größer als %d MB", name, max>>20)
 	}
 	r, err := f.Open()
 	if err != nil {
@@ -143,7 +144,7 @@ func (a *archive) read(name string, max int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(b)) > max {
-		return nil, fmt.Errorf("%s: größer als %d MB", name, max>>20)
+		return nil, protokoll.Errorf("%s: größer als %d MB", name, max>>20)
 	}
 	return b, nil
 }
@@ -704,7 +705,7 @@ func keep(ctx context.Context, a *archive, t Target, rep *Report, log io.Writer)
 			created, err := t.Notes.PutNew(Folder+"/"+rel, data)
 			switch {
 			case err != nil:
-				return fmt.Errorf("Anhang %s: %w", base, err)
+				return protokoll.Errorf("Anhang %s: %w", base, err)
 			case created:
 				rep.Attachments.New++
 			default:
@@ -720,7 +721,7 @@ func keep(ctx context.Context, a *archive, t Target, rep *Report, log io.Writer)
 		created, err := t.Notes.PutNew(file, []byte(body))
 		switch {
 		case err != nil:
-			return fmt.Errorf("Notiz %q: %w", title, err)
+			return protokoll.Errorf("Notiz %q: %w", title, err)
 		case created:
 			rep.Notes.New++
 		default:

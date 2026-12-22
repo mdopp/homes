@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,6 +16,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Contract 2 (homes ADR 0005 §3, §4, §7; laib docs/DATA.md flows 34, 35):
@@ -124,7 +125,7 @@ func (p *Plugins) Gesehen(plugin, person string, jetzt map[string]int) (vorher m
 
 // ErrZu: the plugin says it is closed now (423), or the person did not
 // grant it to show suggestions.
-var ErrZu = errors.New("plugin: closed")
+var ErrZu = protokoll.Errorf("plugin: closed")
 
 // Ende is one person of a suggestion: a name and her card UIDs.
 type Ende struct {
@@ -224,10 +225,10 @@ func (p *Plugins) live(ctx context.Context, i Instance, person, art string) ([]V
 	case resp.StatusCode == http.StatusLocked:
 		return nil, ErrZu
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("plugin: %s", resp.Status)
+		return nil, protokoll.Errorf("plugin: HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&a); err != nil {
-		return nil, fmt.Errorf("plugin: %w", err)
+		return nil, protokoll.Errorf("plugin: %w", err)
 	}
 	return a.Zeilen[:min(len(a.Zeilen), maxVorschlaege)], nil
 }
@@ -309,5 +310,5 @@ func (p *Plugins) posten(ctx context.Context, i Instance, person string, es []En
 	case http.StatusLocked:
 		return ErrZu
 	}
-	return fmt.Errorf("plugin: %s", resp.Status)
+	return protokoll.Errorf("plugin: HTTP %d", resp.StatusCode)
 }

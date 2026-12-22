@@ -2,8 +2,9 @@ package usage
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Umziehen copies app von's counts of the last tage days to App, a day at
@@ -27,7 +28,7 @@ func (c *Counter) Umziehen(ctx context.Context, von string, tage int, fertig map
 		day := s.From
 		if vorher != "" {
 			if d, err := time.Parse(time.DateOnly, vorher); err != nil || d.AddDate(0, 0, -1).Format(time.DateOnly) != day {
-				return n, fmt.Errorf("usage-metrics: the window of %d days starts %s, a day before %s expected (midnight passed?)", k, day, vorher)
+				return n, protokoll.Errorf("usage-metrics: the window of %d days starts %s, a day before %s expected (midnight passed?)", k, protokoll.Wort(day), protokoll.Wort(vorher))
 			}
 		}
 		laenger := s.Events(von)

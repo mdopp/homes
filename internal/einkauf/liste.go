@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Name is the list's name on the phones.
@@ -115,7 +116,7 @@ func (l *Liste) Dazu(ctx context.Context, zeilen []Zeile) (Ergebnis, error) {
 }
 
 // ErrNoLine is a line that is not on the list (any more).
-var ErrNoLine = errors.New("Diese Zeile steht nicht mehr auf der Liste.")
+var ErrNoLine = protokoll.Errorf("Diese Zeile steht nicht mehr auf der Liste.")
 
 // Haken ticks the line off, or back on.
 func (l *Liste) Haken(ctx context.Context, uid string, done bool) error {

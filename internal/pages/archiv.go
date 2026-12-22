@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/plugin"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -175,7 +175,7 @@ func archivLive(r *http.Request, cfg StartConfig) string {
 	case errors.Is(err, plugin.ErrZu):
 		return `<p>Das Archiv ist noch zu, oder du hast ihm nicht erlaubt, Vorschläge in Homes zu zeigen. Öffne es und erlaube „Vorschläge in Homes zeigen“, dann siehst du sie hier.</p>`
 	case err != nil:
-		log.Printf("homes: archive live for %s: %v", me, err) // the error, never a row
+		protokoll.Printf("homes: archive live for %s: %v", me, err) // the error, never a row
 		return `<p>Dein Archiv antwortet nicht. Lade die Seite gleich noch einmal; hilft das nicht, öffne das Archiv selbst.</p>`
 	}
 	var b strings.Builder

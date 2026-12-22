@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Besprechung (laib ADR 0038, amendment „Besprechung als Normalfall“, owner
@@ -147,14 +147,14 @@ func (a *auftraege) antworten(ctx context.Context, id string) bool {
 		default:
 			satz = saysHausmodellStumm
 		}
-		log.Printf("homes: auftraege besprechung %s: %v", id, err)
+		protokoll.Printf("homes: auftraege besprechung %s: %v", id, err)
 	}
 	if push { // his push works without the model, the guard list still asks
 		a.losOderFragen(ctx, s, judge.Besprochen{})
 		return false
 	}
 	if err := a.brett.Hausmodell(ctx, id, satz); err != nil {
-		log.Printf("homes: auftraege besprechung %s: the sentence why not: %v", id, err)
+		protokoll.Printf("homes: auftraege besprechung %s: the sentence why not: %v", id, err)
 	}
 	return false
 }
@@ -179,7 +179,7 @@ func (a *auftraege) neuerBrief(ctx context.Context, s brett.Show, b judge.Bespro
 	neu := brett.Brief{Was: b.Was, FertigWenn: b.FertigWenn, Grenzen: b.Grenzen}
 	if alt, _ := brett.BriefAus(deref(s.Task.Body)); strings.TrimSpace(neu.Was) != "" && neu != alt {
 		if err := a.brett.Brief(ctx, s.Task.ID, neu); err != nil {
-			log.Printf("homes: auftraege besprechung %s: the brief: %v", s.Task.ID, err)
+			protokoll.Printf("homes: auftraege besprechung %s: the brief: %v", protokoll.Wort(s.Task.ID), err)
 		}
 	}
 }
@@ -196,7 +196,7 @@ func (a *auftraege) schreibeBesprochen(ctx context.Context, s brett.Show, b judg
 		satz += "\nwahl: " + string(j) // the app's chips (brett.WahlAus)
 	}
 	if err := a.brett.Hausmodell(ctx, id, satz); err != nil {
-		log.Printf("homes: auftraege besprechung %s: the line: %v", id, err)
+		protokoll.Printf("homes: auftraege besprechung %s: the line: %v", id, err)
 	}
 }
 
@@ -342,7 +342,7 @@ func (a *auftraege) standWechsel(w http.ResponseWriter, r *http.Request, status,
 	ok, err := a.brett.Stand(r.Context(), id, status)
 	switch {
 	case err != nil:
-		gescheitert(w, "stand "+status, err)
+		gescheitert(w, "stand", err)
 	case !ok:
 		sagFehler(w, http.StatusConflict, nein)
 	default:

@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // What a person listened to (haus#152): ABS keeps each user's progress per
@@ -17,7 +19,7 @@ import (
 
 // ErrNoUser is a person without an account in Audiobookshelf (they never
 // signed in there).
-var ErrNoUser = errors.New("kein Konto in Audiobookshelf")
+var ErrNoUser = protokoll.Errorf("kein Konto in Audiobookshelf")
 
 // Gehoert is one book a person listened to: its title, how far (0–1),
 // whether it is finished and when it was last heard.

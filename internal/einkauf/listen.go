@@ -3,11 +3,11 @@ package einkauf
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // MeineName is a person's list made when they say "auf meine Liste" and
@@ -33,7 +33,7 @@ func (l *Liste) Waehle(ctx context.Context, person, name string) (*Liste, bool, 
 	}
 	if mine[want] {
 		if person == "" {
-			return nil, false, errors.New("Eine eigene Liste geht nur mit Namen: Wer schreibt?")
+			return nil, false, protokoll.Errorf("Eine eigene Liste geht nur mit Namen: Wer schreibt?")
 		}
 		var own []caldav.List
 		for _, x := range lists {
@@ -51,7 +51,7 @@ func (l *Liste) Waehle(ctx context.Context, person, name string) (*Liste, bool, 
 		case 1:
 			return l.Andere(own[0].Ref), false, nil
 		}
-		return nil, false, fmt.Errorf("Du hast mehrere eigene Listen: %s. Welche?", names(own))
+		return nil, false, protokoll.Errorf("Du hast mehrere eigene Listen: %s. Welche?", names(own))
 	}
 	for _, exact := range []bool{true, false} {
 		for _, x := range lists {
@@ -61,7 +61,7 @@ func (l *Liste) Waehle(ctx context.Context, person, name string) (*Liste, bool, 
 			}
 		}
 	}
-	return nil, false, fmt.Errorf("Keine Liste heißt „%s“. Es gibt: %s.", strings.TrimSpace(name), names(lists))
+	return nil, false, protokoll.Errorf("Keine Liste heißt „%s“. Es gibt: %s.", strings.TrimSpace(name), names(lists))
 }
 
 func names(ls []caldav.List) string {

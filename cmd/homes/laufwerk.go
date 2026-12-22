@@ -2,10 +2,10 @@ package main
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"github.com/mdopp/homes/internal/devices"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/telefon"
 )
@@ -28,7 +28,7 @@ func laufwerkAnschliessen(ctx context.Context, st *site, d *samba.Dir, every tim
 	}
 	forget := func(id string) {
 		if err := d.ForgetPhone(id); err != nil {
-			log.Printf("homes: netzlaufwerk: the account of phone %s stays for now: %v (again within the hour)", id, err)
+			protokoll.Printf("homes: netzlaufwerk: the account of phone %s stays for now: %v (again within the hour)", protokoll.Wort(id), err)
 		}
 	}
 	sonst := st.store.Weg

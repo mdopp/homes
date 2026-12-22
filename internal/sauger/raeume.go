@@ -3,11 +3,11 @@ package sauger
 import (
 	"cmp"
 	"context"
-	"errors"
 	"maps"
 	"slices"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The robot's rooms in the house's rooms (owner 2026-12-15: „nur diesen
@@ -82,7 +82,7 @@ func (v Sauger) ZuordnungLesen(ctx context.Context, c *ha.Client) (Zuordnung, er
 
 // ErrUnbekannt is a mapping that names a room the robot does not know or
 // an area HA does not have.
-var ErrUnbekannt = errors.New("sauger: unknown room or area")
+var ErrUnbekannt = protokoll.Errorf("sauger: unknown room or area")
 
 // ZuordnungSetzen saves wahl (segment id → area id, "" for none) as HA's
 // mapping, with the robot's rooms of now as the ones seen. Every segment

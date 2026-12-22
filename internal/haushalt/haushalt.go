@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -36,6 +35,7 @@ import (
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/qmd"
 )
 
@@ -106,12 +106,12 @@ func FromEnv() (Config, error) {
 		if httpURL(pub) {
 			cfg.PublicURL = pub
 		} else {
-			log.Printf("homes: HOMES_PUBLIC_URL %q is not http(s)://host: the Haushalt's answers carry no links", pub)
+			protokoll.Printf("homes: HOMES_PUBLIC_URL %q is not http(s)://host: the Haushalt's answers carry no links", protokoll.Wort(pub))
 		}
 	}
 	if cc := strings.TrimPrefix(strings.TrimSpace(os.Getenv("HOMES_PHONE_COUNTRY")), "+"); cc != "" {
 		if !countryRE.MatchString(cc) {
-			return cfg, fmt.Errorf("HOMES_PHONE_COUNTRY %q: want a calling code like 49", cc)
+			return cfg, protokoll.Errorf("HOMES_PHONE_COUNTRY %q: want a calling code like 49", cc)
 		}
 		cfg.PhoneCountry = cc
 	}
@@ -121,15 +121,15 @@ func FromEnv() (Config, error) {
 		}
 	}
 	if cfg.Token == "" {
-		log.Printf("homes: HOMES_HAUSHALT_TOKEN is not set: /mcp/haushalt refuses everyone")
+		protokoll.Printf("homes: HOMES_HAUSHALT_TOKEN is not set: /mcp/haushalt refuses everyone")
 	}
 	if u := strings.TrimRight(os.Getenv("HOMES_RADICALE_URL"), "/"); u != "" {
 		if !httpURL(u) {
-			return cfg, fmt.Errorf("HOMES_RADICALE_URL %q: want http(s)://host[:port]", u)
+			return cfg, protokoll.Errorf("HOMES_RADICALE_URL %q: want http(s)://host[:port]", u)
 		}
 		user, pw := os.Getenv("HOMES_RADICALE_USER"), os.Getenv("HOMES_RADICALE_PASSWORD")
 		if user == "" || pw == "" {
-			log.Printf("homes: HOMES_RADICALE_USER/HOMES_RADICALE_PASSWORD not set: no calendar or contact tools")
+			protokoll.Printf("homes: HOMES_RADICALE_USER/HOMES_RADICALE_PASSWORD not set: no calendar or contact tools")
 		} else {
 			cfg.Calendar = &caldav.Client{URL: u, User: user, Password: pw, Calendar: os.Getenv("HOMES_RADICALE_CALENDAR"),
 				AddressBook: os.Getenv("HOMES_RADICALE_ADDRESSBOOK"), Loc: cfg.Loc}
@@ -138,14 +138,14 @@ func FromEnv() (Config, error) {
 	}
 	if u := strings.TrimRight(os.Getenv("HOMES_PAPERLESS_URL"), "/"); u != "" {
 		if !httpURL(u) {
-			return cfg, fmt.Errorf("HOMES_PAPERLESS_URL %q: want http(s)://host[:port]", u)
+			return cfg, protokoll.Errorf("HOMES_PAPERLESS_URL %q: want http(s)://host[:port]", u)
 		}
 		pub := strings.TrimRight(os.Getenv("HOMES_PAPERLESS_PUBLIC_URL"), "/")
 		if pub != "" && !httpURL(pub) {
-			return cfg, fmt.Errorf("HOMES_PAPERLESS_PUBLIC_URL %q: want http(s)://host", pub)
+			return cfg, protokoll.Errorf("HOMES_PAPERLESS_PUBLIC_URL %q: want http(s)://host", pub)
 		}
 		if tok := os.Getenv("HOMES_PAPERLESS_TOKEN"); tok == "" {
-			log.Printf("homes: HOMES_PAPERLESS_TOKEN not set: no document tool")
+			protokoll.Printf("homes: HOMES_PAPERLESS_TOKEN not set: no document tool")
 		} else {
 			cfg.Documents = &paperless.Client{URL: u, Token: tok, PublicURL: pub}
 		}
@@ -153,7 +153,7 @@ func FromEnv() (Config, error) {
 	if d := os.Getenv("HOMES_NOTES_DIR"); d != "" {
 		n, err := notes.Open(d)
 		if err != nil {
-			log.Printf("homes: HOMES_NOTES_DIR: %v: no note tools", err)
+			protokoll.Printf("homes: HOMES_NOTES_DIR: %v: no note tools", err)
 		} else {
 			cfg.Notes = n
 		}
@@ -161,14 +161,14 @@ func FromEnv() (Config, error) {
 	// haus#13: qmd, in Homes' pod on loopback (laib#195); its hits are note files
 	if u := strings.TrimRight(os.Getenv("HOMES_QMD_URL"), "/"); u != "" {
 		if !httpURL(u) {
-			return cfg, fmt.Errorf("HOMES_QMD_URL %q: want http://127.0.0.1:<port>", u)
+			return cfg, protokoll.Errorf("HOMES_QMD_URL %q: want http://127.0.0.1:<port>", u)
 		}
 		coll := strings.TrimSpace(os.Getenv("HOMES_QMD_COLLECTION"))
 		if coll == "" {
 			coll = defaultCollection
 		}
 		if cfg.Notes == nil {
-			log.Printf("homes: HOMES_QMD_URL is set but there is no notes folder: no memory library")
+			protokoll.Printf("homes: HOMES_QMD_URL is set but there is no notes folder: no memory library")
 		} else {
 			cfg.Library = &qmd.Client{URL: u, Collection: coll}
 			cfg.Judge = judge.FromEnv() // optional: a box without the model role has none
@@ -176,9 +176,9 @@ func FromEnv() (Config, error) {
 			if docs := strings.TrimSpace(os.Getenv("HOMES_QMD_DOCUMENTS")); docs != "" {
 				switch {
 				case docs == coll:
-					return cfg, fmt.Errorf("HOMES_QMD_DOCUMENTS %q: the notes' collection, not the documents'", docs)
+					return cfg, protokoll.Errorf("HOMES_QMD_DOCUMENTS %q: the notes' collection, not the documents'", docs)
 				case cfg.Documents == nil:
-					log.Printf("homes: HOMES_QMD_DOCUMENTS is set but Paperless is not: the library holds no documents")
+					protokoll.Printf("homes: HOMES_QMD_DOCUMENTS is set but Paperless is not: the library holds no documents")
 				default:
 					cfg.Library.Documents = docs
 				}
@@ -225,7 +225,7 @@ const (
 
 func tooLong(name, v string, max int) error {
 	if utf8.RuneCountInString(v) > max {
-		return fmt.Errorf("%s ist zu lang (höchstens %d Zeichen)", name, max)
+		return protokoll.Errorf("%s ist zu lang (höchstens %d Zeichen)", name, max)
 	}
 	return nil
 }
@@ -507,8 +507,8 @@ func plainWhenDown(backend, tool string, call func(context.Context, map[string]a
 		out, err := call(ctx, a)
 		var ue *url.Error
 		if err != nil && errors.As(err, &ue) {
-			log.Printf("homes: haushalt %s: %v", tool, err)
-			return "", fmt.Errorf("%s antwortet gerade nicht; später noch einmal versuchen", backend)
+			protokoll.Printf("homes: haushalt %s: %v", protokoll.Wort(tool), err)
+			return "", protokoll.Errorf("%s antwortet gerade nicht; später noch einmal versuchen", protokoll.Wort(backend))
 		}
 		return out, err
 	}
@@ -528,7 +528,7 @@ func ParseWhen(s string, loc *time.Location) (t time.Time, dateOnly bool, err er
 	if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
 		return t, true, nil
 	}
-	return time.Time{}, false, fmt.Errorf("%q: erwarte JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM", s)
+	return time.Time{}, false, protokoll.Errorf("%q: erwarte JJJJ-MM-TT oder JJJJ-MM-TTTHH:MM", s)
 }
 
 var weekday = [...]string{"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"}
@@ -581,7 +581,7 @@ const maxEvents = 50
 func termine(ctx context.Context, c *caldav.Client, loc *time.Location, a map[string]any) (string, error) {
 	from, fromDate, err := ParseWhen(mcpserver.Str(a, "von"), loc)
 	if err != nil {
-		return "", fmt.Errorf("von: %w", err)
+		return "", protokoll.Errorf("von: %w", err)
 	}
 	to := from.AddDate(0, 0, 1)
 	if !fromDate {
@@ -589,14 +589,14 @@ func termine(ctx context.Context, c *caldav.Client, loc *time.Location, a map[st
 	}
 	if b := mcpserver.Str(a, "bis"); b != "" {
 		if to, _, err = ParseWhen(b, loc); err != nil {
-			return "", fmt.Errorf("bis: %w", err)
+			return "", protokoll.Errorf("bis: %w", err)
 		}
 	}
 	if !to.After(from) {
-		return "", errors.New("bis muss nach von liegen")
+		return "", protokoll.Errorf("bis muss nach von liegen")
 	}
 	if to.Sub(from) > 366*24*time.Hour {
-		return "", errors.New("höchstens ein Jahr auf einmal")
+		return "", protokoll.Errorf("höchstens ein Jahr auf einmal")
 	}
 	evs, err := c.Events(ctx, from, to)
 	if err != nil {
@@ -619,14 +619,14 @@ func termine(ctx context.Context, c *caldav.Client, loc *time.Location, a map[st
 func terminAnlegen(ctx context.Context, c *caldav.Client, loc *time.Location, a map[string]any) (string, error) {
 	title := mcpserver.Str(a, "titel")
 	if title == "" {
-		return "", errors.New("titel fehlt")
+		return "", protokoll.Errorf("titel fehlt")
 	}
 	if err := errors.Join(tooLong("titel", title, MaxField), tooLong("ort", mcpserver.Str(a, "ort"), MaxField)); err != nil {
 		return "", err
 	}
 	start, allDay, err := ParseWhen(mcpserver.Str(a, "beginn"), loc)
 	if err != nil {
-		return "", fmt.Errorf("beginn: %w", err)
+		return "", protokoll.Errorf("beginn: %w", err)
 	}
 	e := caldav.Event{Summary: title, Location: mcpserver.Str(a, "ort"), Start: start, AllDay: allDay}
 	if allDay {
@@ -637,10 +637,10 @@ func terminAnlegen(ctx context.Context, c *caldav.Client, loc *time.Location, a 
 	if s := mcpserver.Str(a, "ende"); s != "" {
 		end, endDate, err := ParseWhen(s, loc)
 		if err != nil {
-			return "", fmt.Errorf("ende: %w", err)
+			return "", protokoll.Errorf("ende: %w", err)
 		}
 		if endDate != allDay {
-			return "", errors.New("beginn und ende beide mit Uhrzeit oder beide ohne")
+			return "", protokoll.Errorf("beginn und ende beide mit Uhrzeit oder beide ohne")
 		}
 		if allDay {
 			end = end.AddDate(0, 0, 1) // the last day counts; DTEND is exclusive
@@ -648,7 +648,7 @@ func terminAnlegen(ctx context.Context, c *caldav.Client, loc *time.Location, a 
 		e.End = end
 	}
 	if !e.End.After(e.Start) {
-		return "", errors.New("ende muss nach beginn liegen")
+		return "", protokoll.Errorf("ende muss nach beginn liegen")
 	}
 	col, err := c.PutEvent(ctx, e)
 	if err != nil {
@@ -660,14 +660,14 @@ func terminAnlegen(ctx context.Context, c *caldav.Client, loc *time.Location, a 
 func erinnerungAnlegen(ctx context.Context, c *caldav.Client, loc *time.Location, a map[string]any) (string, error) {
 	text := mcpserver.Str(a, "text")
 	if text == "" {
-		return "", errors.New("text fehlt")
+		return "", protokoll.Errorf("text fehlt")
 	}
 	if err := tooLong("text", text, MaxReminder); err != nil {
 		return "", err
 	}
 	when, dateOnly, err := ParseWhen(mcpserver.Str(a, "wann"), loc)
 	if err != nil {
-		return "", fmt.Errorf("wann: %w", err)
+		return "", protokoll.Errorf("wann: %w", err)
 	}
 	if dateOnly { // a day without a time: 9:00 that day, also when the clocks change
 		when = time.Date(when.Year(), when.Month(), when.Day(), 9, 0, 0, 0, loc)
@@ -937,7 +937,7 @@ func matches(ct caldav.Contact, q, cc string) bool {
 func kontakteSuchen(ctx context.Context, c *caldav.Client, cc string, a map[string]any) (string, error) {
 	q := oneLine(mcpserver.Str(a, "text"))
 	if q == "" {
-		return "", errors.New("text fehlt")
+		return "", protokoll.Errorf("text fehlt")
 	}
 	if err := tooLong("text", q, MaxField); err != nil {
 		return "", err
@@ -1063,7 +1063,7 @@ func contactCard(ct caldav.Contact, pub string) string {
 func kontaktLesen(ctx context.Context, c *caldav.Client, cc, pub string, a map[string]any) (string, error) {
 	q := oneLine(mcpserver.Str(a, "kontakt"))
 	if q == "" {
-		return "", errors.New("kontakt fehlt")
+		return "", protokoll.Errorf("kontakt fehlt")
 	}
 	if err := tooLong("kontakt", q, MaxField); err != nil {
 		return "", err
@@ -1103,27 +1103,27 @@ func kontaktLesen(ctx context.Context, c *caldav.Client, cc, pub string, a map[s
 func kontaktAnlegen(ctx context.Context, c *caldav.Client, cc string, a map[string]any) (string, error) {
 	ct := caldav.Contact{Name: oneLine(mcpserver.Str(a, "name"))}
 	if ct.Name == "" {
-		return "", errors.New("name fehlt")
+		return "", protokoll.Errorf("name fehlt")
 	}
 	if err := tooLong("name", ct.Name, MaxField); err != nil {
 		return "", err
 	}
 	if p := mcpserver.Str(a, "telefon"); p != "" {
 		if !phoneRE.MatchString(p) || len(namen.Ziffern(p)) < 3 {
-			return "", fmt.Errorf("telefon: %q ist keine Telefonnummer (Ziffern, +, Leerzeichen, -, /)", cut(p, 40))
+			return "", protokoll.Errorf("telefon: %q ist keine Telefonnummer (Ziffern, +, Leerzeichen, -, /)", cut(p, 40))
 		}
 		p, _ = Telefon(p, cc)
 		ct.Phones = []string{p}
 	}
 	if e := mcpserver.Str(a, "email"); e != "" {
 		if addr, err := mail.ParseAddress(e); err != nil || addr.Address != e || addr.Name != "" || len(e) > 254 {
-			return "", fmt.Errorf("email: %q ist keine E-Mail-Adresse", cut(oneLine(e), 100))
+			return "", protokoll.Errorf("email: %q ist keine E-Mail-Adresse", cut(oneLine(e), 100))
 		}
 		ct.Emails = []string{e}
 	}
 	if g := mcpserver.Str(a, "geburtstag"); g != "" {
 		if !caldav.ValidBirthday(g) {
-			return "", fmt.Errorf("geburtstag: %q: erwarte JJJJ-MM-TT, oder --MM-TT ohne Jahr", cut(g, 40))
+			return "", protokoll.Errorf("geburtstag: %q: erwarte JJJJ-MM-TT, oder --MM-TT ohne Jahr", cut(g, 40))
 		}
 		ct.Birthday = g
 	}
@@ -1143,7 +1143,7 @@ const maxTags = 5
 func dokumenteSuchen(ctx context.Context, d *paperless.Client, pub string, a map[string]any) (string, error) {
 	q := oneLine(mcpserver.Str(a, "text"))
 	if q == "" {
-		return "", errors.New("text fehlt")
+		return "", protokoll.Errorf("text fehlt")
 	}
 	if err := tooLong("text", q, MaxField); err != nil {
 		return "", err
@@ -1277,7 +1277,7 @@ func einkaufDazu(ctx context.Context, l *einkauf.Liste, d *notes.Dir, a map[stri
 	var found []string
 	if len(names) > 0 {
 		if d == nil {
-			return "", errors.New("Rezepte gibt es hier nicht: Die Notizen sind nicht eingerichtet.")
+			return "", protokoll.Errorf("Rezepte gibt es hier nicht: Die Notizen sind nicht eingerichtet.")
 		}
 		portionen, _ := strconv.Atoi(strings.Fields(mcpserver.Str(a, "portionen") + " 0")[0])
 		rs, miss, err := einkauf.Finden(ctx, d, names)
@@ -1292,9 +1292,9 @@ func einkaufDazu(ctx context.Context, l *einkauf.Liste, d *notes.Dir, a map[stri
 	}
 	if len(zs) == 0 {
 		if len(missing) > 0 {
-			return "", fmt.Errorf("Kein gemerktes Rezept heißt „%s“. Ein Rezept merkt man sich, indem man mir seinen Link schickt.", strings.Join(missing, "“, „"))
+			return "", protokoll.Errorf("Kein gemerktes Rezept heißt „%s“. Ein Rezept merkt man sich, indem man mir seinen Link schickt.", strings.Join(missing, "“, „"))
 		}
-		return "", errors.New("Nichts gesagt, was auf die Liste soll.")
+		return "", protokoll.Errorf("Nichts gesagt, was auf die Liste soll.")
 	}
 	l, made, err := l.Waehle(ctx, mcpserver.Str(a, "person"), mcpserver.Str(a, "liste"))
 	if err != nil {
@@ -1372,7 +1372,7 @@ func vertraegeFinden(ctx context.Context, d *paperless.Client, a map[string]any)
 				b.WriteString("Keine Vertragsdaten eingetragen; Paperless liest im Dokument: " + answer + "\n")
 			default:
 				if err != nil && !errors.Is(err, paperless.ErrNoChat) {
-					log.Printf("homes: vertraege: chat %d: %v", v.ID, err)
+					protokoll.Printf("homes: vertraege: chat %d: %v", v.ID, err)
 				}
 				b.WriteString("Zu diesem Dokument sind keine Vertragsdaten eingetragen; die Antwort steht nur im Dokument selbst.\n")
 			}

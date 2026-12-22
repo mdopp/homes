@@ -12,7 +12,6 @@ package napi
 import (
 	"context"
 	"encoding/json"
-	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -38,6 +37,7 @@ import (
 	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
@@ -377,6 +377,6 @@ var napiLangsam = 300 * time.Millisecond
 // the event stream lasts as long as the app is open and is no answer.
 func langsam(pattern string, d time.Duration) {
 	if d > napiLangsam && pattern != "GET /napi/portal/events" {
-		log.Printf("homes: napi slow: %s took %v", pattern, d.Round(time.Millisecond))
+		protokoll.Printf("homes: napi slow: %s took %v", protokoll.Wort(pattern), d.Round(time.Millisecond))
 	}
 }

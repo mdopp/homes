@@ -7,13 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
@@ -109,7 +109,7 @@ func Pruefen(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { all, err = pruefenKontakte(ctx, r, cfg, buch) })
 		if err != nil {
-			log.Printf("homes: kontakt prüfen: %s: %v", buch, err)
+			protokoll.Printf("homes: kontakt prüfen: %s: %v", protokoll.Wort(buch), err)
 			http.Error(w, saysNoContacts, http.StatusServiceUnavailable)
 			return
 		}
@@ -121,11 +121,11 @@ func Pruefen(cfg StartConfig) http.HandlerFunc {
 		von, _, _ := strings.Cut(strings.TrimSpace(r.Header.Get("Remote-Name")), " ")
 		link, frage, err := cfg.Antworten.Link(r.Header.Get("Remote-User"), von, buch, all[i], cfg.KontaktURL)
 		if err != nil {
-			log.Printf("homes: kontakt prüfen: the link not made: %v", err)
+			protokoll.Printf("homes: kontakt prüfen: the link not made: %v", err)
 			http.Error(w, texte.Von(r).T(texte.PruefenNicht), http.StatusServiceUnavailable)
 			return
 		}
-		log.Printf("homes: kontakt prüfen: link %s made (%s)", frage.ID, buch)
+		protokoll.Printf("homes: kontakt prüfen: link %s made (%s)", protokoll.Wort(frage.ID), protokoll.Wort(buch))
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintf(w, texte.Von(r).T(texte.PruefenText), cmp.Or(frage.Vorher.Vorname, frage.Name()), link)
 	}
@@ -193,7 +193,7 @@ func antwortEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 	case errors.Is(err, kontaktantwort.ErrWeg):
 		problem = texte.Von(r).T(texte.AntwortKontaktWeg)
 	case err != nil:
-		log.Printf("homes: kontakt-antwort %s: not written: %v", f.ID, err)
+		protokoll.Printf("homes: kontakt-antwort %s: not written: %v", protokoll.Wort(f.ID), err)
 		return f, "", texte.Von(r).T(texte.AntwortNicht)
 	}
 	done, err := cfg.Antworten.Entscheiden(f.ID, f.Wer, stand)
@@ -204,7 +204,7 @@ func antwortEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 	for _, a := range done.Aenderungen { // a name held is not counted for the phone (Schutz 2026-11-30)
 		n[a.Stand]++
 	}
-	log.Printf("homes: kontakt-antwort %s decided: %v", f.ID, n)
+	protokoll.Printf("homes: kontakt-antwort %s decided: %v", protokoll.Wort(f.ID), n)
 	var said []string
 	if aktion == "verwerfen" || n[kontaktantwort.Abgelehnt] == len(stand) && len(stand) > 0 {
 		said = append(said, texte.Von(r).T(texte.AntwortVerworfen))

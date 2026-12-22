@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -18,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // MaxDatei is the most one file may be: an album's ZIP, or several.
@@ -44,9 +45,9 @@ func Uploader(user string) string {
 }
 
 var (
-	errGross = errors.New("Die Datei ist zu groß: höchstens 4 GB.")
-	errLeer  = errors.New("Die Datei ist leer.")
-	errOft   = errors.New("Diese Datei liegt schon zu oft im Musik-Eingang.")
+	errGross = protokoll.Errorf("Die Datei ist zu groß: höchstens 4 GB.")
+	errLeer  = protokoll.Errorf("Die Datei ist leer.")
+	errOft   = protokoll.Errorf("Diese Datei liegt schon zu oft im Musik-Eingang.")
 )
 
 // Ablegen puts body into the inbox dir as name (Name's) for person: the
@@ -86,7 +87,7 @@ func Ablegen(dir, name, person string, body io.Reader) (string, error) {
 	}
 	if who := Uploader(person); who != "" { // before the rename: the importer reads it as it takes the upload
 		if err := root.WriteFile("._"+final+".von", []byte(who+"\n"), 0o664); err != nil {
-			log.Printf("homes: musik: ._%s.von: %v", final, err)
+			protokoll.Printf("homes: musik: ._%s.von: %v", final, err)
 		}
 	}
 	return final, root.Rename(part, final)
@@ -130,11 +131,11 @@ func Hochladen(w http.ResponseWriter, r *http.Request, dir string, whoami func(b
 			say(http.StatusInsufficientStorage, "Auf der Box ist kein Platz mehr für Musik.")
 			return
 		case err != nil:
-			log.Printf("homes: musik: %s from the app: %v", name, err)
+			protokoll.Printf("homes: musik: %s from the app: %v", name, err)
 			say(http.StatusInternalServerError, "„"+name+"“ ließ sich gerade nicht ablegen. Teile es gleich noch einmal.")
 			return
 		}
-		log.Printf("homes: musik: %s from %s's phone", final, person)
+		protokoll.Printf("homes: musik: %s from %s's phone", final, person)
 		got = append(got, final)
 	}
 	switch {

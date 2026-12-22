@@ -3,12 +3,12 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // „Ablehnen“, not „Nicht für mich“: it closes the task for everyone it was
@@ -49,7 +49,7 @@ func aufgabeAblehnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		http.Error(w, said, code)
 		return
 	}
-	log.Printf("homes: aufgabe #%d abgelehnt by %s", id, user)
+	protokoll.Printf("homes: aufgabe #%d abgelehnt by %s", id, user)
 	deineAufgabenSeite(w, r, cfg, spaeter{id: id, abgelehnt: true})
 }
 

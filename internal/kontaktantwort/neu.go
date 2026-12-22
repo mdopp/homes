@@ -3,7 +3,6 @@ package kontaktantwort
 import (
 	"cmp"
 	"context"
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Kontaktdaten eintragen lassen (owner 2026-11-28, „Wie wir es schon für
@@ -379,7 +379,7 @@ func Ergaenzen(ctx context.Context, dav *caldav.Client, f Frage, ct caldav.Conta
 }
 
 // errOhneName is an answer without a name: no card is made of it.
-var errOhneName = errors.New("kontaktantwort: a new card needs a name")
+var errOhneName = protokoll.Errorf("kontaktantwort: a new card needs a name")
 
 // NeuAnlegen writes a new person's answer f as a new card into the household's book: its name
 // always, the other changes taken in stand. The card's UID, and what became of each change.

@@ -7,7 +7,6 @@ package jellyfin
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is Jellyfin behind its API key.
@@ -101,10 +101,10 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("jellyfin %d: %s", res.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 200)])))
+		return protokoll.Errorf("jellyfin %d: %s", res.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 200)])))
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("jellyfin: %w", err)
+		return protokoll.Errorf("jellyfin: %w", err)
 	}
 	return nil
 }

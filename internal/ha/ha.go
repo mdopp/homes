@@ -11,15 +11,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/mdopp/homes/internal/daheim"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client talks to one Home Assistant.
@@ -39,12 +40,12 @@ func FromEnv() (*Client, error) {
 		return nil, nil
 	}
 	if p, err := url.Parse(u); err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" {
-		return nil, fmt.Errorf("HOMES_HA_URL %q: want http(s)://host[:port]", u)
+		return nil, protokoll.Errorf("HOMES_HA_URL %q: want http(s)://host[:port]", u)
 	}
 	tok := os.Getenv("HOMES_HA_TOKEN")
 	if tok == "" {
 		// the template names the address; the token is the admin's one step
-		log.Printf("homes: HOMES_HA_TOKEN is not set: the house paths are off (laib secret set HOMES_HA_TOKEN)")
+		protokoll.Printf("homes: HOMES_HA_TOKEN is not set: the house paths are off (laib secret set HOMES_HA_TOKEN)")
 		return nil, nil
 	}
 	return &Client{URL: u, Token: tok}, nil
@@ -67,7 +68,7 @@ type State struct {
 var EntityRE = regexp.MustCompile(`^[a-z_]+\.[a-z0-9_]+$`)
 
 // ErrNotFound is HA's 404 for an entity.
-var ErrNotFound = errors.New("ha: unknown entity")
+var ErrNotFound = protokoll.Errorf("ha: unknown entity")
 
 // Error is an HA answer >= 400.
 type Error struct {
@@ -195,7 +196,7 @@ func (c *Client) History(ctx context.Context, entityID string, start, end time.T
 var STTProviderRE = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)?$`)
 
 // ErrNotUnderstood is speech HA's speech-to-text heard no words in.
-var ErrNotUnderstood = errors.New("ha: no words in the speech")
+var ErrNotUnderstood = protokoll.Errorf("ha: no words in the speech")
 
 // Transcribe passes recorded speech to HA's speech-to-text (POST
 // /api/stt/<provider>, haus#63): a 16-bit mono PCM WAV of rate Hz, in
@@ -203,7 +204,7 @@ var ErrNotUnderstood = errors.New("ha: no words in the speech")
 // it; nothing leaves the house. It returns the words, or ErrNotUnderstood.
 func (c *Client) Transcribe(ctx context.Context, provider, language string, rate int, wav []byte) (string, error) {
 	if !STTProviderRE.MatchString(provider) {
-		return "", fmt.Errorf("ha: %q is not a speech-to-text provider", provider)
+		return "", protokoll.Errorf("ha: %q is not a speech-to-text provider", protokoll.Wort(provider))
 	}
 	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(c.URL, "/")+"/api/stt/"+provider, bytes.NewReader(wav))
 	if err != nil {
@@ -226,7 +227,7 @@ func (c *Client) Transcribe(ctx context.Context, provider, language string, rate
 		Result string  `json:"result"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&out); err != nil {
-		return "", fmt.Errorf("ha: speech-to-text: %w", err)
+		return "", protokoll.Errorf("ha: speech-to-text: %w", err)
 	}
 	if out.Result != "success" || out.Text == nil || strings.TrimSpace(*out.Text) == "" {
 		return "", ErrNotUnderstood

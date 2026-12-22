@@ -2,11 +2,11 @@ package napi
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"time"
 
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const saysLaeuftNoch = "Dieser Auftrag läuft gerade. Halte ihn erst an, dann kannst du ihn wegräumen."
@@ -47,7 +47,7 @@ func (a *auftraege) entschieden(ctx context.Context, b *brett.Board) {
 			if e, err := a.laib.InboxEintrag(ctx, n); err != nil || e.Status == "open" || e.Status == "" {
 				continue
 			} else if err := a.brett.Wegraeumen(ctx, t.ID); err != nil {
-				log.Printf("homes: auftraege: card %s of the decided entry #%d stays: %v", t.ID, n, err)
+				protokoll.Printf("homes: auftraege: card %s of the decided entry #%d stays: %v", protokoll.Wort(t.ID), n, err)
 				continue
 			}
 			t.Status = "archived"

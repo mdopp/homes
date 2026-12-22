@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A list is a calendar of tasks only, below the account's home, that the
@@ -102,7 +104,7 @@ func (c *Client) Lists(ctx context.Context, person string) ([]List, error) {
 }
 
 // ErrListExists is a list of that name that is there already.
-var ErrListExists = errors.New("Liste: die gibt es schon")
+var ErrListExists = protokoll.Errorf("Liste: die gibt es schon")
 
 // MakeList makes a list for the household (person "") or for one person,
 // named name, its slug liste-<slug>.
@@ -128,7 +130,7 @@ func (c *Client) MakeList(ctx context.Context, person, slug, name string) (ListR
 // shopping list stays.
 func (c *Client) DeleteList(ctx context.Context, r ListRef) error {
 	if r == Einkauf {
-		return errors.New("Liste: die Einkaufsliste des Haushalts bleibt")
+		return protokoll.Errorf("Liste: die Einkaufsliste des Haushalts bleibt")
 	}
 	u, err := c.listURL(r)
 	if err != nil {
@@ -164,7 +166,7 @@ const mklistBody = `<?xml version="1.0" encoding="utf-8"?>
 
 func (c *Client) listURL(r ListRef) (string, error) {
 	if _, ok := ParseListRef(r.ID()); !ok {
-		return "", errors.New("Liste: kein Listenname")
+		return "", protokoll.Errorf("Liste: kein Listenname")
 	}
 	home, err := c.home()
 	if r.Personal() {
@@ -297,7 +299,7 @@ var itemProps = map[string]bool{"SUMMARY": true, "DESCRIPTION": true, "STATUS": 
 // ErrChanged, and the caller reads the list again.
 func (c *Client) UpdateItem(ctx context.Context, it Item) error {
 	if it.etag == "" || it.href == "" {
-		return errors.New("Liste: Radicale nennt kein ETag; ohne schreibt Homes nicht zurück")
+		return protokoll.Errorf("Liste: Radicale nennt kein ETag; ohne schreibt Homes nicht zurück")
 	}
 	now := c.now()
 	set := []string{"SUMMARY:" + EscapeText(it.Summary)}

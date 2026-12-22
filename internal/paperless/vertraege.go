@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Contracts (haus#139, laib#721): Paperless holds each contract's fields —
@@ -207,7 +208,7 @@ func kuendigenBis(termin, frist string) time.Time {
 
 // ErrNoChat is a Paperless without its document chat (before 3.0, or the
 // AI off).
-var ErrNoChat = errors.New("Paperless: kein Dokument-Chat")
+var ErrNoChat = protokoll.Errorf("Paperless: kein Dokument-Chat")
 
 // Chat asks Paperless's document chat (3.0, the household model through
 // laib's proxy) about one document; its answer as text.
@@ -229,7 +230,7 @@ func (c *Client) Chat(ctx context.Context, id int, frage string) (string, error)
 	}
 	resp, err := h.Do(req)
 	if err != nil {
-		return "", c.scrub(fmt.Errorf("Paperless nicht erreichbar: %w", err))
+		return "", c.scrub(protokoll.Errorf("Paperless nicht erreichbar: %w", err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden {

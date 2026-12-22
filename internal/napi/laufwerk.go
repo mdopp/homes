@@ -3,11 +3,11 @@ package napi
 import (
 	"crypto/rand"
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/telefon"
 	"github.com/mdopp/homes/internal/texte"
@@ -39,7 +39,7 @@ func (l laufwerk) post(w http.ResponseWriter, r *http.Request) {
 	pw := rand.Text()
 	konto, err := l.dir.SetPhone(strings.ToLower(g.Person), g.ID, pw)
 	if err != nil {
-		log.Printf("homes: netzlaufwerk: phone %s of %s: %v", g.ID, g.Person, err) // the error, never the password
+		protokoll.Printf("homes: netzlaufwerk: phone %s of %s: %v", protokoll.Wort(g.ID), g.Person, err) // the error, never the password
 		code, wort := http.StatusServiceUnavailable, texte.ID("laufwerk.weg")
 		if errors.Is(err, samba.ErrNoPhones) || errors.Is(err, samba.ErrNoShare) {
 			code, wort = http.StatusNotFound, "laufwerk.noch-nicht"

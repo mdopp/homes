@@ -2,10 +2,11 @@ package brett
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Besprechen is POST /tasks with Hermes' own idempotency_key inbox-<n>
@@ -25,7 +26,7 @@ func (c *Client) Besprechen(ctx context.Context, n int, titel, text string) (str
 		return "", err
 	}
 	if out.Task.ID == "" {
-		return "", errors.New("auftragsbrett: the card has no id")
+		return "", protokoll.Errorf("auftragsbrett: the card has no id")
 	}
 	return out.Task.ID, nil
 }

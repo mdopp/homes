@@ -3,20 +3,20 @@ package pages
 import (
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll/protokollfake"
 )
 
 // The tests of the way names go to the phone run with it lifted; the pause's own tests
 // (namenPause) switch it on (Schutz 2026-11-30).
 func TestMain(m *testing.M) {
 	kontaktantwort.NamenAnsTelefon = true
-	os.Exit(m.Run())
+	protokollfake.Main(m)
 }
 
 // namenPause runs t with names held from the phone, as the box runs by default.

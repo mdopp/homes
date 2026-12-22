@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is Discogs for one account: a personal access token (Token), or
@@ -114,7 +115,7 @@ func (c *Client) User(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if id.Username == "" {
-		return "", errors.New("discogs: the token names no account")
+		return "", protokoll.Errorf("discogs: the token names no account")
 	}
 	c.mu.Lock()
 	c.user = id.Username
@@ -377,7 +378,7 @@ func (c *Client) Bild(ctx context.Context, release int) ([]byte, string, error) 
 		src = r.Images[0].URI150
 	}
 	if !strings.HasPrefix(src, "https://i.discogs.com/") {
-		return nil, "", errors.New("discogs: no cover")
+		return nil, "", protokoll.Errorf("discogs: no cover")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -394,7 +395,7 @@ func (c *Client) Bild(ctx context.Context, release int) ([]byte, string, error) 
 	defer res.Body.Close()
 	ct := res.Header.Get("Content-Type")
 	if res.StatusCode != 200 || !strings.HasPrefix(ct, "image/") {
-		return nil, "", errors.New("discogs: no cover")
+		return nil, "", protokoll.Errorf("discogs: no cover")
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	return b, ct, err

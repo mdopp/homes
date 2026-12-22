@@ -14,7 +14,7 @@
 #   packages: it knows its service, nothing of the household.
 # - shared: the small shapes everyone uses (the card, Markdown, the app's
 #   names, the guarded web fetch, a name compared). It imports no Homes
-#   package.
+#   package but protokoll, the log, which imports none.
 # - household: the household's own logic, on top of connectors and shared.
 # - napi: the app's API; pages: the family's pages; cmd: the wiring.
 #   Only cmd imports pages; only cmd and pages import napi.
@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
-shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen texte)
+shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen protokoll texte)
 household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
@@ -312,7 +312,8 @@ budget pages 27481 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (napi 9,287 -> 9,359)
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (napi 9,359 → 9,414): the sentence sent there, HA's dry run asked, the refusal with the device's page;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): POST /napi/netzlaufwerk (laufwerk.go), at home or over the VPN only (napi 9,414 -> 9,473)
-budget napi 9473 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (napi 9,473 → 9,474): its import line per file;
+budget napi 9474 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -378,6 +379,7 @@ budget napi 9473 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; cmd 1,906 -> 1,905, 1,904 used: HOMES_RUNDGANG_URL no longer read
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,905 → 1,908): the Hermes without a switch wired;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): its wiring and its end with the phone (laufwerk.go) (cmd 1,908 -> 1,965)
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,965 → 1,965): its import line per file;
 budget cmd 1965 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
@@ -514,7 +516,8 @@ budget cmd 1965 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (connectors 21,609 -> 21,646)
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,646 → 21,739): bote.Client.Unterwegs and ha.WillSchalten, with HA's dry run in the fake;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): samba's device and forget, whose each is, and the fake's end of them (connectors 21,747 -> 21,841)
-budget connectors 21841 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,841 → 21,887): its import line per file;
+budget connectors 21887 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -663,7 +666,8 @@ budget connectors 21841 $connectors   # one client per service, with its fake: 1
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): lowered: the four copies of „never through Caddy“ gone (household 24,100 -> 24,085)
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (household 24,085 -> 24,168)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (household 24,168 -> 24,174)
-budget household 24174 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (household 24,174 → 24,186): its import line per file;
+budget household 24186 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -694,7 +698,8 @@ budget household 24174 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (shared 2,391 -> 2,402)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (shared 2,402 -> 2,499)
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,499 → 2,506): daheim.Darf;
-budget shared 2506 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,506 → 2,753): internal/protokoll;
+budget shared 2753 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do
@@ -711,7 +716,7 @@ uses() { # uses <importer-regex> <imported-regex>: the lines that break the rule
   echo "$imports" | awk -v from="^($1)\$" -v to="^($2)\$" '$1 ~ from { for (i = 2; i <= NF; i++) if ($i ~ to) print $1 " imports " $i }'
 }
 re() { echo "$@" | sed 's/ *$//; s/ \{1,\}/|/g'; }
-leaf=$(uses "($(re $shared))(/.*)?" '(internal|cmd)/.*')
+leaf=$(uses "($(re $shared))(/.*)?" '(internal|cmd)/.*' | grep -v ' imports internal/protokoll$' || true) # the log, under all of them as the standard library's was
 [ -z "$leaf" ] || { echo "a shared package imports Homes:"; echo "$leaf"; bad=1; }
 # a connector's fake may speak its connector's own types; nothing else of Homes
 conn=$(uses "($(re $connectors))(/.*)?" '(internal|cmd)/.*' | grep -vE " imports ($(re $shared))\$" | awk '{ f = $1; sub(/\/[a-z]+fake$/, "", f); if (f == $1 || f != $3) print }' || true)

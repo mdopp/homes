@@ -3,11 +3,12 @@ package pages
 import (
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // NeuerAuftragPath is a link that files a card with its text (the model
@@ -56,11 +57,11 @@ func neuerAuftragAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig
 	titel, _, _ := strings.Cut(text, "\n")
 	id, err := cfg.Brett.NeuBesprechung(ctx, kuerzen(strings.Join(strings.Fields(titel), " "), neuerAuftragTitel), text)
 	if err != nil {
-		log.Printf("homes: neuer auftrag: %v", err)
+		protokoll.Printf("homes: neuer auftrag: %v", err)
 		neuerAuftragSeite(w, r, cfg, http.StatusBadGateway, text, saysNeuBrettWeg)
 		return
 	}
-	log.Printf("homes: neuer auftrag %s by %s", id, r.Header.Get("Remote-User"))
+	protokoll.Printf("homes: neuer auftrag %s by %s", id, r.Header.Get("Remote-User"))
 	b := familyHead(r, cfg, "Aufträge")
 	b.WriteString(neuerAuftragStyle + "<h1>Auftrag angelegt</h1><p role=status>Die Karte liegt in der Besprechung. Die Box antwortet dir dort, sobald du sie öffnest.</p>" +
 		`<p><a class=knopf href="` + html.EscapeString(strings.TrimRight(cfg.PublicURL, "/")+"/auftraege/"+id) + `">In der Homes-App öffnen</a></p>`)

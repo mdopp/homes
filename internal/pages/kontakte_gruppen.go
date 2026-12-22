@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -113,7 +113,7 @@ func gruppenSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, all [
 	stand := gruppenStand(r, cfg, all, q.Get("auftrag"), gruppe)
 	switch {
 	case err != nil:
-		log.Printf("homes: gruppen: %v", err)
+		protokoll.Printf("homes: gruppen: %v", err)
 		b.WriteString("<h1>" + esc(titel) + "</h1><p class=k>" + saysNoContacts + "</p>")
 	case i >= 0:
 		b.WriteString("<h1>" + esc(gs[i].Name) + "</h1>" + gesagt("", problem) + stand + gruppeEine(r, all, gs, gs[i]))
@@ -323,7 +323,7 @@ func gruppenAendern(r *http.Request, cfg StartConfig, all []caldav.Contact) (zie
 	}
 	id, err := cfg.Antworten.Auftrag(wer, ks)
 	if err != nil {
-		log.Printf("homes: gruppen: not kept: %v", err)
+		protokoll.Printf("homes: gruppen: not kept: %v", err)
 		return "", texte.GruppenFehler, ""
 	}
 	if tun == "nochmal" {

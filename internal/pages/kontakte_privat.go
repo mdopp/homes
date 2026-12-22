@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -66,7 +66,7 @@ func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 			b.WriteString(gesagt("", fmt.Sprintf(texte.Von(r).T(texte.MeineKontakteRecht), cfg.Gesichter.Fehlt())))
 		}
 		if err != nil {
-			log.Printf("homes: meine kontakte: %v", err)
+			protokoll.Printf("homes: meine kontakte: %v", err)
 			b.WriteString("<p class=k>" + saysNoContacts + "</p>")
 		} else {
 			meineListe(b, r, cfg, all)

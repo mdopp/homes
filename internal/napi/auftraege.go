@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"slices"
@@ -19,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -149,7 +149,7 @@ func gescheitert(w http.ResponseWriter, was string, err error) {
 	case st == http.StatusConflict || st == http.StatusBadRequest || st == http.StatusUnprocessableEntity:
 		code, satz = http.StatusConflict, saysBrettNein
 	}
-	log.Printf("homes: auftraege %s: %v", was, err)
+	protokoll.Printf("homes: auftraege %s: %v", protokoll.Wort(was), err)
 	sagFehler(w, code, satz)
 }
 
@@ -268,7 +268,7 @@ func (a *auftraege) neu(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.brett.Schreibe(r.Context(), id, wunsch); err != nil { // the card is there; its wish stays its brief
-		log.Printf("homes: auftraege neu %s: the first line: %v", id, err)
+		protokoll.Printf("homes: auftraege neu %s: the first line: %v", protokoll.Wort(id), err)
 	} else if s, err := a.brett.Task(r.Context(), id); err == nil {
 		a.besprechen(s)
 	}
@@ -304,14 +304,14 @@ func (a *auftraege) nachricht(w http.ResponseWriter, r *http.Request) {
 	if err == nil && halt(text) { // „Stopp“ in the chat is „Anhalten“ (laib#1567): the worker stops, the card back to Besprechung
 		ok, err := a.brett.Stand(r.Context(), id, "triage")
 		if err != nil {
-			log.Printf("homes: auftraege stopp %s: %v", id, err)
+			protokoll.Printf("homes: auftraege stopp %s: %v", id, err)
 		}
 		sag(w, map[string]any{"id": id, "geweckt": false, "antwortet": false, "angehalten": ok})
 		return
 	}
 	geweckt, err := a.brett.Stand(r.Context(), id, "ready")
 	if err != nil { // the line is on the card; the worker takes it up at its next look (the Claude lane wakes itself)
-		log.Printf("homes: auftraege weiter %s: %v", id, err)
+		protokoll.Printf("homes: auftraege weiter %s: %v", id, err)
 	}
 	sag(w, map[string]any{"id": id, "geweckt": geweckt, "antwortet": false})
 }
@@ -417,7 +417,7 @@ func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, ke
 	case errors.Is(err, context.DeadlineExceeded):
 		sagFehler(w, http.StatusGatewayTimeout, saysDiktatSchweigt)
 	case err != nil:
-		log.Printf("homes: speech-to-text %s: %v", stt.Provider, err)
+		protokoll.Printf("homes: speech-to-text %s: %v", protokoll.Wort(stt.Provider), err)
 		sagFehler(w, http.StatusBadGateway, saysDiktatSchweigt)
 	default:
 		w.Header().Set("Cache-Control", "no-store")

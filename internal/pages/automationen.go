@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -51,7 +51,7 @@ func Automationen(cfg StartConfig) http.HandlerFunc {
 			as = automationen.Aus(states)
 			fetch(r, func(ctx context.Context) { as = automationen.MitRaum(ctx, cfg.HA, as, reg) })
 		} else {
-			log.Printf("homes: automationen page: %v", err)
+			protokoll.Printf("homes: automationen page: %v", err)
 		}
 		b := familyHead(r, cfg, sp.T(texte.AutoTitel))
 		b.WriteString(liveRefresh("seite", 120))

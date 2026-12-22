@@ -1,12 +1,13 @@
 package caldav
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Just enough iCalendar (RFC 5545) for appointments and reminders: content
@@ -68,7 +69,7 @@ func Parse(s string) (*Component, error) {
 			stack = append(stack, c)
 		case "END":
 			if len(stack) == 1 || top.Name != strings.ToUpper(p.Value) {
-				return nil, fmt.Errorf("ical: END:%s without BEGIN", p.Value)
+				return nil, protokoll.Errorf("ical: END:%s without BEGIN", p.Value)
 			}
 			stack = stack[:len(stack)-1]
 		default:
@@ -76,7 +77,7 @@ func Parse(s string) (*Component, error) {
 		}
 	}
 	if len(stack) != 1 {
-		return nil, fmt.Errorf("ical: BEGIN:%s without END", stack[len(stack)-1].Name)
+		return nil, protokoll.Errorf("ical: BEGIN:%s without END", stack[len(stack)-1].Name)
 	}
 	return root, nil
 }

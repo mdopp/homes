@@ -5,12 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The phone's contacts, mirrored (laib ADR 0029): the Homes app sends all
@@ -49,7 +50,7 @@ func (e *ErrNoUID) Error() string {
 }
 
 // ErrBrokenCards is an upload that is no sequence of whole vCards.
-var ErrBrokenCards = errors.New("vCards: BEGIN:VCARD and END:VCARD do not pair up")
+var ErrBrokenCards = protokoll.Errorf("vCards: BEGIN:VCARD and END:VCARD do not pair up")
 
 // SplitCards cuts a text of concatenated vCards into its cards, each line
 // kept as it came (folding and all; a nested card stays inside its own).
@@ -192,9 +193,9 @@ func (c *Client) BookCards(ctx context.Context, book string) (cards []BookCard, 
 		}
 		if err != nil {
 			if cr.n > maxMirrorBytes {
-				return nil, true, fmt.Errorf("Radicale: Adressbuch größer als %d MB", maxMirrorBytes>>20)
+				return nil, true, protokoll.Errorf("Radicale: Adressbuch größer als %d MB", maxMirrorBytes>>20)
 			}
-			return nil, true, fmt.Errorf("Radicale: Adressbuch unlesbar: %w", err)
+			return nil, true, protokoll.Errorf("Radicale: Adressbuch unlesbar: %w", err)
 		}
 		se, ok := tok.(xml.StartElement)
 		if !ok || se.Name.Space != "DAV:" || se.Name.Local != "response" {
@@ -202,7 +203,7 @@ func (c *Client) BookCards(ctx context.Context, book string) (cards []BookCard, 
 		}
 		var r cardResponse
 		if err := dec.DecodeElement(&r, &se); err != nil {
-			return nil, true, fmt.Errorf("Radicale: Adressbuch unlesbar: %w", err)
+			return nil, true, protokoll.Errorf("Radicale: Adressbuch unlesbar: %w", err)
 		}
 		cu, err := c.resolve(r.Href)
 		if err != nil || strings.HasSuffix(cu, "/") {
@@ -326,7 +327,7 @@ func (c *Client) Mirror(ctx context.Context, book, name string, cards []RawCard)
 			continue
 		}
 		if err := c.PutCard(ctx, u, old.ETag, cd.stored()); err != nil {
-			return m, fmt.Errorf("%s: %w", path.Base(u), err)
+			return m, protokoll.Errorf("%s: %w", path.Base(u), err)
 		}
 		if ok {
 			m.Geaendert++
@@ -339,7 +340,7 @@ func (c *Client) Mirror(ctx context.Context, book, name string, cards []RawCard)
 			continue
 		}
 		if err := c.DeleteCard(ctx, bc.URL, bc.ETag); err != nil {
-			return m, fmt.Errorf("%s: %w", path.Base(bc.URL), err)
+			return m, protokoll.Errorf("%s: %w", path.Base(bc.URL), err)
 		}
 		m.Entfernt++
 	}

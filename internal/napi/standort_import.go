@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/reitti"
 )
 
@@ -211,7 +211,7 @@ func (im *importer) create(w http.ResponseWriter, r *http.Request, person string
 		return
 	}
 	if err := os.MkdirAll(im.folder(person), 0o700); err != nil {
-		log.Printf("homes: standort-import: folder of %s: %v", person, err)
+		protokoll.Printf("homes: standort-import: folder of %s: %v", person, err)
 		fehler(w, http.StatusInternalServerError, saysImportStoreFail)
 		return
 	}
@@ -237,7 +237,7 @@ func (im *importer) create(w http.ResponseWriter, r *http.Request, person string
 		return
 	}
 	if free, ferr := freeSpace(im.dir); ferr == nil && free < uint64(*in.Groesse)+importRand {
-		log.Printf("homes: standort-import: %s has %d bytes free, %s wants %d", im.dir, free, person, *in.Groesse)
+		protokoll.Printf("homes: standort-import: %s has %d bytes free, %s wants %d", protokoll.Wort(im.dir), free, person, *in.Groesse)
 		fehler(w, http.StatusInsufficientStorage, saysNoRoom)
 		return
 	}
@@ -247,7 +247,7 @@ func (im *importer) create(w http.ResponseWriter, r *http.Request, person string
 		err = im.write(person, id, st)
 	}
 	if err != nil {
-		log.Printf("homes: standort-import: start %s: %v", key, err)
+		protokoll.Printf("homes: standort-import: start %s: %v", key, err)
 		fehler(w, http.StatusInternalServerError, saysImportStoreFail)
 		return
 	}
@@ -334,7 +334,7 @@ func (im *importer) patch(w http.ResponseWriter, r *http.Request, person string)
 	written, code, say := im.append(person, id, have, min(rest, importMaxStueck), rest, body)
 	now := have + written
 	if code != 0 {
-		log.Printf("homes: standort-import: %s at %d: %s", key, now, say)
+		protokoll.Printf("homes: standort-import: %s at %d: %s", key, now, protokoll.Wort(say))
 		answer(w, code, map[string]any{"fehler": say, "offset": now})
 		return
 	}
@@ -342,7 +342,7 @@ func (im *importer) patch(w http.ResponseWriter, r *http.Request, person string)
 	if fertig {
 		st.Stand = standLaeuft
 		if err := im.write(person, id, st); err != nil {
-			log.Printf("homes: standort-import: %s: %v", key, err)
+			protokoll.Printf("homes: standort-import: %s: %v", key, err)
 			fehler(w, http.StatusInternalServerError, saysImportStoreFail)
 			return
 		}
@@ -387,7 +387,7 @@ func (im *importer) release(key string, body *idleReader) {
 func (im *importer) append(person, id string, have, limit, rest int64, body io.Reader) (int64, int, string) {
 	f, err := os.OpenFile(im.teil(person, id), os.O_WRONLY, 0)
 	if err != nil {
-		log.Printf("homes: standort-import: open %s: %v", id, err)
+		protokoll.Printf("homes: standort-import: open %s: %v", protokoll.Wort(id), err)
 		return 0, http.StatusInternalServerError, saysImportStoreFail
 	}
 	defer f.Close()
@@ -413,7 +413,7 @@ func (im *importer) append(person, id string, have, limit, rest int64, body io.R
 	case err == nil:
 		return n, 0, ""
 	case errors.As(err, &de):
-		log.Printf("homes: standort-import: write %s: %v", id, err)
+		protokoll.Printf("homes: standort-import: write %s: %v", protokoll.Wort(id), err)
 		return n, storeStatus(err), storeSays(err)
 	default:
 		return n, http.StatusRequestTimeout, saysCut
@@ -466,9 +466,9 @@ func (im *importer) run(ctx context.Context, person, id string) {
 		os.Remove(part)
 		st.Stand, st.Text, st.Fehler, st.Grund = stand, text, why, grund
 		if err := im.write(person, id, st); err != nil {
-			log.Printf("homes: standort-import: %s/%s: %v", person, id, err)
+			protokoll.Printf("homes: standort-import: %s/%s: %v", person, protokoll.Wort(id), err)
 		}
-		log.Printf("homes: standort-import: %s/%s %s: %s, %d points, %d visits", person, id, stand, st.Format, st.Punkte, st.Besuche)
+		protokoll.Printf("homes: standort-import: %s/%s %s: %s, %d points, %d visits", person, protokoll.Wort(id), protokoll.Wort(stand), protokoll.Wort(st.Format), st.Punkte, st.Besuche)
 	}
 	k, ok := im.r.Konto(person)
 	if !ok {
@@ -496,7 +496,7 @@ func (im *importer) run(ctx context.Context, person, id string) {
 			if err == nil || !errors.As(err, &u) || try == importVersuche {
 				break
 			}
-			log.Printf("homes: standort-import: %s/%s: reitti did not take a batch (%v); again in %s", person, id, err, importPause)
+			protokoll.Printf("homes: standort-import: %s/%s: reitti did not take a batch (%v); again in %s", person, protokoll.Wort(id), err, importPause)
 			time.Sleep(importPause)
 		}
 		if err != nil {
@@ -558,15 +558,15 @@ func (im *importer) run(ctx context.Context, person, id string) {
 	case errors.Is(err, reitti.ErrZIPLeer):
 		end(standFehler, "", "In der ZIP ist kein Standortverlauf, den Homes kennt."+saysImportGehen, "format")
 	case errors.As(err, &fe):
-		log.Printf("homes: standort-import: %s/%s: %v", person, id, err)
+		protokoll.Printf("homes: standort-import: %s/%s: %v", person, protokoll.Wort(id), err)
 		end(standFehler, "", "Die Datei ist nicht vollständig lesbar"+schonDa(st)+". Wurde sie beim Kopieren abgeschnitten? Teile sie dann noch einmal.", "format")
 	case errors.Is(err, reitti.ErrToken):
 		end(standFehler, "", saysReittiRefused+schonSatz(st), grundAbgelehnt)
 	case errors.As(err, &rf):
-		log.Printf("homes: standort-import: %s/%s: %v", person, id, err)
+		protokoll.Printf("homes: standort-import: %s/%s: %v", person, protokoll.Wort(id), err)
 		end(standFehler, "", "Reitti hat die Orte nicht angenommen ("+rf.Grund+")"+schonDa(st)+".", grundReittiWeg)
 	default:
-		log.Printf("homes: standort-import: %s/%s: %v", person, id, err)
+		protokoll.Printf("homes: standort-import: %s/%s: %v", person, protokoll.Wort(id), err)
 		end(standFehler, "", "Reitti nimmt gerade nichts an"+schonDa(st)+". Teile die Datei später noch einmal; was schon da ist, kommt nicht doppelt.", grundReittiWeg)
 	}
 }

@@ -13,10 +13,11 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Tool is one callable.
@@ -139,13 +140,13 @@ func checkTypes(schema map[string]any, args map[string]any) error {
 		switch v.(type) {
 		case string:
 		case float64:
-			return fmt.Errorf("%s: erwarte Text, nicht eine Zahl", k)
+			return protokoll.Errorf("%s: erwarte Text, nicht eine Zahl", protokoll.Wort(k))
 		case bool:
-			return fmt.Errorf("%s: erwarte Text, nicht ja/nein", k)
+			return protokoll.Errorf("%s: erwarte Text, nicht ja/nein", protokoll.Wort(k))
 		case []any:
-			return fmt.Errorf("%s: erwarte Text, nicht eine Liste", k)
+			return protokoll.Errorf("%s: erwarte Text, nicht eine Liste", protokoll.Wort(k))
 		default:
-			return fmt.Errorf("%s: erwarte Text", k)
+			return protokoll.Errorf("%s: erwarte Text", protokoll.Wort(k))
 		}
 	}
 	return nil

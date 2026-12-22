@@ -3,7 +3,8 @@ package laib
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Gesehen is whether service's own check has seen the person's app signed in
@@ -22,7 +23,7 @@ func (c *Client) Gesehen(ctx context.Context, service, person string) (bool, err
 		Gesehen map[string]string `json:"gesehen"`
 	}
 	if len(own) == 0 || json.Unmarshal(own, &st) != nil || st.Gesehen == nil {
-		return false, fmt.Errorf("laib status %s: nicht gemessen, wessen App angemeldet ist", service)
+		return false, protokoll.Errorf("laib status %s: nicht gemessen, wessen App angemeldet ist", protokoll.Wort(service))
 	}
 	_, ok := st.Gesehen[person]
 	return ok, nil

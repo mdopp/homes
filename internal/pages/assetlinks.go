@@ -3,11 +3,11 @@ package pages
 import (
 	"encoding/hex"
 	"encoding/json"
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/mdopp/homes/internal/app"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // AssetLinksPath is where Android verifies that Homes' address belongs to
@@ -26,7 +26,7 @@ func AssetLinks(shas string) http.HandlerFunc {
 			continue
 		}
 		if b, err := hex.DecodeString(s); err != nil || len(b) != 32 {
-			log.Printf("homes: HOMES_APP_SHA256: %q is no SHA-256 fingerprint, left out", s)
+			protokoll.Printf("homes: HOMES_APP_SHA256: %q is no SHA-256 fingerprint, left out", s)
 			continue
 		}
 		var parts []string

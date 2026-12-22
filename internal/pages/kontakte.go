@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -58,7 +58,7 @@ func Kontakte(cfg StartConfig) http.HandlerFunc {
 		b := kontakteHead(r, cfg, "Kontakte", KontaktePath)
 		b.WriteString(kontakteStyle + "<h1>Kontakte</h1>" + antwortenZeile(r, cfg) + einladenKnopf(r, cfg) + netzImArchiv(r, cfg))
 		if err != nil {
-			log.Printf("homes: kontakte page: %v", err)
+			protokoll.Printf("homes: kontakte page: %v", err)
 			b.WriteString("<p class=k>" + saysNoContacts + "</p>")
 			writePage(w, http.StatusOK, b)
 			return

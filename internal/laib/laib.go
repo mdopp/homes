@@ -9,8 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"github.com/mdopp/homes/internal/daheim"
 	"io"
 	"net/http"
 	"slices"
@@ -18,6 +16,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client talks to one Laib.
@@ -120,7 +121,7 @@ func (p Proposal) Titel() string {
 // ErrNoTool is a tool this Laib does not have, or does not give the homes
 // hand: an older Laib, or a policy.yml without the grant. A page says so
 // plainly instead of failing.
-var ErrNoTool = errors.New("laib: no such tool for homes")
+var ErrNoTool = protokoll.Errorf("laib: no such tool for homes")
 
 // Call runs one tool and returns its text; a tool error is an error.
 func (c *Client) Call(ctx context.Context, verb, args string) (string, error) {
@@ -138,7 +139,7 @@ func (c *Client) CallTyped(ctx context.Context, verb string, args map[string]any
 
 func (c *Client) call(ctx context.Context, verb string, arguments any) (string, error) {
 	if c.Token == "" {
-		return "", errors.New("laib: no token")
+		return "", protokoll.Errorf("laib: no token")
 	}
 	h := c.HTTP
 	if h == nil {
@@ -154,12 +155,12 @@ func (c *Client) call(ctx context.Context, verb string, arguments any) (string, 
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := h.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("laib: %w", err)
+		return "", protokoll.Errorf("laib: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("laib: %s: %s", resp.Status, strings.TrimSpace(string(raw)))
+		return "", protokoll.Errorf("laib: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
 	var env struct {
 		Result struct {
@@ -173,10 +174,10 @@ func (c *Client) call(ctx context.Context, verb string, arguments any) (string, 
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return "", fmt.Errorf("laib: bad reply: %w", err)
+		return "", protokoll.Errorf("laib: bad reply: %w", err)
 	}
 	if env.Error != nil {
-		return "", errors.New("laib: " + env.Error.Message)
+		return "", protokoll.Errorf("laib: %s", env.Error.Message)
 	}
 	text := ""
 	if len(env.Result.Content) > 0 {
@@ -184,9 +185,9 @@ func (c *Client) call(ctx context.Context, verb string, arguments any) (string, 
 	}
 	if env.Result.IsError {
 		if noTool(text) {
-			return "", fmt.Errorf("%w: %s", ErrNoTool, strings.TrimSpace(text))
+			return "", protokoll.Errorf("%w: %s", ErrNoTool, strings.TrimSpace(text))
 		}
-		return "", errors.New("laib " + verb + ": " + strings.TrimSpace(text))
+		return "", protokoll.Errorf("laib %s: %s", protokoll.Wort(verb), strings.TrimSpace(text))
 	}
 	return text, nil
 }
@@ -210,7 +211,7 @@ func decodeJSON(verb, text string, v any) error {
 	// a verb may print a note line before the JSON; take the JSON from its first brace
 	i := strings.IndexAny(text, "{[")
 	if i < 0 {
-		return fmt.Errorf("laib %s: no JSON in %q", verb, text)
+		return protokoll.Errorf("laib %s: no JSON in %q", protokoll.Wort(verb), text)
 	}
 	return json.Unmarshal([]byte(text[i:]), v)
 }
@@ -241,7 +242,7 @@ func (c *Client) ServiceStatus(ctx context.Context, service string) (string, jso
 		return "", nil, err
 	}
 	if err := json.Unmarshal([]byte(text), &out); err != nil {
-		return "", nil, fmt.Errorf("laib status %s: %w", service, err)
+		return "", nil, protokoll.Errorf("laib status %s: %w", protokoll.Wort(service), err)
 	}
 	for _, s := range out.Services {
 		if s.Name == service {
@@ -335,7 +336,7 @@ const takesFresh = 5 * time.Minute
 // listTools is tools/list: each tool's parameters.
 func (c *Client) listTools(ctx context.Context) (map[string]map[string]bool, error) {
 	if c.Token == "" {
-		return nil, errors.New("laib: no token")
+		return nil, protokoll.Errorf("laib: no token")
 	}
 	h := c.HTTP
 	if h == nil {
@@ -350,11 +351,11 @@ func (c *Client) listTools(ctx context.Context) (map[string]map[string]bool, err
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := h.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("laib: %w", err)
+		return nil, protokoll.Errorf("laib: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("laib: tools/list: %s", resp.Status)
+		return nil, protokoll.Errorf("laib: tools/list: HTTP %d", resp.StatusCode)
 	}
 	var env struct {
 		Result struct {
@@ -367,7 +368,7 @@ func (c *Client) listTools(ctx context.Context) (map[string]map[string]bool, err
 		} `json:"result"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&env); err != nil {
-		return nil, fmt.Errorf("laib: tools/list: %w", err)
+		return nil, protokoll.Errorf("laib: tools/list: %w", err)
 	}
 	out := map[string]map[string]bool{}
 	for _, t := range env.Result.Tools {
@@ -498,7 +499,7 @@ func (c *Client) ZuhauseSet(ctx context.Context, fields map[string]string) (Prop
 
 // ErrNoScan is a box without the scan service (laib#568): Laib knows the
 // verb, but nothing provides scan, or it has written no state yet.
-var ErrNoScan = errors.New("laib: no scan service")
+var ErrNoScan = protokoll.Errorf("laib: no scan service")
 
 // Scan is the scan service's status file as `laib scan status` prints it
 // (laib#568): its state in a word and, for each state, what goes with it.
@@ -673,7 +674,7 @@ const ScanFuerFeld = "fuer"
 // as ErrNoScan.
 func scanErr(err error) error {
 	if msg := err.Error(); !errors.Is(err, ErrNoTool) && (strings.Contains(msg, "nicht eingerichtet") || strings.Contains(msg, "noch keinen Zustand")) {
-		return fmt.Errorf("%w: %s", ErrNoScan, msg)
+		return protokoll.Errorf("%w: %s", ErrNoScan, msg)
 	}
 	return err
 }

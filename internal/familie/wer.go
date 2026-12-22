@@ -5,13 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // One person across the household's book, her phone and her book
@@ -62,7 +62,7 @@ type Stand struct {
 }
 
 // ErrFrageWeg is a question that is not asked any more: answered meanwhile, or its cards gone.
-var ErrFrageWeg = errors.New("Familie: diese Frage gibt es nicht mehr")
+var ErrFrageWeg = protokoll.Errorf("Familie: diese Frage gibt es nicht mehr")
 
 // quellen are the cards a familie card may link to, by key.
 type quellen struct {

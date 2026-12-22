@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -36,7 +36,7 @@ func Kontakt(cfg StartConfig) http.HandlerFunc {
 			fetch(r, func(ctx context.Context) { all, _, err = cfg.Contacts.Contacts(ctx) })
 		}
 		if err != nil {
-			log.Printf("homes: kontakt page: %q: %v", uid, err)
+			protokoll.Printf("homes: kontakt page: %q: %v", uid, err)
 			missing{http.StatusOK, saysNoContacts, "Kontakt", KontaktePath, "Kontakte"}.write(w, r, cfg)
 			return
 		}

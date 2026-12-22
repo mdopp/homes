@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/immich"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Two persons in Immich, one human (owner 2026-11-06). Immich's web app
@@ -51,10 +51,10 @@ type zahl struct {
 }
 
 // ErrKeinPaar is an answer to a pair not offered (any more).
-var ErrKeinPaar = errors.New("gesichter: no such pair")
+var ErrKeinPaar = protokoll.Errorf("gesichter: no such pair")
 
 // ErrNichtZusammen is Immich merging neither of the two: one is gone.
-var ErrNichtZusammen = errors.New("gesichter: immich merged nothing")
+var ErrNichtZusammen = protokoll.Errorf("gesichter: immich merged nothing")
 
 // Zusammenfuehren merges the key owner's named, unhidden persons of one
 // name into the one with the most photos (person.statistics; without it
@@ -114,7 +114,7 @@ func (g *Gesichter) Zusammenfuehren(ctx context.Context) error {
 		if n >= maxVerschmelzen {
 			rest = "; weitere in der nächsten Stunde"
 		}
-		log.Printf("homes: Immich: gleichnamige Personen zusammengeführt: %s%s", strings.Join(gemacht, ", "), rest)
+		protokoll.Printf("homes: Immich: gleichnamige Personen zusammengeführt: %s%s", strings.Join(gemacht, ", "), rest)
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -461,7 +461,7 @@ func (g *Gesichter) Antworten(ctx context.Context, a, b, antwort string) (string
 	}
 	g.mu.Unlock()
 	if antwort != "ja" {
-		return "", fmt.Errorf("gesichter: no answer %q", antwort)
+		return "", protokoll.Errorf("gesichter: no answer %q", antwort)
 	}
 	if err := g.zusammen(ctx, p.A.ID, p.B.ID); err != nil {
 		return "", err

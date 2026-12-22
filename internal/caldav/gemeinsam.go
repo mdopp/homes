@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"net/http"
 	"path"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The household's shared data for the phones' Homes account (haus#218): the
@@ -297,7 +298,7 @@ func (c *Client) FamilyVersions(ctx context.Context) (kontakte, kalender string,
 		}
 		var ms multistatus
 		if err := xml.Unmarshal(raw, &ms); err != nil {
-			return fmt.Errorf("Radicale: PROPFIND unlesbar: %w", err)
+			return protokoll.Errorf("Radicale: PROPFIND unlesbar: %w", err)
 		}
 		for _, r := range ms.Responses {
 			for _, ps := range r.Propstat {

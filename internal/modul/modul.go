@@ -6,11 +6,12 @@
 package modul
 
 import (
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Ort is where a module's entry sits on the web. Since the owner's Start of
@@ -160,13 +161,13 @@ func Bauen(ms []Modul) (*Liste, error) {
 	for _, m := range ms {
 		switch {
 		case m.Name == "" || strings.ToLower(m.Name) != m.Name || strings.ContainsAny(m.Name, " ,"):
-			return nil, fmt.Errorf("modul %q: a name is one lower-case word", m.Name)
+			return nil, protokoll.Errorf("modul %q: a name is one lower-case word", protokoll.Wort(m.Name))
 		case seen[m.Name]:
-			return nil, fmt.Errorf("modul %q: twice in the catalog", m.Name)
+			return nil, protokoll.Errorf("modul %q: twice in the catalog", protokoll.Wort(m.Name))
 		case m.Warum != "" && m.Warum != Fehlt && m.Warum != Aus:
-			return nil, fmt.Errorf("modul %s: Warum is %q, want %q or %q", m.Name, m.Warum, Fehlt, Aus)
+			return nil, protokoll.Errorf("modul %s: Warum is %q, want %q or %q", protokoll.Wort(m.Name), protokoll.Wort(m.Warum), protokoll.Wort(Fehlt), protokoll.Wort(Aus))
 		case !m.An() && m.Grund == "":
-			return nil, fmt.Errorf("modul %s: off without a reason", m.Name)
+			return nil, protokoll.Errorf("modul %s: off without a reason", protokoll.Wort(m.Name))
 		}
 		seen[m.Name] = true
 	}
@@ -175,10 +176,10 @@ func Bauen(ms []Modul) (*Liste, error) {
 	for _, m := range ms {
 		for _, b := range m.Braucht {
 			if !seen[b] {
-				return nil, fmt.Errorf("modul %s needs %s, which is not in the catalog", m.Name, b)
+				return nil, protokoll.Errorf("modul %s needs %s, which is not in the catalog", protokoll.Wort(m.Name), protokoll.Wort(b))
 			}
 			if m.An() && !l.An(b) {
-				return nil, fmt.Errorf("modul %s is on, but %s, which it needs, is off", m.Name, b)
+				return nil, protokoll.Errorf("modul %s is on, but %s, which it needs, is off", protokoll.Wort(m.Name), protokoll.Wort(b))
 			}
 		}
 	}

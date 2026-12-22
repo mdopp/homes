@@ -3,11 +3,12 @@ package judge
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Modell is one preset of the box's llama as its proxy lists it (laib-lease's
@@ -82,7 +83,7 @@ func (k *Katalog) Modelle(ctx context.Context) ([]Modell, error) {
 		Data []Modell `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("judge: llama's models: %w", err)
+		return nil, protokoll.Errorf("judge: llama's models: %w", err)
 	}
 	ms := out.Data[:0]
 	for _, m := range out.Data {

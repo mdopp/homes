@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -94,7 +94,7 @@ func teilenNein(w http.ResponseWriter, r *http.Request, err error) {
 		w.Header().Set("Retry-After", "600")
 		refuse(w, http.StatusTooManyRequests, sp.T(texte.TeilenZuOft))
 	default:
-		log.Printf("homes: teilen: %v", err)
+		protokoll.Printf("homes: teilen: %v", err)
 		refuse(w, http.StatusServiceUnavailable, sp.T(texte.TeilenAus))
 	}
 }
@@ -124,7 +124,7 @@ func (t *teilenAPI) neu(w http.ResponseWriter, r *http.Request) {
 		teilenNein(w, r, err)
 		return
 	}
-	log.Printf("homes: teilen %s: started", id)
+	protokoll.Printf("homes: teilen %s: started", id)
 	answer(w, http.StatusCreated, map[string]any{"ok": true, "id": id, "link": strings.TrimRight(t.basis, "/") + "/t/" + token, "gueltig_bis": bis.UTC().Format(time.RFC3339)})
 }
 
@@ -163,7 +163,7 @@ func (t *teilenAPI) setzen(w http.ResponseWriter, r *http.Request) {
 		}
 		link, f, err := t.antworten.Einladen(person, cmp.Or(strings.TrimSpace(in.Vorname), st.Vorname), t.basis)
 		if err != nil {
-			log.Printf("homes: teilen %s: the form's link not made: %v", id, err)
+			protokoll.Printf("homes: teilen %s: the form's link not made: %v", id, err)
 			refuse(w, http.StatusServiceUnavailable, sp.T(texte.PruefenNicht))
 			return
 		}
@@ -176,7 +176,7 @@ func (t *teilenAPI) setzen(w http.ResponseWriter, r *http.Request) {
 		teilenNein(w, r, err)
 		return
 	}
-	log.Printf("homes: teilen %s: released karte=%v wlan=%v eintragen=%v", id, in.Karte != nil, in.WLAN != nil, in.Eintragen)
+	protokoll.Printf("homes: teilen %s: released karte=%v wlan=%v eintragen=%v", id, in.Karte != nil, in.WLAN != nil, in.Eintragen)
 	answer(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -231,7 +231,7 @@ func (t *teilenAPI) eingang(r *http.Request, person string, f kontaktantwort.Fra
 	if f.ZuPruefen() && t.dav != nil {
 		all, err := kontaktantwort.Eigene(r.Context(), t.dav, person)
 		if err != nil {
-			log.Printf("homes: teilen: the own cards to match not read: %v", err)
+			protokoll.Printf("homes: teilen: the own cards to match not read: %v", err)
 		}
 		if ks := kontaktantwort.Kandidaten(all, f, t.land); len(ks) > 0 {
 			e.Kandidat = &teilenKandidat{UID: ks[0].UID, Name: cmp.Or(ks[0].Name, ks[0].Org), Gruende: ks[0].Gruende}
@@ -284,11 +284,11 @@ func (t *teilenAPI) uebernehmen(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusConflict, sp.T(texte.TeilenSchon))
 		return
 	case err != nil:
-		log.Printf("homes: teilen %s: the answer not decided: %v", id, err)
+		protokoll.Printf("homes: teilen %s: the answer not decided: %v", id, err)
 		refuse(w, http.StatusServiceUnavailable, sp.T(texte.AntwortNicht))
 		return
 	}
-	log.Printf("homes: teilen %s: the answer %s taken for the phone (into a card %v)", id, done.ID, ct != nil)
+	protokoll.Printf("homes: teilen %s: the answer %s taken for the phone (into a card %v)", id, protokoll.Wort(done.ID), ct != nil)
 	out := map[string]any{"ok": true, "name": done.Name()}
 	if done.WartetAufsHandy() {
 		out["korrektur"] = korrekturVon(done)
@@ -311,7 +311,7 @@ func (t *teilenAPI) ziel(w http.ResponseWriter, r *http.Request, person, uid str
 	}
 	all, err := kontaktantwort.Eigene(r.Context(), t.dav, person)
 	if err != nil {
-		log.Printf("homes: teilen: the own cards not read: %v", err)
+		protokoll.Printf("homes: teilen: the own cards not read: %v", err)
 		refuse(w, http.StatusBadGateway, sp.T(texte.TeilenBuchNicht))
 		return nil, false
 	}
@@ -331,6 +331,6 @@ func (t *teilenAPI) beenden(w http.ResponseWriter, r *http.Request) {
 		teilenNein(w, r, err)
 		return
 	}
-	log.Printf("homes: teilen %s: ended", r.PathValue("id"))
+	protokoll.Printf("homes: teilen %s: ended", r.PathValue("id"))
 	answer(w, http.StatusOK, map[string]any{"ok": true})
 }

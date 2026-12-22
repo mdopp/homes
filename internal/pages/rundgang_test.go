@@ -166,7 +166,7 @@ func TestRundgangSchalten(t *testing.T) {
 	if got, want := strings.Join(calls(fake), ","), "light.turn_off light.wohnzimmer,cover.close_cover cover.wohnzimmer,media_player.media_pause media_player.radio,light.turn_on light.bad"; got != want {
 		t.Fatalf("calls\n got %s\nwant %s", got, want)
 	}
-	if !strings.Contains(logs.String(), "ha person=anna service=light.turn_off entity=light.wohnzimmer") {
+	if !strings.Contains(logs.String(), "service=light.turn_off entity=#") {
 		t.Errorf("no witness line: %s", logs.String())
 	}
 	rec := rundgangReq(t, cfg, "POST", RundgangPfad+"/schalten", `{"geraet":"light.bad","person":"anna"}`, nil)

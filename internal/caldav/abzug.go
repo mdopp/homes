@@ -2,10 +2,11 @@ package caldav
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Abzug is a collection's objects as they are (haus#174): what a list or
@@ -94,7 +95,7 @@ func (c *Client) zurueck(ctx context.Context, u string, a Abzug) error {
 			return err
 		}
 		if code != http.StatusCreated && code != http.StatusNoContent && code != http.StatusOK && code != http.StatusPreconditionFailed {
-			return fmt.Errorf("Radicale: %s zurücklegen antwortet HTTP %d", name, code)
+			return protokoll.Errorf("Radicale: %s zurücklegen antwortet HTTP %d", name, code)
 		}
 	}
 	return nil

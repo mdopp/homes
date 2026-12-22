@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/markdown"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // boteWait is how long Sprechen waits for the Bote's first word (haus#63),
@@ -262,7 +262,7 @@ func tellLeft(cfg StartConfig, person, text string, e exchange) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	if err := cfg.Notify.Tell(ctx, person, assistent.Nachgereicht(assistent.Name(), text, antwort)); err != nil {
-		log.Printf("homes: sprechen: the answer for %q not sent on: %v", person, err)
+		protokoll.Printf("homes: sprechen: the answer for %q not sent on: %v", person, err)
 	}
 }
 

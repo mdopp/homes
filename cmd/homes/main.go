@@ -7,7 +7,6 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
 	"maps"
 	"net"
 	"net/http"
@@ -25,6 +24,7 @@ import (
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/plugin"
+	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/ansicht"
@@ -210,9 +210,9 @@ func kontaktServer(ctx context.Context, st site) {
 		srv.Close()
 	}()
 	go func() {
-		log.Printf("homes: the contacts' page on %s for %s, nothing else there", addr, st.kontaktURL)
+		protokoll.Printf("homes: the contacts' page on %s for %s, nothing else there", protokoll.Wort(addr), protokoll.Wort(st.kontaktURL))
 		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-			log.Printf("homes: the contacts' page: %v", err)
+			protokoll.Printf("homes: the contacts' page: %v", err)
 		}
 	}()
 }
@@ -253,7 +253,7 @@ func familyOf(s site) pages.StartConfig {
 	family.MusicInbox = s.musik
 	if family.MusicInbox != "" { // haus#107: the music inbox beets sorts in
 		if fi, err := os.Stat(family.MusicInbox); err != nil || !fi.IsDir() {
-			log.Printf("homes: HOMES_MUSIC_INBOX %s is not a folder (yet): uploads answer 503 until it is", family.MusicInbox)
+			protokoll.Printf("homes: HOMES_MUSIC_INBOX %s is not a folder (yet): uploads answer 503 until it is", protokoll.Wort(family.MusicInbox))
 		}
 	}
 	if s.napi.UploadDir != "" { // haus#68: the page's way into Paperless's inbox, the app's folder
@@ -395,19 +395,19 @@ func tickWishes(ctx context.Context, w *einkauf.Wuensche, n *notify.Client) {
 	defer t.Stop()
 	for {
 		if err := w.Nachsuchen(ctx); err != nil {
-			log.Printf("homes: musikwünsche: looking up again: %v", err)
+			protokoll.Printf("homes: musikwünsche: looking up again: %v", err)
 		}
 		done, err := w.Pruefen(ctx)
 		if err != nil {
-			log.Printf("homes: musikwünsche: %v", err)
+			protokoll.Printf("homes: musikwünsche: %v", err)
 		}
 		for _, d := range done {
-			log.Printf("homes: musikwunsch arrived for %q", d.Person)
+			protokoll.Printf("homes: musikwunsch arrived for %q", d.Person)
 			if d.Person == "" {
 				continue
 			}
 			if err := n.Tell(ctx, d.Person, d.Satz); err != nil {
-				log.Printf("homes: musikwunsch: telling %s: %v", d.Person, err)
+				protokoll.Printf("homes: musikwunsch: telling %s: %v", d.Person, err)
 			}
 		}
 		select {
@@ -427,20 +427,20 @@ func tellNewEpisodes(ctx context.Context, pods *podcasts.Service, n *notify.Clie
 	said := false
 	for {
 		if err := pods.Nachladen(ctx); err != nil { // a subscription with no episode yet
-			log.Printf("homes: podcasts: fetching the first episodes: %v", err)
+			protokoll.Printf("homes: podcasts: fetching the first episodes: %v", err)
 		}
 		if n != nil {
 			msgs, err := pods.Neue(ctx)
 			if err != nil {
-				log.Printf("homes: podcasts: looking for new episodes: %v", err)
+				protokoll.Printf("homes: podcasts: looking for new episodes: %v", err)
 			}
 			for _, m := range msgs {
 				if err := n.Tell(ctx, m.Person, m.Text); err != nil {
-					log.Printf("homes: podcasts: telling %s: %v", m.Person, err)
+					protokoll.Printf("homes: podcasts: telling %s: %v", m.Person, err)
 				}
 			}
 		} else if !said {
-			log.Printf("homes: podcasts: no bote-notify (HOMES_NOTIFY_KEY): new episodes are not told")
+			protokoll.Printf("homes: podcasts: no bote-notify (HOMES_NOTIFY_KEY): new episodes are not told")
 			said = true
 		}
 		select {
@@ -484,10 +484,10 @@ func ensureHaushalt(ctx context.Context, c *caldav.Client, l *modul.Liste) {
 		cancel()
 		err := errors.Join(errs...)
 		if err == nil {
-			log.Printf("homes: Haushalt: the collections of the modules on are there")
+			protokoll.Printf("homes: Haushalt: the collections of the modules on are there")
 			return
 		}
-		log.Printf("homes: Haushalt: making the collections: %v (again in %v)", err, wait)
+		protokoll.Printf("homes: Haushalt: making the collections: %v (again in %v)", err, wait)
 		select {
 		case <-ctx.Done():
 			return
@@ -503,16 +503,16 @@ func main() {
 	}
 	ops := &laib.Client{URL: env("LAIB_URL", "http://host.containers.internal:5900"), Token: os.Getenv("LAIB_TOKEN")}
 	if ops.Token == "" {
-		log.Fatal("homes: LAIB_TOKEN is required (minted on laib add homes as the homes hand)")
+		protokoll.Fatalf("homes: LAIB_TOKEN is required (minted on laib add homes as the homes hand)")
 	}
 	proxySecret := os.Getenv("HOMES_PROXY_SECRET")
 	if proxySecret == "" {
-		log.Fatal("homes: HOMES_PROXY_SECRET is required — Caddy sends it as X-Homes-Proxy, nothing else may reach the pages (ADR 0012 §3)")
+		protokoll.Fatalf("homes: HOMES_PROXY_SECRET is required — Caddy sends it as X-Homes-Proxy, nothing else may reach the pages (ADR 0012 §3)")
 	}
 	dataDir := env("HOMES_DATA", "/data")
 	store, err := devices.Open(dataDir)
 	if err != nil {
-		log.Fatalf("homes: devices: %v", err)
+		protokoll.Fatalf("homes: devices: %v", err)
 	}
 	store.Fort = samba.FromEnv().Fort                                        // whose phones are refused: nobody's of the household any more, the module on or off
 	assistent.Set(os.Getenv("HOMES_ASSISTANT"), os.Getenv("HOMES_WAKEWORD")) // box.yml assistant: and wakeword: (said); "Homes", "Okay Nabu" without
@@ -525,17 +525,17 @@ func main() {
 	// one favorites store for the pages' ☆ and the app's start screen
 	cfg.Favorites = favoriten.Open(dataDir)
 	if cfg.HA, err = ha.FromEnv(); err != nil { // the house paths and the event stream from HA; unset, 404
-		log.Fatalf("homes: %v", err)
+		protokoll.Fatalf("homes: %v", err)
 	}
 	nt := notify.FromEnv()                         // a message to one person, through bote-notify itself (laib#1360)
 	cfg.Tags = tagDienst(cfg.HA, ops, nt, dataDir) // what a tag does (ADR 0004 §4, §8)
 	if cfg.Energy, err = energie.FromEnv(); err != nil {
-		log.Fatalf("homes: %v", err)
+		protokoll.Fatalf("homes: %v", err)
 	}
 	// laib ADR 0017: the Haushalt MCP source; a tool only when its backend is set
 	hh, err := haushalt.FromEnv()
 	if err != nil {
-		log.Fatalf("homes: %v", err)
+		protokoll.Fatalf("homes: %v", err)
 	}
 	hh.Version = Version
 	var pods *podcasts.Service
@@ -561,9 +561,9 @@ func main() {
 	// haus#10: the camera capture into the share's Paperless consume folder; unset, 404
 	if cfg.UploadDir = os.Getenv("HOMES_UPLOAD_DIR"); cfg.UploadDir != "" {
 		if fi, err := os.Stat(cfg.UploadDir); err != nil || !fi.IsDir() {
-			log.Printf("homes: HOMES_UPLOAD_DIR %s is not a folder (yet): uploads answer 503 until it is", cfg.UploadDir)
+			protokoll.Printf("homes: HOMES_UPLOAD_DIR %s is not a folder (yet): uploads answer 503 until it is", protokoll.Wort(cfg.UploadDir))
 		} else if err := napi.SweepUploads(cfg.UploadDir); err != nil { // parts a stopped Homes left staged
-			log.Printf("homes: HOMES_UPLOAD_DIR: sweeping staged parts: %v", err)
+			protokoll.Printf("homes: HOMES_UPLOAD_DIR: sweeping staged parts: %v", err)
 		}
 	}
 	// haus#207, laib ADR 0029: the message archives' inbox, one folder per
@@ -576,7 +576,7 @@ func main() {
 		archive = napi.ArchivInternFromEnv(os.Getenv)
 		cfg.Sicherung.SetArchive(archive)
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			log.Printf("homes: HOMES_ARCHIV_DIR %s is not a folder (yet): backups answer 503 until it is", dir)
+			protokoll.Printf("homes: HOMES_ARCHIV_DIR %s is not a folder (yet): backups answer 503 until it is", protokoll.Wort(dir))
 		}
 	}
 	// the app's Standortverlauf (owner 2026-11-02): Reitti inside the box,
@@ -584,18 +584,18 @@ func main() {
 	cfg.Reitti = reitti.FromEnv(dataDir)
 	haPublic := pages.AppURL(pages.OnDomain(os.Getenv("HOMES_HA_PUBLIC_URL"), os.Getenv("HOMES_PUBLIC_URL"))) // haus#64
 	if haPublic == "" && os.Getenv("HOMES_HA_PUBLIC_URL") != "" {
-		log.Printf("homes: HOMES_HA_PUBLIC_URL %q is not an http(s) address: no link to Home Assistant", os.Getenv("HOMES_HA_PUBLIC_URL"))
+		protokoll.Printf("homes: HOMES_HA_PUBLIC_URL %q is not an http(s) address: no link to Home Assistant", protokoll.Wort(os.Getenv("HOMES_HA_PUBLIC_URL")))
 	}
 	radicalePublic := pages.AppURL(pages.OnDomain(os.Getenv("HOMES_RADICALE_PUBLIC_URL"), os.Getenv("HOMES_PUBLIC_URL"))) // haus#66
 	if radicalePublic == "" && os.Getenv("HOMES_RADICALE_PUBLIC_URL") != "" {
-		log.Printf("homes: HOMES_RADICALE_PUBLIC_URL %q is not an http(s) address: no link to Radicale, no addresses for the phone", os.Getenv("HOMES_RADICALE_PUBLIC_URL"))
+		protokoll.Printf("homes: HOMES_RADICALE_PUBLIC_URL %q is not an http(s) address: no link to Radicale, no addresses for the phone", protokoll.Wort(os.Getenv("HOMES_RADICALE_PUBLIC_URL")))
 	}
 	laibURL := env("LAIB_PUBLIC_URL", "https://laib."+env("LAIB_DOMAIN", "example"))
 	cfg.AppsURL = pages.AppURL(os.Getenv("HOMES_APPS_URL"))          // laib Ablauf L-164
 	cfg.LaibURL = laibURL                                            // „Zur Entscheidung“ on a card that talks an Inbox entry through (laib#1429)
 	docsMail := pages.MailAddress(os.Getenv("HOMES_DOCUMENTS_MAIL")) // haus#68
 	if docsMail == "" && os.Getenv("HOMES_DOCUMENTS_MAIL") != "" {
-		log.Printf("homes: HOMES_DOCUMENTS_MAIL %q is not one plain address: no mail button", os.Getenv("HOMES_DOCUMENTS_MAIL"))
+		protokoll.Printf("homes: HOMES_DOCUMENTS_MAIL %q is not one plain address: no mail button", os.Getenv("HOMES_DOCUMENTS_MAIL"))
 	}
 	paperlessPublic := pages.AppURL(pages.OnDomain(os.Getenv("HOMES_PAPERLESS_PUBLIC_URL"), os.Getenv("HOMES_PUBLIC_URL")))
 	paperlessLAN, _ := strconv.ParseBool(os.Getenv("HOMES_PAPERLESS_LAN_ONLY"))
@@ -607,7 +607,7 @@ func main() {
 	counter := usage.FromEnv(os.Getenv)
 	var voice *usage.Voice
 	if counter != nil && cfg.HA != nil {
-		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: log.Printf}
+		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
 		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs,
@@ -664,7 +664,7 @@ func main() {
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
-	log.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", Version, addr, assistent.Name(), ops.URL, cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, cfg.UploadDir, b != nil, counter != nil, voice != nil)
+	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')
 	kontaktServer(ctx, st) // Kontakt prüfen lassen's public page, on a listener of its own
@@ -677,7 +677,7 @@ func main() {
 		close(drained)
 	}()
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-		log.Fatal(err)
+		protokoll.Fatalf("homes: %v", err)
 	}
 	<-drained
 	stop()
@@ -751,7 +751,7 @@ func telefoneAnschliessen(ctx context.Context, st *site) {
 			c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancel()
 			if err := t.Entfernen(c, d.ID); err != nil {
-				log.Printf("homes: telefon: removing %s from Home Assistant: %v (again within the hour)", telefon.DeviceID(d.ID), err)
+				protokoll.Printf("homes: telefon: removing %s from Home Assistant: %v (again within the hour)", protokoll.Wort(telefon.DeviceID(d.ID)), err)
 			}
 		}()
 	}
@@ -766,7 +766,7 @@ func tagDienst(h *ha.Client, l *laib.Client, n *notify.Client, dir string) *taga
 	}
 	s, err := tagaktion.Open(dir)
 	if err != nil {
-		log.Fatalf("homes: tag-aktionen: %v", err)
+		protokoll.Fatalf("homes: tag-aktionen: %v", err)
 	}
 	return &tagaktion.Dienst{HA: h, Laib: l, Notify: n, Store: s, Dir: dir, PublicURL: os.Getenv("HOMES_PUBLIC_URL")}
 }

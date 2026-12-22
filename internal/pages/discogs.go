@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Discogs is each person's own connection (owner 2026-10-26: "es muss doch
@@ -56,13 +56,13 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 			name, err := cfg.Discogs.Fertig(ctx, user, q.Get("oauth_token"), q.Get("oauth_verifier"))
 			if err != nil {
 				if !errors.Is(err, discogs.ErrFremd) {
-					log.Printf("homes: discogs: connecting %s: %v", user, err)
-					err = errors.New("Discogs hat die Verbindung nicht bestätigt. Versuch es noch einmal.")
+					protokoll.Printf("homes: discogs: connecting %s: %v", user, err)
+					err = protokoll.Errorf("Discogs hat die Verbindung nicht bestätigt. Versuch es noch einmal.")
 				}
 				writeDiscogs(w, r, cfg, "", err.Error())
 				return
 			}
-			log.Printf("homes: discogs: %s connected", user)
+			protokoll.Printf("homes: discogs: %s connected", user)
 			writeDiscogs(w, r, cfg, "Verbunden: Homes nutzt jetzt dein Discogs-Konto „"+name+"“.", "")
 			return
 		}
@@ -77,14 +77,14 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 		case "verbinden":
 			authorize, err := cfg.Discogs.Verbinden(ctx, user, publicBase(r, cfg)+DiscogsZurueckPath)
 			if err != nil {
-				log.Printf("homes: discogs: starting for %s: %v", user, err)
+				protokoll.Printf("homes: discogs: starting for %s: %v", user, err)
 				writeDiscogs(w, r, cfg, "", "Discogs antwortet gerade nicht, oder der App-Schlüssel der Box stimmt nicht. Später noch einmal.")
 				return
 			}
 			http.Redirect(w, r, authorize, http.StatusSeeOther)
 		case "trennen":
 			if err := cfg.Discogs.Trennen(user); err != nil {
-				log.Printf("homes: discogs: %s: %v", user, err)
+				protokoll.Printf("homes: discogs: %s: %v", user, err)
 				http.Error(w, "Das ließ sich gerade nicht speichern.", http.StatusInternalServerError)
 				return
 			}

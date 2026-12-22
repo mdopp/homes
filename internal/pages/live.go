@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // LivePath is where a family page listens for changes (owner, 2026-10-24:
@@ -140,7 +140,7 @@ func (l *Live) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		log.Printf("homes: live: HA state_changed: %v", err)
+		protokoll.Printf("homes: live: HA state_changed: %v", err)
 		select {
 		case <-ctx.Done():
 			return

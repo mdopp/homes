@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -142,7 +142,7 @@ func dokFinden(r *http.Request, cfg StartConfig) (string, cards.Card) {
 	fetch(r, func(ctx context.Context) { o, err = cfg.Docs.Ordnung(ctx) }, func(ctx context.Context) {
 		var err error
 		if docs, err = cfg.Docs.Recent(ctx, 5); err != nil {
-			log.Printf("homes: dokumente: recent: %v", err)
+			protokoll.Printf("homes: dokumente: recent: %v", err)
 		}
 	})
 	zuletzt := zuletztAbgelegt(r, cfg, docs)
@@ -150,7 +150,7 @@ func dokFinden(r *http.Request, cfg StartConfig) (string, cards.Card) {
 	b.WriteString(`<section class=finden aria-labelledby=finden><h2 id=finden>` + texte.Von(r).T("dok.finden") + "</h2>" + dokSuchForm(dokSuche{}) +
 		`<div id=dsuche-treffer data-fehler="` + html.EscapeString("<p class=k>"+texte.Von(r).T("dok.fehler")+"</p>") + `"></div>`)
 	if err != nil {
-		log.Printf("homes: dokumente: order: %v", err)
+		protokoll.Printf("homes: dokumente: order: %v", err)
 		b.WriteString("<p class=k>" + texte.Von(r).T("dok.fehler") + "</p></section>")
 		return b.String(), zuletzt
 	}
@@ -190,7 +190,7 @@ func dokTreffer(r *http.Request, cfg StartConfig, s dokSuche) string {
 	var err error
 	fetch(r, func(ctx context.Context) { es, err = cfg.Docs.Finde(ctx, s.filter(now)) })
 	if err != nil {
-		log.Printf("homes: dokumente: search: %v", err)
+		protokoll.Printf("homes: dokumente: search: %v", err)
 		return "<p class=k>" + texte.Von(r).T("dok.fehler") + "</p>"
 	}
 	if len(es) == 0 {

@@ -2,11 +2,11 @@ package pages
 
 import (
 	"html"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 
 	"github.com/mdopp/homes/internal/einrichten"
@@ -85,7 +85,7 @@ func nachrichtenZurueck(cfg StartConfig, person string) string {
 	c := cardsList("Zum Zurückholen")
 	letzte, err := cfg.Sicherung.Letzte(person)
 	if err != nil {
-		log.Printf("homes: nachrichten: letzte of %s: %v", person, err)
+		protokoll.Printf("homes: nachrichten: letzte of %s: %v", person, err)
 		c.row(saysStandFehlt, "", false)
 	} else {
 		_, loc := cfg.clock()

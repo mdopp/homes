@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"sort"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // PodcastsPath is the family's podcasts (haus#123): subscribe by a link,
@@ -52,13 +52,13 @@ func Podcasts(cfg StartConfig) http.HandlerFunc {
 			}
 			if err != nil {
 				if !knownPodcastError(err) {
-					log.Printf("homes: podcasts: %s: %v", person, err)
+					protokoll.Printf("homes: podcasts: %s: %v", person, err)
 					err = errors.New(saysPodcastsDown)
 				}
 				writePodcasts(w, r, cfg, http.StatusBadRequest, "", err.Error(), r.PostForm.Get("link"))
 				return
 			}
-			log.Printf("homes: podcasts: %s %s", person, r.PostForm.Get("tun"))
+			protokoll.Printf("homes: podcasts: %s %s", person, r.PostForm.Get("tun"))
 			writePodcasts(w, r, cfg, http.StatusOK, said, "", "") // said on the page, never through its address
 			return
 		}
@@ -81,7 +81,7 @@ func writePodcasts(w http.ResponseWriter, r *http.Request, cfg StartConfig, code
 	b.WriteString(noteStyle + "<h1>Podcasts</h1>" + oben + gesagt(done, problem))
 	mine, err := cfg.Podcasts.Meine(person)
 	if err != nil {
-		log.Printf("homes: podcasts: %v", err)
+		protokoll.Printf("homes: podcasts: %v", err)
 	}
 	abo := `<section class="karte abo" aria-labelledby=k-abo><h2 id=k-abo>Podcast abonnieren</h2><form class=notizform method=post action=` + PodcastsPath + `>` +
 		`<input type=hidden name=tun value=abonnieren><label for=link>Link zum Podcast</label><div class=zeile><input id=link type=url name=link required inputmode=url autocomplete=off placeholder="https://podcasts.apple.com/…" value="` + html.EscapeString(link) + `">` +
@@ -121,7 +121,7 @@ func neuesteFolgen(r *http.Request, cfg StartConfig, mine []podcasts.Abo) string
 	}
 	f := cards.Card{Title: "Neueste Folgen", Note: saysPodcastsHear}
 	if eerr != nil {
-		log.Printf("homes: podcasts: recent: %v", eerr)
+		protokoll.Printf("homes: podcasts: recent: %v", eerr)
 		f.Add(saysPodcastsDown, "")
 	}
 	now, loc := cfg.clock()

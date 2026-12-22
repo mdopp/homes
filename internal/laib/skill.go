@@ -3,7 +3,8 @@ package laib
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Skill is one entry of `laib skill list` (laib ADR 0023, 0039 §6), as Laib
@@ -52,7 +53,7 @@ func (c *Client) Skills(ctx context.Context) ([]Skill, error) {
 	}
 	var out []Skill
 	if err := decodeJSON("skill", text, &out); err != nil {
-		return nil, fmt.Errorf("laib skill: %w", err)
+		return nil, protokoll.Errorf("laib skill: %w", err)
 	}
 	return out, nil
 }

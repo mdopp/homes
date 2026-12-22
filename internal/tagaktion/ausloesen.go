@@ -3,7 +3,6 @@ package tagaktion
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Dienst is what a tag does, one for the app (napi) and the page /tag/<id>.
@@ -56,13 +56,13 @@ func Als(err error) *Nein {
 	if errors.As(err, &n) {
 		return n
 	}
-	log.Printf("homes: tag: %v", err)
+	protokoll.Printf("homes: tag: %v", err)
 	return &Nein{http.StatusInternalServerError, "Das hat nicht geklappt. Versuch es gleich noch einmal."}
 }
 
 // HANein is a failed HA call in the person's words; HA's detail goes to the log.
 func HANein(was string, err error) *Nein {
-	log.Printf("homes: ausloeser %s: %v", was, err)
+	protokoll.Printf("homes: ausloeser %s: %v", protokoll.Wort(was), err)
 	var he *ha.Error
 	if errors.Is(err, ha.ErrNotAdmin) || errors.As(err, &he) && he.Status == http.StatusUnauthorized {
 		return &Nein{http.StatusBadGateway, "Home Assistant lässt Homes das nicht tun. Bitte sag dem Admin Bescheid."}
@@ -200,14 +200,14 @@ func (d *Dienst) scannen(ctx context.Context, akt, person string) (string, error
 	if reg, ok := d.HA.CachedRegistry(ctx); ok && reg.UniqueIDs[knopf] != "" {
 		e := reg.UniqueIDs[knopf]
 		if _, err := d.HA.Call(ctx, "button", "press", map[string]any{"entity_id": e}); err != nil {
-			return "", HANein("scanner "+e, err)
+			return "", HANein("scanner", err)
 		}
-		log.Printf("homes: tag %s for %q: pressed %s in Home Assistant", akt, person, e)
+		protokoll.Printf("homes: tag %s for %q: pressed %s in Home Assistant", protokoll.Wort(akt), person, e)
 		return text, nil
 	}
-	log.Printf("homes: tag %s for %q: Home Assistant has no button %s (ADR 0004 §6, Laib's, not on this box yet): laib scan", akt, person, knopf)
+	protokoll.Printf("homes: tag %s for %q: Home Assistant has no button %s (ADR 0004 §6, Laib's, not on this box yet): laib scan", protokoll.Wort(akt), person, knopf)
 	if _, err := d.Laib.ScanOrder(ctx, "start", person, fuer); err != nil {
-		log.Printf("homes: ausloeser scannen: %v", err)
+		protokoll.Printf("homes: ausloeser scannen: %v", err)
 		if errors.Is(err, laib.ErrNoScan) {
 			return "", nein(http.StatusServiceUnavailable, "Auf dieser Box ist kein Scanner eingerichtet.")
 		}

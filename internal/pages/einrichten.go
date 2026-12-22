@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -93,7 +93,7 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 		if r.Method == http.MethodPost {
 			now, _ := cfg.clock()
 			if err := cfg.Einrichtung.Haken.Setzen(user, name, einrichten.Hand, now); err != nil {
-				log.Printf("homes: einrichten: %s ticks %s: %v", user, name, err)
+				protokoll.Printf("homes: einrichten: %s ticks %s: %v", user, name, err)
 				http.Error(w, texte.Von(r).T(texte.HakenNicht), http.StatusInternalServerError)
 				return
 			}

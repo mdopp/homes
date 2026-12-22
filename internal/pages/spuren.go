@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -83,7 +83,7 @@ func wuensche(ctx context.Context, cfg StartConfig) (modul.Wuensche, bool) {
 	}
 	je, err := cfg.Laib.Wuensche(ctx, cfg.Module.Frage())
 	if err != nil {
-		log.Printf("homes: spuren: the wishes from Laib: %v", err)
+		protokoll.Printf("homes: spuren: the wishes from Laib: %v", err)
 	}
 	return laib.ModulWuensche(je, true), err == nil || je != nil
 }
@@ -178,15 +178,15 @@ func Anfordern(cfg StartConfig) http.HandlerFunc {
 			cancel()
 			switch {
 			case errors.Is(err, context.DeadlineExceeded):
-				log.Printf("homes: anfordern %s for %s: %v", m.Name, user, err)
+				protokoll.Printf("homes: anfordern %s for %s: %v", protokoll.Wort(m.Name), user, err)
 				say(http.StatusGatewayTimeout, texte.AnfordernStumm)
 				return
 			case err != nil:
-				log.Printf("homes: anfordern %s for %s: %v", m.Name, user, err)
+				protokoll.Printf("homes: anfordern %s for %s: %v", protokoll.Wort(m.Name), user, err)
 				say(http.StatusBadGateway, texte.AnfordernNicht)
 				return
 			}
-			log.Printf("homes: anfordern %s for %s", m.Name, user)
+			protokoll.Printf("homes: anfordern %s for %s", protokoll.Wort(m.Name), user)
 		}
 		to := "/start#spur-" + m.Name
 		if z := r.FormValue("zurueck"); strings.HasPrefix(z, "/") && !strings.HasPrefix(z, "//") && !strings.ContainsAny(z, `\?#`) {
@@ -330,10 +330,10 @@ func modulSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, m mo
 		say(http.StatusGatewayTimeout, texte.VorschlagStumm)
 		return
 	case err != nil:
-		log.Printf("homes: modul %s %s vorschlagen: %v", m.Name, r.FormValue("tun"), err)
+		protokoll.Printf("homes: modul %s %s vorschlagen: %v", protokoll.Wort(m.Name), r.FormValue("tun"), err)
 		say(http.StatusBadGateway, texte.VorschlagNicht)
 		return
 	}
-	log.Printf("homes: %s schlägt vor: %s %s, Vorschlag #%d", r.Header.Get("Remote-User"), m.Name, r.FormValue("tun"), p.Proposal)
+	protokoll.Printf("homes: %s schlägt vor: %s %s, Vorschlag #%d", r.Header.Get("Remote-User"), protokoll.Wort(m.Name), r.FormValue("tun"), p.Proposal)
 	http.Redirect(w, r, ModulPages+m.Name+"?vorgeschlagen="+strconv.Itoa(max(p.Proposal, 1)), http.StatusSeeOther)
 }

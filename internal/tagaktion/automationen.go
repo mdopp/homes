@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A tag and HA's automations (ADR 0004 §8): the automations that trigger
@@ -213,7 +213,7 @@ func (d *Dienst) merke(key string, v *vorher) {
 		return
 	}
 	if err := jsonfile.Save(d.verbindungenPfad(), m); err != nil { // Lösen then takes the trigger out only
-		log.Printf("homes: tag-verbindungen: %v", err)
+		protokoll.Printf("homes: tag-verbindungen: %v", err)
 	}
 }
 
@@ -318,7 +318,7 @@ func (d *Dienst) ausfuehren(ctx context.Context, p plan, admin bote.Person) (sat
 		defer cancel()
 		antwort, err := d.Bote.Stream(c, admin, text, nil)
 		if err != nil {
-			log.Printf("homes: tag %s: the Bote: %v", p.Tag, err)
+			protokoll.Printf("homes: tag %s: the Bote: %v", p.Tag, err)
 			if c.Err() != nil && ctx.Err() == nil {
 				return "", "", nein(http.StatusGatewayTimeout, assistent.Name()+" hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.")
 			}
@@ -342,7 +342,7 @@ func (d *Dienst) ausfuehren(ctx context.Context, p plan, admin bote.Person) (sat
 			return "", "", HANein("automation schreiben", err)
 		}
 		d.merke(key, &vorher{cfg, neu})
-		log.Printf("homes: tag %s linked to automation %s by %s", p.Tag, p.Automation, admin.User)
+		protokoll.Printf("homes: tag %s linked to automation %s by %s", p.Tag, p.Automation, admin.User)
 		return "Verbunden: " + p.tag() + " startet jetzt " + p.auto() + ".", "", nil
 	}
 	if !slices.Contains(tagsIn(cfg), p.Tag) {
@@ -361,6 +361,6 @@ func (d *Dienst) ausfuehren(ctx context.Context, p plan, admin bote.Person) (sat
 		return "", "", HANein("automation schreiben", err)
 	}
 	d.merke(key, nil)
-	log.Printf("homes: tag %s unlinked from automation %s by %s (as before: %v)", p.Tag, p.Automation, admin.User, ok && gleich(cfg, v.Nachher))
+	protokoll.Printf("homes: tag %s unlinked from automation %s by %s (as before: %v)", p.Tag, p.Automation, admin.User, ok && gleich(cfg, v.Nachher))
 	return satz, "", nil
 }

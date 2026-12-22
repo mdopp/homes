@@ -21,7 +21,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -30,6 +29,7 @@ import (
 
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Datei is the file's name in HOMES_DATA.
@@ -46,11 +46,11 @@ const (
 )
 
 // ErrZuViele is a request over the limit: the page says to try later.
-var ErrZuViele = errors.New("zu viele Zugangsanfragen")
+var ErrZuViele = protokoll.Errorf("zu viele Zugangsanfragen")
 
 // ErrAbgelehnt is a request from a refused sender: dropped, and answered
 // as if kept. Its text carries a hash prefix of the sender, never the sender.
-var ErrAbgelehnt = errors.New("abgelehnter Absender")
+var ErrAbgelehnt = protokoll.Errorf("abgelehnter Absender")
 
 // Anfrage is one request.
 type Anfrage struct {
@@ -150,7 +150,7 @@ func (s *Store) Annehmen(a Anfrage, adresse string) (Anfrage, error) {
 		if err := jsonfile.Save(s.Path, d); err != nil {
 			return a, err
 		}
-		return a, fmt.Errorf("%w (%s)", ErrAbgelehnt, hash(d.Salz, k)[:8])
+		return a, protokoll.Errorf("%w (%s)", ErrAbgelehnt, protokoll.Wort(hash(d.Salz, k)[:8]))
 	}
 	d.Anfragen = append(d.Anfragen, a)
 	return a, jsonfile.Save(s.Path, d)

@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -91,7 +91,7 @@ func (c Config) wuensche(ctx context.Context) modul.Wuensche {
 	}
 	je, err := c.Laib.Wuensche(ctx, c.Module.Frage())
 	if err != nil {
-		log.Printf("homes: kann: the wishes from Laib: %v", err)
+		protokoll.Printf("homes: kann: the wishes from Laib: %v", err)
 	}
 	return laib.ModulWuensche(je, true)
 }
@@ -125,7 +125,7 @@ func (c Config) anfordern(w http.ResponseWriter, r *http.Request) {
 		_, err := c.Laib.Wuenschen(ctx, m.Name, m.Titel, uid)
 		cancel()
 		if err != nil {
-			log.Printf("homes: anfordern %s for %s: %v", m.Name, uid, err)
+			protokoll.Printf("homes: anfordern %s for %s: %v", protokoll.Wort(m.Name), uid, err)
 			say, code := texte.AnfordernNicht, http.StatusBadGateway
 			if errors.Is(err, context.DeadlineExceeded) {
 				say, code = texte.AnfordernStumm, http.StatusGatewayTimeout
@@ -133,7 +133,7 @@ func (c Config) anfordern(w http.ResponseWriter, r *http.Request) {
 			refuse(w, code, texte.Von(r).T(say))
 			return
 		}
-		log.Printf("homes: anfordern %s for %s", m.Name, uid)
+		protokoll.Printf("homes: anfordern %s for %s", protokoll.Wort(m.Name), uid)
 		ws = c.wuensche(r.Context())
 	}
 	for _, e := range c.kannMit(ws, texte.Von(r)).Module {

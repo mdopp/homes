@@ -13,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/dokumente"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/takeout"
 )
 
@@ -60,10 +61,10 @@ func exportDocuments(ctx context.Context, getenv func(string) string, out, errw 
 	var src dokumente.SourceError
 	switch {
 	case errors.As(err, &src):
-		fmt.Fprintf(errw, "homes export-documents: %v; the documents stay as they were\n", err)
+		fmt.Fprintf(errw, "homes export-documents: %s; the documents stay as they were\n", protokoll.Text(err))
 		return 0
 	case err != nil:
-		fmt.Fprintf(errw, "homes export-documents: %v\n", err)
+		fmt.Fprintf(errw, "homes export-documents: %s\n", protokoll.Text(err))
 		return 1
 	}
 	fmt.Fprintf(out, "homes export-documents: %d written, %d unchanged, %d removed\n", rep.Written, rep.Unchanged, rep.Removed)

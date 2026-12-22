@@ -2,12 +2,12 @@ package caldav
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A name 1:1 (Namen-Entwurf 2026-11-30, owner „Ja“): N's five parts and FN as the phone has them,
@@ -118,7 +118,7 @@ func (c *Client) MirrorCard(ctx context.Context, book string, cd RawCard) error 
 		etag = have[i].ETag
 	}
 	if err := c.PutCard(ctx, u, etag, cd.stored()); err != nil {
-		return fmt.Errorf("%s: %w", CardHref(cd.UID), err)
+		return protokoll.Errorf("%s: %w", CardHref(cd.UID), err)
 	}
 	return nil
 }

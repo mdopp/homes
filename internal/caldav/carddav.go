@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A read of the address books stops after maxCards cards or maxCardBytes
@@ -70,7 +71,7 @@ func (c *Client) cards(ctx context.Context, col Collection, fn func(Card) bool) 
 		if cr.n >= maxCardBytes || (read > 0 && (errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()))) {
 			return true, nil
 		}
-		return false, fmt.Errorf("Radicale: Adressbuch unlesbar: %w", err)
+		return false, protokoll.Errorf("Radicale: Adressbuch unlesbar: %w", err)
 	}
 	for {
 		tok, err := dec.Token()
@@ -215,7 +216,7 @@ func (cd Card) amended(add []string, note string, now string) string {
 // the caller's (haus#163).
 func (c *Client) AmendCard(ctx context.Context, cd Card, add []string, note string) error {
 	if cd.etag == "" || cd.href == "" || cd.data == "" {
-		return errors.New("Adressbuch: Radicale nennt für die Karte kein ETag; ohne schreibt Homes nicht zurück")
+		return protokoll.Errorf("Adressbuch: Radicale nennt für die Karte kein ETag; ohne schreibt Homes nicht zurück")
 	}
 	u, err := c.resolve(cd.href)
 	if err != nil {
@@ -236,7 +237,7 @@ func (c *Client) ProdIDErsetzen(ctx context.Context, cd Card, alt string) (bool,
 	}
 	lines[i] = "PRODID:" + prodID + "\r\n"
 	if cd.etag == "" || cd.href == "" {
-		return false, errors.New("Adressbuch: Radicale nennt für die Karte kein ETag; ohne schreibt Homes nicht zurück")
+		return false, protokoll.Errorf("Adressbuch: Radicale nennt für die Karte kein ETag; ohne schreibt Homes nicht zurück")
 	}
 	u, err := c.resolve(cd.href)
 	if err != nil {
@@ -254,7 +255,7 @@ func (cd Card) AsWritten() bool { return slices.Contains(unfold(cd.data), "PRODI
 // edit in between is ErrChanged.
 func (c *Client) RemoveCard(ctx context.Context, cd Card) error {
 	if cd.etag == "" || cd.href == "" {
-		return errors.New("Adressbuch: Radicale nennt für die Karte kein ETag; ohne entfernt Homes nichts")
+		return protokoll.Errorf("Adressbuch: Radicale nennt für die Karte kein ETag; ohne entfernt Homes nichts")
 	}
 	u, err := c.resolve(cd.href)
 	if err != nil {

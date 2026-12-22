@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // What a person watched (haus#152): Jellyfin keeps each user's played
@@ -30,7 +31,7 @@ func KeyFromEnv() *Client {
 
 // ErrNoUser is a person without an account in Jellyfin (they never
 // signed in there).
-var ErrNoUser = errors.New("kein Konto in Jellyfin")
+var ErrNoUser = protokoll.Errorf("kein Konto in Jellyfin")
 
 // Gesehen is one film or series a person watched: its name, the episode's
 // for a series ("S2E3 · Name"), the year, whether it is played to the end

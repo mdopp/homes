@@ -13,15 +13,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is the house model behind Laib's model proxy.
@@ -45,7 +45,7 @@ func FromEnv() *Client {
 	}
 	u, err := url.Parse(c.URL)
 	if c.URL == "" || c.Model == "" || c.Key == "" || err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_LLM_URL, HOMES_LLM_MODEL and HOMES_LLM_KEY go together, the address as http(s)://…/v1: no tidy-up of the notes' hits")
+		protokoll.Printf("homes: HOMES_LLM_URL, HOMES_LLM_MODEL and HOMES_LLM_KEY go together, the address as http(s)://…/v1: no tidy-up of the notes' hits")
 		return nil
 	}
 	return c
@@ -58,7 +58,7 @@ type Item struct {
 
 // ErrNotLoaded is the lease saying the house model is not the one loaded
 // and ready: asking now could make the card load it.
-var ErrNotLoaded = errors.New("judge: the house model is not the one loaded")
+var ErrNotLoaded = protokoll.Errorf("judge: the house model is not the one loaded")
 
 // maxAnswer caps what is read of one answer.
 const maxAnswer = 1 << 20
@@ -90,10 +90,10 @@ func (c *Client) do(ctx context.Context, method, u, key string, body []byte) ([]
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("judge: %s %s: HTTP %d", method, u, resp.StatusCode)
+		return nil, protokoll.Errorf("judge: %s %s: HTTP %d", protokoll.Wort(method), protokoll.Wort(u), resp.StatusCode)
 	}
 	if len(out) > maxAnswer {
-		return nil, fmt.Errorf("judge: %s: the answer is over %d bytes", u, maxAnswer)
+		return nil, protokoll.Errorf("judge: %s: the answer is over %d bytes", protokoll.Wort(u), maxAnswer)
 	}
 	return out, nil
 }
@@ -115,7 +115,7 @@ func (c *Client) loadedAs(ctx context.Context, alias string) error {
 		Until  string `json:"until"`
 	}
 	if err := json.Unmarshal(raw, &l); err != nil {
-		return fmt.Errorf("judge: the lease: %w", err)
+		return protokoll.Errorf("judge: the lease: %w", err)
 	}
 	// ready with the house model; or no window held and the house model the
 	// default: nobody holds the card, so asking takes it from no one, and a
@@ -181,12 +181,12 @@ func (c *Client) Pick(ctx context.Context, question string, items []Item) ([]int
 		IDs *[]int `json:"ids"`
 	}
 	if err := json.Unmarshal([]byte(content), &picked); err != nil || picked.IDs == nil {
-		return nil, fmt.Errorf("judge: the answer is not {\"ids\":[…]}: %q", cut(content))
+		return nil, protokoll.Errorf("judge: the answer is not {\"ids\":[…]}: %q", cut(content))
 	}
 	keep := make([]bool, len(items))
 	for _, id := range *picked.IDs {
 		if id < 1 || id > len(items) {
-			return nil, fmt.Errorf("judge: the answer names %d of %d", id, len(items))
+			return nil, protokoll.Errorf("judge: the answer names %d of %d", id, len(items))
 		}
 		keep[id-1] = true
 	}
@@ -227,7 +227,7 @@ func (c *Client) JSON(ctx context.Context, name, system, frage string, schema ma
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(raw, &ans); err != nil || len(ans.Choices) == 0 {
-		return "", fmt.Errorf("judge: not a chat completion: %v", err)
+		return "", protokoll.Errorf("judge: not a chat completion: %v", err)
 	}
 	return ans.Choices[0].Message.Content, nil
 }
@@ -271,7 +271,7 @@ func (c *Client) Summarize(ctx context.Context, title, text string) (Gist, error
 	}
 	var g Gist
 	if err := json.Unmarshal([]byte(content), &g); err != nil || strings.TrimSpace(g.Kern) == "" {
-		return Gist{}, fmt.Errorf("judge: the answer is no gist: %q", cut(content))
+		return Gist{}, protokoll.Errorf("judge: the answer is no gist: %q", cut(content))
 	}
 	return g, nil
 }

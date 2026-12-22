@@ -20,7 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +33,7 @@ import (
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Geraet is one paired phone: its id in Homes, its name, its person.
@@ -107,7 +108,7 @@ func (t *Telefone) laden() map[string]eintrag {
 
 func (t *Telefone) sichern(m map[string]eintrag) {
 	if err := jsonfile.Save(t.pfad(), m); err != nil {
-		log.Printf("homes: telefone: %v", err)
+		protokoll.Printf("homes: telefone: %v", err)
 	}
 }
 
@@ -136,19 +137,19 @@ func (t *Telefone) webhook(ctx context.Context, g Geraet) (string, bool) {
 			t.bisWieder = t.now().Add(Pause)
 			if !t.gesagt {
 				t.gesagt = true
-				log.Printf("homes: telefon: Home Assistant takes no registration (%v): tags as tag_scanned, the charger as homes_laden only, asked again in %v", err, Pause)
+				protokoll.Printf("homes: telefon: Home Assistant takes no registration (%v): tags as tag_scanned, the charger as homes_laden only, asked again in %v", err, Pause)
 			}
 			return "", false
 		}
 		t.gesagt = false
 		e = eintrag{Webhook: w, Name: Name(g)}
-		log.Printf("homes: telefon: %s registered in Home Assistant as %q", DeviceID(g.ID), e.Name)
+		protokoll.Printf("homes: telefon: %s registered in Home Assistant as %q", protokoll.Wort(DeviceID(g.ID)), e.Name)
 	}
 	if !e.Sensoren {
 		e.Sensoren = true
 		for _, s := range sensoren {
 			if err := t.HA.MobileWebhook(ctx, e.Webhook, "register_sensor", s); err != nil {
-				log.Printf("homes: telefon: %s: registering %s: %v", DeviceID(g.ID), s["unique_id"], err)
+				protokoll.Printf("homes: telefon: %s: registering %s: %v", protokoll.Wort(DeviceID(g.ID)), protokoll.Wort(fmt.Sprint(s["unique_id"])), err)
 				e.Sensoren = false
 			}
 		}
@@ -166,7 +167,7 @@ func (t *Telefone) registrieren(ctx context.Context, g Geraet) (string, error) {
 	if kaputt, err := t.HA.MobileAppBroken(ctx, Name(g)); err == nil {
 		for _, id := range kaputt {
 			if err := t.HA.DeleteConfigEntry(ctx, id); err == nil {
-				log.Printf("homes: telefon: removed a registration of %q Home Assistant could not set up", Name(g))
+				protokoll.Printf("homes: telefon: removed a registration of %q Home Assistant could not set up", Name(g))
 			}
 		}
 	}
@@ -184,7 +185,7 @@ func (t *Telefone) registrieren(ctx context.Context, g Geraet) (string, error) {
 			return w, nil
 		}
 	}
-	return "", errors.New("Home Assistant took the registration but set up no device")
+	return "", protokoll.Errorf("Home Assistant took the registration but set up no device")
 }
 
 // vergessen drops g's registration once HA said it is gone; the next
@@ -205,12 +206,12 @@ func (t *Telefone) senden(ctx context.Context, g Geraet, typ string, data any) b
 	}
 	err := t.HA.MobileWebhook(ctx, w, typ, data)
 	if errors.Is(err, ha.ErrGone) {
-		log.Printf("homes: telefon: %s was removed in Home Assistant: registered again on its next report", DeviceID(g.ID))
+		protokoll.Printf("homes: telefon: %s was removed in Home Assistant: registered again on its next report", protokoll.Wort(DeviceID(g.ID)))
 		t.vergessen(g.ID)
 		return false
 	}
 	if err != nil {
-		log.Printf("homes: telefon: %s: %s: %v", DeviceID(g.ID), typ, err)
+		protokoll.Printf("homes: telefon: %s: %s: %v", protokoll.Wort(DeviceID(g.ID)), protokoll.Wort(typ), err)
 		return false
 	}
 	return true
@@ -255,7 +256,7 @@ func (t *Telefone) Entfernen(ctx context.Context, id string) error {
 		if err := t.HA.DeleteConfigEntry(ctx, entry); err != nil && !errors.Is(err, ha.ErrNotFound) {
 			return err
 		}
-		log.Printf("homes: telefon: %s removed from Home Assistant", DeviceID(id))
+		protokoll.Printf("homes: telefon: %s removed from Home Assistant", protokoll.Wort(DeviceID(id)))
 	}
 	t.vergessen(id)
 	return nil
@@ -287,17 +288,17 @@ func (t *Telefone) pflegen(ctx context.Context, gibt func(id string) bool) {
 	}
 	entries, err := t.HA.MobileAppEntries(ctx)
 	if err != nil {
-		log.Printf("homes: telefone: the device registry: %v", err)
+		protokoll.Printf("homes: telefone: the device registry: %v", err)
 		return
 	}
 	for id := range m {
 		switch _, inHA := entries[DeviceID(id)]; {
 		case !gibt(id):
 			if err := t.Entfernen(ctx, id); err != nil {
-				log.Printf("homes: telefon: removing %s: %v", DeviceID(id), err)
+				protokoll.Printf("homes: telefon: removing %s: %v", protokoll.Wort(DeviceID(id)), err)
 			}
 		case !inHA:
-			log.Printf("homes: telefon: %s is no longer in Home Assistant: registered again on its next report", DeviceID(id))
+			protokoll.Printf("homes: telefon: %s is no longer in Home Assistant: registered again on its next report", protokoll.Wort(DeviceID(id)))
 			t.vergessen(id)
 		}
 	}
@@ -316,7 +317,7 @@ func (t *Telefone) Person(ctx context.Context, haDevice string) string {
 	if m == nil || time.Since(at) > time.Minute {
 		var err error
 		if m, err = t.HA.MobileAppDevices(ctx); err != nil {
-			log.Printf("homes: telefone: the device registry: %v", err)
+			protokoll.Printf("homes: telefone: the device registry: %v", err)
 			return ""
 		}
 		t.mu.Lock()

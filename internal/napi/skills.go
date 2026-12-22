@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"regexp"
 	"slices"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The Skills area of the app's Aufträge screen (laib ADR 0039 §6, the
@@ -91,7 +91,7 @@ func (a *auftraege) skills(w http.ResponseWriter, r *http.Request) ([]laib.Skill
 	default:
 		sagFehler(w, http.StatusBadGateway, saysLaibWeg)
 	}
-	log.Printf("homes: skills: %v", err)
+	protokoll.Printf("homes: skills: %v", err)
 	return nil, false
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // A followed turn (owner 2026-12-07, 23:40: a research question ran
@@ -121,7 +121,7 @@ func (s *sprechen) laufen(ctx context.Context, z *zug) {
 		text = f
 	}
 	if err := s.notify.Tell(ctx, z.person, assistent.Nachgereicht(assistent.Name(), z.frage, text)); err != nil {
-		log.Printf("homes: sprechen: the answer for %q not sent on: %v", z.person, err)
+		protokoll.Printf("homes: sprechen: the answer for %q not sent on: %v", z.person, err)
 	}
 }
 

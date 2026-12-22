@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Labels are the Werkstatt's two queues, in the order the card shows them.
@@ -92,7 +94,7 @@ func (t *Tickets) Open(ctx context.Context) ([]Ticket, error) {
 			err = json.NewDecoder(resp.Body).Decode(&issues)
 			resp.Body.Close()
 			if resp.StatusCode != http.StatusOK {
-				return nil, fmt.Errorf("github %s: %d", repo, resp.StatusCode)
+				return nil, protokoll.Errorf("github %s: %d", repo, resp.StatusCode)
 			}
 			if err != nil {
 				return nil, err

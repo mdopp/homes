@@ -7,12 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"regexp"
 	"strings"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // inboxGespraech is „Mit der Box besprechen“ (laib#1429, Ablauf L-110): an
@@ -65,7 +65,7 @@ func (g *inboxGespraech) besprechen(w http.ResponseWriter, r *http.Request) {
 		sagFehler(w, http.StatusGatewayTimeout, saysInboxStumm)
 		return
 	case err != nil:
-		log.Printf("homes: auftraege besprechen #%d: laib: %v", body.Inbox, err)
+		protokoll.Printf("homes: auftraege besprechen #%d: laib: %v", body.Inbox, err)
 		sagFehler(w, http.StatusBadGateway, saysInboxStumm)
 		return
 	}

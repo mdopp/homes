@@ -15,9 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -29,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Version is the contract this Homes speaks; a plugin serves it at Path
@@ -108,7 +107,7 @@ var (
 )
 
 // errVertrag: an answer outside the contract, treated as no answer.
-var errVertrag = errors.New("plugin: answer outside contract 1 or 2")
+var errVertrag = protokoll.Errorf("plugin: answer outside contract 1 or 2")
 
 func https(s string) bool {
 	return strings.HasPrefix(s, "https://") && !strings.ContainsAny(s, " \n\"<>")
@@ -165,7 +164,7 @@ func FromEnv(environ []string) (out []Instance) {
 				person, u = "", f
 			}
 			if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
-				log.Printf("homes: %s: %q is no <person>=<url> nor a url", k, f)
+				protokoll.Printf("homes: %s: %q is no <person>=<url> nor a url", protokoll.Wort(k), f)
 				continue
 			}
 			key := env[envKey+name]
@@ -216,7 +215,7 @@ func Open(inst []Instance, file string) *Plugins {
 	p := &Plugins{inst: inst, datei: file, Client: &http.Client{Timeout: 4 * time.Second}, Now: time.Now, kept: map[string]Stand{}}
 	if b, err := os.ReadFile(file); err == nil {
 		if err := json.Unmarshal(b, &p.kept); err != nil {
-			log.Printf("homes: %s: %v", file, err)
+			protokoll.Printf("homes: %s: %v", protokoll.Wort(file), err)
 		}
 	}
 	n := len(p.kept)
@@ -237,7 +236,7 @@ func (p *Plugins) save() {
 		return
 	}
 	if err := jsonfile.Save(p.datei, p.kept); err != nil {
-		log.Printf("homes: plugins: %v", err)
+		protokoll.Printf("homes: plugins: %v", err)
 	}
 }
 
@@ -301,7 +300,7 @@ func (p *Plugins) fragen(ctx context.Context, i Instance, person string) *Stand 
 			return nil
 		}
 		if !s.Still { // once per silence in the log, not every poll
-			log.Printf("homes: plugin %s for %s: %v", i.Plugin, person, err)
+			protokoll.Printf("homes: plugin %s for %s: %v", protokoll.Wort(i.Plugin), person, err)
 			s.Still = true
 			p.kept[key] = s
 			p.save()
@@ -339,7 +338,7 @@ func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 
 // errKeins: the address answers, but serves no contract (404): an older
 // plugin, or none.
-var errKeins = errors.New("plugin: no contract at this address")
+var errKeins = protokoll.Errorf("plugin: no contract at this address")
 
 // abrufen asks i's contract 2, else contract 1.
 func (p *Plugins) abrufen(ctx context.Context, i Instance, person string) (Answer, error) {
@@ -371,10 +370,10 @@ func (p *Plugins) abrufenAuf(ctx context.Context, i Instance, path, person strin
 	case resp.StatusCode == http.StatusNotFound:
 		return a, errKeins
 	case resp.StatusCode != http.StatusOK:
-		return a, fmt.Errorf("plugin: %s", resp.Status)
+		return a, protokoll.Errorf("plugin: HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&a); err != nil {
-		return a, fmt.Errorf("plugin: %w", err)
+		return a, protokoll.Errorf("plugin: %w", err)
 	}
 	return a, a.pruefen()
 }

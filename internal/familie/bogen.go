@@ -3,7 +3,6 @@ package familie
 import (
 	"cmp"
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"unicode"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/netz"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/uebernahme"
 )
 
@@ -46,12 +46,12 @@ type Ueber struct {
 
 // The sheet's refusals, said to her as they are.
 var (
-	ErrPasstNicht = errors.New("Das passt nicht zusammen: „früher“ gibt es für Partner/in und die angeheiratete Familie, „Stief-“ für Mutter/Vater, Kind und Geschwister, „Halb-“ für Geschwister.")
-	ErrText       = errors.New("Bitte schreib in „Andere …“ ein paar Worte, eine Zeile, höchstens 40 Zeichen, ohne < > \".")
-	ErrNurHandy   = errors.New("Eigene Worte kommen nur auf dein Handy, und keiner der beiden ist auf deinem Handy.")
-	ErrWer        = errors.New("Wähle zwei verschiedene Menschen aus deinen Kontakten, oder leg einen neu an.")
-	ErrNichts     = errors.New("Wähle eine Beziehung, schreib eigene Worte oder wähle „… von jemand anderem“.")
-	ErrKeinHandy  = errors.New("Für eine Beziehung, die nicht zwischen zwei Karten des Familien-Adressbuchs steht, fehlt Homes der Weg zu deinem Handy.")
+	ErrPasstNicht = protokoll.Errorf("Das passt nicht zusammen: „früher“ gibt es für Partner/in und die angeheiratete Familie, „Stief-“ für Mutter/Vater, Kind und Geschwister, „Halb-“ für Geschwister.")
+	ErrText       = protokoll.Errorf("Bitte schreib in „Andere …“ ein paar Worte, eine Zeile, höchstens 40 Zeichen, ohne < > \".")
+	ErrNurHandy   = protokoll.Errorf("Eigene Worte kommen nur auf dein Handy, und keiner der beiden ist auf deinem Handy.")
+	ErrWer        = protokoll.Errorf("Wähle zwei verschiedene Menschen aus deinen Kontakten, oder leg einen neu an.")
+	ErrNichts     = protokoll.Errorf("Wähle eine Beziehung, schreib eigene Worte oder wähle „… von jemand anderem“.")
+	ErrKeinHandy  = protokoll.Errorf("Für eine Beziehung, die nicht zwischen zwei Karten des Familien-Adressbuchs steht, fehlt Homes der Weg zu deinem Handy.")
 )
 
 // gueltig says why b cannot be written; nil it can.

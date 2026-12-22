@@ -2,11 +2,11 @@ package pages
 
 import (
 	"context"
-	"log"
 	"maps"
 	"net/http"
 	"strings"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 )
 
@@ -29,15 +29,15 @@ func zuordnungenLesen(r *http.Request, cfg StartConfig, vs []sauger.Sauger, name
 		fetch(r, func(ctx context.Context) {
 			z, err := v.ZuordnungLesen(ctx, cfg.HA)
 			if err != nil {
-				log.Printf("homes: sauger %s: mapping %v", id, err)
+				protokoll.Printf("homes: sauger %s: mapping %v", id, err)
 				return
 			}
 			if neu := raeumeErraten(z, namen); len(neu) > 0 {
 				if err := v.ZuordnungSetzen(ctx, cfg.HA, zuordnungMit(z, neu), namen); err != nil {
-					log.Printf("homes: sauger %s: rooms matched by name: %v", id, err)
+					protokoll.Printf("homes: sauger %s: rooms matched by name: %v", id, err)
 					return
 				}
-				log.Printf("homes: sauger %s: rooms matched by name by itself: %v", id, neu)
+				protokoll.Printf("homes: sauger %s: rooms matched by name by itself: %v", id, neu)
 			}
 		})
 	}

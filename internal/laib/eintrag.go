@@ -2,9 +2,10 @@ package laib
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Eintrag is one Inbox entry in full, as `laib inbox <n>` answers it: the
@@ -47,7 +48,7 @@ type Eintrag struct {
 }
 
 // ErrKeinEintrag is an Inbox entry Laib does not have.
-var ErrKeinEintrag = errors.New("laib: no such inbox entry")
+var ErrKeinEintrag = protokoll.Errorf("laib: no such inbox entry")
 
 // InboxEintrag is entry n in full, decided or not.
 func (c *Client) InboxEintrag(ctx context.Context, n int) (Eintrag, error) {

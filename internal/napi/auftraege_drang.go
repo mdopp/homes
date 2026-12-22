@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The household model never repeats itself (laib#1564, the field report
@@ -107,12 +107,12 @@ func (a *auftraege) losGehen(ctx context.Context, s brett.Show, b judge.Besproch
 	id := s.Task.ID
 	a.neuerBrief(ctx, s, b)
 	if err := a.brett.Hausmodell(ctx, id, saysEsGehtLos); err != nil {
-		log.Printf("homes: auftraege besprechung %s: the line it goes: %v", id, err)
+		protokoll.Printf("homes: auftraege besprechung %s: the line it goes: %v", id, err)
 	}
 	if ok, err := a.brett.Stand(ctx, id, "ready"); !ok {
-		log.Printf("homes: auftraege besprechung %s: los: %v", id, err)
+		protokoll.Printf("homes: auftraege besprechung %s: los: %v", id, err)
 		if err := a.brett.Hausmodell(ctx, id, saysLosGehtNicht); err != nil {
-			log.Printf("homes: auftraege besprechung %s: the line it did not: %v", id, err)
+			protokoll.Printf("homes: auftraege besprechung %s: the line it did not: %v", id, err)
 		}
 	}
 }
@@ -178,12 +178,12 @@ func (a *auftraege) losOderFragen(ctx context.Context, s brett.Show, b judge.Bes
 	case frageVorLos(s) == 2: // neither yes nor wait: never „ich übergebe“ on a card that stays (laib#1564, replay 2026-12-14)
 		a.neuerBrief(ctx, s, b)
 		if err := a.brett.Hausmodell(ctx, s.Task.ID, fmt.Sprintf(saysWartetAufJa, was)); err != nil {
-			log.Printf("homes: auftraege besprechung %s: the reminder: %v", s.Task.ID, err)
+			protokoll.Printf("homes: auftraege besprechung %s: the reminder: %v", protokoll.Wort(s.Task.ID), err)
 		}
 	default:
 		a.neuerBrief(ctx, s, b)
 		if err := a.brett.Hausmodell(ctx, s.Task.ID, fmt.Sprintf(saysErstFragen, was)); err != nil {
-			log.Printf("homes: auftraege besprechung %s: the question before it goes: %v", s.Task.ID, err)
+			protokoll.Printf("homes: auftraege besprechung %s: the question before it goes: %v", protokoll.Wort(s.Task.ID), err)
 		}
 	}
 }
@@ -230,7 +230,7 @@ func (a *auftraege) runden() {
 		}
 		cancel()
 		if err != nil {
-			log.Printf("homes: auftraege runde: %v", err)
+			protokoll.Printf("homes: auftraege runde: %v", err)
 		}
 	}
 }

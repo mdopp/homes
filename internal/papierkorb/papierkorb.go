@@ -10,7 +10,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Frist is how long a deleted thing can be put back.
@@ -43,7 +43,7 @@ type Korb struct {
 }
 
 // ErrWeg is an entry that is not (or no longer) there.
-var ErrWeg = errors.New("Das liegt nicht mehr im Papierkorb: es ist schon zurück oder älter als 30 Tage.")
+var ErrWeg = protokoll.Errorf("Das liegt nicht mehr im Papierkorb: es ist schon zurück oder älter als 30 Tage.")
 
 var idRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
 

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Who may change a tag's automations (ADR 0004 §8, the owner: „1b, aber
@@ -159,7 +159,7 @@ func (d *Dienst) wuenschen(ctx context.Context, p plan, wer Wer) (Freigabe, erro
 	if d.Admins != nil {
 		admins = d.Admins()
 	}
-	log.Printf("homes: tag %s: %s asks the admins (%d known): %s", p.Tag, wer.Login, len(admins), p.Art)
+	protokoll.Printf("homes: tag %s: %s asks the admins (%d known): %s", p.Tag, wer.Login, len(admins), protokoll.Wort(p.Art))
 	for _, a := range admins {
 		if a != wer.Login {
 			d.sag(ctx, a, f.Text+" Freigeben: "+d.Link(f.ID))
@@ -174,7 +174,7 @@ func (d *Dienst) sag(ctx context.Context, person, text string) {
 	c, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := d.Notify.Tell(c, person, text); err != nil {
-		log.Printf("homes: tag freigabe: telling %s: %v", person, err)
+		protokoll.Printf("homes: tag freigabe: telling %s: %v", person, err)
 	}
 }
 
@@ -239,10 +239,10 @@ func (d *Dienst) Entscheiden(ctx context.Context, id string, admin Wer, ja bool)
 	m := d.laden()
 	m[id] = &f
 	if err := d.sichern(m); err != nil {
-		log.Printf("homes: tag-freigaben: %v", err)
+		protokoll.Printf("homes: tag-freigaben: %v", err)
 	}
 	d.fmu.Unlock()
-	log.Printf("homes: tag freigabe %s: %s by %s", id, f.Stand, admin.Login)
+	protokoll.Printf("homes: tag freigabe %s: %s by %s", protokoll.Wort(id), protokoll.Wort(f.Stand), admin.Login)
 	d.sag(ctx, f.Von, mitteilung)
 	return f, vomBote, nil
 }
@@ -310,7 +310,7 @@ func (d *Dienst) pflegen(ctx context.Context) {
 	}
 	if changed {
 		if err := d.sichern(m); err != nil {
-			log.Printf("homes: tag-freigaben: %v", err)
+			protokoll.Printf("homes: tag-freigaben: %v", err)
 		}
 	}
 	d.fmu.Unlock()

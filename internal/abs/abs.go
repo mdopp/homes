@@ -19,6 +19,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Client is Audiobookshelf behind its API key.
@@ -42,10 +44,10 @@ func FromEnv() *Client {
 const Keep = 3
 
 // ErrNoLibrary is a box whose ABS has no podcast library.
-var ErrNoLibrary = errors.New("In Audiobookshelf gibt es keine Podcast-Bibliothek.")
+var ErrNoLibrary = protokoll.Errorf("In Audiobookshelf gibt es keine Podcast-Bibliothek.")
 
 // ErrNoFeed is a feed ABS cannot read.
-var ErrNoFeed = errors.New("Unter dieser Adresse ist kein Podcast-Feed.")
+var ErrNoFeed = protokoll.Errorf("Unter dieser Adresse ist kein Podcast-Feed.")
 
 // Error is ABS saying no.
 type Error struct {

@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"log"
 	"maps"
 	"net/http"
 	"regexp"
@@ -19,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -146,7 +146,7 @@ func rundgangHaus(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	var err error
 	fetch(r, func(ctx context.Context) { states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
 	if err != nil || !ok {
-		log.Printf("homes: rundgang: states %v, registry %v", err, ok)
+		protokoll.Printf("homes: rundgang: states %v, registry %v", err, ok)
 		rundgangAntwort(w, http.StatusBadGateway, map[string]any{"satz": saysSwitchFailed})
 		return
 	}
@@ -203,7 +203,7 @@ func rundgangWLANLesen(ctx context.Context, c *bumper.Client) []bumper.Ebene {
 	e, err := c.WLAN(ctx)
 	switch {
 	case err != nil && !errors.Is(err, bumper.ErrNochNicht):
-		log.Printf("homes: rundgang: wifi map: %v", err)
+		protokoll.Printf("homes: rundgang: wifi map: %v", err)
 		return nil // asked again next time
 	case err != nil:
 		st.e = nil

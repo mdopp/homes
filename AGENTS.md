@@ -218,5 +218,13 @@ npx playwright install chromium && npx playwright test`; `go run
   up with `texte.Von(r).T(id)` where the request is at hand, and every word
   that lacks a translation stays German. No picker, no setting per person. A plain German sentence is the error a person sees, never
   the raw error.
+- **The log names nothing people keep** (`internal/protokoll`): everyone who
+  may read the box's journal reads it. Log with `protokoll.Printf`, make errors
+  with `protokoll.Errorf`: the words written in the code, numbers and times are
+  shown, any other string is a mark (`#1a2b3c4d`, keyed
+  anew at every start, the same for the same string until then).
+  `protokoll.Wort` shows one: only for what the code or the operator chose, or a
+  random id. The tests read what every flow logs (`protokollfake`,
+  `TestTheLogNamesNothingPeopleKeep`).
 - **A green CI is not a verified feature.** On the box, look at the page
   (or have the owner look) before you say it works.

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/discogs"
@@ -220,7 +220,7 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 				return
 			}
 			if err == nil {
-				log.Printf("homes: einkauf: %s made the list %s", person, ref.ID())
+				protokoll.Printf("homes: einkauf: %s made the list %s", person, ref.ID())
 				http.Redirect(w, r, listPath(ref)+sep(listPath(ref))+"neu=1", http.StatusSeeOther)
 				return
 			}
@@ -242,14 +242,14 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 				name, _ := listName(lists, l.Ref)
 				e, kerr := cfg.Papierkorb.Rein("liste", name, person, listeImKorb{Ref: l.Ref.ID(), Name: name, Abzug: a})
 				if kerr != nil {
-					log.Printf("homes: einkauf: papierkorb: %v", kerr)
+					protokoll.Printf("homes: einkauf: papierkorb: %v", kerr)
 					http.Error(w, "Die Liste ließ sich gerade nicht in den Papierkorb legen; sie bleibt. Versuch es gleich noch einmal.", http.StatusServiceUnavailable)
 					return
 				}
 				ziel = EinkaufPath + "?geloescht=" + e.ID
 			}
 			if err = l.DAV.DeleteList(ctx, l.Ref); err == nil {
-				log.Printf("homes: einkauf: %s deleted the list %s", person, l.Ref.ID())
+				protokoll.Printf("homes: einkauf: %s deleted the list %s", person, l.Ref.ID())
 				http.Redirect(w, r, ziel, http.StatusSeeOther)
 				return
 			}
@@ -259,7 +259,7 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 				http.Error(w, said, http.StatusConflict)
 				return
 			}
-			log.Printf("homes: einkauf: %s put the list %s back", person, ref.ID())
+			protokoll.Printf("homes: einkauf: %s put the list %s back", person, ref.ID())
 			http.Redirect(w, r, listPath(ref)+map[bool]string{true: "?", false: "&"}[ref == caldav.Einkauf]+"zurueck=1", http.StatusSeeOther)
 			return
 		default:
@@ -275,7 +275,7 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 			case errors.Is(err, caldav.ErrChanged):
 				code, say = http.StatusConflict, saysEinkaufRace
 			default:
-				log.Printf("homes: einkauf: %s %s %s: %v", person, l.Ref.ID(), r.PostForm.Get("tun"), err)
+				protokoll.Printf("homes: einkauf: %s %s %s: %v", person, l.Ref.ID(), r.PostForm.Get("tun"), err)
 			}
 			http.Error(w, say, code)
 			return
@@ -384,7 +384,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	person := r.Header.Get("Remote-User")
 	fetch(r, func(ctx context.Context) { items, err = l.Lesen(ctx) }, func(ctx context.Context) { lists, lerr = l.DAV.Lists(ctx, person) })
 	if lerr != nil {
-		log.Printf("homes: einkauf: lists: %v", lerr)
+		protokoll.Printf("homes: einkauf: lists: %v", lerr)
 	}
 	name, known := listName(lists, l.Ref)
 	if lerr == nil && !known {
@@ -415,7 +415,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		`<input name=was aria-label="Was fehlt?" placeholder="Was fehlt? z. B. Milch, 500 g Mehl" autocomplete=off enterkeyhint=done required>` +
 		`<button data-laeuft="Schreibt …">Dazu</button></form>`)
 	if err != nil {
-		log.Printf("homes: einkauf: %s: %v", l.Ref.ID(), err)
+		protokoll.Printf("homes: einkauf: %s: %v", l.Ref.ID(), err)
 		b.WriteString("<div class=achtung role=alert><p>" + html.EscapeString(saysEinkaufDown) + "</p><p>Die Seite versucht es von selbst wieder.</p></div>")
 		writePage(w, http.StatusOK, b)
 		return
@@ -541,7 +541,7 @@ func writeRezepte(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	fetch(r, func(ctx context.Context) {
 		var lerr error
 		if lists, lerr = cfg.Einkauf.DAV.Lists(ctx, r.Header.Get("Remote-User")); lerr != nil {
-			log.Printf("homes: einkauf: lists: %v", lerr)
+			protokoll.Printf("homes: einkauf: lists: %v", lerr)
 		}
 	}, func(ctx context.Context) {
 		if all, err = einkauf.Rezepte(ctx, cfg.Notes); err != nil {
@@ -561,7 +561,7 @@ func writeRezepte(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		}
 	})
 	if err != nil {
-		log.Printf("homes: einkauf: recipes: %v", err)
+		protokoll.Printf("homes: einkauf: recipes: %v", err)
 		b.WriteString("<div class=achtung role=alert><p>" + html.EscapeString(saysNoNotes) + "</p></div>")
 		writePage(w, http.StatusOK, b)
 		return
@@ -772,11 +772,11 @@ func listeZurueck(ctx context.Context, cfg StartConfig, l *einkauf.Liste, person
 		return ref, papierkorb.ErrWeg.Error(), papierkorb.ErrWeg
 	}
 	if _, err := l.DAV.MakeList(ctx, ref.Person, strings.TrimPrefix(ref.Slug, "liste-"), d.Name); err != nil && !errors.Is(err, caldav.ErrListExists) {
-		log.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
+		protokoll.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
 		return ref, "Die Liste ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; sie bleibt im Papierkorb.", err
 	}
 	if err := l.DAV.ListZurueck(ctx, ref, d.Abzug); err != nil {
-		log.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
+		protokoll.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
 		return ref, "Die Liste ist wieder da, aber nicht alle Zeilen kamen zurück. Versuch es gleich noch einmal.", err
 	}
 	cfg.Papierkorb.Raus(e.ID)

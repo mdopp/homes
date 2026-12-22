@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/tagaktion"
 )
 
@@ -194,7 +194,7 @@ func tagAutomationen(r *http.Request, cfg StartConfig, id string) string {
 	var errMit, errAlle error
 	fetch(r, func(ctx context.Context) { mit, errMit = cfg.Tags.Verbunden(ctx) }, func(ctx context.Context) { alle, errAlle = cfg.Tags.Automationen(ctx, "") })
 	if err := errors.Join(errMit, errAlle); err != nil {
-		log.Printf("homes: tag page %s: the automations: %v", id, err)
+		protokoll.Printf("homes: tag page %s: the automations: %v", id, err)
 		return `<section class=karte><h2>Automationen</h2><p class=k>Home Assistant sagt gerade nicht, welche Automationen es gibt. Versuch es gleich noch einmal.</p></section>`
 	}
 	var b strings.Builder

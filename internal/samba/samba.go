@@ -25,6 +25,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Dir is file-share's samba-accounts folder as Homes mounts it.
@@ -40,12 +42,12 @@ func FromEnv() *Dir {
 
 // What can go wrong, in the words the page builds on.
 var (
-	ErrNoShare     = errors.New("no file-share on this box (no status)")
-	ErrNotRunning  = errors.New("samba is not running (no reader on the FIFO)")
-	ErrNotMember   = errors.New("not in family or admins")
-	ErrPassword    = errors.New("password: 8 to 128 characters, one line")
-	ErrUnconfirmed = errors.New("handed over, but samba did not confirm it")
-	ErrNoPhones    = errors.New("this file-share gives phones no account (no devices)")
+	ErrNoShare     = protokoll.Errorf("no file-share on this box (no status)")
+	ErrNotRunning  = protokoll.Errorf("samba is not running (no reader on the FIFO)")
+	ErrNotMember   = protokoll.Errorf("not in family or admins")
+	ErrPassword    = protokoll.Errorf("password: 8 to 128 characters, one line")
+	ErrUnconfirmed = protokoll.Errorf("handed over, but samba did not confirm it")
+	ErrNoPhones    = protokoll.Errorf("this file-share gives phones no account (no devices)")
 )
 
 // Wait is how long Set and Clear wait for samba's status. A variable for the tests.

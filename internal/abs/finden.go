@@ -3,13 +3,13 @@ package abs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"html"
 	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Found is a podcast's feed and how it was found, in the family's words
@@ -24,10 +24,10 @@ type Found struct {
 var appleBase = "https://itunes.apple.com"
 
 // ErrNoFeedFound is a link with no feed to find.
-var ErrNoFeedFound = errors.New("Zu diesem Link finde ich keinen Podcast-Feed. Schick mir den Link von der Website des Podcasts oder aus Apple Podcasts.")
+var ErrNoFeedFound = protokoll.Errorf("Zu diesem Link finde ich keinen Podcast-Feed. Schick mir den Link von der Website des Podcasts oder aus Apple Podcasts.")
 
 // ErrSpotifyOnly is a show only Spotify has: it has no feed at all.
-var ErrSpotifyOnly = errors.New("Diesen Podcast gibt es offenbar nur bei Spotify; solche Podcasts haben keinen Feed, den die Box abonnieren kann.")
+var ErrSpotifyOnly = protokoll.Errorf("Diesen Podcast gibt es offenbar nur bei Spotify; solche Podcasts haben keinen Feed, den die Box abonnieren kann.")
 
 var (
 	reAppleID  = regexp.MustCompile(`/id(\d{5,})`)

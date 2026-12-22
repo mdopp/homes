@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // zuordnenPfad is where Dokumente (mdopp/dokumente ordnen/zuteilen.py) posts what
@@ -73,7 +73,7 @@ func (z *zuordnen) Antworte(id int, zeichen, an, von string) error {
 	defer z.mu.Unlock()
 	known := an == "haushalt" || slices.ContainsFunc(z.stand.Personen, func(p pages.Person) bool { return p.Login == an })
 	if !known || !slices.ContainsFunc(z.stand.Offen, func(s pages.Scan) bool { return s.ID == id && s.Zeichen == zeichen }) {
-		return errors.New("zuordnen: no such scan or person")
+		return protokoll.Errorf("zuordnen: no such scan or person")
 	}
 	z.stand.Antworten = append(slices.DeleteFunc(z.stand.Antworten, func(a antwort) bool { return a.ID == id }),
 		antwort{id, zeichen, an, von, time.Now().UTC().Format(time.RFC3339)})

@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/werkstatt"
 )
 
@@ -55,7 +55,7 @@ func ClaudeAnmelden(cfg BoxConfig) http.HandlerFunc {
 		user := r.Header.Get("Remote-User")
 		if r.PostForm.Get("was") == "code" {
 			got, err := a.Starten(ctx, r.PostForm.Get("code"))
-			log.Printf("homes: claude-anmeldung: code by %s: ok=%v", user, got.OK) // never the code
+			protokoll.Printf("homes: claude-anmeldung: code by %s: ok=%v", user, got.OK) // never the code
 			if err == nil && got.OK {
 				http.Redirect(w, r, ClaudePath+"?neu="+strconv.FormatInt(time.Now().Unix(), 10), http.StatusSeeOther)
 				return
@@ -64,7 +64,7 @@ func ClaudeAnmelden(cfg BoxConfig) http.HandlerFunc {
 			return
 		}
 		got, err := a.Starten(ctx)
-		log.Printf("homes: claude-anmeldung: started by %s: ok=%v", user, got.OK) // never the link
+		protokoll.Printf("homes: claude-anmeldung: started by %s: ok=%v", user, got.OK) // never the link
 		if err != nil || !got.OK {
 			claudeSeite(w, r, cfg, "<p class=rot>"+html.EscapeString(claudeSatz(got, err))+"</p>"+claudeKnopf("Noch einmal versuchen"))
 			return

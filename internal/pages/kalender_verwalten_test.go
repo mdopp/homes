@@ -147,7 +147,7 @@ func TestGoogleVerbindenHandsTheAddressToLaibOnce(t *testing.T) {
 			t.Fatalf("the address in argument %s", k)
 		}
 	}
-	if strings.Contains(logs.String(), "private-") || !strings.Contains(logs.String(), "verbindet google anna/arbeit-buero") {
+	if strings.Contains(logs.String(), "private-") || !strings.Contains(logs.String(), "verbindet google #") {
 		t.Fatalf("log: %s", logs.String())
 	}
 	// laib's refusal is said in Homes' words, the address in neither

@@ -5,9 +5,10 @@
 package code128
 
 import (
-	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -35,14 +36,14 @@ var patterns = [107]string{
 // alternating and bar first, from Start B through the checksum to Stop.
 func B(s string) ([]int, error) {
 	if s == "" {
-		return nil, errors.New("code128: nothing to encode")
+		return nil, protokoll.Errorf("code128: nothing to encode")
 	}
 	values := []int{startB}
 	sum := startB
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if c < 32 || c > 126 {
-			return nil, errors.New("code128: code set B has no " + strconv.QuoteRune(rune(c)))
+			return nil, protokoll.Errorf("code128: code set B has no %s", strconv.QuoteRune(rune(c)))
 		}
 		values = append(values, int(c)-32)
 		sum += (i + 1) * (int(c) - 32)

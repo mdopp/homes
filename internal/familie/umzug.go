@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/netz"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/uebernahme"
 )
 
@@ -44,7 +45,7 @@ func (f *Familie) Umzug(ctx context.Context, p uebernahme.Paket) (int, error) {
 			continue // stated already, or nothing to write it on
 		}
 		if _, err := f.paar(ctx, p.Person, &bm, x, y, rs, false); err != nil {
-			errs = append(errs, fmt.Errorf("%s|%s: %w", x, y, err))
+			errs = append(errs, protokoll.Errorf("%s|%s: %w", x, y, err))
 			continue
 		}
 		n++

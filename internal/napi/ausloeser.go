@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"maps"
 	"net/http"
 	"regexp"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/telefon"
 )
@@ -202,7 +202,7 @@ func (a *ausloeser) neuerTag(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Aktion != nil && a.tag.Store != nil {
 		if err := a.tag.Store.Setze(id, *in.Aktion); err != nil {
-			log.Printf("homes: ausloeser aktion: %v", err)
+			protokoll.Printf("homes: ausloeser aktion: %v", err)
 			refuse(w, http.StatusInternalServerError, "Der Name ist gespeichert, was der Tag tun soll, aber nicht. Versuch es noch einmal.")
 			return
 		}
@@ -220,7 +220,7 @@ func (a *ausloeser) tagWeg(w http.ResponseWriter, r *http.Request) {
 	default:
 		if a.tag.Store != nil {
 			if err := a.tag.Store.Setze(r.PathValue("tag"), ""); err != nil {
-				log.Printf("homes: ausloeser aktion weg: %v", err) // the tag is gone from HA; a stale action is never reached
+				protokoll.Printf("homes: ausloeser aktion weg: %v", err) // the tag is gone from HA; a stale action is never reached
 			}
 		}
 		answer(w, http.StatusOK, map[string]any{"ok": true})
@@ -238,7 +238,7 @@ func (a *ausloeser) tags(w http.ResponseWriter, r *http.Request) {
 	}
 	mit, err := a.tag.Verbunden(r.Context()) // the automations are a courtesy too: without them, none shown
 	if err != nil {
-		log.Printf("homes: ausloeser tags: the automations: %v", err)
+		protokoll.Printf("homes: ausloeser tags: the automations: %v", err)
 	}
 	zuletzt := a.tag.Zuletzt(r.Context(), mit) // each tag's last run, from HA's traces (§9)
 	out := []map[string]any{}

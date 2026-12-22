@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -173,7 +173,7 @@ func kennenAendern(r *http.Request, cfg StartConfig) (said, problem string) {
 		n, _ := kontaktantwort.Ziel(kontaktantwort.TeileVon(ct), as)
 		return kontaktantwort.NamenPause(sp, n), ""
 	} else if err != nil {
-		log.Printf("homes: kennen: not kept: %v", err)
+		protokoll.Printf("homes: kennen: not kept: %v", err)
 		return "", sp.T(texte.KennenFehler)
 	}
 	return fmt.Sprintf(sp.T(texte.KennenGesagt), kennenText(r, as[0])), ""

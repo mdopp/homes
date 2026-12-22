@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // AufgabenPath is where Deine Aufgaben's Box filter ticks off a Box-Aufgabe
@@ -96,7 +96,7 @@ func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 			http.Error(w, said, code)
 			return
 		}
-		log.Printf("homes: box-aufgabe #%d %s by %s", id, r.PostForm.Get("tun"), who)
+		protokoll.Printf("homes: box-aufgabe #%d %s by %s", id, protokoll.Wort(r.PostForm.Get("tun")), who)
 		fam := cfg.Family
 		fam.Laib = cfg.Laib
 		boxAufgabenSeite(w, r, fam, said)
@@ -112,7 +112,7 @@ func aufgabeProblem(err error) (string, int) {
 	case strings.HasPrefix(err.Error(), "laib aufgabe: "):
 		return strings.TrimPrefix(err.Error(), "laib aufgabe: "), http.StatusConflict
 	}
-	log.Printf("homes: box-aufgabe: %v", err)
+	protokoll.Printf("homes: box-aufgabe: %v", err)
 	return saysAufgabeDown, http.StatusBadGateway
 }
 
@@ -137,7 +137,7 @@ func aufgabenCard(ctx context.Context, c *laib.Client, now time.Time, homes, sai
 		if errors.Is(err, laib.ErrNoTool) {
 			b.WriteString("<p class=k>" + html.EscapeString(saysAufgabenNoTool) + "</p>")
 		} else {
-			log.Printf("homes: box-aufgaben: %v", err)
+			protokoll.Printf("homes: box-aufgaben: %v", err)
 			b.WriteString("<p class=rot>" + html.EscapeString(saysAufgabeDown) + "</p>")
 		}
 		return b.String()

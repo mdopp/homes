@@ -35,7 +35,6 @@ import (
 	"image/color"
 	"image/jpeg"
 	_ "image/png" // a contact's own photo (kontaktantwort.Foto)
-	"log"
 	"maps"
 	"net/url"
 	"os"
@@ -49,6 +48,7 @@ import (
 	"github.com/mdopp/homes/internal/immich"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -445,7 +445,7 @@ func (g *Gesichter) Pflegen(ctx context.Context, jede time.Duration, kontakte *c
 	for {
 		for _, s := range schritte {
 			if err := s.tun(ctx); err != nil && ctx.Err() == nil {
-				log.Printf("homes: immich: %s: %v", s.was, err)
+				protokoll.Printf("homes: immich: %s: %v", protokoll.Wort(s.was), err)
 			}
 		}
 		select {

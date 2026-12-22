@@ -19,7 +19,6 @@ package library
 import (
 	"context"
 	"errors"
-	"log"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +27,7 @@ import (
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/qmd"
 )
 
@@ -108,7 +108,7 @@ const passageChars = 700
 
 // errNothingClose is a search by meaning that found nothing close enough:
 // the words get their turn.
-var errNothingClose = errors.New("no note is close enough to the question")
+var errNothingClose = protokoll.Errorf("no note is close enough to the question")
 
 // Find searches the notes for q, at most max hits, best first; with
 // Paperless and the documents' collection (c.Documents) set, the
@@ -126,7 +126,7 @@ func Find(ctx context.Context, c *qmd.Client, t Tidy, d *notes.Dir, pl *paperles
 		}
 		nothingClose := errors.Is(err, errNothingClose)
 		if !nothingClose {
-			log.Printf("homes: library: search by words only: %v", err)
+			protokoll.Printf("homes: library: search by words only: %v", err)
 		}
 		f, err = byWords(ctx, d, pl, docs, q, max)
 		if err != nil {
@@ -167,7 +167,7 @@ func byWords(ctx context.Context, d *notes.Dir, pl *paperless.Client, docs bool,
 	f := Found{Result: res}
 	if docs {
 		if derr != nil {
-			log.Printf("homes: library: the documents by words: %v", derr)
+			protokoll.Printf("homes: library: the documents by words: %v", derr)
 			f.DocsDown = true
 		} else {
 			f.Docs = make([]Doc, 0, len(found))
@@ -231,7 +231,7 @@ func byMeaning(ctx context.Context, c *qmd.Client, t Tidy, d *notes.Dir, pl *pap
 		return Found{}, err
 	}
 	if !st.Ready() {
-		return Found{}, errors.New("qmd is still indexing the notes")
+		return Found{}, protokoll.Errorf("qmd is still indexing the notes")
 	}
 	hits, err := c.Search(qctx, q, max)
 	if err != nil {
@@ -274,7 +274,7 @@ func byMeaning(ctx context.Context, c *qmd.Client, t Tidy, d *notes.Dir, pl *pap
 		got, err := pl.ByIDs(pctx, ids)
 		pcancel()
 		if err != nil {
-			log.Printf("homes: library: the documents left out: %v", err)
+			protokoll.Printf("homes: library: the documents left out: %v", err)
 			out.DocsDown = true
 		}
 		for _, x := range got {
@@ -372,11 +372,11 @@ func tidy(ctx context.Context, t Tidy, q string, n int, items []judge.Item) []in
 	defer cancel()
 	ids, err := t.Judge.Pick(jctx, q, items)
 	if err != nil {
-		log.Printf("homes: library: the hits as the cut left them: %v", err)
+		protokoll.Printf("homes: library: the hits as the cut left them: %v", err)
 		return all
 	}
 	if len(ids) == 0 {
-		log.Printf("homes: library: the house model kept none of %d hits; the cut's stand", n)
+		protokoll.Printf("homes: library: the house model kept none of %d hits; the cut's stand", n)
 		return all
 	}
 	return ids

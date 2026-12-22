@@ -31,6 +31,7 @@ import (
 
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 )
 
@@ -50,11 +51,11 @@ const (
 )
 
 var (
-	ErrWeg     = errors.New("gast: no such invitation") // unknown, or dropped
-	ErrVorbei  = errors.New("gast: invitation over")    // ended or expired
-	ErrZuViele = errors.New("gast: too many open")      // Offen
-	ErrLeer    = errors.New("gast: nothing to switch")  // no room and no thing
-	ErrForm    = errors.New("gast: a field has no shape")
+	ErrWeg     = protokoll.Errorf("gast: no such invitation") // unknown, or dropped
+	ErrVorbei  = protokoll.Errorf("gast: invitation over")    // ended or expired
+	ErrZuViele = protokoll.Errorf("gast: too many open")      // Offen
+	ErrLeer    = protokoll.Errorf("gast: nothing to switch")  // no room and no thing
+	ErrForm    = protokoll.Errorf("gast: a field has no shape")
 )
 
 // Darf is what a guest may ask of a thing: a lamp or a switch on and off,

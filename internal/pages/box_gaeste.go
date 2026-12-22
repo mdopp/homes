@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -68,10 +68,10 @@ func gaesteBeenden(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	case errors.Is(err, gast.ErrWeg):
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.fremd")})
 	case err != nil:
-		log.Printf("homes: gaeste: ending an invitation: %v", err)
+		protokoll.Printf("homes: gaeste: ending an invitation: %v", err)
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.speichern")})
 	default:
-		log.Printf("homes: gaeste: %s ended invitation %s (%q)", r.Header.Get("Remote-User"), e.ID, e.Name)
+		protokoll.Printf("homes: gaeste: %s ended invitation %s (%q)", r.Header.Get("Remote-User"), protokoll.Wort(e.ID), e.Name)
 		gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T("gaeste.beendet"), cmp.Or(e.Name, sp.T("gaeste.ohne-name")))})
 	}
 }
@@ -104,11 +104,11 @@ func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.viele"), form: f})
 		return
 	case err != nil:
-		log.Printf("homes: gaeste: a new invitation: %v", err)
+		protokoll.Printf("homes: gaeste: a new invitation: %v", err)
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.speichern"), form: f})
 		return
 	}
-	log.Printf("homes: gaeste: %s invited %s (%q): %d rooms, %d things, until %v", e.Von, e.ID, e.Name, len(e.Raeume), len(e.Geraete), e.Bis)
+	protokoll.Printf("homes: gaeste: %s invited %s (%q): %d rooms, %d things, until %v", e.Von, protokoll.Wort(e.ID), e.Name, len(e.Raeume), len(e.Geraete), e.Bis)
 	fertig := sp.T("gaeste.fertig.ohne")
 	if e.Name != "" {
 		fertig = fmt.Sprintf(sp.T("gaeste.fertig"), e.Name)

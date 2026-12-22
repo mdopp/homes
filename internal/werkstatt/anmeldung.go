@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Anmeldung is the Werkstatt's door for its Claude login (laib#1561): Box →
@@ -31,7 +32,7 @@ type AnmeldeStand struct {
 }
 
 // ErrSchweigt is a door that did not answer.
-var ErrSchweigt = errors.New("die Werkstatt antwortet nicht")
+var ErrSchweigt = protokoll.Errorf("die Werkstatt antwortet nicht")
 
 // AnmeldungFromEnv reads HOMES_WERKSTATT_ANMELDUNG_URL and _TOKEN; either empty, nil.
 func AnmeldungFromEnv() *Anmeldung {

@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // IngestPath is Reitti's Overland endpoint (controller/api/ingestion/overland).
@@ -43,7 +44,7 @@ type Punkt struct {
 // ErrToken is Reitti refusing the person's token (401/403): it was
 // deleted there, or is not Reitti's at all. Sending again does not help;
 // the person pastes a new one.
-var ErrToken = errors.New("reitti: the token was refused")
+var ErrToken = protokoll.Errorf("reitti: the token was refused")
 
 // Unavailable is Reitti not taking the points now: not answering, or an
 // answer that is not a yes (Reitti answers 500 too for a token with no
@@ -118,7 +119,7 @@ func (r *Reitti) load() (map[string]Konto, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s: %w", kontenFile, err)
+		return nil, protokoll.Errorf("%s: %w", protokoll.Wort(kontenFile), err)
 	}
 	return out, nil
 }
@@ -257,7 +258,7 @@ func (r *Reitti) Send(ctx context.Context, token string, ps []Punkt) error {
 			Result string `json:"result"`
 		}
 		if json.Unmarshal(body, &yes) != nil || yes.Result != "ok" {
-			return &Unavailable{Status: resp.StatusCode, Err: errors.New("reitti: a 2xx without its result ok")}
+			return &Unavailable{Status: resp.StatusCode, Err: protokoll.Errorf("reitti: a 2xx without its result ok")}
 		}
 		return nil
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:

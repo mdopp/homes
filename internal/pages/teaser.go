@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/zugang"
 )
@@ -94,13 +94,13 @@ func zugangAnfragen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	if f.Get("website") != "" { // the field no person sees: a bot filled it
-		log.Printf("homes: zugang: a request with the hidden field filled, dropped")
+		protokoll.Printf("homes: zugang: a request with the hidden field filled, dropped")
 		teaserSeite(w, http.StatusOK, cfg, teaserDanke())
 		return
 	}
 	a, err := cfg.Zugang.Annehmen(a, clientIP(r))
 	if errors.Is(err, zugang.ErrAbgelehnt) { // a refused sender: thanked like anyone, nothing kept or told (owner 2026-11-28)
-		log.Printf("homes: zugang: dropped a request: %v", err)
+		protokoll.Printf("homes: zugang: dropped a request: %v", err)
 		teaserSeite(w, http.StatusOK, cfg, teaserDanke())
 		return
 	}
@@ -108,14 +108,14 @@ func zugangAnfragen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		code := http.StatusTooManyRequests
 		if err != zugang.ErrZuViele {
 			code = http.StatusInternalServerError
-			log.Printf("homes: zugang: not kept: %v", err)
+			protokoll.Printf("homes: zugang: not kept: %v", err)
 		} else {
 			w.Header().Set("Retry-After", "3600")
 		}
 		teaserSeite(w, code, cfg, teaserForm(a, texte.Von(r).T(texte.ZugangSpaeter)))
 		return
 	}
-	log.Printf("homes: zugang: request %s kept", a.ID)
+	protokoll.Printf("homes: zugang: request %s kept", protokoll.Wort(a.ID))
 	if cfg.TeaserPerson != "" {
 		go zugangMelden(cfg, a)
 	}
@@ -132,7 +132,7 @@ func zugangMelden(cfg StartConfig, a zugang.Anfrage) {
 		text = ": " + a.Nachricht
 	}
 	if err := cfg.Notify.Tell(ctx, cfg.TeaserPerson, fmt.Sprintf(texte.T(texte.ZugangMeldung), a.Name, a.Kontakt, text)); err != nil {
-		log.Printf("homes: zugang: telling %s about request %s: %v", cfg.TeaserPerson, a.ID, err)
+		protokoll.Printf("homes: zugang: telling %s about request %s: %v", cfg.TeaserPerson, protokoll.Wort(a.ID), err)
 	}
 }
 
@@ -202,7 +202,7 @@ func Zugang(cfg StartConfig) http.HandlerFunc {
 		}
 		switch {
 		case err != nil:
-			log.Printf("homes: zugang: %v", err)
+			protokoll.Printf("homes: zugang: %v", err)
 			b.WriteString("<p>" + html.EscapeString(t.T(texte.FrageNicht)) + "</p>")
 		case len(offen) == 0:
 			b.WriteString("<p>" + html.EscapeString(t.T(texte.ZugangKeine)) + "</p>")

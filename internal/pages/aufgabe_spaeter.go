@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"html"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // spaeter is a task just put off: its id and the day, or rejected; zero for none.
@@ -61,7 +61,7 @@ func aufgabeSpaeter(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		http.Error(w, said, code)
 		return
 	}
-	log.Printf("homes: aufgabe #%d bis %s by %s", id, bis, user)
+	protokoll.Printf("homes: aufgabe #%d bis %s by %s", id, bis, user)
 	deineAufgabenSeite(w, r, cfg, map[bool]spaeter{false: {id: id, bis: bis}}[zurueck])
 }
 

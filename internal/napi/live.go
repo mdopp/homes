@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"log"
 	"maps"
 	"net/http"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/messen"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -127,7 +127,7 @@ func deviceOf(r *http.Request) string {
 // device's set; 503 while HA does not answer.
 func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 	if err := l.ha.Ping(r.Context()); err != nil {
-		log.Printf("homes: watch: HA: %v", err)
+		protokoll.Printf("homes: watch: HA: %v", err)
 		refuse(w, http.StatusServiceUnavailable, "watch_unavailable")
 		return
 	}
@@ -261,7 +261,7 @@ func (l *live) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		log.Printf("homes: HA state_changed: %v", err)
+		protokoll.Printf("homes: HA state_changed: %v", err)
 		if time.Since(began) > time.Minute {
 			backoff = 2 * time.Second
 		}
@@ -283,7 +283,7 @@ func (l *live) run(ctx context.Context) {
 func (l *live) resync(ctx context.Context) {
 	states, err := l.ha.States(ctx)
 	if err != nil {
-		log.Printf("homes: HA resync: %v", err)
+		protokoll.Printf("homes: HA resync: %v", err)
 		return
 	}
 	l.mu.Lock()
@@ -612,7 +612,7 @@ func (l *live) watchShared(ctx context.Context) {
 		case ctx.Err() != nil:
 			return
 		case err != nil:
-			log.Printf("homes: shared versions: %v", err)
+			protokoll.Printf("homes: shared versions: %v", err)
 		case !known:
 			kontakte, kalender, known = k, c, true
 		default:

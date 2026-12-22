@@ -2,13 +2,14 @@ package caldav
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"net/url"
 	"path"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // The phones write back (owner 2026-11-05: the Homes account is writable):
@@ -32,11 +33,11 @@ type Stored struct {
 
 // ErrNotShared is a calendar the phones do not write into: none of the
 // household's, or a mirror (what is written there, the next run undoes).
-var ErrNotShared = errors.New("Kalender: kein gemeinsamer Kalender, in den das Handy schreibt")
+var ErrNotShared = protokoll.Errorf("Kalender: kein gemeinsamer Kalender, in den das Handy schreibt")
 
 // ErrNotOne is a body without the object of that UID, or a card that
 // shares its file with others (never written back, carddav.go).
-var ErrNotOne = errors.New("Kalender: nicht genau dieser eine Eintrag")
+var ErrNotOne = protokoll.Errorf("Kalender: nicht genau dieser eine Eintrag")
 
 // phoneProps is what the phone shows and so writes, of an appointment
 // (its alarms with it) and of a card; with the stamp each write renews.
