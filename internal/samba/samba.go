@@ -201,7 +201,11 @@ func (d *Dir) sendPhone(line string, done func(map[string]string) bool) error {
 		return err
 	}
 	for end := time.Now().Add(Wait); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		if all, err := d.Phones(); err == nil && done(all) {
+		all, err := d.Phones()
+		if errors.Is(err, ErrNoPhones) {
+			return err // file-share is gone: nobody will confirm
+		}
+		if err == nil && done(all) {
 			return nil
 		}
 	}
