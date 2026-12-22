@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/laib"
 )
 
@@ -17,7 +18,7 @@ const scanner = "homes-5ca11e000001"
 func TestScannerFragenLeadsToScannen(t *testing.T) {
 	r := newRig(t)
 	r.d.Store.Setze(scanner, ScannerFragen)
-	e, err := r.d.Ausloesen(context.Background(), scanner, "anna")
+	e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "anna")
 	if err != nil || e.Aktion != ScannerFragen || e.Oeffnen != "https://www.example.org/dokumente#scannen" || e.Text == "" {
 		t.Fatalf("%+v %v", e, err)
 	}
@@ -38,13 +39,13 @@ func TestTheScannersButtonInHAIsPressed(t *testing.T) {
 	})
 	r.d.Store.Setze(scanner, ScannerIch)
 	for _, who := range []string{"anna", "ben"} {
-		e, err := r.d.Ausloesen(context.Background(), scanner, who)
+		e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, who)
 		if err != nil || e.Text != "Der Scanner startet – nur für dich." {
 			t.Fatalf("%s: %+v %v", who, e, err)
 		}
 	}
 	r.d.Store.Setze(scanner, ScannerHaushalt)
-	r.d.Ausloesen(context.Background(), scanner, "anna")
+	r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "anna")
 	calls := r.ha.Calls()
 	if len(calls) != 3 {
 		t.Fatalf("calls: %+v", calls)
@@ -59,7 +60,7 @@ func TestTheScannersButtonInHAIsPressed(t *testing.T) {
 	}
 	// a disabled button is none: michael's goes to Laib
 	r.d.Store.Setze(scanner, ScannerIch)
-	r.d.Ausloesen(context.Background(), scanner, "michael")
+	r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "michael")
 	if o := r.laib.Scanauftraege(); len(o) != 1 || o[0]["person"] != "michael" || o[0][laib.ScanFuerFeld] != "person" {
 		t.Fatalf("fallback: %v", o)
 	}
@@ -69,23 +70,23 @@ func TestTheScannersButtonInHAIsPressed(t *testing.T) {
 func TestWithoutTheButtonLaibsScanOrder(t *testing.T) {
 	r := newRig(t)
 	r.d.Store.Setze(scanner, ScannerHaushalt)
-	if e, err := r.d.Ausloesen(context.Background(), scanner, "anna"); err != nil || e.Text != "Der Scanner startet – für den Haushalt." {
+	if e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "anna"); err != nil || e.Text != "Der Scanner startet – für den Haushalt." {
 		t.Fatalf("%+v %v", e, err)
 	}
 	if o := r.laib.Scanauftraege(); len(o) != 1 || o[0]["action"] != "start" || o[0][laib.ScanFuerFeld] != nil {
 		t.Fatalf("%v", o)
 	}
 	r.laib.OhneScan = true
-	_, err := r.d.Ausloesen(context.Background(), scanner, "anna")
+	_, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "anna")
 	neinIst(t, err, http.StatusServiceUnavailable, "kein Scanner")
 	r.d.Store.Setze(scanner, ScannerIch)
-	_, err = r.d.Ausloesen(context.Background(), scanner, "Kein Login!")
+	_, err = r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "Kein Login!")
 	neinIst(t, err, http.StatusForbidden, "Login")
 }
 
 func TestATagWithoutActionReportsToHA(t *testing.T) {
 	r := newRig(t)
-	e, err := r.d.Ausloesen(context.Background(), buero, "anna")
+	e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), buero, "anna")
 	if err != nil || e.Name != "Bürotür" || e.Aktion != "" {
 		t.Fatalf("%+v %v", e, err)
 	}

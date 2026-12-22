@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 )
@@ -43,7 +44,7 @@ func rundgangBlattHaus(t *testing.T) (*hafake.HA, StartConfig) {
 	fake.Set("binary_sensor.fenster", "on", map[string]any{"friendly_name": "Fenster", "device_class": "window"})
 	fake.Set("binary_sensor.bewegung", "off", map[string]any{"friendly_name": "Bewegung", "device_class": "motion"})
 	fake.Set("sensor.akku", "80", map[string]any{"friendly_name": "Fernbedienung Batterie", "device_class": "battery", "unit_of_measurement": "%"})
-	if err := haVon(fake).SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1"}, "wohnzimmer": {"422199614_2"}}, nil); err != nil {
+	if err := haVon(fake).SetzeRaumzuordnung(daheim.Erlaubt(t.Context()), robert, map[string][]string{"kueche": {"422199614_1"}, "wohnzimmer": {"422199614_2"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return fake, StartConfig{HA: hc, Daten: t.TempDir()}

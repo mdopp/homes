@@ -59,6 +59,7 @@ func houseWith(t *testing.T, tune func(*Config)) (*hafake.HA, http.Handler) {
 func raw(t *testing.T, h http.Handler, method, path, bearer, body string) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("X-Forwarded-For", "192.168.178.20") // at home, as Caddy says it
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}

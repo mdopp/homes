@@ -19,6 +19,7 @@ import (
 	"flag"
 	"log"
 	"math"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -389,6 +390,10 @@ func main() {
 	anna := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("X-Homes-Proxy", secret)
 		r.Header.Set("Remote-User", "anna")
+		if r.Header.Get("X-Forwarded-For") == "" { // Caddy's word on the address, which Homes takes for home or outside (daheim); a test may send its own
+			host, _, _ := net.SplitHostPort(r.RemoteAddr)
+			r.Header.Set("X-Forwarded-For", host)
+		}
 		r.Header.Set("Remote-Email", "anna@example.org")
 		r.Header.Set("Remote-Groups", "family,admins")
 		if c, err := r.Cookie("wer"); err == nil && c.Value != "" { // another person, in the family only

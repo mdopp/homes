@@ -3,7 +3,6 @@ package pages
 import (
 	"html"
 	"log"
-	"net"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -12,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/paperless"
 )
 
@@ -169,18 +169,10 @@ func (cfg StartConfig) seeFiled(r *http.Request, n int, mark string) string {
 	return `<a href="` + html.EscapeString(cfg.paperless().href(newestPath)) + `">` + html.EscapeString(saysSeeNewest) + `</a>`
 }
 
-// atHome says the request comes from the house's own network, as Caddy
-// saw it (X-Forwarded-For; only Caddy reaches the pages, the proxy secret
-// says so): a private, loopback or link-local address. No address at all
-// counts as at home: then the link is shown, with the hint.
+// atHome says whether a link that opens at home only is shown as one. No
+// address at all counts as at home: then it is shown, with the hint.
 func atHome(r *http.Request) bool {
-	first, _, _ := strings.Cut(r.Header.Get("X-Forwarded-For"), ",")
-	first = strings.TrimSpace(first)
-	if first == "" {
-		return true
-	}
-	ip := net.ParseIP(first)
-	return ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast())
+	return r.Header.Get("X-Forwarded-For") == "" || daheim.Zuhause(r)
 }
 
 const dokStyle = `<style>.lead{color:var(--muted)}.ablegen{margin:18px 0 0}.ablegen .vorne{margin:0;cursor:pointer;background:var(--accent-soft);color:var(--accent)}.ablegen .vorne input{position:absolute;width:1px;height:1px;opacity:0}.ablegen .danach{display:none}.ablegen:has(input[type=file]:valid) .danach{display:block}

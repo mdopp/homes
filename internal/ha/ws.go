@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mdopp/homes/internal/daheim"
 	"io"
 	"log"
 	"net"
@@ -34,6 +35,7 @@ type wsConn struct {
 	br  *bufio.Reader
 	wmu sync.Mutex
 	id  int
+	ctx context.Context // whose permission a change needs (send)
 }
 
 func (c *Client) dial(ctx context.Context) (*wsConn, error) {
@@ -81,7 +83,7 @@ func (c *Client) dial(ctx context.Context) (*wsConn, error) {
 		return nil, fmt.Errorf("ha: websocket handshake: %s", resp.Status)
 	}
 	nc.SetDeadline(time.Time{})
-	ws := &wsConn{nc: nc, br: br}
+	ws := &wsConn{nc: nc, br: br, ctx: ctx}
 	if err := ws.auth(c.Token); err != nil {
 		nc.Close()
 		return nil, err
@@ -110,8 +112,24 @@ func (w *wsConn) auth(token string) error {
 	return nil
 }
 
+// liest says a WebSocket command only reads: a list, one entry, or one of
+// the named; any other changes something and needs the permission to act on
+// the house (package daheim).
+func liest(typ string) bool {
+	switch typ {
+	case "ping", "subscribe_events", "search/related", "energy/get_prefs", "recorder/statistics_during_period", "vacuum/get_segments", "get_config":
+		return true
+	}
+	return strings.HasSuffix(typ, "/list") || strings.HasSuffix(typ, "/get")
+}
+
 // send writes a command with the next id and returns that id.
 func (w *wsConn) send(cmd map[string]any) (int, error) {
+	if t, _ := cmd["type"].(string); !liest(t) {
+		if err := daheim.Pruefen(w.ctx); err != nil {
+			return 0, err
+		}
+	}
 	w.wmu.Lock()
 	w.id++
 	id := w.id

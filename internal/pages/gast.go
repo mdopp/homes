@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
@@ -80,7 +81,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			h.Set("Retry-After", "60")
 			gastHinweis(w, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
 			return
-		case !zuhause(r): // before the token: outside, the link says nothing about itself
+		case !daheim.Zuhause(r): // before the token: outside, the link says nothing about itself
 			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.wlan", "gast.wlan.text")
 			return
 		case !post && r.Method != http.MethodGet && r.Method != http.MethodHead:
@@ -88,6 +89,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, sp.T("gast.nicht"), http.StatusMethodNotAllowed)
 			return
 		}
+		r = r.WithContext(daheim.Erlaubt(r.Context())) // at home (above), and only what the invitation names (gastSchalten)
 		e, err := cfg.Gaeste.Zum(token)
 		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {

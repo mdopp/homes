@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/schalter"
@@ -214,7 +215,7 @@ func rundgangSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		tor, call, data, err = cfg.rundgangAufruf(r, s, reg, do, form)
 	}
 	if err == nil {
-		said, err = schalter.Do(r.Context(), cfg.HA, q.Geraet, call, data, false)
+		said, err = schalter.Do(daheim.Erlaubt(r.Context()), cfg.HA, q.Geraet, call, data, false)
 	}
 	if rundgangFehler(w, q, call, tor, err) {
 		return

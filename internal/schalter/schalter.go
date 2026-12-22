@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 )
 
@@ -85,6 +86,9 @@ func refuse(code int, reason string) error { return &Refusal{code, reason} }
 // it (haus#89; "" when HA named none). A *Refusal when the rule says no —
 // HA hears nothing then; HA's own error when it does not answer.
 func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[string]any, confirmed bool) (string, error) {
+	if err := daheim.Pruefen(ctx); err != nil { // before „wirklich öffnen?“ is asked for nothing
+		return "", err
+	}
 	domain, _, _ := strings.Cut(entityID, ".")
 	if !domains[domain] {
 		return "", refuse(http.StatusBadRequest, "unsupported_domain")

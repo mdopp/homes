@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/usage"
@@ -68,8 +69,8 @@ func seitenWache(secret string, admin bool, next http.Handler) http.Handler {
 			http.Error(w, texte.Von(r).T("seite.fremd"), http.StatusForbidden)
 		case aendert && admin && !isAdmin(r):
 			http.Error(w, texte.Von(r).T("seite.admins"), http.StatusForbidden)
-		case !admin || adminOnly(w, r):
-			next.ServeHTTP(w, r)
+		case !admin || adminOnly(w, r): // signed in; from outside with a second factor (laib's route, ADR 0009)
+			next.ServeHTTP(w, r.WithContext(daheim.Erlaubt(r.Context())))
 		}
 	})
 }

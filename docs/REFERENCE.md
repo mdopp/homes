@@ -1872,7 +1872,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `confirmed:true`; HA refusing the call is 400, HA in trouble is 502
   `ha_unavailable`, HA's detail stays in Homes' log) and
   `GET /napi/portal/{state,energy,active}`. Every one wants
-  a paired device. The shapes are the ones the app's `data/ApiClient.kt` parses; no JSON `null` goes out
+  a paired device. **Acting on the house works only from home** (the house's
+  network, WireGuard included; ADR 0009): from outside `ha/call`,
+  `ausloeser` and its tags, and `sprechen` answer 409
+  `{"ok": false, "grund": "draussen", "error", "fehler", "seite"}` with one
+  sentence, and neither Home Assistant nor the Bote is asked; the pages
+  switch there, behind the second factor. Reading works from anywhere. The shapes are the ones the app's `data/ApiClient.kt` parses; no JSON `null` goes out
   (Android reads it as `"null"`). Every card names its thing's page
   (`page`, `/raeume/<entity_id>`).
 - *Energie* (`GET /energie`, a tile on Start): *Jetzt* as a flow picture

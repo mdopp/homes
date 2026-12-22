@@ -289,7 +289,7 @@ func TestSprechenKeepsTheReplyWhenThePageIsLeft(t *testing.T) {
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.Header.Set("Remote-User", "anna")
 	time.AfterFunc(50*time.Millisecond, leave)
-	h.ServeHTTP(httptest.NewRecorder(), req)
+	bewacht(h)(httptest.NewRecorder(), req)
 	_, body, _ := talkPage(t, h, "anna")
 	mustContain(t, body, "Weck mich um sieben", ">Ada<", "Der Wecker steht auf sieben.")
 	mustNotContain(t, withoutScripts(body), "antwortet gerade nicht")

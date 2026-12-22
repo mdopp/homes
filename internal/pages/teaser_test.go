@@ -260,7 +260,7 @@ func TestZugangNurZuhause(t *testing.T) {
 	cfg, told := teaserCfg(t)
 	pub := KontaktServer(cfg)
 	const draussen = "Zugang fragst du bei uns persönlich an, oder auf dieser Seite, wenn du bei uns zuhause bist."
-	for _, ip := range []string{"192.168.178.20", "10.1.2.3", "172.16.0.9", "fd12:3456::1", "fe80::1", "169.254.1.1", "127.0.0.1", "::ffff:192.168.1.5"} {
+	for _, ip := range []string{"192.168.178.20", "10.1.2.3", "172.16.0.9", "fd12:3456::1", "127.0.0.1", "::ffff:192.168.1.5"} {
 		body := holVon(pub, "https://box.example.org/", ip).Body.String()
 		if !strings.Contains(body, `<form method="post" action="/zugang">`) || strings.Contains(body, draussen) {
 			t.Errorf("at home from %s: no form", ip)

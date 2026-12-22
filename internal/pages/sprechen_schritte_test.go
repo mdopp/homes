@@ -89,7 +89,7 @@ func TestSprechenLeftLongTellsTheAnswer(t *testing.T) {
 		req.Header.Set("Accept", "text/event-stream")
 		req.Header.Set("Remote-User", "anna")
 		time.AfterFunc(30*time.Millisecond, cancel)
-		h.ServeHTTP(httptest.NewRecorder(), req)
+		bewacht(h)(httptest.NewRecorder(), req)
 	}
 	leave("Recherchier das")
 	if s := nf.Sent(); len(s) != 1 || s[0] != "anna: "+assistent.Nachgereicht("Ada", "Recherchier das", "Die Recherche ergab drei Punkte.") {

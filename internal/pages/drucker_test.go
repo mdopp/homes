@@ -211,7 +211,7 @@ func pruefe(t *testing.T, cfg StartConfig, method, id string) (int, string) {
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.Header.Set("X-Homes-Skript", "1")
 	rec := httptest.NewRecorder()
-	DruckerPruefen(cfg).ServeHTTP(rec, req)
+	bewacht(DruckerPruefen(cfg)).ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String()
 }
 
@@ -402,7 +402,7 @@ func pruefeForm(t *testing.T, cfg StartConfig, form url.Values) *httptest.Respon
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	rec := httptest.NewRecorder()
-	DruckerPruefen(cfg).ServeHTTP(rec, req)
+	bewacht(DruckerPruefen(cfg)).ServeHTTP(rec, req)
 	return rec
 }
 

@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"html"
 	"log"
-	"net"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/zugang"
 )
@@ -55,11 +55,11 @@ func Teaser(cfg StartConfig) http.HandlerFunc {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 			h.Set("Cache-Control", "private, no-cache") // the form at home, the sentence outside
-			teaserSeite(w, http.StatusOK, cfg, map[bool]string{true: teaserForm(zugang.Anfrage{}, ""), false: teaserVorlage("zugang-draussen")}[zuhause(r)])
+			teaserSeite(w, http.StatusOK, cfg, map[bool]string{true: teaserForm(zugang.Anfrage{}, ""), false: teaserVorlage("zugang-draussen")}[daheim.Zuhause(r)])
 		case r.URL.Path == TeaserPath && r.Method == http.MethodPost:
 			h.Set("Cache-Control", "no-store")
 			h.Set("X-Robots-Tag", "noindex, nofollow")
-			if !zuhause(r) {
+			if !daheim.Zuhause(r) {
 				teaserSeite(w, http.StatusForbidden, cfg, teaserVorlage("zugang-draussen"))
 				return
 			}
@@ -134,14 +134,6 @@ func zugangMelden(cfg StartConfig, a zugang.Anfrage) {
 	if err := cfg.Notify.Tell(ctx, cfg.TeaserPerson, fmt.Sprintf(texte.T(texte.ZugangMeldung), a.Name, a.Kontakt, text)); err != nil {
 		log.Printf("homes: zugang: telling %s about request %s: %v", cfg.TeaserPerson, a.ID, err)
 	}
-}
-
-// zuhause is a request from the house's own network as Caddy saw it
-// (clientIP: Caddy sets X-Forwarded-For, never a client): private
-// (fc00::/7 too), loopback or link-local; via the public address it is not.
-func zuhause(r *http.Request) bool {
-	ip := net.ParseIP(clientIP(r))
-	return ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast())
 }
 
 // teaserForm is the page's request section with the visitor's words kept
