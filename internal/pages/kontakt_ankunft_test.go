@@ -61,7 +61,7 @@ func TestKontaktAnkunftPerViewer(t *testing.T) {
 	if code, body := ankunft(t, cfg, "0123456789abcdef", "anna", "family,admins"); code != http.StatusNotFound || !strings.Contains(body, "Diese Antwort gibt es nicht mehr.") {
 		t.Errorf("an address that never was: %d", code)
 	}
-	if rec := frag(Antworten(cfg), "POST", AntwortenPath+"/"+id, "anna", "family,admins", nil); rec.Code != http.StatusForbidden {
+	if rec := frag(bewacht(Antworten(cfg)), "POST", AntwortenPath+"/"+id, "anna", "family,admins", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("a POST from elsewhere: %d", rec.Code)
 	}
 }

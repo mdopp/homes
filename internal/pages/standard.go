@@ -91,8 +91,8 @@ const standardStyle = `<style>.karte li.standard>div{position:relative;flex:1 1 
 // raeumeStandard takes an admin's choice (raum; standard, one of standardWahlen or "" for
 // automatisch), writes it into HA and shows Geräte with what changed.
 func raeumeStandard(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) || !isAdmin(r) {
-		http.Error(w, "Den Standard-Lautsprecher eines Raums wählt ein Admin, auf Homes' eigener Seite.", http.StatusForbidden)
+	if !isAdmin(r) {
+		http.Error(w, "Den Standard-Lautsprecher eines Raums wählt ein Admin.", http.StatusForbidden)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second) // a few writes and the rooms read again

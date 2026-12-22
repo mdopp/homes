@@ -49,8 +49,8 @@ func ClaudeAnmelden(cfg BoxConfig) http.HandlerFunc {
 			claudeSeite(w, r, cfg, claudeStand(r.Context(), a, r.URL.Query().Get("neu")))
 			return
 		}
-		if !fromHomes(r) || r.ParseForm() != nil {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
+		if r.ParseForm() != nil {
+			http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), claudeWait)

@@ -53,7 +53,6 @@ const (
 	saysPingJa           = "Der Drucker antwortet im Netz (Ping), aber Home Assistant erreicht ihn nicht."
 	saysPortJa           = "Der Drucker antwortet im Netz, aber Home Assistant erreicht ihn nicht."
 	saysNetzNein         = "Der Drucker antwortet nicht im Netz. Ist er an und im WLAN?"
-	saysPruefenFremd     = "Prüfen geht nur von Homes' eigener Seite."
 	saysAdresseUnbekannt = "Die Adresse des Druckers ist nicht bekannt."
 	saysPruefenUnknown   = "Diesen Drucker gibt es nicht."
 )
@@ -150,9 +149,6 @@ func DruckerPruefen(cfg StartConfig) http.HandlerFunc {
 		}
 		p := laufend(cfg.HA, id)
 		switch {
-		case r.Method == http.MethodPost && !fromHomes(r):
-			http.Error(w, saysPruefenFremd, http.StatusForbidden)
-			return
 		case r.Method == http.MethodPost:
 			p = starten(cfg.HA, id, func(p *pruefung) { pruefen(context.WithoutCancel(r.Context()), cfg, id, reg, p) })
 		case r.Method != http.MethodGet:

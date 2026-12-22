@@ -365,7 +365,7 @@ func TestWhoMayStartAndWhereAHandyKontaktGoes(t *testing.T) {
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	Pruefen(cfg).ServeHTTP(rec, req)
+	bewacht(Pruefen(cfg)).ServeHTTP(rec, req)
 	if rec.Code != 403 {
 		t.Errorf("a link made from another site: %d", rec.Code)
 	}

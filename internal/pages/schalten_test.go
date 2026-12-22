@@ -32,8 +32,16 @@ func post(t *testing.T, h http.HandlerFunc, target string, form url.Values, user
 		}
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	bewacht(h).ServeHTTP(rec, req)
 	return rec
+}
+
+// bewacht is h behind the guard, as every page is, with Caddy's secret sent.
+func bewacht(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Homes-Proxy", "geheim")
+		Wache("geheim", h).ServeHTTP(w, r)
+	})
 }
 
 // a house to switch: two lamps on, one off, a group, a hidden lamp, a

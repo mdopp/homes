@@ -63,10 +63,6 @@ func Hoeren(cfg StartConfig) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Sprechen geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		speech, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSpeech))
 		var tooBig *http.MaxBytesError
 		switch {

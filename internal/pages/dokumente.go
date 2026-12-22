@@ -88,10 +88,6 @@ func Dokumente(cfg StartConfig) http.HandlerFunc {
 				http.Error(w, "Ablegen geht hier nicht.", http.StatusNotFound)
 				return
 			}
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			placed, code, why := cfg.Ablage.Store(w, r, r.Header.Get("Remote-User")) // theirs from the start (laib DATA.md gap 6)
 			if code != 0 {
 				log.Printf("homes: dokumente: upload by %s refused: %d %s", r.Header.Get("Remote-User"), code, why)

@@ -114,7 +114,7 @@ func TestSaugerGewechseltNein(t *testing.T) {
 		{both, script, http.StatusBadRequest, saysNotSwitched},
 		{wert, script, http.StatusBadRequest, saysNotSwitched},
 		{url.Values{"geraet": {"light.kueche"}, "tun": {"vacuum.send_command"}, "teil": {"heap"}}, script, http.StatusBadRequest, saysNotSwitched},
-		{gewechseltForm("heap"), map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden, "Schalten geht nur von Homes' eigener Seite."},
+		{gewechseltForm("heap"), map[string]string{"Sec-Fetch-Site": "cross-site"}, http.StatusForbidden, "Das geht nur auf Homes' eigener Seite. Lade sie neu und versuch es noch einmal."},
 	} {
 		if rec := post(t, Schalten(cfg), "/schalten", c.form, "anna", c.hdr); rec.Code != c.code || strings.TrimSpace(rec.Body.String()) != c.says {
 			t.Errorf("%v: %d %q", c.form, rec.Code, rec.Body)

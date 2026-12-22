@@ -32,10 +32,6 @@ func ablehnenFrage(titel string) string {
 // page. Only the task's own may, as for Später. Done: the row folded in
 // its place, „Abgelehnt“; refused: the sentence, the button as it was.
 func aufgabeAblehnen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	id, err := strconv.Atoi(r.PostForm.Get("id"))
 	if err != nil || id <= 0 {
 		http.Error(w, "Welche Aufgabe? Die Nummer fehlt.", http.StatusBadRequest)

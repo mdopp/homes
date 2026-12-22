@@ -147,7 +147,7 @@ func TestDieselbeAntworten(t *testing.T) {
 	req.Header.Set("Remote-Email", "anna@box.test")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec = httptest.NewRecorder()
-	if Dieselbe(cfg).ServeHTTP(rec, req); rec.Code != http.StatusForbidden {
+	if bewacht(Dieselbe(cfg)).ServeHTTP(rec, req); rec.Code != http.StatusForbidden {
 		t.Fatalf("from elsewhere: %d", rec.Code)
 	}
 	fake.Ohne = []string{"person.merge"}

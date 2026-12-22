@@ -127,10 +127,6 @@ func Sprechen(cfg StartConfig) http.HandlerFunc {
 			b.WriteString(wakeLine(lookWake(r, cfg)) + unten) // and at the speaker: its wake word (owner 2026-10-30)
 			writePage(w, http.StatusOK, b)
 		case http.MethodPost:
-			if !fromHomes(r) {
-				http.Error(w, "Sprechen geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 			if err := r.ParseForm(); err != nil {
 				http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)

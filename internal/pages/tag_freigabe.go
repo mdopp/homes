@@ -31,10 +31,6 @@ func TagFreigabe(cfg StartConfig) http.HandlerFunc {
 			tagFreigabeSeite(w, r, cfg, f, "", "")
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 		r.ParseForm()
 		admin := tagaktion.Wer{Login: user, Name: r.Header.Get("Remote-Name"), Admin: isAdmin(r)}

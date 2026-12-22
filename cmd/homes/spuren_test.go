@@ -143,7 +143,7 @@ func TestHierAnfordernRefuses(t *testing.T) {
 	for _, c := range []struct {
 		name, user, modul string
 		code              int
-	}{{"signed out", "", "standort", 404}, {"a module that is on", "anna", "geraete", 404}, {"unknown", "anna", "gibtsnicht", 404}} {
+	}{{"signed out", "", "standort", 403}, {"a module that is on", "anna", "geraete", 404}, {"unknown", "anna", "gibtsnicht", 404}} {
 		rec := as(h, "POST", "/start/anfordern", c.user, "family", url.Values{"modul": {c.modul}})
 		if rec.Code != c.code || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || rec.Body.Len() < 10 {
 			t.Errorf("%s → %d %q %q", c.name, rec.Code, rec.Header().Get("Content-Type"), rec.Body)
@@ -157,7 +157,7 @@ func TestHierAnfordernRefuses(t *testing.T) {
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 404 || f.Stand("standort") != "" {
+	if rec.Code != 403 || f.Stand("standort") != "" {
 		t.Errorf("a cross-site POST → %d, wish %q", rec.Code, f.Stand("standort"))
 	}
 	f.Kaputt = true

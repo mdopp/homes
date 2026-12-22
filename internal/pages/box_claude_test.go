@@ -171,7 +171,7 @@ func TestClaudeAnmeldenOnlyAdminsFromHomes(t *testing.T) {
 	req.Header.Set("Remote-Groups", "admins")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	ClaudeAnmelden(cfg)(rec, req)
+	bewacht(ClaudeAnmelden(cfg)).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden || d.starts != 0 {
 		t.Errorf("cross-site: %d, %d starts", rec.Code, d.starts)
 	}

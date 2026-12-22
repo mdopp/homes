@@ -61,10 +61,6 @@ func Tag(cfg StartConfig) http.HandlerFunc {
 			tagSeite(w, r, cfg, id, tagGesagt{})
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)

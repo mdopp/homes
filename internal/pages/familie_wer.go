@@ -35,10 +35,6 @@ func WerIstWer(cfg StartConfig) http.HandlerFunc {
 		}
 		said, problem := "", ""
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			said, problem = werIstWerAntwort(r, cfg, me, email)
 		} else if !showOnly(w, r, texte.Von(r).T(texte.WerIstWer)) {

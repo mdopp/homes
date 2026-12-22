@@ -136,10 +136,6 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 			writeEinkauf(w, r, cfg, l, said)
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.ParseForm()
 		l, ok := listOf(r, cfg)
 		if !ok {

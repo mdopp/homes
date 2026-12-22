@@ -35,10 +35,6 @@ const (
 // task it sees, so Homes asks). Done: the page with the row folded in
 // place; refused: Laib's sentence, the button as it was.
 func aufgabeSpaeter(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.ParseForm()
 	id, err := strconv.Atoi(r.PostForm.Get("id"))
 	if err != nil || id <= 0 {

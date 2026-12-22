@@ -77,7 +77,7 @@ func Teaser(cfg StartConfig) http.HandlerFunc {
 // told to the notify person (in the background, the visitor waits for no
 // Signal), and thanked. A filled honeypot is thanked too and dropped.
 func zugangAnfragen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if fremd(r) {
+	if herkunft(r) == andere {
 		teaserSeite(w, http.StatusForbidden, cfg, teaserForm(zugang.Anfrage{}, texte.Von(r).T(texte.ZugangFremd)))
 		return
 	}
@@ -249,10 +249,6 @@ const zugangStyle = `<style>.zeilen form.tun{display:flex;flex-direction:column;
 // zugangTun is the page's POST: Erledigt, Ablehnen (by the admin who
 // pressed it) or Wieder zulassen, and back to the page saying it.
 func zugangTun(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	r.ParseForm()
 	f, getan, err := r.PostForm, "erledigt", error(nil)

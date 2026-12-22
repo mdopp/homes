@@ -275,9 +275,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   context=<HA's context id>` and the same text as a `laib_note` (kind
   `watch`), so HA's logbook (user „Homes“, the account Laib made for it) and Laib's journal together name
   the person. The note never holds up the switch: a failed one is a
-  warning, Laib refusing `note` to the homes hand is logged once. Only with `Remote-User` and from Homes' own page
-  (`Sec-Fetch-Site: same-origin`, or, from an older browser, an `Origin`
-  of Homes' host; neither header is a 403 too), else 403; then 303 back. HA not answering is one plain
+  warning, Laib refusing `note` to the homes hand is logged once. Only for a person on Homes' own page (the
+  guard before every page, `internal/pages/proxy.go`), else 403; then 303 back. HA not answering is one plain
   line and the way back. No script: a plain form.
 - `POST /raeume/<id>` `stern=an|aus` — the ☆ on a thing's own page pins it
   to the person's *Deine Geräte* or takes it off (`favoriten.json`, their
@@ -1566,7 +1565,15 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Every page request must
   carry `X-Homes-Proxy: <HOMES_PROXY_SECRET>`, which only Caddy adds; the
   loopback port is shared with every host-network container, so without
-  the secret nobody is anybody.
+  the secret nobody is anybody. The one guard that checks it
+  (`internal/pages/proxy.go`, `Wache`) also refuses every change (any
+  method but GET and HEAD) without `Remote-User` or not from Homes' own
+  origin (`Sec-Fetch-Site: same-origin`, or, from an older browser, an
+  `Origin` of Homes' host; neither header is a 403 too, a neighbour under
+  the same domain is another site), and sends `frame-ancestors 'self'`,
+  `nosniff` and `Referrer-Policy: same-origin` with every page. A page
+  checks none of it itself. A request's body has 30 s to arrive, and one
+  more per 32 KB it announces (`Lesefrist`); an upload sets its own.
 - `GET /napi/box/home` — `{"gut": bool}` (owner 2026-11-27), from `laib
   status`: whether the app's start screen may say *Deinem Zuhause geht es
   gut.*: Laib's readiness `bereit`, no `problems`, every service green

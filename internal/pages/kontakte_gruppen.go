@@ -44,10 +44,6 @@ func KontakteGruppen(cfg StartConfig) http.HandlerFunc {
 		}
 		q, problem := r.URL.Query(), ""
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 			r.ParseForm()
 		}

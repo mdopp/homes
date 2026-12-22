@@ -155,7 +155,7 @@ func Anfordern(cfg StartConfig) http.HandlerFunc {
 		say := func(code int, id texte.ID) { http.Error(w, texte.Von(r).T(id), code) }
 		user := r.Header.Get("Remote-User")
 		var m modul.Modul
-		ok := cfg.Module != nil && fromHomes(r)
+		ok := cfg.Module != nil
 		if ok {
 			m, ok = cfg.Module.Eins(r.FormValue("modul"))
 		}
@@ -298,9 +298,6 @@ func modulSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, m mo
 	say := func(code int, id texte.ID) { http.Error(w, texte.Von(r).T(id), code) }
 	an := r.FormValue("tun") == "an"
 	switch {
-	case !fromHomes(r):
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
 	case !m.Schaltbar || an == (m.Warum != modul.Aus) || !an && !m.An():
 		say(http.StatusConflict, texte.NichtSchaltbar)
 		return

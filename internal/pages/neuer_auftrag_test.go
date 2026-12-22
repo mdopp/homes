@@ -111,7 +111,7 @@ func TestNeuerAuftragProbleme(t *testing.T) {
 	req := neuerAuftragAnfrage("POST", NeuerAuftragPath, "admins", url.Values{"text": {"x"}})
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec = httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
+	bewacht(mux).ServeHTTP(rec, req)
 	if rec.Code != 403 {
 		t.Errorf("from another site: %d", rec.Code)
 	}

@@ -59,10 +59,6 @@ func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 		if !adminOnly(w, r) {
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.ParseForm()
 		id, err := strconv.Atoi(r.PostForm.Get("id"))
 		if err != nil || id <= 0 {
