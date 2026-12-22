@@ -676,10 +676,14 @@ func TestDocumentTools(t *testing.T) {
 			t.Fatalf("page_size: %s", r.URL)
 		}
 	}
-	for _, bad := range []string{"", strings.Repeat("x", MaxField+1)} {
-		if _, isErr := call(t, s.h, "dokumente_suchen", map[string]any{"text": bad}); !isErr {
-			t.Fatalf("%q: want an error", bad)
-		}
+	if _, isErr := call(t, s.h, "dokumente_suchen", map[string]any{"text": strings.Repeat("x", MaxField+1)}); !isErr {
+		t.Fatal("too long: want an error")
+	}
+	// without words: what came last, whatever date is on it (2026-12-22: a scan dated by a guess was on no first page)
+	s.docs.Add(paperlessfake.Doc{ID: 200, Title: "Kfz-Versicherung Antrag", Created: "2019-01-01", Added: "2099-01-01T10:00:00Z"})
+	text, isErr = call(t, s.h, "dokumente_suchen", map[string]any{})
+	if z := strings.Split(text, "\n"); isErr || len(z) != zuletzt+1 || !strings.Contains(z[0], "letzter_scan") || !strings.Contains(z[1], "Kfz-Versicherung Antrag — https://homes.example/dokumente/200") {
+		t.Fatalf("last added: %q %v", text, isErr)
 	}
 	s.docs.Status = http.StatusInternalServerError
 	text, isErr = call(t, s.h, "dokumente_suchen", map[string]any{"text": "rechnung"})

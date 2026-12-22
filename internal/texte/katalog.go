@@ -681,6 +681,10 @@ const (
 	GruppenZurueck        ID = "gruppen-v.zurueck"        // owner 2026-11-30 (Gruppen verwalten)
 	GruppenNameWaehlen    ID = "gruppen-v.name-waehlen"   // owner 2026-11-30 (Gruppen verwalten)
 	GruppenAndererName    ID = "gruppen-v.anderer-name"   // owner 2026-11-30 (Gruppen verwalten)
+	ScanWie               ID = "scan.wie"                 // owner 2026-12: asked before the split, not put right after
+	ScanMehrere           ID = "scan.wie.mehrere"
+	ScanEins              ID = "scan.wie.eins"
+	ScanTitel             ID = "scan.titel"
 	GruppenNeuerName      ID = "gruppen-v.neuer-name"     // owner 2026-11-30 (Gruppen verwalten)
 	GruppenVorschau       ID = "gruppen-v.vorschau"       // owner 2026-11-30 (Gruppen verwalten)
 	GruppenDoppelt        ID = "gruppen-v.doppelt"        // owner 2026-11-30 (Gruppen verwalten)
@@ -1818,6 +1822,10 @@ var de = map[ID]string{
 	"gruppen-v.zurueck":          "Zurück zu den Gruppen",
 	"gruppen-v.name-waehlen":     "So soll die Gruppe heißen",
 	"gruppen-v.anderer-name":     "Anderer Name",
+	"scan.wie":                   "Was liegt im Einzug?",
+	"scan.wie.mehrere":           "Mehrere Dokumente",
+	"scan.wie.eins":              "Alles ein Dokument",
+	"scan.titel":                 "Titel, wenn du magst",
 	"gruppen-v.neuer-name":       "Neuer Name",
 	"gruppen-v.vorschau":         "%d Gruppen → „%s“, %s",
 	"gruppen-v.doppelt":          " (%d doppelt)",
@@ -2422,6 +2430,10 @@ var uebersetzt = map[ID]map[string]string{
 	"gaeste.ha-weg":           {"en": "Home Assistant is not answering right now, so the list of devices is missing. Try again in a minute.", "es": "Home Assistant no responde ahora mismo, por eso falta la lista de aparatos. Vuelve a intentarlo en un minuto.", "fr": "Home Assistant ne répond pas pour le moment, la liste des appareils manque donc. Réessaie dans une minute."},
 	"gaeste.nichts":           {"en": "Home Assistant knows no light, socket, blind or music a guest could switch.", "es": "Home Assistant no conoce ninguna luz, enchufe, persiana ni música que un invitado pueda encender.", "fr": "Home Assistant ne connaît aucune lumière, prise, volet ou musique qu'un invité pourrait allumer."},
 	"gaeste.zeile":            {"en": "Lights for guests, with a link", "es": "Luz para invitados, con un enlace", "fr": "De la lumière pour les invités, avec un lien"},
+	"scan.wie":                {"en": "What is in the feeder?", "es": "¿Qué hay en el alimentador?", "fr": "Qu'y a-t-il dans le chargeur ?"},
+	"scan.wie.mehrere":        {"en": "Several documents", "es": "Varios documentos", "fr": "Plusieurs documents"},
+	"scan.wie.eins":           {"en": "All one document", "es": "Todo un documento", "fr": "Tout en un document"},
+	"scan.titel":              {"en": "Title, if you like", "es": "Título, si quieres", "fr": "Titre, si tu veux"},
 	"gaeste.offen.1":          {"en": "invitation open", "es": "invitación abierta", "fr": "invitation ouverte"},
 	"gaeste.offen.n":          {"en": "invitations open", "es": "invitaciones abiertas", "fr": "invitations ouvertes"},
 }

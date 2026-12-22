@@ -532,6 +532,8 @@ type Scan struct {
 	Einzug string        `json:"einzug"`
 	Trennt *ScanArbeit   `json:"trennt"`
 	Warten []ScanWartend `json:"warten"`
+	// Kann is what a start may carry beside whom it is for: „wie“, one document of all or the box splits it
+	Kann []string `json:"kann"`
 }
 
 // ScanArbeit is the stack the worker splits or files now.
@@ -614,10 +616,9 @@ type Stack struct {
 	Dokumente    []StackDoc `json:"dokumente"`
 }
 
-// StackDoc is one document a stack filed.
+// StackDoc is one document a stack filed. The status names no letter
+// (every agent of the box reads it): its title is Paperless', by the id.
 type StackDoc struct {
-	Titel string `json:"titel"`
-	Datei string `json:"datei"` // its original file name in Paperless
 	// ID is its Paperless id once Dokumente found it there (dokumente#15)
 	ID int `json:"id"`
 	// Pruefen is why its split is doubtful (mdopp/dokumente#12), "": none

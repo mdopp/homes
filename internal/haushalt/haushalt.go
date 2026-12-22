@@ -37,6 +37,7 @@ import (
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/qmd"
+	"github.com/mdopp/homes/internal/stapel"
 )
 
 // Config is what the endpoint serves.
@@ -52,6 +53,7 @@ type Config struct {
 	Library   *qmd.Client       // the memory library's search (haus#13); nil, or no Notes: no notizen_finden
 	Judge     *judge.Client     // the house model's tidy-up of its hits (haus#13); nil: none
 	Documents *paperless.Client // nil: no document tool
+	Stapel    *stapel.Client    // Dokumente, for the last scan; nil: no scan tools
 	Loc       *time.Location    // the house's time zone
 	// PhoneCountry is the house's calling code (HOMES_PHONE_COUNTRY, default
 	// 49): a national number 0170 … is +49 170 … when numbers are compared.
@@ -150,6 +152,7 @@ func FromEnv() (Config, error) {
 			cfg.Documents = &paperless.Client{URL: u, Token: tok, PublicURL: pub}
 		}
 	}
+	cfg.Stapel = stapel.FromEnv()
 	if d := os.Getenv("HOMES_NOTES_DIR"); d != "" {
 		n, err := notes.Open(d)
 		if err != nil {
@@ -198,7 +201,7 @@ func Handler(cfg Config) http.Handler {
 		Version: cfg.Version,
 		Instructions: "Der Haushalt: Kalender, Erinnerungen, Notizen, Kontakte und Dokumente der Familie. Was du hier anlegst, " +
 			"sieht die Familie in ihren eigenen Apps (Haushalts-Kalender und Haushalts-Kontakte auf dem Telefon, Notizen im Dateiordner, " +
-			"Dokumente in Paperless, die du nur liest); Homes merkt sich nichts selbst. Zeiten sind Ortszeit (" + cfg.Loc.String() + "), " +
+			"Dokumente in Paperless, die du nur liest; ändern kannst du nur den letzten Scan der Person); Homes merkt sich nichts selbst. Zeiten sind Ortszeit (" + cfg.Loc.String() + "), " +
 			"Datum JJJJ-MM-TT, Uhrzeit JJJJ-MM-TTTHH:MM.",
 		Token: cfg.Token,
 		Tools: Tools(cfg),
@@ -481,8 +484,8 @@ func Tools(cfg Config) []mcpserver.Tool {
 		from := len(out)
 		out = append(out, mcpserver.Tool{
 			Name:        "dokumente_suchen",
-			Description: "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen.",
-			Schema:      obj(map[string]any{"text": str("Wonach gesucht wird, z. B. Rechnung Stadtwerke")}, "text"),
+			Description: "Sucht in den Dokumenten der Familie (Paperless, Volltext) und zeigt Datum, Absender, Titel, Schlagworte und einen Link; nur lesen. Ohne text: die zuletzt hinzugefügten, egal welches Datum darauf steht.",
+			Schema:      obj(map[string]any{"text": str("Wonach gesucht wird, z. B. Rechnung Stadtwerke; leer für die zuletzt hinzugefügten")}),
 			Call:        func(ctx context.Context, a map[string]any) (string, error) { return dokumenteSuchen(ctx, d, pub, a) },
 		}, mcpserver.Tool{
 			Name: "vertraege_finden",
@@ -495,7 +498,7 @@ func Tools(cfg Config) []mcpserver.Tool {
 		})
 		plainFrom(from, "Paperless")
 	}
-	return out
+	return append(out, scanTools(cfg.Stapel)...)
 }
 
 // plainWhenDown answers a backend that cannot be reached (refused, timed
@@ -1140,22 +1143,37 @@ const maxDocs = 20
 // maxTags is how many tags a document shows.
 const maxTags = 5
 
+// zuletzt is how many of the last added documents a search without words shows.
+const zuletzt = 10
+
+// gefunden are the documents q finds, or without q the last added ones.
+func gefunden(ctx context.Context, d *paperless.Client, q string) ([]paperless.Doc, int, error) {
+	if q != "" {
+		return d.Search(ctx, q, maxDocs)
+	}
+	docs, err := d.Recent(ctx, zuletzt)
+	return docs, len(docs), err
+}
+
 func dokumenteSuchen(ctx context.Context, d *paperless.Client, pub string, a map[string]any) (string, error) {
 	q := oneLine(mcpserver.Str(a, "text"))
-	if q == "" {
-		return "", protokoll.Errorf("text fehlt")
-	}
 	if err := tooLong("text", q, MaxField); err != nil {
 		return "", err
 	}
-	docs, total, err := d.Search(ctx, q, maxDocs)
+	docs, total, err := gefunden(ctx, d, q)
 	if err != nil {
 		return "", err
+	}
+	if len(docs) == 0 && q == "" {
+		return "Für den Haushalt liegt noch kein Dokument in Paperless.", nil
 	}
 	if len(docs) == 0 {
 		return "Kein Dokument passt zu „" + cut(q, MaxField) + "“.", nil
 	}
 	var b strings.Builder
+	if q == "" { // Homes' key sees the household's only: what someone just scanned may be theirs, or not sorted yet
+		b.WriteString("Zuletzt hinzugefügt, für den ganzen Haushalt sichtbar (eigene Scans nennt letzter_scan):\n")
+	}
 	for _, doc := range docs {
 		var parts []string
 		if !doc.Created.IsZero() {

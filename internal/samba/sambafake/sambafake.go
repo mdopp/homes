@@ -81,6 +81,7 @@ func (fs *FileShare) WritePhones() {
 	for id, login := range fs.phone {
 		fmt.Fprintf(&b, "%s %s\n", id, login)
 	}
+	time.Sleep(10 * time.Millisecond) // samba takes longer; a file's time only moves every few ms, and SetPhone waits for a new one
 	os.WriteFile(filepath.Join(fs.Dir, "devices.tmp"), []byte(b.String()), 0o644)
 	os.Rename(filepath.Join(fs.Dir, "devices.tmp"), filepath.Join(fs.Dir, "devices"))
 }

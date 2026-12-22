@@ -16,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/stapel"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -157,6 +158,18 @@ func passOn(r *http.Request, cfg StartConfig, do, person, fuer string) (int, str
 		case notYours(r, st):
 			return http.StatusForbidden, saysStackOthers
 		}
+	}
+	if do == "start" && r.PostForm.Get("wie") == "eins" && cfg.Stapel != nil && person != "" {
+		// one document of the whole stack: Dokumente itself, Laib's order knows no such word
+		w := stapel.Wunsch{Aktion: stapel.Start, Person: person, Wie: "eins", Titel: oneLine(r.PostForm.Get("titel"))}
+		if fuer != "" {
+			w.Fuer = "person"
+		}
+		if _, err := cfg.Stapel.Frage(r.Context(), w); err != nil {
+			protokoll.Printf("homes: scannen: start, ein Dokument: %v", err)
+			return http.StatusBadGateway, saysScanNotDone
+		}
+		return 0, ""
 	}
 	if _, err := cfg.Laib.ScanOrder(r.Context(), do, person, fuer); err != nil {
 		protokoll.Printf("homes: scannen: %s: %v", do, err)
@@ -456,9 +469,9 @@ func scanSection(r *http.Request, cfg StartConfig, s scanning) string {
 	case st.Zustand == "wartet-auf-rest" || st.Einzug == "wartet-auf-rest":
 		b.WriteString(`<div class=knoepfe>` + order("Weiter", "weiter") + order("Abschließen", "abschliessen") + order("Verwerfen", "verwerfen") + `</div>`)
 	case st.Scanner && st.Einzug == "frei": // the scanner is free while earlier stacks are split (mdopp/dokumente#14)
-		b.WriteString(scanStart(r))
+		b.WriteString(scanStart(r, cfg.Stapel != nil && slices.Contains(st.Kann, "wie")))
 	case st.Scanner && st.Einzug == "" && (st.Zustand == "bereit" || st.Zustand == "fertig" || st.Zustand == "fehler"):
-		b.WriteString(scanStart(r))
+		b.WriteString(scanStart(r, false))
 	case st.Scanner && st.Einzug == "scannt":
 		b.WriteString(`<p class=k>` + html.EscapeString(saysScanScanning) + `</p>`)
 	case st.Scanner && busy(st.Zustand): // owner 2026-10-27: where is the button? say when it comes back
@@ -548,16 +561,38 @@ func einzelheiten(raw string) string {
 
 // scanStart is „Stapel scannen“ with whom the stack is for (owner
 // 2026-10-28): the household's by default, or only the person's. The line
-// says honestly what „nur für mich“ keeps: admins see every document.
-func scanStart(r *http.Request) string {
-	if !scanPerson.MatchString(r.Header.Get("Remote-User")) { // no person to keep it for
+// says honestly what „nur für mich“ keeps: admins see every document. With
+// wie, whether the stack is several documents or one, asked before instead
+// of put right after; the browser keeps the person's last choice.
+func scanStart(r *http.Request, wie bool) string {
+	person := r.Header.Get("Remote-User")
+	if !scanPerson.MatchString(person) { // no person to keep it for
 		return `<div class=knoepfe>` + scanButton("Stapel scannen", "start") + `</div>`
 	}
 	return `<form method=post action=` + ScannenPath + ` class=scan-start><input type=hidden name=tun value=start>` +
 		`<fieldset class=tagwahl><legend>Für wen?</legend><label class=tag><input type=radio name=fuer value=haushalt checked> Für den Haushalt</label>` +
 		`<label class=tag><input type=radio name=fuer value=mich> Nur für mich</label></fieldset>` +
-		`<p class=k>` + html.EscapeString(saysScanFuer) + `</p><button data-laeuft="Startet …">Stapel scannen</button></form>`
+		`<p class=k>` + html.EscapeString(saysScanFuer) + `</p>` + scanWie(r, person, wie) + `<button data-laeuft="Startet …">Stapel scannen</button></form>`
 }
+
+// scanWie is the choice „Mehrere Dokumente“ or „Alles ein Dokument“, the
+// second with an optional title; "" where Dokumente does not take it.
+func scanWie(r *http.Request, person string, kann bool) string {
+	if !kann {
+		return ""
+	}
+	w := func(id texte.ID) string { return html.EscapeString(texte.Von(r).T(id)) }
+	return `<fieldset class="tagwahl scan-wie" data-person="` + html.EscapeString(person) + `"><legend>` + w(texte.ScanWie) + `</legend>` +
+		`<label class=tag><input type=radio name=wie value=mehrere checked> ` + w(texte.ScanMehrere) + `</label>` +
+		`<label class=tag><input type=radio name=wie value=eins> ` + w(texte.ScanEins) + `</label>` +
+		`<label class=scan-titel>` + w(texte.ScanTitel) + ` <input type=text name=titel maxlength=120 autocomplete=off></label></fieldset>` + scanWieScript
+}
+
+// scanWieScript keeps a person's last choice in their browser, as the
+// stacks' folds are; never the title.
+const scanWieScript = `<script>(function(){var f=document.querySelector('.scan-wie');if(!f)return;var k='homes.scan.wie.'+f.getAttribute('data-person');
+try{if(localStorage.getItem(k)==='eins')f.querySelector('[value=eins]').checked=true}catch(e){}
+f.addEventListener('change',function(e){if(e.target.name==='wie')try{localStorage.setItem(k,e.target.value)}catch(x){}})})()</script>`
 
 // saysScanFuer is what „nur für mich“ keeps a document from, and what not.
 const saysScanFuer = "„Nur für mich“ sehen die anderen in der Familie nicht. Wer die Box verwaltet (Admin), sieht trotzdem jedes Dokument."
@@ -726,7 +761,7 @@ func scannerSetup(r *http.Request, cfg StartConfig, st laib.Scan, o scanOrder) s
 func stacks(r *http.Request, cfg StartConfig, all []laib.Stack) string {
 	var b strings.Builder
 	b.WriteString(`<h3>Letzte Stapel</h3>`)
-	shown := shownStacks(r, cfg, all)
+	shown := eigeneStapel(r, cfg, shownStacks(r, cfg, all))
 	if len(shown) == 0 {
 		return b.String() + `<p class=k>` + html.EscapeString(saysNoStacks) + `</p>`
 	}
@@ -754,23 +789,11 @@ func stacks(r *http.Request, cfg StartConfig, all []laib.Stack) string {
 		}
 		if s.gone {
 			b.WriteString(`<p class=k>` + html.EscapeString(saysStackGone) + `</p>`)
+		} else if !s.mine && len(s.docs) == 0 && len(s.Dokumente) > 0 {
+			b.WriteString(`<p class=k>` + html.EscapeString(saysStackReading) + `</p>`)
 		}
 		b.WriteString(s.mineNote(cfg, opens))
-		if len(s.docs) > 0 {
-			b.WriteString(`<ul>`)
-			for _, d := range s.docs {
-				if opens && d.link != "" {
-					b.WriteString(`<li><a href="` + html.EscapeString(cfg.paperless().href(d.link)) + `">` + html.EscapeString(d.title) + `</a>`)
-				} else {
-					b.WriteString(`<li>` + html.EscapeString(d.title))
-				}
-				if d.pruefen != "" { // the split is doubtful: say why, beside it (mdopp/dokumente#12)
-					b.WriteString(` <span class=zweifel>` + html.EscapeString("Bitte prüfen: "+d.pruefen) + `</span>`)
-				}
-				b.WriteString(`</li>`)
-			}
-			b.WriteString(`</ul>`)
-		}
+		b.WriteString(entries(cfg, s.docs, opens))
 		if opens && s.list != "" && !s.hidden() {
 			b.WriteString(`<p class=k><a href="` + html.EscapeString(cfg.paperless().href(s.list)) + `">Den ganzen Stapel in Paperless öffnen</a></p>`)
 		}
@@ -780,10 +803,39 @@ func stacks(r *http.Request, cfg StartConfig, all []laib.Stack) string {
 	return b.String()
 }
 
+// entries are a stack's documents, each a link to it where Paperless
+// opens, with the doubt about its split and why the viewer does not open it.
+func entries(cfg StartConfig, docs []stackEntry, opens bool) string {
+	if len(docs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<ul>`)
+	for _, d := range docs {
+		if opens && d.link != "" {
+			b.WriteString(`<li><a href="` + html.EscapeString(cfg.paperless().href(d.link)) + `">` + html.EscapeString(d.title) + `</a>`)
+		} else {
+			b.WriteString(`<li>` + html.EscapeString(d.title))
+		}
+		if d.pruefen != "" { // the split is doubtful: say why, beside it (mdopp/dokumente#12)
+			b.WriteString(` <span class=zweifel>` + html.EscapeString("Bitte prüfen: "+d.pruefen) + `</span>`)
+		}
+		if d.hinweis != "" {
+			b.WriteString(` <span class=k>` + html.EscapeString(d.hinweis) + `</span>`)
+		}
+		b.WriteString(`</li>`)
+	}
+	return b.String() + `</ul>`
+}
+
 // saysStackGone is a household stack none of whose documents Homes sees:
-// deleted, or Dokumente's sorting gave it to a person (laib DATA.md gap 6).
+// not sorted yet, deleted, or Dokumente's sorting gave it to a person (laib DATA.md gap 6).
 // Never said of a „nur für mich“ stack.
-const saysStackGone = "Davon ist für den Haushalt nichts in Paperless: gelöscht, oder es gehört jemandem selbst."
+const saysStackGone = "Davon ist für den Haushalt nichts in Paperless: noch nicht einsortiert, gelöscht, oder es gehört jemandem selbst."
+
+// saysStackReading is a household stack whose documents Homes cannot name
+// yet: Paperless reads them, or did not answer.
+const saysStackReading = "Paperless liest sie gerade ein; gleich stehen sie hier."
 
 // saysStackMine is the viewer's own „nur für mich“ stack: Homes' household
 // key does not see its documents (laib DATA.md gap 6), Paperless shows them
@@ -797,9 +849,9 @@ document.querySelectorAll('details[data-stapel]').forEach(function(d){var v=get(
 if(window.homesStapel)return;window.homesStapel=1;document.addEventListener('toggle',function(e){var d=e.target;if(!d.getAttribute||!d.hasAttribute('data-stapel'))return;
 try{localStorage.setItem(k+d.getAttribute('data-stapel'),d.open?'1':'0')}catch(x){}},true)})()</script>`
 
-// shownStack is a stack as the page shows it: its documents, from
-// Paperless by the field „Stapel“ when it has any (haus#197), else
-// Dokumente's own list; list is Paperless's own list of the stack ("":
+// shownStack is a stack as the page shows it: its documents as Paperless
+// lists them by the field „Stapel“ (haus#197), or as Dokumente names them to
+// the person who scanned them (scannen_meine.go); list is Paperless's own list of the stack ("":
 // none); gone, Paperless no longer has any of its documents; mine, the
 // viewer's own „nur für mich“ stack.
 type shownStack struct {
@@ -837,7 +889,8 @@ func stackMine(r *http.Request, s laib.Stack) bool {
 
 // stackEntry is one document of a stack: its title, where it opens in
 // Paperless (a path; "": nowhere), and why its split is doubtful ("": not).
-type stackEntry struct{ title, link, pruefen string }
+// hinweis says why the viewer does not open it ("": they do).
+type stackEntry struct{ title, link, pruefen, hinweis string }
 
 // doubtful is how many of the stack's documents to check.
 func (s shownStack) doubtful() int {
@@ -847,13 +900,20 @@ func (s shownStack) doubtful() int {
 			n++
 		}
 	}
+	if len(s.docs) == 0 && !s.hidden() { // not named yet
+		for _, d := range s.Dokumente {
+			if d.Pruefen != "" {
+				n++
+			}
+		}
+	}
 	return n
 }
 
 // line is the stack's result in a few words.
 func (s shownStack) line() string {
 	if s.gone {
-		return "Nichts mehr in Paperless"
+		return "Nichts für den Haushalt in Paperless"
 	}
 	if s.hidden() && (s.Ende == "fertig" || s.Ende == "wartet" || s.Ende == "") {
 		if n := len(s.Dokumente); n > 0 { // Dokumente's own count, never its titles
@@ -861,15 +921,8 @@ func (s shownStack) line() string {
 		}
 		return "Nur für dich"
 	}
-	if s.Ende == "fertig" || s.Ende == "wartet" || s.Ende == "" {
-		switch n := len(s.docs); n {
-		case 0:
-			return "Kein Dokument"
-		case 1:
-			return "1 Dokument"
-		default:
-			return strconv.Itoa(n) + " Dokumente"
-		}
+	if len(s.docs) > 0 {
+		return texte.Anzahl(len(s.docs), "Dokument", "Dokumente")
 	}
 	return stackLine(s.Stack)
 }
@@ -937,6 +990,7 @@ func stackDetail(s laib.Stack, mine bool, now time.Time, loc *time.Location) str
 
 const scanStyle = `<style>.scannen .zustand{margin:10px 0 0}.scannen .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.scannen .knoepfe button{margin:0;width:auto}
 .scan-start .tagwahl{margin:8px 0 0}.scan-start .tagwahl legend{font-size:.85rem;color:var(--muted);margin-bottom:6px}.scan-start .tag{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;background:var(--panel);border-radius:999px;margin:0}.scan-start .tag:has(:checked){background:var(--accent-soft);color:var(--accent)}.scan-start .tagwahl{border:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.scan-titel{flex-basis:100%;margin:4px 0 0}.scan-wie:has([value=mehrere]:checked) .scan-titel{display:none}
 .trennblatt{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0 0}.trennblatt label{width:100%}.trennblatt input{width:6em;margin:0}.trennblatt button{margin:0;width:auto}
 .scannen h3{font-size:.85rem;margin:18px 0 0;color:var(--muted);font-weight:600}.stapel{margin:6px 0 0;padding:0;list-style:none}.stapel>li{padding:8px 0;border-top:1px solid var(--line)}
 .stapel summary{cursor:pointer;min-height:44px;padding:6px 0}.stapel details>p{margin:4px 0 0}.stapel ul{margin:4px 0 0;padding-left:18px}.stapel li li{font-size:.9rem;overflow-wrap:anywhere}
@@ -963,11 +1017,9 @@ func pagesOf(detail string) int {
 // again (redo) only once, its newest run; its documents as Paperless has
 // them by the field „Stapel“ (Dokumente writes the stack's id there,
 // mdopp/dokumente#15), so a document renamed, split or merged there is
-// listed as it is now and one deleted is not. A stack Paperless has
-// nothing for yet (filing, failed, waiting, filed before the field) keeps
-// Dokumente's list, less what Paperless no longer holds by file name; one
-// whose documents are all gone says so. Paperless not answering: the list
-// as the service says.
+// listed as it is now and one deleted is not. One whose documents Paperless
+// all had (Dokumente knows their ids) and lists none of any more says so;
+// one it is still reading says how many there are.
 //
 // A „nur für mich“ stack (ADR 0002) is shown only to its person, admins
 // included: to another it is not there. Its documents only as Paperless
@@ -986,14 +1038,12 @@ func shownStacks(r *http.Request, cfg StartConfig, all []laib.Stack) []shownStac
 		protokoll.Printf("homes: dokumente page: Paperless' field Stapel: %v", err)
 		return out
 	}
-	var rest []int // household stacks Paperless lists nothing for by the field
 	for i := range out {
 		s := &out[i]
 		if field != 0 && s.Stapel != "" && s.mine { // the viewer's own: Paperless' list of it, whatever Homes sees
 			s.list = "/documents?" + paperless.FieldQuery(field, s.Stapel)
 		}
 		if field == 0 || s.Stapel == "" || len(s.Dokumente) == 0 {
-			rest = append(rest, i)
 			continue
 		}
 		docs, err := cfg.Docs.ByField(ctx, field, s.Stapel, 100)
@@ -1002,19 +1052,17 @@ func shownStacks(r *http.Request, cfg StartConfig, all []laib.Stack) []shownStac
 			return out
 		}
 		if len(docs) == 0 {
-			rest = append(rest, i)
+			s.gone = !s.mine && !slices.ContainsFunc(s.Dokumente, func(d laib.StackDoc) bool { return d.ID == 0 })
 			continue
 		}
 		s.fromPaperless(docs)
 		s.list = "/documents?" + paperless.FieldQuery(field, s.Stapel)
 	}
-	stillHave(ctx, cfg, out, rest)
 	return out
 }
 
 // lastStacks are the last maxStacks stacks the viewer may see, each once,
-// its newest run: a household stack with Dokumente's list, the viewer's
-// own „nur für mich“ without it; another person's not at all (ADR 0002).
+// its newest run; another person's „nur für mich“ not at all (ADR 0002).
 func lastStacks(r *http.Request, all []laib.Stack) []shownStack {
 	seen := map[string]bool{}
 	var out []shownStack
@@ -1025,7 +1073,7 @@ func lastStacks(r *http.Request, all []laib.Stack) []shownStack {
 		seen[s.Stapel] = true
 		sh := shownStack{Stack: s, mine: stackPrivate(s), list: "/documents"}
 		if !sh.mine {
-			sh.docs, sh.list = dokumenteList(s), ""
+			sh.list = ""
 		}
 		if out = append(out, sh); len(out) == maxStacks {
 			break
@@ -1037,72 +1085,14 @@ func lastStacks(r *http.Request, all []laib.Stack) []shownStack {
 // fromPaperless lists the stack as Paperless has it, with Dokumente's
 // doubts put onto Paperless's documents.
 func (s *shownStack) fromPaperless(docs []paperless.Doc) {
-	byID, byTitle := map[int]string{}, map[string]string{}
+	doubt := map[int]string{}
 	for _, d := range s.Dokumente {
-		if p := oneLine(d.Pruefen); p != "" && d.ID > 0 {
-			byID[d.ID] = p
-		} else if p != "" {
-			byTitle[oneLine(d.Titel)] = p
-		}
+		doubt[d.ID] = oneLine(d.Pruefen)
 	}
-	s.docs = s.docs[:0:0]
+	s.docs = nil
 	for _, d := range docs {
-		p := byID[d.ID]
-		if p == "" {
-			p = byTitle[oneLine(d.Title)]
-		}
-		s.docs = append(s.docs, stackEntry{title: oneLine(d.Title), link: "/documents/" + strconv.Itoa(d.ID) + "/details", pruefen: p})
+		s.docs = append(s.docs, stackEntry{title: oneLine(d.Title), link: "/documents/" + strconv.Itoa(d.ID) + "/details", pruefen: doubt[d.ID]})
 	}
-}
-
-// stillHave keeps of the household stacks at rest what Paperless still has
-// by file name; one with nothing left is gone. The viewer's own stacks are
-// never gone: Homes' key does not see them.
-func stillHave(ctx context.Context, cfg StartConfig, out []shownStack, rest []int) {
-	rest = slices.DeleteFunc(rest, func(i int) bool { return out[i].mine || len(out[i].Dokumente) == 0 })
-	var names []string
-	for _, i := range rest {
-		for _, d := range out[i].Dokumente {
-			names = append(names, d.Datei)
-		}
-	}
-	if len(names) == 0 {
-		return
-	}
-	have, err := cfg.Docs.Have(ctx, names)
-	if err != nil {
-		protokoll.Printf("homes: dokumente page: which scans Paperless still has: %v", err)
-		return
-	}
-	for _, i := range rest {
-		s := &out[i]
-		var docs []stackEntry
-		for j, d := range s.Dokumente {
-			if d.Datei == "" || have[d.Datei] {
-				docs = append(docs, s.docs[j])
-			}
-		}
-		s.docs, s.gone = docs, len(docs) == 0
-	}
-}
-
-// dokumenteList is a stack's documents as Dokumente filed them, each
-// leading to it in Paperless: by its id once Dokumente knows it, else a
-// search for its title.
-func dokumenteList(s laib.Stack) []stackEntry {
-	var out []stackEntry
-	for _, d := range s.Dokumente {
-		title := oneLine(d.Titel)
-		if title == "" {
-			title = oneLine(d.Datei)
-		}
-		link := "/documents?title_content=" + url.QueryEscape(title)
-		if d.ID > 0 {
-			link = "/documents/" + strconv.Itoa(d.ID) + "/details"
-		}
-		out = append(out, stackEntry{title: title, link: link, pruefen: oneLine(d.Pruefen)})
-	}
-	return out
 }
 
 // auswertung is what Dokumente last read from contracts and invoices

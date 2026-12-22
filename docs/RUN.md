@@ -16,6 +16,7 @@ HOMES_HA_PUBLIC_URL=https://home.<domain> HOMES_COVER_INVERTED=cover.…,… HOM
 HOMES_HAUSHALT_TOKEN=<the Bote's bearer> HOMES_MESSEN_TOKEN=<the Werkstatt's bearer for /intern/messen> TZ=Europe/Berlin \
 HOMES_RADICALE_URL=http://host.containers.internal:5232 HOMES_RADICALE_USER=<service account> HOMES_RADICALE_PASSWORD=<its password> \
 HOMES_PAPERLESS_URL=http://host.containers.internal:8000 HOMES_PAPERLESS_TOKEN=<a Paperless API token> \
+HOMES_DOKUMENTE_URL=http://host.containers.internal:8720 \
 HOMES_PAPERLESS_PUBLIC_URL=https://paperless.<domain> HOMES_PAPERLESS_LAN_ONLY=true HOMES_DOCUMENTS_MAIL=dokumente@<domain> HOMES_NOTES_DIR=/notes \
 HOMES_QMD_URL=http://127.0.0.1:8181 HOMES_QMD_DOCUMENTS=dokumente HOMES_DOCUMENTS_DIR=/dokumente HOMES_UPLOAD_DIR=/consume \
 HOMES_LLM_URL=http://host.containers.internal:11435/v1 HOMES_LLM_MODEL=gemma-4-e4b HOMES_LLM_KEY=<the model key> \

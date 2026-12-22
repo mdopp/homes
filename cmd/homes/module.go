@@ -99,7 +99,7 @@ func katalog(s site) []modul.Modul {
 			App: modul.Angebot{Teilen: []string{"merken"}}}, // no widget (owner 2026-11-27)
 			hh.Notes != nil, "Auf dieser Box gibt es keinen Ordner für Notizen."),
 		bau(modul.Modul{Name: "dokumente", Backend: "paperless",
-			Env: []string{"HOMES_PAPERLESS_URL", "HOMES_PAPERLESS_TOKEN", "HOMES_PAPERLESS_PUBLIC_URL", "HOMES_PAPERLESS_LAN_ONLY",
+			Env: []string{"HOMES_DOKUMENTE_URL", "HOMES_PAPERLESS_URL", "HOMES_PAPERLESS_TOKEN", "HOMES_PAPERLESS_PUBLIC_URL", "HOMES_PAPERLESS_LAN_ONLY",
 				"HOMES_UPLOAD_DIR", "HOMES_DOCUMENTS_MAIL", "HOMES_DOCUMENTS_DIR", "HOMES_QMD_DOCUMENTS", "HOMES_VERTRAG_ARTEN"},
 			App: dokApp},
 			docs, "Auf dieser Box läuft kein Paperless."),

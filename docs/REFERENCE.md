@@ -1430,11 +1430,14 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     it, mdopp/dokumente#15; laib#909 makes the field): each a link to the
     document, and *Den ganzen Stapel in Paperless öffnen* as Paperless's own
     list filtered to it; a document deleted there is gone, a split one shows
-    its pieces. A stack Paperless lists nothing for by the field (filing,
-    failed, filed before the field) keeps Dokumente's own list, by id where
-    Dokumente knows it, less what Paperless no longer holds by file name;
-    one with nothing left says *Nichts mehr in Paperless* — only a household
-    stack, the one Homes' Paperless key could have seen. A „nur für mich“
+    its pieces. The scan's status names no document (every agent of the box
+    reads it), only ids and doubts: a stack Paperless is still reading says
+    how many there are and *Paperless liest sie gerade ein*; one whose
+    documents all had an id and of which Homes sees none says *Nichts für
+    den Haushalt in Paperless*. The person who scanned it is told more
+    (`scannen_meine.go`): Dokumente's `liste` for them gives each document
+    with the link of its „Scan fertig“, or why they do not open it (not
+    sorted yet, another person's). A „nur für mich“
     stack (ADR 0002) is shown only to its person (admins included, others
     do not see it): its documents only as far as Homes' key sees them
     (shared later), never Dokumente's titles; none seen reads *Nur für
@@ -1453,6 +1456,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     *Zurück* above them, not printed; nothing loaded from elsewhere. Laib's
     scan service (laib#814) and Paperless-ngx split a stack at that sheet.
     A number outside 1–50 is the nearest end, and more than 50 says so.
+    With `HOMES_DOKUMENTE_URL` set and the scan service saying it takes it
+    (status `kann: ["wie"]`), *Was liegt im Einzug?* asks *Mehrere Dokumente*
+    (the default) or *Alles ein Dokument* with an optional title; the last
+    choice stays in the person's browser. *Alles ein Dokument* goes to
+    Dokumente itself (`POST /stapel`, `internal/stapel`, the Haushalt
+    bearer; at home only, as every scan), the other through Laib as before.
     A box without the service shows the family no section;
     a Laib before v0.20.0, or a policy.yml without `scan` for the homes hand,
     tells an admin so.
@@ -2835,8 +2844,18 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     `Haushalt`, made on the first write at `/<user>/haushalt-kontakte/`.
     A read stops at 5000 cards, 64 MB per address book or the 15 s
     timeout (after the first card) and says so. No redirect is followed.
+  - `HOMES_DOKUMENTE_URL` (Dokumente's listener, the bearer is
+    `HOMES_HAUSHALT_TOKEN`): `letzter_scan()`, when the person's last scan
+    was, its pages and documents, and `scan_aendern(aktion: ein_dokument |
+    wieder_trennen | umbenennen, titel, nummer)`. Dokumente does it, only to
+    a stack that person started, and answers in German what is done or only
+    under way; a refusal is the tool's error. Who the person is and the
+    message they replied to (`person`, `zitat`) are in no schema: the Bote's
+    own code (laib's plugin laib-scan) sets them over whatever the model
+    said, and without a person Dokumente changes nothing.
   - `HOMES_PAPERLESS_URL` + `HOMES_PAPERLESS_TOKEN` (a Paperless API token;
     what its user may see is what the Bote sees): `dokumente_suchen(text)`,
+    without text the ten last added, whatever date is on them, else
     Paperless's own full text search (no index of Homes'), at most 20 hits
     with date, correspondent, title, five tags and, when `HOMES_PUBLIC_URL`
     and `HOMES_PAPERLESS_PUBLIC_URL` are both set, a link to the document's

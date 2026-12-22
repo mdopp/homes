@@ -49,6 +49,7 @@ import (
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
+	"github.com/mdopp/homes/internal/stapel"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/texte"
@@ -88,6 +89,7 @@ type StartConfig struct {
 	Notes       *notes.Dir
 	Library     *qmd.Client       // Notizen's search by meaning (haus#13); nil: by words, said so
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
+	Stapel      *stapel.Client    // Dokumente, for a stack that is one document from the start; nil: no choice
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
 	Rundgang    bool              // the Rundgang is on the box (HOMES_RUNDGANG_TOKEN): with AppsURL, /hauskarte leads to its map (ADR 0008)
