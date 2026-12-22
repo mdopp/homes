@@ -33,7 +33,7 @@
 42 internal/pages/einkauf.go: pages.writeEinkauf
 65 internal/pages/einkauf.go: pages.writeRezepte
 40 internal/pages/einkauf.go: pages.wunschKarte
-33 internal/pages/einladen.go: pages.Einladen
+31 internal/pages/einladen.go: pages.Einladen
 35 internal/pages/einladen.go: pages.inviteCard
 51 internal/pages/energie_fluss.go: pages.flussHTML
 35 internal/pages/energie_prognose.go: pages.schaetze
