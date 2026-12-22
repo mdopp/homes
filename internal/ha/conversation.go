@@ -44,3 +44,36 @@ func (c *Client) Verstehen(ctx context.Context, text, language string) (Erledigt
 	}
 	return Erledigt{Satz: satz, Geschalt: kind == "action_done"}, true
 }
+
+// WillSchalten says whether HA's own conversation agent takes a sentence for
+// one that acts on the house, and on which device (the first by its id, "" for
+// none): its dry run, which recognises and runs nothing, not even a sentence
+// that triggers an automation. An intent that only answers, a sentence it
+// does not know, or any error is false.
+func (c *Client) WillSchalten(ctx context.Context, text, language string) (geraet string, ja bool) {
+	var out struct {
+		Results []*struct {
+			Source  string
+			Match   bool
+			Intent  struct{ Name string }
+			Targets map[string]struct{ Matched bool }
+		}
+	}
+	if err := c.command(ctx, map[string]any{"type": "conversation/agent/homeassistant/debug", "sentences": []string{text}, "language": language}, &out); err != nil ||
+		len(out.Results) == 0 || out.Results[0] == nil {
+		return "", false
+	}
+	r := out.Results[0]
+	if r.Source == "trigger" {
+		return "", true
+	}
+	if !r.Match || r.Intent.Name == "" || strings.HasPrefix(r.Intent.Name, "HassGet") || strings.HasPrefix(r.Intent.Name, "HassClimateGet") || r.Intent.Name == "HassTimerStatus" || r.Intent.Name == "HassNevermind" {
+		return "", false
+	}
+	for id, t := range r.Targets {
+		if t.Matched && (geraet == "" || id < geraet) {
+			geraet = id
+		}
+	}
+	return geraet, true
+}

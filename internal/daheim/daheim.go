@@ -44,6 +44,13 @@ func Erlaubt(ctx context.Context) context.Context { return mit(ctx, true) }
 // it may act when it comes from home (Zuhause).
 func NachAdresse(r *http.Request) context.Context { return mit(r.Context(), Zuhause(r)) }
 
+// Darf says whether ctx may act on the house, for a caller that has a way
+// which only reads for one that may not; it refuses nothing.
+func Darf(ctx context.Context) bool {
+	e, _ := ctx.Value(schluessel{}).(*erlaubnis)
+	return e != nil && e.ja
+}
+
 // Pruefen is ErrDraussen when ctx may not act on the house.
 func Pruefen(ctx context.Context) error {
 	e, _ := ctx.Value(schluessel{}).(*erlaubnis)

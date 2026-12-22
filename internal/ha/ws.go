@@ -117,7 +117,8 @@ func (w *wsConn) auth(token string) error {
 // the house (package daheim).
 func liest(typ string) bool {
 	switch typ {
-	case "ping", "subscribe_events", "search/related", "energy/get_prefs", "recorder/statistics_during_period", "vacuum/get_segments", "get_config":
+	case "ping", "subscribe_events", "search/related", "energy/get_prefs", "recorder/statistics_during_period", "vacuum/get_segments", "get_config",
+		"conversation/agent/homeassistant/debug": // recognises a sentence, runs nothing (WillSchalten)
 		return true
 	}
 	return strings.HasSuffix(typ, "/list") || strings.HasSuffix(typ, "/get")

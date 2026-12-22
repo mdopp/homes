@@ -32,9 +32,18 @@ Assistant that is no reading, a sentence to the Bote, a scan order, a new
    way, or comes with its public IPv6 address, is outside too and reads the
    sentence.
 4. **The Bote counts as a switch.** It switches when a sentence asks it to,
-   and Homes cannot tell such a sentence from another. So the app's Sprechen
-   from outside is refused whole; the page's Sprechen works there, behind
-   the second factor.
+   and Homes cannot tell such a sentence from another. From outside the
+   app's Sprechen therefore never reaches it: a second Hermes answers
+   there, one that has nothing to switch with (laib's `bote-lesen`: no
+   plugin, no Automat, only reading tools, an address and a key of its
+   own; `bote.Client.Lesen`). That holds by its tools, not by its prompt;
+   laib's `templates/bote/tests/test_lesen.py` calls every switch against
+   the real program. Home Assistant is asked only for its dry run
+   (`ha.WillSchalten`): a sentence it would switch on is refused with the
+   device's page; one only the model understood ends in the same offer
+   (`grund`, `seite`), and only those words hang on the prompt. Without
+   that Hermes the app's Sprechen is refused from outside whole. The page's
+   Sprechen works there as at home, behind the second factor.
 5. **What the phone reports is an act** (`tag_scanned`, `homes_laden`): it
    starts automations. From outside it is refused; so are the tags' names and
    links to automations.

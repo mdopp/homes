@@ -2961,6 +2961,13 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     *… hat zehn Minuten daran gearbeitet und ist nicht fertig geworden. …*
     when it worked past the whole wait), 400 empty or too long. Counted as
     the field's `sprechen.senden`, never what was said.
+    From outside the house (ADR 0009 §4) nothing here can switch: Home
+    Assistant is asked only for its dry run, and a sentence it would switch
+    on is 409 `{"grund": "draussen", "fehler", "seite"}` with the device's
+    page; everything else goes to the Hermes that only reads (laib's
+    `bote-lesen`, `HOMES_BOTE_LESEN_URL` and `HOMES_BOTE_LESEN_KEY`), and an
+    `antwort` that was asked to switch ends with the sentence and carries
+    `grund` and `seite` too. Without that Hermes: 409 for every sentence.
   - A followed turn (owner 2026-12-07, 23:40: a research question ran
     minutes and he saw only waiting, „Aber auch eine gewisse Transparenz
     zum User hilft.“): `POST /napi/sprechen` `{"text", "verfolgen": true}`

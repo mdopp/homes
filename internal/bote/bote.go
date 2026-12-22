@@ -36,6 +36,28 @@ type Client struct {
 	// Laedt says whether the model proxy is loading the model now (laib's
 	// lease, `loading`), for the step „Lädt das Sprachmodell“; nil: never
 	Laedt func(context.Context) bool
+	// Lesen is the Hermes that only reads (laib's bote-lesen, ADR 0009 §4),
+	// for a sentence that may not act on the house; nil: none
+	Lesen *Client
+
+	liest bool // this is that one: no permission is needed to ask it
+}
+
+// lesend is the Hermes that only reads, or nil. It is another program with
+// tools that read, so the Bote's own address or key here is a mistake that
+// would switch the house: refused.
+func (c *Client) lesend(adresse, key string) *Client {
+	l := &Client{URL: strings.TrimRight(strings.TrimSpace(adresse), "/"), Key: strings.TrimSpace(key), liest: true}
+	if l.Key == "" {
+		return nil
+	}
+	u, err := url.Parse(l.URL)
+	b, _ := url.Parse(c.URL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.EqualFold(u.Host, b.Host) || l.Key == c.Key {
+		log.Printf("homes: HOMES_BOTE_LESEN_URL or _KEY is unusable or the Bote's own: no Sprechen away from home")
+		return nil
+	}
+	return l
 }
 
 // FromEnv is the Bote from HOMES_BOTE_URL and HOMES_BOTE_KEY, or nil. Laib
@@ -52,6 +74,7 @@ func FromEnv() *Client {
 		log.Printf("homes: HOMES_BOTE_KEY is set but HOMES_BOTE_URL is not an http(s)://…/v1 address: no Sprechen field")
 		return nil
 	}
+	c.Lesen = c.lesend(os.Getenv("HOMES_BOTE_LESEN_URL"), os.Getenv("HOMES_BOTE_LESEN_KEY"))
 	return c
 }
 
@@ -97,17 +120,28 @@ func who(p Person) string {
 	return line + "."
 }
 
+// Schalten is what the Hermes that only reads ends its reply with when it
+// was asked to switch something: Homes then says where that goes. Only the
+// words hang on it, never whether something is switched.
+const Schalten = "[schalten]"
+
+const unterwegs = " Die Person ist gerade nicht zu Hause. Du kannst hier nur nachsehen, nichts schalten, eintragen oder ändern, und behauptest es nie. Soll etwas im Haus geschaltet werden, schreib als letzte Zeile nur " + Schalten + "."
+
 // request is one chat completion for p's text; stream asks Hermes for the
 // reply in pieces (OpenAI's server-sent events).
 //
 // The Bote switches the house when asked to, and nothing here can tell such a
 // sentence from another: it needs the permission to act (package daheim).
+// The Hermes that only reads needs none, as it has nothing to act with.
 func (c *Client) request(ctx context.Context, p Person, text string, stream bool) (*http.Response, error) {
-	if err := daheim.Pruefen(ctx); err != nil {
+	system := who(p)
+	if c.liest {
+		system += unterwegs
+	} else if err := daheim.Pruefen(ctx); err != nil {
 		return nil, err
 	}
 	msg := map[string]any{"messages": []map[string]string{
-		{"role": "system", "content": who(p)}, {"role": "user", "content": text}}}
+		{"role": "system", "content": system}, {"role": "user", "content": text}}}
 	if stream {
 		msg["stream"] = true
 	}

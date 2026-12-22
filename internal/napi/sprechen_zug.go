@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,6 +25,8 @@ import (
 // 0022 §3: messages to people go through their chat channel).
 type zug struct {
 	id, person, frage string
+	bote              *bote.Client // the Bote, or from outside the Hermes that only reads
+	nurDaheim         string       // from outside: the sentence a switch gets
 	v                 *bote.Verlauf
 
 	mu        sync.Mutex
@@ -89,12 +92,13 @@ func (zs *zuege) von(id, person string) *zug {
 }
 
 // verfolgen starts text as a followed turn: {"zug", "stand": "laeuft"}, 202.
-func (s *sprechen) verfolgen(w http.ResponseWriter, r *http.Request, person, text string) {
+func (s *sprechen) verfolgen(w http.ResponseWriter, r *http.Request, b *bote.Client, person, text, nurDaheim string) {
 	z, ok := s.zuege.neu(person, text)
 	if !ok {
 		sagFehler(w, http.StatusTooManyRequests, saysZugViele)
 		return
 	}
+	z.bote, z.nurDaheim = b, nurDaheim
 	go s.laufen(context.WithoutCancel(r.Context()), z)
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusAccepted, map[string]any{"zug": z.id, "stand": "laeuft"})
@@ -103,8 +107,8 @@ func (s *sprechen) verfolgen(w http.ResponseWriter, r *http.Request, person, tex
 // laufen runs the turn to its end, and when the person left a long one,
 // tells them the answer in their chat.
 func (s *sprechen) laufen(ctx context.Context, z *zug) {
-	reply, aus := s.bote.Zug(ctx, bote.Person{User: z.person}, z.frage, sprechenWait, sprechenTurn, z.v, nil)
-	out := zugAntwort(reply, aus)
+	reply, aus := z.bote.Zug(ctx, bote.Person{User: z.person}, z.frage, sprechenWait, sprechenTurn, z.v, nil)
+	out := zugAntwort(reply, aus, z.nurDaheim)
 	z.mu.Lock()
 	z.fertig, z.out, z.ende, z.sekunden = true, out, time.Now(), int(z.v.Dauer()/time.Second)
 	weg := time.Since(z.abgefragt) > zugWeg
@@ -121,8 +125,9 @@ func (s *sprechen) laufen(ctx context.Context, z *zug) {
 	}
 }
 
-// zugAntwort is the turn's end as POST /napi/sprechen answers it.
-func zugAntwort(reply string, aus bote.Ausgang) map[string]any {
+// zugAntwort is the turn's end as POST /napi/sprechen answers it; nurDaheim,
+// from outside, is what a reply says that was asked to switch something.
+func zugAntwort(reply string, aus bote.Ausgang, nurDaheim string) map[string]any {
 	switch aus {
 	case bote.Stumm:
 		return map[string]any{"fehler": assistent.Stumm(assistent.Name())}
@@ -131,8 +136,15 @@ func zugAntwort(reply string, aus bote.Ausgang) map[string]any {
 	case bote.Zeitende:
 		return map[string]any{"fehler": assistent.ZuLange(assistent.Name())}
 	}
+	schalten := nurDaheim != "" && strings.Contains(reply, bote.Schalten)
+	if schalten {
+		reply = strings.TrimSpace(strings.TrimSpace(strings.ReplaceAll(reply, bote.Schalten, "")) + "\n\n" + nurDaheim)
+	}
 	antwort, wahl := brett.WahlAus(reply)
 	out := map[string]any{"antwort": antwort}
+	if schalten {
+		out["grund"], out["seite"] = GrundDraussen, raeume
+	}
 	if wahl != nil {
 		out["wahl"] = wahl
 	}

@@ -310,7 +310,8 @@ budget pages 27481 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-17, caps lifted for the owner's wish of 2026-12-17 (Robert showed „lädt, 85 %“ while he stood in another room, his connection gone: a robot vacuum that says nothing shows „keine Antwort seit …“, not its last state; the request counts as his yes, as the raises before): napi 9,251 -> 9,284, 9,283 used, the minimum: the card's gemeldet_ms, stumm_ab_ms and stumm with its words, no tippen, knoepfe, einstellungen, battery, area or mop while silent, no „steckt fest“ from a silent robot
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): its routes as a list (napi 9,284 -> 9,287)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (napi 9,287 -> 9,359)
-budget napi 9359 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (napi 9,359 → 9,414): the sentence sent there, HA's dry run asked, the refusal with the device's page;
+budget napi 9414 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -374,7 +375,8 @@ budget napi 9359 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the table (cmd 1,891 -> 1,900)
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (cmd 1,900 -> 1,906)
 # 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; cmd 1,906 -> 1,905, 1,904 used: HOMES_RUNDGANG_URL no longer read
-budget cmd 1905 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,905 → 1,908): the reading Hermes wired;
+budget cmd 1908 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -508,7 +510,8 @@ budget cmd 1905 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (connectors 21,883 -> 21,912)
 # 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; connectors 21,912 -> 21,609, 21,608 used: internal/rundgang (the client of the Rundgang's /intern/hauskarte.json and its pictures) and its fake gone, and bumper.Fuer (only the Wi-Fi layer used it)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (connectors 21,609 -> 21,646)
-budget connectors 21646 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,646 → 21,739): bote.Client.Lesen and ha.WillSchalten, with HA's dry run in the fake;
+budget connectors 21739 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -687,7 +690,8 @@ budget household 24174 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): modul.Klasse (shared 2,378 -> 2,391)
 # 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (shared 2,391 -> 2,402)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (shared 2,402 -> 2,499)
-budget shared 2499 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,499 → 2,506): daheim.Darf;
+budget shared 2506 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do
