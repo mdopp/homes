@@ -226,7 +226,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, the one map (the owner via the coordinator, 2026-12-22: „Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), RAISED: the Rundgang's relay says per device what a tap does (tippen), a lamp's brightness and colour chips, a cover's position, a sensor's value, a robot's battery and per room the robots that clean it alone, and does the sheet's controls (tun: hell, farbe, auf, zu, stopp, position, saugen, station, pause, hier_saugen) through the family pages' own call and checks (rundgang_tun.go); pages 28,348 -> 28,663, 28,662 used
 # 2026-12-22, one guard before every page (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“), lowered: 40 copies of the origin check gone (pages 28,663 -> 28,558)
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the guard by class (pages 28,558 -> 28,561)
-budget pages 28561 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,561 -> 28,600)
+budget pages 28600 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -368,7 +369,8 @@ budget napi 9287 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-21, the cleanup after the box moved (Homes ADR 0008, its section „the cleanup“; owner 2026-12-21: „Mach weiter mit dem Aufräumen.“; Homes cap changes pre-approved), lowered to the new size + 1: the places' store no longer wired; cmd 1,891 -> 1,890, 1,889 used
 # 2026-12-22, one guard before every page (owner 2026-12-22, as pages'; „Wenn Homes größer wird ist das OK.“): the idle timeout (cmd 1,890 -> 1,891)
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the table (cmd 1,891 -> 1,900)
-budget cmd 1900 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (cmd 1,900 -> 1,906)
+budget cmd 1906 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -499,7 +501,8 @@ budget cmd 1900 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-21, Robert's Wi-Fi per map (the coordinator, 2026-12-21: the 1 OG's measurement was gone when Robert measured the EG; a bug fix; Homes cap changes pre-approved): bumper.Client.WLAN reads every map's measurement (laib-apps#63's `karten`, a bumper-wlan of before as its one), bumper.Fuer finds a map's by its id or name, the fake answers several and a second demo map; connectors 21,781 -> 21,832, 21,831 used
 # 2026-12-21, one picture of the house (Homes ADR 0008, its section „one picture of the house“; the owner via the coordinator, 2026-12-21; Homes cap changes pre-approved), RAISED: internal/rundgang reads each floor's name and plan (the display list Zeichnung with its rooms, stairs, walls, furniture and devices) and a map's Lage, less the devices' places as fractions (Platz); ha.Floor carries HA's level, for the floors' order without the Rundgang; connectors 21,832 -> 21,880, 21,879 used
 # 2026-12-21, the same drawing (Homes ADR 0008; Homes cap changes pre-approved), RAISED: a stair of the Rundgang's list carries where „Treppe“ is written (ZFlaeche.Etikett); connectors 21,880 -> 21,883, 21,882 used
-budget connectors 21883 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (connectors 21,883 -> 21,912)
+budget connectors 21912 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -646,7 +649,8 @@ budget connectors 21883 $connectors   # one client per service, with its fake: 1
 # 2026-12-21, Homes holds no house model (Homes ADR 0008, its section of 2026-12-21; owner 2026-12-21 via the coordinator: as much as possible out of Homes; Homes cap changes pre-approved): Robert's kept maps, their floors and the devices' places moved to the Rundgang, the Hauskarte draws what the Rundgang serves, Homes relays HA (sauger.json, its picture) and opens the one-time door hausmodell-alt; household 24,844 -> 24,604, 24,603 used: plaetze keeps only reading the old files and deleting them, no writes, no floor decisions
 # 2026-12-21, the cleanup after the box moved (Homes ADR 0008, its section „the cleanup“; owner 2026-12-21: „Mach weiter mit dem Aufräumen.“; Homes cap changes pre-approved), lowered to the new size + 1: internal/plaetze gone (it only read and deleted the old house files for the one-time doors); household 24,604 -> 24,100, 24,099 used
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): lowered: the four copies of „never through Caddy“ gone (household 24,100 -> 24,085)
-budget household 24085 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (household 24,085 -> 24,168)
+budget household 24168 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

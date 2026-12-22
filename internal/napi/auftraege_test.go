@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/mdopp/homes/internal/texte"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,9 @@ import (
 	"github.com/mdopp/homes/internal/laib/laibfake"
 	"github.com/mdopp/homes/internal/modul"
 )
+
+// saysNurAdmins is what anyone but an admin reads, and what to do.
+var saysNurAdmins = texte.T("auftraege.nur-admins")
 
 // laib ADR 0038 §4, the app's Aufträge, against the board's door (brettfake:
 // Hermes' own answers, the door's nine routes): dev1 anna (another person),

@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -79,34 +80,26 @@ func TestGeraeteOffersWhatWorks(t *testing.T) {
 	}
 }
 
-// Onboarding 2026-11-30: the pairing page says where the pairing is
-// removed again, where that viewer can: Box → Telefone is the admins'
-// (adminOnly), so a family member is told the app's „Kopplung aufheben“.
-func TestPairDeviceSaysWhereToRemoveItPerViewer(t *testing.T) {
+// Everyone removes their own phones, on the page that pairs them: the owner
+// of a phone sees and removes it; another person and an admin who is not the
+// owner see theirs only, and cannot remove it here (the admins' page can).
+func TestAPersonRemovesTheirOwnPhonePerViewer(t *testing.T) {
 	store, _ := devices.Open(t.TempDir())
-	h := PairDevice(store, StartConfig{})
-	for _, c := range []struct{ user, groups, want, not string }{
-		{"anna", "family,admins", "Box → Telefone", "Kopplung aufheben"}, // the owner, an admin
-		{"carola", "family", "„Kopplung aufheben“", "Box → Telefone"},    // another person
-		{"ben", "admins", "Box → Telefone", "Kopplung aufheben"},         // an admin who is not the owner
-	} {
-		req := httptest.NewRequest("GET", "/pair-device", nil)
-		req.Header.Set("Remote-User", c.user)
-		req.Header.Set("Remote-Groups", c.groups)
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		body := rec.Body.String()
-		if rec.Code != 200 || !strings.Contains(body, c.want) || strings.Contains(body, c.not) {
-			t.Errorf("%s: want %q, not %q:\n%s", c.user, c.want, c.not, body)
+	h := bewacht(PairDevice(store, StartConfig{}))
+	d, tok, _ := store.Mint("Annas Pixel", "anna")
+	for _, c := range []struct{ user, groups string }{{"carola", "family"}, {"ben", "family,admins"}} {
+		if body := frag(h, "GET", "/pair-device", c.user, c.groups, nil).Body.String(); strings.Contains(body, "Annas Pixel") || strings.Contains(body, "Deine Telefone") {
+			t.Errorf("%s sees anna's phone:\n%s", c.user, body)
+		}
+		if rec := frag(h, "POST", "/pair-device", c.user, c.groups, url.Values{"entfernen": {d.ID}}); rec.Code != 404 || !store.Gibt(d.ID) {
+			t.Errorf("%s removes anna's phone: %d", c.user, rec.Code)
 		}
 	}
-	// the Geräte page itself stays the admins': a family member is sent away
-	req := httptest.NewRequest("GET", "/box/geraete", nil)
-	req.Header.Set("Remote-User", "carola")
-	req.Header.Set("Remote-Groups", "family")
-	rec := httptest.NewRecorder()
-	bewachtAdmin(Geraete(store, "https://homes.example", StartConfig{}))(rec, req)
-	if rec.Code == 200 {
-		t.Errorf("Box → Telefone opened for a family member: %d", rec.Code)
+	mustContain(t, frag(h, "GET", "/pair-device", "anna", "family", nil).Body.String(), "Deine Telefone", "Annas Pixel", "90 Tage", "name=entfernen value="+d.ID)
+	if rec := frag(h, "POST", "/pair-device", "anna", "family", url.Values{"entfernen": {d.ID}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/pair-device" {
+		t.Errorf("anna removes hers: %d %v", rec.Code, rec.Header())
+	}
+	if _, ok := store.Lookup(tok); ok {
+		t.Error("the removed phone still gets in")
 	}
 }

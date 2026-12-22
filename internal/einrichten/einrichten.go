@@ -185,62 +185,84 @@ type Zeile struct {
 	Dringend                       bool // something waits for it (a decision, a missing key): NapiAufgabe.Dringend
 }
 
-// Admins remembers who Authelia said is an admin (HOMES_DATA/admins.json),
-// so the app, which has no Remote-Groups, shows an admin's rows too.
+// Admins says who is an admin where there is no Remote-Groups to read: the
+// app's requests. Liste is the household's own list, when the box has one;
+// without it an admin is who was one on a page within AdminFrist
+// (HOMES_DATA/admins-gesehen.json).
 type Admins struct {
-	path string
-	mu   sync.Mutex
-	set  map[string]bool
+	Liste func() (admins []string, ok bool) // nil or not ok: nobody knows
+	Now   func() time.Time                  // the tests'; nil: time.Now
+	path  string
+	mu    sync.Mutex
+	set   map[string]time.Time
 }
+
+// AdminFrist is how long a page visit as an admin counts without a Liste.
+const AdminFrist = 14 * 24 * time.Hour
 
 // OpenAdmins reads dir's file, if there is one; nil without a dir.
 func OpenAdmins(dir string) *Admins {
 	if dir == "" {
 		return nil
 	}
-	a := &Admins{path: filepath.Join(dir, "admins.json"), set: map[string]bool{}}
+	a := &Admins{path: filepath.Join(dir, "admins-gesehen.json"), set: map[string]time.Time{}}
 	if b, err := os.ReadFile(a.path); err == nil {
 		json.Unmarshal(b, &a.set)
 	}
+	os.Remove(filepath.Join(dir, "admins.json")) // until 2026-12-22: who was an admin once, without a time
 	return a
 }
 
-// SahAdmin: person was seen on a page, an admin or not; a change is written.
-func (q *Quellen) SahAdmin(person string, admin bool) {
-	if a := q.admins(); a != nil && person != "" {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if a.set[person] != admin {
-			a.set[person] = admin
-			if err := jsonfile.Save(a.path, a.set); err != nil {
-				log.Printf("homes: admins: %v", err)
-			}
-		}
+func (a *Admins) now() time.Time {
+	if a.Now != nil {
+		return a.Now()
 	}
+	return time.Now()
 }
 
-// IstAdmin: person was an admin when last seen.
-func (q *Quellen) IstAdmin(person string) bool {
+// SahAdmin: person was seen on a page, an admin or not; written when it
+// changed, and an admin's visit once a day.
+func (q *Quellen) SahAdmin(person string, admin bool) {
 	a := q.admins()
-	if a == nil {
-		return false
+	if a == nil || person == "" {
+		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.set[person]
+	switch last, was := a.set[person]; {
+	case admin && a.now().Sub(last) > 24*time.Hour:
+		a.set[person] = a.now().UTC()
+	case !admin && was:
+		delete(a.set, person)
+	default:
+		return
+	}
+	if err := jsonfile.Save(a.path, a.set); err != nil {
+		log.Printf("homes: admins: %v", err)
+	}
 }
 
-// AdminListe are the logins that were admins when last seen, sorted.
+// IstAdmin: person is an admin now, as far as Homes can know.
+func (q *Quellen) IstAdmin(person string) bool {
+	return slices.ContainsFunc(q.AdminListe(), func(a string) bool { return strings.EqualFold(a, person) })
+}
+
+// AdminListe are the admins' logins, sorted.
 func (q *Quellen) AdminListe() []string {
 	a := q.admins()
 	if a == nil {
 		return nil
 	}
+	if a.Liste != nil {
+		if l, ok := a.Liste(); ok {
+			return slices.Sorted(slices.Values(l))
+		}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	var out []string
-	for p, ja := range a.set {
-		if ja {
+	for p, t := range a.set {
+		if a.now().Sub(t) < AdminFrist {
 			out = append(out, p)
 		}
 	}

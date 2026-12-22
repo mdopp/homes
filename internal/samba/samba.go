@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -79,6 +80,34 @@ func (d *Dir) Accounts() (map[string]time.Time, error) {
 		out[n] = t
 	}
 	return out, sc.Err()
+}
+
+// Mitglieder are the logins in family or admins now, and the admins among
+// them, as file-share reads them from LLDAP every five minutes
+// (samba-members.py; LLDAP silent, the lists stay as they were). ok is false
+// without file-share or before its first look: then nobody knows.
+func (d *Dir) Mitglieder() (alle, admins []string, ok bool) {
+	if d == nil {
+		return nil, nil, false
+	}
+	m, err := os.ReadFile(filepath.Join(d.Path, "members"))
+	a, aerr := os.ReadFile(filepath.Join(d.Path, "admins"))
+	alle, admins = strings.Fields(string(m)), strings.Fields(string(a))
+	return alle, admins, err == nil && aerr == nil && len(alle) > 0
+}
+
+// Fort says login is known to be in neither group (any more); false while
+// nobody knows, or for a name the lists cannot hold.
+func (d *Dir) Fort(login string) bool {
+	login = strings.ToLower(login)
+	alle, _, ok := d.Mitglieder()
+	return ok && name.MatchString(login) && !slices.Contains(alle, login)
+}
+
+// Admins are the admins' logins; ok as Mitglieder's.
+func (d *Dir) Admins() ([]string, bool) {
+	_, admins, ok := d.Mitglieder()
+	return admins, ok
 }
 
 // Set gives who a new password and waits until samba says so.

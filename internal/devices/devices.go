@@ -4,6 +4,7 @@
 package devices
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -11,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +43,61 @@ type Store struct {
 	// Weg is told of a device revoked, after the file is written: its
 	// registration in Home Assistant goes too (homes ADR 0004 §7); nil: nobody
 	Weg func(Device)
+	// Fort says a person is no longer in the household: their phones are
+	// refused at once and forgotten (Aufraeumen); nil: nobody is
+	Fort func(uid string) bool
+	Now  func() time.Time // the tests'; nil: time.Now
+	fort map[string]bool  // the devices Aufraeumen saw Fort the last time
+}
+
+// Verfall is how long a phone may stay away before its token lapses and it
+// pairs again: a phone in use asks many times a day.
+const Verfall = 90 * 24 * time.Hour
+
+func (s *Store) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// verfallen says whether d was away for Verfall.
+func (s *Store) verfallen(d Device) bool {
+	last := d.Created
+	if d.LastSeen.After(last) {
+		last = d.LastSeen
+	}
+	return s.now().Sub(last) > Verfall
+}
+
+// istFort says whether d's person is gone.
+func (s *Store) istFort(d Device) bool { return s.Fort != nil && s.Fort(d.UID) }
+
+// Aufraeumen forgets the phones that lapsed, and those whose person was gone
+// at this look and the one before (one wrong list forgets nobody).
+func (s *Store) Aufraeumen() {
+	fort := map[string]bool{}
+	for _, d := range s.List() {
+		weg := s.istFort(d)
+		if s.verfallen(d) || weg && s.fort[d.ID] {
+			log.Printf("homes: devices: %s of %s forgotten (its person gone: %v)", d.ID, d.UID, weg)
+			s.Revoke(d.ID)
+		} else if weg {
+			fort[d.ID] = true
+		}
+	}
+	s.fort = fort
+}
+
+// Pflegen runs Aufraeumen every so often until ctx ends.
+func (s *Store) Pflegen(ctx context.Context, every time.Duration) {
+	for ctx.Err() == nil {
+		s.Aufraeumen()
+		select {
+		case <-ctx.Done():
+		case <-time.After(every):
+		}
+	}
 }
 
 // Open loads (or starts) the store at dir/devices.json.
@@ -78,7 +135,7 @@ func (s *Store) Mint(name, uid string) (Device, string, error) {
 	token := app.TokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 	id := make([]byte, 6)
 	rand.Read(id)
-	d := Device{ID: hex.EncodeToString(id), Name: strings.TrimSpace(name), UID: uid, Hash: hash(token), Created: time.Now().UTC()}
+	d := Device{ID: hex.EncodeToString(id), Name: strings.TrimSpace(name), UID: uid, Hash: hash(token), Created: s.now().UTC()}
 	if d.Name == "" {
 		d.Name = "Telefon"
 	}
@@ -93,7 +150,8 @@ func (s *Store) Gibt(id string) bool {
 	return slices.ContainsFunc(s.List(), func(d Device) bool { return d.ID == id })
 }
 
-// Lookup returns the device behind a bearer and notes the sighting.
+// Lookup returns the device behind a bearer and notes the sighting; a lapsed
+// one (Verfall) or one of a person who is gone is none.
 // A bearer without app.TokenPrefix is no device, whatever devices.json holds
 // (laib ADR 0022 §4).
 func (s *Store) Lookup(bearer string) (Device, bool) {
@@ -105,8 +163,11 @@ func (s *Store) Lookup(bearer string) (Device, bool) {
 	defer s.mu.Unlock()
 	for i := range s.list {
 		if subtle.ConstantTimeCompare([]byte(s.list[i].Hash), []byte(h)) == 1 {
-			if time.Since(s.list[i].LastSeen) > time.Hour {
-				s.list[i].LastSeen = time.Now().UTC()
+			if s.verfallen(s.list[i]) || s.istFort(s.list[i]) {
+				return Device{}, false
+			}
+			if s.now().Sub(s.list[i].LastSeen) > time.Hour {
+				s.list[i].LastSeen = s.now().UTC()
 				s.save()
 			}
 			return s.list[i], true

@@ -1593,7 +1593,12 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (`cloud.dopp.homes://setup?server=…&token=…`) goes into a QR code the app
   scans. That URI is QR content, not a link: the app only opens `…://pair`.
   Tokens live hashed in `HOMES_DATA/devices.json`; `/napi/whoami` answers for
-  them. Only a bearer with `homes_device_` is a device (owner 2026-11-28:
+  them. A phone away for 90 days pairs again (its token lapses), and so does
+  one of a person who is in neither `family` nor `admins` any more
+  (file-share's `samba-accounts/members`): refused at once with the 401 the
+  app answers with „neu koppeln“, forgotten at the second hourly look.
+  Without that list nobody counts as gone. `/pair-device` lists the
+  viewer's own phones, each with *Entfernen*; *Meine Daten* links there. Only a bearer with `homes_device_` is a device (owner 2026-11-28:
   the old Haus app's `haus_device_` and its `GET /napi/app` are gone; the
   box's one paired phone was paired with Homes, 2026-11-08).
 
@@ -1708,8 +1713,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   task); `icon` a module's key where one fits, else `box`, `archiv` or
   `aufgabe` (the app's default picture). Each counts in `offen`. The
   admins' rows (decisions, keys, the admins' Laib tasks, the scans) go to
-  a person Homes last saw among Authelia's `admins` on a page
-  (`HOMES_DATA/admins.json`, `{"anna": true}`: the app sends no groups).
+  a person the household's list names an admin: file-share's
+  `samba-accounts/admins`, read from LLDAP every five minutes (the app sends
+  no groups). On a box without it, who was an admin on a page in the last
+  14 days (`HOMES_DATA/admins-gesehen.json`).
   Laib is read as Deine Aufgaben does (its list kept a minute); Laib away,
   the rows Homes knows itself. `web` is the module's page in Homes where it has one, else its
   service's own address; absent when there is none. `app` is absent and
@@ -2377,7 +2384,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   their own, as since #402). Homes looks in the device person's **own
   Handy-Kontakte first** (the phone's mirror, `/<person>/handy-kontakte/`,
   `kontaktantwort.Eigene`; none when the phone mirrors none), then, for
-  an admin only (`HOMES_DATA/admins.json`, as Deine Aufgaben knows
+  an admin only (as Deine Aufgaben knows
   admins), in the household's shared address book (`HOMES_RADICALE_USER`'s,
   the one Kontakte lists). In each it finds the card by a number first
   (compared as `caldav.Telefon`, so `0151 …`, `+49 151 …` and `0049
