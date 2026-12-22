@@ -35,10 +35,6 @@ func Podcasts(cfg StartConfig) http.HandlerFunc {
 		}
 		person := r.Header.Get("Remote-User")
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 			defer cancel()

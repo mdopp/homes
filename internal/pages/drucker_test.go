@@ -387,7 +387,7 @@ func TestDruckerCheckOnlyAPrinter(t *testing.T) {
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	DruckerPruefen(druckerCfg(hc)).ServeHTTP(rec, req)
+	bewacht(DruckerPruefen(druckerCfg(hc))).ServeHTTP(rec, req)
 	if rec.Code != 403 || len(fake.Calls()) != 0 {
 		t.Errorf("from elsewhere: %d, calls %d", rec.Code, len(fake.Calls()))
 	}

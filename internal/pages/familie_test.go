@@ -86,7 +86,7 @@ func TestFamilieBogenZustaende(t *testing.T) {
 	mustContain(t, folgen(t, cfg, FamiliePerson, rec, "anna"), "Du hast gesagt: Weiß ich nicht.")
 	req := antwortVon(pfad, "anna", url.Values{"tu": {"setzen"}, "art": {"freund"}})
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
-	if rec := serveReq(FamiliePerson(cfg), req); rec.Code != http.StatusForbidden {
+	if rec := serveReq(bewacht(FamiliePerson(cfg)), req); rec.Code != http.StatusForbidden {
 		t.Fatalf("a post from elsewhere: %d", rec.Code)
 	}
 	mustContain(t, as(Kontakt, cfg, "/kontakte/h-t", "anna", "anna@box.test").Body.String(), `<a href="/familie/person?k=haushalt%2Fh-t">Beziehung eintragen</a>`)

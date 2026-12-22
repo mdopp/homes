@@ -63,10 +63,6 @@ func Platte(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, saysDiscogsFirst, http.StatusConflict)
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.Body = http.MaxBytesReader(w, r.Body, 40<<20)
 		if err := r.ParseMultipartForm(8 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 			http.Error(w, "Die Fotos sind zu groß: höchstens vier, zusammen 40 MB.", http.StatusRequestEntityTooLarge)

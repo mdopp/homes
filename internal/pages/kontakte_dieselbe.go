@@ -41,10 +41,6 @@ func Dieselbe(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		said, problem := "", ""
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			var ok bool
 			if said, problem, ok = immichAntwort(w, r, cfg); !ok {
 				return

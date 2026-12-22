@@ -49,8 +49,6 @@ func Gaeste(cfg StartConfig) http.HandlerFunc {
 		case r.Method != http.MethodPost:
 			w.Header().Set("Allow", "GET, POST")
 			http.Error(w, "Das geht nur mit dem Formular auf der Seite.", http.StatusMethodNotAllowed)
-		case !fromHomes(r):
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
 		default:
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 			if err := r.ParseForm(); err != nil {

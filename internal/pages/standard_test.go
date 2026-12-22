@@ -169,7 +169,7 @@ func TestRaeumeStandardSpeakerRefuses(t *testing.T) {
 	req.Header.Set("Remote-Groups", "admins")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	Raeume(cfg).ServeHTTP(rec, req)
+	bewacht(Raeume(cfg)).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("a post from elsewhere: %d", rec.Code)
 	}

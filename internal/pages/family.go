@@ -5,7 +5,6 @@ import (
 	"html"
 	"log"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -120,25 +119,6 @@ func familyHead(r *http.Request, cfg StartConfig, title string) *strings.Builder
 		b.WriteString(zurueckZuStart(r))
 	}
 	return b
-}
-
-// fromHomes is a POST the person sent from Homes' own page (haus#35): the
-// browser says same-origin (Sec-Fetch-Site), or, from one too old to say,
-// the Origin is Homes' own host; and Authelia names the person. A form on
-// another site cannot switch the house with the family's session, and a
-// POST that says neither is refused: Homes' own form always sends one.
-func fromHomes(r *http.Request) bool {
-	if r.Header.Get("Remote-User") == "" {
-		return false
-	}
-	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
-		return site == "same-origin"
-	}
-	if o := r.Header.Get("Origin"); o != "" {
-		u, err := url.Parse(o)
-		return err == nil && u.Host != "" && u.Host == r.Host
-	}
-	return false
 }
 
 // showOnly answers anything but GET and HEAD with 405: a page shows; what

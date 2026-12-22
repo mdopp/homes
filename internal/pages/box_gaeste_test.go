@@ -155,7 +155,7 @@ func TestGaesteFehler(t *testing.T) {
 	req.Header.Set("Remote-Groups", "admins")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
+	bewacht(h).ServeHTTP(w, req)
 	if all, _ := cfg.Gaeste.Alle(); w.Code != http.StatusForbidden || len(all) != 1 {
 		t.Fatalf("a cross-site post: %d, %d invitations", w.Code, len(all))
 	}

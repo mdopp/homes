@@ -70,10 +70,6 @@ func Standort(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, "Nur Anzeigen und das Formular.", http.StatusMethodNotAllowed)
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)

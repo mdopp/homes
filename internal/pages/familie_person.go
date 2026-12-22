@@ -46,10 +46,6 @@ func FamiliePerson(cfg StartConfig) http.HandlerFunc {
 		}
 		problem := ""
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			weiter, p := familiePost(r, cfg, me, email, key)
 			if p == "" {

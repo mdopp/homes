@@ -377,10 +377,6 @@ func kalenderForm(w http.ResponseWriter, r *http.Request, cfg StartConfig) (stri
 		http.Redirect(w, r, kalenderVerwalten, http.StatusSeeOther)
 		return "", false
 	}
-	if !fromHomes(r) {
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return "", false
-	}
 	if cfg.Calendar == nil {
 		http.Error(w, notSetCalendar.say, http.StatusNotFound)
 		return "", false

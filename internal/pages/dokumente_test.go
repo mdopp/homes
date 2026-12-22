@@ -35,7 +35,7 @@ func getDokumente(cfg StartConfig, path string, hdr map[string]string) *httptest
 		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
-	Dokumente(cfg).ServeHTTP(rec, req)
+	bewacht(Dokumente(cfg)).ServeHTTP(rec, req)
 	return rec
 }
 
@@ -118,7 +118,7 @@ func upload(t *testing.T, cfg StartConfig, ctype string, data []byte, title stri
 		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
-	Dokumente(cfg).ServeHTTP(rec, req)
+	bewacht(Dokumente(cfg)).ServeHTTP(rec, req)
 	return rec
 }
 

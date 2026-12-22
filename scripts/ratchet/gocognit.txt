@@ -1,6 +1,6 @@
 # scripts/ratchet.py gocognit: functions over 30, the number is the score
 # written by `scripts/ratchet.py --update`; lowered in the PR that fixes one, raised only with --accept
-# total 52
+# total 51
 32 cmd/homes/main.go: main.main
 37 internal/caldav/carddav.go: caldav.(*Client).cards
 36 internal/caldav/vcard.go: caldav.Contacts
@@ -27,13 +27,13 @@
 31 internal/notes/notes.go: notes.(*Dir).Read
 37 internal/pages/box_aufgaben.go: pages.aufgabenCard
 31 internal/pages/ding.go: pages.Ding
-36 internal/pages/discogs.go: pages.Discogs
-34 internal/pages/dokumente.go: pages.Dokumente
-102 internal/pages/einkauf.go: pages.Einkauf
+34 internal/pages/discogs.go: pages.Discogs
+31 internal/pages/dokumente.go: pages.Dokumente
+100 internal/pages/einkauf.go: pages.Einkauf
 42 internal/pages/einkauf.go: pages.writeEinkauf
 65 internal/pages/einkauf.go: pages.writeRezepte
 40 internal/pages/einkauf.go: pages.wunschKarte
-35 internal/pages/einladen.go: pages.Einladen
+33 internal/pages/einladen.go: pages.Einladen
 35 internal/pages/einladen.go: pages.inviteCard
 51 internal/pages/energie_fluss.go: pages.flussHTML
 35 internal/pages/energie_prognose.go: pages.schaetze
@@ -41,13 +41,12 @@
 56 internal/pages/kalender.go: pages.Kalender
 47 internal/pages/kalender_verwalten.go: pages.KalenderAendern
 37 internal/pages/kalender_verwalten.go: pages.KalenderHinzufuegen
-41 internal/pages/netzlaufwerk.go: pages.Netzlaufwerk
+39 internal/pages/netzlaufwerk.go: pages.Netzlaufwerk
 75 internal/pages/notizen.go: pages.Notizen
 48 internal/pages/platte.go: pages.platteSuchen
 60 internal/pages/scannen.go: pages.scannerSetup
 34 internal/pages/scannen.go: pages.stacks
-48 internal/pages/schalten.go: pages.Schalten
-31 internal/pages/standort.go: pages.Standort
+46 internal/pages/schalten.go: pages.Schalten
 34 internal/reitti/lesen.go: reitti.readGPX
 34 internal/reitti/lesen.go: reitti.readSegments
 34 internal/takeout/takeout.go: takeout.contacts

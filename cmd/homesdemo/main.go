@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -380,7 +381,10 @@ func main() {
 		}
 		fake.Change(q.Get("id"), q.Get("state"), attrs)
 	})
+	const secret = "demo" // the demo is its own proxy: the guard is before the pages here too
+	bewacht := pages.Wache(secret, mux)
 	anna := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("X-Homes-Proxy", secret)
 		r.Header.Set("Remote-User", "anna")
 		r.Header.Set("Remote-Email", "anna@example.org")
 		r.Header.Set("Remote-Groups", "family,admins")
@@ -389,7 +393,11 @@ func main() {
 			r.Header.Set("Remote-Email", c.Value+"@example.org")
 			r.Header.Set("Remote-Groups", "family")
 		}
-		mux.ServeHTTP(w, r)
+		if strings.HasPrefix(r.URL.Path, "/napi/") || strings.HasPrefix(r.URL.Path, "/demo/") || strings.HasPrefix(r.URL.Path, pages.GastPrefix) {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		bewacht.ServeHTTP(w, r)
 	})
 	absFake.AddFeed("http://"+*addr+"/demo/feed.xml", "Demo-Podcast")
 	srv := &http.Server{Addr: *addr, Handler: anna, ReadHeaderTimeout: 5 * time.Second}

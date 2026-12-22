@@ -96,7 +96,7 @@ func TestWerIstWerProBetrachter(t *testing.T) {
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	WerIstWer(cfg).ServeHTTP(rec, req)
+	bewacht(WerIstWer(cfg)).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("a post from elsewhere: %d", rec.Code)
 	}

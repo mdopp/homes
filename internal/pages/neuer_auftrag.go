@@ -44,10 +44,6 @@ func NeuerAuftrag(cfg StartConfig) http.HandlerFunc {
 // neuerAuftragAnlegen files the field's text in Besprechung, then says so
 // with the way to the card; a problem keeps the text in the field.
 func neuerAuftragAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Aufträge anlegen geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4*neuerAuftragGrenze+1024)
 	r.ParseForm()
 	text := kuerzen(strings.TrimSpace(r.PostForm.Get("text")), neuerAuftragGrenze)

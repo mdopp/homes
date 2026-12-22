@@ -175,13 +175,13 @@ func routes(s site) http.Handler {
 		mux.Handle(pages.RundgangPfad+".json", h)
 		mux.Handle(pages.RundgangPfad+"/", h)
 	}
-	mux.Handle(pages.AssetLinksPath, pages.RequireProxy(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
+	mux.Handle(pages.AssetLinksPath, pages.Wache(s.proxySecret, pages.AssetLinks(s.appSHA))) // a tag's address opens the app (ADR 0004 §5)
 	// counted behind the proxy secret: only what Caddy let through is a page view (haus#50)
-	mux.Handle("/", pages.RequireProxy(s.proxySecret, pages.Counted(s.usage, familyMux(s))))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
+	mux.Handle("/", pages.Wache(s.proxySecret, pages.Counted(s.usage, familyMux(s))))
+	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
 		w.Header().Add("Vary", "Accept-Language")
 		mux.ServeHTTP(w, r)
-	})
+	}))
 }
 
 // kontaktServer serves the one page without a login on its own listener
@@ -651,7 +651,8 @@ func main() {
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	log.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", Version, addr, assistent.Name(), ops.URL, cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, cfg.UploadDir, b != nil, counter != nil, voice != nil)
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')
 	kontaktServer(ctx, st) // Kontakt prüfen lassen's public page, on a listener of its own
 	drained := make(chan struct{})
 	go func() {

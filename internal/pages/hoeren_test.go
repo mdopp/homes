@@ -187,7 +187,7 @@ func hear(t *testing.T, h http.HandlerFunc, body []byte, user string, hdr map[st
 		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	bewacht(h).ServeHTTP(rec, req)
 	var out map[string]any
 	json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec.Code, out

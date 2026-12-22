@@ -91,10 +91,6 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			now, _ := cfg.clock()
 			if err := cfg.Einrichtung.Haken.Setzen(user, name, einrichten.Hand, now); err != nil {
 				log.Printf("homes: einrichten: %s ticks %s: %v", user, name, err)

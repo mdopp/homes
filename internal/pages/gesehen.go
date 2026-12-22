@@ -45,10 +45,6 @@ func Gesehen(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			if r.PostForm.Get("tun") != "wuenschen" {
 				http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)

@@ -53,7 +53,7 @@ func KontaktEinladen(cfg StartConfig) http.HandlerFunc {
 		case r.Method != http.MethodPost:
 			http.Redirect(w, r, KontaktePath, http.StatusSeeOther)
 			return
-		case !cfg.pruefenAn() || !fromHomes(r) || r.Header.Get("Remote-User") == "":
+		case !cfg.pruefenAn():
 			http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
 			return
 		}
@@ -84,10 +84,6 @@ func KontaktNeu(w http.ResponseWriter, r *http.Request, cfg StartConfig, f konta
 	w.Header().Set("Cache-Control", "no-store")
 	said, problem := "", ""
 	if r.Method == http.MethodPost {
-		if !fromHomes(r) {
-			http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		f, said, problem = neuEntscheiden(r, cfg, f)
 	}
 	titel, action := fmt.Sprintf(texte.T(texte.NeuAntwortTitel), cmp.Or(f.Name(), "(ohne Namen)")), AntwortenPath+"/"+f.ID

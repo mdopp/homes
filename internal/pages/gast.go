@@ -117,7 +117,7 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		}
 		gastSeite(w, r, cfg, e, token, nonce, sp.T(id))
 	}
-	if fremd(r) {
+	if herkunft(r) == andere {
 		say(http.StatusForbidden, "gast.nicht")
 		return
 	}

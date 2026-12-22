@@ -182,10 +182,6 @@ func musikDazu(r *http.Request, cfg StartConfig, st beetsStand) string {
 // takes it in about a minute; or (tun=loeschen) deletes it. A run left
 // with only its GRUND.txt goes.
 func musikNochmal(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.ParseForm()
 	run, name, tun := r.PostForm.Get("lauf"), r.PostForm.Get("name"), r.PostForm.Get("tun")
 	if tun == "zurueckholen" { // haus#174

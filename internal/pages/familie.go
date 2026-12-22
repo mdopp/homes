@@ -42,10 +42,6 @@ func Familie(cfg StartConfig) http.HandlerFunc {
 		sp := texte.Von(r)
 		said, problem := "", ""
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			var err error
 			fetch(r, func(ctx context.Context) { err = cfg.Familie.IchSetzen(ctx, me, email, r.PostForm.Get("k")) })

@@ -35,10 +35,6 @@ func kontaktAnkunft(w http.ResponseWriter, r *http.Request, cfg StartConfig, f k
 	w.Header().Set("Cache-Control", "no-store")
 	sp, action, problem := texte.Von(r), AntwortenPath+"/"+f.ID, ""
 	if r.Method == http.MethodPost {
-		if !fromHomes(r) {
-			http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		var ok bool
 		if f, problem, ok = ankunftEntscheiden(r, cfg, f); ok {
 			http.Redirect(w, r, action, http.StatusSeeOther)

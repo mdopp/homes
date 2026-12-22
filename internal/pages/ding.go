@@ -222,10 +222,6 @@ func star(id string, favs []string, err error) string {
 // to the thing's page (303). A favorites file that does
 // not read is never written over: one plain line and the way back.
 func pin(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string) {
-	if !fromHomes(r) {
-		http.Error(w, "Anheften geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)

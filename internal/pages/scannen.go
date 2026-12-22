@@ -99,10 +99,6 @@ func Scannen(cfg StartConfig) http.HandlerFunc {
 			http.Redirect(w, r, DokumentePath, http.StatusSeeOther)
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Scannen geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)

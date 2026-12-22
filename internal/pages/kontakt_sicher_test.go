@@ -138,7 +138,7 @@ func TestPublicFormAndReviewRefuseOtherSites(t *testing.T) {
 	id := neuBeantwortet(t, cfg, answer)
 	n := len(dav.Objects())
 	for _, h := range [][2]string{{"cross-site", ""}, {"", "https://evil.example"}, {"", ""}} {
-		if rec := post(Antworten(cfg), AntwortenPath+"/"+id, "anna", url.Values{"id": {id}, "aktion": {"anlegen"}}, h[0], h[1]); rec.Code != 403 {
+		if rec := post(bewacht(Antworten(cfg)), AntwortenPath+"/"+id, "anna", url.Values{"id": {id}, "aktion": {"anlegen"}}, h[0], h[1]); rec.Code != 403 {
 			t.Errorf("the review from %v: %d", h, rec.Code)
 		}
 	}

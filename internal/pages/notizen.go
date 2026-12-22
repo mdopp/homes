@@ -315,10 +315,6 @@ func newNoteForm(title, text, art string, tags []string, open bool) string {
 // Only a person, only from Homes' own page; who wrote what is in the log.
 // Done is a 303 to the note with its sentence; a problem keeps the text.
 func noteWrite(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	if !fromHomes(r) {
-		http.Error(w, "Notizen schreiben geht nur von Homes' eigener Seite.", http.StatusForbidden)
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, notes.MaxText+8<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, saysNoteTooLong, http.StatusRequestEntityTooLarge)

@@ -83,7 +83,7 @@ func WerIstWerArchiv(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { vs, err = cfg.Plugins.Vorschlaege(ctx, me, "beziehung") })
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) || cfg.Familie == nil {
+			if cfg.Familie == nil {
 				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
 				return
 			}
@@ -158,10 +158,6 @@ func Telefonbuch(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { vs, err = cfg.Plugins.Vorschlaege(ctx, me, "telefonbuch") })
 		if r.Method == http.MethodPost {
-			if !fromHomes(r) {
-				http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-				return
-			}
 			r.ParseForm()
 			http.Redirect(w, r, TelefonbuchPath+"?"+telNehmen(r, cfg, vs, err).Encode(), http.StatusSeeOther)
 			return

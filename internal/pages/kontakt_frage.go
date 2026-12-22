@@ -172,20 +172,6 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-// fremd is a POST another site sent: the browser says so, or the Origin
-// is not this host. The token in the address is the capability; this
-// keeps a page elsewhere from posting with it.
-func fremd(r *http.Request) bool {
-	if site := r.Header.Get("Sec-Fetch-Site"); site != "" {
-		return site != "same-origin"
-	}
-	if o := r.Header.Get("Origin"); o != "" {
-		u, err := url.Parse(o)
-		return err != nil || u.Host != r.Host
-	}
-	return false
-}
-
 // KontaktFrage is /<token>: GET the form, POST the answer.
 func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 	d := &drossel{je: map[string]*eimer{}, now: time.Now}
@@ -248,7 +234,7 @@ func frageAntworten(w http.ResponseWriter, r *http.Request, cfg StartConfig, now
 	ungueltig := func() {
 		frageSeite(w, http.StatusNotFound, nonce, wort(texte.FrageUngueltig), "<p>"+wort(texte.FrageUngueltigText)+"</p>")
 	}
-	if fremd(r) {
+	if herkunft(r) == andere {
 		ungueltig()
 		return false
 	}

@@ -43,16 +43,16 @@ func TestKontaktEinladenForAnyone(t *testing.T) {
 			`<form method=post action=/kontakte/einladen class=einladen data-teilen>`, "Jemanden seine Kontaktdaten eintragen lassen", `data-laeuft="Erstellt den Link …"`)
 	}
 	einladenLink(t, cfg)
-	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "ben", "family", url.Values{}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "in meine Kontakte") {
+	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "ben", "family", url.Values{}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "in meine Kontakte") {
 		t.Errorf("a family member: %d %s", rec.Code, rec.Body.String())
 	}
 	if f := cfg.Antworten.ZuPruefen("ben"); len(f) != 0 {
 		t.Errorf("an answer before one was sent: %+v", f)
 	}
-	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "", "", url.Values{}); rec.Code != 403 {
+	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "", "", url.Values{}); rec.Code != 403 {
 		t.Errorf("no one: %d", rec.Code)
 	}
-	if rec := frag(KontaktEinladen(cfg), "POST", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != 403 {
+	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != 403 {
 		t.Errorf("from elsewhere: %d", rec.Code)
 	}
 	if rec := frag(KontaktEinladen(cfg), "GET", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != http.StatusSeeOther {

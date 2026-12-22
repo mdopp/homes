@@ -72,10 +72,6 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 			}
 			return
 		}
-		if !fromHomes(r) {
-			http.Error(w, "Das geht nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
 		r.ParseForm()
 		switch r.PostForm.Get("tun") {
 		case "verbinden":

@@ -66,7 +66,7 @@ func TestTheTickByHand(t *testing.T) {
 	req := httptest.NewRequest("POST", EinrichtenPages+"fotos", nil)
 	req.Header.Set("Remote-User", "anna")
 	rec := httptest.NewRecorder()
-	Einrichten(cfg).ServeHTTP(rec, req)
+	bewacht(Einrichten(cfg)).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("a POST from elsewhere: %d", rec.Code)
 	}

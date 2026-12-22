@@ -71,10 +71,6 @@ func kontaktPost(w http.ResponseWriter, r *http.Request, cfg StartConfig, nurZei
 	if r.Method != http.MethodPost || nurZeigen {
 		return e, showOnly(w, r, "Der Kontakt")
 	}
-	if !fromHomes(r) {
-		http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
-		return e, false
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	r.ParseForm()
 	switch { // Kennengelernt and Namen aufräumen (owner 2026-11-29), one's own contacts

@@ -98,7 +98,7 @@ func Pruefen(cfg StartConfig) http.HandlerFunc {
 			buch = kontaktantwort.Privat
 		}
 		switch {
-		case !cfg.pruefenAn() || !fromHomes(r): // no button without the one, nor from elsewhere
+		case !cfg.pruefenAn(): // no button without it
 			http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
 			return
 		case buch == kontaktantwort.Haushalt && !isAdmin(r):

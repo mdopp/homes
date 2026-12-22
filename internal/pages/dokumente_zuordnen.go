@@ -43,7 +43,7 @@ func ZuordnenSeite(cfg StartConfig) http.HandlerFunc {
 		}
 		if r.Method == http.MethodPost {
 			id, _ := strconv.Atoi(r.FormValue("id"))
-			if !fromHomes(r) || cfg.Zuordnen.Antworte(id, r.FormValue("zeichen"), r.FormValue("an"), r.Header.Get("Remote-User")) != nil {
+			if cfg.Zuordnen.Antworte(id, r.FormValue("zeichen"), r.FormValue("an"), r.Header.Get("Remote-User")) != nil {
 				http.Redirect(w, r, ZuordnenPath+"?nicht=1", http.StatusSeeOther)
 				return
 			}
