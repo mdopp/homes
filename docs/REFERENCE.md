@@ -191,8 +191,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   *Entscheiden*, open, is what does not go on without her, counted once by
   `internal/warten` for every place that shows it: the one orange number of
   the app's badge and notification (`GET /napi/jetzt`), `GET /napi/wartet`,
-  Start's row, this page and the Box page's line; the Aufträge tile's
-  *braucht dich* and the board are its share, the cards. For an admin: each
+  Start's row, this page and the Box page's line; nowhere else (the tile
+  *Werkstatt* says only what runs there). For an admin: each
   open entry of Laib's Inbox (*Freigabe*, *Entscheiden* to
   `<Laib>/inbox#<n>`), each card of the Auftragsbrett that asks
   (`rueckfrage`, *Antworten*), that is stuck (`blockiert`: a failed run, or
@@ -233,7 +233,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   *Zurückholen* (a rejected Laib task is gone). A row is gone once done.
   Laib's task with the way `/netzlaufwerk` is left out where Homes shows its
   own from the same file (laib#1168). A source that does not answer is said
-  (*Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier.*).
+  (*Die Werkstatt hat nicht geantwortet: was dort wartet, fehlt hier.*).
   Neither part has anything: *Gerade ist nichts für dich zu tun.* The page
   speaks the reader's language (de/en/es/fr); titles are their sources'.
   `/willkommen`, where the first login lands: „Hallo <Vorname>“, the
@@ -1620,10 +1620,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   filed in the last 7 days, of the newest 50), `energie` the web's Energie
   tile's line (*Haus 800 W · heute 5,4 kWh erzeugt*, the house's power
   now and the sun's counter today, else the grid's; none with the energie
-  module off), `auftraege` the Auftragsbrett's cards for an admin only
-  (*2 laufen · 1 wartet auf dich*, *1 bereit*, *nichts offen*: what runs
-  and is ready by the board, what waits as the badge counts its cards,
-  `internal/warten`; `brett.Board.Offen`; none with the Aufträge off), `rezepte` with `neu` only;
+  module off), `auftraege` the Werkstatt's for an admin only
+  (*2 laufen · 1 wartet auf den Start*, *Gerade nichts in Arbeit*: what
+  happens there, never what needs him; `brett.Board.Offen`; none with the
+  module off), `rezepte` with `neu` only;
   each read within 2 s and left out when its backend does not answer.
 
   The household's recipes (owner 2026-11-27) are a row of their own right
@@ -3491,9 +3491,17 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
 - **homesdemo:** `/demo/messen?art=…&ziel=…&port=…` files one for anna's
   phone (bearer `demo`), `/demo/messen/<id>` reads it back.
 
-## Aufträge: the Auftragsbrett in the app (laib ADR 0038 §4, owner 2026-12-04)
+## Werkstatt: the Auftragsbrett in the app (laib ADR 0038 §4, owner 2026-12-04)
 
-The app's „Aufträge“ screen (homes-android, admins only) lists the cards of
+The area is called „Werkstatt“ (en Workshop, es Taller, fr Atelier; owner
+2026-12-22: „Aufträge“ beside „Für dich“ sounded like something he must
+do); a single card stays an „Auftrag“, he gave it. Names in the code, the
+routes and `/napi`'s fields stay `auftraege`. What was called „Werkstatt“
+on the Box page before is said as what it is: the card *Offene Tickets*,
+the module *Claude und Tickets*; *Claude in der Werkstatt* (its login) is
+the same Werkstatt.
+
+The app's „Werkstatt“ screen (homes-android, admins only) lists the cards of
 the Auftragsbrett (Hermes Kanban, board `haus`) and nothing else (owner
 2026-12-06: „Es bleibt getrennt.“: Laib's Box-Aufgaben and open proposals
 are on the Box page, which links to Laib's inbox), opens one as a chat, and sends a
@@ -3510,10 +3518,10 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
 
 - **Who:** an admin's device only (the person behind the bearer was an
   admin when Homes last saw her, `einrichten.Quellen.IstAdmin`); anyone
-  else gets 403 `{"fehler":"Aufträge gibt es nur für die Admins der Box."}`
+  else gets 403 `{"fehler":"Die Werkstatt gibt es nur für die Admins der Box."}`
   and Laib is not asked. `GET /napi/kann` puts `auftraege` in `app.mehr`
   for an admin's device only: the app shows the screen and enables its
-  share target „An einen Auftrag“ by that key.
+  share target „An die Werkstatt“ by that key.
 - **`/neuer-auftrag?text=…`** (a page, owner 2026-12-09: the model test's
   „Darüber reden“ talks a task over with a model): the field filled with
   `text` (at most 4,000 characters), „Auftrag anlegen“ files it with one tap

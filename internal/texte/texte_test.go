@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -68,5 +69,26 @@ func TestWaehle(t *testing.T) {
 	r.Header.Set("Accept-Language", "es-ES,es;q=0.9")
 	if Von(r) != "es" || Von(r).T(NavAbmelden) != "Cerrar sesión" || Von(r).Titel("kalender") != "Calendario" || Sprache("es").T(SpurenTitel) != de[SpurenTitel] {
 		t.Errorf("Von %q: %q %q", Von(r), Von(r).T(NavAbmelden), Von(r).Titel("kalender"))
+	}
+}
+
+// Two modules of one name cannot be told apart in the list of modules and
+// on the tiles: „Werkstatt“ is the board's alone (homes ADR 0010 §6).
+func TestModuleTitlesDiffer(t *testing.T) {
+	for _, sp := range []Sprache{"de", "en", "es", "fr"} {
+		von := map[string]ID{}
+		for id := range de {
+			if n := strings.TrimPrefix(string(id), "modul."); n == string(id) || strings.Contains(n, ".") {
+				continue
+			}
+			w := sp.T(id)
+			if other, ok := von[w]; ok {
+				t.Errorf("%s: %s and %s are both %q", sp, other, id, w)
+			}
+			von[w] = id
+		}
+	}
+	if Sprache("de").T("modul.auftraege") != "Werkstatt" || Sprache("fr").T("modul.auftraege") != "Atelier" {
+		t.Error("the board's area is not the Werkstatt")
 	}
 }

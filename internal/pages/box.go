@@ -151,7 +151,7 @@ func boxSlotsOn(cfg BoxConfig, page string) []boxSlot {
 			out = append(out, boxSlot{"claude", "Claude in der Werkstatt"})
 		}
 		if cfg.Tickets != nil { // owner 2026-11-06: the Werkstatt's tickets, on the Übersicht since homes#362
-			out = append(out, boxSlot{"werkstatt", "Werkstatt"})
+			out = append(out, boxSlot{"werkstatt", "Offene Tickets"})
 		}
 		return out
 	case "/box/personen":
@@ -314,13 +314,13 @@ func trim(s string, n int) string {
 func werkstattCard(ctx context.Context, t *werkstatt.Tickets) string {
 	ts, err := t.Open(ctx)
 	if err != nil {
-		return "<h2>Werkstatt</h2><p class=gelb>GitHub ist gerade nicht erreichbar.</p>"
+		return "<h2>Offene Tickets</h2><p class=gelb>GitHub ist gerade nicht erreichbar.</p>"
 	}
 	if len(ts) == 0 {
-		return "<h2>Werkstatt</h2><p class=k>keine offenen Tickets</p>"
+		return "<h2>Offene Tickets</h2><p class=k>keine</p>"
 	}
 	var b strings.Builder
-	b.WriteString("<h2>Werkstatt</h2><table>")
+	b.WriteString("<h2>Offene Tickets</h2><table>")
 	for _, x := range ts {
 		who := "pi arbeitet daran"
 		if x.Label == "needs-claude" {

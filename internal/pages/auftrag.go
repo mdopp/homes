@@ -24,12 +24,12 @@ func Auftrag(cfg StartConfig) http.HandlerFunc {
 		id := r.PathValue("id")
 		switch {
 		case !cfg.Auftraege || !auftragID.MatchString(id):
-			missing{http.StatusNotFound, "Diesen Auftrag kennt Homes nicht.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Diesen Auftrag kennt Homes nicht.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		case !isAdmin(r):
-			missing{http.StatusForbidden, "Aufträge gibt es nur für die Admins der Box.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusForbidden, "Die Werkstatt gibt es nur für die Admins der Box.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		default:
-			b := familyHead(r, cfg, "Aufträge")
-			b.WriteString("<h1>Auftrag " + html.EscapeString(id) + "</h1><p>Aufträge öffnen sich in der Homes-App.</p>" +
+			b := familyHead(r, cfg, "Werkstatt")
+			b.WriteString("<h1>Auftrag " + html.EscapeString(id) + "</h1><p>Die Werkstatt öffnet sich in der Homes-App.</p>" +
 				`<p><a class=knopf href="` + html.EscapeString(app.Scheme+"://auftrag/"+id) + `">In der Homes-App öffnen</a></p>`)
 			writePage(w, http.StatusOK, b)
 		}
@@ -52,11 +52,11 @@ func AuftragBesprechen(cfg StartConfig) http.HandlerFunc {
 		n := r.PathValue("n")
 		switch {
 		case !cfg.Auftraege || !inboxNr.MatchString(n):
-			missing{http.StatusNotFound, "Diese Entscheidung kennt Homes nicht.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Diese Entscheidung kennt Homes nicht.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		case !isAdmin(r):
-			missing{http.StatusForbidden, "Aufträge gibt es nur für die Admins der Box.", "Aufträge", "/start", "Zum Start"}.write(w, r, cfg)
+			missing{http.StatusForbidden, "Die Werkstatt gibt es nur für die Admins der Box.", "Werkstatt", "/start", "Zum Start"}.write(w, r, cfg)
 		default:
-			b := familyHead(r, cfg, "Aufträge")
+			b := familyHead(r, cfg, "Werkstatt")
 			b.WriteString("<h1>Vorschlag #" + n + " besprechen</h1><p>Das Gespräch öffnet sich in der Homes-App: dort erklärt dir die Box, was entschieden wird, warum, und wohin jede Wahl führt. Entschieden wird weiter in Laibs Inbox.</p>" +
 				`<p><a class=knopf href="` + html.EscapeString(app.Scheme+"://auftrag/besprechen/"+n) + `">In der Homes-App öffnen</a></p>`)
 			if cfg.LaibURL != "" {

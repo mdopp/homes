@@ -284,19 +284,19 @@ func (b Board) Vor(id string) (n int) {
 	return n
 }
 
-// Offen is the app's Aufträge tile's line (homes-android): „2 laufen · 1 wartet auf dich“, „1 bereit“, „nichts offen“;
-// wartend is how many of its cards wait for him, as the badge counts them (homes internal/warten), never a count of its own.
-func (b Board) Offen(wartend int) string {
-	n, z := map[string]int{"w": wartend}, []string{}
+// Offen is the tile „Werkstatt“'s line (homes-android): only what happens there, „2 laufen · 1 wartet auf den Start“;
+// what needs him is said in one place, „Für dich“ (owner 2026-12-22).
+func (b Board) Offen() string {
+	n, z := map[string]int{}, []string{}
 	for _, k := range b.Karten() {
-		n[map[string]string{"laeuft": "l", "bereit": "b"}[k.Stand]]++
+		n[k.Stand]++
 	}
-	for _, g := range [][3]string{{"l", "läuft", "laufen"}, {"w", "braucht dich", "brauchen dich"}, {"b", "bereit", "bereit"}} {
+	for _, g := range [][3]string{{"laeuft", "läuft", "laufen"}, {"bereit", "wartet auf den Start", "warten auf den Start"}} {
 		if v := n[g[0]]; v > 0 {
 			z = append(z, strconv.Itoa(v)+" "+g[1+min(v-1, 1)])
 		}
 	}
-	return map[bool]string{true: "nichts offen", false: strings.Join(z, " · ")}[len(z) == 0]
+	return map[bool]string{true: "Gerade nichts in Arbeit", false: strings.Join(z, " · ")}[len(z) == 0]
 }
 
 // Wer is who wrote a line: the owner (du; the dashboard is a person at it),

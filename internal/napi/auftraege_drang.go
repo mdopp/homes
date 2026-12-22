@@ -26,7 +26,7 @@ const (
 	saysEsGehtLos    = "Gut, es geht los: die Werkstatt hat den Auftrag jetzt. Was sie tut, siehst du hier auf der Karte."
 	saysErstFragen   = "Bevor es losgeht: dafür müsste die Werkstatt %s. Soll sie anfangen?\nwahl: [\"Ja, los\", \"Noch nicht\"]"
 	saysWartetAufJa  = "Ich habe es aufgenommen. Die Werkstatt fängt erst an, wenn du ja sagst: dafür müsste sie %s.\nwahl: [\"Ja, los\", \"Noch nicht\"]"
-	saysLosGehtNicht = "Ich konnte den Auftrag gerade nicht starten: das Auftragsbrett hat nicht mitgemacht. Tipp auf „Los“, dann versuche ich es noch einmal."
+	saysLosGehtNicht = "Ich konnte den Auftrag gerade nicht starten: die Werkstatt hat nicht mitgemacht. Tipp auf „Los“, dann versuche ich es noch einmal."
 )
 
 // A push is a line of drangWort with at least one drangKern: „BAUE ES JETZT“, „Los“, „mach schon“.

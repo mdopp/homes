@@ -118,7 +118,7 @@ func TestStummeQuelle(t *testing.T) {
 	q, _, bf := quellen(t)
 	bf.Status = 502
 	s := q.Fuer(t.Context(), "de", "michael", true)
-	if s.Anzahl != 2 || len(s.Stumm) != 1 || s.Stumm[0] != "Das Auftragsbrett hat nicht geantwortet: was dort wartet, fehlt hier." {
+	if s.Anzahl != 2 || len(s.Stumm) != 1 || s.Stumm[0] != "Die Werkstatt hat nicht geantwortet: was dort wartet, fehlt hier." {
 		t.Errorf("board silent: %+v", s)
 	}
 	q.Laib = &laib.Client{URL: "http://127.0.0.1:1", Token: "x"}

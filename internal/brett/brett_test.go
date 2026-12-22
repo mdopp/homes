@@ -500,12 +500,18 @@ func TestJetztOnlyWhileTheCardRuns(t *testing.T) {
 	}
 }
 
-// The app's Aufträge tile says what runs and what waits for the admin
-// (owner field feedback 2026-12-07): what runs and what is ready by the
-// board, what waits as the badge counts it (homes internal/warten, owner
-// 2026-12-11), in German singular or plural; an empty board says so.
+// The tile „Werkstatt“ says only what happens there (owner 2026-12-22):
+// what runs and what waits for its start, in German singular or plural;
+// a card that needs him is „Für dich“'s, never counted here.
 func TestOffen(t *testing.T) {
-	board := func(status ...string) Board {
+	for want, status := range map[string][]string{
+		"Gerade nichts in Arbeit":           {},
+		"Gerade nichts in Arbeit ":          {"done", "archived", "triage"},
+		"Gerade nichts in Arbeit  ":         {"blocked", "review"},
+		"1 läuft":                           {"running", "done", "blocked"},
+		"2 laufen · 1 wartet auf den Start": {"running", "running", "ready"},
+		"1 läuft · 3 warten auf den Start":  {"running", "blocked", "triage", "todo", "ready", "scheduled"},
+	} {
 		var b Board
 		b.Columns = append(b.Columns, struct {
 			Name  string `json:"name"`
@@ -514,32 +520,9 @@ func TestOffen(t *testing.T) {
 		for i, s := range status {
 			b.Columns[0].Tasks = append(b.Columns[0].Tasks, Task{ID: "t_" + strconv.Itoa(i), Status: s})
 		}
-		return b
-	}
-	for want, c := range map[string]struct {
-		b       Board
-		wartend int
-	}{
-		"nichts offen":              {board(), 0},
-		"nichts offen ":             {board("done", "archived", "triage"), 0},
-		"1 läuft":                   {board("running", "done"), 0},
-		"2 laufen · 1 braucht dich": {board("running", "running", "blocked"), 1},
-		"2 brauchen dich":           {board("blocked", "review"), 2},
-		"1 läuft · 2 brauchen dich · 3 bereit": {board("running", "blocked", "triage", "todo", "ready", "scheduled"), 2},
-		"1 bereit": {board("ready"), 0},
-	} {
-		if got := c.b.Offen(c.wartend); got != strings.TrimSpace(want) {
-			t.Errorf("%s: got %q", want, got)
+		if got := b.Offen(); got != strings.TrimSpace(want) {
+			t.Errorf("%v: got %q, want %q", status, got, want)
 		}
-	}
-	// the door's own board: one put to work runs; how many wait is the badge's (homes internal/warten)
-	bf := brettfake.New()
-	srv := bf.Server()
-	defer srv.Close()
-	c := &Client{URL: srv.URL, Key: brettfake.Key}
-	bf.Arbeitet(brettfake.Frage, 1, nil)
-	if b, err := c.Board(t.Context()); err != nil || b.Offen(1) != "1 läuft · 1 braucht dich" {
-		t.Fatalf("one at work: %q %v", b.Offen(1), err)
 	}
 }
 

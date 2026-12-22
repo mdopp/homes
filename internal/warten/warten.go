@@ -3,7 +3,7 @@
 // konsistent sein!“; 2026-12-22: „nur noch eine Stelle“). The orange number
 // of Start's row „Für dich“, the page, the app's badge, its notification
 // (/napi/jetzt) and /napi/wartet all say Fuer's, never one of their own; the
-// app's Aufträge tile and the board say its share, the cards.
+// tile „Werkstatt“ says only what runs there.
 //
 // For an admin that is: Laib's open Inbox entries (a decision), the
 // Auftragsbrett's cards that ask her (a question), do not get any further (a
@@ -56,7 +56,7 @@ type (
 	// and exactly the items it counts, each with where it is opened.
 	Stand struct {
 		Anzahl    int       `json:"anzahl"`
-		Satz      string    `json:"satz,omitempty"` // „1 Entscheidung in der Inbox · 2 Fragen auf dem Auftragsbrett“; "" at 0
+		Satz      string    `json:"satz,omitempty"` // „1 Freigabe · 2 Aufträge fragen dich“; "" at 0
 		Teile     []Teil    `json:"teile"`
 		Eintraege []Eintrag `json:"eintraege"`
 		Stumm     []string  `json:"stumm,omitempty"` // a source that did not answer, in a sentence: its items are missing
