@@ -10,9 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -60,7 +58,7 @@ func FromEnv() *Client {
 		return nil
 	}
 	if u, err := url.Parse(c.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		log.Printf("homes: HOMES_DOKUMENTE_URL is not an http(s) address: a scan is not changed from here")
+		protokoll.Printf("homes: HOMES_DOKUMENTE_URL is not an http(s) address: a scan is not changed from here")
 		return nil
 	}
 	return c
@@ -141,7 +139,7 @@ func (c *Client) post(ctx context.Context, w Wunsch, out *antwort) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
+		return protokoll.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }

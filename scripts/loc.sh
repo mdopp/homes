@@ -518,8 +518,8 @@ budget cmd 1965 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,646 → 21,739): bote.Client.Unterwegs and ha.WillSchalten, with HA's dry run in the fake;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): samba's device and forget, whose each is, and the fake's end of them (connectors 21,747 -> 21,841)
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,841 → 21,887): its import line per file;
-# 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): internal/stapel, Dokumente asked for what a person wants of their scan (122), and its fake; the status' kann (connectors 21,887 -> 22,073)
-budget connectors 22073 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): internal/stapel, Dokumente asked for what a person wants of their scan (122), and its fake; the status' kann (connectors 21,887 -> 22,071)
+budget connectors 22071 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
