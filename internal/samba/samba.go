@@ -5,6 +5,10 @@
 // "<name> <unix time the password was set, 0: none>" for each family
 // member and admin. The password never touches a disk, an argv or a log:
 // it sits in the pipe until samba hands it to smbpasswd on stdin.
+//
+// A paired phone gets an account of its own the same way, "device <login>
+// <id> <password, base64>", and loses it by "forget <id>"; the file devices
+// is whose each is, "<id> <login>".
 package samba
 
 import (
@@ -41,6 +45,7 @@ var (
 	ErrNotMember   = errors.New("not in family or admins")
 	ErrPassword    = errors.New("password: 8 to 128 characters, one line")
 	ErrUnconfirmed = errors.New("handed over, but samba did not confirm it")
+	ErrNoPhones    = errors.New("this file-share gives phones no account (no devices)")
 )
 
 // Wait is how long Set and Clear wait for samba's status. A variable for the tests.
@@ -122,6 +127,70 @@ func (d *Dir) Set(who, password string) error {
 // Clear takes who's password away, and with it the account.
 func (d *Dir) Clear(who string) error {
 	return d.send(who, "clear "+who, time.Time.IsZero)
+}
+
+// Phones are the phones with an account, id → login; ErrNoPhones when this
+// file-share knows none.
+func (d *Dir) Phones() (map[string]string, error) {
+	if d == nil {
+		return nil, ErrNoShare
+	}
+	b, err := os.ReadFile(filepath.Join(d.Path, "devices"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNoPhones
+	}
+	out := map[string]string{}
+	for line := range strings.Lines(string(b)) {
+		if id, login, ok := strings.Cut(strings.TrimSpace(line), " "); ok {
+			out[id] = login
+		}
+	}
+	return out, err
+}
+
+var phone = regexp.MustCompile(`^[0-9a-f]{12}$`) // a device's id (devices.Mint), as samba-accounts.sh takes it
+
+// SetPhone gives who's phone an account of its own, or its account a new
+// password, and says its name.
+func (d *Dir) SetPhone(who, id, password string) (string, error) {
+	if _, err := d.Phones(); err != nil {
+		return "", err
+	}
+	if !name.MatchString(who) || !phone.MatchString(id) {
+		return "", ErrNotMember
+	}
+	written := func() time.Time { // samba writes the file anew after each password it set
+		fi, err := os.Stat(filepath.Join(d.Path, "devices"))
+		if err != nil {
+			return time.Time{}
+		}
+		return fi.ModTime()
+	}
+	before := written()
+	return "geraet-" + id, d.sendPhone("device "+who+" "+id+" "+base64.StdEncoding.EncodeToString([]byte(password)), func(all map[string]string) bool {
+		return all[id] == who && !written().Equal(before)
+	})
+}
+
+// ForgetPhone takes a phone's account away; samba ends its open connections.
+func (d *Dir) ForgetPhone(id string) error {
+	all, err := d.Phones()
+	if _, ok := all[id]; !ok || err != nil {
+		return err
+	}
+	return d.sendPhone("forget "+id, func(all map[string]string) bool { _, ok := all[id]; return !ok })
+}
+
+func (d *Dir) sendPhone(line string, done func(map[string]string) bool) error {
+	if err := d.write(line + "\n"); err != nil {
+		return err
+	}
+	for end := time.Now().Add(Wait); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if all, err := d.Phones(); err == nil && done(all) {
+			return nil
+		}
+	}
+	return ErrUnconfirmed
 }
 
 func okPassword(p string) bool {

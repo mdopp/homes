@@ -53,6 +53,9 @@ Assistant that is no reading, a sentence to the Bote, a scan order, a new
    `{"ok": false, "grund": "draussen", "error", "fehler": the sentence in the
    reader's language, "seite": "/raeume"}`, the same for every route
    (`internal/napi/draussen.go`).
+7. **The phone's access to the network drive is handed out at home only**
+   (2026-12-22, `POST /napi/netzlaufwerk`): the same gate, though nothing is
+   switched. The drive itself is open only there.
 
 ## Consequences
 
