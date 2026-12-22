@@ -15,11 +15,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/bote/botefake"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/napi"
 )
 
@@ -156,6 +158,93 @@ func TestTheRefusalFromOutside(t *testing.T) {
 	rec = httptest.NewRecorder()
 	if h.ServeHTTP(rec, req); rec.Code != 303 || !slices.Contains(gehoert(), "HA /api/services/light/turn_off") {
 		t.Errorf("a page from outside: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// Owner 2026-12-22, on Signal and Sprechen: away from home the app's Sprechen
+// answers, writes on the list and switches nothing (ADR 0009 §4). The sentence goes to the Hermes
+// without a switch (laib's bote-unterwegs, whose test calls every switch against
+// the real program); the Bote and Home Assistant hear nothing that acts.
+func TestSprechenVonUnterwegsAntwortetUndSchaltetNichts(t *testing.T) {
+	s, gehoert := hausHoert(t)
+	fake := hafake.New("ha")
+	t.Cleanup(fake.Close)
+	fake.SetIntent("Mach das Flurlicht aus", hafake.Intent{Type: "action_done", Speech: "Ist aus.", Entity: "light.flur", Service: "turn_off"})
+	fake.SetIntent("Wie warm ist es", hafake.Intent{Type: "query_answer", Speech: "20 Grad."})
+	fake.SetIntent("Setz Milch auf die Liste", hafake.Intent{Type: "action_done", Speech: "Milch ist drauf.", Entity: "todo.einkauf", Service: "add_item"})
+	*s.napi.HA = ha.Client{URL: fake.URL, Token: "ha"}
+	lf := botefake.New("lesen")
+	t.Cleanup(lf.Close)
+	t.Setenv("HOMES_BOTE_URL", s.bote.URL)
+	t.Setenv("HOMES_BOTE_KEY", "k")
+	t.Setenv("HOMES_BOTE_UNTERWEGS_URL", lf.Base())
+	t.Setenv("HOMES_BOTE_UNTERWEGS_KEY", "lesen")
+	*s.bote = *bote.FromEnv()
+	h := routes(s)
+	ask := func(methode, pfad, body, von string) (int, map[string]any) {
+		req := httptest.NewRequest(methode, pfad, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer dev1")
+		req.Header.Set("X-Forwarded-For", von)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		var out map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	const draussen, satz = "203.0.113.9", "Unterwegs geht Schalten nur mit VPN oder im Browser, mit dem zweiten Faktor."
+
+	lf.SetReply("Morgen ist Elternabend.")
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Was ist morgen?"}`, draussen); code != 200 || out["antwort"] != "Morgen ist Elternabend." || out["grund"] != nil {
+		t.Errorf("a question from outside: %d %v", code, out)
+	}
+	msgs := lf.Seen()[0].Messages()
+	if !strings.Contains(msgs[0]["content"], "„anna“") || !strings.Contains(msgs[0]["content"], "nicht zu Hause") || lf.Seen()[0].SessionKey != "homes:anna" {
+		t.Errorf("the Hermes without a switch is not told who asks and from where: %v", msgs)
+	}
+	// what HA answers itself at home, it is not asked outside: that call acts on what it understands
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Wie warm ist es"}`, draussen); code != 200 || out["antwort"] != "Morgen ist Elternabend." {
+		t.Errorf("a question HA knows, from outside: %d %v", code, out)
+	}
+	// HA has a list intent of its own: that is no switch
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Setz Milch auf die Liste"}`, draussen); code != 200 || out["grund"] != nil || !strings.Contains(lf.Seen()[len(lf.Seen())-1].Messages()[1]["content"], "Milch") {
+		t.Errorf("the list from outside: %d %v", code, out)
+	}
+	// a sentence HA would switch on: refused with the lamp's page, nobody else is asked
+	vorher := len(lf.Seen())
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Mach das Flurlicht aus","verfolgen":true}`, draussen); code != 409 || out["grund"] != "draussen" || out["fehler"] != satz || out["seite"] != "/raeume/light.flur" || len(lf.Seen()) != vorher {
+		t.Errorf("a switch from outside: %d %v", code, out)
+	}
+	// one only the model understood: the same offer under its words, now and in a followed turn
+	lf.SetReply("Das geht von hier nicht.\n[schalten]")
+	pruefe := func(wo string, out map[string]any) {
+		if out["antwort"] != "Das geht von hier nicht.\n\n"+satz || out["grund"] != "draussen" || out["seite"] != "/raeume" {
+			t.Errorf("%s: %v", wo, out)
+		}
+	}
+	_, out := ask("POST", "/napi/sprechen", `{"text":"Mach es gemütlich"}`, draussen)
+	pruefe("asked to switch", out)
+	code, zug := ask("POST", "/napi/sprechen", `{"text":"Mach es gemütlich","verfolgen":true}`, draussen)
+	if code != 202 {
+		t.Fatalf("a followed turn: %d %v", code, zug)
+	}
+	for range 200 {
+		if _, out = ask("GET", "/napi/sprechen/zug/"+zug["zug"].(string), "", draussen); out["stand"] != "laeuft" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	pruefe("a followed turn", out)
+	if g := gehoert(); len(g) > 0 || len(fake.Calls()) > 0 || len(fake.Said()) > 0 {
+		t.Errorf("from outside the house heard %v %v %v", g, fake.Calls(), fake.Said())
+	}
+	// at home it is the Bote and HA, as before
+	vorher = len(lf.Seen())
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Mach das Flurlicht aus"}`, "192.168.178.20"); code != 200 || out["erledigt"] != true || len(fake.Calls()) != 1 {
+		t.Errorf("a switch at home: %d %v", code, out)
+	}
+	ask("POST", "/napi/sprechen", `{"text":"Mach es gemütlich"}`, "192.168.178.20")
+	if g := gehoert(); !slices.Equal(g, []string{"Bote"}) || len(lf.Seen()) != vorher {
+		t.Errorf("at home the Bote is asked: %v", g)
 	}
 }
 

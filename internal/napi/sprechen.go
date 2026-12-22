@@ -10,9 +10,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/bote"
+	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/notify"
+	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/usage"
 )
 
@@ -66,6 +68,13 @@ func (s *sprechen) routes(gs gruppen) {
 // taken off its last line (brett.WahlAus), and when it broke off what came
 // with Homes' line why. No reply: {"fehler"}, 503 the assistant is silent,
 // 504 no first word in time.
+//
+// From outside (ADR 0009 §4) nothing of this may act on the house: HA is
+// asked only whether the sentence would switch something, and then the
+// answer is the refusal with the device's page (409, draussen.go);
+// everything else goes to the Hermes without a switch, and a reply that
+// says it was asked to switch carries "grund" and "seite" too. Without
+// that Hermes the whole route is refused.
 func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Text      string
@@ -84,11 +93,25 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 		sagFehler(w, http.StatusBadRequest, saysSprechenLang)
 		return
 	}
-	if daheim.Pruefen(r.Context()) != nil { // the assistant switches when asked to: from outside on the page only (draussen answers)
-		return
+	b, nurDaheimSatz := s.bote, ""
+	if !daheim.Darf(r.Context()) { // the Bote switches when asked to: from outside only the Hermes that reads (ADR 0009 §4)
+		if b = s.bote.Unterwegs; b == nil {
+			daheim.Pruefen(r.Context()) // refused; draussen answers
+			return
+		}
+		nurDaheimSatz = texte.Von(r).T(GrundDraussen)
 	}
 	s.usage.Count("sprechen.senden") // that one was sent, never what (haus#50), as the web's field
-	if e, ok := s.hausZuerst(r, text); ok {
+	if nurDaheimSatz != "" {
+		if geraet, ja := s.willSchalten(r, text); ja {
+			seite := raeume
+			if geraet != "" {
+				seite = cards.ThingPage(geraet)
+			}
+			nurDaheim(w, r, seite)
+			return
+		}
+	} else if e, ok := s.hausZuerst(r, text); ok {
 		out := map[string]any{"antwort": e.Satz}
 		if e.Geschalt {
 			out["erledigt"] = true
@@ -98,11 +121,11 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	}
 	person := personOf(r, s.whoami)
 	if body.Verfolgen && person != "" {
-		s.verfolgen(w, r, person, text)
+		s.verfolgen(w, r, b, person, text, nurDaheimSatz)
 		return
 	}
-	reply, aus := s.bote.Zug(r.Context(), bote.Person{User: person}, text, sprechenWait, sprechenTurn, nil, nil)
-	out := zugAntwort(reply, aus)
+	reply, aus := b.Zug(r.Context(), bote.Person{User: person}, text, sprechenWait, sprechenTurn, nil, nil)
+	out := zugAntwort(reply, aus, nurDaheimSatz)
 	code := http.StatusOK
 	switch aus {
 	case bote.Stumm:
@@ -112,6 +135,18 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, code, out)
+}
+
+// willSchalten is whether Home Assistant's own intents take text for a
+// switch, within haWait; nothing is run.
+func (s *sprechen) willSchalten(r *http.Request, text string) (string, bool) {
+	if s.ha == nil {
+		return "", false
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), haWait)
+	defer cancel()
+	lang, _, _ := strings.Cut(s.stt.Sprache(), "-")
+	return s.ha.WillSchalten(ctx, text, lang)
 }
 
 // hausZuerst is Home Assistant's own answer to text, within haWait; not ok

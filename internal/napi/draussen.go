@@ -33,9 +33,17 @@ func (d *draussen) WriteHeader(code int) {
 		d.ResponseWriter.WriteHeader(code)
 		return
 	}
-	d.Header().Set("Cache-Control", "no-store")
-	satz := texte.Von(d.r).T("draussen")
-	answer(d.ResponseWriter, http.StatusConflict, map[string]any{"ok": false, "grund": GrundDraussen, "error": satz, "fehler": satz, "seite": "/raeume"})
+	nurDaheim(d.ResponseWriter, d.r, raeume)
+}
+
+// raeume is where a signed-in person switches everything.
+const raeume = "/raeume"
+
+// nurDaheim is the refusal in words, with the page where it goes.
+func nurDaheim(w http.ResponseWriter, r *http.Request, seite string) {
+	w.Header().Set("Cache-Control", "no-store")
+	satz := texte.Von(r).T(GrundDraussen)
+	answer(w, http.StatusConflict, map[string]any{"ok": false, "grund": GrundDraussen, "error": satz, "fehler": satz, "seite": seite})
 }
 
 // Flush is the event stream's; it says so itself (http.Flusher).

@@ -77,7 +77,7 @@ func katalog(s site) []modul.Modul {
 			Env: []string{"HOMES_ENERGY_FLOW", "HOMES_ENERGY_TOTALS", "HOMES_ENERGY_STATS"}}, // no widget since 2026-11-28 (owner): the app's tile opens /energie, reads /napi/portal/energy
 			n.HA != nil, "Auf dieser Box läuft kein Home Assistant."),
 		bau(modul.Modul{Name: "sprechen", Backend: "bote", Einrichtung: einrichten.App("Signal", "org.thoughtcrime.securesms", einrichten.Signal(s.boteSignal), "https://support.signal.org/hc/de/articles/360007318691", "schritt.signal"),
-			Env: []string{"HOMES_BOTE_URL", "HOMES_BOTE_KEY", "HOMES_STT_PROVIDER", "HOMES_STT_LANGUAGE", "HOMES_BOTE_SIGNAL"}},
+			Env: []string{"HOMES_BOTE_URL", "HOMES_BOTE_KEY", "HOMES_BOTE_UNTERWEGS_URL", "HOMES_BOTE_UNTERWEGS_KEY", "HOMES_STT_PROVIDER", "HOMES_STT_LANGUAGE", "HOMES_BOTE_SIGNAL"}},
 			s.bote != nil, "Auf dieser Box läuft kein Bote."),
 		bau(modul.Modul{Name: "kalender", Backend: "radicale", Standard: "caldav",
 			Env: append([]string{"HOMES_RADICALE_CALENDAR", "HOMES_RADICALE_PUBLIC_URL"}, radicale...), Start: []string{"heute"}},

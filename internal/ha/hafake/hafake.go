@@ -127,6 +127,32 @@ func (h *HA) conversation(w http.ResponseWriter, r *http.Request) {
 		"data":   map[string]any{"success": []any{map[string]any{"type": "entity", "id": in.Entity}}}}, "conversation_id": "c1"})
 }
 
+// probelauf is HA's dry run of sentences: per sentence the intent and the
+// entities it would act on, null for one it does not know; nothing runs and
+// nothing is said. h.mu is held.
+func (h *HA) probelauf(saetze []any) []any {
+	out := []any{}
+	for _, s := range saetze {
+		in, ok := h.intents[strings.ToLower(strings.TrimSpace(fmt.Sprint(s)))]
+		if !ok {
+			out = append(out, nil)
+			continue
+		}
+		name, targets := "HassTurnOff", map[string]any{}
+		if in.Type == "query_answer" {
+			name = "HassGetState"
+		}
+		if strings.HasPrefix(in.Entity, "todo.") {
+			name = "HassListAddItem"
+		}
+		if in.Entity != "" {
+			targets[in.Entity] = map[string]any{"matched": true}
+		}
+		out = append(out, map[string]any{"source": "builtin", "match": true, "intent": map[string]any{"name": name}, "targets": targets})
+	}
+	return out
+}
+
 // AddTrace puts one run's full trace (trace/get's shape: run_id,
 // timestamp, script_execution, last_step, trace, config) under automation id.
 func (h *HA) AddTrace(id string, trace map[string]any) {
@@ -1338,6 +1364,8 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			result = h.floors
 		case "tag/list":
 			result = h.tags
+		case "conversation/agent/homeassistant/debug":
+			result = map[string]any{"results": h.probelauf(m["sentences"].([]any))}
 		case "search/related":
 			if h.notAdmin { // an administrator's, as HA's search is
 				h.mu.Unlock()
