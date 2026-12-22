@@ -775,8 +775,8 @@ func tagDienst(h *ha.Client, l *laib.Client, n *notify.Client, dir string) *taga
 func mitLease(b *bote.Client, j *judge.Client) {
 	if b != nil && j != nil {
 		b.Laedt = j.Laedt
-		if b.Lesen != nil {
-			b.Lesen.Laedt = j.Laedt
+		if b.Unterwegs != nil {
+			b.Unterwegs.Laedt = j.Laedt
 		}
 	}
 }

@@ -162,8 +162,8 @@ func TestTheRefusalFromOutside(t *testing.T) {
 }
 
 // Owner 2026-12-22, on Signal and Sprechen: away from home the app's Sprechen
-// answers and switches nothing (ADR 0009 §4). The sentence goes to the Hermes
-// that only reads (laib's bote-lesen, whose test calls every switch against
+// answers, writes on the list and switches nothing (ADR 0009 §4). The sentence goes to the Hermes
+// without a switch (laib's bote-unterwegs, whose test calls every switch against
 // the real program); the Bote and Home Assistant hear nothing that acts.
 func TestSprechenVonUnterwegsAntwortetUndSchaltetNichts(t *testing.T) {
 	s, gehoert := hausHoert(t)
@@ -171,13 +171,14 @@ func TestSprechenVonUnterwegsAntwortetUndSchaltetNichts(t *testing.T) {
 	t.Cleanup(fake.Close)
 	fake.SetIntent("Mach das Flurlicht aus", hafake.Intent{Type: "action_done", Speech: "Ist aus.", Entity: "light.flur", Service: "turn_off"})
 	fake.SetIntent("Wie warm ist es", hafake.Intent{Type: "query_answer", Speech: "20 Grad."})
+	fake.SetIntent("Setz Milch auf die Liste", hafake.Intent{Type: "action_done", Speech: "Milch ist drauf.", Entity: "todo.einkauf", Service: "add_item"})
 	*s.napi.HA = ha.Client{URL: fake.URL, Token: "ha"}
 	lf := botefake.New("lesen")
 	t.Cleanup(lf.Close)
 	t.Setenv("HOMES_BOTE_URL", s.bote.URL)
 	t.Setenv("HOMES_BOTE_KEY", "k")
-	t.Setenv("HOMES_BOTE_LESEN_URL", lf.Base())
-	t.Setenv("HOMES_BOTE_LESEN_KEY", "lesen")
+	t.Setenv("HOMES_BOTE_UNTERWEGS_URL", lf.Base())
+	t.Setenv("HOMES_BOTE_UNTERWEGS_KEY", "lesen")
 	*s.bote = *bote.FromEnv()
 	h := routes(s)
 	ask := func(methode, pfad, body, von string) (int, map[string]any) {
@@ -198,11 +199,15 @@ func TestSprechenVonUnterwegsAntwortetUndSchaltetNichts(t *testing.T) {
 	}
 	msgs := lf.Seen()[0].Messages()
 	if !strings.Contains(msgs[0]["content"], "„anna“") || !strings.Contains(msgs[0]["content"], "nicht zu Hause") || lf.Seen()[0].SessionKey != "homes:anna" {
-		t.Errorf("the reading Hermes is not told who asks and from where: %v", msgs)
+		t.Errorf("the Hermes without a switch is not told who asks and from where: %v", msgs)
 	}
 	// what HA answers itself at home, it is not asked outside: that call acts on what it understands
 	if code, out := ask("POST", "/napi/sprechen", `{"text":"Wie warm ist es"}`, draussen); code != 200 || out["antwort"] != "Morgen ist Elternabend." {
 		t.Errorf("a question HA knows, from outside: %d %v", code, out)
+	}
+	// HA has a list intent of its own: that is no switch
+	if code, out := ask("POST", "/napi/sprechen", `{"text":"Setz Milch auf die Liste"}`, draussen); code != 200 || out["grund"] != nil || !strings.Contains(lf.Seen()[len(lf.Seen())-1].Messages()[1]["content"], "Milch") {
+		t.Errorf("the list from outside: %d %v", code, out)
 	}
 	// a sentence HA would switch on: refused with the lamp's page, nobody else is asked
 	vorher := len(lf.Seen())

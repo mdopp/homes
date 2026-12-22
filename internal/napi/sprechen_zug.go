@@ -25,7 +25,7 @@ import (
 // 0022 §3: messages to people go through their chat channel).
 type zug struct {
 	id, person, frage string
-	bote              *bote.Client // the Bote, or from outside the Hermes that only reads
+	bote              *bote.Client // the Bote, or from outside the Hermes without a switch
 	nurDaheim         string       // from outside: the sentence a switch gets
 	v                 *bote.Verlauf
 

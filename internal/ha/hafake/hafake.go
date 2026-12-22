@@ -142,6 +142,9 @@ func (h *HA) probelauf(saetze []any) []any {
 		if in.Type == "query_answer" {
 			name = "HassGetState"
 		}
+		if strings.HasPrefix(in.Entity, "todo.") {
+			name = "HassListAddItem"
+		}
 		if in.Entity != "" {
 			targets[in.Entity] = map[string]any{"matched": true}
 		}

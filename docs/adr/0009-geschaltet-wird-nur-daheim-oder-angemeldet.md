@@ -34,10 +34,12 @@ Assistant that is no reading, a sentence to the Bote, a scan order, a new
 4. **The Bote counts as a switch.** It switches when a sentence asks it to,
    and Homes cannot tell such a sentence from another. From outside the
    app's Sprechen therefore never reaches it: a second Hermes answers
-   there, one that has nothing to switch with (laib's `bote-lesen`: no
-   plugin, no Automat, only reading tools, an address and a key of its
-   own; `bote.Client.Lesen`). That holds by its tools, not by its prompt;
-   laib's `templates/bote/tests/test_lesen.py` calls every switch against
+   there, one that has nothing to switch with (laib's `bote-unterwegs`: no
+   plugin, no Automat, of Home Assistant only the state, an address and a
+   key of its own; `bote.Client.Unterwegs`). It answers, and writes on the
+   list, a reminder, a note or an appointment: the rule is about devices.
+   That holds by its tools, not by its prompt; laib's
+   `templates/bote/tests/test_unterwegs.py` calls every switch against
    the real program. Home Assistant is asked only for its dry run
    (`ha.WillSchalten`): a sentence it would switch on is refused with the
    device's page; one only the model understood ends in the same offer

@@ -72,7 +72,7 @@ func (s *sprechen) routes(gs gruppen) {
 // From outside (ADR 0009 §4) nothing of this may act on the house: HA is
 // asked only whether the sentence would switch something, and then the
 // answer is the refusal with the device's page (409, draussen.go);
-// everything else goes to the Hermes that only reads, and a reply that
+// everything else goes to the Hermes without a switch, and a reply that
 // says it was asked to switch carries "grund" and "seite" too. Without
 // that Hermes the whole route is refused.
 func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +95,7 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 	}
 	b, nurDaheimSatz := s.bote, ""
 	if !daheim.Darf(r.Context()) { // the Bote switches when asked to: from outside only the Hermes that reads (ADR 0009 §4)
-		if b = s.bote.Lesen; b == nil {
+		if b = s.bote.Unterwegs; b == nil {
 			daheim.Pruefen(r.Context()) // refused; draussen answers
 			return
 		}
