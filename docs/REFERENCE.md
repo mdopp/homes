@@ -3636,11 +3636,16 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
   `modellwahl.satz` („An Qwen 4 Q3 übergeben: Recherche – Bonsai 27B kam
   nach 12 Schritten nicht weiter.“), kept while the next model's run has
   none yet; the same sentence is the Werkstatt's comment in the `verlauf`.
+  `skills` (only when laib's Werkstatt recorded it, laib Ablauf L-219) is
+  `{"gegeben":[titel…], "geoeffnet":[titel…]}`: the Werkstatt's skills this
+  order was given and those its workers opened themselves, over all its
+  runs, German everyday titles, each once.
 - **Routes:**
   - `GET /napi/auftraege` → `GET /board` (plus each open card's detail
     for its gauge and word): `{"karten":[{id, titel, stand, art,
     arbeiter, aktualisiert, kontext, jetzt, modell, modell_name, brief,
-    antwortet, vor, grund, modell_grund}]}` (`art` always `auftrag`), newest first; done cards
+    antwortet, vor, grund, modell_grund,
+    skills}]}` (`art` always `auftrag`), newest first; done cards
     (`fertig`) and those archived in the last 14 days (`archiviert`, a
     model test's too: the door keeps them, laib Ablauf L-102) come with
     the rest, for the app's „Erledigt (n)“; Laib is not asked;
