@@ -22,7 +22,7 @@ HOMES_LLM_URL=http://host.containers.internal:11435/v1 HOMES_LLM_MODEL=gemma-4-e
 HOMES_BOTE_URL=http://host.containers.internal:8642/v1 HOMES_BOTE_KEY=<the Bote's API_SERVER_KEY> \
 HOMES_NOTIFY_URL=http://host.containers.internal:8645 HOMES_NOTIFY_KEY=<the Bote's BOTE_NOTIFY_TOKEN> \
 HOMES_BRETT_URL=http://host.containers.internal:8647 HOMES_BRETT_KEY=<the Bote's BOTE_BRETT_KEY, the Auftragsbrett's door> \
-HOMES_BUMPER_URL=http://host.containers.internal:18743 HOMES_BUMPER_KEY=<bumper's BUMPER_WLAN_KEY: the robot's Wi-Fi map on the Hauskarte> \
+HOMES_BUMPER_URL=http://host.containers.internal:18743 HOMES_BUMPER_KEY=<bumper's BUMPER_WLAN_KEY: the robot's Wi-Fi, relayed to the Rundgang> \
 HOMES_STT_PROVIDER=stt.faster_whisper HOMES_STT_LANGUAGE=de \
 HOMES_SAMBA_DIR=/samba-accounts HOMES_SAMBA_HOST=<the box's LAN address> \
 HOMES_ARCHIV_DIR=/archiv-eingang \
@@ -60,19 +60,16 @@ is answered on `/intern/rundgang.json`, `/intern/rundgang/schalten` and
 `/intern/rundgang/sauger…`
 ([REFERENCE](REFERENCE.md#der-rundgang-fragt-homes-owner-2026-12-19));
 unset, or without Home Assistant (module `geraete`), Homes serves none of them.
-
-`HOMES_RUNDGANG_URL` is the Rundgang's own address on the box (its port
-18640, e.g. `http://host.containers.internal:18640`), asked with the same
-`HOMES_RUNDGANG_TOKEN`: the Hauskarte reads each floor's plan, its name
-and Robert's maps laid on it from it (`/intern/hauskarte.json`, the
-pictures at `/intern/hauskarte/karte/…`; ADR 0008, 2026-12-21). Unset, not
-an http(s) address, or without the token, the Hauskarte lists each floor's
-devices instead.
+It also says the Rundgang is on the box: with `HOMES_APPS_URL`, `/hauskarte`
+answers a 302 to `HOMES_APPS_URL` + `/rundgang/` (ADR 0008, 2026-12-22);
+without either, a page says the house map is not set up here.
+`HOMES_RUNDGANG_URL` is no longer read (Homes draws no map since 2026-12-22).
 
 `HOMES_APPS_URL` is Laib's list of the box's pages and apps
 (`https://apps.<domain>/`, laib's `${APPS_URL}`, Ablauf L-164): Start's tile
-„Apps“, `/apps`, and `/napi/kann`'s area `apps` with `apps_url`. Unset or
-not an http(s) address: none of them.
+„Apps“, `/apps`, `/napi/kann`'s area `apps` with `apps_url`, and with
+`HOMES_RUNDGANG_TOKEN` the target of `/hauskarte`. Unset or not an http(s)
+address: none of them.
 
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves

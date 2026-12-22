@@ -254,10 +254,49 @@ differed from the Rundgang's. Now:
   Stand 17:48“ beside him; the admin's hint and the sentences above the
   map are gone.
 
+## 2026-12-22: one map, the Rundgang's
+
+The owner, 2026-12-22 (via the coordinator): „Ich möchte nicht hin und her
+springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im
+Zentrum.“ — „Ja. Und es soll die 2D-Karte und alles integrieren.“ The
+Rundgang's map (laib-apps `apps/rundgang`, PR #69) is now the one place:
+the plan, the devices to switch, the room sheets, Robert, the layers and
+the setup. This changes decision 3 again: Homes no longer shows the 2D
+Hauskarte.
+
+- **`/hauskarte` leads there.** It answers a `302` to `HOMES_APPS_URL` +
+  `/rundgang/`, the same for everyone, carrying a room named
+  (`?raum=<HA area>`) as the Rundgang's `?raum=`, the one parameter its
+  map reads (`web/karte.js`: that room's sheet on its floor); an old
+  `?etage=` is not carried, the Rundgang reads no floor from its address.
+  The path stays: the app's `/napi/geraet` names it and a robot's sheet
+  opens it in a Custom Tab, which shares the browser's login, and a 302
+  adds no history entry, so back works. Räume's link and a robot's „Zur
+  Hauskarte“ are the same redirect, shown only while it has a target.
+- **Without the Rundgang.** No `HOMES_APPS_URL` or no
+  `HOMES_RUNDGANG_TOKEN`: a page says the house map is not set up here and
+  leads to the room list. The Rundgang down is its own page's matter; the
+  owner agreed that then there is no map, and Homes' lists still switch.
+- **What went.** The plan drawn as SVG from the Rundgang's `zeichnung`,
+  its layers (Geräte, Roberts Karte, WLAN), the room and robot sheets, the
+  floor chips, Robert's short line, the maps' pictures relayed for the
+  browser (`/hauskarte/karte/…`), `internal/rundgang` (Homes' client of
+  `/intern/hauskarte.json`) with its fake, `HOMES_RUNDGANG_URL`, and the
+  words only they used. The Rundgang may now drop `zeichnung` from
+  `/intern/hauskarte.json`, its `POST /zeichnung` and `zeichnungen/`.
+- **What stays.** The relay the Rundgang uses (`/intern/rundgang.json`,
+  `/intern/rundgang/schalten`, `/intern/rundgang/sauger.json`,
+  `/intern/rundgang/sauger/<vacuum>/bild`) with Bumper's Wi-Fi, and
+  everything a robot's own page has. Matching Robert's rooms to the
+  house's by name, which an admin's view of the Hauskarte did, now runs
+  when an admin looks at the robot's page; the Rundgang's „Hier saugen“
+  reads that mapping through the relay.
+
 ## Consequences
 
 - Homes gets smaller again; the caps raised in December come down with
-  step 3.
+  step 3 and with the one map (2026-12-22: pages 28,626 → 27,481,
+  connectors 21,912 → 21,609).
 - Another household gets a house from the robot and its photos, without
   Claude; with a plan, a better one.
 - One more service on the box, and one more box-internal flow of household

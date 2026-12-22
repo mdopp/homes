@@ -50,8 +50,8 @@ func TestWLAN(t *testing.T) {
 }
 
 // bumper-wlan keeps one measurement per map (laib-apps#63): every one, newest
-// first, each found by its map's id or its name; one of before, that
-// answers only the newest, is that one.
+// first, with its map's id and name; one of before, that answers only the
+// newest, is that one.
 func TestWLANProKarte(t *testing.T) {
 	f := bumperfake.New()
 	defer f.Server.Close()
@@ -62,12 +62,6 @@ func TestWLANProKarte(t *testing.T) {
 	alle, err := c.WLAN(context.Background())
 	if err != nil || len(alle) != 2 || alle[0].Karte != "422199614" || alle[1].Karte != "1059044456" || alle[1].Name != "1.OG" {
 		t.Fatalf("%+v %v", alle, err)
-	}
-	for karte, want := range map[string]string{"422199614": "422199614", "1059044456": "1059044456", "1.OG": "1059044456", "496172622": "", "": ""} {
-		e, ok := bumper.Fuer(alle, karte)
-		if ok != (want != "") || e.Karte != want {
-			t.Errorf("%q: %+v %v, want %q", karte, e, ok, want)
-		}
 	}
 	vorher := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"mid":"422199614","gemessen":"2026-12-16T10:04:00Z","stufen":{"gut":[[8,8,50,40]]}}`))

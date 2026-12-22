@@ -13,9 +13,10 @@ import (
 // The robot's rooms and the house's (owner 2026-12-19: „Entscheide, was
 // klar ist“): Home Assistant keeps which of Robert's rooms is which of
 // the house's; Homes matches what the names say itself, when an admin
-// looks at the Hauskarte (raeumeErraten), and asks nothing as a list
+// looks at the robot's page (raeumeErraten; until 2026-12-22 the
+// Hauskarte's, now the Rundgang's, ADR 0008), and asks nothing as a list
 // (owner 2026-12-20: five rows of „Default“ — „Und was soll das sein?“).
-// The rest of the house's setup is the Rundgang's (ADR 0008).
+// The Rundgang's „Hier saugen“ reads that matching through the relay.
 
 // zuordnungenLesen reads each robot's matching and saves what is clear
 // by name (raeumeErraten), logged.
@@ -28,15 +29,15 @@ func zuordnungenLesen(r *http.Request, cfg StartConfig, vs []sauger.Sauger, name
 		fetch(r, func(ctx context.Context) {
 			z, err := v.ZuordnungLesen(ctx, cfg.HA)
 			if err != nil {
-				log.Printf("homes: hauskarte %s: mapping %v", id, err)
+				log.Printf("homes: sauger %s: mapping %v", id, err)
 				return
 			}
 			if neu := raeumeErraten(z, namen); len(neu) > 0 {
 				if err := v.ZuordnungSetzen(ctx, cfg.HA, zuordnungMit(z, neu), namen); err != nil {
-					log.Printf("homes: hauskarte %s: rooms matched by name: %v", id, err)
+					log.Printf("homes: sauger %s: rooms matched by name: %v", id, err)
 					return
 				}
-				log.Printf("homes: hauskarte %s: rooms matched by name by itself: %v", id, neu)
+				log.Printf("homes: sauger %s: rooms matched by name by itself: %v", id, neu)
 			}
 		})
 	}

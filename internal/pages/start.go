@@ -47,7 +47,6 @@ import (
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/qmd"
 	"github.com/mdopp/homes/internal/reitti"
-	"github.com/mdopp/homes/internal/rundgang"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
@@ -91,8 +90,8 @@ type StartConfig struct {
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
 	Docs        *paperless.Client // a document's page sends on to Paperless (haus#28)
 	Favorites   *favoriten.Store  // each person's things on Start (laib ADR 0017), pinned with ☆ (haus#35)
-	Rundgang    *rundgang.Client  // the house model: the Hauskarte's maps, floors and places (ADR 0008); nil: no maps, the devices as a list
-	WLAN        *bumper.Client    // the robot's Wi-Fi map on the Hauskarte (Bumper's bumper-wlan, owner 2026-12-16); nil: no chip „WLAN“
+	Rundgang    bool              // the Rundgang is on the box (HOMES_RUNDGANG_TOKEN): with AppsURL, /hauskarte leads to its map (ADR 0008)
+	WLAN        *bumper.Client    // Robert's Wi-Fi from Bumper (bumper-wlan), relayed to the Rundgang (rundgang_sauger.go); nil: none
 	Bote        *bote.Client      // the Sprechen field's (haus#12); nil: no field, no tab
 	Tags        *tagaktion.Dienst // what an NFC tag does, its page and its wishes (ADR 0004 §5, §8); nil: no page
 	Samba       *samba.Dir        // the network drive's passwords (haus#52, laib#296); nil: no page

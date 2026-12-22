@@ -36,18 +36,6 @@ var lampenfarben = []lampenfarbe{
 	{"pink", texte.FarbePink, 0, "#ff0099"},
 }
 
-// lampenSwatch is the colour a lamp that is on shows on the plan: its
-// chip's swatch (lampeJetzt); "" for none.
-func lampenSwatch(s ha.State) string {
-	w := lampeJetzt(s)
-	for _, f := range lampenfarben {
-		if w != "" && f.wert == w {
-			return f.swatch
-		}
-	}
-	return ""
-}
-
 // HA's colour modes (ColorMode): a white by kelvin, a colour by hue.
 var (
 	weissModi = map[string]bool{"color_temp": true, "hs": true, "xy": true, "rgb": true, "rgbw": true, "rgbww": true}

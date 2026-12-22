@@ -92,11 +92,11 @@ func main() {
 			// Anna's favourites on Start, the app's preview of the tiles (homes-android#245)
 			{"entity_id": "light.buero", "area_id": "buero"}, {"entity_id": "cover.esszimmer", "area_id": "esszimmer"},
 			{"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"}, {"entity_id": "cover.garage", "area_id": "garage"}, {"entity_id": "lock.haustuer", "area_id": "flur"},
-			{"entity_id": "light.garten", "area_id": "garten"}, // Draußen: a floor the Rundgang has no plan of, a chip as it has a lamp
+			{"entity_id": "light.garten", "area_id": "garten"}, // Draußen, a floor with a lamp
 			// a Voice PE still on another word: the Aktivierungswort page says Laib selects „Okay Nabu“ (owner 2026-10-30, 2026-12-04)
 			{"entity_id": "select.voice_pe_aktivierungswort", "area_id": "kueche", "translation_key": "wake_word", "entity_category": "config"},
 		})
-	// the Hauskarte's floors (owner 2026-12-16): the Rundgang's three with their plans, and the garden outside
+	// HA's floors, as the Rundgang's relay names them: three and the garden outside
 	fake.SetFloors([]map[string]any{{"floor_id": "og", "name": "Obergeschoss", "level": 1}, {"floor_id": "eg", "name": "Erdgeschoss", "level": 0},
 		{"floor_id": "keller", "name": "Keller", "level": -1}, {"floor_id": "draussen", "name": "Draußen"}})
 	fake.Set("select.voice_pe_aktivierungswort", "Hey Jarvis", map[string]any{"friendly_name": "Voice PE Aktivierungswort", "options": []string{"Okay Nabu", "Hey Jarvis"}})
@@ -183,6 +183,8 @@ func main() {
 	sagt := notifyfake.New("demo")
 	defer sagt.Close()
 	cfg.Notify = &notify.Client{URL: sagt.URL(), Key: "demo"}
+	// the box's apps (Laib's list, the Rundgang) as stand-in pages on the demo itself (appsDemo): the tile „Apps“, and /hauskarte's 302 (ADR 0008)
+	cfg.AppsURL, cfg.Rundgang = "http://"+*addr+"/demo/apps", true
 	// what the box lacks (ADR 0001 §10): Standortverlauf missing, Netzlaufwerk switched off, a wish to Laib
 	cfg.Module = demoModule(false)
 	// each module's setup a task for Anna (owner 2026-11-04): the Homes app, Audiobookshelf, Immich, Jellyfin; none ticked yet
@@ -193,6 +195,7 @@ func main() {
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	cfg.Gaeste = gast.Oeffnen(dir)                                                                          // Box → Gäste and a guest's page (ADR 0007); the demo is at home, 127.0.0.1
 	mux := http.NewServeMux()
+	appsDemo(mux)
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
 	mux.HandleFunc(pages.GaestePath, pages.Gaeste(cfg))
 	mux.HandleFunc(pages.GastPrefix, pages.Gast(cfg))
@@ -260,7 +263,7 @@ func main() {
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
 	// Immich red, two yellow, a decision waiting; Anna is an admin
 	start := mitLaib
-	start.LaibURL, start.AppsURL = "https://laib.example", "https://apps.example" // and the tile „Apps“ (laib Ablauf L-164)
+	start.LaibURL = "https://laib.example" // and the tile „Apps“ from cfg.AppsURL (laib Ablauf L-164)
 	// Sprechen, its tile on Start and its page, with a Bote and the microphone (owner 2026-11-07: the chat stays)
 	boteFake := botefake.New("demo")
 	defer boteFake.Close()

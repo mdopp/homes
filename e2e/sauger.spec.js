@@ -270,26 +270,20 @@ test('the joystick: a hidden page stops it', async ({ page }) => {
   await page.mouse.up();
 });
 
-// The Hauskarte: the robot's rooms whose names say it are matched by
-// Homes itself; the one no name says (Bad) is not asked as a list (owner
-// 2026-12-20); then the Küche's sheet has „Nur hier saugen“, and it
-// answers in place.
-test('Hauskarte: rooms matched by name, no list asked, then one room cleaned', async ({ page }, info) => {
-  await page.goto('/hauskarte');
-  await expect(page.locator('h1')).toHaveText('Hauskarte');
-  await expect(page.locator('svg.plan')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Einrichten', exact: true })).toBeVisible();
+// His page, as an admin: the robot's rooms whose names say it are matched
+// by Homes itself; the one no name says (Bad) is not asked as a list
+// (owner 2026-12-20); then „Nur Küche saugen“ answers in place.
+test('his page: rooms matched by name, no list asked, then one room cleaned', async ({ page }, info) => {
+  await page.goto(`/raeume/${robert}`);
+  const raeume = page.locator('#raeume');
   await expect(page.locator('#zuordnen, select')).toHaveCount(0);
   await expect(page.getByText('– keiner –')).toHaveCount(0);
   await mark(page);
-  const kueche = page.locator('svg.plan a[data-blatt="raum-kueche"] path'); // its lower left corner, where no dot lies
-  await kueche.click({ position: { x: 8, y: (await kueche.boundingBox()).height - 8 } });
-  const nur = page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' });
+  const nur = raeume.getByRole('button', { name: 'Nur Küche saugen' });
   await expect(nur).toBeVisible();
-  await bild(page, info, 'hauskarte.png');
+  await bild(raeume, info, 'sauger-raeume.png');
   await nur.click();
-  await expect(page.locator('#raum-kueche').getByRole('button', { name: 'Nur hier saugen' })).toBeEnabled();
-  await expect(page.locator('#raum-kueche')).toBeVisible();
+  await expect(raeume.getByRole('button', { name: 'Nur Küche saugen' })).toBeEnabled();
   expect(await stays(page)).toBe(true);
 });
 

@@ -1,18 +1,22 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"log"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mdopp/homes/internal/bumper"
+	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/schalter"
@@ -282,4 +286,23 @@ func rundgangRuf(s ha.State) (tor bool, call string) {
 		return false, "media_player." + map[bool]string{true: "media_pause", false: "media_play"}[s.State == "playing"]
 	}
 	return false, ""
+}
+
+// fensterKlassen are the binary sensors that are a window or a door: open on „on“.
+var fensterKlassen = map[string]bool{"window": true, "door": true, "opening": true, "garage_door": true}
+
+// platzbar says s is a device the Rundgang may place: a card's domain
+// (sensors aside), a window or a door; none that HA hides.
+func platzbar(s ha.State, reg ha.Registry) bool {
+	domain, _, _ := strings.Cut(s.EntityID, ".")
+	if reg.Hidden[s.EntityID] || !cards.Domains[domain] || domain == "sensor" {
+		return false
+	}
+	dc, _ := s.Attributes["device_class"].(string)
+	return domain != "binary_sensor" || fensterKlassen[dc]
+}
+
+// nachName are the ids of namen (id → name), by name.
+func nachName(namen map[string]string) []string {
+	return slices.SortedFunc(maps.Keys(namen), func(a, c string) int { return cmp.Compare(strings.ToLower(namen[a]), strings.ToLower(namen[c])) })
 }

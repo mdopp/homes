@@ -123,3 +123,19 @@ func saugerBildRelais(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(sauger.OhneRoboter(bild, typ))
 }
+
+// saugerKarten are v's maps as its „Aktive Karte“ names them (HA's
+// options); the one it has loaded when HA lists none, "" without a select.
+func saugerKarten(v sauger.Sauger) []string {
+	var out []string
+	opts, _ := v.AktiveKarte.Attributes["options"].([]any)
+	for _, o := range opts {
+		if s, ok := o.(string); ok && s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		out = []string{v.AktiveKarte.State}
+	}
+	return out
+}

@@ -25,7 +25,7 @@ set -e
 cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
-connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti rundgang samba werkstatt)
+connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
 shared=$(p abruf app assistent cards code128 erreichbar jsonfile markdown mcpserver modul namen texte)
 household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
@@ -228,7 +228,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the guard by class (pages 28,558 -> 28,561)
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,561 -> 28,600)
 # 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,600 -> 28,626)
-budget pages 28626 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; pages 28,626 -> 27,481, 27,480 used: the plan's SVG, its layers, sheets, chips, Robert's line, the Wi-Fi layer, the maps' pictures relayed for the browser and lampenSwatch (only the plan used it) gone; the matching of Robert's rooms by name runs on his page for an admin
+budget pages 27481 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -371,7 +372,8 @@ budget napi 9287 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, one guard before every page (owner 2026-12-22, as pages'; „Wenn Homes größer wird ist das OK.“): the idle timeout (cmd 1,890 -> 1,891)
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the table (cmd 1,891 -> 1,900)
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (cmd 1,900 -> 1,906)
-budget cmd 1906 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; cmd 1,906 -> 1,905, 1,904 used: HOMES_RUNDGANG_URL no longer read
+budget cmd 1905 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -503,7 +505,8 @@ budget cmd 1906 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-21, one picture of the house (Homes ADR 0008, its section „one picture of the house“; the owner via the coordinator, 2026-12-21; Homes cap changes pre-approved), RAISED: internal/rundgang reads each floor's name and plan (the display list Zeichnung with its rooms, stairs, walls, furniture and devices) and a map's Lage, less the devices' places as fractions (Platz); ha.Floor carries HA's level, for the floors' order without the Rundgang; connectors 21,832 -> 21,880, 21,879 used
 # 2026-12-21, the same drawing (Homes ADR 0008; Homes cap changes pre-approved), RAISED: a stair of the Rundgang's list carries where „Treppe“ is written (ZFlaeche.Etikett); connectors 21,880 -> 21,883, 21,882 used
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (connectors 21,883 -> 21,912)
-budget connectors 21912 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; connectors 21,912 -> 21,609, 21,608 used: internal/rundgang (the client of the Rundgang's /intern/hauskarte.json and its pictures) and its fake gone, and bumper.Fuer (only the Wi-Fi layer used it)
+budget connectors 21609 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

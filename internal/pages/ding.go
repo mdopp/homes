@@ -117,16 +117,26 @@ func dingSauger(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry
 }
 
 // dingSaugerMehr is what a vacuum's page has beyond its state: the
-// joystick, „nur einen Raum saugen“ and the way to the Hauskarte.
+// joystick, „nur einen Raum saugen“ and, while the box has the Rundgang,
+// the way to the Hauskarte. An
+// admin's view first matches the robot's rooms whose names say the
+// house's (sauger_zuordnen.go), as the Hauskarte's did before it became
+// the Rundgang's (ADR 0008).
 func dingSaugerMehr(r *http.Request, cfg StartConfig, sp texte.Sprache, v sauger.Sauger, reg ha.Registry) string {
+	if isAdmin(r) {
+		zuordnungenLesen(r, cfg, []sauger.Sauger{v}, areaNamen(reg))
+	}
 	var raeume []sauger.Raum
 	var err error
 	fetch(r, func(ctx context.Context) { raeume, err = v.Raeume(ctx, cfg.HA, areaNamen(reg)) })
 	if err != nil {
 		log.Printf("homes: gerät page: %q: its rooms: %v", v.Vacuum.EntityID, err)
 	}
-	return fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, cards.ThingPage(v.Vacuum.EntityID)) +
-		`<p><a href=` + HauskartePath + `>` + html.EscapeString(sp.T(texte.HauskarteLink)) + `</a></p>`
+	b := fahrenStyle + saugerFahren(sp, v) + saugerRaeume(sp, v, raeume, err, cards.ThingPage(v.Vacuum.EntityID))
+	if cfg.hauskarteZiel("") != "" {
+		b += `<p><a href=` + HauskartePath + `>` + html.EscapeString(sp.T(texte.HauskarteLink)) + `</a></p>`
+	}
+	return b
 }
 
 // dingJetzt is a thing's Jetzt: its state in words and since when, its
