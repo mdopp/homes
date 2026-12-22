@@ -221,7 +221,8 @@ npx playwright install chromium && npx playwright test`; `go run
 - **The log names nothing people keep** (`internal/protokoll`): everyone who
   may read the box's journal reads it. Log with `protokoll.Printf`, make errors
   with `protokoll.Errorf`: the words written in the code, numbers and times are
-  shown, any other string is a mark (`#1a2b3c4d`, the same for the same string).
+  shown, any other string is a mark (`#1a2b3c4d`, keyed
+  anew at every start, the same for the same string until then).
   `protokoll.Wort` shows one: only for what the code or the operator chose, or a
   random id. The tests read what every flow logs (`protokollfake`,
   `TestTheLogNamesNothingPeopleKeep`).

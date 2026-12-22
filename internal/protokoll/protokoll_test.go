@@ -3,6 +3,8 @@ package protokoll
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +28,6 @@ func (s *status) Error() string { return fmt.Sprintf("HTTP %d: %s", s.Status, s.
 
 // What the log shows and what it does not; the person still reads all of it.
 func TestTheRule(t *testing.T) {
-	Schluessel("test")
 	var b bytes.Buffer
 	log.SetOutput(&b)
 	log.SetFlags(0)
@@ -74,10 +77,48 @@ func TestTheRule(t *testing.T) {
 	if !errors.As(Errorf("ha: %w", &status{503, "x"}), &s) || s.Status != 503 {
 		t.Error("an error inside is not found any more")
 	}
-	Schluessel("anders")
-	anders := zeichen("Lasagne")
-	Schluessel("test")
-	if anders == m || zeichen("Lasagne") != m {
-		t.Error("the mark hangs on the key, and is the same with the same key")
+}
+
+// A name is quickly guessed, so its mark must not be computable: it hangs on
+// a key every start makes anew, and that key is in no line.
+func TestAMarkCannotBeGuessed(t *testing.T) {
+	const kind = "PROTOKOLL_ZEICHEN"
+	if os.Getenv(kind) != "" {
+		log.SetOutput(os.Stdout)
+		Printf("%s %s", "Oma", "Oma")
+		os.Exit(0)
+	}
+	start := func() string {
+		c := exec.Command(os.Args[0], "-test.run=^TestAMarkCannotBeGuessed$")
+		c.Env = append(os.Environ(), kind+"=1")
+		out, err := c.Output()
+		m := regexp.MustCompile(`(#[0-9a-f]{8}) (#[0-9a-f]{8})`).FindStringSubmatch(string(out))
+		if err != nil || m == nil || m[1] != m[2] {
+			t.Fatalf("one start marks one name twice the same: %q %v", out, err)
+		}
+		return m[1]
+	}
+	a, b := start(), start()
+	if a == b {
+		t.Errorf("two starts mark „Oma“ the same, %s: the key is no random one", a)
+	}
+	plain, leer := sha256.Sum256([]byte("Oma")), hmac.New(sha256.New, nil)
+	leer.Write([]byte("Oma"))
+	for _, m := range []string{a, b, zeichen("Oma")} {
+		if m == fmt.Sprintf("#%x", plain[:4]) || m == fmt.Sprintf("#%x", leer.Sum(nil)[:4]) {
+			t.Errorf("%s is computed without a key", m)
+		}
+	}
+	if len(schluessel) != 32 || bytes.Equal(schluessel, make([]byte, 32)) {
+		t.Error("no key")
+	}
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	Printf("%v %s %x", schluessel, string(schluessel), schluessel)
+	for _, k := range []string{string(schluessel), fmt.Sprintf("%x", schluessel), fmt.Sprint(schluessel)} {
+		if strings.Contains(buf.String(), k) {
+			t.Error("the key itself is in the log")
+		}
 	}
 }

@@ -664,7 +664,6 @@ func main() {
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
-	protokoll.Schluessel(os.Getenv("HOMES_PROXY_SECRET"))
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')

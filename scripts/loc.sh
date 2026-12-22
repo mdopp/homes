@@ -379,8 +379,8 @@ budget napi 9474 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; cmd 1,906 -> 1,905, 1,904 used: HOMES_RUNDGANG_URL no longer read
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,905 → 1,908): the Hermes without a switch wired;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): its wiring and its end with the phone (laufwerk.go) (cmd 1,908 -> 1,965)
-# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,965 → 1,966): its import line per file;
-budget cmd 1966 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,965 → 1,965): its import line per file;
+budget cmd 1965 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -698,8 +698,8 @@ budget household 24186 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (shared 2,391 -> 2,402)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (shared 2,402 -> 2,499)
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,499 → 2,506): daheim.Darf;
-# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,506 → 2,758): internal/protokoll;
-budget shared 2758 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,506 → 2,753): internal/protokoll;
+budget shared 2753 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

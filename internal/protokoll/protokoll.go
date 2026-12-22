@@ -14,6 +14,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
+
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -32,19 +33,13 @@ import (
 	"time"
 )
 
-// schluessel makes a mark useless to who does not have it; Schluessel sets
-// one that lasts, else every start has its own.
+// schluessel is made at every start, kept nowhere and never logged: without
+// it a mark tells nobody which name it was, not even who guesses the name.
 var schluessel = func() []byte { b := make([]byte, 32); rand.Read(b); return b }()
 
-// Schluessel makes the marks the same after a restart: geheim is a secret
-// of Homes' own that outlives it.
-func Schluessel(geheim string) {
-	b := sha256.Sum256([]byte("protokoll\n" + geheim))
-	schluessel = b[:]
-}
-
-// zeichen stands for a string in the log: #1a2b3c4d, always the same for the
-// same string, so lines of one thing or one person are found together.
+// zeichen stands for a string in the log: #1a2b3c4d, the same for the same
+// string until the next start, so lines of one thing or one person are
+// found together.
 func zeichen(s string) string {
 	if s == "" {
 		return "–"
