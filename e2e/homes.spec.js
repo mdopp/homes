@@ -825,14 +825,20 @@ test('on a wide screen the content is centred', async ({ page }) => {
 });
 
 // haus#172: the forms on Box → Telefone had no action, so the script posted to /null; a phone is added and removed
-test('a phone access is made and removed on Box → Telefone', async ({ page }) => {
+test('a phone access is made and removed on Box → Telefone', async ({ page, request }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('/box/geraete');
   await mark(page);
   await page.fill('input[name=name]', 'Pixel von Test');
   await page.getByRole('button', { name: 'Anlegen' }).click();
-  await expect(page.locator('h2', { hasText: 'Pixel von Test angelegt' })).toBeVisible();
+  await expect(page.locator('h2', { hasText: 'Zugang für Pixel von Test' })).toBeVisible();
+  expect(await stays(page)).toBe(true);
   const row = page.locator('tr', { hasText: 'Pixel von Test' });
+  await expect(row).toHaveCount(0); // no phone yet: the QR code's one-time code waits for it (ADR 0011 §4)
+  const code = (await page.locator('code').textContent()).split('&code=')[1];
+  expect((await request.post('/napi/koppeln', { data: { code } })).status()).toBe(200);
+  await page.goto('/box/geraete');
+  await mark(page);
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Entfernen' }).click();
   await expect(page.locator('tr', { hasText: 'Pixel von Test' })).toHaveCount(0);
