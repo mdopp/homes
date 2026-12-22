@@ -16,6 +16,8 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/paperless/paperlessfake"
+	"github.com/mdopp/homes/internal/stapel"
+	"github.com/mdopp/homes/internal/stapel/stapelfake"
 )
 
 // a Laib with laib#568's verb scan: status prints the service's status
@@ -125,18 +127,17 @@ func TestScannenOffersAStackOnlyWithAScanner(t *testing.T) {
 }
 
 // haus#76: the last stacks with what came of them — how many documents,
-// each by its title, leading to it in Paperless from home — and a dropped
-// stack says that nothing was filed.
+// named once Paperless has them — and a dropped stack says that nothing
+// was filed.
 func TestScannenShowsTheLastStacks(t *testing.T) {
 	f := &scanLaib{status: map[string]any{"zustand": "fertig", "scanner": true, "letzte": []map[string]any{
 		{"stapel": "2026-10-22T10-12-40", "ende": "fertig", "quelle": "scanner", "at": "2026-10-22T08:15:00Z", "seiten": 38, "leer": 9,
-			"dokumente": []map[string]any{{"titel": "2023-05-01 Mosel - Rechnung", "datei": "2023-05-01 Mosel - Rechnung.pdf"}, {"titel": "2021-03-02 Schornsteinfeger - KÜO", "datei": "x.pdf"}}},
+			"dokumente": []map[string]any{{}, {}}},
 		{"stapel": "2026-10-21T18-00-00", "ende": "abgebrochen", "quelle": "ordner", "at": "2026-10-21T16:00:00Z", "seiten": 4},
 	}}}
 	body := scanPage(t, f, "family")
 	mustContain(t, body, "Letzte Stapel", "<b>2 Dokumente</b>", "38 Seiten, 9 leer entfernt", "vom Scanner",
-		`<a href="https://paperless.box.test/documents?title_content=2023-05-01+Mosel+-+Rechnung">2023-05-01 Mosel - Rechnung</a>`,
-		"2021-03-02 Schornsteinfeger - KÜO", "Verworfen, nichts abgelegt", "aus dem Ordner")
+		saysStackReading, "Verworfen, nichts abgelegt", "aus dem Ordner")
 	before(t, body, "2 Dokumente", "Verworfen, nichts abgelegt")
 
 	mustContain(t, scanPage(t, &scanLaib{status: map[string]any{"zustand": "bereit"}}, "family"), saysNoStacks)
@@ -424,23 +425,24 @@ func TestScannenShowsEinzelheitenToAdmins(t *testing.T) {
 func TestScannenListsWhatPaperlessStillHas(t *testing.T) {
 	fake := paperlessfake.New("pl")
 	defer fake.Close()
-	fake.Add(paperlessfake.Doc{ID: 1, Title: "Rechnung 2023", OriginalFileName: "2023-06-15 Mosel - Rechnung 2023.pdf"})
-	doc := func(d string) laib.StackDoc { return laib.StackDoc{Titel: strings.TrimSuffix(d, ".pdf"), Datei: d} }
+	fake.Field(7, "Stapel", "string")
+	fake.Add(paperlessfake.Doc{ID: 1, Title: "Rechnung 2023", Fields: map[int]any{7: "A"}})
 	all := []laib.Stack{
-		{Stapel: "A", Ende: "fertig", Dokumente: []laib.StackDoc{doc("2023-06-15 Mosel - Rechnung 2023.pdf"), doc("2023-06-22 Mosel - Brief.pdf")}},
-		{Stapel: "A", Ende: "fertig", Dokumente: []laib.StackDoc{doc("Mosel - Dokument.pdf")}},
-		{Stapel: "B", Ende: "fertig", Dokumente: []laib.StackDoc{doc("2022-10-07 Bohlen - Lieferschein.pdf")}},
+		{Stapel: "A", Ende: "fertig", Dokumente: []laib.StackDoc{{ID: 1}, {ID: 2}}},
+		{Stapel: "A", Ende: "fertig", Dokumente: []laib.StackDoc{{ID: 3}}},
+		{Stapel: "B", Ende: "fertig", Dokumente: []laib.StackDoc{{ID: 4}}},
 		{Stapel: "C", Ende: "abgebrochen"},
+		{Stapel: "D", Ende: "fertig", Dokumente: []laib.StackDoc{{ID: 5}, {}}}, // Paperless still reads one
 	}
 	cfg := StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}
 	got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all)
-	if len(got) != 3 || got[0].Stapel != "A" || len(got[0].docs) != 1 || got[0].docs[0].title != "2023-06-15 Mosel - Rechnung 2023" ||
-		!got[1].gone || got[1].line() != "Nichts mehr in Paperless" || got[2].Stapel != "C" || got[2].gone {
+	if len(got) != 4 || got[0].Stapel != "A" || len(got[0].docs) != 1 || got[0].docs[0].title != "Rechnung 2023" ||
+		!got[1].gone || got[1].line() != "Nichts für den Haushalt in Paperless" || got[2].Stapel != "C" || got[2].gone || got[3].gone || got[3].line() != "2 Dokumente" {
 		t.Fatalf("shown: %+v", got)
 	}
-	// Paperless not answering: as the service says, each stack once
+	// Paperless not answering: how many, each stack once
 	cfg.Docs = &paperless.Client{URL: "http://127.0.0.1:1", Token: "pl"}
-	if got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all); len(got) != 3 || len(got[0].docs) != 2 || got[1].gone {
+	if got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all); len(got) != 4 || got[0].line() != "2 Dokumente" || got[1].gone {
 		t.Fatalf("Paperless away: %+v", got)
 	}
 }
@@ -459,12 +461,12 @@ func TestScannenListsAStackFromPaperless(t *testing.T) {
 	fake.Add(paperlessfake.Doc{ID: 11, Title: "Stromrechnung Teil 1", Fields: map[int]any{7: "2026-10-29T17-07-46"}},
 		paperlessfake.Doc{ID: 12, Title: "Stromrechnung Teil 2", Fields: map[int]any{7: "2026-10-29T17-07-46", 1: "Strom AG"}},
 		paperlessfake.Doc{ID: 13, Title: "Anderer Stapel", Fields: map[int]any{7: "2026-10-28T09-00-00"}},
-		paperlessfake.Doc{ID: 20, Title: "Brief", OriginalFileName: "Brief.pdf"}) // filed before the field
+		paperlessfake.Doc{ID: 20, Title: "Brief", Fields: map[int]any{7: "2026-10-29T10-00-00"}})
 	f := &scanLaib{status: map[string]any{"zustand": "fertig", "scanner": true, "letzte": []map[string]any{
 		{"stapel": "2026-10-29T17-07-46", "ende": "fertig", "quelle": "scanner", "at": "2026-10-29T16:07:46Z", "seiten": 6, "fuer": "person", "person": "anna",
-			"dokumente": []map[string]any{{"titel": "2026-10-01 Strom AG - Rechnung", "datei": "2026-10-01 Strom AG - Rechnung.pdf", "id": 10}}},
+			"dokumente": []map[string]any{{"id": 10}}},
 		{"stapel": "2026-10-29T10-00-00", "ende": "fertig", "quelle": "ordner", "at": "2026-10-29T08:00:00Z", "person": "ben",
-			"dokumente": []map[string]any{{"titel": "Brief", "datei": "Brief.pdf", "id": 20}}},
+			"dokumente": []map[string]any{{"id": 20}}},
 	}}}
 	_, cfg := dokumente(t)
 	cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return startNow(t) }
@@ -477,7 +479,7 @@ func TestScannenListsAStackFromPaperless(t *testing.T) {
 		`<a href="https://paperless.box.test/documents?custom_field_query=%5B%22AND%22%2C%5B%5B7%2C%22exact%22%2C%222026-10-29T17-07-46%22%5D%5D%5D">Den ganzen Stapel in Paperless öffnen</a>`,
 		`<details data-stapel="2026-10-29T10-00-00"><summary><b>1 Dokument</b>`, "aus dem Ordner · Ben",
 		`<a href="https://paperless.box.test/documents/20/details">Brief</a>`, "localStorage")
-	mustNotContain(t, body[strings.Index(body, "<h2>Scannen</h2>"):], "Anderer Stapel", "2026-10-01 Strom AG - Rechnung", "title_content=Brief", "nur für Ben") // Zuletzt abgelegt lists it, above
+	mustNotContain(t, body[strings.Index(body, "<h2>Scannen</h2>"):], "Anderer Stapel", "nur für Ben") // Zuletzt abgelegt lists it, above
 	before(t, body, "Stromrechnung Teil 1", "Stromrechnung Teil 2")
 }
 
@@ -556,6 +558,50 @@ func TestScannenFuerWen(t *testing.T) {
 	}
 	if len(f.orders) != 4 || f.orders[1]["person"] != "anna" {
 		t.Fatalf("orders %v", f.orders)
+	}
+}
+
+// Asked before instead of put right after (owner 2026-12): several documents,
+// the default and Laib's order as before, or the whole stack one, with a title,
+// to Dokumente itself. Only where Homes reaches a Dokumente that takes it.
+func TestScannenEinDokument(t *testing.T) {
+	f := &scanLaib{status: map[string]any{"zustand": "bereit", "einzug": "frei", "scanner": true, "kann": []string{"wie"}}}
+	d := stapelfake.New("geheim")
+	defer d.Close()
+	_, cfg := dokumente(t)
+	cfg.Laib = f.client(t)
+	wahl := `<input type=radio name=wie value=mehrere checked> Mehrere Dokumente`
+	if body := getDokumente(cfg, "/dokumente", nil).Body.String(); strings.Contains(body, "name=wie") || !strings.Contains(body, "name=fuer") {
+		t.Error("the choice without a Dokumente to take it")
+	}
+	cfg.Stapel = d.Client("geheim")
+	mustContain(t, getDokumente(cfg, "/dokumente", nil).Body.String(), "Was liegt im Einzug?", wahl, `value=eins> Alles ein Dokument`, `name=titel maxlength=120`, `data-person="anna"`)
+	mustContain(t, getDokumente(cfg, "/dokumente", map[string]string{"Accept-Language": "fr"}).Body.String(), "Tout en un document")
+	f.status["kann"] = nil
+	if strings.Contains(getDokumente(cfg, "/dokumente", nil).Body.String(), "name=wie") {
+		t.Error("the choice for a Dokumente from before it")
+	}
+
+	h := Scannen(cfg)
+	post(t, h, "/scannen", url.Values{"tun": {"start"}, "wie": {"mehrere"}, "titel": {"übrig"}}, "anna", nil)
+	if len(f.orders) != 1 || len(d.Wuensche()) != 0 {
+		t.Fatalf("several documents go as before: %v, %v", f.orders, d.Wuensche())
+	}
+	rec := post(t, h, "/scannen", url.Values{"tun": {"start"}, "wie": {"eins"}, "titel": {" Antrag Kfz "}, "fuer": {"mich"}}, "anna", nil)
+	want := stapel.Wunsch{Person: "anna", Aktion: "start", Wie: "eins", Titel: "Antrag Kfz", Fuer: "person"}
+	if got := d.Wuensche(); len(got) != 1 || got[0] != want || len(f.orders) != 1 {
+		t.Fatalf("one document: %+v, %v", got, f.orders)
+	}
+	if rec.Code != http.StatusSeeOther || !strings.Contains(rec.Header().Get("Location"), "tut=start") {
+		t.Errorf("the page follows it: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	post(t, h, "/scannen", url.Values{"tun": {"weiter"}, "wie": {"eins"}}, "anna", nil)
+	if len(d.Wuensche()) != 1 {
+		t.Error("only a start carries it")
+	}
+	d.Close()
+	if rec := post(t, h, "/scannen", url.Values{"tun": {"start"}, "wie": {"eins"}}, "anna", nil); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), saysScanNotDone) {
+		t.Errorf("Dokumente silent: %d", rec.Code)
 	}
 }
 
@@ -729,18 +775,16 @@ func TestScannenFollowsAStartWhileTheQueueRuns(t *testing.T) {
 }
 
 // mdopp/dokumente#12: a document whose split is doubtful carries its
-// reason; the page says it beside the document and on the folded line,
-// from Dokumente's list and onto Paperless's documents by id.
+// reason; the page says it on the folded line, and beside the document
+// Paperless lists, by its id.
 func TestScannenSaysWhatToCheck(t *testing.T) {
 	why := "das Modell hat für 2 Seiten nicht geantwortet"
 	st := map[string]any{"zustand": "fertig", "einzug": "frei", "scanner": true, "letzte": []any{
 		map[string]any{"stapel": "2026-10-14T09-07-00", "ende": "fertig", "quelle": "scanner", "seiten": 9, "dokumente": []any{
-			map[string]any{"titel": "Arztbrief", "datei": "Arztbrief.pdf"},
-			map[string]any{"titel": "Befund", "datei": "Befund.pdf", "pruefen": why}}},
-		map[string]any{"stapel": "2026-10-13T09-07-00", "ende": "fertig", "dokumente": []any{map[string]any{"titel": "Brief", "datei": "Brief.pdf"}}}}}
+			map[string]any{}, map[string]any{"pruefen": why}}},
+		map[string]any{"stapel": "2026-10-13T09-07-00", "ende": "fertig", "dokumente": []any{map[string]any{}}}}}
 	body := scanPage(t, &scanLaib{status: st}, "family")
-	mustContain(t, body, `<b>2 Dokumente</b>`, `<span class=zweifel>1 bitte prüfen</span></summary>`,
-		`">Befund</a> <span class=zweifel>Bitte prüfen: `+why+`</span></li>`, `">Arztbrief</a></li>`)
+	mustContain(t, body, `<b>2 Dokumente</b>`, `<span class=zweifel>1 bitte prüfen</span></summary>`)
 	if strings.Count(body, "bitte prüfen") != 1 {
 		t.Errorf("only the stack with a doubt is marked:\n%s", body)
 	}
@@ -752,7 +796,7 @@ func TestScannenSaysWhatToCheck(t *testing.T) {
 	fake.Add(paperlessfake.Doc{ID: 31, Title: "Arztbrief Dr. B", Fields: map[int]any{7: "2026-10-14T09-07-00"}},
 		paperlessfake.Doc{ID: 32, Title: "Befund (umbenannt)", Fields: map[int]any{7: "2026-10-14T09-07-00"}})
 	all := []laib.Stack{{Stapel: "2026-10-14T09-07-00", Ende: "fertig", Dokumente: []laib.StackDoc{
-		{Titel: "Arztbrief", Datei: "a.pdf", ID: 31}, {Titel: "Befund", Datei: "b.pdf", ID: 32, Pruefen: why}}}}
+		{ID: 31}, {ID: 32, Pruefen: why}}}}
 	cfg := StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}
 	got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all)
 	if len(got) != 1 || len(got[0].docs) != 2 || got[0].doubtful() != 1 {
@@ -797,9 +841,9 @@ func TestScannenPrivateStackPerViewer(t *testing.T) {
 	f := &scanLaib{status: map[string]any{"zustand": "bereit", "scanner": true, "letzte": []map[string]any{
 		{"stapel": "2026-10-29T17-07-46", "ende": "fertig", "quelle": "scanner", "at": "2026-10-29T16:07:46Z", "seiten": 74, "leer": 8,
 			"fuer": "person", "person": "mdopp", "dokumente": []map[string]any{
-				{"titel": "Arztbrief Kardiologie", "datei": "Arztbrief.pdf", "id": 31}, {"titel": "Gehaltsabrechnung", "datei": "Gehalt.pdf", "id": 32}}},
+				{"id": 31}, {"id": 32}}},
 		{"stapel": "2026-10-28T09-00-00", "ende": "fertig", "quelle": "scanner", "at": "2026-10-28T08:00:00Z", "seiten": 3, "person": "anna",
-			"dokumente": []map[string]any{{"titel": "Alte Rechnung", "datei": "Alte Rechnung.pdf", "id": 40}}},
+			"dokumente": []map[string]any{{"id": 40}}},
 	}}}
 	page := func(user, groups string) string {
 		t.Helper()
@@ -810,20 +854,20 @@ func TestScannenPrivateStackPerViewer(t *testing.T) {
 		body := rec.Body.String()
 		return body[strings.Index(body, "<h2>Scannen</h2>"):]
 	}
-	gone := `<details data-stapel="2026-10-28T09-00-00"><summary><b>Nichts mehr in Paperless</b>`
+	gone := `<details data-stapel="2026-10-28T09-00-00"><summary><b>Nichts für den Haushalt in Paperless</b>`
 
 	owner := page("mdopp", "family")
 	mustContain(t, owner, `<details data-stapel="2026-10-29T17-07-46" open><summary><b>Nur für dich: 2 Dokumente</b>`,
 		"vom Scanner · 74 Seiten, 8 leer entfernt", html.EscapeString(saysStackMine),
 		`<a href="https://paperless.box.test/documents?custom_field_query=%5B%22AND%22%2C%5B%5B7%2C%22exact%22%2C%222026-10-29T17-07-46%22%5D%5D%5D">In Paperless öffnen</a>`,
 		gone, html.EscapeString(saysStackGone))
-	mustNotContain(t, owner[:strings.Index(owner, gone)], "Nichts mehr in Paperless", html.EscapeString(saysStackGone),
-		"Arztbrief", "Gehaltsabrechnung", "nur für Mdopp", "Den ganzen Stapel")
+	mustNotContain(t, owner[:strings.Index(owner, gone)], "Nichts für den Haushalt", html.EscapeString(saysStackGone),
+		"nur für Mdopp", "Den ganzen Stapel")
 
 	for _, viewer := range []struct{ user, groups string }{{"anna", "family"}, {"ben", "family,admins"}} {
 		other := page(viewer.user, viewer.groups)
-		mustContain(t, other, `<details data-stapel="2026-10-28T09-00-00"><summary><b>Nichts mehr in Paperless</b>`)
-		mustNotContain(t, other, "2026-10-29T17-07-46", "Mdopp", "mdopp", "Nur für dich", "74 Seiten", "Arztbrief", "Gehaltsabrechnung")
+		mustContain(t, other, `<details data-stapel="2026-10-28T09-00-00"><summary><b>Nichts für den Haushalt in Paperless</b>`)
+		mustNotContain(t, other, "2026-10-29T17-07-46", "Mdopp", "mdopp", "Nur für dich", "74 Seiten")
 	}
 }
 
@@ -835,7 +879,7 @@ func TestScannenOwnPrivateStackSharedOrPaperlessAway(t *testing.T) {
 	defer fake.Close()
 	fake.Field(7, "Stapel", "string")
 	fake.Add(paperlessfake.Doc{ID: 31, Title: "Grundsteuer", Fields: map[int]any{7: "S"}})
-	all := []laib.Stack{{Stapel: "S", Ende: "fertig", Fuer: "person", Person: "mdopp", Dokumente: []laib.StackDoc{{Titel: "Grundsteuer", Datei: "G.pdf", ID: 31}, {Titel: "Arztbrief", Datei: "A.pdf", ID: 32}}}}
+	all := []laib.Stack{{Stapel: "S", Ende: "fertig", Fuer: "person", Person: "mdopp", Dokumente: []laib.StackDoc{{ID: 31}, {ID: 32}}}}
 	req := httptest.NewRequest("GET", "/dokumente", nil)
 	req.Header.Set("Remote-User", "Mdopp")
 	got := shownStacks(req, StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}, all)
@@ -907,4 +951,42 @@ func TestScannenWaitingStackPerViewer(t *testing.T) {
 	if rec := post(t, Scannen(cfg), "/scannen", url.Values{"tun": {"start"}}, "anna", nil); rec.Code != http.StatusSeeOther || len(f.orders) != 1 {
 		t.Errorf("start: %d, orders %v", rec.Code, f.orders)
 	}
+}
+
+// 2026-12-22, „in Paperless finde ich das Dokument nicht“: what someone
+// scanned for the household may have been sorted to a person, or not yet.
+// Its starter sees each document with the way to it, or why there is none;
+// another person sees what the household has, and Dokumente is not asked.
+func TestScannenShowsTheStarterWhatTheyCanOpen(t *testing.T) {
+	const id = "2026-10-29T17-07-46"
+	pl := paperlessfake.New("pl")
+	defer pl.Close()
+	pl.Field(7, "Stapel", "string")
+	pl.Add(paperlessfake.Doc{ID: 11, Title: "Muster Versicherung - Kfz-Versicherung Antrag", Fields: map[int]any{7: id}})
+	d := stapelfake.New("geheim")
+	defer d.Close()
+	d.Stapel = map[string][]stapel.Dokument{id: {{Titel: "Muster Versicherung - Kfz-Versicherung Antrag", Link: "https://anders.test/documents/11/details", Wie: "da"},
+		{Titel: "Einwilligung", Wie: "wartet"}, {Titel: "Brief an Ben", Wie: "fremd"}, {Titel: "Gelöscht", Wie: "weg"}}}
+	f := &scanLaib{status: map[string]any{"zustand": "fertig", "scanner": true, "letzte": []map[string]any{
+		{"stapel": id, "ende": "fertig", "at": "2026-10-29T16:07:46Z", "person": "anna", "fuer": "haushalt", "dokumente": []map[string]any{
+			{"id": 11}, {"id": 12, "pruefen": "der Anfang fehlt"}, {"id": 13}, {"id": 14}}},
+	}}}
+	_, cfg := dokumente(t)
+	cfg.Laib, cfg.Loc, cfg.Now, cfg.Stapel = f.client(t), berlin(t), func() time.Time { return startNow(t) }, d.Client("geheim")
+	cfg.Docs = &paperless.Client{URL: pl.URL, Token: "pl"}
+	home := map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": "family"}
+	mustContain(t, getDokumente(cfg, "/dokumente", home).Body.String(), "<b>3 Dokumente</b>",
+		`<a href="https://paperless.box.test/documents/11/details">Muster Versicherung - Kfz-Versicherung Antrag</a>`,
+		`<li>Einwilligung <span class=zweifel>Bitte prüfen: der Anfang fehlt</span> <span class=k>In Paperless noch nicht zu sehen`, `<li>Brief an Ben <span class=k>Gehört einer anderen Person.`)
+	n := len(d.Wuensche())
+	home["Remote-User"] = "ben"
+	body := getDokumente(cfg, "/dokumente", home).Body.String()
+	mustContain(t, body, "<b>1 Dokument</b>")
+	mustNotContain(t, body, "Einwilligung", "Brief an Ben")
+	if len(d.Wuensche()) != n {
+		t.Error("asked for another person's stack")
+	}
+	home["Remote-User"] = "anna"
+	d.Nein = "Paperless antwortet gerade nicht."
+	mustContain(t, getDokumente(cfg, "/dokumente", home).Body.String(), "<b>1 Dokument</b>") // the household's list stays
 }

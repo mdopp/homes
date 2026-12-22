@@ -25,7 +25,7 @@ set -e
 cd "$(dirname "$0")/.."
 bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
-connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba werkstatt)
+connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba stapel werkstatt)
 shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen protokoll texte)
 household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
@@ -229,7 +229,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,561 -> 28,600)
 # 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,600 -> 28,626)
 # 2026-12-22, the one map is the Rundgang's (Homes ADR 0008, its section of 2026-12-22; the owner via the coordinator, 2026-12-22: „Ich möchte nicht hin und her springen müssen. Ich möchte an einem Ort alles machen können. Die Karte im Zentrum.“; Homes cap changes pre-approved), LOWERED to the new size + 1: Homes' drawn Hauskarte gone, /hauskarte a 302 to the Rundgang's map (?raum= carried) or a page saying it is not set up; pages 28,626 -> 27,481, 27,480 used: the plan's SVG, its layers, sheets, chips, Robert's line, the Wi-Fi layer, the maps' pictures relayed for the browser and lampenSwatch (only the plan used it) gone; the matching of Robert's rooms by name runs on his page for an admin
-budget pages 27481 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): „Mehrere Dokumente“ / „Alles ein Dokument“ with a title on Scannen (scanWie), the start handed to Dokumente, and the scanner's own stacks with their links (scannen_meine.go) (pages 27,481 -> 27,533)
+budget pages 27533 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -517,7 +518,8 @@ budget cmd 1965 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,646 → 21,739): bote.Client.Unterwegs and ha.WillSchalten, with HA's dry run in the fake;
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): samba's device and forget, whose each is, and the fake's end of them (connectors 21,747 -> 21,841)
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 21,841 → 21,887): its import line per file;
-budget connectors 21887 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): internal/stapel, Dokumente asked for what a person wants of their scan (122), and its fake; the status' kann (connectors 21,887 -> 22,073)
+budget connectors 22073 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -667,7 +669,8 @@ budget connectors 21887 $connectors   # one client per service, with its fake: 1
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (household 24,085 -> 24,168)
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (household 24,168 -> 24,174)
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (household 24,174 → 24,186): its import line per file;
-budget household 24186 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): letzter_scan and scan_aendern, the assistant's two tools (haushalt/scan.go), and the last added documents (household 24,186 -> 24,251)
+budget household 24251 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
