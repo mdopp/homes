@@ -84,17 +84,27 @@ func rgbVon(hex string) []int {
 // one with colour; the one it shows now marked (lampeJetzt). None for a
 // lamp that only switches or dims.
 func lampenFarben(s ha.State) []cards.Farbe {
+	jetzt := lampeJetzt(s)
+	var out []cards.Farbe
+	for _, f := range lampenWahl(s) {
+		out = append(out, cards.Farbe{Label: texte.T(f.wort), Wert: f.wert, Swatch: f.swatch, Jetzt: f.wert == jetzt})
+	}
+	return out
+}
+
+// lampenWahl are the chips s's supported_color_modes allow (lampenFarben),
+// the Rundgang's farbwahl too.
+func lampenWahl(s ha.State) []lampenfarbe {
 	weiss, farbe := false, false
 	modes, _ := s.Attributes["supported_color_modes"].([]any)
 	for _, m := range modes {
 		v, _ := m.(string)
 		weiss, farbe = weiss || weissModi[v], farbe || farbModi[v]
 	}
-	jetzt := lampeJetzt(s)
-	var out []cards.Farbe
+	var out []lampenfarbe
 	for _, f := range lampenfarben {
 		if f.kelvin > 0 && weiss || f.kelvin == 0 && farbe {
-			out = append(out, cards.Farbe{Label: texte.T(f.wort), Wert: f.wert, Swatch: f.swatch, Jetzt: f.wert == jetzt})
+			out = append(out, f)
 		}
 	}
 	return out
