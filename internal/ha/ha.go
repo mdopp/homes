@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mdopp/homes/internal/daheim"
 	"io"
 	"log"
 	"net/http"
@@ -85,7 +86,14 @@ func (c *Client) http() *http.Client {
 	return defaultHTTP
 }
 
+// do is every REST call but speech and pictures; what is no reading needs
+// the permission to act on the house (package daheim), before HA is asked.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	if method != http.MethodGet {
+		if err := daheim.Pruefen(ctx); err != nil {
+			return err
+		}
+	}
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)

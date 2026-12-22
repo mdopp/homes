@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 )
@@ -28,7 +29,7 @@ func TestWhatCameOfATouch(t *testing.T) {
 	r.ha.RunsOnTag("1700000000002", "finished", "action/0")
 	r.ha.RunsOnTag("1700000000003", "failed_conditions", "condition/0")
 	r.ha.RunsOnTag("1700000000004", "failed_conditions", "condition/0")
-	e, err := r.d.Ausloesen(context.Background(), buero, "anna")
+	e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), buero, "anna")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +67,7 @@ func TestNoRunYetIsSaid(t *testing.T) {
 	r.ha.AddTrace("1700000000002", hafake.Trace("anderer", time.Now().Add(time.Second), "finished", "action/0", cfg,
 		map[string]any{"platform": "tag", "event": map[string]any{"event_type": "tag_scanned", "data": map[string]any{"tag_id": "homes-anderer000"}}}))
 	began := time.Now()
-	e, _ := r.d.Ausloesen(context.Background(), buero, "anna")
+	e, _ := r.d.Ausloesen(daheim.Erlaubt(context.Background()), buero, "anna")
 	if took := time.Since(began); took < 300*time.Millisecond || took > 2*time.Second {
 		t.Fatalf("waited %v", took)
 	}
@@ -75,7 +76,7 @@ func TestNoRunYetIsSaid(t *testing.T) {
 	}
 	// a tag without automations waits for nothing and says nothing
 	began = time.Now()
-	e, _ = r.d.Ausloesen(context.Background(), "homes-leer00000000", "anna")
+	e, _ = r.d.Ausloesen(daheim.Erlaubt(context.Background()), "homes-leer00000000", "anna")
 	if e.Laeufe != nil || e.Text != "" || time.Since(began) > 200*time.Millisecond {
 		t.Fatalf("%+v", e)
 	}
@@ -92,8 +93,8 @@ func TestZuletztIsTheNewestRunByTheTag(t *testing.T) {
 	r.ha.AddTrace("1700000000003", hafake.Trace("b", now.Add(-time.Hour), "failed_conditions", "condition/0", r.ha.AutomationConfig("1700000000003"), trig(buero, "")))
 	r.ha.AddTrace("1700000000003", hafake.Trace("c", now.Add(-time.Minute), "finished", "action/0", r.ha.AutomationConfig("1700000000003"),
 		map[string]any{"platform": "time", "now": "x"})) // not a tag's run
-	mit, _ := r.d.Verbunden(context.Background())
-	z := r.d.Zuletzt(context.Background(), mit)
+	mit, _ := r.d.Verbunden(daheim.Erlaubt(context.Background()))
+	z := r.d.Zuletzt(daheim.Erlaubt(context.Background()), mit)
 	l, ok := z[buero]
 	if !ok || l.Automation != "1700000000003" || l.Satz() != "‚Nachtlicht‘ nicht ausgeführt – nur zwischen 23 und 5 Uhr" || l.Person != "" {
 		t.Fatalf("%+v", z)
@@ -140,24 +141,24 @@ func TestStand(t *testing.T) {
 	r := newRig(t)
 	loc := time.UTC
 	now := time.Date(2026, 11, 27, 23, 30, 0, 0, loc)
-	if got := r.d.Stand(context.Background(), now, loc); got != "1 Tag" {
+	if got := r.d.Stand(daheim.Erlaubt(context.Background()), now, loc); got != "1 Tag" {
 		t.Fatalf("no run yet: %q", got)
 	}
 	r.ha.AddTag("homes-zweiter00001", "Bett")
 	trig := map[string]any{"platform": "tag", "event": map[string]any{"event_type": "tag_scanned", "data": map[string]any{"tag_id": buero}}}
 	r.ha.AddTrace("1700000000002", hafake.Trace("a", time.Date(2026, 11, 27, 23, 14, 0, 0, loc), "finished", "action/0", r.ha.AutomationConfig("1700000000002"), trig))
 	r.d.spuren = spurenCache{} // the lists were read a moment ago
-	if got := r.d.Stand(context.Background(), now, loc); got != "2 Tags · zuletzt heute 23:14" {
+	if got := r.d.Stand(daheim.Erlaubt(context.Background()), now, loc); got != "2 Tags · zuletzt heute 23:14" {
 		t.Fatalf("%q", got)
 	}
-	if got := r.d.Stand(context.Background(), now.AddDate(0, 0, 1), loc); got != "2 Tags · zuletzt gestern 23:14" {
+	if got := r.d.Stand(daheim.Erlaubt(context.Background()), now.AddDate(0, 0, 1), loc); got != "2 Tags · zuletzt gestern 23:14" {
 		t.Fatalf("%q", got)
 	}
-	if got := r.d.Stand(context.Background(), now.AddDate(0, 0, 3), loc); got != "2 Tags · zuletzt 27.11. 23:14" {
+	if got := r.d.Stand(daheim.Erlaubt(context.Background()), now.AddDate(0, 0, 3), loc); got != "2 Tags · zuletzt 27.11. 23:14" {
 		t.Fatalf("%q", got)
 	}
 	r.ha.Down(true) // tag/list is the WebSocket's; the states are down, the tags answer, the automations not
-	if got := r.d.Stand(context.Background(), now, loc); got != "2 Tags" {
+	if got := r.d.Stand(daheim.Erlaubt(context.Background()), now, loc); got != "2 Tags" {
 		t.Fatalf("HA's automations silent: %q", got)
 	}
 }

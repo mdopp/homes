@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/bote/botefake"
+	"github.com/mdopp/homes/internal/daheim"
 )
 
 // owner 2026-12-07: a research question ran minutes and he saw only
@@ -49,7 +50,7 @@ func TestZugFollowsTheSteps(t *testing.T) {
 			}
 		}
 	}()
-	reply, aus := c.Zug(context.Background(), Person{User: "anna"}, "Wie hoch ist der K2?", time.Second, time.Minute, v, nil)
+	reply, aus := c.Zug(daheim.Erlaubt(context.Background()), Person{User: "anna"}, "Wie hoch ist der K2?", time.Second, time.Minute, v, nil)
 	close(stop)
 	if aus != Ganz || reply != "Der K2 ist 8611 m hoch." {
 		t.Fatalf("%q %v", reply, aus)
@@ -80,13 +81,13 @@ func TestZugToolsCountAsLife(t *testing.T) {
 	fake.Werkzeuge = []botefake.Werkzeug{{Tool: "mcp__frage__frage", Label: "a"}, {Tool: "mcp__frage__frage", Label: "b"}, {Tool: "mcp__frage__frage", Label: "c"}}
 	fake.Gap = 60 * time.Millisecond
 	c := &Client{URL: fake.Base(), Key: fake.Key}
-	reply, aus := c.Zug(context.Background(), Person{User: "anna"}, "x", 100*time.Millisecond, time.Minute, nil, nil)
+	reply, aus := c.Zug(daheim.Erlaubt(context.Background()), Person{User: "anna"}, "x", 100*time.Millisecond, time.Minute, nil, nil)
 	if aus != Ganz || reply == "" {
 		t.Fatalf("%q %v: a working turn was cut as slow", reply, aus)
 	}
 	// silent all along: still slow, as before
 	fake.Werkzeuge, fake.Hang = nil, 300*time.Millisecond
-	if _, aus := c.Zug(context.Background(), Person{User: "anna"}, "x", 100*time.Millisecond, time.Minute, nil, nil); aus != Langsam {
+	if _, aus := c.Zug(daheim.Erlaubt(context.Background()), Person{User: "anna"}, "x", 100*time.Millisecond, time.Minute, nil, nil); aus != Langsam {
 		t.Fatalf("%v, want Langsam", aus)
 	}
 }
@@ -113,7 +114,7 @@ func TestZugSaysTheModelLoads(t *testing.T) {
 			mid = v.Stand()
 			close(done)
 		}()
-		if _, aus := c.Zug(context.Background(), Person{User: "anna"}, "x", time.Second, time.Minute, v, nil); aus != Ganz {
+		if _, aus := c.Zug(daheim.Erlaubt(context.Background()), Person{User: "anna"}, "x", time.Second, time.Minute, v, nil); aus != Ganz {
 			t.Fatalf("%v", aus)
 		}
 		<-done

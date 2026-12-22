@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/modul"
 )
@@ -407,7 +408,7 @@ func familyPageAs(t *testing.T, page func(StartConfig) http.HandlerFunc, cfg Sta
 		req.Header.Set("Remote-Groups", groups)
 	}
 	rec := httptest.NewRecorder()
-	page(cfg).ServeHTTP(rec, req)
+	page(cfg).ServeHTTP(rec, req.WithContext(daheim.Erlaubt(req.Context()))) // as the guard lets a signed-in person
 	return rec.Code, rec.Body.String(), rec.Header()
 }
 

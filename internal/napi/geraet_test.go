@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
@@ -251,7 +252,7 @@ func TestNapiSaugerRaeumeUndFahren(t *testing.T) {
 		t.Errorf("unmapped %v", s)
 	}
 	c := &ha.Client{URL: fake.URL, Token: "ha-token"}
-	if err := c.SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1"}, "flur": {"422199614_3"}}, nil); err != nil {
+	if err := c.SetzeRaumzuordnung(daheim.Erlaubt(t.Context()), robert, map[string][]string{"kueche": {"422199614_1"}, "flur": {"422199614_3"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	s = get("/napi/geraet?entity_id=" + robert)["sauger"].(map[string]any)

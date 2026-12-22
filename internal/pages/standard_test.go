@@ -61,7 +61,7 @@ func standardPost(t *testing.T, cfg StartConfig, user, groups string, form url.V
 	req.Header.Set("Remote-User", user)
 	req.Header.Set("Remote-Groups", groups)
 	rec := httptest.NewRecorder()
-	Raeume(cfg).ServeHTTP(rec, req)
+	bewacht(Raeume(cfg))(rec, req)
 	return rec
 }
 

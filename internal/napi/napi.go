@@ -24,6 +24,7 @@ import (
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/favoriten"
@@ -184,6 +185,12 @@ func (c Config) nurGeraet(next http.Handler) http.HandlerFunc {
 		}
 		if r.Pattern != "/napi/" { // a path Homes does not serve is no widget's
 			c.Usage.Count(refreshed(r.Pattern))
+		}
+		r = r.WithContext(daheim.NachAdresse(r)) // a token alone switches the house only from home (ADR 0009)
+		if !daheim.Zuhause(r) {
+			d := &draussen{ResponseWriter: w, r: r}
+			defer d.schluss()
+			w = d
 		}
 		start := time.Now()
 		next.ServeHTTP(w, r)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/bote/botefake"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/laib"
@@ -103,11 +104,11 @@ func TestTheTriggersOnATagAreFound(t *testing.T) {
 
 func TestVerbundenReadsEachAutomationsTriggers(t *testing.T) {
 	r := newRig(t)
-	mit, err := r.d.Verbunden(context.Background())
+	mit, err := r.d.Verbunden(daheim.Erlaubt(context.Background()))
 	if err != nil || !reflect.DeepEqual(mit[buero], []Verbindung{{"1700000000002", "Flurlicht"}}) {
 		t.Fatalf("%v %v", mit, err)
 	}
-	all, _ := r.d.Automationen(context.Background(), "nacht")
+	all, _ := r.d.Automationen(daheim.Erlaubt(context.Background()), "nacht")
 	if len(all) != 1 || all[0].Name != "Gute Nacht" || !all[0].An {
 		t.Fatalf("search: %+v", all)
 	}
@@ -119,14 +120,14 @@ func TestAnAdminLinksAfterConfirmingAndLoesenRestoresExactly(t *testing.T) {
 	for _, admin := range []Wer{michael, petra} {
 		r := newRig(t)
 		w := Wunsch{Art: Verbinden, Tag: buero, Automation: "1700000000001"}
-		got, err := r.d.Aendern(context.Background(), w, admin, false)
+		got, err := r.d.Aendern(daheim.Erlaubt(context.Background()), w, admin, false)
 		if err != nil || !got.Bestaetigen || got.FreigabeNoetig || got.Satz != "Wenn jemand ‚Bürotür‘ berührt, startet ‚Gute Nacht‘. Was die Automation sonst auslöst, bleibt." {
 			t.Fatalf("%s preview: %+v %v", admin.Login, got, err)
 		}
 		if !reflect.DeepEqual(r.ha.AutomationConfig("1700000000001"), gutenacht()) {
 			t.Fatal("the preview wrote")
 		}
-		got, err = r.d.Aendern(context.Background(), w, admin, true)
+		got, err = r.d.Aendern(daheim.Erlaubt(context.Background()), w, admin, true)
 		if err != nil || got.Satz != "Verbunden: ‚Bürotür‘ startet jetzt ‚Gute Nacht‘." || got.Wartet {
 			t.Fatalf("%s confirmed: %+v %v", admin.Login, got, err)
 		}
@@ -134,9 +135,9 @@ func TestAnAdminLinksAfterConfirmingAndLoesenRestoresExactly(t *testing.T) {
 		if len(trig) != 2 || !reflect.DeepEqual(trig[1], map[string]any{"trigger": "tag", "tag_id": buero}) {
 			t.Fatalf("written: %v", trig)
 		}
-		_, err = r.d.Aendern(context.Background(), w, admin, false)
+		_, err = r.d.Aendern(daheim.Erlaubt(context.Background()), w, admin, false)
 		neinIst(t, err, http.StatusConflict, "schon")
-		got, err = r.d.Aendern(context.Background(), Wunsch{Art: Loesen, Tag: buero, Automation: "1700000000001"}, admin, true)
+		got, err = r.d.Aendern(daheim.Erlaubt(context.Background()), Wunsch{Art: Loesen, Tag: buero, Automation: "1700000000001"}, admin, true)
 		if err != nil || got.Satz != "Gelöst: ‚Gute Nacht‘ ist wieder genau wie vorher." || !reflect.DeepEqual(r.ha.AutomationConfig("1700000000001"), gutenacht()) {
 			t.Fatalf("loesen: %+v %v %v", got, err, r.ha.AutomationConfig("1700000000001"))
 		}
@@ -149,7 +150,7 @@ func TestAnAdminLinksAfterConfirmingAndLoesenRestoresExactly(t *testing.T) {
 // Changed in HA in between: Lösen takes only the tag out, and says so.
 func TestLoesenAfterAChangeTakesOnlyTheTag(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	r.d.Aendern(ctx, Wunsch{Art: Verbinden, Tag: buero, Automation: "1700000000001"}, michael, true)
 	changed := r.ha.AutomationConfig("1700000000001")
 	changed["alias"] = "Gute Nacht (22:30)"
@@ -171,7 +172,7 @@ func TestLoesenAfterAChangeTakesOnlyTheTag(t *testing.T) {
 
 func TestAChangeRefusedInWords(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	_, err := r.d.Aendern(ctx, Wunsch{Art: Verbinden, Tag: buero, Automation: "999"}, michael, false)
 	neinIst(t, err, http.StatusNotFound, "gibt es in Home Assistant nicht")
 	_, err = r.d.Aendern(ctx, Wunsch{Art: Loesen, Tag: buero, Automation: "1700000000001"}, michael, false)
@@ -191,7 +192,7 @@ func TestAChangeRefusedInWords(t *testing.T) {
 // task until the first admin answers; then the person is told.
 func TestAnotherPersonsChangeWaitsForTheFirstAdmin(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	w := Wunsch{Art: Verbinden, Tag: buero, Automation: "1700000000001"}
 	got, _ := r.d.Aendern(ctx, w, anna, false)
 	if !got.Bestaetigen || !got.FreigabeNoetig {
@@ -242,7 +243,7 @@ func TestAnotherPersonsChangeWaitsForTheFirstAdmin(t *testing.T) {
 
 func TestARefusedWishIsToldAndChangesNothing(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	got, _ := r.d.Aendern(ctx, Wunsch{Art: Verbinden, Tag: buero, Automation: "1700000000001"}, anna, true)
 	f, _, err := r.d.Entscheiden(ctx, got.Freigabe, michael, false)
 	if err != nil || f.Stand != Abgelehnt || f.Satz() != "Michael hat es nicht freigegeben." {
@@ -260,7 +261,7 @@ func TestARefusedWishIsToldAndChangesNothing(t *testing.T) {
 // and an admin can no longer answer it.
 func TestAWishLapsesAfterSevenDays(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	got, _ := r.d.Aendern(ctx, Wunsch{Art: Verbinden, Tag: buero, Automation: "1700000000001"}, anna, true)
 	r.now = r.now.Add(Frist - time.Minute)
 	r.d.pflegen(ctx)
@@ -295,7 +296,7 @@ func TestAWishLapsesAfterSevenDays(t *testing.T) {
 // the tag's id; anyone else's to the admins first.
 func TestANewAutomationGoesToTheBote(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	w := Wunsch{Art: NeueAutomation, Tag: buero, Satz: "Licht im Flur an"}
 	got, err := r.d.Aendern(ctx, w, michael, true)
 	if err != nil || got.Bote != "Erledigt: das Licht im Flur ist an." || !strings.Contains(got.Satz, "Sprechen-Feld") {
@@ -318,7 +319,7 @@ func TestANewAutomationGoesToTheBote(t *testing.T) {
 
 func TestTheBoteFailingOrLateIsSaid(t *testing.T) {
 	r := newRig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	w := Wunsch{Art: NeueAutomation, Tag: buero, Satz: "Licht an"}
 	r.bote.Status = http.StatusBadGateway
 	_, err := r.d.Aendern(ctx, w, michael, true)

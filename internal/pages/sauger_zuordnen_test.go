@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/sauger"
@@ -134,7 +135,7 @@ func TestSaugerRaeume(t *testing.T) {
 		t.Fatalf("matched with no name to match: %v", mapping(keiner))
 	}
 	fake, cfg := raeumeHaus(t)
-	if err := haVon(fake).SetzeRaumzuordnung(t.Context(), robert, map[string][]string{"kueche": {"422199614_1"}, "wohnzimmer": {"422199614_2", "422199614_3"}}, nil); err != nil {
+	if err := haVon(fake).SetzeRaumzuordnung(daheim.Erlaubt(t.Context()), robert, map[string][]string{"kueche": {"422199614_1"}, "wohnzimmer": {"422199614_2", "422199614_3"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var seen []string

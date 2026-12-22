@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 )
@@ -44,7 +45,7 @@ func TestNames(t *testing.T) {
 // charger's sensors; the webhook id kept for Homes only.
 func TestTheFirstReportRegistersThePhone(t *testing.T) {
 	fake, tel, _ := rig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	if !tel.Tag(ctx, annasPixel, "homes-b0e70e000001") || !tel.Laden(ctx, annasPixel, "an", "kabellos") {
 		t.Fatal("not sent")
 	}
@@ -100,7 +101,7 @@ func TestTheFirstReportRegistersThePhone(t *testing.T) {
 // each its own webhook.
 func TestEachPhoneIsItsOwnDevice(t *testing.T) {
 	fake, tel, _ := rig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	for _, g := range []Geraet{annasPixel, bensPixel, bensTablet, annasPixel} {
 		tel.Tag(ctx, g, "x")
 	}
@@ -127,7 +128,7 @@ func TestEachPhoneIsItsOwnDevice(t *testing.T) {
 func TestWithoutMobileAppNothingIsSent(t *testing.T) {
 	fake, tel, now := rig(t)
 	fake.MobileAppOff(true)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	if tel.Tag(ctx, annasPixel, "x") || tel.Laden(ctx, bensPixel, "an", "usb") {
 		t.Fatal("sent")
 	}
@@ -148,7 +149,7 @@ func TestWithoutMobileAppNothingIsSent(t *testing.T) {
 // Removed in HA: HA's 410 forgets it, the next report registers again.
 func TestARegistrationRemovedInHAIsMadeAgain(t *testing.T) {
 	fake, tel, _ := rig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	tel.Tag(ctx, annasPixel, "x")
 	entries, _ := tel.HA.MobileAppEntries(ctx)
 	tel.HA.DeleteConfigEntry(ctx, entries["homes-a1a1a1a1a1a1"])
@@ -164,7 +165,7 @@ func TestARegistrationRemovedInHAIsMadeAgain(t *testing.T) {
 // hourly look removes what was unpaired meanwhile and forgets what HA lost.
 func TestUnpairedIsRemovedInHA(t *testing.T) {
 	fake, tel, _ := rig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	for _, g := range []Geraet{annasPixel, bensPixel, bensTablet} {
 		tel.Tag(ctx, g, "x")
 	}
@@ -199,7 +200,7 @@ func TestUnpairedIsRemovedInHA(t *testing.T) {
 // that failed is removed before the next one.
 func TestARegistrationHACannotSetUpIsNoneAndIsCleanedUp(t *testing.T) {
 	fake, tel, now := rig(t)
-	ctx := context.Background()
+	ctx := daheim.Erlaubt(context.Background())
 	fake.MobileAppSetupFails(true)
 	if tel.Tag(ctx, annasPixel, "homes-aaaaaaaaaaaa") {
 		t.Fatal("a scan through a registration HA could not set up counted as sent")

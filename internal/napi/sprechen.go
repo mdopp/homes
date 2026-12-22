@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/bote"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/usage"
@@ -81,6 +82,9 @@ func (s *sprechen) senden(w http.ResponseWriter, r *http.Request) {
 		return
 	case utf8.RuneCountInString(text) > maxSprechen:
 		sagFehler(w, http.StatusBadRequest, saysSprechenLang)
+		return
+	}
+	if daheim.Pruefen(r.Context()) != nil { // the assistant switches when asked to: from outside on the page only (draussen answers)
 		return
 	}
 	s.usage.Count("sprechen.senden") // that one was sent, never what (haus#50), as the web's field

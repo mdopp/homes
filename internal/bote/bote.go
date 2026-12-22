@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mdopp/homes/internal/daheim"
 	"io"
 	"log"
 	"net/http"
@@ -98,7 +99,13 @@ func who(p Person) string {
 
 // request is one chat completion for p's text; stream asks Hermes for the
 // reply in pieces (OpenAI's server-sent events).
+//
+// The Bote switches the house when asked to, and nothing here can tell such a
+// sentence from another: it needs the permission to act (package daheim).
 func (c *Client) request(ctx context.Context, p Person, text string, stream bool) (*http.Response, error) {
+	if err := daheim.Pruefen(ctx); err != nil {
+		return nil, err
+	}
 	msg := map[string]any{"messages": []map[string]string{
 		{"role": "system", "content": who(p)}, {"role": "user", "content": text}}}
 	if stream {

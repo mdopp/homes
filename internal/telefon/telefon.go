@@ -30,6 +30,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/app"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jsonfile"
 )
@@ -245,6 +246,7 @@ func (t *Telefone) Entfernen(ctx context.Context, id string) error {
 	if t == nil || t.HA == nil || t.Dir == "" {
 		return nil
 	}
+	ctx = daheim.Erlaubt(ctx) // Homes' own registration in HA; nothing is switched
 	entries, err := t.HA.MobileAppEntries(ctx)
 	if err != nil {
 		return err

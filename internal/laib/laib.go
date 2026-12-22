@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/mdopp/homes/internal/daheim"
 	"io"
 	"net/http"
 	"slices"
@@ -639,6 +640,9 @@ func (c *Client) ScanStatus(ctx context.Context) (Scan, error) {
 // household's (the default, not sent). Laib only writes the order; the
 // service decides whether it fits.
 func (c *Client) ScanOrder(ctx context.Context, action, person, nurFuer string) (string, error) {
+	if err := daheim.Pruefen(ctx); err != nil { // the scanner is a device of the house
+		return "", err
+	}
 	args := map[string]any{"action": action}
 	if person != "" {
 		args["person"] = person
