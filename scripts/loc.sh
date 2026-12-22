@@ -227,7 +227,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, one guard before every page (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“), lowered: 40 copies of the origin check gone (pages 28,663 -> 28,558)
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): the guard by class (pages 28,558 -> 28,561)
 # 2026-12-22, phones and admin rights lapse, everyone removes their own phone (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,561 -> 28,600)
-budget pages 28600 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 28,600 -> 28,626)
+budget pages 28626 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -678,7 +679,8 @@ budget household 24168 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-10, caps lifted for the owner's wish of 2026-12-10 (a long press on Bambi opened its page, which showed no colour and no brightness, so colour „geht nicht“; the request counts as his yes, as the raises before): shared 2,342 -> 2,377, 2,376 used, the minimum: Slider.Direkt (the sheet's steps and chips laid out in place, its CSS), the steps and chips taken out of Sheet to be shared, Row.Direkt
 # 2026-12-15, caps lifted for the owner's wish of 2026-12-15 (the robot vacuum „Robert“ and the house's automations in Homes; the request counts as his yes, as the raises before): shared 2,377 -> 2,378, 2,377 used, the minimum: vacuum in cards.Domains
 # 2026-12-22, one table of every route with who may ask it (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“): modul.Klasse (shared 2,378 -> 2,391)
-budget shared 2391 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-22, the links' throttle and the page fetch (security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (shared 2,391 -> 2,402)
+budget shared 2402 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

@@ -76,7 +76,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, GastPrefix), "/")
 		post := r.Method == http.MethodPost
 		switch {
-		case !d.darf("a "+clientIP(r), gastPro, gastTakt):
+		case !d.darf("a "+anschluss(clientIP(r)), gastPro, gastTakt):
 			h.Set("Retry-After", "60")
 			gastHinweis(w, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
 			return

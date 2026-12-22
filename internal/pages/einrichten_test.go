@@ -54,6 +54,12 @@ func TestTheCounterIsTheOpenTasks(t *testing.T) {
 	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
 	mustContain(t, body, `<span class=zahl>1 Aufgabe offen</span>`)
 
+	for _, weg := range []string{"//evil.example", `/\evil.example`, "https://evil.example", ""} { // back only within Homes
+		if rec := tick(t, cfg, "fotos", weg); rec.Header().Get("Location") != "/einrichten/fotos" {
+			t.Errorf("back to %q: %q", weg, rec.Header().Get("Location"))
+		}
+	}
+
 	tick(t, cfg, "podcasts", "/podcasts")
 	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
 	mustNotContain(t, body, "aufgaben-zeile")

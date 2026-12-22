@@ -231,8 +231,12 @@ func TestListen(t *testing.T) {
 	if code, _, _ := familyPageAs(t, Einkauf, cfg, "GET", mine, "ben", "family"); code != http.StatusNotFound {
 		t.Errorf("Ben on Anna's list → %d", code)
 	}
-	if rec := post(t, h, mine, url.Values{"tun": {"dazu"}, "was": {"Socken"}}, "ben", nil); rec.Code != http.StatusNotFound {
-		t.Errorf("Ben writes on Anna's list → %d", rec.Code)
+	for _, tun := range []string{"dazu", "haken", "aufraeumen", "loeschen", "stufe"} { // nor an admin
+		for _, groups := range []string{"family", "family,admins"} {
+			if rec := post(t, h, mine, url.Values{"tun": {tun}, "was": {"Socken"}, "uid": {"x"}}, "ben", map[string]string{"Remote-Groups": groups}); rec.Code != http.StatusNotFound {
+				t.Errorf("Ben (%s): %s on Anna's list → %d", groups, tun, rec.Code)
+			}
+		}
 	}
 	if code, _, _ := familyPageAs(t, Einkauf, cfg, "GET", "/einkauf?liste=liste-gibtsnicht", "anna", "family"); code != http.StatusNotFound {
 		t.Errorf("no such list → %d", code)

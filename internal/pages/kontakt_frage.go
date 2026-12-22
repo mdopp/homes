@@ -85,7 +85,8 @@ func KontaktServer(cfg StartConfig) http.Handler {
 }
 
 // Per address reads and answers, links and guesses alike (no 200/429
-// oracle); for all, only what has a token's form (no scanner's path).
+// oracle); for all, only what has a token's form (no scanner's path), and
+// with that bucket empty a link that is one still opens.
 const (
 	fragePro, frageTakt         = 60, 10 * time.Second
 	frageProPost, frageTaktPost = 10, 30 * time.Second
@@ -121,8 +122,10 @@ func (e *eimer) nimm(now time.Time, cap float64, takt time.Duration) bool {
 }
 
 // darf takes one request of ip (post: an answer; alle: counted for all
-// too); a refusal is logged once per address (/24, /48) and frageMelden.
-func (d *drossel) darf(ip string, post, alle bool) bool {
+// too, unless gilt says the link is one); a refusal is logged once per
+// address (/24, /48) and frageMelden.
+func (d *drossel) darf(ip string, post, alle bool, gilt func() bool) bool {
+	ip = anschluss(ip)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	now := d.now()
@@ -136,7 +139,7 @@ func (d *drossel) darf(ip string, post, alle bool) bool {
 	e, bucket := cmp.Or(d.je[key], &eimer{}), "per-address"
 	d.je[key] = e
 	if e.nimm(now, cap, takt) {
-		if !alle || d.alle.nimm(now, frageAlle, frageAlleTakt) {
+		if !alle || d.alle.nimm(now, frageAlle, frageAlleTakt) || gilt() {
 			return true
 		}
 		bucket = "all"
@@ -156,6 +159,17 @@ func hostOf(r *http.Request) string {
 		return h
 	}
 	return r.Host
+}
+
+// anschluss is what one visitor holds of the address space: an IPv4
+// address, or the /64 of an IPv6 one, whose other half a device picks itself.
+func anschluss(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if a = a.Unmap(); err != nil || a.Is4() {
+		return ip
+	}
+	p, _ := a.Prefix(64)
+	return p.Addr().String()
 }
 
 // clientIP is the address Caddy saw (it sets X-Forwarded-For to it, the
@@ -193,7 +207,13 @@ func KontaktFrage(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		token := strings.TrimPrefix(r.URL.Path, "/")
-		if !d.darf(clientIP(r), r.Method == http.MethodPost, kontaktantwort.TokenForm(token)) {
+		if !d.darf(clientIP(r), r.Method == http.MethodPost, kontaktantwort.TokenForm(token), func() bool {
+			if cfg.Antworten == nil {
+				return false
+			}
+			_, err := cfg.Antworten.Zum(token)
+			return err == nil
+		}) {
 			h.Set("Retry-After", "60")
 			frageSeite(w, http.StatusTooManyRequests, nonce, wort(texte.FrageZuViele), "<p>"+wort(texte.FrageZuVieleText)+"</p>")
 			return

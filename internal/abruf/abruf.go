@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,20 +43,25 @@ var (
 // 127.0.0.1; never on a box.
 type Fetcher struct {
 	AllowPrivate bool
-	Wait         time.Duration // 0: fetchWait
+	Wait         time.Duration                                                // 0: fetchWait
+	Lookup       func(ctx context.Context, host string) ([]netip.Addr, error) // the tests'; nil: the resolver
 }
 
-// public says an address may be fetched: not loopback, not the house's
-// networks, not link-local, not CGNAT, not multicast or unspecified.
+// nichtOeffentlich are IANA's special IPv4 ranges, beside those netip names
+// (loopback, private, link-local, multicast): no web page is there.
+var nichtOeffentlich = func() (ps []netip.Prefix) {
+	for _, s := range strings.Fields("0.0.0.0/8 100.64.0.0/10 192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 240.0.0.0/4") {
+		ps = append(ps, netip.MustParsePrefix(s))
+	}
+	return ps
+}()
+
+// public says an address may be fetched: on the internet, not in the house.
+// IPv4 only: the house's own devices have public IPv6 addresses, which
+// nothing here can tell from the internet's, and every site to keep has IPv4.
 func public(a netip.Addr) bool {
 	a = a.Unmap()
-	if a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() || a.IsMulticast() || a.IsUnspecified() || a.IsInterfaceLocalMulticast() {
-		return false
-	}
-	if a.Is4() && netip.MustParsePrefix("100.64.0.0/10").Contains(a) {
-		return false
-	}
-	return true
+	return a.Is4() && a.IsGlobalUnicast() && !a.IsPrivate() && !slices.ContainsFunc(nichtOeffentlich, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 // client is an HTTP client whose every connection is checked: the address
@@ -69,12 +75,17 @@ func (f Fetcher) client() *http.Client {
 			if err != nil {
 				return nil, err
 			}
-			ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+			lookup := f.Lookup
+			if lookup == nil {
+				lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
+					return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+				}
+			}
+			ips, err := lookup(ctx, host)
 			if err != nil {
 				return nil, err
 			}
-			// every allowed address in turn: the first may be one this
-			// network cannot reach (an IPv6 one without a route)
+			// every allowed address in turn
 			var last error = ErrPrivate
 			for _, ip := range ips {
 				if !f.AllowPrivate && !public(ip) {

@@ -98,7 +98,7 @@ func Einrichten(cfg StartConfig) http.HandlerFunc {
 				return
 			}
 			back := r.PostFormValue("zurueck")
-			if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
+			if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") || strings.Contains(back, `\`) { // a browser reads \ as /
 				back = einrichten.Seite(name)
 			}
 			http.Redirect(w, r, back, http.StatusSeeOther)
