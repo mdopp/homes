@@ -39,6 +39,7 @@ import (
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/reitti"
+	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
@@ -65,8 +66,12 @@ type Config struct {
 	// tag_scanned, the charger as homes_laden only
 	Telefone *telefon.Telefone
 	Geraet   func(bearer string) (telefon.Geraet, bool)
-	HA       *ha.Client    // Home Assistant for the house paths and the event stream (home.go, live.go); nil = 404
-	Ping     time.Duration // the event stream's keepalive; 0 = 90s
+	// Samba: the network drive (HOMES_SAMBA_DIR) and its address for a phone
+	// (HOMES_SAMBA_HOST), which gets an account of its own (laufwerk.go); nil: no route
+	Samba     *samba.Dir
+	SambaHost string
+	HA        *ha.Client    // Home Assistant for the house paths and the event stream (home.go, live.go); nil = 404
+	Ping      time.Duration // the event stream's keepalive; 0 = 90s
 	// SensorEvery: a sensor's card_state at most this often; 0 = 10s
 	SensorEvery time.Duration
 	Energy      energie.Map // the energy entities (energy.go); empty = by friendly name
@@ -291,6 +296,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 	}
 	if c.UploadDir != "" { // the camera capture into the consume folder
 		newUploads(c.UploadDir).routes(gs, c.uid)
+	}
+	if c.Samba != nil && c.SambaHost != "" && c.Geraet != nil { // the phone's own account on the network drive
+		gs.add("netzlaufwerk", "POST /napi/netzlaufwerk", laufwerk{c.Samba, c.SambaHost, c.Geraet}.post)
 	}
 	if c.MusicInbox != "" { // Teilen → Homes: songs and ZIPs into beets' inbox (haus#107), for the device's person
 		gs.add("musik", "POST /napi/musik", func(w http.ResponseWriter, r *http.Request) { musik.Hochladen(w, r, c.MusicInbox, c.Whoami) })

@@ -656,6 +656,7 @@ func main() {
 	}
 	go quellenWegStart(ctx, st.hh.Contacts, dataDir) // once: the „Quelle:“ lines out of the firm cards (owner 2026-11-05)
 	startLeaf(ctx, st)
+	laufwerkAnschliessen(ctx, &st, samba.FromEnv(), time.Hour)
 	go schliesseWuensche(ctx, ops, st.napi.Module, time.Minute) // a wish for what is on now is done (ADR 0001 §10)
 	go dienstePflegen(ctx, start, st.napi.Module, 30*time.Second, time.Hour)
 	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten

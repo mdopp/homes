@@ -3459,6 +3459,15 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
   - `GET /intern/messen/{id}?warten=<s>` → `{id, status, geraet,
     beschreibung, ergebnis}`, held up to `warten` seconds (at most 60) until
     `status` is `abgelehnt`, `gemessen` or `abgelaufen`.
+- **`POST /napi/netzlaufwerk`** (the device's bearer; laib file-share,
+  Ablauf L-216) → `{ok, server, benutzer, passwort}`: the phone's own account
+  on the network drive, `geraet-<its id>`, which opens what its person opens.
+  The app then talks SMB to the box itself, not through Homes. Each ask makes
+  a new password; Homes neither keeps nor logs it. From outside 409
+  `{grund: "draussen"}` (ADR 0009); 404 `{fehler}` while the box's file-share
+  gives phones no account, 503 `{fehler}` when it does not answer. The account
+  ends with the phone: removed, away for 90 days, or its person gone, at once
+  or within the hour (`cmd/homes/laufwerk.go`).
 - **`/napi/messen`** (the device's bearer; the person is the device's):
   - `GET /napi/messen` → `{messungen: [{id, art, ziel, port, tls, kopf,
     beschreibung, von, bis_ms}]}`, what waits for this device;

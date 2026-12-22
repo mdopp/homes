@@ -22,17 +22,19 @@ type FileShare struct {
 	Lines chan string
 	mu    sync.Mutex
 	at    map[string]int64
+	phone map[string]string // id → login, the file devices
 }
 
 // New starts one with these members (name → unix time of their password,
 // 0: none). confirm false: it reads and never confirms.
 func New(t testing.TB, members map[string]int64, confirm bool) *FileShare {
 	t.Helper()
-	fs := &FileShare{Dir: t.TempDir(), Lines: make(chan string, 16), at: members}
+	fs := &FileShare{Dir: t.TempDir(), Lines: make(chan string, 16), at: members, phone: map[string]string{}}
 	if err := syscall.Mkfifo(filepath.Join(fs.Dir, "passwords"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	fs.write()
+	fs.WritePhones()
 	f, err := os.OpenFile(filepath.Join(fs.Dir, "passwords"), os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +48,18 @@ func New(t testing.TB, members map[string]int64, confirm bool) *FileShare {
 				continue
 			}
 			op, rest, _ := strings.Cut(sc.Text(), " ")
-			name, _, _ := strings.Cut(rest, " ")
+			name, more, _ := strings.Cut(rest, " ")
+			if op == "device" || op == "forget" {
+				fs.mu.Lock()
+				if id, _, _ := strings.Cut(more, " "); op == "device" {
+					fs.phone[id] = name
+				} else {
+					delete(fs.phone, name)
+				}
+				fs.mu.Unlock()
+				fs.WritePhones()
+				continue
+			}
 			fs.mu.Lock()
 			if op == "set" {
 				fs.at[name] = time.Now().Unix()
@@ -58,6 +71,18 @@ func New(t testing.TB, members map[string]int64, confirm bool) *FileShare {
 		}
 	}()
 	return fs
+}
+
+// WritePhones writes the file devices, as samba-accounts.sh does after each phone.
+func (fs *FileShare) WritePhones() {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	var b strings.Builder
+	for id, login := range fs.phone {
+		fmt.Fprintf(&b, "%s %s\n", id, login)
+	}
+	os.WriteFile(filepath.Join(fs.Dir, "devices.tmp"), []byte(b.String()), 0o644)
+	os.Rename(filepath.Join(fs.Dir, "devices.tmp"), filepath.Join(fs.Dir, "devices"))
 }
 
 // NoLine fails when a line arrives within a moment.
