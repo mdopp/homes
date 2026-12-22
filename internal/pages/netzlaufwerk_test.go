@@ -37,8 +37,8 @@ func TestNetzlaufwerkSaysWhatItIsAndWhetherYouHaveOne(t *testing.T) {
 	_, cfg := netzlaufwerk(t, true)
 	rec := getNetzlaufwerk(cfg, "anna", "family", "")
 	page := rec.Body.String()
-	for _, want := range []string{"<h1>Netzlaufwerk</h1>", "Windows", "Mac", "Dateien-App", "Noch kein Passwort",
-		"dasselbe sein wie das Passwort deines Familienkontos", `\\192.168.1.10\data`, "smb://192.168.1.10/data", "type=password", "autocomplete=new-password", ">anna<"} {
+	for _, want := range []string{"<h1>Netzlaufwerk</h1>", "Windows", "Mac", "Datei-App", "Noch kein Passwort",
+		"dasselbe sein wie das Passwort deines Familienkontos", `data-kopie="\\192.168.1.10"`, "smb://192.168.1.10\"", "Meine Dateien", "Gemeinsam", "30 Tage", "direkt auf der Platte", "type=password", "autocomplete=new-password", ">anna<"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -50,7 +50,7 @@ func TestNetzlaufwerkSaysWhatItIsAndWhetherYouHaveOne(t *testing.T) {
 	// set (the Mehr audit, owner 2026-11-04): the addresses first with their copy buttons, the state in a line,
 	// the change folded, no lead any more
 	if page := getNetzlaufwerk(cfg, "ben", "family", "").Body.String(); !strings.Contains(page, "Passwort seit ") || strings.Contains(page, "Noch kein Passwort") ||
-		!strings.Contains(page, `data-kopie="smb://192.168.1.10/data"`) || !strings.Contains(page, "<details class=aendern><summary>Passwort ändern</summary>") || strings.Contains(page, "Explorer unter Windows, im Finder") {
+		!strings.Contains(page, `data-kopie="smb://192.168.1.10"`) || !strings.Contains(page, "<details class=aendern><summary>Passwort ändern</summary>") || strings.Contains(page, "Mit dem Netzlaufwerk öffnest du") {
 		t.Errorf("ben has one:\n%s", page)
 	} else {
 		before(t, page, "So verbindest du dich", "Passwort seit ")
@@ -121,6 +121,34 @@ func TestNetzlaufwerkSaysWhenSambaDoesNotAnswer(t *testing.T) {
 	rec := post(t, Netzlaufwerk(cfg), "/netzlaufwerk", url.Values{"tun": {"setzen"}, "wer": {"anna"}, "passwort": {pw}, "nochmal": {pw}}, "anna", nil)
 	if rec.Code != 503 || !strings.Contains(rec.Body.String(), "nicht bestätigt") || strings.Contains(rec.Body.String(), pw) {
 		t.Fatalf("%d\n%s", rec.Code, rec.Body.String())
+	}
+}
+
+// The page in the reader's language, whole: no German sentence is left; the shares keep their names.
+func TestNetzlaufwerkInTheReadersLanguage(t *testing.T) {
+	_, cfg := netzlaufwerk(t, true)
+	for lang, want := range map[string]string{"en": "Only for you.", "es": "Solo para ti.", "fr": "Seulement pour toi."} {
+		for _, user := range []string{"anna", "ben"} { // without and with a password
+			req := httptest.NewRequest("GET", "/netzlaufwerk", nil)
+			req.Header.Set("Remote-User", user)
+			req.Header.Set("Remote-Groups", "admins")
+			req.Header.Set("Accept-Language", lang)
+			rec := httptest.NewRecorder()
+			Netzlaufwerk(cfg).ServeHTTP(rec, req)
+			page := rec.Body.String()
+			_, page, _ = strings.Cut(page, "<h1>")
+			page, _, _ = strings.Cut(page, "<nav")
+			for _, w := range []string{want, "Meine Dateien", "Gemeinsam"} {
+				if !strings.Contains(page, w) {
+					t.Errorf("%s: the page lacks %q", lang, w)
+				}
+			}
+			for _, german := range []string{"Passwort", "Netzlaufwerk", "Verbind", "Noch", " nur ", "Entfern"} {
+				if strings.Contains(strings.ReplaceAll(page, "/netzlaufwerk", ""), german) {
+					t.Errorf("%s, %s: still German: %q", lang, user, german)
+				}
+			}
+		}
 	}
 }
 

@@ -667,7 +667,8 @@ test('Netzlaufwerk leads with the addresses once set up', async ({ page, request
   expect(await above(page, 'text=So verbindest du dich', '.zustand')).toBe(true);
   await expect(page.locator('.zustand')).toContainText('Passwort seit');
   await expect(page.getByRole('button', { name: 'Kopieren' })).toHaveCount(3);
-  await expect(page.locator('details.aendern')).not.toHaveAttribute('open', '');
+  await expect(page.locator('details.aendern', { hasText: 'Passwort ändern' })).not.toHaveAttribute('open', '');
+  await expect(page.locator('section:has(h2:text-is("Was du dort findest")) li')).toHaveCount(3);
 });
 
 // laib DATA.md gap 6 (owner 2026-11-10): a scan Dokumente could not give anyone is seen by no one; an admin

@@ -117,7 +117,7 @@ func TestScannenOffersAStackOnlyWithAScanner(t *testing.T) {
 		before(t, body, "Foto machen oder Datei ablegen", "<h2>Scannen</h2>")
 		body = scanPage(t, &scanLaib{status: map[string]any{"zustand": z, "scanner": false}}, "family")
 		mustNotContain(t, body, "Stapel scannen", "action=/scannen>")
-		mustContain(t, body, `\\kraftwerk\data\scan-eingang`, "nur zu Hause im WLAN")
+		mustContain(t, body, `\\kraftwerk\Gemeinsam\scan-eingang`, "nur zu Hause im WLAN")
 	}
 	body := scanPage(t, &scanLaib{status: map[string]any{"zustand": "scannt", "seite": 12, "scanner": true}}, "family")
 	mustContain(t, body, "<b>Scannt</b>", "Seite 12", "data-auffrischen=5>", saysScanBusy) // owner 2026-10-27: where the button went
@@ -237,7 +237,7 @@ func TestScannerEinrichtenShowsTheSetup(t *testing.T) {
 		`value=suchen><button data-laeuft="Sucht nach Scannern …">Scanner suchen</button>`,
 		"Epson PID 0899 flatbed scanner", `<input type=hidden name=geraet value="epson2:net:192.168.178.87"><button aria-label="Epson PID 0899 flatbed scanner einrichten">Diesen einrichten</button>`,
 		`name=geraet value="airscan:e0:Brother MFC"`, "2 Scanner gefunden", "Adresse von Hand",
-		`\\kraftwerk\data`, "scan-eingang", "href=/netzlaufwerk>Netzlaufwerk</a>")
+		`\\kraftwerk\Gemeinsam`, "scan-eingang", "href=/netzlaufwerk>Netzlaufwerk</a>")
 	mustNotContain(t, body, "<div hidden data-auffrischen")
 	mustNotContain(t, scanPage(t, f, "family"), "Scanner einrichten", "Scanner suchen", "Probeseite", "pruefen")
 

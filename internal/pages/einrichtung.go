@@ -193,7 +193,7 @@ func einrichtung(r *http.Request, cfg StartConfig) []aufgabe {
 	if cfg.Samba != nil { // the network drive's own password
 		if accounts, err := cfg.Samba.Accounts(); err == nil {
 			if seit, member := accounts[user]; member {
-				out = append(out, aufgabe{titel: "Netzlaufwerk-Passwort festlegen", warum: "Damit du die Dateien des Hauses am Computer öffnen kannst.",
+				out = append(out, aufgabe{titel: "Netzlaufwerk-Passwort festlegen", warum: "Damit du deine Dateien und die des Hauses am Computer öffnen kannst.",
 					href: netzlaufwerkPath, art: artEinrichten, name: "netzlaufwerk", icon: "netzlaufwerk", erledigt: !seit.IsZero()})
 			}
 		}

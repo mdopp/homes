@@ -1473,7 +1473,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     of `suche.funde` with *Diesen einrichten*; *Adresse von Hand*
     (`epson2:net:<ip>`, refused unless laib#571 would take it); and for a
     scanner that scans to a folder what goes into its own menu (the share
-    `\\<HOMES_SAMBA_HOST>\data`, the folder, a Netzlaufwerk account).
+    `\\<HOMES_SAMBA_HOST>\Gemeinsam`, the folder, a Netzlaufwerk account).
     A setup order is followed where it was pressed (haus#80): the button
     says *Sucht …* at once, the redirect carries `?tut=<order>&seit=<unix>`,
     and the page looks again every 2 s until the result the order writes
@@ -3140,8 +3140,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 
 - The Netzlaufwerk page (haus#52, laib#296): `/netzlaufwerk`, linked from
   its tile on Start, and from Deine Aufgaben while a member has no password. Each person sets their own password for the
-  network drive (Samba): what it is for, how to connect (`\\<HOMES_SAMBA_HOST>\data`,
-  `smb://…/data`), that it may equal their family password. An admin sees
+  network drive (Samba): what it is for, how to connect (`\\<HOMES_SAMBA_HOST>`,
+  `smb://…`), what is there („Meine Dateien“, „Gemeinsam“, the bin; who can
+  read them all the same) in the reader's language, that it may equal their family password. An admin sees
   everyone's state, sets a new one for anyone or removes one. Until a person
   sets one they have none. `POST /netzlaufwerk` takes it only from a person on
   Homes' own page (#35's rule), for themselves or, as an admin, for anyone;
@@ -3936,7 +3937,7 @@ app's or Jellyfin's). One h1, then:
 - **Hinzufügen**: how music gets in — on the phone, share songs or an
   album as a ZIP to Homes (`POST /napi/musik`); with the network drive
   (`HOMES_SAMBA_DIR`), at home on a computer into `musik-eingang` on the
-  share `data`, linked to `/netzlaufwerk`. Under it one list of the files,
+  share `Gemeinsam`, linked to `/netzlaufwerk`. Under it one list of the files,
   a row each: „wird einsortiert …“ for what is at the inbox's top or in its
   `.in-arbeit/` (the page refreshes itself every 10 s meanwhile, and says
   after ten minutes that it takes longer and a message follows); „nicht
