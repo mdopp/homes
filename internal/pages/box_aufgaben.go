@@ -56,9 +56,6 @@ func Aufgaben(cfg BoxConfig) http.HandlerFunc {
 			http.Redirect(w, r, boxAufgabenPfad, http.StatusFound)
 			return
 		}
-		if !adminOnly(w, r) {
-			return
-		}
 		r.ParseForm()
 		id, err := strconv.Atoi(r.PostForm.Get("id"))
 		if err != nil || id <= 0 {

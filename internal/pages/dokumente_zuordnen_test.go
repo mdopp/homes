@@ -38,7 +38,7 @@ func zuordnenCfg() (*fakeZuordnen, StartConfig) {
 // Only the admins see whose a scan is, and only what they need to decide: the sender, the date, the pages.
 func TestWemGehoertDieserScanIsTheAdmins(t *testing.T) {
 	_, cfg := zuordnenCfg()
-	if code, body, _ := familyPage(t, ZuordnenSeite, cfg, "GET", ZuordnenPath, "family"); code != http.StatusNotFound || strings.Contains(body, "Praxis") {
+	if code, body, _ := familyPage(t, func(c StartConfig) http.HandlerFunc { return bewachtAdmin(ZuordnenSeite(c)) }, cfg, "GET", ZuordnenPath, "family"); code != http.StatusSeeOther || strings.Contains(body, "Praxis") {
 		t.Fatalf("a family member: %d\n%s", code, body)
 	}
 	code, body, _ := familyPage(t, ZuordnenSeite, cfg, "GET", ZuordnenPath, "admins,family")

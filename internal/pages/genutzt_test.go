@@ -352,7 +352,7 @@ func TestBoxCardOnlyWhenCountingAndOnlyForAdmins(t *testing.T) {
 	req.Header.Set("Remote-User", "ben")
 	req.Header.Set("Remote-Groups", "family")
 	rec := httptest.NewRecorder()
-	boxWithUsage(t, c, nil).ServeHTTP(rec, req)
+	bewachtAdmin(boxWithUsage(t, c, nil))(rec, req)
 	if rec.Code != http.StatusSeeOther || strings.Contains(rec.Body.String(), "genutzt") || strings.Contains(rec.Body.String(), "Müll") {
 		t.Errorf("the family got %d %s", rec.Code, rec.Body.String())
 	}

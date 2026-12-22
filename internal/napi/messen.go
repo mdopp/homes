@@ -40,13 +40,13 @@ type messungRaus struct {
 }
 
 // routes are core (ADR 0003 §1, ADR 0006 §6): no module, no backend; without the queue none.
-func (m *messenAPI) routes(mux *http.ServeMux, auth func(http.HandlerFunc) http.HandlerFunc) {
+func (m *messenAPI) routes(add func(string, http.HandlerFunc)) {
 	if m.store == nil || m.geraet == nil {
 		return
 	}
-	mux.HandleFunc("GET /napi/messen", auth(m.mit(m.list)))
-	mux.HandleFunc("POST /napi/messen/{id}/antwort", auth(m.mit(m.antwort)))
-	mux.HandleFunc("POST /napi/messen/{id}/ergebnis", auth(m.mit(m.ergebnis)))
+	add("GET /napi/messen", m.mit(m.list))
+	add("POST /napi/messen/{id}/antwort", m.mit(m.antwort))
+	add("POST /napi/messen/{id}/ergebnis", m.mit(m.ergebnis))
 }
 
 // mit hands a route the device behind the bearer: 403 for one of nobody.

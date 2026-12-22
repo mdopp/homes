@@ -120,7 +120,7 @@ func TestBoxAufgabeAblehnen(t *testing.T) {
 	}}
 	cfg := BoxConfig{Laib: fake.client(t)}
 	mustContain(t, boxFilter(t, cfg.Laib), `<form method=post action=/box/aufgaben data-frage="Nicht mehr fragen? „Ein Zertifikat für alle Namen“ ist dann abgelehnt und kommt nicht wieder."><input type=hidden name=tun value=ablehnen><input type=hidden name=id value=32><button class=leise data-laeuft="Lehnt ab …">Ablehnen</button></form></div></li>`)
-	h, admin := Aufgaben(cfg), map[string]string{"Remote-Groups": "admins"}
+	h, admin := bewachtAdmin(Aufgaben(cfg)), map[string]string{"Remote-Groups": "admins"}
 	rec := post(t, h, AufgabenPath, url.Values{"tun": {"ablehnen"}, "id": {"32"}}, "anna", admin)
 	if rec.Code != 200 {
 		t.Fatalf("ablehnen → %d %s", rec.Code, rec.Body)

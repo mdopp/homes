@@ -55,7 +55,7 @@ func rundgangReq(t *testing.T, cfg StartConfig, method, path, body string, hdr m
 }
 
 // Nur der Rundgang, mit seinem Schlüssel, und nie über die öffentliche
-// Route: ohne oder mit falschem Schlüssel 401, mit Caddys Köpfen 403;
+// Route: ohne oder mit falschem Schlüssel 401, über Caddy nie (Bewacht);
 // ohne eingestellten Schlüssel fragt niemand.
 func TestRundgangNurMitSchluessel(t *testing.T) {
 	_, cfg := rundgangHausTest(t)
@@ -64,7 +64,6 @@ func TestRundgangNurMitSchluessel(t *testing.T) {
 		code int
 	}{
 		{map[string]string{"Authorization": ""}, 401}, {map[string]string{"Authorization": "Bearer falsch"}, 401},
-		{map[string]string{"X-Forwarded-For": "203.0.113.9"}, 403}, {map[string]string{"Remote-User": "anna"}, 403}, {map[string]string{"X-Homes-Proxy": "x"}, 403},
 	} {
 		for _, p := range []string{RundgangPfad + ".json", RundgangPfad + "/sauger.json", RundgangPfad + "/sauger/" + robert + "/bild"} {
 			if rec := rundgangReq(t, cfg, "GET", p, "", c.hdr); rec.Code != c.code || !strings.Contains(rec.Body.String(), `"satz"`) {

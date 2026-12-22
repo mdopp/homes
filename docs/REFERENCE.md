@@ -1565,8 +1565,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   Every page request must
   carry `X-Homes-Proxy: <HOMES_PROXY_SECRET>`, which only Caddy adds; the
   loopback port is shared with every host-network container, so without
-  the secret nobody is anybody. The one guard that checks it
-  (`internal/pages/proxy.go`, `Wache`) also refuses every change (any
+  the secret nobody is anybody. The guard that checks it for every route
+  of the class person or admin (`internal/pages/proxy.go`, `Bewacht`; the
+  classes and every route: `cmd/homes/testdata/routen_klassen.golden`)
+  sends anyone but an admin from an admins' page to Start, and refuses every change (any
   method but GET and HEAD) without `Remote-User` or not from Homes' own
   origin (`Sec-Fetch-Site: same-origin`, or, from an older browser, an
   `Origin` of Homes' host; neither header is a 403 too, a neighbour under

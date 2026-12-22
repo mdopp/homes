@@ -11,7 +11,11 @@ import (
 type gruppen map[string][]modul.Route
 
 func (gs gruppen) add(name, muster string, h http.HandlerFunc) {
-	gs[name] = append(gs[name], modul.Route{Muster: muster, Handler: h})
+	gs[name] = append(gs[name], modul.Route{Muster: muster, Handler: h, Klasse: modul.Person})
+}
+
+func (gs gruppen) admin(name, muster string, h http.HandlerFunc) {
+	gs[name] = append(gs[name], modul.Route{Muster: muster, Handler: h, Klasse: modul.Admin})
 }
 
 // Gruppen are each module's pages (ADR 0001 §1, homes#243), by module
@@ -39,7 +43,7 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 	gs.add("geraete", cards.SwitchPath, Schalten(cfg))         // a page's switch, the widgets' rule (haus#35)
 	gs.add("geraete", DruckerPruefenPath, DruckerPruefen(cfg)) // a printer connected again and checked (owner 2026-11-14)
 	if cfg.Gaeste != nil {
-		gs.add("geraete", GaestePath, Gaeste(cfg)) // Box → Gäste: a guest's link, admins (ADR 0007); the guest's page is not behind the proxy (cmd/homes)
+		gs.admin("geraete", GaestePath, Gaeste(cfg)) // Box → Gäste: a guest's link, admins (ADR 0007); the guest's page is not behind the proxy (cmd/homes)
 	}
 	if !cfg.OhneEnergie {
 		gs.add("energie", "/energie", Energie(cfg))
@@ -85,7 +89,7 @@ func Gruppen(cfg StartConfig) map[string][]modul.Route {
 	gs.add("dokumente", ScannenPath, Scannen(cfg))               // the scan orders to Laib (haus#76, laib#568)
 	gs.add("dokumente", TrennblattPath, Trennblatt(cfg))         // separator sheets to print, PATCH T (haus#161)
 	gs.add("dokumente", cards.DocumentPages, Dokument(cfg))
-	gs.add("dokumente", ZuordnenPath, ZuordnenSeite(cfg)) // the admins: whose a scan is (laib DATA.md gap 6)
+	gs.admin("dokumente", ZuordnenPath, ZuordnenSeite(cfg)) // the admins: whose a scan is (laib DATA.md gap 6)
 	musikGruppe(gs, cfg)
 	gs.add("auftraege", AuftragPath, Auftrag(cfg))                     // a card's link from Signal, led to the app (laib ADR 0038)
 	gs.add("auftraege", AuftragBesprechenPath, AuftragBesprechen(cfg)) // „Mit der Box besprechen“ from Laib's Inbox, led to the app (laib#1429)

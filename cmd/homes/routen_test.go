@@ -1,17 +1,136 @@
 package main
 
 import (
+	"context"
+	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
+	"github.com/mdopp/homes/internal/kontaktantwort"
+	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/pages"
 )
+
+// alleSite is a box with everything set, so every route is there.
+func alleSite(t *testing.T) site {
+	t.Helper()
+	s, _ := switched(t, leafSite(t), "")
+	s.rundgangToken, s.archive = "rundgang", map[string]napi.ArchivIntern{"anna": {URL: "http://127.0.0.1:1", Secret: "archiv"}}
+	s.antworten, s.kontaktURL = &kontaktantwort.Store{Path: filepath.Join(t.TempDir(), "k.json")}, "https://kontakt.box.test"
+	s.zuordnen = openZuordnen(filepath.Join(t.TempDir(), "zuordnen.json"), "bote")
+	s.napi.AppsURL = "https://apps.box.test"
+	s.hh.Wuensche.Regale = &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s"}, Dir: t.TempDir()}
+	s.dataDir = t.TempDir()
+	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
+	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
+	messenAnschliessen(&s)
+	return s
+}
+
+// familyMux is the pages' routes without their guard: which pattern answers.
+func familyMux(s site) *http.ServeMux {
+	mux := http.NewServeMux()
+	for _, r := range seiten(s) {
+		mux.Handle(r.Muster, r.Handler)
+	}
+	return mux
+}
+
+// Every route Homes serves, by class (tabelle, napi.Routen), and each class
+// kept on each of its routes: asked wrongly, a route refuses before its
+// handler. A new route, or one whose class changed, differs from the golden
+// file until it is written again (UPDATE_GOLDEN=1): the pull request shows
+// who may ask it. „offen“ is what anyone reaches: keep it short.
+func TestEveryRouteKeepsItsClass(t *testing.T) {
+	s := alleSite(t)
+	h, all := routes(s), append(tabelle(s), napi.Routen(s.napi)...)
+	var lines []string
+	ask := func(muster, method string, hdr ...string) int {
+		req := beispiel(muster)
+		if method != "" {
+			req = httptest.NewRequest(method, req.URL.Path, strings.NewReader(""))
+		}
+		for i := 0; i < len(hdr); i += 2 {
+			req.Header.Set(hdr[i], hdr[i+1])
+		}
+		rec := httptest.NewRecorder()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second) // a stream let through ends, and is seen
+		defer cancel()
+		h.ServeHTTP(rec, req.WithContext(ctx))
+		return rec.Code
+	}
+	caddy := []string{"X-Homes-Proxy", s.proxySecret, "Remote-User", "anna", "Remote-Groups", "family"}
+	admin := append(slices.Clone(caddy[:4]), "Remote-Groups", "family,admins")
+	for _, r := range all {
+		lines = append(lines, string(r.Klasse)+" "+r.Muster)
+		is := func(what string, got int, want ...int) {
+			if !slices.Contains(want, got) {
+				t.Errorf("%s %s: %s → %d, want %v", r.Klasse, r.Muster, what, got, want)
+			}
+		}
+		switch r.Klasse {
+		case modul.Person, modul.Admin:
+			for _, m := range []string{"GET", "POST"} {
+				is(m+" without the proxy secret", ask(r.Muster, m, "Remote-User", "anna", "Remote-Groups", "admins", "Sec-Fetch-Site", "same-origin"), 403)
+				is(m+" by nobody", ask(r.Muster, m, "X-Homes-Proxy", s.proxySecret, "Sec-Fetch-Site", "same-origin"), 403)
+			}
+			for _, site := range []string{"cross-site", "same-site", "none"} {
+				is("a change from "+site, ask(r.Muster, "POST", append(admin, "Sec-Fetch-Site", site)...), 403)
+			}
+			if r.Klasse == modul.Admin {
+				is("a family member looks", ask(r.Muster, "GET", caddy...), http.StatusSeeOther)
+				is("a family member changes", ask(r.Muster, "POST", append(caddy, "Sec-Fetch-Site", "same-origin")...), 403)
+			} else if strings.HasPrefix(r.Muster, "/box") {
+				t.Errorf("%s is the Box's: the admins'", r.Muster)
+			}
+		case modul.Geraet:
+			is("without a device", ask(r.Muster, ""), 401)
+			is("with an unknown one", ask(r.Muster, "", "Authorization", "Bearer homes_device_x"), 401)
+			is("signed in through Caddy", ask(r.Muster, "", admin...), 401)
+		case modul.Intern:
+			for _, x := range [][]string{{"X-Homes-Proxy", s.proxySecret}, {"X-Forwarded-For", "192.168.1.5"}, {"X-Forwarded-Host", "www.box.test"}, {"Remote-User", "anna"}} {
+				is("through the public route: "+x[0], ask(r.Muster, "POST", append(x, "Authorization", "Bearer bote")...), 403)
+			}
+			is("without its key", ask(r.Muster, "POST"), 401)
+		case modul.Offen:
+		default:
+			t.Errorf("%s has no class", r.Muster)
+		}
+	}
+	slices.Sort(lines)
+	golden(t, "testdata/routen_klassen.golden", strings.Join(lines, "\n")+"\n")
+}
+
+// A route registered anywhere but in the two places that mount the tables
+// would have no guard and no line in the golden file.
+func TestRoutesAreMountedInOnePlace(t *testing.T) {
+	re, got := regexp.MustCompile(`\.Handle(Func)?\(`), map[string]int{}
+	for _, dir := range []string{".", "../../internal"} {
+		filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || strings.Contains(p, "fake/") {
+				return err
+			}
+			b, err := os.ReadFile(p)
+			if n := len(re.FindAll(b, -1)); n > 0 {
+				got[filepath.ToSlash(p)] = n
+			}
+			return err
+		})
+	}
+	if want := map[string]int{"main.go": 1, "../../internal/napi/napi.go": 1}; !maps.Equal(got, want) {
+		t.Errorf("routes are mounted in %v, want only %v: a route belongs in tabelle, seiten, or a module's Gruppen", got, want)
+	}
+}
 
 // napiProben are a request for each /napi pattern Homes has ever served,
 // and some it never did.

@@ -108,8 +108,6 @@ func Rundgang(cfg StartConfig, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		switch {
-		case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Remote-User") != "":
-			rundgangAntwort(w, http.StatusForbidden, map[string]any{"satz": "Nur von der Box, nicht über die öffentliche Route."})
 		case token == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(token)) != 1:
 			rundgangAntwort(w, http.StatusUnauthorized, map[string]any{"satz": "Nur der Rundgang fragt hier, mit seinem Schlüssel."})
 		case cfg.HA == nil:

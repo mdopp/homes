@@ -25,7 +25,7 @@ func gaesteReq(t *testing.T, h http.HandlerFunc, method string, form url.Values,
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	bewachtAdmin(h)(rec, req)
 	return rec
 }
 
@@ -38,7 +38,7 @@ func TestGaesteNurAdmins(t *testing.T) {
 	if rec := gaesteReq(t, Gaeste(cfg), "GET", nil, "family"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/start" {
 		t.Errorf("a person: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := gaesteReq(t, Gaeste(cfg), "POST", url.Values{"geraet": {"light.flur"}}, "family"); rec.Code != http.StatusSeeOther {
+	if rec := gaesteReq(t, Gaeste(cfg), "POST", url.Values{"geraet": {"light.flur"}}, "family"); rec.Code != http.StatusForbidden {
 		t.Errorf("a person's post: %d", rec.Code)
 	}
 	rec := gaesteReq(t, Gaeste(cfg), "GET", nil, "family,admins")

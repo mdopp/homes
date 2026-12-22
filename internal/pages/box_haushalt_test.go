@@ -75,7 +75,7 @@ func TestBoxHaushaltSaysEachRowsState(t *testing.T) {
 	if n := strings.Count(page, "lässt sich gerade nicht lesen"); n != 2 {
 		t.Errorf("a failing Laib in %d rows:\n%s", n, page)
 	}
-	if rec := boxAt(BoxPage(cfg), "/box/haushalt", "family"); rec.Code != http.StatusSeeOther {
+	if rec := boxAt(bewachtAdmin(BoxPage(cfg)), "/box/haushalt", "family"); rec.Code != http.StatusSeeOther {
 		t.Errorf("the family sees Haushalt: %d", rec.Code)
 	}
 }

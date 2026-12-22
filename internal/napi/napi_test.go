@@ -5,21 +5,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/assistent"
-	"github.com/mdopp/homes/internal/caldav"
-	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/laib"
-	"github.com/mdopp/homes/internal/notes"
-	"github.com/mdopp/homes/internal/paperless"
-	"github.com/mdopp/homes/internal/reitti"
-	"github.com/mdopp/homes/internal/telefon"
 )
 
 // fakeLaib answers tools/call per verb with canned text and records calls.
@@ -235,73 +225,6 @@ func TestTheTokenWantsTheBearerScheme(t *testing.T) {
 	}
 	if code, _ := raw(t, h, "GET", "/napi/whoami", "dev1", ""); code != 200 {
 		t.Fatalf("whoami with Bearer dev1 → %d", code)
-	}
-}
-
-// Every route Homes registers under /napi wants a paired device: built with
-// every backend set, each one answers 401 without a token and with a wrong
-// one. The routes are read from the source, so a new route without a row
-// here fails too.
-func TestEveryNapiRouteWantsADevice(t *testing.T) {
-	var calls []string
-	lb := fakeLaib(t, &calls)
-	defer lb.Close()
-	nd, err := notes.Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	dead := "http://127.0.0.1:1"
-	dav := &caldav.Client{URL: dead, User: "u", Password: "p"}
-	h := Handler(Config{Laib: &laib.Client{URL: lb.URL, Token: "ops"}, Validate: StaticValidator([]string{"dev1"}),
-		HA:        &ha.Client{URL: dead, Token: "ha"},
-		Haushalt:  haushalt.Config{Calendar: dav, Contacts: dav, Documents: &paperless.Client{URL: dead, Token: "pl"}, Notes: nd},
-		UploadDir: t.TempDir(), MusicInbox: t.TempDir(), Sicherung: NewSicherung(t.TempDir(), t.TempDir()), Reitti: &reitti.Reitti{URL: dead, Dir: t.TempDir()},
-		Messen: messenStore(t), Geraet: func(string) (telefon.Geraet, bool) { return telefon.Geraet{}, false }})
-	routes := map[string]bool{"POST /napi/musik": true,
-		"GET /napi/messen": true, "POST /napi/messen/{id}/antwort": true, "POST /napi/messen/{id}/ergebnis": true,
-		"GET /napi/assistent": true, "GET /napi/whoami": true, "GET /napi/box/home": true,
-		"POST /napi/ha/call": true, "GET /napi/portal/state": true, "GET /napi/portal/energy": true,
-		"GET /napi/portal/active": true, "GET /napi/portal/start/addable": true, "GET /napi/portal/favorites": true,
-		"POST /napi/portal/watch": true, "GET /napi/portal/events": true,
-		"POST /napi/upload": true, "POST /napi/merken": true,
-		"GET /napi/sicherung/stand": true, "POST /napi/sicherung/fehlend": true, "POST /napi/sicherung/uploads": true,
-		"HEAD /napi/sicherung/uploads/{id}": true, "PATCH /napi/sicherung/uploads/{id}": true,
-		"GET /napi/sicherung/schluessel": true, "POST /napi/kontakte": true,
-		"GET /napi/sicherung/letzte": true, "GET /napi/sicherung/letzte/{quelle}/{pfad...}": true,
-		"GET /napi/gemeinsam/kontakte": true, "GET /napi/gemeinsam/kalender": true,
-		"GET /napi/standort": true, "POST /napi/standort": true, "GET /napi/kann": true, "GET /napi/start": true, "GET /napi/jetzt": true, "GET /napi/wartet": true, "POST /napi/kann/anfordern": true, "GET /napi/einrichtung": true, "POST /napi/einrichtung/apps": true,
-		"POST /napi/standort/import": true, "HEAD /napi/standort/import/{id}": true, "PATCH /napi/standort/import/{id}": true, "GET /napi/standort/import/{id}": true,
-	}
-	// what the source registers: "METHOD /napi/…" and "METHOD "+app.BoxPrefix+"/…"
-	re := regexp.MustCompile(`HandleFunc\("([A-Z]+) (?:(/napi/[^"]*)"|"\+app\.BoxPrefix\+"([^"]*)")`)
-	files, _ := filepath.Glob("*.go")
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
-		b, _ := os.ReadFile(f)
-		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-			p := m[2]
-			if p == "" {
-				p = "/napi/box" + m[3]
-			}
-			if !routes[m[1]+" "+p] {
-				t.Errorf("%s registers %s %s, which this table does not cover", f, m[1], p)
-			}
-		}
-	}
-	fill := strings.NewReplacer("{quelle}/{pfad...}", "signal/x.backup", "{name}", "media", "{id}", "7", "{entity_id}", "camera.einfahrt")
-	for route := range routes {
-		method, path, _ := strings.Cut(route, " ")
-		path = fill.Replace(path)
-		for _, bearer := range []string{"", "wrong"} {
-			if code, body := raw(t, h, method, path, bearer, "{}"); code != 401 {
-				t.Errorf("%s %s with %q → %d %s, want 401", method, path, bearer, code, body)
-			}
-		}
-	}
-	if len(calls) != 0 {
-		t.Fatalf("Laib was asked without a device: %v", calls)
 	}
 }
 

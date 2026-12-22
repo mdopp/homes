@@ -41,7 +41,20 @@ type Eintrag struct {
 type Route struct {
 	Muster  string // a ServeMux pattern: "GET /napi/standort", "/standort"
 	Handler http.Handler
+	Klasse  Klasse // who may ask
 }
+
+// Klasse is who may ask a route, checked before its handler where it is
+// mounted (cmd/homes routes, napi's Handler); a route without one answers nobody.
+type Klasse string
+
+const (
+	Person Klasse = "person" // signed in, through Caddy; a change only from Homes' own page
+	Admin  Klasse = "admin"  // the same, and an admin
+	Geraet Klasse = "geraet" // a paired device's bearer (/napi)
+	Intern Klasse = "intern" // a program on the box with its own key, never through Caddy
+	Offen  Klasse = "offen"  // everyone: the handler checks what there is to check
+)
 
 // Angebot is what a module offers the app, in the app's keys
 // (GET /napi/kann "app"; the keys are listed in ADR 0001 §2).

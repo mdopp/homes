@@ -72,7 +72,7 @@ func claudeCall(t *testing.T, cfg BoxConfig, method, target string, form url.Val
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	rec := httptest.NewRecorder()
-	ClaudeAnmelden(cfg)(rec, req)
+	bewachtAdmin(ClaudeAnmelden(cfg))(rec, req)
 	return rec
 }
 
@@ -160,8 +160,8 @@ func TestClaudeAnmeldenEachState(t *testing.T) {
 func TestClaudeAnmeldenOnlyAdminsFromHomes(t *testing.T) {
 	d := &tuer{start: werkstatt.Antwort{OK: true, Link: "https://claude.ai/oauth/authorize?x"}}
 	cfg := BoxConfig{Anmeldung: d.serve(t)}
-	for _, method := range []string{"GET", "POST"} {
-		if rec := claudeCall(t, cfg, method, ClaudePath, url.Values{"was": {"starten"}}, "family"); rec.Code != http.StatusSeeOther {
+	for method, want := range map[string]int{"GET": http.StatusSeeOther, "POST": http.StatusForbidden} {
+		if rec := claudeCall(t, cfg, method, ClaudePath, url.Values{"was": {"starten"}}, "family"); rec.Code != want {
 			t.Errorf("%s by family: %d", method, rec.Code)
 		}
 	}

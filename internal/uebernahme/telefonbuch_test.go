@@ -156,13 +156,9 @@ func TestTelefonbuchAbgewiesen(t *testing.T) {
 		hdr    []string
 		code   int
 	}{
-		"X-Homes-Proxy":    {"anna-geheim", tt.paket("anna", gut), []string{"X-Homes-Proxy", "1"}, http.StatusForbidden},
-		"X-Forwarded-For":  {"anna-geheim", tt.paket("anna", gut), []string{"X-Forwarded-For", "203.0.113.9"}, http.StatusForbidden},
-		"X-Forwarded-Host": {"anna-geheim", tt.paket("anna", gut), []string{"X-Forwarded-Host", "www.box.test"}, http.StatusForbidden},
-		"Remote-User":      {"anna-geheim", tt.paket("anna", gut), []string{"Remote-User", "anna"}, http.StatusForbidden},
-		"forged":           {"rate-mal", tt.paket("anna", gut), nil, http.StatusUnauthorized},
-		"uebernahme's":     {"anna-geheim", tt.paket("anna"), nil, http.StatusUnauthorized}, // no line
-		"too many lines":   {"anna-geheim", tt.paket("anna", make([]TelefonbuchZeile, TelefonbuchZeilen+1)...), nil, http.StatusRequestEntityTooLarge},
+		"forged":         {"rate-mal", tt.paket("anna", gut), nil, http.StatusUnauthorized},
+		"uebernahme's":   {"anna-geheim", tt.paket("anna"), nil, http.StatusUnauthorized}, // no line
+		"too many lines": {"anna-geheim", tt.paket("anna", make([]TelefonbuchZeile, TelefonbuchZeilen+1)...), nil, http.StatusRequestEntityTooLarge},
 	} {
 		if code, _ := tt.post(t, c.secret, c.p, c.hdr...); code != c.code {
 			t.Errorf("%s: %d", name, code)

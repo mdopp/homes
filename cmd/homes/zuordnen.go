@@ -85,9 +85,6 @@ func (z *zuordnen) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
-	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Remote-User") != "":
-		http.Error(w, "not through the public route", http.StatusForbidden)
-		return
 	case z.token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+z.token)) != 1:
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return

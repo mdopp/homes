@@ -580,7 +580,6 @@ const (
 	ZugangGetanErledigt   ID = "zugang.getan-erledigt"
 	ZugangGetanAbgelehnt  ID = "zugang.getan-abgelehnt"
 	ZugangGetanZugelassen ID = "zugang.getan-zugelassen"
-	ZugangNurAdmins       ID = "zugang.nur-admins"
 	// the frame and Start in the reader's language (owner 2026-11-18): the selection, the head, the blocks
 	NavStart      ID = "nav.start"
 	NavAufgaben   ID = "nav.aufgaben"
@@ -1774,7 +1773,6 @@ var de = map[ID]string{
 	"zugang.getan-erledigt":      "Erledigt. Die Anfrage ist von der Startseite.",
 	"zugang.getan-abgelehnt":     "Abgelehnt. Neue Anfragen von diesem Absender kommen nicht mehr an; er erfährt davon nichts.",
 	"zugang.getan-zugelassen":    "Wieder zugelassen. Neue Anfragen von diesem Absender kommen wieder an.",
-	"zugang.nur-admins":          "Zugangsanfragen beantworten nur Admins.",
 	"art.vorname":                "Vorname",
 	"art.nachname":               "Nachname",
 	"art.firma":                  "Firma",
@@ -2121,6 +2119,7 @@ var de = map[ID]string{
 	"gast.wlan.text":          "Verbinde dein Handy mit dem WLAN des Hauses und lade die Seite neu. Bist du schon im WLAN? Dann schalte am Handy „Privates DNS“ aus und versuch es noch einmal.",
 	"gast.zu-viele":           "Das war zu viel auf einmal. Warte einen Moment und versuch es dann noch einmal.",
 	"seite.fremd":             "Das geht nur auf Homes' eigener Seite. Lade sie neu und versuch es noch einmal.",
+	"seite.admins":            "Das dürfen nur Admins.",
 	"gast.nicht":              "Das darfst du hier nicht schalten.",
 	"gast.fehler":             "Das hat nicht geklappt: Licht und Geräte antworten gerade nicht. Versuch es gleich noch einmal.",
 	"gast.nur":                "Auf dieser Seite kannst du nur schalten, nichts einstellen oder ändern.",
@@ -2444,6 +2443,7 @@ var uebersetzt = map[ID]map[string]string{
 	"gast.wlan.text":          {"en": "Connect your phone to the house's Wi-Fi and reload the page. Already on the Wi-Fi? Then turn off „Private DNS“ on your phone and try again.", "es": "Conecta tu móvil al wifi de la casa y recarga la página. ¿Ya estás en el wifi? Entonces desactiva «DNS privado» en el móvil y vuelve a intentarlo.", "fr": "Connecte ton téléphone au Wi-Fi de la maison et recharge la page. Tu es déjà sur le Wi-Fi ? Alors désactive « DNS privé » sur ton téléphone et réessaie."},
 	"gast.zu-viele":           {"en": "That was too much at once. Wait a moment and then try again.", "es": "Ha sido demasiado de golpe. Espera un momento y vuelve a intentarlo.", "fr": "C'était trop d'un coup. Attends un instant et réessaie."},
 	"seite.fremd":             {"en": "That only works on Homes' own page. Reload it and try again.", "es": "Eso solo funciona en la propia página de Homes. Recárgala e inténtalo de nuevo.", "fr": "Cela ne marche que sur la page de Homes elle-même. Recharge-la et réessaie."},
+	"seite.admins":            {"en": "Only admins may do that.", "es": "Eso solo lo pueden hacer los administradores.", "fr": "Seuls les administrateurs peuvent le faire."},
 	"gast.nicht":              {"en": "You may not switch that here.", "es": "Eso no lo puedes encender aquí.", "fr": "Tu ne peux pas allumer cela ici."},
 	"gast.fehler":             {"en": "That did not work: the lights and devices are not answering right now. Try again shortly.", "es": "No ha funcionado: la luz y los aparatos no responden ahora mismo. Vuelve a intentarlo enseguida.", "fr": "Cela n'a pas marché : la lumière et les appareils ne répondent pas pour le moment. Réessaie tout de suite."},
 	"gast.nur":                {"en": "On this page you can only switch things, not set up or change anything.", "es": "En esta página solo puedes encender y apagar, no ajustar ni cambiar nada.", "fr": "Sur cette page, tu peux seulement allumer et éteindre, rien régler ni modifier."},

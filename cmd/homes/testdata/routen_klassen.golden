@@ -1,0 +1,178 @@
+admin /adresse
+admin /adresse/vorschlagen
+admin /box
+admin /box/
+admin /box/aufgaben
+admin /box/claude
+admin /box/einladen
+admin /box/gaeste
+admin /box/geraete
+admin /dokumente/zuordnen
+admin /zugang
+geraet /napi/
+geraet /napi/
+geraet DELETE /napi/auftraege/{id}
+geraet DELETE /napi/ausloeser/tag/{tag}
+geraet DELETE /napi/gemeinsam/kalender/{kalender}/{uid}
+geraet DELETE /napi/gemeinsam/kontakte/{uid}
+geraet GET /napi/assistent
+geraet GET /napi/auftraege
+geraet GET /napi/auftraege/modelle
+geraet GET /napi/auftraege/{id}
+geraet GET /napi/auftraege/{id}/anhang/{aid}
+geraet GET /napi/ausloeser/freigabe/{id}
+geraet GET /napi/ausloeser/tags
+geraet GET /napi/automationen
+geraet GET /napi/box/home
+geraet GET /napi/einrichtung
+geraet GET /napi/gemeinsam/kalender
+geraet GET /napi/gemeinsam/kontakte
+geraet GET /napi/geraet
+geraet GET /napi/geraet/karte
+geraet GET /napi/jetzt
+geraet GET /napi/kann
+geraet GET /napi/messen
+geraet GET /napi/portal/active
+geraet GET /napi/portal/energy
+geraet GET /napi/portal/events
+geraet GET /napi/portal/favorites
+geraet GET /napi/portal/start/addable
+geraet GET /napi/portal/state
+geraet GET /napi/sicherung/letzte
+geraet GET /napi/sicherung/letzte/{quelle}/{pfad...}
+geraet GET /napi/sicherung/schluessel
+geraet GET /napi/sicherung/stand
+geraet GET /napi/skills
+geraet GET /napi/sprechen/zug/{id}
+geraet GET /napi/standort
+geraet GET /napi/standort/import/{id}
+geraet GET /napi/start
+geraet GET /napi/wartet
+geraet GET /napi/whoami
+geraet HEAD /napi/sicherung/uploads/{id}
+geraet HEAD /napi/standort/import/{id}
+geraet PATCH /napi/sicherung/uploads/{id}
+geraet PATCH /napi/standort/import/{id}
+geraet POST /napi/auftraege
+geraet POST /napi/auftraege/besprechen
+geraet POST /napi/auftraege/diktat
+geraet POST /napi/auftraege/{id}/anhalten
+geraet POST /napi/auftraege/{id}/anhang
+geraet POST /napi/auftraege/{id}/brief
+geraet POST /napi/auftraege/{id}/los
+geraet POST /napi/auftraege/{id}/modell
+geraet POST /napi/auftraege/{id}/nachricht
+geraet POST /napi/ausloeser
+geraet POST /napi/ausloeser/tag
+geraet POST /napi/ausloeser/tag/{tag}/loesen
+geraet POST /napi/ausloeser/tag/{tag}/neu
+geraet POST /napi/ausloeser/tag/{tag}/verbinden
+geraet POST /napi/einrichtung/apps
+geraet POST /napi/ha/call
+geraet POST /napi/kann/anfordern
+geraet POST /napi/kontakte
+geraet POST /napi/kontakte/einladen
+geraet POST /napi/kontakte/fragen
+geraet POST /napi/merken
+geraet POST /napi/messen/{id}/antwort
+geraet POST /napi/messen/{id}/ergebnis
+geraet POST /napi/portal/watch
+geraet POST /napi/sicherung/fehlend
+geraet POST /napi/sicherung/uploads
+geraet POST /napi/skills/neu
+geraet POST /napi/skills/{name}/ausprobieren
+geraet POST /napi/skills/{name}/bearbeiten
+geraet POST /napi/sprechen
+geraet POST /napi/sprechen/hoeren
+geraet POST /napi/standort
+geraet POST /napi/standort/import
+geraet POST /napi/upload
+geraet PUT /napi/gemeinsam/kalender/{kalender}/{uid}
+geraet PUT /napi/gemeinsam/kontakte/{uid}
+intern /intern/messen
+intern /intern/messen/
+intern /intern/rundgang.json
+intern /intern/rundgang/
+intern /intern/telefonbuch
+intern /intern/uebernahme
+intern /intern/zuordnen
+intern /mcp/haushalt
+offen /.well-known/assetlinks.json
+offen /gast/
+offen /healthz
+person /
+person /abmelden
+person /aktivierungswort
+person /apps
+person /aufgaben
+person /auftraege/besprechen/{n}
+person /auftraege/{id}
+person /automationen
+person /daten-sichern
+person /discogs
+person /discogs/zurueck
+person /dokumente
+person /dokumente/
+person /dokumente/suche
+person /drucker/pruefen
+person /einkauf
+person /einkauf/rezepte
+person /einrichten/
+person /energie
+person /energie/
+person /familie
+person /familie/person
+person /gesehen
+person /hauskarte
+person /hauskarte/karte/
+person /kalender
+person /kalender/aendern
+person /kalender/erinnerung/
+person /kalender/hinzufuegen
+person /kalender/verwalten
+person /kontakte
+person /kontakte/
+person /kontakte/antworten
+person /kontakte/antworten/
+person /kontakte/dieselbe
+person /kontakte/einladen
+person /kontakte/gruppen
+person /kontakte/privat
+person /kontakte/privat/
+person /kontakte/pruefen
+person /kontakte/telefonbuch
+person /kontakte/wer-ist-wer
+person /kontakte/wer-ist-wer/archiv
+person /live
+person /meine-daten
+person /meine-daten/archiv
+person /meine-daten/archiv/live
+person /module/
+person /musik
+person /netzlaufwerk
+person /neuer-auftrag
+person /notizen
+person /notizen/
+person /pair-device
+person /platte
+person /platte/bild
+person /podcasts
+person /raeume
+person /raeume/
+person /rezepte
+person /scannen
+person /scannen/trennblatt
+person /schalten
+person /sprechen
+person /sprechen/hoeren
+person /standort
+person /start
+person /start/anfordern
+person /start/box
+person /start/spuren
+person /symbol/
+person /tag/
+person /tag/freigabe/
+person /wartet
+person /willkommen
+person /zusammen

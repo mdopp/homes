@@ -112,9 +112,6 @@ func BoxPage(cfg BoxConfig) http.HandlerFunc {
 			http.Error(w, "Homes entscheidet nichts: Freigeben und Ablehnen gibt es nur auf der Laib-Seite", http.StatusForbidden)
 			return
 		}
-		if !adminOnly(w, r) {
-			return
-		}
 		if r.URL.Path == BoxPartPath {
 			boxPartAnswer(w, r, cfg)
 			return

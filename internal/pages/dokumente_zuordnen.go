@@ -37,7 +37,7 @@ func offeneScans(z Zuordnen) int {
 // ZuordnenSeite is the admins' page: each scan, a button per person and „Haushalt“.
 func ZuordnenSeite(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if cfg.Zuordnen == nil || !isAdmin(r) {
+		if cfg.Zuordnen == nil {
 			missing{http.StatusNotFound, "Diese Seite ist für Admins.", "Dokumente", DokumentePath, "Dokumente"}.write(w, r, cfg)
 			return
 		}

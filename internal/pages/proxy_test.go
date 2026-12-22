@@ -11,41 +11,29 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/devices"
+	"github.com/mdopp/homes/internal/modul"
 )
 
 // haus#1: without Caddy's secret nobody reaches a page, however the
-// Remote-User header reads.
-func TestPagesNeedTheProxySecret(t *testing.T) {
-	hit := 0
-	h := Wache("s3cret", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit++ }))
+// Remote-User header reads; without a person nobody does either.
+func TestPagesNeedTheProxySecretAndAPerson(t *testing.T) {
 	for _, c := range []struct {
-		header string
-		want   int
-	}{{"", 403}, {"wrong", 403}, {"s3cret", 200}} {
-		req := httptest.NewRequest("GET", "/box", nil)
-		req.Header.Set("Remote-User", "admin")
-		if c.header != "" {
-			req.Header.Set("X-Homes-Proxy", c.header)
+		secret, sent, user string
+		want               int
+	}{{"s3cret", "", "admin", 403}, {"s3cret", "wrong", "admin", 403}, {"s3cret", "s3cret", "admin", 200}, {"s3cret", "s3cret", "", 403}, {"", "", "admin", 403}} {
+		hit := 0
+		h := Bewacht(c.secret, nil, modul.Route{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit++ }), Klasse: modul.Person})
+		req := httptest.NewRequest("GET", "/start", nil)
+		for k, v := range map[string]string{"Remote-User": c.user, "X-Homes-Proxy": c.sent} {
+			if v != "" {
+				req.Header.Set(k, v)
+			}
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
-		if rec.Code != c.want {
-			t.Fatalf("header %q → %d, want %d", c.header, rec.Code, c.want)
+		if rec.Code != c.want || (hit == 1) != (c.want == 200) {
+			t.Errorf("%+v → %d, ran %d times", c, rec.Code, hit)
 		}
-	}
-	if hit != 1 {
-		t.Fatalf("the page ran %d times, want 1", hit)
-	}
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
-	if rec.Code != 200 {
-		t.Fatal("healthz must stay free")
-	}
-	if rec := httptest.NewRecorder(); func() int {
-		Wache("", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(rec, httptest.NewRequest("GET", "/box", nil))
-		return rec.Code
-	}() != 403 {
-		t.Fatal("an empty secret must not open the pages")
 	}
 }
 
@@ -80,14 +68,14 @@ func TestPairingPageSaysApp(t *testing.T) {
 // What the guard adds to every page: a change only by a person on Homes'
 // own page — a neighbour on the same domain is another site — and the
 // headers that keep it out of foreign frames.
-func TestWacheHeadersAndOrigin(t *testing.T) {
+func TestTheGuardsHeadersAndOrigin(t *testing.T) {
 	hit := 0
 	h := bewacht(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit++ }))
 	for _, c := range []struct {
 		method, user, site, origin string
 		want                       int
 	}{
-		{"GET", "anna", "cross-site", "", 200}, {"GET", "", "", "", 200}, // a link leads here
+		{"GET", "anna", "cross-site", "", 200}, // a link leads here
 		{"POST", "anna", "same-origin", "", 200}, {"POST", "anna", "", "https://homes.box.test", 200},
 		{"POST", "", "same-origin", "", 403}, {"POST", "anna", "cross-site", "", 403}, {"POST", "anna", "same-site", "", 403},
 		{"POST", "anna", "none", "", 403}, {"POST", "anna", "", "https://apps.box.test", 403}, {"POST", "anna", "", "null", 403},
@@ -104,7 +92,7 @@ func TestWacheHeadersAndOrigin(t *testing.T) {
 		if rec.Code != c.want || (hit > before) != (c.want == 200) {
 			t.Errorf("%+v → %d", c, rec.Code)
 		}
-		if g := rec.Header(); g.Get("Content-Security-Policy") != "frame-ancestors 'self'" || g.Get("X-Content-Type-Options") != "nosniff" || g.Get("Referrer-Policy") != "same-origin" {
+		if g := rec.Header(); c.user != "" && (g.Get("Content-Security-Policy") != "frame-ancestors 'self'" || g.Get("X-Content-Type-Options") != "nosniff" || g.Get("Referrer-Policy") != "same-origin") {
 			t.Errorf("%+v: headers %v", c, g)
 		}
 	}

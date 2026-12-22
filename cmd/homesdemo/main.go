@@ -382,7 +382,7 @@ func main() {
 		fake.Change(q.Get("id"), q.Get("state"), attrs)
 	})
 	const secret = "demo" // the demo is its own proxy: the guard is before the pages here too
-	bewacht := pages.Wache(secret, mux)
+	bewacht := pages.Bewacht(secret, nil, modul.Route{Handler: mux, Klasse: modul.Person})
 	anna := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("X-Homes-Proxy", secret)
 		r.Header.Set("Remote-User", "anna")

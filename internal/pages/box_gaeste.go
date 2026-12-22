@@ -38,9 +38,6 @@ type gaesteStand struct {
 // Gaeste serves the page: GET it, POST anlegen (the form) or tun=beenden.
 func Gaeste(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !adminOnly(w, r) {
-			return
-		}
 		switch {
 		case cfg.Gaeste == nil || cfg.HA == nil:
 			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Box", "/box", "Box"}.write(w, r, cfg)

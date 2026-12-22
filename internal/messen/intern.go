@@ -47,9 +47,6 @@ func antwort(w http.ResponseWriter, code int, v any) {
 func (in *Intern) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	switch {
-	case r.Header.Get("X-Homes-Proxy") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Remote-User") != "":
-		antwort(w, http.StatusForbidden, map[string]string{"grund": "Nur von der Box, nicht über die öffentliche Route."})
-		return
 	case in.Token == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(in.Token)) != 1:
 		antwort(w, http.StatusUnauthorized, map[string]string{"grund": "Nur die Werkstatt fragt hier, mit ihrem Schlüssel."})
 		return

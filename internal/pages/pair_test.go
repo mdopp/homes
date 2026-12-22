@@ -105,7 +105,7 @@ func TestPairDeviceSaysWhereToRemoveItPerViewer(t *testing.T) {
 	req.Header.Set("Remote-User", "carola")
 	req.Header.Set("Remote-Groups", "family")
 	rec := httptest.NewRecorder()
-	Geraete(store, "https://homes.example", StartConfig{}).ServeHTTP(rec, req)
+	bewachtAdmin(Geraete(store, "https://homes.example", StartConfig{}))(rec, req)
 	if rec.Code == 200 {
 		t.Errorf("Box → Telefone opened for a family member: %d", rec.Code)
 	}
