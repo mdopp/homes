@@ -3,8 +3,11 @@ package pages
 import (
 	"html"
 	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/mdopp/homes/internal/app"
+	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -20,20 +23,10 @@ import (
 // itself last.
 func kontakteHead(r *http.Request, cfg StartConfig, title, seg string, weg ...string) *strings.Builder {
 	b := familyHead(r, cfg, title)
-	b.WriteString(kontakteNavStyle + pruefenScript)
+	b.WriteString(kontakteNavStyle + pfadStyle + pruefenScript)
 	meine, fam := meineDa(r, cfg), cfg.Familie != nil && r.Header.Get("Remote-User") != ""
 	if meine || fam {
-		b.WriteString("<nav class=segmente aria-label=Kontakte>")
-		for _, s := range []struct {
-			pfad string
-			id   texte.ID
-			da   bool
-		}{{KontaktePath, texte.KontakteHaushalt, true}, {MeineKontaktePath, texte.KontakteMeine, meine}, {FamiliePath, texte.FamilieTitel, fam}} {
-			if s.da {
-				b.WriteString("<a href=" + s.pfad + map[bool]string{true: " aria-current=page"}[s.pfad == seg] + ">" + wort(s.id) + "</a>")
-			}
-		}
-		b.WriteString("</nav>")
+		b.WriteString(segmente("Kontakte", seg, segment{KontaktePath, texte.KontakteHaushalt, true}, segment{MeineKontaktePath, texte.KontakteMeine, meine}, segment{FamiliePath, texte.FamilieTitel, fam}))
 	}
 	if len(weg) > 0 {
 		b.WriteString(`<nav class=pfad aria-label="` + wort(texte.KontaktePfad) + `"><a href=` + KontaktePath + `>` + html.EscapeString(texte.Von(r).Titel("kontakte")) + `</a>`)
@@ -43,6 +36,35 @@ func kontakteHead(r *http.Request, cfg StartConfig, title, seg string, weg ...st
 		b.WriteString(" › <span>" + html.EscapeString(weg[len(weg)-1]) + "</span></nav>")
 	}
 	return b
+}
+
+// segment is one tab of an area: its page, its word, whether this person has it.
+type segment struct {
+	pfad string
+	id   texte.ID
+	da   bool
+}
+
+// segmente is an area's row of tabs, the one at cur marked.
+func segmente(name, cur string, ss ...segment) string {
+	var b strings.Builder
+	b.WriteString(segmenteStyle + "<nav class=segmente aria-label=" + name + ">")
+	for _, s := range ss {
+		if s.da {
+			b.WriteString("<a href=" + s.pfad + map[bool]string{true: " aria-current=page"}[s.pfad == cur] + ">" + wort(s.id) + "</a>")
+		}
+	}
+	return b.String() + "</nav>"
+}
+
+// kontaktTeilen is „Kontakt teilen“ (owner 2026-12-23: in Kontakte, no tile): the app's own screen, so on an Android phone
+// alone; without the app the phone lands on the app's setup page, never on nothing.
+func kontaktTeilen(r *http.Request, cfg StartConfig) string {
+	if r.Header.Get("Remote-User") == "" || !strings.Contains(r.UserAgent(), "Android") {
+		return ""
+	}
+	ziel := "intent://austausch#Intent;scheme=" + app.Scheme + ";package=" + app.Paket + ";S.browser_fallback_url=" + url.QueryEscape(publicBase(r, cfg)+einrichten.Seite(einrichten.Homes)) + ";end"
+	return `<p class=wege><a class=knopf href="` + html.EscapeString(ziel) + `">` + wort("bereich.austausch") + `</a></p>`
 }
 
 // wieDas is a page's explanation, folded away at its end.
@@ -57,7 +79,11 @@ func wieDas(saetze ...texte.ID) string {
 // The segments are a row of words, the current underlined in the accent;
 // they wrap at a phone's width rather than scroll. The path is small. A
 // row's „Daten prüfen lassen“ is a quiet icon at its right end.
-const kontakteNavStyle = `<style>.oben form.teilen{margin-top:10px}form.einladen{margin:12px 0 0}form.einladen button{max-width:100%;white-space:normal;text-align:center;line-height:1.3;padding:8px 16px}.wozu{display:block;margin-top:4px;color:var(--muted);font-size:.85em}.kontakte li:has(form.teilen){padding-right:56px}.kontakte li .anzahl{margin-left:6px}.kontakte li form.teilen{position:absolute;right:4px;top:0;bottom:0;align-items:center}.kontakte li form.teilen button{min-width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center;background:none;color:var(--muted)}.segmente{display:flex;flex-wrap:wrap;gap:0 20px;margin:18px 0 0;border-bottom:1px solid var(--line)}
+const kontakteNavStyle = `<style>.wege .knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.oben form.teilen{margin-top:10px}form.einladen{margin:12px 0 0}form.einladen button{max-width:100%;white-space:normal;text-align:center;line-height:1.3;padding:8px 16px}.wozu{display:block;margin-top:4px;color:var(--muted);font-size:.85em}.kontakte li:has(form.teilen){padding-right:56px}.kontakte li .anzahl{margin-left:6px}.kontakte li form.teilen{position:absolute;right:4px;top:0;bottom:0;align-items:center}.kontakte li form.teilen button{min-width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center;background:none;color:var(--muted)}</style>`
+
+const segmenteStyle = `<style>.segmente{display:flex;flex-wrap:wrap;gap:0 20px;margin:18px 0 0;border-bottom:1px solid var(--line)}
 .segmente a{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);text-decoration:none;font-size:.95rem}
-.segmente a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent)}.pfad{margin:6px 0 -20px;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}.pfad a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted)}
+.segmente a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent)}</style>`
+
+const pfadStyle = `<style>.pfad{margin:6px 0 -20px;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}.pfad a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted)}
 .oben{display:flex;flex-wrap:wrap;gap:0 18px}.oben .weiter-in{margin-top:10px}.wie{margin:26px 0 0;color:var(--muted)}</style>`

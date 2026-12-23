@@ -95,7 +95,7 @@ func spurenCard(r *http.Request, off []modul.Modul, ws modul.Wuensche, note stri
 	b.WriteString(spurenStyle + `<section class="karte spuren" aria-labelledby=spuren><h2 id=spuren>` + html.EscapeString(texte.Von(r).T(texte.SpurenTitel)) +
 		`</h2><p class=hinweis>` + html.EscapeString(texte.Von(r).T(texte.SpurenHinweis)) + `</p><ul>`)
 	signedIn, back := r.Header.Get("Remote-User") != "", ""
-	if r.URL.Path != "/start" && r.URL.Path != SpurenPath { // a module's own page: the wish ends there (modulAus)
+	if r.URL.Path != ZahnradPath && r.URL.Path != SpurenPath { // a module's own page: the wish ends there (modulAus)
 		back = `<input type=hidden name=zurueck value="` + html.EscapeString(r.URL.Path) + `">`
 	}
 	for _, m := range off {
@@ -189,7 +189,7 @@ func Anfordern(cfg StartConfig) http.HandlerFunc {
 			}
 			protokoll.Printf("homes: anfordern %s for %s", protokoll.Wort(m.Name), user)
 		}
-		to := "/start#spur-" + m.Name
+		to := ZahnradPath + "#spur-" + m.Name
 		if z := r.FormValue("zurueck"); strings.HasPrefix(z, "/") && !strings.HasPrefix(z, "//") && !strings.ContainsAny(z, `\?#`) {
 			to = z // back to the module's own page (modulAus)
 		}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/plugin"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // The plugins (homes ADR 0003 §3, homes#375): programs of their own that
@@ -37,10 +38,16 @@ func pluginAufgaben(cfg StartConfig, ss []plugin.Stand) (out []aufgabe) {
 	return out
 }
 
-// pluginEintraege are the viewer's plugins as tiles on Start: name, icon, link.
+// pluginEintraege are the viewer's plugins: her archive the tile „Dein
+// Archiv“, as in the app, any other a row
+// behind the gear.
 func pluginEintraege(r *http.Request, cfg StartConfig) (out []modul.Eintrag) {
 	for _, s := range cfg.Plugins.Gemerkt(r.Header.Get("Remote-User")) {
-		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Kachel, Rang: modul.Rang("zusammen") + 5}) // between So hängt alles zusammen and Meine Daten
+		if s.Plugin == "archiv" {
+			out = append(out, modul.Eintrag{Titel: texte.T("bereich.archiv"), Pfad: s.Link, Icon: iconArchiv, Ort: modul.Kachel, Rang: modul.Rang("archiv")})
+			continue
+		}
+		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Zahnrad, Rang: modul.Rang("zusammen") + 5})
 	}
 	return out
 }

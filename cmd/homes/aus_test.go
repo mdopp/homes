@@ -87,8 +87,8 @@ func TestEachLeafModuleOff(t *testing.T) {
 	probes := map[string][]probe{
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
-		"podcasts":     {{"/start", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
-		"gesehen":      {{"/start", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"}},
+		"podcasts":     {{"/hoeren-sehen", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
+		"gesehen":      {{"/hoeren-sehen", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"}},
 		"standort":     {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung":    {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
 		// H4: the app's paths and the Bote's tools follow (their widgets went, owner 2026-11-27)
@@ -96,7 +96,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"napi:POST /napi/upload", "#400", "#404"}, {"mcp:", `"dokumente_suchen"`, `!"dokumente_suchen"`}},
 		"notizen": {{kacheln, `href="/notizen"`, `!href="/notizen"`}, {"/notizen", "Neue Notiz", "noch nicht eingerichtet"},
 			{"napi:POST /napi/merken", "#400", "#404"}, {"mcp:", `"notiz_anlegen"`, `!"notiz_anlegen"`}},
-		"musik": {{"/start", `href="/musik"`, `!href="/musik"`}, {"/musik", "Auf dem Handy: Lieder", "#404"}, {"/discogs", "#200", "#404"}},
+		"musik": {{"/hoeren-sehen", `href="/musik"`, `!href="/musik"`}, {"/musik", "Auf dem Handy: Lieder", "#404"}, {"/discogs", "#200", "#404"}},
 		// the music wish list is musik's: it stays with einkauf off, the other lists go
 		"einkauf": {{kacheln, `href="/einkauf"`, `!href="/einkauf"`}, {"/einkauf", "<h1>Einkauf</h1>", "#404"},
 			{"/einkauf?liste=liste-musik", "<h1>Musik</h1>", "<h1>Musik</h1>"}, {"/einkauf?liste=liste-musik", "Listen verwalten", "!Listen verwalten"},
@@ -109,7 +109,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"napi:POST /napi/kontakte", "#415", "#503"}, {"mcp:", `"kontakte_suchen"`, `!"kontakte_suchen"`}},
 		"familie": {{"/kontakte", `href=/familie`, `!href=/familie`}, {"/familie", "<h1>Familie</h1>", "!<h1>Familie</h1>"}}, // ADR 0005 §2
 		"konto":   {{"napi:/napi/gemeinsam/kontakte", "#200", "#503"}, {"napi:/napi/gemeinsam/kalender", "#200", "#503"}},
-		// H6: the house, its energy (Braucht geraete), the Sprechen tile, the counts
+		// H6: the house, its energy (Braucht geraete), the microphone, the counts
 		"geraete": {{"/raeume", "<h1>Geräte</h1>", "!<h1>Geräte</h1>"}, {"/aktivierungswort", "#200", "#404"},
 			{"napi:/napi/portal/state?entity_id=light.decke", "#200", "#404"}, {"napi:POST /napi/ha/call", "#400", "#404"},
 			{"napi:POST /napi/portal/watch", "#200", "#404"}, {"napi:/napi/portal/favorites", "#200", "#404"}},

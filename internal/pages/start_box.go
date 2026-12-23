@@ -2,7 +2,6 @@ package pages
 
 import (
 	"context"
-	"errors"
 	"html"
 	"net/http"
 	"sync"
@@ -120,32 +119,26 @@ type laibTeil struct {
 	plugins  []plugin.Stand // the viewer's plugins, their handed-over tasks (homes ADR 0003)
 }
 
-// aufgabenSpaeter is Für dich's place on Start. Start never waits for
-// Laib: with Laib's list kept (laib.PeekAufgaben, a minute) the line is
-// whole; without, it is what Homes knows at once (its own tasks, the
-// plugins' as kept) and comes whole from StartBoxPath once Laib has
-// answered; that failing leaves the first.
+// aufgabenSpaeter is Für dich's place on Start, empty until StartBoxPath
+// says something waits: Start never waits for Laib, and a row that says
+// nothing is not there (owner 2026-12-23).
 func aufgabenSpaeter(r *http.Request, cfg StartConfig) string {
-	user := r.Header.Get("Remote-User")
-	l := laibTeil{plugins: cfg.Plugins.Gemerkt(user)}
-	if cfg.Laib == nil || user == "" {
-		return fuerDichZeile(texte.Von(r), warten.Stand{}, zeitDa(r, cfg, l))
+	if cfg.Laib == nil || r.Header.Get("Remote-User") == "" {
+		return ""
 	}
-	if la, ok := cfg.Laib.PeekAufgaben(user); ok && !isAdmin(r) { // what waits for an admin is not kept: always fetched
-		l.aufgaben = &la
-		return fuerDichZeile(texte.Von(r), warten.Stand{}, zeitDa(r, cfg, l))
+	stumm := ""
+	if isAdmin(r) { // never a silent „nothing waits“ over what was not read
+		stumm = fuerDichZeile(texte.Von(r), warten.Stand{Stumm: []string{texte.Von(r).T(saysAufgabenNicht)}})
 	}
-	own := fuerDichZeile(texte.Von(r), warten.Stand{}, true)
-	return nachladen(StartBoxPath, own, own)
+	return nachladen(StartBoxPath, "", stumm)
 }
 
 const aufgabenZeileStyle = `<style>a.aufgaben-zeile{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:12px 16px;min-height:56px;border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none}
 .aufgaben-zeile .was{flex:1;min-width:0}.aufgaben-zeile b{display:block;font-size:.95rem}.aufgaben-zeile .naechste{display:block;font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aufgaben-zeile .zahl{flex:none;padding:2px 10px;border-radius:999px;background:var(--line);color:var(--muted);font-size:.75rem;font-weight:700}.aufgaben-zeile .zahl.dringend{background:var(--accent-soft);color:var(--accent)}</style>`
 
-// startBox answers StartBoxPath: Für dich with Laib's part (the
-// person's Box-Aufgaben, an admin's waiting decisions, the plugins') once
-// Laib has answered or backendWait has passed, and the claim as Laib says
+// startBox answers StartBoxPath: Für dich with Laib's part (an
+// admin's waiting decisions) once Laib has answered or backendWait has passed, and the claim as Laib says
 // it now; "" for the line when nothing is open.
 func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxStatus) {
 	if !showOnly(w, r, "Die Startseite") {
@@ -155,7 +148,6 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 		http.NotFound(w, r)
 		return
 	}
-	var l laibTeil
 	var status *boxRead
 	var statusErr error
 	user := r.Header.Get("Remote-User")
@@ -168,10 +160,6 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 			status = &boxRead{ready, services}
 		}
 	}}
-	var lerr error
-	if user != "" {
-		reads = append(reads, func(context.Context) { l, lerr = aufgabenLesen(r, cfg, true) })
-	}
 	var befunde laib.Befunde
 	var derr error
 	var st warten.Stand
@@ -183,11 +171,10 @@ func startBox(w http.ResponseWriter, r *http.Request, cfg StartConfig, box *boxS
 	logErrs("start", map[string]error{"laib": statusErr, "befunde": derr})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	if lerr != nil && !errors.Is(lerr, laib.ErrNoTool) {
-		st.Stumm = append(st.Stumm, texte.Von(r).T(saysAufgabenNicht))
+	out := ""
+	if r.URL.Query().Get("nur") != "box" { // the gear's page wants the box's line alone
+		out = fuerDichZeile(texte.Von(r), st) + `<span hidden data-claim="` + html.EscapeString(claimWort(texte.Von(r), status != nil && laib.Gut(status.ready, status.services))) + `"></span>`
 	}
-	out := fuerDichZeile(texte.Von(r), st, zeitDa(r, cfg, l))
-	out += `<span hidden data-claim="` + html.EscapeString(claimWort(texte.Von(r), status != nil && laib.Gut(status.ready, status.services))) + `"></span>`
 	if isAdmin(r) && status != nil && derr == nil {
 		z := boxZeile(status.services, befunde)
 		out += `<span hidden data-kachel="/box" data-zeile="` + html.EscapeString(z.says) + `"` + map[bool]string{true: " data-warn"}[z.warn] + `></span>`

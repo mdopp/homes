@@ -160,7 +160,7 @@ if(f){
 }
 // Start: the tile listens in place.
 if(!kannHoeren)return;
-var zeile=tile.querySelector('small'),bild=tile.querySelector('svg'),wort=zeile?zeile.textContent:'',vorher=bild?bild.innerHTML:'',ort=tile.closest('section')||tile;
+var zeile=tile.querySelector('small'),bild=tile.querySelector('svg'),wort=zeile?zeile.textContent:'',vorher=bild?bild.innerHTML:'',ort=tile.closest('section,header')||tile;
 var gesehen=true;try{gesehen=!!localStorage.getItem('homes.sprechen.tippen')}catch(e){}
 tile.setAttribute('role','button');
 if(!gesehen&&zeile)zeile.textContent='Tippen, sprechen, noch einmal tippen.';

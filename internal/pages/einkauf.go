@@ -352,6 +352,15 @@ func listName(lists []caldav.List, ref caldav.ListRef) (string, bool) {
 	return einkauf.Name, ref == caldav.Einkauf
 }
 
+// einkaufReiter are Einkauf's two tabs, the list and the recipes (owner
+// 2026-12-23); none where the box has only one of them.
+func einkaufReiter(cfg StartConfig, cur string) string {
+	if cfg.Einkauf == nil || cfg.Notes == nil || nurWuensche(cfg) {
+		return ""
+	}
+	return segmente("Einkauf", cur, segment{EinkaufPath, "einkauf.liste", true}, segment{RezeptePath, "bereich.rezepte", true})
+}
+
 // listPills are the lists to switch between, the current one marked.
 func listPills(lists []caldav.List, cur caldav.ListRef) string {
 	if len(lists) < 2 {
@@ -401,7 +410,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	case l.Ref != caldav.Einkauf:
 		how = saysListeHow
 	}
-	b.WriteString(noteStyle + einkaufStyle + liveRefresh("seite", 60) + `<span hidden>` + ListeLive(l.Ref) + `</span>` + listPills(lists, l.Ref) +
+	b.WriteString(noteStyle + einkaufStyle + liveRefresh("seite", 60) + `<span hidden>` + ListeLive(l.Ref) + `</span>` + einkaufReiter(cfg, EinkaufPath) + listPills(lists, l.Ref) +
 		`<h1>` + html.EscapeString(name) + `</h1><p class=k>` + html.EscapeString(how) + `</p>`)
 	if said != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
@@ -524,7 +533,7 @@ func writeRezepte(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		portionen = 0
 	}
 	b := familyHead(r, cfg, "Zutaten aus Rezepten")
-	b.WriteString(noteStyle + einkaufStyle + `<h1>Zutaten aus Rezepten</h1>`)
+	b.WriteString(noteStyle + einkaufStyle + einkaufReiter(cfg, RezeptePath) + `<h1>Zutaten aus Rezepten</h1>`)
 	if cfg.Notes == nil {
 		b.WriteString("<p class=k>" + html.EscapeString(saysNoRecipes) + "</p>")
 		writePage(w, http.StatusOK, b)

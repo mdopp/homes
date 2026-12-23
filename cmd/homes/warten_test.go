@@ -191,7 +191,7 @@ func jedeOberflaeche(t *testing.T, s site, h http.Handler, p string, st warten.S
 	if n := zahlIn(start, `<span class="zahl dringend" data-anzahl>(\d+)</span>`); n != st.Anzahl {
 		t.Errorf("%s: Start's row says %d, warten.Fuer %d:\n%s", p, n, st.Anzahl, start)
 	}
-	if !strings.Contains(start, "href=/fuer-dich") || st.Anzahl == 0 && strings.Contains(start, "data-anzahl") {
+	if strings.Contains(start, "href=/fuer-dich") != (st.Anzahl > 0) {
 		t.Errorf("%s: Start's row: %s", p, start)
 	}
 	// the page: as many cards as the number says

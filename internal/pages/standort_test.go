@@ -143,12 +143,12 @@ func TestStandortOnlyWhereTheBoxHasReitti(t *testing.T) {
 		Start(cfg).ServeHTTP(rec, req)
 		return rec.Body.String()
 	}
-	if strings.Contains(mehr(StartConfig{}), "Standortverlauf") {
-		t.Error("Mehr lists Standortverlauf on a box without Reitti")
+	if strings.Contains(mehr(StartConfig{}), "href=\"/standort\"") {
+		t.Error("Start lists Standort on a box without Reitti")
 	}
 	cfg, _ := standortCfg(t)
-	if !strings.Contains(mehr(cfg), "Standortverlauf") {
-		t.Error("Mehr lacks Standortverlauf")
+	if !strings.Contains(mehr(cfg), "<span class=name>Standort</span>") {
+		t.Error("Start lacks Standort")
 	}
 }
 
@@ -252,9 +252,8 @@ func TestTilesSayWhereEachStands(t *testing.T) {
 	}
 	tileLine(t, anna, "/standort")
 	before(t, anna, `href="/dokumente"`, `href="/standort"`)
-	before(t, anna, `href="/standort"`, `href="/netzlaufwerk"`)
-	mustContain(t, anna, "<p class=konto>Angemeldet als <span class=wer>anna</span>")
-	before(t, anna, "karte-bereiche", "class=konto")
+	before(t, anna, `href="/netzlaufwerk"`, `href="/standort"`)
+	mustContain(t, anna, "<span class=name>Dateien</span>")
 	cfg.Reitti.Verbinden(context.Background(), "ben", "gut-0123")
 	if got := tileLine(t, page("ben"), "/netzlaufwerk"); got != "<small>Passwort seit 3. Mai 2026</small>" {
 		t.Errorf("ben's Netzlaufwerk: %q", got)

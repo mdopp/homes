@@ -16,16 +16,15 @@ import (
 )
 
 // haus#188 (owner 2026-10-28): what a person sets up once is a task, gone
-// once done; Start's row says only that nothing needs a decision (owner
-// 2026-12-22), „Für dich“ lists what is open
+// once done; Start has no row while nothing needs a decision (owner
+// 2026-12-23), „Für dich“ lists what is open
 func TestEinrichtungKommtUndGeht(t *testing.T) {
 	fs := sambafake.New(t, map[string]int64{"anna": 0, "ben": 1777777777}, true)
 	dc, _ := discogsFake(t) // anna has connected hers
 	cfg := StartConfig{Samba: &samba.Dir{Path: fs.Dir}, Discogs: dc}
 
 	_, start := startPage(t, cfg, "family")
-	mustContain(t, start, `<span class=naechste>Nichts zu entscheiden</span>`)
-	mustNotContain(t, start, "data-anzahl")
+	mustNotContain(t, start, "aufgaben-zeile")
 	_, body, _ := familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
 	mustContain(t, body, "<b>Netzlaufwerk-Passwort festlegen</b>", `<a class=haupt href="/netzlaufwerk">Einrichten</a>`)
 	mustNotContain(t, body, "Discogs verbinden", "Stimme") // connected already; nothing trains a wake word any more
@@ -35,7 +34,7 @@ func TestEinrichtungKommtUndGeht(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, start = startPage(t, cfg, "family")
-	mustContain(t, start, "Gerade ist nichts für dich zu tun.")
+	mustNotContain(t, start, "aufgaben-zeile")
 
 	_, body, _ = familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
 	mustContain(t, body, "<h1>Für dich</h1>", "Gerade ist nichts für dich zu tun.")
@@ -72,12 +71,11 @@ func TestEinrichtungMitLaibsAufgaben(t *testing.T) {
 	t.Cleanup(srv.Close)
 	cfg := StartConfig{Laib: &laib.Client{URL: srv.URL, Token: "t"}, Bote: &bote.Client{}}
 	_, body, _ := familyPage(t, Start, cfg, "GET", StartBoxPath, "family") // Start's line, after the page
+	mustNotContain(t, body, "aufgaben-zeile", "RAID prüfen", "Bens Sache", "Alte Aufgabe")
+	_, body, _ = familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
 	if asked["von"] != "anna" || asked["action"] != "list" {
 		t.Errorf("laib asked %v", asked)
 	}
-	mustContain(t, body, `<span class=naechste>Nichts zu entscheiden</span>`)
-	mustNotContain(t, body, "RAID prüfen", "Bens Sache", "Alte Aufgabe")
-	_, body, _ = familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
 	mustContain(t, body, ` id=aufgabe-7><b>Strato-Eintrag für fotos setzen</b>`,
 		`<input type=hidden name=nachricht value="Aufgabe #7 mit dir erledigen"><button data-laeuft="Fragt Ada …">Gemeinsam mit Ada</button>`)
 	mustNotContain(t, body, "RAID prüfen", "Bens Sache", "Alte Aufgabe")

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -105,4 +106,22 @@ func TestKontakteEmptyAndDown(t *testing.T) {
 	if code, _, _ := familyPage(t, Kontakte, StartConfig{Contacts: c}, "POST", "/kontakte", "family"); code != 405 {
 		t.Errorf("POST → %d, want 405", code)
 	}
+}
+
+// owner 2026-12-23: „Kontakt teilen“ stands on Kontakte and opens the app's
+// own screen, so only on an Android phone; without the app, its setup page.
+func TestKontaktTeilenOnThePhone(t *testing.T) {
+	_, c := addressBook(t, "a|Anna|+49 151 2222|")
+	seite := func(agent, user string) string {
+		req := httptest.NewRequest("GET", "/kontakte", nil)
+		req.Header.Set("User-Agent", agent)
+		req.Header.Set("Remote-User", user)
+		rec := httptest.NewRecorder()
+		Kontakte(StartConfig{Contacts: c}).ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	mustContain(t, seite("Mozilla/5.0 (Linux; Android 16; SM-F966B)", "anna"), ">Kontakt teilen</a>",
+		`href="intent://austausch#Intent;scheme=cloud.dopp.homes;package=cloud.dopp.homes;S.browser_fallback_url=`, "%2Feinrichten%2Fhomes;end")
+	mustNotContain(t, seite("Mozilla/5.0 (X11; Linux x86_64)", "anna"), "Kontakt teilen")
+	mustNotContain(t, seite("Mozilla/5.0 (Linux; Android 16; SM-F966B)", ""), "Kontakt teilen")
 }

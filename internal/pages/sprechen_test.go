@@ -52,9 +52,8 @@ func TestStartHasTheSprechenTile(t *testing.T) {
 	_, bc := fakeBote(t)
 	l := modulListe(t, "sprechen")
 	_, body := startPage(t, StartConfig{Bote: bc, Module: l}, "family")
-	if got := tileLine(t, body, "/sprechen"); got != "<small>Sag Ada …</small>" {
-		t.Errorf("Sprechen's line: %q", got)
-	}
+	before(t, body, `<a class="kopf mikro" href="/sprechen" aria-label="Sprechen">`, `<a class="kopf rad"`)
+	mustNotContain(t, body, "karte-bereiche") // the head's, no tile
 	mustNotContain(t, body, "action=/sprechen", "name=nachricht", "rund mikro", "data-hoeren", "getUserMedia", "Bote", "Hermes", "8642")
 
 	_, body = startPage(t, StartConfig{}, "family")
@@ -425,13 +424,13 @@ func TestStartsSprechenTileListensInPlace(t *testing.T) {
 	l := modulListe(t, "sprechen")
 	stt := STT{Provider: "stt.faster_whisper", Language: "de"}
 	_, body := startPage(t, StartConfig{Bote: bc, HA: hc, STT: stt, Module: l}, "family")
-	mustContain(t, body, `<a href="/sprechen" data-hoeren data-wer="Ada" data-denkt="Ada denkt nach …">`, "getUserMedia",
+	mustContain(t, body, `<a class="kopf mikro" href="/sprechen" data-hoeren data-wer="Ada" data-denkt="Ada denkt nach …" aria-label="Sprechen">`, "getUserMedia",
 		"Tippen, sprechen, noch einmal tippen.", jsString(HoerenPath), "'wird gesendet …'")
 	if n := strings.Count(body, "var fail="); n != 1 {
 		t.Errorf("the script %d times", n)
 	}
 	mustNotContain(t, body, "name=nachricht", "rund mikro")
 	_, body = startPage(t, StartConfig{Bote: bc, HA: hc, Module: l}, "family")
-	mustContain(t, body, `<a href="/sprechen">`)
+	mustContain(t, body, `<a class="kopf mikro" href="/sprechen" aria-label="Sprechen">`)
 	mustNotContain(t, body, "data-hoeren", "getUserMedia")
 }

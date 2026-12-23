@@ -69,19 +69,19 @@ func TestStartShowsWhatTheBoxLacks(t *testing.T) {
 		}
 	}
 	// the page itself never waits for Laib: the card is a place that fills itself
-	if start := as(fresh(), "GET", "/start", "anna", "family", nil).Body.String(); !strings.Contains(start, `data-nachladen="/start/spuren"`) {
-		t.Errorf("Start lacks the traces' place")
+	if start := as(fresh(), "GET", "/einstellungen", "anna", "family", nil).Body.String(); !strings.Contains(start, `data-nachladen="/start/spuren"`) {
+		t.Errorf("the gear lacks the traces' place")
 	}
 }
 
-// „Hier anfordern“ files the wish for the person and leads back to Start,
+// „Hier anfordern“ files the wish for the person and leads back behind the gear,
 // where the trace says angefordert; Laib's states follow; abgelehnt
 // offers it again.
 func TestHierAnfordern(t *testing.T) {
 	fresh, f := spurSite(t)
 	h := fresh()
 	rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"standort"}})
-	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/start") {
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/einstellungen#spur-") {
 		t.Fatalf("anfordern → %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	if f.Stand("standort") != "angefordert" {
@@ -129,7 +129,7 @@ func TestOffModulePageIsItsTrace(t *testing.T) {
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/standort" || f.Stand("standort") != "angefordert" {
 		t.Errorf("the wish from its page → %d %q, %q", rec.Code, rec.Header().Get("Location"), f.Stand("standort"))
 	}
-	if rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"podcasts"}, "zurueck": {"//elsewhere.example"}}); rec.Header().Get("Location") != "/start#spur-podcasts" {
+	if rec := as(h, "POST", "/start/anfordern", "anna", "family", url.Values{"modul": {"podcasts"}, "zurueck": {"//elsewhere.example"}}); rec.Header().Get("Location") != "/einstellungen#spur-podcasts" {
 		t.Errorf("another site is no way back: %q", rec.Header().Get("Location"))
 	}
 }

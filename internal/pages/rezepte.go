@@ -39,7 +39,7 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { es, err = rezepteLesen(ctx, cfg.Notes, q) })
 		b := familyHead(r, cfg, "Rezepte")
-		b.WriteString(`<h1>Rezepte</h1><p class=k>Die Rezepte des Haushalts, das neueste zuerst.</p>` +
+		b.WriteString(einkaufReiter(cfg, RezeptePath) + `<h1>Rezepte</h1><p class=k>Die Rezepte des Haushalts, das neueste zuerst.</p>` +
 			`<form method=get action=` + RezeptePath + ` role=search><input type=search name=q value="` + html.EscapeString(q) +
 			`" placeholder="Rezepte durchsuchen" aria-label="Rezepte durchsuchen"> <button data-laeuft="Sucht …">Suchen</button></form>`)
 		c := cards.Card{Title: "Rezepte"}
@@ -67,6 +67,14 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		}
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// rezepteWeg is Notizen's link to the recipes, on a box where they are not Einkauf's tab.
+func rezepteWeg(cfg StartConfig) string {
+	if einkaufReiter(cfg, "") != "" {
+		return ""
+	}
+	return "<p><a href=" + RezeptePath + ">Rezepte</a></p>"
 }
 
 // rezepteLesen are the recipes, those holding q's words when q is set.

@@ -57,13 +57,13 @@ func askAs(h http.HandlerFunc, user, target string, groups ...string) *httptest.
 // haus#67: Start opens as fast as the other tabs. laib's status takes a
 // second; Start does not wait for it: the page comes at once with Deine
 // Aufgaben's place, which fills from /start/box once laib has answered. The
-// status is kept a while, so the next Start has it at once (the Meine Daten
-// tile's backup line) and laib is not asked again.
+// status is kept a while, so the next Start has it at once (the gear's
+// warning) and laib is not asked again.
 func TestStartDoesNotWaitForLaib(t *testing.T) {
 	var asked atomic.Int32
 	fake, hc := house(t)
 	fake.Set("light.flur", "on", map[string]any{"friendly_name": "Flurlicht"})
-	down := readyAt(t, time.Time{}, "fehlt") // never backed up: the Meine Daten tile says so
+	down := readyAt(t, time.Time{}, "fehlt") // never backed up: the gear is marked
 	cfg := StartConfig{Laib: slowLaib(t, 800*time.Millisecond, down, &asked), HA: hc, Favorites: favorites(t, `{"anna": ["light.flur"]}`), Loc: berlin(t)}
 	now := startNow(t)
 	cfg.Now = func() time.Time { return now }
@@ -79,8 +79,8 @@ func TestStartDoesNotWaitForLaib(t *testing.T) {
 		t.Fatalf("→ %d", rec.Code)
 	}
 	mustContain(t, body, "karte-deine-geraete", "Flurlicht", `<div data-nachladen="/start/box"`)
-	mustNotContain(t, body, "Noch nicht gesichert")
-	before(t, body, "karte-deine-geraete", `<div data-nachladen="/start/box"`)
+	mustNotContain(t, body, "kopf rad warn")
+	before(t, body, `<div data-nachladen="/start/box"`, "karte-deine-geraete")
 
 	// the place's fetch: the line and the claim once laib has answered — the same read
 	rec = ask(h, StartBoxPath)
@@ -98,7 +98,7 @@ func TestStartDoesNotWaitForLaib(t *testing.T) {
 	if d := time.Since(start); d > 300*time.Millisecond {
 		t.Fatalf("the second Start took %s", d)
 	}
-	mustContain(t, body, "<small class=warn>Noch nicht gesichert</small>")
+	mustContain(t, body, `class="kopf rad warn"`)
 	if n := asked.Load(); n != 1 {
 		t.Fatalf("laib was asked %d times", n)
 	}
@@ -113,7 +113,7 @@ func TestStartDoesNotWaitForLaib(t *testing.T) {
 	if d := time.Since(start); d > 150*time.Millisecond {
 		t.Fatalf("Start with a stale status took %s", d)
 	}
-	mustContain(t, body, "Noch nicht gesichert")
+	mustContain(t, body, `class="kopf rad warn"`)
 	for deadline := time.Now().Add(2 * time.Second); asked.Load() < 2 && time.Now().Before(deadline); {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -122,15 +122,16 @@ func TestStartDoesNotWaitForLaib(t *testing.T) {
 	}
 }
 
-// Laib not answering: the row says that something could not be read, never
-// „nichts zu tun“ and never the error, with the neutral claim; nothing
+// Laib not answering: never the error, and never „nichts zu tun“, with the
+// neutral claim; that an admin's decisions could not be read is said where
+// they are read (TestStartFuerDichZeile); nothing
 // configured, nothing to fetch. Anything else under /start is a 404 in the
 // family's frame.
 func TestStartBoxLineWhenLaibDoesNotAnswer(t *testing.T) {
 	h := Start(StartConfig{Laib: brokenLaib(t), Loc: berlin(t)})
 	for _, g := range []string{"family", "admins"} {
 		if rec := ask(h, StartBoxPath, g); rec.Code != 200 || !strings.HasSuffix(rec.Body.String(), `<span hidden data-claim="Dein Zuhause, klar im Blick."></span>`) || strings.Contains(rec.Body.String(), "nichts") ||
-			!strings.Contains(rec.Body.String(), "Die Aufgaben von der Box lassen sich gerade nicht lesen.") { // the neutral claim: Laib did not say all is well
+			strings.Contains(rec.Body.String(), "aufgaben-zeile") { // the neutral claim: Laib did not say all is well
 			t.Fatalf("%s → %d %q", g, rec.Code, rec.Body.String())
 		}
 	}
@@ -173,43 +174,52 @@ func TestStartFuerDichZeile(t *testing.T) {
 	mustContain(t, owner, `<a class="karte aufgaben-zeile" href=/fuer-dich><span class=was><b>Für dich</b><span class=naechste>1 Freigabe</span></span><span class="zahl dringend" data-anzahl>1</span></a>`)
 	mustNotContain(t, owner, "Bens Sache", "Für alle", "Signal-Nummer")
 
-	// another person, the family: something for another day, no number
-	ben := zeile("ben", "family")
-	mustContain(t, ben, "<span class=naechste>Nichts zu entscheiden</span></span></a>")
-	mustNotContain(t, ben, "Freigabe", `"zahl dringend"`)
+	// another person, the family: something for another day is no row
+	if ben := zeile("ben", "family"); ben != "" {
+		t.Errorf("nothing waits for ben: %q", ben)
+	}
+
+	// Laib silent: the admin is told, never a missing row over what was not read
+	stumm := StartConfig{Laib: brokenLaib(t), Loc: berlin(t), Now: cfg.Now}
+	stumm.Wartet = &warten.Quellen{Laib: stumm.Laib}
+	mustContain(t, askAs(Start(stumm), "anna", StartBoxPath, "family,admins").Body.String(), "aufgaben-zeile", "nicht")
+	mustContain(t, askAs(Start(stumm), "anna", "/start", "family,admins").Body.String(), "Die Aufgaben von der Box lassen sich gerade nicht lesen.")
 
 	// an admin who is not the owner: the same number
 	mustContain(t, zeile("carla", "family,admins"), "<span class=naechste>1 Freigabe</span>")
 
-	// nothing at all: the row stays, quiet, with the claim, and for an admin the Box tile's empty line
+	// nothing at all: no row (owner 2026-12-23), the claim, and for an admin the Box row's empty line
 	calm := Start(StartConfig{Laib: fakeLaib(t, allGreen(t), nil), Loc: berlin(t), Now: cfg.Now})
 	for g, want := range map[string]string{"family": "", "family,admins": `<span hidden data-kachel="/box" data-zeile=""></span>`} {
 		b := ask(calm, StartBoxPath, g).Body.String()
-		if !strings.Contains(b, "Gerade ist nichts für dich zu tun.") || strings.Contains(b, "data-anzahl") || !strings.HasSuffix(b, `<span hidden data-claim="Deinem Zuhause geht es gut."></span>`+want) {
+		if strings.Contains(b, "aufgaben-zeile") || !strings.HasSuffix(b, `<span hidden data-claim="Deinem Zuhause geht es gut."></span>`+want) {
 			t.Errorf("%s, all well: %q", g, b)
 		}
 	}
 }
 
-// owner 2026-12-06: there is no Mehr — its pages are tiles on Start, for
+// owner 2026-12-23: there is no Mehr — its pages are behind Start's gear, for
 // who may see them (Box for admins, Meine Daten for who is signed in), and
-// who is signed in and Abmelden are Start's last, quiet line. /mehr is a
+// who is signed in and Abmelden are its last, quiet line. /mehr is a
 // page Homes does not serve.
 func TestStartTilesAndAccountFollowTheViewer(t *testing.T) {
-	tiles := func(body string) string { return section(t, body, "karte-bereiche") }
 	_, body := startPageAs(t, StartConfig{}, "anna", "family")
-	mustContain(t, tiles(body), `<a href="/zusammen">`, `<a href="/meine-daten">`)
-	mustNotContain(t, tiles(body), `href="/box"`, `href="/aufgaben"`, `href="/start"`, `href="/raeume"`)
+	mustContain(t, body, `href="/einstellungen" aria-label="Einstellungen"`)
+	mustNotContain(t, body, "/mehr", "<nav class=tabs", "<nav class=zurueck", `href="/meine-daten"`, "class=konto")
+
+	_, body = zahnradPageAs(t, StartConfig{}, "anna", "family")
+	mustContain(t, body, `<a href="/zusammen">`, `<a href="/meine-daten">`, `<a href="/fuer-dich"><b>Wenn du mal Zeit hast</b>`)
+	mustNotContain(t, body, `href="/box"`, "Nur für Admins")
 	mustContain(t, body, `<p class=konto>Angemeldet als <span class=wer>anna</span> · <a href=/abmelden>Abmelden</a></p>`)
-	mustNotContain(t, body, "/mehr", "<nav class=tabs", "<nav class=zurueck")
-	before(t, body, "karte-bereiche", "class=konto")
+	before(t, body, `href="/zusammen"`, "class=konto")
 
-	_, body = startPageAs(t, StartConfig{}, "carla", "family,admins")
-	mustContain(t, tiles(body), `<a href="/box">`, `<a href="/meine-daten">`)
+	_, body = zahnradPageAs(t, StartConfig{}, "carla", "family,admins")
+	mustContain(t, body, `<a href="/box">`, `<a href="/meine-daten">`)
+	before(t, body, ">Nur für Admins</h2>", `<a href="/box">`)
 
-	_, body = startPageAs(t, StartConfig{}, "", "")
-	mustContain(t, tiles(body), `<a href="/zusammen">`)
-	mustNotContain(t, body, `href="/meine-daten"`, `href="/box"`, "class=konto", "Abmelden")
+	_, body = zahnradPageAs(t, StartConfig{}, "", "")
+	mustContain(t, body, `<a href="/zusammen">`)
+	mustNotContain(t, body, `href="/meine-daten"`, `href="/box"`, `href="/fuer-dich"`, "class=konto", "Abmelden")
 
 	if code, _, _ := familyPage(t, Elsewhere, StartConfig{}, "GET", "/mehr", "family"); code != http.StatusNotFound {
 		t.Errorf("/mehr → %d, want 404", code)

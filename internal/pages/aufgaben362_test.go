@@ -144,8 +144,7 @@ func TestFuerDichPerViewer(t *testing.T) {
 		mustNotContain(t, start, "Zweite Festplatte", "Whoami", "Aufgaben offen", "Wartet auf dich")
 	}
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "ben", "family")
-	mustContain(t, start, `<span class=naechste>Nichts zu entscheiden</span></span></a>`)
-	mustNotContain(t, start, "data-anzahl", "Freigabe")
+	mustNotContain(t, start, "aufgaben-zeile", "data-anzahl", "Freigabe") // nothing waits: no row (owner 2026-12-23)
 }
 
 // „Erledigt“ is there only where nobody can measure it: a task Laib checks
@@ -260,9 +259,9 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 	before(t, offen, "fehlt ein Schlüssel", "Wie steht Ben")
 	before(t, offen, "Wie steht Ben", "Für alle")
 	_, start, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "anna", "family")
-	mustContain(t, start, "Nichts zu entscheiden")
-	if *asked != 3 {
-		t.Fatalf("anna's archive asked %d times for one hand-over and anna's two pages", *asked)
+	mustNotContain(t, start, "aufgaben-zeile")
+	if *asked != 2 {
+		t.Fatalf("anna's archive asked %d times for one hand-over and Für dich", *asked)
 	}
 	_, mehr, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
 	mustContain(t, mehr, `href="https://archiv.box.test/tresor"`, ">Archiv<")
@@ -279,7 +278,7 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 			t.Errorf("ben's app has anna's %+v", z)
 		}
 	}
-	if *asked != 3 {
+	if *asked != 2 {
 		t.Errorf("anna's archive asked for another viewer: %d", *asked)
 	}
 

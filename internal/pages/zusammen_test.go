@@ -35,7 +35,7 @@ func TestZusammenShowsOnlyWhatTheBoxHas(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body, _ = familyPage(t, Zusammen, StartConfig{Module: wenig}, "GET", ZusammenPath, "family")
-	mustContain(t, body, "Termin auf dem Handy verschieben, alle sehen es", "Telefonbuch", "Etwas fehlt? Hier anfordern", `href="/start#spuren"`)
+	mustContain(t, body, "Termin auf dem Handy verschieben, alle sehen es", "Telefonbuch", "Etwas fehlt? Hier anfordern", `href="/einstellungen#spuren"`)
 	mustNotContain(t, body, "Von der Rechnung zum Anruf", "Google-Zeitachse", "Waschmaschine", "Bank &amp; IBAN", ">Zeitleiste<", ">Fotos<")
 	if strings.Count(body, "<line ") != 2 { // Termine and Telefonbuch hang on the contact
 		t.Errorf("want 2 lines from the contact:\n%s", body)
@@ -48,6 +48,6 @@ func TestZusammenShowsOnlyWhatTheBoxHas(t *testing.T) {
 
 // TestStartLeadsToZusammen: Start has its tile.
 func TestStartLeadsToZusammen(t *testing.T) {
-	_, body, _ := familyPage(t, Start, StartConfig{}, "GET", "/start", "family")
-	mustContain(t, section(t, body, "karte-bereiche"), `<a href="/zusammen">`, "<span class=name>So hängt alles zusammen</span>")
+	_, body := zahnradPageAs(t, StartConfig{}, "anna", "family")
+	mustContain(t, body, `<a href="/zusammen"><b>So hängt alles zusammen</b>`)
 }
