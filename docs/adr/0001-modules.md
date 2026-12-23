@@ -801,3 +801,27 @@ Webseite lassen“.
   Haus 800 W · Akku 74 %*), sent in `/napi/einrichtung` `bereiche`
   `energie`; a tap opens `/energie`.
 - **Who is home stays the web's**: one quiet line under Deine Geräte.
+
+## 15. Amendment 2026-12-23 — twelve tiles, the same on both
+
+The owner, 2026-12-23: „Gleiches sieht unterschiedlich aus. Es gibt Podcasts
+auf der Webseite aber nicht in der App. … radical einfach. Alles muss schnell
+erreichbar und intuitiv sein, ohne Lernkurve.“ Of some twenty areas only five
+stood on both start screens: `app` and `Ort` were two lists in one catalog.
+He approved the sketch with twelve tiles the same day.
+
+- **One list of tiles.** `Ort` alone says where an area stands, on the web
+  and in the app: `Kachel` (at most twelve, `TestStartHasTwelveTiles`; a new
+  area moves into one of them), `HoerenSehen` (Musik, Podcasts, Gesehen &
+  Gehört behind one tile), `Zahnrad` (behind the gear in Start's head: what
+  is seldom needed, the admins' own, what the box lacks, the account).
+  `/napi/kann` sends it as `ort`. This replaces §13's „the app's overview is
+  the reference“ for the list; its calm look stays the reference.
+- **`app` stays for the phones in the field** (4.1.41 and before draw by it)
+  and goes once they are updated.
+- **Für dich is there only while something waits**, above Deine Geräte
+  (§14 had it always, below). A source that is silent is still said.
+- **Sprechen is the microphone in the head**, on both; no tile (§14).
+- **Auslöser and Kontakt austauschen stand behind the gear for now**: they
+  move into the Werkstatt's and Geräte's Automationen and into Kontakte, as
+  Rezepte move into Einkauf, in the next steps.

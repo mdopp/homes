@@ -160,14 +160,14 @@ func TestMeineDatenQuietByItsThreshold(t *testing.T) {
 	}
 }
 
-// Start leads to Meine Daten in one tile and says no source's state on it
+// The gear leads to Meine Daten in one row and says no source's state on it
 // (homes#342: nothing twice in two words; the box's backup is its line,
 // TestStartBoxOnStart); Daten sichern's address leads there, and is no
 // tile of its own (homes#362).
 func TestStartLeadsToMeineDaten(t *testing.T) {
 	cfg := meineDatenCfg(t, "", "")
 	cfg.Module = modulListe(t, "sicherung", "standort")
-	_, start, _ := familyPage(t, Start, cfg, "GET", "/start", "family")
+	_, start := zahnradPageAs(t, cfg, "anna", "family")
 	if got := tileLine(t, start, "/meine-daten"); got != "" {
 		t.Errorf("Meine Daten's line: %q", got)
 	}
@@ -175,7 +175,7 @@ func TestStartLeadsToMeineDaten(t *testing.T) {
 	if code, _, hdr := familyPage(t, Nachrichten, cfg, "GET", DatenPath, "family"); code != 301 || hdr.Get("Location") != MeineDatenPath {
 		t.Errorf("Daten sichern → %d %q", code, hdr.Get("Location"))
 	}
-	if _, anon, _ := familyPageAs(t, Start, cfg, "GET", "/start", "", ""); strings.Contains(anon, MeineDatenPath) {
+	if _, anon, _ := familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, "", ""); strings.Contains(anon, MeineDatenPath) {
 		t.Error("Meine Daten is a person's: not without one")
 	}
 }

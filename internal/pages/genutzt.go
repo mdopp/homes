@@ -39,7 +39,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	"/box/einladen": "einladen", "/kalender/verwalten": "kalender-verwalten", "/kalender/hinzufuegen": "kalender-hinzufuegen",
 	"/kalender/aendern": "kalender-aendern",
 	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)
-	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", ArchivPath: "archiv",
+	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", HoerenSehenPath: "hoeren-sehen", ZahnradPath: "einstellungen", ArchivPath: "archiv",
 	ZusammenPath: "zusammen", WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
 	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", KontaktEinladenPath: "kontakt-einladen", MeineKontaktePath: "meine-kontakte",
 	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen", KontakteGruppenPath: "kontakt-gruppen"}

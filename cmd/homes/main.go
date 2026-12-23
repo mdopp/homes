@@ -334,6 +334,11 @@ func seiten(s site) []modul.Route {
 		rs = append(rs, gs[name]...)
 	}
 	person(pages.StartBoxPath, start)
+	person(pages.HoerenSehenPath, pages.HoerenSehen(family))
+	person(pages.ZahnradPath, pages.Zahnrad(family))
+	if f := einrichten.Web("photos", s.domain); f != "" { // the area „fotos“: Immich itself
+		person("/fotos", http.RedirectHandler(f, http.StatusSeeOther).ServeHTTP)
+	}
 	person(pages.SpurenPath, start) // Start's traces of what the box lacks (ADR 0001 §10)
 	person(pages.AnfordernPath, pages.Anfordern(family))
 	person(pages.ModulPages, pages.ModulSeite(family))     // a module, admins: where a wish leads

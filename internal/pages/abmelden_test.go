@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-// haus#61, owner 2026-12-06: who is signed in and Abmelden are Start's
-// last line, quiet, for everyone; no other page carries them (there is no
+// haus#61, owner 2026-12-06: who is signed in and Abmelden are the
+// gear's last line (owner 2026-12-23), quiet, for everyone; no other page carries them (there is no
 // Mehr any more). /abmelden sends to Authelia's logout beside Homes, and
 // the login afterwards returns to Homes.
 func TestAbmeldenOnStart(t *testing.T) {
 	for _, groups := range []string{"family", "admins"} {
-		_, body, _ := familyPage(t, Start, StartConfig{}, "GET", "/start", groups)
+		_, body, _ := familyPage(t, Zahnrad, StartConfig{}, "GET", ZahnradPath, groups)
 		mustContain(t, body, `<p class=konto>Angemeldet als <span class=wer>anna</span> · <a href=/abmelden>Abmelden</a></p>`)
 		_, body, _ = familyPage(t, Raeume, StartConfig{}, "GET", "/raeume", groups)
 		mustNotContain(t, body, "class=konto", "/abmelden")

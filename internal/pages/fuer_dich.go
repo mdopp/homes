@@ -93,12 +93,6 @@ func fuerDichSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, gesa
 	writePage(w, http.StatusOK, b)
 }
 
-// zeitDa says whether „Wenn du mal Zeit hast“ has anything for the viewer.
-func zeitDa(r *http.Request, cfg StartConfig, l laibTeil) bool {
-	zeit, _ := zeitTeilen(r, cfg, aufgabenListe(r, cfg, l))
-	return len(zeit) > 0
-}
-
 // zeitTeilen parts the rows into what is there now, in the page's order,
 // and what the viewer put away.
 func zeitTeilen(r *http.Request, cfg StartConfig, as []aufgabe) (zeit, weg []aufgabe) {
@@ -317,18 +311,19 @@ func laibTun(ctx context.Context, cfg StartConfig, id int, user, tun string) (er
 	return err
 }
 
-// fuerDichZeile is Start's one row: the number every surface says, or a
-// quiet line.
-func fuerDichZeile(sp texte.Sprache, st warten.Stand, zeit bool) string {
-	sagt, zahl := sp.T("fuer-dich.nichts"), ""
-	if zeit {
-		sagt = sp.T("fuer-dich.ruhig")
-	}
+// fuerDichZeile is Start's one row: the number every surface says; ""
+// while nothing waits (owner 2026-12-23: „sollte … ausgeblendet werden“).
+// „Wenn du mal Zeit hast“ is behind the gear.
+func fuerDichZeile(sp texte.Sprache, st warten.Stand) string {
+	sagt, zahl := "", ""
 	if len(st.Stumm) > 0 { // never „nichts“ over what was not read
 		sagt = st.Stumm[0]
 	}
 	if st.Anzahl > 0 {
 		sagt, zahl = st.Satz, `<span class="zahl dringend" data-anzahl>`+strconv.Itoa(st.Anzahl)+`</span>`
+	}
+	if sagt == "" {
+		return ""
 	}
 	return aufgabenZeileStyle + `<a class="karte aufgaben-zeile" href=` + warten.Pfad + `><span class=was><b>` + html.EscapeString(sp.T(texte.NavAufgaben)) + `</b><span class=naechste>` + html.EscapeString(sagt) + `</span></span>` + zahl + `</a>`
 }

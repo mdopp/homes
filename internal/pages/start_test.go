@@ -202,20 +202,21 @@ func familyEvening(t *testing.T) StartConfig {
 // Im Haus, no Braucht dich.
 func TestStartIsHomes(t *testing.T) {
 	named(t, "Ada")
-	code, body := startPage(t, familyEvening(t), "family")
+	cfg := familyEvening(t)
+	cfg.Module = kalenderModule(t)
+	code, body := startPage(t, cfg, "family")
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
 	mustContain(t, body, "<title>Homes</title>", "<h1>Homes</h1>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<header class=marke><svg", "url(#marke-clip)", `lang=de`,
-		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "Anna und Ben da", "class=konto")
-	mustNotContain(t, body, "Ada", "Mittwoch, 14. Oktober", "karte-braucht-dich", "karte-heute", "karte-im-haus", "karte-jetzt", "action=/sprechen",
+		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "Anna und Ben da", `aria-label="Einstellungen"`)
+	mustNotContain(t, body, "Ada", "class=konto", "Nichts zu entscheiden", "nichts für dich", "Mittwoch, 14. Oktober", "karte-braucht-dich", "karte-heute", "karte-im-haus", "karte-jetzt", "action=/sprechen",
 		"<nav class=tabs", "<nav class=zurueck", "Alles in Ordnung", "einzurichten", "Alles läuft", "Letzte Sicherung", "Letzte Änderung", "Paperless wird installiert",
 		"Operator", "Laib", "Favoriten</h2>", "<script>alert", "fonts.googleapis", "fonts.gstatic")
 	before(t, body, "<h1>Homes</h1>", "karte-deine-geraete")
+	before(t, body, "data-nachladen=\"/start/box\"", "karte-deine-geraete")
 	before(t, body, "karte-deine-geraete", "Anna und Ben da")
-	before(t, body, "Anna und Ben da", "data-nachladen=\"/start/box\"")
-	before(t, body, "data-nachladen=\"/start/box\"", "karte-bereiche")
-	before(t, body, "karte-bereiche", "class=konto")
+	before(t, body, "Anna und Ben da", "karte-bereiche")
 }
 
 // owner 2026-12-06: who is home stays on the web, and only there — one
@@ -369,7 +370,7 @@ func TestStartCutsLongFavoriteLists(t *testing.T) {
 // without one; the test fails without the tile.
 func tileLine(t *testing.T, body, href string) string {
 	t.Helper()
-	g := section(t, body, "karte-bereiche")
+	_, g, _ := strings.Cut(body, `<section class="karte bereiche"`) // Start's tiles, or a list behind one (zahnrad.go)
 	i := strings.Index(g, `<a href="`+href+`">`)
 	if i < 0 {
 		t.Fatalf("no tile %s:\n%s", href, g)
@@ -380,6 +381,17 @@ func tileLine(t *testing.T, body, href string) string {
 		return tile[j:]
 	}
 	return ""
+}
+
+// zahnradPageAs is the page behind Start's gear for one person.
+func zahnradPageAs(t *testing.T, cfg StartConfig, user, groups string) (int, string) {
+	t.Helper()
+	if cfg.Now == nil {
+		now := startNow(t)
+		cfg.Now = func() time.Time { return now }
+	}
+	code, body, _ := familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, user, groups)
+	return code, body
 }
 
 // kalenderModule is a box with the Kalender module on.
@@ -433,15 +445,13 @@ func TestStartTilesFromTheCatalog(t *testing.T) {
 		modul.Modul{Name: "podcasts", Titel: "Podcasts", Warum: modul.Fehlt, Grund: "Kein Audiobookshelf.", Nav: Nav("podcasts")})
 	_, body := startPage(t, StartConfig{HA: hc, Module: l}, "family")
 	g := section(t, body, "karte-bereiche")
-	mustContain(t, g, `<a href="/kalender">`, `<a href="/energie">`, `<a href="/sprechen">`, `<span class=name>Sprechen</span>`)
-	if got := tileLine(t, body, "/sprechen"); got != "<small>Sag Homes …</small>" {
-		t.Errorf("Sprechen's line: %q", got)
-	}
-	mustNotContain(t, g, `href="/podcasts"`, `href="/raeume"`)
+	mustContain(t, g, `<a href="/kalender">`, `<a href="/energie">`)
+	mustNotContain(t, g, `href="/podcasts"`, `href="/raeume"`, `href="/sprechen"`, `href="/hoeren-sehen"`) // nothing to hear or watch: no empty tile
 	before(t, g, `href="/kalender"`, `href="/energie"`)
-	before(t, g, `href="/energie"`, `href="/sprechen"`)
-	mustContain(t, body, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
-	before(t, body, "karte-bereiche", "id=spuren")
+	before(t, body, `href="/sprechen"`, "karte-bereiche") // the microphone, in the head
+	mustNotContain(t, body, "id=spuren")                  // behind the gear
+	_, rad := zahnradPageAs(t, StartConfig{HA: hc, Module: l}, "anna", "family")
+	mustContain(t, rad, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
 }
 
 // owner 2026-12-06: Jetzt is the app's — at most two hints, only while
@@ -581,13 +591,18 @@ func TestStartBoxOnStart(t *testing.T) {
 		{"no backup for days", readyAt(t, time.Date(2026, 10, 10, 21, 0, 0, 0, loc), "läuft"), ok, "", "<small class=warn>Seit 3 Tagen nicht gesichert</small>"},
 		{"never backed up", readyAt(t, time.Time{}, "fehlt"), ok, "", "<small class=warn>Noch nicht gesichert</small>"},
 	} {
-		_, body := startPage(t, StartConfig{Laib: fakeLaib(t, c.ready, c.rows)}, "family")
+		cfg := StartConfig{Laib: fakeLaib(t, c.ready, c.rows)}
+		_, body := startPage(t, cfg, "family")
 		if c.hint == "" {
 			mustNotContain(t, body, "karte-jetzt", "Gerade nicht erreichbar")
 		} else {
 			mustContain(t, section(t, body, "karte-jetzt"), c.hint)
 		}
-		if got := tileLine(t, body, "/meine-daten"); got != c.daten {
+		if warn := strings.Contains(body, `class="kopf rad warn"`); warn != strings.Contains(c.daten, "warn") {
+			t.Errorf("%s: the gear marked %t", c.name, warn)
+		}
+		if _, rad := zahnradPageAs(t, cfg, "anna", "family"); tileLine(t, rad, "/meine-daten") != c.daten {
+			got := tileLine(t, rad, "/meine-daten")
 			t.Errorf("%s: Meine Daten %q, want %q", c.name, got, c.daten)
 		}
 		mustNotContain(t, body, `class="achtung`, "Alles läuft", "Letzte Sicherung", "Operator", "Admin", "Letzte Änderung", "Rückgängig",
@@ -615,11 +630,17 @@ func TestStartBoxTileForAdmins(t *testing.T) {
 		map[string]string{"laib_befunde": `{"at":"2026-11-06T10:00:00Z","findings":[{"severity":"gelb","probe":"platte","detail":"fast voll"}]}`})
 	cfg := StartConfig{Laib: l}
 	_, body := startPageAs(t, cfg, "carla", "family,admins")
-	if got := tileLine(t, body, "/box"); got != "" {
+	_, rad := zahnradPageAs(t, cfg, "carla", "family,admins")
+	if got := tileLine(t, rad, "/box"); got != "" {
 		t.Errorf("Box's line before Laib's findings: %q", got)
 	}
+	mustContain(t, rad, `data-nachladen="/start/box?nur=box"`, "[data-kachel]", ">Nur für Admins</h2>")
+	_, nur, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath+"?nur=box", "carla", "family,admins")
+	if nur != `<span hidden data-kachel="/box" data-zeile="1 rot · 2 gelb" data-warn></span>` {
+		t.Errorf("the gear's fetch: %q", nur)
+	}
 	mustContain(t, section(t, body, "karte-jetzt"), `<a href="/box">Gerade nicht erreichbar: Immich.`)
-	mustContain(t, body, "[data-kachel]") // the script that puts the line on the tile
+	mustContain(t, body, "[data-kachel]") // the script that marks the gear
 	_, frag, _ := familyPageAs(t, Start, cfg, "GET", StartBoxPath, "carla", "family,admins")
 	mustContain(t, frag, `<span hidden data-kachel="/box" data-zeile="1 rot · 2 gelb" data-warn></span>`)
 
@@ -642,9 +663,9 @@ func TestStartDecidesNothing(t *testing.T) {
 
 // Admins find the Box page as a tile on Start; the family does not see it.
 func TestStartLinksTheBoxForAdmins(t *testing.T) {
-	_, body := startPage(t, StartConfig{}, "admins,family")
-	mustContain(t, section(t, body, "karte-bereiche"), `<a href="/box">`)
-	_, body = startPage(t, StartConfig{}, "family")
+	_, body := zahnradPageAs(t, StartConfig{}, "anna", "admins,family")
+	tileLine(t, body, "/box")
+	_, body = zahnradPageAs(t, StartConfig{}, "anna", "family")
 	mustNotContain(t, body, `href="/box"`, "href=/box")
 }
 
@@ -771,16 +792,22 @@ func TestStartTellsTheTruthAboutTheBackup(t *testing.T) {
 	}
 	ok := []map[string]any{{"name": "immich", "title": "Immich", "beschreibung": "Fotos", "state": "grün"}}
 	red := []map[string]any{{"name": "immich", "title": "Immich", "beschreibung": "Fotos", "state": "rot"}}
+	rad := func(ready map[string]any) string {
+		cfg := StartConfig{Laib: fakeLaib(t, ready, ok)}
+		startPage(t, cfg, "family") // keeps the status
+		_, body := zahnradPageAs(t, cfg, "anna", "family")
+		return body
+	}
 	nobody := func() map[string]any { r := allGreen(t); r["operator"] = "aus"; return r }
 
 	one := allGreen(t)
 	one["lastBackup"].(map[string]any)["repos"] = 1
-	if got := tileLine(t, page(one, ok), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
+	if got := tileLine(t, rad(one), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
 		t.Errorf("one place: %q", got)
 	}
 	flag := allGreen(t)
 	flag["lastBackup"].(map[string]any)["onlyOnDataDisk"] = true
-	if got := tileLine(t, page(flag, ok), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
+	if got := tileLine(t, rad(flag), "/meine-daten"); got != "<small>Nur hier im Haus gesichert</small>" {
 		t.Errorf("only on the data disk: %q", got)
 	}
 

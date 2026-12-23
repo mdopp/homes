@@ -96,7 +96,7 @@ test('timed out: no answer within 20 s ends as not sent, never an endless wait',
   await expect(feld(page)).toHaveValue('Hallo?');
 });
 
-test('the Start tile listens at once and the reply comes under the tiles', async ({ page }, info) => {
+test("Start's microphone listens at once and the reply comes under the head", async ({ page }, info) => {
   await page.goto('/start');
   await page.evaluate(() => localStorage.removeItem('homes.sprechen.tippen'));
   await page.reload();

@@ -34,7 +34,7 @@ func TestDatenSichernIsOnMeineDaten(t *testing.T) {
 	mustNotContain(t, body, "/tresor")
 	before(t, body, "li class=quelle", "Bitwarden")
 	before(t, body, "Was nie ins Archiv kommt", "Handy wechseln")
-	_, mehr, _ := familyPage(t, Start, cfg, "GET", "/start", "family")
+	_, mehr := zahnradPageAs(t, cfg, "anna", "family")
 	mustContain(t, mehr, `href="/meine-daten"`)
 	mustNotContain(t, mehr, "href="+DatenPath, `href="`+DatenPath, ">Daten sichern<")
 }

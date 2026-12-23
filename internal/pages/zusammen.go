@@ -71,7 +71,7 @@ func Zusammen(cfg StartConfig) http.HandlerFunc {
 			c.AddLink(z("fotos"), z("fotos.so"), f.Einrichtung.Web)
 		}
 		if len(spurModule(cfg)) > 0 {
-			c.AddLink(z("fehlt"), z("fehlt.so"), "/start#spuren")
+			c.AddLink(z("fehlt"), z("fehlt.so"), ZahnradPath+"#spuren")
 		}
 		b.WriteString(c.HTML())
 		writePage(w, http.StatusOK, b)

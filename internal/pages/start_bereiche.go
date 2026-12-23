@@ -2,14 +2,12 @@ package pages
 
 import (
 	"cmp"
-	"fmt"
 	"html"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
@@ -21,9 +19,8 @@ import (
 // for it (/napi/einrichtung "bereiche": Dokumente, Dein Archiv), Mehr's
 // old line (Musik, Podcasts, Discogs, Netzlaufwerk), a plugin's own, and
 // what moved here from Start (Heute onto Kalender, the energy onto
-// Energie, the box's backup onto Meine Daten, its red and yellow onto
-// Box, after the page). There is no bar and no Mehr any more: this grid is the way to every
-// area, and each page leads back to Start.
+// Energie). The same twelve as the app's (owner 2026-12-23); the rest is
+// behind Hören & Sehen and the gear (zahnrad.go).
 
 // saysTileStumm is a tile's line while its backend does not answer.
 const saysTileStumm = "antwortet gerade nicht"
@@ -45,18 +42,13 @@ func bereicheKarte(r *http.Request, cfg StartConfig, s startDaten) string {
 	b.WriteString(bereicheStyle + `<section class="karte bereiche" aria-labelledby=karte-bereiche><h2 id=karte-bereiche>` + html.EscapeString(sp.T(texte.StartBereiche)) + `</h2><ul class=raster>`)
 	for _, e := range es {
 		z := bereichZeile(r, cfg, s, e.Pfad)
-		hoert := e.Pfad == "/sprechen" && cfg.Bote != nil && canHear(cfg) // the tile listens in place (owner 2026-12-06)
-		b.WriteString(`<li><a href="` + html.EscapeString(e.Pfad) + `"` + map[bool]string{true: ` data-hoeren` + sprechenDaten()}[hoert] + `><svg viewBox="0 0 24 24" aria-hidden=true>` + e.Icon + `</svg><span class=name>` + html.EscapeString(navWortIn(sp, e.Titel)) + `</span>`)
+		b.WriteString(`<li><a href="` + html.EscapeString(e.Pfad) + `"><svg viewBox="0 0 24 24" aria-hidden=true>` + e.Icon + `</svg><span class=name>` + html.EscapeString(navWortIn(sp, e.Titel)) + `</span>`)
 		if z.says != "" {
 			b.WriteString(`<small` + map[bool]string{true: ` class=warn`}[z.warn] + `>` + html.EscapeString(z.says) + `</small>`)
 		}
 		b.WriteString(`</a></li>`)
 	}
-	b.WriteString(`</ul></section>`)
-	if strings.Contains(b.String(), "data-hoeren") {
-		b.WriteString(sprechenScript)
-	}
-	return b.String()
+	return b.String() + `</ul></section>`
 }
 
 // bereichZeile is the line of the area at pfad for this person; none where
@@ -77,8 +69,6 @@ func bereichZeile(r *http.Request, cfg StartConfig, s startDaten, pfad string) k
 		if s.kept != nil {
 			return sicherungZeile(s.kept, s.now, s.loc)
 		}
-	case "/sprechen":
-		return kachelZeile{says: fmt.Sprintf(texte.Von(r).T(texte.StartSprechen), assistent.Name())}
 	case StandortPath:
 		if user := r.Header.Get("Remote-User"); user != "" && cfg.Reitti != nil {
 			_, stand := Zeile(cfg, user, pfad)

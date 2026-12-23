@@ -252,9 +252,8 @@ func TestTilesSayWhereEachStands(t *testing.T) {
 	}
 	tileLine(t, anna, "/standort")
 	before(t, anna, `href="/dokumente"`, `href="/standort"`)
-	before(t, anna, `href="/standort"`, `href="/netzlaufwerk"`)
-	mustContain(t, anna, "<p class=konto>Angemeldet als <span class=wer>anna</span>")
-	before(t, anna, "karte-bereiche", "class=konto")
+	before(t, anna, `href="/netzlaufwerk"`, `href="/standort"`)
+	mustContain(t, anna, "<span class=name>Dateien</span>")
 	cfg.Reitti.Verbinden(context.Background(), "ben", "gut-0123")
 	if got := tileLine(t, page("ben"), "/netzlaufwerk"); got != "<small>Passwort seit 3. Mai 2026</small>" {
 		t.Errorf("ben's Netzlaufwerk: %q", got)

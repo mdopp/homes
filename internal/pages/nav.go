@@ -3,6 +3,7 @@ package pages
 import (
 	"html"
 	"net/http"
+	"slices"
 
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
@@ -37,6 +38,7 @@ const (
 	iconZusammen     = `<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l3.3 2.8M17.5 7.5l-3.3 2.8M12 15v3"/>`
 	iconArchiv       = `<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`
 	iconApps         = `<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 14l6-6M11 8h5v5"/>`
+	iconZahnrad      = `<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/><circle cx="12" cy="12" r="6.4"/>`
 	iconBox          = `<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 11h18M8 15h2"/>`
 )
 
@@ -44,8 +46,10 @@ const (
 // the web shows no tile for (the phone's own) has none here.
 var bild = map[string]string{"geraete": iconGeraete, "kalender": iconKalender, "kontakte": iconKontakte, "einkauf": iconEinkauf, "notizen": iconNotizen,
 	"energie": iconEnergie, "dokumente": iconDokumente, "platte": iconPlatte, "discogs": iconDiscogs, "podcasts": iconPodcasts, "sprechen": iconSprechen,
+	"fotos":   `<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>`,
+	"hoeren":  `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>`,
 	"gesehen": iconGesehen, "musik": iconMusik, "daten": iconDaten, "standort": iconStandort, "netzlaufwerk": iconNetzlaufwerk, "aufgaben": iconAufgaben,
-	"zusammen": iconZusammen, "archiv": iconArchiv, "box": iconBox}
+	"zusammen": iconZusammen, "archiv": iconArchiv, "box": iconBox, "apps": iconApps}
 
 // navWort is an entry's word by its German title, which stays the entry's
 // key: the page it marks, its tab (owner 2026-11-18: the reader's language).
@@ -86,10 +90,11 @@ func Nav(name string) (out []modul.Eintrag) {
 }
 
 // kern are the core's entries (modul.Katalog's without a module that the
-// web shows as a tile): who may see each by its Wer.
+// web lists), who may see each by its Wer; one that stands for an app key
+// (the archive, Apps) comes from what brings it.
 func kern() (out []modul.Eintrag) {
 	for _, b := range modul.Katalog {
-		if b.Modul == "" && b.Ort != modul.Nirgends {
+		if b.Modul == "" && b.Ort != modul.Nirgends && b.Pfad != "" && b.Mehr == "" {
 			out = append(out, eintrag(b))
 		}
 	}
@@ -102,7 +107,10 @@ func kern() (out []modul.Eintrag) {
 func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
 	es := append(kern(), pluginEintraege(r, cfg)...)
 	if cfg.AppsURL != "" { // Laib's list of the box's pages and apps, on its own name (laib Ablauf L-164)
-		es = append(es, modul.Eintrag{Titel: texte.T("bereich.apps"), Pfad: cfg.AppsURL + "/", Icon: iconApps, Ort: modul.Kachel, Rang: modul.Rang("apps"), Fuer: angemeldet})
+		es = append(es, modul.Eintrag{Titel: texte.T("bereich.apps"), Pfad: cfg.AppsURL + "/", Icon: iconApps, Ort: modul.Zahnrad, Rang: modul.Rang("apps"), Fuer: angemeldet})
+	}
+	if o == modul.Kachel && len(cfg.Module.Eintraege(r, modul.HoerenSehen, es...)) == 0 { // nothing to hear or watch: no empty tile
+		es = slices.DeleteFunc(es, func(e modul.Eintrag) bool { return e.Pfad == HoerenSehenPath })
 	}
 	return cfg.Module.Eintraege(r, o, es...)
 }

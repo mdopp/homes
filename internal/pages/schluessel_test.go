@@ -36,7 +36,7 @@ func TestDiscogsWithoutKeysSaysHow(t *testing.T) {
 	_, body, _ = familyPage(t, Einkauf, cfg, "GET", "/einkauf", "admins")
 	mustNotContain(t, body, "Discogs ist noch nicht eingerichtet.")
 
-	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	_, body, _ = familyPage(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "family")
 	mustContain(t, body, "Discogs")
 	cfg.MusicInbox = t.TempDir() // under Musik: the same note, back to Musik
 	cfg.Module = modulListe(t, "einkauf", "musik")

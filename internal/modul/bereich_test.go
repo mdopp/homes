@@ -15,8 +15,8 @@ func TestKatalogHasEachAreaOnce(t *testing.T) {
 			t.Errorf("%+v: an area needs an id, a word and a picture", b)
 		case ids[b.ID]:
 			t.Errorf("%s: twice in the catalog", b.ID)
-		case b.NurTelefon() && (!b.App || b.Ort != Nirgends):
-			t.Errorf("%s: the phone's own, but not only in the app", b.ID)
+		case b.NurTelefon() && !b.App:
+			t.Errorf("%s: the phone's own, but not in the app", b.ID)
 		}
 		ids[b.ID] = true
 		// a page is one area's, but for the app's way into Homes
@@ -25,8 +25,8 @@ func TestKatalogHasEachAreaOnce(t *testing.T) {
 		}
 		pfade[b.Pfad] = b.ID
 	}
-	if Rang("start") >= Rang("geraete") || Rang("zusammen")+5 >= Rang("meine-daten") || Rang("gibtsnicht") != 0 {
-		t.Errorf("Rang: start %d, geraete %d, zusammen %d, meine-daten %d", Rang("start"), Rang("geraete"), Rang("zusammen"), Rang("meine-daten"))
+	if Rang("start") >= Rang("geraete") || Rang("zusammen")+5 >= Rang("apps") || Rang("gibtsnicht") != 0 {
+		t.Errorf("Rang: start %d, geraete %d, zusammen %d, apps %d", Rang("start"), Rang("geraete"), Rang("zusammen"), Rang("apps"))
 	}
 }
 
@@ -85,31 +85,52 @@ func mustBereich(t *testing.T, id string) Bereich {
 	return Katalog[i]
 }
 
-// TestTheAppsTilesStayAsTheyWere: the app's overview is the reference
-// (owner 2026-12-06: „das Aufräumen auf der App … muss genau so clean
-// bleiben“): exactly the tiles it showed before the catalog, in its order,
-// Sprechen, the one tile the owner gave it from the web, and Energie, the
-// tile it had until 2026-11-28 (owner 2026-12-06: „Die Energie Kachel
-// gerne zurück.“), and Apps, Laib's list of the box's pages (owner
-// 2026-12-09: „damit niemand Links merken muss“), there while the box has one.
-func TestTheAppsTilesStayAsTheyWere(t *testing.T) {
-	var got []string
-	for _, b := range Katalog {
-		if b.App {
-			got = append(got, b.ID)
+// TestStartHasTwelveTiles (owner 2026-12-23: „radikal einfach“): the web
+// and the app show the same tiles in the same order, and never a
+// thirteenth: a new area moves into one of these. What is heard and
+// watched is behind one tile, the seldom needed behind the gear.
+func TestStartHasTwelveTiles(t *testing.T) {
+	an := func(o Ort) (out []string) {
+		for _, b := range Katalog {
+			if b.Ort == o {
+				out = append(out, b.ID)
+			}
+		}
+		return out
+	}
+	for o, want := range map[Ort][]string{
+		Kachel:      {"kalender", "einkauf", "notizen", "kontakte", "fotos", "dokumente", "netzlaufwerk", "hoeren", "energie", "archiv", "standort", "auftraege"},
+		HoerenSehen: {"musik", "platte", "discogs", "podcasts", "gesehen"},
+		Zahnrad:     {"meine-daten", "ausloeser", "austausch", "zusammen", "apps", "box"},
+	} {
+		if got := an(o); !slices.Equal(got, want) {
+			t.Errorf("ort %d: %v, want %v", o, got, want)
 		}
 	}
-	want := []string{"rezepte", "dokumente", "musik", "energie", "standort", "sprechen", "ausloeser", "auftraege", "austausch", "archiv", "apps", "homes"}
-	if !slices.Equal(got, want) {
-		t.Errorf("the app's tiles: %v, want %v", got, want)
+}
+
+// TestHoerenSehenOnlyWithARow: the tile is there while one of its rows is.
+func TestHoerenSehenOnlyWithARow(t *testing.T) {
+	for _, c := range []struct {
+		warum string
+		want  bool
+	}{{"", true}, {Fehlt, false}} {
+		l, err := Bauen([]Modul{{Name: "podcasts", Warum: c.warum, Grund: map[string]string{Fehlt: "Kein Audiobookshelf."}[c.warum]}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bs := l.Bereiche(Kann{}, false, func(w string) string { return w })
+		if got := slices.ContainsFunc(bs, func(b BereichJSON) bool { return b.ID == "hoeren" && b.Ort == "kachel" }); got != c.want {
+			t.Errorf("podcasts %q: the tile is there %t, want %t", c.warum, got, c.want)
+		}
 	}
 }
 
 // TestStartIsTheAppsOrder: Start's sections, the web's and /napi/start's,
-// in the app's order (owner 2026-12-06): Jetzt, Deine Geräte, Deine
-// Aufgaben, Alles auf einen Blick, Gibt es hier noch nicht.
+// in one order (owner 2026-12-23): Jetzt, Für dich while something waits,
+// Deine Geräte, Alles auf einen Blick.
 func TestStartIsTheAppsOrder(t *testing.T) {
-	if want := []string{"jetzt", "geraete", "aufgaben", "bereiche", "spuren"}; !slices.Equal(Start, want) {
+	if want := []string{"jetzt", "aufgaben", "geraete", "bereiche"}; !slices.Equal(Start, want) {
 		t.Errorf("Start: %v, want %v", Start, want)
 	}
 }
@@ -119,7 +140,7 @@ func TestStartIsTheAppsOrder(t *testing.T) {
 // Aufgaben's line) are no tile beside them.
 func TestTheWebsTilesHaveAPage(t *testing.T) {
 	for _, b := range Katalog {
-		if b.Ort == Kachel && b.Pfad == "" {
+		if b.Ort != Nirgends && b.Pfad == "" && !b.App {
 			t.Errorf("%s: a web tile without a page", b.ID)
 		}
 	}

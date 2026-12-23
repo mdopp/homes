@@ -14,8 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/warten"
 )
 
-// A plugin's entry (homes ADR 0003): its name, icon and link under Mehr and
-// in the wide window's list, for the person whose instance it is, once it
+// A plugin's entry (homes ADR 0003): its name, icon and link on Start, for the person whose instance it is, once it
 // answered; nobody else, and nobody before it answered.
 func TestPluginEintragOnlyForItsPerson(t *testing.T) {
 	answer := fragen362
@@ -30,7 +29,7 @@ func TestPluginEintragOnlyForItsPerson(t *testing.T) {
 	}
 	cfg.Plugins.Lesen(context.Background(), "anna")
 	_, body, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
-	mustContain(t, body, `href="https://archiv.box.test/tresor"`, ">Archiv<")
+	mustContain(t, body, `href="https://archiv.box.test/tresor"`, ">Dein Archiv<")
 	_, body, _ = familyPageAs(t, Start, cfg, "GET", "/start", "ben", "family")
 	mustNotContain(t, body, "archiv.box.test", ">Archiv<")
 }

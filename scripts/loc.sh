@@ -232,7 +232,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): „Mehrere Dokumente“ / „Alles ein Dokument“ with a title on Scannen (scanWie), the start handed to Dokumente, and the scanner's own stacks with their links (scannen_meine.go) (pages 27,481 -> 27,533)
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (pages 27,533 → 27,167): the two pages, the Box filter and the tab of deferrals gone, one page in
 # 2026-12-22, the pairing hands the app a one-time code bound to its secret, not the token in the link (ADR 0011; a finding of the security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 27,167 → 27,225): POST /napi/koppeln and the page's two ways, pair.go
-budget pages 27225 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (pages 27,225 → 27,341): zahnrad.go, the two lists and the head's buttons;
+budget pages 27341 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -385,7 +386,8 @@ budget napi 9481 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): its wiring and its end with the phone (laufwerk.go) (cmd 1,908 -> 1,965)
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,965 → 1,965): its import line per file;
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (cmd 1,965 → 1,970): the old addresses lead there; the tile says nothing over a board not read
-budget cmd 1970 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,970 → 1,972): three routes;
+budget cmd 1972 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -526,7 +528,7 @@ budget cmd 1970 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, a phone's change on the network drive is seen by the replaced file, not by its time, and one at a time (a fix to the phone's own account; owner 2026-12-22: „Wenn Homes größer wird ist das OK.“) (connectors 22,071 -> 22,088)
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (connectors 22,088 → 22,104): a standing card says `ruht`, a report without a question is „blockiert“; Laib's second list gone
 # 2026-12-22, an order says which skills it was given and opened (laib Ablauf L-219, owner 2026-12-22: „Ja mach das“; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 22,104 → 22,143): the runs' record read, each title once
-budget connectors 22143 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+budget connectors 22133 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -711,7 +713,8 @@ budget household 24417 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-22, the house is switched only from home or signed in with a second factor (ADR 0009; owner 2026-12-22: „Alle Geräte sollten nur aus dem VPN, WLAN oder 2nd Factor geschaltet werden dürfen.“) (shared 2,402 -> 2,499)
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,499 → 2,506): daheim.Darf;
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,506 → 2,753): internal/protokoll;
-budget shared 2753 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,753 → 2,766): two places in the catalog, no empty tile;
+budget shared 2766 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

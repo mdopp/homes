@@ -28,8 +28,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   owner 2026-12-06: „Die Webseite sollte genau so clean werden“ as the
   app's start screen, which is the reference, [DOMAIN.md](DOMAIN.md#gestaltungsregeln)):
   Homes' mark, *Homes* and the claim — no date — then the sections of
-  `modul.Start` in that one order, each only while it has something to say,
-  and last, quiet, *Angemeldet als anna · Abmelden*. The app reads the same
+  `modul.Start` in that one order, each only while it has something to say.
+  In the head, as in the app, two round buttons (owner 2026-12-23): the
+  microphone (Sprechen; where Homes can hear it listens in place, the reply
+  comes under the head) and the gear to `/einstellungen`, marked orange
+  while the backup or the box behind it wants a look. The app reads the same
   order from `GET /napi/start`.
   *Jetzt*, as the app's (homes-android `ui/Jetzt`): at most two hints, each
   a line with ×, only while something wants attention, each also in its own
@@ -71,34 +74,40 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (on, open, heating, unlocked), then the rest, each in the person's order.
   Under them one quiet line who is home (`person.*`: *Anna und Ben da*,
   *Niemand zu Hause*; owner 2026-12-06: the web's only, the app has none).
-  *Für dich* (owner 2026-12-22: one place, ADR 0010): one row, always
-  there, a tap to `/fuer-dich`. While something waits for a decision: the
+  *Für dich* (owner 2026-12-22: one place, ADR 0010; 2026-12-23: only
+  while something waits), above *Deine Geräte*, a tap to `/fuer-dich`: the
   parts in words (*2 Freigaben · 1 Auftrag fragt dich*) and the orange
-  number, the app's badge; else quiet and without a number, *Nichts zu
-  entscheiden* or *Gerade ist nichts für dich zu tun.*, or which source did
-  not answer. Start does not wait for Laib (haus#67):
-  the row comes with Homes' own tasks and the plugins' as kept, and fills
-  itself from `GET /start/box` (HTML: the row, the claim's marker, and for
-  an admin the Box tile's line; the status, the person's kept tasks,
-  for admins `laib befunde` and `laib inbox`). Laib not answering leaves
-  Homes' own.
-  *Alles auf einen Blick*: every area this box has for the viewer as a tile
+  number, the app's badge; nothing to decide, no row. A source that did not
+  answer is said to who would decide there, never passed over. Start does
+  not wait for Laib (haus#67): the row comes from `GET /start/box` (HTML:
+  the row, the claim's marker, and for an admin the Box row's line;
+  `?nur=box`, the gear's page, that line alone; for admins `laib befunde`
+  and `laib inbox`).
+  *Alles auf einen Blick* (owner 2026-12-23: the same in the app, „radikal
+  einfach“): at most twelve tiles, those this box has for the viewer
   (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
-  four from 600 px), each with one line of where it stands where there is
+  four from 600 px): Kalender, Einkauf, Notizen, Kontakte, Fotos (`/fotos`
+  leads to Immich), Dokumente, Dateien (`/netzlaufwerk`; the app opens the
+  files), Hören & Sehen, Energie, Dein Archiv, Standortverlauf, and in the
+  app for admins Werkstatt. Each with one line of where it stands where there is
   one: Kalender the next of today's and tomorrow's appointments and due
   reminders (*14:00 Zahnarzt*, *überfällig: Müll*; the calendar not
   answering, *antwortet gerade nicht*), Energie in the app's words (*Haus
   800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner
   2026-12-06: web and app said it differently, the app's wording won;
-  today from HA's history at most every five minutes, within 2 s), Meine Daten the box's backup (*Gesichert von gestern
-  Abend*, *Nur hier im Haus gesichert*; orange *Seit 3 Tagen nicht
-  gesichert*, *Noch nicht gesichert*), Sprechen *Sag Homes …* (the field is
-  on `/sprechen`; owner 2026-12-06: a tile, the app shows the same), Box for
-  admins its red and yellow (*1 rot · 2 gelb*, the services not green and
-  laib diag's findings beyond them, the Übersicht's rule; after the page),
-  the app's line for an area (`/napi/einrichtung` "bereiche"), a plugin's
-  own, else Mehr's old line (Musik *1 Datei wird einsortiert*, Netzlaufwerk
-  *Noch kein Passwort*). Then *Gibt es hier noch nicht* (ADR 0001 §10).
+  today from HA's history at most every five minutes, within 2 s),
+  the app's line for an area (`/napi/einrichtung` "bereiche"), Dateien
+  *Noch kein Passwort*. *Hören & Sehen* (`/hoeren-sehen`): Musik (*1 Datei
+  wird einsortiert*), Podcasts, Gesehen & Gehört, each a row with its line;
+  the tile is there while one of them is. *Einstellungen*
+  (`/einstellungen`, the gear): Meine Daten with the box's backup
+  (*Gesichert von gestern Abend*, *Nur hier im Haus gesichert*; orange
+  *Seit 3 Tagen nicht gesichert*, *Noch nicht gesichert*), So hängt alles
+  zusammen, Apps, another plugin's entry, *Wenn du mal Zeit hast* (to
+  `/fuer-dich`); under *Nur für Admins* the Box with its red and yellow
+  (*1 rot · 2 gelb*, the services not green and laib diag's findings beyond
+  them, the Übersicht's rule; after the page); *Gibt es hier noch nicht*
+  (ADR 0001 §10); last, quiet, *Angemeldet als anna · Abmelden*.
   There is no bar, no Haushalt pills and no Mehr (owner 2026-12-06: „wie in
   der App“): every other family page starts with *← Start*; `/mehr` is a
   404. *Im Haus*'s lamps moved to Geräte (`/raeume`), beside *Läuft gerade*:
@@ -139,9 +148,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   inside a green house, the app's mark; `internal/pages/symbol/icon.svg`
   is the master, `tools/icons` renders the favicon, the touch icon and the
   web app manifest's icons from it), and the way between the pages (owner
-  2026-12-06, „wie in der App“): Start's tiles lead to every area, and
+  2026-12-06, „wie in der App“): Start's tiles, Hören & Sehen and the gear lead to every area, and
   every other family page starts with *← Start*; no bar, no pills, no Mehr.
-  Who is signed in and *Abmelden* are Start's last line. From 900 px wide
+  Who is signed in and *Abmelden* are the gear page's last line. From 900 px wide
   the cards stand in two columns, Jetzt, Deine Geräte and the tiles across
   both. The assistant's name stays off the top of the family's pages; it
   appears where a sentence says how to address it („Sag Homes: Merk dir …“).
@@ -1754,9 +1763,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   ```json
   "bereiche": [
     {"id": "start", "name": "Start", "icon": "start", "pfad": "/start", "app": false, "nur_telefon": false},
-    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "kachel", "pfad": "/energie", "app": false, "nur_telefon": false},
+    {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "kachel", "pfad": "/energie", "app": true, "nur_telefon": false},
     {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "kachel", "pfad": "/dokumente", "app": true, "nur_telefon": false},
-    {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "app": true, "nur_telefon": true},
+    {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "ort": "zahnrad", "app": true, "nur_telefon": true},
     {"id": "homes", "name": "Homes", "icon": "homes", "pfad": "/start", "app": true, "nur_telefon": false}
   ]
   ```
@@ -1767,12 +1776,11 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   phone's language (`internal/texte`), `icon` the picture's key, the same
   on the web and in the app, `modul` the module that brings it (absent:
   the core's, always there), `ort` where the web lists it (`kachel`:
-  a tile on Start, since 2026-12-06 the only value; absent: reached from
-  another page, or the phone's own), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
-  the app's „Alles auf einen Blick“ shows it (exactly the tiles it showed
-  before, in its order, and Sprechen, owner 2026-12-06: Rezepte,
-  Dokumente, Musik, Standortverlauf, Sprechen, Auslöser, Aufträge, Kontakt austauschen, Dein Archiv, Apps, Homes; owner
-  2026-12-06: the app's overview is the reference), and `nur_telefon` a screen
+  a tile on Start, the web's and the app's; `hoeren`: a row of Hören &
+  Sehen; `zahnrad`: behind the gear, both since 2026-12-23; absent: reached
+  from another page), `pfad` its page in Homes under `HOMES_PUBLIC_URL`, `app` whether
+  an app before 2026-12-23 shows it as a tile (a newer one draws by `ort`,
+  as the web does), and `nur_telefon` a screen
   of the app's own with no page (an app that does not know the id leaves
   it out). An area is in the list while its module is on, an admins'
   (`box`, `auftraege`) only for an admin's device, and one that stands for
@@ -1785,15 +1793,15 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `familie`, `einkauf`, `notizen`, `rezepte`, `dokumente`, `platte`,
   `discogs`, `podcasts`, `gesehen`, `musik`, `energie`, `zusammen`,
   `meine-daten`, `daten-sichern`, `archiv`, `standort`, `sprechen`,
-  `netzlaufwerk`, `aufgaben`, `box`, `ausloeser`, `austausch`,
+  `netzlaufwerk`, `fotos`, `hoeren`, `aufgaben`, `box`, `ausloeser`, `austausch`,
   `auftraege`, `apps`, `homes`. A Homes without `bereiche` (an older one): the
   app keeps its own list.
 
 - Start's order, defined once (owner 2026-12-06: the web's Start as clean
   as the app's): `GET /napi/start` answers `{"abschnitte": ["jetzt",
-  "geraete", "aufgaben", "bereiche", "spuren"]}` (`modul.Start`), the
-  sections of the web's Start in their order — *Jetzt*, *Deine Geräte*,
-  *Für dich* (id `aufgaben`), *Alles auf einen Blick*, *Gibt es hier noch nicht* —
+  "aufgaben", "geraete", "bereiche"]}` (`modul.Start`), the
+  sections of the web's Start in their order — *Jetzt*, *Für dich* (id
+  `aufgaben`), *Deine Geräte*, *Alles auf einen Blick* —
   for the app to draw its start screen by; each section shows only while
   it has something to say, and the app adds its own rows after the last.
   An id the app does not know it leaves out; a Homes without the route

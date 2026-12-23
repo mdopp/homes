@@ -119,17 +119,17 @@ func TestPlatteErfassen(t *testing.T) {
 
 	_, body, _ := familyPage(t, Platte, cfg, "GET", PlattePath, "family")
 	mustContain(t, body, "<h1>Platte erfassen</h1>", `name=foto accept="image/*" capture=environment multiple`, "BarcodeDetector", `inputmode=numeric`)
-	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
-	mustContain(t, body, "Platte erfassen") // a box without Musik: its own tile
-	cfg.MusicInbox = t.TempDir()            // owner 2026-10-26: else under Musik, not a tile
+	_, body, _ = familyPage(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "family")
+	mustContain(t, body, "Platte erfassen") // a box without Musik: its own row
+	cfg.MusicInbox = t.TempDir()            // owner 2026-10-26: else under Musik, not a row
 	cfg.Module = modulListe(t, "musik")
-	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	_, body, _ = familyPage(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "family")
 	mustNotContain(t, body, "Platte erfassen", "Discogs-Konto verbinden")
 	if got := tileLine(t, body, "/musik"); got != "<small>Alles einsortiert</small>" { // its state, from the inbox
 		t.Errorf("Musik's line: %q", got)
 	}
 	os.WriteFile(filepath.Join(cfg.MusicInbox, "Amore.mp3"), []byte("x"), 0o644)
-	_, body, _ = familyPage(t, Start, cfg, "GET", "/start", "family")
+	_, body, _ = familyPage(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "family")
 	if got := tileLine(t, body, "/musik"); got != "<small>1 Datei wird einsortiert</small>" {
 		t.Errorf("Musik's line: %q", got)
 	}

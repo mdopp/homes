@@ -207,18 +207,22 @@ func claimWort(sp texte.Sprache, gut bool) string {
 
 // claim closes marke with it as kept; StartBoxPath's answer says it as Laib does now (data-claim), the script swaps it once,
 // and a tile's line that came with it (data-kachel: the Box's red and yellow) takes its place on the tile.
-func claim(sp texte.Sprache, gut bool) string {
-	return claimWort(sp, gut) + "</p></div></header><script>(function(){function f(){var m=document.querySelector('[data-claim]'),c=document.querySelector('.marke .claim');if(m&&c){c.textContent=m.getAttribute('data-claim');m.remove()}" +
-		"document.querySelectorAll('[data-kachel]').forEach(function(k){var a=document.querySelector('.bereiche a[href=\"'+k.getAttribute('data-kachel')+'\"]'),z=k.getAttribute('data-zeile');if(a){var s=a.querySelector('small');if(!z){if(s)s.remove()}else{if(!s)s=a.appendChild(document.createElement('small'));s.textContent=z;s.className=k.hasAttribute('data-warn')?'warn':''}}k.remove()})}f();if(!window.homesClaim&&window.MutationObserver){window.homesClaim=1;new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true})}})()</script>"
+func claim(sp texte.Sprache, gut bool, knoepfe string) string {
+	return claimWort(sp, gut) + "</p></div>" + knoepfe + "</header>" + kachelScript
 }
+
+// kachelScript also marks the gear while what is behind it wants a look and no tile here can say it.
+const kachelScript = "<script>(function(){function f(){var m=document.querySelector('[data-claim]'),c=document.querySelector('.marke .claim');if(m&&c){c.textContent=m.getAttribute('data-claim');m.remove()}" +
+	"document.querySelectorAll('[data-kachel]').forEach(function(k){var a=document.querySelector('.bereiche a[href=\"'+k.getAttribute('data-kachel')+'\"]'),z=k.getAttribute('data-zeile');if(a){var s=a.querySelector('small');if(!z){if(s)s.remove()}else{if(!s)s=a.appendChild(document.createElement('small'));s.textContent=z;s.className=k.hasAttribute('data-warn')?'warn':''}}else if(k.hasAttribute('data-warn')){var g=document.querySelector('.marke .rad');if(g)g.classList.add('warn')}k.remove()})}f();if(!window.homesClaim&&window.MutationObserver){window.homesClaim=1;new MutationObserver(f).observe(document.documentElement,{childList:true,subtree:true})}})()</script>"
 
 // Start is the family's page, as clean as the app's start screen (owner
 // 2026-12-06: „Die Webseite sollte genau so clean werden.“): Homes' mark
 // and the claim, then modul.Start's sections in their one order — Jetzt
 // (at most two hints, each with ×, only while something wants attention),
-// Deine Geräte (the app's order), Für dich (one line), Alles auf
-// einen Blick (a tile per area with one line of where it stands) and Gibt
-// es hier noch nicht — and who is signed in. A section without anything to
+// Deine Geräte (the app's order), Für dich (one line, only while
+// something waits) and Alles auf einen Blick (a tile per area with one
+// line of where it stands). In the head the microphone and the gear: what
+// the box lacks and who is signed in are behind it (owner 2026-12-23). A section without anything to
 // say is not there. A backend not configured is not mentioned; one not
 // answering is one plain line, its error in the log.
 func Start(cfg StartConfig) http.HandlerFunc {
@@ -245,7 +249,7 @@ func Start(cfg StartConfig) http.HandlerFunc {
 		s := startLesen(r, cfg, box)
 		b, sp := familyHead(r, cfg, "Homes"), texte.Von(r)
 		b.WriteString(liveRefresh("alle", 120)) // lamps and players by push; the rest every two minutes
-		b.WriteString(marke + claim(sp, s.kept != nil && laib.Gut(s.kept.ready, s.kept.services)))
+		b.WriteString(marke + claim(sp, s.kept != nil && laib.Gut(s.kept.ready, s.kept.services), kopfKnoepfe(r, cfg, s)))
 		for _, a := range modul.Start {
 			switch a {
 			case "jetzt":
@@ -259,11 +263,8 @@ func Start(cfg StartConfig) http.HandlerFunc {
 				b.WriteString(aufgabenSpaeter(r, cfg))
 			case "bereiche":
 				b.WriteString(bereicheKarte(r, cfg, s))
-			case "spuren":
-				b.WriteString(spurenKarte(r, cfg)) // what this box lacks, „Hier anfordern“ (ADR 0001 §10)
 			}
 		}
-		b.WriteString(kontoZeile(r))
 		writePage(w, http.StatusOK, b)
 	}
 }

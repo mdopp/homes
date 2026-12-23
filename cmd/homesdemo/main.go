@@ -288,6 +288,8 @@ func main() {
 	mux.HandleFunc(pages.HoerenPath, pages.Hoeren(start))
 	mux.HandleFunc("/start", pages.Start(start))
 	mux.HandleFunc(pages.StartBoxPath, pages.Start(start))
+	mux.HandleFunc(pages.HoerenSehenPath, pages.HoerenSehen(start))
+	mux.HandleFunc(pages.ZahnradPath, pages.Zahnrad(start))
 	mux.HandleFunc(pages.SpurenPath, pages.Start(start))
 	mux.HandleFunc(pages.AnfordernPath, pages.Anfordern(mitLaib))
 	mux.HandleFunc(pages.ModulPages, pages.ModulSeite(mitLaib))
