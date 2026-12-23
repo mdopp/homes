@@ -264,7 +264,7 @@ func TestPluginAufgabenOnlyForItsPerson(t *testing.T) {
 		t.Fatalf("anna's archive asked %d times for one hand-over and Für dich", *asked)
 	}
 	_, mehr, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
-	mustContain(t, mehr, `href="https://archiv.box.test/tresor"`, ">Dein Archiv<")
+	mustContain(t, mehr, `href="https://archiv.box.test/tresor"`, ">Archiv<")
 
 	for _, v := range [][2]string{{"ben", "family"}, {"clara", "family,admins"}} {
 		_, page, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, v[0], v[1])

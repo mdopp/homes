@@ -143,12 +143,12 @@ func TestStandortOnlyWhereTheBoxHasReitti(t *testing.T) {
 		Start(cfg).ServeHTTP(rec, req)
 		return rec.Body.String()
 	}
-	if strings.Contains(mehr(StartConfig{}), "Standortverlauf") {
-		t.Error("Mehr lists Standortverlauf on a box without Reitti")
+	if strings.Contains(mehr(StartConfig{}), "href=\"/standort\"") {
+		t.Error("Start lists Standort on a box without Reitti")
 	}
 	cfg, _ := standortCfg(t)
-	if !strings.Contains(mehr(cfg), "Standortverlauf") {
-		t.Error("Mehr lacks Standortverlauf")
+	if !strings.Contains(mehr(cfg), "<span class=name>Standort</span>") {
+		t.Error("Start lacks Standort")
 	}
 }
 

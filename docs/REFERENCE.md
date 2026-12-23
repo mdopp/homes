@@ -88,9 +88,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
   four from 600 px): Kalender, Einkauf, Notizen, Kontakte, Fotos (`/fotos`
   leads to Immich), Dokumente, Dateien (`/netzlaufwerk`; the app opens the
-  files), Hören & Sehen, Energie, Dein Archiv, Standortverlauf, and in the
-  app for admins Werkstatt. Each with one line of where it stands where there is
-  one: Kalender the next of today's and tomorrow's appointments and due
+  files), Hören & Sehen, Energie, Archiv, Standort, and in the
+  app for admins Werkstatt. Each with one line of where it stands, else of
+  what is there (*Briefe und Belege*, as in the app): Kalender the next of today's and tomorrow's appointments and due
   reminders (*14:00 Zahnarzt*, *überfällig: Müll*; the calendar not
   answering, *antwortet gerade nicht*), Energie in the app's words (*Haus
   800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner

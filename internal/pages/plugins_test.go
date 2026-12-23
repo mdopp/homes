@@ -29,7 +29,7 @@ func TestPluginEintragOnlyForItsPerson(t *testing.T) {
 	}
 	cfg.Plugins.Lesen(context.Background(), "anna")
 	_, body, _ := familyPageAs(t, Start, cfg, "GET", "/start", "anna", "family")
-	mustContain(t, body, `href="https://archiv.box.test/tresor"`, ">Dein Archiv<")
+	mustContain(t, body, `href="https://archiv.box.test/tresor"`, ">Archiv<")
 	_, body, _ = familyPageAs(t, Start, cfg, "GET", "/start", "ben", "family")
 	mustNotContain(t, body, "archiv.box.test", ">Archiv<")
 }

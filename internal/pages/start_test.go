@@ -427,8 +427,8 @@ func TestStartKalenderZeile(t *testing.T) {
 	dav2, cal2 := calendar(t)
 	dav2.Put("/homes/familie/s.ics", event("s", "20261020T150000Z", "20261020T160000Z", "Später"))
 	_, body = startPage(t, StartConfig{Calendar: cal2, Module: kalenderModule(t)}, "")
-	if got := tileLine(t, body, "/kalender"); got != "" {
-		t.Errorf("nothing today or tomorrow: %q", got)
+	if got := tileLine(t, body, "/kalender"); got != "<small>Termine der Familie</small>" {
+		t.Errorf("nothing today or tomorrow: what is there, %q", got)
 	}
 	mustNotContain(t, body, "Später")
 }

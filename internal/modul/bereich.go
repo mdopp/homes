@@ -56,7 +56,7 @@ var Katalog = []Bereich{
 	{ID: "hoeren", Wort: "bereich.hoeren", Icon: "hoeren", Ort: Kachel, Pfad: "/hoeren-sehen"},                                                      // only while one of its rows is there
 	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Kachel, Pfad: "/energie", App: true},
 	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Ort: Kachel, Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive itself, the web's and the app's
-	{ID: "standort", Wort: "modul.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
+	{ID: "standort", Wort: "bereich.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Ort: Kachel, Wer: NurAdmins, Mehr: "auftraege", App: true}, // the phone's own (laib ADR 0038 §4)
 
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: HoerenSehen, Pfad: "/musik", App: true},
