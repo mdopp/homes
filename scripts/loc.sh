@@ -232,8 +232,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): „Mehrere Dokumente“ / „Alles ein Dokument“ with a title on Scannen (scanWie), the start handed to Dokumente, and the scanner's own stacks with their links (scannen_meine.go) (pages 27,481 -> 27,533)
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (pages 27,533 → 27,167): the two pages, the Box filter and the tab of deferrals gone, one page in
 # 2026-12-22, the pairing hands the app a one-time code bound to its secret, not the token in the link (ADR 0011; a finding of the security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 27,167 → 27,225): POST /napi/koppeln and the page's two ways, pair.go
-# 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (pages 27,225 → 27,344): zahnrad.go, the two lists and the head's buttons;
-budget pages 27344 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear, Einkauf's tabs, Kontakt teilen on Kontakte (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (pages 27,225 → 27,387): zahnrad.go, the two lists and the head's buttons;
+budget pages 27387 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted

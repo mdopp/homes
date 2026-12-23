@@ -76,3 +76,22 @@ func TestRezepteSearchEmptyAndFailing(t *testing.T) {
 	_, body = rezepteGet(t, StartConfig{}, RezeptePath, "anna", "family")
 	mustContain(t, body, "noch nicht eingerichtet")
 }
+
+// owner 2026-12-23: the recipes are Einkauf's second tab, no longer a link on
+// Notizen; a box without the list keeps the link and shows no single tab.
+func TestRezepteAreEinkaufsTab(t *testing.T) {
+	d := rezeptNotes(t)
+	_, cal := calendar(t)
+	cfg := StartConfig{Notes: d, Einkauf: &einkauf.Liste{DAV: cal}}
+	const reiter = `<nav class=segmente aria-label=Einkauf><a href=/einkauf>Liste</a><a href=/rezepte aria-current=page>Rezepte</a></nav>`
+	_, body := rezepteGet(t, cfg, RezeptePath, "anna", "family")
+	mustContain(t, body, reiter)
+	_, body, _ = familyPage(t, Einkauf, cfg, "GET", EinkaufRezeptePath, "family")
+	mustContain(t, body, reiter, "<h1>Zutaten aus Rezepten</h1>")
+	_, body, _ = familyPage(t, Notizen, cfg, "GET", "/notizen", "family")
+	mustNotContain(t, body, "href=/rezepte")
+	_, body = rezepteGet(t, StartConfig{Notes: d}, RezeptePath, "anna", "family")
+	mustNotContain(t, body, "class=segmente")
+	_, body, _ = familyPage(t, Notizen, StartConfig{Notes: d}, "GET", "/notizen", "family")
+	mustContain(t, body, "<a href=/rezepte>Rezepte</a>")
+}

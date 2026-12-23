@@ -68,13 +68,13 @@ var Katalog = []Bereich{
 
 	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Zahnrad, Pfad: "/meine-daten", Wer: Angemeldet},            // every source of the person's data, theirs only (homes#342)
 	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Ort: Zahnrad, Mehr: "ausloeser", App: true}, // the phone's own (ADR 0004)
-	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", Ort: Zahnrad, App: true},                                      // the phone's own
+	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},                                                    // the phone's own, opened from Kontakte
 	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Zahnrad, Pfad: "/zusammen"},                                   // owner 2026-11-05
 	{ID: "apps", Wort: "bereich.apps", Icon: "apps", Ort: Zahnrad, Pfad: "/apps", Wer: Angemeldet, Mehr: "apps", App: true},       // Laib's list of the box's pages (owner 2026-12-09): the app opens apps_url
 	{ID: "box", Wort: "bereich.box", Icon: "box", Ort: Zahnrad, Pfad: "/box", Wer: NurAdmins},
 
 	{ID: "familie", Wort: "modul.familie", Icon: "kontakte", Modul: "familie", Pfad: "/familie"},                               // a segment of Kontakte
-	{ID: "rezepte", Wort: "bereich.rezepte", Icon: "rezepte", Modul: "notizen", Pfad: "/rezepte", App: true},                   // reached from Notizen and Einkauf
+	{ID: "rezepte", Wort: "bereich.rezepte", Icon: "rezepte", Modul: "notizen", Pfad: "/rezepte", App: true},                   // Einkauf's second tab
 	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet}, // the doing, from Meine Daten and the phone
 	{ID: "sprechen", Wort: "modul.sprechen", Icon: "sprechen", Modul: "sprechen", Pfad: "/sprechen", App: true},                // the microphone in Start's head, the web's and the app's
 	{ID: "homes", Wort: "bereich.homes", Icon: "homes", Pfad: "/start", App: true},                                             // the app's way into Homes itself

@@ -410,7 +410,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     the person chose. Under the title one quiet line says where to edit
     (owner 2026-11-05, „Web zeigt, Handy bearbeitet“): on the phone, through
     the Homes account (`/napi/gemeinsam`), or through the Bote.
-  - *Kontakte* (`/kontakte`, a Haushalt pill of the kontakte module): the
+  - *Kontakte* (`/kontakte`, a Haushalt pill of the kontakte module; on an
+    Android phone *Kontakt teilen* on top, into the app's own screen): the
     household's address book, the same cards as `GET /napi/gemeinsam/kontakte`,
     by name (accents as their letter), one card, or a card per first letter
     from 16 contacts on. Each row leads to the contact's page and carries
@@ -1320,8 +1321,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     (the hint's #words too) and `quelle` in the head; the link and the
     page's text at the end. A link kept once opens its note again; a page
     that answers but cannot be read keeps link and title, said so.
-  - *Rezepte* (`GET /rezepte`, module `notizen`, owner 2026-11-27, linked
-    from Notizen and the app's „Öffnen“): the household's recipe notes
+  - *Rezepte* (`GET /rezepte`, module `notizen`, owner 2026-11-27;
+    Einkauf's second tab since 2026-12-23, linked from Notizen only without
+    the list): the household's recipe notes
     (art `rezept`), the newest first, each to its note's page; a search
     (`?q=`, the notes' own word search, recipes only); *Für den Einkauf
     auswählen* into Einkauf's recipe choice (`/einkauf/rezepte`, with

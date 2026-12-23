@@ -822,6 +822,9 @@ He approved the sketch with twelve tiles the same day.
 - **Für dich is there only while something waits**, above Deine Geräte
   (§14 had it always, below). A source that is silent is still said.
 - **Sprechen is the microphone in the head**, on both; no tile (§14).
-- **Auslöser and Kontakt austauschen stand behind the gear for now**: they
-  move into the Werkstatt's and Geräte's Automationen and into Kontakte, as
-  Rezepte move into Einkauf, in the next steps.
+- **Rezepte are Einkauf's second tab** (Liste · Rezepte), and Notizen's link
+  only on a box without the list. **Kontakt teilen is a button on Kontakte**
+  on an Android phone: it opens the app's own screen, or the app's setup page
+  where the app is missing.
+- **Auslöser stands behind the gear for now**: it moves into the Werkstatt's
+  and Geräte's Automationen in the next step.
