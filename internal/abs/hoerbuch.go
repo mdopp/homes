@@ -30,6 +30,13 @@ type Buch struct {
 	ID, Titel, Autor string
 	Dauer            float64
 	Groesse          int64
+	Kapitel          []Kapitel // only of one book asked for
+}
+
+// Kapitel is a chapter: where it begins, in seconds over the whole book.
+type Kapitel struct {
+	Start float64 `json:"start"`
+	Titel string  `json:"titel"`
 }
 
 // Datei is one of a book's audio files, in the order they are heard.
@@ -67,6 +74,10 @@ type absBuch struct {
 				Size int64 `json:"size"`
 			} `json:"metadata"`
 		} `json:"tracks"`
+		Chapters []struct {
+			Start float64 `json:"start"`
+			Title string  `json:"title"`
+		} `json:"chapters"`
 	} `json:"media"`
 }
 
@@ -123,7 +134,11 @@ func (c *Client) Hoerbuch(ctx context.Context, id string) (Buch, []Datei, error)
 	for _, t := range it.Media.Tracks {
 		ds = append(ds, Datei{ID: t.Ino, Art: t.MimeType, Dauer: t.Duration, Groesse: t.Metadata.Size})
 	}
-	return it.buch(), ds, nil
+	b := it.buch()
+	for _, k := range it.Media.Chapters {
+		b.Kapitel = append(b.Kapitel, Kapitel{k.Start, k.Title})
+	}
+	return b, ds, nil
 }
 
 // keinBuch reads ABS's no to an item: gone, or not this account's.
@@ -147,13 +162,28 @@ func (c *Client) DateiHolen(ctx context.Context, buch, datei, bereich, wenn stri
 	if !idRE.MatchString(datei) || !slices.ContainsFunc(ds, func(d Datei) bool { return d.ID == datei }) {
 		return nil, ErrKeinBuch
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/api/items/"+buch+"/file/"+datei, nil)
+	return c.roh(ctx, buch+"/file/"+datei, map[string]string{"Range": bereich, "If-Range": wenn})
+}
+
+// Titelbild is a book's cover as a JPEG, ErrKeinBuch without one. ABS hands
+// a cover to anyone, so whether the account may see the book is asked first.
+// The caller closes the answer.
+func (c *Client) Titelbild(ctx context.Context, buch string) (*http.Response, error) {
+	if _, _, err := c.Hoerbuch(ctx, buch); err != nil {
+		return nil, err
+	}
+	return c.roh(ctx, buch+"/cover?width=800&format=jpeg", nil)
+}
+
+// roh asks ABS for the bytes of something of an item.
+func (c *Client) roh(ctx context.Context, was string, kopf map[string]string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/api/items/"+was, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("Accept-Encoding", "identity") // the ranges are the file's own bytes
-	for k, v := range map[string]string{"Range": bereich, "If-Range": wenn} {
+	for k, v := range kopf {
 		if v != "" {
 			req.Header.Set(k, v)
 		}

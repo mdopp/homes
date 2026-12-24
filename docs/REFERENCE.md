@@ -3983,7 +3983,8 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
 | `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
 | `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, stelle?}]}` by title |
-| `GET /napi/hoeren/buecher/{id}` | | the same and `dateien: [{id, dauer, groesse}]` in order |
+| `GET /napi/hoeren/buecher/{id}` | | the same, `dateien: [{id, dauer, groesse}]` in order and `kapitel: [{start, titel}]`, seconds over the whole book, empty without any |
+| `GET /napi/hoeren/buecher/{id}/bild` | | the cover, a JPEG at most 800 wide; 404 without one |
 | `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` as Audiobookshelf answers them |
 | `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
 | `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}` | `{sprung}`: `ja`, `nein`, `unbekannt` |

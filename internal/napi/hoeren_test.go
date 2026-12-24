@@ -121,6 +121,12 @@ func TestEinHoerbuchFuerDieApp(t *testing.T) {
 	if len(ds) != 2 || ds[1].(map[string]any)["id"] != "b1-1" || ds[1].(map[string]any)["dauer"] != 300.0 || ds[1].(map[string]any)["groesse"] != 5.0 {
 		t.Fatalf("%v", out)
 	}
+	if ks := out["kapitel"].([]any); len(ks) != 2 || ks[1].(map[string]any)["start"] != 420.5 || ks[1].(map[string]any)["titel"] != "Auf See" {
+		t.Errorf("chapters: %v", out["kapitel"])
+	}
+	if rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/bild", "dev1", ""); rec.Code != 200 || rec.Body.String() != "bild von b1" || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("cover: %d %q", rec.Code, rec.Body)
+	}
 	// the whole, a part, a part of the same file as before, past its end
 	rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/datei/b1-0", "dev1", "")
 	etag := rec.Header().Get("ETag")
@@ -137,7 +143,7 @@ func TestEinHoerbuchFuerDieApp(t *testing.T) {
 		}
 	}
 	// nothing but a book's own audio files
-	for _, p := range []string{"b1/datei/b1-9", "b1/datei/..%2F..%2Fme", "b1/datei/cover", "b2/datei/b1-0", "..%2Fme", "b2"} {
+	for _, p := range []string{"b1/datei/b1-9", "b1/datei/..%2F..%2Fme", "b1/datei/cover", "b2/datei/b1-0", "..%2Fme", "b2", "b2/bild"} {
 		if rec, out := s.frag("GET", "/napi/hoeren/buecher/"+p, "dev1", ""); rec.Code != 404 || out["fehler"] != abs.ErrKeinBuch.Error() {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
 		}

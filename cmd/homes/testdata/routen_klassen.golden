@@ -32,6 +32,7 @@ geraet GET /napi/geraet
 geraet GET /napi/geraet/karte
 geraet GET /napi/hoeren/buecher
 geraet GET /napi/hoeren/buecher/{id}
+geraet GET /napi/hoeren/buecher/{id}/bild
 geraet GET /napi/hoeren/buecher/{id}/datei/{datei}
 geraet GET /napi/hoeren/lautsprecher
 geraet GET /napi/hoeren/podcasts
