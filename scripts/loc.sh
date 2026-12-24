@@ -324,7 +324,8 @@ budget pages 26794 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): GET/POST /napi/einkauf, every list in one answer, the phone's changes in order (einkauf.go) (napi 9,481 -> 9,607)
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): GET /napi/musik, POST /napi/musik/datei, GET and POST /napi/gesehen (napi 9,929 -> 10,131)
 # 2026-12-24, an audiobook's chapters and cover for the app's player (owner 2026-12-24: „Und die Kapitel überhaupt“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,131 -> 10,146): both in /napi/hoeren/buecher/{id}
-budget napi 10146 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, the route that steers (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,146 -> 10,169)
+budget napi 10169 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -540,7 +541,8 @@ budget cmd 1982 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,200 -> 22,723): abs: the audiobooks, their files, a person's position by a short-lived key of theirs, and the fake of it; hafake plays an address
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): a new line under the phone's own UID (connectors 22,723 -> 22,734)
 # 2026-12-24, an audiobook's chapters and cover for the app's player (owner 2026-12-24: „Und die Kapitel überhaupt“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,734 -> 22,770): abs reads them
-budget connectors 22770 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-24, when a book came to the library (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,770 -> 22,776)
+budget connectors 22776 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -697,7 +699,8 @@ budget connectors 22770 $connectors   # one client per service, with its fake: 1
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): each change done once however often it is sent (einkauf/nachtrag.go) (household 24,878 -> 25,066)
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): each change done once however often it is sent (einkauf/nachtrag.go) (household 24,417 -> 24,605)
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): musik/eingang.go and gesehen/zuletzt.go, moved from the pages, one logic for the page and the app (household 25,066 -> 25,628)
-budget household 25628 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-24, pause, jump and volume of what Homes started on a speaker, read back (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,628 -> 25,705)
+budget household 25705 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

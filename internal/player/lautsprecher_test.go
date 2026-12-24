@@ -74,6 +74,54 @@ func TestSpieltAbDerStelle(t *testing.T) {
 	}
 }
 
+// The phone steers what it started there, and only that.
+func TestSteuern(t *testing.T) {
+	l, f := boxen(t)
+	ctx := daheim.Erlaubt(t.Context())
+	const k = "media_player.kueche"
+	f.Set(k, "idle", map[string]any{"supported_features": kannPlay | kannSeek | kannPause | kannLaut, "volume_level": 0.3})
+	if d, _, err := l.Steuern(ctx, k, adresse, "pause", 0); err != nil || d.Da || len(f.Calls()) != 0 {
+		t.Errorf("nothing of ours there: %+v %v", d, err)
+	}
+	if _, _, err := l.Spielen(ctx, k, adresse, 600); err != nil {
+		t.Fatal(err)
+	}
+	mach := func(was string, wert float64) Dort {
+		t.Helper()
+		d, _, err := l.Steuern(ctx, k, adresse, was, wert)
+		if err != nil || !d.Da || !d.Springt || d.Sekunden == nil || d.Laut == nil {
+			t.Fatalf("%s: %+v %v", was, d, err)
+		}
+		return d
+	}
+	if d := mach("stand", 0); !d.Spielt || *d.Sekunden != 600 || *d.Laut != 0.3 {
+		t.Errorf("%+v", d)
+	}
+	if d := mach("pause", 0); d.Spielt {
+		t.Error("plays on")
+	}
+	if d := mach("weiter", 0); !d.Spielt {
+		t.Error("stays paused")
+	}
+	if d := mach("springen", 90); *d.Sekunden != 90 {
+		t.Errorf("at %v", *d.Sekunden)
+	}
+	if d := mach("laut", 7); *d.Laut != 1 {
+		t.Errorf("volume %v", *d.Laut)
+	}
+	if _, _, err := l.Steuern(ctx, k, adresse, "explodieren", 0); !errors.Is(err, ErrBefehl) {
+		t.Errorf("%v", err)
+	}
+	if _, _, err := l.Steuern(t.Context(), k, adresse, "pause", 0); !errors.Is(err, daheim.ErrDraussen) {
+		t.Errorf("from outside: %v", err)
+	}
+	f.Set(k, "playing", map[string]any{"supported_features": kannPlay | kannPause, "media_content_id": "radio"})
+	n := len(f.Calls())
+	if d, _, err := l.Steuern(ctx, k, adresse, "pause", 0); err != nil || d.Da || len(f.Calls()) != n {
+		t.Errorf("somebody's music was touched: %+v %v", d, err)
+	}
+}
+
 func TestWasNichtGespieltWird(t *testing.T) {
 	l, f := boxen(t)
 	ctx := daheim.Erlaubt(t.Context())

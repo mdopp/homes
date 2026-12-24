@@ -58,7 +58,7 @@ func (b buch) json(expanded bool) map[string]any {
 		media["tracks"] = tracks
 		media["chapters"] = []any{map[string]any{"id": 0, "start": 0, "end": 420.5, "title": "Der Hafen"}, map[string]any{"id": 1, "start": 420.5, "end": dauer, "title": "Auf See"}}
 	}
-	return map[string]any{"id": b.id, "mediaType": "book", "isMissing": false, "media": media}
+	return map[string]any{"id": b.id, "mediaType": "book", "isMissing": false, "addedAt": 1766000000000, "media": media}
 }
 
 // player answers what the app's player asks, as wer ("" Homes itself); false:

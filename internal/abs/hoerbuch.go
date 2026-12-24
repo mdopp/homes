@@ -30,6 +30,7 @@ type Buch struct {
 	ID, Titel, Autor string
 	Dauer            float64
 	Groesse          int64
+	DazuMs           int64     // when it came to the library, Unix milliseconds
 	Kapitel          []Kapitel // only of one book asked for
 }
 
@@ -58,6 +59,7 @@ type absBuch struct {
 	ID        string `json:"id"`
 	MediaType string `json:"mediaType"`
 	Missing   bool   `json:"isMissing"`
+	AddedAt   int64  `json:"addedAt"`
 	Media     struct {
 		Metadata struct {
 			Title      string `json:"title"`
@@ -82,7 +84,7 @@ type absBuch struct {
 }
 
 func (b absBuch) buch() Buch {
-	return Buch{ID: b.ID, Titel: b.Media.Metadata.Title, Autor: b.Media.Metadata.AuthorName, Dauer: b.Media.Duration, Groesse: b.Media.Size}
+	return Buch{ID: b.ID, Titel: b.Media.Metadata.Title, Autor: b.Media.Metadata.AuthorName, Dauer: b.Media.Duration, Groesse: b.Media.Size, DazuMs: b.AddedAt}
 }
 
 // Hoerbuecher are the books with audio the account may hear, by title.
