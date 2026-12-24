@@ -253,6 +253,9 @@ func Routen(c Config) []modul.Route {
 	if dav := c.Konto; dav != nil {
 		lv.shared, lv.sharedEvery = dav.FamilyVersions, c.SharedEvery
 	}
+	if c.Wartet != nil {
+		lv.wartet, lv.admin = c.Wartet.Kennung, c.Einrichtung.IstAdmin
+	}
 	lv.whoami = c.Whoami    // a stream's person, for her korrektur and messung frames
 	if c.Antworten != nil { // a correction of one's own contacts waiting for the phone: its frame (field bug 2026-11-29)
 		c.Antworten.Beobachten(func(f kontaktantwort.Frage) {

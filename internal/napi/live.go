@@ -1,6 +1,7 @@
 package napi
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -66,6 +67,12 @@ type live struct {
 	// a gemeinsam frame; nil: no such frames
 	shared      sharedVersions
 	sharedEvery time.Duration
+
+	// what waits for an admin (internal/warten): while one listens it is
+	// read every wartetEvery, and a change is a jetzt frame; nil: no look
+	wartet      func(ctx context.Context) (ids string, ok bool)
+	wartetEvery time.Duration
+	admin       func(person string) bool
 
 	whoami func(string) (string, bool) // a stream's person, for korrektur frames; nil: none
 
@@ -235,6 +242,9 @@ func (l *live) join(me *listener) {
 		}
 		if l.shared != nil {
 			go l.watchShared(ctx)
+		}
+		if l.wartet != nil {
+			go l.watchWartet(ctx)
 		}
 	}
 }
@@ -630,6 +640,52 @@ func (l *live) watchShared(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// defaultWartetEvery: how often Homes looks whether something was decided
+// or came up while an admin's phone listens; one read of Laib's Inbox and
+// one of the Auftragsbrett, both on this box.
+const defaultWartetEvery = 5 * time.Second
+
+// watchWartet tells the phones when what waits changed (owner 2026-12-24:
+// „Warum wird aktiv gefragt und nicht gepusht?“): Laib tells Homes nothing,
+// so Homes looks, once for all phones. A source that did not answer
+// (ok false) keeps the baseline.
+func (l *live) watchWartet(ctx context.Context) {
+	t := time.NewTicker(cmp.Or(l.wartetEvery, defaultWartetEvery))
+	defer t.Stop()
+	was, known := "", false
+	for {
+		if l.adminHoert() {
+			if ids, ok := l.wartet(ctx); ok && ctx.Err() == nil {
+				if known && ids != was {
+					l.mu.Lock()
+					l.jetztOut()
+					l.mu.Unlock()
+				}
+				was, known = ids, true
+			}
+		} else {
+			known = false // her next stream's app asks for itself when it opens
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// adminHoert says whether an admin's phone has a stream open.
+func (l *live) adminHoert() bool {
+	l.mu.Lock()
+	hoeren := map[string]bool{}
+	for me := range l.subs {
+		hoeren[me.person] = true
+	}
+	l.mu.Unlock()
+	delete(hoeren, "")
+	return slices.ContainsFunc(slices.Collect(maps.Keys(hoeren)), l.admin)
 }
 
 // sharedOut sends one gemeinsam frame to every open stream.

@@ -1977,7 +1977,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `jetzt` (`{}`, owner 2026-12-10): to each stream whose watch says
   `jetzt: true`, when an entity's say for `GET /napi/jetzt` changed (it
   needs a look or no longer, a window, a door or a gate opened or closed,
-  a lamp went on or off, a player started or stopped), at most every
+  a lamp went on or off, a player started or stopped), or when what waits
+  for an admin changed (an approval given or a new one, a card that asks;
+  owner 2026-12-24: Homes looks every 5s while an admin's phone listens,
+  as Laib tells it nothing), at most every
   10s, the last always; the app then asks `GET /napi/jetzt`. No data
   rides along: each phone gets its own person's lines.
 - `GET /napi/portal/start/addable` is what the device picker and the
