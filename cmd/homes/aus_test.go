@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
+	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
@@ -35,7 +36,7 @@ func leafSite(t *testing.T) site {
 	s := kannSite(t)
 	dead := &abs.Client{URL: "http://127.0.0.1:1", Token: "abs"}
 	s.podcasts = podcasts.Open(dead, t.TempDir())
-	s.hh.Podcasts, s.napi.Haushalt.Podcasts = s.podcasts, s.podcasts
+	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(dead, t.TempDir())
 	s.gesehen = &gesehen.Service{Buecher: dead}
 	s.napi.Reitti = &reitti.Reitti{URL: "http://127.0.0.1:1", Dir: t.TempDir()}
 	s.napi.Sicherung = napi.NewSicherung(t.TempDir(), t.TempDir())

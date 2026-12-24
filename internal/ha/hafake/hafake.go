@@ -1071,8 +1071,18 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 					h.set(id, map[bool]string{true: "playing", false: "on"}[parts[1] == "media_play"], attrs)
 				case "turn_off":
 					h.set(id, "off", attrs)
-				case "media_pause":
-					h.set(id, "paused", attrs)
+				case "media_pause", "media_stop":
+					h.set(id, map[string]string{"media_pause": "paused", "media_stop": "idle"}[parts[1]], attrs)
+				case "play_media": // a speaker plays an address from its start
+					attrs = maps.Clone(attrs)
+					attrs["media_content_id"], attrs["media_position"] = data["media_content_id"], 0.0
+					h.set(id, "playing", attrs)
+				case "media_seek": // one that says it can and does not has "stur"
+					if attrs["stur"] == nil {
+						attrs = maps.Clone(attrs)
+						attrs["media_position"] = data["seek_position"]
+						h.set(id, fmt.Sprint(s["state"]), attrs)
+					}
 				case "start", "pause", "return_to_base": // a robot vacuum, as HA's states say it
 					h.set(id, map[string]string{"start": "cleaning", "pause": "paused", "return_to_base": "returning"}[parts[1]], attrs)
 				case "toggle":

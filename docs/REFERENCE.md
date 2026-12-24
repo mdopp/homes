@@ -3936,6 +3936,49 @@ Homes looks for new episodes and tells each only to who subscribed,
 through Laib's `tell` (laib#676) — not before Laib has it, so nothing is
 taken as told unsaid.
 
+### The app's player: `/napi/hoeren/…` (owner 2026-12-24, ADR 0001 §17)
+
+Podcasts and audiobooks in the app. An episode the phone loads from the
+publisher, feed and sound; Homes knows only who subscribed and where they
+stopped. An audiobook comes from the box, through Homes, at home and away.
+All of it is the device's person's alone (a phone that is nobody's: 403),
+in the module `podcasts`; an error is `{"fehler": a sentence}`.
+`internal/napi/hoeren.go`, `internal/player`, `internal/abs`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /napi/hoeren/podcasts` | | `{podcasts: [{feed, titel}], stellen: [stelle]}`, last heard first |
+| `POST /napi/hoeren/podcasts` | `{link}` | `{titel, satz, schon}` |
+| `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
+| `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
+| `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, stelle?}]}` by title |
+| `GET /napi/hoeren/buecher/{id}` | | the same and `dateien: [{id, dauer, groesse}]` in order |
+| `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` as Audiobookshelf answers them |
+| `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
+| `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}` | `{sprung}`: `ja`, `nein`, `unbekannt` |
+| `POST /napi/hoeren/lautsprecher/holen` | `{entity_id, url}` | `{ok, sekunden?}` |
+
+- **A stelle** is `{feed, folge}` (the episode's guid) or `{buch}`, with
+  `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time
+  ahead counts as now). The later one wins. `hoeren.json` in HOMES_DATA, by
+  person, the last 3,000 each. A book's `sekunden` are over the whole book.
+- **A book's position is also in the person's Audiobookshelf account**, so
+  one begun in its app goes on here and the other way round. Only the
+  account itself may write there: Homes, an administrator of it, makes a key
+  of the person's (`homes-hoeren`), valid an hour, kept in memory only and
+  replaced, not added to. The books are read with it too, so ABS's limits
+  for that person hold. A person ABS does not know (they never signed in),
+  or an ABS that is silent: Homes' own position stands.
+- **A file** is asked of ABS only by the book's and the file's id, and only
+  if ABS lists it as that book's audio.
+- **A speaker** (Home Assistant's media players that take an address; no
+  television, one of two of the same device) plays the publisher's address,
+  which must be the internet's (`abruf.Oeffentlich`); then Homes sends
+  `media_seek` and reads the position back: `sprung` says whether it went.
+  Only at home, as every switch (ADR 0009). `holen` stops it and says how
+  far it was; it leaves alone what somebody else started there since. An
+  audiobook plays on no speaker: a speaker cannot sign in.
+
 ## Musik (haus#107; owner 2026-11-04: „Musik verwalten“)
 
 `GET /musik`, a tile on Start, only with laib's music inbox: `HOMES_MUSIC_INBOX`,

@@ -1,0 +1,310 @@
+package napi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/mdopp/homes/internal/abs"
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/player"
+	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/schalter"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// hoerenAPI is the app's player (owner 2026-12-24, ADR 0001 §17): what the
+// device's person subscribed to and where they stopped; the audiobooks and
+// their files from Audiobookshelf, never its keys or addresses; an episode
+// on a speaker at home. The episodes themselves the phone loads from the
+// publisher. Every answer is that person's alone.
+type hoerenAPI struct {
+	stellen *player.Service
+	pods    *podcasts.Service
+	boxen   *player.Lautsprecher // nil: no Home Assistant
+	witness *schalter.Witness
+	whoami  func(bearer string) (string, bool)
+}
+
+// dateiRoute sends a whole audio file; how long that takes is the phone's line.
+const dateiRoute = "GET /napi/hoeren/buecher/{id}/datei/{datei}"
+
+func (h hoerenAPI) routes(gs gruppen) {
+	add := func(muster string, f func(w http.ResponseWriter, r *http.Request, person string) error) {
+		gs.add("podcasts", muster, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			person := personOf(r, h.whoami)
+			if !validPerson(person) {
+				fehler(w, http.StatusForbidden, saysNoPerson)
+				return
+			}
+			if err := f(w, r, person); err != nil {
+				hoerenFehler(w, r, err)
+			}
+		})
+	}
+	add("GET /napi/hoeren/podcasts", h.podcasts)
+	add("POST /napi/hoeren/podcasts", h.abonnieren)
+	add("POST /napi/hoeren/podcasts/beenden", h.beenden)
+	add("POST /napi/hoeren/stelle", h.stelle)
+	add("GET /napi/hoeren/buecher", h.buecher)
+	add("GET /napi/hoeren/buecher/{id}", h.buch)
+	add(dateiRoute, h.datei)
+	if h.boxen != nil {
+		add("GET /napi/hoeren/lautsprecher", h.lautsprecher)
+		add("POST /napi/hoeren/lautsprecher", h.spielen)
+		add("POST /napi/hoeren/lautsprecher/holen", h.holen)
+	}
+}
+
+// errAnfrage is a body the app never sends.
+var errAnfrage = protokoll.Errorf("Das hat Homes nicht verstanden.")
+
+// errHaus marks what Home Assistant did not do; anything else unknown is
+// Audiobookshelf's.
+type errHaus struct{ error }
+
+func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
+	var haus errHaus
+	switch code := player.Bekannt(err); {
+	case code != 0:
+		fehler(w, code, err.Error())
+	case errors.Is(err, errAnfrage), podcasts.Bekannt(err):
+		fehler(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, abs.ErrKeinBuch):
+		fehler(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, daheim.ErrDraussen): // the answer is draussen's
+	default:
+		wort := texte.ID("hoeren.box-weg")
+		if errors.As(err, &haus) {
+			wort = "hoeren.haus-weg"
+		}
+		protokoll.Printf("homes: hoeren: %v", err)
+		fehler(w, http.StatusBadGateway, texte.Von(r).T(wort))
+	}
+}
+
+func liesKoerper(r *http.Request, in any) error {
+	if json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(in) != nil {
+		return errAnfrage
+	}
+	return nil
+}
+
+// podcasts: the person's subscriptions and where they stopped in episodes;
+// what they stopped in a podcast they left waits for their return.
+func (h hoerenAPI) podcasts(w http.ResponseWriter, _ *http.Request, person string) error {
+	abos, err := h.pods.Meine(person)
+	if err != nil {
+		return err
+	}
+	stellen, err := h.stellen.Folgen(person)
+	if err != nil {
+		return err
+	}
+	ps, meine := []map[string]string{}, []player.Stelle{}
+	hat := map[string]bool{}
+	for _, a := range abos {
+		hat[a.Feed] = true
+		ps = append(ps, map[string]string{"feed": a.Feed, "titel": a.Title})
+	}
+	for _, s := range stellen {
+		if hat[s.Feed] {
+			meine = append(meine, s)
+		}
+	}
+	writeJSON(w, map[string]any{"podcasts": ps, "stellen": meine})
+	return nil
+}
+
+func (h hoerenAPI) abonnieren(w http.ResponseWriter, r *http.Request, person string) error {
+	var in struct {
+		Link string `json:"link"`
+	}
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
+	defer cancel()
+	res, err := h.pods.Abonnieren(ctx, person, in.Link)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, map[string]any{"titel": res.Title, "satz": res.Satz, "schon": res.Schon})
+	return nil
+}
+
+func (h hoerenAPI) beenden(w http.ResponseWriter, r *http.Request, person string) error {
+	var in struct {
+		Feed string `json:"feed"`
+	}
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	satz, err := h.pods.Beenden(r.Context(), person, in.Feed)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, map[string]any{"satz": satz})
+	return nil
+}
+
+// stelle keeps where the person stopped and answers what stands, which may
+// be another phone's later one.
+func (h hoerenAPI) stelle(w http.ResponseWriter, r *http.Request, person string) error {
+	var in player.Stelle
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	s, err := h.stellen.Merken(r.Context(), person, in)
+	if err == nil {
+		writeJSON(w, map[string]any{"stelle": s})
+	}
+	return err
+}
+
+func buchZeile(b abs.Buch) map[string]any {
+	return map[string]any{"id": b.ID, "titel": b.Titel, "autor": b.Autor, "dauer": b.Dauer, "groesse": b.Groesse}
+}
+
+func (h hoerenAPI) buecher(w http.ResponseWriter, r *http.Request, person string) error {
+	bs, err := h.stellen.Buecher(r.Context(), person)
+	if err != nil {
+		return err
+	}
+	rows := []map[string]any{}
+	for _, b := range bs {
+		z := buchZeile(b.Buch)
+		if b.Stelle != nil {
+			z["stelle"] = b.Stelle
+		}
+		rows = append(rows, z)
+	}
+	writeJSON(w, map[string]any{"buecher": rows})
+	return nil
+}
+
+func (h hoerenAPI) buch(w http.ResponseWriter, r *http.Request, person string) error {
+	return h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) error {
+		b, ds, err := c.Hoerbuch(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		dateien := []map[string]any{}
+		for _, d := range ds {
+			dateien = append(dateien, map[string]any{"id": d.ID, "dauer": d.Dauer, "groesse": d.Groesse})
+		}
+		z := buchZeile(b)
+		z["dateien"] = dateien
+		writeJSON(w, z)
+		return nil
+	})
+}
+
+// datei passes one audio file of a book on, or the range of it asked for, so
+// a broken download goes on where it stopped.
+func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) error {
+	var res *http.Response
+	err := h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) (err error) {
+		res, err = c.DateiHolen(r.Context(), r.PathValue("id"), r.PathValue("datei"), r.Header.Get("Range"), r.Header.Get("If-Range"))
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	for _, k := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
+		if v := res.Header.Get(k); v != "" {
+			w.Header().Set(k, v)
+		}
+	}
+	art := res.Header.Get("Content-Type")
+	if !strings.HasPrefix(art, "audio/") && !strings.HasPrefix(art, "video/mp4") {
+		art = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", art)
+	w.WriteHeader(res.StatusCode)
+	io.Copy(w, res.Body) // the phone asks for the rest when it breaks off
+	return nil
+}
+
+// --- a speaker at home ---
+
+// lautsprecher are the speakers to choose from; only at home, where one can play.
+func (h hoerenAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string) error {
+	if err := daheim.Pruefen(r.Context()); err != nil {
+		return err
+	}
+	alle, err := h.boxen.Alle(r.Context())
+	if err != nil {
+		return errHaus{err}
+	}
+	rows := []map[string]any{}
+	for _, b := range alle {
+		rows = append(rows, map[string]any{"entity_id": b.ID, "name": b.Name, "raum": b.Raum, "spielt": b.Spielt})
+	}
+	writeJSON(w, map[string]any{"lautsprecher": rows})
+	return nil
+}
+
+type aufBox struct {
+	EntityID string  `json:"entity_id"`
+	URL      string  `json:"url"`
+	Sekunden float64 `json:"sekunden"`
+}
+
+func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string) error {
+	var in aufBox
+	if err := daheim.Pruefen(r.Context()); err != nil {
+		return err
+	}
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	sprung, kontext, err := h.boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden)
+	if err != nil {
+		return ausHaus(err)
+	}
+	h.witness.Saw(person, "media_player.play_media", in.EntityID, kontext)
+	writeJSON(w, map[string]any{"sprung": sprung})
+	return nil
+}
+
+// holen takes the episode back to the phone: the speaker stops, sekunden is
+// how far it was; absent when it says none or plays something else by now.
+func (h hoerenAPI) holen(w http.ResponseWriter, r *http.Request, person string) error {
+	var in aufBox
+	if err := daheim.Pruefen(r.Context()); err != nil {
+		return err
+	}
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	sekunden, da, kontext, err := h.boxen.Holen(r.Context(), in.EntityID, in.URL)
+	if err != nil {
+		return ausHaus(err)
+	}
+	if kontext != "" {
+		h.witness.Saw(person, "media_player.media_stop", in.EntityID, kontext)
+	}
+	out := map[string]any{"ok": true}
+	if da {
+		out["sekunden"] = sekunden
+	}
+	writeJSON(w, out)
+	return nil
+}
+
+func ausHaus(err error) error {
+	var he *ha.Error
+	if player.Bekannt(err) == 0 && !errors.Is(err, daheim.ErrDraussen) || errors.As(err, &he) {
+		return errHaus{err}
+	}
+	return err
+}
