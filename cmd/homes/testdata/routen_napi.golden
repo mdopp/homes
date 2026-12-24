@@ -68,6 +68,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -142,6 +147,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -216,6 +226,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -290,6 +305,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → GET /napi/discogs
+POST /napi/discogs → POST /napi/discogs
+POST /napi/platte → POST /napi/platte
+POST /napi/platte/dazu → POST /napi/platte/dazu
+GET /napi/platte/bild → GET /napi/platte/bild
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -364,6 +384,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -438,6 +463,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -512,6 +542,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -586,6 +621,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -660,6 +700,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -734,6 +779,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -808,6 +858,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -882,6 +937,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -956,6 +1016,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1030,6 +1095,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1104,6 +1174,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1178,6 +1253,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1252,6 +1332,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1326,6 +1411,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1400,6 +1490,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1474,6 +1569,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1548,6 +1648,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1622,6 +1727,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1696,6 +1806,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1770,6 +1885,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1844,6 +1964,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1918,6 +2043,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/
@@ -1992,6 +2122,11 @@ GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
 POST /napi/gesehen → /napi/
+GET /napi/discogs → /napi/
+POST /napi/discogs → /napi/
+POST /napi/platte → /napi/
+POST /napi/platte/dazu → /napi/
+GET /napi/platte/bild → /napi/
 GET /napi/gibtsnicht → /napi/
 DELETE /napi/kann → /napi/
 GET /napi/upload → /napi/

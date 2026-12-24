@@ -4061,6 +4061,21 @@ device's bearer, the person the device's:
   for `zurueckholen` (30 days). Who may delete is decided on what Laib says
   now (`EigenesFrisch`); a refusal is `{fehler}` with 400, 403, 409.
 
+Platte erfassen and one's Discogs there too (owner 2026-12-24;
+`internal/napi/platte.go`, the page's logic is `internal/platte`), with the
+household's Discogs app only; a phone that is nobody's: 403, everything under
+`/napi/platte` without one's own Discogs: 409, a refusal `{fehler}`:
+
+- `GET /napi/discogs` → `{verbunden, name?, seit?}`; `POST /napi/discogs`
+  `{tun: verbinden | trennen}` → the same with `weiter` (Discogs' own page to
+  say yes on, in the browser; it comes back to `/discogs/zurueck`, which needs
+  the same person signed in) or `satz`.
+- `POST /napi/platte`, a form: `barcode`, `katalognummer`, up to four `foto` →
+  `{notizen?: [what could not be read], gelesen?, treffer: [{release, name,
+  kuenstler, titel, text, grund}]}`. The photos are read only without a
+  barcode. `GET /napi/platte/bild?r=<release>`: its cover.
+- `POST /napi/platte/dazu` `{release, kuenstler, titel}` → `{satz}`.
+
 ## Gesehen & Gehört (haus#152)
 
 `GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the

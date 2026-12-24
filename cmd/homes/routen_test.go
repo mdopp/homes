@@ -153,6 +153,7 @@ var napiProben = []string{
 	"POST /napi/auftraege/t_1/los", "POST /napi/auftraege/t_1/anhalten", "POST /napi/auftraege/t_1/brief", "DELETE /napi/auftraege/t_1",
 	"POST /napi/sprechen", "POST /napi/sprechen/hoeren", "GET /napi/sprechen",
 	"POST /napi/netzlaufwerk", "GET /napi/einkauf", "POST /napi/einkauf", "GET /napi/musik", "POST /napi/musik/datei", "GET /napi/gesehen", "POST /napi/gesehen",
+	"GET /napi/discogs", "POST /napi/discogs", "POST /napi/platte", "POST /napi/platte/dazu", "GET /napi/platte/bild",
 	"GET /napi/gibtsnicht", "DELETE /napi/kann", "GET /napi/upload", "GET /napi/ha/call",
 }
 

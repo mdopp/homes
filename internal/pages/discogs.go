@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
+	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
@@ -78,7 +79,7 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 			authorize, err := cfg.Discogs.Verbinden(ctx, user, publicBase(r, cfg)+DiscogsZurueckPath)
 			if err != nil {
 				protokoll.Printf("homes: discogs: starting for %s: %v", user, err)
-				writeDiscogs(w, r, cfg, "", "Discogs antwortet gerade nicht, oder der App-Schlüssel der Box stimmt nicht. Später noch einmal.")
+				writeDiscogs(w, r, cfg, "", platte.SagtStumm)
 				return
 			}
 			http.Redirect(w, r, authorize, http.StatusSeeOther)
@@ -88,7 +89,7 @@ func Discogs(cfg StartConfig) http.HandlerFunc {
 				http.Error(w, "Das ließ sich gerade nicht speichern.", http.StatusInternalServerError)
 				return
 			}
-			writeDiscogs(w, r, cfg, "Getrennt: Homes nutzt dein Discogs-Konto nicht mehr. Bei Discogs selbst kannst du der App „Joshua“ den Zugriff unter Einstellungen → Anwendungen ganz entziehen.", "")
+			writeDiscogs(w, r, cfg, platte.SagtGetrennt, "")
 		default:
 			http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
 		}

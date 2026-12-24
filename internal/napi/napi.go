@@ -38,6 +38,7 @@ import (
 	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/reitti"
@@ -90,8 +91,9 @@ type Config struct {
 	Haushalt haushalt.Config
 	// UploadDir: where /napi/upload stores (upload.go), the share's Paperless
 	// consume folder; "" = 404
-	UploadDir  string
-	MusicInbox string // where POST /napi/musik stores (internal/musik), beets' inbox; "" = 404
+	UploadDir      string
+	DiscogsZurueck string // Homes' page Discogs sends a person back to
+	MusicInbox     string // where POST /napi/musik stores (internal/musik), beets' inbox; "" = 404
 	// MusikLinks: the records' ways on, as on the Musik page (pages.MusikLinks); nil: none
 	MusikLinks func(context.Context, texte.Sprache, string) []musik.Link
 	Gesehen    *gesehen.Service // what each person watched and heard; nil = 404
@@ -315,6 +317,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 	if c.MusicInbox != "" { // Teilen → Homes: songs and ZIPs into beets' inbox (haus#107), for the device's person
 		ein := &musik.Eingang{Dir: c.MusicInbox, Laib: c.Laib, Korb: c.Papierkorb, Loc: c.Haushalt.Loc, Now: c.Now}
 		(&musikAPI{ein: ein, links: c.MusikLinks, netz: c.Samba != nil, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // and the page Musik (owner 2026-12-24)
+	}
+	if hh := c.Haushalt; hh.Wuensche != nil && hh.Wuensche.Regale != nil { // Platte erfassen and one's Discogs in the app (owner 2026-12-24)
+		(&platteAPI{erfassen: platte.Erfassen{Modell: hh.Judge, Wuensche: hh.Wuensche}, regale: hh.Wuensche.Regale, zurueck: c.DiscogsZurueck, whoami: c.Whoami}).routes(gs)
 	}
 	if c.Gesehen != nil { // Gesehen & Gehört in the app (owner 2026-12-24)
 		(&gesehenAPI{svc: c.Gesehen, loc: c.Haushalt.Loc, now: c.Now, whoami: c.Whoami}).routes(gs)

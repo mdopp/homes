@@ -4,15 +4,11 @@ import (
 	"context"
 	"errors"
 	"html"
-	"io"
 	"net/http"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
-	"github.com/mdopp/homes/internal/judge"
-	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/platte"
 )
 
 // Platte erfassen (owner 2026-10-25): 1–4 photos of a record — the back
@@ -28,9 +24,6 @@ const (
 
 	saysPlatteHow = "Fotos der Platte: die Rückseite mit dem Barcode zuerst, dazu Vorderseite, Etikett oder Rücken. Homes sucht die Pressung bei Discogs; du bestätigst, dann kommt sie in deine Sammlung."
 )
-
-// platteWait is how long reading the photos and asking Discogs may take.
-var platteWait = 90 * time.Second
 
 // Platte is the page and its POSTs: tun=suchen (foto…, barcode,
 // katalognummer), tun=hinzufuegen (release, kuenstler, titel).
@@ -55,7 +48,7 @@ func Platte(cfg StartConfig) http.HandlerFunc {
 		}
 		if r.Method != http.MethodPost {
 			if showOnly(w, r, "Platte erfassen") {
-				writePlatte(w, r, cfg, "", nil, nil, discogs.Hinweise{})
+				writePlatte(w, r, cfg, "", nil)
 			}
 			return
 		}
@@ -63,12 +56,10 @@ func Platte(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, saysDiscogsFirst, http.StatusConflict)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 40<<20)
-		if err := r.ParseMultipartForm(8 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
-			http.Error(w, "Die Fotos sind zu groß: höchstens vier, zusammen 40 MB.", http.StatusRequestEntityTooLarge)
+		if platteNein(w, platte.Formular(w, r)) {
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), platteWait)
+		ctx, cancel := context.WithTimeout(r.Context(), platte.Frist)
 		defer cancel()
 		switch r.FormValue("tun") {
 		case "suchen":
@@ -81,142 +72,44 @@ func Platte(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
-// platteSuchen reads what there is — the barcode the phone read or typed,
-// a catalogue number typed, else the photos through the model — and shows
-// Discogs's best releases to confirm.
+// platteSuchen shows what was read and Discogs's best releases to confirm.
 func platteSuchen(ctx context.Context, w http.ResponseWriter, r *http.Request, cfg StartConfig, rg *discogs.Regal) {
-	h := discogs.Hinweise{Barcode: strings.TrimSpace(r.FormValue("barcode")), Katalognummer: strings.TrimSpace(r.FormValue("katalognummer"))}
-	var notes []string
-	if h.Barcode != "" && !discogs.EAN(h.Barcode) {
-		notes = append(notes, "Der Barcode „"+h.Barcode+"“ stimmt nicht (Prüfziffer); Homes sucht ohne ihn.")
-		h.Barcode = ""
-	}
-	if h.Barcode == "" && r.MultipartForm != nil && len(r.MultipartForm.File["foto"]) > 0 {
-		if cfg.Judge == nil {
-			notes = append(notes, "Fotos lesen kann diese Box nicht (kein Modell); gib den Barcode oder die Katalognummer ein.")
-		} else {
-			var bilder []judge.Bild
-			for i, fh := range r.MultipartForm.File["foto"] {
-				if i == 4 {
-					break
-				}
-				f, err := fh.Open()
-				if err != nil {
-					continue
-				}
-				b, _ := io.ReadAll(io.LimitReader(f, 8<<20))
-				f.Close()
-				if ct := http.DetectContentType(b); strings.HasPrefix(ct, "image/jpeg") || strings.HasPrefix(ct, "image/png") || strings.HasPrefix(ct, "image/webp") {
-					bilder = append(bilder, judge.Bild{Data: b, Type: ct})
-				}
-			}
-			if len(bilder) == 0 {
-				notes = append(notes, "Auf den Fotos war kein Bild, das Homes lesen kann (JPEG, PNG, WebP).")
-			} else {
-				got, err := cfg.Judge.LiesPlatte(ctx, bilder)
-				var nl *judge.NotLoaded
-				switch {
-				case errors.As(err, &nl):
-					notes = append(notes, nl.Satz()+" Mit dem Barcode geht es trotzdem.")
-				case err != nil:
-					protokoll.Printf("homes: platte: reading the photos: %v", err)
-					notes = append(notes, "Die Fotos ließen sich gerade nicht lesen. Gib den Barcode oder die Katalognummer ein.")
-				default:
-					if got.Barcode != "" && discogs.EAN(got.Barcode) {
-						h.Barcode = got.Barcode
-					} else if got.Barcode != "" {
-						notes = append(notes, "Den Barcode hat Homes auf dem Foto nicht sicher gelesen.")
-					}
-					if h.Katalognummer == "" {
-						h.Katalognummer = got.Katalognummer
-					}
-					h.Label, h.Kuenstler, h.Titel = got.Label, got.Kuenstler, got.Titel
-				}
-			}
-		}
-	}
-	if h.Barcode == "" && h.Katalognummer == "" && h.Kuenstler == "" && h.Titel == "" {
-		msg := "Homes hat nichts, wonach es suchen kann. Fotografier die Rückseite mit dem Barcode, oder gib Barcode oder Katalognummer ein."
-		if len(notes) > 0 {
-			msg = strings.Join(notes, " ") + " " + msg
-		}
-		http.Error(w, msg, http.StatusBadRequest)
+	g, err := cfg.erfassen().Suchen(ctx, rg, r)
+	if platteNein(w, err) {
 		return
 	}
-	ts, err := rg.C.Finden(ctx, h)
-	if err != nil {
-		protokoll.Printf("homes: platte: discogs: %v", err)
-		http.Error(w, discogsSays(err), http.StatusBadGateway)
-		return
-	}
-	writePlatte(w, r, cfg, "", notes, ts, h)
+	writePlatte(w, r, cfg, "", &g)
 }
 
-// discogsSays is a Discogs refusal in the family's words.
-func discogsSays(err error) string {
-	var e *discogs.Error
-	if errors.As(err, &e) && (e.Status == 401 || e.Status == 403) {
-		return "Discogs lässt Homes nicht hinein: Die Verbindung zu deinem Konto gilt nicht mehr. Verbinde Discogs unter Mehr → Discogs neu."
-	}
-	if errors.As(err, &e) && e.Status == 429 {
-		return "Discogs bremst gerade (zu viele Anfragen). In einer Minute noch einmal."
-	}
-	return "Discogs antwortet gerade nicht. Gleich noch einmal versuchen."
-}
-
-// platteHinzu adds the confirmed release, ticks off what waited for it on
-// the music wish list, and says whether the music is there as a file too.
+// platteHinzu adds the confirmed release and says what came of it.
 func platteHinzu(ctx context.Context, w http.ResponseWriter, r *http.Request, cfg StartConfig, rg *discogs.Regal) {
-	id, err := strconv.Atoi(r.FormValue("release"))
-	if err != nil || id <= 0 {
-		http.Error(w, "Welche Platte? Die Nummer fehlt.", http.StatusBadRequest)
+	id, _ := strconv.Atoi(r.FormValue("release"))
+	said, err := cfg.erfassen().Hinzufuegen(ctx, rg, id, r.FormValue("kuenstler"), r.FormValue("titel"))
+	if platteNein(w, err) {
 		return
 	}
-	if err := rg.C.Hinzufuegen(ctx, id); err != nil {
-		protokoll.Printf("homes: platte: adding %d: %v", id, err)
-		http.Error(w, discogsSays(err), http.StatusBadGateway)
-		return
+	writePlatte(w, r, cfg, said, nil)
+}
+
+func (cfg StartConfig) erfassen() platte.Erfassen {
+	return platte.Erfassen{Modell: cfg.Judge, Wuensche: cfg.Wuensche}
+}
+
+// platteNein answers a refusal with its sentence; true when there was one.
+func platteNein(w http.ResponseWriter, err error) bool {
+	n := (*platte.Nein)(nil)
+	if errors.As(err, &n) {
+		http.Error(w, n.Satz, n.Code)
 	}
-	rg.Vergessen()
-	artist, title := r.FormValue("kuenstler"), r.FormValue("titel")
-	name := strings.Trim(artist+" – "+title, " –")
-	said := "„" + name + "“ ist in deiner Discogs-Sammlung."
-	protokoll.Printf("homes: platte: %s added %d", r.Header.Get("Remote-User"), id)
-	if cfg.Wuensche != nil {
-		if done, err := cfg.Wuensche.Pruefen(ctx); err == nil {
-			for _, d := range done {
-				said += " " + d.Satz
-			}
-		}
-		if cfg.Wuensche.Bib != nil && title != "" {
-			if _, ok, err := cfg.Wuensche.Bib.Find(ctx, artist, title); err == nil && ok {
-				said += " Als Datei hast du sie auch."
-			} else if err == nil {
-				said += " Als Datei ist sie noch nicht in deiner Musik."
-			}
-		}
-	}
-	writePlatte(w, r, cfg, said, nil, nil, discogs.Hinweise{})
+	return err != nil
 }
 
 // platteBild is a release's cover through Homes: the phone never asks
 // Discogs itself.
 func platteBild(w http.ResponseWriter, r *http.Request, rg *discogs.Regal) {
-	id, err := strconv.Atoi(r.URL.Query().Get("r"))
-	if err != nil || id <= 0 || !showOnly(w, r, "Das Bild") {
-		http.NotFound(w, r)
-		return
+	if showOnly(w, r, "Das Bild") {
+		platte.Bild(w, r, rg)
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	b, ct, err := rg.C.Bild(ctx, id)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=86400")
-	w.Write(b)
 }
 
 const platteStyle = `<style>.karte form.platte-form{display:block}.platte-form .knopf{margin:4px 0 0}.platte-form label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
@@ -230,7 +123,8 @@ const platteStyle = `<style>.karte form.platte-form{display:block}.platte-form .
 
 // writePlatte is the page: what was just done, what the photos said, the
 // releases to choose from, and the form for the (next) record.
-func writePlatte(w http.ResponseWriter, r *http.Request, cfg StartConfig, said string, notes []string, ts []discogs.Treffer, h discogs.Hinweise) {
+func writePlatte(w http.ResponseWriter, r *http.Request, cfg StartConfig, said string, g *platte.Gefunden) {
+	h := discogs.Hinweise{}
 	b := familyHead(r, cfg, "Platte erfassen")
 	b.WriteString(platteStyle + "<h1>Platte erfassen</h1><p class=k>" + html.EscapeString(saysPlatteHow) + "</p>")
 	if _, ok := cfg.Discogs.For(r.Header.Get("Remote-User")); !ok {
@@ -239,43 +133,25 @@ func writePlatte(w http.ResponseWriter, r *http.Request, cfg StartConfig, said s
 		return
 	}
 	b.WriteString(gesagt(said, ""))
-	for _, n := range notes {
-		b.WriteString("<div class=\"achtung selbst\" role=status><p>" + html.EscapeString(n) + "</p></div>")
-	}
-	if ts != nil || h != (discogs.Hinweise{}) {
-		var read []string
-		for _, kv := range [][2]string{{"Barcode", h.Barcode}, {"Katalognummer", h.Katalognummer}, {"Label", h.Label}, {"", strings.Trim(h.Kuenstler+" – "+h.Titel, " –")}} {
-			if kv[1] != "" {
-				read = append(read, strings.TrimSpace(kv[0]+" "+kv[1]))
-			}
+	if g != nil {
+		h = g.Hinweise
+		for _, n := range g.Notizen {
+			b.WriteString("<div class=\"achtung selbst\" role=status><p>" + html.EscapeString(n) + "</p></div>")
 		}
 		b.WriteString(`<section class=karte aria-labelledby=k-treffer><h2 id=k-treffer>Ist es eine davon?</h2>`)
-		if len(read) > 0 {
-			b.WriteString("<p class=k>Gelesen: " + html.EscapeString(strings.Join(read, " · ")) + "</p>")
+		if g.Gelesen != "" {
+			b.WriteString("<p class=k>Gelesen: " + html.EscapeString(g.Gelesen) + "</p>")
 		}
-		if len(ts) == 0 {
-			b.WriteString("<p class=k>Discogs findet dazu keine Platte. Prüf Barcode oder Katalognummer unten, oder fotografier die Rückseite mit dem Barcode.</p>")
+		if len(g.Treffer) == 0 {
+			b.WriteString("<p class=k>" + platte.SagtKeine + "</p>")
 		}
 		b.WriteString("<ul class=treffer>")
-		for _, t := range ts {
-			var meta []string
-			for _, m := range []string{t.Year, t.Country, strings.Join(t.Format, ", ")} {
-				if m != "" && m != "0" {
-					meta = append(meta, m)
-				}
-			}
-			label := strings.Join(t.Label, ", ")
-			if t.Catno != "" {
-				label = strings.TrimSpace(label + " " + t.Catno)
-			}
-			if label != "" {
-				meta = append(meta, label)
-			}
-			id := strconv.Itoa(t.ID)
-			b.WriteString(`<li><img src="` + PlatteBildPath + `?r=` + id + `" alt="" loading=lazy><div class=was><b>` + html.EscapeString(t.Kuenstler()+" – "+t.Titel()) + `</b>` +
-				`<small>` + html.EscapeString(strings.Join(meta, " · ")) + `</small><span class=grund>` + html.EscapeString(t.Grund) + `</span>` +
+		for _, t := range g.Treffer {
+			id := strconv.Itoa(t.Release)
+			b.WriteString(`<li><img src="` + PlatteBildPath + `?r=` + id + `" alt="" loading=lazy><div class=was><b>` + html.EscapeString(t.Name) + `</b>` +
+				`<small>` + html.EscapeString(t.Text) + `</small><span class=grund>` + html.EscapeString(t.Grund) + `</span>` +
 				`<form method=post action=` + PlattePath + ` enctype=multipart/form-data><input type=hidden name=tun value=hinzufuegen><input type=hidden name=release value=` + id + `>` +
-				`<input type=hidden name=kuenstler value="` + html.EscapeString(t.Kuenstler()) + `"><input type=hidden name=titel value="` + html.EscapeString(t.Titel()) + `">` +
+				`<input type=hidden name=kuenstler value="` + html.EscapeString(t.Kuenstler) + `"><input type=hidden name=titel value="` + html.EscapeString(t.Titel) + `">` +
 				`<button data-laeuft="Trägt ein …">Das ist sie</button></form></div></li>`)
 		}
 		b.WriteString("</ul></section>")
