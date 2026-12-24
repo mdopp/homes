@@ -154,6 +154,7 @@ func tabelle(s site) []modul.Route {
 	s.napi.Gesehen = s.gesehen
 	if w := s.hh.Wuensche; w != nil { // the records' ways on, the page's and the app's (owner 2026-12-24)
 		platten := pages.StartConfig{Wuensche: w, Discogs: w.Regale}
+		s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
 		s.napi.MusikLinks = func(ctx context.Context, t texte.Sprache, person string) []musik.Link {
 			return pages.MusikLinks(ctx, platten, t, person)
 		}

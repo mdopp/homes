@@ -27,7 +27,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba stapel werkstatt)
 shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen protokoll texte)
-household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb player podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb platte player podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -234,7 +234,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-22, the pairing hands the app a one-time code bound to its secret, not the token in the link (ADR 0011; a finding of the security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (pages 27,167 → 27,225): POST /napi/koppeln and the page's two ways, pair.go
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear, Einkauf's tabs, Kontakt teilen on Kontakte (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (pages 27,225 → 27,387): zahnrad.go, the two lists and the head's buttons;
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): the files' and the last entries' logic moved to internal/musik and internal/gesehen, the day words to internal/texte (lowered 27,387 -> 26,794)
-budget pages 26794 internal/pages     # the family's pages, one per file: 14,684
+# 2026-12-24, lowered, no approval needed (pages 26,794 -> 26,672): Platte erfassen's searching and adding moved to internal/platte
+budget pages 26672 internal/pages     # the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -325,7 +326,8 @@ budget pages 26794 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): GET /napi/musik, POST /napi/musik/datei, GET and POST /napi/gesehen (napi 9,929 -> 10,131)
 # 2026-12-24, an audiobook's chapters and cover for the app's player (owner 2026-12-24: „Und die Kapitel überhaupt“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,131 -> 10,146): both in /napi/hoeren/buecher/{id}
 # 2026-12-24, the route that steers (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,146 -> 10,169)
-budget napi 10169 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, platte.go, five routes (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,169 -> 10,312)
+budget napi 10312 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -396,7 +398,8 @@ budget napi 10169 internal/napi        # the app's widgets' and share sheet's AP
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,970 → 1,972): three routes;
 # 2026-12-24, the shopping list in the app itself (owner 2026-12-24: „Einkaufsliste bitte auch!“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (cmd 1,972 -> 1,973): its journal's place
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): both wired (cmd 1,973 -> 1,982)
-budget cmd 1982 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-24, where Discogs sends a person back to (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (cmd 1,982 -> 1,983)
+budget cmd 1983 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -700,7 +703,8 @@ budget connectors 22776 $connectors   # one client per service, with its fake: 1
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): each change done once however often it is sent (einkauf/nachtrag.go) (household 24,417 -> 24,605)
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): musik/eingang.go and gesehen/zuletzt.go, moved from the pages, one logic for the page and the app (household 25,066 -> 25,628)
 # 2026-12-24, pause, jump and volume of what Homes started on a speaker, read back (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,628 -> 25,705)
-budget household 25705 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-24, internal/platte, moved out of the page, one logic for the page and the app (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,705 -> 25,944)
+budget household 25944 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

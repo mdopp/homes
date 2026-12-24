@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -194,7 +195,7 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 				if said, err = cfg.Wuensche.AufWantlist(ctx, r.PostForm.Get("uid"), person); err != nil && !errors.Is(err, einkauf.ErrNoLine) {
 					var de *discogs.Error
 					if errors.As(err, &de) {
-						http.Error(w, discogsSays(err), http.StatusBadGateway)
+						http.Error(w, platte.Sagt(err), http.StatusBadGateway)
 					} else {
 						http.Error(w, familySentence("einkauf: wantlist", err, "Das ging gerade nicht. Versuch es gleich noch einmal."), http.StatusConflict)
 					}
