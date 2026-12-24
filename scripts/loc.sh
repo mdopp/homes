@@ -327,7 +327,8 @@ budget pages 26685 internal/pages     # 26672 -> 26685: the wish lists out of Ei
 # 2026-12-24, an audiobook's chapters and cover for the app's player (owner 2026-12-24: „Und die Kapitel überhaupt“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,131 -> 10,146): both in /napi/hoeren/buecher/{id}
 # 2026-12-24, the route that steers (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,146 -> 10,169)
 # 2026-12-24, platte.go, five routes (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,169 -> 10,312)
-budget napi 10536 internal/napi        # 10312 -> 10536: one wish list for the app, the recipes with their ingredients (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, an approval is pushed to the phones (owner 2026-12-24: „Warum wird aktiv gefragt und nicht gepusht?“, „Ja“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10536 -> 10595)
+budget napi 10595 internal/napi        # 10312 -> 10536: one wish list for the app, the recipes with their ingredients (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -704,7 +705,8 @@ budget connectors 22776 $connectors   # one client per service, with its fake: 1
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): musik/eingang.go and gesehen/zuletzt.go, moved from the pages, one logic for the page and the app (household 25,066 -> 25,628)
 # 2026-12-24, pause, jump and volume of what Homes started on a speaker, read back (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,628 -> 25,705)
 # 2026-12-24, internal/platte, moved out of the page, one logic for the page and the app (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,705 -> 25,944)
-budget household 25944 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-24, what waits as one word that changes (owner 2026-12-24: „Warum wird aktiv gefragt und nicht gepusht?“, „Ja“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25944 -> 25955)
+budget household 25955 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

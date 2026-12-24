@@ -138,6 +138,17 @@ func (q *Quellen) Fuer(ctx context.Context, sp texte.Sprache, person string, adm
 	return zaehlen(sp, out)
 }
 
+// Kennung is what waits for an admin as one word that changes when any of
+// it does; false when a source did not answer.
+func (q *Quellen) Kennung(ctx context.Context) (string, bool) {
+	s := q.Fuer(ctx, "de", "admin", true)
+	var b strings.Builder
+	for _, e := range s.Eintraege {
+		b.WriteString(e.Art + " " + e.ID + "\n")
+	}
+	return b.String(), len(s.Stumm) == 0
+}
+
 // zaehlen sets the number, the parts and the sentence from the items.
 func zaehlen(sp texte.Sprache, s Stand) Stand {
 	var satz []string
