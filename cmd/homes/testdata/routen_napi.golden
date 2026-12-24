@@ -64,6 +64,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -143,6 +145,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → /napi/
 POST /napi/einkauf → /napi/
+GET /napi/rezepte → /napi/
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -222,6 +226,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → /napi/
 POST /napi/einkauf → /napi/
+GET /napi/rezepte → /napi/
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -301,6 +307,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -380,6 +388,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -459,6 +469,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -538,6 +550,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -617,6 +631,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -696,6 +712,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -775,6 +793,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -854,6 +874,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -933,6 +955,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → /napi/
 POST /napi/einkauf → /napi/
+GET /napi/rezepte → /napi/
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1012,6 +1036,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → /napi/
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1091,6 +1117,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1170,6 +1198,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1249,6 +1279,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1328,6 +1360,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1407,6 +1441,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1486,6 +1522,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1565,6 +1603,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1644,6 +1684,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1723,6 +1765,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1802,6 +1846,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1881,6 +1927,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -1960,6 +2008,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -2039,6 +2089,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/
@@ -2118,6 +2170,8 @@ GET /napi/sprechen → /napi/
 POST /napi/netzlaufwerk → /napi/
 GET /napi/einkauf → GET /napi/einkauf
 POST /napi/einkauf → POST /napi/einkauf
+GET /napi/rezepte → GET /napi/rezepte
+POST /napi/wuensche → /napi/
 GET /napi/musik → /napi/
 POST /napi/musik/datei → /napi/
 GET /napi/gesehen → /napi/

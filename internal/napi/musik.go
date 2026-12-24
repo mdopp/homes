@@ -15,11 +15,12 @@ import (
 // musikAPI is the Musik page in the app (owner 2026-12-24): the files with
 // where they stand, what the person may do with one kept back, the ways on.
 type musikAPI struct {
-	ein    *musik.Eingang
-	links  func(context.Context, texte.Sprache, string) []musik.Link // nil: none
-	netz   bool                                                      // music comes in from a computer too
-	whoami func(string) (string, bool)
-	admin  func(string) bool
+	ein      *musik.Eingang
+	links    func(context.Context, texte.Sprache, string) []musik.Link // nil: none
+	wuensche *wuenscheAPI                                              // nil: no wish list
+	netz     bool                                                      // music comes in from a computer too
+	whoami   func(string) (string, bool)
+	admin    func(string) bool
 }
 
 func (m *musikAPI) routes(gs gruppen) {
@@ -32,11 +33,12 @@ func (m *musikAPI) routes(gs gruppen) {
 var anzeigeFrist = 6 * time.Second
 
 type musikAntwort struct {
-	Dazu    []string      `json:"dazu"` // how music gets in, a sentence each
-	Zeilen  []musik.Zeile `json:"zeilen"`
-	Links   []musik.Link  `json:"links,omitempty"`
-	Satz    string        `json:"satz,omitempty"`    // what was just done
-	Zurueck string        `json:"zurueck,omitempty"` // the id that brings a deleted one back
+	Dazu     []string      `json:"dazu"` // how music gets in, a sentence each
+	Zeilen   []musik.Zeile `json:"zeilen"`
+	Links    []musik.Link  `json:"links,omitempty"`
+	Wuensche *wunschliste  `json:"wuensche,omitempty"` // what the household wishes, music, films and books
+	Satz     string        `json:"satz,omitempty"`     // what was just done
+	Zurueck  string        `json:"zurueck,omitempty"`  // the id that brings a deleted one back
 }
 
 // antworten is out with the files as they are now; never Laib's own measuring,
@@ -53,6 +55,9 @@ func (m *musikAPI) antworten(w http.ResponseWriter, r *http.Request, out musikAn
 	out.Zeilen = m.ein.Zeilen(ctx, t, person, m.admin(person))
 	if m.links != nil {
 		out.Links = m.links(ctx, t, person)
+	}
+	if m.wuensche != nil {
+		out.Wuensche = m.wuensche.lesen(ctx)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)

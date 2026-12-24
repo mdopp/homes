@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/notes"
 )
 
@@ -401,7 +402,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		missing{http.StatusNotFound, saysNoList, "Einkauf", EinkaufPath, "Zur Einkaufsliste"}.write(w, r, cfg)
 		return
 	}
-	lists = waehlbar(cfg, lists)
+	lists = waehlbar(l.Ref, lists)
 	act := html.EscapeString(listPath(l.Ref))
 	b := familyHead(r, cfg, name)
 	how := saysEinkaufHow
@@ -411,7 +412,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	case l.Ref != caldav.Einkauf:
 		how = saysListeHow
 	}
-	b.WriteString(noteStyle + einkaufStyle + liveRefresh("seite", 60) + `<span hidden>` + ListeLive(l.Ref) + `</span>` + einkaufReiter(cfg, EinkaufPath) + listPills(lists, l.Ref) +
+	b.WriteString(noteStyle + einkaufStyle + liveRefresh("seite", 60) + `<span hidden>` + ListeLive(l.Ref) + `</span>` + listenReiter(cfg, l.Ref) + listPills(lists, l.Ref) +
 		`<h1>` + html.EscapeString(name) + `</h1><p class=k>` + html.EscapeString(how) + `</p>`)
 	if said != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
@@ -473,7 +474,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	} else if l.Ref == einkauf.MusikListe && cfg.Wuensche != nil {
 		b.WriteString(keyHintStyle + keyHint(r, cfg, "Discogs", saysDiscogsEnables, publicBase(r, cfg)+r.URL.RequestURI(), discogsKeys))
 	}
-	if cfg.Notes != nil && l.Ref != einkauf.MusikListe {
+	if cfg.Notes != nil && !istWunsch(l.Ref) {
 		rez := EinkaufRezeptePath
 		if l.Ref != caldav.Einkauf {
 			rez += "?liste=" + url.QueryEscape(l.Ref.ID())
@@ -484,13 +485,25 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	writePage(w, http.StatusOK, b)
 }
 
-// waehlbar are the lists the page offers to switch to: with einkauf off,
-// none but the music wish list.
-func waehlbar(cfg StartConfig, lists []caldav.List) []caldav.List {
-	if nurWuensche(cfg) {
-		return slices.DeleteFunc(lists, func(o caldav.List) bool { return o.Ref != einkauf.MusikListe })
+// istWunsch: a wish list, which belongs to Hören & Sehen, not to Einkauf
+// (owner 2026-12-24).
+func istWunsch(ref caldav.ListRef) bool { return ref == einkauf.MusikListe || ref == gesehen.Liste }
+
+// listenReiter are einkaufReiter on a list's page; a wish list has none.
+func listenReiter(cfg StartConfig, ref caldav.ListRef) string {
+	if istWunsch(ref) {
+		return ""
 	}
-	return lists
+	return einkaufReiter(cfg, EinkaufPath)
+}
+
+// waehlbar are the lists cur's page offers to switch to: none from a wish
+// list, and no wish list from the others.
+func waehlbar(cur caldav.ListRef, lists []caldav.List) []caldav.List {
+	if istWunsch(cur) {
+		return nil
+	}
+	return slices.DeleteFunc(lists, func(o caldav.List) bool { return istWunsch(o.Ref) })
 }
 
 // listenVerwalten is the list page's last part: make a list, delete this
