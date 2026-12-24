@@ -22,9 +22,6 @@ import (
 // Energie). The same twelve as the app's (owner 2026-12-23); the rest is
 // behind Hören & Sehen and the gear (zahnrad.go).
 
-// saysTileStumm is a tile's line while its backend does not answer.
-const saysTileStumm = "antwortet gerade nicht"
-
 // kachelZeile is a tile's line and whether it wants attention (orange).
 type kachelZeile struct {
 	says string
@@ -59,11 +56,6 @@ func bereicheKarte(r *http.Request, cfg StartConfig, s startDaten) string {
 // are from its status as kept.
 func bereichZeile(r *http.Request, cfg StartConfig, s startDaten, pfad string) kachelZeile {
 	switch pfad {
-	case "/kalender":
-		if s.evErr != nil || s.todoErr != nil { // in its log; the tile says it plainly
-			return kachelZeile{says: saysTileStumm}
-		}
-		return kachelZeile{says: kalenderZeile(s)}
 	case "/energie":
 		if s.haErr == nil {
 			return kachelZeile{says: EnergieKurz(r.Context(), cfg, s.states)}

@@ -290,7 +290,7 @@ var seitenProben = []string{
 	"/kontakte/x1", "/notizen", "/notizen/x1.md", "/dokumente", "/dokumente/x1", "/scannen", "/scannen/trennblatt",
 	"/einkauf", "/einkauf/rezepte", "/musik", "/musik/bild", "/discogs", "/discogs/zurueck", "/platte",
 	"/platte/bild", "/podcasts", "/gesehen", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
-	"/sprechen", "/sprechen/hoeren", "/box/gaeste", "/gast/x1", "/zusammen", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege", "/apps",
+	"/sprechen", "/sprechen/hoeren", "/box/gaeste", "/gast/x1", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege", "/apps",
 }
 
 // TestThePageRoutesAreAsTheyWere locks which pattern answers each page

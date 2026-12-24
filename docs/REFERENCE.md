@@ -86,13 +86,10 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   *Alles auf einen Blick* (owner 2026-12-23: the same in the app, „radikal
   einfach“): at most twelve tiles, those this box has for the viewer
   (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
-  four from 600 px): Kalender, Einkauf, Notizen, Kontakte, Fotos (`/fotos`
-  leads to Immich), Dokumente, Dateien (`/netzlaufwerk`; the app opens the
+  four from 600 px): Einkauf, Notizen, Kontakte, Dokumente, Dateien (`/netzlaufwerk`; the app opens the
   files), Hören & Sehen, Energie, Archiv, Standort, and in the
   app for admins Werkstatt. Each with one line of where it stands, else of
-  what is there (*Briefe und Belege*, as in the app): Kalender the next of today's and tomorrow's appointments and due
-  reminders (*14:00 Zahnarzt*, *überfällig: Müll*; the calendar not
-  answering, *antwortet gerade nicht*), Energie in the app's words (*Haus
+  what is there (*Briefe und Belege*, as in the app): Energie in the app's words (*Haus
   800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner
   2026-12-06: web and app said it differently, the app's wording won;
   today from HA's history at most every five minutes, within 2 s),
@@ -102,8 +99,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   the tile is there while one of them is. *Einstellungen*
   (`/einstellungen`, the gear): Meine Daten with the box's backup
   (*Gesichert von gestern Abend*, *Nur hier im Haus gesichert*; orange
-  *Seit 3 Tagen nicht gesichert*, *Noch nicht gesichert*), So hängt alles
-  zusammen, Apps, another plugin's entry, *Wenn du mal Zeit hast* (to
+  *Seit 3 Tagen nicht gesichert*, *Noch nicht gesichert*), Kalender verwalten,
+  Apps, another plugin's entry, *Wenn du mal Zeit hast* (to
   `/fuer-dich`); under *Nur für Admins* the Box with its red and yellow
   (*1 rot · 2 gelb*, the services not green and laib diag's findings beyond
   them, the Übersicht's rule; after the page); *Gibt es hier noch nicht*
@@ -216,8 +213,8 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   with choices (laib#1558), and then alone the board says it asks (else it
   carries `ruht` and the app says *Zum Nachlesen*). Another person has none
   of these: no number anywhere.
-  *Wenn du mal Zeit hast*, folded, no number, no urging: the three that
-  matter most, the rest behind *Alle anzeigen*. First what protects the
+  *Wenn du mal Zeit hast*, open and whole (owner 2026-12-24), no number, no
+  urging. First what protects the
   household's data (a second disk, a copy outside the house, the second
   factor), then the keys the box waits for (`laib_aufgabe list`'s
   `schluessel`, laib#1195: name, label, why, never a value; its form on

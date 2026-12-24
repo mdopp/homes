@@ -25,8 +25,8 @@ func TestKatalogHasEachAreaOnce(t *testing.T) {
 		}
 		pfade[b.Pfad] = b.ID
 	}
-	if Rang("start") >= Rang("geraete") || Rang("zusammen")+5 >= Rang("apps") || Rang("gibtsnicht") != 0 {
-		t.Errorf("Rang: start %d, geraete %d, zusammen %d, apps %d", Rang("start"), Rang("geraete"), Rang("zusammen"), Rang("apps"))
+	if Rang("start") >= Rang("geraete") || Rang("kalender")+5 >= Rang("apps") || Rang("gibtsnicht") != 0 {
+		t.Errorf("Rang: start %d, geraete %d, kalender %d, apps %d", Rang("start"), Rang("geraete"), Rang("kalender"), Rang("apps"))
 	}
 }
 
@@ -99,9 +99,9 @@ func TestStartHasTwelveTiles(t *testing.T) {
 		return out
 	}
 	for o, want := range map[Ort][]string{
-		Kachel:      {"kalender", "einkauf", "notizen", "kontakte", "fotos", "dokumente", "netzlaufwerk", "hoeren", "energie", "archiv", "standort", "auftraege"},
+		Kachel:      {"einkauf", "notizen", "kontakte", "dokumente", "netzlaufwerk", "hoeren", "energie", "archiv", "standort", "auftraege"},
 		HoerenSehen: {"musik", "platte", "discogs", "podcasts", "gesehen"},
-		Zahnrad:     {"meine-daten", "ausloeser", "zusammen", "apps", "box"},
+		Zahnrad:     {"meine-daten", "kalender", "ausloeser", "apps", "box"},
 	} {
 		if got := an(o); !slices.Equal(got, want) {
 			t.Errorf("ort %d: %v, want %v", o, got, want)

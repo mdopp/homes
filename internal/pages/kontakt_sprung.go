@@ -50,7 +50,9 @@ func istSprung(was string) bool {
 }
 
 // fotosAn: Immich is on the box, and Homes knows its address.
-func (cfg StartConfig) fotosAn() bool { return cfg.Gesichter != nil && alleAn(cfg, []string{"fotos"}) }
+func (cfg StartConfig) fotosAn() bool {
+	return cfg.Gesichter != nil && (cfg.Module == nil || cfg.Module.An("fotos"))
+}
 
 // maxArchivSuche is how many numbers and e-mails the archive's search
 // takes: msgvault's limit of alternatives (search.MaxORBranches).

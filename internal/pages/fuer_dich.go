@@ -23,9 +23,9 @@ import (
 // FuerDich is the one place for what is a person's to do (owner 2026-12-22:
 // „nur noch eine Stelle, ‚Für dich‘“). „Entscheiden“ is what goes on only
 // when she says so, exactly what every surface counts (internal/warten);
-// „Wenn du mal Zeit hast“ is the rest, folded, without a number: the three
-// that matter most, the others behind „Alle anzeigen“, each put off or put
-// away with a tap. Nothing moves from the second to the first by its age.
+// „Wenn du mal Zeit hast“ is the rest, without a number and never folded
+// (owner 2026-12-24: who opened it wants to see it), what matters most
+// first, each put off or put away with a tap. Nothing moves from the second to the first by its age.
 func FuerDich(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != warten.Pfad {
@@ -47,8 +47,8 @@ func fd(r *http.Request) func(string) string {
 	return func(id string) string { return texte.Von(r).T(texte.ID("fuer-dich." + id)) }
 }
 
-// spaeterTage is „Später“: one tap, four weeks; zuerst how many show at once.
-const spaeterTage, zuerst = 28, 3
+// spaeterTage is „Später“: one tap, four weeks.
+const spaeterTage = 28
 
 func fuerDichSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, gesagt string) {
 	st, zeit, weg, stumm := fuerDichLesen(r, cfg)
@@ -76,12 +76,7 @@ func fuerDichSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, gesa
 		b.WriteString("<p class=ruhe>" + esc(t("nichts")) + "</p>")
 	}
 	if len(zeit) > 0 {
-		n := min(zuerst, len(zeit))
-		b.WriteString(`<details class="karte zeit"><summary>` + esc(t("zeit")) + `</summary><ul>` + zeitZeilen(t, zeit[:n]) + "</ul>")
-		if len(zeit) > n {
-			b.WriteString(`<details class=alle><summary>` + esc(t("alle")) + `</summary><ul>` + zeitZeilen(t, zeit[n:]) + "</ul></details>")
-		}
-		b.WriteString("</details>")
+		b.WriteString(`<section class=zeit aria-labelledby=zeit><h2 id=zeit>` + esc(t("zeit")) + `</h2><ul>` + zeitZeilen(t, zeit) + "</ul></section>")
 	}
 	if len(weg) > 0 {
 		b.WriteString(`<details class=weggelegt><summary>` + esc(t("weggelegt")) + `</summary><ul>`)
@@ -332,6 +327,6 @@ const fuerDichStyle = `<style>.ruhe{margin:20px 0;color:var(--muted)}.gesagt{col
 article.karte{margin:12px 0 0;padding:16px;border-radius:16px;background:var(--card)}article.karte h3{margin:0;font-size:1rem;font-weight:600}article.karte p,.zeit p{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}
 .wege{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:10px 0 0}.wege form{margin:0}.wege .haupt,.wege .neben{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:0;border-radius:999px;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .wege .haupt{background:var(--accent-soft);color:var(--accent)}.wege .neben{background:var(--line);color:var(--ink)}.wege .leise,.weggelegt .leise{min-height:44px;padding:0 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:.9rem;text-decoration:none;cursor:pointer}
-.mehr p{font-size:.85rem}.mehr summary,.zeit summary,.weggelegt summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.mehr summary{color:var(--muted);font-size:.9rem}.mehr summary::after,.zeit summary::after,.weggelegt summary::after{content:"▸";margin-left:8px;color:var(--muted)}details[open]>summary::after{content:"▾"}
-.zeit{margin:24px 0 0;padding:4px 16px;border-radius:16px;background:var(--card)}.zeit>summary{font-weight:600}.alle{border-top:1px solid var(--line)}.alle summary{color:var(--accent)}.alle li:first-child{border-top:0}.zeit ul,.weggelegt ul{list-style:none;margin:0;padding:0;background:none;border-radius:0}.zeit li{padding:14px 0;border-top:1px solid var(--line)}.zeit li b{display:block}.zeit p{font-size:.9rem}
+.mehr p{font-size:.85rem}.mehr summary,.weggelegt summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.mehr summary{color:var(--muted);font-size:.9rem}.mehr summary::after,.weggelegt summary::after{content:"▸";margin-left:8px;color:var(--muted)}details[open]>summary::after{content:"▾"}
+.zeit{margin:24px 0 0}.zeit ul{padding:0 16px;border-radius:16px;background:var(--card)}.weggelegt ul{list-style:none;margin:0;padding:0;background:none;border-radius:0}.zeit ul{list-style:none;margin:8px 0 0}.zeit li{padding:14px 0}.zeit li+li{border-top:1px solid var(--line)}.zeit li b{display:block}.zeit p{font-size:.9rem}
 .weggelegt{margin:16px 0 0;color:var(--muted);font-size:.9rem}.weggelegt li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line)}.weggelegt form{margin:0}.mehr{margin:0 0 -8px}</style>`

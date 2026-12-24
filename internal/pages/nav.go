@@ -35,7 +35,6 @@ const (
 	iconStandort     = `<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>`
 	iconNetzlaufwerk = `<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>`
 	iconAufgaben     = `<path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/>`
-	iconZusammen     = `<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="20" r="2"/><path d="M6.5 7.5l3.3 2.8M17.5 7.5l-3.3 2.8M12 15v3"/>`
 	iconArchiv       = `<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>`
 	iconApps         = `<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 14l6-6M11 8h5v5"/>`
 	iconZahnrad      = `<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/><circle cx="12" cy="12" r="6.4"/>`
@@ -49,7 +48,7 @@ var bild = map[string]string{"geraete": iconGeraete, "kalender": iconKalender, "
 	"fotos":   `<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>`,
 	"hoeren":  `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>`,
 	"gesehen": iconGesehen, "musik": iconMusik, "daten": iconDaten, "standort": iconStandort, "netzlaufwerk": iconNetzlaufwerk, "aufgaben": iconAufgaben,
-	"zusammen": iconZusammen, "archiv": iconArchiv, "box": iconBox, "apps": iconApps}
+	"archiv": iconArchiv, "box": iconBox, "apps": iconApps}
 
 // navWort is an entry's word by its German title, which stays the entry's
 // key: the page it marks, its tab (owner 2026-11-18: the reader's language).

@@ -342,7 +342,6 @@ func seiten(s site) []modul.Route {
 	person(pages.SpurenPath, start) // Start's traces of what the box lacks (ADR 0001 §10)
 	person(pages.AnfordernPath, pages.Anfordern(family))
 	person(pages.ModulPages, pages.ModulSeite(family))     // a module, admins: where a wish leads
-	person(pages.ZusammenPath, pages.Zusammen(family))     // „So hängt alles zusammen“, under Mehr
 	person(pages.MeineDatenPath, pages.MeineDaten(family)) // each source of the person's data and its last arrival (homes#342)
 	person(pages.ArchivPath, pages.Archiv(family))         // her archive's card: published and live (ADR 0005 §8)
 	person(pages.ArchivLivePath, pages.Archiv(family))

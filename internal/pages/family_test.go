@@ -92,8 +92,8 @@ func TestEveryPageLeadsBackToStart(t *testing.T) {
 	_, body, _ := familyPage(t, Start, all, "GET", "/start", "family")
 	mustNotContain(t, body, "<nav class=zurueck", "<nav class=tabs")
 	tiles := section(t, body, "karte-bereiche")
-	mustContain(t, tiles, `<a href="/kalender">`, `<a href="/notizen">`, `<a href="/energie">`, "<svg")
-	mustNotContain(t, tiles, `href="/raeume"`, `href="/start"`)
+	mustContain(t, tiles, `<a href="/notizen">`, `<a href="/energie">`, "<svg")
+	mustNotContain(t, tiles, `href="/kalender"`, `href="/raeume"`, `href="/start"`)
 	// in the reader's language
 	req := httptest.NewRequest("GET", "/raeume", nil)
 	req.Header.Set("Accept-Language", "en")
@@ -274,7 +274,7 @@ func TestFamilyPagesDoNotWaitForAHangingBackend(t *testing.T) {
 		path string
 		want string
 		says string
-	}{{Start, "/start", "<h1>Homes</h1>", "<small>antwortet gerade nicht</small>"}, {Kalender, "/kalender", "<h1>Kalender</h1>", "Der Kalender antwortet gerade nicht."}} {
+	}{{Kalender, "/kalender", "<h1>Kalender</h1>", "Der Kalender antwortet gerade nicht."}} {
 		began := time.Now()
 		code, body, _ := familyPage(t, p.page, StartConfig{Calendar: cal, Notes: nd, Module: kalenderModule(t)}, "GET", p.path, "")
 		if took := time.Since(began); took > 3*time.Second || code != 200 {

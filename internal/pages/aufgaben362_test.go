@@ -91,7 +91,7 @@ func cfg362(t *testing.T, old bool) StartConfig {
 
 // zeitTeil is „Wenn du mal Zeit hast“ of the page, "" without it.
 func zeitTeil(body string) string {
-	i := strings.Index(body, `<details class="karte zeit">`)
+	i := strings.Index(body, `<section class=zeit `)
 	if i < 0 {
 		return ""
 	}
@@ -100,9 +100,8 @@ func zeitTeil(body string) string {
 }
 
 // Owner 2026-12-22: „nur noch eine Stelle, ‚Für dich‘“. Per viewer: what
-// waits for a decision with the one number, the rest folded, without a
-// number, what protects the data first, three at once and the others
-// behind „Alle anzeigen“. The owner (an admin, with an archive) sees all of
+// waits for a decision with the one number, the rest open, without a
+// number, what protects the data first. The owner (an admin, with an archive) sees all of
 // it; an admin who is not the owner the box's but not anna's archive;
 // another person only theirs and the household's. A key leads to its form
 // on Laib's page and back; a task that waits for a key is one row with it;
@@ -118,9 +117,8 @@ func TestFuerDichPerViewer(t *testing.T) {
 		` id=aufgabe-20><b>Zweite Festplatte einbauen</b><p>Anleitung: <a href="https://laib.box.test/hilfe/platte">https://laib.box.test/hilfe/platte</a>.</p>`, ` id=aufgabe-23><b>Für alle</b>`)
 	mustNotContain(t, zeit, "Post-Passwort eintragen", "Später erst", "data-anzahl", "orange")
 	mustNotContain(t, owner, "Bens Sache", "Discogs-Schlüssel")
-	oben, alle, _ := strings.Cut(zeit, "<details class=alle><summary>Alle anzeigen</summary>")
-	if strings.Count(oben, "<li ") != 3 || strings.Count(alle, "<li ") != 2 {
-		t.Errorf("three at once, the rest behind Alle anzeigen:\n%s", zeit)
+	if strings.Count(zeit, "<li ") != 5 || strings.Contains(zeit, "<summary>") {
+		t.Errorf("all five, nothing folded (owner 2026-12-24):\n%s", zeit)
 	}
 	before(t, zeit, "Zweite Festplatte", "Whoami") // what protects the data first
 	before(t, zeit, "Whoami", "Im Archiv")

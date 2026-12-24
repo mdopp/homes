@@ -578,19 +578,16 @@ test('Daten sichern is on Meine Daten, the phone change folded', async ({ page }
   expect(await above(page, 'p.schluessel', 'details.wechsel')).toBe(true);
 });
 
-// Owner 2026-12-22, „nur noch eine Stelle“ (ADR 0010): „Wenn du mal Zeit hast“ is folded and has no
-// number; three at once, the rest behind „Alle anzeigen“; each row one button to where it is done.
-test('Für dich: what has time is folded, three at once, each row one tap away', async ({ page, request }, info) => {
+// Owner 2026-12-22, „nur noch eine Stelle“ (ADR 0010): „Wenn du mal Zeit hast“ is open (2026-12-24) and has no
+// number; each row one button to where it is done.
+test('Für dich: what has time is there at once, each row one tap away', async ({ page, request }, info) => {
   await request.get('/demo/aufgaben');
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/aufgaben'); // the old address
   await expect(page).toHaveURL(/\/fuer-dich$/);
-  const zeit = page.locator('details.zeit');
+  const zeit = page.locator('section.zeit');
   const rows = zeit.locator('li[data-zeit]');
-  await expect(rows.first()).toBeHidden();
-  await zeit.locator('summary').first().click();
-  await expect(rows.locator('visible=true')).toHaveCount(3);
-  await zeit.getByText('Alle anzeigen').click();
+  await expect(rows.first()).toBeVisible();
   expect(await rows.locator('visible=true').count()).toBeGreaterThan(3);
   const key = zeit.locator('li', { hasText: 'Dokumenten-Mails: Passwort des Postfachs' });
   await expect(key.getByRole('link', { name: 'Schlüssel eintragen' })).toHaveAttribute('href', /schluessel\?name=DOKUMENTE_MAIL_PASSWORD_ANNA&zurueck=https%3A%2F%2Fhomes\.example%2Ffuer-dich$/);
@@ -608,8 +605,6 @@ test('a thing is put off in place, brought back, and a failure is said', async (
   await request.get('/demo/laib?ms=600');
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/fuer-dich');
-  await page.locator('details.zeit > summary').click();
-  await page.getByText('Alle anzeigen').click();
   await mark(page);
   const row = page.locator('#aufgabe-8');
   await expect(row.locator('a.haupt')).toHaveAttribute('href', '/willkommen');
@@ -617,7 +612,6 @@ test('a thing is put off in place, brought back, and a failure is said', async (
   await expect(row.getByRole('button', { name: 'Stellt zurück …' })).toBeDisabled();
   await expect(page.locator('.gesagt')).toHaveText('Kommt in vier Wochen wieder.');
   await expect(page.locator('#aufgabe-8')).toHaveCount(0);
-  await expect(page.locator('details.zeit')).toHaveAttribute('open', '');
   expect(await stays(page)).toBe(true);
   await page.locator('details.weggelegt > summary').click();
   await bild(page, info, 'fuer-dich-weggelegt.png', { fullPage: true });
@@ -791,8 +785,8 @@ test('Musik is how music gets in, its files, and the records by Discogs', async 
   await expect(page.locator('p.ruhig').last()).toContainText('Discogs: verbunden mit');
   await bild(page, info, 'musik-demo.png', { fullPage: true });
   await request.get('/demo/musik?leer=1&discogs=0');
-  await page.reload();
-  await expect(rows).toHaveCount(0);
+  // the page shows Laib's last answer at once; the next one is read behind it
+  await expect(async () => { await page.reload(); await expect(rows).toHaveCount(0, { timeout: 500 }); }).toPass({ timeout: 25_000 });
   await expect(page.locator('[data-auffrischen]')).toHaveCount(0);
   await expect(page.locator('.musik-platten a')).toHaveText([/Wunschliste · \d+/, 'Mit Discogs verbinden']);
   await bild(page, info, 'musik-leer.png', { fullPage: true });
@@ -1447,7 +1441,8 @@ test("Start is the app's start screen", async ({ page }) => {
   const sprechen = page.locator('header.marke').getByRole('button', { name: /^Sprechen/ });
   await expect(sprechen).toHaveAttribute('href', '/sprechen');
   expect(await tiles.getByRole('listitem').count()).toBeLessThanOrEqual(12);
-  await expect(tiles.getByRole('link', { name: /^Kalender/ })).toHaveAttribute('href', '/kalender');
+  await expect(tiles.getByRole('link', { name: /^Einkauf/ })).toHaveAttribute('href', '/einkauf');
+  await expect(tiles.getByRole('link', { name: /^(Kalender|Fotos)/ })).toHaveCount(0); // owner 2026-12-24
   await expect(page.getByRole('textbox', { name: 'Sprechen' })).toHaveCount(0);
   for (const gone of ['Braucht dich', 'Heute', 'Im Haus', 'Alles in Ordnung']) await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);
   await expect(page.locator('.datum')).toHaveCount(0);
@@ -1603,37 +1598,6 @@ test('a wish Laib cannot take is said on the page, the trace stays', async ({ pa
   await bild(page, info, 'spuren-7-fehler.png');
   await request.get('/demo/laib?ms=0&fehler=0');
 });
-
-// owner 2026-11-05: „So hängt alles zusammen“, behind Start's gear; the web fits a 411 px phone in
-// both themes, and each „Das geht“ moment is a tap to the real place
-for (const scheme of ['dark', 'light']) {
-  test.describe(`zusammen ${scheme}`, () => {
-    test.use({ colorScheme: scheme });
-    test(`So hängt alles zusammen at 411 px, ${scheme}`, async ({ page }, info) => {
-      await page.setViewportSize({ width: 411, height: 900 });
-      await page.goto('/einstellungen');
-      await page.getByRole('link', { name: /So hängt alles zusammen/ }).first().click();
-      await expect(page).toHaveURL(/\/zusammen$/);
-      await expect(page.getByRole('img', { name: /Haushalts-Kontakt/ })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Fotos vom Handy landen von selbst in Immich' })).toHaveAttribute('href', 'https://photos.example');
-      // owner 2026-11-05: the contact's Fotos and the Standortverlauf are in the picture
-      const netz = page.locator('svg.netz');
-      await expect(netz.locator('text', { hasText: 'Zeitleiste' })).toBeVisible();
-      await expect(netz.locator('text', { hasText: /^Fotos$/ })).toBeVisible();
-      await expect(netz.locator('line[x2="180"][y2="316"]')).toHaveCount(1);
-      await expect(page.getByRole('link', { name: 'Ein Tipp vom Kontakt zu allen Fotos dieser Person' })).toHaveAttribute('href', '/kontakte');
-      await expect(page.getByRole('link', { name: 'Google-Zeitachse teilen, die Zeitleiste füllt sich' })).toHaveAttribute('href', '/standort');
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(wide).toBeLessThanOrEqual(411);
-      const geht = page.locator('section[aria-labelledby=karte-das-geht] li a');
-      await expect(geht).not.toHaveCount(0);
-      for (const href of await geht.evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
-        expect(href).toMatch(/^(\/(kontakte|kalender|standort|raeume|einstellungen#spuren)|https:\/\/photos\.example)$/);
-      }
-      await bild(page, info, `zusammen-411-${scheme}.png`, { fullPage: true });
-    });
-  });
-}
 
 // owner 2026-11-06 („Dokumente … von der Oberfläche suchbar“): the Dokumente page opens with one
 // search field, the shortcuts, the Bereiche and the types; typing fetches the list into the page
@@ -2403,8 +2367,6 @@ test('what waits: the badge, Start, the list and the Box agree', async ({ page, 
 // antwortPruefen opens the answer to a contact's link from „Für dich“.
 async function antwortPruefen(page) {
   await page.goto('/fuer-dich');
-  await page.locator('details.zeit > summary').click();
   const zeile = page.locator('li[data-zeit]', { hasText: '1 Kontakt-Antwort prüfen' });
-  if (!(await zeile.isVisible())) await page.getByText('Alle anzeigen').click();
   await zeile.locator('a.haupt').click();
 }

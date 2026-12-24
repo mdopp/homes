@@ -40,7 +40,7 @@ var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/ener
 	"/kalender/aendern": "kalender-aendern",
 	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)
 	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", HoerenSehenPath: "hoeren-sehen", ZahnradPath: "einstellungen", ArchivPath: "archiv",
-	ZusammenPath: "zusammen", WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
+	WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
 	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", KontaktEinladenPath: "kontakt-einladen", MeineKontaktePath: "meine-kontakte",
 	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen", KontakteGruppenPath: "kontakt-gruppen"}
 
@@ -220,7 +220,7 @@ var says = map[string]string{
 	"seite.koppeln": "Ein Telefon gekoppelt", "seite.mehr": "Mehr geöffnet",
 	"seite.willkommen": "Willkommen geöffnet", "seite.einrichten": "Eine Einrichtung geöffnet", "seite.familie": "Familie geöffnet",
 	"seite.familie-person": "Eine Person der Familie geöffnet", "seite.rezeptbuch": "Rezepte geöffnet", "seite.meine-daten": "Meine Daten geöffnet",
-	"seite.zusammen": "„So hängt alles zusammen“ geöffnet", "seite.wer-ist-wer": "Wer ist wer geöffnet", "seite.tag": "Einen Tag geöffnet",
+	"seite.wer-ist-wer": "Wer ist wer geöffnet", "seite.tag": "Einen Tag geöffnet",
 	"seite.kontakt-einladen": "Jemanden seine Kontaktdaten eintragen lassen", "seite.meine-kontakte": "Meine Kontakte geöffnet",
 	"seite.kontakt-gruppen":  "Gruppen geöffnet",
 	"sprechen.mikrofon":      "Ins Mikrofon gesprochen",

@@ -52,7 +52,6 @@ import (
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
-	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/jellyfin"
@@ -305,11 +304,6 @@ func main() {
 	zugangDemo()
 	mux.HandleFunc(pages.ZugangPath, pages.Zugang(zug))
 	mux.HandleFunc("/demo/zugang", func(w http.ResponseWriter, r *http.Request) { zugangDemo() })
-	// „So hängt alles zusammen“ on a box with all its threads (owner 2026-11-05: „auch im Bild,
-	// genau wie der Standort“): Standortverlauf on, and Immich for the contacts (no key: Fotos searches)
-	zusammen := mitLaib
-	zusammen.Module, zusammen.Gesichter = demoModule(false, "standort"), &gesichter.Gesichter{Web: "https://photos.example", Dir: dir}
-	mux.HandleFunc(pages.ZusammenPath, pages.Zusammen(zusammen))
 	// Musik (owner 2026-11-04: „nur Dateien darstellen“): a file being sorted in, one done, one beets
 	// kept back; /demo/musik?leer=1 empties the inbox and beets' status, ?discogs=0 is Anna without Discogs
 	musikCfg := mitLaib

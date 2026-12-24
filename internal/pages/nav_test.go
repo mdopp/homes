@@ -14,7 +14,7 @@ import (
 func TestKatalogMatchesThePages(t *testing.T) {
 	seiten := map[string]string{"dokumente": DokumentePath, "kontakte": KontaktePath, "familie": FamiliePath, "einkauf": EinkaufPath,
 		"rezepte": RezeptePath, "platte": PlattePath, "discogs": DiscogsPath, "podcasts": PodcastsPath, "gesehen": GesehenPath, "musik": MusikPath,
-		"zusammen": ZusammenPath, "meine-daten": MeineDatenPath, "daten-sichern": DatenPath, "archiv": ArchivPath, "standort": StandortPath,
+		"meine-daten": MeineDatenPath, "daten-sichern": DatenPath, "archiv": ArchivPath, "standort": StandortPath,
 		"hoeren": HoerenSehenPath, "aufgaben": warten.Pfad, "sprechen": "/sprechen"}
 	for _, b := range modul.Katalog {
 		if w := texte.T(texte.ID(b.Wort)); w == b.Wort || w == "" {

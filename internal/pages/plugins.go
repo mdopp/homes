@@ -16,7 +16,7 @@ import (
 // did not answer now is what it said last, with a quiet line.
 
 // pluginIcons are the icon names a plugin may choose; another is iconBox.
-var pluginIcons = map[string]string{"archiv": iconArchiv, "dokumente": iconDokumente, "daten": iconDaten, "zusammen": iconZusammen, "aufgaben": iconAufgaben}
+var pluginIcons = map[string]string{"archiv": iconArchiv, "dokumente": iconDokumente, "daten": iconDaten, "aufgaben": iconAufgaben}
 
 // pluginArten sorts a plugin's task among Homes' own.
 var pluginArten = map[string]int{"schluessel": artSchluessel, "einrichten": artEinrichten}
@@ -47,7 +47,7 @@ func pluginEintraege(r *http.Request, cfg StartConfig) (out []modul.Eintrag) {
 			out = append(out, modul.Eintrag{Titel: texte.T("bereich.archiv"), Pfad: s.Link, Icon: iconArchiv, Ort: modul.Kachel, Rang: modul.Rang("archiv")})
 			continue
 		}
-		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Zahnrad, Rang: modul.Rang("zusammen") + 5})
+		out = append(out, modul.Eintrag{Titel: s.Name, Pfad: s.Link, Icon: cmp.Or(pluginIcons[s.Icon], iconBox), Ort: modul.Zahnrad, Rang: modul.Rang("kalender") + 5})
 	}
 	return out
 }
