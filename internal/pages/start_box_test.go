@@ -207,18 +207,18 @@ func TestStartTilesAndAccountFollowTheViewer(t *testing.T) {
 	mustContain(t, body, `href="/einstellungen" aria-label="Einstellungen"`)
 	mustNotContain(t, body, "/mehr", "<nav class=tabs", "<nav class=zurueck", `href="/meine-daten"`, "class=konto")
 
-	_, body = zahnradPageAs(t, StartConfig{}, "anna", "family")
-	mustContain(t, body, `<a href="/zusammen">`, `<a href="/meine-daten">`, `<a href="/fuer-dich"><b>Wenn du mal Zeit hast</b>`)
+	_, body = zahnradPageAs(t, StartConfig{Module: kalenderModule(t)}, "anna", "family")
+	mustContain(t, body, `<a href="/meine-daten">`, `<a href="/fuer-dich"><b>Wenn du mal Zeit hast</b>`)
 	mustNotContain(t, body, `href="/box"`, "Nur für Admins")
 	mustContain(t, body, `<p class=konto>Angemeldet als <span class=wer>anna</span> · <a href=/abmelden>Abmelden</a></p>`)
-	before(t, body, `href="/zusammen"`, "class=konto")
+	before(t, body, `href="/kalender"`, "class=konto")
 
 	_, body = zahnradPageAs(t, StartConfig{}, "carla", "family,admins")
 	mustContain(t, body, `<a href="/box">`, `<a href="/meine-daten">`)
 	before(t, body, ">Nur für Admins</h2>", `<a href="/box">`)
 
-	_, body = zahnradPageAs(t, StartConfig{}, "", "")
-	mustContain(t, body, `<a href="/zusammen">`)
+	_, body = zahnradPageAs(t, StartConfig{Module: kalenderModule(t)}, "", "")
+	mustContain(t, body, `<a href="/kalender">`)
 	mustNotContain(t, body, `href="/meine-daten"`, `href="/box"`, `href="/fuer-dich"`, "class=konto", "Abmelden")
 
 	if code, _, _ := familyPage(t, Elsewhere, StartConfig{}, "GET", "/mehr", "family"); code != http.StatusNotFound {

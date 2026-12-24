@@ -528,7 +528,8 @@ budget cmd 1972 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, a phone's change on the network drive is seen by the replaced file, not by its time, and one at a time (a fix to the phone's own account; owner 2026-12-22: „Wenn Homes größer wird ist das OK.“) (connectors 22,071 -> 22,088)
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (connectors 22,088 → 22,104): a standing card says `ruht`, a report without a question is „blockiert“; Laib's second list gone
 # 2026-12-22, an order says which skills it was given and opened (laib Ablauf L-219, owner 2026-12-22: „Ja mach das“; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 22,104 → 22,143): the runs' record read, each title once
-budget connectors 22133 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-24, a page shows a service's last status and reads the next behind it (laib.Eigenes; owner 2026-12-24: „Musik braucht gerade sehr lange“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1)
+budget connectors 22200 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):

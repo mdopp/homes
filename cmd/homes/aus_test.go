@@ -102,7 +102,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"/einkauf?liste=liste-musik", "<h1>Musik</h1>", "<h1>Musik</h1>"}, {"/einkauf?liste=liste-musik", "Listen verwalten", "!Listen verwalten"},
 			{"mcp:", `"einkaufsliste_dazu"`, `!"einkaufsliste_dazu"`}},
 		// H5, one Radicale account: each goes alone, the others keep theirs
-		"kalender": {{kacheln, `href="/kalender"`, `!href="/kalender"`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
+		"kalender": {{"/einstellungen", `href="/kalender"`, `!href="/kalender"`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
 			{"/kalender/erinnerung/milch-1", "Milch kaufen", "!Milch kaufen"},
 			{"mcp:", `"termin_anlegen"`, `!"termin_anlegen"`}},
 		"kontakte": {{"/kontakte/urn:uuid:b", "Bernd Bauer", "!Bernd Bauer"},

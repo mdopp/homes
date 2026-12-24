@@ -58,7 +58,7 @@ func writeMusik(w http.ResponseWriter, r *http.Request, cfg StartConfig, said, u
 		}
 		b.WriteString("</div>")
 	}
-	b.WriteString(musikDazu(r, cfg, beetsLesen(ctx, cfg)) + musikPlatten(ctx, r, cfg))
+	b.WriteString(musikDazu(r, cfg, beetsLesen(ctx, cfg, false)) + musikPlatten(ctx, r, cfg))
 	writePage(w, http.StatusOK, b)
 }
 
@@ -82,11 +82,16 @@ type beetsStand struct {
 }
 
 // beetsLesen is the files' state: beets' own status from laib (nothing when laib does not
-// say), the inbox's entries the importer has not finished, and what it kept back.
-func beetsLesen(ctx context.Context, cfg StartConfig) beetsStand {
+// say), the inbox's entries the importer has not finished, and what it kept back. frisch
+// asks laib now: who uploaded a file decides who may delete it.
+func beetsLesen(ctx context.Context, cfg StartConfig, frisch bool) beetsStand {
 	var st beetsStand
 	if cfg.Laib != nil {
-		if _, own, err := cfg.Laib.ServiceStatus(ctx, "beets"); err != nil {
+		lesen := cfg.Laib.Eigenes
+		if frisch {
+			lesen = cfg.Laib.EigenesFrisch
+		}
+		if own, err := lesen(ctx, "beets"); err != nil {
 			protokoll.Printf("homes: musik: laib status beets: %v", err)
 		} else if len(own) > 0 {
 			json.Unmarshal(own, &st)
@@ -290,7 +295,7 @@ type liegen struct {
 func liegtZurueck(r *http.Request, cfg StartConfig, run, name string) liegen {
 	ctx, cancel := context.WithTimeout(r.Context(), backendWait)
 	defer cancel()
-	for _, k := range beetsLesen(ctx, cfg).kept {
+	for _, k := range beetsLesen(ctx, cfg, true).kept {
 		if k.run == run && k.name == name {
 			return k
 		}

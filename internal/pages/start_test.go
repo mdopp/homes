@@ -394,43 +394,14 @@ func zahnradPageAs(t *testing.T, cfg StartConfig, user, groups string) (int, str
 	return code, body
 }
 
-// kalenderModule is a box with the Kalender module on.
+// kalenderModule is a box with the Kalender module on, and Notizen, a tile.
 func kalenderModule(t *testing.T, more ...modul.Modul) *modul.Liste {
 	t.Helper()
-	l, err := modul.Bauen(append([]modul.Modul{{Name: "kalender", Nav: Nav("kalender")}}, more...))
+	l, err := modul.Bauen(append([]modul.Modul{{Name: "kalender", Nav: Nav("kalender")}, {Name: "notizen", Nav: Nav("notizen")}}, more...))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return l
-}
-
-// owner 2026-12-06: Heute moved onto the Kalender tile — the next of today's
-// and tomorrow's appointments and due reminders, an overdue one first;
-// nothing coming, no line; done, past, later and undated left out.
-func TestStartKalenderZeile(t *testing.T) {
-	cfg := familyEvening(t)
-	cfg.Module = kalenderModule(t)
-	_, body := startPage(t, cfg, "family")
-	if got := tileLine(t, body, "/kalender"); got != "<small>19:00 Müll rausbringen</small>" {
-		t.Errorf("Kalender's line: %q", got)
-	}
-
-	dav, cal := calendar(t)
-	dav.Put("/homes/familie/a.ics", todo("a", "Irgendwann", ""))
-	dav.Put("/homes/familie/b.ics", todo("b", "Liegt schon", "DUE:20261013T070000Z\r\n"))
-	dav.Put("/homes/familie/e.ics", event("e", "20261014T120000Z", "20261014T130000Z", "Termin"))
-	_, body = startPage(t, StartConfig{Calendar: cal, Module: kalenderModule(t)}, "")
-	if got := tileLine(t, body, "/kalender"); got != "<small>überfällig: Liegt schon</small>" {
-		t.Errorf("the overdue first: %q", got)
-	}
-
-	dav2, cal2 := calendar(t)
-	dav2.Put("/homes/familie/s.ics", event("s", "20261020T150000Z", "20261020T160000Z", "Später"))
-	_, body = startPage(t, StartConfig{Calendar: cal2, Module: kalenderModule(t)}, "")
-	if got := tileLine(t, body, "/kalender"); got != "<small>Termine der Familie</small>" {
-		t.Errorf("nothing today or tomorrow: what is there, %q", got)
-	}
-	mustNotContain(t, body, "Später")
 }
 
 // owner 2026-12-06: Alles auf einen Blick is every area this box has for
@@ -445,13 +416,13 @@ func TestStartTilesFromTheCatalog(t *testing.T) {
 		modul.Modul{Name: "podcasts", Titel: "Podcasts", Warum: modul.Fehlt, Grund: "Kein Audiobookshelf.", Nav: Nav("podcasts")})
 	_, body := startPage(t, StartConfig{HA: hc, Module: l}, "family")
 	g := section(t, body, "karte-bereiche")
-	mustContain(t, g, `<a href="/kalender">`, `<a href="/energie">`)
-	mustNotContain(t, g, `href="/podcasts"`, `href="/raeume"`, `href="/sprechen"`, `href="/hoeren-sehen"`) // nothing to hear or watch: no empty tile
-	before(t, g, `href="/kalender"`, `href="/energie"`)
+	mustContain(t, g, `<a href="/notizen">`, `<a href="/energie">`)
+	mustNotContain(t, g, `href="/kalender"`, `href="/podcasts"`, `href="/raeume"`, `href="/sprechen"`, `href="/hoeren-sehen"`) // nothing to hear or watch: no empty tile
+	before(t, g, `href="/notizen"`, `href="/energie"`)
 	before(t, body, `href="/sprechen"`, "karte-bereiche") // the microphone, in the head
 	mustNotContain(t, body, "id=spuren")                  // behind the gear
 	_, rad := zahnradPageAs(t, StartConfig{HA: hc, Module: l}, "anna", "family")
-	mustContain(t, rad, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
+	mustContain(t, rad, `<a href="/kalender"><b>Kalender verwalten</b>`, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
 }
 
 // owner 2026-12-06: Jetzt is the app's — at most two hints, only while
@@ -542,9 +513,6 @@ func TestStartSaysPlainlyWhatDoesNotAnswer(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	mustContain(t, body, "<h2 id=karte-deine-geraete>Deine Geräte</h2>", "Deine Favoriten sind gerade nicht zu sehen.")
-	if got := tileLine(t, body, "/kalender"); got != "<small>antwortet gerade nicht</small>" {
-		t.Errorf("Kalender's line: %q", got)
-	}
 	mustNotLeak(t, body, "Flur", "Laib", "favoriten.json", "Alles in Ordnung", "<form", host(hc.URL), host(cal.URL))
 }
 

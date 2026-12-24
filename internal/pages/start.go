@@ -271,20 +271,16 @@ func Start(cfg StartConfig) http.HandlerFunc {
 
 // startDaten is what Start read, each backend within backendWait.
 type startDaten struct {
-	now     time.Time
-	loc     *time.Location
-	kept    *boxRead // laib's status as kept, never waited for (haus#67); nil: none yet
-	states  []ha.State
-	haErr   error
-	reg     ha.Registry
-	events  []caldav.Event
-	evErr   error
-	todos   []caldav.Todo
-	todoErr error
-	pins    bool // the person's Deine Geräte can be shown
-	favs    []string
-	favErr  error
-	zeilen  map[string]string // the areas' lines as the app gets them (/napi/einrichtung "bereiche")
+	now    time.Time
+	loc    *time.Location
+	kept   *boxRead // laib's status as kept, never waited for (haus#67); nil: none yet
+	states []ha.State
+	haErr  error
+	reg    ha.Registry
+	pins   bool // the person's Deine Geräte can be shown
+	favs   []string
+	favErr error
+	zeilen map[string]string // the areas' lines as the app gets them (/napi/einrichtung "bereiche")
 }
 
 // startLesen reads Start's backends side by side.
@@ -306,13 +302,6 @@ func startLesen(r *http.Request, cfg StartConfig, box *boxStatus) startDaten {
 			// what HA hides stays hidden; until the registry has been read, nothing is
 			func(ctx context.Context) { s.reg, _ = cfg.HA.CachedRegistry(ctx) })
 	}
-	if cfg.Calendar != nil {
-		reads = append(reads,
-			func(ctx context.Context) {
-				s.events, s.evErr = cfg.Calendar.Events(ctx, s.now, endOfTomorrow(s.now, s.loc))
-			},
-			func(ctx context.Context) { s.todos, s.todoErr = cfg.Calendar.OpenTodos(ctx) })
-	}
 	s.pins = cfg.Favorites != nil && cfg.HA != nil && person != ""
 	if s.pins {
 		reads = append(reads, func(context.Context) { s.favs, s.favErr = cfg.Favorites.For(person) })
@@ -322,7 +311,7 @@ func startLesen(r *http.Request, cfg StartConfig, box *boxStatus) startDaten {
 	}
 	fetch(r, reads...)
 	s.states = cfg.allAsSeen(s.states) // a cover wired the wrong way round, turned over (haus#64)
-	logErrs("start", map[string]error{"home assistant": s.haErr, "calendar": s.evErr, "reminders": s.todoErr, "favorites": s.favErr})
+	logErrs("start", map[string]error{"home assistant": s.haErr, "favorites": s.favErr})
 	return s
 }
 
@@ -478,61 +467,6 @@ func capital(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
-}
-
-// kalenderZeile is the Kalender tile's line (owner 2026-12-06: Heute
-// moved onto the tile): the next of today's and tomorrow's appointments
-// and due reminders, an overdue one first, „14:00 Zahnarzt Anna“; "" for none.
-func kalenderZeile(s startDaten) string {
-	type item struct {
-		at   time.Time
-		says string
-	}
-	var items []item
-	for _, e := range s.events {
-		when := zeit(e.Start, e.AllDay, s.now, s.loc)
-		if !e.AllDay && e.Start.Before(s.now) {
-			when = "jetzt"
-		}
-		items = append(items, item{e.Start, when + " " + summary(e.Summary)})
-	}
-	until := endOfTomorrow(s.now, s.loc)
-	for _, t := range s.todos {
-		if t.Due.IsZero() || !t.Due.Before(until) {
-			continue
-		}
-		when := zeit(t.Due, t.DueAllDay, s.now, s.loc)
-		if strings.HasPrefix(dueWords(t, s.now, s.loc), "überfällig") {
-			when = "überfällig:"
-		}
-		items = append(items, item{t.Due, when + " " + summary(t.Summary)})
-	}
-	if len(items) == 0 {
-		return ""
-	}
-	slices.SortStableFunc(items, func(a, b item) int { return a.at.Compare(b.at) })
-	return items[0].says
-}
-
-// zeit is a line's time on the Kalender tile: 14:00 today, morgen 08:30, heute or
-// morgen for a whole day.
-func zeit(t time.Time, allDay bool, now time.Time, loc *time.Location) string {
-	day := dayWord(t, now, loc)
-	switch {
-	case allDay && t.Before(now):
-		return "heute"
-	case allDay:
-		return day
-	case day == "heute":
-		return t.In(loc).Format("15:04")
-	}
-	return day + " " + t.In(loc).Format("15:04")
-}
-
-// endOfTomorrow is the midnight after tomorrow, in loc: the Kalender tile's horizon.
-func endOfTomorrow(now time.Time, loc *time.Location) time.Time {
-	y, m, d := now.In(loc).Date()
-	return time.Date(y, m, d+2, 0, 0, 0, 0, loc)
 }
 
 // saysNoSuchPage is what a path Homes does not serve says.

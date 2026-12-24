@@ -35,8 +35,8 @@ func (b Bereich) NurTelefon() bool { return b.Pfad == "" }
 
 // Katalog is every area in its one order. Start's tiles (Kachel) are the
 // same on the web and in the app (owner 2026-12-23: „Gleiches sieht
-// unterschiedlich aus … radikal einfach“): twelve, and a new area moves
-// into one of them instead of becoming the thirteenth. What is heard and
+// unterschiedlich aus … radikal einfach“): at most twelve, and a new area
+// moves into one of them instead of becoming one more. What is heard and
 // watched is behind one tile (HoerenSehen), what is seldom needed behind
 // the gear (Zahnrad). App is what an app before that list drew; a newer
 // one draws by Ort. Names follow one rule (owner 2026-12-06): „Geräte“ are
@@ -46,11 +46,9 @@ var Katalog = []Bereich{
 	{ID: "geraete", Wort: "modul.geraete", Icon: "geraete", Modul: "geraete", Pfad: "/raeume"},    // Start's „Deine Geräte“, „Alle →“, as in the app
 	{ID: "aufgaben", Wort: "nav.aufgaben", Icon: "aufgaben", Pfad: "/fuer-dich", Wer: Angemeldet}, // Start's „Für dich“ row, only while something waits
 
-	{ID: "kalender", Wort: "modul.kalender", Icon: "kalender", Modul: "kalender", Ort: Kachel, Pfad: "/kalender"},
 	{ID: "einkauf", Wort: "modul.einkauf", Icon: "einkauf", Modul: "einkauf", Ort: Kachel, Pfad: "/einkauf"},
 	{ID: "notizen", Wort: "modul.notizen", Icon: "notizen", Modul: "notizen", Ort: Kachel, Pfad: "/notizen"},
 	{ID: "kontakte", Wort: "modul.kontakte", Icon: "kontakte", Modul: "kontakte", Ort: Kachel, Pfad: "/kontakte"},
-	{ID: "fotos", Wort: "modul.fotos", Icon: "fotos", Modul: "fotos", Ort: Kachel, Pfad: "/fotos"}, // leads to Immich
 	{ID: "dokumente", Wort: "modul.dokumente", Icon: "dokumente", Modul: "dokumente", Ort: Kachel, Pfad: "/dokumente", App: true},
 	{ID: "netzlaufwerk", Wort: "bereich.dateien", Icon: "netzlaufwerk", Modul: "netzlaufwerk", Ort: Kachel, Pfad: "/netzlaufwerk", Wer: Angemeldet}, // the app opens the files themselves
 	{ID: "hoeren", Wort: "bereich.hoeren", Icon: "hoeren", Ort: Kachel, Pfad: "/hoeren-sehen"},                                                      // only while one of its rows is there
@@ -67,13 +65,14 @@ var Katalog = []Bereich{
 	{ID: "gesehen", Wort: "modul.gesehen", Icon: "gesehen", Modul: "gesehen", Ort: HoerenSehen, Pfad: "/gesehen", Wer: Angemeldet},
 
 	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Zahnrad, Pfad: "/meine-daten", Wer: Angemeldet},            // every source of the person's data, theirs only (homes#342)
+	{ID: "kalender", Wort: "bereich.kalender", Icon: "kalender", Modul: "kalender", Ort: Zahnrad, Pfad: "/kalender"},              // the days are in the phone's own calendar (owner 2026-12-24); here they are managed
 	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Ort: Zahnrad, Mehr: "ausloeser", App: true}, // the phone's own (ADR 0004)
 	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},                                                    // the phone's own, opened from Kontakte
-	{ID: "zusammen", Wort: "zusammen.titel", Icon: "zusammen", Ort: Zahnrad, Pfad: "/zusammen"},                                   // owner 2026-11-05
 	{ID: "apps", Wort: "bereich.apps", Icon: "apps", Ort: Zahnrad, Pfad: "/apps", Wer: Angemeldet, Mehr: "apps", App: true},       // Laib's list of the box's pages (owner 2026-12-09): the app opens apps_url
 	{ID: "box", Wort: "bereich.box", Icon: "box", Ort: Zahnrad, Pfad: "/box", Wer: NurAdmins},
 
 	{ID: "familie", Wort: "modul.familie", Icon: "kontakte", Modul: "familie", Pfad: "/familie"},                               // a segment of Kontakte
+	{ID: "fotos", Wort: "modul.fotos", Icon: "fotos", Modul: "fotos", Pfad: "/fotos"},                                          // leads to Immich; the task to connect it is „Wenn du mal Zeit hast“'s (owner 2026-12-24)
 	{ID: "rezepte", Wort: "bereich.rezepte", Icon: "rezepte", Modul: "notizen", Pfad: "/rezepte", App: true},                   // Einkauf's second tab
 	{ID: "daten-sichern", Wort: "modul.sicherung", Icon: "daten", Modul: "sicherung", Pfad: "/daten-sichern", Wer: Angemeldet}, // the doing, from Meine Daten and the phone
 	{ID: "sprechen", Wort: "modul.sprechen", Icon: "sprechen", Modul: "sprechen", Pfad: "/sprechen", App: true},                // the microphone in Start's head, the web's and the app's

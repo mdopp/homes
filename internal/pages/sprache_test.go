@@ -9,12 +9,12 @@ func TestStartSpeaksTheClientsLanguage(t *testing.T) {
 	named(t, "Ada")
 	type want struct{ has, hasNot []string }
 	german := want{[]string{"<html lang=de>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<h2 id=karte-deine-geraete>Deine Geräte</h2>", "Anna und Ben da",
-		"<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "<span class=name>Kalender</span>", `aria-label="Einstellungen"`},
+		"<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "<span class=name>Notizen</span>", `aria-label="Einstellungen"`},
 		[]string{"Your home", "Ta maison"}}
 	english := want{[]string{"<html lang=en>", "<p class=claim>Your home is doing fine.</p>", "<h2 id=karte-deine-geraete>Your devices</h2>", "Anna and Ben home",
-		">Everything at a glance</h2>", "<span class=name>Calendar</span>", `aria-label="Settings"`, ">All →</a>", "Tap to switch"},
+		">Everything at a glance</h2>", "<span class=name>Notes</span>", `aria-label="Settings"`, ">All →</a>", "Tap to switch"},
 		[]string{"lang=de", "Deinem Zuhause", "Alles auf einen Blick", "Abmelden"}}
-	french := want{[]string{"<html lang=fr>", "<p class=claim>Ta maison va bien.</p>", "<span class=name>Calendrier</span>", `aria-label="Réglages"`},
+	french := want{[]string{"<html lang=fr>", "<p class=claim>Ta maison va bien.</p>", "<span class=name>Notes</span>", `aria-label="Réglages"`},
 		[]string{"lang=de", "Deinem Zuhause", "Your home"}}
 	spanish := want{[]string{"<html lang=es>", "<p class=claim>Tu hogar está bien.</p>", ">Todo de un vistazo</h2>"}, []string{"lang=de", "Your home"}}
 	for accept, w := range map[string]want{

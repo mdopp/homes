@@ -828,3 +828,22 @@ He approved the sketch with twelve tiles the same day.
   where the app is missing.
 - **Auslöser stands behind the gear for now**: it moves into the Werkstatt's
   and Geräte's Automationen in the next step.
+
+## 16. Amendment 2026-12-24 — fewer still
+
+The owner, after a day with §15's tiles:
+
+- **Kalender is no tile**: the days are in the phone's own calendar; Homes
+  manages them („Kalender verwalten“, behind the gear). Start no longer reads
+  the calendar at all.
+- **Fotos is no tile**: Immich's app shows them; Homes has the task to
+  connect it, among „Wenn du mal Zeit hast“.
+- **So hängt alles zusammen is gone**, page and words.
+- **Wenn du mal Zeit hast is open**, whole: „weil ich mich ja schon
+  entschlossen habe sie zu öffnen“.
+- **In the app the gear is one level**: „Dieses Telefon“ is gone, its rows
+  stand there; Meine Daten is reached from Daten sichern, not beside it; no
+  way into Homes in the browser.
+- **A page never waits for Laib's status** (two seconds each): Musik shows
+  the last answer (`laib.Eigenes`), and asks now only where the answer
+  decides who may delete.

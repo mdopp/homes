@@ -35,6 +35,7 @@ type Client struct {
 	aufgaben   map[string]*aufgabenKept
 
 	wuensche wuenscheKept // the modules' wishes, a minute (wunsch.go)
+	eigenes  sync.Map     // service → *eigenesKept (eigenes.go)
 }
 
 // Readiness is `laib status --json`.ready.
