@@ -192,7 +192,7 @@ func tagAutomationen(r *http.Request, cfg StartConfig, id string) string {
 	var mit map[string][]tagaktion.Verbindung
 	var alle []ha.Automation
 	var errMit, errAlle error
-	fetch(r, func(ctx context.Context) { mit, errMit = cfg.Tags.Verbunden(ctx) }, func(ctx context.Context) { alle, errAlle = cfg.Tags.Automationen(ctx, "") })
+	fetch(r, func(ctx context.Context) { mit, errMit = cfg.Tags.Verbunden(ctx) }, func(ctx context.Context) { alle, errAlle = cfg.Tags.Automationen(ctx) })
 	if err := errors.Join(errMit, errAlle); err != nil {
 		protokoll.Printf("homes: tag page %s: the automations: %v", id, err)
 		return `<section class=karte><h2>Automationen</h2><p class=k>Home Assistant sagt gerade nicht, welche Automationen es gibt. Versuch es gleich noch einmal.</p></section>`

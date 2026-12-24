@@ -31,27 +31,20 @@ type Verbindung struct {
 	Name string `json:"name"`
 }
 
-// Automationen are HA's automations whose name holds q (case aside), by name.
-func (d *Dienst) Automationen(ctx context.Context, q string) ([]ha.Automation, error) {
+// Automationen are HA's automations that can be changed from here, by name.
+func (d *Dienst) Automationen(ctx context.Context) ([]ha.Automation, error) {
 	all, err := d.HA.Automations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	q = strings.ToLower(strings.TrimSpace(q))
-	out := []ha.Automation{}
-	for _, a := range all {
-		if strings.Contains(strings.ToLower(a.Name), q) {
-			out = append(out, a)
-		}
-	}
-	slices.SortFunc(out, func(a, b ha.Automation) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	return out, nil
+	slices.SortFunc(all, func(a, b ha.Automation) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return all, nil
 }
 
 // Verbunden is, per tag id, the automations that trigger on it: a tag
 // trigger with its id, or an event trigger on tag_scanned with it.
 func (d *Dienst) Verbunden(ctx context.Context) (map[string][]Verbindung, error) {
-	all, err := d.Automationen(ctx, "")
+	all, err := d.Automationen(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -64,11 +64,11 @@ var Katalog = []Bereich{
 	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: HoerenSehen, Pfad: "/podcasts"},
 	{ID: "gesehen", Wort: "modul.gesehen", Icon: "gesehen", Modul: "gesehen", Ort: HoerenSehen, Pfad: "/gesehen", Wer: Angemeldet},
 
-	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Zahnrad, Pfad: "/meine-daten", Wer: Angemeldet},            // every source of the person's data, theirs only (homes#342)
-	{ID: "kalender", Wort: "bereich.kalender", Icon: "kalender", Modul: "kalender", Ort: Zahnrad, Pfad: "/kalender"},              // the days are in the phone's own calendar (owner 2026-12-24); here they are managed
-	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Ort: Zahnrad, Mehr: "ausloeser", App: true}, // the phone's own (ADR 0004)
-	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},                                                    // the phone's own, opened from Kontakte
-	{ID: "apps", Wort: "bereich.apps", Icon: "apps", Ort: Zahnrad, Pfad: "/apps", Wer: Angemeldet, Mehr: "apps", App: true},       // Laib's list of the box's pages (owner 2026-12-09): the app opens apps_url
+	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Zahnrad, Pfad: "/meine-daten", Wer: Angemeldet},      // every source of the person's data, theirs only (homes#342)
+	{ID: "kalender", Wort: "bereich.kalender", Icon: "kalender", Modul: "kalender", Ort: Zahnrad, Pfad: "/kalender"},        // the days are in the phone's own calendar (owner 2026-12-24); here they are managed
+	{ID: "ausloeser", Wort: "bereich.ausloeser", Icon: "ausloeser", Modul: "geraete", Mehr: "ausloeser", App: true},         // the phone's own (ADR 0004), from the Werkstatt and „Alle Geräte“ (owner 2026-12-24)
+	{ID: "austausch", Wort: "bereich.austausch", Icon: "austausch", App: true},                                              // the phone's own, opened from Kontakte
+	{ID: "apps", Wort: "bereich.apps", Icon: "apps", Ort: Zahnrad, Pfad: "/apps", Wer: Angemeldet, Mehr: "apps", App: true}, // Laib's list of the box's pages (owner 2026-12-09): the app opens apps_url
 	{ID: "box", Wort: "bereich.box", Icon: "box", Ort: Zahnrad, Pfad: "/box", Wer: NurAdmins},
 
 	{ID: "familie", Wort: "modul.familie", Icon: "kontakte", Modul: "familie", Pfad: "/familie"},                               // a segment of Kontakte

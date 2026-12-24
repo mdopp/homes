@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 
+	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/tagaktion"
 )
 
@@ -15,7 +18,7 @@ import (
 // admin (a household's approval of its HA automation, not a verdict on
 // the box: Homes decides nothing in Laib's inbox, haus#1).
 //
-//	GET  /napi/automationen?q= → {"ok":true,"automationen":[{"id","name","an"}]}
+//	GET  /napi/automationen?q= → {"ok":true,"automationen":[{"id"?,"entity_id","name","an","zuletzt_ms"?,"weg"?}]}
 //	POST /napi/ausloeser/tag/{tag}/verbinden {"automation":id,"bestaetigt"?} → {"ok":true,"satz",
 //	     "bestaetigen"?,"freigabe_noetig"?,"wartet"?,"freigabe"?}
 //	POST /napi/ausloeser/tag/{tag}/loesen    {"automation":id,"bestaetigt"?} → the same
@@ -31,14 +34,18 @@ func (a *ausloeser) automationRoutes(gs gruppen) {
 }
 
 func (a *ausloeser) automationen(w http.ResponseWriter, r *http.Request) {
-	all, err := a.tag.Automationen(r.Context(), r.URL.Query().Get("q"))
+	states, err := a.tag.HA.States(r.Context())
 	if err != nil {
 		haSagt(w, "automationen", err)
 		return
 	}
-	out := []map[string]any{}
-	for _, x := range all {
-		out = append(out, map[string]any{"id": x.ID, "name": x.Name, "an": x.An})
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	all := slices.DeleteFunc(automationen.Aus(states), func(x automationen.Automation) bool { return !strings.Contains(strings.ToLower(x.Name), q) })
+	out := automationRows(all)
+	for i, x := range all {
+		if x.ID != "" { // without one a tag cannot be linked to it, only its switch works
+			out[i]["id"] = x.ID
+		}
 	}
 	answer(w, http.StatusOK, map[string]any{"ok": true, "automationen": out})
 }

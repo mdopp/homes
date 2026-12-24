@@ -1036,7 +1036,7 @@ var de = map[ID]string{
 	"bereich.kalender":           "Kalender verwalten",
 	"bereich.box":                "Box",
 	"bereich.apps":               "Apps",
-	"bereich.ausloeser":          "Auslöser",
+	"bereich.ausloeser":          "Automationen",
 	"bereich.austausch":          "Kontakt teilen", // the app's tile, one line in a third of a phone (owner field feedback 2026-12-07)
 	"bereich.homes":              "Homes",
 	"box.telefone":               "Telefone", // Box → Haushalt: the paired phones; „Geräte“ are Home Assistant's
@@ -2242,7 +2242,7 @@ var uebersetzt = map[ID]map[string]string{
 	"bereich.rezepte":       {"en": "Recipes", "es": "Recetas", "fr": "Recettes"},
 	"bereich.kalender":      {"en": "Manage calendars", "es": "Gestionar calendarios", "fr": "Gérer les calendriers"},
 	"bereich.archiv":        {"en": "Archive", "es": "Archivo", "fr": "Archives"},
-	"bereich.ausloeser":     {"en": "Triggers", "es": "Disparadores", "fr": "Déclencheurs"},
+	"bereich.ausloeser":     {"en": "Automations", "es": "Automatizaciones", "fr": "Automatisations"},
 	"bereich.austausch":     {"en": "Share contact", "es": "Compartir contacto", "fr": "Partager contact"},
 	"box.telefone":          {"en": "Phones", "es": "Teléfonos", "fr": "Téléphones"},
 	StartClaim:              {"en": "Your home, at a glance.", "es": "Tu hogar, de un vistazo.", "fr": "Ta maison, d'un coup d'œil."},

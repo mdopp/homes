@@ -235,7 +235,8 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear, Einkauf's tabs, Kontakt teilen on Kontakte (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (pages 27,225 → 27,387): zahnrad.go, the two lists and the head's buttons;
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): the files' and the last entries' logic moved to internal/musik and internal/gesehen, the day words to internal/texte (lowered 27,387 -> 26,794)
 # 2026-12-24, lowered, no approval needed (pages 26,794 -> 26,672): Platte erfassen's searching and adding moved to internal/platte
-budget pages 26685 internal/pages     # 26672 -> 26685: the wish lists out of Einkauf (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the family's pages, one per file: 14,684
+# 2026-12-24, „Alle Automationen“ opens the app's own screen on an Android phone (owner 2026-12-24: „Mach die NFC und automationen direkt mit“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1): 26685 -> 26694
+budget pages 26694 internal/pages     # 26672 -> 26685: the wish lists out of Einkauf (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -328,7 +329,8 @@ budget pages 26685 internal/pages     # 26672 -> 26685: the wish lists out of Ei
 # 2026-12-24, the route that steers (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,146 -> 10,169)
 # 2026-12-24, platte.go, five routes (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10,169 -> 10,312)
 # 2026-12-24, an approval is pushed to the phones (owner 2026-12-24: „Warum wird aktiv gefragt und nicht gepusht?“, „Ja“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 10536 -> 10595)
-budget napi 10595 internal/napi        # 10312 -> 10536: one wish list for the app, the recipes with their ingredients (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, the automations with what the app's switch needs (owner 2026-12-24: „Mach die NFC und automationen direkt mit“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1): 10595 -> 10602
+budget napi 10602 internal/napi        # 10312 -> 10536: one wish list for the app, the recipes with their ingredients (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
