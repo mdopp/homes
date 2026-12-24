@@ -55,6 +55,7 @@ func (h hoerenAPI) routes(gs gruppen) {
 	add("POST /napi/hoeren/stelle", h.stelle)
 	add("GET /napi/hoeren/buecher", h.buecher)
 	add("GET /napi/hoeren/buecher/{id}", h.buch)
+	add("GET /napi/hoeren/buecher/{id}/bild", h.bild)
 	add(dateiRoute, h.datei)
 	if h.boxen != nil {
 		add("GET /napi/hoeren/lautsprecher", h.lautsprecher)
@@ -201,8 +202,22 @@ func (h hoerenAPI) buch(w http.ResponseWriter, r *http.Request, person string) e
 			dateien = append(dateien, map[string]any{"id": d.ID, "dauer": d.Dauer, "groesse": d.Groesse})
 		}
 		z := buchZeile(b)
-		z["dateien"] = dateien
+		z["dateien"], z["kapitel"] = dateien, append([]abs.Kapitel{}, b.Kapitel...)
 		writeJSON(w, z)
+		return nil
+	})
+}
+
+// bild is a book's cover, made small by Audiobookshelf.
+func (h hoerenAPI) bild(w http.ResponseWriter, r *http.Request, person string) error {
+	return h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) error {
+		res, err := c.Titelbild(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+		w.Header().Set("Content-Type", "image/jpeg")
+		io.Copy(w, io.LimitReader(res.Body, 4<<20))
 		return nil
 	})
 }

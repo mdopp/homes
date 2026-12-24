@@ -56,6 +56,7 @@ func (b buch) json(expanded bool) map[string]any {
 	media := map[string]any{"metadata": map[string]any{"title": b.titel, "authorName": b.autor}, "numTracks": len(tracks), "duration": dauer, "size": groesse}
 	if expanded {
 		media["tracks"] = tracks
+		media["chapters"] = []any{map[string]any{"id": 0, "start": 0, "end": 420.5, "title": "Der Hafen"}, map[string]any{"id": 1, "start": 420.5, "end": dauer, "title": "Auf See"}}
 	}
 	return map[string]any{"id": b.id, "mediaType": "book", "isMissing": false, "media": media}
 }
@@ -71,6 +72,11 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request, wer string, in m
 		}
 		if rest == "" {
 			answer(b.json(true))
+			return true
+		}
+		if rest == "cover" {
+			w.Header().Set("Content-Type", "image/jpeg")
+			w.Write([]byte("bild von " + b.id))
 			return true
 		}
 		for i, d := range b.dateien {
