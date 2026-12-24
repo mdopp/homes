@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
 // einkaufAPI is the lists on the phone (owner 2026-12-24): all a person may
-// see in one answer, so the phone has every one without a net, and the
+// see but the wish lists in one answer, so the phone has every one without a net, and the
 // changes it made meanwhile, each done once however often it is sent
 // (internal/einkauf/nachtrag.go, docs/REFERENCE.md).
 type einkaufAPI struct {
@@ -42,7 +43,7 @@ type einkaufListe struct {
 type einkaufZeile struct {
 	ID       string `json:"id"`
 	Text     string `json:"text"`
-	Herkunft string `json:"herkunft,omitempty"` // the recipes it came from; on the music wish list who wished it and the link
+	Herkunft string `json:"herkunft,omitempty"` // the recipes it came from
 	Erledigt bool   `json:"erledigt"`
 }
 
@@ -110,6 +111,9 @@ func (e *einkaufAPI) antworten(ctx context.Context, w http.ResponseWriter, r *ht
 		return
 	}
 	for _, l := range alle {
+		if l.Ref == einkauf.MusikListe || l.Ref == gesehen.Liste { // wishes: Hören & Sehen (wuensche.go)
+			continue
+		}
 		zs := []einkaufZeile{}
 		for _, it := range l.Zeilen {
 			zs = append(zs, einkaufZeile{ID: it.UID, Text: it.Summary, Herkunft: it.Herkunft, Erledigt: it.Done})

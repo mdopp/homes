@@ -313,10 +313,18 @@ func Gruppen(c Config) map[string][]modul.Route {
 	}
 	if l := c.Haushalt.Einkauf; l != nil { // the app's own shopping list, also without a net (owner 2026-12-24)
 		(&einkaufAPI{liste: l, rezepte: c.Haushalt.Notes != nil, whoami: c.Whoami}).routes(gs)
+		if d := c.Haushalt.Notes; d != nil {
+			gs.add("einkauf", "GET /napi/rezepte", rezepte(d))
+		}
+	}
+	var wuensche *wuenscheAPI
+	if w := c.Haushalt.Wuensche; w != nil && c.MusicInbox != "" { // the one wish list of Hören & Sehen (owner 2026-12-24)
+		wuensche = &wuenscheAPI{musik: w, filme: c.Gesehen, whoami: c.Whoami}
+		wuensche.routes(gs)
 	}
 	if c.MusicInbox != "" { // Teilen → Homes: songs and ZIPs into beets' inbox (haus#107), for the device's person
 		ein := &musik.Eingang{Dir: c.MusicInbox, Laib: c.Laib, Korb: c.Papierkorb, Loc: c.Haushalt.Loc, Now: c.Now}
-		(&musikAPI{ein: ein, links: c.MusikLinks, netz: c.Samba != nil, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // and the page Musik (owner 2026-12-24)
+		(&musikAPI{ein: ein, links: c.MusikLinks, wuensche: wuensche, netz: c.Samba != nil, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // and the page Musik (owner 2026-12-24)
 	}
 	if hh := c.Haushalt; hh.Wuensche != nil && hh.Wuensche.Regale != nil { // Platte erfassen and one's Discogs in the app (owner 2026-12-24)
 		(&platteAPI{erfassen: platte.Erfassen{Modell: hh.Judge, Wuensche: hh.Wuensche}, regale: hh.Wuensche.Regale, zurueck: c.DiscogsZurueck, whoami: c.Whoami}).routes(gs)

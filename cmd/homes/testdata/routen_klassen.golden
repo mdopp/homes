@@ -45,6 +45,7 @@ geraet GET /napi/portal/events
 geraet GET /napi/portal/favorites
 geraet GET /napi/portal/start/addable
 geraet GET /napi/portal/state
+geraet GET /napi/rezepte
 geraet GET /napi/sicherung/letzte
 geraet GET /napi/sicherung/letzte/{quelle}/{pfad...}
 geraet GET /napi/sicherung/schluessel

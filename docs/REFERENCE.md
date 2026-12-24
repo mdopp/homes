@@ -3873,7 +3873,19 @@ the net is often bad), the device's bearer, the person the device's
   herkunft?, erledigt}]}], rezepte?}`: every list the person may see with its
   lines (the household's first, `meine` their own; nobody else's, an admin's
   neither), the open lines first, so the phone has all of them without a net.
+  The two wish lists are not among them (owner 2026-12-24): see below.
   `rezepte` is the recipes' page, where the box has them.
+- `GET /napi/rezepte` → `{rezepte: [{titel, portionen?, zutaten: [text], pfad}]}`,
+  the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is
+  one `dazu` an ingredient with the recipe's title as `herkunft`, so it works
+  without a net and is taken back like any line.
+- **The one wish list** of Hören & Sehen (`internal/napi/wuensche.go`): `GET
+  /napi/musik` has `wuensche: {arten, zeilen: [{id, liste, titel, text, pfad?}],
+  stumm?}`, the open lines of the music's and the films' and books' list
+  together; `pfad` is Homes' page of where to get it, `stumm` a list that did not
+  answer. `POST /napi/wuensche` `{tun: dazu, titel, art}` or `{tun: haken | offen,
+  liste, id}` → `{satz?, wuensche}`; no other list is written that way. 400
+  without a title, 503 when the list is not reached.
 - `POST /napi/einkauf` `{aenderungen: [{id, liste, was, zeile, text?,
   herkunft?}]}` → the same and `{getan?: [id], abgelehnt?: [{id, fehler}]}`. `was` is `dazu`
   (a new line `zeile` with `text`, at most 200 characters; one deleted and
