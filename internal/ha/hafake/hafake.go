@@ -1083,6 +1083,10 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 						attrs["media_position"] = data["seek_position"]
 						h.set(id, fmt.Sprint(s["state"]), attrs)
 					}
+				case "volume_set":
+					attrs = maps.Clone(attrs)
+					attrs["volume_level"] = data["volume_level"]
+					h.set(id, fmt.Sprint(s["state"]), attrs)
 				case "start", "pause", "return_to_base": // a robot vacuum, as HA's states say it
 					h.set(id, map[string]string{"start": "cleaning", "pause": "paused", "return_to_base": "returning"}[parts[1]], attrs)
 				case "toggle":

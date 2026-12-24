@@ -79,6 +79,7 @@ geraet POST /napi/einrichtung/apps
 geraet POST /napi/ha/call
 geraet POST /napi/hoeren/lautsprecher
 geraet POST /napi/hoeren/lautsprecher/holen
+geraet POST /napi/hoeren/lautsprecher/steuern
 geraet POST /napi/hoeren/podcasts
 geraet POST /napi/hoeren/podcasts/beenden
 geraet POST /napi/hoeren/stelle

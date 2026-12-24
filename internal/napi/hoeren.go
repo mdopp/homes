@@ -61,6 +61,7 @@ func (h hoerenAPI) routes(gs gruppen) {
 		add("GET /napi/hoeren/lautsprecher", h.lautsprecher)
 		add("POST /napi/hoeren/lautsprecher", h.spielen)
 		add("POST /napi/hoeren/lautsprecher/holen", h.holen)
+		add("POST /napi/hoeren/lautsprecher/steuern", h.steuern)
 	}
 }
 
@@ -171,7 +172,7 @@ func (h hoerenAPI) stelle(w http.ResponseWriter, r *http.Request, person string)
 }
 
 func buchZeile(b abs.Buch) map[string]any {
-	return map[string]any{"id": b.ID, "titel": b.Titel, "autor": b.Autor, "dauer": b.Dauer, "groesse": b.Groesse}
+	return map[string]any{"id": b.ID, "titel": b.Titel, "autor": b.Autor, "dauer": b.Dauer, "groesse": b.Groesse, "dazu_ms": b.DazuMs}
 }
 
 func (h hoerenAPI) buecher(w http.ResponseWriter, r *http.Request, person string) error {
@@ -272,6 +273,8 @@ type aufBox struct {
 	EntityID string  `json:"entity_id"`
 	URL      string  `json:"url"`
 	Sekunden float64 `json:"sekunden"`
+	Was      string  `json:"was"`
+	Wert     float64 `json:"wert"`
 }
 
 func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string) error {
@@ -313,6 +316,26 @@ func (h hoerenAPI) holen(w http.ResponseWriter, r *http.Request, person string) 
 		out["sekunden"] = sekunden
 	}
 	writeJSON(w, out)
+	return nil
+}
+
+// steuern does one thing to the episode on the speaker, or only looks.
+func (h hoerenAPI) steuern(w http.ResponseWriter, r *http.Request, person string) error {
+	var in aufBox
+	if err := daheim.Pruefen(r.Context()); err != nil {
+		return err
+	}
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	d, kontext, err := h.boxen.Steuern(r.Context(), in.EntityID, in.URL, in.Was, in.Wert)
+	if err != nil {
+		return ausHaus(err)
+	}
+	if kontext != "" {
+		h.witness.Saw(person, "media_player."+in.Was, in.EntityID, kontext)
+	}
+	writeJSON(w, d)
 	return nil
 }
 

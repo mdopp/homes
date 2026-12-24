@@ -3982,13 +3982,14 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `POST /napi/hoeren/podcasts` | `{link}` | `{titel, satz, schon}` |
 | `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
 | `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
-| `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, stelle?}]}` by title |
+| `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, dazu_ms, stelle?}]}` by title; `dazu_ms`: when it came to the library |
 | `GET /napi/hoeren/buecher/{id}` | | the same, `dateien: [{id, dauer, groesse}]` in order and `kapitel: [{start, titel}]`, seconds over the whole book, empty without any |
 | `GET /napi/hoeren/buecher/{id}/bild` | | the cover, a JPEG at most 800 wide; 404 without one |
 | `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` as Audiobookshelf answers them |
 | `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
 | `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}` | `{sprung}`: `ja`, `nein`, `unbekannt` |
 | `POST /napi/hoeren/lautsprecher/holen` | `{entity_id, url}` | `{ok, sekunden?}` |
+| `POST /napi/hoeren/lautsprecher/steuern` | `{entity_id, url, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `springen` (`wert` seconds), `laut` (`wert` 0 to 1) | `{da, spielt, springt, sekunden?, laut?}`: read back; `da` false when it plays something else by now, which is left alone |
 
 - **A stelle** is `{feed, folge}` (the episode's guid) or `{buch}`, with
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time

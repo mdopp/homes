@@ -164,7 +164,7 @@ func TestEineFolgeAufDemLautsprecher(t *testing.T) {
 	s := hoerenHaus(t)
 	const url = "https://93.184.216.34/f.mp3"
 	auf := fmt.Sprintf(`{"entity_id":"media_player.kueche","url":%q,"sekunden":600}`, url)
-	for _, r := range [][2]string{{"GET", ""}, {"POST", ""}, {"POST", "/holen"}} {
+	for _, r := range [][2]string{{"GET", ""}, {"POST", ""}, {"POST", "/holen"}, {"POST", "/steuern"}} {
 		if rec, out := s.frag(r[0], "/napi/hoeren/lautsprecher"+r[1], "dev1", auf, "X-Forwarded-For", "203.0.113.9"); rec.Code != 409 || out["grund"] != "draussen" {
 			t.Errorf("%v from outside: %d %v", r, rec.Code, out)
 		}
@@ -177,6 +177,13 @@ func TestEineFolgeAufDemLautsprecher(t *testing.T) {
 	}
 	if rec, out := s.frag("POST", "/napi/hoeren/lautsprecher", "dev1", auf); rec.Code != 200 || out["sprung"] != "ja" {
 		t.Errorf("%d %v", rec.Code, out)
+	}
+	steuern := strings.Replace(auf, "}", `,"was":"stand"}`, 1)
+	if rec, out := s.frag("POST", "/napi/hoeren/lautsprecher/steuern", "dev1", steuern); rec.Code != 200 || out["da"] != true || out["sekunden"] != 600.0 {
+		t.Errorf("%d %v", rec.Code, out)
+	}
+	if rec, _ := s.frag("POST", "/napi/hoeren/lautsprecher/steuern", "dev1", strings.Replace(steuern, "stand", "x", 1)); rec.Code != 400 {
+		t.Errorf("no such order: %d", rec.Code)
 	}
 	if rec, out := s.frag("POST", "/napi/hoeren/lautsprecher/holen", "dev1", auf); rec.Code != 200 || out["sekunden"] != 600.0 {
 		t.Errorf("%d %v", rec.Code, out)

@@ -25,6 +25,7 @@ import (
 const (
 	kannPause = 1
 	kannSeek  = 2
+	kannLaut  = 4
 	kannPlay  = 512
 	kannStop  = 4096
 )
@@ -34,6 +35,9 @@ var ErrKeinLautsprecher = protokoll.Errorf("Diesen Lautsprecher erreicht Homes g
 
 // ErrStumm is a speaker that took the order and does not play.
 var ErrStumm = protokoll.Errorf("Der Lautsprecher spielt die Folge nicht. Versuch es noch einmal oder nimm einen anderen.")
+
+// ErrBefehl is an order there is none of.
+var ErrBefehl = protokoll.Errorf("Das kann Homes am Lautsprecher nicht.")
 
 // ohneAdresse are integrations whose players take only their own service's titles.
 var ohneAdresse = []string{"jellyfin", "plex", "emby", "spotify"}
@@ -164,10 +168,8 @@ func (l *Lautsprecher) Holen(ctx context.Context, id, adresse string) (sekunden 
 	if err != nil {
 		return 0, false, "", err
 	}
-	l.mu.Lock()
-	war := l.laeuft[id]
-	l.mu.Unlock()
-	if s.State != "playing" && s.State != "paused" && s.State != "buffering" || inhalt(s) != adresse && (war.adresse != adresse || inhalt(s) != war.inhalt) {
+	war := l.war(id)
+	if !spieltNoch(s, adresse, war) {
 		return 0, false, "", nil
 	}
 	sekunden, da = position(s, time.Now())
@@ -177,6 +179,81 @@ func (l *Lautsprecher) Holen(ctx context.Context, id, adresse string) (sekunden 
 	}
 	kontext, err = l.HA.Call(ctx, "media_player", dienst, map[string]any{"entity_id": id})
 	return sekunden, da, kontext, err
+}
+
+func (l *Lautsprecher) war(id string) lauf {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.laeuft[id]
+}
+
+// spieltNoch: the speaker still has the episode, playing or paused.
+func spieltNoch(s ha.State, adresse string, war lauf) bool {
+	return (s.State == "playing" || s.State == "paused" || s.State == "buffering") &&
+		(inhalt(s) == adresse || war.adresse == adresse && inhalt(s) == war.inhalt)
+}
+
+// Dort is how an episode stands on a speaker: Da false when it plays something
+// else or nothing by now. What the speaker does not say or cannot is absent.
+type Dort struct {
+	Da       bool     `json:"da"`
+	Spielt   bool     `json:"spielt"`
+	Springt  bool     `json:"springt"`
+	Sekunden *float64 `json:"sekunden,omitempty"`
+	Laut     *float64 `json:"laut,omitempty"` // 0 to 1
+}
+
+func dort(s ha.State, adresse string, war lauf) Dort {
+	if !spieltNoch(s, adresse, war) {
+		return Dort{}
+	}
+	d := Dort{Da: true, Spielt: s.State != "paused", Springt: kann(s, kannSeek)}
+	if p, ok := position(s, time.Now()); ok {
+		d.Sekunden = &p
+	}
+	if v, ok := s.Attributes["volume_level"].(float64); ok && kann(s, kannLaut) {
+		d.Laut = &v
+	}
+	return d
+}
+
+// Steuern does was to the episode on the speaker (stand looks only; pause,
+// weiter, springen to wert seconds, laut to wert of 0 to 1) and says how it
+// stands then. Something else that plays there by now is left alone.
+func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wert float64) (Dort, string, error) {
+	s, err := l.stand(ctx, id)
+	if err != nil {
+		return Dort{}, "", err
+	}
+	war := l.war(id)
+	d := dort(s, adresse, war)
+	if was == "stand" || !d.Da {
+		return d, "", nil
+	}
+	in, dienst, daten := func(Dort) bool { return true }, "", map[string]any{"entity_id": id}
+	switch was {
+	case "pause":
+		dienst, in = "media_pause", func(d Dort) bool { return !d.Spielt }
+	case "weiter":
+		dienst, in = "media_play", func(d Dort) bool { return d.Spielt }
+	case "springen":
+		wert = max(wert, 0)
+		dienst, daten["seek_position"] = "media_seek", wert
+		in = func(d Dort) bool { return d.Sekunden != nil && *d.Sekunden > wert-5 && *d.Sekunden < wert+15 }
+	case "laut":
+		wert = min(max(wert, 0), 1)
+		dienst, daten["volume_level"] = "volume_set", wert
+		in = func(d Dort) bool { return d.Laut != nil && *d.Laut > wert-0.03 && *d.Laut < wert+0.03 }
+	default:
+		return Dort{}, "", ErrBefehl
+	}
+	kontext, err := l.HA.Call(ctx, "media_player", dienst, daten)
+	if err != nil {
+		return Dort{}, "", err
+	}
+	// read back: a speaker takes a moment, and some do not do it
+	s, _ = l.warten(ctx, id, 3*time.Second, func(s ha.State) bool { return in(dort(s, adresse, war)) })
+	return dort(s, adresse, war), kontext, nil
 }
 
 // stand is a speaker's state now; ErrKeinLautsprecher for anything else.
@@ -235,7 +312,7 @@ func position(s ha.State, now time.Time) (float64, bool) {
 // it is answered with; any other error is the box's trouble (0).
 func Bekannt(err error) int {
 	switch err {
-	case ErrStelle, abruf.ErrNoAddress, abruf.ErrPrivate:
+	case ErrStelle, ErrBefehl, abruf.ErrNoAddress, abruf.ErrPrivate:
 		return http.StatusBadRequest
 	case ErrKeinLautsprecher:
 		return http.StatusNotFound
