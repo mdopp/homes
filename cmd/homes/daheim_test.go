@@ -110,7 +110,7 @@ func TestNoDeviceSwitchesTheHouseFromOutside(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"POST /napi/ausloeser", "POST /napi/ausloeser/tag/{tag}/neu", "POST /napi/ha/call", "POST /napi/sprechen"}
+	want := []string{"POST /napi/ausloeser", "POST /napi/ausloeser/tag/{tag}/neu", "POST /napi/ha/call", "POST /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher/holen", "POST /napi/sprechen"}
 	for _, w := range want {
 		if !schaltet[w] {
 			t.Errorf("%s from outside is not refused in words", w)

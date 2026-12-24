@@ -119,7 +119,7 @@ internal/napi/    /napi, the app's API (docs/REFERENCE.md; the app's side:
 internal/<client> one package per other service (ha, caldav, paperless, reitti,
                   jellyfin, abs, bote, laib, qmd, …), each with its *fake
 internal/<thing>  the household's own logic (einkauf, energie, favoriten,
-                  notes, podcasts, schalter, takeout, usage, …)
+                  notes, player, podcasts, schalter, takeout, usage, …)
 docs/adr/         Homes' own decisions (ADR 0001: modules)
 docs/             REFERENCE (pages, /napi), RUN (env, commands), USAGE (the
                   counts), TAKEOUT (Google import, German), img/ (README pictures)

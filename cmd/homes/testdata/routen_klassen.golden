@@ -29,6 +29,11 @@ geraet GET /napi/gemeinsam/kalender
 geraet GET /napi/gemeinsam/kontakte
 geraet GET /napi/geraet
 geraet GET /napi/geraet/karte
+geraet GET /napi/hoeren/buecher
+geraet GET /napi/hoeren/buecher/{id}
+geraet GET /napi/hoeren/buecher/{id}/datei/{datei}
+geraet GET /napi/hoeren/lautsprecher
+geraet GET /napi/hoeren/podcasts
 geraet GET /napi/jetzt
 geraet GET /napi/kann
 geraet GET /napi/messen
@@ -69,6 +74,11 @@ geraet POST /napi/ausloeser/tag/{tag}/neu
 geraet POST /napi/ausloeser/tag/{tag}/verbinden
 geraet POST /napi/einrichtung/apps
 geraet POST /napi/ha/call
+geraet POST /napi/hoeren/lautsprecher
+geraet POST /napi/hoeren/lautsprecher/holen
+geraet POST /napi/hoeren/podcasts
+geraet POST /napi/hoeren/podcasts/beenden
+geraet POST /napi/hoeren/stelle
 geraet POST /napi/kann/anfordern
 geraet POST /napi/kontakte
 geraet POST /napi/kontakte/einladen

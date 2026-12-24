@@ -1,0 +1,246 @@
+package player
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
+)
+
+// An episode on a speaker at home (owner 2026-12-24): Home Assistant tells
+// the speaker to play the publisher's address, then to go to the position.
+// Whether it went there is read back, never assumed: many speakers say they
+// can and do not. An audiobook has no address a speaker could fetch without
+// a login, so none is played here. Acting is the house's (package daheim):
+// the ha client refuses it from outside.
+
+// What a media player says it can (HA's MediaPlayerEntityFeature).
+const (
+	kannPause = 1
+	kannSeek  = 2
+	kannPlay  = 512
+	kannStop  = 4096
+)
+
+// ErrKeinLautsprecher is an entity that is no speaker to play on now.
+var ErrKeinLautsprecher = protokoll.Errorf("Diesen Lautsprecher erreicht Homes gerade nicht.")
+
+// ErrStumm is a speaker that took the order and does not play.
+var ErrStumm = protokoll.Errorf("Der Lautsprecher spielt die Folge nicht. Versuch es noch einmal oder nimm einen anderen.")
+
+// ohneAdresse are integrations whose players take only their own service's titles.
+var ohneAdresse = []string{"jellyfin", "plex", "emby", "spotify"}
+
+// Box is one speaker to play on.
+type Box struct {
+	ID, Name, Raum string
+	Spielt         bool
+}
+
+// Did it go to the position? What the app says of it.
+const (
+	SprungJa        = "ja"
+	SprungNein      = "nein"
+	SprungUnbekannt = "unbekannt" // it says no position
+)
+
+// Lautsprecher plays episodes on the house's speakers.
+type Lautsprecher struct {
+	HA      *ha.Client
+	Fetch   abruf.Fetcher // whether an address is the internet's
+	Schritt time.Duration // between two looks at a speaker; 0: 500 ms
+
+	mu     sync.Mutex
+	laeuft map[string]lauf // by entity: what Homes started there last
+}
+
+// lauf is an episode's address and what the speaker calls it (Music
+// Assistant gives it an id of its own).
+type lauf struct{ adresse, inhalt string }
+
+// Alle are the speakers that take an address, by name; of one device reached
+// in two ways only one, not Music Assistant's.
+func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
+	states, err := l.HA.States(ctx)
+	if err != nil {
+		return nil, err
+	}
+	reg, _ := l.HA.CachedRegistry(ctx)
+	ma := func(id string) bool { return reg.Platforms[id] == "music_assistant" }
+	slices.SortStableFunc(states, func(a, b ha.State) int { return cmp.Compare(btoi(ma(a.EntityID)), btoi(ma(b.EntityID))) })
+	boxen, schon := []Box{}, map[string]bool{}
+	for _, s := range states {
+		if !nimmtAdresse(s) || reg.Hidden[s.EntityID] || slices.Contains(ohneAdresse, reg.Platforms[s.EntityID]) {
+			continue
+		}
+		if t := reg.Twins[s.EntityID]; t != "" {
+			if schon[t] {
+				continue
+			}
+			schon[t] = true
+		}
+		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing"})
+	}
+	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return boxen, nil
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func kann(s ha.State, was int) bool {
+	f, _ := s.Attributes["supported_features"].(float64)
+	return int(f)&was != 0
+}
+
+func nimmtAdresse(s ha.State) bool {
+	return strings.HasPrefix(s.EntityID, "media_player.") && s.State != "unavailable" && s.State != "unknown" &&
+		kann(s, kannPlay) && s.Attributes["device_class"] != "tv"
+}
+
+// Spielen plays adresse on the speaker from ab seconds on, and says whether
+// it went there and HA's context id for the act.
+func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float64) (sprung, kontext string, err error) {
+	s, err := l.stand(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	if err := l.Fetch.Oeffentlich(ctx, adresse); err != nil {
+		return "", "", err
+	}
+	vorher := inhalt(s)
+	lief := s.State == "playing"
+	kontext, err = l.HA.Call(ctx, "media_player", "play_media", map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"})
+	if err != nil {
+		return "", "", err
+	}
+	s, da := l.warten(ctx, id, 12*time.Second, func(s ha.State) bool {
+		return s.State == "playing" && (!lief || inhalt(s) == adresse || inhalt(s) != vorher)
+	})
+	if !da {
+		return "", "", ErrStumm
+	}
+	l.mu.Lock()
+	if l.laeuft == nil {
+		l.laeuft = map[string]lauf{}
+	}
+	l.laeuft[id] = lauf{adresse, inhalt(s)}
+	l.mu.Unlock()
+	switch {
+	case ab < 5:
+		return SprungJa, kontext, nil
+	case !kann(s, kannSeek):
+		return SprungNein, kontext, nil
+	}
+	if _, err := l.HA.Call(ctx, "media_player", "media_seek", map[string]any{"entity_id": id, "seek_position": ab}); err != nil {
+		protokoll.Printf("homes: hoeren: a speaker's seek: %v", err)
+		return SprungNein, kontext, nil // it plays, from the start
+	}
+	s, da = l.warten(ctx, id, 6*time.Second, func(s ha.State) bool {
+		p, ok := position(s, time.Now())
+		return ok && p > ab-15 && p < ab+45
+	})
+	if _, sagt := position(s, time.Now()); !da && !sagt {
+		return SprungUnbekannt, kontext, nil
+	}
+	return map[bool]string{true: SprungJa, false: SprungNein}[da], kontext, nil
+}
+
+// Holen stops the episode Homes started on the speaker and says how far it
+// is; da false when the speaker plays something else by now, which stays.
+func (l *Lautsprecher) Holen(ctx context.Context, id, adresse string) (sekunden float64, da bool, kontext string, err error) {
+	s, err := l.stand(ctx, id)
+	if err != nil {
+		return 0, false, "", err
+	}
+	l.mu.Lock()
+	war := l.laeuft[id]
+	l.mu.Unlock()
+	if s.State != "playing" && s.State != "paused" && s.State != "buffering" || inhalt(s) != adresse && (war.adresse != adresse || inhalt(s) != war.inhalt) {
+		return 0, false, "", nil
+	}
+	sekunden, da = position(s, time.Now())
+	dienst := "media_pause"
+	if kann(s, kannStop) || !kann(s, kannPause) {
+		dienst = "media_stop"
+	}
+	kontext, err = l.HA.Call(ctx, "media_player", dienst, map[string]any{"entity_id": id})
+	return sekunden, da, kontext, err
+}
+
+// stand is a speaker's state now; ErrKeinLautsprecher for anything else.
+func (l *Lautsprecher) stand(ctx context.Context, id string) (ha.State, error) {
+	if !ha.EntityRE.MatchString(id) {
+		return ha.State{}, ErrKeinLautsprecher
+	}
+	s, err := l.HA.State(ctx, id)
+	if err == ha.ErrNotFound || err == nil && !nimmtAdresse(s) {
+		return s, ErrKeinLautsprecher
+	}
+	return s, err
+}
+
+// warten looks at the speaker until ok, for at most frist: its last state.
+func (l *Lautsprecher) warten(ctx context.Context, id string, frist time.Duration, ok func(ha.State) bool) (ha.State, bool) {
+	schritt := cmp.Or(l.Schritt, 500*time.Millisecond)
+	var s ha.State
+	for bis := time.Now().Add(min(frist, 24*schritt)); ; {
+		if neu, err := l.HA.State(ctx, id); err == nil {
+			if s = neu; ok(s) {
+				return s, true
+			}
+		}
+		if time.Now().After(bis) {
+			return s, false
+		}
+		select {
+		case <-ctx.Done():
+			return s, false
+		case <-time.After(schritt):
+		}
+	}
+}
+
+func inhalt(s ha.State) string {
+	i, _ := s.Attributes["media_content_id"].(string)
+	return i
+}
+
+// position is where the speaker is now: HA keeps it as it was at
+// media_position_updated_at. False when it says none.
+func position(s ha.State, now time.Time) (float64, bool) {
+	p, ok := s.Attributes["media_position"].(float64)
+	if !ok {
+		return 0, false
+	}
+	am, _ := s.Attributes["media_position_updated_at"].(string)
+	if t, err := time.Parse(time.RFC3339Nano, am); err == nil && s.State == "playing" && now.After(t) {
+		p += now.Sub(t).Seconds()
+	}
+	return p, true
+}
+
+// Bekannt is a refusal said in the family's words already, with the status
+// it is answered with; any other error is the box's trouble (0).
+func Bekannt(err error) int {
+	switch err {
+	case ErrStelle, abruf.ErrNoAddress, abruf.ErrPrivate:
+		return http.StatusBadRequest
+	case ErrKeinLautsprecher:
+		return http.StatusNotFound
+	case ErrStumm:
+		return http.StatusBadGateway
+	}
+	return 0
+}

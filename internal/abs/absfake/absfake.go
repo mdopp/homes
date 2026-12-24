@@ -30,6 +30,9 @@ type Server struct {
 	progress map[string][]map[string]any // a user's progress, as findOne answers it
 	sessions map[string][]map[string]any // a user's listening sessions, newest first, as getListeningSessions answers them
 	books    []string                    // the book library's titles
+	// the app's player (hoerbuch.go): audiobooks with files, API keys by user id and their names
+	hoerbuecher       []buch
+	schluessel, namen map[string]string
 }
 
 // New starts the fake with a podcast library at /podcasts.
@@ -125,18 +128,30 @@ func (s *Server) Buch(title string) {
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+s.Token {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	wer := "" // Homes itself, or whose key it is
+	if bearer := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "); bearer != s.Token {
+		uid, da := s.schluessel[bearer]
+		for i, u := range s.users {
+			if da && "u"+itoa(i) == uid {
+				wer = u
+			}
+		}
+		if wer == "" {
+			http.Error(w, "Unauthorized", http.StatusUnauthorized)
+			return
+		}
+	}
 	answer := func(v any) { w.Header().Set("Content-Type", "application/json"); json.NewEncoder(w).Encode(v) }
 	var in map[string]any
 	var raw []byte
 	if r.Body != nil {
 		raw, _ = io.ReadAll(r.Body)
 		json.Unmarshal(raw, &in)
+	}
+	if s.player(w, r, wer, in) {
+		return
 	}
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/libraries":

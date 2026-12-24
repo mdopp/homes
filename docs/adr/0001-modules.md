@@ -847,3 +847,23 @@ The owner, after a day with §15's tiles:
 - **A page never waits for Laib's status** (two seconds each): Musik shows
   the last answer (`laib.Eigenes`), and asks now only where the answer
   decides who may delete.
+
+## 17. Amendment 2026-12-24 — the app has its own player
+
+The owner: „Einen Zugriff via Audiobookshelf ist dann nicht mehr notwendig.
+Und können wir dann bitte auch für Hörbücher das so bauen? Dann aber vom
+Server laden und auch Lokal speichern.“ and „Den Player mit allen vier
+Teilen bitte direkt.“
+
+- **The phone loads a podcast from its publisher**, feed and sound; Homes
+  keeps who subscribed and where each stopped. It fetches no episode.
+- **An audiobook comes through Homes** from Audiobookshelf, with the phone's
+  own token, at home and away; ABS is not opened to the internet for it.
+- **Everything is in the module `podcasts`**, the audiobooks too: both need
+  the same backend, and the app shows them on one screen. Switched off, all
+  of `/napi/hoeren/` is gone.
+- **An audiobook on a speaker is left out.** A speaker cannot sign in, so it
+  would take an address without a login (short-lived, for one book, in the
+  house only): a new open door is the owner's decision.
+- **The box still loads the last three episodes**: the assistant plays them
+  from there. That ends when it plays from the publisher too.

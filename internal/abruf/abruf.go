@@ -64,6 +64,13 @@ func public(a netip.Addr) bool {
 	return a.Is4() && a.IsGlobalUnicast() && !a.IsPrivate() && !slices.ContainsFunc(nichtOeffentlich, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
+func (f Fetcher) lookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	if f.Lookup != nil {
+		return f.Lookup(ctx, host)
+	}
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
 // client is an HTTP client whose every connection is checked: the address
 // it resolves to must be public, so a name pointing home is refused too.
 func (f Fetcher) client() *http.Client {
@@ -75,13 +82,7 @@ func (f Fetcher) client() *http.Client {
 			if err != nil {
 				return nil, err
 			}
-			lookup := f.Lookup
-			if lookup == nil {
-				lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
-					return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-				}
-			}
-			ips, err := lookup(ctx, host)
+			ips, err := f.lookup(ctx, host)
 			if err != nil {
 				return nil, err
 			}
@@ -145,6 +146,42 @@ func (f Fetcher) Fetch(ctx context.Context, u *url.URL) (string, string, error) 
 	return final, toUTF8(raw, charset), nil
 }
 
+// nachHause says whether a host's name or address alone is the house's.
+func nachHause(host string) bool {
+	if ip, err := netip.ParseAddr(host); err == nil && !public(ip) {
+		return true
+	}
+	h := strings.ToLower(host)
+	return h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") || strings.HasSuffix(h, ".box") || strings.HasSuffix(h, ".lan") || strings.HasSuffix(h, ".home.arpa") || !strings.Contains(h, ".")
+}
+
+// Oeffentlich checks an address somebody else is to fetch (a speaker, an
+// episode): one Homes would fetch itself, and no address behind its name is
+// the house's own.
+func (f Fetcher) Oeffentlich(ctx context.Context, adresse string) error {
+	u, err := url.Parse(adresse)
+	if err != nil || checkURL(u) != nil {
+		return ErrNoAddress
+	}
+	if f.AllowPrivate {
+		return nil
+	}
+	if nachHause(u.Hostname()) {
+		return ErrPrivate
+	}
+	ips, err := f.lookup(ctx, u.Hostname())
+	if err != nil {
+		return why(u.Hostname(), err)
+	}
+	drin := func(a netip.Addr) bool {
+		return a.Unmap().Is4() && !public(a) || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsUnspecified()
+	}
+	if slices.ContainsFunc(ips, drin) || !slices.ContainsFunc(ips, public) {
+		return ErrPrivate
+	}
+	return nil
+}
+
 // Get fetches whatever is at an address (a page, a feed, an API's JSON),
 // by the same rules: its final address, its media type, its bytes and
 // the charset the server named.
@@ -152,13 +189,8 @@ func (f Fetcher) Get(ctx context.Context, u *url.URL) (string, string, []byte, s
 	if err := checkURL(u); err != nil {
 		return "", "", nil, "", err
 	}
-	if !f.AllowPrivate {
-		if ip, err := netip.ParseAddr(u.Hostname()); err == nil && !public(ip) {
-			return "", "", nil, "", ErrPrivate
-		}
-		if h := strings.ToLower(u.Hostname()); h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".internal") || strings.HasSuffix(h, ".box") || strings.HasSuffix(h, ".lan") || strings.HasSuffix(h, ".home.arpa") || !strings.Contains(h, ".") {
-			return "", "", nil, "", ErrPrivate
-		}
+	if !f.AllowPrivate && nachHause(u.Hostname()) {
+		return "", "", nil, "", ErrPrivate
 	}
 	wait := f.Wait
 	if wait == 0 {

@@ -27,7 +27,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba stapel werkstatt)
 shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen protokoll texte)
-household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb player podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -318,7 +318,8 @@ budget pages 27387 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-22, a paired phone's own account on the network drive (owner 2026-12-22: „Dateien sollen vor anderen Blicken geschützt sein“, the drive as the way to the family's files, nothing to type on the phone; „Wenn Homes größer wird ist das OK.“): POST /napi/netzlaufwerk (laufwerk.go), at home or over the VPN only (napi 9,414 -> 9,473)
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (napi 9,473 → 9,474): its import line per file;
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (napi 9,474 → 9,481): the words in the reader's language, a silent source said
-budget napi 9481 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 9,481 -> 9,803): hoeren.go: subscriptions, positions, the audiobooks and their files, an episode on a speaker
+budget napi 9803 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -529,7 +530,8 @@ budget cmd 1972 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (connectors 22,088 → 22,104): a standing card says `ruht`, a report without a question is „blockiert“; Laib's second list gone
 # 2026-12-22, an order says which skills it was given and opened (laib Ablauf L-219, owner 2026-12-22: „Ja mach das“; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 22,104 → 22,143): the runs' record read, each title once
 # 2026-12-24, a page shows a service's last status and reads the next behind it (laib.Eigenes; owner 2026-12-24: „Musik braucht gerade sehr lange“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1)
-budget connectors 22200 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,200 -> 22,717): abs: the audiobooks, their files, a person's position by a short-lived key of theirs, and the fake of it; hafake plays an address
+budget connectors 22717 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -682,7 +684,8 @@ budget connectors 22200 $connectors   # one client per service, with its fake: 1
 # 2026-12-22, a scan put right by answering, and asked before it is split (owner 2026-12-22, on an application filed as several documents; caps: the need + 1): letzter_scan and scan_aendern, the assistant's two tools (haushalt/scan.go), and the last added documents (household 24,186 -> 24,251)
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (household 24,251 → 24,310): internal/warten: what each person put away (weg.go)
 # 2026-12-22, the pairing hands the app a one-time code bound to its secret, not the token in the link (ADR 0011; a finding of the security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (household 24,310 → 24,417): internal/devices/koppeln.go: the code, its minutes, tries and secret
-budget household 24417 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 24,417 -> 24,878): internal/player: where each person stopped, and the speakers
+budget household 24878 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -715,7 +718,8 @@ budget household 24417 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-22, away from home the app's Sprechen answers and switches nothing (ADR 0009 §4, the owner via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,499 → 2,506): daheim.Darf;
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,506 → 2,753): internal/protokoll;
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,753 → 2,766): two places in the catalog, no empty tile;
-budget shared 2766 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+# 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (shared 2,766 -> 2,797): abruf.Oeffentlich: an address a speaker is to fetch is the internet's
+budget shared 2797 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do

@@ -251,7 +251,7 @@ func schliesseWuensche(ctx context.Context, l *laib.Client, liste *modul.Liste, 
 var schaltbar = map[string]func(*site){
 	"werkstatt":    func(s *site) { s.tickets, s.anmeldung = nil, nil },
 	"netzlaufwerk": func(s *site) { s.samba = nil },
-	"podcasts":     func(s *site) { s.podcasts, s.hh.Podcasts, s.napi.Haushalt.Podcasts = nil, nil, nil },
+	"podcasts":     func(s *site) { s.podcasts, s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = nil, nil, nil, nil },
 	"gesehen":      func(s *site) { s.gesehen = nil },
 	"standort":     func(s *site) { s.napi.Reitti = nil },
 	"sicherung":    func(s *site) { s.napi.Sicherung = nil },

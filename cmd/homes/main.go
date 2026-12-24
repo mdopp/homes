@@ -55,6 +55,7 @@ import (
 	"github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
@@ -549,7 +550,7 @@ func main() {
 	var pods *podcasts.Service
 	if c := abs.FromEnv(); c != nil { // haus#123: HOMES_ABS_URL and HOMES_ABS_TOKEN from laib (laib#676)
 		pods = podcasts.Open(c, dataDir)
-		hh.Podcasts = pods
+		hh.Podcasts, cfg.Hoeren = pods, player.Open(c, dataDir)
 	}
 	gs := gesehenFromEnv(hh.Calendar)
 	if hh.Calendar != nil {
