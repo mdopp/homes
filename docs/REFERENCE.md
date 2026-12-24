@@ -3865,6 +3865,37 @@ over `/live` (`homes.einkauf`) to the other open pages; a phone app's change
 shows within a minute. The assistant: `einkaufsliste_dazu(dinge, rezepte,
 portionen)` and `einkaufsliste`.
 
+**In the app** (owner 2026-12-24: „Einkaufsliste bitte auch!“; in the shop
+the net is often bad), the device's bearer, the person the device's
+(`internal/napi/einkauf.go`, `internal/einkauf/nachtrag.go`):
+
+- `GET /napi/einkauf` → `{listen: [{id, name, meine, zeilen: [{id, text,
+  herkunft?, erledigt}]}], rezepte?}`: every list the person may see with its
+  lines (the household's first, `meine` their own; nobody else's, an admin's
+  neither), the open lines first, so the phone has all of them without a net.
+  `rezepte` is the recipes' page, where the box has them.
+- `POST /napi/einkauf` `{aenderungen: [{id, liste, was, zeile, text?,
+  herkunft?}]}` → the same and `{getan?: [id], abgelehnt?: [{id, fehler}]}`. `was` is `dazu`
+  (a new line `zeile` with `text`, at most 200 characters; one deleted and
+  taken back comes again under its own `zeile`, with its `herkunft`), `haken`, `offen`
+  or `weg`; `id`, and a new line's `zeile`, are made by the phone (letters,
+  digits, `-`, 8 to 80). The phone sends a change until it is in `getan` or
+  `abgelehnt`.
+- **Once each.** Homes keeps the `id` of every change done for 90 days
+  (`HOMES_DATA/einkauf-getan.json`), so one sent again changes nothing, also
+  when the line is ticked otherwise or deleted since; and a new line is
+  written under the phone's UID only where none is (`If-None-Match: *`), so a
+  Homes stopped between the line and its note of it makes no second one.
+- **Two phones at one line**: what reaches Homes last holds; a deleted line
+  stays deleted, a tick on it is done with nothing to do. A change names what
+  is wanted (`haken`, `offen`), never „the other way round“.
+- **In order**: the first change that does not get through ends the request
+  with 503 `{fehler, getan?, abgelehnt?}`; it and the later ones come again.
+  `abgelehnt` is for good: a list that is gone or not this person's, or a
+  change Homes does not understand.
+- A line from the app stands as it was written, beside a like one: only the
+  page and the assistant add amounts up.
+
 ## Musik-Wunschliste (owner 2026-10-25)
 
 A song or an album shared to Homes — the app's share target, *Aus Link
@@ -4013,6 +4044,38 @@ app's or Jellyfin's). One h1, then:
   and the quiet „Mit Discogs verbinden“ with what it brings. The wish list
   is Homes' own (Radicale); Discogs only adds the wantlist. Without the
   household's Discogs app, an admin sees the way to its keys.
+
+**In the app** (owner 2026-12-24: „Das bisschen was da ist sollte in die
+App.“; `internal/napi/musik.go`, the page's own logic, `internal/musik`), the
+device's bearer, the person the device's:
+
+- `GET /napi/musik` → `{dazu: [how music gets in], zeilen: [{stand: wartet |
+  nicht | fertig, name, text, lauf?, loeschen?}], links?: [{art, titel, text?,
+  pfad}]}`: the files as above; `loeschen` where this person may; the links are
+  Homes' pages (Platte erfassen, Wunschliste, Discogs). It never waits for
+  Laib to measure: beets' status as Laib said it last (`laib.Eigenes`).
+- `POST /napi/musik/datei` `{tun: nochmal | loeschen | zurueckholen, lauf?,
+  name?, id?}` → the same with `satz`, and after `loeschen` `zurueck`, the id
+  for `zurueckholen` (30 days). Who may delete is decided on what Laib says
+  now (`EigenesFrisch`); a refusal is `{fehler}` with 400, 403, 409.
+
+## Gesehen & Gehört (haus#152)
+
+`GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the
+person signed in watched last in Jellyfin and listened to in Audiobookshelf,
+each their own, an admin too; „Was als Nächstes?“ puts a title on the
+household's list „Filme & Bücher“, unless the box has it or they saw it.
+
+**In the app** (owner 2026-12-24: „Die Übersichtsseite gesehen & gehört auch in
+die App.“; `internal/napi/gesehen.go`), the person the device's:
+
+- `GET /napi/gesehen` → `{karten: [{titel, zeilen: [{titel, text?}], satz?,
+  stumm?}], arten?, hinweis?, wunschliste?}`: a card a service, `satz` why it is
+  empty, `stumm` when the service did not answer within 6 s; `arten` (Film,
+  Serie, Buch), `hinweis` and `wunschliste` (a card too) with the list.
+- `POST /napi/gesehen` `{titel, art}` → `{satz, wunschliste}`; the same wish
+  again says that it stands there. 400 without a title, 503 `{fehler}` when the
+  list is not reached.
 
 ## The Homes script
 

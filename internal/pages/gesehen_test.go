@@ -73,10 +73,10 @@ func TestGesehenPage(t *testing.T) {
 	mustContain(t, body, `<nav class=zurueck`) // the way back to Start, where its tile is
 
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "ben", "family")
-	mustContain(t, body, saysJellyfinNone, saysABSNoUser)
+	mustContain(t, body, gesehen.SagtJellyfinNone, gesehen.SagtABSNoUser)
 	mustNotContain(t, body, "Krabat", "Dark")
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "carla", "family")
-	mustContain(t, body, saysJellyfinNoUser)
+	mustContain(t, body, gesehen.SagtJellyfinNoUser)
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "ben", "family,admins") // an admin sees only their own too
 	mustNotContain(t, body, "Krabat", "Dark")
 
@@ -103,19 +103,19 @@ func TestGesehenPage(t *testing.T) {
 	// Radicale away: the wish fails plainly, its title stays in the field
 	gone := &gesehen.Service{Filme: filme, DAV: &caldav.Client{URL: dav.URL + "/weg", User: "homes", Password: "falsch"}}
 	rec = post(t, Gesehen(StartConfig{Gesehen: gone}), GesehenPath, url.Values{"tun": {"wuenschen"}, "titel": {"Arrival"}, "art": {"Serie"}}, "anna", nil)
-	mustContain(t, rec.Body.String(), saysWunschDown, `value="Arrival"`, `<input type=radio name=art value=Serie checked>`)
+	mustContain(t, rec.Body.String(), gesehen.SagtWunschDown, `value="Arrival"`, `<input type=radio name=art value=Serie checked>`)
 	mustNotContain(t, rec.Body.String(), "401", "jellyfin")
 
 	// Jellyfin refusing, then too slow: one plain line each, the rest of the page still there
 	filme.err = errors.New("jellyfin 500")
 	_, body, _ = familyPage(t, Gesehen, cfg, "GET", GesehenPath, "family")
-	mustContain(t, body, saysJellyfinDown, "Krabat")
+	mustContain(t, body, gesehen.SagtJellyfinDown, "Krabat")
 	filme.err, filme.slow = nil, true
 	old := backendWait
 	backendWait = 100 * time.Millisecond
 	defer func() { backendWait = old }()
 	_, body, _ = familyPage(t, Gesehen, cfg, "GET", GesehenPath, "family")
-	mustContain(t, body, saysJellyfinDown, "Krabat")
+	mustContain(t, body, gesehen.SagtJellyfinDown, "Krabat")
 
 	// only Audiobookshelf, no list: no Geschaut card, no wish form
 	_, body, _ = familyPage(t, Gesehen, StartConfig{Gesehen: &gesehen.Service{Buecher: svc.Buecher}}, "GET", GesehenPath, "family")

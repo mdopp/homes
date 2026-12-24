@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/samba"
@@ -270,20 +269,4 @@ func leiseTrennen(action, frage string) string {
 func kopieren(addr string) string {
 	a := html.EscapeString(addr)
 	return `<span class=kopie><span class=adresse>` + a + `</span><button type=button class=leise data-kopie="` + a + `" onclick="navigator.clipboard.writeText(this.dataset.kopie).then(()=>{this.textContent='Kopiert'})">Kopieren</button></span>`
-}
-
-// dayWords is a day as the family says it: "17. Oktober 2026".
-func dayWords(t time.Time, loc *time.Location) string {
-	t = t.In(loc)
-	return strconv.Itoa(t.Day()) + ". " + months[t.Month()-1] + " " + strconv.Itoa(t.Year())
-}
-
-// whenWords is a moment as „heute, 06:30“ or the day's words.
-func whenWords(t, now time.Time, loc *time.Location) string {
-	t = t.In(loc)
-	day := dayWords(t, loc)
-	if y, m, d := now.In(loc).Date(); t.Year() == y && t.Month() == m && t.Day() == d {
-		day = "heute"
-	}
-	return day + ", " + t.Format("15:04")
 }

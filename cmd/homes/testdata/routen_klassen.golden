@@ -24,6 +24,7 @@ geraet GET /napi/ausloeser/freigabe/{id}
 geraet GET /napi/ausloeser/tags
 geraet GET /napi/automationen
 geraet GET /napi/box/home
+geraet GET /napi/einkauf
 geraet GET /napi/einrichtung
 geraet GET /napi/gemeinsam/kalender
 geraet GET /napi/gemeinsam/kontakte
@@ -72,6 +73,7 @@ geraet POST /napi/ausloeser/tag
 geraet POST /napi/ausloeser/tag/{tag}/loesen
 geraet POST /napi/ausloeser/tag/{tag}/neu
 geraet POST /napi/ausloeser/tag/{tag}/verbinden
+geraet POST /napi/einkauf
 geraet POST /napi/einrichtung/apps
 geraet POST /napi/ha/call
 geraet POST /napi/hoeren/lautsprecher

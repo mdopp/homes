@@ -515,30 +515,8 @@ func summary(s string) string {
 	return trimRunes(s, 120)
 }
 
-// daysAgo is how many calendar days t lies before now, in loc: 0 today, 1
-// yesterday, -1 tomorrow.
-func daysAgo(t, now time.Time, loc *time.Location) int {
-	y, m, d := t.In(loc).Date()
-	ny, nm, nd := now.In(loc).Date()
-	return int(time.Date(ny, nm, nd, 12, 0, 0, 0, time.UTC).Sub(time.Date(y, m, d, 12, 0, 0, 0, time.UTC)).Hours() / 24)
-}
-
+// The days in words, the same as the app's (internal/texte/wann.go).
 var (
-	weekdays = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
-	months   = [...]string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
+	weekdays, months           = texte.Wochentage, texte.Monate
+	daysAgo, dayWord, dayWords = texte.VorTagen, texte.Tag, texte.Datum
 )
-
-// dayWord says a day the family way, relative to now: heute, morgen,
-// gestern, else "Fr 16.10.".
-func dayWord(t, now time.Time, loc *time.Location) string {
-	switch daysAgo(t, now, loc) {
-	case 0:
-		return "heute"
-	case -1:
-		return "morgen"
-	case 1:
-		return "gestern"
-	}
-	t = t.In(loc)
-	return weekdays[t.Weekday()][:2] + " " + t.Format("02.01.")
-}

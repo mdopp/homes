@@ -5,15 +5,10 @@ import (
 	"errors"
 	"html"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gesehen"
-	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
@@ -24,16 +19,8 @@ import (
 const GesehenPath = "/gesehen"
 
 const (
-	saysGesehenHow     = "Was du zuletzt geschaut und gehört hast. Die Box liest das selbst; eintragen musst du nichts."
-	saysNaechstesHow   = "Ein Film, eine Serie oder ein Buch, das du als Nächstes willst: Es kommt auf die Wunschliste „" + gesehen.ListName + "“ – außer die Box hat es schon oder du hast es schon gesehen."
-	saysJellyfinDown   = "Jellyfin antwortet gerade nicht. Lade die Seite gleich noch einmal."
-	saysJellyfinNoUser = "In Jellyfin hast du noch kein Konto. Melde dich einmal in Jellyfin an; danach steht hier, was du schaust."
-	saysJellyfinNone   = "Noch nichts zu Ende geschaut."
-	saysABSDown        = "Audiobookshelf antwortet gerade nicht. Lade die Seite gleich noch einmal."
-	saysABSNoUser      = "In Audiobookshelf hast du noch kein Konto. Melde dich einmal in Audiobookshelf an; danach steht hier, was du hörst."
-	saysABSNone        = "Noch kein Hörbuch angefangen."
-	saysWunschDown     = "Die Wunschliste ist gerade nicht erreichbar. Versuch es gleich noch einmal; dein Titel steht noch im Feld."
-	saysGesehenWho     = "Diese Seite zeigt, was du geschaut und gehört hast; dafür musst du angemeldet sein."
+	saysGesehenHow = "Was du zuletzt geschaut und gehört hast. Die Box liest das selbst; eintragen musst du nichts."
+	saysGesehenWho = "Diese Seite zeigt, was du geschaut und gehört hast; dafür musst du angemeldet sein."
 )
 
 // Gesehen is the page and its one POST, tun=wuenschen (titel, art), for
@@ -58,7 +45,7 @@ func Gesehen(cfg StartConfig) http.HandlerFunc {
 			if err != nil {
 				if !errors.Is(err, gesehen.ErrNoTitle) {
 					protokoll.Printf("homes: gesehen: wish %s: %v", person, err)
-					err = errors.New(saysWunschDown)
+					err = errors.New(gesehen.SagtWunschDown)
 				}
 				writeGesehen(w, r, cfg, http.StatusBadRequest, gesehenForm{problem: err.Error(), titel: titel, art: art})
 				return
@@ -92,106 +79,50 @@ func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code 
 		writePage(w, code, b)
 		return
 	}
-	var (
-		filme          []jellyfin.Gesehen
-		buecher        []abs.Gehoert
-		wuensche       []caldav.Item
-		fErr, bErr, wE error
-	)
+	now, loc := cfg.clock()
+	var filme, buecher, wuensche gesehen.Karte
 	var reads []func(context.Context)
 	if svc.Filme != nil {
-		reads = append(reads, func(ctx context.Context) { filme, fErr = svc.Filme.Geschaut(ctx, person, gesehen.Zeigen) })
+		reads = append(reads, func(ctx context.Context) { filme = svc.Geschaut(ctx, person, now, loc) })
 	}
 	if svc.Buecher != nil {
-		reads = append(reads, func(ctx context.Context) { buecher, bErr = svc.Buecher.Gehoerte(ctx, person, gesehen.Zeigen) })
+		reads = append(reads, func(ctx context.Context) { buecher = svc.Gehoert(ctx, person, now, loc) })
 	}
 	if svc.DAV != nil {
-		reads = append(reads, func(ctx context.Context) { wuensche, wE = svc.Wuensche(ctx) })
+		reads = append(reads, func(ctx context.Context) { wuensche = svc.Gewuenschtes(ctx) })
 	}
 	fetch(r, reads...)
-	now, loc := cfg.clock()
 	if svc.Filme != nil {
-		b.WriteString(gesehenKarte("Geschaut", "jellyfin", filme, fErr, jellyfin.ErrNoUser, [3]string{saysJellyfinNoUser, saysJellyfinDown, saysJellyfinNone},
-			func(g jellyfin.Gesehen) (string, string) { return g.Name, filmDetail(g, now, loc) }))
+		b.WriteString(gesehenKarte(filme))
 	}
 	if svc.Buecher != nil {
-		b.WriteString(gesehenKarte("Gehört", "audiobookshelf", buecher, bErr, abs.ErrNoUser, [3]string{saysABSNoUser, saysABSDown, saysABSNone},
-			func(h abs.Gehoert) (string, string) { return h.Titel, buchDetail(h, now, loc) }))
+		b.WriteString(gesehenKarte(buecher))
 	}
 	if svc.DAV != nil {
 		b.WriteString(`<section class=karte aria-labelledby=k-naechstes><h2 id=k-naechstes>Was als Nächstes?</h2><form class=notizform method=post action=` + GesehenPath + `>` +
 			`<input type=hidden name=tun value=wuenschen><label for=titel>Titel</label><input id=titel name=titel required maxlength=200 autocomplete=off placeholder="z. B. Der Herr der Ringe" value="` + html.EscapeString(f.titel) + `">` +
 			`<fieldset class=tagwahl><legend>Was ist es?</legend>`)
-		for _, a := range []gesehen.Art{gesehen.Film, gesehen.Serie, gesehen.Buch} {
+		for _, a := range gesehen.Arten {
 			chk := ""
 			if a == f.art {
 				chk = " checked"
 			}
 			b.WriteString(`<label class=tag><input type=radio name=art value=` + string(a) + chk + `> ` + string(a) + `</label>`)
 		}
-		b.WriteString(`</fieldset><button data-laeuft="Schaut nach …">Auf die Wunschliste</button></form><p class=k>` + html.EscapeString(saysNaechstesHow) + `</p></section>`)
-		c := cards.Card{Title: "Wunschliste " + gesehen.ListName}
-		if wE != nil {
-			protokoll.Printf("homes: gesehen: list: %v", wE)
-			c.Add(saysWunschDown, "")
-		} else if len(wuensche) == 0 {
-			c.Add("Noch nichts gewünscht", "")
-		}
-		for _, it := range wuensche {
-			c.Add(it.Summary, it.Herkunft)
-		}
-		b.WriteString(c.HTML())
+		b.WriteString(`</fieldset><button data-laeuft="Schaut nach …">Auf die Wunschliste</button></form><p class=k>` + html.EscapeString(gesehen.SagtNaechstes) + `</p></section>`)
+		b.WriteString(gesehenKarte(wuensche))
 	}
 	writePage(w, code, b)
 }
 
-// gesehenKarte is one service's card: its rows, else why there are none (says: no account, down, nothing yet).
-func gesehenKarte[T any](title, dienst string, xs []T, err, keinKonto error, says [3]string, zeile func(T) (string, string)) string {
-	c := cards.Card{Title: title}
-	switch {
-	case errors.Is(err, keinKonto):
-		c.Add(says[0], "")
-	case err != nil:
-		protokoll.Printf("homes: gesehen: %s: %v", protokoll.Wort(dienst), err)
-		c.Add(says[1], "")
-	case len(xs) == 0:
-		c.Add(says[2], "")
+// gesehenKarte is one service's card: its rows, else why there are none.
+func gesehenKarte(k gesehen.Karte) string {
+	c := cards.Card{Title: k.Titel}
+	if k.Satz != "" {
+		c.Add(k.Satz, "")
 	}
-	for _, x := range xs {
-		c.Add(zeile(x))
+	for _, z := range k.Zeilen {
+		c.Add(z.Titel, z.Text)
 	}
 	return c.HTML()
-}
-
-// filmDetail is a film's or series' quieter line: "Film · 2021 · gestern",
-// "Serie · S2E3 · Name · vor 3 Tagen".
-func filmDetail(g jellyfin.Gesehen, now time.Time, loc *time.Location) string {
-	parts := []string{"Film"}
-	if g.Serie {
-		parts = []string{"Serie"}
-		if g.Folge != "" {
-			parts = append(parts, g.Folge)
-		}
-	} else if g.Jahr > 0 {
-		parts = append(parts, strconv.Itoa(g.Jahr))
-	}
-	if !g.Zuletzt.IsZero() {
-		parts = append(parts, dayWord(g.Zuletzt, now, loc))
-	}
-	return strings.Join(parts, " · ")
-}
-
-// buchDetail is a book's: "Hörbuch · zu Ende gehört · gestern",
-// "Hörbuch · 40 % · heute".
-func buchDetail(h abs.Gehoert, now time.Time, loc *time.Location) string {
-	parts := []string{"Hörbuch"}
-	if h.Fertig {
-		parts = append(parts, "zu Ende gehört")
-	} else {
-		parts = append(parts, strconv.Itoa(int(h.Fortschritt*100+0.5))+" %")
-	}
-	if !h.Zuletzt.IsZero() {
-		parts = append(parts, dayWord(h.Zuletzt, now, loc))
-	}
-	return strings.Join(parts, " · ")
 }
