@@ -555,6 +555,7 @@ func main() {
 	gs := gesehenFromEnv(hh.Calendar)
 	if hh.Calendar != nil {
 		hh.Einkauf = einkauf.Open(hh.Calendar) // haus#118: the household's shopping list, haus/einkauf
+		hh.Einkauf.Merken(dataDir)
 		// a shared song goes on haus/liste-musik, with its stages and where it is (MusicBrainz)
 		hh.Wuensche = &einkauf.Wuensche{Listen: hh.Einkauf, Dir: dataDir, MB: musicbrainz.New(hh.Fetcher)}
 		if jf := jellyfin.FromEnv(); jf != nil { // laib#695: "hast du schon", and arrived wishes ticked off

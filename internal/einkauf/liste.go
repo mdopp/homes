@@ -21,17 +21,18 @@ type Liste struct {
 	// pages' live stream); nil: nobody listens.
 	Changed func(caldav.ListRef)
 
-	mu *sync.Mutex
+	mu    *sync.Mutex
+	getan *getan // the app's changes done already (nachtrag.go)
 }
 
 // Open is the household's shopping list on c.
 func Open(c *caldav.Client) *Liste {
-	return &Liste{DAV: c, Ref: caldav.Einkauf, mu: &sync.Mutex{}}
+	return &Liste{DAV: c, Ref: caldav.Einkauf, mu: &sync.Mutex{}, getan: &getan{}}
 }
 
 // Andere is another list on the same Radicale, told the same way.
 func (l *Liste) Andere(r caldav.ListRef) *Liste {
-	return &Liste{DAV: l.DAV, Ref: r, Changed: l.Changed, mu: l.mu}
+	return &Liste{DAV: l.DAV, Ref: r, Changed: l.Changed, mu: l.mu, getan: l.getan}
 }
 
 // Ensure makes the list when it is not there yet (at start, so a phone
@@ -137,10 +138,15 @@ func (l *Liste) Haken(ctx context.Context, uid string, done bool) error {
 
 // Aufraeumen removes the ticked-off lines; it says how many.
 func (l *Liste) Aufraeumen(ctx context.Context) (int, error) {
+	return l.weg(ctx, func(it caldav.Item) bool { return it.Done })
+}
+
+// weg removes the lines that go; it says how many.
+func (l *Liste) weg(ctx context.Context, geht func(caldav.Item) bool) (int, error) {
 	n := 0
 	err := l.retry(ctx, func(items []caldav.Item) error {
 		for _, it := range items {
-			if !it.Done {
+			if !geht(it) {
 				continue
 			}
 			if err := l.DAV.DeleteItem(ctx, it); err != nil {

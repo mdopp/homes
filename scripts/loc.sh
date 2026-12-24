@@ -319,7 +319,8 @@ budget pages 27387 internal/pages     # the family's pages, one per file: 14,684
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (napi 9,473 → 9,474): its import line per file;
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (napi 9,474 → 9,481): the words in the reader's language, a silent source said
 # 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (napi 9,481 -> 9,803): hoeren.go: subscriptions, positions, the audiobooks and their files, an episode on a speaker
-budget napi 9803 internal/napi        # the app's widgets' and share sheet's API: 4,793
+# 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): GET/POST /napi/einkauf, every list in one answer, the phone's changes in order (einkauf.go) (napi 9,803 -> 9,929)
+budget napi 9929 internal/napi        # the app's widgets' and share sheet's API: 4,793
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): the module catalog,
 # cmd/homes/module.go, 1,150 with it; plus 5 %. H3–H6 move the routes out of main.go into it
 # 2026-11-04, step H8 (§10, owner: „Keine Funktion soll versteckt werden“): the routes of the traces
@@ -388,7 +389,8 @@ budget napi 9803 internal/napi        # the app's widgets' and share sheet's API
 # 2026-12-22, the log names nothing people keep (the owner's privacy finding via the coordinator; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,965 → 1,965): its import line per file;
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (cmd 1,965 → 1,970): the old addresses lead there; the tile says nothing over a board not read
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (cmd 1,970 → 1,972): three routes;
-budget cmd 1972 cmd/homes             # homes' wiring: 1,018 with the demo then
+# 2026-12-24, the shopping list in the app itself (owner 2026-12-24: „Einkaufsliste bitte auch!“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (cmd 1,972 -> 1,973): its journal's place
+budget cmd 1973 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -531,7 +533,8 @@ budget cmd 1972 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-22, an order says which skills it was given and opened (laib Ablauf L-219, owner 2026-12-22: „Ja mach das“; his standing yes „Wenn Homes größer wird ist das OK.“) (connectors 22,104 → 22,143): the runs' record read, each title once
 # 2026-12-24, a page shows a service's last status and reads the next behind it (laib.Eigenes; owner 2026-12-24: „Musik braucht gerade sehr lange“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1)
 # 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,200 -> 22,723): abs: the audiobooks, their files, a person's position by a short-lived key of theirs, and the fake of it; hafake plays an address
-budget connectors 22723 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+# 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): a new line under the phone's own UID (connectors 22,723 -> 22,734)
+budget connectors 22734 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -685,7 +688,8 @@ budget connectors 22723 $connectors   # one client per service, with its fake: 1
 # 2026-12-22, one place for what is a person's to do, „Für dich“ (ADR 0010, owner 2026-12-22: „nur noch eine Stelle“; his standing yes „Wenn Homes größer wird ist das OK.“, the whole is smaller) (household 24,251 → 24,310): internal/warten: what each person put away (weg.go)
 # 2026-12-22, the pairing hands the app a one-time code bound to its secret, not the token in the link (ADR 0011; a finding of the security review; owner 2026-12-22: „Ja, die Sicherheit muss gewährleistet sein. Bitte umsetzen.“; „Wenn Homes größer wird ist das OK.“) (household 24,310 → 24,417): internal/devices/koppeln.go: the code, its minutes, tries and secret
 # 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 24,417 -> 24,878): internal/player: where each person stopped, and the speakers
-budget household 24878 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+# 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): each change done once however often it is sent (einkauf/nachtrag.go) (household 24,878 -> 25,066)
+budget household 25066 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one

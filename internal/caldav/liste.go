@@ -264,13 +264,22 @@ func (c *Client) ListItems(ctx context.Context, r ListRef) ([]Item, error) {
 
 // AddItem writes a new open line to the list and answers its UID.
 func (c *Client) AddItem(ctx context.Context, r ListRef, summary, herkunft string) (string, error) {
-	u, err := c.listURL(r)
-	if err != nil {
-		return "", err
-	}
-	now := c.now()
 	// lines of one second (a recipe's) keep their order by their UID
 	uid := strconv.FormatInt(time.Now().UnixNano(), 10) + "-" + NewUID()
+	return uid, c.AddItemAs(ctx, r, uid, summary, herkunft)
+}
+
+// ErrItemExists is a line that is on the list under its UID already.
+var ErrItemExists = protokoll.Errorf("Liste: die Zeile gibt es schon")
+
+// AddItemAs is AddItem with the line's UID made by the caller (the app's, so
+// a line sent twice is one line); one there already is ErrItemExists.
+func (c *Client) AddItemAs(ctx context.Context, r ListRef, uid, summary, herkunft string) error {
+	u, err := c.listURL(r)
+	if err != nil {
+		return err
+	}
+	now := c.now()
 	var b strings.Builder
 	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:" + prodID, "BEGIN:VTODO", "UID:" + uid, "DTSTAMP:" + utc(now), "CREATED:" + utc(now),
 		"SUMMARY:" + EscapeText(summary), "STATUS:NEEDS-ACTION"}
@@ -282,13 +291,15 @@ func (c *Client) AddItem(ctx context.Context, r ListRef, summary, herkunft strin
 	}
 	code, _, err := c.do(ctx, http.MethodPut, u+uid+".ics", "", b.String(),
 		map[string]string{"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
-	if err != nil {
-		return "", err
+	switch {
+	case err != nil:
+		return err
+	case code == http.StatusPreconditionFailed:
+		return ErrItemExists
+	case code != http.StatusCreated && code != http.StatusNoContent && code != http.StatusOK:
+		return &ErrStatus{"PUT", code}
 	}
-	if code != http.StatusCreated && code != http.StatusNoContent && code != http.StatusOK {
-		return "", &ErrStatus{"PUT", code}
-	}
-	return uid, nil
+	return nil
 }
 
 // what an edit of a line replaces

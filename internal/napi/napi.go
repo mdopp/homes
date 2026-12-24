@@ -304,6 +304,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 	if c.Samba != nil && c.SambaHost != "" && c.Geraet != nil { // the phone's own account on the network drive
 		gs.add("netzlaufwerk", "POST /napi/netzlaufwerk", laufwerk{c.Samba, c.SambaHost, c.Geraet}.post)
 	}
+	if l := c.Haushalt.Einkauf; l != nil { // the app's own shopping list, also without a net (owner 2026-12-24)
+		(&einkaufAPI{liste: l, rezepte: c.Haushalt.Notes != nil, whoami: c.Whoami}).routes(gs)
+	}
 	if c.MusicInbox != "" { // Teilen → Homes: songs and ZIPs into beets' inbox (haus#107), for the device's person
 		gs.add("musik", "POST /napi/musik", func(w http.ResponseWriter, r *http.Request) { musik.Hochladen(w, r, c.MusicInbox, c.Whoami) })
 	}
