@@ -108,9 +108,9 @@ func TestVerbundenReadsEachAutomationsTriggers(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(mit[buero], []Verbindung{{"1700000000002", "Flurlicht"}}) {
 		t.Fatalf("%v %v", mit, err)
 	}
-	all, _ := r.d.Automationen(daheim.Erlaubt(context.Background()), "nacht")
-	if len(all) != 1 || all[0].Name != "Gute Nacht" || !all[0].An {
-		t.Fatalf("search: %+v", all)
+	all, _ := r.d.Automationen(daheim.Erlaubt(context.Background()))
+	if len(all) < 2 || all[0].Name != "Flurlicht" || !all[0].An {
+		t.Fatalf("by name: %+v", all)
 	}
 }
 

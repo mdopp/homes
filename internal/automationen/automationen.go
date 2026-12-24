@@ -26,6 +26,7 @@ import (
 // Automation is one automation as a row says it.
 type Automation struct {
 	Entity  string
+	ID      string // its config id; "": written in HA's files, not to be changed from here
 	Name    string
 	An      bool
 	Zuletzt time.Time // when it last ran; zero: never
@@ -41,6 +42,7 @@ func Aus(states []ha.State) []Automation {
 			continue
 		}
 		a := Automation{Entity: s.EntityID, Name: name(s), An: s.State == "on", Weg: s.State == "unavailable"}
+		a.ID, _ = s.Attributes["id"].(string)
 		if v, _ := s.Attributes["last_triggered"].(string); v != "" {
 			a.Zuletzt, _ = time.Parse(time.RFC3339Nano, v)
 		}

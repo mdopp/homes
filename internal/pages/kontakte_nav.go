@@ -63,8 +63,13 @@ func kontaktTeilen(r *http.Request, cfg StartConfig) string {
 	if r.Header.Get("Remote-User") == "" || !strings.Contains(r.UserAgent(), "Android") {
 		return ""
 	}
-	ziel := "intent://austausch#Intent;scheme=" + app.Scheme + ";package=" + app.Paket + ";S.browser_fallback_url=" + url.QueryEscape(publicBase(r, cfg)+einrichten.Seite(einrichten.Homes)) + ";end"
+	ziel := inDerApp("austausch", publicBase(r, cfg)+einrichten.Seite(einrichten.Homes))
 	return `<p class=wege><a class=knopf href="` + html.EscapeString(ziel) + `">` + wort("bereich.austausch") + `</a></p>`
+}
+
+// inDerApp opens the app's own screen schirm from a page on an Android phone; a phone whose app has none lands on sonst.
+func inDerApp(schirm, sonst string) string {
+	return "intent://" + schirm + "#Intent;scheme=" + app.Scheme + ";package=" + app.Paket + ";S.browser_fallback_url=" + url.QueryEscape(sonst) + ";end"
 }
 
 // wieDas is a page's explanation, folded away at its end.

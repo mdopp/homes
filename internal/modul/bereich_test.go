@@ -101,7 +101,7 @@ func TestStartHasTwelveTiles(t *testing.T) {
 	for o, want := range map[Ort][]string{
 		Kachel:      {"einkauf", "notizen", "kontakte", "dokumente", "netzlaufwerk", "hoeren", "energie", "archiv", "standort", "auftraege"},
 		HoerenSehen: {"musik", "platte", "discogs", "podcasts", "gesehen"},
-		Zahnrad:     {"meine-daten", "kalender", "ausloeser", "apps", "box"},
+		Zahnrad:     {"meine-daten", "kalender", "apps", "box"},
 	} {
 		if got := an(o); !slices.Equal(got, want) {
 			t.Errorf("ort %d: %v, want %v", o, got, want)

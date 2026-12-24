@@ -1764,7 +1764,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
     {"id": "start", "name": "Start", "icon": "start", "pfad": "/start", "app": false, "nur_telefon": false},
     {"id": "energie", "name": "Energie", "icon": "energie", "modul": "energie", "ort": "kachel", "pfad": "/energie", "app": true, "nur_telefon": false},
     {"id": "dokumente", "name": "Dokumente", "icon": "dokumente", "modul": "dokumente", "ort": "kachel", "pfad": "/dokumente", "app": true, "nur_telefon": false},
-    {"id": "ausloeser", "name": "Auslöser", "icon": "ausloeser", "modul": "geraete", "ort": "zahnrad", "app": true, "nur_telefon": true},
+    {"id": "ausloeser", "name": "Automationen", "icon": "ausloeser", "modul": "geraete", "app": true, "nur_telefon": true},
     {"id": "homes", "name": "Homes", "icon": "homes", "pfad": "/start", "app": true, "nur_telefon": false}
   ]
   ```
@@ -2113,9 +2113,9 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   `tag_scanned {tag_id, person}` as before, asked again after an hour.
   Unpairing a phone deletes its registration's config entry in HA.
 - A tag's automations (ADR 0004 §8, module `geraete`): `GET
-  /napi/automationen?q=` lists HA's automations that have a config id,
-  by name, `q` a case-blind part of the name: `{"ok":true,
-  "automationen":[{"id","name","an"}]}`. `POST
+  /napi/automationen?q=` lists HA's automations,
+  by name (without `id`: from HA's files, no tag can be linked to it), `q` a case-blind part of the name: `{"ok":true,
+  "automationen":[{"id"?,"entity_id","name","an","zuletzt_ms"?,"weg"?}]}`. `POST
   /napi/ausloeser/tag/{tag}/verbinden {"automation":id,"bestaetigt"?}`,
   `…/loesen {"automation":id,"bestaetigt"?}` and `…/neu
   {"satz","bestaetigt"?}` change them. Without `"bestaetigt":true` nothing
@@ -3336,7 +3336,8 @@ its device (HA's WebSocket `search/related`, an administrator's call; HA
 refusing says so in a sentence), its name, „zuletzt heute 07:30“ (its
 `last_triggered`) or „noch nie gelaufen“, and a switch
 (`automation.turn_on|turn_off` through `/schalten`, the same states as a
-lamp's). `/automationen` (module `geraete`, a link from Räume and from each
+lamp's). `/automationen` (module `geraete`, a link from Räume — on an
+Android phone into the app's own screen, with the tags — and from each
 thing's automations) lists all of them by room: the automation's own area,
 else the one room its devices are in, else „Im ganzen Haus“; an unavailable
 one has no switch. Homes edits no automation: the page's last line says to

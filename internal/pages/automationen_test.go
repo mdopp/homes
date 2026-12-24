@@ -2,6 +2,7 @@ package pages
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -143,4 +144,19 @@ func TestAutomationSwitch(t *testing.T) {
 	if got := backTo("/automationen/../box"); got != "/start" {
 		t.Errorf("elsewhere: %s", got)
 	}
+}
+
+// TestAlleAutomationenOnThePhone (owner 2026-12-24): from Geräte an Android phone opens the app's own screen, with the tags;
+// without it, or on a computer, the page.
+func TestAlleAutomationenOnThePhone(t *testing.T) {
+	_, cfg := autoHaus(t)
+	seite := func(agent string) string {
+		req := httptest.NewRequest("GET", "/raeume", nil)
+		req.Header.Set("User-Agent", agent)
+		rec := httptest.NewRecorder()
+		Raeume(cfg).ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	mustContain(t, seite("Mozilla/5.0 (Linux; Android 16; SM-F966B)"), `<a href="intent://automationen#Intent;scheme=cloud.dopp.homes;`, "%2Fautomationen;end")
+	mustContain(t, seite("Mozilla/5.0 (X11; Linux x86_64)"), `<a href="/automationen">Alle Automationen</a>`)
 }

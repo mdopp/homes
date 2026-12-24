@@ -58,8 +58,23 @@ func TestTheTagsListTheirAutomations(t *testing.T) {
 		t.Fatalf("%s", body)
 	}
 	_, body = raw(t, h, "GET", "/napi/automationen?q=NACHT", "dev2", "")
-	if body != `{"automationen":[{"an":true,"id":"1700000000001","name":"Gute Nacht"}],"ok":true}`+"\n" {
+	if body != `{"automationen":[{"an":true,"entity_id":"automation.1700000000001","id":"1700000000001","name":"Gute Nacht"}],"ok":true}`+"\n" {
 		t.Fatalf("%q", body)
+	}
+}
+
+// TestAutomationenSayWhatTheAppDraws (owner 2026-12-24): what the switch needs and when it last ran; one from HA's files
+// has no id, so no tag is linked to it.
+func TestAutomationenSayWhatTheAppDraws(t *testing.T) {
+	fake, h := houseWith(t, func(c *Config) { c.Tags = &tagaktion.Dienst{HA: c.HA} })
+	fake.Set("automation.aus_datei", "off", map[string]any{"friendly_name": "Aus der Datei", "last_triggered": "2026-12-24T06:42:00+00:00"})
+	fake.Set("automation.weg", "unavailable", map[string]any{"friendly_name": "Weg", "id": "7"})
+	_, body := raw(t, h, "GET", "/napi/automationen", "dev1", "")
+	for _, want := range []string{`{"an":false,"entity_id":"automation.aus_datei","name":"Aus der Datei","zuletzt_ms":1798094520000}`,
+		`{"an":false,"entity_id":"automation.weg","id":"7","name":"Weg","weg":true}`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("%s lacks %s", body, want)
+		}
 	}
 }
 

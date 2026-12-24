@@ -91,7 +91,11 @@ func writeRaeume(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved 
 	if cfg.hauskarteZiel("") != "" {
 		karte = ` · <a href=` + HauskartePath + `>` + html.EscapeString(texte.Von(r).T(texte.Hauskarte)) + `</a>`
 	}
-	b.WriteString(`<p><a href=` + AutomationenPath + `>` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a>` + karte + `</p>`) // owner 2026-12-15
+	autos := AutomationenPath
+	if strings.Contains(r.UserAgent(), "Android") { // with the tags on the phone's own screen (owner 2026-12-24)
+		autos = inDerApp("automationen", publicBase(r, cfg)+AutomationenPath)
+	}
+	b.WriteString(`<p><a href="` + html.EscapeString(autos) + `">` + html.EscapeString(texte.Von(r).T(texte.AutoAlle)) + `</a>` + karte + `</p>`) // owner 2026-12-15
 	switch {
 	case haErr != nil:
 		b.WriteString("<p class=k>" + saysNoHouse + "</p>")
