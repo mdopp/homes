@@ -27,6 +27,7 @@ import (
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/favoriten"
+	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/judge"
@@ -45,6 +46,7 @@ import (
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/telefon"
+	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
 )
@@ -90,6 +92,9 @@ type Config struct {
 	// consume folder; "" = 404
 	UploadDir  string
 	MusicInbox string // where POST /napi/musik stores (internal/musik), beets' inbox; "" = 404
+	// MusikLinks: the records' ways on, as on the Musik page (pages.MusikLinks); nil: none
+	MusikLinks func(context.Context, texte.Sprache, string) []musik.Link
+	Gesehen    *gesehen.Service // what each person watched and heard; nil = 404
 	// Sicherung: the message archives' inbox (sicherung.go, HOMES_ARCHIV_DIR,
 	// haus#207); nil = every /napi/sicherung path answers 503 in words
 	Sicherung *Sicherung
@@ -308,7 +313,11 @@ func Gruppen(c Config) map[string][]modul.Route {
 		(&einkaufAPI{liste: l, rezepte: c.Haushalt.Notes != nil, whoami: c.Whoami}).routes(gs)
 	}
 	if c.MusicInbox != "" { // Teilen → Homes: songs and ZIPs into beets' inbox (haus#107), for the device's person
-		gs.add("musik", "POST /napi/musik", func(w http.ResponseWriter, r *http.Request) { musik.Hochladen(w, r, c.MusicInbox, c.Whoami) })
+		ein := &musik.Eingang{Dir: c.MusicInbox, Laib: c.Laib, Korb: c.Papierkorb, Loc: c.Haushalt.Loc, Now: c.Now}
+		(&musikAPI{ein: ein, links: c.MusikLinks, netz: c.Samba != nil, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}).routes(gs) // and the page Musik (owner 2026-12-24)
+	}
+	if c.Gesehen != nil { // Gesehen & Gehört in the app (owner 2026-12-24)
+		(&gesehenAPI{svc: c.Gesehen, loc: c.Haushalt.Loc, now: c.Now, whoami: c.Whoami}).routes(gs)
 	}
 	c.Sicherung.routes(gs, c.Whoami)                 // the phone's message backups (haus#207)
 	gs.add("notizen", "POST /napi/merken", c.merken) // Share → Homes (haus#120)

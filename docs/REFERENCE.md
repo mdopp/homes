@@ -4045,6 +4045,38 @@ app's or Jellyfin's). One h1, then:
   is Homes' own (Radicale); Discogs only adds the wantlist. Without the
   household's Discogs app, an admin sees the way to its keys.
 
+**In the app** (owner 2026-12-24: „Das bisschen was da ist sollte in die
+App.“; `internal/napi/musik.go`, the page's own logic, `internal/musik`), the
+device's bearer, the person the device's:
+
+- `GET /napi/musik` → `{dazu: [how music gets in], zeilen: [{stand: wartet |
+  nicht | fertig, name, text, lauf?, loeschen?}], links?: [{art, titel, text?,
+  pfad}]}`: the files as above; `loeschen` where this person may; the links are
+  Homes' pages (Platte erfassen, Wunschliste, Discogs). It never waits for
+  Laib to measure: beets' status as Laib said it last (`laib.Eigenes`).
+- `POST /napi/musik/datei` `{tun: nochmal | loeschen | zurueckholen, lauf?,
+  name?, id?}` → the same with `satz`, and after `loeschen` `zurueck`, the id
+  for `zurueckholen` (30 days). Who may delete is decided on what Laib says
+  now (`EigenesFrisch`); a refusal is `{fehler}` with 400, 403, 409.
+
+## Gesehen & Gehört (haus#152)
+
+`GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the
+person signed in watched last in Jellyfin and listened to in Audiobookshelf,
+each their own, an admin too; „Was als Nächstes?“ puts a title on the
+household's list „Filme & Bücher“, unless the box has it or they saw it.
+
+**In the app** (owner 2026-12-24: „Die Übersichtsseite gesehen & gehört auch in
+die App.“; `internal/napi/gesehen.go`), the person the device's:
+
+- `GET /napi/gesehen` → `{karten: [{titel, zeilen: [{titel, text?}], satz?,
+  stumm?}], arten?, hinweis?, wunschliste?}`: a card a service, `satz` why it is
+  empty, `stumm` when the service did not answer within 6 s; `arten` (Film,
+  Serie, Buch), `hinweis` and `wunschliste` (a card too) with the list.
+- `POST /napi/gesehen` `{titel, art}` → `{satz, wunschliste}`; the same wish
+  again says that it stands there. 400 without a title, 503 `{fehler}` when the
+  list is not reached.
+
 ## The Homes script
 
 Every family page carries one inline script in its head (`hausScript`,
