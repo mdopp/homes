@@ -169,6 +169,18 @@ func TestOhneKonto(t *testing.T) {
 	}
 }
 
+// Audiobookshelf's own root account gives no key: it hears as one without.
+func TestDasRootKonto(t *testing.T) {
+	s, fake, jetzt := dienst(t)
+	fake.Konto("root")
+	if _, err := s.Merken(t.Context(), "root", Stelle{Buch: "b1", Sekunden: 120, Dauer: 900, Am: jetzt.UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	if st := buchStelle(t, s, "root"); st == nil || st.Sekunden != 120 {
+		t.Errorf("%+v", st)
+	}
+}
+
 // Audiobookshelf silent: the position is kept, and the list says so honestly.
 func TestAudiobookshelfSchweigt(t *testing.T) {
 	s, fake, jetzt := dienst(t)

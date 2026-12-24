@@ -74,6 +74,10 @@ func (k *Konten) fuer(ctx context.Context, person string, neu bool) (*Client, er
 		return nil, err
 	}
 	token, err := k.ABS.schluessel(ctx, id)
+	var ae *Error
+	if errors.As(err, &ae) && ae.Status == http.StatusForbidden { // ABS's root account: no key of it, not even for an administrator
+		return nil, ErrNoUser
+	}
 	if err != nil {
 		return nil, err
 	}

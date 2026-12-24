@@ -98,6 +98,8 @@ func (s *Server) player(w http.ResponseWriter, r *http.Request, wer string, in m
 			rows = append(rows, map[string]any{"id": "id-" + k, "name": s.namen[k], "userId": u})
 		}
 		answer(map[string]any{"apiKeys": rows})
+	case r.URL.Path == "/api/api-keys" && wer == "" && in["userId"] == "u0" && s.users[0] == "root":
+		http.Error(w, "Forbidden", http.StatusForbidden)
 	case r.URL.Path == "/api/api-keys" && wer == "":
 		s.n++
 		k := "key" + itoa(s.n)
