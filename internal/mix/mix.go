@@ -48,6 +48,7 @@ type Musik interface {
 	Gehoert(ctx context.Context, person, ordner string, n int) ([]jellyfin.Lied, error)
 	LiederVon(ctx context.Context, person, ordner, kuenstler string, n int) ([]jellyfin.Lied, error)
 	AlleKuenstler(ctx context.Context, ordner string) ([]jellyfin.Kuenstler, error)
+	Bild(ctx context.Context, id string) ([]byte, error)
 	Fuellen(ctx context.Context, person, id, name string, lieder []string) (string, error)
 }
 
@@ -73,6 +74,8 @@ type Stand struct {
 	Bands []Band    `json:"bands,omitempty"` // „Was magst du?“, as offered
 	// Gefragt: the person was asked which bands they like and went on.
 	Gefragt bool `json:"gefragt,omitempty"`
+	// Nein are the bands the person does not want („Nicht meins“).
+	Nein []string `json:"nein,omitempty"`
 }
 
 // Service is everyone's mixes. Ordner are the music's folders (Homes' own
@@ -88,6 +91,11 @@ type Service struct {
 	path    string
 	mu      sync.Mutex // the file
 	mischen sync.Mutex // one mix at a time
+
+	hausMu sync.Mutex // the collection as last read (sammlung)
+	haus   map[string]jellyfin.Kuenstler
+	ordner []string
+	hausAm time.Time
 }
 
 // Open is the service with its store in dir.
@@ -148,12 +156,14 @@ func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 	if err != nil {
 		return st, err
 	}
-	now, mag := s.Now(), s.vorlieben(ctx, st)
+	now, mag := s.Now(), s.vorlieben(ctx, person, st)
+	nein := func(l jellyfin.Lied) bool { return st.mag(l.Kuenstler) < 0 }
+	gehoert = slices.DeleteFunc(gehoert, nein)
 	weitere, err := s.weitere(ctx, person, ordner, gehoert, alle, mag, now)
 	if err != nil {
 		return st, err
 	}
-	mix := waehlen(gehoert, weitere, st.Mix.Lieder, mag, now)
+	mix := waehlen(gehoert, slices.DeleteFunc(weitere, nein), st.Mix.Lieder, mag, now)
 	if len(mix) < 10 {
 		return st, ErrNichts
 	}

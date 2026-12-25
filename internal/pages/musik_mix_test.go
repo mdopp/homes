@@ -29,10 +29,19 @@ func (f *mixFake) LiederVon(context.Context, string, string, string, int) ([]jel
 	return nil, nil
 }
 func (f *mixFake) AlleKuenstler(context.Context, string) ([]jellyfin.Kuenstler, error) {
-	return []jellyfin.Kuenstler{{ID: "1", Name: "Band <1>"}, {ID: "2", Name: "Band 2"}}, f.err
+	return []jellyfin.Kuenstler{{ID: "1", Name: "Band <1>"}, {ID: "2", Name: "Band 2", Bild: "b2"}}, f.err
 }
 func (f *mixFake) Aehnlich(context.Context, string) ([]listenbrainz.Band, error) {
 	return []listenbrainz.Band{{MBID: "n", Name: "Nah dran", Naehe: 1}}, nil
+}
+func (f *mixFake) MeistGehoert(context.Context, string) ([]string, error) {
+	return []string{"1"}, f.err
+}
+func (f *mixFake) Titel(context.Context, []string) (map[string]string, error) {
+	return map[string]string{"1": "Lied <eins>"}, nil
+}
+func (f *mixFake) Bild(context.Context, string) ([]byte, error) {
+	return []byte("\xff\xd8\xff\xe0"), nil
 }
 func (f *mixFake) Band(_ context.Context, name string) (string, string, error) {
 	if name == "Gibtsnicht" {
@@ -60,30 +69,48 @@ func TestMusikMixPage(t *testing.T) {
 	}
 
 	_, body, _ := familyPage(t, MusikMix, cfg, "GET", MixPath, "family")
-	mustContain(t, body, "<h1>Was magst du?</h1>", "aria-checked=false>Band &lt;1&gt;</button>", ">Ohne Auswahl mischen</button>", "nie mit deinem Namen")
-	mustNotContain(t, body, "Dein Mix</h2>", "aria-checked=true>", "Nah dran")
+	mustContain(t, body, "<h1>Was magst du?</h1>", "aria-checked=false><span class=mf-bild", ">Band &lt;1&gt;</span></button>", `<img src="/musik-fuer-dich/bild?i=b2"`, ">Ohne Auswahl weiter</button>", "nie mit deinem Namen")
+	mustNotContain(t, body, "<b>Dein Mix</b>", "aria-checked=true>", "Nah dran")
 	body = post(t, h, mixBands, url.Values{"tun": {"band"}, "band": {"Band <1>"}}, "anna", nil).Body.String()
-	mustContain(t, body, "aria-checked=true>Band &lt;1&gt;</button>", "aria-checked=false>Nah dran</button>", ">Mix aus 1 Band anlegen</button>")
+	mustContain(t, body, "aria-checked=true><span", ">Nah dran</span></button>", ">Fertig (1 gewählt)</button>")
 	such := func(name string) string {
 		return post(t, h, mixBands, url.Values{"tun": {"suchen"}, "name": {name}}, "anna", nil).Body.String()
 	}
-	mustContain(t, such("Neue Band"), "„Neue Band“ ist dabei.", ">Mix aus 2 Bands anlegen</button>")
-	mustContain(t, such("Gibtsnicht"), "nicht gefunden", ">Mix aus 2 Bands anlegen</button>")
+	mustContain(t, such("Neue Band"), "„Neue Band“ ist dabei.", ">Fertig (2 gewählt)</button>")
+	mustContain(t, such("Gibtsnicht"), "nicht gefunden", ">Fertig (2 gewählt)</button>")
 
 	body = tun("anna", "mischen")
-	mustContain(t, body, "Fertig: 30 Lieder in „Homes: Dein Mix“.", "Dein Mix</h2>", "Gemischt heute, neu am Montag, ", ">Neu mischen</button>", "Alle 30 Lieder", "Lied &lt;1&gt;", ">Nicht mehr erneuern</button>", `<a href="/musik-fuer-dich?bands=1">Meine 2 Bands ändern</a>`)
+	mustContain(t, body, "Fertig: 30 Lieder.", "„Homes: Dein Mix“.", "<b>Dein Mix</b>", "30 Lieder aus eurer Sammlung, neu am Montag, ", ">Neu mischen</button>", "Lied &lt;1&gt;", ">Nicht mehr erneuern</button>", `<a href="/musik-fuer-dich?bands=1">Meine Bands ändern</a>`,
+		"Neu für dich", `href="/musik-fuer-dich?band=n"`, "<b>Nah dran</b><small>weil du Neue Band und Band &lt;1&gt; magst</small>")
+	mustNotContain(t, body, "Habt ihr schon")
 	_, body, _ = familyPage(t, MusikMix, cfg, "GET", mixBands, "family")
-	mustContain(t, body, "Was magst du?", "aria-checked=true>Neue Band</button>")
+	mustContain(t, body, "Was magst du?", "aria-checked=true><span", ">Neue Band</span></button>")
 	_, body, _ = familyPageAs(t, MusikMix, cfg, "GET", MixPath, "ben", "family,admins") // an admin sees only their own
-	mustContain(t, body, "Was magst du?", "Ohne Auswahl mischen")
+	mustContain(t, body, "Was magst du?", "Ohne Auswahl weiter")
 	mustNotContain(t, body, "Lied &lt;", "aria-checked=true>")
 	mustContain(t, tun("ben", "mischen"), "zu wenig in eurer Sammlung", "Was magst du?")
 	mustContain(t, tun("carla", "mischen"), "noch kein Konto in Jellyfin")
 
+	band := mixBandLink("n")
+	_, body, _ = familyPage(t, MusikMix, cfg, "GET", band, "family")
+	mustContain(t, body, "<h1>Nah dran</h1>", "Passt zu Neue Band und Band &lt;1&gt;", "Lied &lt;eins&gt;", ">Mehr davon</button>", ">Nicht meins</button>")
+	mustNotContain(t, body, "+ Wunsch") // no wish list here
+	_, body, _ = familyPageAs(t, MusikMix, cfg, "GET", band, "ben", "family")
+	mustNotContain(t, body, "Nah dran") // anna's, not ben's
+	body = post(t, h, band, url.Values{"tun": {"nein"}}, "anna", nil).Body.String()
+	mustContain(t, body, "Gemerkt: Nah dran kommt nicht mehr.")
+	mustNotContain(t, body, "Neu für dich")
+	if c, b, hd := familyPage(t, MusikMix, cfg, "GET", MixBildPath+"?i=b2", "family"); c != 200 || b == "" || hd.Get("Content-Type") != "image/jpeg" {
+		t.Errorf("picture: %d %v", c, hd)
+	}
+	if c, _, _ := familyPage(t, MusikMix, cfg, "GET", MixBildPath+"?i=fremd", "family"); c != 404 {
+		t.Errorf("another item's picture: %d", c)
+	}
+
 	f.err = errors.New("down")
 	mustContain(t, tun("anna", "mischen"), "nicht geantwortet", "Lied &lt;1&gt;")
 	body = tun("anna", "aus")
-	mustContain(t, body, "wird nicht mehr erneuert", "Gemischt heute<", "Neu mischen")
+	mustContain(t, body, "wird nicht mehr erneuert", "gemischt heute<", "Neu mischen")
 	mustNotContain(t, body, ">Nicht mehr erneuern<")
 
 	if c := post(t, h, MixPath, url.Values{"tun": {"weg"}}, "anna", nil).Code; c != 400 {

@@ -4110,6 +4110,17 @@ out, never who asks; the answers are kept two months for everyone in
 the person's own Jellyfin account, which any player on it (Symfonium, once it
 takes the server's playlists) shows:
 
+The page (`internal/pages/musik_band.go`, the owner's sketch of 2026-12-25)
+shows the mix with its bands' pictures (`GET /musik-fuer-dich/bild?i=`, the
+artist's in Jellyfin, else an album's; only one of a band of the house; a band
+without one has its initials), and two lists of bands others hear along with the
+tapped ones, each with the reason: „Habt ihr schon“ and „Neu für dich“. A band's
+own page (`?band=<MusicBrainz id>`, only one suggested to that person) has the
+five songs people hear most (ListenBrainz' radio, the titles from MusicBrainz),
+each with „+ Wunsch“ for the music wish list (`tun=wunsch`), and „Mehr davon“
+(`tun=ja`: tapped) and „Nicht meins“ (`tun=nein`: never offered, suggested or
+mixed again until searched for).
+
 - „Homes: Dein Mix“: 40 songs of the household's music, at most three by an
   artist: 16 drawn from what the person hears (Jellyfin's play counts, a play
   counting half after 180 days), the rest hardly heard ones by the 20 artists

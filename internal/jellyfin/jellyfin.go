@@ -117,11 +117,15 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, in, 
 		return err
 	}
 	defer res.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, 32<<20)) // every artist or album of the house is several MB
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent {
 		return protokoll.Errorf("jellyfin %d: %s", res.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 200)])))
 	}
 	if out == nil {
+		return nil
+	}
+	if b, ok := out.(*[]byte); ok {
+		*b = raw
 		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {

@@ -28,6 +28,10 @@ func TestBand(t *testing.T) {
 	if name, id, err := c.Band(context.Background(), "moos"); name != "MOOS" || id != "m" || err != nil {
 		t.Fatalf("%q %q %v", name, id, err)
 	}
+	body = `{"recordings":[{"id":"r1","title":"Eins"}]}`
+	if m, err := c.Titel(context.Background(), []string{"r1", "r2"}); err != nil || len(m) != 1 || m["r1"] != "Eins" {
+		t.Errorf("titles %v %v", m, err)
+	}
 	body = `{"artists":[{"id":"x","name":"Etwas","score":40}]}`
 	if _, _, err := c.Band(context.Background(), "moos"); !errors.Is(err, ErrNichts) {
 		t.Errorf("unknown: %v", err)

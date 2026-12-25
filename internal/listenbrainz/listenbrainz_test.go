@@ -25,6 +25,19 @@ func TestAehnlich(t *testing.T) {
 	if err != nil || len(bs) != 2 || bs[0] != (Band{"n", "Nah", 1}) || bs[1].Naehe != 0.25 {
 		t.Fatalf("%v %v", bs, err)
 	}
+	body = `{"x":[{"recording_mbid":"b","total_listen_count":5},{"recording_mbid":"a","total_listen_count":9}],"y":[{"recording_mbid":"c","total_listen_count":99}]}`
+	lieder := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/1/lb-radio/artist/x" || r.URL.Query().Get("max_similar_artists") != "0" {
+			t.Errorf("asked %s", r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(body))
+	}))
+	defer lieder.Close()
+	c.API = lieder.URL
+	if ids, err := c.MeistGehoert(context.Background(), "x"); err != nil || len(ids) != 2 || ids[0] != "a" {
+		t.Errorf("songs %v %v", ids, err)
+	}
 	body = "<html>busy"
 	if _, err := c.Aehnlich(context.Background(), "x"); err == nil {
 		t.Error("no error for a page")
