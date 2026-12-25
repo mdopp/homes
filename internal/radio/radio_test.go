@@ -30,7 +30,7 @@ func haus(t *testing.T) (*Service, string) {
 	mux.HandleFunc("/json/stations/search", func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Query().Get("name") {
 		case "weg":
-			http.Error(w, "x", 503)
+			http.Error(w, "x", http.StatusServiceUnavailable)
 		default:
 			w.Write([]byte(`[{"name":" Nord, 1 (https) | MP3 128k","url_resolved":"https://nord.example/1","favicon":"https://nord.example/1.png","hls":0},
 				{"name":"nord 1","url_resolved":"https://nord.example/zwei","hls":0},

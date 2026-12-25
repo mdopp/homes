@@ -69,6 +69,14 @@ func Open(dir string) *Service {
 	return &Service{Dir: dir, Verzeichnis: "https://all.api.radio-browser.info", stroeme: map[string]strom{}}
 }
 
+// FromEnv is the service on HOMES_RADIO_DIR; nil without one.
+func FromEnv() *Service {
+	if d := os.Getenv("HOMES_RADIO_DIR"); d != "" {
+		return Open(d)
+	}
+	return nil
+}
+
 var (
 	attribut = regexp.MustCompile(`([\w-]+)="([^"]*)"`)
 	klammer  = regexp.MustCompile(`\([^)]*\)`)
