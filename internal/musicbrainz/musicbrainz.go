@@ -349,13 +349,7 @@ func (c *Client) Band(ctx context.Context, name string) (string, string, error) 
 			Score int    `json:"score"`
 		} `json:"artists"`
 	}
-	var err error
-	for range 3 { // it is often busy for a moment (503)
-		if err = c.get(ctx, "artist", url.Values{"query": {`artist:"` + strings.ReplaceAll(name, `"`, ``) + `"`}, "limit": {"5"}}, &out); err == nil || ctx.Err() != nil {
-			break
-		}
-	}
-	if err != nil {
+	if err := c.oft(ctx, "artist", url.Values{"query": {`artist:"` + strings.ReplaceAll(name, `"`, ``) + `"`}, "limit": {"5"}}, &out); err != nil {
 		return "", "", err
 	}
 	for _, genau := range []bool{true, false} {
@@ -366,4 +360,32 @@ func (c *Client) Band(ctx context.Context, name string) (string, string, error) 
 		}
 	}
 	return "", "", ErrNichts
+}
+
+// oft is get, asked up to three times: MusicBrainz is often busy for a moment (503).
+func (c *Client) oft(ctx context.Context, path string, q url.Values, v any) (err error) {
+	for range 3 {
+		if err = c.get(ctx, path, q, v); err == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	return err
+}
+
+// Titel are the recordings' titles by their ids.
+func (c *Client) Titel(ctx context.Context, ids []string) (map[string]string, error) {
+	var out struct {
+		Recordings []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"recordings"`
+	}
+	if err := c.oft(ctx, "recording", url.Values{"query": {"rid:" + strings.Join(ids, " OR rid:")}, "limit": {"100"}}, &out); err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, r := range out.Recordings {
+		m[r.ID] = r.Title
+	}
+	return m, nil
 }

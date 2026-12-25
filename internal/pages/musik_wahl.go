@@ -6,7 +6,7 @@ import (
 	"html"
 	"net/http"
 	"strconv"
-	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/mix"
@@ -16,9 +16,6 @@ import (
 
 // mixBands is „Was magst du?“ asked again.
 const mixBands = MixPath + "?bands=1"
-
-const mixWahlStyle = `<style>.bands{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}.bands button{min-height:44px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--ink);font-weight:400}
-.bands button[aria-checked=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}.bands button.mehr{background:none;color:var(--accent)}.band-suche{display:flex;gap:8px;margin:16px 0 0}.band-suche input{flex:1;width:auto;min-width:0}.mix-los{margin:26px 0 0}</style>`
 
 // mixFragen shows the choice, offering the first bands where none are yet.
 func mixFragen(w http.ResponseWriter, r *http.Request, cfg StartConfig, person string, st mix.Stand) {
@@ -83,25 +80,25 @@ func writeWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int
 		writeMix(w, r, cfg, http.StatusServiceUnavailable, "", saysMixSpeich)
 		return
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	bild := cfg.Mix.Bilder(ctx)
 	b := familyHead(r, cfg, texte.Von(r).T("bereich.musikmix"))
-	b.WriteString(noteStyle + mixWahlStyle + "<h1>Was magst du?</h1><p class=k>" + saysMixWahl + "</p>" + gesagt(done, problem))
-	form := `<form class=notizform method=post action="` + mixBands + `"><input type=hidden name=tun value=`
-	b.WriteString(strings.Replace(form, "notizform", "band-suche", 1) + `suchen><input type=search name=name required maxlength=100 placeholder="Band suchen" aria-label="Band suchen" autocomplete=off> <button data-laeuft="Sucht …">Dazu</button></form>`)
-	b.WriteString(`<div class=bands role=group aria-label="Bands">`)
+	b.WriteString(noteStyle + mixStyle + "<h1>Was magst du?</h1><p class=k>" + saysMixWahl + "</p>" + gesagt(done, problem))
+	form := ` method=post action="` + mixBands + `"><input type=hidden name=tun value=`
+	b.WriteString(`<form class=mf-suche` + form + `suchen><input type=search name=name required maxlength=100 placeholder="Band suchen" aria-label="Band suchen" autocomplete=off><button data-laeuft="Sucht …">Dazu</button></form>`)
+	b.WriteString(`<div class=mf-wahl role=group aria-label="Bands">`)
 	for _, x := range st.Bands {
 		n := html.EscapeString(x.Name)
-		b.WriteString(`<form method=post action="` + mixBands + `" data-teil="` + n + `"><input type=hidden name=tun value=band><input type=hidden name=band value="` + n +
-			`"><button role=switch aria-checked=` + strconv.FormatBool(x.Mag) + `>` + n + `</button></form>`)
+		b.WriteString(`<form data-teil="` + n + `"` + form + `band><input type=hidden name=band value="` + n +
+			`"><button role=switch aria-checked=` + strconv.FormatBool(x.Mag) + `>` + mixBild(bild(x.Name), x.Name) + `<span class=mf-name>` + n + `</span></button></form>`)
 	}
-	b.WriteString(form + `mehr><button class=mehr data-laeuft="Sucht …">Andere Bands zeigen</button></form></div><div class=mix-los>`)
-	switch n := len(st.Mag()); n {
-	case 0:
-		b.WriteString(mixForm("mischen", "Ohne Auswahl mischen", "Mischt …", " class=leise"))
-	case 1:
-		b.WriteString(mixForm("mischen", "Mix aus 1 Band anlegen", "Mischt …", ""))
-	default:
-		b.WriteString(mixForm("mischen", "Mix aus "+strconv.Itoa(n)+" Bands anlegen", "Mischt …", ""))
+	b.WriteString(`</div><form class=mf-mitte` + form + `mehr><button data-laeuft="Sucht …">Andere Bands zeigen</button></form>`)
+	if n := len(st.Mag()); n > 0 {
+		b.WriteString(`<div class=mf-fertig>` + mixForm("mischen", "Fertig ("+strconv.Itoa(n)+" gewählt)", "Mischt …", "") + `</div>`)
+	} else {
+		b.WriteString(`<div class=mf-mitte>` + mixForm("mischen", "Ohne Auswahl weiter", "Mischt …", " class=leise") + `</div>`)
 	}
-	b.WriteString("</div><p class=k>" + saysMixFremd + "</p>")
+	b.WriteString("<p class=k>" + saysMixFremd + "</p>")
 	writePage(w, code, b)
 }

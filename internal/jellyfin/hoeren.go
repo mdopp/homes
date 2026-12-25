@@ -151,27 +151,57 @@ func (c *Client) Fuellen(ctx context.Context, person, id, name string, lieder []
 }
 
 // Kuenstler is an artist of the household's music; MBID is MusicBrainz's
-// id for them, "" when the files carry none.
+// id for them, "" when the files carry none; Bild is the item whose picture
+// shows them: their own, else one of their albums', "" for none.
 type Kuenstler struct {
-	ID, Name, MBID string
+	ID, Name, MBID, Bild string
 }
 
 // AlleKuenstler are the folder's album artists.
 func (c *Client) AlleKuenstler(ctx context.Context, ordner string) ([]Kuenstler, error) {
-	var out struct {
-		Items []struct {
-			ID       string            `json:"Id"`
-			Name     string            `json:"Name"`
-			Provider map[string]string `json:"ProviderIds"`
-		} `json:"Items"`
+	type item struct {
+		ID       string            `json:"Id"`
+		Name     string            `json:"Name"`
+		Provider map[string]string `json:"ProviderIds"`
+		Bilder   map[string]string `json:"ImageTags"`
+		Von      []struct {
+			ID string `json:"Id"`
+		} `json:"AlbumArtists"`
 	}
-	q := url.Values{"ParentId": {ordner}, "Fields": {"ProviderIds"}, "EnableImages": {"false"}, "EnableUserData": {"false"}, "EnableTotalRecordCount": {"false"}, "Limit": {"5000"}}
-	if err := c.get(ctx, "/Artists/AlbumArtists", q, &out); err != nil {
+	var leute, alben struct {
+		Items []item `json:"Items"`
+	}
+	q := url.Values{"ParentId": {ordner}, "Fields": {"ProviderIds"}, "EnableImageTypes": {"Primary"}, "ImageTypeLimit": {"1"}, "EnableUserData": {"false"}, "EnableTotalRecordCount": {"false"}, "Limit": {"5000"}}
+	if err := c.get(ctx, "/Artists/AlbumArtists", q, &leute); err != nil {
 		return nil, err
 	}
-	ks := make([]Kuenstler, 0, len(out.Items))
-	for _, it := range out.Items {
-		ks = append(ks, Kuenstler{it.ID, it.Name, it.Provider["MusicBrainzArtist"]})
+	q.Del("Fields")
+	q.Set("Recursive", "true")
+	q.Set("IncludeItemTypes", "MusicAlbum")
+	if err := c.get(ctx, "/Items", q, &alben); err != nil {
+		return nil, err
+	}
+	cover := map[string]string{}
+	for _, a := range alben.Items {
+		for _, k := range a.Von {
+			if a.Bilder["Primary"] != "" && cover[k.ID] == "" {
+				cover[k.ID] = a.ID
+			}
+		}
+	}
+	ks := make([]Kuenstler, 0, len(leute.Items))
+	for _, it := range leute.Items {
+		k := Kuenstler{it.ID, it.Name, it.Provider["MusicBrainzArtist"], cover[it.ID]}
+		if it.Bilder["Primary"] != "" {
+			k.Bild = it.ID
+		}
+		ks = append(ks, k)
 	}
 	return ks, nil
+}
+
+// Bild is an item's picture, small, as JPEG.
+func (c *Client) Bild(ctx context.Context, id string) (raw []byte, err error) {
+	err = c.get(ctx, "/Items/"+url.PathEscape(id)+"/Images/Primary", url.Values{"fillWidth": {"300"}, "fillHeight": {"300"}, "quality": {"85"}, "format": {"Jpg"}}, &raw)
+	return raw, err
 }

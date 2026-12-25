@@ -350,3 +350,7 @@ func (leereMusik) Aehnlich(context.Context, string) ([]listenbrainz.Band, error)
 func (leereMusik) Band(context.Context, string) (string, string, error) {
 	return "", "", musicbrainz.ErrNichts
 }
+
+func (leereMusik) MeistGehoert(context.Context, string) ([]string, error) { return nil, nil }
+
+func (leereMusik) Titel(context.Context, []string) (map[string]string, error) { return nil, nil }

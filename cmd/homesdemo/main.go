@@ -12,11 +12,16 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
+	"hash/fnv"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"log"
 	"math"
 	"net"
@@ -382,6 +387,7 @@ func main() {
 	mux.HandleFunc(pages.PodcastsPath, pages.Podcasts(cfg))
 	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
 	mux.HandleFunc(pages.MixPath, pages.MusikMix(cfg))
+	mux.HandleFunc(pages.MixBildPath, pages.MusikMix(cfg))
 	mux.HandleFunc("/demo/feed.xml", func(w http.ResponseWriter, r *http.Request) { // a podcast's feed; the fake ABS knows it by this address
 		w.Header().Set("Content-Type", "application/rss+xml")
 		w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Demo-Podcast</title></channel></rss>`))
@@ -453,11 +459,48 @@ func (demoMusik) AlleKuenstler(context.Context, string) (ks []jellyfin.Kuenstler
 	for _, l := range ls[:15] {
 		ks = append(ks, jellyfin.Kuenstler{ID: l.KuenstlerID, Name: l.Kuenstler, MBID: l.Kuenstler})
 	}
+	for i := range ks {
+		if i%3 != 2 { // some bands have no picture
+			ks[i].Bild = ks[i].ID
+		}
+	}
 	return ks, nil
 }
 
+// Bild is a made-up cover: two colours and a disc.
+func (demoMusik) Bild(_ context.Context, id string) ([]byte, error) {
+	h := fnv.New32a()
+	h.Write([]byte(id))
+	z := h.Sum32()
+	img := image.NewRGBA(image.Rect(0, 0, 300, 300))
+	for y := range 300 {
+		for x := range 300 {
+			c := color.RGBA{uint8(z), uint8(z >> 8), uint8(z >> 16), 255}
+			if dx, dy := x-110-int(z>>24)/3, y-150; dx*dx+dy*dy < 6400 {
+				c = color.RGBA{255 - c.R/2, 230 - c.G/2, 200 - c.B/2, 255}
+			}
+			img.Set(x, y, color.RGBA{c.R, c.G, uint8(int(c.B) * (300 - y/2) / 300), 255})
+		}
+	}
+	var b bytes.Buffer
+	err := jpeg.Encode(&b, img, nil)
+	return b.Bytes(), err
+}
+
+func (demoMusik) MeistGehoert(context.Context, string) ([]string, error) {
+	return []string{"Lichter an", "Kein Weg zurück", "Halb so wild", "Montagmorgen", "Salz"}, nil
+}
+
+func (demoMusik) Titel(_ context.Context, ids []string) (map[string]string, error) {
+	m := map[string]string{}
+	for _, id := range ids {
+		m[id] = id
+	}
+	return m, nil
+}
+
 func (demoMusik) Aehnlich(_ context.Context, mbid string) ([]listenbrainz.Band, error) {
-	return []listenbrainz.Band{{MBID: mbid + "2", Name: "Freunde von " + mbid, Naehe: 1}, {MBID: "h", Name: "Hafenlicht", Naehe: 0.8}, {MBID: "s", Name: "Sommer 99", Naehe: 0.6}}, nil
+	return []listenbrainz.Band{{MBID: mbid + "2", Name: "Freunde von " + mbid, Naehe: 1}, {MBID: "h", Name: "Hafenlicht", Naehe: 0.8}, {MBID: "s", Name: "Sommer 99", Naehe: 0.6}, {MBID: "Echo Valley", Name: "Echo Valley", Naehe: 0.5}, {MBID: "Südwind", Name: "Südwind", Naehe: 0.4}, {MBID: "z", Name: "Zimmer frei", Naehe: 0.3}}, nil
 }
 
 func (demoMusik) Band(_ context.Context, name string) (string, string, error) { return name, name, nil }

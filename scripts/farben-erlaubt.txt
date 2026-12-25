@@ -12,3 +12,4 @@ internal/pages/symbol/icon.svg #3ddc84 #0c120e  # the Homes icon (owner 2026-11-
 internal/pages/symbol/favicon.svg #3ddc84 #0c120e  # rendered from icon.svg by tools/icons
 internal/pages/symbol.go #0c120e  # the manifest's splash ground is the icon's
 internal/pages/lampenfarbe.go #ffc98a #fff1dc #e4eeff #ff0000 #ff8000 #ffd500 #00ff00 #0000ff #9900ff #ff0099  # a colour lamp's chips (owner 2026-12-09): the lamp's own colours, what the light in the room will be, and the rgb_color sent; homes-android's ui/DeviceControls.kt has the same
+internal/pages/musik_band.go #7c5cbf #c0563f #3f7fc0 #3f9d72 #b8892e #a8457d #4a8f9a #6b7d38 #1a1a22 #fff  # a band without a picture: its initials on a ground of its own stand for the picture, the same in either theme (owner's sketch 2026-12-25)

@@ -290,7 +290,7 @@ var seitenProben = []string{
 	"/kalender", "/kalender/verwalten", "/kalender/hinzufuegen", "/kalender/aendern", "/kalender/erinnerung/x1",
 	"/kontakte/x1", "/notizen", "/notizen/x1.md", "/dokumente", "/dokumente/x1", "/scannen", "/scannen/trennblatt",
 	"/einkauf", "/einkauf/rezepte", "/musik", "/musik/bild", "/discogs", "/discogs/zurueck", "/platte",
-	"/platte/bild", "/podcasts", "/gesehen", "/musik-fuer-dich", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
+	"/platte/bild", "/podcasts", "/gesehen", "/musik-fuer-dich", "/musik-fuer-dich/bild", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
 	"/sprechen", "/sprechen/hoeren", "/box/gaeste", "/gast/x1", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege", "/apps",
 }
 

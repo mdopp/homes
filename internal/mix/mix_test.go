@@ -30,6 +30,17 @@ func (f *fake) Aehnlich(_ context.Context, mbid string) ([]listenbrainz.Band, er
 	return []listenbrainz.Band{{MBID: "id-Nah", Name: "Nah", Naehe: 1}, {MBID: "id-Fern", Name: "Fern", Naehe: 0.2}, {Name: "Various Artists", Naehe: 1}}, nil
 }
 
+func (f *fake) MeistGehoert(_ context.Context, mbid string) ([]string, error) {
+	f.fragen = append(f.fragen, "lieder "+mbid)
+	return []string{"1", "2", "3"}, nil
+}
+
+func (f *fake) Titel(context.Context, []string) (map[string]string, error) {
+	return map[string]string{"1": "Eins", "2": "EINS", "3": "Drei"}, nil
+}
+
+func (f *fake) Bild(_ context.Context, id string) ([]byte, error) { return []byte("bild " + id), nil }
+
 func (f *fake) Band(_ context.Context, name string) (string, string, error) {
 	f.fragen = append(f.fragen, name)
 	if name == "Gibtsnicht" {

@@ -38,11 +38,13 @@ var ErrUnbekannt = protokoll.Errorf("keine Band mit diesem Namen")
 // Aehnlich says which bands are heard along with one (listenbrainz.Client).
 type Aehnlich interface {
 	Aehnlich(ctx context.Context, mbid string) ([]listenbrainz.Band, error)
+	MeistGehoert(ctx context.Context, mbid string) ([]string, error)
 }
 
 // Bandsuche finds a band by its name (musicbrainz.Client).
 type Bandsuche interface {
 	Band(ctx context.Context, name string) (anzeige, mbid string, err error)
+	Titel(ctx context.Context, ids []string) (map[string]string, error)
 }
 
 // Band is one offered, and whether the person tapped it.
@@ -62,6 +64,23 @@ func (st Stand) Mag() (out []string) {
 	return out
 }
 
+// mag is 1 for a band the person tapped, -1 for one that is not theirs.
+func (st Stand) mag(name string) int {
+	if slices.ContainsFunc(st.Nein, func(n string) bool { return namen.Plain(n) == namen.Plain(name) }) {
+		return -1
+	}
+	if i := slices.IndexFunc(st.Bands, gleich(name)); i >= 0 && st.Bands[i].Mag {
+		return 1
+	}
+	return 0
+}
+
+// vorn puts b first among the offered, and no longer among the unwanted.
+func (st *Stand) vorn(b Band) {
+	st.Bands = slices.Insert(slices.DeleteFunc(st.Bands, gleich(b.Name)), 0, b)
+	st.Nein = slices.DeleteFunc(st.Nein, func(n string) bool { return namen.Plain(n) == namen.Plain(b.Name) })
+}
+
 func gleich(name string) func(Band) bool {
 	return func(b Band) bool { return namen.Plain(b.Name) == namen.Plain(name) }
 }
@@ -72,7 +91,14 @@ func sammler(name string) bool {
 	return p == "" || strings.HasPrefix(p, "various") || strings.HasPrefix(p, "verschiedene") || strings.HasPrefix(p, "unknown") || strings.HasPrefix(p, "unbekannt") || p == "va"
 }
 
+// sammlung are the household's artists by their plain names and the music's
+// folders, read again every ten minutes.
 func (s *Service) sammlung(ctx context.Context) (map[string]jellyfin.Kuenstler, []string, error) {
+	s.hausMu.Lock()
+	defer s.hausMu.Unlock()
+	if s.haus != nil && s.Now().Sub(s.hausAm) < 10*time.Minute {
+		return s.haus, s.ordner, nil
+	}
 	ordner, err := s.Ordner(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -89,6 +115,7 @@ func (s *Service) sammlung(ctx context.Context) (map[string]jellyfin.Kuenstler, 
 			}
 		}
 	}
+	s.haus, s.ordner, s.hausAm = m, ordner, s.Now()
 	return m, ordner, nil
 }
 
@@ -113,7 +140,7 @@ func (s *Service) Anbieten(ctx context.Context, person string) error {
 	}
 	var oft, rest []jellyfin.Lied // drawn as songs are, by the band's weight
 	for p, k := range alle {
-		if slices.ContainsFunc(st.Bands, gleich(k.Name)) {
+		if slices.ContainsFunc(st.Bands, gleich(k.Name)) || st.mag(k.Name) < 0 {
 			continue
 		}
 		if l := (jellyfin.Lied{ID: p, Kuenstler: k.Name}); summe[p] > 0 {
@@ -164,7 +191,7 @@ func (s *Service) Tippen(ctx context.Context, person, name string) error {
 		st.Bands[i].MBID = mbid
 		var neu []Band
 		for _, b := range bs {
-			if len(neu) < jeTipp && !sammler(b.Name) && !slices.ContainsFunc(st.Bands, gleich(b.Name)) {
+			if len(neu) < jeTipp && !sammler(b.Name) && st.mag(b.Name) == 0 && !slices.ContainsFunc(st.Bands, gleich(b.Name)) {
 				neu = append(neu, Band{Name: b.Name, MBID: b.MBID})
 			}
 		}
@@ -191,7 +218,7 @@ func (s *Service) Suchen(ctx context.Context, person, name string) (string, erro
 		return "", err
 	}
 	if err := s.aendern(person, func(st *Stand) {
-		st.Bands = slices.Insert(slices.DeleteFunc(st.Bands, gleich(b.Name)), 0, b)
+		st.vorn(b)
 	}); err != nil {
 		return "", err
 	}
@@ -200,8 +227,9 @@ func (s *Service) Suchen(ctx context.Context, person, name string) (string, erro
 
 // kept is one band's neighbours, for everyone.
 type kept struct {
-	Am    time.Time           `json:"am"`
-	Bands []listenbrainz.Band `json:"bands"`
+	Am     time.Time           `json:"am"`
+	Bands  []listenbrainz.Band `json:"bands"`
+	Lieder []string            `json:"lieder,omitempty"` // the titles heard most
 }
 
 // neben are the bands heard along with one, kept for two months, and its
@@ -213,47 +241,70 @@ func (s *Service) neben(ctx context.Context, name, mbid string) ([]listenbrainz.
 			return nil, "", err
 		}
 	}
-	pfad := filepath.Join(filepath.Dir(s.path), aehnlichDat)
-	lesen := func() map[string]kept {
-		m := map[string]kept{}
-		if b, err := os.ReadFile(pfad); err == nil {
-			json.Unmarshal(b, &m) // broken: asked again
-		}
-		return m
-	}
-	s.mu.Lock()
-	k, ok := lesen()[mbid]
-	s.mu.Unlock()
-	if ok && s.Now().Sub(k.Am) < aehnlichAlt {
+	if k, ok := s.gemerkt()[mbid]; ok && s.Now().Sub(k.Am) < aehnlichAlt {
 		return k.Bands, mbid, nil
 	}
 	bs, err := s.Neben.Aehnlich(ctx, mbid)
 	if err != nil {
 		return nil, mbid, err
 	}
+	return bs, mbid, s.merken(mbid, func(k *kept) { k.Am, k.Bands = s.Now(), bs })
+}
+
+func (s *Service) pfad() string { return filepath.Join(filepath.Dir(s.path), aehnlichDat) }
+
+func (s *Service) gemerktes() map[string]kept {
+	m := map[string]kept{}
+	if b, err := os.ReadFile(s.pfad()); err == nil {
+		json.Unmarshal(b, &m) // broken: asked again
+	}
+	return m
+}
+
+func (s *Service) gemerkt() map[string]kept {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m := lesen()
-	m[mbid] = kept{s.Now(), bs}
-	return bs, mbid, jsonfile.Save(pfad, m)
+	return s.gemerktes()
+}
+
+func (s *Service) merken(mbid string, f func(*kept)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.gemerktes()
+	k := m[mbid]
+	f(&k)
+	m[mbid] = k
+	return jsonfile.Save(s.pfad(), m)
 }
 
 // vorlieben are how much each band of the collection is the person's by
 // what they tapped, by its plain name: 1 for a tapped one, less for one
 // heard along with several of them.
-func (s *Service) vorlieben(ctx context.Context, st Stand) map[string]float64 {
-	mag := map[string]float64{}
+func (s *Service) vorlieben(ctx context.Context, person string, st Stand) map[string]float64 {
+	mag, ids := map[string]float64{}, map[string]string{}
 	for _, b := range st.Bands {
 		if !b.Mag {
 			continue
 		}
-		bs, _, err := s.neben(ctx, b.Name, b.MBID)
+		bs, id, err := s.neben(ctx, b.Name, b.MBID)
+		if b.MBID == "" && id != "" {
+			ids[b.Name] = id
+		}
 		if err != nil {
 			protokoll.Printf("homes: mix: bands heard along with one: %v", err)
 		}
 		for _, n := range bs {
 			p := namen.Plain(n.Name)
 			mag[p] = min(0.7, mag[p]+0.3*n.Naehe)
+		}
+	}
+	if len(ids) > 0 {
+		if err := s.aendern(person, func(st *Stand) {
+			for i := range st.Bands {
+				st.Bands[i].MBID = cmp.Or(st.Bands[i].MBID, ids[st.Bands[i].Name])
+			}
+		}); err != nil {
+			protokoll.Printf("homes: mix: %v", err)
 		}
 	}
 	for _, n := range st.Mag() {
