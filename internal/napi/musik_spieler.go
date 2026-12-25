@@ -60,6 +60,8 @@ func musikFehler(w http.ResponseWriter, r *http.Request, err error) {
 		fehler(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, sammlung.ErrUnbekannt), errors.Is(err, jellyfin.ErrFremd):
 		fehler(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, sammlung.ErrLiest):
+		fehler(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, jellyfin.ErrNoUser):
 		fehler(w, http.StatusConflict, texte.Von(r).T("spieler.kein-konto"))
 	case errors.Is(err, daheim.ErrDraussen): // the answer is draussen's
@@ -104,7 +106,7 @@ func (m spielerAPI) alles(w http.ResponseWriter, r *http.Request, person string)
 }
 
 func (m spielerAPI) lied(w http.ResponseWriter, r *http.Request, person string) error {
-	res, err := m.musik.Ton(r.Context(), person, r.PathValue("id"), r.URL.Query().Get("klein") != "", r.Header.Get("Range"))
+	res, err := m.musik.Ton(r.Context(), r.PathValue("id"), r.URL.Query().Get("klein") != "", r.Header.Get("Range"))
 	if err != nil {
 		return err
 	}
@@ -113,7 +115,7 @@ func (m spielerAPI) lied(w http.ResponseWriter, r *http.Request, person string) 
 }
 
 func (m spielerAPI) bild(w http.ResponseWriter, r *http.Request, person string) error {
-	raw, err := m.musik.Bild(r.Context(), person, r.PathValue("id"))
+	raw, err := m.musik.Bild(r.Context(), r.PathValue("id"))
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "jellyfin 404") {
 			return sammlung.ErrUnbekannt
@@ -207,7 +209,7 @@ func (m spielerAPI) spielen(w http.ResponseWriter, r *http.Request, person strin
 		return err
 	}
 	lieder := in.Lieder[:min(len(in.Lieder), meisteLieder)]
-	if err := m.musik.Pruefen(r.Context(), person, lieder...); err != nil {
+	if err := m.musik.Pruefen(r.Context(), lieder...); err != nil {
 		return err
 	}
 	d, kontext, err := m.boxen.MusikSpielen(r.Context(), in.EntityID, lieder, in.Sekunden)

@@ -748,7 +748,9 @@ func sammlungFromEnv(m *mix.Service) *sammlung.Service {
 	if key == nil || eigen == nil {
 		return nil
 	}
-	return &sammlung.Service{Musik: key, Ordner: eigen.Musikordner, Mix: m, Now: time.Now}
+	s := &sammlung.Service{Musik: key, Ordner: eigen.Musikordner, Mix: m, Now: time.Now}
+	s.Bereit()
+	return s
 }
 
 // netzVon is the relations of g's key owner, read after each of g's

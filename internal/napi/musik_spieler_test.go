@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,9 @@ type falschesJellyfin struct {
 	weg     []string
 	bereich string
 	kaputt  bool
+	viele   int           // so many songs more
+	gelesen atomic.Int32  // answers about the whole collection
+	haelt   chan struct{} // it waits with them until this is closed
 }
 
 func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,10 +54,33 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/Items" && q.Get("IncludeItemTypes") == "Audio":
 		lied := func(id, name string, nr int) any {
 			return map[string]any{"Id": id, "Name": name, "Album": "Hafenjahre", "AlbumId": "a1", "AlbumArtist": "Nordlicht", "AlbumArtists": []any{map[string]any{"Id": "b1", "Name": "Nordlicht"}}, "Artists": []string{"Nordlicht", "Moos"}, "IndexNumber": nr,
-				"Genres": []string{"Pop"}, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z", "MediaSources": []any{map[string]any{"Size": 9}},
+				"Genres": []string{"Pop"}, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z",
 				"UserData": map[string]any{"PlayCount": j.mal[user+"/"+id], "IsFavorite": j.herz[user+"/"+id]}}
 		}
-		aus(lied("l1", "Ablegen", 1), lied("l2", "Salz", 2))
+		alle := []any{lied("l1", "Ablegen", 1), lied("l2", "Salz", 2)}
+		for i := range j.viele {
+			alle = append(alle, lied("v"+strconv.Itoa(i), "Lied", 1))
+		}
+		alle = slices.DeleteFunc(alle, func(l any) bool {
+			id := l.(map[string]any)["Id"].(string)
+			return q.Get("Filters") == "IsPlayed" && j.mal[user+"/"+id] == 0 || q.Get("Filters") == "IsFavorite" && !j.herz[user+"/"+id]
+		})
+		if q.Get("Filters") == "" {
+			if user != "" || strings.Contains(q.Get("Fields"), "MediaSources") {
+				j.t.Errorf("the whole collection is read as everybody has it, without sizes: %v", q)
+			}
+			j.gelesen.Add(1)
+			if j.haelt != nil {
+				<-j.haelt
+			}
+		}
+		ab, _ := strconv.Atoi(q.Get("StartIndex"))
+		n, err := strconv.Atoi(q.Get("Limit"))
+		if err != nil || n > 1000 {
+			j.t.Errorf("asked for %q songs at once", q.Get("Limit"))
+		}
+		ab = min(ab, len(alle))
+		aus(alle[ab:min(ab+n, len(alle))]...)
 	case p == "/Items" && q.Get("IncludeItemTypes") == "MusicAlbum":
 		if j.herz[user+"/a1"] {
 			aus(map[string]any{"Id": "a1"})
@@ -200,6 +227,39 @@ func TestDieSammlungJePerson(t *testing.T) {
 	}
 	if rec, _ := s.frag("GET", "/napi/hoeren/musik", "dev1", "", "If-None-Match", rec.Header().Get("ETag")); rec.Code != 304 || rec.Body.Len() != 0 {
 		t.Errorf("unchanged: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A household has tens of thousands of songs (26,000 at the first real one, whose
+// phone waited in vain on 2026-12-25): they are read in parts, once, and beside
+// what is asked; only what is the person's own is asked each time.
+func TestEineGrosseSammlung(t *testing.T) {
+	s, j := musikHaus(t)
+	j.viele, j.haelt = 2500, make(chan struct{})
+	zwei := make(chan int, 2)
+	for range 2 {
+		go func() {
+			rec, out := s.frag("GET", "/napi/hoeren/musik", "dev1", "")
+			ls, _ := out["lieder"].([]any)
+			zwei <- rec.Code*10000 + len(ls)
+		}()
+	}
+	for j.gelesen.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	close(j.haelt)
+	for range 2 {
+		if n := <-zwei; n != 200*10000+2502 {
+			t.Errorf("status and songs: %d", n)
+		}
+	}
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"v2499","an":true}`)
+	out := s.will(200, "GET", "/napi/hoeren/musik", "dev1", "")
+	if l := out["lieder"].([]any)[2501].(map[string]any); l["id"] != "v2499" || l["herz"] != true {
+		t.Errorf("the last one with her heart: %v", l)
+	}
+	if n := j.gelesen.Load(); n != 3 {
+		t.Errorf("the collection was read with %d answers, want 3 for all of it", n)
 	}
 }
 
