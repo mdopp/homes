@@ -1448,7 +1448,7 @@ test("Start is the app's start screen", async ({ page }) => {
   await expect(page.locator('.datum')).toHaveCount(0);
   await expect(page.locator('nav.tabs')).toHaveCount(0);
   await tiles.getByRole('link', { name: /^Hören & Sehen/ }).click();
-  for (const area of [/^Musik/, /^Podcasts/, /^Gesehen/]) await expect(page.getByRole('link', { name: area })).toBeVisible();
+  for (const area of [/^Musik für dich/, /^Musik(?! für)/, /^Podcasts/, /^Gesehen/]) await expect(page.getByRole('link', { name: area })).toBeVisible();
   await page.goto('/einstellungen');
   await expect(page.getByRole('link', { name: /^Meine Daten/ })).toBeVisible();
   await expect(page.locator('p.konto').getByRole('link', { name: 'Abmelden' })).toHaveAttribute('href', '/abmelden');
@@ -2370,3 +2370,14 @@ async function antwortPruefen(page) {
   const zeile = page.locator('li[data-zeit]', { hasText: '1 Kontakt-Antwort prüfen' });
   await zeile.locator('a.haupt').click();
 }
+
+test('Musik für dich: a mix is made in place, renewed and switched off', async ({ page }) => {
+  await page.goto('/musik-fuer-dich');
+  await page.getByRole('button', { name: 'Mix anlegen' }).click();
+  await expect(page.getByRole('status')).toContainText('Fertig: 40 Lieder');
+  await expect(page.getByRole('button', { name: 'Neu mischen' })).toBeVisible();
+  await page.getByText('Alle 40 Lieder').click();
+  await page.getByRole('button', { name: 'Nicht mehr erneuern' }).click();
+  await expect(page.getByRole('status')).toContainText('nicht mehr erneuert');
+  await expect(page.getByRole('button', { name: 'Nicht mehr erneuern' })).toHaveCount(0);
+});
