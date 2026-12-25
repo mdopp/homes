@@ -4109,7 +4109,15 @@ or off; on, up to four bands others hear along with it follow it, from
 ListenBrainz (`internal/listenbrainz`) by the band's MusicBrainz id: from the
 file's tags, else looked up by name (`internal/musicbrainz`). Only the band goes
 out, never who asks; the answers are kept two months for everyone in
-`HOMES_DATA/musik-aehnlich.json`. One may go on without a choice. With
+`HOMES_DATA/musik-aehnlich.json`. One may go on without a choice. „Aus YouTube Music
+übernehmen“ (`internal/pages/musik_verlauf.go`, `internal/mix/verlauf.go`) takes
+a Google export, the ZIP as it is or the history's JSON: the page's script opens
+it on the person's device and sends (`tun=verlauf`) only what was heard in
+YouTube Music, each song once with how often and when last; the file never
+leaves the device. Spoken word is left out. It is kept per person in
+`HOMES_DATA/musik-verlauf.json` (a new one replaces it, `tun=vergessen` deletes
+it), its eight most heard bands are tapped for the person to look over, and its
+plays count in the mix beside Jellyfin's. With
 `tun=mischen` Homes keeps two private playlists in
 the person's own Jellyfin account, which any player on it (Symfonium, once it
 takes the server's playlists) shows:

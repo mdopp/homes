@@ -79,6 +79,13 @@ func TestMusikMixPage(t *testing.T) {
 	mustContain(t, such("Neue Band"), "„Neue Band“ ist dabei.", ">Fertig (2 gewählt)</button>")
 	mustContain(t, such("Gibtsnicht"), "nicht gefunden", ">Fertig (2 gewählt)</button>")
 
+	verlauf := func(lieder string) string {
+		return post(t, h, mixBands, url.Values{"tun": {"verlauf"}, "lieder": {lieder}}, "dora", nil).Body.String()
+	}
+	mustContain(t, verlauf("kaputt"), "kein Lied aus YouTube Music", "Aus YouTube Music übernehmen")
+	mustContain(t, verlauf(`[{"Titel":"A","Kanal":"<Neu> - Topic","Mal":2,"Zuletzt":1780000000}]`), "Übernommen: 1 Lied von 1 Band.", "aria-checked=true><span", ">&lt;Neu&gt;</span>", "zählt mit: 1 Lied von 1 Band.", ">Löschen</button>")
+	mustContain(t, post(t, h, mixBands, url.Values{"tun": {"vergessen"}}, "dora", nil).Body.String(), "ist gelöscht", "Aus YouTube Music übernehmen")
+
 	body = tun("anna", "mischen")
 	mustContain(t, body, "Fertig: 30 Lieder.", "„Homes: Dein Mix“.", "<b>Dein Mix</b>", "30 Lieder aus eurer Sammlung, neu am Montag, ", ">Neu mischen</button>", "Lied &lt;1&gt;", ">Nicht mehr erneuern</button>", `<a href="/musik-fuer-dich?bands=1">Meine Bands ändern</a>`,
 		"Neu für dich", `href="/musik-fuer-dich?band=n"`, "<b>Nah dran</b><small>weil du Neue Band und Band &lt;1&gt; magst</small>")

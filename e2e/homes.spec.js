@@ -2364,6 +2364,44 @@ test('what waits: the badge, Start, the list and the Box agree', async ({ page, 
   await expect(page.getByRole('link', { name: 'Für dich: ' + nochmal.wartet.satz })).toHaveAttribute('href', '/fuer-dich', { timeout: 10_000 });
 });
 
+// zip packs one file as Google's export does: deflated, its directory at the end.
+function zip(name, text) {
+  const n = Buffer.from(name), roh = Buffer.from(text), b = require('zlib').deflateRawSync(roh);
+  const kopf = Buffer.alloc(30), dir = Buffer.alloc(46), ende = Buffer.alloc(22);
+  kopf.writeUInt32LE(0x04034b50, 0); kopf.writeUInt16LE(8, 8); kopf.writeUInt16LE(n.length, 26);
+  dir.writeUInt32LE(0x02014b50, 0); dir.writeUInt16LE(8, 10); dir.writeUInt32LE(b.length, 20); dir.writeUInt32LE(roh.length, 24); dir.writeUInt16LE(n.length, 28);
+  ende.writeUInt32LE(0x06054b50, 0); ende.writeUInt16LE(1, 10); ende.writeUInt32LE(46 + n.length, 12); ende.writeUInt32LE(30 + n.length + b.length, 16);
+  return Buffer.concat([kopf, n, b, dir, n, ende]);
+}
+
+test('Musik für dich: the YouTube Music history is read on the device, only its songs are sent', async ({ page }) => {
+  const e = (header, title, name, time) => ({ header, title, subtitles: [{ name }], time });
+  const verlauf = JSON.stringify([
+    e('YouTube Music', 'Licht angesehen', 'Glasperlen - Topic', '2026-07-01T10:00:00Z'),
+    e('YouTube Music', 'Licht angesehen', 'Glasperlen - Topic', '2026-07-02T10:00:00Z'),
+    e('YouTube Music', 'Hafen angesehen', 'Seeband - Topic', '2026-07-02T10:00:00Z'),
+    e('YouTube', 'Geheimes Video angesehen', 'Kanal', '2026-07-02T10:00:00Z')]);
+  await page.goto('/musik-fuer-dich?bands=1');
+  await page.getByText('Aus YouTube Music übernehmen').click();
+  const datei = page.locator('#mf-verlauf input[type=file]');
+  await datei.setInputFiles({ name: 'takeout.zip', mimeType: 'application/zip', buffer: Buffer.from('kaputt') });
+  await expect(page.locator('#mf-verlauf-sagt')).toContainText('nicht vollständig');
+  await datei.setInputFiles({ name: 'takeout.zip', mimeType: 'application/zip', buffer: zip('Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.html', '<p>') });
+  await expect(page.locator('#mf-verlauf-sagt')).toContainText('JSON');
+  const post = page.waitForRequest((r) => r.method() === 'POST');
+  await datei.setInputFiles({ name: 'takeout.zip', mimeType: 'application/zip', buffer: zip('Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.json', verlauf) });
+  expect((await post).postData()).not.toContain('Geheimes');
+  await expect(page.getByRole('status')).toContainText('Übernommen: 2 Lieder von 2 Bands');
+  await expect(page.getByRole('switch', { name: 'Seeband' })).toHaveAttribute('aria-checked', 'true');
+  await page.screenshot({ path: 'test-results/musik-verlauf.png' });
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('gelöscht');
+  for (const n of ['Glasperlen', 'Seeband']) await page.getByRole('switch', { name: n, exact: true }).click();
+  await page.getByText('Aus YouTube Music übernehmen').click();
+  await page.screenshot({ path: 'test-results/musik-verlauf-offen.png' });
+});
+
 // antwortPruefen opens the answer to a contact's link from „Für dich“.
 async function antwortPruefen(page) {
   await page.goto('/fuer-dich');
