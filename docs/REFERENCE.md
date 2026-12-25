@@ -4092,6 +4092,28 @@ household's Discogs app only; a phone that is nobody's: 403, everything under
   barcode. `GET /napi/platte/bild?r=<release>`: its cover.
 - `POST /napi/platte/dazu` `{release, kuenstler, titel}` → `{satz}`.
 
+## Musik für dich (owner 2026-12-25)
+
+`GET /musik-fuer-dich` (`internal/pages/musik_mix.go`, `internal/mix`), a row
+of Hören & Sehen, with the module `gesehen` and both Jellyfin keys
+(`HOMES_JELLYFIN_KEY`, `HOMES_JELLYFIN_TOKEN`). Nothing happens before the
+person asks (`POST`, `tun=mischen`). Then Homes keeps two private playlists in
+the person's own Jellyfin account, which any player on it (Symfonium, once it
+takes the server's playlists) shows:
+
+- „Homes: Dein Mix“: 40 songs of the household's music, at most three by an
+  artist: 16 drawn from what the person hears (Jellyfin's play counts, a play
+  counting half after 180 days), the rest hardly heard ones by the 14 artists
+  they hear most; none of the last mix while there are others. New every Monday
+  after 04:00 (looked at hourly) and by „Neu mischen“.
+- „Homes: Lange nicht gehört“: up to 40 songs heard three times or more, but
+  not for 180 days; made only from ten such songs on.
+
+Homes makes and fills these two and writes nothing else to Jellyfin; it never
+deletes: `tun=aus` ends the renewing and the person deletes the playlists in
+their player. Which songs, and since when, is in `HOMES_DATA/musik-mix.json`,
+per person; the page shows each only their own. The log has counts, no titles.
+
 ## Gesehen & Gehört (haus#152)
 
 `GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the

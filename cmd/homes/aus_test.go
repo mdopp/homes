@@ -20,6 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/player"
@@ -38,6 +39,7 @@ func leafSite(t *testing.T) site {
 	s.podcasts = podcasts.Open(dead, t.TempDir())
 	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(dead, t.TempDir())
 	s.gesehen = &gesehen.Service{Buecher: dead}
+	s.mix = mix.Open(nil, nil, t.TempDir(), time.UTC)
 	s.napi.Reitti = &reitti.Reitti{URL: "http://127.0.0.1:1", Dir: t.TempDir()}
 	s.napi.Sicherung = napi.NewSicherung(t.TempDir(), t.TempDir())
 	s.samba = &samba.Dir{Path: t.TempDir()}
@@ -89,9 +91,10 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
 		"podcasts":     {{"/hoeren-sehen", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
-		"gesehen":      {{"/hoeren-sehen", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"}},
-		"standort":     {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
-		"sicherung":    {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
+		"gesehen": {{"/hoeren-sehen", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"},
+			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Mix anlegen", "Gibt es hier noch nicht"}},
+		"standort":  {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
+		"sicherung": {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
 		// H4: the app's paths and the Bote's tools follow (their widgets went, owner 2026-11-27)
 		"dokumente": {{"/start", `href="/dokumente"`, `!href="/dokumente"`}, {"/dokumente", "scan@example.org", "Gibt es hier noch nicht"},
 			{"napi:POST /napi/upload", "#400", "#404"}, {"mcp:", `"dokumente_suchen"`, `!"dokumente_suchen"`}},

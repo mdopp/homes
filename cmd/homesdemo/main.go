@@ -59,6 +59,7 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
 	"github.com/mdopp/homes/internal/merken"
+	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/notify"
@@ -177,7 +178,7 @@ func main() {
 	absFake.Hoert("anna", "Momo", 1, true, time.Now().Add(-50*time.Hour))
 	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: &abs.Client{URL: absFake.URL, Token: "demo"}, DAV: cal}
 	live := &pages.Live{}
-	cfg := pages.StartConfig{Gesehen: seen, Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
+	cfg := pages.StartConfig{Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
 		RadicalePublicURL: "https://caldav.example", Fetcher: abruf.Fetcher{AllowPrivate: true}}
 	// bote-notify (laib#1360): a teaser's request, a link's answer, a tag's wish told; the demo logs it
@@ -379,6 +380,7 @@ func main() {
 	})
 	mux.HandleFunc(pages.PodcastsPath, pages.Podcasts(cfg))
 	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
+	mux.HandleFunc(pages.MixPath, pages.MusikMix(cfg))
 	mux.HandleFunc("/demo/feed.xml", func(w http.ResponseWriter, r *http.Request) { // a podcast's feed; the fake ABS knows it by this address
 		w.Header().Set("Content-Type", "application/rss+xml")
 		w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Demo-Podcast</title></channel></rss>`))
@@ -432,6 +434,28 @@ func main() {
 	srv := &http.Server{Addr: *addr, Handler: anna, ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("homesdemo: http://%s/start (fakes only, not for a box)", *addr)
 	log.Fatal(srv.ListenAndServe())
+}
+
+// demoMusik is a household's music for „Musik für dich“: made-up bands, some heard often.
+type demoMusik struct{}
+
+func (demoMusik) Gehoert(context.Context, string, string, int) (ls []jellyfin.Lied, _ error) {
+	for i := range 45 {
+		k := []string{"Die Leuchttürme", "Nordlicht", "Kaffee um drei", "The Paper Boats", "Lina Morgen", "Stadtrand", "Blue Harbour", "Viertel vor", "Moos", "Echo Valley", "Papierflieger", "Südwind", "Marlene & Co", "Glasperlen", "Night Tram"}[i%15]
+		ls = append(ls, jellyfin.Lied{ID: strconv.Itoa(i), Titel: []string{"Erster Schnee", "Weit draußen", "Noch einmal"}[i/15], Kuenstler: k, KuenstlerID: k, Mal: 3 + i%5, Zuletzt: time.Now().AddDate(0, -(i % 10), 0)})
+	}
+	return ls, nil
+}
+
+func (demoMusik) LiederVon(_ context.Context, _, _, k string, _ int) (ls []jellyfin.Lied, _ error) {
+	for i, t := range []string{"Am Fluss", "Zwei Uhr früh", "Heimweg"} {
+		ls = append(ls, jellyfin.Lied{ID: k + strconv.Itoa(i), Titel: t, Kuenstler: k, KuenstlerID: k})
+	}
+	return ls, nil
+}
+
+func (demoMusik) Fuellen(context.Context, string, string, string, []string) (string, error) {
+	return "demo", nil
 }
 
 // demoFilme is Jellyfin's watch history for the demo: a series and a film,

@@ -17,7 +17,7 @@ import (
 // state; reading another user's needs an administrator, so this is a
 // second client, with the API key Laib's media template mints for Homes
 // (HOMES_JELLYFIN_KEY), not the music-only token of Homes' own user.
-// Reading only.
+// Reading only, but for the playlists in hoeren.go.
 
 // KeyFromEnv is Jellyfin from HOMES_JELLYFIN_URL and HOMES_JELLYFIN_KEY, or
 // nil without both.
