@@ -34,7 +34,7 @@ const (
 var ErrKeinLautsprecher = protokoll.Errorf("Diesen Lautsprecher erreicht Homes gerade nicht.")
 
 // ErrStumm is a speaker that took the order and does not play.
-var ErrStumm = protokoll.Errorf("Der Lautsprecher spielt die Folge nicht. Versuch es noch einmal oder nimm einen anderen.")
+var ErrStumm = protokoll.Errorf("Der Lautsprecher spielt das nicht. Versuch es noch einmal oder nimm einen anderen.")
 
 // ErrBefehl is an order there is none of.
 var ErrBefehl = protokoll.Errorf("Das kann Homes am Lautsprecher nicht.")

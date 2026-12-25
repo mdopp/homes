@@ -41,6 +41,7 @@ import (
 	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
@@ -158,6 +159,8 @@ type Config struct {
 	// Hoeren: where each person stopped listening, and the audiobooks (hoeren.go);
 	// nil, or no Haushalt.Podcasts: no /napi/hoeren
 	Hoeren *player.Service
+	// Radio: the house's stations beside it; nil, none.
+	Radio *radio.Service
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -350,7 +353,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage, notify: c.Notify}).routes(gs)
 	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		h := hoerenAPI{stellen: c.Hoeren, pods: pods, witness: c.Witness, whoami: c.Whoami}
+		h := hoerenAPI{stellen: c.Hoeren, pods: pods, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}
 		if c.HA != nil {
 			h.boxen = &player.Lautsprecher{HA: c.HA, Fetch: pods.Fetch}
 		}
