@@ -8,7 +8,6 @@ package radio
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -40,11 +39,12 @@ const eigene = "sender.m3u"
 
 // Sender is one station: URL its address in the folder and its key, Strom
 // the address a phone may play, which takes only a secure one ("": none, only
-// a speaker at home plays it).
+// a speaker at home plays it), Text what there is to hear and from where.
 type Sender struct {
 	URL   string `json:"url"`
 	Name  string `json:"name"`
 	Bild  string `json:"bild,omitempty"`
+	Text  string `json:"text,omitempty"`
 	Strom string `json:"strom,omitempty"`
 	Da    bool   `json:"da,omitempty"` // of what was found: in the house's list already
 }
@@ -57,6 +57,7 @@ type Service struct {
 
 	mu      sync.Mutex
 	stroeme map[string]strom
+	mehr    map[string]mehr
 }
 
 type strom struct {
@@ -66,7 +67,7 @@ type strom struct {
 
 // Open is the service on the folder dir.
 func Open(dir string) *Service {
-	return &Service{Dir: dir, Verzeichnis: "https://all.api.radio-browser.info", stroeme: map[string]strom{}}
+	return &Service{Dir: dir, Verzeichnis: "https://all.api.radio-browser.info", stroeme: map[string]strom{}, mehr: map[string]mehr{}}
 }
 
 // FromEnv is the service on HOMES_RADIO_DIR; nil without one.
@@ -128,8 +129,11 @@ func (s *Service) lesen() ([]Sender, error) {
 			if rest, ok := strings.CutPrefix(z, "#EXTINF:"); ok {
 				kopf = Sender{}
 				for _, a := range attribut.FindAllStringSubmatch(rest, -1) {
-					if a[1] == "tvg-logo" {
+					switch a[1] {
+					case "tvg-logo":
 						kopf.Bild = a[2]
+					case "group-title":
+						kopf.Text = a[2]
 					}
 				}
 				_, name, _ := strings.Cut(attribut.ReplaceAllString(rest, ""), ",")
@@ -140,7 +144,7 @@ func (s *Service) lesen() ([]Sender, error) {
 			}
 			if !schon[z] {
 				schon[z] = true
-				alle = append(alle, Sender{URL: z, Name: cmp.Or(kopf.Name, z), Bild: kopf.Bild})
+				alle = append(alle, Sender{URL: z, Name: cmp.Or(kopf.Name, z), Bild: kopf.Bild, Text: kopf.Text})
 			}
 			kopf = Sender{}
 		}
@@ -149,7 +153,8 @@ func (s *Service) lesen() ([]Sender, error) {
 	return alle, nil
 }
 
-// Alle are the house's stations by name, each with what a phone may play.
+// Alle are the house's stations by name, each with what a phone may play and
+// what the directory says of it where the list says nothing.
 func (s *Service) Alle(ctx context.Context) ([]Sender, error) {
 	s.mu.Lock()
 	alle, err := s.lesen()
@@ -160,6 +165,7 @@ func (s *Service) Alle(ctx context.Context) ([]Sender, error) {
 	var wg sync.WaitGroup
 	for i := range alle {
 		wg.Go(func() { alle[i].Strom = s.strom(ctx, alle[i].URL) })
+		wg.Go(func() { s.ergaenzen(ctx, &alle[i]) })
 	}
 	wg.Wait()
 	return alle, nil
@@ -222,33 +228,19 @@ func (s *Service) Suchen(ctx context.Context, was string) ([]Sender, error) {
 // imVerzeichnis asks radio-browser.info, only with the name: the most heard
 // first, each name and address once, none that a phone's player cannot take.
 func (s *Service) imVerzeichnis(ctx context.Context, name string) ([]Sender, error) {
-	u, err := url.Parse(s.Verzeichnis + "/json/stations/search?" + url.Values{"name": {name}, "hidebroken": {"true"}, "order": {"clickcount"}, "reverse": {"true"}, "limit": {"60"}}.Encode())
+	zs, err := s.fragen(ctx, "search", url.Values{"name": {name}, "hidebroken": {"true"}, "order": {"clickcount"}, "reverse": {"true"}, "limit": {"60"}})
 	if err != nil {
 		return nil, err
 	}
-	_, _, raw, _, err := s.Fetch.Get(ctx, u)
-	if err != nil {
-		return nil, ErrStumm
-	}
-	var zs []struct {
-		Name    string `json:"name"`
-		URL     string `json:"url_resolved"`
-		Favicon string `json:"favicon"`
-		HLS     int    `json:"hls"`
-	}
-	if json.Unmarshal(raw, &zs) != nil {
-		return nil, ErrStumm
-	}
 	out, schon := []Sender{}, map[string]bool{}
 	for _, z := range zs {
-		n, _, _ := strings.Cut(klammer.ReplaceAllString(z.Name, " "), " | ") // „Deutschlandfunk | DLF | MP3 128k“: as one says it
-		n = strings.Trim(sauber(n), "- ")
+		n := z.name()
 		if k := strings.ToLower(n); n == "" || !istAdresse(z.URL) || strings.ContainsAny(z.URL, " \r\n\"") || z.HLS != 0 || schon[k] || schon[z.URL] {
 			continue
 		} else {
 			schon[k], schon[z.URL] = true, true
 		}
-		if out = append(out, Sender{URL: z.URL, Name: n, Bild: bild(z.Favicon)}); len(out) == 20 {
+		if out = append(out, Sender{URL: z.URL, Name: n, Bild: bild(z.Favicon), Text: z.text()}); len(out) == 20 {
 			break
 		}
 	}
@@ -342,6 +334,9 @@ func (s *Service) Dazu(ctx context.Context, neu Sender) (string, error) {
 	}
 	for len(zs) > 0 && strings.TrimSpace(zs[len(zs)-1]) == "" {
 		zs = zs[:len(zs)-1]
+	}
+	if t := leer.ReplaceAllString(strings.ReplaceAll(neu.Text, `"`, " "), " "); t != "" && len(t) < 200 {
+		logo += ` group-title="` + t + `"`
 	}
 	if err := s.schreiben(eigene, append(zs, "#EXTINF:-1"+logo+","+name, u.String())); err != nil {
 		return "", err

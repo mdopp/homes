@@ -38,6 +38,13 @@ func haus(t *testing.T) (*Service, string) {
 				{"name":"Alt","url_resolved":"http://alt.example/a","favicon":"http://alt.example/a.png","hls":0}]`))
 		}
 	})
+	mux.HandleFunc("/json/stations/byurl", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Query().Get("url"), "/live") {
+			w.Write([]byte(`[{"name":"Nord","url_resolved":"x","favicon":"https://nord.example/l.png","tags":"ard,pop,top 40,charts,#,rock,jazz","state":"Bremen"}]`))
+			return
+		}
+		w.Write([]byte("[]"))
+	})
 	s := Open(t.TempDir())
 	s.Fetch, s.Verzeichnis = abruf.Fetcher{AllowPrivate: true}, srv.URL
 	return s, srv.URL
@@ -87,13 +94,13 @@ func TestDazuUndWiederWeg(t *testing.T) {
 	s, _ := haus(t)
 	ctx := context.Background()
 	for range 2 { // the second changes nothing
-		if _, err := s.Dazu(ctx, Sender{URL: "https://n.example/live", Name: "Nord,\n\"eins\"", Bild: "https://n.example/n.png"}); err != nil {
+		if _, err := s.Dazu(ctx, Sender{URL: "https://n.example/live", Name: "Nord,\n\"eins\"", Bild: "https://n.example/n.png", Text: "Pop, Rock · \"Bremen\""}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	s.Dazu(ctx, Sender{URL: "https://s.example/live", Name: "Süd", Bild: "javascript:x"})
 	b, _ := os.ReadFile(filepath.Join(s.Dir, eigene))
-	if want := "#EXTM3U\n#EXTINF:-1 tvg-logo=\"https://n.example/n.png\",Nord eins\nhttps://n.example/live\n#EXTINF:-1,Süd\nhttps://s.example/live\n"; string(b) != want {
+	if want := "#EXTM3U\n#EXTINF:-1 tvg-logo=\"https://n.example/n.png\" group-title=\"Pop, Rock · Bremen \",Nord eins\nhttps://n.example/live\n#EXTINF:-1,Süd\nhttps://s.example/live\n"; string(b) != want {
 		t.Fatalf("%q", b)
 	}
 	if err := s.Weg("https://n.example/live"); err != nil {
