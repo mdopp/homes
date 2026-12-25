@@ -61,6 +61,7 @@ import (
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/schalter"
@@ -565,6 +566,9 @@ func main() {
 	if c := abs.FromEnv(); c != nil { // haus#123: HOMES_ABS_URL and HOMES_ABS_TOKEN from laib (laib#676)
 		pods = podcasts.Open(c, dataDir)
 		hh.Podcasts, cfg.Hoeren = pods, player.Open(c, dataDir)
+		if d := os.Getenv("HOMES_RADIO_DIR"); d != "" { // the share's stations, Music Assistant's and the voice's too (laib#646)
+			cfg.Radio = radio.Open(d)
+		}
 	}
 	gs := gesehenFromEnv(hh.Calendar)
 	if hh.Calendar != nil {

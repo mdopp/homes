@@ -106,7 +106,7 @@ func katalog(s site) []modul.Modul {
 			Env: []string{"HOMES_MUSIC_INBOX", "HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_TOKEN", "HOMES_DISCOGS_KEY", "HOMES_DISCOGS_SECRET", "HOMES_LLM_VISION_MODEL"},
 			App: modul.Angebot{Teilen: strings.Fields(map[bool]string{true: "musik"}[musicInbox != ""])}}, // Teilen → Homes: POST /napi/musik
 			musicInbox != "" || hh.Wuensche != nil, "Auf dieser Box gibt es keinen Musik-Eingang."),
-		bau(modul.Modul{Name: "podcasts", Backend: "audiobookshelf", Env: []string{"HOMES_ABS_URL", "HOMES_ABS_TOKEN"}}, // the app's setup is hoerbuecher's
+		bau(modul.Modul{Name: "podcasts", Backend: "audiobookshelf", Env: []string{"HOMES_ABS_URL", "HOMES_ABS_TOKEN", "HOMES_RADIO_DIR"}}, // the app's setup is hoerbuecher's
 			s.podcasts != nil, "Auf dieser Box läuft kein Audiobookshelf."),
 		bau(modul.Modul{Name: "gesehen", Backend: "media",
 			Env: []string{"HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_KEY", "HOMES_JELLYFIN_TOKEN", "HOMES_ABS_URL", "HOMES_ABS_TOKEN"}},

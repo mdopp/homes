@@ -230,6 +230,57 @@ func (f Fetcher) Get(ctx context.Context, u *url.URL) (string, string, []byte, s
 	return res.Request.URL.String(), ct, raw, params["charset"], nil
 }
 
+// Antwort is what comes at an address meant to be heard: sound that does not
+// end (Klang) and what it calls itself, or a short list of addresses.
+type Antwort struct {
+	Adresse string // where it led
+	Klang   bool
+	Name    string
+	Liste   string
+}
+
+// klangWait is how long a station may take to answer.
+const klangWait = 6 * time.Second
+
+// Klang looks what comes at an address, by the rules of Get, and hears none
+// of it: a stream is left once it said what it is.
+func (f Fetcher) Klang(ctx context.Context, u *url.URL) (Antwort, error) {
+	if err := checkURL(u); err != nil {
+		return Antwort{}, err
+	}
+	if !f.AllowPrivate && nachHause(u.Hostname()) {
+		return Antwort{}, ErrPrivate
+	}
+	ctx, cancel := context.WithTimeout(ctx, klangWait)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return Antwort{}, ErrNoAddress
+	}
+	req.Header.Set("User-Agent", userAgent)
+	c := f.client()
+	defer c.CloseIdleConnections()
+	res, err := c.Do(req)
+	if errors.Is(err, ErrPrivate) {
+		return Antwort{}, ErrPrivate
+	}
+	if err != nil {
+		return Antwort{}, why(u.Hostname(), err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 400 {
+		return Antwort{}, ErrNoPage
+	}
+	a := Antwort{Adresse: res.Request.URL.String(), Name: strings.ToValidUTF8(res.Header.Get("icy-name"), "")}
+	ct, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
+	liste := strings.Contains(ct, "mpegurl") || strings.Contains(ct, "scpls")
+	if a.Klang = !liste && (strings.HasPrefix(ct, "audio/") || ct == "application/ogg"); !a.Klang {
+		raw, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+		a.Liste = string(raw)
+	}
+	return a, nil
+}
+
 // toUTF8 is a page's bytes as text: UTF-8 as it is, Latin-1 or
 // Windows-1252 byte by byte (near enough for a note), a <meta charset>
 // looked for when the header said nothing.

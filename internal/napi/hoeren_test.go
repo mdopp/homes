@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/radio"
 )
 
 // spielerHaus is a box with Audiobookshelf and Home Assistant: dev1 is
@@ -49,6 +50,8 @@ func hoerenHaus(t *testing.T) spielerHaus {
 			return p, p != ""
 		}
 		cfg.Haushalt.Podcasts, cfg.Hoeren = pods, player.Open(c, dir)
+		cfg.Radio = radio.Open(t.TempDir())
+		cfg.Radio.Fetch, cfg.Radio.Verzeichnis = abruf.Fetcher{AllowPrivate: true}, feeds.URL
 	})
 	hafk.ApplyCalls(true)
 	hafk.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": 512 | 2 | 4096})
@@ -105,6 +108,41 @@ func TestDieAppAbonniertUndMerktSichDieStelle(t *testing.T) {
 		if rec, out := s.frag("POST", "/napi/hoeren/"+path, "dev1", body); rec.Code != 400 || out["fehler"] == nil {
 			t.Errorf("%s: %d %v", path, rec.Code, out)
 		}
+	}
+}
+
+// One list for the house: what one adds, the other hears and may take out.
+func TestRadioFuerDasGanzeHaus(t *testing.T) {
+	s := hoerenHaus(t)
+	liste := func(bearer string) []any {
+		t.Helper()
+		rec, out := s.frag("GET", "/napi/hoeren/radio", bearer, "")
+		if rec.Code != 200 {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		return out["sender"].([]any)
+	}
+	if len(liste("dev1")) != 0 {
+		t.Error("a new house has stations")
+	}
+	neu := `{"url":"http://127.0.0.1:1/live","name":"Radio Nord"}`
+	if rec, out := s.frag("POST", "/napi/hoeren/radio", "dev1", neu); rec.Code != 200 || out["satz"] != "„Radio Nord“ ist in eurer Liste." {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if l := liste("dev2"); len(l) != 1 || l[0].(map[string]any)["name"] != "Radio Nord" || l[0].(map[string]any)["strom"] != nil {
+		t.Errorf("ben: %v", l)
+	}
+	if rec, out := s.frag("GET", "/napi/hoeren/radio/suche?q=nord", "dev1", ""); rec.Code != 400 || out["fehler"] != radio.ErrStumm.Error() {
+		t.Errorf("a directory that says nonsense: %d %v", rec.Code, out)
+	}
+	for _, m := range []string{"GET /napi/hoeren/radio", "GET /napi/hoeren/radio/suche?q=x", "POST /napi/hoeren/radio", "POST /napi/hoeren/radio/weg"} {
+		methode, pfad, _ := strings.Cut(m, " ")
+		if rec, _ := s.frag(methode, pfad, "dev3", neu); rec.Code != 403 {
+			t.Errorf("nobody: %s: %d", m, rec.Code)
+		}
+	}
+	if rec, _ := s.frag("POST", "/napi/hoeren/radio/weg", "dev2", neu); rec.Code != 200 || len(liste("dev1")) != 0 {
+		t.Errorf("%d, still there: %v", rec.Code, liste("dev1"))
 	}
 }
 

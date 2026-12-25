@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -28,6 +29,7 @@ type hoerenAPI struct {
 	stellen *player.Service
 	pods    *podcasts.Service
 	boxen   *player.Lautsprecher // nil: no Home Assistant
+	radio   *radio.Service       // nil: no folder of stations
 	witness *schalter.Witness
 	whoami  func(bearer string) (string, bool)
 }
@@ -57,6 +59,12 @@ func (h hoerenAPI) routes(gs gruppen) {
 	add("GET /napi/hoeren/buecher/{id}", h.buch)
 	add("GET /napi/hoeren/buecher/{id}/bild", h.bild)
 	add(dateiRoute, h.datei)
+	if h.radio != nil {
+		add("GET /napi/hoeren/radio", h.sender)
+		add("GET /napi/hoeren/radio/suche", h.senderSuchen)
+		add("POST /napi/hoeren/radio", h.senderDazu)
+		add("POST /napi/hoeren/radio/weg", h.senderWeg)
+	}
 	if h.boxen != nil {
 		add("GET /napi/hoeren/lautsprecher", h.lautsprecher)
 		add("POST /napi/hoeren/lautsprecher", h.spielen)
@@ -77,7 +85,7 @@ func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
 	switch code := player.Bekannt(err); {
 	case code != 0:
 		fehler(w, code, err.Error())
-	case errors.Is(err, errAnfrage), podcasts.Bekannt(err):
+	case errors.Is(err, errAnfrage), podcasts.Bekannt(err), radio.Bekannt(err):
 		fehler(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, abs.ErrKeinBuch):
 		fehler(w, http.StatusNotFound, err.Error())
@@ -248,6 +256,51 @@ func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) 
 	w.WriteHeader(res.StatusCode)
 	io.Copy(w, res.Body) // the phone asks for the rest when it breaks off
 	return nil
+}
+
+// --- the house's radio stations ---
+
+// sender are the house's stations, everybody's alike.
+func (h hoerenAPI) sender(w http.ResponseWriter, r *http.Request, _ string) error {
+	alle, err := h.radio.Alle(r.Context())
+	if err == nil {
+		writeJSON(w, map[string]any{"sender": alle})
+	}
+	return err
+}
+
+func (h hoerenAPI) senderSuchen(w http.ResponseWriter, r *http.Request, _ string) error {
+	gefunden, err := h.radio.Suchen(r.Context(), r.URL.Query().Get("q"))
+	if err == nil {
+		writeJSON(w, map[string]any{"sender": gefunden})
+	}
+	return err
+}
+
+func (h hoerenAPI) senderDazu(w http.ResponseWriter, r *http.Request, person string) error {
+	var in radio.Sender
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	satz, err := h.radio.Dazu(r.Context(), in)
+	if err == nil {
+		protokoll.Printf("homes: radio: %s added a station", person)
+		writeJSON(w, map[string]any{"satz": satz})
+	}
+	return err
+}
+
+func (h hoerenAPI) senderWeg(w http.ResponseWriter, r *http.Request, person string) error {
+	var in radio.Sender
+	if err := liesKoerper(r, &in); err != nil {
+		return err
+	}
+	err := h.radio.Weg(in.URL)
+	if err == nil {
+		protokoll.Printf("homes: radio: %s took a station out", person)
+		writeJSON(w, map[string]any{"ok": true})
+	}
+	return err
 }
 
 // --- a speaker at home ---
