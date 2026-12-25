@@ -1,6 +1,7 @@
 package jellyfin
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -33,7 +34,6 @@ type Stueck struct {
 	Jahr    int     `json:"jahr,omitempty"`
 	Genre   string  `json:"genre,omitempty"`
 	Dauer   float64 `json:"dauer"` // seconds
-	Groesse int64   `json:"groesse,omitempty"`
 	Dazu    int64   `json:"dazu_ms,omitempty"`
 	Mal     int     `json:"mal,omitempty"`
 	Zuletzt int64   `json:"zuletzt_ms,omitempty"`
@@ -57,67 +57,101 @@ func ms(t time.Time) int64 {
 	return t.UnixMilli()
 }
 
-// Alles are all songs of the folder, with the person's hearts and plays.
-func (c *Client) Alles(ctx context.Context, person, ordner string) ([]Stueck, error) {
+// aufEinmal is how many songs are asked for in one answer: a household has tens
+// of thousands, and Jellyfin's answer about one is a kilobyte.
+const aufEinmal = 1000
+
+// jeLied calls f with every song of the folder that q asks for.
+func jeLied[T any](ctx context.Context, c *Client, ordner string, q url.Values, f func(T)) error {
+	for k, v := range map[string]string{"ParentId": ordner, "IncludeItemTypes": "Audio", "Recursive": "true", "SortBy": "SortName,DateCreated",
+		"EnableImages": "false", "EnableTotalRecordCount": "false", "Limit": strconv.Itoa(aufEinmal)} {
+		q.Set(k, v)
+	}
+	for ab := 0; ; ab += aufEinmal {
+		q.Set("StartIndex", strconv.Itoa(ab))
+		var out struct {
+			Items []T `json:"Items"`
+		}
+		if err := c.get(ctx, "/Items", q, &out); err != nil {
+			return err
+		}
+		for _, it := range out.Items {
+			f(it)
+		}
+		if len(out.Items) < aufEinmal {
+			return nil
+		}
+	}
+}
+
+// Alles are all songs of the folder, as they are for everybody. Their files'
+// sizes are not asked for: Jellyfin looks each one up by itself.
+func (c *Client) Alles(ctx context.Context, ordner string) ([]Stueck, error) {
+	type item struct {
+		ID          string   `json:"Id"`
+		Name        string   `json:"Name"`
+		Album       string   `json:"Album"`
+		AlbumID     string   `json:"AlbumId"`
+		AlbumArtist string   `json:"AlbumArtist"`
+		Artists     []string `json:"Artists"`
+		Baender     []struct {
+			ID string `json:"Id"`
+		} `json:"AlbumArtists"`
+		Nr     int       `json:"IndexNumber"`
+		CD     int       `json:"ParentIndexNumber"`
+		Jahr   int       `json:"ProductionYear"`
+		Genres []string  `json:"Genres"`
+		Ticks  int64     `json:"RunTimeTicks"`
+		Dazu   time.Time `json:"DateCreated"`
+	}
+	ls, da := []Stueck{}, map[string]bool{}
+	err := jeLied(ctx, c, ordner, url.Values{"Fields": {"Genres,DateCreated"}, "EnableUserData": {"false"}}, func(it item) {
+		if da[it.ID] {
+			return // the collection changed between two answers
+		}
+		da[it.ID] = true
+		s := Stueck{ID: it.ID, Titel: it.Name, Von: strings.Join(it.Artists, ", "), Band: it.AlbumArtist, Album: it.Album, AlbumID: it.AlbumID,
+			CD: it.CD, Nr: it.Nr, Jahr: it.Jahr, Dauer: float64(it.Ticks) / ticks, Dazu: ms(it.Dazu)}
+		if len(it.Baender) > 0 {
+			s.BandID = it.Baender[0].ID
+		}
+		s.Band, s.Von = cmp.Or(s.Band, s.Von), cmp.Or(s.Von, s.Band)
+		if len(it.Genres) > 0 {
+			s.Genre = it.Genres[0]
+		}
+		ls = append(ls, s)
+	})
+	return ls, err
+}
+
+// Eigenes is what one person did with a song.
+type Eigenes struct {
+	ID       string `json:"Id"`
+	UserData struct {
+		PlayCount      int       `json:"PlayCount"`
+		LastPlayedDate time.Time `json:"LastPlayedDate"`
+		IsFavorite     bool      `json:"IsFavorite"`
+	} `json:"UserData"`
+}
+
+// Auf puts it on the song.
+func (e Eigenes) Auf(s *Stueck) {
+	s.Mal, s.Zuletzt, s.Herz = e.UserData.PlayCount, ms(e.UserData.LastPlayedDate), e.UserData.IsFavorite
+}
+
+// Eigene are the folder's songs the person heard or gave a heart.
+func (c *Client) Eigene(ctx context.Context, person, ordner string) ([]Eigenes, error) {
 	user, err := c.userID(ctx, person)
 	if err != nil {
 		return nil, err
 	}
-	var out struct {
-		Items []struct {
-			ID          string   `json:"Id"`
-			Name        string   `json:"Name"`
-			Album       string   `json:"Album"`
-			AlbumID     string   `json:"AlbumId"`
-			AlbumArtist string   `json:"AlbumArtist"`
-			Artists     []string `json:"Artists"`
-			Baender     []struct {
-				ID string `json:"Id"`
-			} `json:"AlbumArtists"`
-			Nr      int       `json:"IndexNumber"`
-			CD      int       `json:"ParentIndexNumber"`
-			Jahr    int       `json:"ProductionYear"`
-			Genres  []string  `json:"Genres"`
-			Ticks   int64     `json:"RunTimeTicks"`
-			Dazu    time.Time `json:"DateCreated"`
-			Quellen []struct {
-				Size int64 `json:"Size"`
-			} `json:"MediaSources"`
-			UserData struct {
-				PlayCount      int       `json:"PlayCount"`
-				LastPlayedDate time.Time `json:"LastPlayedDate"`
-				IsFavorite     bool      `json:"IsFavorite"`
-			} `json:"UserData"`
-		} `json:"Items"`
+	var es []Eigenes
+	for _, was := range []string{"IsPlayed", "IsFavorite"} {
+		if err := jeLied(ctx, c, ordner, url.Values{"userId": {user}, "Filters": {was}}, func(e Eigenes) { es = append(es, e) }); err != nil {
+			return nil, err
+		}
 	}
-	q := url.Values{"userId": {user}, "ParentId": {ordner}, "IncludeItemTypes": {"Audio"}, "Recursive": {"true"},
-		"Fields": {"Genres,DateCreated,MediaSources"}, "EnableImages": {"false"}, "EnableTotalRecordCount": {"false"}}
-	if err := c.get(ctx, "/Items", q, &out); err != nil {
-		return nil, err
-	}
-	ls := make([]Stueck, 0, len(out.Items))
-	for _, it := range out.Items {
-		s := Stueck{ID: it.ID, Titel: it.Name, Von: strings.Join(it.Artists, ", "), Band: it.AlbumArtist, Album: it.Album, AlbumID: it.AlbumID,
-			CD: it.CD, Nr: it.Nr, Jahr: it.Jahr, Dauer: float64(it.Ticks) / ticks, Dazu: ms(it.Dazu),
-			Mal: it.UserData.PlayCount, Zuletzt: ms(it.UserData.LastPlayedDate), Herz: it.UserData.IsFavorite}
-		if len(it.Baender) > 0 {
-			s.BandID = it.Baender[0].ID
-		}
-		if s.Band == "" {
-			s.Band = s.Von
-		}
-		if s.Von == "" {
-			s.Von = s.Band
-		}
-		if len(it.Genres) > 0 {
-			s.Genre = it.Genres[0]
-		}
-		if len(it.Quellen) > 0 {
-			s.Groesse = it.Quellen[0].Size
-		}
-		ls = append(ls, s)
-	}
-	return ls, nil
+	return es, nil
 }
 
 // Herzen are the albums and bands the person gave a heart.

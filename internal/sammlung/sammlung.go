@@ -7,7 +7,9 @@ package sammlung
 
 import (
 	"context"
+	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,13 +19,26 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
-// frisch is how long the list of what is music holds.
-const frisch = 10 * time.Minute
+// frisch is how long the list of the songs holds before it is read anew, beside
+// what is asked meanwhile.
+const frisch = 30 * time.Minute
+
+// geduld is how long a request waits for a list that is not there yet; the
+// phone waits a little longer.
+const geduld = 50 * time.Second
+
+// immer: a list of any age will do.
+const immer = time.Duration(math.MaxInt64)
+
+// einlesen is how long reading the whole collection may take.
+const einlesen = 15 * time.Minute
 
 // A play older than this, or from the future, is no play (a phone's wrong clock).
 const altesHoeren = 90 * 24 * time.Hour
 
 var (
+	// ErrLiest is a collection still being read for the first time.
+	ErrLiest = protokoll.Errorf("Homes liest eure Musik gerade zum ersten Mal ein. Schau in ein paar Minuten noch einmal.")
 	// ErrUnbekannt is a song or an album that is not in the household's music.
 	ErrUnbekannt = protokoll.Errorf("Das Lied ist nicht mehr in eurer Sammlung.")
 	// ErrName is a playlist without a name, or with one of Homes' own.
@@ -37,10 +52,17 @@ type Service struct {
 	Mix    *mix.Service
 	Now    func() time.Time
 
-	mu    sync.Mutex
-	da    map[string]bool // songs, albums and bands of the music
-	daAm  time.Time
-	daVon string // whose list it was read from; everybody's folders are alike
+	mu     sync.Mutex
+	lieder []jellyfin.Stueck // as they are for everybody; never changed, only replaced
+	da     map[string]bool   // songs, albums and bands of the music
+	am     time.Time         // when it was read; zero: not yet
+	liest  *lauf             // the reading under way
+}
+
+// lauf is one reading of the collection; err stands once fertig is closed.
+type lauf struct {
+	fertig chan struct{}
+	err    error
 }
 
 // Alles is what the phone keeps: MixID names „Dein Mix“ among the playlists.
@@ -51,6 +73,85 @@ type Alles struct {
 	MixID     string              `json:"mix,omitempty"`
 }
 
+// Bereit reads the collection, so that it is there when somebody asks.
+func (s *Service) Bereit() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lesen()
+}
+
+// lesen starts a reading, or says the one under way. With s.mu held.
+func (s *Service) lesen() *lauf {
+	if s.liest != nil {
+		return s.liest
+	}
+	l := &lauf{fertig: make(chan struct{})}
+	s.liest = l
+	go func() {
+		ctx, stop := context.WithTimeout(context.Background(), einlesen)
+		defer stop()
+		ab := time.Now()
+		ls, err := s.alle(ctx)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.liest, l.err = nil, err; err == nil {
+			s.lieder, s.da, s.am = ls, bekannt(ls), s.Now()
+			protokoll.Printf("homes: musik: %d songs read in %v", len(ls), time.Since(ab).Round(time.Millisecond))
+		} else {
+			protokoll.Printf("homes: musik: the collection was not read after %v: %v", time.Since(ab).Round(time.Millisecond), err)
+		}
+		close(l.fertig)
+	}()
+	return l
+}
+
+func (s *Service) alle(ctx context.Context) ([]jellyfin.Stueck, error) {
+	ordner, err := s.Ordner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	alle := []jellyfin.Stueck{}
+	for _, o := range ordner {
+		ls, err := s.Musik.Alles(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		alle = append(alle, ls...)
+	}
+	return alle, nil
+}
+
+// stand is the collection as last read, at once; one older than alt is waited
+// for, one older than frisch read anew beside it.
+func (s *Service) stand(ctx context.Context, alt time.Duration) ([]jellyfin.Stueck, map[string]bool, error) {
+	s.mu.Lock()
+	alter, noch := s.Now().Sub(s.am), s.am.IsZero()
+	var l *lauf
+	if noch || alter > min(alt, frisch) {
+		l = s.lesen()
+	}
+	ls, da := s.lieder, s.da
+	s.mu.Unlock()
+	if !noch && alter <= alt {
+		return ls, da, nil
+	}
+	uhr := time.NewTimer(geduld)
+	defer uhr.Stop()
+	select {
+	case <-l.fertig:
+		if l.err != nil {
+			return nil, nil, l.err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.lieder, s.da, nil
+	case <-uhr.C:
+		return nil, nil, ErrLiest
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+}
+
 // Lesen is everything as the person has it now.
 func (s *Service) Lesen(ctx context.Context, person string) (Alles, error) {
 	a := Alles{Lieder: []jellyfin.Stueck{}, Alben: []string{}, Playlists: []jellyfin.Playlist{}}
@@ -58,18 +159,31 @@ func (s *Service) Lesen(ctx context.Context, person string) (Alles, error) {
 	if err != nil {
 		return a, err
 	}
+	ls, da, err := s.stand(ctx, immer)
+	if err != nil {
+		return a, err
+	}
+	a.Lieder = slices.Clone(ls)
+	eigen := map[string]jellyfin.Eigenes{}
 	for _, o := range ordner {
-		ls, err := s.Musik.Alles(ctx, person, o)
+		es, err := s.Musik.Eigene(ctx, person, o)
 		if err != nil {
 			return a, err
+		}
+		for _, e := range es {
+			eigen[e.ID] = e
 		}
 		hs, err := s.Musik.Herzen(ctx, person, o)
 		if err != nil {
 			return a, err
 		}
-		a.Lieder, a.Alben = append(a.Lieder, ls...), append(a.Alben, hs...)
+		a.Alben = append(a.Alben, hs...)
 	}
-	da := s.behalten(person, a.Lieder)
+	for i := range a.Lieder {
+		if e, ok := eigen[a.Lieder[i].ID]; ok {
+			e.Auf(&a.Lieder[i])
+		}
+	}
 	ps, err := s.Musik.Playlists(ctx, person)
 	if err != nil {
 		return a, err
@@ -93,42 +207,24 @@ func (s *Service) Lesen(ctx context.Context, person string) (Alles, error) {
 	return a, nil
 }
 
-func (s *Service) behalten(person string, ls []jellyfin.Stueck) map[string]bool {
+// bekannt are the ids the phone may ask for: the songs, their albums and bands.
+func bekannt(ls []jellyfin.Stueck) map[string]bool {
 	da := make(map[string]bool, len(ls))
 	for _, l := range ls {
-		da[l.ID] = true
-		if l.AlbumID != "" {
-			da[l.AlbumID] = true
-		}
-		if l.BandID != "" {
-			da[l.BandID] = true
-		}
+		da[l.ID], da[l.AlbumID], da[l.BandID] = true, true, true
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.da, s.daAm, s.daVon = da, s.Now(), person
+	delete(da, "")
 	return da
 }
 
 // Pruefen refuses what is not in the music, looking afresh once when an id is new.
-func (s *Service) Pruefen(ctx context.Context, person string, ids ...string) error {
-	s.mu.Lock()
-	da, am, von := s.da, s.daAm, s.daVon
-	s.mu.Unlock()
-	if fehlt(da, ids) && (von != person || s.Now().Sub(am) > time.Minute) || s.Now().Sub(am) > frisch {
-		ordner, err := s.Ordner(ctx)
-		if err != nil {
-			return err
-		}
-		var alle []jellyfin.Stueck
-		for _, o := range ordner {
-			ls, err := s.Musik.Alles(ctx, person, o)
-			if err != nil {
-				return err
-			}
-			alle = append(alle, ls...)
-		}
-		da = s.behalten(person, alle)
+func (s *Service) Pruefen(ctx context.Context, ids ...string) error {
+	_, da, err := s.stand(ctx, immer)
+	if err == nil && fehlt(da, ids) {
+		_, da, err = s.stand(ctx, time.Minute)
+	}
+	if err != nil {
+		return err
 	}
 	if len(ids) == 0 || fehlt(da, ids) {
 		return ErrUnbekannt
@@ -146,16 +242,16 @@ func fehlt(da map[string]bool, ids []string) bool {
 }
 
 // Ton is a song's sound.
-func (s *Service) Ton(ctx context.Context, person, id string, klein bool, bereich string) (*http.Response, error) {
-	if err := s.Pruefen(ctx, person, id); err != nil {
+func (s *Service) Ton(ctx context.Context, id string, klein bool, bereich string) (*http.Response, error) {
+	if err := s.Pruefen(ctx, id); err != nil {
 		return nil, err
 	}
 	return s.Musik.Ton(ctx, id, klein, bereich)
 }
 
 // Bild is an album's cover, or a song's.
-func (s *Service) Bild(ctx context.Context, person, id string) ([]byte, error) {
-	if err := s.Pruefen(ctx, person, id); err != nil {
+func (s *Service) Bild(ctx context.Context, id string) ([]byte, error) {
+	if err := s.Pruefen(ctx, id); err != nil {
 		return nil, err
 	}
 	return s.Musik.Bild(ctx, id)
@@ -163,7 +259,7 @@ func (s *Service) Bild(ctx context.Context, person, id string) ([]byte, error) {
 
 // Herz gives or takes the person's heart.
 func (s *Service) Herz(ctx context.Context, person, id string, an bool) error {
-	if err := s.Pruefen(ctx, person, id); err != nil {
+	if err := s.Pruefen(ctx, id); err != nil {
 		return err
 	}
 	return s.Musik.HerzSetzen(ctx, person, id, an)
@@ -183,7 +279,7 @@ func (s *Service) Melden(ctx context.Context, person string, gs []Gehoert) (int,
 		if am.After(now.Add(time.Hour)) || am.Before(now.Add(-altesHoeren)) {
 			continue
 		}
-		switch err := s.Pruefen(ctx, person, g.ID); {
+		switch err := s.Pruefen(ctx, g.ID); {
 		case err == ErrUnbekannt:
 			continue // gone from the box meanwhile
 		case err != nil:
@@ -201,7 +297,7 @@ func (s *Service) NichtImMix(ctx context.Context, person, id string) error {
 	if s.Mix == nil {
 		return ErrUnbekannt
 	}
-	if err := s.Pruefen(ctx, person, id); err != nil {
+	if err := s.Pruefen(ctx, id); err != nil {
 		return err
 	}
 	return s.Mix.NichtMehr(person, id)
@@ -232,7 +328,7 @@ func (s *Service) Aendern(ctx context.Context, person string, a Aenderung) (stri
 		}
 	}
 	if len(a.Lieder) > 0 {
-		if err := s.Pruefen(ctx, person, a.Lieder...); err != nil {
+		if err := s.Pruefen(ctx, a.Lieder...); err != nil {
 			return "", err
 		}
 	}
