@@ -38,7 +38,7 @@ type Service struct {
 	Now    func() time.Time
 
 	mu    sync.Mutex
-	da    map[string]bool // songs and albums of the music
+	da    map[string]bool // songs, albums and bands of the music
 	daAm  time.Time
 	daVon string // whose list it was read from; everybody's folders are alike
 }
@@ -99,6 +99,9 @@ func (s *Service) behalten(person string, ls []jellyfin.Stueck) map[string]bool 
 		da[l.ID] = true
 		if l.AlbumID != "" {
 			da[l.AlbumID] = true
+		}
+		if l.BandID != "" {
+			da[l.BandID] = true
 		}
 	}
 	s.mu.Lock()

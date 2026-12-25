@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,7 +49,7 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode([]any{map[string]any{"Name": "anna", "Id": "ua"}, map[string]any{"Name": "ben", "Id": "ub"}})
 	case p == "/Items" && q.Get("IncludeItemTypes") == "Audio":
 		lied := func(id, name string, nr int) any {
-			return map[string]any{"Id": id, "Name": name, "Album": "Hafenjahre", "AlbumId": "a1", "AlbumArtist": "Nordlicht", "Artists": []string{"Nordlicht", "Moos"}, "IndexNumber": nr,
+			return map[string]any{"Id": id, "Name": name, "Album": "Hafenjahre", "AlbumId": "a1", "AlbumArtist": "Nordlicht", "AlbumArtists": []any{map[string]any{"Id": "b1", "Name": "Nordlicht"}}, "Artists": []string{"Nordlicht", "Moos"}, "IndexNumber": nr,
 				"Genres": []string{"Pop"}, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z", "MediaSources": []any{map[string]any{"Size": 9}},
 				"UserData": map[string]any{"PlayCount": j.mal[user+"/"+id], "IsFavorite": j.herz[user+"/"+id]}}
 		}
@@ -56,6 +57,12 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/Items" && q.Get("IncludeItemTypes") == "MusicAlbum":
 		if j.herz[user+"/a1"] {
 			aus(map[string]any{"Id": "a1"})
+		} else {
+			aus()
+		}
+	case p == "/Artists/AlbumArtists" && q.Get("isFavorite") == "true":
+		if j.herz[user+"/b1"] {
+			aus(map[string]any{"Id": "b1"})
 		} else {
 			aus()
 		}
@@ -222,6 +229,11 @@ func TestHerzUndGehoert(t *testing.T) {
 	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"l2","an":true}`)
 	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"l1","an":false}`)
 	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"a1","an":true}`)
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"b1","an":true}`)
+	b := s.will(200, "GET", "/napi/hoeren/musik", "dev1", "")
+	if !reflect.DeepEqual(b["herz_alben"], []any{"a1", "b1"}) || b["lieder"].([]any)[0].(map[string]any)["band_id"] != "b1" {
+		t.Errorf("an album's and a band's heart: %v", b["herz_alben"])
+	}
 	if !j.herz["ua/l2"] || j.herz["ua/l1"] || !j.herz["ua/a1"] || j.herz["ub/l2"] {
 		t.Errorf("hearts: %v", j.herz)
 	}

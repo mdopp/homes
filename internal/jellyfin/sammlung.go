@@ -25,6 +25,7 @@ type Stueck struct {
 	Titel   string  `json:"titel"`
 	Von     string  `json:"von"`
 	Band    string  `json:"band"`
+	BandID  string  `json:"band_id,omitempty"` // for its heart
 	Album   string  `json:"album"`
 	AlbumID string  `json:"album_id"` // its picture too
 	CD      int     `json:"cd,omitempty"`
@@ -64,19 +65,22 @@ func (c *Client) Alles(ctx context.Context, person, ordner string) ([]Stueck, er
 	}
 	var out struct {
 		Items []struct {
-			ID          string    `json:"Id"`
-			Name        string    `json:"Name"`
-			Album       string    `json:"Album"`
-			AlbumID     string    `json:"AlbumId"`
-			AlbumArtist string    `json:"AlbumArtist"`
-			Artists     []string  `json:"Artists"`
-			Nr          int       `json:"IndexNumber"`
-			CD          int       `json:"ParentIndexNumber"`
-			Jahr        int       `json:"ProductionYear"`
-			Genres      []string  `json:"Genres"`
-			Ticks       int64     `json:"RunTimeTicks"`
-			Dazu        time.Time `json:"DateCreated"`
-			Quellen     []struct {
+			ID          string   `json:"Id"`
+			Name        string   `json:"Name"`
+			Album       string   `json:"Album"`
+			AlbumID     string   `json:"AlbumId"`
+			AlbumArtist string   `json:"AlbumArtist"`
+			Artists     []string `json:"Artists"`
+			Baender     []struct {
+				ID string `json:"Id"`
+			} `json:"AlbumArtists"`
+			Nr      int       `json:"IndexNumber"`
+			CD      int       `json:"ParentIndexNumber"`
+			Jahr    int       `json:"ProductionYear"`
+			Genres  []string  `json:"Genres"`
+			Ticks   int64     `json:"RunTimeTicks"`
+			Dazu    time.Time `json:"DateCreated"`
+			Quellen []struct {
 				Size int64 `json:"Size"`
 			} `json:"MediaSources"`
 			UserData struct {
@@ -96,6 +100,9 @@ func (c *Client) Alles(ctx context.Context, person, ordner string) ([]Stueck, er
 		s := Stueck{ID: it.ID, Titel: it.Name, Von: strings.Join(it.Artists, ", "), Band: it.AlbumArtist, Album: it.Album, AlbumID: it.AlbumID,
 			CD: it.CD, Nr: it.Nr, Jahr: it.Jahr, Dauer: float64(it.Ticks) / ticks, Dazu: ms(it.Dazu),
 			Mal: it.UserData.PlayCount, Zuletzt: ms(it.UserData.LastPlayedDate), Herz: it.UserData.IsFavorite}
+		if len(it.Baender) > 0 {
+			s.BandID = it.Baender[0].ID
+		}
 		if s.Band == "" {
 			s.Band = s.Von
 		}
@@ -113,13 +120,18 @@ func (c *Client) Alles(ctx context.Context, person, ordner string) ([]Stueck, er
 	return ls, nil
 }
 
-// Herzen are the albums the person gave a heart.
+// Herzen are the albums and bands the person gave a heart.
 func (c *Client) Herzen(ctx context.Context, person, ordner string) ([]string, error) {
 	user, err := c.userID(ctx, person)
 	if err != nil {
 		return nil, err
 	}
-	return c.ids(ctx, "/Items", url.Values{"userId": {user}, "ParentId": {ordner}, "IncludeItemTypes": {"MusicAlbum"}, "Recursive": {"true"}, "Filters": {"IsFavorite"}, "EnableImages": {"false"}})
+	alben, err := c.ids(ctx, "/Items", url.Values{"userId": {user}, "ParentId": {ordner}, "IncludeItemTypes": {"MusicAlbum"}, "Recursive": {"true"}, "Filters": {"IsFavorite"}, "EnableImages": {"false"}})
+	if err != nil {
+		return nil, err
+	}
+	baender, err := c.ids(ctx, "/Artists/AlbumArtists", url.Values{"userId": {user}, "ParentId": {ordner}, "isFavorite": {"true"}, "enableImages": {"false"}})
+	return append(alben, baender...), err
 }
 
 func (c *Client) ids(ctx context.Context, path string, q url.Values) ([]string, error) {
@@ -136,7 +148,7 @@ func (c *Client) ids(ctx context.Context, path string, q url.Values) ([]string, 
 	return ids, err
 }
 
-// HerzSetzen gives the person's heart to a song or an album, or takes it.
+// HerzSetzen gives the person's heart to a song, an album or a band, or takes it.
 func (c *Client) HerzSetzen(ctx context.Context, person, id string, an bool) error {
 	user, err := c.userID(ctx, person)
 	if err != nil {
