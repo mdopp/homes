@@ -359,6 +359,9 @@ func Gruppen(c Config) map[string][]modul.Route {
 		h := hoerenAPI{stellen: c.Hoeren, pods: pods, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}
 		if c.HA != nil {
 			h.boxen = &player.Lautsprecher{HA: c.HA, Fetch: pods.Fetch}
+			if c.Radio != nil {
+				h.boxen.Sender = c.Radio.Ist
+			}
 		}
 		h.routes(gs)
 	}

@@ -4007,7 +4007,7 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `POST /napi/hoeren/radio` | `{url, name, bild?, text?}` | `{satz}`; added to `sender.m3u`, for everybody |
 | `POST /napi/hoeren/radio/weg` | `{url}` | `{ok}`; out of every list of the folder, for everybody |
 | `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
-| `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}` | `{sprung}`: `ja`, `nein`, `unbekannt` |
+| `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}`; `url`: an episode's, a station's, or `buch:<id>` for an audiobook | `{sprung}`: `ja`, `nein`, `unbekannt`. Stations and books go through Music Assistant's player of the same speaker; a book without one: 404 |
 | `POST /napi/hoeren/lautsprecher/holen` | `{entity_id, url}` | `{ok, sekunden?}` |
 | `POST /napi/hoeren/lautsprecher/steuern` | `{entity_id, url, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `springen` (`wert` seconds), `laut` (`wert` 0 to 1) | `{da, spielt, springt, sekunden?, laut?}`: read back; `da` false when it plays something else by now, which is left alone |
 | `GET /napi/hoeren/musik` | `If-None-Match` | the household's music as the person has it, whole, packed, 304 when unchanged: `{lieder: [{id, titel, von, band, album, album_id, cd?, nr?, jahr?, genre?, dauer, groesse?, dazu_ms?, mal?, zuletzt_ms?, herz?}], herz_alben: [id], playlists: [{id, name, lieder: [id], eigen}], mix?}`; `mix` is „Dein Mix“ among the playlists. 409 for somebody without an account in Jellyfin. No Jellyfin: 404 |
