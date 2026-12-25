@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
@@ -356,21 +357,10 @@ func Gruppen(c Config) map[string][]modul.Route {
 		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage, notify: c.Notify}).routes(gs)
 	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		h := hoerenAPI{stellen: c.Hoeren, pods: pods, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}
-		if c.HA != nil {
-			h.boxen = &player.Lautsprecher{HA: c.HA, Fetch: pods.Fetch}
-			if c.Radio != nil {
-				h.boxen.Sender = c.Radio.Ist
-			}
-		}
-		h.routes(gs)
+		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: c.boxen(pods.Fetch), witness: c.Witness, whoami: c.Whoami, radio: c.Radio}.routes(gs)
 	}
 	if c.Sammlung != nil { // the music in it (owner 2026-12-25)
-		m := spielerAPI{musik: c.Sammlung, witness: c.Witness, whoami: c.Whoami}
-		if c.HA != nil {
-			m.boxen = &player.Lautsprecher{HA: c.HA}
-		}
-		m.routes(gs)
+		spielerAPI{musik: c.Sammlung, boxen: c.boxen(abruf.Fetcher{}), witness: c.Witness, whoami: c.Whoami}.routes(gs)
 	}
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
 		a := &auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},

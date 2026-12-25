@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
@@ -336,6 +337,18 @@ func boxen(w http.ResponseWriter, r *http.Request, welche func(context.Context) 
 	}
 	writeJSON(w, map[string]any{"lautsprecher": rows})
 	return nil
+}
+
+// boxen are the house's speakers; nil without Home Assistant.
+func (c Config) boxen(f abruf.Fetcher) *player.Lautsprecher {
+	if c.HA == nil {
+		return nil
+	}
+	l := &player.Lautsprecher{HA: c.HA, Fetch: f}
+	if c.Radio != nil {
+		l.Sender = c.Radio.Ist
+	}
+	return l
 }
 
 type aufBox struct {
