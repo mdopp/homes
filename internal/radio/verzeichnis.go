@@ -12,18 +12,19 @@ import (
 
 // eintrag is a station as radio-browser.info has it, filled in by anybody.
 type eintrag struct {
-	Name    string `json:"name"`
-	URL     string `json:"url_resolved"`
-	Favicon string `json:"favicon"`
-	Tags    string `json:"tags"`
-	Land    string `json:"state"`
-	HLS     int    `json:"hls"`
+	Name     string `json:"name"`
+	URL      string `json:"url_resolved"`
+	Favicon  string `json:"favicon"`
+	Homepage string `json:"homepage"`
+	Tags     string `json:"tags"`
+	Land     string `json:"state"`
+	HLS      int    `json:"hls"`
 }
 
 // mehr is what the directory says of a station of the house, until bis.
 type mehr struct {
-	text, bild string
-	bis        time.Time
+	text, bild, web string
+	bis             time.Time
 }
 
 // arten are the directory's words worth a person's time, in the family's
@@ -74,9 +75,6 @@ func (s *Service) fragen(ctx context.Context, was string, v url.Values) ([]eintr
 // ergaenzen gives d the words and the picture its list lacks: the directory's
 // for its address, else for its very name. Kept a week, no answer an hour.
 func (s *Service) ergaenzen(ctx context.Context, d *Sender) {
-	if d.Text != "" && d.Bild != "" {
-		return
-	}
 	s.mu.Lock()
 	m, ok := s.mehr[d.URL]
 	s.mu.Unlock()
@@ -90,7 +88,7 @@ func (s *Service) ergaenzen(ctx context.Context, d *Sender) {
 			m.bis = time.Now().Add(7 * 24 * time.Hour)
 		}
 		if len(es) > 0 {
-			m.text, m.bild = es[0].text(), bild(es[0].Favicon)
+			m.text, m.bild, m.web = es[0].text(), bild(es[0].Favicon), seite(es[0].Homepage)
 		}
 		if ctx.Err() == nil {
 			s.mu.Lock()
@@ -98,5 +96,5 @@ func (s *Service) ergaenzen(ctx context.Context, d *Sender) {
 			s.mu.Unlock()
 		}
 	}
-	d.Text, d.Bild = cmp.Or(d.Text, m.text), cmp.Or(d.Bild, m.bild)
+	d.Text, d.Bild, d.Web = cmp.Or(d.Text, m.text), cmp.Or(d.Bild, m.bild), m.web
 }

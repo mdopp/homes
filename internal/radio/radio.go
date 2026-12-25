@@ -46,7 +46,8 @@ type Sender struct {
 	Bild  string `json:"bild,omitempty"`
 	Text  string `json:"text,omitempty"`
 	Strom string `json:"strom,omitempty"`
-	Da    bool   `json:"da,omitempty"` // of what was found: in the house's list already
+	Web   string `json:"web,omitempty"` // its own website
+	Da    bool   `json:"da,omitempty"`  // of what was found: in the house's list already
 }
 
 // Service is the folder and the way to the directory.
@@ -253,7 +254,7 @@ func (s *Service) imVerzeichnis(ctx context.Context, name string) ([]Sender, err
 		} else {
 			schon[k], schon[z.URL] = true, true
 		}
-		if out = append(out, Sender{URL: z.URL, Name: n, Bild: bild(z.Favicon), Text: z.text()}); len(out) == 20 {
+		if out = append(out, Sender{URL: z.URL, Name: n, Bild: bild(z.Favicon), Text: z.text(), Web: seite(z.Homepage)}); len(out) == 20 {
 			break
 		}
 	}
@@ -304,6 +305,14 @@ func sauber(n string) string {
 		n = string(r[:60])
 	}
 	return strings.TrimSpace(strings.TrimLeft(n, "# "))
+}
+
+// seite is a station's website; "" when the directory's word is no address.
+func seite(a string) string {
+	if u, err := url.Parse(strings.TrimSpace(a)); err == nil && istAdresse(u.String()) && u.Host != "" && u.User == nil && len(a) < 500 {
+		return u.String()
+	}
+	return ""
 }
 
 func bild(b string) string {

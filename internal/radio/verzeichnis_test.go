@@ -30,12 +30,21 @@ func TestDieListeWirdErgaenzt(t *testing.T) {
 		if err != nil || len(alle) != 2 {
 			t.Fatalf("%v %+v", err, alle)
 		}
-		if a := alle[0]; a.Text != "Pop, Charts, Rock · Bremen" || a.Bild != "https://nord.example/l.png" {
+		if a := alle[0]; a.Text != "Pop, Charts, Rock · Bremen" || a.Bild != "https://nord.example/l.png" || a.Web != "https://nord.example/" {
 			t.Errorf("from the directory: %+v", a)
 		}
 		if alle[1].Text != "Unser Lieblingssender" {
 			t.Errorf("what the list says stays: %+v", alle[1])
 		}
 		s.Verzeichnis = "http://127.0.0.1:1"
+	}
+}
+
+// Owner, 2026-12-25: „ich hätte gerne einen Link auf die Seite des Senders“.
+func TestSeite(t *testing.T) {
+	for a, soll := range map[string]string{" https://nord.example/ ": "https://nord.example/", "http://alt.example": "http://alt.example", "": "", "nord.example": "", "javascript:alert(1)": "", "https://": "", "https://a@b.example/": ""} {
+		if g := seite(a); g != soll {
+			t.Errorf("seite(%q) = %q, want %q", a, g, soll)
+		}
 	}
 }
