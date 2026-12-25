@@ -40,7 +40,7 @@ func haus(t *testing.T) (*Service, string) {
 	})
 	mux.HandleFunc("/json/stations/byurl", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Query().Get("url"), "/live") {
-			w.Write([]byte(`[{"name":"Nord","url_resolved":"x","favicon":"https://nord.example/l.png","tags":"ard,pop,top 40,charts,#,rock,jazz","state":"Bremen"}]`))
+			w.Write([]byte(`[{"name":"Nord","url_resolved":"x","favicon":"https://nord.example/l.png","homepage":" https://nord.example/ ","tags":"ard,pop,top 40,charts,#,rock,jazz","state":"Bremen"}]`))
 			return
 		}
 		w.Write([]byte("[]"))
