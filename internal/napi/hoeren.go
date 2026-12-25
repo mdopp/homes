@@ -319,23 +319,23 @@ func (h hoerenAPI) senderWeg(w http.ResponseWriter, r *http.Request, person stri
 
 // lautsprecher are the speakers to choose from; only at home, where one can play.
 func (h hoerenAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string) error {
+	return boxen(w, r, h.boxen.Alle)
+}
+
+func boxen(w http.ResponseWriter, r *http.Request, welche func(context.Context) ([]player.Box, error)) error {
 	if err := daheim.Pruefen(r.Context()); err != nil {
 		return err
 	}
-	alle, err := h.boxen.Alle(r.Context())
+	alle, err := welche(r.Context())
 	if err != nil {
 		return errHaus{err}
 	}
-	writeJSON(w, map[string]any{"lautsprecher": boxZeilen(alle)})
-	return nil
-}
-
-func boxZeilen(alle []player.Box) []map[string]any {
 	rows := []map[string]any{}
 	for _, b := range alle {
 		rows = append(rows, map[string]any{"entity_id": b.ID, "name": b.Name, "raum": b.Raum, "spielt": b.Spielt})
 	}
-	return rows
+	writeJSON(w, map[string]any{"lautsprecher": rows})
+	return nil
 }
 
 type aufBox struct {

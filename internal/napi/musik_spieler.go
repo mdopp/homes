@@ -175,10 +175,11 @@ func (m spielerAPI) playlist(w http.ResponseWriter, r *http.Request, person stri
 		return err
 	}
 	id, err := m.musik.Aendern(r.Context(), person, in)
-	if err == nil {
-		writeJSON(w, map[string]any{"id": id})
+	if err != nil {
+		return err
 	}
-	return err
+	writeJSON(w, map[string]any{"id": id})
+	return nil
 }
 
 // liesLang reads a body that names many songs.
@@ -190,15 +191,7 @@ func liesLang(r *http.Request, in any) error {
 }
 
 func (m spielerAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string) error {
-	if err := daheim.Pruefen(r.Context()); err != nil {
-		return err
-	}
-	alle, err := m.boxen.MusikBoxen(r.Context())
-	if err != nil {
-		return errHaus{err}
-	}
-	writeJSON(w, map[string]any{"lautsprecher": boxZeilen(alle)})
-	return nil
+	return boxen(w, r, m.boxen.MusikBoxen)
 }
 
 // meisteLieder a speaker is given at once.
