@@ -157,6 +157,9 @@ func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 		return st, err
 	}
 	now, mag := s.Now(), s.vorlieben(ctx, person, st)
+	if gehoert, err = s.mitVerlauf(ctx, person, ordner, gehoert, alle, mag, now); err != nil {
+		return st, err
+	}
 	nein := func(l jellyfin.Lied) bool { return st.mag(l.Kuenstler) < 0 }
 	gehoert = slices.DeleteFunc(gehoert, nein)
 	weitere, err := s.weitere(ctx, person, ordner, gehoert, alle, mag, now)

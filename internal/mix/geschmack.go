@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -130,7 +131,17 @@ func (s *Service) Anbieten(ctx context.Context, person string) error {
 	if err != nil {
 		return err
 	}
-	summe := map[string]float64{}
+	verlauf, err := s.Verlauf(person)
+	if err != nil {
+		return err
+	}
+	bands, summe := bandsAus(verlauf, s.Now())
+	alle = maps.Clone(alle)
+	for _, n := range bands { // not in the collection: they lead to what is
+		if p := namen.Plain(n); alle[p].Name == "" {
+			alle[p] = jellyfin.Kuenstler{Name: n}
+		}
+	}
 	for _, l := range gehoert {
 		summe[namen.Plain(l.Kuenstler)] += gewicht(l, s.Now())
 	}

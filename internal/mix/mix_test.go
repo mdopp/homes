@@ -19,6 +19,7 @@ type fake struct {
 	err     error
 	alle    []jellyfin.Kuenstler
 	fragen  []string // what went out
+	titel   string   // one more song, by the artist's name
 }
 
 func (f *fake) AlleKuenstler(context.Context, string) ([]jellyfin.Kuenstler, error) {
@@ -56,6 +57,9 @@ func (f *fake) Gehoert(_ context.Context, person, _ string, _ int) ([]jellyfin.L
 func (f *fake) LiederVon(_ context.Context, _, _, k string, _ int) (ls []jellyfin.Lied, _ error) {
 	for i := range 10 {
 		ls = append(ls, jellyfin.Lied{ID: fmt.Sprintf("neu-%s-%d", k, i), Kuenstler: k, KuenstlerID: k, Mal: i % 3})
+	}
+	if f.titel != "" {
+		ls = append(ls, jellyfin.Lied{ID: "t", Titel: f.titel, Kuenstler: f.alle[0].Name, KuenstlerID: k})
 	}
 	return ls, nil
 }

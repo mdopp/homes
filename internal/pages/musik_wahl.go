@@ -66,6 +66,8 @@ func mixWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, person, tu
 		default:
 			done = "„" + name + "“ ist dabei."
 		}
+	case "verlauf", "vergessen":
+		code, done, problem = mixVerlauf(ctx, r, cfg, person, tun)
 	default:
 		return false
 	}
@@ -87,6 +89,7 @@ func writeWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int
 	b.WriteString(noteStyle + mixStyle + "<h1>Was magst du?</h1><p class=k>" + saysMixWahl + "</p>" + gesagt(done, problem))
 	form := ` method=post action="` + mixBands + `"><input type=hidden name=tun value=`
 	b.WriteString(`<form class=mf-suche` + form + `suchen><input type=search name=name required maxlength=100 placeholder="Band suchen" aria-label="Band suchen" autocomplete=off><button data-laeuft="Sucht …">Dazu</button></form>`)
+	b.WriteString(verlaufTeil(cfg, r.Header.Get("Remote-User")))
 	b.WriteString(`<div class=mf-wahl role=group aria-label="Bands">`)
 	for _, x := range st.Bands {
 		n := html.EscapeString(x.Name)
