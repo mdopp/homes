@@ -328,7 +328,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		}
 	}
 	var wuensche *wuenscheAPI
-	if w := c.Haushalt.Wuensche; w != nil && c.MusicInbox != "" { // the one wish list of Hören & Sehen (owner 2026-12-24)
+	if w := c.Haushalt.Wuensche; w != nil && c.MusicInbox != "" { // the one wish list of Hören and Sehen (owner 2026-12-24)
 		wuensche = &wuenscheAPI{musik: w, filme: c.Gesehen, whoami: c.Whoami}
 		wuensche.routes(gs)
 	}
@@ -339,8 +339,8 @@ func Gruppen(c Config) map[string][]modul.Route {
 	if hh := c.Haushalt; hh.Wuensche != nil && hh.Wuensche.Regale != nil { // Platte erfassen and one's Discogs in the app (owner 2026-12-24)
 		(&platteAPI{erfassen: platte.Erfassen{Modell: hh.Judge, Wuensche: hh.Wuensche}, regale: hh.Wuensche.Regale, zurueck: c.DiscogsZurueck, whoami: c.Whoami}).routes(gs)
 	}
-	if c.Gesehen != nil { // Gesehen & Gehört in the app (owner 2026-12-24)
-		(&gesehenAPI{svc: c.Gesehen, loc: c.Haushalt.Loc, now: c.Now, whoami: c.Whoami}).routes(gs)
+	if c.Gesehen != nil { // „Sehen“ in the app (owner 2026-12-24, -25)
+		(&gesehenAPI{svc: c.Gesehen, liste: wuensche, loc: c.Haushalt.Loc, now: c.Now, whoami: c.Whoami}).routes(gs)
 	}
 	c.Sicherung.routes(gs, c.Whoami)                 // the phone's message backups (haus#207)
 	gs.add("notizen", "POST /napi/merken", c.merken) // Share → Homes (haus#120)

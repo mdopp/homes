@@ -10,17 +10,18 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/texte"
 )
 
-// GesehenPath is Gesehen & Gehört (haus#152): what the person signed in
-// watched in Jellyfin and listened to in Audiobookshelf, last first, and
+// GesehenPath is „Sehen“ (haus#152; owner 2026-12-25: what is heard is on
+// Hören): what the person signed in watched in Jellyfin, last first, and
 // „Was als Nächstes?“ — a title onto the film and book wish list, unless
 // the box has it already or they have seen it.
 const GesehenPath = "/gesehen"
 
 const (
-	saysGesehenHow = "Was du zuletzt geschaut und gehört hast. Die Box liest das selbst; eintragen musst du nichts."
-	saysGesehenWho = "Diese Seite zeigt, was du geschaut und gehört hast; dafür musst du angemeldet sein."
+	saysGesehenHow = "Was du zuletzt geschaut hast. Die Box liest das selbst; eintragen musst du nichts."
+	saysGesehenWho = "Diese Seite zeigt, was du geschaut hast; dafür musst du angemeldet sein."
 )
 
 // Gesehen is the page and its one POST, tun=wuenschen (titel, art), for
@@ -54,7 +55,7 @@ func Gesehen(cfg StartConfig) http.HandlerFunc {
 			writeGesehen(w, r, cfg, http.StatusOK, gesehenForm{done: res.Satz, art: art})
 			return
 		}
-		if !showOnly(w, r, "Gesehen & Gehört") {
+		if !showOnly(w, r, "Sehen") {
 			return
 		}
 		writeGesehen(w, r, cfg, http.StatusOK, gesehenForm{art: gesehen.Film})
@@ -71,8 +72,8 @@ type gesehenForm struct {
 func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, f gesehenForm) {
 	person := r.Header.Get("Remote-User")
 	svc := cfg.Gesehen
-	b := familyHead(r, cfg, "Gesehen & Gehört")
-	b.WriteString(noteStyle + "<h1>Gesehen &amp; Gehört</h1><p class=k>" + html.EscapeString(saysGesehenHow) + "</p>")
+	b := familyHead(r, cfg, texte.Von(r).T("bereich.sehen"))
+	b.WriteString(noteStyle + "<h1>" + texte.Von(r).T("bereich.sehen") + "</h1><p class=k>" + html.EscapeString(saysGesehenHow) + "</p>")
 	b.WriteString(gesagt(f.done, f.problem))
 	if person == "" {
 		b.WriteString("<p class=k>" + saysGesehenWho + "</p>")
@@ -80,13 +81,10 @@ func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code 
 		return
 	}
 	now, loc := cfg.clock()
-	var filme, buecher, wuensche gesehen.Karte
+	var filme, wuensche gesehen.Karte
 	var reads []func(context.Context)
 	if svc.Filme != nil {
 		reads = append(reads, func(ctx context.Context) { filme = svc.Geschaut(ctx, person, now, loc) })
-	}
-	if svc.Buecher != nil {
-		reads = append(reads, func(ctx context.Context) { buecher = svc.Gehoert(ctx, person, now, loc) })
 	}
 	if svc.DAV != nil {
 		reads = append(reads, func(ctx context.Context) { wuensche = svc.Gewuenschtes(ctx) })
@@ -94,9 +92,6 @@ func writeGesehen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code 
 	fetch(r, reads...)
 	if svc.Filme != nil {
 		b.WriteString(gesehenKarte(filme))
-	}
-	if svc.Buecher != nil {
-		b.WriteString(gesehenKarte(buecher))
 	}
 	if svc.DAV != nil {
 		b.WriteString(`<section class=karte aria-labelledby=k-naechstes><h2 id=k-naechstes>Was als Nächstes?</h2><form class=notizform method=post action=` + GesehenPath + `>` +

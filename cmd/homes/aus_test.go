@@ -94,7 +94,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
 		"podcasts":     {{"/hoeren-sehen", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
-		"gesehen": {{"/hoeren-sehen", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"},
+		"gesehen": {{kacheln, `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"},
 			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Was magst du?", "Gibt es hier noch nicht"}},
 		"standort":  {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung": {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},

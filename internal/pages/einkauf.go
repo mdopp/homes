@@ -485,7 +485,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 	writePage(w, http.StatusOK, b)
 }
 
-// istWunsch: a wish list, which belongs to Hören & Sehen, not to Einkauf
+// istWunsch: a wish list, which belongs to Hören, not to Einkauf
 // (owner 2026-12-24).
 func istWunsch(ref caldav.ListRef) bool { return ref == einkauf.MusikListe || ref == gesehen.Liste }
 

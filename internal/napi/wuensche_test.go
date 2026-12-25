@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/notes"
 )
 
-// Wishes stand under Hören & Sehen, all kinds on one list, and never under
+// Wishes stand on Hören and Sehen, all kinds on one list, and never under
 // Einkauf; the recipes come with their ingredients (owner 2026-12-24).
 func TestWuenscheUndRezepte(t *testing.T) {
 	dav := davfake.New("homes", "pw")
@@ -57,6 +58,10 @@ func TestWuenscheUndRezepte(t *testing.T) {
 		w.Zeilen[0].Titel != "Wanda – Amore" || w.Zeilen[0].Text != "Musik · von anna" || w.Zeilen[0].Pfad == "" ||
 		w.Zeilen[1].Titel != "Arrival" || w.Zeilen[1].Text != "Film · von anna" || w.Zeilen[1].Pfad != "" {
 		t.Fatalf("%+v", w)
+	}
+	var g gesehenAntwort
+	if ruf("ben", "GET", "/napi/gesehen", "", &g); g.Wuensche == nil || !reflect.DeepEqual(g.Wuensche, m.Wuensche) { // the same list on Sehen
+		t.Errorf("%+v", g.Wuensche)
 	}
 	film := m.Wuensche.Zeilen[1]
 	for tun, n := range map[string]int{"haken": 1} {

@@ -16,7 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// MixPath is „Musik für dich“ (owner 2026-12-25), under Hören & Sehen: the
+// MixPath is „Musik für dich“ (owner 2026-12-25), under Hören: the
 // person's mix of the household's own music, in their own Jellyfin account.
 const MixPath = "/musik-fuer-dich"
 

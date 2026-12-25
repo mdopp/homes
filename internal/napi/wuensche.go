@@ -17,10 +17,11 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
-// wuenscheAPI is the household's one wish list under Hören & Sehen (owner
+// wuenscheAPI is the household's one wish list on Hören and Sehen (owner
 // 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht
 // intuitiv zusammen“): music, films, series and books together, two lists
-// in Radicale as before. Part of GET /napi/musik.
+// in Radicale as before. Part of GET /napi/musik
+// and GET /napi/gesehen; the app shows each its kinds.
 type wuenscheAPI struct {
 	musik  *einkauf.Wuensche
 	filme  *gesehen.Service // nil: music only

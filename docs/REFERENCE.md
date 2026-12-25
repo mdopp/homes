@@ -87,16 +87,16 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   einfach“): at most twelve tiles, those this box has for the viewer
   (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
   four from 600 px): Einkauf, Notizen, Kontakte, Dokumente, Dateien (`/netzlaufwerk`; the app opens the
-  files), Hören & Sehen, Energie, Archiv, Standort, and in the
+  files), Hören, Sehen (`/gesehen`), Energie, Archiv, Standort, and in the
   app for admins Werkstatt. Each with one line of where it stands, else of
   what is there (*Briefe und Belege*, as in the app): Energie in the app's words (*Haus
   800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner
   2026-12-06: web and app said it differently, the app's wording won;
   today from HA's history at most every five minutes, within 2 s),
   the app's line for an area (`/napi/einrichtung` "bereiche"), Dateien
-  *Noch kein Passwort*. *Hören & Sehen* (`/hoeren-sehen`): Musik (*1 Datei
-  wird einsortiert*), Podcasts, Gesehen & Gehört, each a row with its line;
-  the tile is there while one of them is. *Einstellungen*
+  *Noch kein Passwort*. *Hören* (`/hoeren-sehen`): Musik (*1 Datei
+  wird einsortiert*), Podcasts, each a row with its line, and what the person
+  heard last; the tile is there while one of the rows is. *Einstellungen*
   (`/einstellungen`, the gear): Meine Daten with the box's backup
   (*Gesichert von gestern Abend*, *Nur hier im Haus gesichert*; orange
   *Seit 3 Tagen nicht gesichert*, *Noch nicht gesichert*), Kalender verwalten,
@@ -145,7 +145,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   inside a green house, the app's mark; `internal/pages/symbol/icon.svg`
   is the master, `tools/icons` renders the favicon, the touch icon and the
   web app manifest's icons from it), and the way between the pages (owner
-  2026-12-06, „wie in der App“): Start's tiles, Hören & Sehen and the gear lead to every area, and
+  2026-12-06, „wie in der App“): Start's tiles, Hören and the gear lead to every area, and
   every other family page starts with *← Start*; no bar, no pills, no Mehr.
   Who is signed in and *Abmelden* are the gear page's last line. From 900 px wide
   the cards stand in two columns, Jetzt, Deine Geräte and the tiles across
@@ -3883,7 +3883,7 @@ the net is often bad), the device's bearer, the person the device's
   the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is
   one `dazu` an ingredient with the recipe's title as `herkunft`, so it works
   without a net and is taken back like any line.
-- **The one wish list** of Hören & Sehen (`internal/napi/wuensche.go`): `GET
+- **The one wish list** of Hören and Sehen (also `wuensche` in `GET /napi/gesehen`; `internal/napi/wuensche.go`): `GET
   /napi/musik` has `wuensche: {arten, zeilen: [{id, liste, titel, text, pfad?}],
   stumm?}`, the open lines of the music's and the films' and books' list
   together; `pfad` is Homes' page of where to get it, `stumm` a list that did not
@@ -4109,7 +4109,7 @@ household's Discogs app only; a phone that is nobody's: 403, everything under
 ## Musik für dich (owner 2026-12-25)
 
 `GET /musik-fuer-dich` (`internal/pages/musik_mix.go`, `internal/mix`), a row
-of Hören & Sehen, with the module `gesehen` and both Jellyfin keys
+of Hören, with the module `gesehen` and both Jellyfin keys
 (`HOMES_JELLYFIN_KEY`, `HOMES_JELLYFIN_TOKEN`). Nothing happens before the
 person asks. First comes „Was magst du?“ (`internal/pages/musik_wahl.go`,
 `internal/mix/geschmack.go`; again with `?bands=1`): a dozen bands, eight of
@@ -4156,20 +4156,22 @@ deletes: `tun=aus` ends the renewing and the person deletes the playlists in
 their player. Which songs, and since when, is in `HOMES_DATA/musik-mix.json`,
 per person; the page shows each only their own. The log has counts, no titles.
 
-## Gesehen & Gehört (haus#152)
+## Sehen (haus#152)
 
 `GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the
-person signed in watched last in Jellyfin and listened to in Audiobookshelf,
-each their own, an admin too; „Was als Nächstes?“ puts a title on the
+person signed in watched last in Jellyfin, each their own, an admin too (owner
+2026-12-25: „Ich würde "sehen" herauslösen und separat aufführen.“; what they
+heard in Audiobookshelf is on Hören); „Was als Nächstes?“ puts a title on the
 household's list „Filme & Bücher“, unless the box has it or they saw it.
 
 **In the app** (owner 2026-12-24: „Die Übersichtsseite gesehen & gehört auch in
 die App.“; `internal/napi/gesehen.go`), the person the device's:
 
 - `GET /napi/gesehen` → `{karten: [{titel, zeilen: [{titel, text?}], satz?,
-  stumm?}], arten?, hinweis?, wunschliste?}`: a card a service, `satz` why it is
+  stumm?}], arten?, hinweis?, wunschliste?, wuensche?}`: a card a service, `satz` why it is
   empty, `stumm` when the service did not answer within 6 s; `arten` (Film,
-  Serie, Buch), `hinweis` and `wunschliste` (a card too) with the list.
+  Serie, Buch), `hinweis` and `wunschliste` (a card too) with the list; `wuensche` every open wish as
+  `GET /napi/musik` has it, on a box with a music inbox.
 - `POST /napi/gesehen` `{titel, art}` → `{satz, wunschliste}`; the same wish
   again says that it stands there. 400 without a title, 503 `{fehler}` when the
   list is not reached.

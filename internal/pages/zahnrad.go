@@ -1,18 +1,20 @@
 package pages
 
 import (
+	"context"
 	"html"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/warten"
 )
 
-// Two lists behind Start (owner 2026-12-23, „radikal einfach“): Hören &
-// Sehen, what is heard and watched behind one tile, and the gear, what is
+// Two lists behind Start (owner 2026-12-23, „radikal einfach“): Hören,
+// what is heard behind one tile, and the gear, what is
 // seldom needed — the person's own, the admins' apart, what this box
 // lacks, and who is signed in. Both are modul.Katalog's rows at their Ort.
 const (
@@ -20,16 +22,23 @@ const (
 	ZahnradPath     = "/einstellungen"
 )
 
-// HoerenSehen is the tile's page: Musik, Podcasts, Gesehen & Gehört, each
-// with where it stands.
+// HoerenSehen is the page of „Hören“: Musik and Podcasts, each with where it
+// stands, and what the person signed in heard last (owner 2026-12-25: what is
+// watched has a tile of its own, Gesehen).
 func HoerenSehen(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !showOnly(w, r, "Hören & Sehen") {
+		if !showOnly(w, r, "Hören") {
 			return
 		}
 		titel := texte.Von(r).T("bereich.hoeren")
 		b := familyHead(r, cfg, titel)
 		b.WriteString("<h1>" + html.EscapeString(titel) + "</h1>" + bereichListe(r, cfg, startDaten{}, "", eintraege(r, cfg, modul.HoerenSehen)))
+		if person := r.Header.Get("Remote-User"); person != "" && cfg.Gesehen != nil && cfg.Gesehen.Buecher != nil {
+			now, loc := cfg.clock()
+			var k gesehen.Karte
+			fetch(r, func(ctx context.Context) { k = cfg.Gesehen.Gehoert(ctx, person, now, loc) })
+			b.WriteString(gesehenKarte(k))
+		}
 		writePage(w, http.StatusOK, b)
 	}
 }

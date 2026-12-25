@@ -23,7 +23,7 @@ type Ort uint8
 const (
 	Nirgends    Ort = iota // no tile: reached from another page (Geräte from „Deine Geräte“, Aufgaben from its line), or the phone's own
 	Kachel                 // a tile of Start's „Alles auf einen Blick“, the web's and the app's
-	HoerenSehen            // a row of „Hören & Sehen“ (owner 2026-12-23)
+	HoerenSehen            // a row of „Hören“ (owner 2026-12-23)
 	Zahnrad                // a row behind Start's gear: what is seldom needed, and the admins' own (owner 2026-12-23)
 )
 

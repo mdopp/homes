@@ -111,7 +111,7 @@ func (e *einkaufAPI) antworten(ctx context.Context, w http.ResponseWriter, r *ht
 		return
 	}
 	for _, l := range alle {
-		if l.Ref == einkauf.MusikListe || l.Ref == gesehen.Liste { // wishes: Hören & Sehen (wuensche.go)
+		if l.Ref == einkauf.MusikListe || l.Ref == gesehen.Liste { // wishes: Hören (wuensche.go)
 			continue
 		}
 		zs := []einkaufZeile{}

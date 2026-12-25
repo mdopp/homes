@@ -119,7 +119,8 @@ func (f filmeFake) Geschaut(_ context.Context, person string, _ int) ([]jellyfin
 
 func (f filmeFake) HatFilm(context.Context, string) (string, bool, error) { return "", false, nil }
 
-// Gesehen & Gehört on the phone: each person their own, an admin too; a wish on the household's list.
+// „Sehen“ on the phone: each person their own, an admin too; a wish on the household's list, and every open
+// wish as Musik has it. What was heard is not here (owner 2026-12-25).
 func TestGesehenPerViewer(t *testing.T) {
 	now := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
 	books := absfake.New("k")
@@ -132,9 +133,9 @@ func TestGesehenPerViewer(t *testing.T) {
 	cfg := Config{Validate: StaticValidator([]string{"anna", "ben", "chef"}), Whoami: jemand, Gesehen: svc, Haushalt: haushalt.Config{Loc: time.UTC}, Now: func() time.Time { return now }}
 	h := Handler(cfg)
 	want := map[string]string{
-		"anna": "Geschaut:Dune/Film · 2021 · gestern Gehört:Krabat/Hörbuch · 40 % · heute",
-		"ben":  "Geschaut:" + gesehen.SagtJellyfinNoUser + " Gehört:" + gesehen.SagtABSNoUser,
-		"chef": "Geschaut:" + gesehen.SagtJellyfinNone + " Gehört:" + gesehen.SagtABSNoUser,
+		"anna": "Geschaut:Dune/Film · 2021 · gestern",
+		"ben":  "Geschaut:" + gesehen.SagtJellyfinNoUser,
+		"chef": "Geschaut:" + gesehen.SagtJellyfinNone,
 	}
 	for wer, w := range want {
 		var out gesehenAntwort
