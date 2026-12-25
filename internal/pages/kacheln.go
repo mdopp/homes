@@ -80,10 +80,10 @@ func art(domain string, s ha.State) string {
 	return domain
 }
 
-// farben are the states' colours, as the app's widgets' (DeviceLook.tint): amber on, green shut
-// and locked, orange a garage or a lock open, red jammed; else grey, a dimmer grey for nothing
-// known. Moving is grey too, and only that maps to --muted here: the shared look has no blue.
-var farben = map[string]string{"lock.locked": "--ok", "lock.unlocked": "--warn", "lock.open": "--accent", "lock.jammed": "--bad", "rollo.open": "--warn",
+// farben are the states' colours, as the app's widgets' (DeviceLook.tint): amber on, green shut and
+// locked, orange a garage or a latch open, red jammed; else grey, a lock not locked too (the everyday
+// state, owner 2026-12-25), a dimmer grey for nothing known; moving is grey, as the look has no blue.
+var farben = map[string]string{"lock.locked": "--ok", "lock.open": "--accent", "lock.jammed": "--bad", "rollo.open": "--warn",
 	"tor.open": "--warn", "tor.closed": "--ok", "on": "--warn", "playing": "--warn", "unavailable": "--faint", "unknown": "--faint", "": "--faint",
 	"opening": "--muted", "closing": "--muted", "locking": "--muted", "unlocking": "--muted",
 	"vacuum.cleaning": "--warn", "vacuum.returning": "--warn", "vacuum.error": "--bad"} // a robot vacuum at work, on its way home, stuck

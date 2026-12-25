@@ -98,7 +98,7 @@ func TestATileSaysWhatItsPictureCannot(t *testing.T) {
 		{"cover.rollo", "opening", "öffnet …", "--muted"},
 		{"light.flur", "unavailable", "nicht erreichbar", "--faint"},
 		{"lock.tuer", "jammed", "klemmt", "--bad"},
-		{"lock.tuer", "unlocked", "", "--warn"},
+		{"lock.tuer", "unlocked", "", "--muted"},
 		{"light.flur", "off", "", "--muted"},
 	} {
 		k := neueKachel("de", ha.State{EntityID: c.id, State: c.state, Attributes: map[string]any{"device_class": "shutter"}}, "", "/start")
