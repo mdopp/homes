@@ -57,6 +57,7 @@ var Katalog = []Bereich{
 	{ID: "standort", Wort: "bereich.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Ort: Kachel, Wer: NurAdmins, Mehr: "auftraege", App: true}, // the phone's own (laib ADR 0038 §4)
 
+	{ID: "musik-fuer-dich", Wort: "bereich.musikmix", Icon: "musik", Modul: "gesehen", Ort: HoerenSehen, Pfad: "/musik-fuer-dich", Wer: Angemeldet}, // with Jellyfin's key only (cmd chooses)
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: HoerenSehen, Pfad: "/musik", App: true},
 	// Platte erfassen and Discogs live on Musik (owner 2026-10-26); on their own only on a box without a music inbox (cmd chooses)
 	{ID: "platte", Wort: "nav.platte", Icon: "platte", Modul: "musik", Ort: HoerenSehen, Pfad: "/platte"},

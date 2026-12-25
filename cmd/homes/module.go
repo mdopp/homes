@@ -109,7 +109,7 @@ func katalog(s site) []modul.Modul {
 		bau(modul.Modul{Name: "podcasts", Backend: "audiobookshelf", Env: []string{"HOMES_ABS_URL", "HOMES_ABS_TOKEN"}}, // the app's setup is hoerbuecher's
 			s.podcasts != nil, "Auf dieser Box läuft kein Audiobookshelf."),
 		bau(modul.Modul{Name: "gesehen", Backend: "media",
-			Env: []string{"HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_KEY", "HOMES_ABS_URL", "HOMES_ABS_TOKEN"}},
+			Env: []string{"HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_KEY", "HOMES_JELLYFIN_TOKEN", "HOMES_ABS_URL", "HOMES_ABS_TOKEN"}},
 			s.gesehen != nil, "Auf dieser Box laufen weder Jellyfin noch Audiobookshelf."),
 		bau(modul.Modul{Name: "sicherung", Backend: "archiv",
 			Env: []string{"HOMES_ARCHIV_DIR", "HOMES_ARCHIV_INTERN", "HOMES_ARCHIV_SECRET_"},
@@ -143,6 +143,7 @@ func katalog(s site) []modul.Modul {
 		}
 		return e.Pfad != pages.PlattePath || hh.Wuensche.Regale != nil
 	})
+	nurWo(ms, "gesehen", func(e modul.Eintrag) bool { return e.Pfad != pages.MixPath || s.mix != nil })
 	if s.dienste == nil { // Laib has not said yet what runs: unknown is not missing, so they wait outside the list (dienstePflegen)
 		return ms
 	}
@@ -252,7 +253,7 @@ var schaltbar = map[string]func(*site){
 	"werkstatt":    func(s *site) { s.tickets, s.anmeldung = nil, nil },
 	"netzlaufwerk": func(s *site) { s.samba = nil },
 	"podcasts":     func(s *site) { s.podcasts, s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = nil, nil, nil, nil },
-	"gesehen":      func(s *site) { s.gesehen = nil },
+	"gesehen":      func(s *site) { s.gesehen, s.mix = nil, nil },
 	"standort":     func(s *site) { s.napi.Reitti = nil },
 	"sicherung":    func(s *site) { s.napi.Sicherung = nil },
 	// the Dokumente page's ways in, the app's upload, the doc widget and tools
@@ -335,6 +336,9 @@ func startLeaf(ctx context.Context, s site) {
 	}
 	if s.podcasts != nil {
 		go tellNewEpisodes(ctx, s.podcasts, s.notify)
+	}
+	if s.mix != nil {
+		go s.mix.Pflegen(ctx, time.Hour)
 	}
 	if s.napi.Sicherung != nil {
 		go s.napi.Sicherung.Pflegen(nil) // parts untouched for a week go, now and daily

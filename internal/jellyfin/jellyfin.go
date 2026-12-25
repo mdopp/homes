@@ -1,10 +1,12 @@
 // Package jellyfin is what Homes asks of Jellyfin (laib#695): whether a song
 // or an album is in the household's own music already — for the music wish
 // list (a shared song that is there is "hast du schon"; a wish that has
-// arrived is ticked off). Reading only, with one API key as Laib hands it.
+// arrived is ticked off); what a person watched (gesehen.go) and hears, with the
+// playlists Homes keeps for them, its one writing (hoeren.go).
 package jellyfin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -83,11 +85,27 @@ func (c *Client) Find(ctx context.Context, artist, title string) (Treffer, bool,
 
 // get asks Jellyfin, with the client's token, and reads its JSON answer.
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
+	return c.do(ctx, http.MethodGet, path, q, nil, out)
+}
+
+// do sends one request, in as its JSON body, and reads the answer into out; either may be nil.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, in, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+path+"?"+q.Encode(), nil)
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.URL+path+"?"+q.Encode(), body)
 	if err != nil {
 		return err
+	}
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", `MediaBrowser Token="`+c.Token+`", Client="Homes"`)
 	h := c.HTTP
@@ -100,8 +118,11 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent {
 		return protokoll.Errorf("jellyfin %d: %s", res.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 200)])))
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
 		return protokoll.Errorf("jellyfin: %w", err)

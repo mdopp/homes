@@ -49,6 +49,7 @@ import (
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/messen"
+	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/musik"
@@ -112,6 +113,7 @@ type site struct {
 	docsMail, paperlessPublic string
 	paperlessLAN              bool
 	podcasts                  *podcasts.Service            // haus#123: the family's podcasts in Audiobookshelf; nil, no page
+	mix                       *mix.Service                 // „Musik für dich“ (owner 2026-12-25); nil, no page
 	gesehen                   *gesehen.Service             // haus#152: what each person watched and heard; nil, no page
 	musik                     string                       // haus#107: the music inbox's folder (musicInbox); "", no Musik page
 	boteSignal                string                       // haus#175: the house's Signal number (HOMES_BOTE_SIGNAL), sprechen's setup; "", none
@@ -235,7 +237,7 @@ func kontaktServer(ctx context.Context, st site) {
 func familyOf(s site) pages.StartConfig {
 	// the family's pages (haus#12): each card only from a backend that is set; a
 	// page whose backend is not set says what is missing (laib#418)
-	family := pages.StartConfig{Auftraege: s.napi.Brett != nil && !s.napi.OhneAuftraege, Brett: s.napi.Brett, Podcasts: s.podcasts, Gesehen: s.gesehen, Laib: s.ops, Witness: s.napi.Witness, LaibURL: s.laibURL, HA: s.napi.HA, Energy: s.napi.Energy, Calendar: s.hh.Calendar, Contacts: s.hh.Contacts,
+	family := pages.StartConfig{Auftraege: s.napi.Brett != nil && !s.napi.OhneAuftraege, Brett: s.napi.Brett, Podcasts: s.podcasts, Gesehen: s.gesehen, Mix: s.mix, Laib: s.ops, Witness: s.napi.Witness, LaibURL: s.laibURL, HA: s.napi.HA, Energy: s.napi.Energy, Calendar: s.hh.Calendar, Contacts: s.hh.Contacts,
 		Notes: s.hh.Notes, Library: s.hh.Library, Judge: s.hh.Judge, Docs: s.hh.Documents, Stapel: s.hh.Stapel, Loc: s.hh.Loc, Favorites: s.favorites, Rundgang: s.rundgangToken != "", WLAN: bumper.FromEnv(), Bote: s.bote,
 		Samba: s.samba, SambaHost: s.sambaHost, Usage: s.usage, PublicURL: s.publicURL, Welcome: s.welcome, STT: s.stt,
 		HAPublicURL: s.haPublic, Inverted: s.inverted, RadicalePublicURL: s.radicale, Views: s.views,
@@ -630,7 +632,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs,
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mixFromEnv(dataDir, hh.Loc),
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
@@ -720,6 +722,17 @@ func gesehenFromEnv(dav *caldav.Client) *gesehen.Service {
 		return nil
 	}
 	return g
+}
+
+// mixFromEnv is „Musik für dich“: Jellyfin with its API key for what a
+// person hears and their playlists, Homes' own music-only user for which
+// folders are music; nil without both.
+func mixFromEnv(dir string, loc *time.Location) *mix.Service {
+	key, eigen := jellyfin.KeyFromEnv(), jellyfin.FromEnv()
+	if key == nil || eigen == nil {
+		return nil
+	}
+	return mix.Open(key, eigen.Musikordner, dir, loc)
 }
 
 // netzVon is the relations of g's key owner, read after each of g's

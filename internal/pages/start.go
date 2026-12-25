@@ -39,6 +39,7 @@ import (
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
 	kontaktnetz "github.com/mdopp/homes/internal/netz"
@@ -73,6 +74,7 @@ type StartConfig struct {
 	Fetcher     abruf.Fetcher     // how Notizen fetches a page to keep (haus#117); the tests' allows their 127.0.0.1
 	Podcasts    *podcasts.Service // the family's podcasts in Audiobookshelf (haus#123); nil: no page
 	Gesehen     *gesehen.Service  // what each person watched and heard, and the film and book wish list (haus#152); nil: no page
+	Mix         *mix.Service      // „Musik für dich“, each person's mix in their Jellyfin (owner 2026-12-25); nil: no page
 	Einkauf     *einkauf.Liste    // the household's shopping list in Radicale (haus#118); nil: no page
 	Wuensche    *einkauf.Wuensche // the music wish list (owner 2026-10-25); nil: a song link is a note
 	Discogs     *discogs.Regale   // each person's records on Discogs, connected through the app (laib#696); nil: no Discogs

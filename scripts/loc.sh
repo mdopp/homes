@@ -27,7 +27,7 @@ bad=0
 p() { for x in "$@"; do printf 'internal/%s ' "$x"; done; }
 connectors=$(p abs bote brett bumper caldav discogs ha immich jellyfin judge laib musicbrainz notify paperless plugin qmd reitti samba stapel werkstatt)
 shared=$(p abruf app assistent cards code128 daheim erreichbar jsonfile markdown mcpserver modul namen protokoll texte)
-household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen musik netz notes papierkorb platte player podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
+household=$(p ansicht automationen devices dokumente drucker einkauf einrichten einstellungen energie familie favoriten gast geraetewort gesehen gesichter haushalt kontaktantwort library merken messen mix musik netz notes papierkorb platte player podcasts sauger schalter tagaktion takeout teilen telefon uebernahme usage warten zugang)
 
 budget() { # budget <name> <cap> <dir…>
   name=$1 cap=$2; shift 2
@@ -236,7 +236,7 @@ budget() { # budget <name> <cap> <dir…>
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): the files' and the last entries' logic moved to internal/musik and internal/gesehen, the day words to internal/texte (lowered 27,387 -> 26,794)
 # 2026-12-24, lowered, no approval needed (pages 26,794 -> 26,672): Platte erfassen's searching and adding moved to internal/platte
 # 2026-12-24, „Alle Automationen“ opens the app's own screen on an Android phone (owner 2026-12-24: „Mach die NFC und automationen direkt mit“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1): 26685 -> 26694
-budget pages 26694 internal/pages     # 26672 -> 26685: the wish lists out of Einkauf (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the family's pages, one per file: 14,684
+budget pages 26842 internal/pages     # 26694 -> 26842: „Musik für dich“ (owner 2026-12-25: „Beides ja! Und es soll auch meine Hörgewohnheiten sehen“; „Wenn Homes größer wird ist das OK.“); 26672 -> 26685: the wish lists out of Einkauf (owner 2026-12-24: „Einkaufen und Musik und Rezepte passen für mich noch nicht intuitiv zusammen“, „Ja beides“); the family's pages, one per file: 14,684
 # 2026-11-05, owner 2026-11-05: writable Homes-Konto (5,033 -> 5,121): PUT and DELETE of one shared
 # appointment or card for the phones, the Papierkorb on delete, the feed for a phone that writes back
 # 2026-11-07, owner approved 2026-11-07: Kontakt prüfen lassen (5,114 -> 5,224): the phone's accepted
@@ -402,7 +402,7 @@ budget napi 10602 internal/napi        # 10312 -> 10536: one wish list for the a
 # 2026-12-24, the shopping list in the app itself (owner 2026-12-24: „Einkaufsliste bitte auch!“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (cmd 1,972 -> 1,973): its journal's place
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): both wired (cmd 1,973 -> 1,982)
 # 2026-12-24, where Discogs sends a person back to (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (cmd 1,982 -> 1,983)
-budget cmd 1983 cmd/homes             # homes' wiring: 1,018 with the demo then
+budget cmd 2000 cmd/homes             # 1983 -> 2000: „Musik für dich“ (owner 2026-12-25: „Beides ja! Und es soll auch meine Hörgewohnheiten sehen“; „Wenn Homes größer wird ist das OK.“); homes' wiring: 1,018 with the demo then
 # 2026-11-04, the caps moved with the packages, none raised (sum 24,134 as before): abs and
 # musicbrainz (1,227 lines, 1,289 of cap) from household to connectors once merken's fetcher
 # was internal/abruf (235 lines of merken, 247 of cap, to shared) and jellyfin.Plain
@@ -548,7 +548,7 @@ budget cmd 1983 cmd/homes             # homes' wiring: 1,018 with the demo then
 # 2026-12-24, the shopping list in the app itself, also without a net (owner 2026-12-24: „Einkaufsliste bitte auch!“, in the shop the net is often bad; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): a new line under the phone's own UID (connectors 22,723 -> 22,734)
 # 2026-12-24, an audiobook's chapters and cover for the app's player (owner 2026-12-24: „Und die Kapitel überhaupt“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,734 -> 22,770): abs reads them
 # 2026-12-24, when a book came to the library (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (connectors 22,770 -> 22,776)
-budget connectors 22776 $connectors   # one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
+budget connectors 22948 $connectors   # 22776 -> 22948: „Musik für dich“ (owner 2026-12-25: „Beides ja! Und es soll auch meine Hörgewohnheiten sehen“; „Wenn Homes größer wird ist das OK.“); one client per service, with its fake: 11,327, 12,543 with abs and musicbrainz
 # 2026-11-04, internal/jsonfile (47 lines, 50 of cap) from household's cap to shared's: it
 # replaces nine copies of a save, 62 of their lines in household
 # 2026-11-05, owner 2026-11-05 yes: Immich for the contacts (9,583 -> 9,874):
@@ -708,7 +708,7 @@ budget connectors 22776 $connectors   # one client per service, with its fake: 1
 # 2026-12-24, pause, jump and volume of what Homes started on a speaker, read back (owner 2026-12-24: „Cast: lässt mich nicht das Gerät Steuern“, „Hörbücher … sortierbar“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,628 -> 25,705)
 # 2026-12-24, internal/platte, moved out of the page, one logic for the page and the app (owner 2026-12-24: „Ja“ to Platte erfassen and Discogs in the app itself; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25,705 -> 25,944)
 # 2026-12-24, what waits as one word that changes (owner 2026-12-24: „Warum wird aktiv gefragt und nicht gepusht?“, „Ja“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (household 25944 -> 25955)
-budget household 25955 $household   # the household's own logic: 10,638, 9,176 without them and the fetcher
+budget household 26296 $household   # 25955 -> 26296: „Musik für dich“ (owner 2026-12-25: „Beides ja! Und es soll auch meine Hörgewohnheiten sehen“; „Wenn Homes größer wird ist das OK.“); the household's own logic: 10,638, 9,176 without them and the fetcher
 # 2026-11-04, homes ADR 0001 step H1 (owner: „ganz durchziehen“): internal/modul, what an area
 # says about itself and the list Homes builds from them, 1,472 with it; plus 5 %
 # 2026-11-04, step H8 (§10): the traces and wishes in internal/modul, and internal/texte, the one
@@ -743,7 +743,7 @@ budget household 25955 $household   # the household's own logic: 10,638, 9,176 w
 # 2026-12-23, one start for the web and the app: twelve tiles, Hören & Sehen, the gear (ADR 0001 §15; owner 2026-12-23: „radical einfach“, „Ja.“ to the sketch; his standing yes „Wenn Homes größer wird ist das OK.“) (shared 2,753 → 2,766): two places in the catalog, no empty tile;
 # 2026-12-24, the app's own player for podcasts and audiobooks (ADR 0001 §17; owner 2026-12-24: „Den Player mit allen vier Teilen bitte direkt.“; his standing yes „Wenn Homes größer wird ist das OK.“; the need + 1) (shared 2,766 -> 2,797): abruf.Oeffentlich: an address a speaker is to fetch is the internet's
 # 2026-12-24, Musik and Gesehen & Gehört in the app itself (owner 2026-12-24: „Musik braucht gerade sehr lange... Das bisschen was da ist sollte in die App.“, „Die Übersichtsseite gesehen & gehört auch in die App.“; his standing yes „Wenn Homes größer wird ist das OK.“; caps: the need + 1): the days in words, moved from the pages (texte/wann.go) (shared 2,797 -> 2,847)
-budget shared 2847 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go internal/texte/wann.go # the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
+budget shared 2848 $(echo "$shared" | sed 's#internal/texte ##') internal/texte/texte.go internal/texte/wann.go # 2847 -> 2848: „Musik für dich“ (owner 2026-12-25: „Beides ja! Und es soll auch meine Hörgewohnheiten sehen“; „Wenn Homes größer wird ist das OK.“); the card, Markdown, the app's names: 1,019; abruf, namen: 1,287; jsonfile: 1,334
 
 # every package in one area
 for d in internal/*/; do
