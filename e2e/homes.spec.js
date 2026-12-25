@@ -2371,9 +2371,14 @@ async function antwortPruefen(page) {
   await zeile.locator('a.haupt').click();
 }
 
-test('Musik für dich: a mix is made in place, renewed and switched off', async ({ page }) => {
+test('Musik für dich: asks for bands first; a mix is made in place, renewed and switched off', async ({ page }) => {
   await page.goto('/musik-fuer-dich');
-  await page.getByRole('button', { name: 'Mix anlegen' }).click();
+  const band = page.getByRole('switch', { name: 'Moos', exact: true });
+  for (let i = 0; i < 3 && !(await band.count()); i++) await page.getByRole('button', { name: 'Andere Bands zeigen' }).click();
+  await band.click();
+  await expect(band).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Hafenlicht' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mix aus 1 Band anlegen' }).click();
   await expect(page.getByRole('status')).toContainText('Fertig: 40 Lieder');
   await expect(page.getByRole('button', { name: 'Neu mischen' })).toBeVisible();
   await page.getByText('Alle 40 Lieder').click();

@@ -20,8 +20,11 @@ import (
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
@@ -39,7 +42,7 @@ func leafSite(t *testing.T) site {
 	s.podcasts = podcasts.Open(dead, t.TempDir())
 	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(dead, t.TempDir())
 	s.gesehen = &gesehen.Service{Buecher: dead}
-	s.mix = mix.Open(nil, nil, t.TempDir(), time.UTC)
+	s.mix = mix.Open(leereMusik{}, func(context.Context) ([]string, error) { return nil, nil }, leereMusik{}, leereMusik{}, t.TempDir(), time.UTC)
 	s.napi.Reitti = &reitti.Reitti{URL: "http://127.0.0.1:1", Dir: t.TempDir()}
 	s.napi.Sicherung = napi.NewSicherung(t.TempDir(), t.TempDir())
 	s.samba = &samba.Dir{Path: t.TempDir()}
@@ -92,7 +95,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
 		"podcasts":     {{"/hoeren-sehen", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
 		"gesehen": {{"/hoeren-sehen", `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"},
-			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Mix anlegen", "Gibt es hier noch nicht"}},
+			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Was magst du?", "Gibt es hier noch nicht"}},
 		"standort":  {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung": {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
 		// H4: the app's paths and the Bote's tools follow (their widgets went, owner 2026-11-27)
@@ -334,3 +337,16 @@ func napiRaw(h http.Handler, path string) (int, string) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// leereMusik is a collection without a song.
+type leereMusik struct{ mix.Musik }
+
+func (leereMusik) Gehoert(context.Context, string, string, int) ([]jellyfin.Lied, error) {
+	return nil, nil
+}
+
+func (leereMusik) Aehnlich(context.Context, string) ([]listenbrainz.Band, error) { return nil, nil }
+
+func (leereMusik) Band(context.Context, string) (string, string, error) {
+	return "", "", musicbrainz.ErrNichts
+}

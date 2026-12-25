@@ -20,19 +20,25 @@ import (
 const MixPath = "/musik-fuer-dich"
 
 const (
-	saysMixWas     = "Homes mischt dir jeden Montag 40 Lieder aus eurer Sammlung: was du oft hörst, und dazu Lieder derselben Bands, die du kaum kennst."
+	saysMixWas     = "Homes mischt dir jeden Montag 40 Lieder aus eurer Sammlung: von deinen Bands, von ähnlichen und was du oft hörst."
+	saysMixWahl    = "Tippe an, was du gern hörst. Nach jedem Tipp kommen Bands dazu, die andere zusammen damit hören."
+	saysMixFremd   = "Für ähnliche Bands fragt die Box bei MusicBrainz und ListenBrainz nach der Band, nie mit deinem Namen."
+	saysMixOhne    = "Diese Band haben wir nicht gefunden. Schreib den Namen so, wie er auf dem Album steht."
+	saysMixSuche   = "Die Bandsuche im Internet antwortet gerade nicht. Versuch es in einer Minute noch einmal."
+	saysMixLeer    = "Jellyfin hat gerade keine Bands gezeigt. Lade die Seite in ein paar Minuten neu."
 	saysMixWo      = "Die Playlists liegen in deinem Jellyfin-Konto, nur du siehst sie. Symfonium zeigt sie nach dem nächsten Abgleich, wenn es dort Playlists vom Server übernimmt."
 	saysMixAus     = "Dein Mix wird nicht mehr erneuert. Die Playlists bleiben, bis du sie in deiner Musik-App löschst."
-	saysMixNichts  = "Jellyfin hat noch zu wenig mitgezählt, was du hörst. Hör ein paar Lieder über Jellyfin oder Symfonium und versuch es dann noch einmal."
+	saysMixNichts  = "Daraus wird noch kein Mix: Von diesen Bands und den ähnlichen ist zu wenig in eurer Sammlung. Tippe noch ein paar an."
 	saysMixKonto   = "Du hast noch kein Konto in Jellyfin. Melde dich dort einmal an, dann geht es hier weiter."
 	saysMixDown    = "Jellyfin hat gerade nicht geantwortet. Dein bisheriger Mix ist noch da. Versuch es in ein paar Minuten noch einmal."
 	saysMixSpeich  = "Dein Mix lässt sich gerade nicht lesen. Versuch es später noch einmal; hilft das nicht, sag dem Admin Bescheid."
 	saysMixPerson  = "Diese Seite mischt aus dem, was du hörst; dafür musst du angemeldet sein."
-	mixWait        = 90 * time.Second
+	mixWait        = 55 * time.Second // the page's script gives up after 60
 	mixErsteLieder = 8
 )
 
-// MusikMix is the page and its POSTs: tun=mischen, tun=aus.
+// MusikMix is the page and its POSTs: tun=mischen, tun=aus, and those of
+// „Was magst du?“ (mixWahl), which comes first and again with ?bands=1.
 func MusikMix(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if cfg.Mix == nil || r.URL.Path != MixPath {
@@ -42,12 +48,19 @@ func MusikMix(cfg StartConfig) http.HandlerFunc {
 		person := r.Header.Get("Remote-User")
 		if r.Method != http.MethodPost {
 			if showOnly(w, r, "Musik für dich") {
+				if st, err := cfg.Mix.Von(person); person != "" && err == nil && (!st.Gefragt || r.URL.Query().Has("bands")) {
+					mixFragen(w, r, cfg, person, st)
+					return
+				}
 				writeMix(w, r, cfg, http.StatusOK, "", "")
 			}
 			return
 		}
 		r.ParseForm()
 		tun := r.PostForm.Get("tun")
+		if person != "" && mixWahl(w, r, cfg, person, tun) {
+			return
+		}
 		if person == "" || (tun != "mischen" && tun != "aus") {
 			http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
 			return
@@ -66,7 +79,7 @@ func MusikMix(cfg StartConfig) http.HandlerFunc {
 		st, err := cfg.Mix.Mischen(ctx, person)
 		switch {
 		case errors.Is(err, mix.ErrNichts):
-			writeMix(w, r, cfg, http.StatusOK, "", saysMixNichts)
+			writeWahl(w, r, cfg, http.StatusOK, "", saysMixNichts)
 		case errors.Is(err, jellyfin.ErrNoUser):
 			writeMix(w, r, cfg, http.StatusOK, "", saysMixKonto)
 		case err != nil:
@@ -109,6 +122,11 @@ func writeMix(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int,
 		b.WriteString(mixKarte("Dein Mix", wann, st.Mix.Lieder))
 	}
 	b.WriteString(mixForm("mischen", neu, "Mischt …", ""))
+	bands := "Meine Bands ändern"
+	if n := len(st.Mag()); n > 0 {
+		bands = "Meine " + strconv.Itoa(n) + " Bands ändern"
+	}
+	b.WriteString(`<p><a href="` + mixBands + `">` + bands + `</a></p>`)
 	if len(st.Lange.Lieder) > 0 {
 		b.WriteString(mixKarte("Lange nicht gehört", "Mochtest du, lief aber seit einem halben Jahr nicht", st.Lange.Lieder))
 	}

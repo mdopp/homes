@@ -58,6 +58,7 @@ import (
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
+	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/merken"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
@@ -178,7 +179,7 @@ func main() {
 	absFake.Hoert("anna", "Momo", 1, true, time.Now().Add(-50*time.Hour))
 	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: &abs.Client{URL: absFake.URL, Token: "demo"}, DAV: cal}
 	live := &pages.Live{}
-	cfg := pages.StartConfig{Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
+	cfg := pages.StartConfig{Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, demoMusik{}, demoMusik{}, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
 		RadicalePublicURL: "https://caldav.example", Fetcher: abruf.Fetcher{AllowPrivate: true}}
 	// bote-notify (laib#1360): a teaser's request, a link's answer, a tag's wish told; the demo logs it
@@ -446,6 +447,20 @@ func (demoMusik) Gehoert(context.Context, string, string, int) (ls []jellyfin.Li
 	}
 	return ls, nil
 }
+
+func (demoMusik) AlleKuenstler(context.Context, string) (ks []jellyfin.Kuenstler, _ error) {
+	ls, _ := demoMusik{}.Gehoert(context.Background(), "", "", 0)
+	for _, l := range ls[:15] {
+		ks = append(ks, jellyfin.Kuenstler{ID: l.KuenstlerID, Name: l.Kuenstler, MBID: l.Kuenstler})
+	}
+	return ks, nil
+}
+
+func (demoMusik) Aehnlich(_ context.Context, mbid string) ([]listenbrainz.Band, error) {
+	return []listenbrainz.Band{{MBID: mbid + "2", Name: "Freunde von " + mbid, Naehe: 1}, {MBID: "h", Name: "Hafenlicht", Naehe: 0.8}, {MBID: "s", Name: "Sommer 99", Naehe: 0.6}}, nil
+}
+
+func (demoMusik) Band(_ context.Context, name string) (string, string, error) { return name, name, nil }
 
 func (demoMusik) LiederVon(_ context.Context, _, _, k string, _ int) (ls []jellyfin.Lied, _ error) {
 	for i, t := range []string{"Am Fluss", "Zwei Uhr früh", "Heimweg"} {
