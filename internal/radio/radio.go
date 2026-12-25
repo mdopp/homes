@@ -171,6 +171,19 @@ func (s *Service) Alle(ctx context.Context) ([]Sender, error) {
 	return alle, nil
 }
 
+// Ist reports whether adresse is a station of the house, by its own address
+// or the secure one a phone plays.
+func (s *Service) Ist(_ context.Context, adresse string) bool {
+	s.mu.Lock()
+	alle, _ := s.lesen()
+	s.mu.Unlock()
+	kern := func(a string) string {
+		_, a, _ = strings.Cut(a, "://")
+		return strings.Replace(a, ":80/", "/", 1)
+	}
+	return slices.ContainsFunc(alle, func(d Sender) bool { return kern(d.URL) == kern(adresse) })
+}
+
 // strom is the secure address a phone may play for adresse, "" without one;
 // an answer is kept a day, a missing one an hour.
 func (s *Service) strom(ctx context.Context, adresse string) string {

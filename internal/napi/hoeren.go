@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
@@ -38,19 +39,7 @@ type hoerenAPI struct {
 const dateiRoute = "GET /napi/hoeren/buecher/{id}/datei/{datei}"
 
 func (h hoerenAPI) routes(gs gruppen) {
-	add := func(muster string, f func(w http.ResponseWriter, r *http.Request, person string) error) {
-		gs.add("podcasts", muster, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Cache-Control", "no-store")
-			person := personOf(r, h.whoami)
-			if !validPerson(person) {
-				fehler(w, http.StatusForbidden, saysNoPerson)
-				return
-			}
-			if err := f(w, r, person); err != nil {
-				hoerenFehler(w, r, err)
-			}
-		})
-	}
+	add := jePerson(gs, "podcasts", h.whoami, hoerenFehler)
 	add("GET /napi/hoeren/podcasts", h.podcasts)
 	add("POST /napi/hoeren/podcasts", h.abonnieren)
 	add("POST /napi/hoeren/podcasts/beenden", h.beenden)
@@ -70,6 +59,25 @@ func (h hoerenAPI) routes(gs gruppen) {
 		add("POST /napi/hoeren/lautsprecher", h.spielen)
 		add("POST /napi/hoeren/lautsprecher/holen", h.holen)
 		add("POST /napi/hoeren/lautsprecher/steuern", h.steuern)
+	}
+}
+
+type personRoute = func(w http.ResponseWriter, r *http.Request, person string) error
+
+// jePerson adds the module's routes that answer only a device's person.
+func jePerson(gs gruppen, modul string, whoami func(string) (string, bool), sagen func(http.ResponseWriter, *http.Request, error)) func(string, personRoute) {
+	return func(muster string, f personRoute) {
+		gs.add(modul, muster, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			person := personOf(r, whoami)
+			if !validPerson(person) {
+				fehler(w, http.StatusForbidden, saysNoPerson)
+				return
+			}
+			if err := f(w, r, person); err != nil {
+				sagen(w, r, err)
+			}
+		})
 	}
 }
 
@@ -231,8 +239,7 @@ func (h hoerenAPI) bild(w http.ResponseWriter, r *http.Request, person string) e
 	})
 }
 
-// datei passes one audio file of a book on, or the range of it asked for, so
-// a broken download goes on where it stopped.
+// datei passes one audio file of a book on.
 func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) error {
 	var res *http.Response
 	err := h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) (err error) {
@@ -242,6 +249,13 @@ func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) 
 	if err != nil {
 		return err
 	}
+	tonWeiter(w, res)
+	return nil
+}
+
+// tonWeiter passes a sound's answer on, or the range of it asked for, so a
+// broken download goes on where it stopped.
+func tonWeiter(w http.ResponseWriter, res *http.Response) {
 	defer res.Body.Close()
 	for _, k := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
 		if v := res.Header.Get(k); v != "" {
@@ -255,7 +269,6 @@ func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) 
 	w.Header().Set("Content-Type", art)
 	w.WriteHeader(res.StatusCode)
 	io.Copy(w, res.Body) // the phone asks for the rest when it breaks off
-	return nil
 }
 
 // --- the house's radio stations ---
@@ -307,10 +320,14 @@ func (h hoerenAPI) senderWeg(w http.ResponseWriter, r *http.Request, person stri
 
 // lautsprecher are the speakers to choose from; only at home, where one can play.
 func (h hoerenAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string) error {
+	return boxen(w, r, h.boxen.Alle)
+}
+
+func boxen(w http.ResponseWriter, r *http.Request, welche func(context.Context) ([]player.Box, error)) error {
 	if err := daheim.Pruefen(r.Context()); err != nil {
 		return err
 	}
-	alle, err := h.boxen.Alle(r.Context())
+	alle, err := welche(r.Context())
 	if err != nil {
 		return errHaus{err}
 	}
@@ -320,6 +337,18 @@ func (h hoerenAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string
 	}
 	writeJSON(w, map[string]any{"lautsprecher": rows})
 	return nil
+}
+
+// boxen are the house's speakers; nil without Home Assistant.
+func (c Config) boxen(f abruf.Fetcher) *player.Lautsprecher {
+	if c.HA == nil {
+		return nil
+	}
+	l := &player.Lautsprecher{HA: c.HA, Fetch: f}
+	if c.Radio != nil {
+		l.Sender = c.Radio.Ist
+	}
+	return l
 }
 
 type aufBox struct {
@@ -332,10 +361,7 @@ type aufBox struct {
 
 func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string) error {
 	var in aufBox
-	if err := daheim.Pruefen(r.Context()); err != nil {
-		return err
-	}
-	if err := liesKoerper(r, &in); err != nil {
+	if err := liesDaheim(r, &in); err != nil {
 		return err
 	}
 	sprung, kontext, err := h.boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden)
@@ -351,10 +377,7 @@ func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string
 // how far it was; absent when it says none or plays something else by now.
 func (h hoerenAPI) holen(w http.ResponseWriter, r *http.Request, person string) error {
 	var in aufBox
-	if err := daheim.Pruefen(r.Context()); err != nil {
-		return err
-	}
-	if err := liesKoerper(r, &in); err != nil {
+	if err := liesDaheim(r, &in); err != nil {
 		return err
 	}
 	sekunden, da, kontext, err := h.boxen.Holen(r.Context(), in.EntityID, in.URL)
@@ -374,22 +397,34 @@ func (h hoerenAPI) holen(w http.ResponseWriter, r *http.Request, person string) 
 
 // steuern does one thing to the episode on the speaker, or only looks.
 func (h hoerenAPI) steuern(w http.ResponseWriter, r *http.Request, person string) error {
+	return steuere(w, r, person, h.witness, func(in aufBox) (any, string, error) {
+		return h.boxen.Steuern(r.Context(), in.EntityID, in.URL, in.Was, in.Wert)
+	})
+}
+
+// steuere gives a speaker the order in the body and answers how it stands then.
+func steuere(w http.ResponseWriter, r *http.Request, person string, zeuge *schalter.Witness, was func(aufBox) (any, string, error)) error {
 	var in aufBox
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := liesDaheim(r, &in); err != nil {
 		return err
 	}
-	if err := liesKoerper(r, &in); err != nil {
-		return err
-	}
-	d, kontext, err := h.boxen.Steuern(r.Context(), in.EntityID, in.URL, in.Was, in.Wert)
+	d, kontext, err := was(in)
 	if err != nil {
 		return ausHaus(err)
 	}
 	if kontext != "" {
-		h.witness.Saw(person, "media_player."+in.Was, in.EntityID, kontext)
+		zeuge.Saw(person, "media_player."+in.Was, in.EntityID, kontext)
 	}
 	writeJSON(w, d)
 	return nil
+}
+
+// liesDaheim is the body of what may only be done at home.
+func liesDaheim(r *http.Request, in any) error {
+	if err := daheim.Pruefen(r.Context()); err != nil {
+		return err
+	}
+	return liesKoerper(r, in)
 }
 
 func ausHaus(err error) error {

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
@@ -44,6 +45,7 @@ import (
 	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
+	"github.com/mdopp/homes/internal/sammlung"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
@@ -161,6 +163,8 @@ type Config struct {
 	Hoeren *player.Service
 	// Radio: the house's stations beside it; nil, none.
 	Radio *radio.Service
+	// Sammlung: the household's music in the app's player (musik_spieler.go); nil: no /napi/hoeren/musik
+	Sammlung *sammlung.Service
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
@@ -353,11 +357,10 @@ func Gruppen(c Config) map[string][]modul.Route {
 		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage, notify: c.Notify}).routes(gs)
 	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		h := hoerenAPI{stellen: c.Hoeren, pods: pods, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}
-		if c.HA != nil {
-			h.boxen = &player.Lautsprecher{HA: c.HA, Fetch: pods.Fetch}
-		}
-		h.routes(gs)
+		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: c.boxen(pods.Fetch), witness: c.Witness, whoami: c.Whoami, radio: c.Radio}.routes(gs)
+	}
+	if c.Sammlung != nil { // the music in it (owner 2026-12-25)
+		spielerAPI{musik: c.Sammlung, boxen: c.boxen(abruf.Fetcher{}), witness: c.Witness, whoami: c.Whoami}.routes(gs)
 	}
 	if c.Brett != nil && !c.OhneAuftraege { // the Auftragsbrett's cards for the admins (laib ADR 0038 §4), through its door, not Laib
 		a := &auftraege{brett: c.Brett, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin, ha: c.HA, stt: c.STT, katalog: c.Katalog, haus: c.Hausmodell, laufend: &schreibt{},
@@ -419,7 +422,7 @@ var napiLangsam = 300 * time.Millisecond
 // the event stream lasts as long as the app is open and is no answer, and a
 // book's file as long as the phone's line takes.
 func langsam(pattern string, d time.Duration) {
-	if d > napiLangsam && pattern != "GET /napi/portal/events" && pattern != dateiRoute {
+	if d > napiLangsam && pattern != "GET /napi/portal/events" && pattern != dateiRoute && pattern != liedRoute {
 		protokoll.Printf("homes: napi slow: %s took %v", protokoll.Wort(pattern), d.Round(time.Millisecond))
 	}
 }

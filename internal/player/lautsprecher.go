@@ -17,9 +17,12 @@ import (
 // An episode on a speaker at home (owner 2026-12-24): Home Assistant tells
 // the speaker to play the publisher's address, then to go to the position.
 // Whether it went there is read back, never assumed: many speakers say they
-// can and do not. An audiobook has no address a speaker could fetch without
-// a login, so none is played here. Acting is the house's (package daheim):
-// the ha client refuses it from outside.
+// can and do not. A radio station and an audiobook go through Music Assistant
+// (owner 2026-12-25: „Radio hat einen, aber es kommt nichts an“, „Hörbücher
+// haben keinen cast Button“): it converts a stream no speaker takes, and has
+// Audiobookshelf as its own source, so no address without a login is opened.
+// Acting is the house's (package daheim): the ha client refuses it from
+// outside.
 
 // What a media player says it can (HA's MediaPlayerEntityFeature).
 const (
@@ -32,6 +35,9 @@ const (
 
 // ErrKeinLautsprecher is an entity that is no speaker to play on now.
 var ErrKeinLautsprecher = protokoll.Errorf("Diesen Lautsprecher erreicht Homes gerade nicht.")
+
+// ErrKeinBuch is a speaker Music Assistant does not know.
+var ErrKeinBuch = protokoll.Errorf("Dieser Lautsprecher kann keine Hörbücher spielen. Nimm einen anderen.")
 
 // ErrStumm is a speaker that took the order and does not play.
 var ErrStumm = protokoll.Errorf("Der Lautsprecher spielt das nicht. Versuch es noch einmal oder nimm einen anderen.")
@@ -58,8 +64,9 @@ const (
 // Lautsprecher plays episodes on the house's speakers.
 type Lautsprecher struct {
 	HA      *ha.Client
-	Fetch   abruf.Fetcher // whether an address is the internet's
-	Schritt time.Duration // between two looks at a speaker; 0: 500 ms
+	Fetch   abruf.Fetcher                                  // whether an address is the internet's
+	Schritt time.Duration                                  // between two looks at a speaker; 0: 500 ms
+	Sender  func(ctx context.Context, adresse string) bool // whether it is a station of the house; nil: none is
 
 	mu     sync.Mutex
 	laeuft map[string]lauf // by entity: what Homes started there last
@@ -113,19 +120,60 @@ func nimmtAdresse(s ha.State) bool {
 		kann(s, kannPlay) && s.Attributes["device_class"] != "tv"
 }
 
+// buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
+const buchVorn = "buch:"
+
+// ziel is the player adresse is played by on the speaker id, and how Music
+// Assistant is told ("": the speaker is told the address itself).
+func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, uri, art string, err error) {
+	buch, istBuch := strings.CutPrefix(adresse, buchVorn)
+	if istBuch {
+		uri, art = "audiobookshelf://audiobook/"+buch, "audiobook"
+	} else if l.Sender != nil && l.Sender(ctx, adresse) {
+		uri, art = adresse, "radio"
+	} else {
+		return id, "", "", nil
+	}
+	reg, _ := l.HA.CachedRegistry(ctx)
+	if reg.Platforms[id] == musicAssistant {
+		return id, uri, art, nil
+	}
+	if t := reg.Twins[id]; t != "" {
+		for e, z := range reg.Twins {
+			if z == t && reg.Platforms[e] == musicAssistant && strings.HasPrefix(e, "media_player.") {
+				return e, uri, art, nil
+			}
+		}
+	}
+	if istBuch {
+		return "", "", "", ErrKeinBuch
+	}
+	return id, "", "radio", nil
+}
+
 // Spielen plays adresse on the speaker from ab seconds on, and says whether
 // it went there and HA's context id for the act.
 func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float64) (sprung, kontext string, err error) {
+	id, uri, art, err := l.ziel(ctx, id, adresse)
+	if err != nil {
+		return "", "", err
+	}
 	s, err := l.stand(ctx, id)
 	if err != nil {
 		return "", "", err
 	}
-	if err := l.Fetch.Oeffentlich(ctx, adresse); err != nil {
-		return "", "", err
+	if art != "audiobook" {
+		if err := l.Fetch.Oeffentlich(ctx, adresse); err != nil {
+			return "", "", err
+		}
 	}
 	vorher := inhalt(s)
-	lief := s.State == "playing"
-	kontext, err = l.HA.Call(ctx, "media_player", "play_media", map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"})
+	lief := s.State == "playing" && l.war(id) != lauf{adresse, vorher} // the same again keeps its name
+	if uri != "" {
+		kontext, err = l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": []string{uri}, "media_type": art, "enqueue": "replace"})
+	} else {
+		kontext, err = l.HA.Call(ctx, "media_player", "play_media", map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"})
+	}
 	if err != nil {
 		return "", "", err
 	}
@@ -142,7 +190,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	l.laeuft[id] = lauf{adresse, inhalt(s)}
 	l.mu.Unlock()
 	switch {
-	case ab < 5:
+	case art == "radio", ab < 5 && art == "": // live there is no place to go to, and a seek ends the stream; Music Assistant begins a book where it was itself
 		return SprungJa, kontext, nil
 	case !kann(s, kannSeek):
 		return SprungNein, kontext, nil
@@ -164,6 +212,10 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 // Holen stops the episode Homes started on the speaker and says how far it
 // is; da false when the speaker plays something else by now, which stays.
 func (l *Lautsprecher) Holen(ctx context.Context, id, adresse string) (sekunden float64, da bool, kontext string, err error) {
+	id, _, _, err = l.ziel(ctx, id, adresse)
+	if err != nil {
+		return 0, false, "", err
+	}
 	s, err := l.stand(ctx, id)
 	if err != nil {
 		return 0, false, "", err
@@ -221,6 +273,10 @@ func dort(s ha.State, adresse string, war lauf) Dort {
 // weiter, springen to wert seconds, laut to wert of 0 to 1) and says how it
 // stands then. Something else that plays there by now is left alone.
 func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wert float64) (Dort, string, error) {
+	id, _, _, err := l.ziel(ctx, id, adresse)
+	if err != nil {
+		return Dort{}, "", err
+	}
 	s, err := l.stand(ctx, id)
 	if err != nil {
 		return Dort{}, "", err
@@ -314,7 +370,7 @@ func Bekannt(err error) int {
 	switch err {
 	case ErrStelle, ErrBefehl, abruf.ErrNoAddress, abruf.ErrPrivate:
 		return http.StatusBadRequest
-	case ErrKeinLautsprecher:
+	case ErrKeinLautsprecher, ErrKeinBuch:
 		return http.StatusNotFound
 	case ErrStumm:
 		return http.StatusBadGateway

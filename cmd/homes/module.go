@@ -264,7 +264,10 @@ var schaltbar = map[string]func(*site){
 	// the folder, its search by meaning, the note widget, Merken and the tools
 	"notizen": func(s *site) { s.haushalt(func(h *haushalt.Config) { h.Notes, h.Library = nil, nil }) },
 	// the inbox, the wish list (a shared song is a note again), Discogs and Platte
-	"musik": func(s *site) { s.musik = ""; s.haushalt(func(h *haushalt.Config) { h.Wuensche = nil }) },
+	"musik": func(s *site) {
+		s.musik, s.napi.Sammlung = "", nil
+		s.haushalt(func(h *haushalt.Config) { h.Wuensche = nil })
+	},
 	// the lists and their tools; the music wish list keeps its own (hh.Wuensche.Listen)
 	"einkauf": func(s *site) { s.haushalt(func(h *haushalt.Config) { h.Einkauf = nil }) },
 	// H5, one Radicale account: each module leaves only its own field, the

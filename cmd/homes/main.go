@@ -64,6 +64,7 @@ import (
 	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
+	"github.com/mdopp/homes/internal/sammlung"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
@@ -635,8 +636,10 @@ func main() {
 	if counter != nil && cfg.HA != nil {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
+	mischer := mixFromEnv(hh.Fetcher, dataDir, hh.Loc)
+	cfg.Sammlung = sammlungFromEnv(mischer)
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mixFromEnv(hh.Fetcher, dataDir, hh.Loc),
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mischer,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
@@ -737,6 +740,15 @@ func mixFromEnv(f abruf.Fetcher, dir string, loc *time.Location) *mix.Service {
 		return nil
 	}
 	return mix.Open(key, eigen.Musikordner, listenbrainz.New(f), musicbrainz.New(f), dir, loc)
+}
+
+// sammlungFromEnv is the music in the app's player, with the same two.
+func sammlungFromEnv(m *mix.Service) *sammlung.Service {
+	key, eigen := jellyfin.KeyFromEnv(), jellyfin.FromEnv()
+	if key == nil || eigen == nil {
+		return nil
+	}
+	return &sammlung.Service{Musik: key, Ordner: eigen.Musikordner, Mix: m, Now: time.Now}
 }
 
 // netzVon is the relations of g's key owner, read after each of g's

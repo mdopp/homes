@@ -4007,9 +4007,19 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `POST /napi/hoeren/radio` | `{url, name, bild?, text?}` | `{satz}`; added to `sender.m3u`, for everybody |
 | `POST /napi/hoeren/radio/weg` | `{url}` | `{ok}`; out of every list of the folder, for everybody |
 | `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
-| `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}` | `{sprung}`: `ja`, `nein`, `unbekannt` |
+| `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}`; `url`: an episode's, a station's, or `buch:<id>` for an audiobook | `{sprung}`: `ja`, `nein`, `unbekannt`. Stations and books go through Music Assistant's player of the same speaker; a book without one: 404 |
 | `POST /napi/hoeren/lautsprecher/holen` | `{entity_id, url}` | `{ok, sekunden?}` |
 | `POST /napi/hoeren/lautsprecher/steuern` | `{entity_id, url, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `springen` (`wert` seconds), `laut` (`wert` 0 to 1) | `{da, spielt, springt, sekunden?, laut?}`: read back; `da` false when it plays something else by now, which is left alone |
+| `GET /napi/hoeren/musik` | `If-None-Match` | the household's music as the person has it, whole, packed, 304 when unchanged: `{lieder: [{id, titel, von, band, album, album_id, cd?, nr?, jahr?, genre?, dauer, groesse?, dazu_ms?, mal?, zuletzt_ms?, herz?}], herz_alben: [id], playlists: [{id, name, lieder: [id], eigen}], mix?}`; `mix` is „Dein Mix“ among the playlists. 409 for somebody without an account in Jellyfin. No Jellyfin: 404 |
+| `GET /napi/hoeren/musik/lied/{id}` | `?klein=1`, `Range` | the song's file; `klein`: MP3, 128 kbit/s, without ranges. A song outside the music's folders: 404 |
+| `GET /napi/hoeren/musik/bild/{id}` | | an album's cover, JPEG |
+| `POST /napi/hoeren/musik/herz` | `{id, an}` | `{ok}`: a song or an album, in the person's Jellyfin account |
+| `POST /napi/hoeren/musik/gehoert` | `{lieder: [{id, am_ms}]}` | `{genommen}`: how many from the front were counted in Jellyfin; the rest is sent again |
+| `POST /napi/hoeren/musik/nicht` | `{id}` | `{ok}`: not in the person's next mixes |
+| `POST /napi/hoeren/musik/playlist` | `{was, id?, name?, lied?, lieder?, nach?}`; `was`: `neu`, `dazu`, `raus`, `schieben`, `nennen`, `weg` | `{id}`, a new one after `neu` and `nennen`; only a playlist of the person's own, else 404 |
+| `GET /napi/hoeren/musik/lautsprecher` | | Music Assistant's players, as `/napi/hoeren/lautsprecher` |
+| `POST /napi/hoeren/musik/lautsprecher` | `{entity_id, lieder, sekunden}` | plays the songs (at most 200) there one after the other; as `steuern` |
+| `POST /napi/hoeren/musik/lautsprecher/steuern` | `{entity_id, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `vor`, `zurueck`, `springen`, `laut`, `aus` | `{da, spielt, springt, sekunden?, laut?, titel?, von?}` |
 
 - **A stelle** is `{feed, folge}` (the episode's guid) or `{buch}`, with
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time

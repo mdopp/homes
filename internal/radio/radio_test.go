@@ -123,6 +123,16 @@ func TestDazuUndWiederWeg(t *testing.T) {
 	}
 }
 
+func TestIstEinSender(t *testing.T) {
+	s, _ := haus(t)
+	schreib(t, s, "sender.m3u", "#EXTM3U\n#EXTINF:-1,Eins\nhttp://eins.example:80/live\n")
+	for a, want := range map[string]bool{"http://eins.example:80/live": true, "https://eins.example/live": true, "https://eins.example/": false, "": false} {
+		if s.Ist(t.Context(), a) != want {
+			t.Errorf("%q: %v", a, !want)
+		}
+	}
+}
+
 func TestSuchen(t *testing.T) {
 	s, u := haus(t)
 	ctx := context.Background()
