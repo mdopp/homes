@@ -2413,6 +2413,15 @@ test('Musik für dich: asks for bands first; a mix is made in place, renewed and
   await page.goto('/musik-fuer-dich');
   const band = page.getByRole('switch', { name: 'Moos', exact: true });
   for (let i = 0; i < 3 && !(await band.count()); i++) await page.getByRole('button', { name: 'Andere Bands zeigen' }).click();
+  // owner 2026-12-25: „Zeilenumbrüche...“: a long name stays in its own column
+  const lang = page.getByRole('switch', { name: /Donaudampf/ });
+  for (let i = 0; i < 4 && !(await lang.count()); i++) await page.getByRole('button', { name: 'Andere Bands zeigen' }).click();
+  await expect(lang).toBeVisible();
+  const zuBreit = await page.locator('.mf-wahl .mf-name').evaluateAll((ns) => ns.map((n) => [n.textContent, n.scrollWidth, n.clientWidth, n.closest('form').clientWidth]).filter(([, s, c, f]) => s > c + 4 || c > f + 1));
+  expect(zuBreit).toEqual([]);
+  expect((await lang.locator('.mf-name').boundingBox()).height).toBeLessThan(50); // two lines
+  await lang.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/musik-namen.png' });
   await band.click();
   await expect(band).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('switch', { name: 'Hafenlicht' })).toBeVisible();

@@ -448,7 +448,7 @@ type demoMusik struct{}
 
 func (demoMusik) Gehoert(context.Context, string, string, int) (ls []jellyfin.Lied, _ error) {
 	for i := range 45 {
-		k := []string{"Die Leuchttürme", "Nordlicht", "Kaffee um drei", "The Paper Boats", "Lina Morgen", "Stadtrand", "Blue Harbour", "Viertel vor", "Moos", "Echo Valley", "Papierflieger", "Südwind", "Marlene & Co", "Glasperlen", "Night Tram"}[i%15]
+		k := []string{"Die Leuchttürme", "Nordlicht", "Kaffee um drei", "The Paper Boats", "Lina Morgen", "Stadtrand", "Blue Harbour", "Viertel vor", "Moos", "Echo Valley", "Papierflieger", "Südwind", "Marlene, Onkel Oskar, Die Zwei vom Hafen & Donaudampfschifffahrtsorchester", "Glasperlen", "Night Tram"}[i%15]
 		ls = append(ls, jellyfin.Lied{ID: strconv.Itoa(i), Titel: []string{"Erster Schnee", "Weit draußen", "Noch einmal"}[i/15], Kuenstler: k, KuenstlerID: k, Mal: 3 + i%5, Zuletzt: time.Now().AddDate(0, -(i % 10), 0)})
 	}
 	return ls, nil
