@@ -74,7 +74,11 @@ func TestVerlauf(t *testing.T) {
 func TestAnbietenVerlauf(t *testing.T) {
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	s, _ := service(t, &now)
-	if err := s.VerlaufSetzen("ben", []Eintrag{{"Weit", "Fremd - Topic", 9, now}}); err != nil {
+	// a badly named file's „Band - Song“ is no band, and one offered before goes
+	if err := s.aendern("ben", func(st *Stand) { st.Bands = []Band{{Name: "Wer - Lied (Remix)"}} }); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.VerlaufSetzen("ben", []Eintrag{{"Weit", "Fremd - Topic", 9, now}, {"Nah", "Noch - Eins - Topic", 9, now}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Anbieten(context.Background(), "ben"); err != nil {

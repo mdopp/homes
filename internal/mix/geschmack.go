@@ -151,7 +151,7 @@ func (s *Service) Anbieten(ctx context.Context, person string) error {
 	}
 	var oft, rest []jellyfin.Lied // drawn as songs are, by the band's weight
 	for p, k := range alle {
-		if slices.ContainsFunc(st.Bands, gleich(k.Name)) || st.mag(k.Name) < 0 {
+		if slices.ContainsFunc(st.Bands, gleich(k.Name)) || st.mag(k.Name) < 0 || keineBand(k.Name) {
 			continue
 		}
 		if l := (jellyfin.Lied{ID: p, Kuenstler: k.Name}); summe[p] > 0 {
@@ -167,6 +167,7 @@ func (s *Service) Anbieten(ctx context.Context, person string) error {
 	wahl = append(slices.Clone(wahl), gezogen(rest, func(jellyfin.Lied) float64 { return 1 })...)
 	wahl = append(wahl, oft[min(len(oft), jeSeite*2/3):]...)
 	return s.aendern(person, func(st *Stand) {
+		st.Bands = slices.DeleteFunc(st.Bands, func(b Band) bool { return !b.Mag && keineBand(b.Name) })
 		for _, l := range wahl[:min(len(wahl), jeSeite)] {
 			if !slices.ContainsFunc(st.Bands, gleich(l.Kuenstler)) {
 				st.Bands = append(st.Bands, Band{Name: l.Kuenstler, MBID: alle[l.ID].MBID})
@@ -174,6 +175,9 @@ func (s *Service) Anbieten(ctx context.Context, person string) error {
 		}
 	})
 }
+
+// keineBand is a badly named file's „Band - Song“ where the band should stand.
+func keineBand(name string) bool { return strings.Contains(name, " - ") }
 
 // Tippen turns an offered band on or off; on, bands heard along with it
 // come right after it. That they could not be asked for is no error.
