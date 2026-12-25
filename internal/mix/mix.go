@@ -20,6 +20,7 @@ import (
 
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
@@ -33,7 +34,7 @@ const (
 	anzahl      = 40                   // songs in a mix
 	vertraut    = 16                   // of them, songs the person hears often
 	jeKuenstler = 3                    // songs by one artist
-	kuenstler   = 14                   // artists the mix looks further into
+	kuenstler   = 20                   // artists the mix looks further into
 	halbwert    = 180 * 24 * time.Hour // a play counts half after this time
 	langeHer    = 180 * 24 * time.Hour
 	datei       = "musik-mix.json"
@@ -46,6 +47,7 @@ var ErrNichts = protokoll.Errorf("noch zu wenig gehört")
 type Musik interface {
 	Gehoert(ctx context.Context, person, ordner string, n int) ([]jellyfin.Lied, error)
 	LiederVon(ctx context.Context, person, ordner, kuenstler string, n int) ([]jellyfin.Lied, error)
+	AlleKuenstler(ctx context.Context, ordner string) ([]jellyfin.Kuenstler, error)
 	Fuellen(ctx context.Context, person, id, name string, lieder []string) (string, error)
 }
 
@@ -68,6 +70,9 @@ type Stand struct {
 	Am    time.Time `json:"am"` // when it was last mixed
 	Mix   Liste     `json:"mix"`
 	Lange Liste     `json:"lange"`
+	Bands []Band    `json:"bands,omitempty"` // „Was magst du?“, as offered
+	// Gefragt: the person was asked which bands they like and went on.
+	Gefragt bool `json:"gefragt,omitempty"`
 }
 
 // Service is everyone's mixes. Ordner are the music's folders (Homes' own
@@ -75,6 +80,8 @@ type Stand struct {
 type Service struct {
 	Musik  Musik
 	Ordner func(context.Context) ([]string, error)
+	Neben  Aehnlich
+	Suche  Bandsuche
 	Loc    *time.Location
 	Now    func() time.Time
 
@@ -84,8 +91,8 @@ type Service struct {
 }
 
 // Open is the service with its store in dir.
-func Open(m Musik, ordner func(context.Context) ([]string, error), dir string, loc *time.Location) *Service {
-	return &Service{Musik: m, Ordner: ordner, Loc: loc, Now: time.Now, path: filepath.Join(dir, datei)}
+func Open(m Musik, ordner func(context.Context) ([]string, error), neben Aehnlich, suche Bandsuche, dir string, loc *time.Location) *Service {
+	return &Service{Musik: m, Ordner: ordner, Neben: neben, Suche: suche, Loc: loc, Now: time.Now, path: filepath.Join(dir, datei)}
 }
 
 func (s *Service) alle() (map[string]Stand, error) {
@@ -133,28 +140,24 @@ func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 	if err != nil {
 		return st, err
 	}
-	ordner, err := s.Ordner(ctx)
+	alle, ordner, err := s.sammlung(ctx)
 	if err != nil {
 		return st, err
 	}
-	var gehoert []jellyfin.Lied
-	for _, o := range ordner {
-		ls, err := s.Musik.Gehoert(ctx, person, o, 2000)
-		if err != nil {
-			return st, err
-		}
-		gehoert = append(gehoert, ls...)
-	}
-	now := s.Now()
-	weitere, err := s.weitere(ctx, person, ordner, gehoert, now)
+	gehoert, err := s.gehoert(ctx, person, ordner)
 	if err != nil {
 		return st, err
 	}
-	mix := waehlen(gehoert, weitere, st.Mix.Lieder, now)
+	now, mag := s.Now(), s.vorlieben(ctx, st)
+	weitere, err := s.weitere(ctx, person, ordner, gehoert, alle, mag, now)
+	if err != nil {
+		return st, err
+	}
+	mix := waehlen(gehoert, weitere, st.Mix.Lieder, mag, now)
 	if len(mix) < 10 {
 		return st, ErrNichts
 	}
-	if err := s.fuellen(ctx, person, NameMix, &st.Mix, mix, now, func(a *Stand) { a.An, a.Am, a.Mix = true, now, st.Mix }); err != nil {
+	if err := s.fuellen(ctx, person, NameMix, &st.Mix, mix, now, func(a *Stand) { a.An, a.Am, a.Mix, a.Gefragt = true, now, st.Mix, true }); err != nil {
 		return st, err
 	}
 	if lange := langeNicht(gehoert, mix, now); len(lange) >= 10 { // fewer: what was there stays
@@ -163,6 +166,17 @@ func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 		}
 	}
 	return s.Von(person)
+}
+
+func (s *Service) gehoert(ctx context.Context, person string, ordner []string) (out []jellyfin.Lied, err error) {
+	for _, o := range ordner {
+		ls, err := s.Musik.Gehoert(ctx, person, o, 2000)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ls...)
+	}
+	return out, nil
 }
 
 func (s *Service) fuellen(ctx context.Context, person, name string, l *Liste, lieder []jellyfin.Lied, now time.Time, merken func(*Stand)) error {
@@ -184,12 +198,25 @@ func gewicht(l jellyfin.Lied, now time.Time) float64 {
 	return float64(l.Mal) * math.Exp2(-float64(now.Sub(l.Zuletzt))/float64(halbwert))
 }
 
-// weitere are songs the person hardly heard, by the artists they hear most.
-func (s *Service) weitere(ctx context.Context, person string, ordner []string, gehoert []jellyfin.Lied, now time.Time) ([]jellyfin.Lied, error) {
+// weitere are songs the person hardly heard, by the artists they tapped,
+// those near them and those they hear most (1 for the most heard).
+func (s *Service) weitere(ctx context.Context, person string, ordner []string, gehoert []jellyfin.Lied, alle map[string]jellyfin.Kuenstler, mag map[string]float64, now time.Time) ([]jellyfin.Lied, error) {
 	summe := map[string]float64{}
 	for _, l := range gehoert {
 		if l.KuenstlerID != "" {
 			summe[l.KuenstlerID] += gewicht(l, now)
+		}
+	}
+	meist := 0.0
+	for _, v := range summe {
+		meist = max(meist, v)
+	}
+	for id := range summe {
+		summe[id] /= max(meist, 1e-9)
+	}
+	for p, v := range mag {
+		if k, ok := alle[p]; ok {
+			summe[k.ID] += v
 		}
 	}
 	ids := make([]string, 0, len(summe))
@@ -214,7 +241,7 @@ func (s *Service) weitere(ctx context.Context, person string, ordner []string, g
 // heard ones by the same artists, then whatever is left; the last mix's
 // songs only when nothing else is there; no two by one artist in a row
 // where it can be helped.
-func waehlen(gehoert, weitere []jellyfin.Lied, zuletzt []Lied, now time.Time) []jellyfin.Lied {
+func waehlen(gehoert, weitere []jellyfin.Lied, zuletzt []Lied, mag map[string]float64, now time.Time) []jellyfin.Lied {
 	alt := map[string]bool{}
 	for _, l := range zuletzt {
 		alt[l.ID] = true
@@ -234,8 +261,8 @@ func waehlen(gehoert, weitere []jellyfin.Lied, zuletzt []Lied, now time.Time) []
 			out = append(out, l)
 		}
 	}
-	oft := gezogen(gehoert, func(l jellyfin.Lied) float64 { return gewicht(l, now) })
-	neu := gezogen(weitere, func(jellyfin.Lied) float64 { return 1 })
+	oft := gezogen(gehoert, func(l jellyfin.Lied) float64 { return gewicht(l, now) * (1 + 3*mag[namen.Plain(l.Kuenstler)]) })
+	neu := gezogen(weitere, func(l jellyfin.Lied) float64 { return 1 + 3*mag[namen.Plain(l.Kuenstler)] })
 	nimm(oft, vertraut, false)
 	nimm(neu, anzahl, false)
 	nimm(oft, anzahl, false)

@@ -9,12 +9,33 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/listenbrainz"
+	"github.com/mdopp/homes/internal/musicbrainz"
 )
 
 type fake struct {
 	gehoert map[string][]jellyfin.Lied
 	listen  map[string][]string // person/name → songs
 	err     error
+	alle    []jellyfin.Kuenstler
+	fragen  []string // what went out
+}
+
+func (f *fake) AlleKuenstler(context.Context, string) ([]jellyfin.Kuenstler, error) {
+	return f.alle, f.err
+}
+
+func (f *fake) Aehnlich(_ context.Context, mbid string) ([]listenbrainz.Band, error) {
+	f.fragen = append(f.fragen, mbid)
+	return []listenbrainz.Band{{MBID: "id-Nah", Name: "Nah", Naehe: 1}, {MBID: "id-Fern", Name: "Fern", Naehe: 0.2}, {Name: "Various Artists", Naehe: 1}}, nil
+}
+
+func (f *fake) Band(_ context.Context, name string) (string, string, error) {
+	f.fragen = append(f.fragen, name)
+	if name == "Gibtsnicht" {
+		return "", "", musicbrainz.ErrNichts
+	}
+	return name, "id-" + name, nil
 }
 
 func (f *fake) Gehoert(_ context.Context, person, _ string, _ int) ([]jellyfin.Lied, error) {
@@ -46,7 +67,7 @@ func service(t *testing.T, now *time.Time) (*Service, *fake) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := Open(f, func(context.Context) ([]string, error) { return []string{"m"}, nil }, t.TempDir(), loc)
+	s := Open(f, func(context.Context) ([]string, error) { return []string{"m"}, nil }, f, f, t.TempDir(), loc)
 	s.Now = func() time.Time { return *now }
 	return s, f
 }

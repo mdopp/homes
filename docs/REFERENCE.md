@@ -4097,14 +4097,23 @@ household's Discogs app only; a phone that is nobody's: 403, everything under
 `GET /musik-fuer-dich` (`internal/pages/musik_mix.go`, `internal/mix`), a row
 of Hören & Sehen, with the module `gesehen` and both Jellyfin keys
 (`HOMES_JELLYFIN_KEY`, `HOMES_JELLYFIN_TOKEN`). Nothing happens before the
-person asks (`POST`, `tun=mischen`). Then Homes keeps two private playlists in
+person asks. First comes „Was magst du?“ (`internal/pages/musik_wahl.go`,
+`internal/mix/geschmack.go`; again with `?bands=1`): a dozen bands, eight of
+them what the person hears most, the rest any of the collection, more by
+`tun=mehr`, one by its name by `tun=suchen`. A tap (`tun=band`) turns a band on
+or off; on, up to four bands others hear along with it follow it, from
+ListenBrainz (`internal/listenbrainz`) by the band's MusicBrainz id: from the
+file's tags, else looked up by name (`internal/musicbrainz`). Only the band goes
+out, never who asks; the answers are kept two months for everyone in
+`HOMES_DATA/musik-aehnlich.json`. One may go on without a choice. With
+`tun=mischen` Homes keeps two private playlists in
 the person's own Jellyfin account, which any player on it (Symfonium, once it
 takes the server's playlists) shows:
 
 - „Homes: Dein Mix“: 40 songs of the household's music, at most three by an
   artist: 16 drawn from what the person hears (Jellyfin's play counts, a play
-  counting half after 180 days), the rest hardly heard ones by the 14 artists
-  they hear most; none of the last mix while there are others. New every Monday
+  counting half after 180 days), the rest hardly heard ones by the 20 artists
+  that lead: the tapped, those near several of them, the most heard; none of the last mix while there are others. New every Monday
   after 04:00 (looked at hourly) and by „Neu mischen“.
 - „Homes: Lange nicht gehört“: up to 40 songs heard three times or more, but
   not for 180 days; made only from ten such songs on.

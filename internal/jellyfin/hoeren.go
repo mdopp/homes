@@ -149,3 +149,29 @@ func (c *Client) Fuellen(ctx context.Context, person, id, name string, lieder []
 	}
 	return id, nil
 }
+
+// Kuenstler is an artist of the household's music; MBID is MusicBrainz's
+// id for them, "" when the files carry none.
+type Kuenstler struct {
+	ID, Name, MBID string
+}
+
+// AlleKuenstler are the folder's album artists.
+func (c *Client) AlleKuenstler(ctx context.Context, ordner string) ([]Kuenstler, error) {
+	var out struct {
+		Items []struct {
+			ID       string            `json:"Id"`
+			Name     string            `json:"Name"`
+			Provider map[string]string `json:"ProviderIds"`
+		} `json:"Items"`
+	}
+	q := url.Values{"ParentId": {ordner}, "Fields": {"ProviderIds"}, "EnableImages": {"false"}, "EnableUserData": {"false"}, "EnableTotalRecordCount": {"false"}, "Limit": {"5000"}}
+	if err := c.get(ctx, "/Artists/AlbumArtists", q, &out); err != nil {
+		return nil, err
+	}
+	ks := make([]Kuenstler, 0, len(out.Items))
+	for _, it := range out.Items {
+		ks = append(ks, Kuenstler{it.ID, it.Name, it.Provider["MusicBrainzArtist"]})
+	}
+	return ks, nil
+}

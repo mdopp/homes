@@ -26,6 +26,7 @@ import (
 	"github.com/mdopp/homes/internal/plugin"
 	"github.com/mdopp/homes/internal/protokoll"
 
+	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/assistent"
@@ -48,6 +49,7 @@ import (
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
+	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
@@ -632,7 +634,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
-		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mixFromEnv(dataDir, hh.Loc),
+		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mixFromEnv(hh.Fetcher, dataDir, hh.Loc),
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
@@ -727,12 +729,12 @@ func gesehenFromEnv(dav *caldav.Client) *gesehen.Service {
 // mixFromEnv is „Musik für dich“: Jellyfin with its API key for what a
 // person hears and their playlists, Homes' own music-only user for which
 // folders are music; nil without both.
-func mixFromEnv(dir string, loc *time.Location) *mix.Service {
+func mixFromEnv(f abruf.Fetcher, dir string, loc *time.Location) *mix.Service {
 	key, eigen := jellyfin.KeyFromEnv(), jellyfin.FromEnv()
 	if key == nil || eigen == nil {
 		return nil
 	}
-	return mix.Open(key, eigen.Musikordner, dir, loc)
+	return mix.Open(key, eigen.Musikordner, listenbrainz.New(f), musicbrainz.New(f), dir, loc)
 }
 
 // netzVon is the relations of g's key owner, read after each of g's

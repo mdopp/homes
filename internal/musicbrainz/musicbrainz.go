@@ -339,3 +339,31 @@ func tidy(ls []Link) []Link {
 	}
 	return out
 }
+
+// Band is the band of that name: its name as MusicBrainz writes it and its id.
+func (c *Client) Band(ctx context.Context, name string) (string, string, error) {
+	var out struct {
+		Artists []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Score int    `json:"score"`
+		} `json:"artists"`
+	}
+	var err error
+	for range 3 { // it is often busy for a moment (503)
+		if err = c.get(ctx, "artist", url.Values{"query": {`artist:"` + strings.ReplaceAll(name, `"`, ``) + `"`}, "limit": {"5"}}, &out); err == nil || ctx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
+		return "", "", err
+	}
+	for _, genau := range []bool{true, false} {
+		for _, a := range out.Artists {
+			if namen.Plain(a.Name) == namen.Plain(name) || (!genau && a.Score >= 90) {
+				return a.Name, a.ID, nil
+			}
+		}
+	}
+	return "", "", ErrNichts
+}
