@@ -1,0 +1,299 @@
+package napi
+
+import (
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/mix"
+	"github.com/mdopp/homes/internal/sammlung"
+)
+
+// falschesJellyfin answers as Jellyfin 12.4 does (its controllers read
+// 2026-12-25): anna and ben, two songs of one album, playlists by owner. A
+// film is there too, which the music must never touch.
+type falschesJellyfin struct {
+	t       *testing.T
+	herz    map[string]bool // user/item
+	mal     map[string]int
+	listen  map[string][]string
+	namen   map[string]string
+	wem     map[string]string
+	weg     []string
+	bereich string
+	kaputt  bool
+}
+
+func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	q, p := r.URL.Query(), r.URL.Path
+	aus := func(items ...any) { json.NewEncoder(w).Encode(map[string]any{"Items": append([]any{}, items...)}) }
+	user := q.Get("userId")
+	switch {
+	case !strings.Contains(r.Header.Get("Authorization"), `Token="key"`):
+		w.WriteHeader(401)
+	case j.kaputt:
+		w.WriteHeader(500)
+	case p == "/Users":
+		json.NewEncoder(w).Encode([]any{map[string]any{"Name": "anna", "Id": "ua"}, map[string]any{"Name": "ben", "Id": "ub"}})
+	case p == "/Items" && q.Get("IncludeItemTypes") == "Audio":
+		lied := func(id, name string, nr int) any {
+			return map[string]any{"Id": id, "Name": name, "Album": "Hafenjahre", "AlbumId": "a1", "AlbumArtist": "Nordlicht", "Artists": []string{"Nordlicht", "Moos"}, "IndexNumber": nr,
+				"Genres": []string{"Pop"}, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z", "MediaSources": []any{map[string]any{"Size": 9}},
+				"UserData": map[string]any{"PlayCount": j.mal[user+"/"+id], "IsFavorite": j.herz[user+"/"+id]}}
+		}
+		aus(lied("l1", "Ablegen", 1), lied("l2", "Salz", 2))
+	case p == "/Items" && q.Get("IncludeItemTypes") == "MusicAlbum":
+		if j.herz[user+"/a1"] {
+			aus(map[string]any{"Id": "a1"})
+		} else {
+			aus()
+		}
+	case p == "/Items" && q.Get("IncludeItemTypes") == "Playlist":
+		var out []any
+		for _, id := range slices.Sorted(maps.Keys(j.wem)) {
+			von := j.wem[id]
+			if q.Get("ids") == id || q.Get("ids") == "" && (von == user || id == "offen") {
+				out = append(out, map[string]any{"Id": id, "Name": j.namen[id], "Type": "Playlist", "MediaType": "Audio", "CanDelete": von == user || user == "ua"}) // anna is an administrator
+			}
+		}
+		aus(out...)
+	case p == "/Playlists":
+		var in struct {
+			Name, UserId string
+			Ids          []string
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		id := "neu" + strconv.Itoa(len(j.namen))
+		j.listen[id], j.namen[id], j.wem[id] = in.Ids, in.Name, in.UserId
+		json.NewEncoder(w).Encode(map[string]any{"Id": id})
+	case strings.HasPrefix(p, "/Playlists/"):
+		id := strings.Split(p, "/")[2]
+		switch r.Method {
+		case "GET":
+			var out []any
+			for _, l := range j.listen[id] {
+				out = append(out, map[string]any{"Id": l})
+			}
+			aus(out...)
+		case "POST":
+			if j.wem[id] != user {
+				w.WriteHeader(403)
+				return
+			}
+			if q.Get("ids") != "" {
+				ab := len(j.listen[id])
+				if q.Has("position") {
+					n, _ := strconv.Atoi(q.Get("position"))
+					ab = min(n, ab)
+				}
+				j.listen[id] = slices.Insert(j.listen[id], ab, strings.Split(q.Get("ids"), ",")...)
+			}
+			w.WriteHeader(204)
+		case "DELETE":
+			j.listen[id] = slices.DeleteFunc(j.listen[id], func(l string) bool { return l == q.Get("entryIds") })
+			w.WriteHeader(204)
+		}
+	case r.Method == "DELETE" && strings.HasPrefix(p, "/Items/"):
+		id := strings.TrimPrefix(p, "/Items/")
+		j.weg = append(j.weg, id)
+		delete(j.wem, id)
+		w.WriteHeader(204)
+	case strings.HasPrefix(p, "/UserFavoriteItems/"):
+		j.herz[user+"/"+strings.TrimPrefix(p, "/UserFavoriteItems/")] = r.Method == "POST"
+		w.Write([]byte("{}"))
+	case strings.HasPrefix(p, "/UserPlayedItems/"):
+		if _, err := time.Parse("20060102150405", q.Get("datePlayed")); err != nil {
+			j.t.Errorf("played at %q", q.Get("datePlayed"))
+		}
+		j.mal[user+"/"+strings.TrimPrefix(p, "/UserPlayedItems/")]++
+		w.Write([]byte("{}"))
+	case strings.HasPrefix(p, "/Audio/"):
+		w.Header().Set("Content-Type", "audio/flac")
+		if strings.HasSuffix(p, ".mp3") {
+			w.Header().Set("Content-Type", "audio/mpeg")
+			w.Write([]byte("klein"))
+			return
+		}
+		j.bereich = r.Header.Get("Range")
+		http.ServeContent(w, r, "", time.Time{}, strings.NewReader("0123456789"))
+	case strings.HasSuffix(p, "/Images/Primary"):
+		w.Write([]byte("bild"))
+	default:
+		j.t.Errorf("unexpected %s %s", r.Method, r.URL)
+		w.WriteHeader(404)
+	}
+}
+
+func musikHaus(t *testing.T) (spielerHaus, *falschesJellyfin) {
+	t.Helper()
+	j := &falschesJellyfin{t: t, herz: map[string]bool{"ua/l1": true}, mal: map[string]int{}, listen: map[string][]string{"p1": {"l1", "l2", "film"}, "pb": {"l1"}, "offen": {"l2"}},
+		namen: map[string]string{"p1": "Fürs Kochen", "pb": "Bens", "offen": "Für alle"}, wem: map[string]string{"p1": "ua", "pb": "ub", "offen": "ub"}}
+	srv := httptest.NewServer(j)
+	t.Cleanup(srv.Close)
+	hafk, h := houseWith(t, func(cfg *Config) {
+		cfg.Validate = StaticValidator([]string{"dev1", "dev2", "dev3"})
+		cfg.Whoami = func(b string) (string, bool) {
+			p := map[string]string{"dev1": "anna", "dev2": "ben"}[b]
+			return p, p != ""
+		}
+		ordner := func(context.Context) ([]string, error) { return []string{"m"}, nil }
+		cfg.Sammlung = &sammlung.Service{Musik: &jellyfin.Client{URL: srv.URL, Token: "key"}, Ordner: ordner, Mix: mix.Open(nil, ordner, nil, nil, t.TempDir(), time.UTC), Now: time.Now}
+	})
+	return spielerHaus{t: t, h: h, ha: hafk}, j
+}
+
+func (s spielerHaus) will(code int, method, path, bearer, body string) map[string]any {
+	s.t.Helper()
+	rec, out := s.frag(method, path, bearer, body)
+	if rec.Code != code {
+		s.t.Fatalf("%s %s: %d %s, want %d", method, path, rec.Code, rec.Body, code)
+	}
+	return out
+}
+
+// The whole collection at once, as the asker has it: her heart, not his; her
+// playlists, without what is no music; unchanged, nothing is sent again.
+func TestDieSammlungJePerson(t *testing.T) {
+	s, _ := musikHaus(t)
+	out := s.will(200, "GET", "/napi/hoeren/musik", "dev1", "")
+	l := out["lieder"].([]any)[0].(map[string]any)
+	if l["titel"] != "Ablegen" || l["von"] != "Nordlicht, Moos" || l["band"] != "Nordlicht" || l["album_id"] != "a1" || l["dauer"] != 240.0 || l["herz"] != true || l["dazu_ms"] == nil {
+		t.Errorf("a song: %v", l)
+	}
+	namen := map[string]any{}
+	for _, p := range out["playlists"].([]any) {
+		p := p.(map[string]any)
+		namen[p["name"].(string)] = len(p["lieder"].([]any))
+	}
+	if len(namen) != 2 || namen["Fürs Kochen"] != 2 || namen["Für alle"] != 1 {
+		t.Errorf("playlists: %v", namen)
+	}
+	if b := s.will(200, "GET", "/napi/hoeren/musik", "dev2", ""); b["lieder"].([]any)[0].(map[string]any)["herz"] != nil {
+		t.Error("ben sees anna's heart")
+	}
+	s.will(403, "GET", "/napi/hoeren/musik", "dev3", "")
+	rec, _ := s.frag("GET", "/napi/hoeren/musik", "dev1", "", "Accept-Encoding", "gzip")
+	z, err := gzip.NewReader(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := io.ReadAll(z); !strings.Contains(string(raw), "Ablegen") {
+		t.Errorf("packed: %s", raw)
+	}
+	if rec, _ := s.frag("GET", "/napi/hoeren/musik", "dev1", "", "If-None-Match", rec.Header().Get("ETag")); rec.Code != 304 || rec.Body.Len() != 0 {
+		t.Errorf("unchanged: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The key opens everything in Jellyfin; the phone gets songs and covers of the
+// music only.
+func TestNurMusikGehtHinaus(t *testing.T) {
+	s, j := musikHaus(t)
+	rec, _ := s.frag("GET", "/napi/hoeren/musik/lied/l1", "dev1", "", "Range", "bytes=4-")
+	if rec.Code != 206 || rec.Body.String() != "456789" || j.bereich != "bytes=4-" || rec.Header().Get("Content-Type") != "audio/flac" {
+		t.Errorf("a range: %d %q", rec.Code, rec.Body)
+	}
+	if rec, _ := s.frag("GET", "/napi/hoeren/musik/lied/l1?klein=1", "dev1", ""); rec.Code != 200 || rec.Body.String() != "klein" {
+		t.Errorf("small: %d %q", rec.Code, rec.Body)
+	}
+	if rec, _ := s.frag("GET", "/napi/hoeren/musik/bild/a1", "dev1", ""); rec.Code != 200 || rec.Body.String() != "bild" {
+		t.Errorf("a cover: %d", rec.Code)
+	}
+	for _, p := range []string{"lied/film", "bild/film", "lied/..%2F..%2FUsers"} {
+		s.will(404, "GET", "/napi/hoeren/musik/"+p, "dev1", "")
+	}
+	s.will(404, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"film","an":true}`)
+	s.will(403, "GET", "/napi/hoeren/musik/lied/l1", "dev3", "")
+}
+
+func TestHerzUndGehoert(t *testing.T) {
+	s, j := musikHaus(t)
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"l2","an":true}`)
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"l1","an":false}`)
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"a1","an":true}`)
+	if !j.herz["ua/l2"] || j.herz["ua/l1"] || !j.herz["ua/a1"] || j.herz["ub/l2"] {
+		t.Errorf("hearts: %v", j.herz)
+	}
+	jetzt := strconv.FormatInt(time.Now().Add(-time.Hour).UnixMilli(), 10)
+	out := s.will(200, "POST", "/napi/hoeren/musik/gehoert", "dev2", `{"lieder":[{"id":"l1","am_ms":`+jetzt+`},{"id":"weg","am_ms":`+jetzt+`},{"id":"l2","am_ms":5}]}`)
+	if out["genommen"] != 3.0 || j.mal["ub/l1"] != 1 || j.mal["ub/l2"] != 0 || len(j.mal) != 1 {
+		t.Errorf("counted %v: %v", out, j.mal)
+	}
+	s.will(200, "POST", "/napi/hoeren/musik/nicht", "dev1", `{"id":"l2"}`)
+	j.kaputt = true
+	if rec, _ := s.frag("GET", "/napi/hoeren/musik", "dev1", ""); rec.Code != 502 || !strings.Contains(rec.Body.String(), "antwortet gerade nicht") {
+		t.Errorf("silent: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A person changes their own playlists only: not another's, also not as an
+// administrator, and the key never deletes anything that is no playlist.
+func TestPlaylists(t *testing.T) {
+	s, j := musikHaus(t)
+	tun := func(code int, wer, body string) map[string]any {
+		t.Helper()
+		return s.will(code, "POST", "/napi/hoeren/musik/playlist", wer, body)
+	}
+	id := tun(200, "dev2", `{"was":"neu","name":" Lauf ","lieder":["l1"]}`)["id"].(string)
+	if j.namen[id] != "Lauf" || j.wem[id] != "ub" {
+		t.Errorf("made %q for %q", j.namen[id], j.wem[id])
+	}
+	tun(200, "dev2", `{"was":"dazu","id":"`+id+`","lieder":["l2"]}`)
+	tun(200, "dev2", `{"was":"schieben","id":"`+id+`","lied":"l2","nach":0}`)
+	if !slices.Equal(j.listen[id], []string{"l2", "l1"}) {
+		t.Errorf("moved: %v", j.listen[id])
+	}
+	tun(200, "dev2", `{"was":"raus","id":"`+id+`","lied":"l1"}`)
+	neu := tun(200, "dev2", `{"was":"nennen","id":"`+id+`","name":"Laufen"}`)["id"].(string)
+	if neu == id || j.namen[neu] != "Laufen" || !slices.Equal(j.listen[neu], []string{"l2"}) || !slices.Equal(j.weg, []string{id}) {
+		t.Errorf("renamed: %v %v", j.listen, j.weg)
+	}
+	tun(200, "dev2", `{"was":"weg","id":"`+neu+`"}`)
+	j.weg = nil
+	for _, b := range []string{`{"was":"weg","id":"pb"}`, `{"was":"weg","id":"offen"}`, `{"was":"weg","id":"l1"}`, `{"was":"weg","id":"film"}`, `{"was":"weg"}`, `{"was":"raus","id":"pb","lied":"l1"}`,
+		`{"was":"nennen","id":"pb","name":"Meins"}`, `{"was":"dazu","id":"p1","lieder":["film"]}`} {
+		tun(404, "dev1", b)
+	}
+	if len(j.weg) != 0 || len(j.listen["pb"]) != 1 {
+		t.Errorf("another's: %v %v", j.weg, j.listen)
+	}
+	for _, b := range []string{`{"was":"neu","name":" "}`, `{"was":"neu","name":"Homes: Dein Mix"}`, `{"was":"alles"}`, `x`} {
+		tun(400, "dev1", b)
+	}
+}
+
+// A list on a speaker: Music Assistant's players only, by the songs' ids; only
+// from home.
+func TestMusikAufDemLautsprecher(t *testing.T) {
+	s, _ := musikHaus(t)
+	boxAn(s.ha)
+	out := s.will(200, "GET", "/napi/hoeren/musik/lautsprecher", "dev1", "")
+	if b := out["lautsprecher"].([]any); len(b) != 1 || b[0].(map[string]any)["entity_id"] != "media_player.kueche_ma" {
+		t.Fatalf("speakers: %v", b)
+	}
+	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche","lieder":["l1"]}`)
+	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche_ma","lieder":["film"]}`)
+	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche_ma","lieder":[]}`)
+	d := s.will(200, "POST", "/napi/hoeren/musik/lautsprecher/steuern", "dev1", `{"entity_id":"media_player.kueche_ma","was":"stand"}`)
+	if d["da"] != true || d["titel"] != "Ablegen" || d["von"] != "Nordlicht" || d["laut"] != 0.4 {
+		t.Errorf("how it stands: %v", d)
+	}
+	s.will(400, "POST", "/napi/hoeren/musik/lautsprecher/steuern", "dev1", `{"entity_id":"media_player.kueche_ma","was":"tanzen"}`)
+}
+
+func boxAn(h *hafake.HA) {
+	h.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": 512})
+	h.Set("media_player.kueche_ma", "playing", map[string]any{"friendly_name": "Küche", "supported_features": 512 | 1 | 2 | 4 | 4096, "media_title": "Ablegen", "media_artist": "Nordlicht", "volume_level": 0.4})
+	h.SetRegistries(nil, nil, []map[string]any{{"entity_id": "media_player.kueche", "platform": "cast"}, {"entity_id": "media_player.kueche_ma", "platform": "music_assistant"}})
+}

@@ -867,3 +867,17 @@ Teilen bitte direkt.“
   house only): a new open door is the owner's decision.
 - **The box still loads the last three episodes**: the assistant plays them
   from there. That ends when it plays from the publisher too.
+
+**2026-12-25, music in the same player** (owner: „Sie darf wachsen“, „Und
+Leg dann einfach los“). It is in the module `musik`, not `podcasts`: another
+backend.
+
+- **The phone gets the whole collection at once** and searches, sorts and
+  leafs by itself, at once and without a net; Homes has no search route.
+- **Jellyfin keeps everything**: hearts, plays and playlists are the
+  person's in their own account, so another player there has the same.
+- **The key may do anything in Jellyfin, so Homes narrows it**: only songs and
+  covers of the music's folders go out, and a playlist changes or goes only
+  when Jellyfin says it is the person's own.
+- **On a speaker Music Assistant plays**, told the songs by their ids; no
+  address without a login is opened for it.

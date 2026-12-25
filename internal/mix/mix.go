@@ -76,6 +76,8 @@ type Stand struct {
 	Gefragt bool `json:"gefragt,omitempty"`
 	// Nein are the bands the person does not want („Nicht meins“).
 	Nein []string `json:"nein,omitempty"`
+	// NeinLieder are single songs the person does not want in the mix.
+	NeinLieder []string `json:"nein_lieder,omitempty"`
 }
 
 // Service is everyone's mixes. Ordner are the music's folders (Homes' own
@@ -135,6 +137,15 @@ func (s *Service) aendern(person string, f func(*Stand)) error {
 	return jsonfile.Save(s.path, m)
 }
 
+// NichtMehr keeps a song out of the person's next mixes.
+func (s *Service) NichtMehr(person, lied string) error {
+	return s.aendern(person, func(st *Stand) {
+		if !slices.Contains(st.NeinLieder, lied) {
+			st.NeinLieder = append(st.NeinLieder, lied)
+		}
+	})
+}
+
 // Aus stops the renewing; the playlists stay, the person's to delete.
 func (s *Service) Aus(person string) error {
 	return s.aendern(person, func(st *Stand) { st.An = false })
@@ -160,7 +171,7 @@ func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 	if gehoert, err = s.mitVerlauf(ctx, person, ordner, gehoert, alle, mag, now); err != nil {
 		return st, err
 	}
-	nein := func(l jellyfin.Lied) bool { return st.mag(l.Kuenstler) < 0 }
+	nein := func(l jellyfin.Lied) bool { return st.mag(l.Kuenstler) < 0 || slices.Contains(st.NeinLieder, l.ID) }
 	gehoert = slices.DeleteFunc(gehoert, nein)
 	weitere, err := s.weitere(ctx, person, ordner, gehoert, alle, mag, now)
 	if err != nil {

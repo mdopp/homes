@@ -1076,6 +1076,9 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 				case "play_media": // a speaker plays an address from its start
 					attrs = maps.Clone(attrs)
 					attrs["media_content_id"], attrs["media_position"] = data["media_content_id"], 0.0
+					if ids, ok := data["media_id"].([]any); ok && len(ids) > 0 { // Music Assistant's own
+						attrs["media_title"] = ids[0]
+					}
 					h.set(id, "playing", attrs)
 				case "media_seek": // one that says it can and does not has "stur"
 					if attrs["stur"] == nil {
@@ -1083,6 +1086,10 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 						attrs["media_position"] = data["seek_position"]
 						h.set(id, fmt.Sprint(s["state"]), attrs)
 					}
+				case "media_next_track":
+					attrs = maps.Clone(attrs)
+					attrs["media_title"], attrs["media_position"] = "das nächste", 0.0
+					h.set(id, "playing", attrs)
 				case "volume_set":
 					attrs = maps.Clone(attrs)
 					attrs["volume_level"] = data["volume_level"]

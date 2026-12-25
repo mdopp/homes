@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -128,6 +129,17 @@ func TestMischen(t *testing.T) {
 			t.Errorf("%s in both", l.ID)
 		}
 	}
+	nie := st.Mix.Lieder[0].ID // „Nicht mehr in meinen Mix“
+	if err := s.NichtMehr("anna", nie); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		for range 3 {
+			if st, _ := s.Mischen(context.Background(), "anna"); slices.ContainsFunc(st.Mix.Lieder, func(l Lied) bool { return l.ID == nie }) {
+				t.Errorf("%s again", nie)
+			}
+		}
+	}()
 	zwei, err := s.Mischen(context.Background(), "anna")
 	if err != nil {
 		t.Fatal(err)
