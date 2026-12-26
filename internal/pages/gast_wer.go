@@ -62,30 +62,30 @@ func gastWer(b *gast.Buch, r *http.Request, token string) (gast.Einladung, gast.
 func gastAnmelden(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel, e gast.Einladung, token, nonce string) {
 	sp := texte.Von(r)
 	if r.Method != http.MethodPost {
-		gastName(w, sp, http.StatusOK, token, nonce, "")
+		gastName(w, r, sp, http.StatusOK, token, nonce, "")
 		return
 	}
 	if herkunft(r) == andere {
-		gastName(w, sp, http.StatusForbidden, token, nonce, "gast.name.fehlt")
+		gastName(w, r, sp, http.StatusForbidden, token, nonce, "gast.name.fehlt")
 		return
 	}
 	if !d.darf("n "+anschluss(clientIP(r)), gastNeuPro, gastNeuTakt) {
 		w.Header().Set("Retry-After", "60")
-		gastName(w, sp, http.StatusTooManyRequests, token, nonce, "gast.zu-viele")
+		gastName(w, r, sp, http.StatusTooManyRequests, token, nonce, "gast.zu-viele")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	eigen, p, err := cfg.Gaeste.Anmelden(e.ID, r.PostFormValue("name"))
 	switch {
 	case errors.Is(err, gast.ErrForm):
-		gastName(w, sp, http.StatusBadRequest, token, nonce, "gast.name.fehlt")
+		gastName(w, r, sp, http.StatusBadRequest, token, nonce, "gast.name.fehlt")
 		return
 	case errors.Is(err, gast.ErrVoll), errors.Is(err, gast.ErrVorbei), errors.Is(err, gast.ErrWeg):
-		gastHinweis(w, sp, nonce, http.StatusTooManyRequests, "gast.voll", "gast.voll.text")
+		gastHinweis(w, r, sp, nonce, http.StatusTooManyRequests, "gast.voll", "gast.voll.text")
 		return
 	case err != nil:
 		protokoll.Printf("homes: gast %s: signing in: %v", protokoll.Wort(e.ID), err)
-		gastName(w, sp, http.StatusInternalServerError, token, nonce, "gast.name.nicht")
+		gastName(w, r, sp, http.StatusInternalServerError, token, nonce, "gast.name.nicht")
 		return
 	}
 	protokoll.Printf("homes: gast %s: %s asks to be let in", protokoll.Wort(e.ID), protokoll.Wort(p.ID)) // the id, not the name
@@ -97,6 +97,10 @@ func gastAnmelden(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		c.MaxAge = max(int(e.Bis.Sub(p.Seit).Seconds()), 1)
 	}
 	http.SetCookie(w, c)
+	if gastInApp(r) {
+		gastWartet(w, r, sp, p, nonce)
+		return
+	}
 	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
 }
 
@@ -111,7 +115,11 @@ func gastMelden(cfg StartConfig, e gast.Einladung, p gast.Person) {
 }
 
 // gastWartet is the page until an admin said yes: it asks again by itself.
-func gastWartet(w http.ResponseWriter, sp texte.Sprache, p gast.Person, nonce string) {
+func gastWartet(w http.ResponseWriter, r *http.Request, sp texte.Sprache, p gast.Person, nonce string) {
+	if gastInApp(r) {
+		gastSagen(w, gastAntwort{Stand: "wartet", Titel: fmt.Sprintf(sp.T("gast.hallo"), p.Name), Text: sp.T("gast.wartet")})
+		return
+	}
 	b := gastKopf(sp, nonce, sp.T("gast.wartet"))
 	b.WriteString("<meta http-equiv=refresh content=5><h1>" + html.EscapeString(fmt.Sprintf(sp.T("gast.hallo"), p.Name)) + "</h1><p role=status>" +
 		html.EscapeString(sp.T("gast.wartet")) + "</p><p class=k>" + html.EscapeString(sp.T("gast.wartet.text")) + "</p>")
@@ -119,7 +127,15 @@ func gastWartet(w http.ResponseWriter, sp texte.Sprache, p gast.Person, nonce st
 }
 
 // gastName is the question; the field starts empty, as one link may be many people's.
-func gastName(w http.ResponseWriter, sp texte.Sprache, code int, token, nonce string, problem texte.ID) {
+func gastName(w http.ResponseWriter, r *http.Request, sp texte.Sprache, code int, token, nonce string, problem texte.ID) {
+	if gastInApp(r) {
+		a := gastAntwort{Stand: "name", Titel: sp.T("gast.willkommen"), Text: sp.T("gast.name.wozu")}
+		if problem != "" {
+			a.Fehler = sp.T(problem)
+		}
+		gastSagen(w, a)
+		return
+	}
 	t := func(id texte.ID) string { return html.EscapeString(sp.T(id)) }
 	b := gastKopf(sp, nonce, sp.T("gast.willkommen"))
 	b.WriteString("<h1>" + t("gast.willkommen") + "</h1><p>" + t("gast.name.wozu") + "</p>")
@@ -127,11 +143,11 @@ func gastName(w http.ResponseWriter, sp texte.Sprache, code int, token, nonce st
 		b.WriteString(`<div class=achtung role=alert><p>` + t(problem) + `</p></div>`)
 	}
 	b.WriteString(`<form class=gname method=post data-ganz action="` + html.EscapeString(GastPrefix+token) + `"><label>` + t("gast.name") +
-		`<input type=text name=name required maxlength=40 autocomplete=given-name></label><button>` + t("gast.los") + `</button></form>`)
+		`<input type=text name=name required maxlength=40 autocomplete=given-name></label><button>` + t("gast.los") + `</button></form>` + gastApp(sp, r))
 	writePage(w, code, b)
 }
 
-// gastApp offers the app on an Android phone, and says whom it is for: the
+// gastApp offers the app on an Android phone: it scans the same QR code. The
 // guest's page needs none.
 func gastApp(sp texte.Sprache, r *http.Request) string {
 	if !strings.Contains(r.UserAgent(), "Android") {

@@ -139,6 +139,14 @@ house, and it should work only where the guest is — inside.
    a lost phone must not be able to make an account. A guest's link works
    only in the house's network (§3), so the same phone gains little by it.
 
+9. **The app is one more way to the same page** (owner 2026-12-26: „ja“ to
+   the app for guests). It scans the same QR code and asks the same address
+   with `Accept: application/json`; the walls (§3), the name, the admin's yes
+   and the list (§2) are the same code. The app keeps the link and the
+   guest's cookie, encrypted; it holds no device token and sees no `/napi`.
+   One who signed in in the browser is a new guest in the app, and waits for
+   a yes again.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the
