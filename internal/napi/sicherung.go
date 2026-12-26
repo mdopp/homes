@@ -97,7 +97,7 @@ const (
 	saysNoRoom        = "Auf der Box ist nicht genug Platz für diese Datei. Sag dem Admin Bescheid, dann geht es weiter."
 	saysCut           = "Die Übertragung brach ab. Die Homes-App macht beim nächsten Mal dort weiter."
 	saysStoreFailed   = "Die Box konnte die Datei nicht speichern. Versuch es später noch einmal; hilft das nicht, sag dem Admin Bescheid."
-	saysNoKey         = "Dein Archiv ist noch nicht eingerichtet. Richte es einmal auf der Archiv-Seite ein, dann sichert die Homes-App deine SMS und Anrufe verschlüsselt."
+	saysNoKey         = "Dein Archiv ist noch nicht eingerichtet. Richte es einmal auf der Archiv-Seite ein, dann sichert die Homes-App deine Anrufliste verschlüsselt."
 	saysBadKey        = "Der Schlüssel deines Archivs auf der Box ist unlesbar. Sag dem Admin Bescheid."
 	saysOnlyEncrypted = "Homes nimmt nur Sicherungen an, die die Homes-App schon auf dem Handy für dein Archiv verschlüsselt hat. Aktualisiere die Homes-App."
 )

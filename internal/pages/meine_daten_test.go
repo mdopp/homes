@@ -88,12 +88,12 @@ func TestMeineDatenSaysEachSourceInItsState(t *testing.T) {
 		`<span class="punkt rot"></span><div>Scanner<span class=k>hängt: Papierstau im Einzug: Blatt herausnehmen und den Stapel neu starten.</span><small class=schwelle>kommt, wenn du etwas schickst</small>`,
 		`<span class="punkt lauf"></span><div>Eingangsordner<span class=k>läuft gerade: Dokumente trennt und legt ab</span>`,
 		// never set up: below, with the way in
-		`<div>SMS und Anrufe<span class=k>in der Homes-App einschalten</span></div>`,
+		`<div>Anrufe<span class=k>in der Homes-App einschalten</span></div>`,
 		`<div>Facebook und LinkedIn<span class=k>Export auf dem Handy teilen → „Ins Archiv“</span></div>`,
 		`<div><a href=/standort>Standort</a><span class=k>noch nicht verbunden</span></div>`,
 		"Briefe und Rechnungen per Mail an anna+doc@box.test schicken", " frei.")
 	before(t, body, "Was ankommt", "So kommt mehr dazu")
-	before(t, body, "So kommt mehr dazu", "SMS und Anrufe")
+	before(t, body, "So kommt mehr dazu", "Anrufe")
 	mustNotContain(t, body, "anna@example.org", "mehr</span>", "<form", "<button") // no archive content, the scan's first line only, nothing to change
 	if strings.Count(body, "<li class=quelle>") != 11 {                            // no Share → Homes on this box (no Ablage)
 		t.Errorf("%d sources, want 11 (the app's four, contacts, mail, places, the scanner and the folder, mail to Dokumente, Takeout)", strings.Count(body, "<li class=quelle>"))
