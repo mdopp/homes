@@ -139,6 +139,9 @@ type Config struct {
 	// FuerDich: „Für dich“ as the app's screen, the page's parts and buttons
 	// (pages.FuerDichApp); nil: 404, the app opens the page
 	FuerDich personHandler
+	// Gaeste: „Einladen“ as the app's screen, admins only (pages.GaesteApp);
+	// nil: 404, and no „gaeste“ in /napi/kann
+	Gaeste personHandler
 	// Raeume: the page Geräte's rooms (pages.RaeumeApp); nil: 404, the app opens the page
 	Raeume Aufteilung
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
@@ -255,6 +258,8 @@ func Routen(c Config) []modul.Route {
 	add("GET /napi/jetzt", jetzt{c}.get)              // what matters now, the app's live notification (owner 2026-12-07)
 	add("GET /napi/fuer-dich", c.fuerDich)            // „Für dich“ as the app's screen (owner 2026-12-26)
 	add("POST /napi/fuer-dich", c.fuerDich)           // a button of it
+	add("GET /napi/gaeste", c.gaeste)                 // guests' invitations, an admin's (homes ADR 0007 §8)
+	add("POST /napi/gaeste", c.gaeste)                // a new one, or a button of one
 	add("GET /napi/wartet", c.wartet)                 // what waits for the person, the badge's items (owner 2026-12-11)
 	add("POST /napi/einrichtung/apps", c.einrichtung) // the phone's installed apps tick theirs
 	add("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {

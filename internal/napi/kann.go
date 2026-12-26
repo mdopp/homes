@@ -41,6 +41,9 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 	if admin && c.Laib != nil && !c.OhneAuftraege { // the Aufträge, an admin's only (laib ADR 0038 §4)
 		k.MehrDazu("auftraege")
 	}
+	if admin && c.Gaeste != nil { // „Einladen“ on the app's Kontakte (homes ADR 0007 §8)
+		k.MehrDazu("gaeste")
+	}
 	if c.AppsURL != "" { // the box's pages and apps, everyone's
 		k.MehrDazu("apps")
 		k.AppsURL = c.AppsURL + "/"

@@ -22,15 +22,21 @@ func (c Config) wartet(w http.ResponseWriter, r *http.Request) {
 }
 
 // fuerDich is GET and POST /napi/fuer-dich for the device's person.
-func (c Config) fuerDich(w http.ResponseWriter, r *http.Request) {
+func (c Config) fuerDich(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.FuerDich) }
+
+// gaeste is GET and POST /napi/gaeste; that the person is an admin, the handler checks.
+func (c Config) gaeste(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Gaeste) }
+
+// seite hands a page's own answer the device's person.
+func (c Config) seite(w http.ResponseWriter, r *http.Request, h personHandler) {
 	person := personOf(r, c.Whoami)
 	switch {
-	case c.FuerDich == nil:
+	case h == nil:
 		http.NotFound(w, r)
 		return
 	case person == "":
 		fehler(w, http.StatusForbidden, saysNoPerson)
 		return
 	}
-	c.FuerDich(w, r, person)
+	h(w, r, person)
 }

@@ -269,6 +269,16 @@ asks the internet and waits for its button.
   "stern"]}]}`, the things and their order the page's (`raumDinge`), the cards
   the favourites'. `POST {"tun":"licht_aus"}` turns off the lamps `lichter`
   counts, `{"tun":"stern","entity_id","an"}` pins one to the person's start.
+- **`GET /napi/gaeste`** is *Gäste* for the app's own screen „Einladen“,
+  admins only (403 for others; `gaeste` in `/napi/kann`'s `mehr` says so
+  beforehand): `{"karten":[…as in /napi/fuer-dich, one per open invitation, its
+  people in it, the last one, folded, what is over],"raeume":[{"name","wert",
+  "alles","dinge":[{"id","name"}]}],"musik":[{"feld","wert","text"}],"bis",
+  "stumm"}`. `POST {"tun":"neu","name","raum":[],"geraet":[],"musik":[],
+  "liste":[],"bis"}` makes one (`bis` empty: until ended), `{"tun","name"}` is a
+  button; answered with the new state, `satz`, and `link` when one was made
+  (only then), or `{"fehler"}`. A new account is not made here: that is
+  `/box/personen`, behind the login (ADR 0007 §8).
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),
