@@ -308,7 +308,8 @@ func gastMusikOf(s site) *pages.GastMusik {
 		m.Boxen.Sender = s.napi.Radio.Ist
 	}
 	if s.napi.Sammlung != nil {
-		m.Listen = s.napi.Sammlung.Listen
+		a := s.napi.Sammlung
+		m.Listen, m.Lieder, m.Bild, m.Welle, m.Text = a.Listen, a.Stuecke, a.Bild, a.Welle, a.Text
 	}
 	return m
 }

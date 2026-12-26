@@ -104,7 +104,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			gastWartet(w, r, sp, p, nonce)
 			return
 		}
-		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
+		if rest != "" && !(drin && !post && gastNeben(rest)) || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
 				protokoll.Printf("homes: gast: reading the invitations: %v", err)
 			}
@@ -113,6 +113,10 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		}
 		if !drin {
 			gastAnmelden(w, r, cfg, d, e, token, nonce)
+			return
+		}
+		if rest != "" {
+			gastNebenGeben(w, r, cfg, e, rest)
 			return
 		}
 		if post {
@@ -151,8 +155,14 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		return
 	}
 	id, do := r.PostForm.Get("geraet"), r.PostForm.Get("tun")
-	if do == gastSender || do == gastListe {
-		if code, was := gastSpielen(r, cfg, e, p, id, do, r.PostForm.Get("wert")); was != "" {
+	if do == gastSender || do == gastListe || do == gastSteuern {
+		code, was := 0, texte.ID("")
+		if wert := r.PostForm.Get("wert"); do == gastSteuern {
+			code, was = gastBefehl(r, cfg, e, id, wert)
+		} else {
+			code, was = gastSpielen(r, cfg, e, p, id, do, wert)
+		}
+		if was != "" {
 			say(code, was)
 			return
 		}

@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/gast"
+	"github.com/mdopp/homes/internal/jellyfin"
 )
 
 // Die App fragt dieselbe Adresse und bekommt dieselben Regeln: erst der Name,
@@ -113,5 +115,90 @@ func TestGastMusikInDerApp(t *testing.T) {
 	rec := gastReq(t, Gast(cfg), "POST", GastPrefix+token, zuhauseIP, url.Values{"geraet": {b.Name}, "tun": {b.Tun}, "wert": {b.Wert}}, hdr)
 	if rec.Code != http.StatusOK || gespielt(fake) != 1 {
 		t.Errorf("%d, played %d\n%s", rec.Code, gespielt(fake), rec.Body)
+	}
+}
+
+// Der Player zeigt und steuert nur, was dieser Gast gestartet hat.
+func TestGastPlayer(t *testing.T) {
+	fake, cfg, token, nord := gastMitMusik(t, alleMusik)
+	fake.ApplyCalls(true)
+	cfg.GastMusik.Lieder = func(_ context.Context, ids []string) (out []jellyfin.Stueck) {
+		for _, id := range ids {
+			out = append(out, jellyfin.Stueck{ID: id, Titel: "Lied " + id, Von: "Nordlicht", AlbumID: "a" + id, Dauer: 200})
+		}
+		return out
+	}
+	cfg.GastMusik.Bild = func(_ context.Context, album string) ([]byte, error) { return []byte("bild von " + album), nil }
+	cfg.GastMusik.Welle = func(context.Context, string) ([]byte, error) { return []byte{10, 100}, nil }
+	cfg.GastMusik.Text = func(context.Context, string) ([]jellyfin.Zeile, error) { return []jellyfin.Zeile{{Text: "La"}}, nil }
+	h, hdr := Gast(cfg), map[string]string{"Accept": gastJSON}
+	const box = "media_player.kueche_ma"
+	frage := func(form url.Values) (a gastAntwort) {
+		method := "GET"
+		if form != nil {
+			method = "POST"
+		}
+		json.Unmarshal(gastReq(t, h, method, GastPrefix+token, zuhauseIP, form, hdr).Body.Bytes(), &a)
+		if a.Musik == nil {
+			t.Fatalf("no music: %+v", a)
+		}
+		return a
+	}
+	tun := func(was, wert string) gastAntwort {
+		return frage(url.Values{"geraet": {box}, "tun": {was}, "wert": {wert}})
+	}
+	spielt := func(titel, von, inhalt string) {
+		fake.Set(box, "playing", map[string]any{"friendly_name": "Küchenbox", "supported_features": 512.0 + 1 + 2 + 4 + 4096, "media_title": titel, "media_artist": von, "media_content_id": inhalt, "volume_level": 0.4, "media_position": 30.0, "media_position_updated_at": time.Now().UTC().Format(time.RFC3339)})
+	}
+
+	spielt("Geheimes Lied", "Familie", "x")
+	if a := frage(nil); a.Musik.Spielt != nil {
+		t.Errorf("the family's music: %+v", a.Musik.Spielt)
+	}
+	vorher := len(fake.Calls())
+	if a := tun(gastSteuern, "pause"); a.Fehler == "" || len(fake.Calls()) != vorher {
+		t.Errorf("steered the family's music: %+v", a)
+	}
+
+	tun(gastListe, "p1")
+	spielt("Lied l2", "Nordlicht", "x")
+	a := frage(nil)
+	s := a.Musik.Spielt
+	if s == nil || s.Titel != "Lied l2" || s.Von != "Nordlicht" || s.Name != "Küchenbox" || !s.Spielt || s.Dauer != 200 || s.Laut == nil || s.Sekunden == nil || len(s.Bild) != 1 || s.Bild[0] != "bild/al2" || s.Lied != "l2" {
+		t.Fatalf("the guest's own: %+v", s)
+	}
+	if w := a.Musik.Wahl[0]; len(w.Bilder) != 2 || w.Bilder[0] != "bild/al1" {
+		t.Errorf("the playlist's covers: %+v", w)
+	}
+	for weg, code := range map[string]int{"bild/al2": 200, "bild/al3": 404, "bild/": 404, "anderes": 404, "lied/l2": 200, "lied/l3": 404} {
+		if rec := gastReq(t, h, "GET", GastPrefix+token+"/"+weg, zuhauseIP, nil, nil); rec.Code != code {
+			t.Errorf("%s: %d", weg, rec.Code)
+		}
+	}
+	if rec := gastReq(t, h, "GET", GastPrefix+token+"/bild/al2", draussenIP, nil, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("a cover outside: %d", rec.Code)
+	}
+	if b := gastReq(t, h, "GET", GastPrefix+token+"/lied/l1", zuhauseIP, nil, nil).Body.String(); !strings.Contains(b, `{"welle":[10,100],"zeilen":[{"text":"La"}]}`) {
+		t.Errorf("the wave and the words: %s", b)
+	}
+	vorher = len(fake.Calls())
+	if a := tun(gastSteuern, "laut:0.6"); a.Fehler != "" || len(fake.Calls()) != vorher+1 {
+		t.Errorf("louder: %+v", a.Fehler)
+	}
+	for _, falsch := range []string{"aus", "laut", "laut:x", "laut:-1", "pause:3", "stand", ""} {
+		if a := tun(gastSteuern, falsch); a.Fehler == "" {
+			t.Errorf("%q was taken", falsch)
+		}
+	}
+	spielt("Geheimes Lied", "Familie", "x") // somebody at home took over
+	vorher = len(fake.Calls())
+	if a := tun(gastSteuern, "pause"); a.Musik.Spielt != nil || len(fake.Calls()) != vorher {
+		t.Errorf("taken over: %+v", a.Musik.Spielt)
+	}
+
+	tun(gastSender, nord)
+	fake.Set(box, "playing", map[string]any{"friendly_name": "Küchenbox", "supported_features": 512.0 + 1 + 4096, "media_content_id": nord})
+	if s := frage(nil).Musik.Spielt; s == nil || s.Titel != "Welle Nord" || s.Tun != gastSender {
+		t.Errorf("the station: %+v", s)
 	}
 }

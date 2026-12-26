@@ -214,6 +214,25 @@ func (s *Service) Listen(ctx context.Context, person string) ([]jellyfin.Playlis
 	return s.listen(ctx, person, da)
 }
 
+// Stuecke are the songs ids names, in that order; none while the collection is not read.
+func (s *Service) Stuecke(ctx context.Context, ids []string) []jellyfin.Stueck {
+	ls, _, err := s.stand(ctx, immer)
+	if err != nil {
+		return nil
+	}
+	nach := make(map[string]jellyfin.Stueck, len(ls))
+	for _, l := range ls {
+		nach[l.ID] = l
+	}
+	out := make([]jellyfin.Stueck, 0, len(ids))
+	for _, id := range ids {
+		if l, ok := nach[id]; ok {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 func (s *Service) listen(ctx context.Context, person string, da map[string]bool) ([]jellyfin.Playlist, error) {
 	ps, err := s.Musik.Playlists(ctx, person)
 	if err != nil {
