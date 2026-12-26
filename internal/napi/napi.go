@@ -136,6 +136,9 @@ type Config struct {
 	// Wartet: where Homes reads what waits for a person (internal/warten),
 	// the one count of /napi/jetzt and /napi/wartet; nil: nothing waits
 	Wartet *warten.Quellen
+	// FuerDich: „Für dich“ as the app's screen, the page's parts and buttons
+	// (pages.FuerDichApp); nil: 404, the app opens the page
+	FuerDich personHandler
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
 	// laib ADR 0038 amendment 2026-12-05); nil: a card can go to Claude only.
 	Katalog *judge.Katalog
@@ -248,6 +251,8 @@ func Routen(c Config) []modul.Route {
 	add("GET /napi/start", c.start)                   // Start's sections in their one order (owner 2026-12-06)
 	add("GET /napi/einrichtung", c.einrichtung)       // the person's modules and their setup tasks
 	add("GET /napi/jetzt", jetzt{c}.get)              // what matters now, the app's live notification (owner 2026-12-07)
+	add("GET /napi/fuer-dich", c.fuerDich)            // „Für dich“ as the app's screen (owner 2026-12-26)
+	add("POST /napi/fuer-dich", c.fuerDich)           // a button of it
 	add("GET /napi/wartet", c.wartet)                 // what waits for the person, the badge's items (owner 2026-12-11)
 	add("POST /napi/einrichtung/apps", c.einrichtung) // the phone's installed apps tick theirs
 	add("GET /napi/whoami", func(w http.ResponseWriter, r *http.Request) {

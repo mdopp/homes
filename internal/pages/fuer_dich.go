@@ -238,34 +238,40 @@ func fuerDichFrage(t func(string) string, tun string, a aufgabe, klasse, frage s
 		`><input type=hidden name=name value="` + esc(a.schluessel()) + `"><button class=` + klasse + ` data-laeuft="` + esc(t(tun+".laeuft")) + `">` + esc(t(tun)) + `</button></form>`
 }
 
-// fuerDichTun answers the page's buttons: a stuck card goes on or ends, a
-// thing for another day is done, put off, put away or taken back.
+// fuerDichTun answers the page's buttons.
 func fuerDichTun(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	r.ParseForm()
-	user, tun, name := r.Header.Get("Remote-User"), r.PostForm.Get("tun"), r.PostForm.Get("name")
+	id, _ := strconv.Atoi(r.PostForm.Get("id"))
+	tun := r.PostForm.Get("tun")
+	if nein, code := fuerDichTat(r, cfg, tun, r.PostForm.Get("name"), id); nein != "" {
+		http.Error(w, nein, code)
+		return
+	}
+	fuerDichSeite(w, r, cfg, fd(r)("sagt."+tun))
+}
+
+// fuerDichTat does what a button of the page or the app says: a stuck card
+// goes on or ends, a thing for another day is done, put off, put away or
+// taken back. nein: why it did not, "" when it did.
+func fuerDichTat(r *http.Request, cfg StartConfig, tun, name string, id int) (nein string, code int) {
+	user := r.Header.Get("Remote-User")
 	ctx, cancel := context.WithTimeout(r.Context(), aufgabeWait)
 	defer cancel()
-	id, _ := strconv.Atoi(r.PostForm.Get("id"))
 	var err error
 	switch {
 	case tun == "weiter" || tun == "beenden":
 		if !isAdmin(r) || cfg.Wartet == nil || cfg.Wartet.Brett == nil {
-			http.Error(w, texte.Von(r).T("seite.admins"), http.StatusForbidden)
-			return
+			return texte.Von(r).T("seite.admins"), http.StatusForbidden
 		}
 		err = auftragTun(ctx, cfg.Wartet.Brett, name, tun)
 	case !slices.Contains([]string{"spaeter", "nicht", "zurueck", "erledigt"}, tun), len(name) > 200, id <= 0 && (name == "" || tun == "erledigt" || cfg.Weg == nil), id > 0 && cfg.Laib == nil:
-		http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
-		return
+		return "Das geht hier nicht.", http.StatusBadRequest
 	case id > 0:
 		if nein, code := aufgabeDarf(ctx, cfg.Laib, id, user, isAdmin(r)); nein != "" {
-			http.Error(w, nein, code)
-			return
+			return nein, code
 		}
 		if err = laibTun(ctx, cfg, id, user, tun); err != nil {
-			said, code := aufgabeProblem(err)
-			http.Error(w, said, code)
-			return
+			return aufgabeProblem(err)
 		}
 	default:
 		now, _ := cfg.clock()
@@ -273,10 +279,9 @@ func fuerDichTun(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 	if err != nil {
 		protokoll.Printf("homes: für dich: %s: %v", protokoll.Wort(tun), err)
-		http.Error(w, fd(r)("fehler"), http.StatusBadGateway)
-		return
+		return fd(r)("fehler"), http.StatusBadGateway
 	}
-	fuerDichSeite(w, r, cfg, fd(r)("sagt."+tun))
+	return "", 0
 }
 
 // auftragTun sends a stuck card back to its worker, or takes it off the board.

@@ -258,6 +258,12 @@ asks the internet and waits for its button.
   `/willkommen`, where the first login lands: „Hallo <Vorname>“, the
   username, and *Deine nächsten Schritte*, the open tasks of Homes' own as
   links (or „Alles eingerichtet.“).
+- **`GET /napi/fuer-dich`** is the page for the app's own screen (owner
+  2026-12-26): `{"karten":[{"titel","zu","zeilen":[{"titel","text","mehr",
+  "knoepfe":[{"wort","haupt","laeuft","frage","link"|"tun","id","name"}]}]}],
+  "stumm":[…]}`. A button with a `link` opens it; one with `tun` goes back as
+  `POST {"tun","id","name"}` (after its `frage`), answered with the new state
+  and `satz`, what it did, or `{"fehler"}`.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),

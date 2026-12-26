@@ -20,3 +20,17 @@ func (c Config) wartet(w http.ResponseWriter, r *http.Request) {
 	person := personOf(r, c.Whoami)
 	sag(w, c.Wartet.Fuer(r.Context(), texte.Von(r), person, person != "" && c.Einrichtung.IstAdmin(person)))
 }
+
+// fuerDich is GET and POST /napi/fuer-dich for the device's person.
+func (c Config) fuerDich(w http.ResponseWriter, r *http.Request) {
+	person := personOf(r, c.Whoami)
+	switch {
+	case c.FuerDich == nil:
+		http.NotFound(w, r)
+		return
+	case person == "":
+		fehler(w, http.StatusForbidden, saysNoPerson)
+		return
+	}
+	c.FuerDich(w, r, person)
+}

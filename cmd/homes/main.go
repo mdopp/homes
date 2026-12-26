@@ -170,6 +170,7 @@ func tabelle(s site) []modul.Route {
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
 	karte.Archive, karte.ArchivURL = archivOf(s)
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
+	s.napi.FuerDich = pages.FuerDichApp(familyOf(s)) // „Für dich“ on the phone (owner 2026-12-26)
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
