@@ -46,6 +46,7 @@ type Aehnlich interface {
 type Bandsuche interface {
 	Band(ctx context.Context, name string) (anzeige, mbid string, err error)
 	Titel(ctx context.Context, ids []string) (map[string]string, error)
+	Namen(ctx context.Context, ids []string) (map[string][]string, error)
 }
 
 // Band is one offered, and whether the person tapped it.
@@ -182,6 +183,7 @@ func keineBand(name string) bool { return strings.Contains(name, " - ") }
 // Tippen turns an offered band on or off; on, bands heard along with it
 // come right after it. That they could not be asked for is no error.
 func (s *Service) Tippen(ctx context.Context, person, name string) error {
+	s.Richten(ctx, person)
 	an, mbid := false, ""
 	if err := s.aendern(person, func(st *Stand) {
 		if i := slices.IndexFunc(st.Bands, gleich(name)); i >= 0 {

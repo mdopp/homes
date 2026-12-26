@@ -4220,7 +4220,11 @@ them what the person hears most, the rest any of the collection, more by
 `tun=mehr`, one by its name by `tun=suchen`. A tap (`tun=band`) turns a band on
 or off; on, up to four bands others hear along with it follow it, from
 ListenBrainz (`internal/listenbrainz`) by the band's MusicBrainz id: from the
-file's tags, else looked up by name (`internal/musicbrainz`). Only the band goes
+file's tags or as Jellyfin found it, else looked up by name (`internal/musicbrainz`).
+Jellyfin goes by the name alone and may take a namesake: MusicBrainz is asked once
+who is behind such an id (`internal/mix/richten.go`, kept in
+`HOMES_DATA/musik-namen.json`); nobody of that name, and the id goes, with the bands
+that came along and were not tapped, and an album's cover shows the band. Only the band goes
 out, never who asks; the answers are kept two months for everyone in
 `HOMES_DATA/musik-aehnlich.json`. One may go on without a choice. „Aus YouTube Music
 übernehmen“ (`internal/pages/musik_verlauf.go`, `internal/mix/verlauf.go`) takes

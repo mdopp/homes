@@ -488,6 +488,8 @@ func (demoMusik) Bild(_ context.Context, id string) ([]byte, error) {
 	return b.Bytes(), err
 }
 
+func (demoMusik) Namen(context.Context, []string) (map[string][]string, error) { return nil, nil }
+
 func (demoMusik) MeistGehoert(context.Context, string) ([]string, error) {
 	return []string{"Lichter an", "Kein Weg zurück", "Halb so wild", "Montagmorgen", "Salz"}, nil
 }

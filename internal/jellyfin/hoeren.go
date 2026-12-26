@@ -152,9 +152,10 @@ func (c *Client) Fuellen(ctx context.Context, person, id, name string, lieder []
 
 // Kuenstler is an artist of the household's music; MBID is MusicBrainz's
 // id for them, "" when the files carry none; Bild is the item whose picture
-// shows them: their own, else one of their albums', "" for none.
+// shows them: their own, else one of their albums', "" for none; Cover is
+// the album's, for whom Jellyfin took for a namesake.
 type Kuenstler struct {
-	ID, Name, MBID, Bild string
+	ID, Name, MBID, Bild, Cover string
 }
 
 // AlleKuenstler are the folder's album artists.
@@ -191,7 +192,7 @@ func (c *Client) AlleKuenstler(ctx context.Context, ordner string) ([]Kuenstler,
 	}
 	ks := make([]Kuenstler, 0, len(leute.Items))
 	for _, it := range leute.Items {
-		k := Kuenstler{it.ID, it.Name, it.Provider["MusicBrainzArtist"], cover[it.ID]}
+		k := Kuenstler{it.ID, it.Name, it.Provider["MusicBrainzArtist"], cover[it.ID], cover[it.ID]}
 		if it.Bilder["Primary"] != "" {
 			k.Bild = it.ID
 		}
