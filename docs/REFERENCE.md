@@ -1989,7 +1989,7 @@ asks the internet and waits for its button.
   used in that hour, day or month, named as the bar is (*12–13 Uhr*,
   *Mittwoch, 5. November*, *5. November*, *März 2026*; only what was,
   never the estimate; a bar without values *noch keine Werte*)
-  (*12–13 Uhr: 0,9 kWh verbraucht · 0,6 selbst erzeugt
+  (*12–13 Uhr: 0,9 kWh verbraucht · 0,6 direkt von der Sonne
   · 0,3 aus dem Netz · 0,05 ins Netz*; Verbrauch = Erzeugt − Ins Netz +
   Netzbezug + aus dem Akku − in den Akku), and when HA's energy dashboard
   (`energy/get_prefs`) counts devices, the three that used most and the
