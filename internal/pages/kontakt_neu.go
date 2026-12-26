@@ -41,7 +41,7 @@ func einladenKnopf(r *http.Request, cfg StartConfig) string {
 		return ""
 	}
 	return `<form method=post action=` + KontaktEinladenPath + ` class=einladen data-teilen><button data-laeuft="` + wort(texte.PruefenErstelltLaeuft) + `" data-kopiert="` + wort(texte.PruefenKopiert) +
-		`" data-nochmal="` + wort(texte.PruefenNochmal) + `">` + wort(texte.EinladenKnopf) + `</button><small class=wozu>` + wort(texte.EinladenWozu) + `</small></form>`
+		`" data-nochmal="` + wort(texte.PruefenNochmal) + `">` + wort(texte.EinladenKnopf) + `</button></form>`
 }
 
 // KontaktEinladen makes a new person's link and answers the message to send with it, a refusal as one
@@ -151,8 +151,8 @@ func neuZusammen(b *strings.Builder, f kontaktantwort.Frage, k kontaktantwort.Ka
 }
 
 // neuStyle is the candidates' list: each a row, its button at the end.
-const neuStyle = `<style>.kandidaten{list-style:none;margin:0 0 18px;padding:0}.kandidaten li{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 10px;padding:12px 14px;border-radius:16px;background:var(--card)}` +
-	`.kandidaten .knopf{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}</style>`
+const neuStyle = `<style>.kandidaten{list-style:none;margin:0 0 18px;padding:0}.kandidaten li{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 10px;padding:12px 14px;border-radius:var(--radius-m);background:var(--card)}` +
+	`.kandidaten .knopf{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}</style>`
 
 // neuKandidaten are the cards of the answer f's book (the household's, or its sender's own) that may
 // be the person of it while it is open; Radicale not answering: none.

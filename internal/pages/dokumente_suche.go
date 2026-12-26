@@ -42,8 +42,6 @@ func dokSucheAus(r *http.Request) dokSuche {
 	return s
 }
 
-func (s dokSuche) leer() bool { return s == dokSuche{} }
-
 // link is the list's address with one more part set.
 func (s dokSuche) link(k, v string) string {
 	q := url.Values{}
@@ -99,17 +97,9 @@ func DokumenteSuche(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		s := dokSucheAus(r)
-		if r.URL.Query().Get("teil") == "1" {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-store")
-			if !s.leer() {
-				fmt.Fprint(w, dokTreffer(r, cfg, s))
-			}
-			return
-		}
 		b := familyHead(r, cfg, s.titel())
 		b.WriteString(dokFindenStyle + `<p class=k><a href=` + DokumentePath + `>‹ ` + texte.Von(r).T("dok.zurueck") + `</a></p><h1>` + html.EscapeString(s.titel()) + "</h1>" +
-			dokSuchForm(s) + `<div id=dsuche-treffer data-fehler="` + html.EscapeString("<p class=k>"+texte.Von(r).T("dok.fehler")+"</p>") + `">` + dokTreffer(r, cfg, s) + "</div>" + dokSucheScript)
+			dokSuchForm(s) + trefferPlatz(r) + dokTreffer(r, cfg, s) + trefferEnde)
 		writePage(w, http.StatusOK, b)
 	}
 }
@@ -117,15 +107,13 @@ func DokumenteSuche(cfg StartConfig) http.HandlerFunc {
 // dokSuchForm is the one search field; on a list, its Bereich, type and
 // person stay set.
 func dokSuchForm(s dokSuche) string {
-	field, knopf := texte.T("dok.suchen.feld"), texte.T("dok.suchen")
 	var keep strings.Builder
 	for _, p := range [][2]string{{"bereich", s.bereich}, {"typ", s.typ}, {"person", s.person}} {
 		if p[1] != "" {
 			keep.WriteString(`<input type=hidden name=` + p[0] + ` value="` + html.EscapeString(p[1]) + `">`)
 		}
 	}
-	return `<form class=dsuche method=get action=` + DokumenteSuchePath + ` role=search><input type=search name=q value="` + html.EscapeString(s.q) + `" placeholder="` + field +
-		`" aria-label="` + field + `" autocomplete=off enterkeyhint=search>` + keep.String() + `<button data-laeuft="` + texte.T("dok.sucht") + `" data-knopf="` + knopf + `">` + knopf + `</button></form>`
+	return suchfeld(DokumenteSuchePath, s.q, texte.T("dok.suchen.feld"), keep.String())
 }
 
 // dokFinden is the Dokumente page's first section: the search field, the
@@ -147,11 +135,11 @@ func dokFinden(r *http.Request, cfg StartConfig) (string, cards.Card) {
 	})
 	zuletzt := zuletztAbgelegt(r, cfg, docs)
 	b := strings.Builder{}
-	b.WriteString(`<section class=finden aria-labelledby=finden><h2 id=finden>` + texte.Von(r).T("dok.finden") + "</h2>" + dokSuchForm(dokSuche{}) +
-		`<div id=dsuche-treffer data-fehler="` + html.EscapeString("<p class=k>"+texte.Von(r).T("dok.fehler")+"</p>") + `"></div>`)
+	b.WriteString(`<section class=finden aria-labelledby=finden><h2 id=finden hidden>` + texte.Von(r).T("dok.finden") + "</h2>" + dokSuchForm(dokSuche{}) +
+		trefferPlatz(r))
 	if err != nil {
 		protokoll.Printf("homes: dokumente: order: %v", err)
-		b.WriteString("<p class=k>" + texte.Von(r).T("dok.fehler") + "</p></section>")
+		b.WriteString("<p class=k>" + texte.Von(r).T("dok.fehler") + "</p>" + trefferEnde + "</section>")
 		return b.String(), zuletzt
 	}
 	chip := func(href, text string, n int) string {
@@ -177,7 +165,7 @@ func dokFinden(r *http.Request, cfg StartConfig) (string, cards.Card) {
 	for _, p := range o.Personen {
 		b.WriteString(chip(none.link("person", p), html.EscapeString(fmt.Sprintf(texte.Von(r).T("dok.fuer"), p)), 0))
 	}
-	b.WriteString("</ul></section>" + dokSucheScript)
+	b.WriteString("</ul>" + trefferEnde + "</section>")
 	return b.String(), zuletzt
 }
 
@@ -196,7 +184,7 @@ func dokTreffer(r *http.Request, cfg StartConfig, s dokSuche) string {
 	if len(es) == 0 {
 		leer := map[string]string{"versicherungen": "dok.versicherungen.leer", "garantie": "dok.garantie.leer"}[s.nur]
 		if s.q != "" {
-			return "<p class=k>" + html.EscapeString(fmt.Sprintf(texte.Von(r).T("dok.keine"), s.q)) + "</p>"
+			return "<p class=k>" + html.EscapeString(fmt.Sprintf(texte.Von(r).T(texte.SucheKeine), s.q)) + "</p>"
 		}
 		return "<p class=k>" + texte.Von(r).T(texte.ID(cmp.Or(leer, "dok.leer"))) + "</p>"
 	}
@@ -267,25 +255,8 @@ func dokZeile(e paperless.Eintrag, nur string, loc *time.Location) (string, stri
 
 // A tile per Bereich, two to a row on a phone, four on a wide screen; the
 // chips wrap; neither has a border (the Homes look).
-const dokFindenStyle = `<style>.finden{margin:18px 0 0}.finden h2{margin:0;font-size:1rem}.dsuche input[type=search]{flex:1;width:auto}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}.chips a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.9rem;text-decoration:none}
+const dokFindenStyle = `<style>.finden{margin:18px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}.chips a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:var(--radius-s);background:var(--card);color:var(--ink);font-size:.9rem;text-decoration:none}
 .chips a span{font-weight:400;color:var(--muted)}.bereiche{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0;padding:0;list-style:none}
-.bereiche a{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 14px;border-radius:14px;background:var(--card);color:var(--ink);text-decoration:none}
-.bereiche b{font-weight:600;overflow-wrap:anywhere}.bereiche span{font-size:.85rem;color:var(--muted)}@media (min-width:40rem){.bereiche{grid-template-columns:repeat(4,minmax(0,1fr))}}
-#dsuche-treffer[aria-busy=true]{opacity:.6}</style>`
-
-// dokSucheScript fetches the list into its place while typing (from three
-// letters, after a pause) and on Suchen, instead of a new page; on the
-// list's own page the address follows. No answer within 15 s: the
-// place says so, the button is back.
-const dokSucheScript = `<script>(function(){if(window.homesDokSuche)return;window.homesDokSuche=1;var t=null,n=0;
-function hol(f){var z=document.getElementById('dsuche-treffer');if(!z||!window.fetch||!window.AbortController)return false;
-var u=f.getAttribute('action')+'?'+new URLSearchParams(new FormData(f)).toString(),b=f.querySelector('button'),k=++n,ctl=new AbortController(),uhr=setTimeout(function(){ctl.abort()},15e3);
-if(b){b.disabled=true;b.textContent=b.getAttribute('data-laeuft')}z.setAttribute('aria-busy','true');
-function fertig(){clearTimeout(uhr);if(k!==n)return;z.removeAttribute('aria-busy');if(b){b.disabled=false;b.textContent=b.getAttribute('data-knopf')}}
-fetch(u+'&teil=1',{credentials:'same-origin',headers:{'X-Homes-Skript':'1'},signal:ctl.signal}).then(function(r){if(!r.ok)throw 0;return r.text()})
-.then(function(h){if(k!==n)return;z.innerHTML=h;if(location.pathname===f.getAttribute('action'))history.replaceState(null,'',u);fertig()})
-.catch(function(){if(k===n)z.innerHTML=z.getAttribute('data-fehler');fertig()});return true}
-document.addEventListener('submit',function(e){var f=e.target;if(f.classList&&f.classList.contains('dsuche')&&hol(f))e.preventDefault()},true);
-document.addEventListener('input',function(e){var f=e.target.form;if(!f||!f.classList.contains('dsuche'))return;clearTimeout(t);var v=e.target.value.trim();
-if(v.length>0&&v.length<3)return;t=setTimeout(function(){hol(f)},400)})})()</script>`
+.bereiche a{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 14px;border-radius:var(--radius-m);background:var(--card);color:var(--ink);text-decoration:none}
+.bereiche b{font-weight:600;overflow-wrap:anywhere}.bereiche span{font-size:.85rem;color:var(--muted)}@media (min-width:40rem){.bereiche{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>`

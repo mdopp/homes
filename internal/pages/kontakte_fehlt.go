@@ -103,5 +103,5 @@ func fehltZeilen(r *http.Request, cfg StartConfig, cs []caldav.Contact, buch str
 }
 
 // The card is an invitation, not an alarm; the row's „Fragen“ a small labelled button at its right end.
-const fehltStyle = `<style>.fehlt{margin:16px 0 0;padding:14px 16px;border-radius:16px;background:var(--accent-soft)}.fehlt p{margin:0 0 10px}.fehlt form.teilen{margin:0}
+const fehltStyle = `<style>.fehlt{margin:16px 0 0;padding:14px 16px;border-radius:var(--radius-m);background:var(--accent-soft)}.fehlt p{margin:0 0 10px}.fehlt form.teilen{margin:0}
 .kontakte li:has(form.fragen){padding-right:104px}.kontakte li form.fragen button{min-width:auto;padding:0 14px;min-height:40px;background:var(--accent);color:var(--bg)}.kontakte li .fehlt-zeile{display:block;margin-top:2px;color:var(--muted);font-size:.85rem}</style>`

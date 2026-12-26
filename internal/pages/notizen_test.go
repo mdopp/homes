@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
@@ -72,7 +73,7 @@ func TestNotizenListsTheNewest(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	mustContain(t, body, `<form method=get action=/notizen`, `name=q`, `type=search`,
+	mustContain(t, body, `<form class=suche method=get action=/notizen`, `name=q`, `type=search`,
 		"<h2 id=karte-zuletzt-geaendert>Zuletzt geändert</h2>",
 		`<a href="/notizen/einkaufsliste.md">Einkaufsliste</a>`,
 		`<a href="/notizen/rezepte/apfelkuchen.md">Apfelkuchen</a>`,
@@ -180,7 +181,7 @@ func TestNotizenSaysPlainlyWhatDoesNotAnswer(t *testing.T) {
 		if code != 200 {
 			t.Fatalf("%s → %d", path, code)
 		}
-		mustContain(t, body, `<form method=get action=/notizen`)
+		mustContain(t, body, `<form class=suche method=get action=/notizen`)
 		if n := strings.Count(body, "<p class=k>Die Notizen lassen sich gerade nicht lesen.</p>"); n != 1 {
 			t.Fatalf("%s: the notes said %d times, want once:\n%s", path, n, body)
 		}
@@ -322,6 +323,7 @@ func TestNotizenLinesArePlain(t *testing.T) {
 		}
 		_, body, _ := familyPage(t, Notizen, cfg, "GET", q, "")
 		mustContain(t, body, "Gewerk Heizung · Firma Huber GmbH · Telefon 089 111 · Notiz Wartung", "Bad: Anna, samstags")
+		body = regexp.MustCompile(`(?s)<script>.*?</script>`).ReplaceAllString(body, "")
 		mustNotContain(t, body, "|", "Gewerk · Firma", "Gewerk Firma", "- Bad", "---")
 	}
 }
@@ -340,8 +342,8 @@ func TestNotizenWordsFromASentence(t *testing.T) {
 	// no example word: every word of the query has just failed
 	for _, q := range []string{"Wann kommt der Schornsteinfeger?", "wo liegt der Reisepass", "wo ist das"} {
 		_, body, _ := familyPage(t, Notizen, StartConfig{Notes: nd}, "GET", "/notizen?q="+url.QueryEscape(q), "")
-		mustContain(t, body, "Nichts gefunden.", "Versuch es mit einem anderen Wort, das in der Notiz stehen könnte.")
-		mustNotContain(t, body, "z. B.", "„Schornsteinfeger“.", "„Reisepass“", "einzelnen Wort")
+		mustContain(t, body, "Nichts gefunden für „"+html.EscapeString(q)+"“.")
+		mustNotContain(t, body, "„Schornsteinfeger“.", "„Reisepass“", "einzelnen Wort")
 	}
 }
 

@@ -50,7 +50,6 @@ func Geraete(store *devices.Store, publicURL string, family StartConfig) http.Ha
 			b.WriteString(telefonZeile(r, d, "/box/geraete", d.UID))
 		}
 		b.WriteString("</table>")
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write([]byte(b.String()))
+		writePage(w, http.StatusOK, b)
 	}
 }

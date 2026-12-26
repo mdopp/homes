@@ -51,7 +51,7 @@ func TestRezepteListsTheHouseholdsRecipes(t *testing.T) {
 		if code != 200 {
 			t.Fatalf("%s: %d", user, code)
 		}
-		mustContain(t, body, "<h1>Rezepte</h1>", ">Kürbissuppe</a>", ">Lasagne</a>", `href="/notizen/`, `data-laeuft="Sucht …">Suchen</button>`,
+		mustContain(t, body, "<h1>Rezepte</h1>", ">Kürbissuppe</a>", ">Lasagne</a>", `href="/notizen/`, `<form class=suche method=get action=/rezepte role=search>`,
 			`<form method=get action=/einkauf/rezepte><button data-laeuft="Öffnet …">Für den Einkauf auswählen</button></form>`)
 		mustNotContain(t, body, "Hokkaido kaufen")
 		before(t, body, "Kürbissuppe", "Lasagne")
@@ -64,7 +64,7 @@ func TestRezepteSearchEmptyAndFailing(t *testing.T) {
 	mustContain(t, body, ">Kürbissuppe</a>", `value="hokkaido"`)
 	mustNotContain(t, body, ">Lasagne</a>", "Hokkaido kaufen", "geändert 01.01.0001", "Für den Einkauf") // no Einkauf on this box
 	_, body = rezepteGet(t, cfg, RezeptePath+"?q=pizza", "anna", "family")
-	mustContain(t, body, "Kein Rezept zu „pizza“.", `<a href=/rezepte>Alle Rezepte</a>`)
+	mustContain(t, body, "Nichts gefunden für „pizza“.")
 	empty, _ := notes.Open(t.TempDir())
 	_, body = rezepteGet(t, StartConfig{Notes: empty}, RezeptePath, "anna", "family")
 	mustContain(t, body, "Noch kein Rezept. Teile eine Rezeptseite mit der Homes-App oder schick den Link an Homes.")
@@ -83,7 +83,7 @@ func TestRezepteAreEinkaufsTab(t *testing.T) {
 	d := rezeptNotes(t)
 	_, cal := calendar(t)
 	cfg := StartConfig{Notes: d, Einkauf: &einkauf.Liste{DAV: cal}}
-	const reiter = `<nav class=segmente aria-label=Einkauf><a href=/einkauf>Liste</a><a href=/rezepte aria-current=page>Rezepte</a></nav>`
+	const reiter = `<nav class=parts aria-label=Einkauf><a href=/einkauf>Liste</a><a href=/rezepte aria-current=page>Rezepte</a></nav>`
 	_, body := rezepteGet(t, cfg, RezeptePath, "anna", "family")
 	mustContain(t, body, reiter)
 	_, body, _ = familyPage(t, Einkauf, cfg, "GET", EinkaufRezeptePath, "family")
@@ -91,7 +91,7 @@ func TestRezepteAreEinkaufsTab(t *testing.T) {
 	_, body, _ = familyPage(t, Notizen, cfg, "GET", "/notizen", "family")
 	mustNotContain(t, body, "href=/rezepte")
 	_, body = rezepteGet(t, StartConfig{Notes: d}, RezeptePath, "anna", "family")
-	mustNotContain(t, body, "class=segmente")
+	mustNotContain(t, body, "class=parts")
 	_, body, _ = familyPage(t, Notizen, StartConfig{Notes: d}, "GET", "/notizen", "family")
 	mustContain(t, body, "<a href=/rezepte>Rezepte</a>")
 }

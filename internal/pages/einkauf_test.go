@@ -197,7 +197,7 @@ func TestListen(t *testing.T) {
 
 	_, body, _ := familyPage(t, Einkauf, cfg, "GET", EinkaufPath, "family")
 	mustContain(t, body, "<summary>Listen verwalten</summary>", `<input type=radio name=fuer value=mich>`)
-	mustNotContain(t, body, "<nav class=listen", "Diese Liste löschen") // one list: no switch; the household's stays
+	mustNotContain(t, body, "<nav class=parts", "Diese Liste löschen") // one list: no switch; the household's stays
 
 	rec := post(t, h, EinkaufPath, url.Values{"tun": {"neu"}, "name": {"Baumarkt"}, "fuer": {"haushalt"}}, "anna", nil)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/einkauf?liste=liste-baumarkt&neu=1" {
@@ -219,7 +219,7 @@ func TestListen(t *testing.T) {
 
 	mine := "/einkauf?liste=" + url.QueryEscape("anna/liste-geschenke-fuer-ben")
 	_, body, _ = familyPageAs(t, Einkauf, cfg, "GET", mine+"&neu=1", "anna", "family")
-	mustContain(t, body, "<h1>Geschenke für Ben</h1>", saysListeMine, saysListMade, `<nav class=listen aria-label=Listen><a href="/einkauf">Einkauf</a>`,
+	mustContain(t, body, "<h1>Geschenke für Ben</h1>", saysListeMine, saysListMade, `<nav class="parts zwei" aria-label=Listen><a href="/einkauf">Einkauf</a>`,
 		`<a href="/einkauf?liste=liste-baumarkt">Baumarkt</a>`, `aria-current=page>Geschenke für Ben <span class=meine>nur für dich</span></a>`,
 		`<span hidden>`+ListeLive(caldav.ListRef{Person: "anna", Slug: "liste-geschenke-fuer-ben"})+`</span>`, `data-frage="Liste „Geschenke für Ben“ mit allen Zeilen löschen?"`)
 	mustNotContain(t, body, "anna/liste", "geschenke-fuer-ben</span>") // the live token is not the list's name

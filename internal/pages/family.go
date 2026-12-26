@@ -45,7 +45,6 @@ const (
 	saysNoDocuments    = "Die Dokumente antworten gerade nicht."
 	// what to do when a search finds nothing (haus#13): no example word,
 	// since every word of the query has just failed
-	saysTryAnother  = "Versuch es mit einem anderen Wort, das in der Notiz stehen könnte."
 	saysNoFavorites = "Deine Favoriten lassen sich gerade nicht lesen."
 	saysFavsUnseen  = "Deine Favoriten sind gerade nicht zu sehen."
 )
@@ -60,37 +59,36 @@ var gestaltungCSS = regexp.MustCompile(`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/\n?`).Repl
 // Homes' own rules use its tokens only: scripts/farben.py fails CI on a colour literal.
 var frame = `<style>` + gestaltungCSS + `
 *{box-sizing:border-box}html{background:var(--bg)}
-body{margin:0 auto;max-width:40rem;padding:0 16px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
-h1{font-size:1.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:22px 0 2px;overflow-wrap:anywhere}.marke{display:flex;align-items:center;gap:14px;margin:22px 0 10px}.marke svg{width:52px;height:52px;flex:none}.marke h1{margin:0}.marke .claim{margin:2px 0 0;color:var(--muted);font-size:.95rem}
+body{margin:0 auto;max-width:40rem;padding:0 24px calc(40px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);-webkit-text-size-adjust:100%;overflow-wrap:break-word}
+h1{font-size:var(--text-section);font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}.marke{display:flex;align-items:center;gap:14px;margin:22px 0 10px}.marke svg{width:52px;height:52px;flex:none}.marke h1{margin:0}.marke .claim{margin:2px 0 0;color:var(--muted);font-size:.95rem}
 p{margin:12px 0}a{color:var(--accent)}.k{color:var(--muted)}
-button{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:0;border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}
-input:is(:not([type]),[type=text],[type=url],[type=email],[type=tel],[type=password],[type=number],[type=search]),select,textarea{max-width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 14px;min-height:44px}
-h3{font-size:.95rem;font-weight:700;margin:22px 2px 8px}input[type=search]{border-radius:999px;padding:0 16px;width:min(24rem,62vw)}
-form[role=search]{display:flex;gap:8px;margin:16px 0 0}
+button{font:inherit;font-size:.85rem;font-weight:600;color:var(--accent);background:var(--accent-soft);border:0;border-radius:var(--radius-s);padding:0 16px;min-height:44px;cursor:pointer;white-space:nowrap}
+input:is(:not([type]),[type=text],[type=url],[type=email],[type=tel],[type=password],[type=number],[type=search]):where(:not(.field input)),select,textarea{max-width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 14px;min-height:44px}
+h2{font-size:var(--text-section);font-weight:700;line-height:1.25;margin:32px 0 8px}h3{font-size:var(--text-name);font-weight:700;margin:24px 0 8px}.suche{margin:16px 0}#treffer[aria-busy=true]{opacity:.6}
 .sprechen{margin:20px 0 0}.sprechen label{display:block;font-size:.95rem;font-weight:700;color:var(--muted);margin:0 0 8px}
-.sprechen .zeile{display:flex;align-items:flex-end;gap:4px;padding:2px 2px 2px 16px;background:var(--card);border:1px solid var(--edge);border-radius:24px}.sprechen input{flex:1;min-width:0;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-height:44px;outline:0}
+.sprechen .zeile{display:flex;align-items:flex-end;gap:4px;padding:2px 2px 2px 16px;background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-m)}.sprechen input{flex:1;min-width:0;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-height:44px;outline:0}
 .rund{width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none;background:none;color:var(--accent)}.rund[hidden]{display:none}.rund svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gespraech{display:flex;flex-direction:column;gap:4px;margin:16px 0 0;overflow-wrap:anywhere}.gespraech .wer{display:block;font-size:.72rem;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:0 0 2px}
-.gespraech .frage{align-self:flex-end;max-width:85%;margin:0;padding:8px 12px;background:var(--accent-soft);border-radius:14px;white-space:pre-wrap}.gespraech .frage .wer{display:none}.gespraech .mark{display:block;font-size:.72rem;color:var(--muted)}.gespraech .mark.nein{color:var(--bad)}
-.antwort{align-self:flex-start;max-width:85%;margin:8px 0 0;padding:8px 12px;background:var(--card);border-radius:14px}.gespraech .keine{margin:8px 0 0;color:var(--muted)}.antwort p{margin:6px 0 0}.antwort .wer+*{margin-top:0}
+.gespraech .frage{align-self:flex-end;max-width:85%;margin:0;padding:8px 12px;background:var(--accent-soft);border-radius:var(--radius-m);white-space:pre-wrap}.gespraech .frage .wer{display:none}.gespraech .mark{display:block;font-size:.72rem;color:var(--muted)}.gespraech .mark.nein{color:var(--bad)}
+.antwort{align-self:flex-start;max-width:85%;margin:8px 0 0;padding:8px 12px;background:var(--card);border-radius:var(--radius-m)}.gespraech .keine{margin:8px 0 0;color:var(--muted)}.antwort p{margin:6px 0 0}.antwort .wer+*{margin-top:0}
 .antwort ul,.antwort ol{margin:6px 0;padding-left:1.3em}.antwort li{margin:2px 0}.antwort h2,.antwort h3,.antwort h4,.antwort h5,.antwort h6{font-size:1rem;margin:10px 0 2px}.antwort blockquote{margin:6px 0;padding:0 10px;border-left:3px solid var(--edge);color:var(--muted)}
 .antwort code{font:.85em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--panel);border-radius:6px;padding:0 4px}.antwort pre code{background:none;padding:0}
-.antwort pre{margin:8px 0 0;padding:10px 12px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;font:.8rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:normal}.notiz{white-space:pre-wrap;overflow-wrap:anywhere}
+.antwort pre{margin:8px 0 0;padding:10px 12px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-s);font:.8rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:normal}.notiz{white-space:pre-wrap;overflow-wrap:anywhere}
 .wahl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.wahl button{white-space:normal;text-align:left}.nochmal-zeile{margin:6px 0 0}
 .notiz-md{overflow-wrap:anywhere}.notiz-md h2{font-size:1.2rem;margin:20px 0 6px}.notiz-md h3{font-size:1.05rem;margin:16px 0 4px}.notiz-md h4,.notiz-md h5,.notiz-md h6{font-size:.95rem;margin:12px 0 4px}
 .notiz-md ul,.notiz-md ol{margin:8px 0;padding-left:1.4em}.notiz-md li{margin:3px 0}.notiz-md li.aufgabe{list-style:none;margin-left:-1.2em}
 .notiz-md .kasten{display:inline-block;width:1em;height:1em;margin:0 .45em -.12em 0;border:2px solid var(--muted);border-radius:4px}.notiz-md .kasten.an{background:var(--ok);border-color:var(--ok)}
 .notiz-md code{font:.85em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:0 4px}
-.notiz-md pre{margin:10px 0;padding:10px 12px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}.notiz-md pre code{border:0;padding:0;background:none}
+.notiz-md pre{margin:10px 0;padding:10px 12px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-s)}.notiz-md pre code{border:0;padding:0;background:none}
 .notiz-md blockquote{margin:10px 0;padding:2px 12px;border-left:3px solid var(--edge);color:var(--muted)}.notiz-md hr{border:0;border-top:1px solid var(--line);margin:16px 0}
-.achtung{margin:16px 0 0;padding:12px 14px;background:var(--bad-soft);border-radius:14px}.achtung p{margin:0}.achtung p+p{margin-top:4px;color:var(--muted)}
+.achtung{margin:16px 0 0;padding:12px 14px;background:var(--bad-soft);border-radius:var(--radius-m)}.achtung p{margin:0}.achtung p+p{margin-top:4px;color:var(--muted)}
 .achtung p:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:8px;vertical-align:1px}
-div.gut{display:flex;gap:8px;align-items:flex-start;margin:16px 0 0;padding:12px 14px;background:var(--ok-soft);border-radius:14px}div.gut p{margin:0}.achtung.selbst{background:var(--warn-soft)}.achtung.selbst p:first-child::before{background:var(--warn)}
+div.gut{display:flex;gap:8px;align-items:flex-start;margin:16px 0 0;padding:12px 14px;background:var(--ok-soft);border-radius:var(--radius-m)}div.gut p{margin:0}.achtung.selbst{background:var(--warn-soft)}.achtung.selbst p:first-child::before{background:var(--warn)}
 .zustand{display:flex;gap:8px;margin:14px 2px 0;color:var(--muted)}.ruhig{display:flex;gap:8px;align-items:flex-start;margin:26px 2px 0;color:var(--muted);font-size:.8rem}.punkt{width:8px;height:8px;margin-top:.45em;border-radius:50%;background:var(--ok);flex:none}.punkt.grau{background:var(--faint)}.punkt.gelb{background:var(--warn)}
 .weiter-in{margin:18px 2px 0;font-size:.9rem}.weiter-in a{font-weight:600;text-decoration:none}.weiter-in a::after{content:" ↗"}.weiter-in .k{display:block;font-size:.8rem;margin-top:2px}
 summary{padding:10px 0;cursor:pointer}.stern{margin:20px 0 0}.stern p{margin:6px 2px 0;font-size:.85rem}
 .anzahl{display:inline-block;min-width:1.5em;padding:0 .4em;border-radius:999px;background:var(--accent);color:var(--bg);font-size:.72rem;font-weight:700;line-height:1.5em;text-align:center;vertical-align:.2em}
-.zurueck{margin:14px 0 -10px}.zurueck a{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem;font-weight:600;text-decoration:none}
+.wie{margin:32px 0 0;color:var(--muted)}.wie summary{min-height:44px;cursor:pointer}.zurueck{flex:none}.zurueck a{display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;margin:0 -10px 0 -12px;color:var(--muted);font-size:1.3rem;text-decoration:none}
 .konto{margin:32px 2px 0;font-size:.8rem;color:var(--muted)}.konto .wer{font-weight:600;color:var(--ink)}
 button[disabled]{opacity:.55;cursor:default}button.leise{background:none;color:var(--muted);font-weight:400;text-decoration:underline;padding:0 8px}.sprechen .hinweis{margin:8px 4px 0;font-size:.82rem;color:var(--muted)}.sprechen .hinweis:empty{display:none}
 .mikro{color:var(--muted)}.mikro.an{color:var(--accent)}.mikro.an svg{fill:currentColor}
@@ -219,11 +217,22 @@ func logErrs(page string, errs map[string]error) {
 	}
 }
 
+// namenHoch moves the page's name into its head (zurueckZuStart), wherever the page wrote it.
+func namenHoch(seite string) string {
+	vor, rest, ok := strings.Cut(seite, "</svg></header>")
+	i := strings.Index(rest, "<h1")
+	if !ok || i < 0 || strings.Contains(rest[:i], "class=mf-kopf") {
+		return seite
+	}
+	n := i + strings.Index(rest[i:], "</h1>") + len("</h1>")
+	return vor + "</svg>" + rest[i:n] + "</header>" + rest[:i] + rest[n:]
+}
+
 // writePage sends the page.
 func writePage(w http.ResponseWriter, code int, b *strings.Builder) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	w.Write([]byte(b.String()))
+	w.Write([]byte(namenHoch(b.String())))
 }
 
 // missing is an item's page for something that is not there (404), or

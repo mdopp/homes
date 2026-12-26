@@ -327,21 +327,20 @@ func count(n int, one, many string) string {
 }
 
 const einkaufStyle = `<style>.einkauf-korb{list-style:none;padding:0;margin:8px 0}.einkauf-korb li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0}.einkauf-korb .was{flex:1;min-width:0}.einkauf{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
-.einkauf form{margin:0}.einkauf button.posten{width:100%;display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;text-align:left;font:inherit;font-size:1.1rem;color:var(--ink);background:var(--card);border:0;border-radius:14px;cursor:pointer}
-.einkauf .haken{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--edge);display:grid;place-items:center}
+.einkauf form{margin:0}.einkauf button.posten{width:100%;display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;text-align:left;font:inherit;font-size:1.1rem;color:var(--ink);background:var(--card);border:0;border-radius:var(--radius-m);cursor:pointer}
+.einkauf .haken{flex:none;width:26px;height:26px;border-radius:var(--radius-s);border:2px solid var(--edge);display:grid;place-items:center}
 .einkauf button[aria-checked=true] .haken{background:var(--ok);border-color:var(--ok)}.einkauf button[aria-checked=true] .haken::after{content:"";width:7px;height:13px;border:solid var(--card);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
 .einkauf button[aria-checked=true] .was{text-decoration:line-through;color:var(--muted)}.einkauf .was{overflow-wrap:anywhere}.einkauf small{display:block;font-size:.8rem;color:var(--muted)}
-.einkauf-dazu{display:flex;gap:8px;margin:16px 0 0}.einkauf-dazu input{flex:1;min-width:0;min-height:48px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:0 14px}
-.einkauf-dazu button,.einkauf-weg button,.rezeptwahl button{min-height:48px;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:var(--card);font:inherit;font-weight:600;cursor:pointer}
+.einkauf-dazu{margin:16px 0 0}
+.einkauf-weg button,.rezeptwahl button{min-height:48px;padding:0 18px;border-radius:var(--radius-s);border:0;background:var(--accent);color:var(--card);font:inherit;font-weight:600;cursor:pointer}
 .einkauf-weg{margin:16px 0 0}.einkauf-weg button{background:var(--accent-soft);color:var(--accent)}.einkauf-zwischen{margin:22px 2px 0;font-size:.85rem;color:var(--muted)}
 .rezeptwahl{margin:12px 0 0}.rezeptwahl label{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;border-bottom:1px solid var(--line)}.rezeptwahl label small{color:var(--muted)}
-.rezeptwahl input[type=checkbox]{width:22px;height:22px;flex:none}.rezeptwahl .portionen{display:flex;align-items:center;gap:10px;margin:14px 0}.rezeptwahl .portionen input{width:8rem;min-height:44px;font:inherit;padding:0 10px;border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink)}
-.rezeptwahl button{margin:12px 0 0}.rezeptwahl select{min-height:44px;min-width:10rem;font:inherit;padding:0 10px;border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink)}
-.listen{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 -8px}.listen a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.9rem;white-space:nowrap}
-.listen a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weight:600}.einkauf .kaufen{margin:6px 4px 0;font-size:.85rem;color:var(--muted)}.einkauf .kaufen a{display:inline-block;padding:10px 2px}
-.wunsch{margin:6px 4px 4px}.wunsch p{margin:4px 0}.wunsch .chip{display:inline-block;padding:2px 10px;margin-right:6px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.8rem}
+.rezeptwahl input[type=checkbox]{width:22px;height:22px;flex:none}.rezeptwahl .portionen{display:flex;align-items:center;gap:10px;margin:14px 0}.rezeptwahl .portionen input{width:8rem;min-height:44px;font:inherit;padding:0 10px;border:1px solid var(--edge);border-radius:var(--radius-s);background:var(--card);color:var(--ink)}
+.rezeptwahl button{margin:12px 0 0}.rezeptwahl select{min-height:44px;min-width:10rem;font:inherit;padding:0 10px;border:1px solid var(--edge);border-radius:var(--radius-s);background:var(--card);color:var(--ink)}
+.einkauf .kaufen{margin:6px 4px 0;font-size:.85rem;color:var(--muted)}.einkauf .kaufen a{display:inline-block;padding:10px 2px}
+.wunsch{margin:6px 4px 4px}.wunsch p{margin:4px 0}.wunsch .chip{display:inline-block;padding:2px 10px;margin-right:6px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.8rem}
 .wunsch .fund{font-size:.9rem}.wunsch ul.wo{list-style:none;margin:4px 0;padding:0}.wunsch ul.wo li{padding:0}.wunsch ul.wo a{display:inline-block;padding:10px 2px;font-weight:600}.wunsch ul.wo small{color:var(--muted)}
-.wunsch .schritte{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.wunsch .schritte form{margin:0}.listen .meine{font-size:.7rem;color:var(--muted);font-weight:400}</style>`
+.wunsch .schritte{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}.wunsch .schritte form{margin:0}.zwei{margin-top:0}.zwei a{font-size:var(--text-line)}.zwei a[aria-current]{color:var(--accent)}.zwei a[aria-current]::after{content:none}.parts .meine{font-size:.7rem;color:var(--muted);font-weight:400}</style>`
 
 // listName is the list's name among lists; the household's shopping list
 // is "Einkauf" before it is made.
@@ -369,7 +368,7 @@ func listPills(lists []caldav.List, cur caldav.ListRef) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(`<nav class=listen aria-label=Listen>`)
+	b.WriteString(`<nav class="parts zwei" aria-label=Listen>`)
 	for _, x := range lists {
 		name := html.EscapeString(x.Name)
 		if x.Ref.Personal() {
@@ -413,7 +412,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		how = saysListeHow
 	}
 	b.WriteString(noteStyle + einkaufStyle + liveRefresh("seite", 60) + `<span hidden>` + ListeLive(l.Ref) + `</span>` + listenReiter(cfg, l.Ref) + listPills(lists, l.Ref) +
-		`<h1>` + html.EscapeString(name) + `</h1><p class=k>` + html.EscapeString(how) + `</p>`)
+		`<h1>` + html.EscapeString(name) + `</h1>`)
 	if said != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
 		if id := r.URL.Query().Get("geloescht"); id != "" && id != "1" { // haus#174: „gelöscht – Rückgängig“ where it was done
@@ -423,8 +422,8 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		}
 	}
 	b.WriteString(`<form class=einkauf-dazu method=post action="` + act + `"><input type=hidden name=tun value=dazu>` +
-		`<input name=was aria-label="Was fehlt?" placeholder="Was fehlt? z. B. Milch, 500 g Mehl" autocomplete=off enterkeyhint=done required>` +
-		`<button data-laeuft="Schreibt …">Dazu</button></form>`)
+		`<span class=field><input name=was aria-label="Was fehlt?" placeholder="Was fehlt? z. B. Milch, 500 g Mehl" autocomplete=off enterkeyhint=done required>` +
+		`<button class=plus aria-label=Dazu data-laeuft="…"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M12 5v14M5 12h14"/></svg></button></span></form>`)
 	if err != nil {
 		protokoll.Printf("homes: einkauf: %s: %v", l.Ref.ID(), err)
 		b.WriteString("<div class=achtung role=alert><p>" + html.EscapeString(saysEinkaufDown) + "</p><p>Die Seite versucht es von selbst wieder.</p></div>")
@@ -481,7 +480,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		}
 		b.WriteString(`<p class=wege><a class=knopf href="` + html.EscapeString(rez) + `">Zutaten aus Rezepten</a></p>`)
 	}
-	b.WriteString(listenVerwalten(cfg, l, act, name, person))
+	b.WriteString(listenVerwalten(cfg, l, act, name, person) + wieDasHTML("<p class=k>"+html.EscapeString(how)+"</p>"))
 	writePage(w, http.StatusOK, b)
 }
 

@@ -224,8 +224,8 @@ func gruppeEine(r *http.Request, all []caldav.Contact, gs []kontaktantwort.Grupp
 	} else {
 		b.WriteString(`<p>` + esc(sp.T(texte.GruppenVLeer)) + `</p>`)
 	}
-	b.WriteString(`<h2>` + esc(sp.T(texte.GruppenDazuTitel)) + `</h2>` + form + ` class=dazu>` + hidden + `<label>` + esc(sp.T(texte.GruppenSuche)) +
-		`<input type=search class=suche autocomplete=off></label><p class="k treffer-keine" hidden>` + esc(sp.T(texte.GruppenKeinTreffer)) + `</p><ul class="karte gruppen-leute andere">`)
+	b.WriteString(`<h2>` + esc(sp.T(texte.GruppenDazuTitel)) + `</h2>` + form + ` class=dazu>` + hidden + suchEingabe(sp.T(texte.GruppenSuche), ` class=wen`) +
+		`<p class="k treffer-keine" data-vorlage="` + esc(sp.T(texte.SucheKeine)) + `" hidden>` + `</p><ul class="karte gruppen-leute andere">`)
 	andere := slices.Clone(all)
 	slices.SortFunc(andere, func(a, b caldav.Contact) int { return cmp.Compare(namen.Plain(a.Name), namen.Plain(b.Name)) })
 	for _, ct := range andere {
@@ -389,8 +389,8 @@ func gruppenLink(r *http.Request, cfg StartConfig) string {
 const gruppenVStyle = `<style>.gruppen-liste li,.gruppen-leute li{display:flex;align-items:center;gap:10px;padding:0}.gruppen-liste a::after{content:none}.gruppen-liste .haken{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 .gruppen-liste a{flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;min-height:44px;align-items:center;color:var(--ink);text-decoration:none}
 .gruppen-leute label{flex:1;display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0}.gruppen-leute li[hidden]{display:none}.gruppen-leute input,.gruppen-liste input,.wahl input{width:22px;height:22px;accent-color:var(--accent)}
-.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.knoepfe button{min-height:44px}.knoepfe a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.klappe[hidden]{display:none}.zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}
-.zeile label,.dazu>label,.zusammen .anders{flex:1 1 12em;display:flex;flex-direction:column;gap:4px}.zeile input,.zeile select,.dazu input[type=search],.zusammen .anders input{min-height:44px;font-size:1rem}.zeile button{min-height:44px}
+.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.knoepfe button{min-height:44px}.knoepfe a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.klappe[hidden]{display:none}.zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:8px 0}
+.zeile label,.dazu>label,.zusammen .anders{flex:1 1 12em;display:flex;flex-direction:column;gap:4px}.zeile input,.zeile select,.zusammen .anders input{min-height:44px;font-size:1rem}.zeile button{min-height:44px}
 fieldset{border:0;margin:12px 0;padding:0}legend{font-weight:600;padding:0;margin-bottom:6px}.wahl{display:flex;align-items:center;gap:10px;min-height:44px}
 .vorschau-zeile{font-weight:600;font-size:1.05rem;margin:14px 0 4px}.auftrag progress{width:100%;height:10px;accent-color:var(--accent)}.auftrag ul{margin:6px 0;padding-left:20px}
 button.gefahr{color:var(--bad)}.knoepfe button.gefahr:not(.zweit){background:var(--bad);color:var(--bg)}</style>`
@@ -403,5 +403,5 @@ function name(f){var t=f.elements['name-neu'].value.trim(),c=f.querySelector('in
 function klar(s){return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
 document.addEventListener('input',function(e){var f=e.target.form;if(!f)return;
 if(f.classList.contains('zusammen')){if(e.target.type==='radio'&&e.target.value)f.elements['name-neu'].value='';var z=f.querySelector('.ziel');if(z)z.textContent=name(f)||'…'}
-if(e.target.classList.contains('suche')){var ws=klar(e.target.value).split(/\s+/).filter(Boolean),n=0;f.querySelectorAll('.andere li').forEach(function(l){var ja=l.querySelector('input').checked||ws.length>0&&n<12&&ws.every(function(w){return klar(l.textContent).indexOf(w)>=0});l.hidden=!ja;if(ja)n++});
-f.querySelector('.treffer-keine').hidden=!(ws.length&&!n)}})})()</script>`
+if(e.target.classList.contains('wen')){var ws=klar(e.target.value).split(/\s+/).filter(Boolean),n=0;f.querySelectorAll('.andere li').forEach(function(l){var ja=l.querySelector('input').checked||ws.length>0&&n<12&&ws.every(function(w){return klar(l.textContent).indexOf(w)>=0});l.hidden=!ja;if(ja)n++});
+var k=f.querySelector('.treffer-keine');k.hidden=!(ws.length&&!n);k.textContent=k.dataset.vorlage.replace('%s',e.target.value)}})})()</script>`

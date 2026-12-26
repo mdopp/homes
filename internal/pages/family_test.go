@@ -76,7 +76,7 @@ func TestEveryPageLeadsBackToStart(t *testing.T) {
 	_, cal := calendar(t)
 	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
 	all := StartConfig{HA: hc, Calendar: cal, Notes: nd, Module: modulListe(t, "geraete", "energie", "kalender", "notizen")}
-	back := `<nav class=zurueck aria-label="Start"><a href=/start>← Start</a></nav>`
+	back := `<nav class=zurueck aria-label="Start"><a href=/start aria-label="Start">←</a></nav>`
 	for _, p := range []struct {
 		page func(StartConfig) http.HandlerFunc
 		path string
@@ -97,7 +97,7 @@ func TestEveryPageLeadsBackToStart(t *testing.T) {
 	// in the reader's language
 	req := httptest.NewRequest("GET", "/raeume", nil)
 	req.Header.Set("Accept-Language", "en")
-	mustContain(t, zurueckZuStart(req), ">← Home</a>")
+	mustContain(t, zurueckZuStart(req), `aria-label="Home">←</a>`)
 }
 
 // haus#159: Dokumente is a tile on Start, with its picture, only while the

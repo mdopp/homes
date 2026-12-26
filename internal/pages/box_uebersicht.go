@@ -35,7 +35,7 @@ func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 			waiting = cfg.Family.Wartet.Fuer(ctx, texte.Von(r), r.Header.Get("Remote-User"), isAdmin(r))
 		})
 	if err != nil {
-		return "<h1>Box</h1><p class=rot>" + saysLaibSilent + "</p>" + einzelheiten(err.Error())
+		return "<p class=rot>" + saysLaibSilent + "</p>" + einzelheiten(err.Error())
 	}
 	lines := map[string][]string{} // by class: rot, gelb, k
 	add := func(class, what string) {
@@ -81,7 +81,7 @@ func achtung(ctx context.Context, r *http.Request, cfg BoxConfig) string {
 	if all := append(append(lines["rot"], lines["gelb"]...), lines["k"]...); len(all) > 0 {
 		top = "<ul class=zeilen>" + strings.Join(all, "") + "</ul><p class=k>" + foot + "</p>"
 	}
-	return "<h1>Box</h1>" + top + "<p>" + laibLink(cfg, "/", texte.Von(r).T("box.betrieb")) + "</p>"
+	return top + "<p>" + laibLink(cfg, "/", texte.Von(r).T("box.betrieb")) + "</p>"
 }
 
 // notGreen calls each for every service not green, then for laib diag's

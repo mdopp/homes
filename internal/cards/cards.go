@@ -458,30 +458,30 @@ func (p *Pin) form() string {
 // variables (the page frame sets them), a row a finger hits as a whole.
 var colorRE = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
-const Style = `<style>.farbe{display:inline-block;width:.65em;height:.65em;border-radius:50%;margin-right:.45em;vertical-align:.05em}.karte{margin:22px 0 0}
-.karte h2{font-size:.95rem;font-weight:700;color:var(--ink);margin:0 0 8px}
-.karte ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:14px}
-.karte li{position:relative;padding:11px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere;min-height:44px}.karte li:first-child{border-top:0}
+const Style = `<style>.farbe{display:inline-block;width:.65em;height:.65em;border-radius:50%;margin-right:.45em;vertical-align:.05em}.karte{margin:32px 0 0}
+.karte h2{margin:0 0 8px}
+.karte ul{list-style:none;margin:0;padding:0}
+.karte li{position:relative;padding:10px 0;font-size:var(--text-name);overflow-wrap:anywhere;min-height:44px}.karte li>:is(a,div:first-child,span:first-child){font-weight:600}
 .karte li a{display:block;color:inherit;text-decoration:none}.karte li a::after{content:"";position:absolute;inset:0}
-.karte li .k{display:block;font-size:.82rem;margin-top:1px}.karte li .warn{color:var(--warn);font-weight:600}
+.karte li .k{display:block;font-size:var(--text-line);font-weight:400;margin-top:1px}.karte li .warn{color:var(--warn);font-weight:600}
 .karte li.tu{display:flex;align-items:center;justify-content:space-between;gap:12px}.karte form{position:relative;z-index:1;flex:none;display:flex}.karte form.eingabe,.karte form.notizform,.karte form.rezeptwahl{display:block;flex:auto}
 .knoepfe{position:relative;z-index:1;flex:none;display:flex;align-items:center;gap:2px}
 .karte li.viele{flex-wrap:wrap;gap:8px}.karte li.viele>div:first-child{flex:1 1 100%}.viele .knoepfe{gap:8px;flex-wrap:wrap}
 .anheften{width:44px;min-height:44px;padding:0;background:none;border-radius:50%;color:var(--muted);font-size:1.35rem;font-weight:400;line-height:1}.anheften.an{color:var(--warn)}
-.einzeln ul{background:none;border:0;border-radius:0;display:grid;gap:6px}.einzeln li,.einzeln li:first-child{background:var(--card);border:0;border-radius:14px}
-.schalter{position:relative;width:52px;min-height:40px;padding:0;margin-right:-6px;background:none;border-radius:20px}
-.schalter::before{content:"";position:absolute;left:8px;top:10px;width:36px;height:20px;border-radius:10px;background:var(--edge)}
+.einzeln ul{display:grid;gap:8px}.einzeln li{padding:11px 16px;background:var(--card);border-radius:var(--radius-m)}
+.schalter{position:relative;width:52px;min-height:40px;padding:0;background:none;border-radius:var(--radius-m)}
+.schalter::before{content:"";position:absolute;left:8px;top:10px;width:36px;height:20px;border-radius:var(--radius-s);background:var(--edge)}
 .schalter::after{content:"";position:absolute;left:11px;top:13px;width:14px;height:14px;border-radius:50%;background:var(--muted)}
 .schalter[aria-checked=true]::before{background:var(--warn)}.schalter[aria-checked=true]::after{left:27px;background:var(--accent-ink)}
-.karte li button.stufe{position:relative;z-index:1;display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding:0 6px;background:none;border-radius:8px;font-size:inherit;color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;vertical-align:baseline}
-.blatt{position:fixed;inset:auto 0 0 0;margin:0 auto;width:min(32rem,100%);max-width:100%;box-sizing:border-box;padding:18px 20px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;background:var(--panel);color:var(--ink)}
+.karte li button.stufe{position:relative;z-index:1;display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding:0 6px;background:none;border-radius:var(--radius-s);font-size:inherit;color:var(--accent);text-decoration:underline dotted;text-underline-offset:3px;vertical-align:baseline}
+.blatt{position:fixed;inset:auto 0 0 0;margin:0 auto;width:min(32rem,100%);max-width:100%;box-sizing:border-box;padding:18px 20px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:var(--radius-m) var(--radius-m) 0 0;background:var(--panel);color:var(--ink)}
 .blatt::backdrop{background:var(--bg);opacity:.8}.blatt-titel{margin:0 0 4px;font-weight:700;font-size:1.05rem}
 .blatt-wert{margin:0 0 6px;display:flex;align-items:baseline;gap:10px}.blatt-wert output{font-size:2.4rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
 .blatt form.regler{display:block}.blatt input[type=range]{display:block;width:100%;min-height:48px;margin:0;accent-color:var(--accent)}
 .blatt .schritte,.direkt .schritte{display:flex;gap:8px;margin:10px 0 0}.blatt .schritte form,.blatt .schritte>button,.direkt .schritte form{flex:1}.blatt .schritte button,.direkt .schritte button{width:100%}
 .blatt .farben-titel{margin-top:16px}.blatt .farben,.direkt .farben{display:flex;flex-wrap:wrap;gap:8px}.blatt .farben form,.direkt .farben form{flex:0 0 calc((100% - 16px)/3)}
 .karte li.direkt>.k{margin:12px 0 6px}.karte li.direkt>.k:first-child{margin-top:2px}.direkt .schritte{margin:0}.direkt .farbchip{background:var(--bg);border-color:var(--edge)}.direkt .farbchip[aria-pressed=true]{border-color:var(--accent)}
-.farbchip{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:22px}
+.farbchip{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--card);color:var(--ink);border:2px solid transparent;border-radius:var(--radius-m)}
 .farbchip::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--lampe);box-shadow:inset 0 0 0 1px var(--line)}.farbchip[aria-pressed=true]{border-color:var(--accent);font-weight:700}
 .blatt .fertig{display:block;width:100%;margin-top:14px;background:var(--accent);color:var(--accent-ink)}
 .karte .hinweis{margin:-2px 2px 8px;font-size:.85rem;color:var(--muted)}.karte .hinweis a{color:var(--accent)}

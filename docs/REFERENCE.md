@@ -21,6 +21,19 @@ app's names (scheme `cloud.dopp.homes`, token prefix
 else 401, the unknown paths too); one Homes does not serve, or whose backend
 is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 
+**The page patterns** (gestaltung ADR 0002, owner 2026-12-26: „Die Muster
+sollen ab jetzt gelten.“): `writePage` lifts a page's `<h1>` into the head,
+beside the way back and the area's sign; the head is large when the page is
+opened from outside Homes (no Referer of its own). Parts are words with a
+line (`nav.parts`), rows stand without boxes.
+
+**Searching is the same on every page** (`internal/pages/suche.go`; owner:
+„das suchen überall gleich funktionieren“): one field with the magnifier and
+no button; what is found comes while typing (300 ms, from two letters) in
+`#treffer`, an emptied field brings the page back, nothing found is the same
+sentence everywhere. Without script the form works by Enter. Notizen leaves
+the model's judging out while typing (`X-Homes-Tippt`). The search for a band
+asks the internet and waits for its button.
 
 ## Pages, cards and `/napi` (laib#28)
 
@@ -106,7 +119,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   them, the Übersicht's rule; after the page); *Gibt es hier noch nicht*
   (ADR 0001 §10); last, quiet, *Angemeldet als anna · Abmelden*.
   There is no bar, no Haushalt pills and no Mehr (owner 2026-12-06: „wie in
-  der App“): every other family page starts with *← Start*; `/mehr` is a
+  der App“): every other family page starts with the shared head (way back, sign, name); `/mehr` is a
   404. *Im Haus*'s lamps moved to Geräte (`/raeume`), beside *Läuft gerade*:
   one line, *Küchenlicht an* · *Aus*, *3 Lichter an* · *Alle aus* (a group,
   any entity with an `entity_id` list, is not a lamp); none on, no line.
@@ -146,7 +159,7 @@ is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
   is the master, `tools/icons` renders the favicon, the touch icon and the
   web app manifest's icons from it), and the way between the pages (owner
   2026-12-06, „wie in der App“): Start's tiles, Hören and the gear lead to every area, and
-  every other family page starts with *← Start*; no bar, no pills, no Mehr.
+  every other family page starts with the shared head (way back, sign, name); no bar, no pills, no Mehr.
   Who is signed in and *Abmelden* are the gear page's last line. From 900 px wide
   the cards stand in two columns, Jetzt, Deine Geräte and the tiles across
   both. The assistant's name stays off the top of the family's pages; it

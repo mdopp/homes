@@ -47,7 +47,7 @@ func TestWhiteSectionDefinesWhatItsListsPaintWith(t *testing.T) {
 	}
 	for _, p := range painted {
 		tok := p[strings.LastIndex(p, " ")+1:]
-		if _, ok := defined[tok]; !ok {
+		if _, ok := defined[tok]; !ok && !strings.HasPrefix(tok, "--radius") { // a shape, not a colour
 			t.Errorf("%s: %s is the page's, not the white section's", p, tok)
 		}
 	}

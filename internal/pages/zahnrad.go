@@ -129,7 +129,7 @@ func kopfKnoepfe(r *http.Request, cfg StartConfig, s startDaten) string {
 	return kopfStyle + mikro + knopf(rad, ZahnradPath, sp.T("zahnrad.titel"), "", iconZahnrad, "") + script
 }
 
-const kopfStyle = `<style>.marke>div{flex:1;min-width:0}.marke .kopf{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:14px;color:var(--muted);text-decoration:none}
+const kopfStyle = `<style>.marke>div{flex:1;min-width:0}.marke .kopf{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:var(--radius-m);color:var(--muted);text-decoration:none}
 .marke .kopf+.kopf{margin-left:-8px}.marke .kopf svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.marke .mikro{color:var(--accent)}.marke .kopf small{font-size:.72rem;max-width:7rem;text-align:center}.marke .kopf small:empty{display:none}
 .marke .rad.warn::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--warn)}</style>`
 

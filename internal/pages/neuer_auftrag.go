@@ -83,7 +83,7 @@ func neuerAuftragSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, 
 }
 
 const neuerAuftragStyle = `<style>.neuauftrag textarea{width:100%;min-height:14rem;padding:10px 14px;line-height:1.45;resize:vertical}.neuauftrag button{margin:12px 0 0;min-height:44px}.neuauftrag button:disabled{opacity:.6}` +
-	`.problem{padding:12px 14px;background:var(--bad-soft);border-radius:14px}a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}</style>`
+	`.problem{padding:12px 14px;background:var(--bad-soft);border-radius:var(--radius-m)}a.knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}</style>`
 
 // kuerzen cuts s to n characters, with „…“ where it cut.
 func kuerzen(s string, n int) string {

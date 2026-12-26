@@ -56,7 +56,7 @@ func Kontakte(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { all, _, err = cfg.Contacts.Contacts(ctx) })
 		b := kontakteHead(r, cfg, "Kontakte", KontaktePath)
-		b.WriteString(kontakteStyle + "<h1>Kontakte</h1>" + kontaktTeilen(r, cfg) + antwortenZeile(r, cfg) + einladenKnopf(r, cfg) + netzImArchiv(r, cfg))
+		b.WriteString(kontakteStyle + "<h1>Kontakte</h1>" + antwortenZeile(r, cfg))
 		if err != nil {
 			protokoll.Printf("homes: kontakte page: %v", err)
 			b.WriteString("<p class=k>" + saysNoContacts + "</p>")
@@ -65,7 +65,7 @@ func Kontakte(cfg StartConfig) http.HandlerFunc {
 		}
 		leer, gruppe, offen := texte.KontakteLeer, oneLine(r.URL.Query().Get("gruppe")), unvollstaendig(r, cfg, all)
 		fehlt := r.URL.Query().Has("fehlt") && cfg.pruefenAn() && isAdmin(r)
-		b.WriteString(kontakteChips(haushalt.AlleGruppen(all), gruppe, len(offen), fehlt))
+		chips := kontakteChips(haushalt.AlleGruppen(all), gruppe, len(offen), fehlt)
 		zeilen := kontaktZeilen
 		switch {
 		case fehlt: // Unvollständig (owner 2026-11-28): those alone, each with „Fragen“ and what it lacks
@@ -73,8 +73,9 @@ func Kontakte(cfg StartConfig) http.HandlerFunc {
 		case gruppe != "": // Gruppen (owner 2026-11-10): one picked, its contacts alone
 			leer, all = texte.GruppenLeer, slices.DeleteFunc(all, func(ct caldav.Contact) bool { return !haushalt.InGruppe(ct, gruppe) })
 		}
-		kontakteListe(b, zeilen(r, cfg, all, kontaktantwort.Haushalt), leer)
-		b.WriteString(wieDas(texte.KontakteBearbeiten))
+		kontakteListe(b, zeilen(r, cfg, all, kontaktantwort.Haushalt), leer, chips)
+		b.WriteString(`<div class=wege>` + kontaktTeilen(r, cfg) + einladenKnopf(r, cfg) + netzImArchiv(r, cfg) + `</div>`)
+		b.WriteString(wieDas(texte.EinladenWozu, texte.KontakteBearbeiten))
 		writePage(w, http.StatusOK, b)
 	}
 }
@@ -117,14 +118,14 @@ func kontaktZeilen(r *http.Request, cfg StartConfig, all []caldav.Contact, buch 
 // kontakteListe writes the search, filtering while typing, and the rows
 // as cards: one, or from kontakteBuchstaben on one per first letter;
 // without any, leer.
-func kontakteListe(b *strings.Builder, zeilen []kontaktZeile, leer texte.ID) {
-	field, buchstaben := wort(texte.KontakteSuchen), len(zeilen) >= kontakteBuchstaben
+func kontakteListe(b *strings.Builder, zeilen []kontaktZeile, leer texte.ID, chips string) {
+	buchstaben := len(zeilen) >= kontakteBuchstaben
 	if len(zeilen) == 0 {
-		b.WriteString("<p class=k>" + wort(leer) + "</p>")
+		b.WriteString(chips + "<p class=k>" + wort(leer) + "</p>")
 		return
 	}
-	b.WriteString(`<input type=search id=kontakte-suche placeholder="` + field + `" aria-label="` + field + `" autocomplete=off><p class=k id=kontakte-keiner data-vorlage="` +
-		wort(texte.KontakteKeiner) + `" hidden></p>`)
+	b.WriteString(`<div class=suche>` + suchEingabe(texte.T(texte.KontakteSuchen), " id=kontakte-suche") + `</div>` + chips + `<p class=k id=kontakte-keiner data-vorlage="` +
+		wort(texte.SucheKeine) + `" hidden></p>`)
 	defer b.WriteString(kontakteScript)
 	titel := texte.T(texte.KontakteAdressbuch)
 	for i, z := range zeilen {
@@ -162,7 +163,7 @@ func buchstabe(name string) string {
 }
 
 // The row's number or e-mail is a tap of its own above the row's link.
-const kontakteStyle = `<style>ul.spitz{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;padding:0;list-style:none}ul.spitz .chip{padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.9rem}.kontakte li a.ruf{display:inline-block;position:relative;z-index:1;margin-top:2px;padding:4px 0;font-size:.9rem;color:var(--accent)}.kontakte li a.ruf::after{content:none}</style>`
+const kontakteStyle = `<style>ul.spitz{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 12px;padding:0;list-style:none}ul.spitz .chip{padding:2px 10px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.9rem}.kontakte li a.ruf{display:inline-block;position:relative;z-index:1;margin-top:2px;padding:4px 0;font-size:.9rem;color:var(--accent)}.kontakte li a.ruf::after{content:none}</style>`
 
 // kontakteScript filters the rows while typing, by the same plain words
 // as the server (namen.Plain); a letter's card with no row left hides.

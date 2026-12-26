@@ -110,8 +110,8 @@ func Netzlaufwerk(cfg StartConfig) http.HandlerFunc {
 // netzStyle is the page's form: the fields as Sprechen's, a full-width
 // button on the phone.
 const netzStyle = `<style>.lead{color:var(--muted)}.feld{margin:14px 0 0}.feld label{display:block;font-size:.85rem;color:var(--muted);margin:0 0 6px}
-.feld input,.feld select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:0 14px;min-height:44px}
-.passwort{margin:22px 0 0;padding:14px;background:var(--card);border-radius:14px}.passwort h2{margin:0;font-size:1rem}
+.feld input,.feld select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 14px;min-height:44px}
+.passwort{margin:22px 0 0;padding:14px;background:var(--card);border-radius:var(--radius-m)}.passwort h2{margin:0;font-size:1rem}
 .passwort .feld:first-of-type{margin-top:10px}.passwort p.k{font-size:.85rem;margin:10px 0 0}.passwort button{margin:14px 0 0;width:100%}
 @media (min-width:36rem){.passwort button{width:auto}}.kopie{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.aendern{margin:18px 0 0}.aendern summary{color:var(--muted);text-decoration:underline}.adresse{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;color:var(--ink)}</style>`
 
@@ -248,8 +248,8 @@ func gesagt(said, problem string) string {
 // A page once something is connected (owner 2026-11-04: „Ab dem Moment der Koppelung ist es
 // aber das wichtigste“): what the person came for first and big (vorne), its state in one
 // line (zustand), a step only while it is still needed, the quiet Trennen last.
-const gekoppeltStyle = `<style>.vorne{display:flex;align-items:center;justify-content:center;min-height:52px;margin:18px 0 0;padding:0 20px;border-radius:999px;background:var(--accent);color:var(--card);font-size:1.05rem;font-weight:600;text-decoration:none}
-.schritt{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--accent-soft)}.leise-weg{margin:40px 0 0;text-align:center}.leise-weg button{background:none;color:var(--muted);font-weight:400;text-decoration:underline}</style>`
+const gekoppeltStyle = `<style>.vorne{display:flex;align-items:center;justify-content:center;min-height:52px;margin:18px 0 0;padding:0 20px;border-radius:var(--radius-s);background:var(--accent);color:var(--card);font-size:1.05rem;font-weight:600;text-decoration:none}
+.schritt{margin:14px 0 0;padding:12px 14px;border-radius:var(--radius-m);background:var(--accent-soft)}.leise-weg{margin:40px 0 0;text-align:center}.leise-weg button{background:none;color:var(--muted);font-weight:400;text-decoration:underline}</style>`
 
 func vorne(href, label string) string {
 	return `<a class=vorne href="` + html.EscapeString(href) + `">` + html.EscapeString(label) + `</a>`

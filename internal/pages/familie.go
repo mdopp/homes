@@ -27,9 +27,9 @@ import (
 const FamiliePath = "/familie"
 
 const familieStyle = `<style>.baum{margin:18px 0 0}.reihe{margin:0 0 14px}.reihe h2{margin:0 0 6px;font-size:.85rem;font-weight:600;color:var(--muted)}.reihe ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
-.reihe li{flex:0 1 auto;min-width:0}.reihe li.paar-mit{margin-left:-6px}.mensch{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:8px 12px;border-radius:14px;background:var(--card);border:1px solid var(--edge);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.reihe li{flex:0 1 auto;min-width:0}.reihe li.paar-mit{margin-left:-6px}.mensch{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:8px 12px;border-radius:var(--radius-m);background:var(--card);border:1px solid var(--edge);color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .mensch b{font-weight:600}.mensch span{color:var(--muted);font-size:.85rem}.mensch.ich{border-color:var(--accent);background:var(--accent-soft)}.linien{list-style:none;margin:8px 0 0;padding:0}.linien li{padding:8px 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}.linien li:last-child{border-bottom:0}
-form.dazu{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}form.dazu select,form.dazu input{flex:1 1 100%;min-width:0;min-height:44px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:0 12px}form.dazu button{flex:1 1 auto}</style>`
+form.dazu{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}form.dazu select,form.dazu input{flex:1 1 100%;min-width:0;min-height:44px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px}form.dazu button{flex:1 1 auto}</style>`
 
 // Familie is the page; its one post is „Das bin ich“ (tu=ich, k).
 func Familie(cfg StartConfig) http.HandlerFunc {

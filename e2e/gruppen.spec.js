@@ -93,7 +93,7 @@ test('Gruppen: the list, a merge with its preview, the phone writing it', async 
   await page.getByLabel('Name suchen, dann anhaken').fill('oma');
   await expect(page.locator('ul.andere li:visible')).toHaveText(['Oma Hilde']);
   await page.getByLabel('Name suchen, dann anhaken').fill('zzz');
-  await expect(page.getByText('Niemand gefunden.')).toBeVisible();
+  await expect(page.getByText('Nichts gefunden für')).toBeVisible();
   expect(await breit(page)).toBeLessThanOrEqual(411);
   await page.goto('/kontakte/gruppen');
   await expect(zeilen.locator('b')).toHaveText(['Renegades', 'Lasertag']);

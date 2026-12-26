@@ -80,14 +80,15 @@ func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 // 2026-11-29), „Namen aufräumen (n)“, the rows.
 func meineListe(b *strings.Builder, r *http.Request, cfg StartConfig, all []caldav.Contact) {
 	gruppe, leer := oneLine(r.URL.Query().Get("gruppe")), texte.MeineKontakteLeer // Kennengelernt bei (owner 2026-11-29): one group picked
+	chips := ""
 	if gs := haushalt.AlleGruppen(all); len(gs) > 0 {
-		b.WriteString(gruppenStyle + `<ul class=chips>` + strings.ReplaceAll(gruppenChips(append([]string{""}, gs...), gruppe, false), `href="`+KontaktePath, `href="`+MeineKontaktePath) + `</ul>`)
+		chips = gruppenStyle + `<ul class=chips>` + strings.ReplaceAll(gruppenChips(append([]string{""}, gs...), gruppe, false), `href="`+KontaktePath, `href="`+MeineKontaktePath) + `</ul>`
 	}
 	if gruppe != "" {
 		leer, all = texte.GruppenLeer, slices.DeleteFunc(slices.Clone(all), func(ct caldav.Contact) bool { return !haushalt.InGruppe(ct, gruppe) })
 	}
 	b.WriteString(aufraeumenLink(r, cfg, all) + gruppenLink(r, cfg) + werIstWerLink(r, cfg))
-	kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), leer)
+	kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), leer, chips)
 }
 
 // meineSeite writes Namen aufräumen or the page of one's own contact uid of all; false when it is neither.

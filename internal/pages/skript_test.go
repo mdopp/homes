@@ -74,7 +74,7 @@ func TestSchaltenAnswersTheScriptInASentence(t *testing.T) {
 func TestButtonsSayWhatRuns(t *testing.T) {
 	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
 	_, body, _ := familyPage(t, Notizen, StartConfig{Notes: nd}, "GET", "/notizen", "family")
-	mustContain(t, body, `<button data-laeuft="Sucht …">Suchen</button>`, `<button data-laeuft="Legt an …">Anlegen</button>`)
+	mustContain(t, body, `<button data-laeuft="Legt an …">Anlegen</button>`)
 	mustContain(t, copyField("https://caldav.box.test/anna/privat/"), `<button type=button data-kopieren>Kopieren</button>`)
 }
 

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"fmt"
 	"html"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // RezeptePath is the household's recipes (owner 2026-11-27: „Wenn ich
@@ -39,10 +41,11 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		var err error
 		fetch(r, func(ctx context.Context) { es, err = rezepteLesen(ctx, cfg.Notes, q) })
 		b := familyHead(r, cfg, "Rezepte")
-		b.WriteString(einkaufReiter(cfg, RezeptePath) + `<h1>Rezepte</h1><p class=k>Die Rezepte des Haushalts, das neueste zuerst.</p>` +
-			`<form method=get action=` + RezeptePath + ` role=search><input type=search name=q value="` + html.EscapeString(q) +
-			`" placeholder="Rezepte durchsuchen" aria-label="Rezepte durchsuchen"> <button data-laeuft="Sucht …">Suchen</button></form>`)
-		c := cards.Card{Title: "Rezepte"}
+		b.WriteString(einkaufReiter(cfg, RezeptePath) + `<h1>Rezepte</h1>` + suchfeld(RezeptePath, q, "Rezepte durchsuchen", "") + trefferPlatz(r))
+		c := cards.Card{Title: "Neueste zuerst"}
+		if q != "" {
+			c.Title = "Treffer für „" + q + "“"
+		}
 		_, loc := cfg.clock()
 		for _, e := range es {
 			wann := "" // a search's hit says no date
@@ -56,7 +59,7 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 			protokoll.Printf("homes: rezepte: %v", err)
 			b.WriteString(`<p>Die Rezepte lassen sich gerade nicht lesen. Versuch es gleich noch einmal.</p>`)
 		case len(es) == 0 && q != "":
-			b.WriteString(`<p>Kein Rezept zu „` + html.EscapeString(q) + `“. <a href=` + RezeptePath + `>Alle Rezepte</a></p>`)
+			b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(texte.Von(r).T(texte.SucheKeine), q)) + "</p>")
 		case len(es) == 0:
 			b.WriteString(`<p>Noch kein Rezept. Teile eine Rezeptseite mit der Homes-App oder schick den Link an ` + html.EscapeString(assistent.Name()) + `.</p>`)
 		default:
@@ -65,6 +68,7 @@ func Rezepte(cfg StartConfig) http.HandlerFunc {
 		if cfg.Einkauf != nil && err == nil && len(es) > 0 {
 			b.WriteString(`<form method=get action=` + EinkaufRezeptePath + `><button data-laeuft="Öffnet …">Für den Einkauf auswählen</button></form>`)
 		}
+		b.WriteString(trefferEnde)
 		writePage(w, http.StatusOK, b)
 	}
 }

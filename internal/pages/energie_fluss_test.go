@@ -190,7 +190,7 @@ func TestEnergieJetztFlowsFromTheLegs(t *testing.T) {
 	// a moving dash is only a hint, and stops for those who asked for less motion
 	mustContain(t, body, "@keyframes fliesst", "@media (prefers-reduced-motion:reduce){.fluss .lauf{animation:none}}")
 	// the widget's card: the shared look's near-black ground, no border, in the dark; the light keeps the page's white
-	mustContain(t, body, "--e-karte:var(--bg)", "--e-karte:var(--card)", ".fluss-bild{background:var(--e-karte);border-radius:18px;")
+	mustContain(t, body, "--e-karte:var(--bg)", "--e-karte:var(--card)", ".fluss-bild{background:var(--e-karte);border-radius:var(--radius-m);")
 }
 
 // The arrowhead sits at the destination for every way the picture can

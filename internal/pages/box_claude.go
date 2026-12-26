@@ -131,8 +131,7 @@ func claudeStand(ctx context.Context, a *werkstatt.Anmeldung, neu string) string
 func claudeSeite(w http.ResponseWriter, r *http.Request, cfg BoxConfig, card string) {
 	b := adminHead(r, cfg.Family, "Claude in der Werkstatt")
 	b.WriteString(unterNav("Übersicht") + "<h1>Claude in der Werkstatt</h1>" + card)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(b.String()))
+	writePage(w, http.StatusOK, b)
 }
 
 // claudeCard is the Übersicht's line: until when, or that it ended, and the way here.

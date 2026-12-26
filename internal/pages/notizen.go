@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/markdown"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/texte"
 
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/cards"
@@ -69,30 +71,30 @@ func Notizen(cfg StartConfig) http.HandlerFunc {
 			field = "Notizen und Dokumente durchsuchen"
 		}
 		b := familyHead(r, cfg, "Notizen")
-		b.WriteString(noteStyle + "<h1>Notizen</h1><p class=k>" + html.EscapeString(saysNotesHow()) + "</p>" + rezepteWeg(cfg))
+		b.WriteString(noteStyle + "<h1>Notizen</h1>")
 		if said := noteSaid[r.URL.Query().Get("gesagt")]; said != "" { // haus#183: after a delete, Rückgängig right here
 			b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(said) + "</p></div>")
 			if id := r.URL.Query().Get("korb"); id != "" {
 				b.WriteString(notizenKorb(cfg, id))
 			}
 		}
-		if q == "" {
-			b.WriteString(merkenForm("", "", ""))
-			b.WriteString(newNoteForm("", "", "", notes.Tags(r.URL.Query()["tag"]), r.URL.Query().Get("neu") == "1")) // a filter's tags ticked
-		}
-		b.WriteString(`<form method=get action=/notizen role=search>` +
-			`<input type=search name=q value="` + html.EscapeString(q) + `" placeholder="` + field + `" aria-label="` + field + `"> <button data-laeuft="Sucht …">Suchen</button></form>`)
+		b.WriteString(suchfeld("/notizen", q, field, "") + trefferPlatz(r))
+		schluss := func() { b.WriteString(trefferEnde); writePage(w, http.StatusOK, b) }
 
 		if q != "" {
 			var res library.Found
+			richter := cfg.Judge
+			if tippt(r) {
+				richter = nil // the model reads along on Enter, not on every letter
+			}
 			var err error
 			fetch(r, func(ctx context.Context) {
-				res, err = library.Find(ctx, cfg.Library, library.Tidy{Judge: cfg.Judge, Wait: library.PageTidy}, cfg.Notes, cfg.Docs, q, maxHits)
+				res, err = library.Find(ctx, cfg.Library, library.Tidy{Judge: richter, Wait: library.PageTidy}, cfg.Notes, cfg.Docs, q, maxHits)
 			})
 			logErrs("notizen", map[string]error{"search": err})
 			if err != nil {
 				b.WriteString("<p class=k>" + saysNoNotes + "</p>")
-				writePage(w, http.StatusOK, b)
+				schluss()
 				return
 			}
 			if res.NoMatch {
@@ -109,7 +111,7 @@ func Notizen(cfg StartConfig) http.HandlerFunc {
 					b.WriteString(c.HTML())
 				}
 				docCard(b, res, docsByWordsTitle)
-				writePage(w, http.StatusOK, b)
+				schluss()
 				return
 			}
 			if res.Reduced {
@@ -120,22 +122,22 @@ func Notizen(cfg StartConfig) http.HandlerFunc {
 				title = "Notizen zu „" + q + "“"
 			}
 			// a search that found documents only shows no empty notes card
-			if res.Total > 0 || len(res.Docs) == 0 || res.Partial {
+			if res.Total == 0 && len(res.Docs) == 0 && !res.Partial {
+				b.WriteString("<p class=k>" + html.EscapeString(fmt.Sprintf(texte.Von(r).T(texte.SucheKeine), q)) + "</p>")
+			} else if res.Total > 0 || res.Partial {
 				c := cards.Card{Title: title}
 				noteRows(&c, res)
-				if res.Total == 0 {
-					c.Add("Nichts gefunden.", saysTryAnother)
-				}
 				if res.Partial {
 					c.Add("Nicht alle Notizen durchsucht", "es sind zu viele für eine Suche")
 				}
 				b.WriteString(c.HTML())
 			}
 			docCard(b, res, docsTitle)
-			writePage(w, http.StatusOK, b)
+			schluss()
 			return
 		}
 
+		b.WriteString(newNoteForm("", "", "", notes.Tags(r.URL.Query()["tag"]), r.URL.Query().Get("neu") == "1")) // a filter's tags ticked
 		var recent, tagged []notes.Entry
 		var counts []notes.TagCount
 		var err, terr error
@@ -168,8 +170,8 @@ func Notizen(cfg StartConfig) http.HandlerFunc {
 			}
 			b.WriteString(c.HTML())
 		}
-		b.WriteString(notizenKorb(cfg, ""))
-		writePage(w, http.StatusOK, b)
+		b.WriteString(notizenKorb(cfg, "") + merkenForm("", "", "") + rezepteWeg(cfg) + wieDasHTML("<p class=k>"+html.EscapeString(saysNotesHow())+"</p>"))
+		schluss()
 	}
 }
 
@@ -288,14 +290,14 @@ var noteSaid = map[string]string{"angelegt": "Notiz angelegt.", "gespeichert": "
 // noteStyle is the note forms' look: a roomy field, phone first.
 const noteStyle = `<style>.notiz-weg{margin:18px 0 0}.notiz-weg .weg{background:var(--bad-soft);color:var(--bad)}.notiz-korb{list-style:none;padding:0;margin:8px 0}.notiz-korb li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0}
 .notizform label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
-.notizform input:not([type=radio],[type=checkbox],[type=hidden],[type=file]),.notizform textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:10px 14px}
-.notizform input:not([type=radio],[type=checkbox],[type=hidden],[type=file]),.notizform select{min-height:44px}.notizform select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:0 10px}
-.tagwahl{border:0;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.tagwahl legend{font-size:.85rem;color:var(--muted);margin-bottom:6px}.tagwahl .tag{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;background:var(--card);border-radius:999px;margin:0;color:var(--ink)}.tagwahl .tag:has(:checked){background:var(--accent-soft);color:var(--accent)}
-.tagfilter{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.tagfilter a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none}
+.notizform input:not([type=radio],[type=checkbox],[type=hidden],[type=file]),.notizform textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-s);padding:10px 14px}
+.notizform input:not([type=radio],[type=checkbox],[type=hidden],[type=file]),.notizform select{min-height:44px}.notizform select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 10px}
+.tagwahl{border:0;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.tagwahl legend{font-size:.85rem;color:var(--muted);margin-bottom:6px}.tagwahl .tag{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;background:var(--card);border-radius:var(--radius-s);margin:0;color:var(--ink)}.tagwahl .tag:has(:checked){background:var(--accent-soft);color:var(--accent)}
+.tagfilter{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.tagfilter a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:var(--radius-s);background:var(--card);color:var(--ink);text-decoration:none}
 .tagfilter a[aria-current]{background:var(--accent-soft);color:var(--accent);font-weight:600}.kopf a{text-decoration:none}.notizform button:disabled{opacity:.6}.notizform textarea{min-height:12rem;resize:vertical;line-height:1.45}.notizform button{margin:12px 0 0;min-height:44px}
 details.neu{margin:16px 0}details.neu summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--accent)}
-.wege{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.wege .knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
-.vorher{white-space:pre-wrap;border-radius:12px;padding:10px 14px;background:var(--card);font-size:.9rem;max-height:20rem;overflow:auto}</style>`
+.wege{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.wege .knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
+.vorher{white-space:pre-wrap;border-radius:var(--radius-s);padding:10px 14px;background:var(--card);font-size:.9rem;max-height:20rem;overflow:auto}</style>`
 
 // newNoteForm is „Neue Notiz“, folded unless asked for or after a problem.
 func newNoteForm(title, text, art string, tags []string, open bool) string {

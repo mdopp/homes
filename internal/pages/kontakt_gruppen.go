@@ -54,8 +54,8 @@ func kontaktGruppen(r *http.Request, ct caldav.Contact, alle []string) string {
 	return b + `</datalist><button data-laeuft="` + wort(texte.GruppeDazuLauf) + `">` + wort(texte.GruppeDazuKnopf) + `</button></form>`
 }
 
-const gruppenStyle = `<style>.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:0;list-style:none}.chips li{display:inline-flex;align-items:center;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
-.chips a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;color:inherit;font-weight:600;font-size:.9rem;text-decoration:none}.chips a[aria-current]{background:var(--accent);color:var(--bg);border-radius:999px}
+const gruppenStyle = `<style>.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:0;list-style:none}.chips li{display:inline-flex;align-items:center;border-radius:var(--radius-s);background:var(--card);color:var(--ink)}
+.chips a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;color:inherit;font-size:.9rem;text-decoration:none}.chips a[aria-current]{background:var(--accent);color:var(--bg);border-radius:var(--radius-s)}
 .chips button{min-height:40px;min-width:40px;margin:0 2px 0 -8px;padding:0;border:0;background:none;color:inherit;font:inherit}.gruppe-dazu{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.gruppe-dazu label{flex:1 1 12em;display:flex;flex-direction:column;gap:4px}</style>`
 
 // gruppeAendern takes a group added (gruppe-dazu) to or taken from (gruppe-weg) the shared card uid; how it ended.
