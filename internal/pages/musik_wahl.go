@@ -77,6 +77,7 @@ func mixWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, person, tu
 
 // writeWahl is „Was magst du?“: the bands to tap, a search, and on to the mix.
 func writeWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, problem string) {
+	cfg.Mix.Richten(r.Context(), r.Header.Get("Remote-User"))
 	st, err := cfg.Mix.Von(r.Header.Get("Remote-User"))
 	if err != nil {
 		writeMix(w, r, cfg, http.StatusServiceUnavailable, "", saysMixSpeich)

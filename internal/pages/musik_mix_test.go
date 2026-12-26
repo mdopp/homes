@@ -34,6 +34,8 @@ func (f *mixFake) AlleKuenstler(context.Context, string) ([]jellyfin.Kuenstler, 
 func (f *mixFake) Aehnlich(context.Context, string) ([]listenbrainz.Band, error) {
 	return []listenbrainz.Band{{MBID: "n", Name: "Nah dran", Naehe: 1}}, nil
 }
+func (f *mixFake) Namen(context.Context, []string) (map[string][]string, error) { return nil, nil }
+
 func (f *mixFake) MeistGehoert(context.Context, string) ([]string, error) {
 	return []string{"1"}, f.err
 }

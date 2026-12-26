@@ -30,7 +30,7 @@ func TestKuenstlerBilder(t *testing.T) {
 	defer srv.Close()
 	c := &Client{URL: srv.URL}
 	ks, err := c.AlleKuenstler(context.Background(), "m")
-	if err != nil || len(ks) != 3 || ks[0] != (Kuenstler{"a", "A", "mb", "a"}) || ks[1].Bild != "y" || ks[2].Bild != "" {
+	if err != nil || len(ks) != 3 || ks[0] != (Kuenstler{"a", "A", "mb", "a", "y"}) || ks[1].Bild != "y" || ks[2].Bild != "" {
 		t.Fatalf("%+v %v", ks, err)
 	}
 	if b, err := c.Bild(context.Background(), "y"); string(b) != "jpeg" || err != nil {

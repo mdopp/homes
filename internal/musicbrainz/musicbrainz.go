@@ -372,6 +372,30 @@ func (c *Client) oft(ctx context.Context, path string, q url.Values, v any) (err
 	return err
 }
 
+// Namen are the names a band goes by, by its id: its own and its aliases.
+func (c *Client) Namen(ctx context.Context, ids []string) (map[string][]string, error) {
+	type name struct {
+		Name string `json:"name"`
+	}
+	var out struct {
+		Artists []struct {
+			ID string `json:"id"`
+			name
+			Aliases []name `json:"aliases"`
+		} `json:"artists"`
+	}
+	if err := c.oft(ctx, "artist", url.Values{"query": {"arid:" + strings.Join(ids, " OR arid:")}, "limit": {"100"}}, &out); err != nil {
+		return nil, err
+	}
+	m := map[string][]string{}
+	for _, a := range out.Artists {
+		for _, n := range append([]name{a.name}, a.Aliases...) {
+			m[a.ID] = append(m[a.ID], n.Name)
+		}
+	}
+	return m, nil
+}
+
 // Titel are the recordings' titles by their ids.
 func (c *Client) Titel(ctx context.Context, ids []string) (map[string]string, error) {
 	var out struct {

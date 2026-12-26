@@ -21,6 +21,7 @@ type fake struct {
 	alle    []jellyfin.Kuenstler
 	fragen  []string // what went out
 	titel   string   // one more song, by the artist's name
+	heissen map[string][]string
 }
 
 func (f *fake) AlleKuenstler(context.Context, string) ([]jellyfin.Kuenstler, error) {
@@ -39,6 +40,11 @@ func (f *fake) MeistGehoert(_ context.Context, mbid string) ([]string, error) {
 
 func (f *fake) Titel(context.Context, []string) (map[string]string, error) {
 	return map[string]string{"1": "Eins", "2": "EINS", "3": "Drei"}, nil
+}
+
+func (f *fake) Namen(_ context.Context, ids []string) (map[string][]string, error) {
+	f.fragen = append(f.fragen, "wer "+strings.Join(ids, " "))
+	return f.heissen, nil
 }
 
 func (f *fake) Bild(_ context.Context, id string) ([]byte, error) { return []byte("bild " + id), nil }

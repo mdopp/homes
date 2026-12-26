@@ -155,6 +155,7 @@ func (s *Service) Aus(person string) error {
 func (s *Service) Mischen(ctx context.Context, person string) (Stand, error) {
 	s.mischen.Lock()
 	defer s.mischen.Unlock()
+	s.Richten(ctx, person)
 	st, err := s.Von(person)
 	if err != nil {
 		return st, err

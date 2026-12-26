@@ -207,6 +207,10 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (j *falschesJellyfin) Aehnlich(context.Context, string) ([]listenbrainz.Band, error) {
 	return nil, nil
 }
+func (j *falschesJellyfin) Namen(context.Context, []string) (map[string][]string, error) {
+	return nil, nil
+}
+
 func (j *falschesJellyfin) MeistGehoert(context.Context, string) ([]string, error) { return nil, nil }
 func (j *falschesJellyfin) Band(_ context.Context, n string) (string, string, error) {
 	return n, "mb", nil

@@ -134,7 +134,14 @@ func (s *Service) Urteil(ctx context.Context, person string, v Vorschlag, ja boo
 // Bilder says which item's picture shows a band, "" for none.
 func (s *Service) Bilder(ctx context.Context) func(name string) string {
 	alle, _, _ := s.sammlung(ctx)
-	return func(name string) string { return alle[namen.Plain(name)].Bild }
+	heissen := s.heissen()
+	return func(name string) string {
+		k := alle[namen.Plain(name)]
+		if fremd(heissen, name, k.MBID) {
+			return k.Cover
+		}
+		return k.Bild
+	}
 }
 
 // Bild is the picture of an item that shows one of the household's bands;
@@ -145,7 +152,7 @@ func (s *Service) Bild(ctx context.Context, id string) ([]byte, error) {
 		return nil, err
 	}
 	for _, k := range alle {
-		if id != "" && k.Bild == id {
+		if id != "" && (k.Bild == id || k.Cover == id) {
 			return s.Musik.Bild(ctx, id)
 		}
 	}
