@@ -466,11 +466,8 @@ func flussHTML(f fluss) string {
 		b.WriteString("</g>")
 	}
 	b.WriteString("</svg>")
-	if f.spanne && ok && f.da["solar"] && f.da["netz"] {
-		// the span's Autarkie: of what the house used, the share not from the grid
-		if in := k.solarHaus + k.akkuHaus + k.netzHaus; in >= f.least() {
-			b.WriteString("<p class=autarkie><b>" + share((k.solarHaus+k.akkuHaus)/in) + "</b> Autarkie</p>")
-		}
+	if a := f.autarkie(); a != "" {
+		b.WriteString("<p class=autarkie><b>" + a + "</b> Autarkie</p>")
 	}
 	b.WriteString("</div><details><summary>Als Tabelle</summary><table><tbody>")
 	for _, z := range zeilen {
@@ -478,6 +475,17 @@ func flussHTML(f fluss) string {
 	}
 	b.WriteString("</tbody></table></details></section>")
 	return b.String()
+}
+
+// autarkie is, over a span, the share of what the house used that did not
+// come from the grid; "" where that cannot be said.
+func (f fluss) autarkie() string {
+	k, ok := f.kanten()
+	in := k.solarHaus + k.akkuHaus + k.netzHaus
+	if !f.spanne || !ok || !f.da["solar"] || !f.da["netz"] || in < f.least() {
+		return ""
+	}
+	return share((k.solarHaus + k.akkuHaus) / in)
 }
 
 // percent0 is a percent value as a whole number: "74 %".

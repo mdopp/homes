@@ -233,14 +233,7 @@ func verlaufHTML(view string, now time.Time, loc *time.Location, daily, hourly a
 		b.WriteString("<p class=k>" + saysNothingInSpan + "</p>")
 	} else {
 		// the span's own numbers are what was; the chart adds the estimate
-		flowTitle := title + " bis heute"
-		switch view {
-		case "tag":
-			flowTitle = "Heute bis jetzt" // the hours HA has summed so far
-		case "woche":
-			flowTitle = title
-		}
-		b.WriteString(flussHTML(flussSpanne(flowTitle, bs, daily, hourly)))
+		b.WriteString(flussHTML(flussSpanne(spanneTitel(view, title), bs, daily, hourly)))
 		heute := schaetze(view, now, loc, daily, bs)
 		rest := map[string]string{"jahr": "der Rest des Jahres", "monat": "der Rest des Monats"}[view]
 		a := daily // the bars' battery and devices
@@ -251,25 +244,41 @@ func verlaufHTML(view string, now time.Time, loc *time.Location, daily, hourly a
 		b.WriteString(energyChart(title, bs, heute, rest, hours))
 	}
 	today := midnight(now, loc)
-	forecast := prognoseHTML(today, time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc), loc, daily)
+	forecast := ""
+	if p, ok := prognose(today, time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc), loc, daily); ok {
+		forecast = p.html()
+	}
 	if view == "jahr" && any { // the Jahr chart's headline, right under it
 		b.WriteString(forecast)
 		forecast = ""
 	}
-	b.WriteString(vergleiche(now, loc, daily))
+	for _, c := range vergleiche(now, loc, daily) {
+		b.WriteString(c.html())
+	}
 	b.WriteString(forecast)
 	return b.String()
+}
+
+// spanneTitel names the span's own totals, under the chart's title.
+func spanneTitel(view, title string) string {
+	switch view {
+	case "tag":
+		return "Heute bis jetzt" // the hours HA has summed so far
+	case "woche":
+		return title
+	}
+	return title + " bis heute"
 }
 
 // vergleiche are the comparison cards (haus#65), from the days HA has:
 // this month so far against the same days of the same month last year;
 // the year so far against last year's. Only complete
 // days count (today is not over). Each series is a headline number and,
-// when the earlier days are there, its delta (deltaChip). A comparison
+// when the earlier days are there, its delta (deltaOf). A comparison
 // whose earlier days HA does not have yet says from when it can be made,
 // never a zero; one with part of them compares the days both have, and
 // says from which day.
-func vergleiche(now time.Time, loc *time.Location, daily amounts) string {
+func vergleiche(now time.Time, loc *time.Location, daily amounts) (out []zahlen) {
 	today := midnight(now, loc)
 	monthStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, loc)
 	yearStart := time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc)
@@ -290,15 +299,13 @@ func vergleiche(now time.Time, loc *time.Location, daily amounts) string {
 			return strconv.Itoa(today.Year()-1) + " bis zum " + strconv.Itoa(today.AddDate(0, 0, -1).Day()) + ". " + months[today.AddDate(0, 0, -1).Month()-1]
 		}, "Vorjahr", saysYearJustBegun},
 	}
-	var b strings.Builder
 	for _, c := range cmps {
 		if !c.from.Before(today) {
-			card := cards.Card{Title: c.title}
-			card.Add(c.empty, "")
-			b.WriteString(card.HTML())
+			out = append(out, zahlen{title: c.title, satz: [2]string{c.empty}})
 			continue
 		}
-		var items, open []string
+		var items []messwert
+		var open []string
 		dates := map[string]bool{}
 		var firstOf time.Time
 		for _, s := range energySeries {
@@ -318,7 +325,7 @@ func vergleiche(now time.Time, loc *time.Location, daily amounts) string {
 				}
 				cur, _ := sumDays(days, c.from, today)
 				ab := "Vergleich ab " + months[at.Month()-1] + " " + strconv.Itoa(at.Year())
-				items = append(items, zahlItem(s.name, energyWords(cur), "", ab))
+				items = append(items, messwert{name: s.name, wert: energyWords(cur), detail: ab})
 				open, dates[ab], firstOf = append(open, ab), true, first
 				continue
 			}
@@ -328,35 +335,67 @@ func vergleiche(now time.Time, loc *time.Location, daily amounts) string {
 			if from.After(c.from) {
 				detail += " · ab dem " + strconv.Itoa(from.Day()) + ". " + months[from.Month()-1]
 			}
-			items = append(items, zahlItem(s.name, energyWords(cur), deltaChip(s.key, cur, then), detail))
+			items = append(items, messwert{s.name, energyWords(cur), deltaOf(s.key, cur, then), detail})
 		}
 		if len(items) == 0 {
 			continue
 		}
 		if len(open) == len(items) && len(dates) == 1 { // nothing to compare yet: one line, not a tile each
-			card := cards.Card{Title: c.title}
-			card.Add(open[0], "HA hat die Werte ab dem "+strconv.Itoa(firstOf.Day())+". "+months[firstOf.Month()-1]+" "+strconv.Itoa(firstOf.Year())+".")
-			b.WriteString(card.HTML())
+			seit := "HA hat die Werte ab dem " + strconv.Itoa(firstOf.Day()) + ". " + months[firstOf.Month()-1] + " " + strconv.Itoa(firstOf.Year()) + "."
+			out = append(out, zahlen{title: c.title, satz: [2]string{open[0], seit}})
 			continue
 		}
-		id := cards.Card{Title: c.title}.ID()
-		b.WriteString(`<section class="karte vergleich" aria-labelledby=` + id + `><h2 id=` + id + `>` + html.EscapeString(c.title) + `</h2><p class=hinweis>Verglichen mit ` +
-			html.EscapeString(c.than()) + `</p><ul class=zahlen>` + strings.Join(items, "") + `</ul></section>`)
+		out = append(out, zahlen{title: c.title, klasse: "vergleich", hinweis: "Verglichen mit " + c.than(), z: items})
 	}
-	return b.String()
+	return out
 }
 
-// zahlItem is one key figure: its name, the number, the delta, one quiet
+// html is one key figure: its name, the number, the delta, one quiet
 // line.
-func zahlItem(name, zahl, chip, detail string) string {
-	s := "<li><span class=name>" + html.EscapeString(name) + "</span> <b class=zahl>" + html.EscapeString(zahl) + "</b>"
-	if chip != "" {
+func (z messwert) html() string {
+	s := "<li><span class=name>" + html.EscapeString(z.name) + "</span> <b class=zahl>" + html.EscapeString(z.wert) + "</b>"
+	if chip := z.gegen.html(); chip != "" {
 		s += " " + chip
 	}
-	if detail != "" {
-		s += " <span class=k>" + html.EscapeString(detail) + "</span>"
+	if z.detail != "" {
+		s += " <span class=k>" + html.EscapeString(z.detail) + "</span>"
 	}
 	return s + "</li>"
+}
+
+// messwert is one key figure; zahlen a card of them, with the line under its
+// title; satz: the one line there is instead of figures, and its detail.
+type (
+	messwert struct {
+		name, wert string
+		gegen      delta
+		detail     string
+	}
+	zahlen struct {
+		title, klasse, hinweis string
+		satz                   [2]string
+		z                      []messwert
+	}
+)
+
+func (c zahlen) html() string {
+	if len(c.z) == 0 {
+		card := cards.Card{Title: c.title}
+		card.Add(c.satz[0], c.satz[1])
+		return card.HTML()
+	}
+	id := cards.Card{Title: c.title}.ID()
+	var b strings.Builder
+	b.WriteString(`<section class="karte ` + c.klasse + `"`)
+	if c.klasse == "prognose" {
+		b.WriteString(" id=prognose")
+	}
+	b.WriteString(` aria-labelledby=` + id + `><h2 id=` + id + `>` + html.EscapeString(c.title) + `</h2><p class=hinweis>` + html.EscapeString(c.hinweis) + `</p><ul class=zahlen>`)
+	for _, z := range c.z {
+		b.WriteString(z.html())
+	}
+	b.WriteString(`</ul></section>`)
+	return b.String()
 }
 
 // goodWhenMore is which way is good for the household, by series: more
@@ -364,37 +403,53 @@ func zahlItem(name, zahl, chip, detail string) string {
 // for it, but less of the sun kept.
 var goodWhenMore = map[string]int{"solar": 1, "bezug": -1, "einsp": 0}
 
-// deltaChip is now against then the way a report says it: an arrow, the
+// deltaOf is now against then the way a report says it: an arrow, the
 // signed change in whole percent and, when the change is good or bad for
 // the household, the word — the colour (gut, schlecht) is never alone.
 // Nothing to compare with (then 0) is no chip.
-func deltaChip(key string, now, then float64) string {
+func deltaOf(key string, now, then float64) delta {
 	if then <= 0 {
-		return ""
+		return delta{}
 	}
 	p := math.Round((now - then) / then * 100)
-	arrow, signed := "=", "±0"
+	d := delta{pfeil: "=", signed: "±0", klasse: "neutral"}
 	switch {
 	case p > 0:
-		arrow, signed = "▲", "+"+strconv.Itoa(int(p))
+		d.pfeil, d.signed = "▲", "+"+strconv.Itoa(int(p))
 	case p < 0:
-		arrow, signed = "▼", "−"+strconv.Itoa(int(-p))
+		d.pfeil, d.signed = "▼", "−"+strconv.Itoa(int(-p))
 	}
-	class, word := "neutral", ""
-	switch d := goodWhenMore[key] * int(math.Copysign(1, p)); {
+	switch g := goodWhenMore[key] * int(math.Copysign(1, p)); {
 	case p == 0:
-		class, word = "gleich", "gleich"
+		d.klasse, d.wort = "gleich", "gleich"
 	case goodWhenMore[key] == 0:
-	case d > 0:
-		class, word = "gut", "besser"
+	case g > 0:
+		d.klasse, d.wort = "gut", "besser"
 	default:
-		class, word = "schlecht", "schlechter"
+		d.klasse, d.wort = "schlecht", "schlechter"
 	}
-	s := `<span class="delta ` + class + `"><span aria-hidden=true>` + arrow + `</span> ` + signed + " %"
-	if word != "" {
-		s += " · " + word
+	return d
+}
+
+// delta is now against then: the arrow, the change, how it is drawn, its word; empty: nothing to compare with.
+type delta struct{ pfeil, signed, klasse, wort string }
+
+func (d delta) text() string {
+	if d.klasse == "" {
+		return ""
 	}
-	return s + "</span>"
+	s := d.signed + " %"
+	if d.wort != "" {
+		s += " · " + d.wort
+	}
+	return s
+}
+
+func (d delta) html() string {
+	if d.klasse == "" {
+		return ""
+	}
+	return `<span class="delta ` + d.klasse + `"><span aria-hidden=true>` + d.pfeil + `</span> ` + d.text() + "</span>"
 }
 
 // The chart's geometry, in the SVG's own units.
@@ -746,15 +801,15 @@ const verlaufStyle = `<style>:root{--e-bezug:#4f8ff7;--e-einsp:#1fa592;--e-solar
 .knoten.solar{--c:var(--e-solar)}.knoten.netz{--c:var(--e-bezug)}.knoten.akku{--c:var(--e-akku)}.knoten.haus{--c:var(--accent)}
 .knoten .pill{fill:var(--c);fill-opacity:.18;stroke:var(--c);stroke-width:2.6}.knoten.aus .pill{fill:none;stroke:var(--faint);stroke-dasharray:5 4;stroke-width:2}
 .knoten .fuell-spur,.knoten .fuell{fill:none;stroke:var(--c);stroke-width:3.5}.knoten .fuell-spur{opacity:.25}.knoten .fuell{stroke-linecap:round}
-.knoten .fuell-schild{fill:var(--e-karte);stroke:var(--c);stroke-width:1.5}.knoten .fuell-zahl{fill:var(--c);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
-.knoten .zahl{fill:var(--ink);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.knoten .zahl.lang{font-size:17px}
+.knoten .fuell-schild{fill:var(--e-karte);stroke:var(--c);stroke-width:1.5}.knoten .fuell-messwert{fill:var(--c);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.knoten .messwert{fill:var(--ink);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.knoten .zahl.lang{font-size:17px}
 .knoten .wort{fill:var(--ink);font-size:12px;font-weight:700}.knoten .nm{fill:var(--c);font-weight:800}.knoten.aus .nm{fill:var(--faint)}
 .knoten .grund{fill:var(--faint);font-size:11px;font-weight:600}.knoten .zweit{fill:var(--ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .fluss .autarkie{margin:4px 0 2px;text-align:center;font-size:1.05rem;font-weight:600;color:var(--ink)}.fluss .autarkie b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .karte ul.zahlen{background:none;border:0;border-radius:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
 .karte .zahlen li,.karte .zahlen li:first-child{background:var(--e-karte);border:0;border-radius:var(--radius-m);padding:11px 13px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .karte ul.legende{background:none;border:0;border-radius:0}.karte .legende li{padding:0;border:0;min-height:0}.zahlen .name{font-size:.85rem;font-weight:700;color:var(--ink)}
-.zahlen .zahl{font-size:1.45rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink)}.karte .zahlen .k{font-size:.78rem;margin:0}
+.zahlen .messwert{font-size:1.45rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink)}.karte .zahlen .k{font-size:.78rem;margin:0}
 .karte>ul{background:var(--e-karte);border:0}
 .delta{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .delta.gut{color:var(--ok);background:var(--ok-soft)}.delta.schlecht{color:var(--bad);background:var(--bad-soft)}.delta.neutral,.delta.gleich{color:var(--muted);background:var(--line)}

@@ -1,13 +1,9 @@
 package pages
 
 import (
-	"html"
 	"math"
 	"strconv"
-	"strings"
 	"time"
-
-	"github.com/mdopp/homes/internal/cards"
 )
 
 // The forecast (haus#65) as the history's own chart shows it (the owner
@@ -167,12 +163,12 @@ func (r progReihe) vergleichAb() int {
 	return y + 2
 }
 
-// prognoseHTML is the year-end figures: one line on how it is estimated,
+// prognose is the year-end figures: one line on how it is estimated,
 // then each series' figure, its delta against last year when HA has all
 // of last year.
-func prognoseHTML(today, yearStart time.Time, loc *time.Location, daily amounts) string {
+func prognose(today, yearStart time.Time, loc *time.Location, daily amounts) (zahlen, bool) {
 	if !yearStart.Before(today) {
-		return ""
+		return zahlen{}, false
 	}
 	var reihen []progReihe
 	for _, s := range energySeries {
@@ -181,14 +177,11 @@ func prognoseHTML(today, yearStart time.Time, loc *time.Location, daily amounts)
 		}
 	}
 	if len(reihen) == 0 {
-		return ""
+		return zahlen{}, false
 	}
 	sel := reihen[0]
 	year := today.Year()
 	title := "Prognose bis Jahresende " + strconv.Itoa(year) + " (geschätzt)"
-	id := cards.Card{Title: title}.ID()
-	var b strings.Builder
-	b.WriteString(`<section class="karte prognose" id=prognose aria-labelledby=` + id + `><h2 id=` + id + `>` + html.EscapeString(title) + `</h2>`)
 	how := "Bis gestern gemessen, der Rest geschätzt "
 	if sel.wieVorjahr {
 		how += "wie im Vorjahr"
@@ -201,18 +194,17 @@ func prognoseHTML(today, yearStart time.Time, loc *time.Location, daily amounts)
 	if !sel.hasVorjahr {
 		how += " · Vergleich mit dem Vorjahr ab " + strconv.Itoa(sel.vergleichAb())
 	}
-	b.WriteString("<p class=hinweis>" + how + "</p><ul class=zahlen>")
+	out := zahlen{title: title, klasse: "prognose", hinweis: how}
 	for _, r := range reihen {
 		total := r.bisher + r.rest
-		chip, detail := "", "bisher "+energyWords(r.bisher)
+		z := messwert{name: r.name, wert: "etwa " + roughWords(total), detail: "bisher " + energyWords(r.bisher)}
 		if r.hasVorjahr {
-			chip = deltaChip(r.key, total, r.vorjahr)
-			detail += " · " + strconv.Itoa(year-1) + ": " + energyWords(r.vorjahr)
+			z.gegen = deltaOf(r.key, total, r.vorjahr)
+			z.detail += " · " + strconv.Itoa(year-1) + ": " + energyWords(r.vorjahr)
 		}
-		b.WriteString(zahlItem(r.name, "etwa "+roughWords(total), chip, detail))
+		out.z = append(out.z, z)
 	}
-	b.WriteString("</ul></section>")
-	return b.String()
+	return out, true
 }
 
 // roughWords is an estimate: whole kWh from 10 on — an estimate has no

@@ -76,6 +76,7 @@ func geraeteOf(p ha.EnergyPrefs, states []ha.State) []geraet {
 // at first.
 type wahlBalken struct {
 	zeile     []string
+	worte     [][2]string // the same in plain words: the house, its devices
 	name      []string
 	verbrauch []float64
 	hat       []bool
@@ -111,7 +112,12 @@ func wahlOf(view string, bs []bucket, a amounts, geraete []geraet, now time.Time
 		if view == "tag" {
 			name = stundeName(at)
 		}
-		w.zeile, w.name = append(w.zeile, wahlZeile(name, s, hat)), append(w.name, name)
+		haus, dinge := wahlWorte(s, hat)
+		zeile := "<p><b>" + html.EscapeString(name) + ":</b> " + haus + "</p>"
+		if dinge != "" {
+			zeile += "<p class=geraete>" + html.EscapeString(dinge) + "</p>"
+		}
+		w.zeile, w.name, w.worte = append(w.zeile, zeile), append(w.name, name), append(w.worte, [2]string{haus, dinge})
 		w.verbrauch, w.hat = append(w.verbrauch, s.Verbrauch()), append(w.hat, hat)
 		if hat && !at.After(now) {
 			w.wahl = i
@@ -135,13 +141,11 @@ func stundeName(at time.Time) string {
 	return strconv.Itoa(at.Hour()) + "–" + strconv.Itoa(end) + " Uhr"
 }
 
-// wahlZeile is the line under the chart for one bar, by its name (HTML):
-// what the house used and where it came from, then the devices that used
-// most.
-func wahlZeile(name string, s energie.Stunde, hat bool) string {
-	head := "<p><b>" + html.EscapeString(name) + ":</b> "
+// wahlWorte are the lines under the chart for one bar: what the house used
+// and where it came from, then the devices that used most.
+func wahlWorte(s energie.Stunde, hat bool) (haus, dinge string) {
 	if !hat {
-		return head + "noch keine Werte</p>"
+		return "noch keine Werte", ""
 	}
 	parts := []string{stundeKWh(s.Verbrauch()) + " kWh verbraucht"}
 	for _, p := range []struct {
@@ -152,19 +156,19 @@ func wahlZeile(name string, s energie.Stunde, hat bool) string {
 			parts = append(parts, stundeKWh(p.v)+" "+p.words)
 		}
 	}
-	line := head + strings.Join(parts, " · ") + "</p>"
+	haus = strings.Join(parts, " · ")
 	top, rest := s.Top(3)
 	if len(top) == 0 {
-		return line
+		return haus, ""
 	}
 	var gs []string
 	for _, g := range top {
-		gs = append(gs, html.EscapeString(g.Name)+" "+stundeKWh(g.KWh)+" kWh")
+		gs = append(gs, g.Name+" "+stundeKWh(g.KWh)+" kWh")
 	}
 	if rest >= 0.005 {
 		gs = append(gs, "Rest "+stundeKWh(rest)+" kWh")
 	}
-	return line + "<p class=geraete>" + strings.Join(gs, " · ") + "</p>"
+	return haus, strings.Join(gs, " · ")
 }
 
 // stundeKWh is a bar's amount: to two places below 0,1 (0,05), to one

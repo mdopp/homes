@@ -654,72 +654,84 @@ type notizImKorb struct {
 // noteDelete puts the note into the Papierkorb and removes it, when it is
 // still as the person saw it; then Notizen, with Rückgängig.
 func noteDelete(w http.ResponseWriter, r *http.Request, cfg StartConfig, ref, who string) {
-	if cfg.Papierkorb == nil {
-		http.Error(w, "Notizen löschen geht auf dieser Box nicht.", http.StatusBadRequest)
+	id, code, say := noteWeg(r, cfg, ref, r.PostForm.Get("stand"), who)
+	if say != "" {
+		http.Error(w, say, code)
 		return
 	}
-	ns, err := strconv.ParseInt(r.PostForm.Get("stand"), 10, 64)
+	http.Redirect(w, r, "/notizen?gesagt=geloescht&korb="+id, http.StatusSeeOther)
+}
+
+// noteWeg puts the note ref, as it was at stand, into the Papierkorb and
+// says its id there; else the status and the sentence why it stays.
+func noteWeg(r *http.Request, cfg StartConfig, ref, stand, who string) (id string, code int, say string) {
+	if cfg.Papierkorb == nil {
+		return "", http.StatusBadRequest, "Notizen löschen geht auf dieser Box nicht."
+	}
+	ns, err := strconv.ParseInt(stand, 10, 64)
 	if err != nil {
-		http.Error(w, "Das Formular ist nicht vollständig.", http.StatusBadRequest)
-		return
+		return "", http.StatusBadRequest, "Das Formular ist nicht vollständig."
 	}
 	var n notes.Note
 	fetch(r, func(ctx context.Context) { n, err = cfg.Notes.Read(ctx, ref) })
 	if err != nil || n.Truncated {
-		http.Error(w, "Diese Notiz gibt es nicht mehr.", http.StatusConflict)
-		return
+		return "", http.StatusConflict, "Diese Notiz gibt es nicht mehr."
 	}
 	content, err := cfg.Notes.Delete(n.Name, time.Unix(0, ns))
 	switch {
 	case errors.Is(err, notes.ErrChanged):
-		http.Error(w, "Inzwischen hat jemand diese Notiz geändert; sie bleibt. Lade die Seite neu und sieh sie dir an, bevor du sie löschst.", http.StatusConflict)
-		return
+		return "", http.StatusConflict, "Inzwischen hat jemand diese Notiz geändert; sie bleibt. Lade die Seite neu und sieh sie dir an, bevor du sie löschst."
 	case errors.Is(err, notes.ErrNotFound):
-		http.Error(w, "Diese Notiz gibt es nicht mehr.", http.StatusConflict)
-		return
+		return "", http.StatusConflict, "Diese Notiz gibt es nicht mehr."
 	case err != nil:
 		protokoll.Printf("homes: notizen: delete %s by %s: %v", n.Name, who, err)
-		http.Error(w, "Die Notiz ließ sich gerade nicht löschen; sie bleibt. Versuch es gleich noch einmal.", http.StatusServiceUnavailable)
-		return
+		return "", http.StatusServiceUnavailable, "Die Notiz ließ sich gerade nicht löschen; sie bleibt. Versuch es gleich noch einmal."
 	}
 	e, kerr := cfg.Papierkorb.Rein("notiz", summary(n.Title), who, notizImKorb{Name: n.Name, Text: string(content)})
 	if kerr != nil { // the file is gone already: put it back rather than lose it
 		cfg.Notes.PutNew(n.Name, content)
 		protokoll.Printf("homes: notizen: papierkorb: %v", kerr)
-		http.Error(w, "Die Notiz ließ sich gerade nicht in den Papierkorb legen; sie bleibt. Versuch es gleich noch einmal.", http.StatusServiceUnavailable)
-		return
+		return "", http.StatusServiceUnavailable, "Die Notiz ließ sich gerade nicht in den Papierkorb legen; sie bleibt. Versuch es gleich noch einmal."
 	}
 	protokoll.Printf("homes: notizen: %s deleted by %s", n.Name, who)
-	http.Redirect(w, r, "/notizen?gesagt=geloescht&korb="+e.ID, http.StatusSeeOther)
+	return e.ID, 0, ""
 }
 
 // noteBack writes a deleted note back under its name (never over one made since).
 func noteBack(w http.ResponseWriter, r *http.Request, cfg StartConfig, who string) {
+	name, code, say := noteZurueck(cfg, r.PostForm.Get("id"), who)
+	if say != "" {
+		http.Error(w, say, code)
+		return
+	}
+	http.Redirect(w, r, cards.NotePage(name)+"?gesagt=zurueck", http.StatusSeeOther)
+}
+
+// noteZurueck takes the note id out of the Papierkorb and says its name;
+// else the status and the sentence why it stays there.
+func noteZurueck(cfg StartConfig, id, who string) (name string, code int, say string) {
 	var d notizImKorb
 	err := papierkorb.ErrWeg
 	var e papierkorb.Eintrag
 	if cfg.Papierkorb != nil {
-		if e, err = cfg.Papierkorb.Holen("notiz", r.PostForm.Get("id")); err == nil {
+		if e, err = cfg.Papierkorb.Holen("notiz", id); err == nil {
 			err = json.Unmarshal(e.Daten, &d)
 		}
 	}
 	if err != nil {
-		http.Error(w, papierkorb.ErrWeg.Error(), http.StatusConflict)
-		return
+		return "", http.StatusConflict, papierkorb.ErrWeg.Error()
 	}
 	made, err := cfg.Notes.PutNew(d.Name, []byte(d.Text))
 	switch {
 	case err != nil:
 		protokoll.Printf("homes: notizen: back %s by %s: %v", d.Name, who, err)
-		http.Error(w, "Die Notiz ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; sie bleibt im Papierkorb.", http.StatusServiceUnavailable)
-		return
+		return "", http.StatusServiceUnavailable, "Die Notiz ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; sie bleibt im Papierkorb."
 	case !made:
-		http.Error(w, "Unter diesem Namen gibt es inzwischen eine neue Notiz; die alte bleibt im Papierkorb.", http.StatusConflict)
-		return
+		return "", http.StatusConflict, "Unter diesem Namen gibt es inzwischen eine neue Notiz; die alte bleibt im Papierkorb."
 	}
 	cfg.Papierkorb.Raus(e.ID)
 	protokoll.Printf("homes: notizen: %s back by %s", d.Name, who)
-	http.Redirect(w, r, cards.NotePage(d.Name)+"?gesagt=zurueck", http.StatusSeeOther)
+	return d.Name, 0, ""
 }
 
 // notizenKorb is Notizen's „Gelöscht“: the notes deleted in the last 30
