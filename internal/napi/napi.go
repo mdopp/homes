@@ -141,9 +141,9 @@ type Config struct {
 	// Gaeste: „Einladen“ as the app's screen, admins only (pages.GaesteApp);
 	// nil: 404, and no „gaeste“ in /napi/kann
 	Gaeste personHandler
-	// Notizen, Dokumente and Energie as the app's screens (pages.NotizenApp,
-	// DokumenteApp, EnergieApp); nil: no such path, the app opens the page
-	Notizen, Dokumente, Energie personHandler
+	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
+	// DokumenteApp, EnergieApp, KontakteApp); nil: no such path, the app opens the page
+	Notizen, Dokumente, Energie, Kontakte personHandler
 	// Raeume: the page Geräte's rooms (pages.RaeumeApp); nil: 404, the app opens the page
 	Raeume Aufteilung
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
@@ -397,6 +397,7 @@ func (c Config) seiten(gs gruppen) {
 	add("notizen", c.Haushalt.Notes != nil, c.Notizen, "GET", "POST")
 	add("dokumente", c.UploadDir != "", c.Dokumente, "GET", "POST")
 	add("energie", c.HA != nil && !c.OhneEnergie, c.Energie, "GET")
+	add("kontakte", c.Haushalt.Contacts != nil, c.Kontakte, "GET") // POST is the phone's own book
 }
 
 // bearerOf is the token after the literal "Bearer "; anything else is none.

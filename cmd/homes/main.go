@@ -179,6 +179,9 @@ func tabelle(s site) []modul.Route {
 	if f.Docs != nil || f.Ablage != nil {
 		s.napi.Dokumente = pages.DokumenteApp(f)
 	}
+	if f.Contacts != nil {
+		s.napi.Kontakte = pages.KontakteApp(f)
+	}
 	if f.HA != nil && !f.OhneEnergie {
 		s.napi.Energie = pages.EnergieApp(f)
 	}

@@ -43,6 +43,7 @@ geraet GET /napi/hoeren/lautsprecher
 geraet GET /napi/hoeren/podcasts
 geraet GET /napi/jetzt
 geraet GET /napi/kann
+geraet GET /napi/kontakte
 geraet GET /napi/messen
 geraet GET /napi/notizen
 geraet GET /napi/portal/active
