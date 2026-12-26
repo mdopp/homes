@@ -270,7 +270,7 @@ const zelle = 320
 // or moving; grey under „Stand …“ without the box (html.weg, homesScript).
 var kachelStyle = `<style>.geraete .kopfzeile{display:flex;justify-content:space-between;align-items:center;gap:12px}.geraete .kopfzeile h2{margin:0}
 .geraete .alle{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}.karte.geraete .hinweis{margin:0 2px 10px}.geraete .stand{display:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:var(--radius-m)}.weg .geraete .stand{display:block}
-.karte.geraete{container:kacheln/inline-size}.karte ul.kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:none;border:0;border-radius:0}
+.karte.geraete{container:kacheln/inline-size}@media (max-width:379px){.karte.geraete{margin-inline:-8px}}.karte ul.kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:none;border:0;border-radius:0}
 .karte .kachel{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"bild stufe" "name name" "worte worte";align-items:center;column-gap:8px;padding:12px;--frei:0px;
 border:0;border-radius:var(--radius-m);background:var(--card);overflow-wrap:normal;container-type:inline-size;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .karte .kachel.aktiv{background:color-mix(in srgb,var(--farbe) 14%,var(--card))}.weg .geraete .kachel{background:var(--card);opacity:.55}.weg .geraete .kachel .bild{color:var(--faint);background:var(--edge)}
