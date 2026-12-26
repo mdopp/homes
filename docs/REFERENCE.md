@@ -273,7 +273,7 @@ asks the internet and waits for its button.
   admins only (403 for others; `gaeste` in `/napi/kann`'s `mehr` says so
   beforehand): `{"karten":[…as in /napi/fuer-dich, one per open invitation, its
   people in it, the last one, folded, what is over],"raeume":[{"name","wert",
-  "alles","dinge":[{"id","name"}]}],"musik":[{"feld","wert","text"}],"bis",
+  "alles","dinge":[{"id","name"}]}],"musik":[{"feld","wert","text"}],
   "stumm"}`. `POST {"tun":"neu","name","raum":[],"geraet":[],"musik":[],
   "liste":[],"bis"}` makes one (`bis` empty: until ended), `{"tun","name"}` is a
   button; answered with the new state, `satz`, and `link` when one was made

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"time"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
@@ -21,10 +20,9 @@ import (
 // factor, the page /box/personen does not (homes ADR 0007 §8).
 type (
 	gaAntwort struct {
-		Karten []fdKarte  `json:"karten"`          // one per open invitation, its people in it; what is over, folded
-		Raeume []gaRaum   `json:"raeume"`          // what the form offers
-		Musik  []gastWahl `json:"musik,omitempty"` //
-		Bis    string     `json:"bis"`             // the last day a new one has at first
+		Karten []fdKarte  `json:"karten"` // one per open invitation, its people in it; what is over, folded
+		Raeume []gaRaum   `json:"raeume"` // what the form offers
+		Musik  []gastWahl `json:"musik,omitempty"`
 		Stumm  []string   `json:"stumm,omitempty"` // why something is missing
 		Satz   string     `json:"satz,omitempty"`  // what the button did
 		Link   string     `json:"link,omitempty"`  // a new link, only in this answer
@@ -98,7 +96,7 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		alle   []gast.Einladung
 		gErr   error
 	)
-	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}, Bis: now.AddDate(0, 0, gaesteTage).Format(time.DateOnly)}
+	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}}
 	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(context.Context) { alle, gErr = cfg.Gaeste.Alle() },
 		func(ctx context.Context) { out.Musik = cfg.GastMusik.angebot(ctx, sp, r.Header.Get("Remote-User")) })
