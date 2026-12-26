@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/listenbrainz"
+	"github.com/mdopp/homes/internal/lrclib"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/sammlung"
 )
@@ -40,6 +42,8 @@ type falschesJellyfin struct {
 	viele    int           // so many songs more
 	gelesen  atomic.Int32  // answers about the whole collection
 	haelt    chan struct{} // it waits with them until this is closed
+	worte    func() ([]lrclib.Zeile, error)
+	gefragt  []string // songs whose words were asked for outside
 }
 
 func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -225,8 +229,21 @@ func TestWelleTextUndMixAusEinemLied(t *testing.T) {
 	if a, b := zs[0].(map[string]any), zs[1].(map[string]any); a["ab"] != 12.5 || a["text"] != "Leinen los" || b["ab"] != nil {
 		t.Errorf("words: %v", zs)
 	}
-	if zs := s.will(200, "GET", "/napi/hoeren/musik/text/l2", "dev1", "")["zeilen"].([]any); len(zs) != 0 {
-		t.Errorf("words of a song without: %v", zs)
+	worte := func() []any {
+		return s.will(200, "GET", "/napi/hoeren/musik/text/l2", "dev1", "")["zeilen"].([]any)
+	}
+	j.worte = func() ([]lrclib.Zeile, error) { return nil, errors.New("not now") }
+	if zs := worte(); len(zs) != 0 {
+		t.Errorf("words nobody gave: %v", zs)
+	}
+	j.worte = func() ([]lrclib.Zeile, error) { return []lrclib.Zeile{{Text: "Ahoi"}}, nil }
+	for range 2 { // a failure is not kept, words are
+		if zs := worte(); len(zs) != 1 || zs[0].(map[string]any)["text"] != "Ahoi" {
+			t.Errorf("words from outside: %v", zs)
+		}
+	}
+	if !slices.Equal(j.gefragt, []string{"Nordlicht/Salz", "Nordlicht/Salz"}) {
+		t.Errorf("asked outside for %v, want only the song without words, and once it is known no more", j.gefragt)
 	}
 	s.will(404, "GET", "/napi/hoeren/musik/text/film", "dev1", "")
 	if ls := s.will(200, "GET", "/napi/hoeren/musik/mix/l2", "dev1", "")["lieder"].([]any); len(ls) != 2 || ls[0] != "l2" || ls[1] != "l1" {
@@ -249,6 +266,10 @@ func musikHaus(t *testing.T) (spielerHaus, *falschesJellyfin) {
 		}
 		ordner := func(context.Context) ([]string, error) { return []string{"m"}, nil }
 		cfg.Sammlung = sammlung.Neu(&jellyfin.Client{URL: srv.URL, Token: "key"}, ordner, mix.Open(nil, ordner, j, j, t.TempDir(), time.UTC), t.TempDir())
+		cfg.Sammlung.Worte = func(_ context.Context, band, titel string, _ float64) ([]lrclib.Zeile, error) {
+			j.gefragt = append(j.gefragt, band+"/"+titel)
+			return j.worte()
+		}
 	})
 	return spielerHaus{t: t, h: h, ha: hafk}, j
 }

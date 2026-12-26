@@ -4014,7 +4014,7 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `GET /napi/hoeren/musik/lied/{id}` | `?klein=1`, `Range` | the song's file; `klein`: MP3, 128 kbit/s, without ranges. A song outside the music's folders: 404 |
 | `GET /napi/hoeren/musik/bild/{id}` | | an album's cover, JPEG |
 | `GET /napi/hoeren/musik/welle/{id}` | | `{welle: [120 numbers]}`, the song's loudness over its length, 100 the loudest; measured at the first ask (some seconds), then kept in `HOMES_DATA/wellen` |
-| `GET /napi/hoeren/musik/text/{id}` | | `{zeilen: [{ab?, text}]}`: the words the household's files have, `ab` in seconds; empty without any |
+| `GET /napi/hoeren/musik/text/{id}` | | `{zeilen: [{ab?, text}]}`: the words the household's files have, else lrclib.net's (`internal/lrclib`: band, title and length go out, only for a song open in the player; kept in `HOMES_DATA/texte/`, none asked again after 60 days), `ab` in seconds; empty without any |
 | `GET /napi/hoeren/musik/mix/{id}` | | `{lieder: [id]}`: up to 40 of the collection that go with the song, itself first: its band, those heard along with it (ListenBrainz), its genre |
 | `POST /napi/hoeren/musik/herz` | `{id, an}` | `{ok}`: a song or an album, in the person's Jellyfin account |
 | `POST /napi/hoeren/musik/gehoert` | `{lieder: [{id, am_ms}]}` | `{genommen}`: how many from the front were counted in Jellyfin; the rest is sent again |

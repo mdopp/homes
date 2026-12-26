@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/lrclib"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -51,7 +52,8 @@ type Service struct {
 	Ordner func(context.Context) ([]string, error)
 	Mix    *mix.Service
 	Now    func() time.Time
-	Dir    string // where the waves are kept
+	Dir    string                                                                               // where the waves and words are kept
+	Worte  func(ctx context.Context, band, titel string, dauer float64) ([]lrclib.Zeile, error) // a song's, when its file has none; nil: nobody is asked
 
 	misst chan struct{}
 
