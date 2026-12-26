@@ -226,7 +226,7 @@ house, and it should work only where the guest is — inside.
    - The guest sees the inviter's subscriptions as they are now, and the app
      reads the feeds itself, as it does for the family. So the guest's phone
      learns the feeds' addresses: a paid feed whose address is its key is
-     handed over too, which is why it is never given without the tick.
+     handed over too; the tick says so.
    - On an invited speaker only an episode that is in one of these feeds is
      played (`podcasts.HatFolge`, asked of Audiobookshelf), never an address
      the guest makes up.
