@@ -84,6 +84,10 @@ func (m spielerAPI) alles(w http.ResponseWriter, r *http.Request, person string)
 	if err != nil {
 		return err
 	}
+	return sagSammlung(w, r, a)
+}
+
+func sagSammlung(w http.ResponseWriter, r *http.Request, a sammlung.Alles) error {
 	raw, err := json.Marshal(a)
 	if err != nil {
 		return err
@@ -133,13 +137,18 @@ func (m spielerAPI) bild(w http.ResponseWriter, r *http.Request, person string) 
 func (m spielerAPI) welle(w http.ResponseWriter, r *http.Request, _ string) error {
 	b, err := m.musik.Welle(r.Context(), r.PathValue("id"))
 	if err == nil {
-		werte := make([]int, len(b))
-		for i, v := range b {
-			werte[i] = int(v)
-		}
-		writeJSON(w, map[string]any{"welle": werte})
+		SagWelle(w, b)
 	}
 	return err
+}
+
+// SagWelle is a song's loudness as the app reads it.
+func SagWelle(w http.ResponseWriter, b []byte) {
+	werte := make([]int, len(b))
+	for i, v := range b {
+		werte[i] = int(v)
+	}
+	writeJSON(w, map[string]any{"welle": werte})
 }
 
 func (m spielerAPI) text(w http.ResponseWriter, r *http.Request, _ string) error {

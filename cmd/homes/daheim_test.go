@@ -266,6 +266,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"pages/proxy.go":        1, // a signed-in person's page: Authelia, from outside with a second factor
 		"napi/napi.go":          1, // a device's token: by the address
 		"pages/gast.go":         1, // a guest's link, at home only
+		"pages/gast_napi.go":    1, // the same guest's app, at home only
 		"pages/rundgang_tun.go": 1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)
 		"telefon/telefon.go":    1, // a phone's registration in HA removed: nothing is switched
 	}

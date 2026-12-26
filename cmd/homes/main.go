@@ -222,7 +222,7 @@ func tabelle(s site) []modul.Route {
 	}
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
-			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL})})
+			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL})})
 	}
 	return rs
 }
@@ -309,7 +309,7 @@ func gastMusikOf(s site) *pages.GastMusik {
 	}
 	if s.napi.Sammlung != nil {
 		a := s.napi.Sammlung
-		m.Listen, m.Lieder, m.Bild, m.Welle, m.Text = a.Listen, a.Stuecke, a.Bild, a.Welle, a.Text
+		m.Listen, m.Lieder, m.Bild, m.Welle, m.Text, m.Ton = a.Listen, a.Stuecke, a.Bild, a.Welle, a.Text, a.Ton
 	}
 	return m
 }

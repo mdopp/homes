@@ -65,6 +65,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 	if cfg.Now != nil {
 		d.now = cfg.Now
 	}
+	api := gastNapi(cfg, d)
 	return func(w http.ResponseWriter, r *http.Request) {
 		nonce := frageNonce()
 		h := w.Header()
@@ -78,6 +79,10 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		sp := texte.Von(r)
 		token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, GastPrefix), "/")
 		post := r.Method == http.MethodPost
+		if strings.HasPrefix(rest, gastNapiWeg) { // the app's screens, for a guest
+			api(w, r, token)
+			return
+		}
 		switch {
 		case !d.darf("a "+anschluss(clientIP(r)), gastPro, gastTakt):
 			h.Set("Retry-After", "60")
@@ -128,9 +133,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 	}
 }
 
-// gastSchalten is one switch: from the page itself, an action gast.Darf
-// names, on a thing the invitation names that is Geeignet now; then
-// schalter's rule, unconfirmed. Logged with the invitation's id and name,
+// gastSchalten is one switch from the page itself (gastTun), or the music's. Logged with the invitation's id and name,
 // noted in Laib's journal by its id only, counted on the invitation.
 func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel, e gast.Einladung, p gast.Person, token, nonce string) {
 	sp := texte.Von(r)
@@ -170,6 +173,17 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		gastFertig(w, r, cfg, e, p, token, nonce)
 		return
 	}
+	if code, was := gastTun(r, cfg, e, p, id, do); was != "" {
+		say(code, was)
+		return
+	}
+	gastFertig(w, r, cfg, e, p, token, nonce)
+}
+
+// gastTun does do to id when gast.Darf names it and the invitation the thing,
+// which must be Geeignet now, by schalter's rule, unconfirmed; the sentence
+// why not ("": done). The page's switches and the app's (gast_napi.go).
+func gastTun(r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, id, do string) (int, texte.ID) {
 	domain, _, _ := strings.Cut(do, ".")
 	var s ha.State
 	var reg ha.Registry
@@ -191,19 +205,17 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	switch {
 	case errors.As(err, &no):
 		protokoll.Printf("homes: gast %s refused %q on %q: %s", protokoll.Wort(e.ID), do, id, protokoll.Wort(no.Reason))
-		say(no.Code, "gast.nicht")
-		return
+		return no.Code, "gast.nicht"
 	case err != nil:
 		protokoll.Printf("homes: gast %s: %s on %s: %v", protokoll.Wort(e.ID), protokoll.Wort(do), id, err)
-		say(http.StatusBadGateway, "gast.fehler")
-		return
+		return http.StatusBadGateway, "gast.fehler"
 	}
 	protokoll.Printf("homes: gast %s (%q) switched %s on %s", protokoll.Wort(e.ID), e.Name, protokoll.Wort(do), id)
 	cfg.Witness.Saw("gast-"+e.ID, do, id, said) // the journal names the invitation, not the guest
 	if err := cfg.Gaeste.Benutzt(e.ID, p.ID); err != nil {
 		protokoll.Printf("homes: gast %s: counting the switch: %v", protokoll.Wort(e.ID), err)
 	}
-	gastFertig(w, r, cfg, e, p, token, nonce)
+	return 0, ""
 }
 
 // gastFertig follows a switch: back to the page, for the app its new state.

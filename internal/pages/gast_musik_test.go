@@ -28,7 +28,7 @@ func gastMitMusik(t *testing.T, musik gast.Musik) (*hafake.HA, StartConfig, stri
 	t.Helper()
 	fake, cfg, _ := gastHaus(t)
 	fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche"}, {"area_id": "bad", "name": "Bad"}},
-		[]map[string]any{{"id": "d1", "identifiers": [][]string{{"cast", "x1"}}}, {"id": "d2", "identifiers": [][]string{{"music_assistant", "x1"}}}},
+		[]map[string]any{{"id": "d1", "identifiers": [][]string{{"cast", "aabbccddeeff"}}}, {"id": "d2", "identifiers": [][]string{{"music_assistant", "aabbccddeeff"}}}},
 		[]map[string]any{{"entity_id": "media_player.kueche", "area_id": "kueche", "platform": "cast", "device_id": "d1"}, {"entity_id": "media_player.kueche_ma", "area_id": "kueche", "platform": "music_assistant", "device_id": "d2"},
 			{"entity_id": "media_player.bad_ma", "area_id": "bad", "platform": "music_assistant"}, {"entity_id": "light.flur"}})
 	for id, name := range map[string]string{"media_player.kueche": "Küchenbox", "media_player.kueche_ma": "Küchenbox", "media_player.bad_ma": "Badbox"} {

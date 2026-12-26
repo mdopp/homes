@@ -331,12 +331,16 @@ func boxen(w http.ResponseWriter, r *http.Request, welche func(context.Context) 
 	if err != nil {
 		return errHaus{err}
 	}
+	sagBoxen(w, alle)
+	return nil
+}
+
+func sagBoxen(w http.ResponseWriter, alle []player.Box) {
 	rows := []map[string]any{}
 	for _, b := range alle {
 		rows = append(rows, map[string]any{"entity_id": b.ID, "name": b.Name, "raum": b.Raum, "spielt": b.Spielt})
 	}
 	writeJSON(w, map[string]any{"lautsprecher": rows})
-	return nil
 }
 
 // boxen are the house's speakers; nil without Home Assistant.

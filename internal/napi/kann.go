@@ -49,6 +49,10 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 		k.AppsURL = c.AppsURL + "/"
 	}
 	k.Bereiche = c.Module.Bereiche(k, admin, func(wort string) string { return texte.Von(r).T(texte.ID(wort)) }) // the one list of areas (ADR 0001 §13)
+	sagKann(w, r, k)
+}
+
+func sagKann(w http.ResponseWriter, r *http.Request, k modul.Kann) {
 	body, err := json.Marshal(k)
 	if err != nil {
 		fail(w, err)
