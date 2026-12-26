@@ -1,12 +1,15 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
@@ -20,12 +23,23 @@ import (
 // factor, the page /box/personen does not (homes ADR 0007 §8).
 type (
 	gaAntwort struct {
-		Karten []fdKarte  `json:"karten"` // one per open invitation, its people in it; what is over, folded
-		Raeume []gaRaum   `json:"raeume"` // what the form offers
-		Musik  []gastWahl `json:"musik,omitempty"`
-		Stumm  []string   `json:"stumm,omitempty"` // why something is missing
-		Satz   string     `json:"satz,omitempty"`  // what the button did
-		Link   string     `json:"link,omitempty"`  // a new link, only in this answer
+		Karten      []fdKarte  `json:"karten"`           // one per open invitation, its people in it; what is over, folded (the app before 4.1.47)
+		Fragen      []fdZeile  `json:"fragen,omitempty"` // who waits for a yes
+		Einladungen []gaOffen  `json:"einladungen"`      // the open ones
+		Vorbei      []fdZeile  `json:"vorbei,omitempty"`
+		Raeume      []gaRaum   `json:"raeume"` // what the form offers
+		Musik       []gastWahl `json:"musik,omitempty"`
+		Stumm       []string   `json:"stumm,omitempty"` // why something is missing
+		Satz        string     `json:"satz,omitempty"`  // what the button did
+		Link        string     `json:"link,omitempty"`  // a new link, only in this answer
+	}
+	// gaOffen is an open invitation: its one state, what it may, who is in.
+	gaOffen struct {
+		ID    string    `json:"id"`
+		Name  string    `json:"name"`
+		Text  string    `json:"text"`
+		Darf  string    `json:"darf"`
+		Dabei []fdZeile `json:"dabei,omitempty"`
 	}
 	gaRaum struct {
 		Name  string   `json:"name"`
@@ -96,7 +110,7 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		alle   []gast.Einladung
 		gErr   error
 	)
-	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}}
+	out := gaAntwort{Karten: []fdKarte{}, Einladungen: []gaOffen{}, Raeume: []gaRaum{}}
 	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(context.Context) { alle, gErr = cfg.Gaeste.Alle() },
 		func(ctx context.Context) { out.Musik = cfg.GastMusik.angebot(ctx, sp, r.Header.Get("Remote-User")) })
@@ -109,8 +123,11 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		row := gaesteEinladung(sp, e, now, loc)
 		if !e.Gilt(now) {
 			vorbei = append(vorbei, gaZeile(row))
+			out.Vorbei = append(out.Vorbei, fdZeile{Titel: row.Text, Text: fmt.Sprintf(sp.T("gaeste.bis-am"), texte.Tag(e.Ende().Add(-time.Second), now, loc))})
 			continue
 		}
+		o, fragen := gaEinladung(sp, e, now, loc)
+		out.Einladungen, out.Fragen = append(out.Einladungen, o), append(out.Fragen, fragen...)
 		k := fdKarte{Titel: row.Text}
 		row.Text = ""
 		k.Zeilen = append(k.Zeilen, gaZeile(row))
@@ -137,6 +154,41 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		out.Raeume = append(out.Raeume, g)
 	}
 	return out
+}
+
+// gaEinladung is e as its own page, and who waits for a yes; who was sent out is in neither.
+func gaEinladung(sp texte.Sprache, e gast.Einladung, now time.Time, loc *time.Location) (gaOffen, []fdZeile) {
+	frist := sp.T("gaeste.frist.immer")
+	if ende := e.Bis.Add(-time.Second); !e.Bis.IsZero() {
+		switch vor := -texte.VorTagen(ende, now, loc); {
+		case vor == 0:
+			frist = sp.T("gaeste.frist.heute")
+		case vor < 7:
+			frist = fmt.Sprintf(sp.T("gaeste.frist.bis"), texte.Wochentage[ende.In(loc).Weekday()])
+		default:
+			frist = fmt.Sprintf(sp.T("gaeste.frist.bis"), ende.In(loc).Format("02.01."))
+		}
+	}
+	stand := sp.T("gaeste.niemand")
+	if n := gaesteDrin(e); n > 0 {
+		stand = gaesteDabei(sp, n)
+	}
+	o := gaOffen{ID: e.ID, Name: cmp.Or(e.Name, sp.T("gaeste.ohne-name")), Text: capital(stand) + " · " + frist, Darf: capital(strings.Join(append(gaesteDarf(sp, e), frist), ", "))}
+	var fragen []fdZeile
+	for _, p := range e.Leute {
+		z := gaZeile(gaestePerson(sp, e, p, true, loc))
+		z.Text = fmt.Sprintf(sp.T("gaeste.person.seit"), texte.Tag(p.Seit, now, loc), p.Seit.In(loc).Format("15:04"))
+		switch {
+		case !p.Raus.IsZero():
+		case p.Wartet():
+			z.Text = fmt.Sprintf(sp.T("gaeste.person.wartet"), p.Seit.In(loc).Format("15:04"))
+			z.Knoepfe[0].Wort, z.Knoepfe[1].Wort = sp.T("gaeste.ja"), sp.T("gaeste.nein")
+			fragen = append(fragen, z)
+		default:
+			o.Dabei = append(o.Dabei, z)
+		}
+	}
+	return o, fragen
 }
 
 // gaZeile is a row of the page's list as the app draws it.

@@ -180,7 +180,7 @@ func found(d Doc, needle string) bool {
 func (s *Server) count(path string, id int) int {
 	n := 0
 	for _, d := range s.docs {
-		if path == "/api/tags/" && slices.Contains(d.Tags, id) || path == "/api/document_types/" && d.DocumentType == id {
+		if path == "/api/tags/" && slices.Contains(d.Tags, id) || path == "/api/document_types/" && d.DocumentType == id || path == "/api/correspondents/" && d.Correspondent == id {
 			n++
 		}
 	}

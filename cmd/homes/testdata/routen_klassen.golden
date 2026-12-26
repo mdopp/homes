@@ -99,6 +99,7 @@ geraet POST /napi/kann/anfordern
 geraet POST /napi/kontakte
 geraet POST /napi/kontakte/einladen
 geraet POST /napi/kontakte/fragen
+geraet POST /napi/kontakte/tun
 geraet POST /napi/merken
 geraet POST /napi/messen/{id}/antwort
 geraet POST /napi/messen/{id}/ergebnis

@@ -310,6 +310,9 @@ func antwortKopf(b *strings.Builder, f kontaktantwort.Frage) {
 	}
 }
 
+// vorgewaehlt: a change is ticked at first, unless a check found something or only a tick may take it.
+func vorgewaehlt(a kontaktantwort.Aenderung) bool { return len(a.Hinweise) == 0 && !a.NurAngekreuzt() }
+
 // antwortListe is f's changes, each before → after with its findings; while undecided a form
 // to action with a tick each, the hidden fields felder and the buttons knoepfe. A new person's
 // name on its way into a new card is ticked for good (kontaktantwort.NeuAnlegen); their value
@@ -329,10 +332,7 @@ func antwortListe(b *strings.Builder, f kontaktantwort.Frage, action, felder, kn
 		}
 		b.WriteString(`<label>`)
 		if offen {
-			checked := " checked"
-			if len(a.Hinweise) > 0 || a.NurAngekreuzt() {
-				checked = ""
-			}
+			checked := map[bool]string{true: " checked"}[vorgewaehlt(a)]
 			switch {
 			case f.Neu && f.UID == "" && (a.Art == "vorname" || a.Art == "nachname"):
 				checked = ` checked disabled title="` + wort(texte.NeuNameFest) + `"`

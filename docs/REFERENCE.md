@@ -277,7 +277,11 @@ asks the internet and waits for its button.
   "stumm"}`. `POST {"tun":"neu","name","raum":[],"geraet":[],"musik":[],
   "liste":[],"bis"}` makes one (`bis` empty: until ended), `{"tun","name"}` is a
   button; answered with the new state, `satz`, and `link` when one was made
-  (only then), or `{"fehler"}`. A new account is not made here: that is
+  (only then), or `{"fehler"}`. Since 2026-12-27 the same as the app draws it:
+  `"fragen":[…rows]` who waits for a yes, `"einladungen":[{"id","name","text",
+  "darf","dabei":[…rows]}]` the open ones with one state each („Ist dabei · bis
+  Sonntag“), who is in with their time, `"vorbei":[…rows]` what is over; who
+  was sent out is in none. `karten` is for the app up to 4.1.46. A new account is not made here: that is
   `/box/personen`, behind the login (ADR 0007 §8).
 - **`GET /napi/notizen`** is *Notizen* for the app's own screen (owner
   2026-12-26): `{"notizen":[{"name","titel","text","art"}],"suche","hinweis"}`, the 40
@@ -304,7 +308,17 @@ asks the internet and waits for its button.
   "fragen","gaeste"}]}`, the household's book, the person's own
   Handy-Kontakte, for an admin the guests of the open invitations (`gaeste`),
   by name and with all of a contact, so a tap opens it at once. `fragen`: this
-  person may ask with `POST /napi/kontakte/fragen` and its `uid`.
+  person may ask with `POST /napi/kontakte/fragen` and its `uid`. A nickname
+  has the `art` `spitzname`. A household's contact also has its `gruppen` and
+  `knoepfe`, `[{"wort","link","tun":"dokumente|nachrichten|fotos"}]`, each only
+  where there is something; the part's `gruppen` are those to choose from, for
+  an admin. `antwort`, what came back on a link this person sent and is not
+  decided: `{"text","hinweise","zeilen":[{"nr","text","vorher","wert","bild",
+  "hinweis","an"}],"knoepfe"}`, `an` ticked at first. `POST /napi/kontakte/tun`
+  `{"tun":"gruppe-dazu|gruppe-weg","name":<uid>,"wert":<group>}` or
+  `{"tun":"auswahl|alle|verwerfen","name":<the answer's id>,"nimm":[<nr>]}` does
+  what the contact's page does; answered with the new state and `satz`, or
+  `{"fehler"}` (409).
 - **`GET /napi/energie?zeitraum=tag|woche|monat|jahr`** is *Energie* there:
   `{"hinweis","jetzt":{"titel","knoten":[{"id","zahl","text","mehr","voll"}],
   "wege":[{"von","nach","teil"}]},"zeitraum","titel","summe":{…,"autarkie"},
