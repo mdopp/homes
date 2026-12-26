@@ -247,17 +247,25 @@ func mitLinks(s string) string {
 	return urlIn.ReplaceAllStringFunc(html.EscapeString(s), func(u string) string { return `<a href="` + u + `">` + u + `</a>` })
 }
 
+// alsPerson is a device's request as the pages read one: who asks, and
+// whether Homes saw her among the admins; what the device says of it counts nothing.
+func alsPerson(r *http.Request, cfg StartConfig, person string) *http.Request {
+	r = r.Clone(r.Context())
+	r.Header.Set("Remote-User", person)
+	r.Header.Del("Remote-Groups")
+	if cfg.Einrichtung.IstAdmin(person) {
+		r.Header.Set("Remote-Groups", "admins")
+	}
+	return r
+}
+
 // AppListe is „Wenn du mal Zeit hast“ for the app (/napi/einrichtung,
 // homes#362): the rows that are no module's setup, each with its whole
 // address, none of them urgent (owner 2026-12-22: orange is what waits alone);
 // an admin's rows for whom Homes saw among the admins.
 func AppListe(cfg StartConfig) func(ctx context.Context, person string) []einrichten.Zeile {
 	return func(ctx context.Context, person string) (out []einrichten.Zeile) {
-		h := http.Header{"Remote-User": {person}}
-		if cfg.Einrichtung.IstAdmin(person) {
-			h.Set("Remote-Groups", "admins")
-		}
-		r := (&http.Request{Header: h, URL: &url.URL{Path: "/napi/einrichtung"}}).WithContext(ctx)
+		r := alsPerson(&http.Request{Header: http.Header{}, URL: &url.URL{Path: "/napi/einrichtung"}}, cfg, person).WithContext(ctx)
 		l, _ := aufgabenLesen(r, cfg, true)
 		zeit, _ := zeitTeilen(r, cfg, aufgabenListe(r, cfg, l))
 		for i, a := range zeit {
