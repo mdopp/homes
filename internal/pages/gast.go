@@ -99,6 +99,10 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.raus", "gast.raus.text")
 			return
 		}
+		if errors.Is(err, gast.ErrWartet) {
+			gastWartet(w, sp, p, nonce)
+			return
+		}
 		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
 				protokoll.Printf("homes: gast: reading the invitations: %v", err)

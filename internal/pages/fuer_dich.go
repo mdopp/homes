@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
@@ -173,6 +174,8 @@ func entscheidenKarte(t func(string) string, e warten.Eintrag) string {
 	if e.Art == warten.Fehler {
 		a := aufgabe{name: e.ID}
 		b.WriteString(fuerDichForm(t, "weiter", a, "haupt") + fuerDichFrage(t, "beenden", a, "neben", fmt.Sprintf(t("beenden.frage"), e.Titel)))
+	} else if wer, ok := strings.CutPrefix(e.ID, warten.GastVor); ok {
+		b.WriteString(fuerDichForm(t, "herein", aufgabe{name: wer}, "haupt") + fuerDichForm(t, "hinaus", aufgabe{name: wer}, "neben"))
 	} else if e.Link != "" {
 		b.WriteString(`<a class=haupt href="` + esc(e.Link) + `">` + esc(t(entscheidenWort[e.Art])) + `</a>`)
 	}
@@ -264,6 +267,13 @@ func fuerDichTat(r *http.Request, cfg StartConfig, tun, name string, id int) (ne
 			return texte.Von(r).T("seite.admins"), http.StatusForbidden
 		}
 		err = auftragTun(ctx, cfg.Wartet.Brett, name, tun)
+	case tun == "herein" || tun == "hinaus":
+		if !isAdmin(r) || cfg.Gaeste == nil {
+			return texte.Von(r).T("seite.admins"), http.StatusForbidden
+		}
+		if _, err = gastTuer(r, cfg, tun, name); errors.Is(err, gast.ErrWeg) || errors.Is(err, gast.ErrVorbei) {
+			return texte.Von(r).T("gaeste.fehler.fremd"), http.StatusNotFound
+		}
 	case !slices.Contains([]string{"spaeter", "nicht", "zurueck", "erledigt"}, tun), len(name) > 200, id <= 0 && (name == "" || tun == "erledigt" || cfg.Weg == nil), id > 0 && cfg.Laib == nil:
 		return "Das geht hier nicht.", http.StatusBadRequest
 	case id > 0:

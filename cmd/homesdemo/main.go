@@ -267,7 +267,7 @@ func main() {
 	brettDemo := brettfake.New()
 	brettSrv := brettDemo.Server()
 	defer brettSrv.Close()
-	wartenDemo := &warten.Quellen{Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key}, HA: cfg.HA,
+	wartenDemo := &warten.Quellen{Gaeste: cfg.Gaeste, Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key}, HA: cfg.HA,
 		LaibURL: "https://laib.example"} // Homes' own links relative: the demo is on its own address
 	mitLaib.Wartet = wartenDemo
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
@@ -346,7 +346,7 @@ func main() {
 	aufgaben.Tags = tagSeiten(mux, aufgaben, fake, dir) // a tag's page, a wish for its automation waits for an admin (ADR 0004 §8)
 	saugerDemo(mux, cfg, fake)                          // the robot vacuum and the automations (owner 2026-12-15), after the tag's automations
 	wartenDemo.Tags = aufgaben.Tags
-	aufgaben.Wartet, aufgaben.Weg = wartenDemo, warten.OpenWeg(dir)
+	aufgaben.Gaeste, aufgaben.Wartet, aufgaben.Weg = cfg.Gaeste, wartenDemo, warten.OpenWeg(dir)
 	var ruhig atomic.Bool // nothing for anyone (?lage=leer)
 	ruhe := pages.StartConfig{Module: cfg.Module, Wartet: &warten.Quellen{}}
 	voll, still := pages.FuerDich(aufgaben), pages.FuerDich(ruhe)

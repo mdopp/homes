@@ -22,7 +22,8 @@ func TestGastIsServedWithoutTheProxyAndAtHomeOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eigen, _, _ := s.gaeste.Anmelden(e.ID, "Oma")
+	eigen, p, _ := s.gaeste.Anmelden(e.ID, "Oma")
+	s.gaeste.Herein(e.ID, p.ID)
 	h := routes(s)
 	get := func(path, ip string, hdr ...string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", path, nil)

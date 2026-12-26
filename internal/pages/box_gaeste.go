@@ -56,8 +56,8 @@ func Gaeste(cfg StartConfig) http.HandlerFunc {
 			case "beenden":
 				gaesteBeenden(w, r, cfg)
 				return
-			case "hinaus":
-				gaesteHinaus(w, r, cfg)
+			case "herein", "hinaus":
+				gaesteTuer(w, r, cfg)
 				return
 			case "neuer":
 				gaesteNeuer(w, r, cfg)
@@ -83,17 +83,35 @@ func gaesteBeenden(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 }
 
-// gaesteHinaus sends one guest out: geraet is <invitation>.<person>.
-func gaesteHinaus(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+// gastTuer lets one guest in (herein) or refuses or sends them out (hinaus):
+// wer is <invitation>.<person>.
+func gastTuer(r *http.Request, cfg StartConfig, tun, wer string) (gast.Person, error) {
+	id, person, _ := strings.Cut(wer, ".")
+	f := cfg.Gaeste.Hinaus
+	if tun == "herein" {
+		f = cfg.Gaeste.Herein
+	}
+	p, err := f(id, person)
+	if err == nil {
+		protokoll.Printf("homes: gaeste: %s: %s %s on %s", r.Header.Get("Remote-User"), protokoll.Wort(tun), protokoll.Wort(p.ID), protokoll.Wort(id))
+	}
+	return p, err
+}
+
+// gaesteTuer is gastTuer from the list.
+func gaesteTuer(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	sp := texte.Von(r)
-	id, person, _ := strings.Cut(r.PostForm.Get("geraet"), ".")
-	p, err := cfg.Gaeste.Hinaus(id, person)
+	tun := r.PostForm.Get("tun")
+	p, err := gastTuer(r, cfg, tun, r.PostForm.Get("geraet"))
 	if err != nil {
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "sending a guest out"))})
+		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "letting a guest in or out"))})
 		return
 	}
-	protokoll.Printf("homes: gaeste: %s sent %s out of %s", r.Header.Get("Remote-User"), protokoll.Wort(p.ID), protokoll.Wort(id))
-	gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T("gaeste.raus"), p.Name)})
+	was := texte.ID("gaeste.raus")
+	if tun == "herein" && p.Raus.IsZero() {
+		was = "gaeste.drin"
+	}
+	gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T(was), p.Name)})
 }
 
 // gaesteNeuer makes a new link for an invitation; who is in stays in.
@@ -271,9 +289,6 @@ func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *ti
 				Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
 			row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
 				Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
-			if e.Zu {
-				row.Detail += " · " + sp.T("gaeste.zu")
-			}
 		}
 		c.Rows = append(c.Rows, row)
 		for _, p := range e.Leute {
@@ -296,6 +311,10 @@ func gaestePerson(sp texte.Sprache, e gast.Einladung, p gast.Person, gilt bool, 
 	switch {
 	case !p.Raus.IsZero():
 		row.Detail += " · " + fmt.Sprintf(sp.T("gaeste.raus-am"), zeit(p.Raus))
+	case gilt && p.Wartet():
+		row.Detail = fmt.Sprintf(sp.T("gaeste.wartet"), zeit(p.Seit))
+		row.Action = &cards.Action{Label: sp.T("gaeste.herein"), Entity: e.ID + "." + p.ID, Do: "herein", Path: GaestePath, Laeuft: "…"}
+		row.Also = []*cards.Action{{Label: sp.T("gaeste.ablehnen"), Entity: e.ID + "." + p.ID, Do: "hinaus", Path: GaestePath, Laeuft: "…"}}
 	case gilt:
 		row.Action = &cards.Action{Label: sp.T("gaeste.hinaus"), Entity: e.ID + "." + p.ID, Do: "hinaus", Path: GaestePath, Laeuft: "…",
 			Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.hinaus.frage"), p.Name), Ja: sp.T("gaeste.hinaus"), Nein: sp.T(texte.TorNein)}}

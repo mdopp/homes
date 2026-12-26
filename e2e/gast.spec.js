@@ -24,6 +24,19 @@ async function einladen(page, name) {
   return page.locator('.einladung input').inputValue();
 }
 
+// The guest waits; an admin says yes under „Für dich“; the guest's page goes on by itself.
+async function einlassen(page, gast, name) {
+  await expect(gast.getByText('Deine Gastgeber lassen dich gleich rein.')).toBeVisible();
+  await gast.screenshot({ path: test.info().outputPath('gast-wartet.png') });
+  await page.goto('/fuer-dich');
+  const karte = page.locator('article', { hasText: `${name} möchte als Gast rein` });
+  await expect(page.locator('article').first()).toContainText(name); // before everything else that waits
+  await page.screenshot({ path: test.info().outputPath('gast-frage.png') });
+  await karte.getByRole('button', { name: 'Reinlassen' }).click();
+  await expect(karte).toHaveCount(0);
+  await expect(gast.getByRole('heading', { name: 'Wohnzimmer' }).or(gast.getByText('Küchenlicht')).first()).toBeVisible({ timeout: 15000 });
+}
+
 test('an admin invites a guest; the guest switches exactly that', async ({ page, browser }, info) => {
   const link = await einladen(page, 'Oma');
   expect(link).toMatch(/\/gast\/[A-Za-z0-9_-]{43}$/);
@@ -37,6 +50,7 @@ test('an admin invites a guest; the guest switches exactly that', async ({ page,
   await gast.getByLabel('Wie heißt du?').fill('Lena');
   await gast.screenshot({ path: info.outputPath('gast-name.png') });
   await gast.getByRole('button', { name: 'Los geht’s' }).click();
+  await einlassen(page, gast, 'Lena');
   await expect(gast.getByRole('heading', { name: 'Hallo Lena' })).toBeVisible();
   await expect(gast.getByText('Küchenlicht')).toBeVisible();
   await expect(gast.getByText('Kaffeemaschine')).toBeVisible();
@@ -143,6 +157,7 @@ test('a guest picks music, is in the list, and is thrown out', async ({ page, br
   await gast.goto(link);
   await gast.getByLabel('Wie heißt du?').fill('Milan');
   await gast.getByRole('button', { name: 'Los geht’s' }).click();
+  await einlassen(page, gast, 'Milan');
   await gast.getByText('Auf Wohnzimmer aussuchen').click();
   await gast.getByRole('button', { name: 'Kanal Jazz' }).click();
   await expect(gast.getByRole('button', { name: 'Kanal Jazz' })).toBeEnabled();
@@ -152,8 +167,8 @@ test('a guest picks music, is in the list, and is thrown out', async ({ page, br
   await expect(zeile).toContainText('1× geschaltet');
   await zeile.getByRole('button', { name: 'Rauswerfen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Rauswerfen' }).click();
-  await expect(page.getByText('Milan ist raus.')).toBeVisible();
+  await expect(page.getByText('Milan ist draußen.')).toBeVisible();
   await gast.reload();
-  await expect(gast.getByRole('heading', { name: 'Dein Zugang ist beendet.' })).toBeVisible();
+  await expect(gast.getByRole('heading', { name: 'Du hast hier keinen Zugang.' })).toBeVisible();
   await gast.screenshot({ path: info.outputPath('gast-raus.png') });
 });

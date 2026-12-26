@@ -114,9 +114,16 @@ house, and it should work only where the guest is — inside.
      its SHA-256, the name, when they signed in, how often they switched and
      when last. At most 50 people an invitation, 6 sign-ins in a burst per
      address. The name is what the guest typed: it says who, it proves nothing.
-   - **Thrown out:** „Rauswerfen“ works at once. The guest still holds the
-     link, so it takes nobody new from then on; who is in stays in. „Neuer
-     QR-Code“ gives the invitation a new link, for new guests.
+   - **An admin's yes** (owner, the same day: „jeder sich anmelden kann,
+     aber von mir/einem Admin freigegeben werden muss“): who said a name
+     waits, sees and switches nothing. The question stands under „Für dich“
+     (page and app) and on Box → Gäste, „Reinlassen“ or „Ablehnen“, the first
+     admin's answer counts; the admin who invited is also told through
+     bote-notify. At most 10 wait per invitation, each for a day. So a link
+     that is passed on, or a QR code on the wall, lets nobody in by itself.
+   - **Thrown out:** „Rauswerfen“ works at once; with the link one can only
+     ask again. „Neuer QR-Code“ replaces the link (the old one asks nobody
+     any more); who is in stays in.
    - **The QR code** stands beside the link and the NFC tag (this replaces
      the decision of 2026-12-18 to have none); drawn in the page
      (`rsc.io/qr`), so the link goes to nobody.

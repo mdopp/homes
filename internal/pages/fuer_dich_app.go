@@ -103,6 +103,12 @@ func fdLesen(r *http.Request, cfg StartConfig, sagt string) fdAntwort {
 // fdEintrag is what waits for her: entscheidenKarte's words and buttons.
 func fdEintrag(t func(string) string, e warten.Eintrag) fdZeile {
 	z := fdZeile{Titel: e.Titel, Text: e.Warum, Mehr: e.Mehr}
+	if wer, ok := strings.CutPrefix(e.ID, warten.GastVor); ok {
+		rein := fdTun(t, "herein", aufgabe{name: wer})
+		rein.Haupt = true
+		z.Knoepfe = []fdKnopf{rein, fdTun(t, "hinaus", aufgabe{name: wer})}
+		return z
+	}
 	if e.Art != warten.Fehler {
 		if e.Link != "" {
 			z.Knoepfe = []fdKnopf{{Wort: t(entscheidenWort[e.Art]), Haupt: true, Link: e.Link}}

@@ -162,12 +162,12 @@ func TestGeeignet(t *testing.T) {
 }
 
 // Wer sich anmeldet, steht mit Namen und Zeit in der Einladung. Wer rausfliegt,
-// ist sofort draußen und kommt mit dem alten Link auch unter neuem Namen nicht
-// wieder herein; die anderen bleiben, auch nach einem neuen Link.
+// ist sofort draußen und kann mit dem Link nur wieder fragen; ohne das Ja eines
+// Admins ist niemand drin; die anderen bleiben, auch nach einem neuen Link.
 func TestAnmeldenUndHinaus(t *testing.T) {
 	now := time.Date(2026, 12, 26, 18, 0, 0, 0, time.UTC)
 	b := buch(t, &now)
-	link, e, err := b.Neu("anna", "Fest", []string{"Küche"}, nil, Musik{}, now.Add(24*time.Hour))
+	link, e, err := b.Neu("anna", "Fest", []string{"Küche"}, nil, Musik{}, now.Add(48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,14 @@ func TestAnmeldenUndHinaus(t *testing.T) {
 	if err != nil || p.Name != "Paul" || !p.Seit.Equal(now) {
 		t.Fatalf("%+v %v", p, err)
 	}
-	lena, _, _ := b.Anmelden(e.ID, "Lena")
+	if _, _, err := b.Gast(paul); !errors.Is(err, ErrWartet) {
+		t.Fatalf("in without an admin's yes: %v", err)
+	}
+	if _, err := b.Herein(e.ID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	lena, l, _ := b.Anmelden(e.ID, "Lena")
+	b.Herein(e.ID, l.ID)
 	b.Benutzt(e.ID, p.ID)
 	if raw, _ := os.ReadFile(b.Pfad); strings.Contains(string(raw), paul) {
 		t.Error("the person's token is in the file")
@@ -194,8 +201,13 @@ func TestAnmeldenUndHinaus(t *testing.T) {
 	if _, _, err := b.Gast(paul); !errors.Is(err, ErrRaus) {
 		t.Errorf("Paul is still in: %v", err)
 	}
-	if _, _, err := b.Anmelden(e.ID, "Peter"); !errors.Is(err, ErrZu) {
-		t.Errorf("the old link takes a new name: %v", err)
+	b.Herein(e.ID, p.ID)
+	if _, _, err := b.Gast(paul); !errors.Is(err, ErrRaus) {
+		t.Errorf("a late yes takes back the no: %v", err)
+	}
+	peter, _, err := b.Anmelden(e.ID, "Peter")
+	if _, _, gErr := b.Gast(peter); err != nil || !errors.Is(gErr, ErrWartet) {
+		t.Errorf("under a new name they only ask again: %v %v", err, gErr)
 	}
 	neu, _, err := b.Neuer(e.ID)
 	if err != nil {
@@ -213,11 +225,15 @@ func TestAnmeldenUndHinaus(t *testing.T) {
 	if _, _, err := b.Anmelden(e.ID, "Oma"); err != nil {
 		t.Errorf("the new link takes nobody: %v", err)
 	}
-	for i := 3; i < Gaeste; i++ {
+	for i := 2; i < Fragen; i++ { // Peter and Oma wait
 		b.Anmelden(e.ID, "x")
 	}
 	if _, _, err := b.Anmelden(e.ID, "zu viel"); !errors.Is(err, ErrVoll) {
-		t.Errorf("one more than Gaeste: %v", err)
+		t.Errorf("one more than Fragen: %v", err)
+	}
+	now = now.Add(FragenBis + time.Second)
+	if _, _, err := b.Gast(peter); !errors.Is(err, ErrWeg) {
+		t.Errorf("a question from yesterday still waits: %v", err)
 	}
 	now = now.Add(48 * time.Hour)
 	if _, _, err := b.Gast(lena); !errors.Is(err, ErrVorbei) {

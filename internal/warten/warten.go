@@ -27,6 +27,7 @@ import (
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -47,6 +48,9 @@ const (
 
 // arten are the kinds in the page's order; their words are the catalog's fuer-dich.<kind>.1 and .n.
 var arten = []string{Entscheidung, Frage, Fehler, Pruefung, Anfrage}
+
+// GastVor begins the id of a guest who waits: gast-<invitation>.<person>.
+const GastVor = "gast-"
 
 // Pfad is the list's page in Homes.
 const Pfad = "/fuer-dich"
@@ -84,6 +88,7 @@ type Quellen struct {
 	Laib     *laib.Client
 	Brett    *brett.Client // nil also while the Aufträge are switched off
 	Zugang   *zugang.Store
+	Gaeste   *gast.Buch // guests who said a name and wait for a yes (ADR 0007)
 	Tags     *tagaktion.Dienst
 	HA       *ha.Client // a robot vacuum's care parts; nil: none
 	LaibURL  string     // Laib's page: an entry's link
@@ -134,7 +139,7 @@ func (q *Quellen) Fuer(ctx context.Context, sp texte.Sprache, person string, adm
 		out.Eintraege = append(out.Eintraege, q.karten(ctx, sp, *board, offen)...)
 	}
 	out.Eintraege = append(out.Eintraege, q.anfragen(sp)...)
-	slices.SortStableFunc(out.Eintraege, func(a, b Eintrag) int { return rang(a.Art) - rang(b.Art) })
+	slices.SortStableFunc(out.Eintraege, func(a, b Eintrag) int { return rang(a) - rang(b) })
 	return zaehlen(sp, out)
 }
 
@@ -184,7 +189,13 @@ func (s Stand) Zahl(art string) int {
 	return 0
 }
 
-func rang(art string) int { return slices.Index(arten, art) }
+// rang is the kinds' order; a guest who stands there waiting comes first.
+func rang(e Eintrag) int {
+	if strings.HasPrefix(e.ID, GastVor) {
+		return -1
+	}
+	return slices.Index(arten, e.Art)
+}
 
 // art is what a card's stand means for the admin, "" while it does not
 // wait for him (it runs, waits for a worker, is in Besprechung — his own
@@ -266,7 +277,7 @@ func kurz(s string) string {
 	return s
 }
 
-// anfragen are Homes' own: a visitor asking for access, a wish for a tag's automation.
+// anfragen are Homes' own: a visitor asking for access, a guest at the link, a wish for a tag's automation.
 func (q *Quellen) anfragen(sp texte.Sprache) (out []Eintrag) {
 	if q.Zugang != nil {
 		as, err := q.Zugang.Offen()
@@ -276,6 +287,20 @@ func (q *Quellen) anfragen(sp texte.Sprache) (out []Eintrag) {
 		for _, a := range as {
 			out = append(out, Eintrag{Art: Anfrage, ID: "zugang-" + a.ID, Titel: fmt.Sprintf(sp.T(texte.ZugangAnfrage), cmp.Or(a.Name, "?")),
 				Warum: cmp.Or(a.Kontakt, sp.T("fuer-dich.warum.zugang")), Link: q.homes("/zugang")})
+		}
+	}
+	if q.Gaeste != nil {
+		es, err := q.Gaeste.Alle()
+		if err != nil {
+			protokoll.Printf("homes: wartet: gaeste: %v", err)
+		}
+		for _, e := range es {
+			for _, p := range e.Leute {
+				if p.Wartet() && e.Gilt(time.Now()) {
+					out = append(out, Eintrag{Art: Anfrage, ID: GastVor + e.ID + "." + p.ID, Titel: fmt.Sprintf(sp.T("fuer-dich.gast"), p.Name),
+						Warum: sp.T("fuer-dich.warum.gast"), Link: q.homes("/box/gaeste")})
+				}
+			}
 		}
 	}
 	for _, f := range q.Tags.Offen() {
