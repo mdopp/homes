@@ -119,6 +119,14 @@ func TestAPhonesAccessGoesWithThePhone(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Error("samba never heard")
 			}
+			for range 500 { // written down too, or the folder is cleaned up under it
+				phones, err := s.samba.Phones()
+				if _, da := phones[ids["anna"]]; err == nil && !da {
+					return
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			t.Error("the phone's account stays")
 		})
 	}
 	t.Run("samba was away", func(t *testing.T) {

@@ -3467,6 +3467,10 @@ for is 400, one HA does not know 404.
   laut}`), steered by `tun=musik.steuern` with `wert` `pause`, `weiter`, `vor`, `zurueck`,
   `springen:<s>` or `laut:<0–1>`. Below the address, for who is in: `bild/<album>`, a cover
   of the invitation's playlists, and `lied/<id>`, the wave and words of a started one (ADR 0007 §10).
+  Also below it `napi/…`, for the app's own screens (ADR 0007 §11, `gast_napi.go`): the
+  paths in `gastWege` in `/napi`'s shapes, cut to the invitation; the guest's cookie or its
+  value as `Authorization: Bearer`; 401 not in (any more), 403 not in the house's network,
+  404 anything else, 429 over 400 in a burst per address.
 
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 

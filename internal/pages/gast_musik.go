@@ -41,6 +41,7 @@ type GastMusik struct {
 	Bild   func(ctx context.Context, album string) ([]byte, error)   // a cover
 	Welle  func(ctx context.Context, lied string) ([]byte, error)    // a song's loudness over its length
 	Text   func(ctx context.Context, lied string) ([]jellyfin.Zeile, error)
+	Ton    func(ctx context.Context, lied string, klein bool, bereich string) (*http.Response, error) // a song's sound, for the guest's own phone
 
 	mu     sync.Mutex
 	laeuft map[string]gastLauf  // by speaker

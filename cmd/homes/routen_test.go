@@ -111,8 +111,9 @@ func TestEveryRouteKeepsItsClass(t *testing.T) {
 	golden(t, "testdata/routen_klassen.golden", strings.Join(lines, "\n")+"\n")
 }
 
-// A route registered anywhere but in the two places that mount the tables
-// would have no guard and no line in the golden file.
+// A route registered anywhere but in the places that mount the tables would
+// have no guard and no line in the golden file. The third is a guest's list
+// (gastWege), below their link only: TestGastHatNurSeineWege holds it.
 func TestRoutesAreMountedInOnePlace(t *testing.T) {
 	re, got := regexp.MustCompile(`\.Handle(Func)?\(`), map[string]int{}
 	for _, dir := range []string{".", "../../internal"} {
@@ -127,7 +128,7 @@ func TestRoutesAreMountedInOnePlace(t *testing.T) {
 			return err
 		})
 	}
-	if want := map[string]int{"main.go": 1, "../../internal/napi/napi.go": 1}; !maps.Equal(got, want) {
+	if want := map[string]int{"main.go": 1, "../../internal/napi/napi.go": 1, "../../internal/pages/gast_napi.go": 2}; !maps.Equal(got, want) {
 		t.Errorf("routes are mounted in %v, want only %v: a route belongs in tabelle, seiten, or a module's Gruppen", got, want)
 	}
 }

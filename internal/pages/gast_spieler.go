@@ -13,6 +13,7 @@ import (
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/sammlung"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -39,9 +40,10 @@ type gastLauf struct {
 	lieder               []jellyfin.Stueck // a playlist's
 }
 
-// gastCover are the albums of an invitation's playlists, by playlist.
+// gastCover is the music of an invitation's playlists, and their albums by playlist.
 type gastCover struct {
 	am    time.Time
+	alles sammlung.Alles
 	alben map[string][]string
 }
 
@@ -170,36 +172,59 @@ func gastBefehl(r *http.Request, cfg StartConfig, e gast.Einladung, box, wert st
 	return 0, ""
 }
 
-// cover are the albums of e's playlists, asked anew every ten minutes.
-func (m *GastMusik) cover(ctx context.Context, e gast.Einladung) map[string][]string {
-	if len(e.Musik.Listen) == 0 || m.Listen == nil || m.Lieder == nil {
-		return nil
+// musik is the music of e's playlists, read anew every ten minutes; nobody's
+// hearts, plays or mix are in it, and no playlist is the guest's to change.
+func (m *GastMusik) musik(ctx context.Context, e gast.Einladung) (gastCover, error) {
+	c := gastCover{alles: sammlung.Alles{Lieder: []jellyfin.Stueck{}, Alben: []string{}, Playlists: []jellyfin.Playlist{}}, alben: map[string][]string{}}
+	if m == nil || len(e.Musik.Listen) == 0 || m.Listen == nil || m.Lieder == nil {
+		return c, nil
 	}
 	m.mu.Lock()
-	c, ok := m.covers[e.ID]
+	alt, ok := m.covers[e.ID]
 	m.mu.Unlock()
-	if ok && time.Since(c.am) < gastCoverFrei {
-		return c.alben
+	if ok && time.Since(alt.am) < gastCoverFrei {
+		return alt, nil
 	}
-	c = gastCover{am: time.Now(), alben: map[string][]string{}}
 	ps, err := m.Listen(ctx, e.Von)
-	logErrs("gast", map[string]error{"playlists": err})
+	if err != nil {
+		return c, err
+	}
+	schon := map[string]bool{}
 	for _, p := range ps {
 		if !slices.ContainsFunc(e.Musik.Listen, func(l gast.Liste) bool { return l.ID == p.ID }) {
 			continue
 		}
+		liste := jellyfin.Playlist{ID: p.ID, Name: p.Name, Lieder: []string{}}
 		for _, s := range m.Lieder(ctx, p.Lieder) {
+			liste.Lieder = append(liste.Lieder, s.ID)
+			if !schon[s.ID] {
+				schon[s.ID] = true
+				s.Mal, s.Zuletzt, s.Herz = 0, 0, false
+				c.alles.Lieder = append(c.alles.Lieder, s)
+			}
 			if s.AlbumID != "" && !slices.Contains(c.alben[p.ID], s.AlbumID) {
 				c.alben[p.ID] = append(c.alben[p.ID], s.AlbumID)
 			}
 		}
+		c.alles.Playlists = append(c.alles.Playlists, liste)
 	}
+	if len(c.alles.Lieder) == 0 { // not read yet: asked again the next time
+		return c, nil
+	}
+	c.am = time.Now()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.covers == nil || len(m.covers) > 100 {
 		m.covers = map[string]gastCover{}
 	}
 	m.covers[e.ID] = c
+	return c, nil
+}
+
+// cover are the albums of e's playlists, by playlist.
+func (m *GastMusik) cover(ctx context.Context, e gast.Einladung) map[string][]string {
+	c, err := m.musik(ctx, e)
+	logErrs("gast", map[string]error{"playlists": err})
 	return c.alben
 }
 

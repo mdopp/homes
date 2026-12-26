@@ -166,6 +166,36 @@ house, and it should work only where the guest is — inside.
    invitation's playlists; a song's wave and words (`lied/<id>`) only of a
    playlist the guest started.
 
+11. **The app's own screens, not look-alikes** (owner, the same day: „sie
+   soll die gleiche sein“). Below the guest's address the app asks what it
+   asks for the family, `/gast/<token>/napi/…`, and is answered in the same
+   shapes. So Start, „Alle Geräte“, Hören and the player are the app's, with
+   less in them; what a screen shows is decided here.
+   - **A list of what is there, everything else is not** (`gastWege`,
+     `pages/gast_napi.go`): the name of the assistant, Start's order,
+     `kann`, an empty `jetzt`, the claim's `box/home` (never how the box is),
+     the favourites, the devices, one state, a tap, the stations, the music,
+     the speakers. Any other `/napi` route answers 404; a test walks all of
+     `/napi`'s routes and fails when one more answers a guest.
+   - **Each request is checked anew:** the house's network (§3), who it is
+     (the cookie, or the same value as `Authorization: Bearer`, which the
+     app sends as it sends a device's token), the admin's yes; 401 for who is
+     not in or no longer, 403 outside.
+   - **Each answer is cut to the invitation:** the favourites are the
+     inviter's in the inviter's order, only the invited ones (none pinned:
+     all invited); a tap goes through §2's rule, never with a level or a
+     confirmation; `kann` names „Hören“ with the parts the invitation has and
+     nothing else; the music is the ticked playlists', read as nobody's:
+     without hearts, plays or a mix. The speakers are the invited ones, and
+     what plays there is said and steered only while this invitation started
+     it (§10).
+   - **On the guest's own phone too** (owner, the same day): the sound of a
+     song of the ticked playlists, `hoeren/musik/lied/<id>`, of no other. The
+     app loads nothing down for a guest and drops what it kept when the
+     access ends.
+   - The page's JSON answer (§9, §10) stays for the app before this one, and
+     for the name and the waiting.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the

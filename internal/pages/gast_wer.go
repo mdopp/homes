@@ -36,26 +36,46 @@ var errGastNeu = errors.New("not signed in yet")
 func gastWer(b *gast.Buch, r *http.Request, token string) (gast.Einladung, gast.Person, error) {
 	e, err := b.Zum(token)
 	if err == nil {
-		c, cErr := r.Cookie(gastCookie + e.ID)
-		if cErr != nil {
+		wert, ok := gastWert(r, e.ID)
+		if !ok {
 			return e, gast.Person{}, errGastNeu
 		}
-		in, p, gErr := b.Gast(c.Value)
+		in, p, gErr := b.Gast(wert)
 		if errors.Is(gErr, gast.ErrWeg) {
 			return e, gast.Person{}, errGastNeu
 		}
 		return in, p, gErr
 	}
 	if errors.Is(err, gast.ErrWeg) {
+		werte := []string{}
+		if bearer, ok := gastWert(r, "-"); ok {
+			werte = append(werte, bearer)
+		}
 		for _, c := range r.Cookies() {
 			if strings.HasPrefix(c.Name, gastCookie) {
-				if in, p, gErr := b.Gast(c.Value); gErr == nil || errors.Is(gErr, gast.ErrRaus) || errors.Is(gErr, gast.ErrWartet) {
-					return in, p, gErr
-				}
+				werte = append(werte, c.Value)
+			}
+		}
+		for _, wert := range werte {
+			if in, p, gErr := b.Gast(wert); gErr == nil || errors.Is(gErr, gast.ErrRaus) || errors.Is(gErr, gast.ErrWartet) {
+				return in, p, gErr
 			}
 		}
 	}
 	return e, gast.Person{}, err
+}
+
+// gastWert is what says who the guest is: the cookie of invitation id, or the
+// app's own header, which carries the same (homes ADR 0007 §9).
+func gastWert(r *http.Request, id string) (string, bool) {
+	if wert, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		return wert, true
+	}
+	c, err := r.Cookie(gastCookie + id)
+	if err != nil {
+		return "", false
+	}
+	return c.Value, true
 }
 
 // gastAnmelden asks for the name, and takes it.

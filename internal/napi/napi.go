@@ -20,7 +20,6 @@ import (
 
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/app"
-	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
@@ -238,12 +237,7 @@ func Routen(c Config) []modul.Route {
 	add := func(muster string, h http.HandlerFunc) {
 		rs = append(rs, modul.Route{Muster: muster, Handler: h, Klasse: modul.Geraet})
 	}
-	// the assistant's name, the one thing the app takes from the box about
-	// it: its colours are fixed in the app, its icon is the app's own
-	// ({"name":"Homes"}).
-	add("GET /napi/assistent", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{"name": assistent.Name()})
-	})
+	add("GET /napi/assistent", Assistent)
 	// whether all is well on the box, the app's start screen claim „Deinem
 	// Zuhause geht es gut.“ (owner 2026-11-27): the one Box key the app reads
 	add("GET "+app.BoxPrefix+"/home", func(w http.ResponseWriter, r *http.Request) {
@@ -256,7 +250,7 @@ func Routen(c Config) []modul.Route {
 	})
 	add("GET /napi/kann", c.kann)                     // what this box can do, for the app (ADR 0001 §2)
 	add("POST /napi/kann/anfordern", c.anfordern)     // a wish for what it cannot yet (§10)
-	add("GET /napi/start", c.start)                   // Start's sections in their one order (owner 2026-12-06)
+	add("GET /napi/start", Start)                     // Start's sections in their one order (owner 2026-12-06)
 	add("GET /napi/einrichtung", c.einrichtung)       // the person's modules and their setup tasks
 	add("GET /napi/jetzt", jetzt{c}.get)              // what matters now, the app's live notification (owner 2026-12-07)
 	add("GET /napi/fuer-dich", c.fuerDich)            // „Für dich“ as the app's screen (owner 2026-12-26)
