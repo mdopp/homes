@@ -384,9 +384,9 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   }).filter(Boolean));
   expect(fit, 'cut names or buttons outside their tile').toEqual([]);
   const wide = await page.evaluate(() => [...document.querySelectorAll('.kachel')].map((k) => Math.round(k.getBoundingClientRect().width)));
-  // the app's order (owner 2026-12-06): the blinds and Küchenlicht are on, then Bürolicht, the garage, the door, Robert
-  expect(wide[0], 'a blind takes the row').toBe(wide[1]);
-  expect(wide[2], 'Küchenlicht and Bürolicht share a row').toBeLessThan(wide[0] / 2 + 1);
+  // the pinned order (owner 2026-12-26): Bürolicht, two blinds, the garage, Küchenlicht, the door, Robert
+  expect(wide[1], 'a blind takes the row').toBe(wide[2]);
+  expect(wide[4], 'the garage and Küchenlicht share a row').toBeLessThan(wide[1] / 2 + 1);
   expect(wide[6], 'Robert takes the row: his pill, as a blind (owner 2026-12-16)').toBe(wide[0]);
   await bild(page, info, 'kacheln-360.png', { fullPage: true });
 
@@ -395,10 +395,11 @@ test('Deine Geräte are the app\'s tiles', async ({ page }, info) => {
   await buero.click();
   await expect(page.getByRole('switch', { name: 'Bürolicht' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-seite="/raeume/light.buero"] .bild path')).toHaveCount(2); // the lit lamp
+  // switched on it stays where it was (owner 2026-12-26: „Sonst klickt man schnell das falsche“)
+  await expect(page.locator('.kachel').first()).toHaveAttribute('data-seite', '/raeume/light.buero');
   await page.getByRole('switch', { name: 'Bürolicht' }).click();
   await expect(page.getByRole('switch', { name: 'Bürolicht' })).toHaveAttribute('aria-checked', 'false');
-  // the answer moves Bürolicht back behind Küchenlicht: tap the blind only once the tiles stand still
-  await expect(page.locator('.kachel').nth(3)).toHaveAttribute('data-seite', '/raeume/light.buero');
+
 
   await page.getByRole('button', { name: 'Esszimmerjalousien', exact: true }).click();
   const blatt = page.getByRole('dialog', { name: 'Esszimmerjalousien' });
@@ -1418,7 +1419,7 @@ for (const path of ['/start', '/raeume', '/energie', '/notizen', '/musik', '/kal
   });
 }
 
-// owner 2026-12-06 (Start „wie in der App“): Homes' mark, then Deine Geräte in the app's order with
+// owner 2026-12-06 (Start „wie in der App“): Homes' mark, then Deine Geräte in the pinned order with
 // who is home under it, Für dich as one line above while something waits, Alles auf einen Blick (at most
 // twelve tiles, a line each); in the head the microphone and the gear, behind it what the box lacks and
 // the account (owner 2026-12-23); no bar, no date, no Sprechen field, no Heute, no Im Haus.
@@ -1431,9 +1432,10 @@ test("Start is the app's start screen", async ({ page }) => {
   const y = async (sel) => (await page.locator(sel).first().boundingBox()).y;
   expect(await y('a.aufgaben-zeile')).toBeLessThan(await y('#karte-deine-geraete'));
   expect(await y('#karte-deine-geraete')).toBeLessThan(await y('#karte-bereiche'));
-  // Deine Geräte: what is on first, as the app orders them
+  // Deine Geräte: as pinned, whatever is on (owner 2026-12-26)
   const names = await page.locator('section.geraete a.name').allTextContents();
-  expect(names.indexOf('Küchenlicht')).toBeLessThan(names.indexOf('Bürolicht'));
+  expect(names.indexOf('Bürolicht')).toBe(0);
+  expect(names.indexOf('Küchenlicht')).toBeGreaterThan(0);
   const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
   await expect(tiles.getByRole('link', { name: /^Energie/ })).toContainText(/Haus .* · heute .* kWh erzeugt/);
   // Sprechen listens in place (owner 2026-12-06): a button that keeps its link for a browser without script;
