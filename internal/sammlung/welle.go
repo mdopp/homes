@@ -4,12 +4,16 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -114,12 +118,46 @@ func welle(bs []float64) []byte {
 	return w
 }
 
-// Text is the song's words, as its file or one beside it has them.
+// ohneText is how long a song without words anywhere is not asked for again.
+const ohneText = 60 * 24 * time.Hour
+
+// Text is the song's words, as its file or one beside it has them, else as
+// lrclib.net does (owner 2026-12-26: „lrclib passt“), asked once for everyone.
 func (s *Service) Text(ctx context.Context, id string) ([]jellyfin.Zeile, error) {
 	if err := s.Pruefen(ctx, id); err != nil {
 		return nil, err
 	}
-	return s.Musik.Text(ctx, id)
+	zs, err := s.Musik.Text(ctx, id)
+	l, da := s.lied(id)
+	if err != nil || len(zs) > 0 || !da || s.Worte == nil {
+		return zs, err
+	}
+	datei := filepath.Join(s.Dir, "texte", filepath.Base(id))
+	if raw, err := os.ReadFile(datei); err == nil && json.Unmarshal(raw, &zs) == nil {
+		if i, err := os.Stat(datei); len(zs) > 0 || err == nil && s.Now().Sub(i.ModTime()) < ohneText {
+			return zs, nil
+		}
+	}
+	band := l.Band
+	if !strings.HasPrefix(l.Von, band) {
+		band = l.Von // a compilation's „band“ is nobody
+	}
+	fremd, err := s.Worte(ctx, band, l.Titel, l.Dauer)
+	if err != nil {
+		protokoll.Printf("homes: musik: no words: %v", err)
+		return zs, nil // the player goes on without; asked again next time
+	}
+	for _, z := range fremd {
+		zs = append(zs, jellyfin.Zeile(z))
+	}
+	raw, err := json.Marshal(zs)
+	if err == nil {
+		err = errors.Join(os.MkdirAll(filepath.Dir(datei), 0o755), os.WriteFile(datei, raw, 0o644))
+	}
+	if err != nil {
+		protokoll.Printf("homes: musik: the words were not kept: %v", err)
+	}
+	return zs, nil
 }
 
 // AusLied are songs that go with one, itself first.
