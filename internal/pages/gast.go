@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -248,9 +249,9 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 	if gastInApp(r) {
 		a := gastAntwort{Stand: "drin", Titel: hallo, Text: bei, Karten: gastTeile(karten), Fehler: cmp.Or(problem, stumm)}
 		if haErr == nil && ok {
-			a.Raeume = gastRaeume(sp, dinge, reg.TempUnit)
 			var musik []fdKarte
 			musik, a.Musik = cfg.GastMusik.teile(r.Context(), sp, reg, e)
+			a.Raeume = gastRaeume(sp, dinge, reg.TempUnit, a.Musik != nil)
 			a.Karten = append(a.Karten, musik...)
 		}
 		gastSagen(w, a)
@@ -280,14 +281,30 @@ type gastRaumDinge struct {
 }
 
 // gastDinge are the invitation's things by room, rooms and things by name,
-// „Ohne Raum“ last.
+// „Ohne Raum“ last; none that does not answer, and a speaker known in two ways
+// once, as Music Assistant has it: there plays what the guest starts.
 func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumDinge {
-	byRoom := map[string][]ha.State{}
+	byRoom, schon := map[string][]ha.State{}, map[string]bool{}
+	ma := func(s ha.State) int {
+		if reg.Platforms[s.EntityID] == "music_assistant" {
+			return 0
+		}
+		return 1
+	}
+	states = slices.Clone(states)
+	slices.SortStableFunc(states, func(a, b ha.State) int { return ma(a) - ma(b) })
 	for _, s := range states {
 		room := oneLine(reg.Rooms[s.EntityID])
-		if !reg.Hidden[s.EntityID] && gast.Geeignet(s) && e.Erlaubt(s.EntityID, room) {
-			byRoom[room] = append(byRoom[room], s)
+		if reg.Hidden[s.EntityID] || s.State == "unavailable" || !gast.Geeignet(s) || !e.Erlaubt(s.EntityID, room) {
+			continue
 		}
+		if t := reg.Twins[s.EntityID]; t != "" && strings.HasPrefix(s.EntityID, "media_player.") {
+			if schon[t] {
+				continue
+			}
+			schon[t] = true
+		}
+		byRoom[room] = append(byRoom[room], s)
 	}
 	out := make([]gastRaumDinge, 0, len(byRoom))
 	for n, dinge := range byRoom {

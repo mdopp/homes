@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
@@ -97,16 +98,22 @@ func gastTeile(karten []cards.Card) []fdKarte {
 	return out
 }
 
-// gastRaeume are the guest's things as the app's device cards.
-func gastRaeume(sp texte.Sprache, dinge []gastRaumDinge, unit string) (out []gastRaum) {
+// gastRaeume are the guest's things as the app's device cards; no speaker where
+// the guest chooses music (mitMusik): there it is picked and steered.
+func gastRaeume(sp texte.Sprache, dinge []gastRaumDinge, unit string, mitMusik bool) (out []gastRaum) {
 	for _, d := range dinge {
 		raum := gastRaum{Room: roomTitle(d.raum)}
 		for _, s := range d.dinge {
+			if mitMusik && strings.HasPrefix(s.EntityID, "media_player.") {
+				continue
+			}
 			if c := napi.GastKarte(s, sp, unit); c != nil {
 				raum.Cards = append(raum.Cards, c)
 			}
 		}
-		out = append(out, raum)
+		if len(raum.Cards) > 0 {
+			out = append(out, raum)
+		}
 	}
 	return out
 }

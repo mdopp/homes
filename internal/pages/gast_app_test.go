@@ -108,6 +108,13 @@ func TestGastMusikInDerApp(t *testing.T) {
 	if k.Titel != "Musik" || len(k.Zeilen) == 0 || len(k.Zeilen[0].Knoepfe) == 0 {
 		t.Fatalf("%+v", a.Karten)
 	}
+	for _, r := range a.Raeume {
+		for _, c := range r.Cards {
+			if strings.HasPrefix(c["entity_id"].(string), "media_player.") {
+				t.Errorf("a speaker among the devices, though the music picks it: %v", c)
+			}
+		}
+	}
 	b := k.Zeilen[0].Knoepfe[0]
 	if m := a.Musik; m == nil || len(m.Boxen) == 0 || m.Boxen[0].ID != b.Name || len(m.Wahl) == 0 || m.Wahl[0].Tun != b.Tun || m.Wahl[0].Wert != b.Wert {
 		t.Errorf("the app's covers: %+v", a.Musik)
