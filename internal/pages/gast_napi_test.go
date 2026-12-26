@@ -112,7 +112,7 @@ func TestGastHatNurSeineWege(t *testing.T) {
 		t.Fatalf("only %d routes found", len(alle))
 	}
 	erlaubt := []string{"GET /napi/assistent", "GET /napi/start", "GET /napi/kann", "GET /napi/jetzt", "GET /napi/box/home", "GET /napi/portal/favorites", "GET /napi/portal/state",
-		"GET /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
+		"GET /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/podcasts", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
 		"POST /napi/hoeren/lautsprecher/steuern", "POST /napi/hoeren/lautsprecher/holen", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
 		"GET /napi/hoeren/musik/welle/{id}", "GET /napi/hoeren/musik/text/{id}", "GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher",
 		"POST /napi/hoeren/musik/lautsprecher/steuern", "POST /napi/hoeren/musik/playlist"}
@@ -289,6 +289,7 @@ func TestGastKann(t *testing.T) {
 		"all":       {alleMusik, "hoeren musik radio"},
 		"radio":     {gast.Musik{Radio: true}, "hoeren radio"},
 		"playlists": {gast.Musik{Listen: alleMusik.Listen}, "hoeren musik"},
+		"podcasts":  {gast.Musik{Podcasts: true}, "hoeren podcasts"},
 		"none":      {gast.Musik{}, ""},
 	} {
 		_, _, g, _ := gastAppHaus(t, c.musik)

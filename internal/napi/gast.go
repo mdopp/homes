@@ -6,6 +6,7 @@ import (
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/player"
+	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/sammlung"
 )
 
@@ -35,6 +36,9 @@ func SagSammlung(w http.ResponseWriter, r *http.Request, a sammlung.Alles) error
 
 // SagBoxen is the answer of both lists of speakers.
 func SagBoxen(w http.ResponseWriter, alle []player.Box) { sagBoxen(w, alle) }
+
+// SagPodcasts is GET /napi/hoeren/podcasts' answer without anybody's positions.
+func SagPodcasts(w http.ResponseWriter, abos []podcasts.Abo) { sagPodcasts(w, abos, []player.Stelle{}) }
 
 // SagTon passes a sound on.
 func SagTon(w http.ResponseWriter, res *http.Response) { tonWeiter(w, res) }

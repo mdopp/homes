@@ -52,6 +52,9 @@ type Service struct {
 	Fetch abruf.Fetcher
 	path  string
 	mu    sync.Mutex
+
+	folgenMu sync.Mutex
+	folgen   map[string]folgen // by feed, for HatFolge
 }
 
 // Open is the service with its store in dir.

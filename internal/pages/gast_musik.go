@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/player"
+	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/texte"
@@ -28,7 +29,8 @@ import (
 const (
 	gastSender = "musik.sender"
 	gastListe  = "musik.liste"
-	gastLieder = 200 // a speaker is given at once
+	gastFolge  = "musik.folge" // an episode; only the app starts one
+	gastLieder = 200           // a speaker is given at once
 )
 
 // GastMusik is where it comes from. Radio may be nil: no stations; Listen
@@ -36,6 +38,7 @@ const (
 type GastMusik struct {
 	Boxen  *player.Lautsprecher
 	Radio  *radio.Service
+	Pods   *podcasts.Service // nil: none to give
 	Listen func(ctx context.Context, person string) ([]jellyfin.Playlist, error)
 	Alles  func(ctx context.Context, person string) ([]jellyfin.Stueck, error) // every song the person's account sees; nil: not to be given
 	Lieder func(ctx context.Context, ids []string) []jellyfin.Stueck           // the songs of a playlist; nil: the player says no song
@@ -88,10 +91,20 @@ func (m *GastMusik) auswahl(ctx context.Context, reg ha.Registry, e gast.Einladu
 	if e.Musik.Radio {
 		ss = m.sender(ctx)
 	}
-	if len(ss) == 0 && !e.Musik.Lieder() {
+	if len(ss) == 0 && !e.Musik.Lieder() && !e.Musik.Podcasts {
 		return nil, nil
 	}
 	return boxen, ss
+}
+
+// podcasts are the ones person subscribed to; none that cannot be read.
+func (m *GastMusik) podcasts(person string) []podcasts.Abo {
+	if m == nil || m.Pods == nil {
+		return nil
+	}
+	ps, err := m.Pods.Meine(person)
+	logErrs("gaeste", map[string]error{"podcasts": err})
+	return ps
 }
 
 // karte is the guest's choice, one closed part per speaker.
@@ -104,6 +117,9 @@ func (m *GastMusik) karte(ctx context.Context, sp texte.Sprache, reg ha.Registry
 	b.WriteString(`<section class="karte gmusik"><h2>` + html.EscapeString(sp.T("gast.musik")) + `</h2>`)
 	if e.Musik.Alles {
 		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gast.musik.app")) + `</p>`)
+	}
+	if e.Musik.Podcasts {
+		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gast.podcasts.app")) + `</p>`)
 	}
 	if len(ss)+len(e.Musik.Listen) == 0 {
 		boxen = nil
@@ -220,6 +236,9 @@ func (m *GastMusik) angebot(ctx context.Context, sp texte.Sprache, person string
 	if m.Alles != nil {
 		out = append(out, gastWahl{"musik", "alles", sp.T("gaeste.musik.alles")})
 	}
+	if len(m.podcasts(person)) > 0 {
+		out = append(out, gastWahl{"musik", "podcasts", sp.T("gaeste.musik.podcasts")})
+	}
 	for _, p := range m.listen(ctx, person) {
 		out = append(out, gastWahl{"liste", p.ID, fmt.Sprintf(sp.T("gaeste.musik.liste"), p.Name)})
 	}
@@ -248,6 +267,7 @@ func (m *GastMusik) gewaehlt(ctx context.Context, person string, f url.Values) (
 	}
 	out.Radio = m.Radio != nil && slices.Contains(f["musik"], "radio")
 	out.Alles = m.Alles != nil && slices.Contains(f["musik"], "alles")
+	out.Podcasts = slices.Contains(f["musik"], "podcasts") && len(m.podcasts(person)) > 0
 	if ids := f["liste"]; len(ids) > 0 {
 		for _, p := range m.listen(ctx, person) {
 			if slices.Contains(ids, p.ID) {

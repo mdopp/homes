@@ -126,19 +126,26 @@ func (h hoerenAPI) podcasts(w http.ResponseWriter, _ *http.Request, person strin
 	if err != nil {
 		return err
 	}
-	ps, meine := []map[string]string{}, []player.Stelle{}
+	meine := []player.Stelle{}
 	hat := map[string]bool{}
 	for _, a := range abos {
 		hat[a.Feed] = true
-		ps = append(ps, map[string]string{"feed": a.Feed, "titel": a.Title})
 	}
 	for _, s := range stellen {
 		if hat[s.Feed] {
 			meine = append(meine, s)
 		}
 	}
-	writeJSON(w, map[string]any{"podcasts": ps, "stellen": meine})
+	sagPodcasts(w, abos, meine)
 	return nil
+}
+
+func sagPodcasts(w http.ResponseWriter, abos []podcasts.Abo, stellen []player.Stelle) {
+	ps := []map[string]string{}
+	for _, a := range abos {
+		ps = append(ps, map[string]string{"feed": a.Feed, "titel": a.Title})
+	}
+	writeJSON(w, map[string]any{"podcasts": ps, "stellen": stellen})
 }
 
 func (h hoerenAPI) abonnieren(w http.ResponseWriter, r *http.Request, person string) error {

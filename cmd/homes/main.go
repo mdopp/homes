@@ -303,10 +303,10 @@ func familyOf(s site) pages.StartConfig {
 // gastMusikOf is the music a guest may be given (ADR 0007 §2): the app's
 // player's stations and playlists; nil without either.
 func gastMusikOf(s site) *pages.GastMusik {
-	if s.napi.HA == nil || s.napi.Radio == nil && s.napi.Sammlung == nil {
+	if s.napi.HA == nil || s.napi.Radio == nil && s.napi.Sammlung == nil && s.podcasts == nil {
 		return nil
 	}
-	m := &pages.GastMusik{Boxen: &player.Lautsprecher{HA: s.napi.HA}, Radio: s.napi.Radio}
+	m := &pages.GastMusik{Boxen: &player.Lautsprecher{HA: s.napi.HA}, Radio: s.napi.Radio, Pods: s.podcasts}
 	if s.napi.Radio != nil {
 		m.Boxen.Sender = s.napi.Radio.Ist
 	}

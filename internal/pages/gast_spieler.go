@@ -83,8 +83,8 @@ func (m *GastMusik) lauf(e gast.Einladung, box string) (gastLauf, bool) {
 
 // tun does was to l on box, or only looks; da false: something else plays there.
 func (m *GastMusik) tun(ctx context.Context, l gastLauf, box, was string, wert float64) (d player.MusikDort, lied jellyfin.Stueck, kontext string, err error) {
-	if l.tun == gastSender {
-		if was == "vor" || was == "zurueck" || was == "springen" {
+	if l.tun != gastListe {
+		if l.tun == gastSender && was == "springen" || was == "vor" || was == "zurueck" {
 			return d, lied, "", player.ErrBefehl
 		}
 		d.Dort, kontext, err = m.Boxen.Steuern(ctx, box, l.wert, was, wert)
@@ -113,7 +113,7 @@ func (m *GastMusik) spielt(ctx context.Context, e gast.Einladung, boxen []player
 	var ruht *gastSpielt
 	for _, b := range boxen {
 		l, ok := m.lauf(e, b.ID)
-		if !ok {
+		if !ok || l.tun == gastFolge { // the app shows an episode itself
 			continue
 		}
 		d, lied, _, err := m.tun(ctx, l, b.ID, "stand", 0)

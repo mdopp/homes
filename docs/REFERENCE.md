@@ -3442,6 +3442,7 @@ for is 400, one HA does not know 404.
   (after its question) ends one. The list: each invitation's name, until
   when or ended/expired, rooms and things, how often it switched.
   Beside it since 2026-12-26: the music the guest may choose (`musik=radio`, `musik=alles`,
+  `musik=podcasts`, offered to an admin who has some,
   `liste=<playlist id>` of the admin's own; needs an invited speaker), the
   link's QR code, under each invitation who signed in (name, since when, how
   often) with „Rauswerfen“ (`tun=hinaus geraet=<id>.<person>`, at once), or who
@@ -3481,6 +3482,9 @@ for is 400, one HA does not know 404.
   or with `musik=alles` in the invitation every song the inviter's Jellyfin account sees;
   `hoeren/musik/playlist` changes the guest's own playlists, kept in
   `HOMES_DATA/gaeste-listen.json` until the access ends (409: full; ADR 0007 §12).
+  With `musik=podcasts` `GET hoeren/podcasts` names the inviter's podcasts
+  (`stellen` always empty), and `hoeren/lautsprecher` also takes an episode of
+  them; without it 404 (ADR 0007 §13).
 
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 

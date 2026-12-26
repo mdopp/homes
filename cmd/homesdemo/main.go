@@ -202,7 +202,7 @@ func main() {
 	cfg.Antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })         // the page follows the phone's report, as on the box
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	cfg.Gaeste = gast.Oeffnen(dir)                                                                          // Box → Gäste and a guest's page (ADR 0007); the demo is at home, 127.0.0.1
-	cfg.GastMusik = demoGastMusik(cfg.HA, dir)
+	cfg.GastMusik = demoGastMusik(cfg.HA, pods, dir)
 	mux := http.NewServeMux()
 	appsDemo(mux)
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
