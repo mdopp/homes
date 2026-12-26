@@ -24,7 +24,7 @@ func TestTheLevelOpensASheet(t *testing.T) {
 		// the sheet: hidden until then, named by the thing
 		`<div popover id=regler-light-bambi class=blatt role=dialog aria-labelledby=regler-light-bambi-titel><p class=blatt-titel id=regler-light-bambi-titel>Bambi</p>`,
 		`<span class=k>Helligkeit</span> <output>60 %</output></p><input type=range name=wert min=0 max=100 step=1 value=60 aria-label="Bambi Helligkeit"`,
-		`onchange="this.form.requestSubmit`,
+		"class=regler",
 		// the steps, each its own form with its wert
 		`name=geraet value="light.bambi"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/raeume#karte-esszimmer"><input type=hidden name=wert value=25><button data-laeuft="…" aria-label="Helligkeit 25 %">25 %</button>`,
 		`aria-label="Helligkeit 100 %">100 %</button>`,

@@ -31,6 +31,7 @@ type kachel struct {
 	tippen  *cards.Action   // what a tap does; nil: it opens the page
 	knoepfe []*cards.Action // a cover's ▲ ■ ▼, a vacuum's ▶ ⏸ ⌂
 	allein  bool            // left without a neighbour on a phone: the whole row
+	gast    bool            // a guest's: no page behind it
 }
 
 // neueKachel is s as a tile whose buttons land back on back.
@@ -169,8 +170,12 @@ func (k kachel) html() string {
 		class += " allein"
 	}
 	page := html.EscapeString(cards.ThingPage(k.s.EntityID))
-	b.WriteString(`<li class="` + class + `" style="--farbe:var(` + k.farbe + `)" data-seite="` + page + `"><a class=name href="` + page + `" style="--n:` +
-		strconv.Itoa(utf8.RuneCountInString(k.name)) + `">` + html.EscapeString(k.name) + `</a>`)
+	seite, auf, zu := ` data-seite="`+page+`"`, `<a class=name href="`+page+`"`, `</a>`
+	if k.gast {
+		seite, auf, zu = "", `<span class=name`, `</span>`
+	}
+	b.WriteString(`<li class="` + class + `" style="--farbe:var(` + k.farbe + `)"` + seite + `>` + auf + ` style="--n:` +
+		strconv.Itoa(utf8.RuneCountInString(k.name)) + `">` + html.EscapeString(k.name) + zu)
 	switch a := k.tippen; {
 	case k.stufe != nil && k.domain == "cover":
 		b.WriteString(`<span class=flaeche><button type=button popovertarget=` + k.stufe.ID() + ` aria-haspopup=dialog aria-label="` + html.EscapeString(k.name) + `"></button></span>`)
@@ -215,18 +220,9 @@ func (k kachel) html() string {
 // more did not fit; stand is the time of the values, said without the box.
 func kachelnHTML(sp texte.Sprache, ks []kachel, more int, stand string) string {
 	const id = "karte-deine-geraete" // one in every language: the page's script and e2e find it
-	for i := 0; i < len(ks); i++ {
-		switch {
-		case len(ks[i].knoepfe) > 0:
-		case i+1 < len(ks) && len(ks[i+1].knoepfe) == 0:
-			i++
-		default:
-			ks[i].allein = true
-		}
-	}
+	alleinStellen(ks)
 	var b strings.Builder
-	b.WriteString(kachelStyle + `<section class="karte geraete" aria-labelledby=` + id + `><p class=stand>` + html.EscapeString(sp.T(texte.BoxWeg)) + `<br>` +
-		html.EscapeString(fmt.Sprintf(sp.T(texte.Stand), stand)) + `</p><div class=kopfzeile><h2 id=` + id + `>` + html.EscapeString(sp.T(texte.Geraete)) +
+	b.WriteString(kachelStyle + `<section class="karte geraete" aria-labelledby=` + id + `>` + standZeile(sp, stand) + `<div class=kopfzeile><h2 id=` + id + `>` + html.EscapeString(sp.T(texte.Geraete)) +
 		`</h2><a class=alle href=/raeume>` + html.EscapeString(sp.T(texte.GeraeteAlle)) + `</a></div><p class=hinweis>` + html.EscapeString(sp.T(texte.GeraeteHinweis)) + `</p><ul class=kacheln>`)
 	for _, k := range ks {
 		b.WriteString(k.html())
@@ -236,6 +232,24 @@ func kachelnHTML(sp texte.Sprache, ks []kachel, more int, stand string) string {
 	}
 	b.WriteString(`</ul></section>`)
 	return b.String()
+}
+
+// standZeile says without the box since when the values are.
+func standZeile(sp texte.Sprache, stand string) string {
+	return `<p class=stand>` + html.EscapeString(sp.T(texte.BoxWeg)) + `<br>` + html.EscapeString(fmt.Sprintf(sp.T(texte.Stand), stand)) + `</p>`
+}
+
+// alleinStellen marks the tiles left without a neighbour in a phone's two columns.
+func alleinStellen(ks []kachel) {
+	for i := 0; i < len(ks); i++ {
+		switch {
+		case len(ks[i].knoepfe) > 0:
+		case i+1 < len(ks) && len(ks[i+1].knoepfe) == 0:
+			i++
+		default:
+			ks[i].allein = true
+		}
+	}
 }
 
 // bilder are the app's widget pictures (symbol/geraete.svg), the inside of a 24 × 24 <svg>.

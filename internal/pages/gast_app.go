@@ -107,7 +107,7 @@ func gastRaeume(sp texte.Sprache, dinge []gastRaumDinge, unit string, mitMusik b
 			if mitMusik && strings.HasPrefix(s.EntityID, "media_player.") {
 				continue
 			}
-			if c := napi.GastKarte(s, sp, unit); c != nil {
+			if c := napi.GastKarte(s, sp, unit, false); c != nil {
 				raum.Cards = append(raum.Cards, c)
 			}
 		}

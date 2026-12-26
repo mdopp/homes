@@ -44,12 +44,12 @@ house, and it should work only where the guest is — inside.
 
 2. **What a guest can do is a fixed list** (`gast.Darf`, `gast.Geeignet`):
    a lamp or a switch on and off; a blind or shutter (a cover whose class
-   is named and is not a garage, a door or a gate) up, down and stopped; a
+   is named and is not a garage, a door or a gate) up, down and stopped; since
+   2026-12-27 a lamp's level and colour and a blind's height (§14); a
    player paused, going on, a step louder or quieter. Every call still
    passes package `schalter`'s rule, unconfirmed. **A guest can never**:
    open, unlock or arm anything (locks, alarm, garage, door or gate covers,
-   which want a confirmation a guest never gives), set a colour, a
-   brightness or a position, run or switch an automation, drive a robot,
+   which want a confirmation a guest never gives), run or switch an automation, drive a robot,
    change a setting, see a camera, a calendar, a contact, a document, a
    note, Start or any family page; see what a player plays (only its
    state); see more than the house's name (Home Assistant's
@@ -149,7 +149,8 @@ house, and it should work only where the guest is — inside.
    a yes again.
    It looks like the family's app (owner, the same day: „eher wie das
    Original“): `raeume` are the invited things as the app's device cards
-   (`napi.GastKarte`: no page, no level, no colour, nothing of what plays),
+   (`napi.GastKarte`: no page, nothing of what plays; levels and colours only
+   in §11's screens, §14),
    `musik` the stations and playlists of the invitation with the stations'
    pictures, and the speakers it names. Nothing in them is more than the
    rows (`karten`) say.
@@ -183,8 +184,8 @@ house, and it should work only where the guest is — inside.
      not in or no longer, 403 outside.
    - **Each answer is cut to the invitation:** the favourites are the
      inviter's in the inviter's order, only the invited ones (none pinned:
-     all invited); a tap goes through §2's rule, never with a level or a
-     confirmation; `kann` names „Hören“ with the parts the invitation has and
+     all invited), until the guest changes them (§14); a tap goes through
+     §2's rule, never with a confirmation; `kann` names „Hören“ with the parts the invitation has and
      nothing else; the music is the ticked playlists', read as nobody's:
      without hearts, plays or a mix. The speakers are the invited ones, and
      what plays there is said and steered only while this invitation started
@@ -234,6 +235,31 @@ house, and it should work only where the guest is — inside.
      subscribing, ending a subscription and telling a position are no ways of
      a guest's. How far a guest heard stays on their phone and goes with the
      access.
+
+14. **Levels, colours, favourites, one look** (owner 2026-12-27, before the
+   guest's tablet: „Warum hat Bambi keine % Helligkeit und keine Farben? …
+   Warum kann ich keine Favoriten markieren?“ and, of the page in the
+   browser, „Warum sehen die unterschiedlich aus?“). §2 had left levels and
+   colours out to keep the list short, not for a danger; they are in.
+   - **What may come with a tap is a fixed list too** (`gast.Daten`): with a
+     lamp turned on exactly one of `brightness_pct` 1–100, `color_temp_kelvin`
+     1500–9000 or `rgb_color`, three whole numbers 0–255; with
+     `cover.set_cover_position` a `position` 0–100. Any other key, a second one,
+     a value out of its range and data with anything else are refused. The
+     things are §2's: a garage, a door, a gate, a lock never, whatever comes with it.
+   - **The cards say what the tile needs**: a lamp's level, colour and kinds
+     of colour, a blind's height. Of a player still nothing.
+   - **Favourites of the guest's own.** The start begins as the inviter's
+     (§11). The first change copies it for that guest
+     (`HOMES_DATA/gaeste-favoriten.json`, at most 50, only invited things);
+     from then on it is theirs, an emptied one too. The inviter's are never
+     touched. They go with the guest, as the playlists do (§12).
+   - **The same list as the family's**: no Jellyfin session, no group unless
+     the invitation names it, a room's things in the family's order.
+   - **The page in the browser wears the household's look**: the head of
+     gestaltung ADR 0002 without a way back, Start's tiles, a level's sheet
+     with steps and colours, a player's buttons on its tile. It has no
+     favourites: it is one page with everything on it.
 
 ## Consequences
 

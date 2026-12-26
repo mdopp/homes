@@ -141,7 +141,7 @@ func gastWartet(w http.ResponseWriter, r *http.Request, sp texte.Sprache, p gast
 		return
 	}
 	b := gastKopf(sp, nonce, sp.T("gast.wartet"))
-	b.WriteString("<meta http-equiv=refresh content=5><h1>" + html.EscapeString(fmt.Sprintf(sp.T("gast.hallo"), p.Name)) + "</h1><p role=status>" +
+	b.WriteString("<meta http-equiv=refresh content=5>" + gastOben + "<h1>" + html.EscapeString(fmt.Sprintf(sp.T("gast.hallo"), p.Name)) + "</h1><p role=status>" +
 		html.EscapeString(sp.T("gast.wartet")) + "</p><p class=k>" + html.EscapeString(sp.T("gast.wartet.text")) + "</p>")
 	writePage(w, http.StatusOK, b)
 }
@@ -158,7 +158,7 @@ func gastName(w http.ResponseWriter, r *http.Request, sp texte.Sprache, code int
 	}
 	t := func(id texte.ID) string { return html.EscapeString(sp.T(id)) }
 	b := gastKopf(sp, nonce, sp.T("gast.willkommen"))
-	b.WriteString("<h1>" + t("gast.willkommen") + "</h1><p>" + t("gast.name.wozu") + "</p>")
+	b.WriteString(gastOben + "<h1>" + t("gast.willkommen") + "</h1><p>" + t("gast.name.wozu") + "</p>")
 	if problem != "" {
 		b.WriteString(`<div class=achtung role=alert><p>` + t(problem) + `</p></div>`)
 	}

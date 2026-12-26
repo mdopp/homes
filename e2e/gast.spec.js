@@ -14,11 +14,15 @@ test.beforeEach(async ({ page, request }) => {
 });
 test.afterEach(() => expect(errors, 'script errors').toEqual([]));
 
-async function einladen(page, name) {
+async function einladen(page, name, raum) {
   await page.goto('/box/gaeste');
   await page.getByLabel('Für wen? (freiwillig)').fill(name);
   await page.getByLabel('Flurlicht').check();
   await page.getByLabel('Alles in Küche, auch was später dazukommt').check();
+  if (raum) {
+    await page.getByLabel(`Alles in ${raum}, auch was später dazukommt`).check();
+    await page.getByLabel('Eure Radiosender').check();
+  }
   await page.getByRole('button', { name: 'Einladung anlegen' }).click();
   await expect(page.getByText(`Die Einladung für ${name} ist fertig.`)).toBeVisible();
   return page.locator('.einladung input').inputValue();
@@ -52,7 +56,7 @@ test('an admin invites a guest; the guest switches exactly that', async ({ page,
   await gast.getByRole('button', { name: 'Los geht’s' }).click();
   await einlassen(page, gast, 'Lena');
   await expect(gast.getByRole('heading', { name: 'Hallo Lena' })).toBeVisible();
-  await expect(gast.getByText('Küchenlicht')).toBeVisible();
+  await expect(gast.getByText('Küchenlicht').first()).toBeVisible();
   await expect(gast.getByText('Kaffeemaschine')).toBeVisible();
   for (const not of ['Bürolicht', 'Garagentor Garage', 'Haustür', 'Rollo']) {
     await expect(gast.getByText(not, { exact: true })).toHaveCount(0);
@@ -72,6 +76,39 @@ test('an admin invites a guest; the guest switches exactly that', async ({ page,
   await expect(gast.locator('#homes-hinweis')).toContainText('Das hat nicht geklappt');
   await expect(gast.getByRole('switch', { name: 'Flurlicht' })).toHaveAttribute('aria-checked', 'true');
 });
+
+// On a tablet too (owner 2026-12-27): the family's tiles, a lamp's level and
+// colours in their sheet and a blind's height, sent as the finger lets go,
+// though the page lets no script in an attribute run.
+for (const [geraet, groesse] of [['phone', { width: 360, height: 780 }], ['tablet', { width: 1280, height: 800 }]]) {
+  test(`a guest dims, colours and moves on a ${geraet}`, async ({ page, browser }, info) => {
+    const link = await einladen(page, 'Tablet', 'Wohnzimmer');
+    const gast = await (await browser.newContext({ ...test.info().project.use, viewport: groesse, extraHTTPHeaders: {} })).newPage();
+    gast.on('pageerror', (e) => errors.push(String(e)));
+    gast.on('console', (m) => { if (m.type() === 'error' && /Content.Security/i.test(m.text())) errors.push(m.text()); });
+    await gast.goto(new URL(link).pathname);
+    await gast.getByLabel('Wie heißt du?').fill('Lena');
+    await gast.getByRole('button', { name: 'Los geht’s' }).click();
+    await einlassen(page, gast, 'Lena');
+    const stufe = gast.getByRole('button', { name: /Küchenlicht Helligkeit/ });
+    await stufe.click();
+    const blatt = gast.locator('[popover]:popover-open');
+    await expect(blatt).toBeVisible();
+    await gast.screenshot({ path: info.outputPath(`gast-stufe-${geraet}.png`) });
+    await blatt.locator('input[type=range]').fill('30');
+    await expect(blatt.locator('output')).toHaveText('30 %');
+    await expect(stufe).toHaveText('30 %');
+    await blatt.getByRole('button', { name: 'Farbe Rot' }).click();
+    await expect(blatt.getByRole('button', { name: 'Farbe Rot' })).toHaveAttribute('aria-pressed', 'true');
+    await blatt.getByRole('button', { name: 'Farbe Neutral' }).click(); // as the other tests know it
+    await expect(blatt.getByRole('button', { name: 'Farbe Neutral' })).toHaveAttribute('aria-pressed', 'true');
+    await blatt.locator('input[type=range]').fill('60');
+    await expect(stufe).toHaveText('60 %');
+    await gast.keyboard.press('Escape');
+    expect(await gast.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out').toBe(true);
+    await gast.screenshot({ path: info.outputPath(`gast-${geraet}.png`), fullPage: true });
+  });
+}
 
 test('from outside the house the link only says so', async ({ page, browser }, info) => {
   const link = await einladen(page, 'Paul');

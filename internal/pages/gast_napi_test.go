@@ -17,6 +17,7 @@ import (
 
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gast"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/jellyfin"
 )
@@ -112,7 +113,7 @@ func TestGastHatNurSeineWege(t *testing.T) {
 		t.Fatalf("only %d routes found", len(alle))
 	}
 	erlaubt := []string{"GET /napi/assistent", "GET /napi/start", "GET /napi/kann", "GET /napi/jetzt", "GET /napi/box/home", "GET /napi/portal/favorites", "GET /napi/portal/state",
-		"GET /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/podcasts", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
+		"GET /napi/geraete", "POST /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/podcasts", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
 		"POST /napi/hoeren/lautsprecher/steuern", "POST /napi/hoeren/lautsprecher/holen", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
 		"GET /napi/hoeren/musik/welle/{id}", "GET /napi/hoeren/musik/text/{id}", "GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher",
 		"POST /napi/hoeren/musik/lautsprecher/steuern", "POST /napi/hoeren/musik/playlist"}
@@ -247,8 +248,9 @@ func TestGastGeraeteUndStand(t *testing.T) {
 	}
 }
 
-// A tap switches the invitation's things only, with no level, no
-// confirmation; never the lock or the garage, though somebody named them.
+// A tap switches the invitation's things only, a lamp with one level, white or
+// colour, a blind to a height, nothing else in data, no confirmation; never the
+// lock or the garage, though somebody named them.
 func TestGastTippt(t *testing.T) {
 	fake, cfg, token := gastHaus(t)
 	_, wert, _ := strings.Cut(gastKekse[token], "=")
@@ -263,13 +265,25 @@ func TestGastTippt(t *testing.T) {
 		{"light.bad", "light.turn_on", "", 404},
 		{"light.bad", "light.toggle", "", 404},
 		{"light.versteckt", "light.turn_on", "", 404},
-		{"light.flur", "light.turn_on", `,"data":{"brightness_pct":50}`, 404},
+		{"light.flur", "light.turn_on", `,"data":{"brightness_pct":50}`, 200},
+		{"light.flur", "light.turn_on", `,"data":{"color_temp_kelvin":2700}`, 200},
+		{"light.flur", "light.turn_on", `,"data":{"rgb_color":[255,0,0]}`, 200},
+		{"cover.kueche", "cover.set_cover_position", `,"data":{"position":50}`, 200},
+		{"light.bad", "light.turn_on", `,"data":{"brightness_pct":50}`, 404},
+		{"cover.garage", "cover.set_cover_position", `,"data":{"position":50}`, 404},
+		{"light.flur", "light.turn_on", `,"data":{"brightness_pct":50,"entity_id":"light.bad"}`, 404},
+		{"light.flur", "light.turn_on", `,"data":{"brightness_pct":50,"flash":"long"}`, 404},
+		{"light.flur", "light.turn_on", `,"data":{"effect":"disco"}`, 404},
+		{"light.flur", "light.turn_off", `,"data":{"transition":300}`, 404},
+		{"cover.kueche", "cover.open_cover", `,"data":{"position":50}`, 404},
+		{"cover.kueche", "cover.set_cover_position", "", 404},
 		{"cover.garage", "cover.open_cover", `,"confirmed":true`, 404},
 		{"lock.haustuer", "lock.unlock", `,"confirmed":true`, 400},
 		{"light.flur", "switch.turn_on", "", 400},
 		{"light.flur", "homeassistant.restart", "", 400},
 	} {
 		vorher := len(fake.Calls())
+		g.h = Gast(cfg) // each with the full allowance of taps
 		code, o, rec := g.frag("POST", "/napi/ha/call", fmt.Sprintf(`{"entity_id":%q,"service":%q%s}`, c.id, c.dienst, c.rest))
 		if code != c.will || (o["ok"] == true) != (c.will == 200) || (len(fake.Calls()) > vorher) != (c.will == 200) {
 			t.Errorf("%s on %s: %d %s", c.dienst, c.id, code, rec.Body)
@@ -277,6 +291,115 @@ func TestGastTippt(t *testing.T) {
 	}
 	if st := fake.Calls(); st[1].Service != "turn_off" {
 		t.Errorf("the second tap: %+v", st[1])
+	}
+}
+
+// What the family's tile and sheet read of a lamp and a blind is there for a
+// guest too, turned over for a blind wired the wrong way round; for a player still nothing.
+func TestGastSiehtStufeUndFarbe(t *testing.T) {
+	fake, cfg, token := gastHaus(t)
+	cfg.Inverted = map[string]bool{"cover.kueche": true}
+	_, wert, _ := strings.Cut(gastKekse[token], "=")
+	g := gastFrageAPI{t, Gast(cfg), token, wert, zuhauseIP}
+	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht", "brightness": 128.0, "supported_color_modes": []any{"hs", "color_temp"}, "color_mode": "hs", "rgb_color": []any{255.0, 0.0, 0.0}})
+	fake.Set("cover.kueche", "open", map[string]any{"friendly_name": "Küchenrollo", "device_class": "shutter", "supported_features": 15.0, "current_position": 30.0})
+	fake.Set("media_player.radio", "playing", map[string]any{"friendly_name": "Radio", "media_title": "Geheimes Lied", "volume_level": 0.4, "supported_features": 5.0})
+	karte := func(id string) map[string]any {
+		_, o, rec := g.frag("GET", "/napi/portal/state?entity_id="+id, "")
+		k, _ := o["card"].(map[string]any)
+		if k == nil {
+			t.Fatalf("%s: %s", id, rec.Body)
+		}
+		return k
+	}
+	if k := karte("light.kueche"); k["brightness"] != 128.0 || k["color_mode"] != "hs" || len(k["rgb_color"].([]any)) != 3 || len(k["supported_color_modes"].([]any)) != 2 || k["page"] != nil {
+		t.Errorf("the lamp: %v", k)
+	}
+	if k := karte("cover.kueche"); k["current_position"] != 70.0 || k["supported_features"] != 15.0 {
+		t.Errorf("the blind: %v", k)
+	}
+	if k := karte("media_player.radio"); k["volume_level"] != nil || k["media_title"] != nil {
+		t.Errorf("the player: %v", k)
+	}
+	g.frag("POST", "/napi/ha/call", `{"entity_id":"cover.kueche","service":"cover.set_cover_position","data":{"position":80}}`)
+	if c := fake.Calls(); len(c) != 1 || fmt.Sprint(c[0].Data["position"]) != "20" {
+		t.Errorf("the blind heard %+v", c)
+	}
+}
+
+// A guest's favourites begin with the inviter's; the first change makes them
+// their own: added at the end, taken off, only things of the invitation, nobody
+// else's changed, gone with the guest.
+func TestGastEigeneFavoriten(t *testing.T) {
+	_, cfg, g, _ := gastAppHaus(t, alleMusik)
+	for _, id := range []string{"light.bad", "light.flur"} {
+		cfg.Favorites.Set("anna", id, true)
+	}
+	vorn := func(g gastFrageAPI) string {
+		_, o, _ := g.frag("GET", "/napi/portal/favorites", "")
+		return strings.Join(ids(o, "favorites"), " ")
+	}
+	stern := func(id string, an bool, will int) {
+		t.Helper()
+		if code, _, rec := g.frag("POST", "/napi/geraete", fmt.Sprintf(`{"tun":"stern","entity_id":%q,"an":%v}`, id, an)); code != will {
+			t.Errorf("%s %v: %d %s", id, an, code, rec.Body)
+		}
+	}
+	if s := vorn(g); s != "light.flur" {
+		t.Fatalf("at first: %s", s)
+	}
+	stern("light.bad", true, 404)
+	stern("lock.haustuer", true, 404)
+	stern("media_player.kueche_ma", true, 200)
+	stern("media_player.kueche_ma", true, 200)
+	if s := vorn(g); s != "light.flur media_player.kueche_ma" {
+		t.Errorf("added: %s", s)
+	}
+	_, _, rec := g.frag("GET", "/napi/geraete", "")
+	if s := rec.Body.String(); strings.Count(s, `"stern":true`) != 2 {
+		t.Errorf("the stars: %s", s)
+	}
+	stern("light.flur", false, 200)
+	if s := vorn(g); s != "media_player.kueche_ma" {
+		t.Errorf("taken off: %s", s)
+	}
+	stern("media_player.kueche_ma", false, 200)
+	if s := vorn(g); s != "" { // none is a choice, not the inviter's again
+		t.Errorf("none: %s", s)
+	}
+	if code, _, _ := g.frag("POST", "/napi/geraete", `{"tun":"licht_aus"}`); code != 404 {
+		t.Errorf("all lights off: %d", code)
+	}
+	if meine, _ := cfg.Favorites.For("anna"); strings.Join(meine, " ") != "light.bad light.flur" {
+		t.Errorf("the inviter's: %v", meine)
+	}
+	delete(gastKekse, g.token)
+	_, zwei, _ := strings.Cut(gastDrin(t, *cfg, g.token, "Ben"), "=")
+	if s := vorn(gastFrageAPI{t, g.h, g.token, zwei, zuhauseIP}); s != "light.flur" {
+		t.Errorf("another guest: %s", s)
+	}
+}
+
+// As on the family's Geräte: no app's Jellyfin session, no group that nobody
+// named; a room's lamps before its blinds, players and switches.
+func TestGastListeWieDieFamilie(t *testing.T) {
+	e := gast.Einladung{Raeume: []string{"Küche"}}
+	reg := ha.Registry{Rooms: map[string]string{}, Platforms: map[string]string{"media_player.app": "jellyfin"}}
+	var states []ha.State
+	for _, id := range []string{"switch.a", "media_player.app", "media_player.box", "light.z", "light.gruppe", "cover.r"} {
+		reg.Rooms[id] = "Küche"
+		s := ha.State{EntityID: id, State: "on", Attributes: map[string]any{"friendly_name": id, "device_class": "shutter"}}
+		if id == "light.gruppe" {
+			s.Attributes["entity_id"] = []any{"light.z"}
+		}
+		states = append(states, s)
+	}
+	if got := kennungen(gastDinge(states, reg, e)[0].dinge); !slices.Equal(got, []string{"light.z", "cover.r", "media_player.box", "switch.a"}) {
+		t.Errorf("%v", got)
+	}
+	e.Geraete = []string{"light.gruppe"}
+	if got := kennungen(gastDinge(states, reg, e)[0].dinge); !slices.Contains(got, "light.gruppe") {
+		t.Errorf("the group named: %v", got)
 	}
 }
 

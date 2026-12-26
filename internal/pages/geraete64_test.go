@@ -57,7 +57,7 @@ func TestRaeumeDimsAndMovesCovers(t *testing.T) {
 		`name=geraet value="cover.rollo"><input type=hidden name=tun value="cover.open_cover">`, "<button data-laeuft=\"Schaltet …\">Hoch</button>",
 		`name=geraet value="cover.rollo"><input type=hidden name=tun value="cover.stop_cover">`, "<button data-laeuft=\"Schaltet …\">Stopp</button>",
 		`name=geraet value="cover.rollo"><input type=hidden name=tun value="cover.close_cover">`, "<button data-laeuft=\"Schaltet …\">Runter</button>",
-		`<noscript><button data-laeuft="Setzt …">Setzen</button></noscript>`, `onchange="this.form.requestSubmit`)
+		`<noscript><button data-laeuft="Setzt …">Setzen</button></noscript>`)
 	mustNotContain(t, ess, `value="light.schalter"><input type=hidden name=tun value="light.turn_on"><input type=hidden name=zurueck value="/raeume#karte-esszimmer"><span`,
 		`value="cover.ohne"`, `value="cover.garage"><input type=hidden name=tun value="cover.set_cover_position"`, "<script>alert")
 	mustContain(t, ess, `<button type=button popovertarget=frage-cover-garage-cover-open-cover>Hoch</button><div popover id=frage-cover-garage-cover-open-cover class=blatt role=dialog`,
