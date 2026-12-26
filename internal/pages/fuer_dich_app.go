@@ -41,6 +41,7 @@ type (
 		Tun    string `json:"tun,omitempty"`
 		ID     int    `json:"id,omitempty"`
 		Name   string `json:"name,omitempty"`
+		Wert   string `json:"wert,omitempty"` // a guest's choice for the thing Name (gast_app.go)
 	}
 )
 

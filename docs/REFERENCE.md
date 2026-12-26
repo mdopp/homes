@@ -3432,6 +3432,9 @@ for is 400, one HA does not know 404.
   403/400 „Das darfst du hier nicht schalten.“; HA failed → 502; with
   `X-Homes-Skript` the sentence as text, else the page with it. 429 over
   20 switches per invitation or 60 requests per address in a burst.
+  With `Accept: application/json` (the app, `gast_app.go`) every answer is 200
+  `{stand: name|wartet|drin|zu, titel, text, karten: [as /napi/fuer-dich], fehler}`;
+  a button `{wort, tun, name, wert?}` is sent as the form `geraet=name tun wert`.
 
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 

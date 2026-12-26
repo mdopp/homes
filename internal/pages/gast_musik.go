@@ -66,18 +66,27 @@ func (m *GastMusik) sender(ctx context.Context) []radio.Sender {
 	return ss
 }
 
-// karte is the guest's choice, one closed part per speaker.
-func (m *GastMusik) karte(ctx context.Context, sp texte.Sprache, reg ha.Registry, e gast.Einladung, path string) string {
+// auswahl is what the guest may choose from: the speakers and the stations,
+// the playlists being e's; no speaker without anything to play.
+func (m *GastMusik) auswahl(ctx context.Context, reg ha.Registry, e gast.Einladung) (boxen []player.Box, ss []radio.Sender) {
 	if m == nil || e.Musik.Leer() {
-		return ""
+		return nil, nil
 	}
 	boxen, err := m.boxen(ctx, reg, e)
 	logErrs("gast", map[string]error{"speakers": err})
-	var ss []radio.Sender
 	if e.Musik.Radio {
 		ss = m.sender(ctx)
 	}
-	if len(boxen) == 0 || len(ss)+len(e.Musik.Listen) == 0 {
+	if len(ss)+len(e.Musik.Listen) == 0 {
+		return nil, nil
+	}
+	return boxen, ss
+}
+
+// karte is the guest's choice, one closed part per speaker.
+func (m *GastMusik) karte(ctx context.Context, sp texte.Sprache, reg ha.Registry, e gast.Einladung, path string) string {
+	boxen, ss := m.auswahl(ctx, reg, e)
+	if len(boxen) == 0 {
 		return ""
 	}
 	var b strings.Builder

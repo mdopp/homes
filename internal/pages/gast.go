@@ -68,6 +68,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		nonce := frageNonce()
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
+		h.Set("Vary", "Accept")
 		h.Set("Referrer-Policy", "no-referrer") // the token is in the address
 		h.Set("X-Robots-Tag", "noindex, nofollow")
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -79,10 +80,10 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		switch {
 		case !d.darf("a "+anschluss(clientIP(r)), gastPro, gastTakt):
 			h.Set("Retry-After", "60")
-			gastHinweis(w, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
+			gastHinweis(w, r, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
 			return
 		case !daheim.Zuhause(r): // before the token: outside, the link says nothing about itself
-			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.wlan", "gast.wlan.text")
+			gastHinweis(w, r, sp, nonce, http.StatusForbidden, "gast.wlan", "gast.wlan.text")
 			return
 		case !post && r.Method != http.MethodGet && r.Method != http.MethodHead:
 			h.Set("Allow", "GET, HEAD, POST")
@@ -96,18 +97,18 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			err = nil
 		}
 		if errors.Is(err, gast.ErrRaus) {
-			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.raus", "gast.raus.text")
+			gastHinweis(w, r, sp, nonce, http.StatusForbidden, "gast.raus", "gast.raus.text")
 			return
 		}
 		if errors.Is(err, gast.ErrWartet) {
-			gastWartet(w, sp, p, nonce)
+			gastWartet(w, r, sp, p, nonce)
 			return
 		}
 		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
 				protokoll.Printf("homes: gast: reading the invitations: %v", err)
 			}
-			gastHinweis(w, sp, nonce, http.StatusNotFound, "gast.abgelaufen", "gast.abgelaufen.text")
+			gastHinweis(w, r, sp, nonce, http.StatusNotFound, "gast.abgelaufen", "gast.abgelaufen.text")
 			return
 		}
 		if !drin {
@@ -155,7 +156,7 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 			say(code, was)
 			return
 		}
-		http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
+		gastFertig(w, r, cfg, e, p, token, nonce)
 		return
 	}
 	domain, _, _ := strings.Cut(do, ".")
@@ -191,6 +192,15 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	if err := cfg.Gaeste.Benutzt(e.ID, p.ID); err != nil {
 		protokoll.Printf("homes: gast %s: counting the switch: %v", protokoll.Wort(e.ID), err)
 	}
+	gastFertig(w, r, cfg, e, p, token, nonce)
+}
+
+// gastFertig follows a switch: back to the page, for the app its new state.
+func gastFertig(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, token, nonce string) {
+	if gastInApp(r) {
+		gastSeite(w, r, cfg, e, p, token, nonce, "")
+		return
+	}
 	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
 }
 
@@ -208,28 +218,36 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
 		func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(ctx context.Context) { ort, _ = cfg.HA.Ortsname(ctx) })
-	b := gastKopf(sp, nonce, cmp.Or(ort, sp.T("gast.titel")))
-	b.WriteString("<h1>" + html.EscapeString(fmt.Sprintf(sp.T("gast.hallo"), p.Name)) + "</h1><p>")
+	hallo, bei := fmt.Sprintf(sp.T("gast.hallo"), p.Name), sp.T("gast.bei.ohne")
 	if ort != "" {
-		b.WriteString(html.EscapeString(fmt.Sprintf(sp.T("gast.bei"), ort)))
-	} else {
-		b.WriteString(html.EscapeString(sp.T("gast.bei.ohne")))
+		bei = fmt.Sprintf(sp.T("gast.bei"), ort)
 	}
 	if !e.Bis.IsZero() {
 		_, loc := cfg.clock()
-		b.WriteString(" " + html.EscapeString(fmt.Sprintf(sp.T("gast.bis"), e.Bis.Add(-time.Second).In(loc).Format("02.01.2006"))))
+		bei += " " + fmt.Sprintf(sp.T("gast.bis"), e.Bis.Add(-time.Second).In(loc).Format("02.01.2006"))
 	}
-	b.WriteString("</p>" + refreshEvery(gastAuffrischen))
-	if problem != "" {
-		b.WriteString(`<div class=achtung role=alert><p>` + html.EscapeString(problem) + `</p></div>`)
-	}
-	karten := gastKarten(sp, cfg.allAsSeen(states), reg, e, GastPrefix+token)
+	karten, stumm := gastKarten(sp, cfg.allAsSeen(states), reg, e, GastPrefix+token), ""
 	switch {
 	case haErr != nil || !ok:
 		logErrs("gast", map[string]error{"home assistant": haErr})
-		b.WriteString(`<div class=achtung><p>` + html.EscapeString(sp.T("gast.weg")) + `</p></div>`)
+		karten, stumm = nil, sp.T("gast.weg")
 	case len(karten) == 0:
-		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gast.nichts")) + `</p>`)
+		stumm = sp.T("gast.nichts")
+	}
+	if gastInApp(r) {
+		a := gastAntwort{Stand: "drin", Titel: hallo, Text: bei, Karten: gastTeile(karten), Fehler: cmp.Or(problem, stumm)}
+		if haErr == nil && ok {
+			a.Karten = append(a.Karten, cfg.GastMusik.teile(r.Context(), sp, reg, e)...)
+		}
+		gastSagen(w, a)
+		return
+	}
+	b := gastKopf(sp, nonce, cmp.Or(ort, sp.T("gast.titel")))
+	b.WriteString("<h1>" + html.EscapeString(hallo) + "</h1><p>" + html.EscapeString(bei) + "</p>" + refreshEvery(gastAuffrischen))
+	for _, s := range []string{problem, stumm} {
+		if s != "" {
+			b.WriteString(`<div class=achtung role=alert><p>` + html.EscapeString(s) + `</p></div>`)
+		}
 	}
 	for _, c := range karten {
 		b.WriteString(c.HTML())
@@ -302,7 +320,15 @@ func gastKopf(sp texte.Sprache, nonce, title string) *strings.Builder {
 
 // gastHinweis is the page for a link that does not open here: its
 // heading and, when set, the line under it.
-func gastHinweis(w http.ResponseWriter, sp texte.Sprache, nonce string, code int, title, text texte.ID) {
+func gastHinweis(w http.ResponseWriter, r *http.Request, sp texte.Sprache, nonce string, code int, title, text texte.ID) {
+	if gastInApp(r) {
+		a := gastAntwort{Stand: "zu", Titel: sp.T(title)}
+		if text != "" {
+			a.Text = sp.T(text)
+		}
+		gastSagen(w, a)
+		return
+	}
 	b := gastKopf(sp, nonce, sp.T(title))
 	b.WriteString("<h1>" + html.EscapeString(sp.T(title)) + "</h1>")
 	if text != "" {

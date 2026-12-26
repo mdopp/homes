@@ -1,0 +1,84 @@
+package pages
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/gast"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// The guest's page as the app's own screen (owner 2026-12-26: „ja“ to the
+// app for guests): the same address, link and rules, asked for with Accept:
+// application/json. Who the guest is stays the cookie; the app keeps it. The
+// app reads stand and fehler, so the code is always 200.
+type gastAntwort struct {
+	Stand  string    `json:"stand"` // name | wartet | drin | zu
+	Titel  string    `json:"titel"`
+	Text   string    `json:"text"`
+	Karten []fdKarte `json:"karten"`
+	Fehler string    `json:"fehler"` // why what was just asked did not happen
+}
+
+const gastJSON = "application/json"
+
+// gastInApp: r is the app's.
+func gastInApp(r *http.Request) bool { return r.Header.Get("Accept") == gastJSON }
+
+func gastSagen(w http.ResponseWriter, a gastAntwort) {
+	if a.Karten == nil {
+		a.Karten = []fdKarte{}
+	}
+	fdSagen(w, http.StatusOK, a)
+}
+
+// gastKnoepfe are a's buttons; the thing is its Name, what a button chooses its Wert.
+func gastKnoepfe(as ...*cards.Action) (out []fdKnopf) {
+	for _, a := range as {
+		if a == nil {
+			continue
+		}
+		wort := a.Label
+		if a.Switch {
+			wort = map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]
+		}
+		out = append(out, fdKnopf{Wort: wort, Tun: a.Do, Name: a.Entity})
+	}
+	return out
+}
+
+// gastTeile are the page's cards as rows with buttons.
+func gastTeile(karten []cards.Card) []fdKarte {
+	out := make([]fdKarte, 0, len(karten)+1)
+	for _, c := range karten {
+		k := fdKarte{Titel: c.Title}
+		for _, z := range c.Rows {
+			k.Zeilen = append(k.Zeilen, fdZeile{Titel: z.Text, Text: z.Detail, Knoepfe: gastKnoepfe(append([]*cards.Action{z.Action}, z.Also...)...)})
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// teile is the choice of music, one row per speaker.
+func (m *GastMusik) teile(ctx context.Context, sp texte.Sprache, reg ha.Registry, e gast.Einladung) []fdKarte {
+	boxen, ss := m.auswahl(ctx, reg, e)
+	if len(boxen) == 0 {
+		return nil
+	}
+	k := fdKarte{Titel: sp.T("gast.musik")}
+	for _, x := range boxen {
+		z := fdZeile{Titel: fmt.Sprintf(sp.T("gast.musik.auf"), x.Name)}
+		for _, s := range ss {
+			z.Knoepfe = append(z.Knoepfe, fdKnopf{Wort: s.Name, Tun: gastSender, Name: x.ID, Wert: s.URL})
+		}
+		for _, l := range e.Musik.Listen {
+			z.Knoepfe = append(z.Knoepfe, fdKnopf{Wort: l.Name, Tun: gastListe, Name: x.ID, Wert: l.ID})
+		}
+		k.Zeilen = append(k.Zeilen, z)
+	}
+	return []fdKarte{k}
+}
