@@ -117,11 +117,11 @@ func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 }
 
 // gaesteStyle is the form's rooms and choices and the new link's block.
-const gaesteStyle = `<style>.gastform fieldset{margin:14px 0 0;padding:12px 14px;border:0;border-radius:14px;background:var(--card)}.gastform legend{float:left;width:100%;margin:0 0 6px;font-weight:700}
+const gaesteStyle = `<style>.gastform fieldset{margin:14px 0 0;padding:12px 14px;border:0;border-radius:var(--radius-m);background:var(--card)}.gastform legend{float:left;width:100%;margin:0 0 6px;font-weight:700}
 .gastform fieldset>:not(legend){clear:both}.gastform h3{margin:12px 0 4px;font-size:.9rem;color:var(--muted)}.gastform label{display:block}.gastform label.gwahl{display:flex;align-items:center;gap:10px;min-height:44px}
 .gastform label.gwahl input[type=checkbox],.gastform label.gwahl input[type=radio]{width:20px;height:20px;flex:none;margin:0}.gastform label.raum{font-weight:600}.gastform input[type=text]{width:100%;margin-top:6px}
-.gastform input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 10px;min-height:44px}.gastform>button{margin:16px 0 0;width:100%;background:var(--accent);color:var(--accent-ink)}
-.einladung{margin:14px 0 0;padding:14px;border-radius:14px;background:var(--card)}.einladung .zeile{display:flex;gap:8px}.einladung input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 12px;min-height:44px}
+.gastform input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 10px;min-height:44px}.gastform>button{margin:16px 0 0;width:100%;background:var(--accent);color:var(--accent-ink)}
+.einladung{margin:14px 0 0;padding:14px;border-radius:var(--radius-m);background:var(--card)}.einladung .zeile{display:flex;gap:8px}.einladung input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px;min-height:44px}
 .einladung .nfc{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.einladung .nfc button{flex:1 1 auto}.einladung p{font-size:.9rem}</style>`
 
 // gaesteNFC writes the link, and nothing else, on an NFC tag (owner

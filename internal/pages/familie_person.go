@@ -27,9 +27,9 @@ const FamiliePersonPath = FamiliePath + "/person"
 // The kinds as chips (the rest in „Andere Rolle …“), family first.
 var familieChips = []string{"partner", "eltern", "kind", "geschwister", "grosseltern", "enkel", "freund"}
 
-const familieBogenStyle = `<style>.bogen{margin:14px 0 0;padding:14px;border:1px solid var(--edge);border-radius:16px;background:var(--card)}.bogen legend{font-weight:600;padding:0 4px}.bogen .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.bogen label.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:999px;background:var(--bg)}.bogen label.chip:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
-.bogen select,.bogen input[type=text],.bogen input:not([type]){display:block;width:100%;box-sizing:border-box;min-height:44px;margin:4px 0 8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:10px;padding:0 12px}
+const familieBogenStyle = `<style>.bogen{margin:14px 0 0;padding:14px;border:1px solid var(--edge);border-radius:var(--radius-m);background:var(--card)}.bogen legend{font-weight:600;padding:0 4px}.bogen .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.bogen label.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:var(--radius-s);background:var(--bg)}.bogen label.chip:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.bogen select,.bogen input[type=text],.bogen input:not([type]){display:block;width:100%;box-sizing:border-box;min-height:44px;margin:4px 0 8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px}
 .bogen details{margin:8px 0 0}.bogen summary{display:flex;align-items:center;min-height:44px;cursor:pointer}.bogen .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.bogen .knoepfe button{flex:1 1 auto}.fuer{margin:4px 0 0;color:var(--muted)}form.weg{display:inline}form.weg button{min-height:44px;background:none;color:var(--muted);text-decoration:underline;font-weight:400}</style>`
 
 // FamiliePerson is the sheet and its posts: tu setzen | weg | weissnicht | spaeter.

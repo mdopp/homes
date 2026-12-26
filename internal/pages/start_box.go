@@ -133,7 +133,7 @@ func aufgabenSpaeter(r *http.Request, cfg StartConfig) string {
 	return nachladen(StartBoxPath, "", stumm)
 }
 
-const aufgabenZeileStyle = `<style>a.aufgaben-zeile{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:12px 16px;min-height:56px;border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none}
+const aufgabenZeileStyle = `<style>a.aufgaben-zeile{display:flex;align-items:center;gap:12px;margin:20px 0 0;padding:12px 16px;min-height:56px;border-radius:var(--radius-m);background:var(--card);color:var(--ink);text-decoration:none}
 .aufgaben-zeile .was{flex:1;min-width:0}.aufgaben-zeile b{display:block;font-size:.95rem}.aufgaben-zeile .naechste{display:block;font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aufgaben-zeile .zahl{flex:none;padding:2px 10px;border-radius:999px;background:var(--line);color:var(--muted);font-size:.75rem;font-weight:700}.aufgaben-zeile .zahl.dringend{background:var(--accent-soft);color:var(--accent)}</style>`
 

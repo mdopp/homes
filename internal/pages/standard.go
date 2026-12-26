@@ -85,7 +85,7 @@ const lautsprecherIcon = `<svg viewBox="0 0 24 24" aria-hidden=true><path d="M4 
 // standardStyle is that row, as quiet as the room's other rows, the choice a small chip; over its
 // words for a moment „Gespeichert“ after a choice, „Speichert …“ while one is sent.
 const standardStyle = `<style>.karte li.standard>div{position:relative;flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:.9rem}.standard .wahl{flex:none;max-width:55%;text-align:right}
-.standard svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.standard form{flex:0 1 auto;min-width:0}.standard select{max-width:min(11rem,40vw);min-height:40px;padding:0 10px;border-radius:999px;background:var(--card);font-size:.9rem}.standard select[aria-busy=true]{opacity:.6}
+.standard svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.standard form{flex:0 1 auto;min-width:0}.standard select{max-width:min(11rem,40vw);min-height:40px;padding:0 10px;border-radius:var(--radius-s);background:var(--card);font-size:.9rem}.standard select[aria-busy=true]{opacity:.6}
 .standard .gespeichert,.standard:has([aria-busy=true])>div::after{position:absolute;inset:0 0 0 26px;display:flex;align-items:center;background:var(--card);color:var(--ink)}.standard:has([aria-busy=true])>div::after{content:"Speichert …"}.gespeichert{animation:weg 4s forwards}@keyframes weg{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}</style>`
 
 // raeumeStandard takes an admin's choice (raum; standard, one of standardWahlen or "" for

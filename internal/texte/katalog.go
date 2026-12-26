@@ -131,9 +131,10 @@ const (
 	// „Web zeigt, Handy bearbeitet“ (owner 2026-11-05): the calendar and the contacts say where to edit, alike
 	KalenderBearbeiten ID = "kalender.bearbeiten"
 	KontakteBearbeiten ID = "kontakte.bearbeiten"
-	KontakteSuchen     ID = "kontakte.suchen"     // the search field: name, number, e-mail
-	KontakteLeer       ID = "kontakte.leer"       // the address book has no card
-	KontakteKeiner     ID = "kontakte.keiner"     // „%s“: no card matches the search
+	KontakteSuchen     ID = "kontakte.suchen" // the search field: name, number, e-mail
+	KontakteLeer       ID = "kontakte.leer"   // the address book has no card
+	SucheKeine         ID = "suche.keine"     // „%s“: nothing found, the same on every page
+	SucheFehler        ID = "suche.fehler"
 	KontakteAdressbuch ID = "kontakte.adressbuch" // the card's title while the list is not grouped by letter
 	// the Kontakte area's segments and path (owner 2026-11-08)
 	KontakteHaushalt ID = "kontakte.seg.haushalt"
@@ -699,7 +700,6 @@ const (
 	GruppenAusDieser      ID = "gruppen-v.aus-dieser"     // owner 2026-11-30 (Gruppen verwalten)
 	GruppenDazuTitel      ID = "gruppen-v.dazu-titel"     // owner 2026-11-30 (Gruppen verwalten)
 	GruppenSuche          ID = "gruppen-v.suche"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenKeinTreffer    ID = "gruppen-v.kein-treffer"   // owner 2026-11-30 (Gruppen verwalten)
 	GruppenLoeschen       ID = "gruppen-v.loeschen"       // owner 2026-11-30 (Gruppen verwalten)
 	GruppenLoeschenFrage  ID = "gruppen-v.loeschen-frage" // owner 2026-11-30 (Gruppen verwalten)
 	GruppenLoeschenJa     ID = "gruppen-v.loeschen-ja"    // owner 2026-11-30 (Gruppen verwalten)
@@ -1214,7 +1214,8 @@ var de = map[ID]string{
 	"kontakte.bearbeiten":             "Neue Kontakte und Änderungen machst du auf dem Handy in den Haushalts-Kontakten oder über den Boten.",
 	"kontakte.suchen":                 "Name, Nummer, E-Mail",
 	"kontakte.leer":                   "Im Adressbuch steht noch niemand.",
-	"kontakte.keiner":                 "Kein Kontakt passt zu „%s“.",
+	"suche.keine":                     "Nichts gefunden für „%s“. Ein Stück vom Wort oder von der Nummer reicht.",
+	"suche.fehler":                    "Die Suche antwortet gerade nicht. Versuch es gleich noch einmal.",
 	"kontakte.seg.haushalt":           "Haushalt",
 	"kontakte.seg.meine":              "Meine",
 	"kontakte.wie":                    "Wie das funktioniert",
@@ -1534,8 +1535,6 @@ var de = map[ID]string{
 	"haushalt.nutzung":       "Homes zählt seit %s",
 	// Dokumente: finden (owner 2026-11-06: „Kategorien und Rechnungsnummern/Versicherungsart+Nr/gekaufte Produkte … suchbar“)
 	"dok.finden":                 "Finden",
-	"dok.suchen":                 "Suchen",
-	"dok.sucht":                  "Sucht …",
 	"dok.suchen.feld":            "Name, Nummer, Produkt",
 	"dok.versicherungen":         "Versicherungen",
 	"dok.garantie":               "Garantie läuft noch",
@@ -1544,7 +1543,6 @@ var de = map[ID]string{
 	"dok.gesucht":                "Gesucht: „%s“",
 	"dok.zurueck":                "Dokumente",
 	"dok.fehler":                 "Paperless antwortet gerade nicht. Später noch einmal versuchen.",
-	"dok.keine":                  "Nichts gefunden für „%s“. Ein Stück der Nummer reicht, oder ein Wort aus dem Titel.",
 	"dok.leer":                   "Hier liegt noch nichts.",
 	"dok.versicherungen.leer":    "Keine Versicherung gefunden. Hier stehen Versicherungsscheine und Verträge mit dem Bereich „Versicherung“.",
 	"dok.garantie.leer":          "Keine Garantie, die noch läuft. Hier steht, was im Feld „Garantie bis“ ein Datum in der Zukunft hat.",
@@ -1816,7 +1814,6 @@ var de = map[ID]string{
 	"gruppen-v.aus-dieser":       "aus dieser entfernen",
 	"gruppen-v.dazu-titel":       "Jemanden hinzufügen",
 	"gruppen-v.suche":            "Name suchen, dann anhaken",
-	"gruppen-v.kein-treffer":     "Niemand gefunden.",
 	"gruppen-v.loeschen":         "Gruppe löschen",
 	"gruppen-v.loeschen-frage":   "„%s“ löschen? Wer drin ist (%s), bleibt in deinen Kontakten – nur die Gruppe geht.",
 	"gruppen-v.loeschen-ja":      "Ja, Gruppe löschen",

@@ -223,9 +223,8 @@ func Zugang(cfg StartConfig) http.HandlerFunc {
 			b.WriteString("</ul>")
 		}
 		b.WriteString(zugangAbgelehnt(r, cfg, loc))
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write([]byte(b.String()))
+		writePage(w, http.StatusOK, b)
 	}
 }
 

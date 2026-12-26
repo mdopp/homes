@@ -191,7 +191,7 @@ const saysNoSwitching = "Schalten geht im Moment nicht."
 // marke is Start's head, the app's start screen in words and mark: the
 // icon, the name and the claim (claim), so the page and the app are
 // recognised as one (owner 2026-11-03).
-var marke = func() string {
+var markeBild = func() string {
 	svg, err := symbole.ReadFile("symbol/favicon.svg") // inline: no request, no login in the way
 	if err != nil {
 		panic(err)
@@ -199,8 +199,10 @@ var marke = func() string {
 	s := strings.Replace(string(svg), `width="72" height="72"`, `width="52" height="52" aria-hidden="true"`, 1)
 	s = strings.ReplaceAll(s, `"clip"`, `"marke-clip"`)
 	s = strings.ReplaceAll(s, "url(#clip)", "url(#marke-clip)")
-	return "<header class=marke>" + s + "<div><h1>Homes</h1><p class=claim>"
+	return s
 }()
+
+var marke = "<header class=marke>" + markeBild + "<div><h1>Homes</h1><p class=claim>"
 
 // claimWort is the claim, „Deinem Zuhause geht es gut.“ only while the box is well (laib.Gut; owner 2026-11-27: never a lie).
 func claimWort(sp texte.Sprache, gut bool) string {

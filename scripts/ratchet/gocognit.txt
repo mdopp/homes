@@ -41,7 +41,7 @@
 47 internal/pages/kalender_verwalten.go: pages.KalenderAendern
 37 internal/pages/kalender_verwalten.go: pages.KalenderHinzufuegen
 39 internal/pages/netzlaufwerk.go: pages.Netzlaufwerk
-75 internal/pages/notizen.go: pages.Notizen
+74 internal/pages/notizen.go: pages.Notizen
 60 internal/pages/scannen.go: pages.scannerSetup
 46 internal/pages/schalten.go: pages.Schalten
 34 internal/reitti/lesen.go: reitti.readGPX

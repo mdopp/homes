@@ -177,9 +177,9 @@ func atHome(r *http.Request) bool {
 
 const dokStyle = `<style>.lead{color:var(--muted)}.ablegen{margin:18px 0 0}.ablegen .vorne{margin:0;cursor:pointer;background:var(--accent-soft);color:var(--accent)}.ablegen .vorne input{position:absolute;width:1px;height:1px;opacity:0}.ablegen .danach{display:none}.ablegen:has(input[type=file]:valid) .danach{display:block}
 .ablegen label[for]{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}.ablegen input[type=text]{width:100%}.ablegen button{margin:12px 0 0}.ablegen p.k{font-size:.85rem}
-.weg{margin:22px 0 0;padding:14px;background:var(--card);border-radius:14px}.weg h2{margin:0;font-size:1rem}
-.weg p.k{font-size:.85rem;margin:8px 0 0}.knopf{display:inline-flex;align-items:center;margin:12px 0 0;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
-.weg label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}.weg input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:0 14px;min-height:44px}
+.weg{margin:22px 0 0;padding:14px;background:var(--card);border-radius:var(--radius-m)}.weg h2{margin:0;font-size:1rem}
+.weg p.k{font-size:.85rem;margin:8px 0 0}.knopf{display:inline-flex;align-items:center;margin:12px 0 0;min-height:44px;padding:0 18px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}
+.weg label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}.weg input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 14px;min-height:44px}
 .weg input[type=file]{width:100%;font:inherit;color:var(--muted)}.weg button{margin:14px 0 0;width:100%}@media (min-width:36rem){.weg button{width:auto}}
 .adresse{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;color:var(--ink);overflow-wrap:anywhere}</style>`
 
@@ -189,7 +189,7 @@ func writeDokumente(w http.ResponseWriter, r *http.Request, cfg StartConfig, cod
 	if scan.moving() {
 		b.WriteString(refreshEvery(scan.refresh())) // the scan moves on by itself; the page follows in place
 	}
-	b.WriteString(dokStyle + dokFindenStyle + scanStyle + gekoppeltStyle + "<h1>Dokumente</h1><p class=lead>" + html.EscapeString(saysDocsLead) + "</p>")
+	b.WriteString(dokStyle + dokFindenStyle + scanStyle + gekoppeltStyle + "<h1>Dokumente</h1>")
 	if done != "" {
 		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(done) + " " + see + "</p></div>")
 	}
@@ -218,7 +218,7 @@ func writeDokumente(w http.ResponseWriter, r *http.Request, cfg StartConfig, cod
 		addr := html.EscapeString(cfg.DocumentsMail)
 		b.WriteString(`<p class=k>Oder per Mail an deine Adresse <a href="mailto:` + eigen + `">` + eigen + `</a>: es gehört dir. <button type=button class=leise data-kopie="` + eigen[:strings.LastIndex(eigen, "@")] + `+" onclick="navigator.clipboard.writeText(this.dataset.kopie).then(()=>{this.textContent='Kopiert'})">Dokumente-Adresse kopieren</button> – hinter dem + den Absender anhängen. Für den Haushalt an <a href="mailto:` + addr + `">` + addr + `</a>. ` + html.EscapeString(saysMailHow) + `</p>`)
 	}
-	b.WriteString(zuletzt.HTML() + scanning)
+	b.WriteString(zuletzt.HTML() + scanning + wieDasHTML("<p class=k>"+html.EscapeString(saysDocsLead)+"</p>"))
 	writePage(w, code, b)
 }
 

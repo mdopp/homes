@@ -207,7 +207,7 @@ func buckets(view string, now time.Time, loc *time.Location, daily, hourly amoun
 // Jahr chart, else last).
 func verlaufHTML(view string, now time.Time, loc *time.Location, daily, hourly amounts, geraete []geraet, err error) string {
 	var b strings.Builder
-	b.WriteString("<h2 class=abschnitt>Verlauf</h2><nav class=zeitraum aria-label=Zeitraum>")
+	b.WriteString("<h2 class=abschnitt>Verlauf</h2><nav class=parts aria-label=Zeitraum>")
 	for _, v := range views {
 		b.WriteString("<a href=\"/energie?zeitraum=" + v.key + "#verlauf\"")
 		if v.key == view {
@@ -726,10 +726,7 @@ func shortKWh(v float64) string {
 // light the page's white, also without a border.
 const verlaufStyle = `<style>:root{--e-bezug:#4f8ff7;--e-einsp:#1fa592;--e-solar:#e3b341;--e-akku:#a78bfa;--e-karte:var(--bg)}
 @media (prefers-color-scheme:light){:root{--e-bezug:#2f6fd6;--e-einsp:#0f8a78;--e-solar:#b07d00;--e-akku:#7c4ddb;--e-karte:var(--card)}}
-.abschnitt{font-size:1.15rem;margin:34px 0 0}.zeitraum{display:flex;gap:6px;margin:12px 0 0;flex-wrap:wrap}
-.zeitraum a{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.88rem}
-.zeitraum a[aria-current]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.verlauf{margin:12px 0 0;padding:12px 10px 10px;background:var(--e-karte);border:0;border-radius:18px}
+.verlauf{margin:12px 0 0;padding:12px 10px 10px;background:var(--e-karte);border:0;border-radius:var(--radius-m)}
 .verlauf svg{display:block;width:100%;height:auto}.verlauf .solar{fill:var(--e-solar)}.verlauf .bezug{fill:var(--e-bezug)}.verlauf .einsp{fill:var(--e-einsp)}
 .verlauf .treffer{fill:transparent}.verlauf g:hover .treffer{fill:var(--line)}
 .verlauf .gitter{stroke:var(--line)}.verlauf .nulllinie{stroke:var(--faint)}
@@ -740,7 +737,7 @@ const verlaufStyle = `<style>:root{--e-bezug:#4f8ff7;--e-einsp:#1fa592;--e-solar
 .verlauf table,.fluss table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .verlauf th,.verlauf td,.fluss th,.fluss td{padding:4px 6px;border-top:1px solid var(--line);text-align:right;font-weight:400}
 .verlauf th[scope=row],.verlauf thead th:first-child,.fluss th{text-align:left}.verlauf thead th{color:var(--muted)}
-.fluss-bild{background:var(--e-karte);border-radius:18px;padding:10px 6px}
+.fluss-bild{background:var(--e-karte);border-radius:var(--radius-m);padding:10px 6px}
 .fluss svg{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;font-family:inherit}
 .fluss .kante{--c:var(--e-solar)}.fluss .von-netz{--c:var(--e-bezug)}.fluss .von-akku{--c:var(--e-akku)}
 .fluss .weg{fill:none;stroke:var(--c);stroke-linecap:round;opacity:.7}.fluss .pfeil{fill:var(--c)}
@@ -755,7 +752,7 @@ const verlaufStyle = `<style>:root{--e-bezug:#4f8ff7;--e-einsp:#1fa592;--e-solar
 .knoten .grund{fill:var(--faint);font-size:11px;font-weight:600}.knoten .zweit{fill:var(--ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .fluss .autarkie{margin:4px 0 2px;text-align:center;font-size:1.05rem;font-weight:600;color:var(--ink)}.fluss .autarkie b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
 .karte ul.zahlen{background:none;border:0;border-radius:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
-.karte .zahlen li,.karte .zahlen li:first-child{background:var(--e-karte);border:0;border-radius:18px;padding:11px 13px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.karte .zahlen li,.karte .zahlen li:first-child{background:var(--e-karte);border:0;border-radius:var(--radius-m);padding:11px 13px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .karte ul.legende{background:none;border:0;border-radius:0}.karte .legende li{padding:0;border:0;min-height:0}.zahlen .name{font-size:.85rem;font-weight:700;color:var(--ink)}
 .zahlen .zahl{font-size:1.45rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--ink)}.karte .zahlen .k{font-size:.78rem;margin:0}
 .karte>ul{background:var(--e-karte);border:0}
@@ -766,7 +763,7 @@ const verlaufStyle = `<style>:root{--e-bezug:#4f8ff7;--e-einsp:#1fa592;--e-solar
 .verlauf .heute-text{fill:var(--accent);font-size:11px;font-weight:700}
 .legende .schaetzung{background:repeating-linear-gradient(45deg,var(--muted) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--muted)}
 .legende .vorjahr{width:16px;height:2px;vertical-align:3px;border-radius:0;background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 8px)}
-@media (min-width:900px){body>.zeitraum,body>.abschnitt,body>.prognose,body>.vergleich{grid-column:1/-1}body>.verlauf{grid-column:auto;margin-top:46px;align-self:start}
+@media (min-width:900px){body>.parts,body>.abschnitt,body>.prognose,body>.vergleich{grid-column:1/-1}body>.verlauf{grid-column:auto;margin-top:46px;align-self:start}
 .vergleich ul.zahlen{grid-template-columns:repeat(3,minmax(0,1fr))}
 .prognose ul.zahlen{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>`
 

@@ -260,7 +260,7 @@ func saugerKarte(w http.ResponseWriter, r *http.Request, cfg StartConfig, id str
 }
 
 // saugerStyle: the map as wide as the card, on the card's ground; the care bars.
-const saugerStyle = `<style>.sauger-karte img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:14px;background:var(--card)}
+const saugerStyle = `<style>.sauger-karte img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:var(--radius-m);background:var(--card)}
 .sauger-pflege .balken{list-style:none;margin:0;padding:0;display:grid;gap:12px}.sauger-pflege li{display:grid;grid-template-columns:1fr auto;gap:4px 8px;border:0;padding:0}
 .sauger-pflege .wert{color:var(--muted);font-variant-numeric:tabular-nums}.sauger-pflege .bald .wert{color:var(--bad);font-weight:700}
 .sauger-pflege .bahn{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.sauger-pflege .bahn>span{display:block;height:100%;background:var(--ok)}
@@ -365,7 +365,7 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)losla
 
 // fahrenStyle: the joystick a cross of large keys, held ones pressed; the rooms' buttons in a row.
 const fahrenStyle = `<style>.sauger-fahren .kreuz{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,72px);gap:8px;justify-content:center;margin:12px 0;touch-action:none;user-select:none;-webkit-user-select:none}
-.sauger-fahren .kreuz button{border-radius:18px;font-size:26px;touch-action:none;-webkit-touch-callout:none}.sauger-fahren .f-forward{grid-column:2;grid-row:1}.sauger-fahren .f-turnLeft{grid-column:1;grid-row:2}
+.sauger-fahren .kreuz button{border-radius:var(--radius-m);font-size:26px;touch-action:none;-webkit-touch-callout:none}.sauger-fahren .f-forward{grid-column:2;grid-row:1}.sauger-fahren .f-turnLeft{grid-column:1;grid-row:2}
 .sauger-fahren .kreuz .f-stop{grid-column:2;grid-row:2;font-size:15px;font-weight:700}.sauger-fahren .f-turnRight{grid-column:3;grid-row:2}.sauger-fahren .f-backward{grid-column:2;grid-row:3}
 .sauger-fahren .drueckt{background:var(--accent);color:var(--accent-ink)}.sauger-fahren .fahren-stand{min-height:1.4em;text-align:center;color:var(--muted)}.sauger-fahren .fahren-stand.bad{color:var(--bad)}
 .sauger-raeume .raum-knoepfe{display:flex;flex-wrap:wrap;gap:8px}</style>`

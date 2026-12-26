@@ -269,10 +269,10 @@ const zelle = 320
 // kachelStyle: the house palette, no outlines, a wash of the state's colour while on, open
 // or moving; grey under „Stand …“ without the box (html.weg, homesScript).
 var kachelStyle = `<style>.geraete .kopfzeile{display:flex;justify-content:space-between;align-items:center;gap:12px}.geraete .kopfzeile h2{margin:0}
-.geraete .alle{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}.karte.geraete .hinweis{margin:0 2px 10px}.geraete .stand{display:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:14px}.weg .geraete .stand{display:block}
+.geraete .alle{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}.karte.geraete .hinweis{margin:0 2px 10px}.geraete .stand{display:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:var(--radius-m)}.weg .geraete .stand{display:block}
 .karte.geraete{container:kacheln/inline-size}.karte ul.kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:none;border:0;border-radius:0}
 .karte .kachel{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"bild stufe" "name name" "worte worte";align-items:center;column-gap:8px;padding:12px;--frei:0px;
-border:0;border-radius:20px;background:var(--card);overflow-wrap:normal;container-type:inline-size;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+border:0;border-radius:var(--radius-m);background:var(--card);overflow-wrap:normal;container-type:inline-size;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .karte .kachel.aktiv{background:color-mix(in srgb,var(--farbe) 14%,var(--card))}.weg .geraete .kachel{background:var(--card);opacity:.55}.weg .geraete .kachel .bild{color:var(--faint);background:var(--edge)}
 .kachel .bild{grid-area:bild;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:var(--farbe);background:color-mix(in srgb,var(--farbe) 18%,transparent)}.kachel .bild>svg{width:22px;height:22px;fill:currentColor}
 .karte .kachel .name{grid-area:name;margin-top:10px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(11px,(100cqi - var(--frei))/(var(--n)*.66),15px)}
@@ -280,11 +280,11 @@ border:0;border-radius:20px;background:var(--card);overflow-wrap:normal;containe
 .kachel .schaltet,.kachel:has([aria-busy=true]) :is(.worte,.stufe){display:none}.kachel:has([aria-busy=true]) .schaltet{display:block}
 .karte .kachel:is(.breit,.allein){grid-column:1/-1}` + wide(".karte .kachel:is(.breit,.allein)") + `.karte .kachel.breit{--frei:172px}
 @container kacheln (min-width:` + strconv.Itoa(2*zelle+8) + `px){.karte ul.kacheln{grid-template-columns:repeat(auto-fill,minmax(` + strconv.Itoa(zelle) + `px,1fr))}.karte .kachel:is(.breit,.allein){grid-column:auto}` + wide(".karte .kachel") + `}
-.kachel .knoepfe{grid-area:knoepfe;position:relative;z-index:2;display:flex;gap:0;border-radius:24px;background:var(--line)}.kachel .knoepfe>form>button,.kachel .knoepfe>button{width:40px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:22px;background:none;color:var(--ink)}
+.kachel .knoepfe{grid-area:knoepfe;position:relative;z-index:2;display:flex;gap:0;border-radius:var(--radius-m);background:var(--line)}.kachel .knoepfe>form>button,.kachel .knoepfe>button{width:40px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:var(--radius-m);background:none;color:var(--ink)}
 .kachel :is(.hoch,.stopp,.runter)::before{content:"";width:15px;height:13px;background:currentColor}.kachel .stopp::before{width:11px;height:11px}.kachel .hoch::before{clip-path:polygon(50% 0,100% 100%,0 100%)}.kachel .runter::before{clip-path:polygon(0 0,100% 0,50% 100%)}
 .kachel button.saugen::before{content:"";width:12px;height:14px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}.kachel button.pause::before{content:"";width:12px;height:14px;background:linear-gradient(90deg,currentColor 35%,transparent 35% 65%,currentColor 65%)}
 .kachel button.station::before{content:"";width:16px;height:15px;background:currentColor;clip-path:polygon(50% 0,100% 45%,86% 45%,86% 100%,14% 100%,14% 45%,0 45%)}
 .kachel:has(.knoepfe [aria-busy=true]) .schaltet:not(.saugen,.pause,.station),.kachel .schaltet:is(.saugen,.pause,.station){display:none}
 .kachel:has(.knoepfe .saugen[aria-busy=true]) .schaltet.saugen,.kachel:has(.knoepfe .pause[aria-busy=true]) .schaltet.pause,.kachel:has(.knoepfe .station[aria-busy=true]) .schaltet.station{display:block}
-.kachel .flaeche,.kachel .flaeche form,.kachel .flaeche button,.kachel .flaeche a{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border-radius:20px;background:none}
+.kachel .flaeche,.kachel .flaeche form,.kachel .flaeche button,.kachel .flaeche a{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;margin:0;padding:0;border-radius:var(--radius-m);background:none}
 .kachel .flaeche button::before,.kachel .flaeche button::after{display:none}.kachel .flaeche button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.karte .kachel button.stufe{z-index:2}.karte .kacheln .mehr{grid-column:1/-1;border:0;color:var(--muted)}</style>`

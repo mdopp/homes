@@ -132,6 +132,6 @@ func ankunftEntscheiden(r *http.Request, cfg StartConfig, f kontaktantwort.Frage
 }
 
 // ankunftStyle is the card's own parts on a family page: the chips, the big button, the quiet foot.
-const ankunftStyle = `<style>.ankunft .chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0}.ankunft .chips li{padding:6px 12px;border-radius:999px;border:1px solid var(--edge);overflow-wrap:anywhere}` +
-	`.ankunft button.gross{width:100%;min-height:56px;font-size:1.08rem;border-radius:14px;background:var(--accent);color:var(--accent-ink)}.ankunft blockquote{margin:0 0 16px;padding:8px 12px;border-left:3px solid var(--line);overflow-wrap:anywhere}.ankunft .gehoert{font-size:1.08rem;margin:0 0 10px}.ankunft .knoepfe button{flex:1;min-height:48px;font-size:1rem}` +
+const ankunftStyle = `<style>.ankunft .chips{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0}.ankunft .chips li{padding:6px 12px;border-radius:var(--radius-s);border:1px solid var(--edge);overflow-wrap:anywhere}` +
+	`.ankunft button.gross{width:100%;min-height:56px;font-size:1.08rem;border-radius:var(--radius-m);background:var(--accent);color:var(--accent-ink)}.ankunft blockquote{margin:0 0 16px;padding:8px 12px;border-left:3px solid var(--line);overflow-wrap:anywhere}.ankunft .gehoert{font-size:1.08rem;margin:0 0 10px}.ankunft .knoepfe button{flex:1;min-height:48px;font-size:1rem}` +
 	`.ankunft .knoepfe button:first-child{background:var(--accent);color:var(--accent-ink)}.ankunft .unten{display:flex;gap:18px;justify-content:center;align-items:center;margin:14px 0 0;font-size:.92rem}.ankunft .unten a{color:var(--muted)}</style>`

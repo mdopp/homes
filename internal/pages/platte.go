@@ -113,11 +113,11 @@ func platteBild(w http.ResponseWriter, r *http.Request, rg *discogs.Regal) {
 }
 
 const platteStyle = `<style>.karte form.platte-form{display:block}.platte-form .knopf{margin:4px 0 0}.platte-form label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}
-.platte-form input[type=text]{width:100%;min-height:48px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:0 14px}
-.platte-form .knopf{position:relative;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:999px;background:var(--accent);color:var(--card);font-weight:600;cursor:pointer}
+.platte-form input[type=text]{width:100%;min-height:48px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 14px}
+.platte-form .knopf{position:relative;display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:var(--radius-s);background:var(--accent);color:var(--card);font-weight:600;cursor:pointer}
 .platte-form .knopf input{position:absolute;inset:0;opacity:0;cursor:pointer}.platte-form button{margin:16px 0 0;min-height:48px}
-.treffer{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.treffer li{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--edge);border-radius:14px;background:var(--card)}
-.treffer img{width:72px;height:72px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}.treffer .was{flex:1;min-width:0;overflow-wrap:anywhere}.treffer b{display:block}
+.treffer{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}.treffer li{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--edge);border-radius:var(--radius-m);background:var(--card)}
+.treffer img{width:72px;height:72px;border-radius:var(--radius-s);object-fit:cover;flex:none;background:var(--line)}.treffer .was{flex:1;min-width:0;overflow-wrap:anywhere}.treffer b{display:block}
 .treffer small{display:block;color:var(--muted)}.treffer .grund{display:inline-block;margin:4px 0;padding:2px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:600}
 .treffer form{margin:8px 0 0}.treffer button{min-height:44px}</style>`
 

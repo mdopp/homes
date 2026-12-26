@@ -132,7 +132,7 @@ func boxZeile(services []laib.Service, befunde laib.Befunde) kachelZeile {
 
 // bereicheStyle: three tiles a row, as the app's grid; four on a wider window.
 const bereicheStyle = `<style>#karte-bereiche{position:absolute;clip-path:inset(50%)}.karte.bereiche ul.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:none;border:0;border-radius:0}
-.karte.bereiche .raster li{border:0;padding:0}.karte.bereiche .raster a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;height:100%;min-height:88px;padding:12px 6px;border-radius:16px;background:var(--card);color:var(--ink);text-decoration:none;text-align:center;font-size:.85rem;line-height:1.25}
+.karte.bereiche .raster li{border:0;padding:0}.karte.bereiche .raster a{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;height:100%;min-height:88px;padding:12px 6px;border-radius:var(--radius-m);background:var(--card);color:var(--ink);text-decoration:none;text-align:center;font-size:.85rem;line-height:1.25}
 .karte.bereiche .raster a::after{display:none}.karte.bereiche svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .karte.bereiche .name{font-weight:600;overflow-wrap:anywhere}.karte.bereiche small{display:block;color:var(--muted);font-size:.72rem;overflow-wrap:anywhere}.karte.bereiche small.warn{color:var(--warn);font-weight:600}
 .karte.bereiche .raster a.an{background:var(--accent-soft)}.karte.bereiche .raster a.an svg{fill:var(--accent)}.karte.bereiche .raster a.an small{color:var(--accent);font-variant-numeric:tabular-nums}

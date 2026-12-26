@@ -704,16 +704,16 @@ func frageSeite(w http.ResponseWriter, code int, nonce, title, body string) {
 var frageStyle = `<style>` + gestaltungCSS + spitzStyle + zeilenStyle + `
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:32rem;margin:0 auto;padding:28px 16px 48px}h1{font-size:1.5rem;line-height:1.25;margin:0 0 12px}p{margin:0 0 14px}.k{color:var(--muted);font-size:.92rem}
-fieldset{min-width:0;margin:0 0 14px;padding:14px;border:0;border-radius:16px;background:var(--card)}legend{float:left;width:100%;margin:0 0 8px;font-weight:600}fieldset>:not(legend){clear:both}.nummer>*,.tag>*,.zeile>*{min-width:0}
+fieldset{min-width:0;margin:0 0 14px;padding:14px;border:0;border-radius:var(--radius-m);background:var(--card)}legend{float:left;width:100%;margin:0 0 8px;font-weight:600}fieldset>:not(legend){clear:both}.nummer>*,.tag>*,.zeile>*{min-width:0}
 label{display:block;margin:0 0 10px;font-size:.88rem;color:var(--muted)}label:last-child{margin-bottom:0}
-input,select,textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:var(--radius-s)}
 input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}.zeile{display:grid;grid-template-columns:7rem 1fr;gap:10px}.strasse{display:grid;grid-template-columns:1fr 6.5rem;gap:10px}.strasse>*{min-width:0}
 [hidden]{display:none!important}.fehler{display:block;margin-top:4px;color:var(--bad);font-size:.88rem}[aria-invalid=true]{border-color:var(--bad)}
 .wahlen{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 12px}label.wahl{display:flex;align-items:center;gap:8px;margin:0;color:var(--ink);font-size:.92rem}
 label.wahl input{display:inline;width:20px;height:20px;margin:0;padding:0}
 .wahlen{align-items:center}.papierkorb,.zurueck{margin-left:auto;min-height:44px;padding:0 12px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}.papierkorb{width:44px;padding:0}
-.papierkorb svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2}.geloescht input:not([type=hidden]),.geloescht select,.geloescht label.wahl{opacity:.45;text-decoration:line-through;pointer-events:none}#foto-bild{display:block;width:120px;height:auto;margin-top:10px;border-radius:12px}
+.papierkorb svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2}.geloescht input:not([type=hidden]),.geloescht select,.geloescht label.wahl{opacity:.45;text-decoration:line-through;pointer-events:none}#foto-bild{display:block;width:120px;height:auto;margin-top:10px;border-radius:var(--radius-s)}
 .nummer{display:grid;grid-template-columns:1fr 9rem;gap:10px}.tag{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px}
 .knoepfe{display:flex;flex-direction:column;gap:10px;margin-top:20px}
-button{min-height:48px;padding:0 18px;font:inherit;font-weight:600;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink)}button.zweit{background:var(--card);color:var(--ink);border:1px solid var(--edge)}
-button[disabled]{opacity:.6}.name-so{font-weight:600;margin:0 0 10px}.name-aendern{margin:0 0 4px}.name-felder>p{margin:8px 0 0}.achtung{padding:12px 14px;border-radius:12px;border:1px solid var(--warn);color:var(--warn);margin:0 0 14px}.achtung p{margin:0}</style>`
+button{min-height:48px;padding:0 18px;font:inherit;font-weight:600;border:0;border-radius:var(--radius-m);background:var(--accent);color:var(--accent-ink)}button.zweit{background:var(--card);color:var(--ink);border:1px solid var(--edge)}
+button[disabled]{opacity:.6}.name-so{font-weight:600;margin:0 0 10px}.name-aendern{margin:0 0 4px}.name-felder>p{margin:8px 0 0}.achtung{padding:12px 14px;border-radius:var(--radius-s);border:1px solid var(--warn);color:var(--warn);margin:0 0 14px}.achtung p{margin:0}</style>`

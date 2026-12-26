@@ -127,7 +127,7 @@ func spitzTeil(b *strings.Builder, st frageStand, in func(name, key, label, valu
 // spitzStyle is the closed part's look.
 const spitzStyle = `details.spitz{margin:0 0 14px}details.spitz>summary{display:inline-block;min-height:44px;padding:10px 0;color:var(--accent);font-weight:600;cursor:pointer;list-style:none}
 details.spitz>summary::-webkit-details-marker{display:none}.unter{margin:8px 0 6px;font-weight:600}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.92rem}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 12px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:.92rem}
 .chip button{min-height:36px;min-width:36px;padding:0;background:none;color:inherit;font-weight:400}.dazu{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin:0 0 10px}
 .profil{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin:0 0 10px}.profil>*{min-width:0}.profil .papierkorb{margin:0}`
 

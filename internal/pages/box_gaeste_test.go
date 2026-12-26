@@ -79,7 +79,7 @@ func TestGaesteAnlegenZeigtLinkEinmal(t *testing.T) {
 	body := rec.Body.String()
 	m := gastLinkRE.FindStringSubmatch(body)
 	if rec.Code != http.StatusOK || m == nil || !strings.Contains(body, "Die Einladung für Paul ist fertig.") || !strings.Contains(body, "Auf NFC-Anhänger schreiben") ||
-		!strings.Contains(body, "records:[{recordType:'url',data:l}]") || !strings.Contains(body, "NFC-Anhänger beschreiben geht mit Chrome auf Android.") || strings.Contains(body, "<svg") ||
+		!strings.Contains(body, "records:[{recordType:'url',data:l}]") || !strings.Contains(body, "NFC-Anhänger beschreiben geht mit Chrome auf Android.") ||
 		!strings.Contains(body, "data-kopieren") || !strings.Contains(body, "Homes zeigt ihn nur jetzt") {
 		t.Fatalf("%d\n%s", rec.Code, body)
 	}

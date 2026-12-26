@@ -406,7 +406,7 @@ func TestKontakteActionsAtTheTop(t *testing.T) {
 	dav.Put("/homes/haushalt-kontakte/h1.vcf", strings.Replace(pruefenKarte, "END:VCARD", "ADR:;;Hauptstraße 5;Stadt;;12345;\r\nBDAY:1990-04-01\r\nEND:VCARD", 1)) // nothing lacks: no card (kontakte_fehlt_test.go)
 	body := frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family,admins", nil).Body.String()
 	mustContain(t, body, `<a href=/kontakte>Kontakte</a> › <span>Anna Beispiel</span></nav>`, `data-laeuft="Erstellt den Link …" data-kopiert="Link kopiert" data-nochmal="Jetzt teilen">Daten prüfen lassen</button>`)
-	before(t, body, "<h1>Anna Beispiel</h1><div class=oben>", `>Daten prüfen lassen</button>`)
+	before(t, body, "<h1>Anna Beispiel</h1>", `>Daten prüfen lassen</button>`)
 	before(t, body, `>Daten prüfen lassen</button>`, "+49 151 23456789")
 	mustNotContain(t, body, "Link erstellen")
 	list := frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family,admins", nil).Body.String()

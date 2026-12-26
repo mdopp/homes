@@ -48,7 +48,7 @@ type segment struct {
 // segmente is an area's row of tabs, the one at cur marked.
 func segmente(name, cur string, ss ...segment) string {
 	var b strings.Builder
-	b.WriteString(segmenteStyle + "<nav class=segmente aria-label=" + name + ">")
+	b.WriteString("<nav class=parts aria-label=" + name + ">")
 	for _, s := range ss {
 		if s.da {
 			b.WriteString("<a href=" + s.pfad + map[bool]string{true: " aria-current=page"}[s.pfad == cur] + ">" + wort(s.id) + "</a>")
@@ -78,17 +78,17 @@ func wieDas(saetze ...texte.ID) string {
 	for _, s := range saetze {
 		b.WriteString("<p class=k>" + wort(s) + "</p>")
 	}
-	return "<details class=wie><summary>" + wort(texte.KontakteWie) + "</summary>" + b.String() + "</details>"
+	return wieDasHTML(b.String())
+}
+
+func wieDasHTML(saetze string) string {
+	return "<details class=wie><summary>" + wort(texte.KontakteWie) + "</summary>" + saetze + "</details>"
 }
 
 // The segments are a row of words, the current underlined in the accent;
 // they wrap at a phone's width rather than scroll. The path is small. A
 // row's „Daten prüfen lassen“ is a quiet icon at its right end.
-const kontakteNavStyle = `<style>.wege .knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.oben form.teilen{margin-top:10px}form.einladen{margin:12px 0 0}form.einladen button{max-width:100%;white-space:normal;text-align:center;line-height:1.3;padding:8px 16px}.wozu{display:block;margin-top:4px;color:var(--muted);font-size:.85em}.kontakte li:has(form.teilen){padding-right:56px}.kontakte li .anzahl{margin-left:6px}.kontakte li form.teilen{position:absolute;right:4px;top:0;bottom:0;align-items:center}.kontakte li form.teilen button{min-width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center;background:none;color:var(--muted)}</style>`
-
-const segmenteStyle = `<style>.segmente{display:flex;flex-wrap:wrap;gap:0 20px;margin:18px 0 0;border-bottom:1px solid var(--line)}
-.segmente a{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);text-decoration:none;font-size:.95rem}
-.segmente a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent)}</style>`
+const kontakteNavStyle = `<style>.wege .knopf{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent);font-weight:600;text-decoration:none}.oben form.teilen{margin-top:10px}form.einladen{margin:12px 0 0}form.einladen button{max-width:100%;white-space:normal;text-align:center;line-height:1.3;padding:8px 16px}.wozu{display:block;margin-top:4px;color:var(--muted);font-size:.85em}.kontakte li:has(form.teilen){padding-right:56px}.kontakte li .anzahl{margin-left:6px}.kontakte li form.teilen{position:absolute;right:4px;top:0;bottom:0;align-items:center}.kontakte li form.teilen button{min-width:44px;padding:0;justify-content:center;display:inline-flex;align-items:center;background:none;color:var(--muted)}</style>`
 
 const pfadStyle = `<style>.pfad{margin:6px 0 -20px;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}.pfad a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted)}
-.oben{display:flex;flex-wrap:wrap;gap:0 18px}.oben .weiter-in{margin-top:10px}.wie{margin:26px 0 0;color:var(--muted)}</style>`
+.oben{display:flex;flex-wrap:wrap;gap:0 18px}.oben .weiter-in{margin-top:10px}</style>`

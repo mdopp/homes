@@ -59,11 +59,11 @@ func TestDokumenteFinden(t *testing.T) {
 	_, cfg := dokSucheCfg(t)
 	cfg.Ablage = nil
 	home := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23"}).Body.String()
-	mustContain(t, home, `<h2 id=finden>Finden</h2><form class=dsuche method=get action=/dokumente/suche role=search><input type=search name=q`,
+	mustContain(t, home, `<h2 id=finden hidden>Finden</h2><form class=suche method=get action=/dokumente/suche role=search><span class=field>`, `<input type=search name=q`,
 		`<a href="/dokumente/suche?nur=versicherungen">Versicherungen</a>`, `<a href="/dokumente/suche?nur=garantie">Garantie läuft noch</a>`,
 		`<a href="/dokumente/suche?bereich=Haus"><b>Haus</b><span>2 Dokumente</span></a>`, `<b>Versicherung</b><span>1 Dokument</span>`,
 		`<a href="/dokumente/suche?typ=Beleg%2FGarantie">Beleg/Garantie <span>2</span></a>`, `<a href="/dokumente/suche?person=Ben">Für Ben</a>`)
-	before(t, home, "<h2 id=finden>", "In Paperless öffnen")
+	before(t, home, "<h2 id=finden hidden>", "In Paperless öffnen")
 }
 
 // A word, a piece of a number or a product finds its document; the row
@@ -72,17 +72,13 @@ func TestDokumenteSuche(t *testing.T) {
 	f, cfg := dokSucheCfg(t)
 	page := getSuche(cfg, "/dokumente/suche?q=4711", "192.168.1.23")
 	mustContain(t, page, "<h1>Gesucht: „4711“</h1>", `value="4711"`, `<a href="/dokumente/1">Stromrechnung Oktober</a>`,
-		"20.10.2026 · Stadtwerke · Rechnung · Rechnung RE-4711 · 84,50 €", `<div id=dsuche-treffer`)
-	// the part alone, for the search field's fetch; nothing asked, nothing
-	part := getSuche(cfg, "/dokumente/suche?q=waschmasch&teil=1", "192.168.1.23")
-	if strings.Contains(part, "<html") || !strings.Contains(part, "Kassenbon Elektromarkt") || strings.Contains(part, "Stromrechnung") {
+		"20.10.2026 · Stadtwerke · Rechnung · Rechnung RE-4711 · 84,50 €", `<div id=treffer`)
+	part := getSuche(cfg, "/dokumente/suche?q=waschmasch", "192.168.1.23")
+	if !strings.Contains(part, "Kassenbon Elektromarkt") || strings.Contains(part, "Stromrechnung") {
 		t.Errorf("the part:\n%s", part)
 	}
-	if empty := getSuche(cfg, "/dokumente/suche?teil=1", "192.168.1.23"); empty != "" {
-		t.Errorf("nothing asked: %q", empty)
-	}
-	mustContain(t, getSuche(cfg, "/dokumente/suche?q=123456&teil=1", "192.168.1.23"), "Kfz-Versicherung 2026", "Vers.-Nr. KV 123 456")
-	mustContain(t, getSuche(cfg, "/dokumente/suche?q=gibtsnicht&teil=1", "192.168.1.23"), "Nichts gefunden für „gibtsnicht“")
+	mustContain(t, getSuche(cfg, "/dokumente/suche?q=123456", "192.168.1.23"), "Kfz-Versicherung 2026", "Vers.-Nr. KV 123 456")
+	mustContain(t, getSuche(cfg, "/dokumente/suche?q=gibtsnicht", "192.168.1.23"), "Nichts gefunden für „gibtsnicht“")
 	// a Bereich and a person narrow; the search field keeps them
 	haus := getSuche(cfg, "/dokumente/suche?bereich=Haus&person=Anna", "192.168.1.23")
 	mustContain(t, haus, "<h1>Haus Für Anna</h1>", `<input type=hidden name=bereich value="Haus"><input type=hidden name=person value="Anna">`, "Stromrechnung Oktober")

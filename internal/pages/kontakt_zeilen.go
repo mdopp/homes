@@ -278,12 +278,12 @@ if(c.contains('fertigknopf'))return fertig(r);if(c.contains('loesch'))return fra
 const zeilenStyle = `.nurskript{display:none}.zeilen .lesen,.zeilen .zeilenende{display:flex}.zeilen .neu{display:block}
 .zeilen .wahlen,.zeilen .gespiegelt,.zeilen .eintrag:not(.offen) .feld,.zeilen .eintrag.frei:not(.offen){display:none}
 fieldset.liste{position:relative}.zeilen fieldset.liste{padding-left:12px;padding-right:12px}.zeilen fieldset.liste legend{padding-right:5rem}
-button.neu{position:absolute;top:12px;right:8px;min-height:0;padding:1px 6px;background:none;color:var(--accent);font-size:.95rem;line-height:1.5;border:0;border-radius:8px}
+button.neu{position:absolute;top:12px;right:8px;min-height:0;padding:1px 6px;background:none;color:var(--accent);font-size:.95rem;line-height:1.5;border:0;border-radius:var(--radius-s)}
 .zeilen .eintrag{border-top:1px solid var(--edge);padding:2px 0}.zeilen .eintrag:first-of-type{border-top:0}
 .lesen{align-items:flex-start;gap:0}.lesen button{font-weight:400}
 button.stern{flex:none;width:40px;min-height:44px;padding:0;background:none;color:var(--accent);font-size:1.5rem;line-height:44px;border:0;transition:transform .12s}
 button.stern[aria-pressed=false]{color:var(--muted)}button.stern.gedrueckt,button.stern:active{transform:scale(.8)}
-button.wert{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center;min-height:44px;padding:10px 0 10px 2px;text-align:left;background:none;color:var(--ink);border:0;border-radius:8px}
+button.wert{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center;min-height:44px;padding:10px 0 10px 2px;text-align:left;background:none;color:var(--ink);border:0;border-radius:var(--radius-s)}
 .wert .text{grid-column:1;min-width:0;font-size:16px;overflow-wrap:anywhere}.wert .text.leer{color:var(--muted);font-style:italic}.wert .art{grid-column:1;color:var(--muted);font-size:14px;line-height:1.3}
 .wert .pfeil{grid-column:2;grid-row:1/span 2;color:var(--muted);transition:transform .12s}.offen .wert .pfeil{transform:rotate(90deg)}
 .geloescht .lesen .text{text-decoration:line-through;color:var(--muted)}button.zurueckzeile{display:none;flex:none;min-height:44px;padding:0 12px;background:var(--card);color:var(--ink);border:1px solid var(--edge)}.geloescht button.zurueckzeile{display:block}

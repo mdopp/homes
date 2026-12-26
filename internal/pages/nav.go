@@ -1,9 +1,12 @@
 package pages
 
 import (
+	"cmp"
 	"html"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
@@ -114,10 +117,35 @@ func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
 	return cfg.Module.Eintraege(r, o, es...)
 }
 
-// zurueckZuStart is the head of every family page but Start: the way back
-// to it, where every area is (owner 2026-12-06: no bar, as in the app).
+// zeichenFarbe is an area's colour in its sign (gestaltung ADR 0002, 7), as the app's KachelIcon; the rest is Homes' green.
+var zeichenFarbe = map[string]string{
+	"netzlaufwerk": "paper", "dokumente": "paper", "notizen": "paper", "archiv": "paper", "einkauf": "shop", "rezepte": "shop",
+	"kontakte": "people", "familie": "people", "standort": "people", "gesehen": "watch", "hoeren": "listen",
+	"musik-fuer-dich": "listen", "musik": "listen", "platte": "listen", "discogs": "listen", "podcasts": "listen",
+}
+
+// zurueckZuStart opens the head of every family page but Start (gestaltung
+// ADR 0002, 1): the way back to Start, where every area is, and the area's
+// sign; writePage puts the page's h1 beside it. From outside (a bookmark, an
+// icon, a message) Homes' mark stands above it.
 func zurueckZuStart(r *http.Request) string {
-	return `<nav class=zurueck aria-label="` + html.EscapeString(texte.Von(r).T(texte.NavStart)) + `"><a href=/start>← ` + html.EscapeString(texte.Von(r).T(texte.NavStart)) + `</a></nav>`
+	b, start := bereichAn(r.URL.Path), html.EscapeString(texte.Von(r).T(texte.NavStart))
+	gross, heim := "", ""
+	if u, err := url.Parse(r.Referer()); err != nil || u.Host != r.Host {
+		gross, heim = " large", `<span class=home aria-hidden=true>`+markeBild+`Homes</span>`
+	}
+	return `<header class="head` + gross + `">` + heim + `<nav class=zurueck aria-label="` + start + `"><a href=/start aria-label="` + start + `">←</a></nav>` +
+		`<svg class="sign ` + zeichenFarbe[b.ID] + `" viewBox="0 0 24 24" aria-hidden=true>` + cmp.Or(bild[map[bool]string{true: "einkauf"}[b.ID == "rezepte"]], bild[b.Icon], iconZahnrad) + `</svg></header>`
+}
+
+// bereichAn is the area whose page, or a page below it, is at pfad; the longest match.
+func bereichAn(pfad string) (b modul.Bereich) {
+	for _, k := range modul.Katalog {
+		if k.Pfad != "" && len(k.Pfad) > len(b.Pfad) && (pfad == k.Pfad || strings.HasPrefix(pfad, k.Pfad+"/")) {
+			b = k
+		}
+	}
+	return b
 }
 
 // kontoZeile is Start's last line, quiet: who is signed in and Abmelden,

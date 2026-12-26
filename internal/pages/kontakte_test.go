@@ -40,7 +40,7 @@ func TestKontakteListsTheAddressBookByName(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	mustContain(t, body, "<h1>Kontakte</h1>",
-		"<details class=wie><summary>Wie das funktioniert</summary><p class=k>Neue Kontakte und Änderungen machst du auf dem Handy in den Haushalts-Kontakten oder über den Boten.",
+		"<details class=wie><summary>Wie das funktioniert</summary>", "<p class=k>Neue Kontakte und Änderungen machst du auf dem Handy in den Haushalts-Kontakten oder über den Boten.",
 		`<h2 id=karte-adressbuch>Adressbuch</h2>`,
 		`<a href="/kontakte/a">Anna</a> <a class=ruf href="tel:+491512222">+49 151 2222</a>`, // the number before the e-mail
 		`<a href="/kontakte/o">Örtel, Jana</a> <a class=ruf href="mailto:jana@example.org">jana@example.org</a>`,
@@ -51,7 +51,7 @@ func TestKontakteListsTheAddressBookByName(t *testing.T) {
 	before(t, body, ">Örtel, Jana<", ">Xaver<")
 	before(t, body, ">Xaver<", ">Zahnarzt Dr. Berg<")
 	before(t, body, ">Zahnarzt Dr. Berg<", "<details class=wie>")
-	mustNotContain(t, body, "class=segmente", "class=pfad") // Haushalt alone: no segments; the list is the top
+	mustNotContain(t, body, "class=parts", "class=pfad") // Haushalt alone: no segments; the list is the top
 	mustNotContain(t, body, "<form method=post", "Bearbeiten", "Löschen")
 	if _, kal, _ := familyPage(t, Kalender, StartConfig{Calendar: c}, "GET", "/kalender", "family"); !strings.Contains(kal, "machst du auf dem Handy im Haushalts-Kalender oder über den Boten.") {
 		t.Errorf("the calendar does not say where to edit, as the contacts do:\n%s", kal)
@@ -64,7 +64,7 @@ func TestKontakteSearch(t *testing.T) {
 	_, c := addressBook(t, "a|Anna|+49 151 2222|anna@example.org", "b|Bäckerei Müller|0711 999|", "c|Clara||clara@schule.example")
 	_, body, _ := familyPage(t, Kontakte, StartConfig{Contacts: c}, "GET", "/kontakte", "family")
 	mustContain(t, body, `<li data-suche="anna491512222annaexampleorg">`, `<li data-suche="backereimuller0711999">`, `<li data-suche="claraclaraschuleexample">`,
-		`<p class=k id=kontakte-keiner data-vorlage="Kein Kontakt passt zu „%s“." hidden></p>`, "window.homesKontakte")
+		`<p class=k id=kontakte-keiner data-vorlage="Nichts gefunden für „%s“. Ein Stück vom Wort oder von der Nummer reicht." hidden></p>`, "window.homesKontakte")
 	mustNotContain(t, body, "name=q", ">Suchen</button>")
 }
 

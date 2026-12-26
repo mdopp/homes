@@ -497,7 +497,8 @@ test('a player pauses in place', async ({ page }) => {
 
 test('a note is written and changed', async ({ page }) => {
   await page.goto('/notizen');
-  await expect(page.getByText('Merk dir').first()).toBeVisible();
+  await expect(page.getByText('Merk dir').first()).toBeHidden(); // the explanation is folded at the end
+  await expect(page.getByRole('searchbox')).toBeVisible();
   await page.locator('summary', { hasText: 'Neue Notiz' }).click();
   await page.getByLabel('Titel').fill('Wasserzähler');
   await page.getByLabel('Text', { exact: true }).fill('Nummer 1234');
@@ -687,7 +688,7 @@ test('there is no Mehr; a page leads back to Start, Start leads to every area', 
   expect((await page.goto('/mehr')).status()).toBe(404);
   await page.goto('/raeume');
   await expect(page.locator('nav.tabs')).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Start' }).getByRole('link', { name: '← Start' }).click();
+  await page.getByRole('navigation', { name: 'Start' }).getByRole('link', { name: 'Start' }).click();
   await expect(page).toHaveURL(/\/start$/);
   const tiles = page.getByRole('region', { name: 'Alles auf einen Blick' });
   await tiles.getByRole('link', { name: /^Notizen/ }).click();
@@ -1020,9 +1021,9 @@ for (const path of PAGES) {
 test('Box: the tabs fit a phone, the Übersicht says what needs me, Haushalt lists its rows', async ({ page }, info) => {
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/box');
-  const tabs = page.locator('nav.unter a');
+  const tabs = page.locator('nav.parts a');
   await expect(tabs).toHaveText(['Übersicht', 'Haushalt']);
-  const nav = await page.locator('nav.unter').evaluate((n) => ({ sw: n.scrollWidth, cw: n.clientWidth }));
+  const nav = await page.locator('nav.parts').evaluate((n) => ({ sw: n.scrollWidth, cw: n.clientWidth }));
   expect(nav.sw, 'the tabs do not scroll sideways').toBeLessThanOrEqual(nav.cw);
   for (const t of await tabs.all()) {
     const b = await t.boundingBox();
@@ -1050,7 +1051,7 @@ test('Box: the tabs fit a phone, the Übersicht says what needs me, Haushalt lis
   await bild(page, info, 'box-haushalt-411.png', { fullPage: true });
   await rows.filter({ hasText: 'Personen' }).locator('a').click();
   await expect(page).toHaveURL(/\/box\/personen$/);
-  await expect(page.locator('nav.unter a[aria-current=page]')).toHaveText('Haushalt');
+  await expect(page.locator('nav.parts a[aria-current=page]')).toHaveText('Haushalt');
 });
 
 // owner 2026-11-05 („Web zeigt, Handy bearbeitet“): the household's address book, by name;
@@ -1062,7 +1063,7 @@ test('Kontakte lists the address book, the search filters while typing, a row op
   await page.goto('/kontakte');
   const rows = page.locator('.kontakte li');
   await expect(rows).toHaveCount(9);
-  const segmente = page.locator('nav.segmente a');
+  const segmente = page.locator('nav.parts a');
   await expect(segmente).toHaveText(['Haushalt', 'Meine', 'Familie']); // owner 2026-11-08: no lists of questions or answers; Familie since ADR 0005 §2
   await expect(segmente.first()).toHaveAttribute('aria-current', 'page');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(411);
@@ -1083,14 +1084,14 @@ test('Kontakte lists the address book, the search filters while typing, a row op
   await expect(page.locator('.kontakte li:visible')).toHaveText(/Kita Sonnenschein/);
   await suche.fill('niemand');
   await expect(page.locator('.kontakte li:visible')).toHaveCount(0);
-  await expect(page.getByText('Kein Kontakt passt zu „niemand“.')).toBeVisible();
+  await expect(page.getByText('Nichts gefunden für „niemand“')).toBeVisible();
   await suche.fill('');
   await expect(rows).toHaveCount(9);
   await page.getByRole('link', { name: 'Oma Hilde' }).click();
   await expect(page).toHaveURL(/\/kontakte\/h6$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Oma Hilde');
   await expect(page.locator('nav.pfad')).toHaveText('Kontakte › Oma Hilde');
-  await expect(page.locator('nav.segmente a[aria-current]')).toHaveText('Haushalt');
+  await expect(page.locator('nav.parts a[aria-current]')).toHaveText('Haushalt');
   const oben = page.locator('.oben a, .oben button');
   await expect(oben.first()).toBeVisible();
   await expect(page.locator('section.fehlt').getByRole('button', { name: 'Oma selbst fragen' })).toBeVisible(); // what it lacks, at the top (owner 2026-11-28)
@@ -1247,7 +1248,7 @@ test('Meine Kontakte: the own Handy-Kontakte, each with its page and its person 
   await page.setViewportSize({ width: 411, height: 900 });
   await page.goto('/kontakte');
   await expect(page.getByText('In Immich, aber noch kein Haushalts-Kontakt')).toHaveCount(0);
-  await page.locator('nav.segmente').getByRole('link', { name: 'Meine', exact: true }).click();
+  await page.locator('nav.parts').getByRole('link', { name: 'Meine', exact: true }).click();
   await expect(page).toHaveURL(/\/kontakte\/privat$/);
   await expect(page.locator('nav.pfad')).toHaveText('Kontakte › Meine');
   await expect(page.locator('.kontakte li')).toHaveCount(8); // with the owner's two rows of Namen aufräumen (2026-11-30)
@@ -1602,6 +1603,24 @@ test('a wish Laib cannot take is said on the page, the trace stays', async ({ pa
 // owner 2026-11-06 („Dokumente … von der Oberfläche suchbar“): the Dokumente page opens with one
 // search field, the shortcuts, the Bereiche and the types; typing fetches the list into the page
 // (no reload), a number's piece or an IBAN's finds its document, a tile opens its list in Homes.
+// owner 2026-12-26: „das suchen überall gleich funktionieren“
+for (const [seite, wort, treffer] of [['/notizen', 'lasag', 'Lasagne'], ['/rezepte', 'LASAG', 'Lasagne'], ['/dokumente', '104711', 'Stromrechnung Oktober'], ['/kontakte', 'MULLER', 'Bäckerei Müller']]) {
+  test(`searching works the same on ${seite}`, async ({ page }) => {
+    await page.goto(seite);
+    await mark(page);
+    const vorher = await page.locator('body').innerText();
+    const feld = page.getByRole('searchbox');
+    await expect(page.getByRole('button', { name: 'Suchen' })).toHaveCount(0);
+    await feld.pressSequentially(wort);
+    await expect(page.getByText(treffer).first()).toBeVisible();
+    await feld.fill('gibtsnicht');
+    await expect(page.getByText('Nichts gefunden für „gibtsnicht“')).toBeVisible();
+    await feld.fill('');
+    await expect.poll(() => page.locator('body').innerText()).toBe(vorher);
+    expect(await stays(page), 'no reload').toBe(true);
+  });
+}
+
 for (const scheme of ['dark', 'light']) {
   test.describe(`dokumente suche ${scheme}`, () => {
     test.use({ colorScheme: scheme });
@@ -1618,18 +1637,18 @@ for (const scheme of ['dark', 'light']) {
       await mark(page);
       const suche = finden.getByRole('searchbox', { name: 'Name, Nummer, Produkt' });
       await suche.fill('104711');
-      await expect(page.locator('#dsuche-treffer')).toContainText('Stromrechnung Oktober');
-      await expect(page.locator('#dsuche-treffer')).toContainText('Rechnung SW-2026-104711 · 84,50 €');
+      await expect(page.locator('#treffer')).toContainText('Stromrechnung Oktober');
+      await expect(page.locator('#treffer')).toContainText('Rechnung SW-2026-104711 · 84,50 €');
       expect(await stays(page), 'no reload').toBe(true);
       await bild(page, info, `dokumente-suche-nummer-411-${scheme}.png`, { fullPage: true });
       await suche.fill('3704 0044');
-      await expect(page.locator('#dsuche-treffer')).toContainText('Abschlag Strom 2027');
+      await expect(page.locator('#treffer')).toContainText('Abschlag Strom 2027');
       await suche.fill('kfz123456');
-      await expect(page.locator('#dsuche-treffer')).toContainText('Kfz-Versicherung 2026');
+      await expect(page.locator('#treffer')).toContainText('Kfz-Versicherung 2026');
       await suche.fill('gibtsnicht');
-      await expect(page.locator('#dsuche-treffer')).toContainText('Nichts gefunden für „gibtsnicht“');
+      await expect(page.locator('#treffer')).toContainText('Nichts gefunden für „gibtsnicht“');
       await suche.fill('');
-      await expect(page.locator('#dsuche-treffer')).toBeEmpty();
+      await expect(finden.locator('.bereiche a', { hasText: 'Haus' })).toBeVisible(); // the page is back
       expect(await stays(page), 'still no reload').toBe(true);
       await finden.locator('.bereiche a', { hasText: 'Haus' }).click();
       await expect(page).toHaveURL(/\/dokumente\/suche\?bereich=Haus$/);

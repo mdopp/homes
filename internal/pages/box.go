@@ -33,14 +33,13 @@ func adminHead(r *http.Request, cfg StartConfig, title string) *strings.Builder 
 
 // adminStyle is the admin cards in the house palette: tables as cards,
 // section labels, the states' colours, Box's sub-links as pills.
-const adminStyle = `<style>.unter{display:flex;gap:6px;margin:18px 0 0}.unter a{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 10px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.85rem}.unter a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weight:600}
-h2{font-size:.95rem;font-weight:700;color:var(--muted);margin:26px 2px 8px}
-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:14px;overflow:hidden}
+const adminStyle = `<style>
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:var(--radius-m);overflow:hidden}
 td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:break-word}tr:last-child td{border-bottom:0}
 .gruen{color:var(--ok)}.gelb{color:var(--warn)}.rot{color:var(--bad)}.k{font-variant-numeric:tabular-nums}
-form{display:inline}input:not([type]),input[type=text],input[type=email]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:0 16px;min-height:44px;max-width:100%}
-.zeilen{list-style:none;margin:0;padding:0;background:var(--card);border-radius:14px;overflow:hidden}
-.zeilen li{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--line)}.zeilen li:last-child{border-bottom:0}
+form{display:inline}input:not([type]),input[type=text],input[type=email]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 16px;min-height:44px;max-width:100%}
+.zeilen{list-style:none;margin:0;padding:0}
+.zeilen li{display:flex;gap:10px;align-items:flex-start;padding:10px 0}
 .zeilen .was{flex:1;min-width:0;overflow-wrap:break-word}.zeilen b{font-weight:600}.zeilen .wann{display:block;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .zeilen .text{display:block;font-size:.9rem;color:var(--muted)}.punkt.gelb{background:var(--warn)}.punkt.rot{background:var(--bad)}.punkt.k{background:var(--faint)}
 code{overflow-wrap:anywhere;font:.8rem ui-monospace,SFMono-Regular,Menlo,monospace}</style>`
@@ -80,7 +79,7 @@ func boxPageOf(path string, cfg BoxConfig) (boxPage, bool) {
 // unterNav is Box's two tabs, the current one marked; they fit a phone.
 func unterNav(current string) string {
 	var b strings.Builder
-	b.WriteString("<nav class=unter aria-label=Box>")
+	b.WriteString("<nav class=parts aria-label=Box>")
 	for _, p := range boxPages[:2] {
 		b.WriteString("<a href=" + p.path)
 		if p.name == current {
@@ -241,17 +240,12 @@ func writeBox(w http.ResponseWriter, r *http.Request, cfg BoxConfig, code int, i
 	}
 	wg.Wait()
 	b := adminHead(r, cfg.Family, cmp.Or(page.title, "Box"))
-	b.WriteString(unterNav(page.name))
-	if page.title != "" {
-		b.WriteString("<h1>" + html.EscapeString(page.title) + "</h1>")
-	}
+	b.WriteString("<h1>" + html.EscapeString(cmp.Or(page.title, "Box")) + "</h1>" + unterNav(page.name))
 	var parts []string
 	for _, s := range slots {
 		h, ok := filled[s.part]
 		if !ok {
-			if s.part == "stand" {
-				h = "<h1>Box</h1>"
-			} else if s.title != "" {
+			if s.title != "" {
 				h = "<h2>" + html.EscapeString(s.title) + "</h2>"
 			}
 			h += "<p class=k>" + saysPartLoading + "</p>"
@@ -269,10 +263,8 @@ func writeBox(w http.ResponseWriter, r *http.Request, cfg BoxConfig, code int, i
 			`.catch(function(){document.querySelectorAll('[data-teil="'+was+'"]').forEach(function(e){e.querySelector('p').outerHTML=` + string(failed) + `;e.setAttribute('aria-busy','false')})})})})()</script>`)
 	}
 	fmt.Fprintf(b, "<p class=k>Stand %s</p>", time.Now().Format("02.01.2006 15:04"))
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store") // an invitation's link may be on it
-	w.WriteHeader(code)
-	w.Write([]byte(b.String()))
+	writePage(w, code, b)
 }
 
 // adminOnly lets admins through and sends everyone else to Start (303):

@@ -380,7 +380,7 @@ if(pk&&navigator.contacts&&navigator.contacts.select){pk.hidden=false;pk.addEven
 
 // karteStyle is the card's look wherever it is shown (karteKopf, the arrival card): each part a card
 // that rises in as it comes, the avatar, the check. Motion only where the reader allows it.
-const karteStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:16px;background:var(--card);animation:auf .35s ease-out both}.teil h2{font-size:1.15rem;margin:0 0 10px}
+const karteStyle = `<style>.teil{margin:0 0 14px;padding:16px;border-radius:var(--radius-m);background:var(--card);animation:auf .35s ease-out both}.teil h2{font-size:1.15rem;margin:0 0 10px}
 @keyframes auf{from{opacity:0;transform:translateY(8px) scale(.98)}}
 .wer{display:flex;gap:14px;align-items:center;margin:0 0 14px}.wer h2{margin:0;overflow-wrap:anywhere}.avatar{display:inline-flex;flex:none;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:1.15rem}
 .fertig{display:flex;justify-content:center;margin:6px 0 10px}.haken{width:96px;height:96px}.haken circle{fill:var(--ok-soft);stroke:var(--ok);stroke-width:2.5;transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
@@ -394,8 +394,8 @@ const teilenStyle = karteStyle + `<style>
 .wartet{display:flex;gap:12px;align-items:center;color:var(--muted)}.punkte{display:inline-flex;gap:5px;flex:none}.punkte i{width:8px;height:8px;border-radius:50%;background:var(--accent);opacity:.3;animation:puls 1.4s infinite}
 .punkte i:nth-child(2){animation-delay:.2s}.punkte i:nth-child(3){animation-delay:.4s}@keyframes puls{50%{opacity:1}}
 .felder{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0}.felder dt{color:var(--muted);font-size:.88rem;padding-top:2px}.felder dd{margin:0;overflow-wrap:anywhere}
-a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;font-weight:600;border-radius:14px;background:var(--accent);color:var(--accent-ink);text-decoration:none}a.knopf.gross{min-height:56px;font-size:1.08rem;margin:0 0 6px}
+a.knopf{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;font-weight:600;border-radius:var(--radius-m);background:var(--accent);color:var(--accent-ink);text-decoration:none}a.knopf.gross{min-height:56px;font-size:1.08rem;margin:0 0 6px}
 .kopie{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:0 0 12px}.kopie .k{grid-column:1/-1}.kopie code{font-size:1.05rem;overflow-wrap:anywhere;user-select:all}
 .quelle{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}label.datei input{padding:10px}#t-quelle:empty{display:none}
 @media (prefers-reduced-motion:reduce){.punkte i{animation:none;opacity:.6}}
-.werbung{margin:28px 0 0;padding:16px;border-radius:16px;border:1px solid var(--edge);color:var(--muted);font-size:.92rem}.werbung p{margin:0 0 6px}.werbung a{color:var(--accent);font-weight:600}</style>`
+.werbung{margin:28px 0 0;padding:16px;border-radius:var(--radius-m);border:1px solid var(--edge);color:var(--muted);font-size:.92rem}.werbung p{margin:0 0 6px}.werbung a{color:var(--accent);font-weight:600}</style>`
