@@ -91,9 +91,11 @@ func Geeignet(s ha.State) bool {
 
 // Musik is the music a guest may choose (owner 2026-12-26: „Auch die Musik
 // sollte gehen“): the house's stations, and the inviting admin's playlists
-// that they picked, by the name they had then. An older invitation has none.
+// that they picked, by the name they had then; with Alles every song of the
+// collection the inviter has. An older invitation has none.
 type Musik struct {
 	Radio  bool    `json:"radio,omitempty"`
+	Alles  bool    `json:"alles,omitempty"`
 	Listen []Liste `json:"listen,omitempty"`
 }
 
@@ -104,7 +106,10 @@ type Liste struct {
 }
 
 // Leer: the guest chooses no music.
-func (m Musik) Leer() bool { return !m.Radio && len(m.Listen) == 0 }
+func (m Musik) Leer() bool { return !m.Radio && !m.Lieder() }
+
+// Lieder says whether the guest may hear songs, not only stations.
+func (m Musik) Lieder() bool { return m.Alles || len(m.Listen) > 0 }
 
 // Einladung is one invitation as Homes keeps it.
 type Einladung struct {
@@ -219,7 +224,10 @@ func (b *Buch) aendern(f func([]Einladung) ([]Einladung, error)) error {
 	if all, err = f(b.frisch(all)); err != nil {
 		return err
 	}
-	return jsonfile.Save(b.Pfad, all)
+	if err := jsonfile.Save(b.Pfad, all); err != nil {
+		return err
+	}
+	return b.listenRaeumen(all)
 }
 
 // Neu makes an invitation by von for name, its rooms, things and music, until bis

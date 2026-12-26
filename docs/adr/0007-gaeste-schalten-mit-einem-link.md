@@ -196,6 +196,28 @@ house, and it should work only where the guest is — inside.
    - The page's JSON answer (§9, §10) stays for the app before this one, and
      for the name and the waiting.
 
+12. **The whole collection, and playlists of the guest's own** (owner, the
+   same day).
+   - **„Ganze Musiksammlung“ is a tick of its own in the invitation**
+     (`Musik.Alles`), off by default and off in every invitation made before
+     it; like all of the invitation only an admin sets it. With it the guest
+     finds and hears every song the inviter's own Jellyfin account sees, no
+     more, on the invited speakers and on their own phone. It means the songs
+     only: a playlist of the inviter's still needs its own tick, and hearts,
+     plays, the mix, wishes, audiobooks and podcasts stay out (§11). Without
+     it the music is the ticked playlists' and stations, as before.
+   - **A guest makes playlists in the app's own screens**
+     (`POST …/napi/hoeren/musik/playlist`, the family's change). Homes keeps
+     them with that guest (`HOMES_DATA/gaeste-listen.json`), in nobody's
+     Jellyfin account: 20 of 500 songs each, names as the family's. Only that
+     guest reads or changes them, and only with songs they may hear; a song
+     they may hear no longer is left out when the list is read.
+   - **They go with the guest:** sent out or the invitation ended, at once;
+     expired, within the hour (`Pflegen`). Every request still asks §11's
+     questions, so the music itself ends at once in each case.
+   - A guest's hearts and plays are not kept at all: `herz`, `gehoert` and
+     `nicht` are no ways of a guest's.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the

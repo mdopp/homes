@@ -3441,7 +3441,7 @@ for is 400, one HA does not know 404.
   done, refused, failed, 30 s timeout), once; `POST tun=beenden geraet=<id>`
   (after its question) ends one. The list: each invitation's name, until
   when or ended/expired, rooms and things, how often it switched.
-  Beside it since 2026-12-26: the music the guest may choose (`musik=radio`,
+  Beside it since 2026-12-26: the music the guest may choose (`musik=radio`, `musik=alles`,
   `liste=<playlist id>` of the admin's own; needs an invited speaker), the
   link's QR code, under each invitation who signed in (name, since when, how
   often) with „Rauswerfen“ (`tun=hinaus geraet=<id>.<person>`, at once), or who
@@ -3477,7 +3477,10 @@ for is 400, one HA does not know 404.
   Also below it `napi/…`, for the app's own screens (ADR 0007 §11, `gast_napi.go`): the
   paths in `gastWege` in `/napi`'s shapes, cut to the invitation; the guest's cookie or its
   value as `Authorization: Bearer`; 401 not in (any more), 403 not in the house's network,
-  404 anything else, 429 over 400 in a burst per address.
+  404 anything else, 429 over 400 in a burst per address. The music is the ticked playlists',
+  or with `musik=alles` in the invitation every song the inviter's Jellyfin account sees;
+  `hoeren/musik/playlist` changes the guest's own playlists, kept in
+  `HOMES_DATA/gaeste-listen.json` until the access ends (409: full; ADR 0007 §12).
 
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 

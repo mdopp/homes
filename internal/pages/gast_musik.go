@@ -37,9 +37,10 @@ type GastMusik struct {
 	Boxen  *player.Lautsprecher
 	Radio  *radio.Service
 	Listen func(ctx context.Context, person string) ([]jellyfin.Playlist, error)
-	Lieder func(ctx context.Context, ids []string) []jellyfin.Stueck // the songs of a playlist; nil: the player says no song
-	Bild   func(ctx context.Context, album string) ([]byte, error)   // a cover
-	Welle  func(ctx context.Context, lied string) ([]byte, error)    // a song's loudness over its length
+	Alles  func(ctx context.Context, person string) ([]jellyfin.Stueck, error) // every song the person's account sees; nil: not to be given
+	Lieder func(ctx context.Context, ids []string) []jellyfin.Stueck           // the songs of a playlist; nil: the player says no song
+	Bild   func(ctx context.Context, album string) ([]byte, error)             // a cover
+	Welle  func(ctx context.Context, lied string) ([]byte, error)              // a song's loudness over its length
 	Text   func(ctx context.Context, lied string) ([]jellyfin.Zeile, error)
 	Ton    func(ctx context.Context, lied string, klein bool, bereich string) (*http.Response, error) // a song's sound, for the guest's own phone
 
@@ -87,7 +88,7 @@ func (m *GastMusik) auswahl(ctx context.Context, reg ha.Registry, e gast.Einladu
 	if e.Musik.Radio {
 		ss = m.sender(ctx)
 	}
-	if len(ss)+len(e.Musik.Listen) == 0 {
+	if len(ss) == 0 && !e.Musik.Lieder() {
 		return nil, nil
 	}
 	return boxen, ss
@@ -101,6 +102,12 @@ func (m *GastMusik) karte(ctx context.Context, sp texte.Sprache, reg ha.Registry
 	}
 	var b strings.Builder
 	b.WriteString(`<section class="karte gmusik"><h2>` + html.EscapeString(sp.T("gast.musik")) + `</h2>`)
+	if e.Musik.Alles {
+		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gast.musik.app")) + `</p>`)
+	}
+	if len(ss)+len(e.Musik.Listen) == 0 {
+		boxen = nil
+	}
 	for _, x := range boxen {
 		b.WriteString(`<details><summary>` + html.EscapeString(fmt.Sprintf(sp.T("gast.musik.auf"), x.Name)) + `</summary>`)
 		gruppe := func(titel texte.ID, tun string, n int, was func(int) (wert, name string)) {
@@ -210,6 +217,9 @@ func (m *GastMusik) angebot(ctx context.Context, sp texte.Sprache, person string
 	if m.Radio != nil {
 		out = append(out, gastWahl{"musik", "radio", sp.T("gaeste.musik.radio")})
 	}
+	if m.Alles != nil {
+		out = append(out, gastWahl{"musik", "alles", sp.T("gaeste.musik.alles")})
+	}
 	for _, p := range m.listen(ctx, person) {
 		out = append(out, gastWahl{"liste", p.ID, fmt.Sprintf(sp.T("gaeste.musik.liste"), p.Name)})
 	}
@@ -236,7 +246,8 @@ func (m *GastMusik) gewaehlt(ctx context.Context, person string, f url.Values) (
 	if m == nil {
 		return out, ""
 	}
-	out.Radio = m.Radio != nil && f.Get("musik") == "radio"
+	out.Radio = m.Radio != nil && slices.Contains(f["musik"], "radio")
+	out.Alles = m.Alles != nil && slices.Contains(f["musik"], "alles")
 	if ids := f["liste"]; len(ids) > 0 {
 		for _, p := range m.listen(ctx, person) {
 			if slices.Contains(ids, p.ID) {
