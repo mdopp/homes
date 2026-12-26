@@ -68,8 +68,18 @@ func TestGastInDerApp(t *testing.T) {
 	if got := knopf(a, "Flurlicht"); a.Stand != "drin" || got != "Einschalten light.turn_on light.flur" {
 		t.Errorf("in: %q %+v", got, a)
 	}
+	kacheln := map[string]map[string]any{}
+	for _, r := range a.Raeume {
+		for _, c := range r.Cards {
+			kacheln[r.Room+"/"+c["entity_id"].(string)] = c
+		}
+	}
+	rollo, radio := kacheln["Küche/cover.kueche"], kacheln["Küche/media_player.radio"]
+	if len(kacheln) != 5 || kacheln["Flur/light.flur"]["state"] != "off" || rollo["supported_features"] != 11.0 || radio["text"] == nil {
+		t.Errorf("the app's tiles: %v", kacheln)
+	}
 	b, _ := json.Marshal(a)
-	for _, nie := range []string{"Badlicht", "Garagentor", "Haustür", "Geheimes Lied", "Versteckte"} {
+	for _, nie := range []string{"media_title", "/raeume/", "Badlicht", "Garagentor", "Haustür", "Geheimes Lied", "Versteckte"} {
 		if strings.Contains(string(b), nie) {
 			t.Errorf("a guest sees %s", nie)
 		}
@@ -97,6 +107,9 @@ func TestGastMusikInDerApp(t *testing.T) {
 		t.Fatalf("%+v", a.Karten)
 	}
 	b := k.Zeilen[0].Knoepfe[0]
+	if m := a.Musik; m == nil || len(m.Boxen) == 0 || m.Boxen[0].ID != b.Name || len(m.Wahl) == 0 || m.Wahl[0].Tun != b.Tun || m.Wahl[0].Wert != b.Wert {
+		t.Errorf("the app's covers: %+v", a.Musik)
+	}
 	rec := gastReq(t, Gast(cfg), "POST", GastPrefix+token, zuhauseIP, url.Values{"geraet": {b.Name}, "tun": {b.Tun}, "wert": {b.Wert}}, hdr)
 	if rec.Code != http.StatusOK || gespielt(fake) != 1 {
 		t.Errorf("%d, played %d\n%s", rec.Code, gespielt(fake), rec.Body)

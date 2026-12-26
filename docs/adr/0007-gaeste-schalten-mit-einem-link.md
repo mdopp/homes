@@ -146,6 +146,12 @@ house, and it should work only where the guest is — inside.
    guest's cookie, encrypted; it holds no device token and sees no `/napi`.
    One who signed in in the browser is a new guest in the app, and waits for
    a yes again.
+   It looks like the family's app (owner, the same day: „eher wie das
+   Original“): `raeume` are the invited things as the app's device cards
+   (`napi.GastKarte`: no page, no level, no colour, nothing of what plays),
+   `musik` the stations and playlists of the invitation with the stations'
+   pictures, and the speakers it names. Nothing in them is more than the
+   rows (`karten`) say.
 
 ## Consequences
 
