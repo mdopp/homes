@@ -264,6 +264,11 @@ asks the internet and waits for its button.
   "stumm":[…]}`. A button with a `link` opens it; one with `tun` goes back as
   `POST {"tun","id","name"}` (after its `frage`), answered with the new state
   and `satz`, what it did, or `{"fehler"}`.
+- **`GET /napi/geraete`** is Geräte's rooms for the app's own screen (owner
+  2026-12-26): `{"ok":true,"lichter":3,"raeume":[{"room","cards":[card +
+  "stern"]}]}`, the things and their order the page's (`raumDinge`), the cards
+  the favourites'. `POST {"tun":"licht_aus"}` turns off the lamps `lichter`
+  counts, `{"tun":"stern","entity_id","an"}` pins one to the person's start.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),

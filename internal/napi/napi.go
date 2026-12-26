@@ -139,6 +139,8 @@ type Config struct {
 	// FuerDich: „Für dich“ as the app's screen, the page's parts and buttons
 	// (pages.FuerDichApp); nil: 404, the app opens the page
 	FuerDich personHandler
+	// Raeume: the page Geräte's rooms (pages.RaeumeApp); nil: 404, the app opens the page
+	Raeume Aufteilung
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
 	// laib ADR 0038 amendment 2026-12-05); nil: a card can go to Claude only.
 	Katalog *judge.Katalog
@@ -309,7 +311,7 @@ func (gs gruppen) add(name, muster string, h http.HandlerFunc) {
 func Gruppen(c Config) map[string][]modul.Route {
 	gs := gruppen{}
 	if c.HA != nil { // the house paths (geraete) and the energy picture (energie, unless it is off)
-		h := &homeAPI{ha: c.HA, sources: c.Energy, witness: c.Witness, whoami: c.Whoami, favs: c.Favorites, loc: c.Haushalt.Loc, now: c.Now}
+		h := &homeAPI{ha: c.HA, sources: c.Energy, witness: c.Witness, whoami: c.Whoami, favs: c.Favorites, loc: c.Haushalt.Loc, now: c.Now, teilen: c.Raeume}
 		h.routes(gs)
 		tags := c.Tags
 		if tags == nil {
