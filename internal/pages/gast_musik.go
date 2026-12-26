@@ -171,21 +171,33 @@ func (m *GastMusik) listen(ctx context.Context, person string) []jellyfin.Playli
 	return slices.DeleteFunc(ps, func(p jellyfin.Playlist) bool { return len(p.Lieder) == 0 })
 }
 
-// wahl is the form's part „Welche Musik darf der Gast aussuchen?“; "" without any.
-func (m *GastMusik) wahl(ctx context.Context, sp texte.Sprache, person string, form url.Values) string {
+// gastWahl is one music choice of the invitation: the form's field, its value, its words.
+type gastWahl struct {
+	Feld string `json:"feld"`
+	Wert string `json:"wert"`
+	Text string `json:"text"`
+}
+
+// angebot is what person may let a guest choose.
+func (m *GastMusik) angebot(ctx context.Context, sp texte.Sprache, person string) (out []gastWahl) {
 	if m == nil {
-		return ""
-	}
-	var b strings.Builder
-	zeile := func(name, wert, text string) {
-		an := map[bool]string{true: " checked"}[slices.Contains(form[name], wert)]
-		b.WriteString(`<label class=gwahl><input type=checkbox name=` + name + ` value="` + html.EscapeString(wert) + `"` + an + `>` + html.EscapeString(text) + `</label>`)
+		return nil
 	}
 	if m.Radio != nil {
-		zeile("musik", "radio", sp.T("gaeste.musik.radio"))
+		out = append(out, gastWahl{"musik", "radio", sp.T("gaeste.musik.radio")})
 	}
 	for _, p := range m.listen(ctx, person) {
-		zeile("liste", p.ID, fmt.Sprintf(sp.T("gaeste.musik.liste"), p.Name))
+		out = append(out, gastWahl{"liste", p.ID, fmt.Sprintf(sp.T("gaeste.musik.liste"), p.Name)})
+	}
+	return out
+}
+
+// wahl is the form's part „Welche Musik darf der Gast aussuchen?“; "" without any.
+func (m *GastMusik) wahl(ctx context.Context, sp texte.Sprache, person string, form url.Values) string {
+	var b strings.Builder
+	for _, x := range m.angebot(ctx, sp, person) {
+		an := map[bool]string{true: " checked"}[slices.Contains(form[x.Feld], x.Wert)]
+		b.WriteString(`<label class=gwahl><input type=checkbox name=` + x.Feld + ` value="` + html.EscapeString(x.Wert) + `"` + an + `>` + html.EscapeString(x.Text) + `</label>`)
 	}
 	if b.Len() == 0 {
 		return ""

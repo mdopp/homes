@@ -130,6 +130,15 @@ house, and it should work only where the guest is — inside.
    - **The app** is offered on an Android phone, with the sentence that
      only the household can sign in to it.
 
+8. **„Einladen“ in the app, for guests only** (owner 2026-12-26). `/napi/gaeste`
+   offers an admin's phone the page's form and buttons with the same
+   functions, so the rules are one. The admin is who the device's token
+   belongs to, never what the phone says. **A new account stays on
+   `/box/personen`**: `/napi/` is reachable from outside with the token
+   alone, the page asks for the login and, from outside, the second factor;
+   a lost phone must not be able to make an account. A guest's link works
+   only in the house's network (§3), so the same phone gains little by it.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the

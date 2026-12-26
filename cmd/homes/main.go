@@ -172,6 +172,9 @@ func tabelle(s site) []modul.Route {
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
 	s.napi.Raeume = pages.RaeumeApp(familyOf(s))     // „Alle Geräte“ there too
 	s.napi.FuerDich = pages.FuerDichApp(familyOf(s)) // „Für dich“ on the phone (owner 2026-12-26)
+	if f := familyOf(s); f.Gaeste != nil && f.HA != nil {
+		s.napi.Gaeste = pages.GaesteApp(f) // „Einladen“ (homes ADR 0007 §8)
+	}
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)

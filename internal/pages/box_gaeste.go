@@ -28,6 +28,9 @@ const GaestePath = "/box/gaeste"
 // gaesteTage is how many days a new invitation's date lies ahead at first.
 const gaesteTage = 3
 
+// gaesteTaten are the buttons of the list's rows (gaesteTat).
+var gaesteTaten = []string{"beenden", "neuer", "herein", "hinaus"}
+
 // gaesteStand is what the page says after a form: the sentence, the new
 // link (only right after it was made), and the form as sent, to keep it.
 type gaesteStand struct {
@@ -52,34 +55,17 @@ func Gaeste(cfg StartConfig) http.HandlerFunc {
 				http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)
 				return
 			}
-			switch r.PostForm.Get("tun") {
-			case "beenden":
-				gaesteBeenden(w, r, cfg)
-				return
-			case "herein", "hinaus":
-				gaesteTuer(w, r, cfg)
-				return
-			case "neuer":
-				gaesteNeuer(w, r, cfg)
+			if tun := r.PostForm.Get("tun"); slices.Contains(gaesteTaten, tun) {
+				fertig, link, nein := gaesteTat(r, cfg, tun, r.PostForm.Get("geraet"))
+				st := gaesteStand{fertig: fertig, link: link}
+				if nein != "" {
+					st.problem = texte.Von(r).T(nein)
+				}
+				gaesteSeite(w, r, cfg, st)
 				return
 			}
 			gaesteAnlegen(w, r, cfg)
 		}
-	}
-}
-
-func gaesteBeenden(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	sp := texte.Von(r)
-	e, err := cfg.Gaeste.Beenden(r.PostForm.Get("geraet"))
-	switch {
-	case errors.Is(err, gast.ErrWeg):
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.fremd")})
-	case err != nil:
-		protokoll.Printf("homes: gaeste: ending an invitation: %v", err)
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.speichern")})
-	default:
-		protokoll.Printf("homes: gaeste: %s ended invitation %s (%q)", r.Header.Get("Remote-User"), protokoll.Wort(e.ID), e.Name)
-		gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T("gaeste.beendet"), cmp.Or(e.Name, sp.T("gaeste.ohne-name")))})
 	}
 }
 
@@ -98,32 +84,35 @@ func gastTuer(r *http.Request, cfg StartConfig, tun, wer string) (gast.Person, e
 	return p, err
 }
 
-// gaesteTuer is gastTuer from the list.
-func gaesteTuer(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	sp := texte.Von(r)
-	tun := r.PostForm.Get("tun")
-	p, err := gastTuer(r, cfg, tun, r.PostForm.Get("geraet"))
+// gaesteTat does a row's button, the page's or the app's: what to say, a new
+// link's address, or why not.
+func gaesteTat(r *http.Request, cfg StartConfig, tun, wer string) (fertig, link string, nein texte.ID) {
+	sp, admin := texte.Von(r), r.Header.Get("Remote-User")
+	switch tun {
+	case "beenden":
+		e, err := cfg.Gaeste.Beenden(wer)
+		if err != nil {
+			return "", "", gaesteFehler(err, "ending an invitation")
+		}
+		protokoll.Printf("homes: gaeste: %s ended invitation %s (%q)", admin, protokoll.Wort(e.ID), e.Name)
+		return fmt.Sprintf(sp.T("gaeste.beendet"), cmp.Or(e.Name, sp.T("gaeste.ohne-name"))), "", ""
+	case "neuer": // who is in stays in
+		token, e, err := cfg.Gaeste.Neuer(wer)
+		if err != nil {
+			return "", "", gaesteFehler(err, "a new link")
+		}
+		protokoll.Printf("homes: gaeste: %s renewed the link of %s", admin, protokoll.Wort(e.ID))
+		return sp.T("gaeste.neuer.fertig"), gastLink(r, cfg, token), ""
+	}
+	p, err := gastTuer(r, cfg, tun, wer)
 	if err != nil {
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "letting a guest in or out"))})
-		return
+		return "", "", gaesteFehler(err, "letting a guest in or out")
 	}
 	was := texte.ID("gaeste.raus")
 	if tun == "herein" && p.Raus.IsZero() {
 		was = "gaeste.drin"
 	}
-	gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T(was), p.Name)})
-}
-
-// gaesteNeuer makes a new link for an invitation; who is in stays in.
-func gaesteNeuer(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	sp := texte.Von(r)
-	token, e, err := cfg.Gaeste.Neuer(r.PostForm.Get("geraet"))
-	if err != nil {
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "a new link"))})
-		return
-	}
-	protokoll.Printf("homes: gaeste: %s renewed the link of %s", r.Header.Get("Remote-User"), protokoll.Wort(e.ID))
-	gaesteSeite(w, r, cfg, gaesteStand{fertig: sp.T("gaeste.neuer.fertig"), link: cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token})
+	return fmt.Sprintf(sp.T(was), p.Name), "", ""
 }
 
 // gaesteFehler is what the page says of err.
@@ -136,8 +125,17 @@ func gaesteFehler(err error, was string) texte.ID {
 }
 
 func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
-	sp := texte.Von(r)
-	f := r.PostForm
+	link, fertig, nein := gastAnlegen(r, cfg, r.PostForm)
+	if nein != "" {
+		gaesteSeite(w, r, cfg, gaesteStand{problem: texte.Von(r).T(nein), form: r.PostForm})
+		return
+	}
+	gaesteSeite(w, r, cfg, gaesteStand{fertig: fertig, link: link})
+}
+
+// gastAnlegen makes the invitation the form f asks for, the page's or the
+// app's: its link and the sentence, or why not.
+func gastAnlegen(r *http.Request, cfg StartConfig, f url.Values) (link, fertig string, nein texte.ID) {
 	now, loc := cfg.clock()
 	var bis time.Time
 	tag, err := time.ParseInLocation(time.DateOnly, f.Get("bis"), loc)
@@ -145,39 +143,38 @@ func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	switch {
 	case f.Get("dauer") == "immer":
 	case err != nil || tag.Before(heute):
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.datum"), form: f})
-		return
+		return "", "", "gaeste.fehler.datum"
 	default:
 		bis = tag.AddDate(0, 0, 1) // the chosen day is the last one
 	}
 	if len([]rune(strings.Join(strings.Fields(f.Get("name")), " "))) > gast.NameLaenge {
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.name"), form: f})
-		return
+		return "", "", "gaeste.fehler.name"
 	}
 	musik, was := cfg.GastMusik.gewaehlt(r.Context(), r.Header.Get("Remote-User"), f)
 	if was != "" {
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(was), form: f})
-		return
+		return "", "", was
 	}
 	token, e, err := cfg.Gaeste.Neu(r.Header.Get("Remote-User"), f.Get("name"), f["raum"], f["geraet"], musik, bis)
 	switch {
 	case errors.Is(err, gast.ErrLeer):
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.leer"), form: f})
-		return
+		return "", "", "gaeste.fehler.leer"
 	case errors.Is(err, gast.ErrZuViele):
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.viele"), form: f})
-		return
+		return "", "", "gaeste.fehler.viele"
 	case err != nil:
-		protokoll.Printf("homes: gaeste: a new invitation: %v", err)
-		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.speichern"), form: f})
-		return
+		return "", "", gaesteFehler(err, "a new invitation")
 	}
 	protokoll.Printf("homes: gaeste: %s invited %s (%q): %d rooms, %d things, until %v", e.Von, protokoll.Wort(e.ID), e.Name, len(e.Raeume), len(e.Geraete), e.Bis)
-	fertig := sp.T("gaeste.fertig.ohne")
+	sp := texte.Von(r)
+	fertig = sp.T("gaeste.fertig.ohne")
 	if e.Name != "" {
 		fertig = fmt.Sprintf(sp.T("gaeste.fertig"), e.Name)
 	}
-	gaesteSeite(w, r, cfg, gaesteStand{fertig: fertig, link: cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token})
+	return gastLink(r, cfg, token), fertig, ""
+}
+
+// gastLink is the address a guest opens.
+func gastLink(r *http.Request, cfg StartConfig, token string) string {
+	return cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token
 }
 
 // gaesteStyle is the form's rooms and choices and the new link's block.
@@ -249,50 +246,15 @@ func gaesteSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, st gae
 	writePage(w, http.StatusOK, b)
 }
 
-// gaesteListe is the invitations, each with its state and, while it
-// opens, „Beenden“, which asks first.
+// gaesteListe is the invitations and who signed in with each.
 func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *time.Location) string {
 	c := cards.Card{Title: sp.T("gaeste.liste")}
-	tag := func(t time.Time) string { return t.In(loc).Format("02.01.2006") }
 	for _, e := range alle {
-		name := cmp.Or(e.Name, sp.T("gaeste.ohne-name"))
-		var teile []string
-		switch {
-		case !e.Beendet.IsZero():
-			teile = append(teile, fmt.Sprintf(sp.T("gaeste.beendet-am"), tag(e.Beendet)))
-		case !e.Gilt(now):
-			teile = append(teile, fmt.Sprintf(sp.T("gaeste.abgelaufen-am"), tag(e.Bis.Add(-time.Second))))
-		case e.Bis.IsZero():
-			teile = append(teile, sp.T("gaeste.gilt-immer"))
-		default:
-			teile = append(teile, fmt.Sprintf(sp.T("gaeste.gilt-bis"), tag(e.Bis.Add(-time.Second))))
-		}
-		var was []string
-		if n := len(e.Raeume); n > 0 {
-			was = append(was, texte.Anzahl(n, sp.T("gaeste.raum.1"), sp.T("gaeste.raum.n")))
-		}
-		if n := len(e.Geraete); n > 0 {
-			was = append(was, texte.Anzahl(n, sp.T("gaeste.geraet.1"), sp.T("gaeste.geraet.n")))
-		}
-		if !e.Musik.Leer() {
-			was = append(was, sp.T("gaeste.musik.kurz"))
-		}
-		teile = append(teile, strings.Join(was, ", "))
-		if e.Mal > 0 {
-			teile = append(teile, fmt.Sprintf(sp.T("gaeste.mal"), e.Mal, e.Zuletzt.In(loc).Format("02.01. 15:04")))
-		} else {
-			teile = append(teile, sp.T("gaeste.nie"))
-		}
-		row := cards.Row{Text: name, Detail: strings.Join(teile, " · ")}
-		if e.Gilt(now) {
-			row.Action = &cards.Action{Label: sp.T("gaeste.beenden"), Entity: e.ID, Do: "beenden", Path: GaestePath, Laeuft: sp.T("gaeste.beendet-gerade"),
-				Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
-			row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
-				Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
-		}
-		c.Rows = append(c.Rows, row)
+		c.Rows = append(c.Rows, gaesteEinladung(sp, e, now, loc))
 		for _, p := range e.Leute {
-			c.Rows = append(c.Rows, gaestePerson(sp, e, p, e.Gilt(now), loc))
+			row := gaestePerson(sp, e, p, e.Gilt(now), loc)
+			row.Text = "→ " + row.Text
+			c.Rows = append(c.Rows, row)
 		}
 	}
 	if c.Empty() {
@@ -301,10 +263,52 @@ func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *ti
 	return c.HTML()
 }
 
+// gaesteEinladung is one invitation with its state and, while it opens,
+// „Beenden“, which asks first.
+func gaesteEinladung(sp texte.Sprache, e gast.Einladung, now time.Time, loc *time.Location) cards.Row {
+	tag := func(t time.Time) string { return t.In(loc).Format("02.01.2006") }
+	name := cmp.Or(e.Name, sp.T("gaeste.ohne-name"))
+	var teile []string
+	switch {
+	case !e.Beendet.IsZero():
+		teile = append(teile, fmt.Sprintf(sp.T("gaeste.beendet-am"), tag(e.Beendet)))
+	case !e.Gilt(now):
+		teile = append(teile, fmt.Sprintf(sp.T("gaeste.abgelaufen-am"), tag(e.Bis.Add(-time.Second))))
+	case e.Bis.IsZero():
+		teile = append(teile, sp.T("gaeste.gilt-immer"))
+	default:
+		teile = append(teile, fmt.Sprintf(sp.T("gaeste.gilt-bis"), tag(e.Bis.Add(-time.Second))))
+	}
+	var was []string
+	if n := len(e.Raeume); n > 0 {
+		was = append(was, texte.Anzahl(n, sp.T("gaeste.raum.1"), sp.T("gaeste.raum.n")))
+	}
+	if n := len(e.Geraete); n > 0 {
+		was = append(was, texte.Anzahl(n, sp.T("gaeste.geraet.1"), sp.T("gaeste.geraet.n")))
+	}
+	if !e.Musik.Leer() {
+		was = append(was, sp.T("gaeste.musik.kurz"))
+	}
+	teile = append(teile, strings.Join(was, ", "))
+	if e.Mal > 0 {
+		teile = append(teile, fmt.Sprintf(sp.T("gaeste.mal"), e.Mal, e.Zuletzt.In(loc).Format("02.01. 15:04")))
+	} else {
+		teile = append(teile, sp.T("gaeste.nie"))
+	}
+	row := cards.Row{Text: name, Detail: strings.Join(teile, " · ")}
+	if e.Gilt(now) {
+		row.Action = &cards.Action{Label: sp.T("gaeste.beenden"), Entity: e.ID, Do: "beenden", Path: GaestePath, Laeuft: sp.T("gaeste.beendet-gerade"),
+			Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
+		row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
+			Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
+	}
+	return row
+}
+
 // gaestePerson is one who signed in: since when, how often, and „Rauswerfen“.
 func gaestePerson(sp texte.Sprache, e gast.Einladung, p gast.Person, gilt bool, loc *time.Location) cards.Row {
 	zeit := func(t time.Time) string { return t.In(loc).Format("02.01. 15:04") }
-	row := cards.Row{Text: "→ " + p.Name, Detail: fmt.Sprintf(sp.T("gaeste.seit"), zeit(p.Seit))}
+	row := cards.Row{Text: p.Name, Detail: fmt.Sprintf(sp.T("gaeste.seit"), zeit(p.Seit))}
 	if p.Mal > 0 {
 		row.Detail += " · " + fmt.Sprintf(sp.T("gaeste.mal"), p.Mal, zeit(p.Zuletzt))
 	}
@@ -326,42 +330,23 @@ func gaestePerson(sp texte.Sprache, e gast.Einladung, p gast.Person, gilt bool, 
 // and each thing a guest may have (gast.Geeignet), the music (musik, GastMusik.wahl), how long; form, when
 // set, is what was sent, kept.
 func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form url.Values, now time.Time, musik string) string {
-	byRoom := map[string][]ha.State{}
-	for _, s := range states {
-		if !reg.Hidden[s.EntityID] && gast.Geeignet(s) {
-			room := oneLine(reg.Rooms[s.EntityID])
-			byRoom[room] = append(byRoom[room], s)
-		}
-	}
-	if len(byRoom) == 0 {
+	raeume := gaesteRaeume(states, reg)
+	if len(raeume) == 0 {
 		return `<p class=k>` + html.EscapeString(sp.T("gaeste.nichts")) + `</p>`
 	}
-	names := make([]string, 0, len(byRoom))
-	for n := range byRoom {
-		names = append(names, n)
-	}
-	slices.SortFunc(names, func(a, b string) int {
-		if (a == "") != (b == "") {
-			return map[bool]int{true: 1, false: -1}[a == ""]
-		}
-		return strings.Compare(strings.ToLower(a), strings.ToLower(b))
-	})
 	an := func(key, v string) string { return map[bool]string{true: " checked"}[slices.Contains(form[key], v)] }
 	var b strings.Builder
 	b.WriteString(`<form method=post action=` + GaestePath + ` class=gastform data-ganz><label>` + html.EscapeString(sp.T("gaeste.name")) + `<input type=text name=name maxlength=` +
 		fmt.Sprint(gast.NameLaenge) + ` autocomplete=off placeholder="` + html.EscapeString(sp.T("gaeste.name.bsp")) + `" value="` + html.EscapeString(form.Get("name")) + `"></label>`)
 	b.WriteString(`<fieldset><legend>` + html.EscapeString(sp.T("gaeste.was")) + `</legend>`)
-	for _, n := range names {
+	for _, x := range raeume {
+		n := x.name
 		b.WriteString(`<h3>` + html.EscapeString(roomTitle(n)) + `</h3>`)
 		if n != "" { // what HA puts in no room has no „Alles in …“
 			b.WriteString(`<label class="gwahl raum"><input type=checkbox name=raum value="` + html.EscapeString(n) + `"` + an("raum", n) + `>` +
 				html.EscapeString(fmt.Sprintf(sp.T("gaeste.raum"), n)) + `</label>`)
 		}
-		things := byRoom[n]
-		slices.SortFunc(things, func(a, b ha.State) int {
-			return strings.Compare(strings.ToLower(friendly(a)), strings.ToLower(friendly(b)))
-		})
-		for _, s := range things {
+		for _, s := range x.dinge {
 			b.WriteString(`<label class=gwahl><input type=checkbox name=geraet value="` + html.EscapeString(s.EntityID) + `"` + an("geraet", s.EntityID) + `>` + html.EscapeString(friendly(s)) + `</label>`)
 		}
 	}
@@ -372,4 +357,33 @@ func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form u
 	b.WriteString(`<label class=gwahl><input type=radio name=dauer value=immer` + map[bool]string{true: " checked"}[immer] + `>` + html.EscapeString(sp.T("gaeste.immer")) + `</label></fieldset>`)
 	b.WriteString(`<button data-laeuft="` + html.EscapeString(sp.T("gaeste.legt-an")) + `">` + html.EscapeString(sp.T("gaeste.anlegen")) + `</button></form>`)
 	return b.String()
+}
+
+// gaesteRaum is a room with what a guest may have in it (gast.Geeignet).
+type gaesteRaum struct {
+	name  string // "": what is in no room, the last
+	dinge []ha.State
+}
+
+func gaesteRaeume(states []ha.State, reg ha.Registry) (out []gaesteRaum) {
+	byRoom := map[string][]ha.State{}
+	for _, s := range states {
+		if !reg.Hidden[s.EntityID] && gast.Geeignet(s) {
+			room := oneLine(reg.Rooms[s.EntityID])
+			byRoom[room] = append(byRoom[room], s)
+		}
+	}
+	for n, things := range byRoom {
+		slices.SortFunc(things, func(a, b ha.State) int {
+			return strings.Compare(strings.ToLower(friendly(a)), strings.ToLower(friendly(b)))
+		})
+		out = append(out, gaesteRaum{n, things})
+	}
+	slices.SortFunc(out, func(a, b gaesteRaum) int {
+		if (a.name == "") != (b.name == "") {
+			return map[bool]int{true: 1, false: -1}[a.name == ""]
+		}
+		return strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name))
+	})
+	return out
 }
