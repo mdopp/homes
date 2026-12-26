@@ -21,8 +21,6 @@ app's names (scheme `cloud.dopp.homes`, token prefix
 else 401, the unknown paths too); one Homes does not serve, or whose backend
 is not set, then answers 404 `{"ok":false,"reason":"not_found"}`.
 
-
-
 **The page patterns** (gestaltung ADR 0002, owner 2026-12-26: „Die Muster
 sollen ab jetzt gelten.“): `writePage` lifts a page's `<h1>` into the head,
 beside the way back and the area's sign; the head is large when the page is
