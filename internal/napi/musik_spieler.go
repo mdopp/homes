@@ -40,6 +40,9 @@ func (m spielerAPI) routes(gs gruppen) {
 	add("GET /napi/hoeren/musik", m.alles)
 	add(liedRoute, m.lied)
 	add("GET /napi/hoeren/musik/bild/{id}", m.bild)
+	add("GET /napi/hoeren/musik/welle/{id}", m.welle)
+	add("GET /napi/hoeren/musik/text/{id}", m.text)
+	add("GET /napi/hoeren/musik/mix/{id}", m.ausLied)
 	add("POST /napi/hoeren/musik/herz", m.herz)
 	add("POST /napi/hoeren/musik/gehoert", m.gehoert)
 	add("POST /napi/hoeren/musik/nicht", m.nicht)
@@ -125,6 +128,34 @@ func (m spielerAPI) bild(w http.ResponseWriter, r *http.Request, person string) 
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Write(raw)
 	return nil
+}
+
+func (m spielerAPI) welle(w http.ResponseWriter, r *http.Request, _ string) error {
+	b, err := m.musik.Welle(r.Context(), r.PathValue("id"))
+	if err == nil {
+		werte := make([]int, len(b))
+		for i, v := range b {
+			werte[i] = int(v)
+		}
+		writeJSON(w, map[string]any{"welle": werte})
+	}
+	return err
+}
+
+func (m spielerAPI) text(w http.ResponseWriter, r *http.Request, _ string) error {
+	zs, err := m.musik.Text(r.Context(), r.PathValue("id"))
+	if err == nil {
+		writeJSON(w, map[string]any{"zeilen": zs})
+	}
+	return err
+}
+
+func (m spielerAPI) ausLied(w http.ResponseWriter, r *http.Request, person string) error {
+	ids, err := m.musik.AusLied(r.Context(), person, r.PathValue("id"))
+	if err == nil {
+		writeJSON(w, map[string]any{"lieder": ids})
+	}
+	return err
 }
 
 func (m spielerAPI) herz(w http.ResponseWriter, r *http.Request, person string) error {
