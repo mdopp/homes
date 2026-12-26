@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -114,18 +113,24 @@ var merkZeit = time.Minute
 
 var merk = struct {
 	sync.Mutex
-	m map[string]gemerkt
-}{m: map[string]gemerkt{}}
+	m map[merkKey]gemerkt
+}{m: map[merkKey]gemerkt{}}
+
+// merkKey holds the client itself: while its answer is kept, no new one takes its place.
+type merkKey struct {
+	c    *Client
+	frag string
+}
 
 type gemerkt struct {
 	bis time.Time
 	v   any
 }
 
-// gemerkt is f's answer, kept merkZeit under key (with the client's
-// address in it, so two clients never share one); an error is not kept.
-func merken[T any](c *Client, key string, f func() (T, error)) (T, error) {
-	key = fmt.Sprintf("%p %s", c, key)
+// gemerkt is f's answer, kept merkZeit under frag for this
+// client alone; an error is not kept.
+func merken[T any](c *Client, frag string, f func() (T, error)) (T, error) {
+	key := merkKey{c, frag}
 	merk.Lock()
 	if g, ok := merk.m[key]; ok && time.Now().Before(g.bis) {
 		merk.Unlock()

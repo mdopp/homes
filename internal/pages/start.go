@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -379,9 +378,9 @@ func andIn(sp texte.Sprache, xs []string) string {
 }
 
 // deineGeraete answers "where are my things?": the person's own as the
-// app's tiles (kacheln), in the app's order (owner 2026-12-06): what needs a
-// look, then what is on, then the rest, each in the person's order; only a
-// thing of a card domain HA knows and does not hide. None says how to get one.
+// app's tiles (kacheln), always in the person's order, whatever is on or needs
+// a look (owner 2026-12-26: „diese Reihenfolge sollte fix sein. Sonst klickt
+// man schnell das falsche“); only a thing of a card domain HA knows and does not hide. None says how to get one.
 func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, haErr error, reg ha.Registry, now time.Time, stand string) string {
 	c := cards.Card{Title: sp.T(texte.Geraete)}
 	switch {
@@ -400,9 +399,6 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
 		return c.HTML()
 	}
-	slices.SortStableFunc(mine, func(a, b ha.State) int {
-		return geraetRang(sp, a, states, reg, now) - geraetRang(sp, b, states, reg, now)
-	})
 	var ks []kachel
 	for _, s := range mine[:min(len(mine), maxGeraete)] {
 		ks = append(ks, geraetKachel(sp, s, states, reg, now))
@@ -426,21 +422,6 @@ func meineGeraete(ids []string, states []ha.State, reg ha.Registry) []ha.State {
 	}
 	return out
 }
-
-// geraetRang is a thing's place in Deine Geräte, as the app's (Jetzt.ordnen):
-// 0 it needs a look, 1 it is on, 2 the rest.
-func geraetRang(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time) int {
-	switch {
-	case geraetAchtung(sp, s, states, reg, now) != "":
-		return 0
-	case istAn[s.State]:
-		return 1
-	}
-	return 2
-}
-
-// istAn are the states the app's tile counts as on (Card.isOn).
-var istAn = map[string]bool{"on": true, "open": true, "opening": true, "heat": true, "cool": true, "auto": true, "heat_cool": true, "unlocked": true, "unlocking": true}
 
 // geraetAchtung is why a thing needs a look, as /napi says it to the app:
 // a printer's own words, else geraetewort's; "" for none, and for a

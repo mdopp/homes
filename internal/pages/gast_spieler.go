@@ -1,0 +1,269 @@
+package pages
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mdopp/homes/internal/gast"
+	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/player"
+	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/texte"
+)
+
+// The guest's player (owner 2026-12-26: „Auf jeden Fall soll der Player 1:1
+// sein“, homes ADR 0007 §9): how the music stands that this invitation
+// started, and steering that. What anybody else plays is not said and not
+// steered: Homes remembers what it started for whom, and asks the speaker
+// whether it still plays that.
+
+const (
+	gastSteuern   = "musik.steuern" // wert: a word, with a number behind a colon where it takes one
+	gastBildWeg   = "bild/"         // below a guest's address: a cover
+	gastLiedWeg   = "lied/"         // and a song's wave and words
+	gastCoverFrei = 10 * time.Minute
+	gastCoverZahl = 8 // the app makes one of four
+)
+
+// gastBefehle are the words, and whether each takes a number.
+var gastBefehle = map[string]bool{"pause": false, "weiter": false, "vor": false, "zurueck": false, "springen": true, "laut": true}
+
+// gastLauf is what an invitation started on a speaker.
+type gastLauf struct {
+	einladung, tun, wert string
+	lieder               []jellyfin.Stueck // a playlist's
+}
+
+// gastCover are the albums of an invitation's playlists, by playlist.
+type gastCover struct {
+	am    time.Time
+	alben map[string][]string
+}
+
+// gastSpielt is what plays, for the player's screen and its bar.
+type gastSpielt struct {
+	Box   string   `json:"box"`
+	Name  string   `json:"name"` // the speaker's
+	Tun   string   `json:"tun"`
+	Wert  string   `json:"wert"`
+	Lied  string   `json:"lied,omitempty"`
+	Titel string   `json:"titel"`
+	Von   string   `json:"von,omitempty"`
+	Bild  []string `json:"bilder,omitempty"`
+	Dauer float64  `json:"dauer,omitempty"`
+	player.Dort
+}
+
+func (m *GastMusik) merken(box string, l gastLauf) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.laeuft == nil {
+		m.laeuft = map[string]gastLauf{}
+	}
+	m.laeuft[box] = l
+}
+
+// lauf is what e started on box; false: nothing, or somebody else did.
+func (m *GastMusik) lauf(e gast.Einladung, box string) (gastLauf, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.laeuft[box]
+	return l, ok && l.einladung == e.ID
+}
+
+// tun does was to l on box, or only looks; da false: something else plays there.
+func (m *GastMusik) tun(ctx context.Context, l gastLauf, box, was string, wert float64) (d player.MusikDort, lied jellyfin.Stueck, kontext string, err error) {
+	if l.tun == gastSender {
+		if was == "vor" || was == "zurueck" || was == "springen" {
+			return d, lied, "", player.ErrBefehl
+		}
+		d.Dort, kontext, err = m.Boxen.Steuern(ctx, box, l.wert, was, wert)
+		return d, lied, kontext, err
+	}
+	eins := func(d player.MusikDort) bool {
+		i := slices.IndexFunc(l.lieder, func(s jellyfin.Stueck) bool {
+			return strings.EqualFold(s.Titel, d.Titel) && (d.Von == "" || s.Von == "" || strings.EqualFold(s.Von, d.Von))
+		})
+		if i >= 0 {
+			lied = l.lieder[i]
+		}
+		return i >= 0
+	}
+	if d, _, err = m.Boxen.MusikSteuern(ctx, box, "stand", 0); err != nil || !d.Da || !eins(d) || was == "stand" {
+		d.Da = d.Da && lied.ID != ""
+		return d, lied, "", err
+	}
+	d, kontext, err = m.Boxen.MusikSteuern(ctx, box, was, wert)
+	d.Da = d.Da && eins(d)
+	return d, lied, kontext, err
+}
+
+// spielt is e's music on one of boxen; nil: none of it plays.
+func (m *GastMusik) spielt(ctx context.Context, e gast.Einladung, boxen []player.Box) *gastSpielt {
+	var ruht *gastSpielt
+	for _, b := range boxen {
+		l, ok := m.lauf(e, b.ID)
+		if !ok {
+			continue
+		}
+		d, lied, _, err := m.tun(ctx, l, b.ID, "stand", 0)
+		if err != nil || !d.Da {
+			logErrs("gast", map[string]error{"the player": err})
+			continue
+		}
+		s := &gastSpielt{Box: b.ID, Name: b.Name, Tun: l.tun, Wert: l.wert, Lied: lied.ID, Titel: lied.Titel, Von: lied.Von, Dauer: lied.Dauer, Dort: d.Dort}
+		if lied.AlbumID != "" {
+			s.Bild = []string{gastBildWeg + lied.AlbumID}
+		}
+		if l.tun == gastSender {
+			for _, x := range m.sender(ctx) {
+				if x.URL == l.wert {
+					s.Titel, s.Von = x.Name, x.Text
+					if x.Bild != "" {
+						s.Bild = []string{x.Bild}
+					}
+				}
+			}
+		}
+		if s.Spielt {
+			return s
+		}
+		ruht = s
+	}
+	return ruht
+}
+
+// gastBefehl steers what e started on box; the sentence why not ("": done).
+func gastBefehl(r *http.Request, cfg StartConfig, e gast.Einladung, box, wert string) (int, texte.ID) {
+	m, ctx := cfg.GastMusik, r.Context()
+	was, zahl, _ := strings.Cut(wert, ":")
+	mitZahl, kennt := gastBefehle[was]
+	n, err := strconv.ParseFloat(zahl, 64)
+	if m == nil || !kennt || mitZahl != (err == nil && n >= 0 && n < 1e6) {
+		return http.StatusBadRequest, "gast.nicht"
+	}
+	reg, ok := cfg.HA.CachedRegistry(ctx)
+	if !ok {
+		return http.StatusBadGateway, "gast.fehler"
+	}
+	boxen, err := m.boxen(ctx, reg, e) // as the invitation is now
+	l, meins := m.lauf(e, box)
+	if err == nil && (!meins || !slices.ContainsFunc(boxen, func(b player.Box) bool { return b.ID == box })) {
+		return http.StatusForbidden, "gast.nicht"
+	}
+	var kontext string
+	if err == nil {
+		_, _, kontext, err = m.tun(ctx, l, box, was, n)
+	}
+	if err != nil {
+		protokoll.Printf("homes: gast %s: %s on %s: %v", protokoll.Wort(e.ID), was, protokoll.Wort(box), err)
+		return http.StatusBadGateway, "gast.musik.nicht"
+	}
+	if kontext != "" {
+		cfg.Witness.Saw("gast-"+e.ID, "media_player."+was, box, kontext)
+	}
+	return 0, ""
+}
+
+// cover are the albums of e's playlists, asked anew every ten minutes.
+func (m *GastMusik) cover(ctx context.Context, e gast.Einladung) map[string][]string {
+	if len(e.Musik.Listen) == 0 || m.Listen == nil || m.Lieder == nil {
+		return nil
+	}
+	m.mu.Lock()
+	c, ok := m.covers[e.ID]
+	m.mu.Unlock()
+	if ok && time.Since(c.am) < gastCoverFrei {
+		return c.alben
+	}
+	c = gastCover{am: time.Now(), alben: map[string][]string{}}
+	ps, err := m.Listen(ctx, e.Von)
+	logErrs("gast", map[string]error{"playlists": err})
+	for _, p := range ps {
+		if !slices.ContainsFunc(e.Musik.Listen, func(l gast.Liste) bool { return l.ID == p.ID }) {
+			continue
+		}
+		for _, s := range m.Lieder(ctx, p.Lieder) {
+			if s.AlbumID != "" && !slices.Contains(c.alben[p.ID], s.AlbumID) {
+				c.alben[p.ID] = append(c.alben[p.ID], s.AlbumID)
+			}
+		}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.covers == nil || len(m.covers) > 100 {
+		m.covers = map[string]gastCover{}
+	}
+	m.covers[e.ID] = c
+	return c.alben
+}
+
+func gastNeben(rest string) bool {
+	return strings.HasPrefix(rest, gastBildWeg) || strings.HasPrefix(rest, gastLiedWeg)
+}
+
+// gastNebenGeben gives what lies below a guest's address (gastNeben).
+func gastNebenGeben(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, rest string) {
+	if lied, ok := strings.CutPrefix(rest, gastLiedWeg); ok {
+		gastLied(w, r, cfg.GastMusik, e, lied)
+		return
+	}
+	gastBild(w, r, cfg, e, strings.TrimPrefix(rest, gastBildWeg))
+}
+
+// gastLied is the wave and the words of a song e started; of no other.
+func gastLied(w http.ResponseWriter, r *http.Request, m *GastMusik, e gast.Einladung, lied string) {
+	if m == nil || m.Welle == nil || m.Text == nil || !m.hat(e, lied) {
+		http.NotFound(w, r)
+		return
+	}
+	a := struct {
+		Welle  []int            `json:"welle"`
+		Zeilen []jellyfin.Zeile `json:"zeilen"`
+	}{Welle: []int{}, Zeilen: []jellyfin.Zeile{}}
+	b, err := m.Welle(r.Context(), lied)
+	for _, x := range b {
+		a.Welle = append(a.Welle, int(x))
+	}
+	zs, errText := m.Text(r.Context(), lied)
+	a.Zeilen = append(a.Zeilen, zs...)
+	logErrs("gast", map[string]error{"a song's wave": err, "its words": errText})
+	w.Header().Set("Content-Type", gastJSON)
+	json.NewEncoder(w).Encode(a)
+}
+
+// hat is whether e started a playlist with lied in it.
+func (m *GastMusik) hat(e gast.Einladung, lied string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, l := range m.laeuft {
+		if l.einladung == e.ID && slices.ContainsFunc(l.lieder, func(s jellyfin.Stueck) bool { return s.ID == lied }) {
+			return true
+		}
+	}
+	return false
+}
+
+// gastBild is the cover of an album in one of e's playlists; no other.
+func gastBild(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, album string) {
+	m := cfg.GastMusik
+	if m != nil && m.Bild != nil {
+		for _, alben := range m.cover(r.Context(), e) {
+			if !slices.Contains(alben, album) {
+				continue
+			}
+			if raw, err := m.Bild(r.Context(), album); err == nil {
+				w.Header().Set("Content-Type", "image/jpeg")
+				w.Write(raw)
+				return
+			}
+			break
+		}
+	}
+	http.NotFound(w, r)
+}

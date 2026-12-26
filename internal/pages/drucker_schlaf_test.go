@@ -25,7 +25,7 @@ func TestDruckerSchlaeft(t *testing.T) {
 	g := section(t, start, "karte-deine-geraete")
 	mustContain(t, g, `style="--farbe:var(--faint)" data-seite="/raeume/sensor.epson_wf_3540_series"`, `<span class=worte>schläft</span>`)
 	mustNotContain(t, g, "nicht erreichbar")
-	before(t, g, "Gute Lampe", "schläft") // on comes first; a sleeping printer needs no look
+	before(t, g, "Gute Lampe", "schläft")
 	mustNotContain(t, start, "karte-jetzt", "geraet:sensor.epson")
 
 	_, en := startPageIn(t, cfg, "anna", "family", "en")
@@ -35,7 +35,7 @@ func TestDruckerSchlaeft(t *testing.T) {
 	mustContain(t, page, "<li>schläft <span class=k>seit heute 10:00</span></li>")
 }
 
-// After a day it is as before: „nicht erreichbar“, first among Deine
+// After a day it is as before: „nicht erreichbar“ in Deine
 // Geräte, and a hint under Jetzt.
 func TestDruckerNachEinemTagNichtErreichbar(t *testing.T) {
 	fake, hc := house(t)
@@ -48,7 +48,7 @@ func TestDruckerNachEinemTagNichtErreichbar(t *testing.T) {
 	g := section(t, start, "karte-deine-geraete")
 	mustContain(t, g, `<span class=worte>nicht erreichbar</span>`)
 	mustNotContain(t, g, "schläft")
-	before(t, g, "nicht erreichbar", "Gute Lampe")
+	before(t, g, "Gute Lampe", "nicht erreichbar") // it stays where it was pinned
 	mustContain(t, section(t, start, "karte-jetzt"), `data-hinweis="geraet:sensor.epson_wf_3540_series" data-stand="nicht erreichbar"`)
 
 	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "")

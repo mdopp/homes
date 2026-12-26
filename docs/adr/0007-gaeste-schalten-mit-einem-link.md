@@ -153,6 +153,18 @@ house, and it should work only where the guest is — inside.
    pictures, and the speakers it names. Nothing in them is more than the
    rows (`karten`) say.
 
+10. **The app's player, for what the guest started** (owner, the same day:
+   „Auf jeden Fall soll der Player 1:1 sein“). Homes remembers which
+   invitation started which station or playlist on which speaker, and asks
+   the speaker whether it still plays that. Only then `musik.spielt` says the
+   song, its cover, where it is and how loud, and `musik.steuern` takes
+   pause, on, next, back, a place and the volume. What the family plays is
+   neither said nor steered here; after a restart of Homes nothing is
+   remembered, and the speaker's own tile is what is left. The covers come
+   from below the guest's own address (`bild/<album>`), only of albums in the
+   invitation's playlists; a song's wave and words (`lied/<id>`) only of a
+   playlist the guest started.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the

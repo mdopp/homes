@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
@@ -36,6 +37,14 @@ type GastMusik struct {
 	Boxen  *player.Lautsprecher
 	Radio  *radio.Service
 	Listen func(ctx context.Context, person string) ([]jellyfin.Playlist, error)
+	Lieder func(ctx context.Context, ids []string) []jellyfin.Stueck // the songs of a playlist; nil: the player says no song
+	Bild   func(ctx context.Context, album string) ([]byte, error)   // a cover
+	Welle  func(ctx context.Context, lied string) ([]byte, error)    // a song's loudness over its length
+	Text   func(ctx context.Context, lied string) ([]jellyfin.Zeile, error)
+
+	mu     sync.Mutex
+	laeuft map[string]gastLauf  // by speaker
+	covers map[string]gastCover // by invitation
 }
 
 // boxen are the speakers e lets the guest play on: invited themselves, or as
@@ -152,7 +161,9 @@ func (m *GastMusik) spielen(ctx context.Context, e gast.Einladung, box, tun, wer
 		if !slices.ContainsFunc(m.sender(ctx), func(s radio.Sender) bool { return s.URL == wert }) {
 			return "", errGastWeg
 		}
-		_, kontext, err = m.Boxen.Spielen(ctx, box, wert, 0)
+		if _, kontext, err = m.Boxen.Spielen(ctx, box, wert, 0); err == nil {
+			m.merken(box, gastLauf{einladung: e.ID, tun: tun, wert: wert})
+		}
 		return kontext, err
 	}
 	if m.Listen == nil {
@@ -166,7 +177,10 @@ func (m *GastMusik) spielen(ctx context.Context, e gast.Einladung, box, tun, wer
 	if i < 0 || len(ps[i].Lieder) == 0 {
 		return "", errGastWeg
 	}
-	_, kontext, err = m.Boxen.MusikSpielen(ctx, box, ps[i].Lieder[:min(len(ps[i].Lieder), gastLieder)], 0)
+	ids := ps[i].Lieder[:min(len(ps[i].Lieder), gastLieder)]
+	if _, kontext, err = m.Boxen.MusikSpielen(ctx, box, ids, 0); err == nil && m.Lieder != nil {
+		m.merken(box, gastLauf{einladung: e.ID, tun: tun, wert: wert, lieder: m.Lieder(ctx, ids)})
+	}
 	return kontext, err
 }
 

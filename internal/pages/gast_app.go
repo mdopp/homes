@@ -37,6 +37,8 @@ type gastRaum struct {
 type gastMusikWahl struct {
 	Boxen []gastBox    `json:"boxen"`
 	Wahl  []gastStueck `json:"wahl"`
+	// What of it plays, for the player's screen (ADR 0007 §10).
+	Spielt *gastSpielt `json:"spielt,omitempty"`
 }
 
 type gastBox struct {
@@ -49,8 +51,10 @@ type gastStueck struct {
 	Name string `json:"name"`
 	Text string `json:"text,omitempty"`
 	Bild string `json:"bild,omitempty"`
-	Tun  string `json:"tun"`
-	Wert string `json:"wert"`
+	// The covers of a playlist, below this address.
+	Bilder []string `json:"bilder,omitempty"`
+	Tun    string   `json:"tun"`
+	Wert   string   `json:"wert"`
 }
 
 const gastJSON = "application/json"
@@ -113,9 +117,14 @@ func (m *GastMusik) teile(ctx context.Context, sp texte.Sprache, reg ha.Registry
 	if len(boxen) == 0 {
 		return nil, nil
 	}
-	wahl := &gastMusikWahl{}
+	wahl := &gastMusikWahl{Spielt: m.spielt(ctx, e, boxen)}
+	cover := m.cover(ctx, e)
 	for _, l := range e.Musik.Listen {
-		wahl.Wahl = append(wahl.Wahl, gastStueck{Name: l.Name, Tun: gastListe, Wert: l.ID})
+		s := gastStueck{Name: l.Name, Tun: gastListe, Wert: l.ID}
+		for _, a := range cover[l.ID][:min(len(cover[l.ID]), gastCoverZahl)] {
+			s.Bilder = append(s.Bilder, gastBildWeg+a)
+		}
+		wahl.Wahl = append(wahl.Wahl, s)
 	}
 	for _, s := range ss {
 		wahl.Wahl = append(wahl.Wahl, gastStueck{Name: s.Name, Text: s.Text, Bild: s.Bild, Tun: gastSender, Wert: s.URL})

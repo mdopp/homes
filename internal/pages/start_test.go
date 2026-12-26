@@ -272,9 +272,9 @@ func TestStartDeineGeraete(t *testing.T) {
 	mustNotContain(t, g, "Bürolicht", "Rollladen")
 }
 
-// owner 2026-12-06: the app's order — what needs a look first, then what is
-// on, then the rest, each in the person's order (homes-android Jetzt.ordnen).
-func TestStartDeineGeraeteInTheAppsOrder(t *testing.T) {
+// owner 2026-12-26: „diese Reihenfolge sollte fix sein“: the person's order,
+// whatever is on or needs a look.
+func TestStartDeineGeraeteKeepTheirOrder(t *testing.T) {
 	fake, hc := house(t)
 	fake.Set("light.aus", "off", map[string]any{"friendly_name": "Aus-Lampe"})
 	fake.Set("light.an", "on", map[string]any{"friendly_name": "An-Lampe"})
@@ -282,9 +282,9 @@ func TestStartDeineGeraeteInTheAppsOrder(t *testing.T) {
 	fake.Set("light.weg", "unavailable", map[string]any{"friendly_name": "Weg-Lampe"})
 	_, body := startPage(t, StartConfig{HA: hc, Favorites: favorites(t, `{"anna": ["light.aus", "light.an", "lock.tuer", "light.weg"]}`)}, "")
 	g := section(t, body, "karte-deine-geraete")
-	before(t, g, "Weg-Lampe", "An-Lampe")
+	before(t, g, "Aus-Lampe", "An-Lampe")
 	before(t, g, "An-Lampe", "Haustür")
-	before(t, g, "Haustür", "Aus-Lampe")
+	before(t, g, "Haustür", "Weg-Lampe")
 }
 
 // Only what a thing's page shows becomes a tile: a thing of a card domain
