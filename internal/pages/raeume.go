@@ -164,6 +164,32 @@ const saysInHA = "Für alles, was Homes nicht kann: Einstellungen, Verlauf."
 // extra rows (a printer, owner 2026-11-14). pinned is the person's Start
 // (nil: no ☆); now is the house's, for a robot vacuum that says nothing. What HA hides (hidden, config, diagnostic) is left out.
 func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, playing map[string]bool, extra []roomExtra, now time.Time) []cards.Card {
+	raeume := raumDinge(sp, states, reg, playing, extra, now)
+	out := make([]cards.Card, 0, len(raeume))
+	for _, raum := range raeume {
+		c := cards.Card{Title: roomTitle(raum.raum)}
+		back := "/raeume#" + c.ID()
+		for i, t := range raum.dinge {
+			if i == maxRoomRows {
+				break
+			}
+			c.Rows = append(c.Rows, t.cardRow(pinned, back))
+		}
+		more(&c, len(raum.dinge)-maxRoomRows)
+		out = append(out, c)
+	}
+	return out
+}
+
+// raumMitDingen is a room ("" for none) and what stands in it, in order.
+type raumMitDingen struct {
+	raum  string
+	dinge []roomThing
+}
+
+// raumDinge is the one rule which thing stands where, the page's and the
+// app's screen's (RaeumeApp).
+func raumDinge(sp texte.Sprache, states []ha.State, reg ha.Registry, playing map[string]bool, extra []roomExtra, now time.Time) []raumMitDingen {
 	byRoom := map[string][]roomThing{}
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
 	for _, s := range states {
@@ -175,30 +201,17 @@ func roomCards(sp texte.Sprache, states []ha.State, reg ha.Registry, pinned, pla
 	for _, e := range extra {
 		byRoom[e.room] = append(byRoom[e.room], roomThing{kind: len(roomKinds), id: e.entity, name: e.name, row: &e.row})
 	}
-	names := make([]string, 0, len(byRoom))
-	for n := range byRoom {
-		names = append(names, n)
+	out := make([]raumMitDingen, 0, len(byRoom))
+	for n, dinge := range byRoom {
+		out = append(out, raumMitDingen{n, nachArt(dinge)})
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if (names[i] == "") != (names[j] == "") {
-			return names[j] == ""
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].raum, out[j].raum
+		if (a == "") != (b == "") {
+			return b == ""
 		}
-		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+		return strings.ToLower(a) < strings.ToLower(b)
 	})
-	out := make([]cards.Card, 0, len(names))
-	for _, n := range names {
-		things := nachArt(byRoom[n])
-		c := cards.Card{Title: roomTitle(n)}
-		back := "/raeume#" + c.ID()
-		for i, t := range things {
-			if i == maxRoomRows {
-				break
-			}
-			c.Rows = append(c.Rows, t.cardRow(pinned, back))
-		}
-		more(&c, len(things)-maxRoomRows)
-		out = append(out, c)
-	}
 	return out
 }
 

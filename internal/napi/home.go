@@ -52,6 +52,7 @@ type homeAPI struct {
 	favs    *favoriten.Store                   // each person's ☆ things (haus#35); nil: none
 	loc     *time.Location                     // the house's midnight for today's energy; nil: time.Local
 	now     func() time.Time                   // the clock; nil: time.Now
+	teilen  Aufteilung                         // which thing stands in which room (raeume.go); nil: 404
 }
 
 func (h *homeAPI) routes(gs gruppen) {
@@ -60,6 +61,8 @@ func (h *homeAPI) routes(gs gruppen) {
 	gs.add("geraete", "GET /napi/portal/active", h.active)
 	gs.add("geraete", "GET /napi/portal/start/addable", h.addable)
 	gs.add("geraete", "GET /napi/portal/favorites", h.favorites)
+	gs.add("geraete", "GET /napi/geraete", h.raeume)
+	gs.add("geraete", "POST /napi/geraete", h.raeumeTun)
 	h.geraetRoutes(gs) // a device's sheet, a robot vacuum's map (owner 2026-12-15)
 }
 
