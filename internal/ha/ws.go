@@ -305,7 +305,7 @@ func (w *wsConn) result(id int, out any) error {
 // Registry is what Homes keeps from HA's registries and config.
 type Registry struct {
 	Rooms   map[string]string // entity → its room's name: its own area, else its device's; absent without one
-	Hidden  map[string]bool   // entities HA hides: hidden_by set, or entity_category config or diagnostic
+	Hidden  map[string]bool   // entities HA hides: hidden_by set, or entity_category config or diagnostic; and nurAnzeige's
 	Devices map[string]string // entity → its device's id, for its page in HA (haus#64); absent without one
 	// Platforms is entity → its integration (cast, music_assistant, jellyfin, …).
 	Platforms map[string]string
@@ -471,7 +471,7 @@ func (c *Client) registries(ctx context.Context) (Registry, error) {
 		if e.TranslationKey == "wake_word" && e.DisabledBy == "" && strings.HasPrefix(e.EntityID, "select.") {
 			reg.WakeWords[e.EntityID] = true
 		}
-		if e.HiddenBy != "" || e.EntityCategory == "config" || e.EntityCategory == "diagnostic" {
+		if e.HiddenBy != "" || e.EntityCategory == "config" || e.EntityCategory == "diagnostic" || nurAnzeige(e.Platform, e.UniqueID) {
 			reg.Hidden[e.EntityID] = true
 		}
 	}
@@ -534,6 +534,12 @@ func setIf(m map[string]string, k, v string) {
 	if v != "" {
 		m[k] = v
 	}
+}
+
+// nurAnzeige: Music Assistant's own screen on a Chromecast („dashboard:…“), a
+// second player beside the speaker's that nobody picks.
+func nurAnzeige(platform, uniqueID string) bool {
+	return platform == "music_assistant" && strings.HasPrefix(uniqueID, "dashboard:")
 }
 
 // enabledUnique notes an enabled entity under its unique_id.

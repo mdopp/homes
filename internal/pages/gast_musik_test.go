@@ -2,11 +2,13 @@ package pages
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,4 +145,29 @@ func TestGaesteMusikWaehlen(t *testing.T) {
 	}
 	f["liste"] = []string{"fremd"}
 	mustContain(t, gaesteReq(t, h, "POST", f, "admins").Body.String(), "Eine der Playlists gibt es nicht mehr")
+}
+
+// Ein Lautsprecher steht nur einmal da, die Bildschirm-Anzeige von Music
+// Assistant nie, und was nicht antwortet auch nicht (Feldbild 2026-12-26).
+func TestGastSiehtJedenLautsprecherEinmal(t *testing.T) {
+	fake, cfg, token, _ := gastMitMusik(t, gast.Musik{})
+	fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche"}},
+		[]map[string]any{{"id": "d1", "identifiers": [][]string{{"cast", "ddd3b687070104cf22c1"}}}, {"id": "d2", "identifiers": [][]string{{"music_assistant", "ddd3b687-0701-04cf-22c1"}}}},
+		[]map[string]any{{"entity_id": "media_player.kueche", "area_id": "kueche", "platform": "cast", "device_id": "d1"}, {"entity_id": "media_player.kueche_ma", "area_id": "kueche", "platform": "music_assistant", "device_id": "d2"},
+			{"entity_id": "media_player.schirm", "area_id": "kueche", "platform": "music_assistant", "unique_id": "dashboard:x1"}, {"entity_id": "light.stumm", "area_id": "kueche"}})
+	fake.Set("media_player.schirm", "idle", map[string]any{"friendly_name": "Küchenschirm", "supported_features": 512.0 + 1})
+	fake.Set("light.stumm", "unavailable", map[string]any{"friendly_name": "Stumme Lampe"})
+	var a gastAntwort
+	json.Unmarshal(gastReq(t, Gast(cfg), "GET", GastPrefix+token, zuhauseIP, nil, map[string]string{"Accept": gastJSON}).Body.Bytes(), &a)
+	var ids []string
+	for _, r := range a.Raeume {
+		for _, c := range r.Cards {
+			if id := c["entity_id"].(string); id != "light.flur" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if !slices.Equal(ids, []string{"media_player.kueche_ma"}) {
+		t.Errorf("the devices: %v", ids)
+	}
 }
