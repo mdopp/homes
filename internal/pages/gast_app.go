@@ -43,7 +43,7 @@ func gastKnoepfe(as ...*cards.Action) (out []fdKnopf) {
 		}
 		wort := a.Label
 		if a.Switch {
-			wort = map[bool]string{true: "Aus", false: "An"}[a.On]
+			wort = map[bool]string{true: "Ausschalten", false: "Einschalten"}[a.On]
 		}
 		out = append(out, fdKnopf{Wort: wort, Tun: a.Do, Name: a.Entity})
 	}

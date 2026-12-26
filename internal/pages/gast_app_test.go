@@ -65,7 +65,7 @@ func TestGastInDerApp(t *testing.T) {
 		return ""
 	}
 	a := frage("GET", zuhauseIP, nil)
-	if got := knopf(a, "Flurlicht"); a.Stand != "drin" || got != "An light.turn_on light.flur" {
+	if got := knopf(a, "Flurlicht"); a.Stand != "drin" || got != "Einschalten light.turn_on light.flur" {
 		t.Errorf("in: %q %+v", got, a)
 	}
 	b, _ := json.Marshal(a)
@@ -74,7 +74,7 @@ func TestGastInDerApp(t *testing.T) {
 			t.Errorf("a guest sees %s", nie)
 		}
 	}
-	if a := frage("POST", zuhauseIP, an); knopf(a, "Flurlicht") != "Aus light.turn_off light.flur" || a.Fehler != "" {
+	if a := frage("POST", zuhauseIP, an); knopf(a, "Flurlicht") != "Ausschalten light.turn_off light.flur" || a.Fehler != "" {
 		t.Errorf("switched: %+v", a)
 	}
 	if a := frage("POST", zuhauseIP, url.Values{"geraet": {"lock.haustuer"}, "tun": {"lock.unlock"}}); a.Fehler == "" {
