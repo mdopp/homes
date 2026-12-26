@@ -24,8 +24,10 @@ geraet GET /napi/ausloeser/freigabe/{id}
 geraet GET /napi/ausloeser/tags
 geraet GET /napi/automationen
 geraet GET /napi/box/home
+geraet GET /napi/dokumente
 geraet GET /napi/einkauf
 geraet GET /napi/einrichtung
+geraet GET /napi/energie
 geraet GET /napi/fuer-dich
 geraet GET /napi/gaeste
 geraet GET /napi/gemeinsam/kalender
@@ -42,6 +44,7 @@ geraet GET /napi/hoeren/podcasts
 geraet GET /napi/jetzt
 geraet GET /napi/kann
 geraet GET /napi/messen
+geraet GET /napi/notizen
 geraet GET /napi/portal/active
 geraet GET /napi/portal/energy
 geraet GET /napi/portal/events
@@ -78,6 +81,7 @@ geraet POST /napi/ausloeser/tag
 geraet POST /napi/ausloeser/tag/{tag}/loesen
 geraet POST /napi/ausloeser/tag/{tag}/neu
 geraet POST /napi/ausloeser/tag/{tag}/verbinden
+geraet POST /napi/dokumente
 geraet POST /napi/einkauf
 geraet POST /napi/einrichtung/apps
 geraet POST /napi/fuer-dich
@@ -97,6 +101,7 @@ geraet POST /napi/kontakte/fragen
 geraet POST /napi/merken
 geraet POST /napi/messen/{id}/antwort
 geraet POST /napi/messen/{id}/ergebnis
+geraet POST /napi/notizen
 geraet POST /napi/portal/watch
 geraet POST /napi/sicherung/fehlend
 geraet POST /napi/sicherung/uploads

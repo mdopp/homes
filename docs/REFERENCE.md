@@ -279,6 +279,32 @@ asks the internet and waits for its button.
   button; answered with the new state, `satz`, and `link` when one was made
   (only then), or `{"fehler"}`. A new account is not made here: that is
   `/box/personen`, behind the login (ADR 0007 §8).
+- **`GET /napi/notizen`** is *Notizen* for the app's own screen (owner
+  2026-12-26): `{"notizen":[{"name","titel","text","art"}],"suche","hinweis"}`, the 40
+  changed last; `?q=` what the page's search finds (no model reads along),
+  `?art=rezept` one kind. `?name=` is one: `{"name","titel","art","text","html",
+  "stand","quelle","fest","rezept":{"portionen","zutaten"}}`, `text` without the
+  note's head, `fest` why it cannot be changed here; 410 when it is gone (a 404
+  is a Homes without the path). `POST {"tun":"neu","titel","text"}`,
+  `{"tun":"speichern","name","text","stand"}` (409 when somebody changed it
+  since `stand`; its head stays) and `{"tun":"zurueckholen","id"}` answer with
+  the note, `{"tun":"loeschen","name","stand"}` with the list and `korb`, the id
+  to bring it back with for 30 days; each with `satz`, or `{"fehler"}`.
+- **`GET /napi/dokumente`** is *Dokumente* there: `{"dokumente":[{"titel",
+  "text","link"}],"suche","hinweis","teile":[{"titel","wahl":[{"wort","feld","wert"}]}],
+  "ablegen","scan":{"titel","text","laeuft","tun":[{"wort","tun"}],"eins"}}`, the
+  ten filed last; with the page's `q`, `bereich`, `typ`, `person` or `nur` what
+  is found, without `teile` and `scan`. A `link` only where Paperless opens.
+  `POST {"tun":"start|weiter|abschliessen|verwerfen","fuer","wie","titel"}`
+  orders the scanner as the page does; for a start or weiter the answer's `tut`
+  and `seit` go with the next questions, so `scan` says what came of it.
+- **`GET /napi/energie?zeitraum=tag|woche|monat|jahr`** is *Energie* there:
+  `{"hinweis","jetzt":{"titel","knoten":[{"id","zahl","text","mehr","voll"}],
+  "wege":[{"von","nach","teil"}]},"zeitraum","titel","summe":{…,"autarkie"},
+  "wahl","balken":[{"kurz","lang","haus","dinge","kwh":{"solar","bezug","einsp"},"geschaetzt",
+  "vorjahr"}],"heute","vergleich":[{"titel","text","zeilen":[{"name","zahl",
+  "gegen","gut","text"}]}]}`: the page's numbers and words, drawn by the app;
+  `wahl` the bar shown first, `haus` and `dinge` what it says, `teil` a way's share of the strongest, `heute` −1 when it is not shown.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),

@@ -172,7 +172,17 @@ func tabelle(s site) []modul.Route {
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
 	s.napi.Raeume = pages.RaeumeApp(familyOf(s))     // „Alle Geräte“ there too
 	s.napi.FuerDich = pages.FuerDichApp(familyOf(s)) // „Für dich“ on the phone (owner 2026-12-26)
-	if f := familyOf(s); f.Gaeste != nil && f.HA != nil {
+	f := familyOf(s)
+	if f.Notes != nil { // the app's own screens (owner 2026-12-26)
+		s.napi.Notizen = pages.NotizenApp(f)
+	}
+	if f.Docs != nil || f.Ablage != nil {
+		s.napi.Dokumente = pages.DokumenteApp(f)
+	}
+	if f.HA != nil && !f.OhneEnergie {
+		s.napi.Energie = pages.EnergieApp(f)
+	}
+	if f.Gaeste != nil && f.HA != nil {
 		s.napi.Gaeste = pages.GaesteApp(f) // „Einladen“ (homes ADR 0007 §8)
 	}
 	rs := append(seiten(s),

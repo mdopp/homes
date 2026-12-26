@@ -41,68 +41,89 @@ func Energie(cfg StartConfig) http.HandlerFunc {
 			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Energie", "/energie", "Energie"}.write(w, r, cfg)
 			return
 		}
-		var (
-			states         []ha.State
-			prefs          ha.EnergyPrefs
-			haErr, prefErr error
-		)
 		view := zeitraumOf(r)
-		fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
-			func(ctx context.Context) { prefs, prefErr = cfg.HA.EnergyPrefs(ctx) }) // the chosen bar's battery and devices
-		logErrs("energie", map[string]error{"home assistant": haErr, "energy dashboard": prefErr})
+		x := energieLesen(r, cfg, view)
 		b := familyHead(r, cfg, "Energie")
 		b.WriteString(refreshEvery(60)) // Jetzt follows the sun; the history is HA's statistics, not every second
 		b.WriteString("<h1>Energie</h1>")
-		if haErr != nil {
-			b.WriteString("<p class=k>" + saysNoEnergy + "</p>")
+		if x.sagt != "" {
+			b.WriteString("<p class=k>" + x.sagt + "</p>")
 			writePage(w, http.StatusOK, b)
 			return
 		}
-		legs, counters, _ := cfg.Energy.Pick(states)
-		stats := cfg.Energy.History(counters)
-		if len(legs) == 0 && !stats.Any() {
-			b.WriteString("<p class=k>" + saysNoMeters + "</p>")
-			writePage(w, http.StatusOK, b)
-			return
-		}
-		now, loc := cfg.clock()
-		today := midnight(now, loc)
-		var (
-			daily, hourly   amounts
-			dailyE, hourlyE error
-		)
-		var reads []func(context.Context)
-		if stats.Any() { // the history from HA's long-term statistics (haus#65)
-			reads = append(reads, func(ctx context.Context) {
-				// last year's January on: the comparisons and the forecast
-				daily, dailyE = statsFor(ctx, cfg.HA, append(historySlots(stats), stundeSlots(prefs)...), time.Date(today.Year()-1, time.January, 1, 0, 0, 0, 0, loc), today.AddDate(0, 0, 1), "day", loc)
-			})
-			if view == "tag" {
-				reads = append(reads, func(ctx context.Context) {
-					hourly, hourlyE = statsFor(ctx, cfg.HA, append(historySlots(stats), stundeSlots(prefs)...), today, today.AddDate(0, 0, 1), "hour", loc)
-				})
-			}
-		}
-		fetch(r, reads...)
-		logErrs("energie", map[string]error{"statistics": dailyE, "hourly statistics": hourlyE})
 		b.WriteString(verlaufStyle)
-		if len(legs) > 0 {
-			now := flussJetzt(legs)
-			if now.da["akku"] {
-				now.fuell, _, now.hasFuell = cfg.Energy.Charge(states)
-			}
-			b.WriteString(flussHTML(now))
+		if x.hatJetzt {
+			b.WriteString(flussHTML(x.jetzt))
 		}
-		if stats.Any() {
-			err := dailyE
-			if err == nil {
-				err = hourlyE
-			}
+		if x.hatVerlauf {
+			now, loc := cfg.clock()
 			b.WriteString("<div id=verlauf></div>")
-			b.WriteString(verlaufHTML(view, now, loc, daily, hourly, geraeteOf(prefs, states), err))
+			b.WriteString(verlaufHTML(view, now, loc, x.daily, x.hourly, x.geraete, x.err))
 		}
 		writePage(w, http.StatusOK, b)
 	}
+}
+
+// energieStand is the house's power as read for one span, for the page and
+// the app: sagt is why there is nothing to show, err why the history is not.
+type energieStand struct {
+	sagt                 string
+	hatJetzt, hatVerlauf bool
+	jetzt                fluss
+	daily, hourly        amounts
+	geraete              []geraet
+	err                  error
+}
+
+func energieLesen(r *http.Request, cfg StartConfig, view string) (x energieStand) {
+	var (
+		states         []ha.State
+		prefs          ha.EnergyPrefs
+		haErr, prefErr error
+	)
+	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) },
+		func(ctx context.Context) { prefs, prefErr = cfg.HA.EnergyPrefs(ctx) }) // the chosen bar's battery and devices
+	logErrs("energie", map[string]error{"home assistant": haErr, "energy dashboard": prefErr})
+	if haErr != nil {
+		x.sagt = saysNoEnergy
+		return x
+	}
+	legs, counters, _ := cfg.Energy.Pick(states)
+	stats := cfg.Energy.History(counters)
+	x.hatJetzt, x.hatVerlauf = len(legs) > 0, stats.Any()
+	if !x.hatJetzt && !x.hatVerlauf {
+		x.sagt = saysNoMeters
+		return x
+	}
+	now, loc := cfg.clock()
+	today := midnight(now, loc)
+	var dailyE, hourlyE error
+	var reads []func(context.Context)
+	if x.hatVerlauf { // the history from HA's long-term statistics (haus#65)
+		slots := append(historySlots(stats), stundeSlots(prefs)...)
+		reads = append(reads, func(ctx context.Context) {
+			// last year's January on: the comparisons and the forecast
+			x.daily, dailyE = statsFor(ctx, cfg.HA, slots, time.Date(today.Year()-1, time.January, 1, 0, 0, 0, 0, loc), today.AddDate(0, 0, 1), "day", loc)
+		})
+		if view == "tag" {
+			reads = append(reads, func(ctx context.Context) {
+				x.hourly, hourlyE = statsFor(ctx, cfg.HA, slots, today, today.AddDate(0, 0, 1), "hour", loc)
+			})
+		}
+	}
+	fetch(r, reads...)
+	logErrs("energie", map[string]error{"statistics": dailyE, "hourly statistics": hourlyE})
+	if x.err = dailyE; x.err == nil {
+		x.err = hourlyE
+	}
+	if x.hatJetzt {
+		x.jetzt = flussJetzt(legs)
+		if x.jetzt.da["akku"] {
+			x.jetzt.fuell, _, x.jetzt.hasFuell = cfg.Energy.Charge(states)
+		}
+	}
+	x.geraete = geraeteOf(prefs, states)
+	return x
 }
 
 // watts is a power sensor's reading in W, from W, kW or MW.
