@@ -62,6 +62,8 @@ type Service struct {
 	da     map[string]bool   // songs, albums and bands of the music
 	am     time.Time         // when it was read; zero: not yet
 	liest  *lauf             // the reading under way
+
+	sichten map[string]*sicht // by person, for their guests
 }
 
 // lauf is one reading of the collection; err stands once fertig is closed.
@@ -233,6 +235,50 @@ func (s *Service) Stuecke(ctx context.Context, ids []string) []jellyfin.Stueck {
 	return out
 }
 
+// sicht is what one person's Jellyfin account may see of the music.
+type sicht struct {
+	lesen  sync.Mutex // one reading at a time
+	lieder map[string]bool
+	am     time.Time
+}
+
+// FuerGast is every song the person's own account may see, as it is for
+// everybody: without their hearts and plays. What they may see is read anew
+// after frisch; the first time the caller waits for it.
+func (s *Service) FuerGast(ctx context.Context, person string) ([]jellyfin.Stueck, error) {
+	ls, _, err := s.stand(ctx, immer)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	if s.sichten == nil {
+		s.sichten = map[string]*sicht{}
+	}
+	if s.sichten[person] == nil {
+		s.sichten[person] = &sicht{}
+	}
+	x := s.sichten[person]
+	s.mu.Unlock()
+	x.lesen.Lock()
+	defer x.lesen.Unlock()
+	if x.lieder == nil || s.Now().Sub(x.am) > frisch {
+		ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), geduld)
+		defer stop()
+		ordner, err := s.Ordner(ctx)
+		if err != nil {
+			return nil, err
+		}
+		da := map[string]bool{}
+		for _, o := range ordner {
+			if err := s.Musik.Sichtbar(ctx, person, o, da); err != nil {
+				return nil, err
+			}
+		}
+		x.lieder, x.am = da, s.Now()
+	}
+	return slices.DeleteFunc(slices.Clone(ls), func(l jellyfin.Stueck) bool { return !x.lieder[l.ID] }), nil
+}
+
 func (s *Service) listen(ctx context.Context, person string, da map[string]bool) ([]jellyfin.Playlist, error) {
 	ps, err := s.Musik.Playlists(ctx, person)
 	if err != nil {
@@ -365,11 +411,16 @@ var ErrWas = protokoll.Errorf("Das hat Homes nicht verstanden.")
 
 const laengsterName = 100
 
+// GuterName says whether a person may call a playlist so.
+func GuterName(name string) bool {
+	return name != "" && len([]rune(name)) <= laengsterName && !strings.HasPrefix(name, "Homes:")
+}
+
 // Aendern does it, and says the playlist's id then ("" once it is gone).
 func (s *Service) Aendern(ctx context.Context, person string, a Aenderung) (string, error) {
 	name := strings.TrimSpace(a.Name)
 	if a.Was == "neu" || a.Was == "nennen" {
-		if name == "" || len([]rune(name)) > laengsterName || strings.HasPrefix(name, "Homes:") {
+		if !GuterName(name) {
 			return "", ErrName
 		}
 	}

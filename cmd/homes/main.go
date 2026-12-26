@@ -312,7 +312,7 @@ func gastMusikOf(s site) *pages.GastMusik {
 	}
 	if s.napi.Sammlung != nil {
 		a := s.napi.Sammlung
-		m.Listen, m.Lieder, m.Bild, m.Welle, m.Text, m.Ton = a.Listen, a.Stuecke, a.Bild, a.Welle, a.Text, a.Ton
+		m.Listen, m.Alles, m.Lieder, m.Bild, m.Welle, m.Text, m.Ton = a.Listen, a.FuerGast, a.Stuecke, a.Bild, a.Welle, a.Text, a.Ton
 	}
 	return m
 }
@@ -725,6 +725,7 @@ func main() {
 	go schliesseWuensche(ctx, ops, st.napi.Module, time.Minute) // a wish for what is on now is done (ADR 0001 §10)
 	go dienstePflegen(ctx, start, st.napi.Module, 30*time.Second, time.Hour)
 	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten
+	go st.gaeste.Pflegen(ctx, time.Hour)                                        // what a guest kept goes with the invitation
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	mux := routes(st)

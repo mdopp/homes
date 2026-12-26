@@ -287,7 +287,7 @@ func gaesteEinladung(sp texte.Sprache, e gast.Einladung, now time.Time, loc *tim
 		was = append(was, texte.Anzahl(n, sp.T("gaeste.geraet.1"), sp.T("gaeste.geraet.n")))
 	}
 	if !e.Musik.Leer() {
-		was = append(was, sp.T("gaeste.musik.kurz"))
+		was = append(was, sp.T(map[bool]texte.ID{true: "gaeste.musik.alles.kurz", false: "gaeste.musik.kurz"}[e.Musik.Alles]))
 	}
 	teile = append(teile, strings.Join(was, ", "))
 	if e.Mal > 0 {

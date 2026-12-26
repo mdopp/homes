@@ -14,7 +14,6 @@ import (
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/player"
@@ -77,6 +76,7 @@ var gastWege = map[string]gastWeg{
 	"GET /napi/hoeren/musik/bild/{id}":             gastFrage.bild,
 	"GET /napi/hoeren/musik/welle/{id}":            gastFrage.welle,
 	"GET /napi/hoeren/musik/text/{id}":             gastFrage.text,
+	"POST /napi/hoeren/musik/playlist":             gastFrage.playlist,
 	"GET /napi/hoeren/musik/lautsprecher":          gastFrage.boxen,
 	"POST /napi/hoeren/musik/lautsprecher":         gastFrage.musikSpielen,
 	"POST /napi/hoeren/musik/lautsprecher/steuern": gastFrage.musikSteuern,
@@ -144,7 +144,7 @@ func (g gastFrage) kann(w http.ResponseWriter, r *http.Request) error {
 	reg, _ := g.cfg.HA.CachedRegistry(r.Context())
 	if boxen, ss := g.cfg.GastMusik.auswahl(r.Context(), reg, g.e); len(boxen) > 0 {
 		reihe("hoeren", "hoeren", "kachel", "bereich.hoeren")
-		if len(g.e.Musik.Listen) > 0 {
+		if g.e.Musik.Lieder() {
 			reihe("musik", "musik", "hoeren", "modul.musik")
 		}
 		if len(ss) > 0 {
@@ -257,7 +257,7 @@ func (g gastFrage) schalten(w http.ResponseWriter, r *http.Request) error {
 		napi.Refuse(w, http.StatusBadRequest, "bad_json")
 		return nil
 	}
-	if !g.takt(w) {
+	if !g.takt(w, "e "+g.e.ID, gastSchaltPro) {
 		return nil
 	}
 	if len(in.Data) > 0 {
@@ -285,8 +285,8 @@ func (g gastFrage) schalten(w http.ResponseWriter, r *http.Request) error {
 }
 
 // takt: not too much at once from one invitation; false: said so.
-func (g gastFrage) takt(w http.ResponseWriter) bool {
-	if g.d.darf("e "+g.e.ID, gastSchaltPro, gastSchaltTakt) {
+func (g gastFrage) takt(w http.ResponseWriter, wer string, pro float64) bool {
+	if g.d.darf(wer, pro, gastSchaltTakt) {
 		return true
 	}
 	w.Header().Set("Retry-After", "10")
@@ -339,20 +339,25 @@ func (g gastFrage) musik(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if len(g.e.Musik.Listen) > 0 && len(c.alles.Lieder) == 0 {
+	if g.e.Musik.Lieder() && len(c.alles.Lieder) == 0 {
 		return sammlung.ErrLiest
 	}
+	eigene, err := g.eigene(c)
+	if err != nil {
+		return err
+	}
+	c.alles.Playlists = append(slices.Clone(c.alles.Playlists), eigene...) // c is kept: not its own list
 	return napi.SagSammlung(w, r, c.alles)
 }
 
-// hatLied: is it a song of the invitation's playlists?
+// hatLied: is each a song the invitation lets hear?
 func (g gastFrage) hatLied(r *http.Request, ids ...string) error {
 	c, err := g.cfg.GastMusik.musik(r.Context(), g.e)
 	if err != nil {
 		return err
 	}
 	for _, id := range ids {
-		if !slices.ContainsFunc(c.alles.Lieder, func(s jellyfin.Stueck) bool { return s.ID == id }) {
+		if !c.lieder[id] {
 			return errNichtGast
 		}
 	}
@@ -423,7 +428,7 @@ func (g gastFrage) auftrag(w http.ResponseWriter, r *http.Request, startet bool)
 	if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in) != nil {
 		return nil, errNichtGast
 	}
-	if startet && !g.takt(w) {
+	if startet && !g.takt(w, "e "+g.e.ID, gastSchaltPro) {
 		return nil, nil
 	}
 	return &in, g.hatBox(r, in.EntityID)

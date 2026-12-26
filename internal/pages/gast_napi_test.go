@@ -115,7 +115,7 @@ func TestGastHatNurSeineWege(t *testing.T) {
 		"GET /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
 		"POST /napi/hoeren/lautsprecher/steuern", "POST /napi/hoeren/lautsprecher/holen", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
 		"GET /napi/hoeren/musik/welle/{id}", "GET /napi/hoeren/musik/text/{id}", "GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher",
-		"POST /napi/hoeren/musik/lautsprecher/steuern"}
+		"POST /napi/hoeren/musik/lautsprecher/steuern", "POST /napi/hoeren/musik/playlist"}
 	for m := range gastWege {
 		if !slices.Contains(erlaubt, m) {
 			t.Errorf("a new way for guests, not agreed here: %s", m)

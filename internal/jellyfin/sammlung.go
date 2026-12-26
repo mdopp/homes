@@ -191,6 +191,19 @@ func (c *Client) Eigene(ctx context.Context, person, ordner string) ([]Eigenes, 
 	return es, nil
 }
 
+// Sichtbar adds the folder's songs the person's account may see to da.
+func (c *Client) Sichtbar(ctx context.Context, person, ordner string, da map[string]bool) error {
+	user, err := c.userID(ctx, person)
+	if err != nil {
+		return err
+	}
+	return jeLied(ctx, c, ordner, url.Values{"userId": {user}, "EnableUserData": {"false"}}, func(it struct {
+		ID string `json:"Id"`
+	}) {
+		da[it.ID] = true
+	})
+}
+
 // Herzen are the albums and bands the person gave a heart.
 func (c *Client) Herzen(ctx context.Context, person, ordner string) ([]string, error) {
 	user, err := c.userID(ctx, person)

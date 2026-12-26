@@ -38,6 +38,7 @@ type falschesJellyfin struct {
 	weg      []string
 	bereich  string
 	kaputt   bool
+	sammlung *sammlung.Service
 	gemessen int
 	viele    int           // so many songs more
 	gelesen  atomic.Int32  // answers about the whole collection
@@ -72,7 +73,12 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return q.Get("Filters") == "IsPlayed" && j.mal[user+"/"+id] == 0 || q.Get("Filters") == "IsFavorite" && !j.herz[user+"/"+id]
 		})
 		if q.Get("Filters") == "" {
-			if user != "" || strings.Contains(q.Get("Fields"), "MediaSources") {
+			if user != "" { // what an account may see, for its guests
+				alle = slices.DeleteFunc(alle, func(l any) bool { return user == "ub" && l.(map[string]any)["Id"] == "l2" })
+				aus(alle...)
+				return
+			}
+			if strings.Contains(q.Get("Fields"), "MediaSources") {
 				j.t.Errorf("the whole collection is read as everybody has it, without sizes: %v", q)
 			}
 			j.gelesen.Add(1)
@@ -266,6 +272,7 @@ func musikHaus(t *testing.T) (spielerHaus, *falschesJellyfin) {
 		}
 		ordner := func(context.Context) ([]string, error) { return []string{"m"}, nil }
 		cfg.Sammlung = sammlung.Neu(&jellyfin.Client{URL: srv.URL, Token: "key"}, ordner, mix.Open(nil, ordner, j, j, t.TempDir(), time.UTC), t.TempDir())
+		j.sammlung = cfg.Sammlung
 		cfg.Sammlung.Worte = func(_ context.Context, band, titel string, _ float64) ([]lrclib.Zeile, error) {
 			j.gefragt = append(j.gefragt, band+"/"+titel)
 			return j.worte()
@@ -455,4 +462,20 @@ func boxAn(h *hafake.HA) {
 	h.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": 512})
 	h.Set("media_player.kueche_ma", "playing", map[string]any{"friendly_name": "Küche", "supported_features": 512 | 1 | 2 | 4 | 4096, "media_title": "Ablegen", "media_artist": "Nordlicht", "volume_level": 0.4})
 	h.SetRegistries(nil, nil, []map[string]any{{"entity_id": "media_player.kueche", "platform": "cast"}, {"entity_id": "media_player.kueche_ma", "platform": "music_assistant"}})
+}
+
+// What a guest may be given is what the inviter's own account sees, no more,
+// and without anybody's heart (homes ADR 0007 §12).
+func TestDieSammlungFuerGaeste(t *testing.T) {
+	s, j := musikHaus(t)
+	s.will(200, "POST", "/napi/hoeren/musik/herz", "dev1", `{"id":"l1","an":true}`)
+	for person, will := range map[string]int{"anna": 2, "ben": 1} {
+		ls, err := j.sammlung.FuerGast(context.Background(), person)
+		if err != nil || len(ls) != will || ls[0].ID != "l1" || ls[0].Herz || ls[0].Mal != 0 {
+			t.Errorf("%s: %+v %v, want %d songs", person, ls, err, will)
+		}
+	}
+	if _, err := j.sammlung.FuerGast(context.Background(), "fremd"); err == nil {
+		t.Error("a person without an account gives songs away")
+	}
 }

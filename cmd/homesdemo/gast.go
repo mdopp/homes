@@ -34,6 +34,7 @@ func demoGastMusik(h *ha.Client, dir string) *pages.GastMusik {
 	r := radio.Open(ordner)
 	r.Fetch, r.Verzeichnis = abruf.Fetcher{AllowPrivate: true}, strom.URL
 	return &pages.GastMusik{Boxen: &player.Lautsprecher{HA: h, Fetch: r.Fetch, Sender: r.Ist}, Radio: r,
+		Alles: func(context.Context, string) ([]jellyfin.Stueck, error) { return nil, nil }, // offered; the demo has no songs
 		Listen: func(context.Context, string) ([]jellyfin.Playlist, error) {
 			return []jellyfin.Playlist{{ID: "sommer", Name: "Sommerfest", Lieder: []string{"a", "b"}}, {ID: "essen", Name: "Beim Essen", Lieder: []string{"c"}}}, nil
 		}}
