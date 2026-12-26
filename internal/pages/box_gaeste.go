@@ -52,8 +52,15 @@ func Gaeste(cfg StartConfig) http.HandlerFunc {
 				http.Error(w, "Das Formular ist nicht lesbar.", http.StatusBadRequest)
 				return
 			}
-			if r.PostForm.Get("tun") == "beenden" {
+			switch r.PostForm.Get("tun") {
+			case "beenden":
 				gaesteBeenden(w, r, cfg)
+				return
+			case "hinaus":
+				gaesteHinaus(w, r, cfg)
+				return
+			case "neuer":
+				gaesteNeuer(w, r, cfg)
 				return
 			}
 			gaesteAnlegen(w, r, cfg)
@@ -76,6 +83,40 @@ func gaesteBeenden(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	}
 }
 
+// gaesteHinaus sends one guest out: geraet is <invitation>.<person>.
+func gaesteHinaus(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	sp := texte.Von(r)
+	id, person, _ := strings.Cut(r.PostForm.Get("geraet"), ".")
+	p, err := cfg.Gaeste.Hinaus(id, person)
+	if err != nil {
+		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "sending a guest out"))})
+		return
+	}
+	protokoll.Printf("homes: gaeste: %s sent %s out of %s", r.Header.Get("Remote-User"), protokoll.Wort(p.ID), protokoll.Wort(id))
+	gaesteSeite(w, r, cfg, gaesteStand{fertig: fmt.Sprintf(sp.T("gaeste.raus"), p.Name)})
+}
+
+// gaesteNeuer makes a new link for an invitation; who is in stays in.
+func gaesteNeuer(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	sp := texte.Von(r)
+	token, e, err := cfg.Gaeste.Neuer(r.PostForm.Get("geraet"))
+	if err != nil {
+		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(gaesteFehler(err, "a new link"))})
+		return
+	}
+	protokoll.Printf("homes: gaeste: %s renewed the link of %s", r.Header.Get("Remote-User"), protokoll.Wort(e.ID))
+	gaesteSeite(w, r, cfg, gaesteStand{fertig: sp.T("gaeste.neuer.fertig"), link: cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token})
+}
+
+// gaesteFehler is what the page says of err.
+func gaesteFehler(err error, was string) texte.ID {
+	if errors.Is(err, gast.ErrWeg) || errors.Is(err, gast.ErrVorbei) {
+		return "gaeste.fehler.fremd"
+	}
+	protokoll.Printf("homes: gaeste: %s: %v", protokoll.Wort(was), err)
+	return "gaeste.fehler.speichern"
+}
+
 func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	sp := texte.Von(r)
 	f := r.PostForm
@@ -95,7 +136,12 @@ func gaesteAnlegen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.name"), form: f})
 		return
 	}
-	token, e, err := cfg.Gaeste.Neu(r.Header.Get("Remote-User"), f.Get("name"), f["raum"], f["geraet"], bis)
+	musik, was := cfg.GastMusik.gewaehlt(r.Context(), r.Header.Get("Remote-User"), f)
+	if was != "" {
+		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T(was), form: f})
+		return
+	}
+	token, e, err := cfg.Gaeste.Neu(r.Header.Get("Remote-User"), f.Get("name"), f["raum"], f["geraet"], musik, bis)
 	switch {
 	case errors.Is(err, gast.ErrLeer):
 		gaesteSeite(w, r, cfg, gaesteStand{problem: sp.T("gaeste.fehler.leer"), form: f})
@@ -122,7 +168,7 @@ const gaesteStyle = `<style>.gastform fieldset{margin:14px 0 0;padding:12px 14px
 .gastform label.gwahl input[type=checkbox],.gastform label.gwahl input[type=radio]{width:20px;height:20px;flex:none;margin:0}.gastform label.raum{font-weight:600}.gastform input[type=text]{width:100%;margin-top:6px}
 .gastform input[type=date]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 10px;min-height:44px}.gastform>button{margin:16px 0 0;width:100%;background:var(--accent);color:var(--accent-ink)}
 .einladung{margin:14px 0 0;padding:14px;border-radius:var(--radius-m);background:var(--card)}.einladung .zeile{display:flex;gap:8px}.einladung input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px;min-height:44px}
-.einladung .nfc{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.einladung .nfc button{flex:1 1 auto}.einladung p{font-size:.9rem}</style>`
+.einladung svg{display:block;width:min(100%,260px);margin:14px auto 0;border-radius:var(--radius-s)}.einladung .nfc{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}.einladung .nfc button{flex:1 1 auto}.einladung p{font-size:.9rem}</style>`
 
 // gaesteNFC writes the link, and nothing else, on an NFC tag (owner
 // 2026-12-18: „Statt QR Code nehmen wir einfach NFC“): Web NFC, which only
@@ -169,6 +215,7 @@ func gaesteSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, st gae
 	if st.link != "" {
 		b.WriteString(`<div class=einladung><div class=zeile><input readonly value="` + html.EscapeString(st.link) + `" aria-label="Link"><button type=button data-kopieren>` +
 			html.EscapeString(sp.T("gaeste.kopieren")) + `</button></div>`)
+		b.WriteString(qrBild(st.link, sp.T("gaeste.qr")))
 		b.WriteString(gaesteNFC(sp))
 		b.WriteString(`<p class=k>` + html.EscapeString(sp.T("gaeste.einmal")) + `</p></div>`)
 	}
@@ -179,7 +226,7 @@ func gaesteSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, st gae
 	case haErr != nil || !ok:
 		b.WriteString(`<div class=achtung><p>` + html.EscapeString(sp.T("gaeste.ha-weg")) + `</p></div>`)
 	default:
-		b.WriteString(gaesteFormular(sp, cfg.allAsSeen(states), reg, st.form, cfg.jetzt()))
+		b.WriteString(gaesteFormular(sp, cfg.allAsSeen(states), reg, st.form, cfg.jetzt(), cfg.GastMusik.wahl(r.Context(), sp, r.Header.Get("Remote-User"), st.form)))
 	}
 	writePage(w, http.StatusOK, b)
 }
@@ -209,6 +256,9 @@ func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *ti
 		if n := len(e.Geraete); n > 0 {
 			was = append(was, texte.Anzahl(n, sp.T("gaeste.geraet.1"), sp.T("gaeste.geraet.n")))
 		}
+		if !e.Musik.Leer() {
+			was = append(was, sp.T("gaeste.musik.kurz"))
+		}
 		teile = append(teile, strings.Join(was, ", "))
 		if e.Mal > 0 {
 			teile = append(teile, fmt.Sprintf(sp.T("gaeste.mal"), e.Mal, e.Zuletzt.In(loc).Format("02.01. 15:04")))
@@ -219,8 +269,16 @@ func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *ti
 		if e.Gilt(now) {
 			row.Action = &cards.Action{Label: sp.T("gaeste.beenden"), Entity: e.ID, Do: "beenden", Path: GaestePath, Laeuft: sp.T("gaeste.beendet-gerade"),
 				Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
+			row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
+				Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
+			if e.Zu {
+				row.Detail += " · " + sp.T("gaeste.zu")
+			}
 		}
 		c.Rows = append(c.Rows, row)
+		for _, p := range e.Leute {
+			c.Rows = append(c.Rows, gaestePerson(sp, e, p, e.Gilt(now), loc))
+		}
 	}
 	if c.Empty() {
 		c.Add(sp.T("gaeste.keine"), "")
@@ -228,10 +286,27 @@ func gaesteListe(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *ti
 	return c.HTML()
 }
 
+// gaestePerson is one who signed in: since when, how often, and „Rauswerfen“.
+func gaestePerson(sp texte.Sprache, e gast.Einladung, p gast.Person, gilt bool, loc *time.Location) cards.Row {
+	zeit := func(t time.Time) string { return t.In(loc).Format("02.01. 15:04") }
+	row := cards.Row{Text: "→ " + p.Name, Detail: fmt.Sprintf(sp.T("gaeste.seit"), zeit(p.Seit))}
+	if p.Mal > 0 {
+		row.Detail += " · " + fmt.Sprintf(sp.T("gaeste.mal"), p.Mal, zeit(p.Zuletzt))
+	}
+	switch {
+	case !p.Raus.IsZero():
+		row.Detail += " · " + fmt.Sprintf(sp.T("gaeste.raus-am"), zeit(p.Raus))
+	case gilt:
+		row.Action = &cards.Action{Label: sp.T("gaeste.hinaus"), Entity: e.ID + "." + p.ID, Do: "hinaus", Path: GaestePath, Laeuft: "…",
+			Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.hinaus.frage"), p.Name), Ja: sp.T("gaeste.hinaus"), Nein: sp.T(texte.TorNein)}}
+	}
+	return row
+}
+
 // gaesteFormular is „Gast einladen“: a name, per room its „Alles in …“
-// and each thing a guest may have (gast.Geeignet), how long; form, when
+// and each thing a guest may have (gast.Geeignet), the music (musik, GastMusik.wahl), how long; form, when
 // set, is what was sent, kept.
-func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form url.Values, now time.Time) string {
+func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form url.Values, now time.Time, musik string) string {
 	byRoom := map[string][]ha.State{}
 	for _, s := range states {
 		if !reg.Hidden[s.EntityID] && gast.Geeignet(s) {
@@ -254,7 +329,7 @@ func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form u
 	})
 	an := func(key, v string) string { return map[bool]string{true: " checked"}[slices.Contains(form[key], v)] }
 	var b strings.Builder
-	b.WriteString(`<form method=post action=` + GaestePath + ` class=gastform><label>` + html.EscapeString(sp.T("gaeste.name")) + `<input type=text name=name maxlength=` +
+	b.WriteString(`<form method=post action=` + GaestePath + ` class=gastform data-ganz><label>` + html.EscapeString(sp.T("gaeste.name")) + `<input type=text name=name maxlength=` +
 		fmt.Sprint(gast.NameLaenge) + ` autocomplete=off placeholder="` + html.EscapeString(sp.T("gaeste.name.bsp")) + `" value="` + html.EscapeString(form.Get("name")) + `"></label>`)
 	b.WriteString(`<fieldset><legend>` + html.EscapeString(sp.T("gaeste.was")) + `</legend>`)
 	for _, n := range names {
@@ -273,7 +348,7 @@ func gaesteFormular(sp texte.Sprache, states []ha.State, reg ha.Registry, form u
 	}
 	heute, bis := now.Format(time.DateOnly), cmp.Or(form.Get("bis"), now.AddDate(0, 0, gaesteTage).Format(time.DateOnly))
 	immer := form.Get("dauer") == "immer"
-	b.WriteString(`</fieldset><fieldset><legend>` + html.EscapeString(sp.T("gaeste.wie-lange")) + `</legend><label class=gwahl><input type=radio name=dauer value=bis` +
+	b.WriteString(`</fieldset>` + musik + `<fieldset><legend>` + html.EscapeString(sp.T("gaeste.wie-lange")) + `</legend><label class=gwahl><input type=radio name=dauer value=bis` +
 		map[bool]string{false: " checked"}[immer] + `>` + html.EscapeString(sp.T("gaeste.bis")) + ` <input type=date name=bis min=` + heute + ` value="` + html.EscapeString(bis) + `"></label>`)
 	b.WriteString(`<label class=gwahl><input type=radio name=dauer value=immer` + map[bool]string{true: " checked"}[immer] + `>` + html.EscapeString(sp.T("gaeste.immer")) + `</label></fieldset>`)
 	b.WriteString(`<button data-laeuft="` + html.EscapeString(sp.T("gaeste.legt-an")) + `">` + html.EscapeString(sp.T("gaeste.anlegen")) + `</button></form>`)

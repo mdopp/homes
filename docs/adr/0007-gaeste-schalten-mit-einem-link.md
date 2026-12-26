@@ -100,6 +100,29 @@ house, and it should work only where the guest is — inside.
    requests in a burst per address, then one a second; over it, a
    sentence and `Retry-After`.
 
+7. **Music, a name, one guest at a time** (owner 2026-12-26: „Auch die
+   Musik sollte gehen“; „nach einem Namen fragen und die Anmeldezeit
+   merken … einzelne Gäste raus schmeißen“; „Und ich brauche es als qr
+   Code“).
+   - **Music:** an invitation may name the house's stations and playlists
+     of the admin who invites, each picked by hand, played only on speakers
+     it names. The guest sees those names, never the collection; an
+     invitation from before has none.
+   - **A name:** the link shows and switches nothing until the guest said a
+     name. The browser then holds a token of its own (cookie `homes_gast_<id>`,
+     HttpOnly, Secure, `/gast/`, until the invitation's day); Homes keeps
+     its SHA-256, the name, when they signed in, how often they switched and
+     when last. At most 50 people an invitation, 6 sign-ins in a burst per
+     address. The name is what the guest typed: it says who, it proves nothing.
+   - **Thrown out:** „Rauswerfen“ works at once. The guest still holds the
+     link, so it takes nobody new from then on; who is in stays in. „Neuer
+     QR-Code“ gives the invitation a new link, for new guests.
+   - **The QR code** stands beside the link and the NFC tag (this replaces
+     the decision of 2026-12-18 to have none); drawn in the page
+     (`rsc.io/qr`), so the link goes to nobody.
+   - **The app** is offered on an Android phone, with the sentence that
+     only the household can sign in to it.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the
@@ -112,4 +135,4 @@ house, and it should work only where the guest is — inside.
 - Laib gains one route field (`lanBypass`, Caddy and Authelia) and the
   homes template uses it; that change is the owner's in the Inbox.
 - Not built: a guest's own speaker volume beyond steps, scenes, a
-  per-guest schedule, a QR code (NFC instead, owner 2026-12-18).
+  per-guest schedule.

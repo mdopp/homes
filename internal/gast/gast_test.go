@@ -23,7 +23,7 @@ func buch(t *testing.T, now *time.Time) *Buch {
 func TestEinladungLebtUndEndet(t *testing.T) {
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	b := buch(t, &now)
-	token, e, err := b.Neu("anna", "  Oma \n Erna ", []string{"Küche", "Küche", " "}, []string{"light.flur"}, now.Add(48*time.Hour))
+	token, e, err := b.Neu("anna", "  Oma \n Erna ", []string{"Küche", "Küche", " "}, []string{"light.flur"}, Musik{}, now.Add(48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestEinladungLebtUndEndet(t *testing.T) {
 func TestOhneEndeUndGezaehlt(t *testing.T) {
 	now := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	b := buch(t, &now)
-	token, e, err := b.Neu("anna", "", nil, []string{"switch.kaffee"}, time.Time{})
+	token, e, err := b.Neu("anna", "", nil, []string{"switch.kaffee"}, Musik{}, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,8 +78,8 @@ func TestOhneEndeUndGezaehlt(t *testing.T) {
 	if _, err := b.Zum(token); err != nil {
 		t.Fatalf("two years on: %v", err)
 	}
-	b.Benutzt(e.ID)
-	b.Benutzt(e.ID)
+	b.Benutzt(e.ID, "")
+	b.Benutzt(e.ID, "")
 	got, _ := b.Zum(token)
 	if got.Mal != 2 || !got.Zuletzt.Equal(now) {
 		t.Fatalf("counted %d, last %v", got.Mal, got.Zuletzt)
@@ -103,24 +103,24 @@ func TestNeuLehntAb(t *testing.T) {
 		{strings.Repeat("ä", NameLaenge+1), []string{"Küche"}, nil, time.Time{}, ErrForm},
 		{"id", nil, []string{"light.flur; drop"}, time.Time{}, ErrForm},
 	} {
-		if _, _, err := b.Neu("anna", c.name, c.raeume, c.geraete, c.bis); !errors.Is(err, c.want) {
+		if _, _, err := b.Neu("anna", c.name, c.raeume, c.geraete, Musik{}, c.bis); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
 		}
 	}
-	if _, _, err := b.Neu("anna", strings.Repeat("ä", NameLaenge), []string{"Küche"}, nil, time.Time{}); err != nil {
+	if _, _, err := b.Neu("anna", strings.Repeat("ä", NameLaenge), []string{"Küche"}, nil, Musik{}, time.Time{}); err != nil {
 		t.Errorf("a name of %d characters: %v", NameLaenge, err)
 	}
 	for range Offen - 1 {
-		if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, time.Time{}); err != nil {
+		if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, Musik{}, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, time.Time{}); !errors.Is(err, ErrZuViele) {
+	if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, Musik{}, time.Time{}); !errors.Is(err, ErrZuViele) {
 		t.Fatalf("one more than Offen: %v", err)
 	}
 	all, _ := b.Alle()
 	b.Beenden(all[0].ID) // an ended one makes room
-	if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, time.Time{}); err != nil {
+	if _, _, err := b.Neu("anna", "", []string{"Küche"}, nil, Musik{}, time.Time{}); err != nil {
 		t.Fatalf("after one ended: %v", err)
 	}
 }
@@ -158,5 +158,69 @@ func TestGeeignet(t *testing.T) {
 		if strings.HasPrefix(s, "lock.") || strings.Contains(s, "alarm") || strings.Contains(s, "set_") || strings.HasPrefix(s, "automation.") {
 			t.Errorf("Darf holds %s", s)
 		}
+	}
+}
+
+// Wer sich anmeldet, steht mit Namen und Zeit in der Einladung. Wer rausfliegt,
+// ist sofort draußen und kommt mit dem alten Link auch unter neuem Namen nicht
+// wieder herein; die anderen bleiben, auch nach einem neuen Link.
+func TestAnmeldenUndHinaus(t *testing.T) {
+	now := time.Date(2026, 12, 26, 18, 0, 0, 0, time.UTC)
+	b := buch(t, &now)
+	link, e, err := b.Neu("anna", "Fest", []string{"Küche"}, nil, Musik{}, now.Add(24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"", "  ", strings.Repeat("ä", NameLaenge+1)} {
+		if _, _, err := b.Anmelden(e.ID, name); !errors.Is(err, ErrForm) {
+			t.Errorf("the name %q: %v", name, err)
+		}
+	}
+	paul, p, err := b.Anmelden(e.ID, " Paul ")
+	if err != nil || p.Name != "Paul" || !p.Seit.Equal(now) {
+		t.Fatalf("%+v %v", p, err)
+	}
+	lena, _, _ := b.Anmelden(e.ID, "Lena")
+	b.Benutzt(e.ID, p.ID)
+	if raw, _ := os.ReadFile(b.Pfad); strings.Contains(string(raw), paul) {
+		t.Error("the person's token is in the file")
+	}
+	if in, who, err := b.Gast(paul); err != nil || in.ID != e.ID || who.Mal != 1 {
+		t.Fatalf("%+v %v", who, err)
+	}
+	if _, err := b.Hinaus(e.ID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := b.Gast(paul); !errors.Is(err, ErrRaus) {
+		t.Errorf("Paul is still in: %v", err)
+	}
+	if _, _, err := b.Anmelden(e.ID, "Peter"); !errors.Is(err, ErrZu) {
+		t.Errorf("the old link takes a new name: %v", err)
+	}
+	neu, _, err := b.Neuer(e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Zum(link); !errors.Is(err, ErrWeg) {
+		t.Errorf("the old link opens: %v", err)
+	}
+	if got, err := b.Zum(neu); err != nil || got.ID != e.ID {
+		t.Errorf("the new link: %v", err)
+	}
+	if _, _, err := b.Gast(lena); err != nil {
+		t.Errorf("Lena is out: %v", err)
+	}
+	if _, _, err := b.Anmelden(e.ID, "Oma"); err != nil {
+		t.Errorf("the new link takes nobody: %v", err)
+	}
+	for i := 3; i < Gaeste; i++ {
+		b.Anmelden(e.ID, "x")
+	}
+	if _, _, err := b.Anmelden(e.ID, "zu viel"); !errors.Is(err, ErrVoll) {
+		t.Errorf("one more than Gaeste: %v", err)
+	}
+	now = now.Add(48 * time.Hour)
+	if _, _, err := b.Gast(lena); !errors.Is(err, ErrVorbei) {
+		t.Errorf("after the end: %v", err)
 	}
 }

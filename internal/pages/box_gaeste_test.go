@@ -88,6 +88,8 @@ func TestGaesteAnlegenZeigtLinkEinmal(t *testing.T) {
 	if strings.Contains(string(raw), token) {
 		t.Fatal("the token is in the file")
 	}
+	mustContain(t, body, "<svg role=img", "QR-Code zum Link")
+	gastDrin(t, cfg, token, "Paul")
 	guest := gastReq(t, Gast(cfg), "GET", GastPrefix+token, zuhauseIP, nil, nil)
 	if !strings.Contains(guest.Body.String(), "Hallo Paul") || !strings.Contains(guest.Body.String(), "Flurlampe oben") || !strings.Contains(guest.Body.String(), "Badlicht") ||
 		strings.Contains(guest.Body.String(), "Küchenlicht") || !strings.Contains(guest.Body.String(), "Der Link gilt bis einschließlich") {

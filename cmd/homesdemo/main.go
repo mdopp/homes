@@ -96,7 +96,7 @@ func main() {
 			{"entity_id": "light.kueche", "area_id": "kueche"},
 			{"entity_id": "switch.kaffee", "area_id": "kueche"},
 			{"entity_id": "cover.rollo", "area_id": "wohnzimmer"},
-			{"entity_id": "media_player.wz", "area_id": "wohnzimmer"},
+			{"entity_id": "media_player.wz", "area_id": "wohnzimmer", "platform": "music_assistant"},
 			// Anna's favourites on Start, the app's preview of the tiles (homes-android#245)
 			{"entity_id": "light.buero", "area_id": "buero"}, {"entity_id": "cover.esszimmer", "area_id": "esszimmer"},
 			{"entity_id": "cover.wohnzimmer", "area_id": "wohnzimmer"}, {"entity_id": "cover.garage", "area_id": "garage"}, {"entity_id": "lock.haustuer", "area_id": "flur"},
@@ -129,7 +129,7 @@ func main() {
 	fake.Set("sensor.akku_soc", "74", map[string]any{"friendly_name": "Akku-Füllstand in Prozent", "device_class": "battery", "unit_of_measurement": "%"})
 	demoEnergyCounters(fake, time.Now())
 	fake.Set("media_player.wz", "playing", map[string]any{"friendly_name": "Wohnzimmer", "media_title": "Abbey Road", "media_artist": "The Beatles",
-		"volume_level": 0.3, "supported_features": 1.0 + 4 + 1024 + 16384})
+		"volume_level": 0.3, "supported_features": 1.0 + 4 + 512 + 1024 + 16384})
 
 	dir, err := os.MkdirTemp("", "homesdemo-")
 	if err != nil {
@@ -202,6 +202,7 @@ func main() {
 	cfg.Antworten.Beobachten(func(f kontaktantwort.Frage) { live.Tell(pages.KorrekturLive(f.ID)) })         // the page follows the phone's report, as on the box
 	cfg.Antworten.KartenBeobachten(func(wer, uid string) { live.Tell(kontaktantwort.KarteLive(wer, uid)) }) // and a card fresh from the phone (owner 2026-12-01)
 	cfg.Gaeste = gast.Oeffnen(dir)                                                                          // Box → Gäste and a guest's page (ADR 0007); the demo is at home, 127.0.0.1
+	cfg.GastMusik = demoGastMusik(cfg.HA, dir)
 	mux := http.NewServeMux()
 	appsDemo(mux)
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))

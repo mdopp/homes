@@ -27,12 +27,17 @@ async function einladen(page, name) {
 test('an admin invites a guest; the guest switches exactly that', async ({ page, browser }, info) => {
   const link = await einladen(page, 'Oma');
   expect(link).toMatch(/\/gast\/[A-Za-z0-9_-]{43}$/);
+  await expect(page.getByRole('img', { name: 'QR-Code zum Link' })).toBeInViewport();
   await page.screenshot({ path: info.outputPath('gaeste-einladung.png'), fullPage: true });
 
   const gast = await (await browser.newContext({ ...test.info().project.use, extraHTTPHeaders: {} })).newPage();
   gast.on('pageerror', (e) => errors.push(String(e)));
   await gast.goto(new URL(link).pathname);
-  await expect(gast.getByRole('heading', { name: 'Hallo Oma' })).toBeVisible();
+  await expect(gast.getByText('Küchenlicht')).toHaveCount(0); // first a name
+  await gast.getByLabel('Wie heißt du?').fill('Lena');
+  await gast.screenshot({ path: info.outputPath('gast-name.png') });
+  await gast.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(gast.getByRole('heading', { name: 'Hallo Lena' })).toBeVisible();
   await expect(gast.getByText('Küchenlicht')).toBeVisible();
   await expect(gast.getByText('Kaffeemaschine')).toBeVisible();
   for (const not of ['Bürolicht', 'Garagentor Garage', 'Haustür', 'Rollo']) {
@@ -124,4 +129,31 @@ test('the link goes on an NFC tag where the browser can, and says each state', a
   await page.clock.runFor(30000);
   await expect(stand).toHaveText('Kein Anhänger gefunden. Tipp noch einmal und halte ihn ruhig an die Rückseite.');
   await expect(knopf).toBeEnabled();
+});
+
+test('a guest picks music, is in the list, and is thrown out', async ({ page, browser }, info) => {
+  await page.goto('/box/gaeste');
+  await page.getByLabel('Für wen? (freiwillig)').fill('Fest');
+  await page.getByLabel('Alles in Wohnzimmer, auch was später dazukommt').check();
+  await page.getByLabel('Eure Radiosender').check();
+  await page.getByRole('button', { name: 'Einladung anlegen' }).click();
+  const link = new URL(await page.locator('.einladung input').inputValue()).pathname;
+  const gast = await (await browser.newContext({ ...test.info().project.use })).newPage();
+  gast.on('pageerror', (e) => errors.push(String(e)));
+  await gast.goto(link);
+  await gast.getByLabel('Wie heißt du?').fill('Milan');
+  await gast.getByRole('button', { name: 'Los geht’s' }).click();
+  await gast.getByText('Auf Wohnzimmer aussuchen').click();
+  await gast.getByRole('button', { name: 'Kanal Jazz' }).click();
+  await expect(gast.getByRole('button', { name: 'Kanal Jazz' })).toBeEnabled();
+  await expect(gast.locator('#homes-hinweis')).toHaveCount(0);
+  await page.goto('/box/gaeste');
+  const zeile = page.locator('li', { hasText: 'Milan' });
+  await expect(zeile).toContainText('1× geschaltet');
+  await zeile.getByRole('button', { name: 'Rauswerfen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Rauswerfen' }).click();
+  await expect(page.getByText('Milan ist raus.')).toBeVisible();
+  await gast.reload();
+  await expect(gast.getByRole('heading', { name: 'Dein Zugang ist beendet.' })).toBeVisible();
+  await gast.screenshot({ path: info.outputPath('gast-raus.png') });
 });

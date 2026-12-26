@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/gast"
+
 	"github.com/mdopp/homes/internal/pages"
 )
 
@@ -16,10 +18,11 @@ import (
 // off) there is no guest's page at all.
 func TestGastIsServedWithoutTheProxyAndAtHomeOnly(t *testing.T) {
 	s := leafSite(t)
-	token, _, err := s.gaeste.Neu("anna", "Oma", nil, []string{"light.decke"}, time.Time{})
+	token, e, err := s.gaeste.Neu("anna", "Oma", nil, []string{"light.decke"}, gast.Musik{}, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	eigen, _, _ := s.gaeste.Anmelden(e.ID, "Oma")
 	h := routes(s)
 	get := func(path, ip string, hdr ...string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", path, nil)
@@ -31,8 +34,11 @@ func TestGastIsServedWithoutTheProxyAndAtHomeOnly(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := get(pages.GastPrefix+token, "192.168.1.5"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Deckenlampe") {
+	if rec := get(pages.GastPrefix+token, "192.168.1.5"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Wie heißt du?") {
 		t.Fatalf("at home, no secret: %d\n%s", rec.Code, rec.Body)
+	}
+	if rec := get(pages.GastPrefix+token, "192.168.1.5", "Cookie", "homes_gast_"+e.ID+"="+eigen); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Deckenlampe") {
+		t.Fatalf("signed in: %d\n%s", rec.Code, rec.Body)
 	}
 	if rec := get(pages.GastPrefix+token, "198.51.100.7"); rec.Code != http.StatusForbidden {
 		t.Fatalf("from outside: %d", rec.Code)

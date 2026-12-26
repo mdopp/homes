@@ -90,7 +90,15 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			return
 		}
 		r = r.WithContext(daheim.Erlaubt(r.Context())) // at home (above), and only what the invitation names (gastSchalten)
-		e, err := cfg.Gaeste.Zum(token)
+		e, p, err := gastWer(cfg.Gaeste, r, token)
+		drin := err == nil
+		if errors.Is(err, errGastNeu) {
+			err = nil
+		}
+		if errors.Is(err, gast.ErrRaus) {
+			gastHinweis(w, sp, nonce, http.StatusForbidden, "gast.raus", "gast.raus.text")
+			return
+		}
 		if rest != "" || r.URL.RawQuery != "" || cfg.HA == nil || err != nil {
 			if err != nil && !errors.Is(err, gast.ErrWeg) && !errors.Is(err, gast.ErrVorbei) {
 				protokoll.Printf("homes: gast: reading the invitations: %v", err)
@@ -98,11 +106,15 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			gastHinweis(w, sp, nonce, http.StatusNotFound, "gast.abgelaufen", "gast.abgelaufen.text")
 			return
 		}
-		if post {
-			gastSchalten(w, r, cfg, d, e, token, nonce)
+		if !drin {
+			gastAnmelden(w, r, cfg, d, e, token, nonce)
 			return
 		}
-		gastSeite(w, r, cfg, e, token, nonce, "")
+		if post {
+			gastSchalten(w, r, cfg, d, e, p, token, nonce)
+			return
+		}
+		gastSeite(w, r, cfg, e, p, token, nonce, "")
 	}
 }
 
@@ -110,14 +122,14 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 // names, on a thing the invitation names that is Geeignet now; then
 // schalter's rule, unconfirmed. Logged with the invitation's id and name,
 // noted in Laib's journal by its id only, counted on the invitation.
-func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel, e gast.Einladung, token, nonce string) {
+func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel, e gast.Einladung, p gast.Person, token, nonce string) {
 	sp := texte.Von(r)
 	say := func(code int, id texte.ID) {
 		if r.Header.Get("X-Homes-Skript") != "" { // the page stays; the script says the sentence
 			http.Error(w, sp.T(id), code)
 			return
 		}
-		gastSeite(w, r, cfg, e, token, nonce, sp.T(id))
+		gastSeite(w, r, cfg, e, p, token, nonce, sp.T(id))
 	}
 	if herkunft(r) == andere {
 		say(http.StatusForbidden, "gast.nicht")
@@ -134,6 +146,14 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		return
 	}
 	id, do := r.PostForm.Get("geraet"), r.PostForm.Get("tun")
+	if do == gastSender || do == gastListe {
+		if code, was := gastSpielen(r, cfg, e, p, id, do, r.PostForm.Get("wert")); was != "" {
+			say(code, was)
+			return
+		}
+		http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
+		return
+	}
 	domain, _, _ := strings.Cut(do, ".")
 	var s ha.State
 	var reg ha.Registry
@@ -164,7 +184,7 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	}
 	protokoll.Printf("homes: gast %s (%q) switched %s on %s", protokoll.Wort(e.ID), e.Name, protokoll.Wort(do), id)
 	cfg.Witness.Saw("gast-"+e.ID, do, id, said) // the journal names the invitation, not the guest
-	if err := cfg.Gaeste.Benutzt(e.ID); err != nil {
+	if err := cfg.Gaeste.Benutzt(e.ID, p.ID); err != nil {
 		protokoll.Printf("homes: gast %s: counting the switch: %v", protokoll.Wort(e.ID), err)
 	}
 	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
@@ -172,7 +192,7 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 
 // gastSeite is the guest's page; problem, when set, is said above the
 // things (a switch that did not happen, without script).
-func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, token, nonce, problem string) {
+func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, token, nonce, problem string) {
 	sp := texte.Von(r)
 	var (
 		states []ha.State
@@ -185,11 +205,7 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 		func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(ctx context.Context) { ort, _ = cfg.HA.Ortsname(ctx) })
 	b := gastKopf(sp, nonce, cmp.Or(ort, sp.T("gast.titel")))
-	hallo := sp.T("gast.willkommen")
-	if e.Name != "" {
-		hallo = fmt.Sprintf(sp.T("gast.hallo"), e.Name)
-	}
-	b.WriteString("<h1>" + html.EscapeString(hallo) + "</h1><p>")
+	b.WriteString("<h1>" + html.EscapeString(fmt.Sprintf(sp.T("gast.hallo"), p.Name)) + "</h1><p>")
 	if ort != "" {
 		b.WriteString(html.EscapeString(fmt.Sprintf(sp.T("gast.bei"), ort)))
 	} else {
@@ -214,7 +230,10 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 	for _, c := range karten {
 		b.WriteString(c.HTML())
 	}
-	b.WriteString(`<p class="k nur">` + html.EscapeString(sp.T("gast.nur")) + `</p>`)
+	if haErr == nil && ok {
+		b.WriteString(cfg.GastMusik.karte(r.Context(), sp, reg, e, GastPrefix+token))
+	}
+	b.WriteString(`<p class="k nur">` + html.EscapeString(sp.T("gast.nur")) + `</p>` + gastApp(sp, r))
 	writePage(w, http.StatusOK, b)
 }
 
@@ -273,7 +292,7 @@ func gastKopf(sp texte.Sprache, nonce, title string) *strings.Builder {
 	b.WriteString("<!doctype html><html lang=" + string(sp) + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'>" +
 		"<meta name=color-scheme content='dark light'><meta name=robots content='noindex,nofollow'><title>" + html.EscapeString(title) + "</title>")
 	b.WriteString(frame + cards.Style + homesStyle + strings.Replace(homesScript, "<script>", `<script nonce="`+nonce+`">`, 1))
-	b.WriteString(`<style>.nur{margin-top:28px;font-size:.85rem}</style>`)
+	b.WriteString(`<style>.nur{margin-top:28px;font-size:.85rem}.gname input{display:block;width:100%;margin:6px 0 16px}.gname button{width:100%}.gmusik h3{margin:14px 0 6px;font-size:.9rem;color:var(--muted)}.gmusik form{display:flex;flex-wrap:wrap;gap:8px}.gmusik summary{min-height:44px;display:flex;align-items:center;font-weight:600}</style>`)
 	return b
 }
 
