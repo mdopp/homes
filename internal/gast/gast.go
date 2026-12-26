@@ -46,7 +46,9 @@ const (
 	// NameLaenge is the most a name may have, in characters.
 	NameLaenge = 40
 	// Dinge is the most rooms and things one invitation may name together.
-	Dinge      = 200
+	Dinge = 200
+	// Gaeste is how many people may sign in on one invitation.
+	Gaeste     = 50
 	tokenBytes = 32 // the link's randomness: 256 bits
 )
 
@@ -55,6 +57,9 @@ var (
 	ErrVorbei  = protokoll.Errorf("gast: invitation over")    // ended or expired
 	ErrZuViele = protokoll.Errorf("gast: too many open")      // Offen
 	ErrLeer    = protokoll.Errorf("gast: nothing to switch")  // no room and no thing
+	ErrZu      = protokoll.Errorf("gast: the link takes nobody new")
+	ErrRaus    = protokoll.Errorf("gast: sent out by an admin")
+	ErrVoll    = protokoll.Errorf("gast: too many people on one invitation") // Gaeste
 	ErrForm    = protokoll.Errorf("gast: a field has no shape")
 )
 
@@ -80,6 +85,23 @@ func Geeignet(s ha.State) bool {
 	return false
 }
 
+// Musik is the music a guest may choose (owner 2026-12-26: „Auch die Musik
+// sollte gehen“): the house's stations, and the inviting admin's playlists
+// that they picked, by the name they had then. An older invitation has none.
+type Musik struct {
+	Radio  bool    `json:"radio,omitempty"`
+	Listen []Liste `json:"listen,omitempty"`
+}
+
+// Liste is one playlist, by Jellyfin's id.
+type Liste struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Leer: the guest chooses no music.
+func (m Musik) Leer() bool { return !m.Radio && len(m.Listen) == 0 }
+
 // Einladung is one invitation as Homes keeps it.
 type Einladung struct {
 	ID      string    `json:"id"`   // 16 hex digits: the list's, the log's
@@ -87,12 +109,28 @@ type Einladung struct {
 	Name    string    `json:"name,omitempty"`
 	Raeume  []string  `json:"raeume,omitempty"`  // Home Assistant's room names: everything Geeignet in them, as they are when the guest switches
 	Geraete []string  `json:"geraete,omitempty"` // entity ids
+	Musik   Musik     `json:"musik,omitzero"`    // what the guest may choose to play, on the invited speakers
 	Von     string    `json:"von"`               // the admin's login
 	Am      time.Time `json:"am"`
 	Bis     time.Time `json:"bis,omitzero"`     // zero: until ended
 	Beendet time.Time `json:"beendet,omitzero"` // when an admin ended it
 	Mal     int       `json:"mal,omitempty"`    // how often the guest switched
 	Zuletzt time.Time `json:"zuletzt,omitzero"` // and when last
+	Zu      bool      `json:"zu,omitempty"`     // the link takes nobody new: a guest was sent out, who has it (Neuer)
+	Leute   []Person  `json:"leute,omitempty"`  // who signed in with the link, in their order
+}
+
+// Person is one guest who said a name at the link (owner 2026-12-26: „nach
+// einem Namen fragen und die Anmeldezeit merken … einzelne Gäste raus
+// schmeißen“): one browser, known by its own token, kept as a hash.
+type Person struct {
+	ID      string    `json:"id"`
+	Hash    string    `json:"hash"`
+	Name    string    `json:"name"`
+	Seit    time.Time `json:"seit"`
+	Mal     int       `json:"mal,omitempty"`
+	Zuletzt time.Time `json:"zuletzt,omitzero"`
+	Raus    time.Time `json:"raus,omitzero"` // sent out by an admin
 }
 
 // Gilt says whether e still opens at now.
@@ -173,14 +211,14 @@ func (b *Buch) aendern(f func([]Einladung) ([]Einladung, error)) error {
 	return jsonfile.Save(b.Pfad, all)
 }
 
-// Neu makes an invitation by von for name, its rooms and things, until bis
+// Neu makes an invitation by von for name, its rooms, things and music, until bis
 // (zero: until ended), and says the link's token: the only time it exists.
-func (b *Buch) Neu(von, name string, raeume, geraete []string, bis time.Time) (string, Einladung, error) {
+func (b *Buch) Neu(von, name string, raeume, geraete []string, musik Musik, bis time.Time) (string, Einladung, error) {
 	name, raeume, geraete = strings.Join(strings.Fields(name), " "), sauber(raeume), sauber(geraete)
 	switch {
 	case len(raeume)+len(geraete) == 0:
 		return "", Einladung{}, ErrLeer
-	case utf8.RuneCountInString(name) > NameLaenge || len(raeume)+len(geraete) > Dinge || !bis.IsZero() && !bis.After(b.now()):
+	case utf8.RuneCountInString(name) > NameLaenge || len(raeume)+len(geraete) > Dinge || len(musik.Listen) > Dinge || !bis.IsZero() && !bis.After(b.now()):
 		return "", Einladung{}, ErrForm
 	}
 	for _, id := range geraete {
@@ -188,10 +226,8 @@ func (b *Buch) Neu(von, name string, raeume, geraete []string, bis time.Time) (s
 			return "", Einladung{}, ErrForm
 		}
 	}
-	raw := make([]byte, tokenBytes+8)
-	rand.Read(raw) // never fails (crypto/rand, Go 1.24)
-	token := base64.RawURLEncoding.EncodeToString(raw[:tokenBytes])
-	e := Einladung{ID: hex.EncodeToString(raw[tokenBytes:]), Hash: hash(token), Name: name, Raeume: raeume, Geraete: geraete, Von: von, Am: b.now(), Bis: bis}
+	token, id := neuesToken()
+	e := Einladung{ID: id, Hash: hash(token), Name: name, Raeume: raeume, Geraete: geraete, Musik: musik, Von: von, Am: b.now(), Bis: bis}
 	err := b.aendern(func(all []Einladung) ([]Einladung, error) {
 		now := b.now()
 		if len(slices.DeleteFunc(slices.Clone(all), func(x Einladung) bool { return !x.Gilt(now) })) >= Offen {
@@ -260,15 +296,116 @@ func (b *Buch) Zum(token string) (Einladung, error) {
 	return Einladung{}, ErrWeg
 }
 
-// Benutzt counts one switch of the invitation id.
-func (b *Buch) Benutzt(id string) error {
+// neuesToken is a fresh capability and a fresh id.
+func neuesToken() (token, id string) {
+	raw := make([]byte, tokenBytes+8)
+	rand.Read(raw) // never fails (crypto/rand, Go 1.24)
+	return base64.RawURLEncoding.EncodeToString(raw[:tokenBytes]), hex.EncodeToString(raw[tokenBytes:])
+}
+
+// eine changes the invitation id, which must still open.
+func (b *Buch) eine(id string, f func(*Einladung) error) error {
 	return b.aendern(func(all []Einladung) ([]Einladung, error) {
-		for i := range all {
-			if all[i].ID == id {
-				all[i].Mal++
-				all[i].Zuletzt = b.now()
+		i := slices.IndexFunc(all, func(e Einladung) bool { return e.ID == id })
+		switch {
+		case i < 0:
+			return nil, ErrWeg
+		case !all[i].Gilt(b.now()):
+			return nil, ErrVorbei
+		}
+		return all, f(&all[i])
+	})
+}
+
+// Anmelden signs a person in by name on the invitation id and says their own token.
+func (b *Buch) Anmelden(id, name string) (token string, p Person, err error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if n := utf8.RuneCountInString(name); n == 0 || n > NameLaenge {
+		return "", Person{}, ErrForm
+	}
+	token, pid := neuesToken()
+	p = Person{ID: pid, Hash: hash(token), Name: name, Seit: b.now()}
+	err = b.eine(id, func(e *Einladung) error {
+		switch {
+		case e.Zu:
+			return ErrZu
+		case len(e.Leute) >= Gaeste:
+			return ErrVoll
+		}
+		e.Leute = append(e.Leute, p)
+		return nil
+	})
+	return token, p, err
+}
+
+// Gast is the person token belongs to, with their invitation: ErrRaus for one
+// sent out, ErrVorbei for an invitation over, ErrWeg for none. It does not ask
+// for the link's own token, so a new link (Neuer) leaves who is in, in.
+func (b *Buch) Gast(token string) (Einladung, Person, error) {
+	if len(token) != 43 {
+		return Einladung{}, Person{}, ErrWeg
+	}
+	all, err := b.Alle()
+	if err != nil {
+		return Einladung{}, Person{}, err
+	}
+	h := hash(token)
+	for _, e := range all {
+		for _, p := range e.Leute {
+			if subtle.ConstantTimeCompare([]byte(p.Hash), []byte(h)) != 1 {
+				continue
+			}
+			switch {
+			case !p.Raus.IsZero():
+				return e, p, ErrRaus
+			case !e.Gilt(b.now()):
+				return e, p, ErrVorbei
+			}
+			return e, p, nil
+		}
+	}
+	return Einladung{}, Person{}, ErrWeg
+}
+
+// Hinaus sends one person out at once. They hold the link, so it takes nobody
+// new from then on; who is in stays in.
+func (b *Buch) Hinaus(id, person string) (p Person, err error) {
+	err = b.eine(id, func(e *Einladung) error {
+		i := slices.IndexFunc(e.Leute, func(p Person) bool { return p.ID == person })
+		if i < 0 {
+			return ErrWeg
+		}
+		if e.Leute[i].Raus.IsZero() {
+			e.Leute[i].Raus, e.Zu = b.now(), true
+		}
+		p = e.Leute[i]
+		return nil
+	})
+	return p, err
+}
+
+// Neuer gives the invitation id a new link; the old one takes nobody any more.
+func (b *Buch) Neuer(id string) (token string, e Einladung, err error) {
+	token, _ = neuesToken()
+	err = b.eine(id, func(x *Einladung) error {
+		x.Hash, x.Zu = hash(token), false
+		e = *x
+		return nil
+	})
+	return token, e, err
+}
+
+// Benutzt counts one switch of person on the invitation id.
+func (b *Buch) Benutzt(id, person string) error {
+	return b.eine(id, func(e *Einladung) error {
+		e.Mal++
+		e.Zuletzt = b.now()
+		for i := range e.Leute {
+			if e.Leute[i].ID == person {
+				e.Leute[i].Mal++
+				e.Leute[i].Zuletzt = e.Zuletzt
 			}
 		}
-		return all, nil
+		return nil
 	})
 }

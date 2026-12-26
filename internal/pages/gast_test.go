@@ -41,11 +41,13 @@ func gastHaus(t *testing.T) (*hafake.HA, StartConfig, string) {
 	fake.Set("light.bad", "off", map[string]any{"friendly_name": "Badlicht"})
 	fake.Set("cover.garage", "closed", map[string]any{"friendly_name": "Garagentor", "device_class": "garage", "supported_features": 3.0})
 	g := gast.Oeffnen(t.TempDir())
-	token, _, err := g.Neu("anna", "Oma", []string{"Küche"}, []string{"light.flur", "cover.garage", "lock.haustuer"}, time.Time{})
+	token, _, err := g.Neu("anna", "Oma", []string{"Küche"}, []string{"light.flur", "cover.garage", "lock.haustuer"}, gast.Musik{}, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fake, StartConfig{HA: hc, Gaeste: g}, token
+	cfg := StartConfig{HA: hc, Gaeste: g}
+	gastDrin(t, cfg, token, "Oma")
+	return fake, cfg, token
 }
 
 // gastReq is a request as Caddy hands it on: the client's address in
@@ -66,9 +68,27 @@ func gastReq(t *testing.T, h http.HandlerFunc, method, path, ip string, form url
 			req.Header.Set(k, v)
 		}
 	}
+	if token, _, _ := strings.Cut(strings.TrimPrefix(req.URL.Path, GastPrefix), "/"); req.Header.Get("Cookie") == "" && gastKekse[token] != "" {
+		req.Header.Set("Cookie", gastKekse[token])
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+// gastKekse are the cookies of who signed in, by the link's token: gastReq sends them.
+var gastKekse = map[string]string{}
+
+// gastDrin signs name in with the link token, as the guest's form does.
+func gastDrin(t *testing.T, cfg StartConfig, token, name string) string {
+	t.Helper()
+	rec := gastReq(t, Gast(cfg), "POST", GastPrefix+token, zuhauseIP, url.Values{"name": {name}}, nil)
+	cs := rec.Result().Cookies()
+	if rec.Code != http.StatusSeeOther || len(cs) != 1 || !cs[0].HttpOnly || !cs[0].Secure || cs[0].Path != GastPrefix {
+		t.Fatalf("signing in: %d %v\n%s", rec.Code, cs, rec.Body)
+	}
+	gastKekse[token] = cs[0].Name + "=" + cs[0].Value
+	return gastKekse[token]
 }
 
 const zuhauseIP, draussenIP = "192.168.178.23", "203.0.113.9"
@@ -133,7 +153,7 @@ func TestGastAbgelaufen(t *testing.T) {
 	fake, cfg, token := gastHaus(t)
 	now := time.Now()
 	cfg.Gaeste.Now = func() time.Time { return now }
-	kurz, _, _ := cfg.Gaeste.Neu("anna", "Paul", []string{"Küche"}, nil, now.Add(time.Hour))
+	kurz, _, _ := cfg.Gaeste.Neu("anna", "Paul", []string{"Küche"}, nil, gast.Musik{}, now.Add(time.Hour))
 	h := Gast(cfg)
 	all, _ := cfg.Gaeste.Alle()
 	for _, e := range all {

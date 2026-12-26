@@ -3397,6 +3397,16 @@ for is 400, one HA does not know 404.
   done, refused, failed, 30 s timeout), once; `POST tun=beenden geraet=<id>`
   (after its question) ends one. The list: each invitation's name, until
   when or ended/expired, rooms and things, how often it switched.
+  Beside it since 2026-12-26: the music the guest may choose (`musik=radio`,
+  `liste=<playlist id>` of the admin's own; needs an invited speaker), the
+  link's QR code, under each invitation who signed in (name, since when, how
+  often) with „Rauswerfen“ (`tun=hinaus geraet=<id>.<person>`: at once, and
+  the link takes nobody new) and „Neuer QR-Code“ (`tun=neuer geraet=<id>`).
+- The guest's page asks for a name first (`POST name`, a cookie
+  `homes_gast_<id>`; without it no thing is shown or switched); a chosen
+  station or playlist is `POST geraet tun=musik.sender|musik.liste wert`,
+  answered when the speaker plays (502 „Die Musik startet gerade nicht.“);
+  one thrown out reads „Dein Zugang ist beendet.“ (403).
 - **`/gast/<token>`** (no login, no proxy secret; laib's route lets it
   past Authelia from the LAN only, `lanBypass`): only from a private,
   loopback or link-local address as Caddy saw it, else 403 „Dieser Link

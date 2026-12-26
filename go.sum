@@ -1,2 +1,4 @@
 github.com/mdopp/gestaltung v0.2.1 h1:Qn/b+z00u/FbkIOt/DXW11r/PTQRFI1hsBzVEm+e5Qw=
 github.com/mdopp/gestaltung v0.2.1/go.mod h1:vxJo+D5MQ155EpBYMGTukWbh3hXNHqcyB1plj7rvJk4=
+rsc.io/qr v0.2.0 h1:6vBLea5/NRMVTz8V66gipeLycZMl/+UlFmk8DvqQ6WY=
+rsc.io/qr v0.2.0/go.mod h1:IF+uZjkb9fqyeF/4tlBoynqmQxUoPfWEKh921coOuXs=

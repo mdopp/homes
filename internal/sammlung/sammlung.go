@@ -194,10 +194,32 @@ func (s *Service) Lesen(ctx context.Context, person string) (Alles, error) {
 			e.Auf(&a.Lieder[i])
 		}
 	}
-	ps, err := s.Musik.Playlists(ctx, person)
-	if err != nil {
+	if a.Playlists, err = s.listen(ctx, person, da); err != nil {
 		return a, err
 	}
+	if s.Mix != nil {
+		if st, err := s.Mix.Von(person); err == nil {
+			a.MixID = st.Mix.ID
+		}
+	}
+	return a, nil
+}
+
+// Listen are the playlists the person has, with the songs that are in the music.
+func (s *Service) Listen(ctx context.Context, person string) ([]jellyfin.Playlist, error) {
+	_, da, err := s.stand(ctx, immer)
+	if err != nil {
+		return nil, err
+	}
+	return s.listen(ctx, person, da)
+}
+
+func (s *Service) listen(ctx context.Context, person string, da map[string]bool) ([]jellyfin.Playlist, error) {
+	ps, err := s.Musik.Playlists(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	out := []jellyfin.Playlist{}
 	for _, p := range ps {
 		lieder := []string{}
 		for _, l := range p.Lieder {
@@ -206,15 +228,10 @@ func (s *Service) Lesen(ctx context.Context, person string) (Alles, error) {
 			}
 		}
 		if p.Lieder = lieder; len(lieder) > 0 || p.Eigen { // one of films only is none here
-			a.Playlists = append(a.Playlists, p)
+			out = append(out, p)
 		}
 	}
-	if s.Mix != nil {
-		if st, err := s.Mix.Von(person); err == nil {
-			a.MixID = st.Mix.ID
-		}
-	}
-	return a, nil
+	return out, nil
 }
 
 // bekannt are the ids the phone may ask for: the songs, their albums and bands.

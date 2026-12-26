@@ -209,7 +209,7 @@ func tabelle(s site) []modul.Route {
 	}
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
-			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, Inverted: s.inverted, Loc: s.hh.Loc})})
+			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Inverted: s.inverted, Loc: s.hh.Loc})})
 	}
 	return rs
 }
@@ -258,7 +258,7 @@ func familyOf(s site) pages.StartConfig {
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)
 	if s.napi.HA != nil {
-		family.Gaeste = s.gaeste // Box → Gäste (ADR 0007)
+		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {
@@ -282,6 +282,22 @@ func familyOf(s site) pages.StartConfig {
 		family.Ablage = napi.NewUploads(s.napi.UploadDir)
 	}
 	return family
+}
+
+// gastMusikOf is the music a guest may be given (ADR 0007 §2): the app's
+// player's stations and playlists; nil without either.
+func gastMusikOf(s site) *pages.GastMusik {
+	if s.napi.HA == nil || s.napi.Radio == nil && s.napi.Sammlung == nil {
+		return nil
+	}
+	m := &pages.GastMusik{Boxen: &player.Lautsprecher{HA: s.napi.HA}, Radio: s.napi.Radio}
+	if s.napi.Radio != nil {
+		m.Boxen.Sender = s.napi.Radio.Ist
+	}
+	if s.napi.Sammlung != nil {
+		m.Listen = s.napi.Sammlung.Listen
+	}
+	return m
 }
 
 // archivOf is who has a message archive and where it opens: archiv.<domain>,
