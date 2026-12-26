@@ -20,7 +20,7 @@ import (
 // old line (Musik, Podcasts, Discogs, Netzlaufwerk), a plugin's own, and
 // what moved here from Start (Heute onto Kalender, the energy onto
 // Energie). The same twelve as the app's (owner 2026-12-23); the rest is
-// behind Hören & Sehen and the gear (zahnrad.go).
+// behind Hören and the gear (zahnrad.go).
 
 // kachelZeile is a tile's line and whether it wants attention (orange).
 type kachelZeile struct {

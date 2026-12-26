@@ -682,7 +682,7 @@ test('Dokumente leads with Paperless, then filing, the title after a file', asyn
   await expect(page.locator('.gewaehlt')).toHaveText('brief.pdf');
 });
 
-// owner 2026-12-06: there is no Mehr and no bar; every page leads back to Start, whose tiles, Hören & Sehen and the gear lead to every area.
+// owner 2026-12-06: there is no Mehr and no bar; every page leads back to Start, whose tiles, Hören and the gear lead to every area.
 test('there is no Mehr; a page leads back to Start, Start leads to every area', async ({ page }) => {
   expect((await page.goto('/mehr')).status()).toBe(404);
   await page.goto('/raeume');
@@ -694,10 +694,9 @@ test('there is no Mehr; a page leads back to Start, Start leads to every area', 
   await expect(page).toHaveURL(/\/notizen$/);
 });
 
-test('a film goes on the wish list from Gesehen & Gehört, one the box has does not', async ({ page }) => {
+test('a film goes on the wish list from Sehen, one the box has does not', async ({ page }) => {
   await page.goto('/gesehen');
   await expect(page.getByText('Dark')).toBeVisible();
-  await expect(page.getByText('Krabat')).toBeVisible();
   const title = 'Arrival ' + Date.now();
   await page.getByLabel('Titel').fill(title);
   await page.getByRole('button', { name: 'Auf die Wunschliste' }).click();
@@ -1447,8 +1446,9 @@ test("Start is the app's start screen", async ({ page }) => {
   for (const gone of ['Braucht dich', 'Heute', 'Im Haus', 'Alles in Ordnung']) await expect(page.getByRole('heading', { name: gone, exact: true })).toHaveCount(0);
   await expect(page.locator('.datum')).toHaveCount(0);
   await expect(page.locator('nav.tabs')).toHaveCount(0);
-  await tiles.getByRole('link', { name: /^Hören & Sehen/ }).click();
-  for (const area of [/^Musik für dich/, /^Musik(?! für)/, /^Podcasts/, /^Gesehen/]) await expect(page.getByRole('link', { name: area })).toBeVisible();
+  await tiles.getByRole('link', { name: /^Hören/ }).click();
+  for (const area of [/^Musik für dich/, /^Musik(?! für)/, /^Podcasts/]) await expect(page.getByRole('link', { name: area })).toBeVisible();
+  await expect(page.getByText('Krabat')).toBeVisible(); // heard last; what is watched has its own tile (owner 2026-12-25)
   await page.goto('/einstellungen');
   await expect(page.getByRole('link', { name: /^Meine Daten/ })).toBeVisible();
   await expect(page.locator('p.konto').getByRole('link', { name: 'Abmelden' })).toHaveAttribute('href', '/abmelden');

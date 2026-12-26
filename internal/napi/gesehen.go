@@ -13,10 +13,12 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
-// gesehenAPI is Gesehen & Gehört in the app (owner 2026-12-24): what the
-// device's person watched and listened to, never anybody else's, and a wish.
+// gesehenAPI is „Sehen“ in the app (owner 2026-12-24, -25): what the
+// device's person watched, never anybody else's, and the wishes. What they
+// heard is on Hören, which the app draws from what it plays itself.
 type gesehenAPI struct {
 	svc    *gesehen.Service
+	liste  *wuenscheAPI // nil: no wish list
 	loc    *time.Location
 	now    func() time.Time
 	whoami func(string) (string, bool)
@@ -32,7 +34,8 @@ type gesehenAntwort struct {
 	Arten       []gesehen.Art   `json:"arten,omitempty"` // what a wish can be; none without the list
 	Hinweis     string          `json:"hinweis,omitempty"`
 	Wunschliste *gesehen.Karte  `json:"wunschliste,omitempty"`
-	Satz        string          `json:"satz,omitempty"` // what the wish did
+	Wuensche    *wunschliste    `json:"wuensche,omitempty"` // every open wish, as GET /napi/musik has it
+	Satz        string          `json:"satz,omitempty"`     // what the wish did
 }
 
 func (g *gesehenAPI) get(w http.ResponseWriter, r *http.Request) {
@@ -53,14 +56,18 @@ func (g *gesehenAPI) get(w http.ResponseWriter, r *http.Request) {
 	if g.svc.Filme != nil {
 		lesen = append(lesen, func(ctx context.Context) gesehen.Karte { return g.svc.Geschaut(ctx, person, now, loc) })
 	}
-	if g.svc.Buecher != nil {
-		lesen = append(lesen, func(ctx context.Context) gesehen.Karte { return g.svc.Gehoert(ctx, person, now, loc) })
-	}
 	if g.svc.DAV != nil {
 		lesen = append(lesen, g.svc.Gewuenschtes)
 	}
 	karten := make([]gesehen.Karte, len(lesen)) // at once: a slow one is said so, the others are there
 	var wg sync.WaitGroup
+	if g.liste != nil {
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(r.Context(), anzeigeFrist)
+			defer cancel()
+			out.Wuensche = g.liste.lesen(ctx)
+		})
+	}
 	for i, l := range lesen {
 		wg.Go(func() {
 			ctx, cancel := context.WithTimeout(r.Context(), anzeigeFrist)

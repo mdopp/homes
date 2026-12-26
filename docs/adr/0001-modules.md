@@ -881,3 +881,9 @@ backend.
   when Jellyfin says it is the person's own.
 - **On a speaker Music Assistant plays**, told the songs by their ids; no
   address without a login is opened for it.
+
+**2026-12-25, „Sehen“ apart from „Hören“** (owner: „Ich würde "sehen"
+herauslösen und separat aufführen.“). The area `gesehen` is a tile of its own
+with films, series and their wishes; the tile `hoeren` is one page in the app
+for music, podcasts, books and radio. The ids and paths stay (`/hoeren-sehen`,
+`/gesehen`): icons on home screens and older apps hold them.

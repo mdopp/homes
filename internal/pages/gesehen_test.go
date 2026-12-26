@@ -41,9 +41,9 @@ func (f *filmeFake) Geschaut(ctx context.Context, person string, n int) ([]jelly
 
 func (f *filmeFake) HatFilm(context.Context, string) (string, bool, error) { return "", false, nil }
 
-// haus#152: Gesehen & Gehört under Mehr — the person's films and series
-// from Jellyfin and books from Audiobookshelf, last first, with the
-// episode, the year, how far; „Was als Nächstes?“ puts a title on the film
+// haus#152, owner 2026-12-25: „Sehen“ has the person's films and series
+// from Jellyfin, last first, with the episode, the year; Hören their books
+// from Audiobookshelf and how far; „Was als Nächstes?“ puts a title on the film
 // and book wish list and says so on the page; a missing account, an app
 // not answering or answering too late each one plain line; a wish that
 // fails keeps its title; only from Homes' own page; no backends, no page.
@@ -65,16 +65,23 @@ func TestGesehenPage(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("%d", code)
 	}
-	mustContain(t, body, "<h1>Gesehen &amp; Gehört</h1>", "Dark <span class=k>Serie · S2E3 · Der Plan · gestern", "Dune <span class=k>Film · 2021 · ",
-		"Krabat <span class=k>Hörbuch · 40 % · heute", "Momo <span class=k>Hörbuch · zu Ende gehört · ", "<h2 id=k-naechstes>Was als Nächstes?</h2>",
+	mustContain(t, body, "<h1>Sehen</h1>", "Dark <span class=k>Serie · S2E3 · Der Plan · gestern", "Dune <span class=k>Film · 2021 · ",
+		"<h2 id=k-naechstes>Was als Nächstes?</h2>",
 		`<input type=radio name=art value=Film checked>`, `data-laeuft="Schaut nach …"`, "Noch nichts gewünscht")
 	before(t, body, "Dark", "Dune")
-	before(t, body, "Krabat", "Momo")
+	mustNotContain(t, body, "Krabat")
 	mustContain(t, body, `<nav class=zurueck`) // the way back to Start, where its tile is
 
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "ben", "family")
-	mustContain(t, body, gesehen.SagtJellyfinNone, gesehen.SagtABSNoUser)
-	mustNotContain(t, body, "Krabat", "Dark")
+	mustContain(t, body, gesehen.SagtJellyfinNone)
+	mustNotContain(t, body, "Dark")
+	_, body, _ = familyPage(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "family")
+	mustContain(t, body, "<h1>Hören</h1>", "Krabat <span class=k>Hörbuch · 40 % · heute", "Momo <span class=k>Hörbuch · zu Ende gehört · ")
+	before(t, body, "Krabat", "Momo")
+	mustNotContain(t, body, "Dark")
+	_, body, _ = familyPageAs(t, HoerenSehen, cfg, "GET", HoerenSehenPath, "ben", "family,admins")
+	mustContain(t, body, gesehen.SagtABSNoUser)
+	mustNotContain(t, body, "Krabat")
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "carla", "family")
 	mustContain(t, body, gesehen.SagtJellyfinNoUser)
 	_, body, _ = familyPageAs(t, Gesehen, cfg, "GET", GesehenPath, "ben", "family,admins") // an admin sees only their own too
@@ -109,18 +116,17 @@ func TestGesehenPage(t *testing.T) {
 	// Jellyfin refusing, then too slow: one plain line each, the rest of the page still there
 	filme.err = errors.New("jellyfin 500")
 	_, body, _ = familyPage(t, Gesehen, cfg, "GET", GesehenPath, "family")
-	mustContain(t, body, gesehen.SagtJellyfinDown, "Krabat")
+	mustContain(t, body, gesehen.SagtJellyfinDown, "Was als Nächstes?")
 	filme.err, filme.slow = nil, true
 	old := backendWait
 	backendWait = 100 * time.Millisecond
 	defer func() { backendWait = old }()
 	_, body, _ = familyPage(t, Gesehen, cfg, "GET", GesehenPath, "family")
-	mustContain(t, body, gesehen.SagtJellyfinDown, "Krabat")
+	mustContain(t, body, gesehen.SagtJellyfinDown, "Was als Nächstes?")
 
 	// only Audiobookshelf, no list: no Geschaut card, no wish form
 	_, body, _ = familyPage(t, Gesehen, StartConfig{Gesehen: &gesehen.Service{Buecher: svc.Buecher}}, "GET", GesehenPath, "family")
-	mustContain(t, body, "Krabat")
-	mustNotContain(t, body, "Geschaut", "Was als Nächstes?")
+	mustNotContain(t, body, "Krabat", "Geschaut", "Was als Nächstes?")
 	if code, body, _ := familyPage(t, Gesehen, StartConfig{}, "GET", GesehenPath, "family"); code != http.StatusOK || !strings.Contains(body, "Gibt es hier noch nicht") {
 		t.Errorf("without backends → %d, want the trace", code)
 	}
