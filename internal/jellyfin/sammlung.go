@@ -65,7 +65,12 @@ const aufEinmal = 1000
 
 // jeLied calls f with every song of the folder that q asks for.
 func jeLied[T any](ctx context.Context, c *Client, ordner string, q url.Values, f func(T)) error {
-	for k, v := range map[string]string{"ParentId": ordner, "IncludeItemTypes": "Audio", "Recursive": "true", "SortBy": "SortName,DateCreated",
+	return jedes(ctx, c, "Audio", ordner, q, f)
+}
+
+// jedes calls f with every item of the kind art below the folder.
+func jedes[T any](ctx context.Context, c *Client, art, ordner string, q url.Values, f func(T)) error {
+	for k, v := range map[string]string{"ParentId": ordner, "IncludeItemTypes": art, "Recursive": "true", "SortBy": "SortName,DateCreated",
 		"EnableImages": "false", "EnableTotalRecordCount": "false", "Limit": strconv.Itoa(aufEinmal)} {
 		q.Set(k, v)
 	}
@@ -124,7 +129,36 @@ func (c *Client) Alles(ctx context.Context, ordner string) ([]Stueck, error) {
 		}
 		ls = append(ls, s)
 	})
-	return ls, err
+	if err != nil {
+		return ls, err
+	}
+	return ls, c.albenNennen(ctx, ordner, ls)
+}
+
+// ohneTitel is an album nobody named: neither a song's tag nor its folder.
+const ohneTitel = "Ohne Titel"
+
+// albenNennen gives the songs whose own tag names no album the name Jellyfin
+// has for it (its folder's), so no album stands in a list without one.
+func (c *Client) albenNennen(ctx context.Context, ordner string, ls []Stueck) error {
+	leer := func(s Stueck) bool { return s.AlbumID != "" && strings.TrimSpace(s.Album) == "" }
+	if !slices.ContainsFunc(ls, leer) {
+		return nil
+	}
+	type album struct {
+		ID   string `json:"Id"`
+		Name string `json:"Name"`
+	}
+	namen := map[string]string{}
+	if err := jedes(ctx, c, "MusicAlbum", ordner, url.Values{"EnableUserData": {"false"}}, func(a album) { namen[a.ID] = strings.TrimSpace(a.Name) }); err != nil {
+		return err
+	}
+	for i := range ls {
+		if leer(ls[i]) {
+			ls[i].Album = cmp.Or(namen[ls[i].AlbumID], ohneTitel)
+		}
+	}
+	return nil
 }
 
 // Eigenes is what one person did with a song.
