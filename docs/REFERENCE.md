@@ -298,6 +298,13 @@ asks the internet and waits for its button.
   `POST {"tun":"start|weiter|abschliessen|verwerfen","fuer","wie","titel"}`
   orders the scanner as the page does; for a start or weiter the answer's `tut`
   and `seit` go with the next questions, so `scan` says what came of it.
+- **`GET /napi/kontakte`** is *Kontakte* there (`POST` is the phone's own
+  book): `{"teile":[{"titel","kontakte":[{"uid","name","text","seite",
+  "zeilen":[{"art":"telefon|mail|adresse","wert","text"}]}],"hinweis",
+  "fragen","gaeste"}]}`, the household's book, the person's own
+  Handy-Kontakte, for an admin the guests of the open invitations (`gaeste`),
+  by name and with all of a contact, so a tap opens it at once. `fragen`: this
+  person may ask with `POST /napi/kontakte/fragen` and its `uid`.
 - **`GET /napi/energie?zeitraum=tag|woche|monat|jahr`** is *Energie* there:
   `{"hinweis","jetzt":{"titel","knoten":[{"id","zahl","text","mehr","voll"}],
   "wege":[{"von","nach","teil"}]},"zeitraum","titel","summe":{…,"autarkie"},
