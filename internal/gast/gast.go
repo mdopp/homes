@@ -47,8 +47,12 @@ const (
 	NameLaenge = 40
 	// Dinge is the most rooms and things one invitation may name together.
 	Dinge = 200
-	// Gaeste is how many people may sign in on one invitation.
-	Gaeste     = 50
+	// Gaeste is how many people may be in on one invitation.
+	Gaeste = 50
+	// Fragen is how many may wait for an admin's yes on one invitation, each
+	// for FragenBis: after it the question is gone, and may be asked again.
+	Fragen     = 10
+	FragenBis  = 24 * time.Hour
 	tokenBytes = 32 // the link's randomness: 256 bits
 )
 
@@ -57,7 +61,7 @@ var (
 	ErrVorbei  = protokoll.Errorf("gast: invitation over")    // ended or expired
 	ErrZuViele = protokoll.Errorf("gast: too many open")      // Offen
 	ErrLeer    = protokoll.Errorf("gast: nothing to switch")  // no room and no thing
-	ErrZu      = protokoll.Errorf("gast: the link takes nobody new")
+	ErrWartet  = protokoll.Errorf("gast: waits for an admin's yes")
 	ErrRaus    = protokoll.Errorf("gast: sent out by an admin")
 	ErrVoll    = protokoll.Errorf("gast: too many people on one invitation") // Gaeste
 	ErrForm    = protokoll.Errorf("gast: a field has no shape")
@@ -116,13 +120,13 @@ type Einladung struct {
 	Beendet time.Time `json:"beendet,omitzero"` // when an admin ended it
 	Mal     int       `json:"mal,omitempty"`    // how often the guest switched
 	Zuletzt time.Time `json:"zuletzt,omitzero"` // and when last
-	Zu      bool      `json:"zu,omitempty"`     // the link takes nobody new: a guest was sent out, who has it (Neuer)
 	Leute   []Person  `json:"leute,omitempty"`  // who signed in with the link, in their order
 }
 
 // Person is one guest who said a name at the link (owner 2026-12-26: „nach
 // einem Namen fragen und die Anmeldezeit merken … einzelne Gäste raus
-// schmeißen“): one browser, known by its own token, kept as a hash.
+// schmeißen“): one browser, known by its own token, kept as a hash. It is in
+// only after an admin's yes (owner: „von mir/einem Admin freigegeben“).
 type Person struct {
 	ID      string    `json:"id"`
 	Hash    string    `json:"hash"`
@@ -130,8 +134,12 @@ type Person struct {
 	Seit    time.Time `json:"seit"`
 	Mal     int       `json:"mal,omitempty"`
 	Zuletzt time.Time `json:"zuletzt,omitzero"`
-	Raus    time.Time `json:"raus,omitzero"` // sent out by an admin
+	Ja      time.Time `json:"ja,omitzero"`   // let in by an admin; zero: waits
+	Raus    time.Time `json:"raus,omitzero"` // refused or sent out by an admin
 }
+
+// Wartet says whether p waits for an admin's yes.
+func (p Person) Wartet() bool { return p.Ja.IsZero() && p.Raus.IsZero() }
 
 // Gilt says whether e still opens at now.
 func (e Einladung) Gilt(now time.Time) bool {
@@ -193,6 +201,9 @@ func (b *Buch) Alle() ([]Einladung, error) {
 func (b *Buch) frisch(all []Einladung) []Einladung {
 	now := b.now()
 	all = slices.DeleteFunc(all, func(e Einladung) bool { return !e.Gilt(now) && now.Sub(e.Ende()) > Aufheben })
+	for i := range all {
+		all[i].Leute = slices.DeleteFunc(all[i].Leute, func(p Person) bool { return p.Wartet() && now.Sub(p.Seit) > FragenBis })
+	}
 	slices.SortStableFunc(all, func(x, y Einladung) int { return y.Am.Compare(x.Am) })
 	return all
 }
@@ -317,7 +328,8 @@ func (b *Buch) eine(id string, f func(*Einladung) error) error {
 	})
 }
 
-// Anmelden signs a person in by name on the invitation id and says their own token.
+// Anmelden takes a person's name on the invitation id and says their own
+// token; they wait until Herein. The oldest refused ones make room.
 func (b *Buch) Anmelden(id, name string) (token string, p Person, err error) {
 	name = strings.Join(strings.Fields(name), " ")
 	if n := utf8.RuneCountInString(name); n == 0 || n > NameLaenge {
@@ -326,11 +338,19 @@ func (b *Buch) Anmelden(id, name string) (token string, p Person, err error) {
 	token, pid := neuesToken()
 	p = Person{ID: pid, Hash: hash(token), Name: name, Seit: b.now()}
 	err = b.eine(id, func(e *Einladung) error {
-		switch {
-		case e.Zu:
-			return ErrZu
-		case len(e.Leute) >= Gaeste:
+		drin, wartet := 0, 0
+		for _, x := range e.Leute {
+			if x.Wartet() {
+				wartet++
+			} else if x.Raus.IsZero() {
+				drin++
+			}
+		}
+		if drin >= Gaeste || wartet >= Fragen {
 			return ErrVoll
+		}
+		if i := slices.IndexFunc(e.Leute, func(x Person) bool { return !x.Raus.IsZero() }); i >= 0 && len(e.Leute) >= 2*Gaeste {
+			e.Leute = slices.Delete(e.Leute, i, i+1)
 		}
 		e.Leute = append(e.Leute, p)
 		return nil
@@ -339,7 +359,7 @@ func (b *Buch) Anmelden(id, name string) (token string, p Person, err error) {
 }
 
 // Gast is the person token belongs to, with their invitation: ErrRaus for one
-// sent out, ErrVorbei for an invitation over, ErrWeg for none. It does not ask
+// sent out, ErrWartet for one no admin let in yet, ErrVorbei for an invitation over, ErrWeg for none. It does not ask
 // for the link's own token, so a new link (Neuer) leaves who is in, in.
 func (b *Buch) Gast(token string) (Einladung, Person, error) {
 	if len(token) != 43 {
@@ -360,6 +380,8 @@ func (b *Buch) Gast(token string) (Einladung, Person, error) {
 				return e, p, ErrRaus
 			case !e.Gilt(b.now()):
 				return e, p, ErrVorbei
+			case p.Wartet():
+				return e, p, ErrWartet
 			}
 			return e, p, nil
 		}
@@ -367,17 +389,33 @@ func (b *Buch) Gast(token string) (Einladung, Person, error) {
 	return Einladung{}, Person{}, ErrWeg
 }
 
-// Hinaus sends one person out at once. They hold the link, so it takes nobody
-// new from then on; who is in stays in.
-func (b *Buch) Hinaus(id, person string) (p Person, err error) {
+// Herein lets one person in who waits.
+func (b *Buch) Herein(id, person string) (Person, error) {
+	return b.leute(id, person, func(p *Person) {
+		if p.Wartet() {
+			p.Ja = b.now()
+		}
+	})
+}
+
+// Hinaus refuses one person who waits, or sends them out, at once. With the
+// link they can only ask again.
+func (b *Buch) Hinaus(id, person string) (Person, error) {
+	return b.leute(id, person, func(p *Person) {
+		if p.Raus.IsZero() {
+			p.Raus = b.now()
+		}
+	})
+}
+
+// leute changes one person on the invitation id.
+func (b *Buch) leute(id, person string, f func(*Person)) (p Person, err error) {
 	err = b.eine(id, func(e *Einladung) error {
 		i := slices.IndexFunc(e.Leute, func(p Person) bool { return p.ID == person })
 		if i < 0 {
 			return ErrWeg
 		}
-		if e.Leute[i].Raus.IsZero() {
-			e.Leute[i].Raus, e.Zu = b.now(), true
-		}
+		f(&e.Leute[i])
 		p = e.Leute[i]
 		return nil
 	})
@@ -388,7 +426,7 @@ func (b *Buch) Hinaus(id, person string) (p Person, err error) {
 func (b *Buch) Neuer(id string) (token string, e Einladung, err error) {
 	token, _ = neuesToken()
 	err = b.eine(id, func(x *Einladung) error {
-		x.Hash, x.Zu = hash(token), false
+		x.Hash = hash(token)
 		e = *x
 		return nil
 	})

@@ -79,13 +79,19 @@ func gastReq(t *testing.T, h http.HandlerFunc, method, path, ip string, form url
 // gastKekse are the cookies of who signed in, by the link's token: gastReq sends them.
 var gastKekse = map[string]string{}
 
-// gastDrin signs name in with the link token, as the guest's form does.
+// gastDrin signs name in with the link token, as the guest's form does, and lets them in.
 func gastDrin(t *testing.T, cfg StartConfig, token, name string) string {
 	t.Helper()
 	rec := gastReq(t, Gast(cfg), "POST", GastPrefix+token, zuhauseIP, url.Values{"name": {name}}, nil)
 	cs := rec.Result().Cookies()
 	if rec.Code != http.StatusSeeOther || len(cs) != 1 || !cs[0].HttpOnly || !cs[0].Secure || cs[0].Path != GastPrefix {
 		t.Fatalf("signing in: %d %v\n%s", rec.Code, cs, rec.Body)
+	}
+	if _, p, _ := cfg.Gaeste.Gast(cs[0].Value); true { // an admin says yes
+		alle, _ := cfg.Gaeste.Alle()
+		for _, e := range alle {
+			cfg.Gaeste.Herein(e.ID, p.ID)
+		}
 	}
 	gastKekse[token] = cs[0].Name + "=" + cs[0].Value
 	return gastKekse[token]
