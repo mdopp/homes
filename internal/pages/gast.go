@@ -226,7 +226,8 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 		_, loc := cfg.clock()
 		bei += " " + fmt.Sprintf(sp.T("gast.bis"), e.Bis.Add(-time.Second).In(loc).Format("02.01.2006"))
 	}
-	karten, stumm := gastKarten(sp, cfg.allAsSeen(states), reg, e, GastPrefix+token), ""
+	dinge := gastDinge(cfg.allAsSeen(states), reg, e)
+	karten, stumm := gastKarten(sp, dinge, reg.TempUnit, GastPrefix+token), ""
 	switch {
 	case haErr != nil || !ok:
 		logErrs("gast", map[string]error{"home assistant": haErr})
@@ -237,7 +238,10 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 	if gastInApp(r) {
 		a := gastAntwort{Stand: "drin", Titel: hallo, Text: bei, Karten: gastTeile(karten), Fehler: cmp.Or(problem, stumm)}
 		if haErr == nil && ok {
-			a.Karten = append(a.Karten, cfg.GastMusik.teile(r.Context(), sp, reg, e)...)
+			a.Raeume = gastRaeume(sp, dinge, reg.TempUnit)
+			var musik []fdKarte
+			musik, a.Musik = cfg.GastMusik.teile(r.Context(), sp, reg, e)
+			a.Karten = append(a.Karten, musik...)
 		}
 		gastSagen(w, a)
 		return
@@ -259,52 +263,71 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 	writePage(w, http.StatusOK, b)
 }
 
-// gastKarten are the invitation's things by room, rooms by name, „Ohne
-// Raum“ last: each a row with its state and only the buttons gast.Darf
-// names, posting to path; no link to a thing's page, no ☆, no slider.
-func gastKarten(sp texte.Sprache, states []ha.State, reg ha.Registry, e gast.Einladung, path string) []cards.Card {
-	byRoom := map[string][]cards.Row{}
+// gastRaumDinge are one room's things a guest may switch.
+type gastRaumDinge struct {
+	raum  string
+	dinge []ha.State
+}
+
+// gastDinge are the invitation's things by room, rooms and things by name,
+// „Ohne Raum“ last.
+func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumDinge {
+	byRoom := map[string][]ha.State{}
 	for _, s := range states {
 		room := oneLine(reg.Rooms[s.EntityID])
-		if reg.Hidden[s.EntityID] || !gast.Geeignet(s) || !e.Erlaubt(s.EntityID, room) {
-			continue
+		if !reg.Hidden[s.EntityID] && gast.Geeignet(s) && e.Erlaubt(s.EntityID, room) {
+			byRoom[room] = append(byRoom[room], s)
 		}
-		row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, reg.TempUnit)}
-		switch domain, _, _ := strings.Cut(s.EntityID, "."); domain {
-		case "light", "switch":
-			row.Action = umschalten(s, path)
-		case "cover":
-			row.Also = coverButtons(s, path)
-		case "media_player":
-			row.Action, row.Also = playerButtons(s, path)
-		}
-		for _, a := range append([]*cards.Action{row.Action}, row.Also...) {
-			if a != nil {
-				a.Path, a.Back, a.Frage = path, "", nil
-			}
-		}
-		if len(row.Also) == 0 {
-			row.Also = nil // one button or none: the row's own line
-		}
-		byRoom[room] = append(byRoom[room], row)
 	}
-	names := make([]string, 0, len(byRoom))
-	for n := range byRoom {
-		names = append(names, n)
+	out := make([]gastRaumDinge, 0, len(byRoom))
+	for n, dinge := range byRoom {
+		sort.SliceStable(dinge, func(i, j int) bool { return strings.ToLower(friendly(dinge[i])) < strings.ToLower(friendly(dinge[j])) })
+		out = append(out, gastRaumDinge{n, dinge})
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if (names[i] == "") != (names[j] == "") {
-			return names[j] == ""
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i].raum, out[j].raum
+		if (a == "") != (b == "") {
+			return b == ""
 		}
-		return strings.ToLower(names[i]) < strings.ToLower(names[j])
+		return strings.ToLower(a) < strings.ToLower(b)
 	})
-	out := make([]cards.Card, 0, len(names))
-	for _, n := range names {
-		rows := byRoom[n]
-		sort.SliceStable(rows, func(i, j int) bool { return strings.ToLower(rows[i].Text) < strings.ToLower(rows[j].Text) })
-		out = append(out, cards.Card{Title: roomTitle(n), Rows: rows})
+	return out
+}
+
+// gastKarten are they as the page's cards: each a row with its state and
+// only the buttons gast.Darf names, posting to path; no link to a thing's
+// page, no ☆, no slider.
+func gastKarten(sp texte.Sprache, dinge []gastRaumDinge, unit, path string) []cards.Card {
+	out := make([]cards.Card, 0, len(dinge))
+	for _, d := range dinge {
+		rows := make([]cards.Row, 0, len(d.dinge))
+		for _, s := range d.dinge {
+			rows = append(rows, gastZeile(sp, s, unit, path))
+		}
+		out = append(out, cards.Card{Title: roomTitle(d.raum), Rows: rows})
 	}
 	return out
+}
+
+func gastZeile(sp texte.Sprache, s ha.State, unit, path string) cards.Row {
+	row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, unit)}
+	switch domain, _, _ := strings.Cut(s.EntityID, "."); domain {
+	case "light", "switch":
+		row.Action = umschalten(s, path)
+	case "cover":
+		row.Also = coverButtons(s, path)
+	case "media_player":
+		row.Action, row.Also = playerButtons(s, path)
+	}
+	for _, a := range append([]*cards.Action{row.Action}, row.Also...) {
+		if a != nil {
+			a.Path, a.Back, a.Frage = path, "", nil
+		}
+	}
+	if len(row.Also) == 0 {
+		row.Also = nil // one button or none: the row's own line
+	}
+	return row
 }
 
 // gastKopf opens a guest's page: the house's look, the cards, the family

@@ -139,6 +139,29 @@ func card(s ha.State) map[string]any {
 	return c
 }
 
+const coverPosition = 4 // HA's supported_features bit
+
+// GastKarte is card for a guest (homes ADR 0007 §2): the thing, its state and
+// words, and of its features only what gast.Darf's switches are for: no page,
+// no level, no colour, nothing of what a player plays.
+func GastKarte(s ha.State, sp texte.Sprache, houseUnit string) map[string]any {
+	c := card(s)
+	if c == nil {
+		return nil
+	}
+	f, _ := s.Attributes["supported_features"].(float64)
+	for _, k := range append([]string{"page"}, controlAttrs...) {
+		delete(c, k)
+	}
+	switch c["domain"] {
+	case "cover":
+		c["supported_features"] = int(f) &^ coverPosition
+	case "media_player":
+		c["supported_features"] = int(f)
+	}
+	return worte(c, s, sp, houseUnit)
+}
+
 // worte adds the card's family words in sp (internal/geraetewort, the one
 // table the pages read too; the alignment of 2026-12-06): text, the state
 // in one line („an · 60 %“, „abgeschlossen“), wort, the state alone, for
