@@ -58,7 +58,7 @@ func TestGaesteFormularZeigtNurGeeignetes(t *testing.T) {
 	_, body, _ := strings.Cut(gaesteReq(t, Gaeste(cfg), "GET", nil, "admins").Body.String(), "<h1>")
 	for _, want := range []string{`name=raum value="Küche"`, "Alles in Küche, auch was später dazukommt", `name=geraet value="light.kueche"`, `name=geraet value="cover.kueche"`,
 		`name=geraet value="media_player.radio"`, `name=geraet value="light.bad"`, "Bis ich sie beende", "type=date", "Einladung anlegen", `data-laeuft="Legt an …"`,
-		"Oma", "gilt, bis du sie beendest", "1 Raum, 3 Geräte", "noch nicht benutzt", ">Beenden<"} {
+		"Oma", "gilt, bis du sie beendest", "1 Raum, 3 Geräte", "ist dabei", ">Beenden<"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}

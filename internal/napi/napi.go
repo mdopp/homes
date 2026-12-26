@@ -398,6 +398,9 @@ func (c Config) seiten(gs gruppen) {
 	add("dokumente", c.UploadDir != "", c.Dokumente, "GET", "POST")
 	add("energie", c.HA != nil && !c.OhneEnergie, c.Energie, "GET")
 	add("kontakte", c.Haushalt.Contacts != nil, c.Kontakte, "GET") // POST is the phone's own book
+	if c.Haushalt.Contacts != nil {
+		gs.add("kontakte", "POST /napi/kontakte/tun", func(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Kontakte) })
+	}
 }
 
 // bearerOf is the token after the literal "Bearer "; anything else is none.

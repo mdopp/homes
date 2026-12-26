@@ -362,3 +362,17 @@ func dicht(s string) string {
 		return -1
 	}, s)
 }
+
+// Absender are the correspondents with a document, by folded name, kept a minute.
+func (c *Client) Absender(ctx context.Context) (map[string]bool, error) {
+	return merken(c, "absender", func() (map[string]bool, error) {
+		alle, err := c.all(ctx, "/api/correspondents/")
+		out := map[string]bool{}
+		for _, a := range alle {
+			if a.Count > 0 {
+				out[fold(a.Name)] = true
+			}
+		}
+		return out, err
+	})
+}

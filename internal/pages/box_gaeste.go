@@ -279,7 +279,27 @@ func gaesteEinladung(sp texte.Sprache, e gast.Einladung, now time.Time, loc *tim
 	default:
 		teile = append(teile, fmt.Sprintf(sp.T("gaeste.gilt-bis"), tag(e.Bis.Add(-time.Second))))
 	}
-	var was []string
+	teile = append(teile, strings.Join(gaesteDarf(sp, e), ", "))
+	switch n := gaesteDrin(e); {
+	case e.Mal > 0:
+		teile = append(teile, fmt.Sprintf(sp.T("gaeste.mal"), e.Mal, e.Zuletzt.In(loc).Format("02.01. 15:04")))
+	case n > 0: // signed in is no longer unused (field report 2026-12-26)
+		teile = append(teile, gaesteDabei(sp, n))
+	default:
+		teile = append(teile, sp.T("gaeste.nie"))
+	}
+	row := cards.Row{Text: name, Detail: strings.Join(teile, " · ")}
+	if e.Gilt(now) {
+		row.Action = &cards.Action{Label: sp.T("gaeste.beenden"), Entity: e.ID, Do: "beenden", Path: GaestePath, Laeuft: sp.T("gaeste.beendet-gerade"),
+			Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
+		row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
+			Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
+	}
+	return row
+}
+
+// gaesteDarf is what the invitation allows, in a few words each.
+func gaesteDarf(sp texte.Sprache, e gast.Einladung) (was []string) {
 	if n := len(e.Raeume); n > 0 {
 		was = append(was, texte.Anzahl(n, sp.T("gaeste.raum.1"), sp.T("gaeste.raum.n")))
 	}
@@ -292,20 +312,24 @@ func gaesteEinladung(sp texte.Sprache, e gast.Einladung, now time.Time, loc *tim
 	if e.Musik.Podcasts {
 		was = append(was, sp.T("gast.podcasts"))
 	}
-	teile = append(teile, strings.Join(was, ", "))
-	if e.Mal > 0 {
-		teile = append(teile, fmt.Sprintf(sp.T("gaeste.mal"), e.Mal, e.Zuletzt.In(loc).Format("02.01. 15:04")))
-	} else {
-		teile = append(teile, sp.T("gaeste.nie"))
+	return was
+}
+
+// gaesteDrin is how many are in with e.
+func gaesteDrin(e gast.Einladung) (n int) {
+	for _, p := range e.Leute {
+		if p.Raus.IsZero() && !p.Wartet() {
+			n++
+		}
 	}
-	row := cards.Row{Text: name, Detail: strings.Join(teile, " · ")}
-	if e.Gilt(now) {
-		row.Action = &cards.Action{Label: sp.T("gaeste.beenden"), Entity: e.ID, Do: "beenden", Path: GaestePath, Laeuft: sp.T("gaeste.beendet-gerade"),
-			Frage: &cards.Frage{Text: fmt.Sprintf(sp.T("gaeste.beenden.frage"), name), Ja: sp.T("gaeste.beenden"), Nein: sp.T(texte.TorNein)}}
-		row.Also = []*cards.Action{{Label: sp.T("gaeste.neuer"), Entity: e.ID, Do: "neuer", Path: GaestePath, Laeuft: "…",
-			Frage: &cards.Frage{Text: sp.T("gaeste.neuer.frage"), Ja: sp.T("gaeste.neuer"), Nein: sp.T(texte.TorNein)}}}
+	return n
+}
+
+func gaesteDabei(sp texte.Sprache, n int) string {
+	if n == 1 {
+		return sp.T("gaeste.dabei.1")
 	}
-	return row
+	return fmt.Sprintf(sp.T("gaeste.dabei.n"), n)
 }
 
 // gaestePerson is one who signed in: since when, how often, and „Rauswerfen“.

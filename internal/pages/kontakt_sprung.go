@@ -83,13 +83,19 @@ func kontaktSprungPfad(rest string) (uid, was string) {
 	return rest, ""
 }
 
+// sprungLeer: there is nothing of ct to find at was, so no button (owner 2026-11-09).
+func (cfg StartConfig) sprungLeer(was string, ct caldav.Contact) bool {
+	return was == sprungFotos && (ct.IsFirm() || cfg.Gesichter.Link("haushalt/"+ct.UID, cmp.Or(oneLine(ct.Name), oneLine(ct.Org))) == "") ||
+		was == sprungNachrichten && archivSuche(cfg, ct) == ""
+}
+
 // kontaktSpruenge are the page's buttons, one per link the box has.
 func kontaktSpruenge(cfg StartConfig, ct caldav.Contact) string {
 	var b strings.Builder
-	uid, name := ct.UID, cmp.Or(oneLine(ct.Name), oneLine(ct.Org))
+	uid := ct.UID
 	for _, s := range cfg.spruenge() {
-		if s.was == sprungFotos && (ct.IsFirm() || cfg.Gesichter.Link("haushalt/"+uid, name) == "") || s.was == sprungNachrichten && archivSuche(cfg, ct) == "" {
-			continue // nothing to find there: no button (owner 2026-11-09)
+		if cfg.sprungLeer(s.was, ct) {
+			continue
 		}
 		b.WriteString(`<p class=weiter-in><a href="` + html.EscapeString(cards.ContactPage(uid)+"/"+s.was) + `">` + html.EscapeString(texte.T(s.knopf)) + "</a></p>")
 	}

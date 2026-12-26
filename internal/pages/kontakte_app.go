@@ -3,8 +3,12 @@ package pages
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
@@ -22,22 +26,50 @@ import (
 type (
 	koAntwort struct {
 		Teile []koTeil `json:"teile"`
+		Satz  string   `json:"satz,omitempty"` // what a button did
 	}
 	koTeil struct {
 		Titel    string      `json:"titel"`
 		Kontakte []koKontakt `json:"kontakte"`
 		Hinweis  string      `json:"hinweis,omitempty"` // why there is nobody
 		Fragen   bool        `json:"fragen,omitempty"`  // this person may have them checked („Daten prüfen lassen“)
+		Gruppen  []string    `json:"gruppen,omitempty"` // to choose from, for who may change a contact's
 		Gaeste   bool        `json:"gaeste,omitempty"`  // who visits: their buttons are on „Einladen“
 	}
 	koKontakt struct {
-		UID    string    `json:"uid,omitempty"`
-		Name   string    `json:"name"`
-		Text   string    `json:"text,omitempty"` // the quieter second line
-		Seite  string    `json:"seite,omitempty"`
-		Zeilen []koZeile `json:"zeilen,omitempty"`
+		UID     string    `json:"uid,omitempty"`
+		Name    string    `json:"name"`
+		Text    string    `json:"text,omitempty"` // the quieter second line
+		Seite   string    `json:"seite,omitempty"`
+		Zeilen  []koZeile `json:"zeilen,omitempty"`
+		Gruppen []string  `json:"gruppen,omitempty"`
+		Antwort *koOffen  `json:"antwort,omitempty"` // came back on a link, not decided
+		Knoepfe []fdKnopf `json:"knoepfe,omitempty"` // photos, documents, messages: only where there is something
 	}
-	// koZeile is one thing known: art telefon, mail and adresse are tapped.
+	// koOffen is the review: what is ticked goes back as nimm with a button's tun and name.
+	koOffen struct {
+		Text     string        `json:"text"`
+		Hinweise []string      `json:"hinweise,omitempty"`
+		Zeilen   []koAenderung `json:"zeilen,omitempty"`
+		Knoepfe  []fdKnopf     `json:"knoepfe"`
+	}
+	koAenderung struct {
+		Nr      int    `json:"nr"`
+		Text    string `json:"text"` // which field
+		Vorher  string `json:"vorher,omitempty"`
+		Wert    string `json:"wert,omitempty"` // none: it is taken away
+		Bild    []byte `json:"bild,omitempty"`
+		Hinweis string `json:"hinweis,omitempty"`
+		An      bool   `json:"an,omitempty"` // ticked at first
+	}
+	// koFrage is a button: a group (gruppe-dazu, gruppe-weg: name the contact, wert the group) or an answer's (name its id).
+	koFrage struct {
+		Tun  string `json:"tun"`
+		Name string `json:"name"`
+		Wert string `json:"wert"`
+		Nimm []int  `json:"nimm"`
+	}
+	// koZeile is one thing known: art telefon, mail and adresse are tapped, spitzname stands under the name.
 	koZeile struct {
 		Art  string `json:"art,omitempty"`
 		Wert string `json:"wert"`
@@ -45,12 +77,19 @@ type (
 	}
 )
 
-// KontakteApp answers GET /napi/kontakte for the device's person: their own
-// Handy-Kontakte only, the guests only an admin.
+// KontakteApp answers GET /napi/kontakte and POST /napi/kontakte/tun for the
+// device's person: their own Handy-Kontakte only, the guests only an admin.
 func KontakteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person string) {
 	return func(w http.ResponseWriter, r *http.Request, person string) {
 		r = alsPerson(r, cfg, person)
-		sp := texte.Von(r)
+		sp, satz := texte.Von(r), ""
+		if r.Method == http.MethodPost {
+			var code int
+			if satz, code = koTun(r, cfg); code != http.StatusOK {
+				fdSagen(w, code, map[string]string{"fehler": satz})
+				return
+			}
+		}
 		var haus, eigen []caldav.Contact
 		var hErr, eErr error
 		meine := meineDa(r, cfg)
@@ -64,7 +103,7 @@ func KontakteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 			fdSagen(w, http.StatusServiceUnavailable, map[string]string{"fehler": saysNoContacts})
 			return
 		}
-		out := koAntwort{Teile: []koTeil{koBuch(r, cfg, sp.T(texte.KontakteHaushalt), sp.T(texte.KontakteLeer), kontaktantwort.Haushalt, haus)}}
+		out := koAntwort{Satz: satz, Teile: []koTeil{koBuch(r, cfg, sp.T(texte.KontakteHaushalt), sp.T(texte.KontakteLeer), kontaktantwort.Haushalt, haus)}}
 		if meine {
 			out.Teile = append(out.Teile, koBuch(r, cfg, sp.T(texte.KontakteMeine), sp.T(texte.MeineKontakteLeer), kontaktantwort.Privat, eigen))
 		}
@@ -78,8 +117,19 @@ func KontakteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 // koBuch is one book's people, by name as the family reads it.
 func koBuch(r *http.Request, cfg StartConfig, titel, leer, buch string, all []caldav.Contact) koTeil {
 	t := koTeil{Titel: titel, Kontakte: []koKontakt{}, Fragen: pruefenDarf(r, cfg, buch, "-")}
+	offen, knoepfe, haus := offenFuer(r, cfg), koSpruenge(r, cfg), buch == kontaktantwort.Haushalt
+	if haus && isAdmin(r) {
+		t.Gruppen = haushalt.AlleGruppen(all)
+	}
 	for _, ct := range all {
-		t.Kontakte = append(t.Kontakte, koKarte(ct, buch))
+		k := koKarte(ct, buch)
+		if f, ok := offen.antworten[buch+"/"+ct.UID]; ok {
+			k.Antwort = koReview(texte.Von(r), f)
+		}
+		if haus && k.UID != "" { // the links are the shared card's, as on its page
+			k.Gruppen, k.Knoepfe = haushalt.Gruppen(ct), knoepfe(ct)
+		}
+		t.Kontakte = append(t.Kontakte, k)
 	}
 	slices.SortStableFunc(t.Kontakte, func(a, b koKontakt) int { return cmp.Compare(namen.Plain(a.Name), namen.Plain(b.Name)) })
 	if len(all) == 0 {
@@ -120,7 +170,7 @@ func koKarte(ct caldav.Contact, buch string) koKontakt {
 		dazu("", haushalt.BirthdayText(ct.Birthday), "Geburtstag")
 	}
 	for _, n := range ct.Nicknames {
-		dazu("", n, "Spitzname")
+		dazu("spitzname", n, "Spitzname")
 	}
 	for _, p := range ct.Profile {
 		dazu("", kontaktantwort.Profil(p).Text(), "Profil")
@@ -157,4 +207,79 @@ func koGaeste(sp texte.Sprache, cfg StartConfig) koTeil {
 		}
 	}
 	return t
+}
+
+// koTun does a button of a contact's page with the page's own functions: what to say, 200 or why not.
+func koTun(r *http.Request, cfg StartConfig) (string, int) {
+	var f koFrage
+	if json.NewDecoder(http.MaxBytesReader(nil, r.Body, 8<<10)).Decode(&f) != nil {
+		return "Das geht hier nicht.", http.StatusBadRequest
+	}
+	satz, nein := "", texte.Von(r).T(texte.AntwortWeg)
+	switch f.Tun {
+	case "gruppe-dazu", "gruppe-weg":
+		r.PostForm = url.Values{"uid": {f.Name}, f.Tun: {f.Wert}}
+		satz, nein = gruppeAendern(r, cfg)
+	case "auswahl", "alle", "verwerfen":
+		r.PostForm = url.Values{"aktion": {f.Tun}}
+		for _, i := range f.Nimm {
+			r.PostForm.Add("nimm", strconv.Itoa(i))
+		}
+		if !cfg.pruefenAn() {
+			break
+		}
+		if a, err := cfg.Antworten.Eine(f.Name, r.Header.Get("Remote-User")); err == nil && !a.Neu && a.ZuPruefen() {
+			_, satz, nein = antwortEntscheiden(r, cfg, a)
+		}
+	default:
+		return "Das geht hier nicht.", http.StatusBadRequest
+	}
+	if nein != "" {
+		return strings.TrimSpace(satz + " " + nein), http.StatusConflict
+	}
+	return satz, http.StatusOK
+}
+
+// koReview is an answer to a link as its card: each change with its tick, and the ways to end it.
+func koReview(sp texte.Sprache, f kontaktantwort.Frage) *koOffen {
+	knopf := func(wort, laeuft texte.ID, tun string) fdKnopf {
+		return fdKnopf{Wort: sp.T(wort), Laeuft: sp.T(laeuft), Tun: tun, Name: f.ID, Haupt: true}
+	}
+	if len(f.Aenderungen) == 0 {
+		return &koOffen{Text: fmt.Sprintf(sp.T(texte.AntwortNurBestaetigt), f.Name()), Hinweise: f.Hinweise, Knoepfe: []fdKnopf{knopf(texte.AntwortErledigt, texte.AntwortLaeuft, "alle")}}
+	}
+	weg := knopf(texte.AntwortVerwerfen, texte.AntwortVerwirft, "verwerfen")
+	weg.Haupt, weg.Frage = false, sp.T(texte.AntwortVerwerfenFrage)
+	o := &koOffen{Text: fmt.Sprintf(sp.T("antwort.app"), f.Name()), Hinweise: f.Hinweise, Knoepfe: []fdKnopf{knopf("antwort.uebernehmen", texte.AntwortLaeuft, "auswahl"), weg}}
+	for i, a := range f.Aenderungen {
+		z := koAenderung{Nr: i, Text: sp.T(artText[a.Art]), Vorher: wertText(a, a.Vorher, a.VorherArt, a.VorherHaupt), Wert: wertText(a, a.Nachher, a.NachherArt, a.NachherHaupt),
+			Bild: a.Bild, Hinweis: strings.Join(a.Hinweise, " "), An: vorgewaehlt(a)}
+		if a.Art == "notiz" {
+			z.Text = sp.T(texte.AntwortNotiz)
+		}
+		o.Zeilen = append(o.Zeilen, z)
+	}
+	return o
+}
+
+// koSpruenge says a contact's buttons to their photos, documents and messages, each only where there is something of them.
+func koSpruenge(r *http.Request, cfg StartConfig) func(caldav.Contact) []fdKnopf {
+	var absender map[string]bool
+	if cfg.Docs != nil {
+		var err error
+		if fetch(r, func(ctx context.Context) { absender, err = cfg.Docs.Absender(ctx) }); err != nil {
+			protokoll.Printf("homes: kontakte app: Paperless's correspondents: %v", err)
+		}
+	}
+	sp, archiv := texte.Von(r), cfg.Archive[r.Header.Get("Remote-User")]
+	hat := func(n string) bool { return absender[strings.ToLower(strings.TrimSpace(n))] }
+	return func(ct caldav.Contact) (out []fdKnopf) {
+		for _, s := range cfg.spruenge() {
+			if cfg.sprungLeer(s.was, ct) || s.was == sprungNachrichten && !archiv || s.was == sprungDokumente && !hat(oneLine(ct.Name)) && !hat(oneLine(ct.Org)) {
+				continue
+			}
+			out = append(out, fdKnopf{Wort: sp.T(s.kurz), Link: strings.TrimRight(cfg.PublicURL, "/") + cards.ContactPage(ct.UID) + "/" + s.was, Tun: s.was})
+		}
+		return out
+	}
 }
