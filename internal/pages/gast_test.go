@@ -308,3 +308,29 @@ func TestGastGedrosselt(t *testing.T) {
 		t.Fatalf("an address over its share: %d refused", refused)
 	}
 }
+
+// Thrown out, the same browser is asked its name again once the invitation has a new QR code (field report 2026-12-26).
+func TestGastAfterANewCode(t *testing.T) {
+	_, cfg, token := gastHaus(t)
+	all, err := cfg.Gaeste.Alle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := all[0]
+	eigen, p, err := cfg.Gaeste.Anmelden(e.ID, "Paul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keks := map[string]string{"Cookie": gastCookie + e.ID + "=" + eigen}
+	cfg.Gaeste.Hinaus(e.ID, p.ID)
+	if rec := gastReq(t, Gast(cfg), "GET", GastPrefix+token, zuhauseIP, nil, keks); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "neuen QR-Code") {
+		t.Errorf("thrown out: %d %s", rec.Code, rec.Body)
+	}
+	neu, _, err := cfg.Gaeste.Neuer(e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := gastReq(t, Gast(cfg), "GET", GastPrefix+neu, zuhauseIP, nil, keks); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "name=name") {
+		t.Errorf("with the new code: %d %s", rec.Code, rec.Body)
+	}
+}
