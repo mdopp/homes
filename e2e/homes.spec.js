@@ -631,7 +631,7 @@ test('a thing is put off in place, brought back, and a failure is said', async (
 test('Meine Daten: one line per source, the ways in below', async ({ page }, info) => {
   await page.goto('/meine-daten');
   const da = page.locator('section:has(h2:text-is("Was ankommt"))');
-  for (const q of ['Signal', 'WhatsApp', 'SMS und Anrufe', 'Kontakte', 'E-Mail', 'Standort']) await expect(da.locator('li.quelle', { hasText: q })).toHaveCount(1);
+  for (const q of ['Signal', 'WhatsApp', 'Anrufe', 'Kontakte', 'E-Mail', 'Standort']) await expect(da.locator('li.quelle', { hasText: q })).toHaveCount(1);
   await expect(da.locator('li.quelle', { hasText: 'E-Mail' })).toContainText('zuletzt heute');
   await expect(da.locator('li.quelle', { hasText: 'Signal' }).locator('.schwelle')).toHaveText('still nach 2 Tagen');
   const wege = page.locator('section:has(h2:text-is("So kommt mehr dazu"))');

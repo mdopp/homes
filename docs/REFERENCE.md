@@ -2278,7 +2278,8 @@ asks the internet and waits for its button.
   Zurückholen* (haus#209) shows what the
   archive keeps in `letzte/` (the same as `/napi/sicherung/letzte`), with
   date and size, and the phone change in three steps.
-  The source `sms` is the phone's SMS and call log
+  The source `sms` is the phone's call log (and its SMS until 2026-12-26:
+  Play Protect blocks an app that may read them)
   (`sms-<zeit>.xml.age`, `anrufe-<zeit>.xml.age`), which the app encrypts
   on the phone to the person's archive before sending; Homes keeps them as
   the bytes they are. The key: `GET /napi/sicherung/schluessel` → 200
