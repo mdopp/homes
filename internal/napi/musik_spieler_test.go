@@ -18,6 +18,7 @@ import (
 
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/sammlung"
 )
@@ -26,18 +27,19 @@ import (
 // 2026-12-25): anna and ben, two songs of one album, playlists by owner. A
 // film is there too, which the music must never touch.
 type falschesJellyfin struct {
-	t       *testing.T
-	herz    map[string]bool // user/item
-	mal     map[string]int
-	listen  map[string][]string
-	namen   map[string]string
-	wem     map[string]string
-	weg     []string
-	bereich string
-	kaputt  bool
-	viele   int           // so many songs more
-	gelesen atomic.Int32  // answers about the whole collection
-	haelt   chan struct{} // it waits with them until this is closed
+	t        *testing.T
+	herz     map[string]bool // user/item
+	mal      map[string]int
+	listen   map[string][]string
+	namen    map[string]string
+	wem      map[string]string
+	weg      []string
+	bereich  string
+	kaputt   bool
+	gemessen int
+	viele    int           // so many songs more
+	gelesen  atomic.Int32  // answers about the whole collection
+	haelt    chan struct{} // it waits with them until this is closed
 }
 
 func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +56,7 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/Items" && q.Get("IncludeItemTypes") == "Audio":
 		lied := func(id, name string, nr int) any {
 			return map[string]any{"Id": id, "Name": name, "Album": "Hafenjahre", "AlbumId": "a1", "AlbumArtist": "Nordlicht", "AlbumArtists": []any{map[string]any{"Id": "b1", "Name": "Nordlicht"}}, "Artists": []string{"Nordlicht", "Moos"}, "IndexNumber": nr,
-				"Genres": []string{"Pop"}, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z",
+				"Genres": []string{"Pop"}, "NormalizationGain": -4.26, "RunTimeTicks": 2_400_000_000, "DateCreated": "2026-12-01T20:00:00Z",
 				"UserData": map[string]any{"PlayCount": j.mal[user+"/"+id], "IsFavorite": j.herz[user+"/"+id]}}
 		}
 		alle := []any{lied("l1", "Ablegen", 1), lied("l2", "Salz", 2)}
@@ -152,6 +154,28 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		j.mal[user+"/"+strings.TrimPrefix(p, "/UserPlayedItems/")]++
 		w.Write([]byte("{}"))
+	case p == "/Audio/l1/Lyrics":
+		io.WriteString(w, `{"Metadata":{},"Lyrics":[{"Text":"Leinen los ","Start":125000000},{"Text":"Und weiter"}]}`)
+	case strings.HasSuffix(p, "/Lyrics"):
+		w.WriteHeader(404)
+	case strings.HasSuffix(p, "/stream.pcm"):
+		j.gemessen++
+		if q.Get("audioCodec") != "pcm_s16le" || q.Get("audioSampleRate") != "8000" || q.Get("audioChannels") != "1" {
+			j.t.Errorf("raw sound asked as %v", q)
+		}
+		sek := 240 // the second half twice as loud
+		if strings.Contains(p, "/l2/") {
+			sek = 100 // broken off
+		}
+		roh := make([]byte, 0, sek*16000)
+		for i := range sek * 8000 {
+			v := int16(4000)
+			if i >= sek*4000 {
+				v = -8000
+			}
+			roh = append(roh, byte(v), byte(uint16(v)>>8))
+		}
+		w.Write(roh)
 	case strings.HasPrefix(p, "/Audio/"):
 		w.Header().Set("Content-Type", "audio/flac")
 		if strings.HasSuffix(p, ".mp3") {
@@ -169,6 +193,48 @@ func (j *falschesJellyfin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Nobody hears another band along with these.
+func (j *falschesJellyfin) Aehnlich(context.Context, string) ([]listenbrainz.Band, error) {
+	return nil, nil
+}
+func (j *falschesJellyfin) MeistGehoert(context.Context, string) ([]string, error) { return nil, nil }
+func (j *falschesJellyfin) Band(_ context.Context, n string) (string, string, error) {
+	return n, "mb", nil
+}
+
+func (j *falschesJellyfin) Titel(ctx context.Context, ids []string) (map[string]string, error) {
+	return nil, nil
+}
+
+// The bar's wave is measured once and kept; one broken off is no wave. The
+// words with their times, none for a song without; a mix starts with its song.
+func TestWelleTextUndMixAusEinemLied(t *testing.T) {
+	s, j := musikHaus(t)
+	for range 2 {
+		w := s.will(200, "GET", "/napi/hoeren/musik/welle/l1", "dev1", "")["welle"].([]any)
+		if len(w) != 120 || w[0] != 50.0 || w[59] != 50.0 || w[60] != 100.0 || w[119] != 100.0 {
+			t.Errorf("wave: %v", w)
+		}
+	}
+	if j.gemessen != 1 {
+		t.Errorf("measured %d times", j.gemessen)
+	}
+	s.will(502, "GET", "/napi/hoeren/musik/welle/l2", "dev1", "")
+	s.will(404, "GET", "/napi/hoeren/musik/welle/film", "dev1", "")
+	zs := s.will(200, "GET", "/napi/hoeren/musik/text/l1", "dev1", "")["zeilen"].([]any)
+	if a, b := zs[0].(map[string]any), zs[1].(map[string]any); a["ab"] != 12.5 || a["text"] != "Leinen los" || b["ab"] != nil {
+		t.Errorf("words: %v", zs)
+	}
+	if zs := s.will(200, "GET", "/napi/hoeren/musik/text/l2", "dev1", "")["zeilen"].([]any); len(zs) != 0 {
+		t.Errorf("words of a song without: %v", zs)
+	}
+	s.will(404, "GET", "/napi/hoeren/musik/text/film", "dev1", "")
+	if ls := s.will(200, "GET", "/napi/hoeren/musik/mix/l2", "dev1", "")["lieder"].([]any); len(ls) != 2 || ls[0] != "l2" || ls[1] != "l1" {
+		t.Errorf("mix: %v", ls)
+	}
+	s.will(404, "GET", "/napi/hoeren/musik/mix/film", "dev1", "")
+}
+
 func musikHaus(t *testing.T) (spielerHaus, *falschesJellyfin) {
 	t.Helper()
 	j := &falschesJellyfin{t: t, herz: map[string]bool{"ua/l1": true}, mal: map[string]int{}, listen: map[string][]string{"p1": {"l1", "l2", "film"}, "pb": {"l1"}, "offen": {"l2"}},
@@ -182,7 +248,7 @@ func musikHaus(t *testing.T) (spielerHaus, *falschesJellyfin) {
 			return p, p != ""
 		}
 		ordner := func(context.Context) ([]string, error) { return []string{"m"}, nil }
-		cfg.Sammlung = &sammlung.Service{Musik: &jellyfin.Client{URL: srv.URL, Token: "key"}, Ordner: ordner, Mix: mix.Open(nil, ordner, nil, nil, t.TempDir(), time.UTC), Now: time.Now}
+		cfg.Sammlung = sammlung.Neu(&jellyfin.Client{URL: srv.URL, Token: "key"}, ordner, mix.Open(nil, ordner, j, j, t.TempDir(), time.UTC), t.TempDir())
 	})
 	return spielerHaus{t: t, h: h, ha: hafk}, j
 }
@@ -202,7 +268,7 @@ func TestDieSammlungJePerson(t *testing.T) {
 	s, _ := musikHaus(t)
 	out := s.will(200, "GET", "/napi/hoeren/musik", "dev1", "")
 	l := out["lieder"].([]any)[0].(map[string]any)
-	if l["titel"] != "Ablegen" || l["von"] != "Nordlicht, Moos" || l["band"] != "Nordlicht" || l["album_id"] != "a1" || l["dauer"] != 240.0 || l["herz"] != true || l["dazu_ms"] == nil {
+	if l["titel"] != "Ablegen" || l["von"] != "Nordlicht, Moos" || l["band"] != "Nordlicht" || l["album_id"] != "a1" || l["dauer"] != 240.0 || l["herz"] != true || l["dazu_ms"] == nil || l["db"] != -4.3 {
 		t.Errorf("a song: %v", l)
 	}
 	namen := map[string]any{}

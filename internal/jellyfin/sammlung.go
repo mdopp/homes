@@ -3,6 +3,7 @@ package jellyfin
 import (
 	"cmp"
 	"context"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -38,6 +39,7 @@ type Stueck struct {
 	Mal     int     `json:"mal,omitempty"`
 	Zuletzt int64   `json:"zuletzt_ms,omitempty"`
 	Herz    bool    `json:"herz,omitempty"`
+	DB      float64 `json:"db,omitempty"` // to play it as loud as the others (-18 LUFS)
 }
 
 // Playlist is one of the person's, its songs in order.
@@ -103,6 +105,7 @@ func (c *Client) Alles(ctx context.Context, ordner string) ([]Stueck, error) {
 		Genres []string  `json:"Genres"`
 		Ticks  int64     `json:"RunTimeTicks"`
 		Dazu   time.Time `json:"DateCreated"`
+		DB     float64   `json:"NormalizationGain"`
 	}
 	ls, da := []Stueck{}, map[string]bool{}
 	err := jeLied(ctx, c, ordner, url.Values{"Fields": {"Genres,DateCreated"}, "EnableUserData": {"false"}}, func(it item) {
@@ -111,7 +114,7 @@ func (c *Client) Alles(ctx context.Context, ordner string) ([]Stueck, error) {
 		}
 		da[it.ID] = true
 		s := Stueck{ID: it.ID, Titel: it.Name, Von: strings.Join(it.Artists, ", "), Band: it.AlbumArtist, Album: it.Album, AlbumID: it.AlbumID,
-			CD: it.CD, Nr: it.Nr, Jahr: it.Jahr, Dauer: float64(it.Ticks) / ticks, Dazu: ms(it.Dazu)}
+			CD: it.CD, Nr: it.Nr, Jahr: it.Jahr, Dauer: float64(it.Ticks) / ticks, Dazu: ms(it.Dazu), DB: math.Round(it.DB*10) / 10}
 		if len(it.Baender) > 0 {
 			s.BandID = it.Baender[0].ID
 		}
@@ -205,14 +208,55 @@ func (c *Client) GehoertMelden(ctx context.Context, person, id string, am time.T
 func (c *Client) Ton(ctx context.Context, id string, klein bool, bereich string) (*http.Response, error) {
 	path, q := "/Audio/"+url.PathEscape(id)+"/stream", url.Values{"static": {"true"}}
 	if klein {
-		path, q = path+".mp3", url.Values{"audioCodec": {"mp3"}, "audioBitRate": {"128000"}}
+		path, q, bereich = path+".mp3", url.Values{"audioCodec": {"mp3"}, "audioBitRate": {"128000"}}, ""
 	}
+	return c.ton(ctx, path, q, bereich)
+}
+
+// Rohe is how many samples a second Roh has.
+const Rohe = 8000
+
+// Roh is a song's sound to measure: one channel, 16 bits a sample, no header.
+func (c *Client) Roh(ctx context.Context, id string) (*http.Response, error) {
+	return c.ton(ctx, "/Audio/"+url.PathEscape(id)+"/stream.pcm", url.Values{"audioCodec": {"pcm_s16le"}, "audioSampleRate": {strconv.Itoa(Rohe)}, "audioChannels": {"1"}}, "")
+}
+
+// Zeile is a line of a song's words; Ab, when it is sung, where that is known.
+type Zeile struct {
+	Ab   *float64 `json:"ab,omitempty"` // seconds
+	Text string   `json:"text"`
+}
+
+// Text are the song's words, none without any.
+func (c *Client) Text(ctx context.Context, id string) ([]Zeile, error) {
+	var out struct {
+		Lyrics []struct {
+			Text  string `json:"Text"`
+			Start *int64 `json:"Start"`
+		} `json:"Lyrics"`
+	}
+	if err := c.get(ctx, "/Audio/"+url.PathEscape(id)+"/Lyrics", nil, &out); err != nil && !strings.HasPrefix(err.Error(), "jellyfin 404") {
+		return nil, err
+	}
+	zs := []Zeile{}
+	for _, l := range out.Lyrics {
+		z := Zeile{Text: strings.TrimSpace(l.Text)}
+		if l.Start != nil {
+			ab := float64(*l.Start) / ticks
+			z.Ab = &ab
+		}
+		zs = append(zs, z)
+	}
+	return zs, nil
+}
+
+func (c *Client) ton(ctx context.Context, path string, q url.Values, bereich string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+path+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", `MediaBrowser Token="`+c.Token+`", Client="Homes"`)
-	if bereich != "" && !klein {
+	if bereich != "" {
 		req.Header.Set("Range", bereich)
 	}
 	h := c.HTTP

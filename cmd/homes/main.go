@@ -637,7 +637,7 @@ func main() {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
 	mischer := mixFromEnv(hh.Fetcher, dataDir, hh.Loc)
-	cfg.Sammlung = sammlungFromEnv(mischer)
+	cfg.Sammlung = sammlungFromEnv(mischer, dataDir)
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
 		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mischer,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),
@@ -743,12 +743,12 @@ func mixFromEnv(f abruf.Fetcher, dir string, loc *time.Location) *mix.Service {
 }
 
 // sammlungFromEnv is the music in the app's player, with the same two.
-func sammlungFromEnv(m *mix.Service) *sammlung.Service {
+func sammlungFromEnv(m *mix.Service, dir string) *sammlung.Service {
 	key, eigen := jellyfin.KeyFromEnv(), jellyfin.FromEnv()
 	if key == nil || eigen == nil {
 		return nil
 	}
-	s := &sammlung.Service{Musik: key, Ordner: eigen.Musikordner, Mix: m, Now: time.Now}
+	s := sammlung.Neu(key, eigen.Musikordner, m, dir)
 	s.Bereit()
 	return s
 }

@@ -51,6 +51,9 @@ type Service struct {
 	Ordner func(context.Context) ([]string, error)
 	Mix    *mix.Service
 	Now    func() time.Time
+	Dir    string // where the waves are kept
+
+	misst chan struct{}
 
 	mu     sync.Mutex
 	lieder []jellyfin.Stueck // as they are for everybody; never changed, only replaced
@@ -63,6 +66,11 @@ type Service struct {
 type lauf struct {
 	fertig chan struct{}
 	err    error
+}
+
+// Neu is the music, its waves kept in dir.
+func Neu(m *jellyfin.Client, ordner func(context.Context) ([]string, error), mx *mix.Service, dir string) *Service {
+	return &Service{Musik: m, Ordner: ordner, Mix: mx, Now: time.Now, Dir: dir, misst: make(chan struct{}, 1)}
 }
 
 // Alles is what the phone keeps: MixID names „Dein Mix“ among the playlists.
