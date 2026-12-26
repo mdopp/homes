@@ -82,6 +82,7 @@ func statsFor(ctx context.Context, c *ha.Client, slots []statSlot, from, to time
 		}
 		out[sl.key] = m
 	}
+	glaubhaft(out)
 	return out, nil
 }
 

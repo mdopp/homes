@@ -3,6 +3,7 @@ package pages
 import (
 	"html"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +49,33 @@ type geraet struct {
 	teil       bool
 }
 
+// zaehlerWort is what an integration puts behind a device's name for its
+// counter („Electric Consumption [kWh]“): no word of the family's.
+var zaehlerWort = regexp.MustCompile(`(?i)\s+(electric )?(consumption|energy|energie)(\s*\[kwh\])?$`)
+
+// glaubhaft drops what a device cannot have used: a counter that once
+// reported nonsense adds it to that hour in HA for good (owner 2026-12-27:
+// a shutter with 5,4 million kWh). More than twice what the house used,
+// and 1 kWh for counters read a moment apart, is no use of a device; nor is
+// less than nothing. Without the house's own counters: 500 kWh.
+func glaubhaft(a amounts) {
+	for key, m := range a {
+		if !strings.HasPrefix(key, "geraet:") {
+			continue
+		}
+		for at, kwh := range m {
+			grenze := 500.0
+			if _, da := a["bezug"][at]; da {
+				grenze = 1 + 2*energie.Stunde{Solar: a["solar"][at], Einsp: a["einsp"][at], Bezug: a["bezug"][at],
+					Entladen: a["entladen"][at], Geladen: a["geladen"][at]}.Verbrauch()
+			}
+			if kwh < 0 || kwh > grenze {
+				delete(m, at)
+			}
+		}
+	}
+}
+
 // geraeteOf are the dashboard's devices, each named as the dashboard names
 // it, else as HA does (friendly_name), else by its id.
 func geraeteOf(p ha.EnergyPrefs, states []ha.State) []geraet {
@@ -61,7 +89,7 @@ func geraeteOf(p ha.EnergyPrefs, states []ha.State) []geraet {
 	for _, d := range p.Devices {
 		name := d.Name
 		if name == "" {
-			name = names[d.Stat]
+			name = zaehlerWort.ReplaceAllString(names[d.Stat], "")
 		}
 		if name == "" {
 			name = d.Stat
@@ -151,7 +179,7 @@ func wahlWorte(s energie.Stunde, hat bool) (haus, dinge string) {
 	for _, p := range []struct {
 		v     float64
 		words string
-	}{{s.Selbst(), "selbst erzeugt"}, {s.Entladen, "aus dem Akku"}, {s.Bezug, "aus dem Netz"}, {s.Einsp, "ins Netz"}, {s.Geladen, "in den Akku"}} {
+	}{{s.Selbst(), "direkt von der Sonne"}, {s.Entladen, "aus dem Akku"}, {s.Bezug, "aus dem Netz"}, {s.Einsp, "ins Netz"}, {s.Geladen, "in den Akku"}} {
 		if p.v >= 0.005 {
 			parts = append(parts, stundeKWh(p.v)+" "+p.words)
 		}
