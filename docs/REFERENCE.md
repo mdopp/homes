@@ -3461,6 +3461,12 @@ for is 400, one HA does not know 404.
   With `Accept: application/json` (the app, `gast_app.go`) every answer is 200
   `{stand: name|wartet|drin|zu, titel, text, karten: [as /napi/fuer-dich], fehler}`;
   a button `{wort, tun, name, wert?}` is sent as the form `geraet=name tun wert`.
+  In it `raeume` are the things as the app's cards and `musik` is `{boxen, wahl, spielt?}`:
+  `spielt` only while a speaker plays what this invitation started
+  (`{box, name, tun, wert, lied?, titel, von, bilder, dauer, spielt, springt, sekunden,
+  laut}`), steered by `tun=musik.steuern` with `wert` `pause`, `weiter`, `vor`, `zurueck`,
+  `springen:<s>` or `laut:<0–1>`. Below the address, for who is in: `bild/<album>`, a cover
+  of the invitation's playlists, and `lied/<id>`, the wave and words of a started one (ADR 0007 §10).
 
 ## Der Rundgang fragt Homes (owner 2026-12-19)
 
