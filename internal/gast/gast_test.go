@@ -222,6 +222,12 @@ func TestAnmeldenUndHinaus(t *testing.T) {
 	if _, _, err := b.Gast(lena); err != nil {
 		t.Errorf("Lena is out: %v", err)
 	}
+	if _, _, err := b.Gast(paul); !errors.Is(err, ErrWeg) { // sent out, but the new link asks him anew
+		t.Errorf("Paul after a new link: %v", err)
+	}
+	if all, _ := b.Alle(); len(all[0].Leute) != 3 || all[0].Leute[0].Raus.IsZero() {
+		t.Errorf("Paul left the list: %+v", all[0].Leute)
+	}
 	if _, _, err := b.Anmelden(e.ID, "Oma"); err != nil {
 		t.Errorf("the new link takes nobody: %v", err)
 	}

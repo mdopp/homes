@@ -423,10 +423,17 @@ func (b *Buch) leute(id, person string, f func(*Person)) (p Person, err error) {
 }
 
 // Neuer gives the invitation id a new link; the old one takes nobody any more.
+// Who was sent out may ask again with the new one (field report 2026-12-26: the
+// tablet stayed out for good); they stay in the list, an admin's yes decides.
 func (b *Buch) Neuer(id string) (token string, e Einladung, err error) {
 	token, _ = neuesToken()
 	err = b.eine(id, func(x *Einladung) error {
 		x.Hash = hash(token)
+		for i := range x.Leute {
+			if !x.Leute[i].Raus.IsZero() {
+				x.Leute[i].Hash = ""
+			}
+		}
 		e = *x
 		return nil
 	})

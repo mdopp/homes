@@ -123,7 +123,8 @@ house, and it should work only where the guest is — inside.
      that is passed on, or a QR code on the wall, lets nobody in by itself.
    - **Thrown out:** „Rauswerfen“ works at once; with the link one can only
      ask again. „Neuer QR-Code“ replaces the link (the old one asks nobody
-     any more); who is in stays in.
+     any more); who is in stays in, and a browser that was thrown out may
+     ask again with the new one (field report 2026-12-26).
    - **The QR code** stands beside the link and the NFC tag (this replaces
      the decision of 2026-12-18 to have none); drawn in the page
      (`rsc.io/qr`), so the link goes to nobody.
