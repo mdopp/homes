@@ -82,9 +82,9 @@ asks the internet and waits for its button.
   failing) the tiles grey under *Box nicht erreichbar … Stand 08:14*. None says how
   to get one (*Tippe unter Geräte bei einem Gerät auf ☆,
   dann erscheint es hier.*); no `Remote-User`, no store: no part.
-  The person's things are ordered as the app orders them
-  (homes-android `Jetzt.ordnen`): what needs a look first, then what is on
-  (on, open, heating, unlocked), then the rest, each in the person's order.
+  The person's things stand in the order they were pinned, in the app too, and
+  never move by their state (owner 2026-12-26: „diese Reihenfolge sollte fix
+  sein“); what needs a look says so under *Jetzt*.
   Under them one quiet line who is home (`person.*`: *Anna und Ben da*,
   *Niemand zu Hause*; owner 2026-12-06: the web's only, the app has none).
   *Für dich* (owner 2026-12-22: one place, ADR 0010; 2026-12-23: only
