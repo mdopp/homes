@@ -66,11 +66,12 @@ var gastWege = map[string]gastWeg{
 	"GET /napi/geraete":          gastFrage.geraete,
 	"POST /napi/ha/call":         gastFrage.schalten,
 
+	"GET /napi/hoeren/podcasts":                    gastFrage.podcasts,
 	"GET /napi/hoeren/radio":                       gastFrage.radio,
 	"GET /napi/hoeren/lautsprecher":                gastFrage.boxen,
-	"POST /napi/hoeren/lautsprecher":               gastFrage.radioSpielen,
-	"POST /napi/hoeren/lautsprecher/steuern":       gastFrage.radioSteuern,
-	"POST /napi/hoeren/lautsprecher/holen":         gastFrage.radioHolen,
+	"POST /napi/hoeren/lautsprecher":               gastFrage.adresseSpielen,
+	"POST /napi/hoeren/lautsprecher/steuern":       gastFrage.adresseSteuern,
+	"POST /napi/hoeren/lautsprecher/holen":         gastFrage.adresseHolen,
 	"GET /napi/hoeren/musik":                       gastFrage.musik,
 	"GET /napi/hoeren/musik/lied/{id}":             gastFrage.lied,
 	"GET /napi/hoeren/musik/bild/{id}":             gastFrage.bild,
@@ -146,6 +147,9 @@ func (g gastFrage) kann(w http.ResponseWriter, r *http.Request) error {
 		reihe("hoeren", "hoeren", "kachel", "bereich.hoeren")
 		if g.e.Musik.Lieder() {
 			reihe("musik", "musik", "hoeren", "modul.musik")
+		}
+		if g.e.Musik.Podcasts {
+			reihe("podcasts", "podcasts", "hoeren", "gast.podcasts")
 		}
 		if len(ss) > 0 {
 			reihe("radio", "podcasts", "hoeren", "gast.musik.radio")
@@ -305,6 +309,34 @@ func (g gastFrage) radio(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// podcasts are the inviter's subscriptions as they are now: which, never how
+// far anybody heard. The app reads the feeds itself, as for the family.
+func (g gastFrage) podcasts(w http.ResponseWriter, _ *http.Request) error {
+	if !g.e.Musik.Podcasts {
+		return errNichtGast
+	}
+	napi.SagPodcasts(w, g.cfg.GastMusik.podcasts(g.e.Von))
+	return nil
+}
+
+// adresse says as what the guest may have url played: a station of the
+// house or an episode of the inviter's podcasts.
+func (g gastFrage) adresse(r *http.Request, url string) (tun string, err error) {
+	m := g.cfg.GastMusik
+	if g.e.Musik.Radio && slices.ContainsFunc(m.sender(r.Context()), func(s radio.Sender) bool { return s.URL == url }) {
+		return gastSender, nil
+	}
+	if g.e.Musik.Podcasts && m.Pods != nil {
+		switch da, err := m.Pods.HatFolge(r.Context(), g.e.Von, url); {
+		case err != nil:
+			return "", err
+		case da:
+			return gastFolge, nil
+		}
+	}
+	return "", errNichtGast
+}
+
 func (g gastFrage) meineBoxen(r *http.Request) ([]player.Box, error) {
 	if g.cfg.GastMusik == nil || g.e.Musik.Leer() {
 		return nil, nil
@@ -444,20 +476,27 @@ func (g gastFrage) spielt(box, kontext string, l gastLauf) {
 	}
 }
 
-func (g gastFrage) radioSpielen(w http.ResponseWriter, r *http.Request) error {
+func (g gastFrage) adresseSpielen(w http.ResponseWriter, r *http.Request) error {
 	in, err := g.auftrag(w, r, true)
 	if in == nil || err != nil {
 		return err
 	}
-	m := g.cfg.GastMusik
-	if !g.e.Musik.Radio || !slices.ContainsFunc(m.sender(r.Context()), func(s radio.Sender) bool { return s.URL == in.URL }) {
-		return errNichtGast
+	tun, err := g.adresse(r, in.URL)
+	if errors.Is(err, errNichtGast) {
+		return err
 	}
-	sprung, kontext, err := m.Boxen.Spielen(r.Context(), in.EntityID, in.URL, 0)
+	if err != nil {
+		napi.Fehler(w, http.StatusBadGateway, g.sp.T("hoeren.box-weg"))
+		return nil
+	}
+	if tun == gastSender {
+		in.Sekunden = 0
+	}
+	sprung, kontext, err := g.cfg.GastMusik.Boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden)
 	if err != nil {
 		return napi.AusHaus(err)
 	}
-	g.spielt(in.EntityID, kontext, gastLauf{einladung: g.e.ID, tun: gastSender, wert: in.URL})
+	g.spielt(in.EntityID, kontext, gastLauf{einladung: g.e.ID, tun: tun, wert: in.URL})
 	napi.Sag(w, map[string]any{"sprung": sprung})
 	return nil
 }
@@ -481,29 +520,33 @@ func (g gastFrage) musikSpielen(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// radioSteuern and musikSteuern steer what this invitation started; anything
+// adresseSteuern and musikSteuern steer what this invitation started; anything
 // else on that speaker is said as nothing („da“ false).
-func (g gastFrage) radioSteuern(w http.ResponseWriter, r *http.Request) error {
-	return g.steuern(w, r, func(l gastLauf, in *gastAuftrag) bool { return l.tun == gastSender && l.wert == in.URL })
+func (g gastFrage) adresseSteuern(w http.ResponseWriter, r *http.Request) error {
+	return g.steuern(w, r, func(l gastLauf, in *gastAuftrag) bool { return l.tun != gastListe && l.wert == in.URL })
 }
 
-// radioHolen: the station goes on on the phone; the speaker stops when it is
+// adresseHolen: the station or episode goes on on the phone; the speaker stops when it is
 // this invitation's, and is otherwise left alone.
-func (g gastFrage) radioHolen(w http.ResponseWriter, r *http.Request) error {
+func (g gastFrage) adresseHolen(w http.ResponseWriter, r *http.Request) error {
 	in, err := g.auftrag(w, r, false)
 	if in == nil || err != nil {
 		return err
 	}
-	if l, meins := g.cfg.GastMusik.lauf(g.e, in.EntityID); meins && l.tun == gastSender && l.wert == in.URL {
-		_, _, kontext, err := g.cfg.GastMusik.tun(r.Context(), l, in.EntityID, "pause", 0)
+	out := map[string]any{"ok": true}
+	if l, meins := g.cfg.GastMusik.lauf(g.e, in.EntityID); meins && l.tun != gastListe && l.wert == in.URL {
+		sekunden, da, kontext, err := g.cfg.GastMusik.Boxen.Holen(r.Context(), in.EntityID, in.URL)
 		if err != nil {
 			return napi.AusHaus(err)
 		}
 		if kontext != "" {
 			g.cfg.Witness.Saw("gast-"+g.e.ID, "media_player.media_stop", in.EntityID, kontext)
 		}
+		if da && l.tun == gastFolge {
+			out["sekunden"] = sekunden
+		}
 	}
-	napi.Sag(w, map[string]any{"ok": true})
+	napi.Sag(w, out)
 	return nil
 }
 

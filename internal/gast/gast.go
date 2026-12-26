@@ -94,9 +94,10 @@ func Geeignet(s ha.State) bool {
 // that they picked, by the name they had then; with Alles every song of the
 // collection the inviter has. An older invitation has none.
 type Musik struct {
-	Radio  bool    `json:"radio,omitempty"`
-	Alles  bool    `json:"alles,omitempty"`
-	Listen []Liste `json:"listen,omitempty"`
+	Radio    bool    `json:"radio,omitempty"`
+	Alles    bool    `json:"alles,omitempty"`
+	Podcasts bool    `json:"podcasts,omitempty"` // the inviter's
+	Listen   []Liste `json:"listen,omitempty"`
 }
 
 // Liste is one playlist, by Jellyfin's id.
@@ -106,7 +107,7 @@ type Liste struct {
 }
 
 // Leer: the guest chooses no music.
-func (m Musik) Leer() bool { return !m.Radio && !m.Lieder() }
+func (m Musik) Leer() bool { return !m.Radio && !m.Podcasts && !m.Lieder() }
 
 // Lieder says whether the guest may hear songs, not only stations.
 func (m Musik) Lieder() bool { return m.Alles || len(m.Listen) > 0 }

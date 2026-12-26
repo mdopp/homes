@@ -140,3 +140,32 @@ func TestErsteFolgen(t *testing.T) {
 		t.Errorf("%+v", st.Abos)
 	}
 }
+
+// An episode's address counts only for who subscribed to its podcast, and a
+// feed is not read again for each address that is not in it.
+func TestHatFolge(t *testing.T) {
+	fake := absfake.New("k")
+	defer fake.Close()
+	s := Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	fake.AddFeed("https://a.example/f", "A")
+	if err := s.save(state{Abos: []Abo{{Feed: "https://a.example/f", Title: "A", Personen: []string{"anna"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	const da = "https://example.org/5.mp3"
+	for _, c := range []struct {
+		person, adresse string
+		will            bool
+	}{{"anna", "https://example.org/weg.mp3", false}, {"anna", da, true}, {"ben", da, false}, {"anna", "", false}} {
+		if got, err := s.HatFolge(context.Background(), c.person, c.adresse); got != c.will || err != nil {
+			t.Errorf("%s, %q: %v, %v", c.person, c.adresse, got, err)
+		}
+	}
+	fake.Close()
+	if got, err := s.HatFolge(context.Background(), "anna", da); !got || err != nil {
+		t.Errorf("known already: %v, %v", got, err)
+	}
+	s.folgen = nil
+	if got, err := s.HatFolge(context.Background(), "anna", da); got || err == nil {
+		t.Errorf("no answer from the feed: %v, %v", got, err)
+	}
+}

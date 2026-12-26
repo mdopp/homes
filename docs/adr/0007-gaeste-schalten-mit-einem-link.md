@@ -218,6 +218,23 @@ house, and it should work only where the guest is — inside.
    - A guest's hearts and plays are not kept at all: `herz`, `gehoert` and
      `nicht` are no ways of a guest's.
 
+13. **Podcasts** (owner, the same day).
+   - **„Deine Podcasts“ is a tick of its own** (`Musik.Podcasts`), off by
+     default and off in every invitation made before it, offered to an admin
+     who subscribed to some. §11 and §12 left podcasts out; with this tick,
+     and only with it, they are in. Audiobooks stay out.
+   - The guest sees the inviter's subscriptions as they are now, and the app
+     reads the feeds itself, as it does for the family. So the guest's phone
+     learns the feeds' addresses: a paid feed whose address is its key is
+     handed over too, which is why it is never given without the tick.
+   - On an invited speaker only an episode that is in one of these feeds is
+     played (`podcasts.HatFolge`, asked of Audiobookshelf), never an address
+     the guest makes up.
+   - The inviter's positions are not in the answer (`stellen` is empty), and
+     subscribing, ending a subscription and telling a position are no ways of
+     a guest's. How far a guest heard stays on their phone and goes with the
+     access.
+
 ## Consequences
 
 - A guest needs no account, no app and no password, and loses access the
