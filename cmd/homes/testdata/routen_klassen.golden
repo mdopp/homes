@@ -45,6 +45,7 @@ geraet GET /napi/hoeren/podcasts
 geraet GET /napi/jetzt
 geraet GET /napi/kann
 geraet GET /napi/kontakte
+geraet GET /napi/listen
 geraet GET /napi/messen
 geraet GET /napi/notizen
 geraet GET /napi/portal/active
@@ -65,6 +66,7 @@ geraet GET /napi/standort/import/{id}
 geraet GET /napi/start
 geraet GET /napi/wartet
 geraet GET /napi/whoami
+geraet GET /napi/wunsch
 geraet HEAD /napi/sicherung/uploads/{id}
 geraet HEAD /napi/standort/import/{id}
 geraet PATCH /napi/sicherung/uploads/{id}
@@ -102,6 +104,7 @@ geraet POST /napi/kontakte
 geraet POST /napi/kontakte/einladen
 geraet POST /napi/kontakte/fragen
 geraet POST /napi/kontakte/tun
+geraet POST /napi/listen
 geraet POST /napi/merken
 geraet POST /napi/messen/{id}/antwort
 geraet POST /napi/messen/{id}/ergebnis
@@ -117,6 +120,7 @@ geraet POST /napi/sprechen/hoeren
 geraet POST /napi/standort
 geraet POST /napi/standort/import
 geraet POST /napi/upload
+geraet POST /napi/wunsch
 geraet PUT /napi/gemeinsam/kalender/{kalender}/{uid}
 geraet PUT /napi/gemeinsam/kontakte/{uid}
 intern /intern/messen

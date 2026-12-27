@@ -1846,6 +1846,9 @@ asks the internet and waits for its button.
   GitHub's releases of mdopp/homes-android at most every six hours, only
   while an app asks it, and nothing about anybody goes out
   (`internal/appversion`, owner 2026-12-27). The app fetches the file itself.
+  `app_version_test` beside it is the newest of any kind („4.1.48-dev.1121“,
+  asked at most every half hour), for a phone that follows the test versions; a
+  guest's app is not told.
 
 - The areas, defined once (ADR 0001 §13, owner 2026-12-06):
   `GET /napi/kann` carries `bereiche`, the areas the device's person can
@@ -4013,6 +4016,14 @@ the net is often bad), the device's bearer, the person the device's
   neither), the open lines first, so the phone has all of them without a net.
   The two wish lists are not among them (owner 2026-12-24): see below.
   `rezepte` is the recipes' page, where the box has them.
+- `GET /napi/listen` and `GET /napi/wunsch?name=<uid>` (owner 2026-12-27;
+  `internal/pages/einkauf_app.go`) are cards as `GET /napi/fuer-dich` has them,
+  `{karten, satz?}`: the lists with *Liste löschen*, the deleted ones with
+  *Zurückholen*; one music wish with how far it is, its steps, and where it is
+  to be had (`wartet` on its card while Homes still looks). `POST /napi/listen` `{tun: neu, name, wert: mich | haushalt}`,
+  `{tun: loeschen | zurueckholen, name}`; `POST /napi/wunsch` `{tun, name}` with
+  a button's `tun` → the same. A refusal is `{fehler}`: 400, 410 (gone, or
+  somebody else's own), 409, 502 (Discogs), 503.
 - `GET /napi/rezepte` → `{rezepte: [{titel, portionen?, zutaten: [text], pfad}]}`,
   the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is
   one `dazu` an ingredient with the recipe's title as `herkunft`, so it works

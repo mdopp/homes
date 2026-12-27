@@ -176,6 +176,12 @@ func tabelle(s site) []modul.Route {
 	if f.Contacts != nil {
 		s.napi.Kontakte = pages.KontakteApp(f)
 	}
+	if f.Einkauf != nil {
+		s.napi.Listen = pages.ListenApp(f)
+	}
+	if f.Wuensche != nil {
+		s.napi.Wunsch = pages.WunschApp(f)
+	}
 	if f.HA != nil && !f.OhneEnergie {
 		s.napi.Energie = pages.EnergieApp(f)
 	}

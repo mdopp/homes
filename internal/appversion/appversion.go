@@ -1,7 +1,7 @@
 // Package appversion knows the newest fixed release of the Homes app
 // (owner 2026-12-27: the app says when there is a newer one and updates
 // itself on a tap). The box asks GitHub, so that no phone has to only to look:
-// at most every six hours, and only while somebody uses the app. Nothing
+// at most every six hours (a test version: every half hour), and only while somebody uses the app. Nothing
 // about anybody goes out.
 package appversion
 
@@ -20,27 +20,35 @@ import (
 )
 
 const (
-	gilt    = 6 * time.Hour
-	nochmal = time.Hour // after GitHub did not answer
-	datei   = "app-release.apk"
+	gilt      = 6 * time.Hour
+	giltVorab = 30 * time.Minute
+	nochmal   = time.Hour // after GitHub did not answer
+	datei     = "app-release.apk"
 )
 
-var fest = regexp.MustCompile(`^v(\d+\.\d+\.\d+)$`)
+var (
+	fest  = regexp.MustCompile(`^v(\d+\.\d+\.\d+)$`)
+	jeder = regexp.MustCompile(`^v(\d+\.\d+\.\d+(?:-dev\.\d+)?)$`)
+)
 
-// Quelle asks for the release and keeps what it heard.
+// Quelle asks for the releases and keeps what it heard.
 type Quelle struct {
-	Adresse string
+	Adresse string // GitHub's list of the releases; its /latest is the newest fixed one
 	Fetch   abruf.Fetcher
 	Now     func() time.Time
 
-	mu    sync.Mutex
-	neu   string
-	naech time.Time // when to ask next
+	mu         sync.Mutex
+	neu, vorab stand
+}
+
+type stand struct {
+	version string
+	naech   time.Time // when to ask next
 }
 
 // New asks GitHub for the app's releases (app.Quelle).
 func New(f abruf.Fetcher) *Quelle {
-	return &Quelle{Adresse: strings.Replace(app.Quelle, "https://github.com/", "https://api.github.com/repos/", 1) + "/releases/latest", Fetch: f, Now: time.Now}
+	return &Quelle{Adresse: strings.Replace(app.Quelle, "https://github.com/", "https://api.github.com/repos/", 1) + "/releases", Fetch: f, Now: time.Now}
 }
 
 // Neueste is the newest fixed release, „4.1.47“; "" while none is known. It
@@ -49,55 +57,91 @@ func (q *Quelle) Neueste() string {
 	if q == nil {
 		return ""
 	}
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if now := q.Now(); !now.Before(q.naech) {
-		q.naech = now.Add(nochmal)
-		go q.fragen()
-	}
-	return q.neu
+	return q.sagen(&q.neu, gilt, q.lesen)
 }
 
-func (q *Quelle) fragen() {
-	v, err := q.lesen(context.Background())
-	if err != nil {
-		protokoll.Printf("homes: app version: %v", err)
-		return
+// Vorab is the newest release of any kind, „4.1.48-dev.1121“, for the phones
+// that follow the test versions (owner 2026-12-27: „zusätzlich zu prod auch dev“).
+func (q *Quelle) Vorab() string {
+	if q == nil {
+		return ""
 	}
+	return q.sagen(&q.vorab, giltVorab, q.lesenVorab)
+}
+
+func (q *Quelle) sagen(s *stand, gilt time.Duration, lesen func(context.Context) (string, error)) string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.neu, q.naech = v, q.Now().Add(gilt)
+	if now := q.Now(); !now.Before(s.naech) {
+		s.naech = now.Add(nochmal)
+		go func() {
+			v, err := lesen(context.Background())
+			if err != nil {
+				protokoll.Printf("homes: app version: %v", err)
+				return
+			}
+			q.mu.Lock()
+			defer q.mu.Unlock()
+			s.version, s.naech = v, q.Now().Add(gilt)
+		}()
+	}
+	return s.version
+}
+
+type release struct {
+	Tag    string `json:"tag_name"`
+	Vorab  bool   `json:"prerelease"`
+	Assets []struct {
+		Name string `json:"name"`
+	} `json:"assets"`
+}
+
+// version is the release's by its name, with the app's file there; else "".
+func (r release) version(name *regexp.Regexp) string {
+	m := name.FindStringSubmatch(r.Tag)
+	for _, a := range r.Assets {
+		if m != nil && a.Name == datei {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+func (q *Quelle) holen(ctx context.Context, adresse string, out any) error {
+	u, err := url.Parse(adresse)
+	if err != nil {
+		return err
+	}
+	_, _, raw, _, err := q.Fetch.Get(ctx, u)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, out)
 }
 
 // lesen reads GitHub's latest release, which is never a pre-release; one
 // without the app's file or with another kind of name is an error.
 func (q *Quelle) lesen(ctx context.Context) (string, error) {
-	u, err := url.Parse(q.Adresse)
-	if err != nil {
+	var r release
+	if err := q.holen(ctx, q.Adresse+"/latest", &r); err != nil {
 		return "", err
 	}
-	_, _, raw, _, err := q.Fetch.Get(ctx, u)
-	if err != nil {
+	if v := r.version(fest); v != "" && !r.Vorab {
+		return v, nil
+	}
+	return "", protokoll.Errorf("no fixed release with %s: %q", datei, protokoll.Wort(r.Tag))
+}
+
+// lesenVorab reads the newest few, the newest first; one whose file is not there yet is passed over.
+func (q *Quelle) lesenVorab(ctx context.Context) (string, error) {
+	var rs []release
+	if err := q.holen(ctx, q.Adresse+"?per_page=5", &rs); err != nil {
 		return "", err
 	}
-	var r struct {
-		Tag    string `json:"tag_name"`
-		Vorab  bool   `json:"prerelease"`
-		Assets []struct {
-			Name string `json:"name"`
-		} `json:"assets"`
-	}
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return "", err
-	}
-	m := fest.FindStringSubmatch(r.Tag)
-	if m == nil || r.Vorab {
-		return "", protokoll.Errorf("no fixed release: %q", protokoll.Wort(r.Tag))
-	}
-	for _, a := range r.Assets {
-		if a.Name == datei {
-			return m[1], nil
+	for _, r := range rs {
+		if v := r.version(jeder); v != "" {
+			return v, nil
 		}
 	}
-	return "", protokoll.Errorf("release %s has no %s", m[1], datei)
+	return "", protokoll.Errorf("no release with %s among %d", datei, len(rs))
 }
