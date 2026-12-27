@@ -140,7 +140,7 @@ func gastNapi(cfg StartConfig, d *gastDrossel) func(w http.ResponseWriter, r *ht
 // „Hören“ and its rows only with music and a speaker for it.
 func (g gastFrage) kann(w http.ResponseWriter, r *http.Request) error {
 	k := (&modul.Liste{}).Kann(modul.Wuensche{})
-	k.Module = []modul.KannEins{}
+	k.Module, k.AppVersion = []modul.KannEins{}, g.cfg.AppVersion.Neueste()
 	reihe := func(id, icon, ort string, wort texte.ID) {
 		k.Bereiche = append(k.Bereiche, modul.BereichJSON{ID: id, Name: g.sp.T(wort), Icon: icon, Ort: ort})
 	}

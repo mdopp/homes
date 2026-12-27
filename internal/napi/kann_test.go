@@ -2,12 +2,16 @@ package napi
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
 	"github.com/mdopp/homes/internal/modul"
@@ -225,4 +229,30 @@ func TestKannAppsForEveryPerson(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The app's newest release (owner 2026-12-27): said once the box knows it,
+// never waited for, and left out while it does not.
+func TestKannSaysTheAppsNewestRelease(t *testing.T) {
+	l, err := modul.Bauen([]modul.Modul{{Name: "geraete", Titel: "Geräte", Backend: "home-assistant"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"tag_name":"v4.1.47","assets":[{"name":"app-release.apk"}]}`)
+	}))
+	defer srv.Close()
+	q := appversion.New(abruf.Fetcher{AllowPrivate: true})
+	q.Adresse = srv.URL
+	h := Handler(Config{Module: l, AppVersion: q, Validate: StaticValidator([]string{"dev1"})})
+	if _, body := raw(t, h, "GET", "/napi/kann", "dev1", ""); strings.Contains(body, "app_version") {
+		t.Errorf("said before it is known: %s", body)
+	}
+	for range 200 {
+		if _, body := raw(t, h, "GET", "/napi/kann", "dev1", ""); strings.Contains(body, `"app_version":"4.1.47"`) {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Error("never said")
 }

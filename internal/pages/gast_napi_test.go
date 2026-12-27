@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
@@ -537,4 +539,23 @@ func TestGastSpieltInDerApp(t *testing.T) {
 	if code, _, rec := g.frag("POST", radio+"/holen", `{"entity_id":"`+box+`","url":"`+nord+`"}`); code != 200 || stopps() != vorher+1 {
 		t.Errorf("back to the phone: %d %s %+v", code, rec.Body, fake.Calls())
 	}
+}
+
+// A guest's app hears of a newer release as the family's does (owner 2026-12-27).
+func TestGastKannSaysTheAppsNewestRelease(t *testing.T) {
+	_, cfg, g, _ := gastAppHaus(t, alleMusik)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"tag_name":"v4.1.47","assets":[{"name":"app-release.apk"}]}`))
+	}))
+	defer srv.Close()
+	cfg.AppVersion = appversion.New(abruf.Fetcher{AllowPrivate: true})
+	cfg.AppVersion.Adresse = srv.URL
+	g.h = Gast(*cfg)
+	for range 200 {
+		if _, o, _ := g.frag("GET", "/napi/kann", ""); o["app_version"] == "4.1.47" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Error("never said")
 }

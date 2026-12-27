@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/papierkorb"
@@ -69,17 +70,18 @@ type StartConfig struct {
 	Module    *modul.Liste   // the box's areas (ADR 0001): Mehr's traces of what it lacks (§10); nil: none
 	// Einrichtung: each person's setup tasks, one per module with its own app (owner 2026-11-04); nil: none
 	Einrichtung *einrichten.Quellen
-	Witness     *schalter.Witness // who switched what, into the log and Laib's journal (haus#89); nil: the log only
-	Fetcher     abruf.Fetcher     // how Notizen fetches a page to keep (haus#117); the tests' allows their 127.0.0.1
-	Podcasts    *podcasts.Service // the family's podcasts in Audiobookshelf (haus#123); nil: no page
-	Gesehen     *gesehen.Service  // what each person watched and heard, and the film and book wish list (haus#152); nil: no page
-	Mix         *mix.Service      // „Musik für dich“, each person's mix in their Jellyfin (owner 2026-12-25); nil: no page
-	Einkauf     *einkauf.Liste    // the household's shopping list in Radicale (haus#118); nil: no page
-	Wuensche    *einkauf.Wuensche // the music wish list (owner 2026-10-25); nil: a song link is a note
-	Discogs     *discogs.Regale   // each person's records on Discogs, connected through the app (laib#696); nil: no Discogs
-	Reitti      *reitti.Reitti    // the household's timeline, each person's token (Standortverlauf, owner 2026-11-02); nil: no page
-	LaibURL     string            // where Rückgängig lives (the guarantees, admins only)
-	AppsURL     string            // Laib's list of the box's pages and apps (HOMES_APPS_URL), Start's tile „Apps“; "": none
+	Witness     *schalter.Witness  // who switched what, into the log and Laib's journal (haus#89); nil: the log only
+	Fetcher     abruf.Fetcher      // how Notizen fetches a page to keep (haus#117); the tests' allows their 127.0.0.1
+	Podcasts    *podcasts.Service  // the family's podcasts in Audiobookshelf (haus#123); nil: no page
+	Gesehen     *gesehen.Service   // what each person watched and heard, and the film and book wish list (haus#152); nil: no page
+	Mix         *mix.Service       // „Musik für dich“, each person's mix in their Jellyfin (owner 2026-12-25); nil: no page
+	Einkauf     *einkauf.Liste     // the household's shopping list in Radicale (haus#118); nil: no page
+	Wuensche    *einkauf.Wuensche  // the music wish list (owner 2026-10-25); nil: a song link is a note
+	Discogs     *discogs.Regale    // each person's records on Discogs, connected through the app (laib#696); nil: no Discogs
+	Reitti      *reitti.Reitti     // the household's timeline, each person's token (Standortverlauf, owner 2026-11-02); nil: no page
+	LaibURL     string             // where Rückgängig lives (the guarantees, admins only)
+	AppVersion  *appversion.Quelle // the app's newest release, for a guest's app; nil: not said
+	AppsURL     string             // Laib's list of the box's pages and apps (HOMES_APPS_URL), Start's tile „Apps“; "": none
 	HA          *ha.Client
 	Energy      energie.Map // which sensors Energie reads (haus#12); empty: by friendly name
 	// OhneEnergie: energie is switched off (ADR 0001 H6) while HA stays for

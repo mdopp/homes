@@ -318,7 +318,9 @@ type Kann struct {
 	// Bereiche are the areas the person can open, in Katalog's order
 	// (ADR 0001 §13): the app's overview is built from them
 	Bereiche []BereichJSON `json:"bereiche,omitempty"`
-	AppsURL  string        `json:"apps_url,omitempty"` // what the area „apps“ opens: Laib's list of the box's pages (HOMES_APPS_URL); "": none
+	// AppVersion is the newest fixed release of the Homes app (internal/appversion); "": not known
+	AppVersion string `json:"app_version,omitempty"`
+	AppsURL    string `json:"apps_url,omitempty"` // what the area „apps“ opens: Laib's list of the box's pages (HOMES_APPS_URL); "": none
 }
 
 // MehrDazu adds a person's own Mehr rows to k, in a list of its own, so

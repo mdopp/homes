@@ -1834,6 +1834,13 @@ asks the internet and waits for its button.
   answer (ADR 0001 §12): no trace, no „Hier anfordern“, also when its
   service is gone too; only Box → Haushalt → Module shows it.
 
+- The app's newest release:
+  `GET /napi/kann` carries `app_version`, the newest fixed release of the
+  app („4.1.47“; a guest's too, left out while not known): the box asks
+  GitHub's releases of mdopp/homes-android at most every six hours, only
+  while an app asks it, and nothing about anybody goes out
+  (`internal/appversion`, owner 2026-12-27). The app fetches the file itself.
+
 - The areas, defined once (ADR 0001 §13, owner 2026-12-06):
   `GET /napi/kann` carries `bereiche`, the areas the device's person can
   open on this box, in the one order of `modul.Katalog`

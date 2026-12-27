@@ -20,6 +20,7 @@ import (
 
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/app"
+	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
@@ -156,7 +157,8 @@ type Config struct {
 	// OhneAuftraege: the Aufträge are switched off (ADR 0001, laib ADR 0038):
 	// no /napi/auftraege, no „auftraege“ in an admin's /napi/kann
 	OhneAuftraege bool
-	AppsURL       string // Laib's list of the box's pages (HOMES_APPS_URL, laib Ablauf L-164), /napi/kann's apps_url; "": no area „apps“
+	AppVersion    *appversion.Quelle // the app's newest release, /napi/kann's app_version; nil: not said
+	AppsURL       string             // Laib's list of the box's pages (HOMES_APPS_URL, laib Ablauf L-164), /napi/kann's apps_url; "": no area „apps“
 	// LaibURL: Laib's page (LAIB_PUBLIC_URL), where an Inbox entry is
 	// decided: the „Zur Entscheidung“ of a card that talks one through
 	LaibURL string
