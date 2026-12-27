@@ -3,10 +3,12 @@ package pages
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"net/http"
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -173,24 +175,49 @@ func gastSchalten(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		gastFertig(w, r, cfg, e, p, token, nonce)
 		return
 	}
-	if code, was := gastTun(r, cfg, e, p, id, do); was != "" {
+	do, data, ok := gastRegler(do, r.PostForm)
+	if !ok {
+		say(http.StatusBadRequest, "gast.nicht")
+		return
+	}
+	if code, was := gastTun(r, cfg, e, p, id, do, data); was != "" {
 		say(code, was)
 		return
 	}
 	gastFertig(w, r, cfg, e, p, token, nonce)
 }
 
-// gastTun does do to id when gast.Darf names it and the invitation the thing,
-// which must be Geeignet now, by schalter's rule, unconfirmed; the sentence
+// gastRegler is a slider's wert or a colour chip's farbe as the call's data, as
+// the app sends it; !ok for one that does not belong to do.
+func gastRegler(do string, form url.Values) (string, map[string]any, bool) {
+	wert, given, ok := wertOf(form.Get("wert"))
+	f, isFarbe := farbDaten(form.Get("farbe"))
+	switch {
+	case !ok, given && takesWert[do] == "", form.Get("farbe") != "" && (!isFarbe || given):
+		return do, nil, false
+	case given && do == "light.turn_on" && wert == 0:
+		return "light.turn_off", nil, true
+	case given:
+		return do, map[string]any{takesWert[do]: float64(wert)}, true
+	case !isFarbe:
+		return do, nil, true
+	}
+	raw, _ := json.Marshal(f) // the chip's numbers as JSON has them (gast.Daten)
+	f = nil
+	return do, f, json.Unmarshal(raw, &f) == nil
+}
+
+// gastTun does do with data to id when gast.Darf and gast.Daten name them and the invitation the
+// thing, which must be the guest's now (gastSieht), by schalter's rule, unconfirmed; the sentence
 // why not ("": done). The page's switches and the app's (gast_napi.go).
-func gastTun(r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, id, do string) (int, texte.ID) {
+func gastTun(r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, id, do string, data map[string]any) (int, texte.ID) {
 	domain, _, _ := strings.Cut(do, ".")
 	var s ha.State
 	var reg ha.Registry
 	var err error
-	if gast.Darf[do] && strings.HasPrefix(id, domain+".") && ha.EntityRE.MatchString(id) {
+	if gast.Darf[do] && gast.Daten(do, data) && strings.HasPrefix(id, domain+".") && ha.EntityRE.MatchString(id) {
 		fetch(r, func(ctx context.Context) { s, err = cfg.HA.State(ctx, id) }, func(ctx context.Context) { reg, _ = cfg.HA.CachedRegistry(ctx) })
-		if err == nil && !(e.Erlaubt(id, reg.Rooms[id]) && gast.Geeignet(s) && !reg.Hidden[id]) {
+		if err == nil && !gastSieht(s, reg, e) {
 			err = &schalter.Refusal{Code: http.StatusForbidden, Reason: "not the guest's"}
 		}
 	} else {
@@ -198,8 +225,12 @@ func gastTun(r *http.Request, cfg StartConfig, e gast.Einladung, p gast.Person, 
 	}
 	said := ""
 	if err == nil {
-		call, _ := cfg.asHA(id, do, 0) // a cover wired the wrong way round (haus#64)
-		said, err = schalter.Do(r.Context(), cfg.HA, id, call, nil, false)
+		hoehe, _ := number(data["position"])
+		call, soll := cfg.asHA(id, do, int(hoehe)) // a cover wired the wrong way round (haus#64)
+		if do == "cover.set_cover_position" {
+			data = map[string]any{"position": soll}
+		}
+		said, err = schalter.Do(r.Context(), cfg.HA, id, call, data, false)
 	}
 	var no *schalter.Refusal
 	switch {
@@ -270,14 +301,14 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 		return
 	}
 	b := gastKopf(sp, nonce, cmp.Or(ort, sp.T("gast.titel")))
-	b.WriteString("<h1>" + html.EscapeString(hallo) + "</h1><p>" + html.EscapeString(bei) + "</p>" + refreshEvery(gastAuffrischen))
+	b.WriteString(gastOben + "<h1>" + html.EscapeString(hallo) + "</h1><p>" + html.EscapeString(bei) + "</p>" + refreshEvery(gastAuffrischen))
 	for _, s := range []string{problem, stumm} {
 		if s != "" {
 			b.WriteString(`<div class=achtung role=alert><p>` + html.EscapeString(s) + `</p></div>`)
 		}
 	}
-	for _, c := range karten {
-		b.WriteString(c.HTML())
+	if stumm == "" {
+		b.WriteString(gastKacheln(sp, dinge, reg.TempUnit, GastPrefix+token, cfg.jetzt()))
 	}
 	if haErr == nil && ok {
 		b.WriteString(cfg.GastMusik.karte(r.Context(), sp, reg, e, GastPrefix+token))
@@ -292,8 +323,17 @@ type gastRaumDinge struct {
 	dinge []ha.State
 }
 
-// gastDinge are the invitation's things by room, rooms and things by name,
-// „Ohne Raum“ last; none that does not answer, and a speaker known in two ways
+// gastSieht: s is the guest's, by the invitation and as the family's Geräte
+// lists things (raumDing, twinPlayers): not hidden, no Jellyfin session, a
+// group only when the invitation names it.
+func gastSieht(s ha.State, reg ha.Registry, e gast.Einladung) bool {
+	_, gruppe := s.Attributes["entity_id"].([]any)
+	return e.Erlaubt(s.EntityID, reg.Rooms[s.EntityID]) && gast.Geeignet(s) && !reg.Hidden[s.EntityID] &&
+		reg.Platforms[s.EntityID] != "jellyfin" && !(gruppe && !slices.Contains(e.Geraete, s.EntityID))
+}
+
+// gastDinge are the invitation's things by room, as the family's Geräte: rooms by name, in one
+// its lamps, blinds, players, switches, each by name, „Ohne Raum“ last; none that does not answer, and a speaker known in two ways
 // once, as Music Assistant has it: there plays what the guest starts.
 func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumDinge {
 	byRoom, schon := map[string][]ha.State{}, map[string]bool{}
@@ -307,7 +347,7 @@ func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumD
 	slices.SortStableFunc(states, func(a, b ha.State) int { return ma(a) - ma(b) })
 	for _, s := range states {
 		room := oneLine(reg.Rooms[s.EntityID])
-		if reg.Hidden[s.EntityID] || s.State == "unavailable" || !gast.Geeignet(s) || !e.Erlaubt(s.EntityID, room) {
+		if s.State == "unavailable" || !gastSieht(s, reg, e) {
 			continue
 		}
 		if t := reg.Twins[s.EntityID]; t != "" && strings.HasPrefix(s.EntityID, "media_player.") {
@@ -320,7 +360,9 @@ func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumD
 	}
 	out := make([]gastRaumDinge, 0, len(byRoom))
 	for n, dinge := range byRoom {
-		sort.SliceStable(dinge, func(i, j int) bool { return strings.ToLower(friendly(dinge[i])) < strings.ToLower(friendly(dinge[j])) })
+		slices.SortStableFunc(dinge, func(a, b ha.State) int {
+			return cmp.Or(gastArt(a)-gastArt(b), strings.Compare(strings.ToLower(friendly(a)), strings.ToLower(friendly(b))))
+		})
 		out = append(out, gastRaumDinge{n, dinge})
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -333,9 +375,18 @@ func gastDinge(states []ha.State, reg ha.Registry, e gast.Einladung) []gastRaumD
 	return out
 }
 
-// gastKarten are they as the page's cards: each a row with its state and
-// only the buttons gast.Darf names, posting to path; no link to a thing's
-// page, no ☆, no slider.
+// gastArt is where a thing stands in its room: roomKinds' order, a switch, which it has not, last.
+func gastArt(s ha.State) int {
+	domain, _, _ := strings.Cut(s.EntityID, ".")
+	if n, ok := roomKinds[domain]; ok {
+		return n
+	}
+	return len(roomKinds)
+}
+
+// gastKarten are they as rows with buttons, for the app before its own
+// screens (gastTeile): each with its state and only the buttons gast.Darf
+// names; no link to a thing's page, no ☆, no slider.
 func gastKarten(sp texte.Sprache, dinge []gastRaumDinge, unit, path string) []cards.Card {
 	out := make([]cards.Card, 0, len(dinge))
 	for _, d := range dinge {
@@ -392,7 +443,7 @@ func gastHinweis(w http.ResponseWriter, r *http.Request, sp texte.Sprache, nonce
 		return
 	}
 	b := gastKopf(sp, nonce, sp.T(title))
-	b.WriteString("<h1>" + html.EscapeString(sp.T(title)) + "</h1>")
+	b.WriteString(gastOben + "<h1>" + html.EscapeString(sp.T(title)) + "</h1>")
 	if text != "" {
 		b.WriteString("<p>" + html.EscapeString(sp.T(text)) + "</p>")
 	}

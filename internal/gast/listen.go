@@ -41,8 +41,13 @@ type EigeneListe struct {
 func (b *Buch) listenPfad() string { return filepath.Join(filepath.Dir(b.Pfad), ListenDatei) }
 
 func (b *Buch) alleListen() (map[string][]EigeneListe, error) {
-	out := map[string][]EigeneListe{}
-	data, err := os.ReadFile(b.listenPfad())
+	return jeGast[EigeneListe](b.listenPfad())
+}
+
+// jeGast reads a file of what each guest keeps, by the guest's id.
+func jeGast[T any](pfad string) (map[string][]T, error) {
+	out := map[string][]T{}
+	data, err := os.ReadFile(pfad)
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
 	}
@@ -84,18 +89,25 @@ func (b *Buch) ListenAendern(id, person string, f func([]EigeneListe) ([]EigeneL
 	if len(ls) > EigeneZahl || slices.ContainsFunc(ls, func(l EigeneListe) bool { return len(l.Lieder) > EigeneLieder }) {
 		return ErrListe
 	}
-	alle[person] = ls
+	if alle[person] = ls; len(ls) == 0 {
+		delete(alle, person)
+	}
 	raeumen(alle, da)
 	return jsonfile.Save(b.listenPfad(), alle)
 }
 
-// listenRaeumen drops the playlists of everybody who is no longer in. With b.mu held.
+// listenRaeumen drops what everybody kept who is no longer in. With b.mu held.
 func (b *Buch) listenRaeumen(all []Einladung) error {
-	alle, err := b.alleListen()
-	if err != nil || !raeumen(alle, drin(all, b.now())) {
+	da := drin(all, b.now())
+	return errors.Join(raeumeDatei[EigeneListe](b.listenPfad(), da), raeumeDatei[string](b.favoritenPfad(), da))
+}
+
+func raeumeDatei[T any](pfad string, da map[string]string) error {
+	alle, err := jeGast[T](pfad)
+	if err != nil || !raeumen(alle, da) {
 		return err
 	}
-	return jsonfile.Save(b.listenPfad(), alle)
+	return jsonfile.Save(pfad, alle)
 }
 
 // Aufraeumen drops what outlived its guest while nobody changed anything.
@@ -115,7 +127,7 @@ func (b *Buch) Pflegen(ctx context.Context, every time.Duration) {
 	defer t.Stop()
 	for {
 		if err := b.Aufraeumen(); err != nil {
-			protokoll.Printf("homes: gast: playlists: %v", err)
+			protokoll.Printf("homes: gast: what guests kept: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -138,9 +150,9 @@ func drin(all []Einladung, now time.Time) map[string]string {
 	return da
 }
 
-func raeumen(alle map[string][]EigeneListe, da map[string]string) (weg bool) {
-	for p, ls := range alle {
-		if da[p] == "" || len(ls) == 0 {
+func raeumen[T any](alle map[string][]T, da map[string]string) (weg bool) {
+	for p := range alle {
+		if da[p] == "" {
 			delete(alle, p)
 			weg = true
 		}
