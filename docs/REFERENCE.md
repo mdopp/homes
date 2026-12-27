@@ -4022,7 +4022,7 @@ the net is often bad), the device's bearer, the person the device's
   *Zurückholen*; one music wish with how far it is, its steps, and where it is
   to be had (`wartet` on its card while Homes still looks). `POST /napi/listen` `{tun: neu, name, wert: mich | haushalt}`,
   `{tun: loeschen | zurueckholen, name}`; `POST /napi/wunsch` `{tun, name}` with
-  a button's `tun` → the same. A refusal is `{fehler}`: 400, 404 (gone, or
+  a button's `tun` → the same. A refusal is `{fehler}`: 400, 410 (gone, or
   somebody else's own), 409, 502 (Discogs), 503.
 - `GET /napi/rezepte` → `{rezepte: [{titel, portionen?, zutaten: [text], pfad}]}`,
   the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is

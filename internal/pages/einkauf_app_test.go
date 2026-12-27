@@ -65,7 +65,7 @@ func TestListenApp(t *testing.T) {
 	if s := kartenText(ruf(ben, "", 200)); strings.Contains(s, "Geschenke") || !strings.Contains(s, "Baumarkt") {
 		t.Errorf("ben sees:\n%s", s)
 	}
-	ruf(ben, `{"tun":"loeschen","name":"anna/liste-geschenke-fuer-ben"}`, 404)
+	ruf(ben, `{"tun":"loeschen","name":"anna/liste-geschenke-fuer-ben"}`, 410)
 
 	l.Andere(caldav.ListRef{Person: "anna", Slug: "liste-geschenke-fuer-ben"}).Dazu(context.Background(), []einkauf.Zeile{{Posten: einkauf.Parse("Buch")}})
 	a = ruf(h, `{"tun":"loeschen","name":"anna/liste-geschenke-fuer-ben"}`, 200)
@@ -130,8 +130,8 @@ func TestWunschApp(t *testing.T) {
 	}
 	ruf(uid, "wantlist", 409) // no Discogs of anna's
 	ruf(uid, "x", 400)
-	ruf("gibtsnicht", "", 404)
-	ruf("gibtsnicht", "platte", 404)
+	ruf("gibtsnicht", "", 410)
+	ruf("gibtsnicht", "platte", 410)
 	_, s = ruf(uid, "platte", 200)
 	hat(s, "Wanda – Salbei: Ist da und abgehakt.")
 }

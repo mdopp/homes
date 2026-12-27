@@ -55,7 +55,11 @@ func (s kartenTun) handler() func(w http.ResponseWriter, r *http.Request, person
 				protokoll.Printf("homes: %s %s: %v", protokoll.Wort(r.URL.Path), person, err)
 				nein = &einkauf.Nein{Code: http.StatusServiceUnavailable, Satz: s.down}
 			}
-			fdSagen(w, nein.Code, map[string]string{"fehler": nein.Satz})
+			code := nein.Code
+			if code == http.StatusNotFound {
+				code = http.StatusGone // 404 is a Homes without this answer: the app opens the page then
+			}
+			fdSagen(w, code, map[string]string{"fehler": nein.Satz})
 			return
 		}
 		fdSagen(w, http.StatusOK, fdAntwort{Karten: karten, Satz: satz})

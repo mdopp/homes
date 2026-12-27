@@ -22,9 +22,9 @@ type (
 	}
 	fdKarte struct {
 		Titel  string    `json:"titel,omitempty"`
-		Zu     bool      `json:"zu,omitempty"`     // folded until tapped: „Weggelegt“
-		Wartet bool      `json:"wartet,omitempty"` // something here is under way: the app asks again in a moment
+		Zu     bool      `json:"zu,omitempty"` // folded until tapped: „Weggelegt“
 		Zeilen []fdZeile `json:"zeilen"`
+		Wartet bool      `json:"wartet,omitempty"` // something here is under way: the app asks again in a moment
 	}
 	fdZeile struct {
 		Titel   string    `json:"titel,omitempty"`
@@ -80,7 +80,7 @@ func fdLesen(r *http.Request, cfg StartConfig, sagt string) fdAntwort {
 	out := fdAntwort{Karten: []fdKarte{}, Stumm: stumm, Satz: sagt}
 	dazu := func(titel string, zu bool, zeilen []fdZeile) {
 		if len(zeilen) > 0 {
-			out.Karten = append(out.Karten, fdKarte{titel, zu, zeilen})
+			out.Karten = append(out.Karten, fdKarte{Titel: titel, Zu: zu, Zeilen: zeilen})
 		}
 	}
 	var warten, spaeter, fort []fdZeile
