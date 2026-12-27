@@ -89,6 +89,7 @@ var errAnfrage = protokoll.Errorf("Das hat Homes nicht verstanden.")
 type errHaus struct{ error }
 
 func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
+	ablehnung(r, err)
 	var haus errHaus
 	switch code := player.Bekannt(err); {
 	case code != 0:
@@ -103,9 +104,14 @@ func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
 		if errors.As(err, &haus) {
 			wort = "hoeren.haus-weg"
 		}
-		protokoll.Printf("homes: hoeren: %v", err)
 		fehler(w, http.StatusBadGateway, texte.Von(r).T(wort))
 	}
+}
+
+// ablehnung logs why the player's order was not done: the phone shows it for
+// a moment only (owner 2026-12-27: „Aber auch so kann ich nicht wechseln...“).
+func ablehnung(r *http.Request, err error) {
+	protokoll.Printf("homes: hoeren: %s: %v", protokoll.Wort(r.Pattern), err)
 }
 
 func liesKoerper(r *http.Request, in any) error {
