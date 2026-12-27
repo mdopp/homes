@@ -4211,7 +4211,7 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `POST /napi/hoeren/musik/nicht` | `{id}` | `{ok}`: not in the person's next mixes |
 | `POST /napi/hoeren/musik/playlist` | `{was, id?, name?, lied?, lieder?, nach?}`; `was`: `neu`, `dazu`, `raus`, `schieben`, `nennen`, `weg` | `{id}`, a new one after `neu` and `nennen`; only a playlist of the person's own, else 404 |
 | `GET /napi/hoeren/musik/lautsprecher` | | Music Assistant's players, as `/napi/hoeren/lautsprecher` |
-| `POST /napi/hoeren/musik/lautsprecher` | `{entity_id, lieder, sekunden}` | plays the songs (at most 200) there one after the other; as `steuern` |
+| `POST /napi/hoeren/musik/lautsprecher` | `{entity_id, lieder, sekunden}` | plays the songs (at most 200) there one after the other; as `steuern`. An order waits up to 12 s for the speaker to play; a newer one to the same speaker (also a station, an episode, a book) ends that wait with 502 |
 | `POST /napi/hoeren/musik/lautsprecher/steuern` | `{entity_id, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `vor`, `zurueck`, `springen`, `laut`, `aus`, `schlaf`, `schlafbis` | `{da, spielt, springt, sekunden?, laut?, schlaf?, titel?, von?}` |
 | `GET /napi/hoeren/party` | | `{an, bis?, link?}`: the party for guests on Music Assistant (`internal/party`, the box's door beside it); `bis` when it ends by itself (seconds since 1970; missing: the box keeps it open), `link` what a guest's camera opens. An admin's (else 403), at home; `/napi/kann` says `party` in `mehr` |
 | `POST /napi/hoeren/party` | `{an}` | opens it, or closes it and throws every guest out; answers as `GET` |

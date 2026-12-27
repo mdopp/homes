@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
@@ -151,5 +152,47 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 	}
 	if sprung, _, err := l.Spielen(ctx, k, adresse, 596); err != nil || sprung != SprungJa || f.Calls()[len(f.Calls())-1].Service != "play_media" {
 		t.Errorf("a station without it: %q %v", sprung, err)
+	}
+}
+
+// Several taps while a speaker is slow (field report 2026-12-27: four orders
+// waited 12 to 20 s each): the newest is waited for, the one before ends at
+// once. And a speaker that plays the new song counts, whatever Music
+// Assistant calls it meanwhile.
+func TestDerNeuesteBefehlGilt(t *testing.T) {
+	l, f := boxen(t)
+	l.Schritt = 100 * time.Millisecond
+	kann := func(mehr map[string]any) map[string]any {
+		m := map[string]any{"supported_features": kannPlay | kannStop}
+		maps.Copy(m, mehr)
+		return m
+	}
+	f.SetRegistries(nil, []map[string]any{{"id": "c", "identifiers": [][]string{{"cast", "ddd3b687070104cf22c1"}}}, {"id": "m", "identifiers": [][]string{{"music_assistant", "ddd3b687-0701-04cf-22c1"}}}},
+		[]map[string]any{{"entity_id": "media_player.kueche", "device_id": "c", "platform": "cast"}, {"entity_id": "media_player.stur", "device_id": "m", "platform": "music_assistant"}})
+	f.Set("media_player.stur", "idle", kann(nil))
+	f.Set("media_player.kueche", "idle", kann(nil))
+	f.ApplyCalls(false) // the order is taken, Music Assistant says nothing
+	ctx := daheim.Erlaubt(t.Context())
+	erster := make(chan error, 1)
+	am := time.Now()
+	go func() {
+		_, _, err := l.MusikSpielen(ctx, "media_player.stur", []string{"a"}, 0)
+		erster <- err
+	}()
+	time.Sleep(300 * time.Millisecond)
+	zweiter := make(chan MusikDort, 1)
+	go func() {
+		d, _, _ := l.MusikSpielen(ctx, "media_player.stur", []string{"b"}, 0)
+		zweiter <- d
+	}()
+	if err := <-erster; err != ErrStumm || time.Since(am) > 1500*time.Millisecond {
+		t.Errorf("the first: %v after %v", err, time.Since(am))
+	}
+	f.Set("media_player.kueche", "playing", kann(map[string]any{"media_content_id": "http://192.0.2.7:8097/single/x.flac", "media_title": "Neu"}))
+	if d := <-zweiter; !d.Spielt || d.Titel != "Neu" {
+		t.Errorf("the speaker plays it: %+v", d)
+	}
+	if len(l.wartet) != 0 {
+		t.Errorf("still waited for: %v", l.wartet)
 	}
 }

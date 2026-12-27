@@ -70,7 +70,8 @@ type Lautsprecher struct {
 	Sender  func(ctx context.Context, adresse string) bool // whether it is a station of the house; nil: none is
 
 	mu     sync.Mutex
-	laeuft map[string]lauf // by entity: what Homes started there last
+	laeuft map[string]lauf                // by entity: what Homes started there last
+	wartet map[string]*context.CancelFunc // by speaker: the order still waited for
 }
 
 // lauf is an episode's address and what the speaker calls it (Music
@@ -204,7 +205,9 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	if err != nil {
 		return "", "", err
 	}
-	s, da := l.warten(ctx, id, 12*time.Second, func(s ha.State) bool {
+	jetzt, ende := l.neuester(ctx, id)
+	defer ende()
+	s, da := l.warten(jetzt, id, 12*time.Second, func(s ha.State) bool {
 		return s.State == "playing" && (!lief || inhalt(s) == adresse || inhalt(s) != vorher)
 	})
 	if !da {
@@ -360,6 +363,33 @@ func (l *Lautsprecher) stand(ctx context.Context, id string) (ha.State, error) {
 		return s, ErrKeinLautsprecher
 	}
 	return s, err
+}
+
+// neuester is ctx for waiting until the speaker plays: a newer order to it
+// ends the wait of the one before, which would hold up the phone for
+// something nobody wants any more (field report 2026-12-27).
+func (l *Lautsprecher) neuester(ctx context.Context, id string) (context.Context, func()) {
+	reg, _ := l.HA.CachedRegistry(ctx)
+	id = cmp.Or(beiMA(reg, id), id)
+	ctx, ende := context.WithCancel(ctx)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if alt := l.wartet[id]; alt != nil {
+		(*alt)()
+	}
+	if l.wartet == nil {
+		l.wartet = map[string]*context.CancelFunc{}
+	}
+	ich := &ende
+	l.wartet[id] = ich
+	return ctx, func() {
+		ende()
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.wartet[id] == ich {
+			delete(l.wartet, id)
+		}
+	}
 }
 
 // warten looks at the speaker until ok, for at most frist: its last state.
