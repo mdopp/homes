@@ -103,7 +103,7 @@ func katalog(s site) []modul.Modul {
 			App: dokApp},
 			docs, "Auf dieser Box läuft kein Paperless."),
 		bau(modul.Modul{Name: "musik", Backend: "beets",
-			Env: []string{"HOMES_MUSIC_INBOX", "HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_TOKEN", "HOMES_DISCOGS_KEY", "HOMES_DISCOGS_SECRET", "HOMES_LLM_VISION_MODEL"},
+			Env: []string{"HOMES_MUSIC_INBOX", "HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_TOKEN", "HOMES_DISCOGS_KEY", "HOMES_DISCOGS_SECRET", "HOMES_LLM_VISION_MODEL", "HOMES_PARTY_URL", "HOMES_PARTY_KEY"},
 			App: modul.Angebot{Teilen: strings.Fields(map[bool]string{true: "musik"}[musicInbox != ""])}}, // Teilen → Homes: POST /napi/musik
 			musicInbox != "" || hh.Wuensche != nil, "Auf dieser Box gibt es keinen Musik-Eingang."),
 		bau(modul.Modul{Name: "podcasts", Backend: "audiobookshelf", Env: []string{"HOMES_ABS_URL", "HOMES_ABS_TOKEN", "HOMES_RADIO_DIR"}}, // the app's setup is hoerbuecher's
@@ -265,7 +265,7 @@ var schaltbar = map[string]func(*site){
 	"notizen": func(s *site) { s.haushalt(func(h *haushalt.Config) { h.Notes, h.Library = nil, nil }) },
 	// the inbox, the wish list (a shared song is a note again), Discogs and Platte
 	"musik": func(s *site) {
-		s.musik, s.napi.Sammlung = "", nil
+		s.musik, s.napi.Sammlung, s.napi.Party = "", nil, nil
 		s.haushalt(func(h *haushalt.Config) { h.Wuensche = nil })
 	},
 	// the lists and their tools; the music wish list keeps its own (hh.Wuensche.Listen)

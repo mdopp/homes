@@ -4156,6 +4156,8 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `GET /napi/hoeren/musik/lautsprecher` | | Music Assistant's players, as `/napi/hoeren/lautsprecher` |
 | `POST /napi/hoeren/musik/lautsprecher` | `{entity_id, lieder, sekunden}` | plays the songs (at most 200) there one after the other; as `steuern` |
 | `POST /napi/hoeren/musik/lautsprecher/steuern` | `{entity_id, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `vor`, `zurueck`, `springen`, `laut`, `aus` | `{da, spielt, springt, sekunden?, laut?, titel?, von?}` |
+| `GET /napi/hoeren/party` | | `{an, bis?, link?}`: the party for guests on Music Assistant (`internal/party`, the box's door beside it); `bis` when it ends by itself (seconds since 1970; missing: the box keeps it open), `link` what a guest's camera opens. An admin's (else 403), at home; `/napi/kann` says `party` in `mehr` |
+| `POST /napi/hoeren/party` | `{an}` | opens it, or closes it and throws every guest out; answers as `GET` |
 
 - **A stelle** is `{feed, folge}` (the episode's guid) or `{buch}`, with
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time

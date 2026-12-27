@@ -24,6 +24,7 @@ HOMES_BOTE_URL=http://host.containers.internal:8642/v1 HOMES_BOTE_KEY=<the Bote'
 HOMES_NOTIFY_URL=http://host.containers.internal:8645 HOMES_NOTIFY_KEY=<the Bote's BOTE_NOTIFY_TOKEN> \
 HOMES_BRETT_URL=http://host.containers.internal:8647 HOMES_BRETT_KEY=<the Bote's BOTE_BRETT_KEY, the Auftragsbrett's door> \
 HOMES_BUMPER_URL=http://host.containers.internal:18743 HOMES_BUMPER_KEY=<bumper's BUMPER_WLAN_KEY: the robot's Wi-Fi, relayed to the Rundgang> \
+HOMES_PARTY_URL=http://host.containers.internal:8793 HOMES_PARTY_KEY=<music-assistant's MA_PARTY_KEY: the button „Party“> \
 HOMES_STT_PROVIDER=stt.faster_whisper HOMES_STT_LANGUAGE=de \
 HOMES_SAMBA_DIR=/samba-accounts HOMES_SAMBA_HOST=<the box's LAN address> \
 HOMES_ARCHIV_DIR=/archiv-eingang \

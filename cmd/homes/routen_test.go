@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/pages"
+	"github.com/mdopp/homes/internal/party"
 )
 
 // alleSite is a box with everything set, so every route is there.
@@ -29,6 +30,7 @@ func alleSite(t *testing.T) site {
 	s.antworten, s.kontaktURL = &kontaktantwort.Store{Path: filepath.Join(t.TempDir(), "k.json")}, "https://kontakt.box.test"
 	s.zuordnen = openZuordnen(filepath.Join(t.TempDir(), "zuordnen.json"), "bote")
 	s.napi.AppsURL = "https://apps.box.test"
+	s.napi.Party = &party.Client{URL: "http://127.0.0.1:1", Key: "k"}
 	s.hh.Wuensche.Regale = &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s"}, Dir: t.TempDir()}
 	s.dataDir = t.TempDir()
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)

@@ -435,6 +435,9 @@ func liesDaheim(r *http.Request, in any) error {
 	if err := daheim.Pruefen(r.Context()); err != nil {
 		return err
 	}
+	if in == nil {
+		return nil
+	}
 	return liesKoerper(r, in)
 }
 
