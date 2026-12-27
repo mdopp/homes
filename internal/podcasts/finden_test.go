@@ -1,4 +1,4 @@
-package abs
+package podcasts
 
 import (
 	"context"
@@ -15,8 +15,7 @@ import (
 // link (relative too), an Apple Podcasts page by its id, a Spotify show by
 // its name; a Spotify-only show and a page with nothing are said so.
 func TestFindFeed(t *testing.T) {
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/feed.xml":
 			w.Header().Set("Content-Type", "application/rss+xml")

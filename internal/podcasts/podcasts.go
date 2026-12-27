@@ -1,7 +1,9 @@
 // Package podcasts is the family's podcasts (haus#123; owner 2026-10-25):
-// subscribed by a link, in Audiobookshelf, keeping only the last three
-// episodes, and a new episode told only to who subscribed. Homes keeps who
-// subscribed to what (abos.json in HOMES_DATA); ABS keeps the podcasts.
+// subscribed by a link, a new episode told only to who subscribed. Homes
+// keeps who subscribed to what (podcasts.json in HOMES_DATA) and reads the
+// feeds itself; no episode is kept on the box (owner 2026-12-27: „Homes ist
+// unsere neue Podcasts App.“), the phone and the speakers play the
+// publisher's.
 package podcasts
 
 import (
@@ -10,13 +12,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -27,39 +29,43 @@ const File = "podcasts.json"
 // Abo is one podcast and who subscribed to it.
 type Abo struct {
 	Feed     string   `json:"feed"`
-	Item     string   `json:"item"` // ABS's library item
 	Title    string   `json:"title"`
 	Personen []string `json:"personen"`
-	// Seit is when the box subscribed: an episode published before it is
-	// no news to tell (the three fetched at the start are old ones)
-	Seit time.Time `json:"seit,omitzero"`
-	// Geladen: the newest episodes were asked for once (ABS's own check
-	// takes only what comes after the subscription)
-	Geladen bool `json:"geladen,omitempty"`
+	// Bis is when the newest known episode was published: a later one is
+	// new. Zero: not looked at yet.
+	Bis time.Time `json:"bis,omitzero"`
 }
 
 type state struct {
 	Abos []Abo `json:"abos"`
-	// Seen are the episodes already told of (and those there when Homes
-	// first looked): a new one is one not in it.
-	Seen  []string `json:"gesehen"`
-	Ready bool     `json:"bereit"` // the first look is done: from then on, new is new
 }
 
-// Service is the podcasts: ABS, how links are fetched, and the store.
-type Service struct {
-	ABS   *abs.Client
-	Fetch abruf.Fetcher
-	path  string
-	mu    sync.Mutex
+// ErrNoFeed is an address with no podcast's feed.
+var ErrNoFeed = protokoll.Errorf("Unter dieser Adresse ist kein Podcast-Feed.")
 
-	folgenMu sync.Mutex
-	folgen   map[string]folgen // by feed, for HatFolge
+// Service is the podcasts: how feeds are fetched, and the store.
+type Service struct {
+	Fetch  abruf.Fetcher
+	Stimme string // the voice's file; "": none
+	path   string
+	mu     sync.Mutex
+
+	feedsMu sync.Mutex
+	feeds   map[string]gelesen
 }
 
 // Open is the service with its store in dir.
-func Open(c *abs.Client, dir string) *Service {
-	return &Service{ABS: c, path: filepath.Join(dir, File)}
+func Open(dir string) *Service {
+	return &Service{path: filepath.Join(dir, File)}
+}
+
+// FromEnv is Open, with the voice's file in HOMES_RADIO_DIR if there is one.
+func FromEnv(dir string) *Service {
+	s := Open(dir)
+	if d := os.Getenv("HOMES_RADIO_DIR"); d != "" {
+		s.Stimme = filepath.Join(d, Stimme)
+	}
+	return s
 }
 
 func (s *Service) load() (state, error) {
@@ -87,18 +93,20 @@ type Ergebnis struct {
 	Schon       bool
 }
 
-// Abonnieren subscribes person to the podcast behind link: the feed found,
-// ABS subscribed (once for the household), only the last three kept, the
-// person noted as one to tell.
+// Abonnieren subscribes person to the podcast behind link: the feed found
+// and read, the person noted as one to tell.
 func (s *Service) Abonnieren(ctx context.Context, person, link string) (Ergebnis, error) {
 	if person == "" {
 		return Ergebnis{}, protokoll.Errorf("Abonnieren geht nur angemeldet.")
 	}
-	found, err := abs.FindFeed(ctx, s.Fetch, link)
+	found, err := FindFeed(ctx, s.Fetch, link)
 	if err != nil {
 		return Ergebnis{}, err
 	}
-	pod, err := s.ABS.Feed(ctx, found.Feed)
+	k, err := s.kanal(ctx, found.Feed, folgenFrisch)
+	if errors.Is(err, abruf.ErrNoPage) {
+		err = ErrNoFeed
+	}
 	if err != nil {
 		return Ergebnis{}, err
 	}
@@ -108,44 +116,27 @@ func (s *Service) Abonnieren(ctx context.Context, person, link string) (Ergebnis
 	if err != nil {
 		return Ergebnis{}, err
 	}
-	for i, a := range st.Abos {
-		if a.Feed != pod.FeedURL && a.Feed != found.Feed {
-			continue
-		}
-		for _, p := range a.Personen {
-			if p == person {
-				return Ergebnis{Title: a.Title, Schon: true, Satz: "Du hast „" + a.Title + "“ schon abonniert."}, nil
-			}
-		}
-		st.Abos[i].Personen = append(st.Abos[i].Personen, person)
-		return Ergebnis{Title: a.Title, Satz: satz(a.Title, found)}, s.save(st)
+	i := slices.IndexFunc(st.Abos, func(a Abo) bool { return a.Feed == found.Feed })
+	if i < 0 {
+		i = len(st.Abos)
+		st.Abos = append(st.Abos, Abo{Feed: found.Feed, Title: k.titel, Bis: time.Now()})
 	}
-	lib, err := s.ABS.PodcastLibrary(ctx)
-	if err != nil {
+	a := &st.Abos[i]
+	if slices.Contains(a.Personen, person) {
+		return Ergebnis{Title: a.Title, Schon: true, Satz: "Du hast „" + a.Title + "“ schon abonniert."}, nil
+	}
+	a.Personen = append(a.Personen, person)
+	if err := s.save(st); err != nil {
 		return Ergebnis{}, err
 	}
-	item := ""
-	if have, err := s.ABS.Podcasts(ctx, lib); err == nil { // ABS has it already (from before Homes): take it
-		for _, it := range have {
-			if it.FeedURL == pod.FeedURL {
-				item = it.ID
-				_ = s.ABS.KeepLast(ctx, item)
-			}
-		}
+	if err := s.sagen(ctx, st.Abos); err != nil {
+		protokoll.Printf("homes: podcasts: the voice's list: %v", err)
 	}
-	if item == "" {
-		if item, err = s.ABS.Subscribe(ctx, lib, pod); err != nil {
-			return Ergebnis{}, err
-		}
-	}
-	a := Abo{Feed: pod.FeedURL, Item: item, Title: pod.Title, Personen: []string{person}, Seit: time.Now()}
-	a.Geladen = s.erste(ctx, a)
-	st.Abos = append(st.Abos, a)
-	return Ergebnis{Title: pod.Title, Satz: satz(pod.Title, found)}, s.save(st)
+	return Ergebnis{Title: a.Title, Satz: satz(a.Title, found)}, nil
 }
 
-func satz(title string, f abs.Found) string {
-	s := "Abonniert: „" + title + "“. Die letzten 3 Folgen kommen auf die Box; bei jeder neuen sage ich dir Bescheid."
+func satz(title string, f Found) string {
+	s := "Abonniert: „" + title + "“. Bei jeder neuen Folge sage ich dir Bescheid."
 	if f.ByName != "" {
 		s = "Über den Namen gefunden: " + s
 	}
@@ -172,8 +163,7 @@ func (s *Service) Meine(person string) ([]Abo, error) {
 	return out, nil
 }
 
-// Beenden ends person's subscription to feed; with the last one gone the
-// podcast leaves ABS too, its files with it. It says whether it did.
+// Beenden ends person's subscription to feed, and says so.
 func (s *Service) Beenden(ctx context.Context, person, feed string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -181,97 +171,24 @@ func (s *Service) Beenden(ctx context.Context, person, feed string) (string, err
 	if err != nil {
 		return "", err
 	}
-	for i, a := range st.Abos {
-		if a.Feed != feed {
-			continue
-		}
-		var keep []string
-		for _, p := range a.Personen {
-			if p != person {
-				keep = append(keep, p)
-			}
-		}
-		if len(keep) == len(a.Personen) {
-			return "", protokoll.Errorf("Diesen Podcast hast du nicht abonniert.")
-		}
-		if len(keep) > 0 {
-			st.Abos[i].Personen = keep
-			return "Abo beendet: „" + a.Title + "“. Andere hören ihn weiter.", s.save(st)
-		}
-		if err := s.ABS.Remove(ctx, a.Item); err != nil {
-			var ae *abs.Error
-			if !errors.As(err, &ae) || ae.Status != 404 {
-				return "", err
-			}
-		}
-		st.Abos = append(st.Abos[:i], st.Abos[i+1:]...)
-		return "Abo beendet: „" + a.Title + "“. Er ist von der Box genommen.", s.save(st)
+	i := slices.IndexFunc(st.Abos, func(a Abo) bool { return a.Feed == feed && slices.Contains(a.Personen, person) })
+	if i < 0 {
+		return "", protokoll.Errorf("Diesen Podcast hast du nicht abonniert.")
 	}
-	return "", protokoll.Errorf("Diesen Podcast hast du nicht abonniert.")
-}
-
-// Nachricht is one person to tell of one new episode.
-type Nachricht struct {
-	Person, Text string
-}
-
-// Neue are the episodes new since the last look, each to tell its
-// podcast's subscribers; the first look only notes what is there.
-func (s *Service) Neue(ctx context.Context) ([]Nachricht, error) {
-	lib, err := s.ABS.PodcastLibrary(ctx)
-	if err != nil {
-		return nil, err
+	a := &st.Abos[i]
+	say := "Abo beendet: „" + a.Title + "“."
+	if a.Personen = slices.DeleteFunc(a.Personen, func(p string) bool { return p == person }); len(a.Personen) > 0 {
+		say += " Andere hören ihn weiter."
+	} else {
+		st.Abos = slices.Delete(st.Abos, i, i+1)
 	}
-	eps, err := s.ABS.Recent(ctx, lib, 50)
-	if err != nil {
-		return nil, err
+	if err := s.save(st); err != nil {
+		return "", err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
-	if err != nil {
-		return nil, err
+	if err := s.sagen(ctx, st.Abos); err != nil {
+		protokoll.Printf("homes: podcasts: the voice's list: %v", err)
 	}
-	seen := map[string]bool{}
-	for _, id := range st.Seen {
-		seen[id] = true
-	}
-	who := map[string][]string{}
-	since := map[string]time.Time{}
-	for _, a := range st.Abos {
-		who[a.Item], since[a.Item] = a.Personen, a.Seit
-	}
-	var out []Nachricht
-	for _, e := range eps {
-		if seen[e.ID] {
-			continue
-		}
-		seen[e.ID] = true
-		st.Seen = append(st.Seen, e.ID)
-		// the first look, or an old episode fetched at the start (to the
-		// second: ABS keeps milliseconds)
-		if !st.Ready || e.Published.Before(since[e.ItemID].Truncate(time.Second)) {
-			continue
-		}
-		for _, p := range who[e.ItemID] {
-			out = append(out, Nachricht{Person: p, Text: told(e)})
-		}
-	}
-	st.Ready = true
-	if len(st.Seen) > 500 {
-		st.Seen = st.Seen[len(st.Seen)-500:]
-	}
-	return out, s.save(st)
-}
-
-// told is a new episode in a line or two: the podcast, the title, the
-// first sentence of what it is about.
-func told(e abs.Episode) string {
-	t := "Neue Folge von „" + e.Podcast + "“: " + e.Title
-	if d := firstSentence(plain(e.Description)); d != "" {
-		t += "\n" + d
-	}
-	return t
+	return say, nil
 }
 
 func plain(s string) string {
@@ -307,7 +224,7 @@ func firstSentence(s string) string {
 // podcast app's address, a feed with audio, a page whose feed has audio):
 // false for any other link, and for none on a box without podcasts (s nil).
 func (s *Service) AusLink(ctx context.Context, person, link string) (Ergebnis, bool, error) {
-	if s == nil || !abs.PodcastLink(ctx, s.Fetch, link) {
+	if s == nil || !PodcastLink(ctx, s.Fetch, link) {
 		return Ergebnis{}, false, nil
 	}
 	res, err := s.Abonnieren(ctx, person, link)
@@ -318,60 +235,11 @@ func (s *Service) AusLink(ctx context.Context, person, link string) (Ergebnis, b
 // is); any other error is the box's trouble, said in a sentence by the
 // caller.
 func Bekannt(err error) bool {
-	for _, e := range []error{abs.ErrNoFeed, abs.ErrNoFeedFound, abs.ErrSpotifyOnly, abs.ErrNoLibrary, abruf.ErrNoAddress, abruf.ErrPrivate, abruf.ErrNoAnswer} {
+	for _, e := range []error{ErrNoFeed, ErrNoFeedFound, ErrSpotifyOnly, abruf.ErrNoAddress, abruf.ErrPrivate, abruf.ErrNoAnswer} {
 		if errors.Is(err, e) {
 			return true
 		}
 	}
 	msg := err.Error()
 	return strings.HasPrefix(msg, "Diesen Podcast") || strings.HasPrefix(msg, "Abonnieren geht")
-}
-
-// erste asks ABS for the podcast's newest Keep episodes now: its own
-// check takes only what comes after the subscription, so without this the
-// box would stay empty until the next episode (owner 2026-10-26: "Die
-// Folgen werden nicht geladen"). It says whether ABS took the order.
-func (s *Service) erste(ctx context.Context, a Abo) bool {
-	eps, err := s.ABS.Neueste(ctx, a.Feed, abs.Keep)
-	if err == nil {
-		err = s.ABS.Laden(ctx, a.Item, eps)
-	}
-	if err != nil {
-		protokoll.Printf("homes: podcasts: %q: the first episodes: %v", a.Title, err)
-		return false
-	}
-	return true
-}
-
-// Nachladen fetches the first episodes of a subscription that has none on
-// the box and was never asked for them (one made before Homes asked), and
-// dates a subscription made before Homes kept the date.
-func (s *Service) Nachladen(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	st, err := s.load()
-	if err != nil {
-		return err
-	}
-	changed := false
-	for i, a := range st.Abos {
-		if a.Seit.IsZero() {
-			st.Abos[i].Seit, changed = time.Now(), true
-		}
-		if a.Geladen {
-			continue
-		}
-		n, err := s.ABS.Folgen(ctx, a.Item)
-		if err != nil {
-			protokoll.Printf("homes: podcasts: %q: %v", a.Title, err)
-			continue
-		}
-		if n > 0 || s.erste(ctx, st.Abos[i]) {
-			st.Abos[i].Geladen, changed = true, true
-		}
-	}
-	if !changed {
-		return nil
-	}
-	return s.save(st)
 }

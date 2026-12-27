@@ -5,11 +5,9 @@ import (
 	"errors"
 	"html"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -20,9 +18,9 @@ import (
 const PodcastsPath = "/podcasts"
 
 const (
-	saysPodcastsHow  = "Ein Link von Apple Podcasts, von der Website des Podcasts oder die Feed-Adresse. Die Box lädt immer die letzten 3 Folgen; bei jeder neuen bekommst du auf Signal Bescheid."
-	saysPodcastsHear = "Anhören in der Audiobookshelf-App oder in Symfonium mit Audiobookshelf."
-	saysPodcastsDown = "Audiobookshelf antwortet gerade nicht."
+	saysPodcastsHow  = "Ein Link von Apple Podcasts, von der Website des Podcasts oder die Feed-Adresse. Bei jeder neuen Folge bekommst du auf Signal Bescheid."
+	saysPodcastsHear = "Anhören in der Homes-App unter Hören."
+	saysPodcastsDown = "Der Podcast antwortet gerade nicht."
 )
 
 // Podcasts is the page and its two POSTs: tun=abonnieren (link), and
@@ -77,7 +75,7 @@ func knownPodcastError(err error) bool { return podcasts.Bekannt(err) }
 func writePodcasts(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, problem, link string) {
 	person := r.Header.Get("Remote-User")
 	b := familyHead(r, cfg, "Podcasts")
-	oben, unten := einrichtenHier(r, cfg, "podcasts") // the Audiobookshelf app, while it is not set up (owner 2026-11-04)
+	oben, unten := einrichtenHier(r, cfg, "podcasts")
 	b.WriteString(noteStyle + "<h1>Podcasts</h1>" + oben + gesagt(done, problem))
 	mine, err := cfg.Podcasts.Meine(person)
 	if err != nil {
@@ -97,44 +95,29 @@ func writePodcasts(w http.ResponseWriter, r *http.Request, cfg StartConfig, code
 		b2.WriteString(`<li class=tu><div>` + html.EscapeString(a.Title) + `</div><form method=post action=` + PodcastsPath + ` data-frage="„` + html.EscapeString(a.Title) + `“ nicht mehr abonnieren?">` +
 			`<input type=hidden name=tun value=beenden><input type=hidden name=feed value="` + html.EscapeString(a.Feed) + `"><button class=leise data-laeuft="Beendet …">Abo beenden</button></form></li>`)
 	}
-	b.WriteString(neuesteFolgen(r, cfg, mine) + `<section class=karte aria-labelledby=k-meine><h2 id=k-meine>Meine Podcasts</h2><ul>` + b2.String() + `</ul></section>` + abo + unten)
+	b.WriteString(neuesteFolgen(r, cfg) + `<section class=karte aria-labelledby=k-meine><h2 id=k-meine>Meine Podcasts</h2><ul>` + b2.String() + `</ul></section>` + abo + unten)
 	writePage(w, code, b)
 }
 
 // neuesteFolgen is the newest episodes of one's podcasts, ten at most, the
 // way to hear them as the card's note; first on the page once there are any.
-func neuesteFolgen(r *http.Request, cfg StartConfig, mine []podcasts.Abo) string {
-	var eps []abs.Episode
+func neuesteFolgen(r *http.Request, cfg StartConfig) string {
+	var eps []podcasts.Folge
 	var eerr error
 	fetch(r, func(ctx context.Context) {
-		lib, err := cfg.Podcasts.ABS.PodcastLibrary(ctx)
-		if err != nil {
-			eerr = err
-			return
-		}
-		eps, eerr = cfg.Podcasts.ABS.Recent(ctx, lib, 50)
+		eps, eerr = cfg.Podcasts.Neueste(ctx, r.Header.Get("Remote-User"), 10)
 	})
-	sort.SliceStable(eps, func(i, j int) bool { return eps[i].Published.After(eps[j].Published) }) // the newest first, whatever order ABS answers in
-	mineItem := map[string]bool{}
-	for _, a := range mine {
-		mineItem[a.Item] = true
-	}
 	f := cards.Card{Title: "Neueste Folgen", Note: saysPodcastsHear}
 	if eerr != nil {
 		protokoll.Printf("homes: podcasts: recent: %v", eerr)
 		f.Add(saysPodcastsDown, "")
 	}
 	now, loc := cfg.clock()
-	n := 0
 	for _, e := range eps {
-		if !mineItem[e.ItemID] || n == 10 {
-			continue
-		}
-		n++
-		f.Add(e.Title, e.Podcast+" · "+dayWord(e.Published, now, loc))
+		f.Add(e.Titel, e.Podcast+" · "+dayWord(e.Am, now, loc))
 	}
-	if eerr == nil && n == 0 {
-		f.Add("Noch keine Folge geladen", "Die Box holt sie in den nächsten Minuten.")
+	if eerr == nil && len(eps) == 0 {
+		f.Add("Noch keine Folge erschienen", "")
 	}
 	return f.HTML()
 }

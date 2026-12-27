@@ -367,7 +367,7 @@ these places:
 | kalender, kontakte, einkauf, konto | Radicale (`caldav.Client`) | likely none: Nextcloud speaks CalDAV/CardDAV. Collection discovery in `caldav` and the account in `haushalt.FromEnv` |
 | dokumente | Paperless (`paperless.Client`) | `haushalt.Config.Documents`, `StartConfig.Docs`, `napi` tools: an `Ablage` {Suchen, Dokument, Ablegen} |
 | gesehen, musik („hast du schon“) | Jellyfin | already interfaces: `gesehen.Filme`, `einkauf.Bibliothek` (Plex fits behind them) |
-| podcasts | Audiobookshelf (`abs.Client`) | `podcasts.Service.ABS` |
+| podcasts (its audiobooks) | Audiobookshelf (`abs.Client`) | `player.Konten`; the podcasts themselves need no service |
 | standort | Reitti | `napi.standort.r`, `pages.Standort` (Dawarich, OwnTracks Recorder) |
 | geraete, energie | Home Assistant | none foreseen; HA is the integration layer |
 
@@ -865,13 +865,10 @@ Teilen bitte direkt.“
 - **An audiobook on a speaker plays through Music Assistant** (2026-12-25),
   which signs in to Audiobookshelf itself; a speaker cannot, and no address
   without a login is opened for it. A radio station goes the same way.
-- **The box still loads the last three episodes**: the assistant plays them
-  from there. That ends when it plays from the publisher too.
-
-**2026-12-25, music in the same player** (owner: „Sie darf wachsen“, „Und
-Leg dann einfach los“). It is in the module `musik`, not `podcasts`: another
-backend.
-
+- **The box loads no episode** (2026-12-27: „Homes ist unsere neue Podcasts
+  App. Also Go, keine Rücksicht direkt bauen“). Homes reads the feeds itself,
+  tells of a new episode and hands the voice each podcast's newest one;
+  Audiobookshelf keeps the audiobooks only.
 - **The phone gets the whole collection at once** and searches, sorts and
   leafs by itself, at once and without a net; Homes has no search route.
 - **Jellyfin keeps everything**: hearts, plays and playlists are the

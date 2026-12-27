@@ -93,7 +93,7 @@ func TestAModulePageBeforeAndAfterItsSetup(t *testing.T) {
 	fake := absfake.New("k")
 	defer fake.Close()
 	cfg := setupBox(t)
-	cfg.Podcasts = podcasts.Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	cfg.Podcasts = podcasts.Open(t.TempDir())
 	_, body, _ := familyPage(t, Podcasts, cfg, "GET", PodcastsPath, "family")
 	mustContain(t, body, `<section class="karte einrichten" id=einrichten-podcasts><h2>Podcasts auf dem Handy einrichten</h2>`,
 		"Lade die App „Audiobookshelf“ aufs Handy.", `href="https://play.google.com/store/apps/details?id=com.audiobookshelf.app">App laden</a>`,

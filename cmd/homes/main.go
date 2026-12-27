@@ -119,7 +119,7 @@ type site struct {
 	// haus#68: the Dokumente page's mail address, Paperless's public address and whether it is LAN-only
 	docsMail, paperlessPublic string
 	paperlessLAN              bool
-	podcasts                  *podcasts.Service            // haus#123: the family's podcasts in Audiobookshelf; nil, no page
+	podcasts                  *podcasts.Service            // haus#123: the family's podcasts; nil, no page
 	mix                       *mix.Service                 // „Musik für dich“ (owner 2026-12-25); nil, no page
 	gesehen                   *gesehen.Service             // haus#152: what each person watched and heard; nil, no page
 	musik                     string                       // haus#107: the music inbox's folder (musicInbox); "", no Musik page
@@ -443,10 +443,7 @@ func musicInbox() string {
 	return ""
 }
 
-// episodeEvery is how often Homes looks for new podcast episodes.
-const episodeEvery = 15 * time.Minute
-
-// tellNewEpisodes looks for new episodes every episodeEvery and tells each
+// tellNewEpisodes looks for new episodes every podcasts.Takt and tells each
 // to who subscribed, through bote-notify (laib#1360) — only with it, so no
 // episode is taken as told before anyone could be.
 // tickWishes looks every wishEvery whether a wish on the music wish list
@@ -485,24 +482,23 @@ func tickWishes(ctx context.Context, w *einkauf.Wuensche, n *notify.Client) {
 const wishEvery = 15 * time.Minute
 
 func tellNewEpisodes(ctx context.Context, pods *podcasts.Service, n *notify.Client) {
-	t := time.NewTicker(episodeEvery)
+	t := time.NewTicker(podcasts.Takt)
 	defer t.Stop()
 	said := false
 	for {
-		if err := pods.Nachladen(ctx); err != nil { // a subscription with no episode yet
-			protokoll.Printf("homes: podcasts: fetching the first episodes: %v", err)
+		msgs, err := pods.Neue(ctx) // also for the voice, which plays the newest
+		if err != nil {
+			protokoll.Printf("homes: podcasts: looking for new episodes: %v", err)
 		}
-		if n != nil {
-			msgs, err := pods.Neue(ctx)
-			if err != nil {
-				protokoll.Printf("homes: podcasts: looking for new episodes: %v", err)
+		for _, m := range msgs {
+			if n == nil {
+				break
 			}
-			for _, m := range msgs {
-				if err := n.Tell(ctx, m.Person, m.Text); err != nil {
-					protokoll.Printf("homes: podcasts: telling %s: %v", m.Person, err)
-				}
+			if err := n.Tell(ctx, m.Person, m.Text); err != nil {
+				protokoll.Printf("homes: podcasts: telling %s: %v", m.Person, err)
 			}
-		} else if !said {
+		}
+		if n == nil && !said {
 			protokoll.Printf("homes: podcasts: no bote-notify (HOMES_NOTIFY_KEY): new episodes are not told")
 			said = true
 		}
@@ -603,7 +599,7 @@ func main() {
 	hh.Version = Version
 	var pods *podcasts.Service
 	if c := abs.FromEnv(); c != nil { // haus#123: HOMES_ABS_URL and HOMES_ABS_TOKEN from laib (laib#676)
-		pods = podcasts.Open(c, dataDir)
+		pods = podcasts.FromEnv(dataDir)
 		hh.Podcasts, cfg.Hoeren = pods, player.Open(c, dataDir)
 		cfg.Radio = radio.FromEnv()
 	}

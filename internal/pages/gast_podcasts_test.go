@@ -3,44 +3,33 @@ package pages
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 )
 
 const folge5 = "https://example.org/5.mp3" // the fake's newest
 
 // mitPodcasts lets anna and ben each subscribe to one.
-func mitPodcasts(t *testing.T, cfg *StartConfig) (*podcasts.Service, *absfake.Server) {
+func mitPodcasts(t *testing.T, cfg *StartConfig) *podcasts.Service {
 	t.Helper()
-	fake := absfake.New("k")
-	t.Cleanup(fake.Close)
-	svc := podcasts.Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	feeds := feedfake.New()
+	t.Cleanup(feeds.Close)
+	svc := podcasts.Open(t.TempDir())
 	svc.Fetch = abruf.Fetcher{AllowPrivate: true}
-	feeds := http.NewServeMux()
-	srv := httptest.NewServer(feeds)
-	t.Cleanup(srv.Close)
 	for person, name := range map[string]string{"anna": "Waldfunk", "ben": "Bens Geheimtipp"} {
-		weg := "/" + person + ".xml"
-		feeds.HandleFunc(weg, func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/rss+xml")
-			w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>x</title></channel></rss>`))
-		})
-		fake.AddFeed(srv.URL+weg, name)
-		if _, err := svc.Abonnieren(context.Background(), person, srv.URL+weg); err != nil {
+		if _, err := svc.Abonnieren(context.Background(), person, feeds.Add("/"+person+".xml", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	cfg.GastMusik.Pods = svc
-	return svc, fake
+	return svc
 }
 
 // With the tick a guest has the inviter's podcasts, not another person's, no

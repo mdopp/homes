@@ -1,6 +1,6 @@
 // Package abruf fetches what Homes reads from the internet for the family:
 // a page to keep as a note (merken), a song's page (merken), a podcast's
-// feed (abs), MusicBrainz's answers (musicbrainz). One set of rules: only
+// feed (podcasts), MusicBrainz's answers (musicbrainz). One set of rules: only
 // public addresses (never the house's own network, never the box, also
 // not behind a name that points home), at most maxPage bytes, within
 // fetchWait, at most five redirects, each checked again; and when a page
@@ -8,6 +8,7 @@
 package abruf
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -43,6 +44,7 @@ var (
 // 127.0.0.1; never on a box.
 type Fetcher struct {
 	AllowPrivate bool
+	Max          int64                                                        // 0: maxPage
 	Wait         time.Duration                                                // 0: fetchWait
 	Lookup       func(ctx context.Context, host string) ([]netip.Addr, error) // the tests'; nil: the resolver
 }
@@ -143,7 +145,7 @@ func (f Fetcher) Fetch(ctx context.Context, u *url.URL) (string, string, error) 
 	if ct != "" && ct != "text/html" && ct != "application/xhtml+xml" {
 		return "", "", ErrNoPage
 	}
-	return final, toUTF8(raw, charset), nil
+	return final, Text(raw, charset), nil
 }
 
 // nachHause says whether a host's name or address alone is the house's.
@@ -222,7 +224,7 @@ func (f Fetcher) Get(ctx context.Context, u *url.URL) (string, string, []byte, s
 		return "", "", nil, "", protokoll.Errorf("Die Seite sagt „%d“: %w", res.StatusCode, ErrNoPage)
 	}
 	ct, params, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxPage))
+	raw, err := io.ReadAll(io.LimitReader(res.Body, cmp.Or(f.Max, maxPage)))
 	if err != nil {
 		protokoll.Printf("homes: abruf: %s: reading: %v", u.Host, err)
 		return "", "", nil, "", &NoAnswer{Reason: u.Hostname() + " hat die Seite nicht ganz geschickt; die Verbindung brach ab.", Next: "Gleich noch einmal teilen."}
@@ -281,10 +283,10 @@ func (f Fetcher) Klang(ctx context.Context, u *url.URL) (Antwort, error) {
 	return a, nil
 }
 
-// toUTF8 is a page's bytes as text: UTF-8 as it is, Latin-1 or
+// Text is a page's bytes as text: UTF-8 as it is, Latin-1 or
 // Windows-1252 byte by byte (near enough for a note), a <meta charset>
 // looked for when the header said nothing.
-func toUTF8(b []byte, charset string) string {
+func Text(b []byte, charset string) string {
 	cs := strings.ToLower(charset)
 	if cs == "" {
 		head := strings.ToLower(string(b[:min(len(b), 2048)]))

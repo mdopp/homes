@@ -72,6 +72,7 @@ import (
 	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 	"github.com/mdopp/homes/internal/reitti"
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/texte"
@@ -159,7 +160,7 @@ func main() {
 	demoTermine(dav, time.Now())
 	absFake := absfake.New("demo")
 	defer absFake.Close()
-	pods := podcasts.Open(&abs.Client{URL: absFake.URL, Token: "demo"}, dir)
+	pods := podcasts.Open(dir)
 	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
 	cal := &caldav.Client{URL: dav.URL, User: "homes", Password: "demo", Loc: time.Local}
 	list := einkauf.Open(cal)
@@ -389,10 +390,10 @@ func main() {
 	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
 	mux.HandleFunc(pages.MixPath, pages.MusikMix(cfg))
 	mux.HandleFunc(pages.MixBildPath, pages.MusikMix(cfg))
-	mux.HandleFunc("/demo/feed.xml", func(w http.ResponseWriter, r *http.Request) { // a podcast's feed; the fake ABS knows it by this address
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Demo-Podcast</title></channel></rss>`))
-	})
+	verlag := feedfake.New() // a podcast's publisher
+	defer verlag.Close()
+	verlag.Add("/demo/feed.xml", "Demo-Podcast")
+	mux.Handle("/demo/feed.xml", verlag)
 	mux.HandleFunc("/demo/rezept", func(w http.ResponseWriter, r *http.Request) { // a recipe page to keep, as Chefkoch marks one up
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(`<html><head><title>Kürbissuppe</title><script type="application/ld+json">{"@type":"Recipe","name":"Kürbissuppe",` +
@@ -438,7 +439,6 @@ func main() {
 		}
 		bewacht.ServeHTTP(w, r)
 	})
-	absFake.AddFeed("http://"+*addr+"/demo/feed.xml", "Demo-Podcast")
 	srv := &http.Server{Addr: *addr, Handler: anna, ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("homesdemo: http://%s/start (fakes only, not for a box)", *addr)
 	log.Fatal(srv.ListenAndServe())

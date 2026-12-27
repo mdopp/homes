@@ -2,8 +2,7 @@ package podcasts
 
 import (
 	"context"
-	"encoding/json"
-	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,9 +13,8 @@ import (
 // is not among them.
 const folgenFrisch = time.Minute
 
-type folgen struct {
-	am  time.Time
-	hat map[string]bool // by the sound's address
+func (k kanal) hat(klang string) bool {
+	return slices.ContainsFunc(k.folgen, func(f Folge) bool { return f.Klang == klang })
 }
 
 // HatFolge says whether adresse is the sound of an episode of a podcast
@@ -27,64 +25,53 @@ func (s *Service) HatFolge(ctx context.Context, person, adresse string) (bool, e
 	if err != nil || adresse == "" {
 		return false, err
 	}
-	var alt []string
-	s.folgenMu.Lock()
+	s.feedsMu.Lock()
 	for _, a := range abos {
-		f := s.folgen[a.Feed]
-		if f.hat[adresse] {
-			s.folgenMu.Unlock()
+		if s.feeds[a.Feed].k.hat(adresse) {
+			s.feedsMu.Unlock()
 			return true, nil
 		}
-		if time.Since(f.am) > folgenFrisch {
-			alt = append(alt, a.Feed)
-		}
 	}
-	s.folgenMu.Unlock()
-	var wg sync.WaitGroup
-	da, fehler := make([]bool, len(alt)), make([]error, len(alt))
+	s.feedsMu.Unlock()
+	ks, err := s.alle(ctx, abos, folgenFrisch)
+	return slices.ContainsFunc(ks, func(k kanal) bool { return k.hat(adresse) }), err
+}
+
+// alle are the podcasts of abos in their order, read side by side, four at a
+// time; one that did not answer is empty, and an error says so.
+func (s *Service) alle(ctx context.Context, abos []Abo, frisch time.Duration) (ks []kanal, err error) {
+	ks = make([]kanal, len(abos))
+	fehler := make([]error, len(abos))
 	platz := make(chan struct{}, 4)
-	for i, feed := range alt {
+	var wg sync.WaitGroup
+	for i, a := range abos {
 		wg.Go(func() {
 			platz <- struct{}{}
 			defer func() { <-platz }()
-			da[i], fehler[i] = s.lesen(ctx, feed, adresse)
+			ks[i], fehler[i] = s.kanal(ctx, a.Feed, frisch)
 		})
 	}
 	wg.Wait()
-	for i := range alt {
-		if da[i] {
-			return true, nil
-		}
-		if fehler[i] != nil {
-			protokoll.Printf("homes: podcasts: a feed's episodes: %v", fehler[i])
-			err = fehler[i]
+	for _, e := range fehler {
+		if e != nil {
+			protokoll.Printf("homes: podcasts: a feed did not answer: %v", e)
+			err = e
 		}
 	}
-	return false, err
+	return ks, err
 }
 
-// lesen reads feed's episodes afresh and says whether adresse is one.
-func (s *Service) lesen(ctx context.Context, feed, adresse string) (bool, error) {
-	eps, err := s.ABS.Neueste(ctx, feed, math.MaxInt)
+// Neueste are the newest n episodes of person's podcasts.
+func (s *Service) Neueste(ctx context.Context, person string, n int) ([]Folge, error) {
+	abos, err := s.Meine(person)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	hat := map[string]bool{}
-	for _, raw := range eps {
-		var e struct {
-			Enclosure struct {
-				URL string `json:"url"`
-			} `json:"enclosure"`
-		}
-		if json.Unmarshal(raw, &e) == nil && e.Enclosure.URL != "" {
-			hat[e.Enclosure.URL] = true
-		}
+	ks, err := s.alle(ctx, abos, 2*Takt)
+	var fs []Folge
+	for _, k := range ks {
+		fs = append(fs, k.folgen[:min(n, len(k.folgen))]...)
 	}
-	s.folgenMu.Lock()
-	defer s.folgenMu.Unlock()
-	if s.folgen == nil {
-		s.folgen = map[string]folgen{}
-	}
-	s.folgen[feed] = folgen{time.Now(), hat}
-	return hat[adresse], nil
+	slices.SortStableFunc(fs, func(a, b Folge) int { return b.Am.Compare(a.Am) })
+	return fs[:min(n, len(fs))], err
 }

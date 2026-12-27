@@ -350,7 +350,7 @@ func Tools(cfg Config) []mcpserver.Tool {
 		out = append(out, mcpserver.Tool{
 			Name: "podcast_abonnieren",
 			Description: "Abonniert einen Podcast für die Person, die ihn schickt: ein Link von Apple Podcasts, der Website des Podcasts, die Feed-Adresse " +
-				"oder ein Spotify-Link (dann über den Namen). Die Box lädt immer die letzten 3 Folgen, und die Person bekommt bei jeder neuen Folge Bescheid. Sag danach kurz, was abonniert wurde.",
+				"oder ein Spotify-Link (dann über den Namen). Die Person hört ihn in der Homes-App und bekommt bei jeder neuen Folge Bescheid. Sag danach kurz, was abonniert wurde.",
 			Schema: obj(map[string]any{"link": str("Der Link zum Podcast"),
 				"person": str("Wer den Podcast will: der Benutzername der Person, die schreibt")}, "link", "person"),
 			Call: func(ctx context.Context, a map[string]any) (string, error) {

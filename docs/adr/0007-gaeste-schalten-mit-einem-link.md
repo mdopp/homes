@@ -229,7 +229,7 @@ house, and it should work only where the guest is — inside.
      learns the feeds' addresses: a paid feed whose address is its key is
      handed over too; the tick says so.
    - On an invited speaker only an episode that is in one of these feeds is
-     played (`podcasts.HatFolge`, asked of Audiobookshelf), never an address
+     played (`podcasts.HatFolge`, asked of the feeds), never an address
      the guest makes up.
    - The inviter's positions are not in the answer (`stellen` is empty), and
      subscribing, ending a subscription and telling a position are no ways of
