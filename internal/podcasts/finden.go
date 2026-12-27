@@ -1,4 +1,4 @@
-package abs
+package podcasts
 
 import (
 	"context"

@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 	"github.com/mdopp/homes/internal/radio"
 )
 
@@ -32,16 +33,13 @@ func hoerenHaus(t *testing.T) spielerHaus {
 	t.Helper()
 	fake := absfake.New("k")
 	t.Cleanup(fake.Close)
-	feeds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>x</title></channel></rss>`))
-	}))
+	feeds := feedfake.New()
 	t.Cleanup(feeds.Close)
-	fake.AddFeed(feeds.URL+"/lage", "Lage der Nation")
+	feeds.Add("/lage", "Lage der Nation")
 	fake.Hoerbuch("b1", "Der Wal", "H. M.", []byte("0123456789"), []byte("abcde"))
 	c := &abs.Client{URL: fake.URL, Token: "k"}
 	dir := t.TempDir()
-	pods := podcasts.Open(c, dir)
+	pods := podcasts.Open(dir)
 	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
 	hafk, h := houseWith(t, func(cfg *Config) {
 		cfg.Validate = StaticValidator([]string{"dev1", "dev2", "dev3"})

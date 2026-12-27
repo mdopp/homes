@@ -2,170 +2,206 @@ package podcasts
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 )
 
-func service(t *testing.T) (*Service, *absfake.Server, string) {
+func service(t *testing.T) (*Service, *feedfake.Server) {
 	t.Helper()
-	fake := absfake.New("k")
-	t.Cleanup(fake.Close)
-	feeds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>x</title></channel></rss>`))
-	}))
+	feeds := feedfake.New()
 	t.Cleanup(feeds.Close)
-	fake.AddFeed(feeds.URL+"/lage", "Lage der Nation")
-	fake.AddFeed(feeds.URL+"/zeit", "Was jetzt?")
-	s := Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
-	s.Fetch = abruf.Fetcher{AllowPrivate: true}
-	return s, fake, feeds.URL
+	feeds.Add("/lage", "Lage der Nation")
+	feeds.Add("/zeit", "Was jetzt?")
+	dir := t.TempDir()
+	s := Open(dir)
+	s.Fetch, s.Stimme = abruf.Fetcher{AllowPrivate: true}, filepath.Join(dir, Stimme)
+	return s, feeds
 }
 
-// haus#123: subscribing by a link puts the podcast into ABS once, set to
-// keep only the last three, and notes the person; a second person shares
-// it; the same person again is told so. Ending: the person goes, the last
-// one takes the podcast off the box.
+func gesagt(t *testing.T, s *Service) map[string]string {
+	t.Helper()
+	b, err := os.ReadFile(s.Stimme)
+	var l []gesprochen
+	if err != nil || json.Unmarshal(b, &l) != nil {
+		t.Fatalf("%v %s", err, b)
+	}
+	m := map[string]string{}
+	for _, g := range l {
+		m[g.Name] = g.URL
+	}
+	return m
+}
+
+// haus#123: subscribing by a link notes the person; a second person shares
+// the podcast; the same person again is told so. Ending: the person goes,
+// with the last one the podcast. What the voice can play follows at once.
 func TestAbonnierenUndBeenden(t *testing.T) {
-	s, fake, feeds := service(t)
+	s, feeds := service(t)
 	ctx := context.Background()
-	got, err := s.Abonnieren(ctx, "anna", feeds+"/lage")
-	if err != nil || got.Title != "Lage der Nation" || !strings.Contains(got.Satz, "Die letzten 3 Folgen") {
+	got, err := s.Abonnieren(ctx, "anna", feeds.URL+"/lage")
+	if err != nil || got.Title != "Lage der Nation" || !strings.Contains(got.Satz, "Bei jeder neuen Folge") {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if len(fake.Items()) != 1 || len(fake.Patches) != 1 || fake.Patches[0]["maxEpisodesToKeep"] != float64(3) || fake.Patches[0]["maxNewEpisodesToDownload"] != float64(3) {
-		t.Fatalf("items %v patches %v", fake.Items(), fake.Patches)
+	if m := gesagt(t, s); m["Lage der Nation"] != "https://example.org/5.mp3" {
+		t.Errorf("the voice: %v", m)
 	}
-	if again, _ := s.Abonnieren(ctx, "anna", feeds+"/lage"); !again.Schon {
+	if again, _ := s.Abonnieren(ctx, "anna", feeds.URL+"/lage"); !again.Schon {
 		t.Fatalf("again %+v", again)
 	}
-	if _, err := s.Abonnieren(ctx, "ben", feeds+"/lage"); err != nil || len(fake.Items()) != 1 {
-		t.Fatalf("ben: %v %v", err, fake.Items())
+	if _, err := s.Abonnieren(ctx, "ben", feeds.URL+"/lage"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := s.Abonnieren(ctx, "", feeds+"/lage"); err == nil {
+	if _, err := s.Abonnieren(ctx, "", feeds.URL+"/lage"); err == nil {
 		t.Error("nobody subscribed")
+	}
+	if _, err := s.Abonnieren(ctx, "anna", feeds.URL+"/weg"); !Bekannt(err) && !errors.Is(err, abruf.ErrNoPage) {
+		t.Errorf("no feed there: %v", err)
 	}
 	meine, _ := s.Meine("ben")
 	if len(meine) != 1 || !reflect.DeepEqual(meine[0].Personen, []string{"anna", "ben"}) {
 		t.Fatalf("%+v", meine)
 	}
-	if say, err := s.Beenden(ctx, "anna", meine[0].Feed); err != nil || !strings.Contains(say, "Andere hören ihn weiter") || len(fake.Removed) != 0 {
-		t.Fatalf("%q %v %v", say, err, fake.Removed)
+	if say, err := s.Beenden(ctx, "anna", meine[0].Feed); err != nil || !strings.Contains(say, "Andere hören ihn weiter") || len(gesagt(t, s)) != 1 {
+		t.Fatalf("%q %v", say, err)
 	}
-	if say, err := s.Beenden(ctx, "ben", meine[0].Feed); err != nil || !strings.Contains(say, "von der Box genommen") || len(fake.Removed) != 1 {
-		t.Fatalf("%q %v %v", say, err, fake.Removed)
+	if say, err := s.Beenden(ctx, "ben", meine[0].Feed); err != nil || say != "Abo beendet: „Lage der Nation“." || len(gesagt(t, s)) != 0 {
+		t.Fatalf("%q %v", say, err)
 	}
 	if _, err := s.Beenden(ctx, "ben", meine[0].Feed); err == nil {
 		t.Error("ended twice")
 	}
 }
 
-// A new episode is told only to who subscribed to its podcast; the first
-// look notes what is there and tells nothing; an episode is told once.
+// A new episode is told only to who subscribed to its podcast, once; an old
+// one, one announced ahead and more than three at a time are not.
 func TestNeueFolgenNurAnAbonnenten(t *testing.T) {
-	s, fake, feeds := service(t)
+	s, feeds := service(t)
 	ctx := context.Background()
-	s.Abonnieren(ctx, "anna", feeds+"/lage")
-	s.Abonnieren(ctx, "ben", feeds+"/zeit")
-	fake.Episode("Lage der Nation", "LdN 400", "<p>Heute: die Wahl. Und mehr.</p>")
+	s.Abonnieren(ctx, "anna", feeds.URL+"/lage")
+	s.Abonnieren(ctx, "ben", feeds.URL+"/zeit")
+	feeds.Folge("/lage", "LdN 400", "", time.Now().Add(-time.Hour))
 	if got, err := s.Neue(ctx); err != nil || len(got) != 0 {
-		t.Fatalf("first look: %v %v", got, err)
+		t.Fatalf("from before the subscription: %v %v", got, err)
 	}
-	fake.Episode("Lage der Nation", "LdN 401", "<p>Diesmal geht es um Wärmepumpen und Fernwärme.</p>")
-	fake.Episode("Was jetzt?", "Morgen", "")
+	bald := time.Now().Add(2 * time.Second) // a feed says the second only
+	feeds.Folge("/lage", "LdN 401", "<p>Diesmal geht es um Wärmepumpen und Fernwärme. Und mehr.</p>", bald)
+	feeds.Folge("/lage", "Morgen erst", "", time.Now().Add(24*time.Hour))
+	feeds.Folge("/zeit", "Morgen", "", bald)
+	time.Sleep(time.Until(bald) + 10*time.Millisecond)
 	got, err := s.Neue(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Nachricht{
-		{Person: "ben", Text: "Neue Folge von „Was jetzt?“: Morgen"},
 		{Person: "anna", Text: "Neue Folge von „Lage der Nation“: LdN 401\nDiesmal geht es um Wärmepumpen und Fernwärme."},
+		{Person: "ben", Text: "Neue Folge von „Was jetzt?“: Morgen"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%#v", got)
+	}
+	if m := gesagt(t, s); m["Lage der Nation"] != "https://example.org/neu2.mp3" || m["Was jetzt?"] != "https://example.org/neu4.mp3" {
+		t.Errorf("the voice plays the newest that is out: %v", m)
 	}
 	if got, _ := s.Neue(ctx); len(got) != 0 {
 		t.Fatalf("told twice: %v", got)
 	}
 }
 
-// owner 2026-10-26: "Die Folgen werden nicht geladen" — ABS's own check
-// takes only episodes after the subscription, so Homes asks for the newest
-// three at once; they are old, so nobody is told of them. A subscription
-// from before is caught up once.
-func TestErsteFolgen(t *testing.T) {
-	s, fake, feeds := service(t)
+// What Homes kept while Audiobookshelf had the podcasts reads on: the first
+// look tells nothing, a silent feed changes nothing, a season at once is
+// told as three.
+func TestVonVorher(t *testing.T) {
+	s, feeds := service(t)
 	ctx := context.Background()
-	if _, err := s.Abonnieren(ctx, "anna", feeds+"/lage"); err != nil {
+	alt := `{"abos":[{"feed":"` + feeds.URL + `/lage","item":"li_1","title":"Lage der Nation","personen":["anna"],"seit":"2026-10-26T10:00:00Z","geladen":true},
+		{"feed":"` + feeds.URL + `/fort","item":"li_2","title":"Fort","personen":["anna"]}],"gesehen":["ep1"],"bereit":true}`
+	if err := os.WriteFile(s.path, []byte(alt), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(fake.Loaded, ",") != "Folge 5,Folge 4,Folge 3" {
-		t.Fatalf("loaded %v", fake.Loaded)
+	if got, err := s.Neue(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("the first look: %v %v", got, err)
 	}
-	s.Neue(ctx) // the first look
-	s.Abonnieren(ctx, "ben", feeds+"/lage")
-	if len(fake.Loaded) != 3 {
-		t.Errorf("loaded again for a second subscriber: %v", fake.Loaded)
-	}
-	if got, _ := s.Neue(ctx); len(got) != 0 {
-		t.Errorf("told of the old ones: %v", got)
-	}
-	fake.Episode("Lage der Nation", "LdN 402", "")
-	if got, _ := s.Neue(ctx); len(got) != 2 {
-		t.Errorf("a new one, to both: %v", got)
-	}
-
-	// a subscription from before Homes fetched the first ones: once
 	st, _ := s.load()
-	st.Abos[0].Geladen, st.Abos[0].Seit = false, time.Time{}
-	st.Abos = append(st.Abos, Abo{Feed: feeds + "/zeit", Item: "nix", Title: "Weg"})
-	s.save(st)
-	fake.Loaded = nil
-	if err := s.Nachladen(ctx); err != nil {
-		t.Fatal(err)
+	if len(st.Abos) != 2 || st.Abos[0].Bis.IsZero() || !st.Abos[1].Bis.IsZero() {
+		t.Fatalf("%+v", st.Abos)
 	}
-	if len(fake.Loaded) != 0 {
-		t.Errorf("fetched for one that has episodes: %v", fake.Loaded)
+	for i := range 5 {
+		feeds.Folge("/lage", "Staffel "+string(rune('A'+i)), "", time.Now().Add(-time.Duration(10-i)*time.Minute))
 	}
-	st, _ = s.load()
-	if !st.Abos[0].Geladen || st.Abos[0].Seit.IsZero() || st.Abos[1].Geladen {
-		t.Errorf("%+v", st.Abos)
+	got, _ := s.Neue(ctx)
+	if len(got) != 3 || !strings.HasSuffix(got[0].Text, "Staffel C") || !strings.HasSuffix(got[2].Text, "Staffel E") {
+		t.Errorf("a season: %v", got)
+	}
+	if eps, err := s.Neueste(ctx, "anna", 2); err == nil || len(eps) != 2 || eps[0].Titel != "Staffel E" {
+		t.Errorf("the newest, one feed being silent: %v %v", eps, err)
+	}
+}
+
+// Feeds as they come: another encoding, a namespace's title beside its own,
+// HTML's entities, a character no XML may hold, an item without sound, one
+// broken off.
+func TestLesen(t *testing.T) {
+	kopf := `<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel><image><title>Bild</title></image><title>H` + "\xf6" + `ren &uuml;ber</title>`
+	k, err := lesen([]byte(kopf+`<item><itunes:title>kurz</itunes:title><title>Eins`+"\x0b"+`</title><pubDate>Mon, 7 Dec 2026 06:00:00 GMT</pubDate><itunes:summary><![CDATA[<p>worum</p>]]></itunes:summary><enclosure url=" https://a.example/1.mp3 " type="audio/mpeg"/></item>`+
+		`<item><title>Nur Text</title></item><item><title>Zwei</title><pubDate>Tue, 08 Dec 2026 06:00:00 +0100</pubDate><enclosure url="https://a.example/2.mp3"/></item><item><title>Halb`), "")
+	if err != nil || k.titel != "Hören über" || len(k.folgen) != 2 {
+		t.Fatalf("%+v %v", k, err)
+	}
+	if f := k.folgen[1]; f.Titel != "Eins" || f.Klang != "https://a.example/1.mp3" || plain(f.Text) != "worum" || f.Am.Day() != 7 || f.Podcast != k.titel {
+		t.Errorf("%+v", f)
+	}
+	for _, kein := range []string{"", "<html><head><title>Seite</title></head></html>", `<rss><channel></channel></rss>`} {
+		if k, err := lesen([]byte(kein), ""); err != ErrNoFeed {
+			t.Errorf("%q: %+v %v", kein, k, err)
+		}
 	}
 }
 
 // An episode's address counts only for who subscribed to its podcast, and a
 // feed is not read again for each address that is not in it.
 func TestHatFolge(t *testing.T) {
-	fake := absfake.New("k")
-	defer fake.Close()
-	s := Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
-	fake.AddFeed("https://a.example/f", "A")
-	if err := s.save(state{Abos: []Abo{{Feed: "https://a.example/f", Title: "A", Personen: []string{"anna"}}}}); err != nil {
+	s, feeds := service(t)
+	ctx := context.Background()
+	if err := s.save(state{Abos: []Abo{{Feed: feeds.URL + "/lage", Title: "A", Personen: []string{"anna"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	const da = "https://example.org/5.mp3"
 	for _, c := range []struct {
 		person, adresse string
 		will            bool
-	}{{"anna", "https://example.org/weg.mp3", false}, {"anna", da, true}, {"ben", da, false}, {"anna", "", false}} {
-		if got, err := s.HatFolge(context.Background(), c.person, c.adresse); got != c.will || err != nil {
+	}{{"anna", "https://example.org/weg.mp3", false}, {"anna", da, true}, {"ben", da, false}, {"anna", "", false}, {"anna", "https://example.org/auch-weg.mp3", false}} {
+		if got, err := s.HatFolge(ctx, c.person, c.adresse); got != c.will || err != nil {
 			t.Errorf("%s, %q: %v, %v", c.person, c.adresse, got, err)
 		}
 	}
-	fake.Close()
-	if got, err := s.HatFolge(context.Background(), "anna", da); !got || err != nil {
+	if feeds.Mal != 1 {
+		t.Errorf("read %d times", feeds.Mal)
+	}
+	feeds.Close()
+	if got, err := s.HatFolge(ctx, "anna", da); !got || err != nil {
 		t.Errorf("known already: %v, %v", got, err)
 	}
-	s.folgen = nil
-	if got, err := s.HatFolge(context.Background(), "anna", da); got || err == nil {
+	s.feeds = nil
+	if got, err := s.HatFolge(ctx, "anna", da); got || err == nil {
 		t.Errorf("no answer from the feed: %v, %v", got, err)
+	}
+}
+
+// A speaker is never sent to an address in the house by a feed.
+func TestStimmeNurInsInternet(t *testing.T) {
+	s, _ := service(t)
+	s.Fetch = abruf.Fetcher{}
+	s.feeds = map[string]gelesen{"f": {time.Now(), kanal{"A", []Folge{{Klang: "http://192.168.178.1/a.mp3", Am: time.Now()}}}}}
+	if err := s.sagen(context.Background(), []Abo{{Feed: "f", Title: "A"}}); err != nil || len(gesagt(t, s)) != 0 {
+		t.Errorf("%v %v", err, gesagt(t, s))
 	}
 }

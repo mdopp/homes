@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einkauf"
@@ -149,10 +147,7 @@ func TestShareAPodcast(t *testing.T) {
 		w.Write([]byte(`<html><head><title>Lage der Nation</title><link rel="alternate" type="application/rss+xml" href="/feed/mp3/"></head></html>`))
 	}))
 	defer site.Close()
-	fake := absfake.New("k")
-	defer fake.Close()
-	fake.AddFeed(site.URL+"/feed/mp3/", "Lage der Nation")
-	pods := podcasts.Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	pods := podcasts.Open(t.TempDir())
 	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
 	nd, _ := notes.Open(t.TempDir())
 	h := Handler(Config{Validate: StaticValidator([]string{"dev1"}), Whoami: func(string) (string, bool) { return "anna", true },

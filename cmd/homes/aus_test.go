@@ -39,7 +39,7 @@ func leafSite(t *testing.T) site {
 	t.Helper()
 	s := kannSite(t)
 	dead := &abs.Client{URL: "http://127.0.0.1:1", Token: "abs"}
-	s.podcasts = podcasts.Open(dead, t.TempDir())
+	s.podcasts = podcasts.Open(t.TempDir())
 	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(dead, t.TempDir())
 	s.gesehen = &gesehen.Service{Buecher: dead}
 	s.mix = mix.Open(leereMusik{}, func(context.Context) ([]string, error) { return nil, nil }, leereMusik{}, leereMusik{}, t.TempDir(), time.UTC)

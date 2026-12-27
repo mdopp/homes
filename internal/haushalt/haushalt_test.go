@@ -16,8 +16,6 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/einkauf"
 
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/judge"
@@ -27,6 +25,7 @@ import (
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/paperless/paperlessfake"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 	"github.com/mdopp/homes/internal/qmd"
 	"github.com/mdopp/homes/internal/qmd/qmdfake"
 )
@@ -1337,15 +1336,10 @@ func TestNotizAusLink(t *testing.T) {
 // haus#123: a podcast link sent to the Bote subscribes the person who
 // sent it; told what was subscribed.
 func TestPodcastAbonnieren(t *testing.T) {
-	fake := absfake.New("k")
-	defer fake.Close()
-	feeds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>x</title></channel></rss>`))
-	}))
+	feeds := feedfake.New()
 	defer feeds.Close()
-	fake.AddFeed(feeds.URL+"/lage", "Lage der Nation")
-	svc := podcasts.Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	feeds.Add("/lage", "Lage der Nation")
+	svc := podcasts.Open(t.TempDir())
 	svc.Fetch = abruf.Fetcher{AllowPrivate: true}
 	h := Handler(Config{Token: tok, Loc: berlin(t), Podcasts: svc})
 	text, isErr := call(t, h, "podcast_abonnieren", map[string]any{"link": feeds.URL + "/lage", "person": "anna"})

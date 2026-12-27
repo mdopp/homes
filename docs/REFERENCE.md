@@ -4100,21 +4100,23 @@ they match, and only *Das ist sie* adds one to the person's collection.
 
 ## Podcasts (haus#123)
 
-`GET /podcasts`, a tile on Start, with Audiobookshelf (`HOMES_ABS_URL`,
-`HOMES_ABS_TOKEN`: an admin user's API key from laib, laib#676). Anyone in
+`GET /podcasts`, a tile on Start (the module `podcasts`). Anyone in
 the family subscribes by a link — the feed, a website (its
 `<link rel=alternate type=application/rss+xml>`), Apple Podcasts (its id
 through Apple's lookup), a Spotify show (its name through Apple's
 search; a Spotify-only show is said to have no feed) — fetched by
-`internal/merken`'s rules. Homes asks ABS to read the feed, subscribes it
-once for the household (`POST /api/podcasts`, auto-download) and sets it
-to keep only the last 3 episodes (owner 2026-10-25); `podcasts.json` in
-HOMES_DATA keeps who subscribed to what. *Meine Podcasts* with *Abo
-beenden* (the last one out takes the podcast off the box), their newest
-episodes. The assistant: `podcast_abonnieren(link, person)`. Every 15 minutes
-Homes looks for new episodes and tells each only to who subscribed,
-through Laib's `tell` (laib#676) — not before Laib has it, so nothing is
-taken as told unsaid.
+`internal/abruf`'s rules. Homes reads the feeds itself
+(`internal/podcasts/feed.go`; owner 2026-12-27: „Homes ist unsere neue
+Podcasts App.“) and keeps no episode: the phone and the speakers play the
+publisher's. `podcasts.json` in HOMES_DATA keeps who subscribed to what and
+up to when the episodes are known. *Meine Podcasts* with *Abo beenden*,
+their newest episodes. The assistant: `podcast_abonnieren(link, person)`.
+Every hour Homes reads the feeds and tells an episode published since only
+to who subscribed, at most three of one podcast at a time; one announced
+ahead waits until it is out. For the voice („Spiele den Podcast …“) it
+keeps `.podcasts.json` in `HOMES_RADIO_DIR`: `[{name, url}]`, each podcast
+of the household and its newest episode's sound, never an address in the
+house's own network; Laib's `home-assistant-sender.py` reads it.
 
 ### The app's player: `/napi/hoeren/…` (owner 2026-12-24, ADR 0001 §17)
 

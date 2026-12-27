@@ -85,7 +85,7 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 				code = http.StatusBadGateway
 			case !podcasts.Bekannt(err):
 				protokoll.Printf("homes: napi podcast: %v", err)
-				code, err = http.StatusBadGateway, protokoll.Errorf("Das Abo ließ sich gerade nicht anlegen: Audiobookshelf antwortet nicht. Später noch einmal teilen.")
+				code, err = http.StatusBadGateway, protokoll.Errorf("Das Abo ließ sich gerade nicht anlegen: Der Podcast antwortet nicht. Später noch einmal teilen.")
 			}
 			answer(code, map[string]string{"error": err.Error()})
 			return

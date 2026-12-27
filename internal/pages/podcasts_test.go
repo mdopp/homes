@@ -2,15 +2,14 @@ package pages
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/podcasts"
+	"github.com/mdopp/homes/internal/podcasts/feedfake"
 )
 
 // haus#123: Podcasts under Mehr — subscribe by a link, one's own podcasts
@@ -18,15 +17,10 @@ import (
 // what happened on the page itself; what cannot be found said plainly, the
 // link kept; only for the person signed in, only from Homes' own page.
 func TestPodcastsPage(t *testing.T) {
-	fake := absfake.New("k")
-	defer fake.Close()
-	feeds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>x</title></channel></rss>`))
-	}))
+	feeds := feedfake.New()
 	defer feeds.Close()
-	fake.AddFeed(feeds.URL+"/lage", "Lage der Nation")
-	svc := podcasts.Open(&abs.Client{URL: fake.URL, Token: "k"}, t.TempDir())
+	feeds.Add("/lage", "Lage der Nation")
+	svc := podcasts.Open(t.TempDir())
 	svc.Fetch = abruf.Fetcher{AllowPrivate: true}
 	cfg := StartConfig{Podcasts: svc, Module: modulListe(t, "podcasts")}
 	h := Podcasts(cfg)
@@ -41,8 +35,9 @@ func TestPodcastsPage(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "<div class=gut role=status><span class=punkt></span><p>Abonniert: „Lage der Nation“.", "<h2 id=k-meine>Meine Podcasts</h2>",
-		`data-frage="„Lage der Nation“ nicht mehr abonnieren?"`, "Folge 5 <span class=k>Lage der Nation · ") // the newest three, fetched at once
-	fake.Episode("Lage der Nation", "LdN 401", "")
+		`data-frage="„Lage der Nation“ nicht mehr abonnieren?"`, "Folge 5 <span class=k>Lage der Nation · ")
+	feeds.Folge("/lage", "LdN 401", "", time.Now())
+	svc.Neue(t.Context()) // the next look
 	_, body, _ = familyPageAs(t, Podcasts, cfg, "GET", PodcastsPath, "anna", "family")
 	mustContain(t, body, "LdN 401 <span class=k>Lage der Nation · ", `<button class=leise data-laeuft="Beendet …">Abo beenden</button>`)
 	// the Mehr audit (owner 2026-11-04): with a subscription, the newest episodes first, then one's podcasts, then subscribing
@@ -62,10 +57,7 @@ func TestPodcastsPage(t *testing.T) {
 	}
 	mine, _ := svc.Meine("anna")
 	rec = post(t, h, PodcastsPath, url.Values{"tun": {"beenden"}, "feed": {mine[0].Feed}}, "anna", nil)
-	mustContain(t, rec.Body.String(), "Abo beendet: „Lage der Nation“. Er ist von der Box genommen.")
-	if len(fake.Items()) != 0 {
-		t.Fatalf("still in ABS: %v", fake.Items())
-	}
+	mustContain(t, rec.Body.String(), "Abo beendet: „Lage der Nation“.")
 	if code, body, _ := familyPage(t, Podcasts, StartConfig{}, "GET", PodcastsPath, "family"); code != http.StatusOK || !strings.Contains(body, "Gibt es hier noch nicht") {
 		t.Errorf("without ABS → %d, want the trace", code)
 	}
