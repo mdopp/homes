@@ -34,6 +34,8 @@ type Device struct {
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen,omitempty"`
 	Neu      bool      `json:"neu,omitempty"` // paired with an invitation's code (istFort)
+	// Unterwegs are the phone's public keys for acting from outside; nil: it may not
+	Unterwegs *Unterwegs `json:"unterwegs,omitempty"`
 }
 
 // NeuGilt is how long a just invited person's phone is served before the

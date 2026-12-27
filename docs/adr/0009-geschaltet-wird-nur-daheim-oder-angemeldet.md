@@ -24,7 +24,7 @@ Assistant that is no reading, a sentence to the Bote, a scan order, a new
    WebSocket command that changes something, in the Bote's client and before
    a scan order. The permission travels in the request's context; a path
    that has none is refused, so forgetting it is safe.
-   `TestWerSchaltenDarf` lists the five places that give it.
+   `TestWerSchaltenDarf` lists the places that give it.
 3. **Home is Caddy's word.** The last entry of the one `X-Forwarded-For`
    header, which Caddy sets to the address it sees (it trusts no proxy), in
    the ranges of Caddy's own LAN rule. No header, two, or an unreadable one
@@ -56,6 +56,23 @@ Assistant that is no reading, a sentence to the Bote, a scan order, a new
 7. **The phone's access to the network drive is handed out at home only**
    (2026-12-22, `POST /napi/netzlaufwerk`): the same gate, though nothing is
    switched. The drive itself is open only there.
+
+8. **A phone may act from outside with its owner's finger** (owner
+   2026-12-27: „Weg 3“, „Go“; `internal/napi/unterwegs.go`,
+   `daheim.Unterwegs`). Switched on per phone in the app's gear, at home
+   only: the phone makes two P-256 keys in its keystore and hands Homes the
+   public halves (`devices.Unterwegs`). A refused request from outside
+   carries an *Aufgabe* (`X-Homes-Aufgabe`, good for one request, two
+   minutes); the phone signs it with the method, the path and the body and
+   asks again (`X-Homes-Unterschrift`). The first key opens with the
+   screen lock or a finger and stays open five minutes: it does what is
+   marked everyday (`daheim.Alltag`: what `schalter` does not call
+   sensitive, and the speakers). The second wants the finger each time: it does
+   everything, a door, the garage, an automation's change. What nobody
+   marked wants the second (`X-Homes-Jedes`). Two factors, then: the phone
+   that holds the key, and its owner's finger. The token alone still
+   switches nothing. A person locks each of their phones from anywhere; a
+   removed phone loses its keys. The network drive's access stays at home only.
 
 ## Consequences
 

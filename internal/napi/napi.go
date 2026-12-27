@@ -187,6 +187,9 @@ type Config struct {
 	// Messen: what Laib's hands asked a phone to measure (ADR 0006), its
 	// messung frame on the stream; nil = no /napi/messen
 	Messen *messen.Store
+	// Unterwegs: the phones that act from outside with their owner's finger
+	// (unterwegs.go); nil: none does
+	Unterwegs *Unterwegs
 }
 
 // refreshed is the event a /napi request counts as: its pattern's path,
@@ -230,7 +233,11 @@ func (c Config) nurGeraet(next http.Handler) http.HandlerFunc {
 		}
 		r = r.WithContext(daheim.NachAdresse(r)) // a token alone switches the house only from home (ADR 0009)
 		if !daheim.Zuhause(r) {
-			d := &draussen{ResponseWriter: w, r: r}
+			d := &draussen{ResponseWriter: w}
+			if c.Unterwegs != nil { // a phone with keys signs what it does outside (ADR 0009 §8)
+				r, d.aufgabe = c.Unterwegs.pruefen(r, bearer)
+			}
+			d.r = r
 			defer d.schluss()
 			w = d
 		}
@@ -297,6 +304,7 @@ func Routen(c Config) []modul.Route {
 		c.Messen.Gemeldet = lv.messungOut
 	}
 	(&messenAPI{store: c.Messen, geraet: c.Geraet}).routes(add)
+	c.Unterwegs.routes(add)
 	add("GET /napi/portal/events", lv.events)
 	if c.HA != nil { // what the stream watches, from Home Assistant
 		add("POST /napi/portal/watch", lv.watch)

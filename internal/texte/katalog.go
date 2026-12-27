@@ -2042,6 +2042,8 @@ var de = map[ID]string{
 	"spieler.kein-konto":   "Du warst noch nie in Jellyfin. Melde dich dort einmal an, dann ist eure Musik auch hier.",
 	"hoeren.haus-weg":      "Der Lautsprecher antwortet gerade nicht. Versuch es gleich noch einmal.",
 	"laufwerk.noch-nicht":  "Das Netzlaufwerk dieser Box kann Handys noch keinen eigenen Zugang geben.",
+	"unterwegs.nur-daheim": "Einschalten geht nur zu Hause im WLAN.",
+	"unterwegs.ging-nicht": "Das hat nicht geklappt. Versuch es noch einmal.",
 	"draussen":             "Unterwegs geht Schalten nur mit VPN oder im Browser, mit dem zweiten Faktor.",
 	"seite.admins":         "Das dürfen nur Admins.",
 	// „Für dich“ (owner 2026-12-22): the one page of what is a person's to do, and the count every surface says
@@ -2555,6 +2557,8 @@ var uebersetzt = map[ID]map[string]string{
 	"spieler.kein-konto":           {"en": "You have never been in Jellyfin. Sign in there once, then your music is here too.", "es": "Nunca has entrado en Jellyfin. Inicia sesión allí una vez y vuestra música estará también aquí.", "fr": "Tu n'es jamais allé dans Jellyfin. Connecte-toi là-bas une fois, et votre musique sera ici aussi."},
 	"hoeren.haus-weg":              {"en": "The speaker is not answering right now. Try again in a moment.", "es": "El altavoz no responde ahora. Inténtalo otra vez enseguida.", "fr": "L'enceinte ne répond pas pour le moment. Réessaie dans un instant."},
 	"laufwerk.noch-nicht":          {"en": "This box's network drive cannot give phones an access of their own yet.", "es": "La unidad de red de esta box aún no puede dar a los móviles un acceso propio.", "fr": "Le lecteur réseau de cette box ne peut pas encore donner aux téléphones leur propre accès."},
+	"unterwegs.nur-daheim":         {"en": "This can only be switched on at home, in the Wi-Fi.", "es": "Solo se puede activar en casa, en el wifi.", "fr": "Cela ne s'active qu'à la maison, en Wi-Fi."},
+	"unterwegs.ging-nicht":         {"en": "That did not work. Try again.", "es": "No ha funcionado. Inténtalo de nuevo.", "fr": "Cela n'a pas marché. Réessaie."},
 	"draussen":                     {"en": "Away from home, switching only works with the VPN or in the browser, with the second factor.", "es": "Fuera de casa solo se puede encender y apagar con la VPN o en el navegador, con el segundo factor.", "fr": "Hors de la maison, on ne peut commander les appareils qu'avec le VPN ou dans le navigateur, avec le second facteur."},
 	"seite.admins":                 {"en": "Only admins may do that.", "es": "Eso solo lo pueden hacer los administradores.", "fr": "Seuls les administrateurs peuvent le faire."},
 	"fuer-dich.nichts":             {"en": "There is nothing for you to do right now.", "es": "Ahora mismo no tienes nada que hacer.", "fr": "Il n'y a rien à faire pour toi en ce moment."},

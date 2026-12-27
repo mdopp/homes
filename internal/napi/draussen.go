@@ -18,6 +18,7 @@ const GrundDraussen = "draussen"
 type draussen struct {
 	http.ResponseWriter
 	r                    *http.Request
+	aufgabe              func() string // what the phone signs to go on; nil: it has no keys
 	begonnen, abgewiesen bool
 }
 
@@ -32,6 +33,12 @@ func (d *draussen) WriteHeader(code int) {
 	if d.abgewiesen = daheim.Abgewiesen(d.r.Context()); !d.abgewiesen {
 		d.ResponseWriter.WriteHeader(code)
 		return
+	}
+	if d.aufgabe != nil {
+		d.Header().Set(kopfAufgabe, d.aufgabe())
+		if !daheim.NurAlltag(d.r.Context()) {
+			d.Header().Set(kopfJedes, "1")
+		}
 	}
 	nurDaheim(d.ResponseWriter, d.r, raeume)
 }

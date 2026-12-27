@@ -27,8 +27,9 @@ type laufwerk struct {
 // POST /napi/netzlaufwerk → {ok, server, benutzer, passwort}
 func (l laufwerk) post(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if daheim.Pruefen(r.Context()) != nil {
-		return // the answer from outside is draussen's
+	if !daheim.Zuhause(r) { // a finger does not help here: the drive is not open outside
+		nurDaheim(w, r, raeume)
+		return
 	}
 	b, _ := bearerOf(r)
 	g, ok := l.geraet(b)

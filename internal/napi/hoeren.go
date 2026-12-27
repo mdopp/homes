@@ -55,10 +55,10 @@ func (h hoerenAPI) routes(gs gruppen) {
 		add("POST /napi/hoeren/radio/weg", h.senderWeg)
 	}
 	if h.boxen != nil {
-		add("GET /napi/hoeren/lautsprecher", h.lautsprecher)
-		add("POST /napi/hoeren/lautsprecher", h.spielen)
-		add("POST /napi/hoeren/lautsprecher/holen", h.holen)
-		add("POST /napi/hoeren/lautsprecher/steuern", h.steuern)
+		add("GET /napi/hoeren/lautsprecher", alltag(h.lautsprecher))
+		add("POST /napi/hoeren/lautsprecher", alltag(h.spielen))
+		add("POST /napi/hoeren/lautsprecher/holen", alltag(h.holen))
+		add("POST /napi/hoeren/lautsprecher/steuern", alltag(h.steuern))
 	}
 }
 
@@ -422,7 +422,11 @@ func (h hoerenAPI) steuern(w http.ResponseWriter, r *http.Request, person string
 // steuere gives a speaker the order in the body and answers how it stands then.
 func steuere(w http.ResponseWriter, r *http.Request, person string, zeuge *schalter.Witness, was func(aufBox) (any, string, error)) error {
 	var in aufBox
-	if err := liesDaheim(r, &in); err != nil {
+	err := liesKoerper(r, &in)
+	if err == nil && !(in.Was == "stand" && daheim.HatSchluessel(r.Context())) { // a look every few seconds wants no finger
+		err = daheim.Pruefen(r.Context())
+	}
+	if err != nil {
 		return err
 	}
 	d, kontext, err := was(in)

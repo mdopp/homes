@@ -257,7 +257,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 			return err
 		}
 		b, err := os.ReadFile(p)
-		if n := strings.Count(string(b), "daheim.Erlaubt(") + strings.Count(string(b), "daheim.NachAdresse("); n > 0 {
+		if n := strings.Count(string(b), "daheim.Erlaubt(") + strings.Count(string(b), "daheim.NachAdresse(") + strings.Count(string(b), "daheim.Unterwegs(") + strings.Count(string(b), "daheim.Alltag("); n > 0 {
 			got[strings.TrimPrefix(filepath.ToSlash(p), "../../internal/")] = n
 		}
 		return err
@@ -265,6 +265,8 @@ func TestWerSchaltenDarf(t *testing.T) {
 	want := map[string]int{
 		"pages/proxy.go":        1, // a signed-in person's page: Authelia, from outside with a second factor
 		"napi/napi.go":          1, // a device's token: by the address
+		"napi/unterwegs.go":     2, // a phone's signature, by its key; the speakers, which open no door
+		"schalter/schalter.go":  1, // an act the rule does not call sensitive: the five-minute key is enough
 		"pages/gast.go":         1, // a guest's link, at home only
 		"pages/gast_napi.go":    1, // the same guest's app, at home only
 		"pages/rundgang_tun.go": 1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)

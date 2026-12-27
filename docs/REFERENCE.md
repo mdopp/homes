@@ -3621,6 +3621,17 @@ holds them (`Pruefe`, `IstLan`, `Beschreibung`).
   - `GET /intern/messen/{id}?warten=<s>` → `{id, status, geraet,
     beschreibung, ergebnis}`, held up to `warten` seconds (at most 60) until
     `status` is `abgelehnt`, `gemessen` or `abgelaufen`.
+- **`GET /napi/unterwegs`, `POST /napi/unterwegs`** (the device's bearer;
+  ADR 0009 §8): the person's phones that may switch from outside with their
+  owner's finger, `{daheim, geraete: [{id, name, seit, dieses?}]}` (`seit` in
+  unix seconds). `{kurz, jedes}` (base64, PKIX: the public halves of two
+  P-256 keys) switches this phone on, at home only, else 403 `{fehler}`;
+  `{aus: id}` locks one of the person's own, from anywhere. Such a phone's
+  409 from outside carries `X-Homes-Aufgabe` (one request, two minutes) and
+  `X-Homes-Jedes: 1` where `kurz` is not enough; it asks again with
+  `X-Homes-Aufgabe` and `X-Homes-Unterschrift`, the signature over
+  `homes-unterwegs-1`, the Aufgabe, method, request URI and the body's
+  SHA-256 in hex, a line each (`internal/napi/unterwegs.go`).
 - **`POST /napi/netzlaufwerk`** (the device's bearer; laib file-share,
   Ablauf L-216) → `{ok, server, benutzer, passwort}`: the phone's own account
   on the network drive, `geraet-<its id>`, which opens what its person opens.
