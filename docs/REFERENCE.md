@@ -1844,11 +1844,11 @@ asks the internet and waits for its button.
 - The app's newest release:
   `GET /napi/kann` carries `app_version`, the newest fixed release of the
   app („4.1.47“; a guest's too, left out while not known): the box asks
-  GitHub's releases of mdopp/homes-android at most every six hours, only
+  GitHub's releases of mdopp/homes-android by itself every hour, only
   while an app asks it, and nothing about anybody goes out
   (`internal/appversion`, owner 2026-12-27). The app fetches the file itself.
   `app_version_test` beside it is the newest of any kind („4.1.48-dev.1121“,
-  asked at most every half hour), for a phone that follows the test versions; a
+  asked every quarter of an hour), for a phone that follows the test versions; a
   guest's app is not told.
 
 - The areas, defined once (ADR 0001 §13, owner 2026-12-06):
@@ -4025,6 +4025,20 @@ the net is often bad), the device's bearer, the person the device's
   `{tun: loeschen | zurueckholen, name}`; `POST /napi/wunsch` `{tun, name}` with
   a button's `tun` → the same. A refusal is `{fehler}`: 400, 410 (gone, or
   somebody else's own), 409, 502 (Discogs), 503.
+- `GET /napi/seite?art=&name=` (owner 2026-12-27; `internal/pages/seite_app.go`,
+  `seite_familie_app.go`) is every page that asks something, as cards like
+  `GET /napi/fuer-dich`: `{titel, karten, satz?}`. `art` is `aufraeumen` (names),
+  `gruppen` (`name`: one), `wer-ist-wer`, `gesichter` (the Immich key's owner),
+  `telefonbuch` (who has the archive), `scans` (admins), `familie` (`name`: one
+  person). A line may carry `bilder` (faces, base64). A button opens `seite`
+  (with `name`) or `link`, or sends its `mit` with what its `felder` ask for:
+  `{name, wort?, wert?, wahl?: [{wert, wort, an?}], viele?, frei?, hinweis?}`, a
+  text, one of `wahl` (`frei`: or another, typed), any of them (`viele`); `rueck`
+  sent undoes it, `zurueck`: done, the page is no more. `POST /napi/seite`
+  `{art, name, mit}` → the same with `satz`. A refusal is `{fehler}`: 400, 409,
+  410 (this person has no such page). Kontakte's own part names its pages
+  (`wege`) and what a card lacks (`fehlt`), Dokumente the scans that wait
+  (`wege`) and the addresses to mail to (`mail`).
 - `GET /napi/mix` (owner 2026-12-27; `internal/pages/musik_mix_app.go`) is
   „Musik für dich“, the person's own: `{gefragt, an, lieder, wann?, bands: [{name,
   mag?, bild?}], vorschlaege: [{id, name, text, bild?, da?}], verlauf?, satz?}`;

@@ -192,7 +192,7 @@ func TestKontakteAppMensch(t *testing.T) {
 		t.Errorf("another decides it: %d", code)
 	}
 	a, code, roh = ruf("anna", fmt.Sprintf(`{"tun":"auswahl","name":%q,"nimm":[%d]}`, id, firma))
-	if hilde = wer(a, "h2"); code != 200 || hilde.Antwort != nil || hilde.Text != "Mühle" || strings.Contains(roh, "Geburtstag") || a.Satz == "" {
+	if hilde = wer(a, "h2"); code != 200 || hilde.Antwort != nil || hilde.Text != "Mühle" || strings.Contains(roh, `"text":"Geburtstag"`) || a.Satz == "" {
 		t.Errorf("only what was ticked: %d %s", code, roh)
 	}
 	id = antworten(kontaktantwort.Felder{Firma: "Bäckerei"})

@@ -26,6 +26,8 @@ type (
 		Teile     []doTeil  `json:"teile,omitempty"`   // what narrows the list, unasked only
 		Ablegen   bool      `json:"ablegen,omitempty"`
 		Scan      *doScan   `json:"scan,omitempty"`
+		Wege      []fdZeile `json:"wege,omitempty"` // an admin's scans nobody could be given (seite_app.go)
+		Mail      []doMail  `json:"mail,omitempty"` // where a document is sent by mail; unasked only
 		Satz      string    `json:"satz,omitempty"`
 		Tut       string    `json:"tut,omitempty"` // the order given, and when: asked with them, the answer says what came of it
 		Seit      int64     `json:"seit,omitempty"`
@@ -34,6 +36,10 @@ type (
 		Titel string `json:"titel"`
 		Text  string `json:"text,omitempty"`
 		Link  string `json:"link,omitempty"`
+	}
+	doMail struct {
+		Text    string `json:"text"`
+		Adresse string `json:"adresse"`
 	}
 	doTeil struct {
 		Titel string   `json:"titel"`
@@ -112,6 +118,14 @@ func doListe(r *http.Request, cfg StartConfig) doAntwort {
 	alles := s == dokSuche{}
 	if alles {
 		out.Scan = scanApp(r, cfg, readScan(r, cfg))
+		if seitenArten()[seiteScans].da(r, cfg) {
+			if n := offeneScans(cfg.Zuordnen); n > 0 {
+				out.Wege = []fdZeile{{Titel: "Wem gehört dieser Scan?", Text: texte.Anzahl(n, "Dokument wartet", "Dokumente warten"), Knoepfe: []fdKnopf{saSeite("Zuordnen", seiteScans, "")}}}
+			}
+		}
+		if i := strings.LastIndex(cfg.DocumentsMail, "@"); i > 0 { // one's own first, as on the page
+			out.Mail = []doMail{{"Deine Dokumente", strings.ToLower(r.Header.Get("Remote-User")) + "+doc" + cfg.DocumentsMail[i:]}, {"Für den Haushalt", cfg.DocumentsMail}}
+		}
 	}
 	if cfg.Docs == nil {
 		return out

@@ -31,6 +31,14 @@ func werKarten(r *http.Request, cfg StartConfig, dann, wer []gesichter.Seite, ac
 // and the key owner's Handy-Kontakte, firms aside.
 func werNamen(r *http.Request, cfg StartConfig) string {
 	var b strings.Builder
+	for _, n := range werLeute(r, cfg) {
+		b.WriteString(`<option value="` + html.EscapeString(n) + `">`)
+	}
+	return "<datalist id=wernamen>" + b.String() + "</datalist>"
+}
+
+// werLeute are those names, each once.
+func werLeute(r *http.Request, cfg StartConfig) (out []string) {
 	var all, eigene []caldav.Contact
 	if cfg.Contacts != nil { // the page is the key owner's alone (privatEigen): their Handy-Kontakte too (owner 2026-11-10)
 		fetch(r, func(ctx context.Context) { all, _, _ = cfg.Contacts.Contacts(ctx) },
@@ -40,10 +48,10 @@ func werNamen(r *http.Request, cfg StartConfig) string {
 	for _, c := range append(all, eigene...) {
 		if !seen[c.Name] && !c.IsFirm() {
 			seen[c.Name] = true
-			b.WriteString(`<option value="` + html.EscapeString(c.Name) + `">`)
+			out = append(out, c.Name)
 		}
 	}
-	return "<datalist id=wernamen>" + b.String() + "</datalist>"
+	return out
 }
 
 // werTeil is the face after a pair's Nein („Wer ist das dann?“) and the

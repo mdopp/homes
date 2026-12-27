@@ -12,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/einstellungen"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
@@ -164,6 +165,7 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 		out["automationen_fehlt"] = sp.T(texte.AutoGeraetStumm)
 	}
 	out["automationen"] = automationRows(as)
+	out["angaben"] = angaben(states, reg, s, h.uhr())
 	v, istSauger := sauger.Of(sp, states, reg, id, h.uhr())
 	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 && (!istSauger || v.Erreichbar()) { // none a silent robot would ignore
 		out["einstellungen"] = es
@@ -175,6 +177,31 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 		out["sauger"] = blatt
 	}
 	answer(w, http.StatusOK, out)
+}
+
+// angaben are what its page says beside the state: the room, since when, a printer's inks.
+func angaben(states []ha.State, reg ha.Registry, s ha.State, now time.Time) []map[string]string {
+	out := []map[string]string{}
+	dazu := func(titel, text string) {
+		if text != "" {
+			out = append(out, map[string]string{"titel": titel, "text": text})
+		}
+	}
+	dazu("Raum", reg.Rooms[s.EntityID])
+	if at, err := time.Parse(time.RFC3339Nano, s.LastChanged); err == nil {
+		at = at.In(now.Location())
+		dazu("Seit", map[bool]string{true: at.Format("15:04"), false: at.Format("02.01. 15:04")}[at.Format(time.DateOnly) == now.Format(time.DateOnly)])
+	}
+	if p, ok := drucker.Of(states, reg, s.EntityID); ok {
+		var farben []string
+		for _, i := range p.Inks {
+			if v, ok := drucker.Level(i); ok {
+				farben = append(farben, drucker.InkName(i, p.Status)+" "+drucker.Percent(v))
+			}
+		}
+		dazu("Farben", strings.Join(farben, " · "))
+	}
+	return out
 }
 
 // saugerRaeume puts a vacuum's rooms into its sheet (owner 2026-12-15):

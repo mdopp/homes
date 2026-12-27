@@ -1,9 +1,11 @@
 package appversion
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,4 +122,29 @@ func TestVorab(t *testing.T) {
 	if (*Quelle)(nil).Vorab() != "" {
 		t.Error("none is none")
 	}
+}
+
+// The box looks by itself: whoever opens the app first has the answer.
+func TestLaufen(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const one = `{"tag_name":"v4.1.47","assets":[{"name":"app-release.apk"}]}`
+		io.WriteString(w, map[bool]string{true: one, false: "[" + one + "]"}[strings.HasSuffix(r.URL.Path, "/latest")])
+	}))
+	defer srv.Close()
+	q := &Quelle{Adresse: srv.URL, Fetch: abruf.Fetcher{AllowPrivate: true}, Now: time.Now}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { q.Laufen(ctx, time.Hour); close(done) }()
+	for range 200 {
+		q.mu.Lock()
+		da := q.neu.version == "4.1.47" && q.vorab.version == "4.1.47"
+		q.mu.Unlock()
+		if da {
+			stop()
+			<-done
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("nobody asked, nothing known")
 }
