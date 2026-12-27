@@ -558,6 +558,7 @@ type device struct {
 	ConfigurationURL string `json:"configuration_url"`
 	Name             string `json:"name"`
 	NameByUser       string `json:"name_by_user"`
+	Model            string `json:"model"`
 }
 
 // twins maps each device that shares an identifier with another device
@@ -598,7 +599,29 @@ func twins(devices []device) map[string]string {
 			}
 		}
 	}
+	gebuendelt(devices, out)
 	return out
+}
+
+// gebuendelt adds the twins no identifier shows: a speaker that Music
+// Assistant reaches by two protocols (a soundbar by Cast and AirPlay) it
+// lists under a number of its own, up…, which Cast does not know. It is the
+// one Cast device of the same model that has no twin; two of a model stay
+// apart, for nothing says which is which.
+func gebuendelt(devices []device, out map[string]string) {
+	allein := map[string]map[string][]string{"cast": {}, "music_assistant": {}}
+	for _, d := range devices {
+		if m := strings.TrimSpace(d.Model); m != "" && out[d.ID] == "" && len(d.Identifiers) == 1 && len(d.Identifiers[0]) == 2 {
+			if von, id := d.Identifiers[0][0], d.Identifiers[0][1]; von == "cast" || von == "music_assistant" && strings.HasPrefix(id, "up") {
+				allein[von][m] = append(allein[von][m], d.ID)
+			}
+		}
+	}
+	for m, ma := range allein["music_assistant"] {
+		if cast := allein["cast"][m]; len(ma) == 1 && len(cast) == 1 {
+			out[ma[0]], out[cast[0]] = cast[0], cast[0]
+		}
+	}
 }
 
 // TemperatureUnit is the house's temperature unit from GET /api/config
