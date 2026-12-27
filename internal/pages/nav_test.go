@@ -13,7 +13,7 @@ import (
 // page is the one this package serves (ADR 0001 §13).
 func TestKatalogMatchesThePages(t *testing.T) {
 	seiten := map[string]string{"dokumente": DokumentePath, "kontakte": KontaktePath, "familie": FamiliePath, "einkauf": EinkaufPath,
-		"rezepte": RezeptePath, "platte": PlattePath, "discogs": DiscogsPath, "podcasts": PodcastsPath, "gesehen": GesehenPath, "musik": MusikPath,
+		"rezepte":     RezeptePath,
 		"meine-daten": MeineDatenPath, "daten-sichern": DatenPath, "archiv": ArchivPath, "standort": StandortPath,
 		"hoeren": HoerenSehenPath, "aufgaben": warten.Pfad, "sprechen": "/sprechen"}
 	for _, b := range modul.Katalog {

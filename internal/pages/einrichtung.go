@@ -208,11 +208,6 @@ func einrichtung(r *http.Request, cfg StartConfig) []aufgabe {
 				href: ZuordnenPath, art: artFrage, name: "scans", icon: "dokumente"})
 		}
 	}
-	if cfg.Discogs != nil { // the household's Discogs app is there; each person connects their own
-		_, verbunden := cfg.Discogs.Konto(user)
-		out = append(out, aufgabe{titel: "Discogs verbinden", warum: "Dann weiß Homes, welche Platten du hast, und deine Wünsche kommen auf deine Wantlist.",
-			href: DiscogsPath, art: artEinrichten, name: "discogs", icon: "musik", erledigt: verbunden})
-	}
 	slices.SortStableFunc(out, func(a, b aufgabe) int { return a.art - b.art })
 	return out
 }

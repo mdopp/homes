@@ -23,7 +23,6 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/papierkorb"
-	"github.com/mdopp/homes/internal/texte"
 )
 
 func jemand(b string) (string, bool) { return b, true }
@@ -61,13 +60,10 @@ func TestMusikPerViewer(t *testing.T) {
 	admins := &einrichten.Quellen{Admins: einrichten.OpenAdmins(t.TempDir())}
 	admins.SahAdmin("chef", true)
 	h := Handler(Config{Validate: StaticValidator([]string{"anna", "ben", "chef"}), Whoami: jemand, MusicInbox: inbox, Laib: &laib.Client{URL: srv.URL, Token: "t"},
-		Papierkorb: &papierkorb.Korb{Dir: t.TempDir()}, Einrichtung: admins, Haushalt: haushalt.Config{Loc: time.UTC}, Now: func() time.Time { return now },
-		MusikLinks: func(_ context.Context, _ texte.Sprache, person string) []musik.Link {
-			return []musik.Link{{Art: "wunschliste", Titel: "von " + person, Pfad: "/einkauf"}}
-		}})
+		Papierkorb: &papierkorb.Korb{Dir: t.TempDir()}, Einrichtung: admins, Haushalt: haushalt.Config{Loc: time.UTC}, Now: func() time.Time { return now }})
 	for wer, darf := range map[string]bool{"anna": true, "ben": false, "chef": true} {
 		var out musikAntwort
-		if code := ruf(t, h, wer, "GET", "/napi/musik", "", &out); code != 200 || len(out.Zeilen) != 3 || len(out.Dazu) != 1 || out.Links[0].Titel != "von "+wer {
+		if code := ruf(t, h, wer, "GET", "/napi/musik", "", &out); code != 200 || len(out.Zeilen) != 3 || len(out.Dazu) != 1 {
 			t.Fatalf("%s: %d %+v", wer, code, out)
 		}
 		z := out.Zeilen[1]

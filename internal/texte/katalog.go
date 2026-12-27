@@ -115,19 +115,12 @@ const (
 	ZurStartseite ID = "willkommen.weiter"
 	GrundDienst   ID = "grund.dienst" // a link module's service is not on the box: „%s“ is its name
 	// Musik, managing the music (owner 2026-11-04: „Musik verwalten“, not what is playing)
-	MusikDazu             ID = "musik.dazu"              // the section how music gets in
-	MusikHandy            ID = "musik.handy"             // from the phone: Teilen → Homes
-	MusikComputer         ID = "musik.computer"          // from a computer at home; its word „Netzlaufwerk“ links to the page
-	MusikWirdEinsortiert  ID = "musik.wird-einsortiert"  // a file beets has not finished
-	MusikDauert           ID = "musik.dauert"            // an upload waits longer than ten minutes
-	MusikFertig           ID = "musik.fertig"            // „%s“ what went in
-	MusikNicht            ID = "musik.nicht"             // a file beets kept back; its reason after
-	MusikPlatten          ID = "musik.platten"           // the records
-	MusikPlatteErfassen   ID = "musik.platte-erfassen"   // its button
-	MusikWunschliste      ID = "musik.wunschliste"       // the music wish list's link, its open wishes after
-	MusikDiscogsVerbunden ID = "musik.discogs-verbunden" // „%s“ the Discogs account
-	MusikDiscogsVerbinden ID = "musik.discogs-verbinden" // not connected yet: the quiet way to connect
-	MusikDiscogsBringt    ID = "musik.discogs-bringt"    // what connecting brings
+	MusikHandy           ID = "musik.handy"            // from the phone: Teilen → Homes
+	MusikComputer        ID = "musik.computer"         // from a computer at home; its word „Netzlaufwerk“ links to the page
+	MusikWirdEinsortiert ID = "musik.wird-einsortiert" // a file beets has not finished
+	MusikDauert          ID = "musik.dauert"           // an upload waits longer than ten minutes
+	MusikFertig          ID = "musik.fertig"           // „%s“ what went in
+	MusikNicht           ID = "musik.nicht"            // a file beets kept back; its reason after
 	// „Web zeigt, Handy bearbeitet“ (owner 2026-11-05): the calendar and the contacts say where to edit, alike
 	KalenderBearbeiten ID = "kalender.bearbeiten"
 	KontakteBearbeiten ID = "kontakte.bearbeiten"
@@ -586,10 +579,9 @@ const (
 	NavAufgaben   ID = "nav.aufgaben"
 	NavAbmelden   ID = "nav.abmelden"
 	NavAngemeldet ID = "nav.angemeldet" // before the login: „Angemeldet als anna“
-	NavPlatte     ID = "nav.platte"
-	StartClaim    ID = "start.claim"   // under the name in Start's head
-	StartGut      ID = "start.gut"     // the same place while all is well on the box (owner 2026-11-27)
-	StartPinWie   ID = "start.pin-wie" // Deine Geräte without one: how to get one
+	StartClaim    ID = "start.claim"    // under the name in Start's head
+	StartGut      ID = "start.gut"      // the same place while all is well on the box (owner 2026-11-27)
+	StartPinWie   ID = "start.pin-wie"  // Deine Geräte without one: how to get one
 	// Start as clean as the app's (owner 2026-12-06)
 	StartJetzt            ID = "start.jetzt"         // the hints' section, only while one wants attention
 	StartAusblenden       ID = "start.ausblenden"    // a hint's ×, for a screen reader
@@ -1010,7 +1002,6 @@ var de = map[ID]string{
 	NavAufgaben:                  "Für dich",
 	NavAbmelden:                  "Abmelden",
 	NavAngemeldet:                "Angemeldet als",
-	NavPlatte:                    "Platte erfassen",
 	"modul.familie":              "Familie", // then the areas of modul.Katalog that are no module's title (ADR 0001 §13)
 	"bereich.rezepte":            "Rezepte",
 	"bereich.dateien":            "Dateien",
@@ -1033,7 +1024,6 @@ var de = map[ID]string{
 	"zahnrad.titel":              "Einstellungen",
 	"zahnrad.zeit":               "Wenn du mal Zeit hast",
 	"zahnrad.admins":             "Nur für Admins",
-	"bereich.discogs":            "Discogs",
 	"bereich.archiv":             "Archiv",
 	"bereich.kalender":           "Kalender verwalten",
 	"bereich.box":                "Box",
@@ -2293,7 +2283,6 @@ var uebersetzt = map[ID]map[string]string{
 	NavAufgaben:             {"en": "For you", "es": "Para ti", "fr": "Pour toi"},
 	NavAbmelden:             {"en": "Sign out", "es": "Cerrar sesión", "fr": "Se déconnecter"},
 	NavAngemeldet:           {"en": "Signed in as", "es": "Sesión iniciada como", "fr": "Connecté en tant que"},
-	NavPlatte:               {"en": "Add a record", "es": "Añadir un disco", "fr": "Ajouter un disque"},
 	"modul.familie":         {"en": "Family", "es": "Familia", "fr": "Famille"},
 	"bereich.dateien":       {"en": "Files", "es": "Archivos", "fr": "Fichiers"},
 	"bereich.musikmix":      {"en": "Music for you", "es": "Música para ti", "fr": "Musique pour toi"},

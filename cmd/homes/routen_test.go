@@ -292,7 +292,7 @@ var seitenProben = []string{
 	"/raeume", "/raeume/light.flur", "/medien", "/medien/radio", "/schalten", "/aktivierungswort", "/energie", "/energie/heute",
 	"/kalender", "/kalender/verwalten", "/kalender/hinzufuegen", "/kalender/aendern", "/kalender/erinnerung/x1",
 	"/kontakte/x1", "/notizen", "/notizen/x1.md", "/dokumente", "/dokumente/x1", "/scannen", "/scannen/trennblatt",
-	"/einkauf", "/einkauf/rezepte", "/musik", "/musik/bild", "/discogs", "/discogs/zurueck", "/platte",
+	"/einkauf", "/einkauf/rezepte", "/musik", "/discogs", "/discogs/zurueck", "/platte",
 	"/platte/bild", "/podcasts", "/gesehen", "/musik-fuer-dich", "/musik-fuer-dich/bild", "/daten-sichern", "/nachrichten-sichern", "/standort", "/netzlaufwerk",
 	"/sprechen", "/sprechen/hoeren", "/box/gaeste", "/gast/x1", "/gibtsnicht", "/kalender/gibtsnicht", "/auftraege/t_1", "/auftraege", "/apps",
 }
@@ -335,7 +335,7 @@ func TestEveryDeclaredPageIsServed(t *testing.T) {
 			}
 		}
 		for _, name := range []string{"geraete", "energie", "sprechen", "kalender", "kontakte", "einkauf", "notizen", "dokumente",
-			"musik", "podcasts", "gesehen", "sicherung", "standort", "netzlaufwerk"} {
+			"gesehen", "sicherung", "standort", "netzlaufwerk"} {
 			if len(gs[name]) == 0 {
 				t.Errorf("%s: %s has no page", box, name)
 			}

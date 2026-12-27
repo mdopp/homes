@@ -17,7 +17,7 @@ import (
 // area this person can open on this box as a tile, in modul.Katalog's
 // order, each with one line of where it stands — the line the app gets
 // for it (/napi/einrichtung "bereiche": Dokumente, Dein Archiv), Mehr's
-// old line (Musik, Podcasts, Discogs, Netzlaufwerk), a plugin's own, and
+// old line (Netzlaufwerk), a plugin's own, and
 // what moved here from Start (Heute onto Kalender, the energy onto
 // Energie). The same twelve as the app's (owner 2026-12-23); the rest is
 // behind Hören and the gear (zahnrad.go).
@@ -66,7 +66,7 @@ func bereichZeile(r *http.Request, cfg StartConfig, s startDaten, pfad string) k
 		}
 	case StandortPath:
 		if user := r.Header.Get("Remote-User"); user != "" && cfg.Reitti != nil {
-			_, stand := Zeile(cfg, user, pfad)
+			_, stand := Zeile(cfg, user, "standort")
 			return kachelZeile{says: stand}
 		}
 	}

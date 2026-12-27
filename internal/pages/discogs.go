@@ -9,112 +9,56 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
-	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Discogs is each person's own connection (owner 2026-10-26: "es muss doch
-// ein Schlüssel pro User sein"): "Mit Discogs verbinden" sends them to
-// Discogs, which asks whether the household's app may use their account;
-// back at DiscogsZurueckPath, Homes keeps their token, for them alone. Their
-// collection, their wantlist, Platte erfassen into their shelf.
+// ein Schlüssel pro User sein"), made and ended in the app, as is Platte
+// erfassen (the pages went, owner 2026-12-27). Discogs asks the person in
+// their browser and sends it back here: Homes keeps their token, for them
+// alone, and says how it went.
 const (
-	DiscogsPath        = "/discogs"
 	DiscogsZurueckPath = "/discogs/zurueck"
 
-	saysDiscogsHow     = "Verbinde dein eigenes Discogs-Konto: Platte erfassen trägt dann in deine Sammlung ein, Wünsche kommen auf deine Wantlist, und Homes sagt dir, was du schon auf Vinyl hast. Jede Person verbindet ihr eigenes Konto."
 	saysDiscogsEnables = "Damit verbindet jede und jeder im Haus das eigene Discogs-Konto: Homes sieht, welche Platten du schon hast, setzt Wünsche auf deine Wantlist und trägt fotografierte Platten in deine Sammlung ein."
-	saysDiscogsFirst   = "Verbinde zuerst dein Discogs-Konto: unter Mehr → Discogs, einmal „Mit Discogs verbinden“."
+	saysDiscogsWeiter  = "Du kannst diese Seite schließen und in der Homes-App weitermachen."
 )
 
-// Discogs is the page, its POSTs (tun=verbinden, tun=trennen) and the way
-// back from Discogs.
-func Discogs(cfg StartConfig) http.HandlerFunc {
+// DiscogsZurueck is the way back from Discogs.
+func DiscogsZurueck(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user := r.Header.Get("Remote-User")
-		if user == "" || (r.URL.Path != DiscogsPath && r.URL.Path != DiscogsZurueckPath) {
+		if user == "" || cfg.Discogs == nil || r.URL.Path != DiscogsZurueckPath {
 			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Zur Startseite"}.write(w, r, cfg)
 			return
 		}
-		if cfg.Discogs == nil { // the household's app is not set: say so, and an admin gets the way to its keys
-			if !showOnly(w, r, "Discogs") {
-				return
-			}
-			b := familyHead(r, cfg, "Discogs")
-			b.WriteString(keyHintStyle + "<h1>Discogs</h1><p class=k>" + html.EscapeString(saysDiscogsHow) + "</p>")
-			b.WriteString(keyHint(r, cfg, "Discogs", saysDiscogsEnables, publicBase(r, cfg)+DiscogsPath, discogsKeys))
-			writePage(w, http.StatusOK, b)
+		if !showOnly(w, r, "Discogs") {
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
-		if r.URL.Path == DiscogsZurueckPath {
-			q := r.URL.Query()
-			if q.Get("denied") != "" {
-				writeDiscogs(w, r, cfg, "", "Du hast die Verbindung bei Discogs abgelehnt; nichts ist verbunden.")
-				return
-			}
-			name, err := cfg.Discogs.Fertig(ctx, user, q.Get("oauth_token"), q.Get("oauth_verifier"))
-			if err != nil {
-				if !errors.Is(err, discogs.ErrFremd) {
-					protokoll.Printf("homes: discogs: connecting %s: %v", user, err)
-					err = protokoll.Errorf("Discogs hat die Verbindung nicht bestätigt. Versuch es noch einmal.")
-				}
-				writeDiscogs(w, r, cfg, "", err.Error())
-				return
-			}
+		said, problem := "", ""
+		if q := r.URL.Query(); q.Get("denied") != "" {
+			problem = "Du hast die Verbindung bei Discogs abgelehnt; nichts ist verbunden."
+		} else if name, err := cfg.Discogs.Fertig(ctx, user, q.Get("oauth_token"), q.Get("oauth_verifier")); errors.Is(err, discogs.ErrFremd) {
+			problem = err.Error()
+		} else if err != nil {
+			protokoll.Printf("homes: discogs: connecting %s: %v", user, err)
+			problem = "Discogs hat die Verbindung nicht bestätigt. Versuch es noch einmal."
+		} else {
 			protokoll.Printf("homes: discogs: %s connected", user)
-			writeDiscogs(w, r, cfg, "Verbunden: Homes nutzt jetzt dein Discogs-Konto „"+name+"“.", "")
-			return
+			said = "Verbunden: Homes nutzt jetzt dein Discogs-Konto „" + name + "“."
 		}
-		if r.Method != http.MethodPost {
-			if showOnly(w, r, "Discogs") {
-				writeDiscogs(w, r, cfg, "", "")
-			}
-			return
-		}
-		r.ParseForm()
-		switch r.PostForm.Get("tun") {
-		case "verbinden":
-			authorize, err := cfg.Discogs.Verbinden(ctx, user, publicBase(r, cfg)+DiscogsZurueckPath)
-			if err != nil {
-				protokoll.Printf("homes: discogs: starting for %s: %v", user, err)
-				writeDiscogs(w, r, cfg, "", platte.SagtStumm)
-				return
-			}
-			http.Redirect(w, r, authorize, http.StatusSeeOther)
-		case "trennen":
-			if err := cfg.Discogs.Trennen(user); err != nil {
-				protokoll.Printf("homes: discogs: %s: %v", user, err)
-				http.Error(w, "Das ließ sich gerade nicht speichern.", http.StatusInternalServerError)
-				return
-			}
-			writeDiscogs(w, r, cfg, platte.SagtGetrennt, "")
-		default:
-			http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
-		}
+		b := familyHead(r, cfg, "Discogs")
+		b.WriteString("<h1>Discogs</h1>" + gesagt(said, problem) + "<p class=k>" + html.EscapeString(saysDiscogsWeiter) + "</p>")
+		writePage(w, http.StatusOK, b)
 	}
 }
 
-// publicBase is Homes' own address for Discogs to send a person back to.
+// publicBase is Homes' own address, as another site sends a person back to it.
 func publicBase(r *http.Request, cfg StartConfig) string {
 	if p := strings.TrimRight(cfg.PublicURL, "/"); p != "" {
 		return p
 	}
 	return "https://" + r.Host
-}
-
-func writeDiscogs(w http.ResponseWriter, r *http.Request, cfg StartConfig, said, problem string) {
-	b := familyHead(r, cfg, "Discogs")
-	b.WriteString(noteStyle + gekoppeltStyle + "<h1>Discogs</h1>")
-	if k, ok := cfg.Discogs.Konto(r.Header.Get("Remote-User")); ok { // connected: Platte erfassen first, Trennen last and quiet
-		b.WriteString(gesagt(said, problem) + vorne(PlattePath, "Platte erfassen") + zustand("", "Verbunden mit „"+k.Name+"“ seit "+dayWords(k.Seit, time.Local)+".") +
-			leiseTrennen(DiscogsPath, "Homes soll dein Discogs-Konto nicht mehr nutzen?"))
-	} else {
-		// data-ganz: the browser goes to Discogs itself, and comes back
-		b.WriteString("<p class=k>" + html.EscapeString(saysDiscogsHow) + "</p>" + gesagt(said, problem) +
-			`<section class=karte aria-labelledby=k-dc><h2 id=k-dc>Nicht verbunden</h2><p class=k>Discogs fragt dich gleich, ob die App „Joshua“ deines Haushalts dein Konto nutzen darf. Danach kommst du hierher zurück.</p>` +
-			`<form method=post action=` + DiscogsPath + ` data-ganz><input type=hidden name=tun value=verbinden><button data-laeuft="Öffnet Discogs …">Mit Discogs verbinden</button></form></section>`)
-	}
-	writePage(w, http.StatusOK, b)
 }

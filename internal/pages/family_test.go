@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,11 +24,7 @@ func modulListe(t *testing.T, names ...string) *modul.Liste {
 	t.Helper()
 	var ms []modul.Modul
 	for _, n := range names {
-		name, wie, _ := strings.Cut(n, ":")
-		nav := slices.DeleteFunc(Nav(name), func(e modul.Eintrag) bool {
-			return name == "musik" && (e.Pfad == MusikPath) == (wie == "ohne-eingang")
-		})
-		ms = append(ms, modul.Modul{Name: name, Nav: nav})
+		ms = append(ms, modul.Modul{Name: n, Nav: Nav(n)})
 	}
 	l, err := modul.Bauen(ms)
 	if err != nil {

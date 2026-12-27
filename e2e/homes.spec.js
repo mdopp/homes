@@ -546,21 +546,6 @@ test('a recipe link becomes a recipe note', async ({ page, baseURL }) => {
   await expect(page.locator('.kopf a', { hasText: '#herbst' })).toBeVisible();
 });
 
-test('a podcast is subscribed by its link and can be ended', async ({ page, baseURL }) => {
-  await page.goto('/podcasts');
-  await page.getByLabel('Link zum Podcast').fill(baseURL + '/demo/feed.xml');
-  await page.getByRole('button', { name: 'Abonnieren' }).click();
-  await expect(page.getByRole('status')).toContainText('Abonniert: „Demo-Podcast“');
-  await expect(page.locator('#k-meine')).toBeVisible();
-  // the Mehr audit (owner 2026-11-04): with a subscription the newest episodes first, subscribing last
-  await expect(page.locator('#karte-neueste-folgen')).toBeVisible();
-  expect(await above(page, '#karte-neueste-folgen', '#k-meine')).toBe(true);
-  expect(await above(page, '#k-meine', '#k-abo')).toBe(true);
-  page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Abo beenden' }).click();
-  await expect(page.getByRole('status')).toContainText('Abo beendet');
-});
-
 // above says a's top is above b's on the page.
 async function above(page, a, b) {
   const [ya, yb] = [await page.locator(a).first().boundingBox(), await page.locator(b).first().boundingBox()];
@@ -696,19 +681,6 @@ test('there is no Mehr; a page leads back to Start, Start leads to every area', 
   await expect(page).toHaveURL(/\/notizen$/);
 });
 
-test('a film goes on the wish list from Sehen, one the box has does not', async ({ page }) => {
-  await page.goto('/gesehen');
-  await expect(page.getByText('Dark')).toBeVisible();
-  const title = 'Arrival ' + Date.now();
-  await page.getByLabel('Titel').fill(title);
-  await page.getByRole('button', { name: 'Auf die Wunschliste' }).click();
-  await expect(page.getByRole('status')).toContainText('Auf der Wunschliste „Filme & Bücher“: „' + title + '“');
-  await expect(page.getByText(title + ' (Film)')).toBeVisible();
-  await page.getByLabel('Titel').fill('Dune');
-  await page.getByRole('button', { name: 'Auf die Wunschliste' }).click();
-  await expect(page.getByRole('status')).toContainText('Hast du schon gesehen');
-});
-
 test('a line ticked on one phone is ticked on the other at once', async ({ page }) => {
   const other = await page.context().newPage();
   other.on('pageerror', (e) => errors.push(String(e)));
@@ -769,42 +741,6 @@ test("a list of one's own is made, switched to, and deleted", async ({ page }) =
   await page.getByRole('button', { name: 'Diese Liste löschen' }).click();
   await expect(page.getByRole('status')).toContainText('gelöscht');
   await expect(page.getByRole('link', { name: name })).toHaveCount(0);
-});
-
-// Musik verwalten (owner 2026-11-04: „nur Dateien darstellen, aber nichts Komplexes“): how music
-// gets in, one list of the files under it, a failed one with its actions on its row; Platten
-// by whether one's Discogs is connected; with nothing uploaded only Hinzufügen and nothing refreshes.
-test('Musik is how music gets in, its files, and the records by Discogs', async ({ page, request }, info) => {
-  await request.get('/demo/musik?leer=0');
-  await page.goto('/musik');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Musik');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Hinzufügen', 'Platten']);
-  const rows = page.locator('.musik-liste li');
-  await expect(rows).toHaveText([/Sommerplatte.zip\s*wird einsortiert/, /kassette-1994.rar\s*nicht übernommen · .*: RAR/, /Erfundenes Album.zip\s*fertig: 2 Alben, 24 Titel/]);
-  await expect(rows.nth(1).getByRole('button')).toHaveText(['Noch einmal einsortieren', 'Löschen']);
-  await expect(page.locator('.musik-platten')).toContainText('Platte erfassen');
-  await expect(page.locator('p.ruhig').last()).toContainText('Discogs: verbunden mit');
-  await bild(page, info, 'musik-demo.png', { fullPage: true });
-  await request.get('/demo/musik?leer=1&discogs=0');
-  // the page shows Laib's last answer at once; the next one is read behind it
-  await expect(async () => { await page.reload(); await expect(rows).toHaveCount(0, { timeout: 500 }); }).toPass({ timeout: 25_000 });
-  await expect(page.locator('[data-auffrischen]')).toHaveCount(0);
-  await expect(page.locator('.musik-platten a')).toHaveText([/Wunschliste · \d+/, 'Mit Discogs verbinden']);
-  await bild(page, info, 'musik-leer.png', { fullPage: true });
-  await request.get('/demo/musik?leer=0');
-});
-
-// owner 2026-10-26: after the photo the page stood still at „1 Foto(s)
-// bereit“; it goes on by itself and ends with a sentence (here: this
-// demo has no model to read photos, and no barcode was found)
-test('a record photo is searched without a second tap', async ({ page }) => {
-  await page.goto('/platte');
-  await mark(page);
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  await page.setInputFiles('#platte-fotos', [{ name: 'rueckseite.png', mimeType: 'image/png', buffer: png }]);
-  await expect(page.locator('#platte-gewaehlt')).toContainText('1 Foto(s) bereit');
-  await expect(page.locator('#homes-hinweis')).toContainText('Homes hat nichts, wonach es suchen kann', { timeout: 15_000 });
-  expect(await stays(page)).toBe(true);
 });
 
 // owner 2026-10-27 (a screenshot): on a wide screen the content stood at the left edge; it is centred
@@ -974,7 +910,7 @@ test('Standortverlauf, connected, leads with the timeline and ends with a quiet 
 // screen, a field to type in has room, a button is big enough for a
 // finger, and no text runs out of its box.
 const PAGES = ['/start', '/raeume', '/raeume/light.kueche', '/energie', '/energie?zeitraum=jahr', '/kalender', '/kalender/verwalten', '/kontakte', '/kontakte?fehlt=1', '/kontakte/h2', '/kontakte/h3', '/kontakte/privat', '/kontakte/privat/k0', '/kontakte/dieselbe',
-  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/musik', '/platte', '/discogs', '/aktivierungswort', '/fuer-dich', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/podcasts', '/gesehen', '/standort',
+  '/notizen', '/notizen?tag=kochen', '/notizen/einkaufsliste.md', '/notizen/markdown.md', '/notizen/einkaufsliste.md?bearbeiten=1', '/sprechen', '/aktivierungswort', '/fuer-dich', '/dokumente', '/dokumente/zuordnen', '/dokumente/suche?q=strom', '/dokumente/suche?nur=versicherungen', '/willkommen', '/einrichten/fotos', '/box/geraete', '/pair-device', '/standort',
   '/meine-daten', '/netzlaufwerk', '/box', '/box/haushalt', '/box/personen', '/box/module', '/adresse',
   '/einkauf', '/einkauf?liste=liste-baumarkt', '/einkauf?liste=liste-musik', '/einkauf/rezepte', '/einkauf/rezepte?n=rezepte%2Flasagne.md', '/notizen/rezepte/lasagne.md', '/tag/homes-b0e70e000001', '/rezepte', '/zugang', '/familie', '/familie/person?k=haushalt%2Fh2', '/familie/person?neu=Uroma+Erna', '/kontakte/wer-ist-wer'];
 for (const path of PAGES) {
@@ -1412,7 +1348,7 @@ test('Ist das …? asks on the contact and takes a Nein', async ({ page }, info)
 
 // Pictures of the main pages as a phone shows them, for a look at the
 // run (the CI keeps them).
-for (const path of ['/start', '/raeume', '/energie', '/notizen', '/musik', '/kalender/verwalten', '/kontakte']) {
+for (const path of ['/start', '/raeume', '/energie', '/notizen', '/kalender/verwalten', '/kontakte']) {
   test(`picture of ${path}`, async ({ page }, info) => {
     await page.goto(path);
     await bild(page, info, path.slice(1) + '.png', { fullPage: true });
@@ -1450,7 +1386,8 @@ test("Start is the app's start screen", async ({ page }) => {
   await expect(page.locator('.datum')).toHaveCount(0);
   await expect(page.locator('nav.tabs')).toHaveCount(0);
   await tiles.getByRole('link', { name: /^Hören/ }).click();
-  for (const area of [/^Musik für dich/, /^Musik(?! für)/, /^Podcasts/]) await expect(page.getByRole('link', { name: area })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Musik für dich/ })).toBeVisible();
+  for (const app of [/^Musik(?! für)/, /^Podcasts/]) await expect(page.getByRole('link', { name: app })).toHaveCount(0); // the app's alone (owner 2026-12-27)
   await expect(page.getByText('Krabat')).toBeVisible(); // heard last; what is watched has its own tile (owner 2026-12-25)
   await page.goto('/einstellungen');
   await expect(page.getByRole('link', { name: /^Meine Daten/ })).toBeVisible();

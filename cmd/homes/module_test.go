@@ -272,7 +272,7 @@ func TestLinkModulesFollowLaibOnceItAnswers(t *testing.T) {
 }
 
 // „Öffnen“ in the app comes from Homes (owner 2026-11-07): Dokumente, the
-// Zeitleiste and Musik verwalten, Sprechen (owner 2026-12-06: the app
+// Zeitleiste, Sprechen (owner 2026-12-06: the app
 // shows the web's tile) and Energie (owner 2026-12-06: „Die Energie
 // Kachel gerne zurück.“), every other module not; each has the app's
 // picture by its name.
@@ -287,7 +287,7 @@ func TestOeffnenComesFromHomes(t *testing.T) {
 			t.Errorf("%s: an icon of its own, %q, the app does not know", m.Name, m.Icon)
 		}
 	}
-	if !slices.Equal(got, []string{"energie", "sprechen", "dokumente", "musik", "standort"}) { // the modules' order
+	if !slices.Equal(got, []string{"energie", "sprechen", "dokumente", "standort"}) { // the modules' order
 		t.Fatalf("Öffnen: %v", got)
 	}
 }

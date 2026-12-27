@@ -3,6 +3,7 @@ package napi
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -16,8 +17,32 @@ import (
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/platte"
 )
+
+// a house model that reads a record's label from a photo, or is busy
+func modelFake(t *testing.T, busy bool) *judge.Client {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/model-lease" {
+			if busy {
+				json.NewEncoder(w).Encode(map[string]string{"state": "held", "alias": "qwen", "holder": "die Werkstatt", "until": "22:30"})
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]string{"state": "ready", "alias": "gemma"})
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"image_url"`) || !strings.Contains(string(body), "data:image/jpeg;base64,") {
+			http.Error(w, "no image", 400)
+			return
+		}
+		content, _ := json.Marshal(map[string]string{"barcode": "123", "katalognummer": "PB 011", "label": "Problembär", "kuenstler": "Wanda", "titel": "Amore"})
+		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": string(content)}}}})
+	}))
+	t.Cleanup(srv.Close)
+	return &judge.Client{URL: srv.URL + "/v1", Model: "gemma", Key: "k"}
+}
 
 // Platte erfassen in the app: found by what the phone scanned, added only when confirmed and
 // only to the device's person's own collection; who has not connected is told so.
@@ -72,7 +97,7 @@ func TestPlattePerViewer(t *testing.T) {
 	if want := (platte.Treffer{Release: 11, Name: "Wanda – Amore", Kuenstler: "Wanda", Titel: "Amore", Text: "2014 · Germany · Vinyl, LP · Problembär PB 011", Grund: "Barcode stimmt"}); code != 200 || len(g.Treffer) != 1 || g.Treffer[0] != want || g.Gelesen != "Barcode 4006381333931" {
 		t.Fatalf("%d %+v", code, g)
 	}
-	if code, g, _ := suchen("anna", map[string]string{"katalognummer": "XX 1"}); code != 200 || g.Treffer == nil || len(g.Treffer) != 0 {
+	if code, g, _ := suchen("anna", map[string]string{"katalognummer": "func TestPlattePerViewer( 1"}); code != 200 || g.Treffer == nil || len(g.Treffer) != 0 {
 		t.Errorf("nothing found: %d %+v", code, g)
 	}
 	if code, _, f := suchen("anna", map[string]string{"barcode": "4006381333932"}); code != 400 || !strings.Contains(f, "Prüfziffer") {
@@ -113,5 +138,47 @@ func TestPlattePerViewer(t *testing.T) {
 	}
 	if code := ruf(t, h, "niemand", "GET", "/napi/discogs", "", &out); code != http.StatusForbidden {
 		t.Errorf("a phone that is nobody's: %d", code)
+	}
+}
+
+// owner 2026-10-25: without a barcode the box's model reads the photo, its unsure
+// barcode is dropped; a busy model says who has the card.
+func TestPlatteVomFoto(t *testing.T) {
+	dc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("catno") == "PB 011" {
+			w.Write([]byte(`{"results":[{"id":11,"title":"Wanda (2) - Amore","year":"2014","catno":"PB 011"}]}`))
+			return
+		}
+		w.Write([]byte(`{"results":[]}`))
+	}))
+	defer dc.Close()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "discogs-konten.json"), []byte(`{"anna":{"name":"plattenanna","token":"at","secret":"as"}}`), 0o600)
+	regale := &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s", Base: dc.URL, Web: "https://discogs.test"}, Dir: dir}
+	foto := func(busy bool) (int, platte.Gefunden, string) {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		fw, _ := mw.CreateFormFile("foto", "rueckseite.jpg")
+		fw.Write([]byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00 ein Foto"))
+		mw.Close()
+		req := httptest.NewRequest("POST", "/napi/platte", &buf)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer anna")
+		rec := httptest.NewRecorder()
+		Handler(Config{Validate: StaticValidator([]string{"anna"}), Whoami: jemand,
+			Haushalt: haushalt.Config{Judge: modelFake(t, busy), Wuensche: &einkauf.Wuensche{Regale: regale, Dir: t.TempDir()}}}).ServeHTTP(rec, req)
+		var g platte.Gefunden
+		var f struct{ Fehler string }
+		json.Unmarshal(rec.Body.Bytes(), &g)
+		json.Unmarshal(rec.Body.Bytes(), &f)
+		return rec.Code, g, f.Fehler
+	}
+	code, g, _ := foto(false)
+	if code != 200 || len(g.Treffer) != 1 || g.Treffer[0].Grund != "Katalognummer stimmt" || g.Gelesen != "Katalognummer PB 011 · Label Problembär · Wanda – Amore" ||
+		!strings.Contains(strings.Join(g.Notizen, " "), "nicht sicher gelesen") {
+		t.Errorf("%d %+v", code, g)
+	}
+	if code, _, f := foto(true); code != 400 || !strings.Contains(f, "Die Grafikkarte nutzt gerade die Werkstatt bis 22:30.") {
+		t.Errorf("busy: %d %q", code, f)
 	}
 }

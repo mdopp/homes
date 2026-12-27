@@ -30,7 +30,8 @@ type Bereich struct {
 	App  bool // an app before 2026-12-23, which does not draw by Ort, shows it
 }
 
-// NurTelefon: a screen only the phone has (NFC, the contact exchange), no page in Homes.
+// NurTelefon: a screen only the phone has (NFC, the contact exchange; Musik,
+// Podcasts and Sehen since their pages went, owner 2026-12-27), no page in Homes.
 func (b Bereich) NurTelefon() bool { return b.Pfad == "" }
 
 // Katalog is every area in its one order. Start's tiles (Kachel) are the
@@ -52,18 +53,15 @@ var Katalog = []Bereich{
 	{ID: "dokumente", Wort: "modul.dokumente", Icon: "dokumente", Modul: "dokumente", Ort: Kachel, Pfad: "/dokumente", App: true},
 	{ID: "netzlaufwerk", Wort: "bereich.dateien", Icon: "netzlaufwerk", Modul: "netzlaufwerk", Ort: Kachel, Pfad: "/netzlaufwerk", Wer: Angemeldet}, // the app opens the files themselves
 	{ID: "hoeren", Wort: "bereich.hoeren", Icon: "hoeren", Ort: Kachel, Pfad: "/hoeren-sehen"},                                                      // only while one of its rows is there
-	{ID: "gesehen", Wort: "bereich.sehen", Icon: "gesehen", Modul: "gesehen", Ort: Kachel, Pfad: "/gesehen", Wer: Angemeldet},                       // films and series, apart from what is heard (owner 2026-12-25)
+	{ID: "gesehen", Wort: "bereich.sehen", Icon: "gesehen", Modul: "gesehen", Ort: Kachel, Wer: Angemeldet, App: true},                              // films and series, apart from what is heard (owner 2026-12-25)
 	{ID: "energie", Wort: "modul.energie", Icon: "energie", Modul: "energie", Ort: Kachel, Pfad: "/energie", App: true},
 	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Ort: Kachel, Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive itself, the web's and the app's
 	{ID: "standort", Wort: "bereich.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Ort: Kachel, Wer: NurAdmins, Mehr: "auftraege", App: true}, // the phone's own (laib ADR 0038 §4)
 
 	{ID: "musik-fuer-dich", Wort: "bereich.musikmix", Icon: "musik", Modul: "gesehen", Ort: HoerenSehen, Pfad: "/musik-fuer-dich", Wer: Angemeldet}, // with Jellyfin's key only (cmd chooses)
-	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: HoerenSehen, Pfad: "/musik", App: true},
-	// Platte erfassen and Discogs live on Musik (owner 2026-10-26); on their own only on a box without a music inbox (cmd chooses)
-	{ID: "platte", Wort: "nav.platte", Icon: "platte", Modul: "musik", Ort: HoerenSehen, Pfad: "/platte"},
-	{ID: "discogs", Wort: "bereich.discogs", Icon: "discogs", Modul: "musik", Ort: HoerenSehen, Pfad: "/discogs", Wer: Angemeldet},
-	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: HoerenSehen, Pfad: "/podcasts"},
+	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: HoerenSehen, App: true},
+	{ID: "podcasts", Wort: "modul.podcasts", Icon: "podcasts", Modul: "podcasts", Ort: HoerenSehen, App: true},
 
 	{ID: "meine-daten", Wort: "meine-daten.titel", Icon: "daten", Ort: Zahnrad, Pfad: "/meine-daten", Wer: Angemeldet},      // every source of the person's data, theirs only (homes#342)
 	{ID: "kalender", Wort: "bereich.kalender", Icon: "kalender", Modul: "kalender", Ort: Zahnrad, Pfad: "/kalender"},        // the days are in the phone's own calendar (owner 2026-12-24); here they are managed
