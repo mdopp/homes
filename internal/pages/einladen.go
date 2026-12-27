@@ -50,11 +50,12 @@ type invitation struct {
 	numbered *laib.Proposed // a Signal number set for someone already there (laib#596)
 	numFor   string         // whose
 	inbox    string         // Laib's page, for the way to the proposal
+	codeFor  string         // show this person the way in; only while they have no password (einladen_code.go)
 }
 
 // empty is no POST's outcome: the plain Box page.
 func (inv invitation) empty() bool {
-	return inv.done == nil && inv.first == "" && inv.problem == "" && inv.form == (laib.Invite{}) && !inv.signal && inv.numbered == nil
+	return inv.done == nil && inv.first == "" && inv.problem == "" && inv.form == (laib.Invite{}) && !inv.signal && inv.numbered == nil && inv.codeFor == ""
 }
 
 // signalRE is a Signal number as laib#596 takes it, E.164: + and 7 to 15
@@ -102,7 +103,7 @@ func suggestUser(first string) string {
 func Einladen(cfg BoxConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
-			http.Redirect(w, r, "/box/personen", http.StatusSeeOther)
+			einladenStand(w, r, cfg)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
@@ -111,8 +112,12 @@ func Einladen(cfg BoxConfig) http.HandlerFunc {
 			return
 		}
 		f := r.PostForm
-		if f.Get("tun") == "signal" {
+		switch f.Get("tun") {
+		case "signal":
 			signalLater(w, r, cfg)
+			return
+		case "code":
+			writeBox(w, r, cfg, http.StatusOK, invitation{codeFor: strings.TrimSpace(f.Get("benutzer"))}, nil)
 			return
 		}
 		in := laib.Invite{User: strings.TrimSpace(f.Get("benutzer")), First: oneLine(f.Get("vorname")), Last: oneLine(f.Get("nachname")),
@@ -161,6 +166,7 @@ func Einladen(cfg BoxConfig) http.HandlerFunc {
 			return
 		}
 		inv.done = &got
+		inv.codeFor = in.User
 		inv.signal = in.Signal != ""
 		inv.form = laib.Invite{} // the form is empty again for the next one
 		protokoll.Printf("homes: einladen: %s by %s: mailed %v", in.User, r.Header.Get("Remote-User"), got.Mailed)
@@ -215,7 +221,8 @@ const inviteStyle = `<style>.einladen label{display:block;margin:.6rem 0 .15rem}
 
 // inviteCard is the Box card: what Laib just did, the form, and who is
 // invited but has no password yet, each with "Erneut senden".
-func inviteCard(ctx context.Context, c *laib.Client, inv invitation) string {
+func inviteCard(ctx context.Context, r *http.Request, cfg BoxConfig, inv invitation) string {
+	c := cfg.Laib
 	var b strings.Builder
 	b.WriteString(inviteStyle + "<h2 id=einladen>Person einladen</h2>")
 	pending, perr := c.PersonPending(ctx)
@@ -223,6 +230,7 @@ func inviteCard(ctx context.Context, c *laib.Client, inv invitation) string {
 		b.WriteString("<p class=k>" + html.EscapeString(saysInviteMissing) + "</p>")
 		return b.String()
 	}
+	b.WriteString(einladeCode(r, cfg, inv.codeFor, pending))
 	if inv.done != nil {
 		b.WriteString(inviteDone(*inv.done, inv.first))
 		if inv.signal { // the number waits for the owner (laib#596, laib#588)
@@ -301,6 +309,7 @@ func inviteCard(ctx context.Context, c *laib.Client, inv invitation) string {
 				since = "eingeladen am " + dayWords(t, time.Local)
 			}
 			b.WriteString("<li><span class=was><b>" + html.EscapeString(name) + "</b><span class=text>" + html.EscapeString(p.User+" · "+p.Email) + "</span><span class=wann>" + html.EscapeString(since) + "</span></span>" +
+				codeKnopf(cfg.Devices, p.User, name) +
 				"<form method=post action=" + invitePath + "><input type=hidden name=erneut value=1>" +
 				"<input type=hidden name=benutzer value=\"" + html.EscapeString(p.User) + "\"><input type=hidden name=email value=\"" + html.EscapeString(p.Email) + "\">" +
 				"<input type=hidden name=vorname value=\"" + html.EscapeString(first) + "\"><input type=hidden name=nachname value=\"" + html.EscapeString(last) + "\">" +

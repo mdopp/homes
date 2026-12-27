@@ -60,3 +60,33 @@ func TestThePhoneOfSomeoneGone(t *testing.T) {
 		t.Errorf("not forgotten: %+v", s.List())
 	}
 }
+
+// Somebody just invited is not yet on the list read every five minutes: their
+// phone is served all the same, for a quarter of an hour and no longer, and
+// only when it came with an invitation's code.
+func TestEingeladenVorDerListe(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	jetzt := time.Now()
+	s.Now = func() time.Time { return jetzt }
+	s.Fort = func(string) bool { return true } // on no list
+	_, tok, err := s.Einloesen(s.Einladen("Handy von Mia", "mia"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := s.Lookup(tok); !ok || d.UID != "mia" {
+		t.Fatalf("the invited phone is refused: %v %v", d, ok)
+	}
+	s.Aufraeumen()
+	s.Aufraeumen()
+	if _, ok := s.Lookup(tok); !ok {
+		t.Error("the tidying took it")
+	}
+	_, alt, _ := s.Einloesen(s.Anbieten("Handy", "ben", ""), "")
+	if _, ok := s.Lookup(alt); ok {
+		t.Error("an ordinary code gets no grace")
+	}
+	jetzt = jetzt.Add(NeuGilt)
+	if _, ok := s.Lookup(tok); ok {
+		t.Error("still served after the grace, on no list")
+	}
+}

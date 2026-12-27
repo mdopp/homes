@@ -30,6 +30,7 @@ var ErrCode = protokoll.Errorf("devices: the pairing code is not valid")
 type kopplung struct {
 	uid, name  string
 	pruefsumme string // of the app's secret; "": a QR code's, shown before any phone is known
+	neu        bool   // the person was just invited (Einladen)
 	bis        time.Time
 	fehl       int
 }
@@ -48,6 +49,16 @@ func IstPruefsumme(s string) bool {
 
 // Anbieten is a code for a phone of uid's, who just confirmed it.
 func (s *Store) Anbieten(name, uid, pruefsumme string) string {
+	return s.anbieten(&kopplung{uid: uid, name: name, pruefsumme: pruefsumme})
+}
+
+// Einladen is a code for the first phone of uid, invited and without a
+// password yet: who scans it is in. The caller makes sure of the latter.
+func (s *Store) Einladen(name, uid string) string {
+	return s.anbieten(&kopplung{uid: uid, name: name, neu: true})
+}
+
+func (s *Store) anbieten(neu *kopplung) string {
 	code := rand.Text() // 130 random bits
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,7 +66,7 @@ func (s *Store) Anbieten(name, uid, pruefsumme string) string {
 	maps.DeleteFunc(s.offen, func(_ string, k *kopplung) bool { return now.After(k.bis) })
 	aelteste, n := "", 0
 	for h, k := range s.offen {
-		if k.uid != uid {
+		if k.uid != neu.uid {
 			continue
 		}
 		if n++; aelteste == "" || k.bis.Before(s.offen[aelteste].bis) {
@@ -68,7 +79,8 @@ func (s *Store) Anbieten(name, uid, pruefsumme string) string {
 	if s.offen == nil {
 		s.offen = map[string]*kopplung{}
 	}
-	s.offen[hash(code)] = &kopplung{uid: uid, name: name, pruefsumme: pruefsumme, bis: now.Add(CodeGilt)}
+	neu.bis = now.Add(CodeGilt)
+	s.offen[hash(code)] = neu
 	return code
 }
 
@@ -79,7 +91,7 @@ func (s *Store) Einloesen(code, geheimnis string) (Device, string, error) {
 	if k == nil {
 		return Device{}, "", ErrCode
 	}
-	return s.Mint(k.name, k.uid)
+	return s.mint(k.name, k.uid, k.neu)
 }
 
 // nimm takes the pairing under h out of the open ones, nil when it is not to be had.
