@@ -55,6 +55,35 @@ func TestMusikSpieltDieListe(t *testing.T) {
 	}
 }
 
+// The owner, 2026-12-27: „Wenn ich abspielen möchte während noch Radio läuft
+// passiert nichts“: a station plays under the speaker's Cast id, and the app
+// sends the music there too.
+func TestMusikNachDemRadio(t *testing.T) {
+	l, f := boxen(t)
+	l.Sender = func(_ context.Context, a string) bool { return a == adresse }
+	kann := map[string]any{"friendly_name": "Küche", "supported_features": kannPlay | kannSeek | kannPause | kannStop | kannLaut, "volume_level": 0.2}
+	f.Set("media_player.kueche", "idle", kann)
+	f.Set("media_player.ma", "idle", kann)
+	f.SetRegistries(nil, []map[string]any{{"id": "c", "identifiers": [][]string{{"cast", "ddd3b687070104cf22c1"}}}, {"id": "m", "identifiers": [][]string{{"music_assistant", "ddd3b687-0701-04cf-22c1"}}}},
+		[]map[string]any{{"entity_id": "media_player.kueche", "device_id": "c", "platform": "cast"}, {"entity_id": "media_player.ma", "device_id": "m", "platform": "music_assistant"},
+			{"entity_id": "media_player.bad", "platform": "cast"}, {"entity_id": "media_player.stur", "platform": "cast"}})
+	ctx := daheim.Erlaubt(t.Context())
+	const k = "media_player.kueche"
+	if alle, err := l.MusikAlle(ctx); err != nil || len(alle) != 1 || alle[0].ID != k {
+		t.Errorf("once, by the id the station has: %+v %v", alle, err)
+	}
+	if _, _, err := l.Spielen(ctx, k, adresse, 0); err != nil {
+		t.Fatal(err)
+	}
+	d, _, err := l.MusikSpielen(ctx, k, []string{"a"}, 0)
+	if err != nil || !d.Spielt || d.Titel != "jellyfin://track/a" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	if d, _, err := l.MusikSteuern(ctx, k, "pause", 0); err != nil || d.Spielt || !d.Da {
+		t.Errorf("paused: %+v %v", d, err)
+	}
+}
+
 // A station and an audiobook go to the same speaker through Music Assistant:
 // a station never with a place to go to (a seek ends the stream), a book
 // always; steered and taken back there too.
