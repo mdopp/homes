@@ -741,3 +741,5 @@ func (z *demoZuordnen) Antworte(id int, zeichen, an, von string) error {
 	}
 	return errors.New("demo: no such scan")
 }
+
+func (demoMusik) Frisch(context.Context) ([]listenbrainz.Neu, error) { return nil, nil }

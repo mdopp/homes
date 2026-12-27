@@ -211,3 +211,5 @@ func TestErneuern(t *testing.T) {
 		t.Error("off: the list is gone")
 	}
 }
+
+func (*fake) Frisch(context.Context) ([]listenbrainz.Neu, error) { return nil, nil }

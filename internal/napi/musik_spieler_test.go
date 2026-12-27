@@ -487,3 +487,5 @@ func TestDieSammlungFuerGaeste(t *testing.T) {
 		t.Error("a person without an account gives songs away")
 	}
 }
+
+func (*falschesJellyfin) Frisch(context.Context) ([]listenbrainz.Neu, error) { return nil, nil }

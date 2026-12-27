@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"github.com/mdopp/homes/internal/texte"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mdopp/homes/internal/texte"
 
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/brett/brettfake"

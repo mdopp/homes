@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/charts"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/mix"
@@ -35,6 +36,13 @@ func (f *mixFake) Aehnlich(context.Context, string) ([]listenbrainz.Band, error)
 	return []listenbrainz.Band{{MBID: "n", Name: "Nah dran", Naehe: 1}}, nil
 }
 func (f *mixFake) Namen(context.Context, []string) (map[string][]string, error) { return nil, nil }
+
+func (f *mixFake) Frisch(context.Context) ([]listenbrainz.Neu, error) {
+	return []listenbrainz.Neu{{Band: "Ganz Fremd", MBIDs: []string{"z"}, Titel: "Egal", Am: "2026-12-20", ID: "r0"}, {Band: "Nah dran", MBIDs: []string{"n"}, Titel: "Frisch gepresst", Art: "Album", Am: "2026-12-18", ID: "r1"}, {Band: "Nah dran", MBIDs: []string{"n"}, Titel: "Frisch gepresst", Art: "Album", Am: "2026-12-18", ID: "r2"}}, f.err
+}
+func (f *mixFake) Deutschland(context.Context) ([]charts.Lied, error) {
+	return []charts.Lied{{ID: "c1", Titel: "Alle singen mit", Band: "Glasperlen"}}, f.err
+}
 
 func (f *mixFake) MeistGehoert(context.Context, string) ([]string, error) {
 	return []string{"1"}, f.err
