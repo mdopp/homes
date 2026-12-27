@@ -69,7 +69,7 @@ func TestMusikNachDemRadio(t *testing.T) {
 			{"entity_id": "media_player.bad", "platform": "cast"}, {"entity_id": "media_player.stur", "platform": "cast"}})
 	ctx := daheim.Erlaubt(t.Context())
 	const k = "media_player.kueche"
-	if alle, err := l.MusikAlle(ctx); err != nil || len(alle) != 1 || alle[0].ID != k {
+	if alle, err := l.MusikAlle(ctx); err != nil || len(alle) != 1 || alle[0].ID != k || !alle[0].Google {
 		t.Errorf("once, by the id the station has: %+v %v", alle, err)
 	}
 	if _, _, err := l.Spielen(ctx, k, adresse, 0); err != nil {

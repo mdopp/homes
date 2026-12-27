@@ -52,6 +52,7 @@ var ohneAdresse = []string{"jellyfin", "plex", "emby", "spotify"}
 type Box struct {
 	ID, Name, Raum string
 	Spielt         bool
+	Google         bool // a Cast device: Google shows on the phones itself what plays there
 }
 
 // Did it go to the position? What the app says of it.
@@ -97,7 +98,7 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 			}
 			schon[t] = true
 		}
-		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing"})
+		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Google: bei(reg, s.EntityID, "cast") != ""})
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return boxen, nil
@@ -123,15 +124,18 @@ func nimmtAdresse(s ha.State) bool {
 // buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
 const buchVorn = "buch:"
 
-// beiMA is Music Assistant's player of the speaker id: itself, or the same
-// device's other way ("": it knows none).
-func beiMA(reg ha.Registry, id string) string {
-	if reg.Platforms[id] == musicAssistant {
+// beiMA is Music Assistant's player of the speaker id.
+func beiMA(reg ha.Registry, id string) string { return bei(reg, id, musicAssistant) }
+
+// bei is the integration's player of the speaker id: itself, or the same
+// device's other way ("": it has none).
+func bei(reg ha.Registry, id, platform string) string {
+	if reg.Platforms[id] == platform {
 		return id
 	}
 	if t := reg.Twins[id]; t != "" {
 		for e, z := range reg.Twins {
-			if z == t && reg.Platforms[e] == musicAssistant && strings.HasPrefix(e, "media_player.") && !reg.Hidden[e] {
+			if z == t && reg.Platforms[e] == platform && strings.HasPrefix(e, "media_player.") && !reg.Hidden[e] {
 				return e
 			}
 		}
