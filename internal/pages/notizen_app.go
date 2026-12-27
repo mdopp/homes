@@ -28,12 +28,19 @@ type (
 		Hinweis string    `json:"hinweis,omitempty"` // how the search went, or why there is nothing
 		Satz    string    `json:"satz,omitempty"`
 		Korb    string    `json:"korb,omitempty"` // the note just deleted, for „Rückgängig“
+		Tags    []string  `json:"tags,omitempty"` // those in use, the most used first; a search for #tag lists its notes
+		Weg     []noWeg   `json:"weg,omitempty"`  // deleted in the last 30 days, to bring back
 	}
 	noZeile struct {
 		Name  string `json:"name"`
 		Titel string `json:"titel"`
 		Text  string `json:"text,omitempty"` // when and what kind, or the passage found
 		Art   string `json:"art,omitempty"`
+	}
+	noWeg struct {
+		ID    string `json:"id"`
+		Titel string `json:"titel"`
+		Text  string `json:"text"` // until when
 	}
 	noNotiz struct {
 		Name   string    `json:"name"`
@@ -43,6 +50,7 @@ type (
 		HTML   string    `json:"html"`  // as it is read
 		Stand  string    `json:"stand"` // goes back with a change
 		Quelle string    `json:"quelle,omitempty"`
+		Tags   []string  `json:"tags,omitempty"`
 		Fest   string    `json:"fest,omitempty"` // why it cannot be changed here
 		Rezept *noRezept `json:"rezept,omitempty"`
 		Satz   string    `json:"satz,omitempty"`
@@ -51,7 +59,10 @@ type (
 		Portionen int      `json:"portionen,omitempty"`
 		Zutaten   []string `json:"zutaten"`
 	}
-	noFrage struct{ Tun, Name, Titel, Text, Stand, ID string }
+	noFrage struct {
+		Tun, Name, Titel, Text, Stand, ID string
+		Tags                              *string // as typed, „kochen, reisen“; none sent: they stay
+	}
 )
 
 // maxAppNotizen is how many of the newest notes the app lists.
@@ -141,7 +152,7 @@ func keineNotiz(err error) bool {
 func noteEine(n notes.Note) noNotiz {
 	_, body := notes.SplitKopf(n.Text)
 	out := noNotiz{Name: n.Name, Titel: summary(n.Title), Art: n.Kopf.Art, Text: body, HTML: markdown.Render(body, n.Title),
-		Stand: strconv.FormatInt(n.Changed.UnixNano(), 10)}
+		Stand: strconv.FormatInt(n.Changed.UnixNano(), 10), Tags: n.Kopf.Tags}
 	if strings.HasPrefix(n.Kopf.Quelle, "https://") || strings.HasPrefix(n.Kopf.Quelle, "http://") {
 		out.Quelle = n.Kopf.Quelle
 	}
@@ -159,11 +170,14 @@ func noteEine(n notes.Note) noNotiz {
 func noteListe(r *http.Request, cfg StartConfig, q, art string) (noListe, error) {
 	out := noListe{Notizen: []noZeile{}, Suche: q}
 	now, loc := cfg.clock()
-	if q == "" {
+	tags := tagsGesucht(q)
+	if q == "" || len(tags) > 0 {
 		var es []notes.Entry
 		var err error
 		fetch(r, func(ctx context.Context) {
-			if art != "" {
+			if len(tags) > 0 {
+				es, _, err = cfg.Notes.ByTags(ctx, tags, maxTagged)
+			} else if art != "" {
 				es, err = cfg.Notes.ByArt(ctx, art, 500)
 			} else {
 				es, err = cfg.Notes.Recent(ctx, maxAppNotizen)
@@ -172,6 +186,13 @@ func noteListe(r *http.Request, cfg StartConfig, q, art string) (noListe, error)
 		logErrs("notizen app", map[string]error{"notes": err})
 		for _, e := range es {
 			out.Notizen = append(out.Notizen, noZeile{e.Name, summary(e.Title), entryDetail(e, now, loc), e.Kopf.Art})
+		}
+		if len(es) == 0 && q != "" {
+			out.Hinweis = fmt.Sprintf(texte.Von(r).T(texte.SucheKeine), q)
+			return out, err
+		}
+		if q == "" && art == "" {
+			noteDazu(r, cfg, &out)
 		}
 		if len(es) == 0 {
 			out.Hinweis = "Hier ist noch nichts. Mit dem Plus oben schreibst du die erste Notiz."
@@ -205,6 +226,43 @@ func noteListe(r *http.Request, cfg StartConfig, q, art string) (noListe, error)
 	return out, err
 }
 
+// tagsGesucht are the tags of a search that names only tags: „#kochen #reisen“.
+func tagsGesucht(q string) []string {
+	ws := strings.Fields(q)
+	for _, w := range ws {
+		if !strings.HasPrefix(w, "#") {
+			return nil
+		}
+	}
+	return notes.Tags(ws)
+}
+
+// noteDazu adds the tags in use and what was deleted.
+func noteDazu(r *http.Request, cfg StartConfig, out *noListe) {
+	var counts []notes.TagCount
+	var err error
+	fetch(r, func(ctx context.Context) { _, counts, err = cfg.Notes.ByTags(ctx, nil, 1) })
+	logErrs("notizen app", map[string]error{"tags": err})
+	for _, c := range counts {
+		out.Tags = append(out.Tags, c.Tag)
+	}
+	if cfg.Papierkorb == nil {
+		return
+	}
+	_, loc := cfg.clock()
+	for _, e := range cfg.Papierkorb.Liste("notiz") {
+		out.Weg = append(out.Weg, noWeg{e.ID, e.Name, "bis " + e.Bis().In(loc).Format("2.1.")})
+	}
+}
+
+// kopfMit is the head with the tags as typed, everything else as it was.
+func kopfMit(k notes.Kopf, tags *string) notes.Kopf {
+	if tags == nil {
+		return k
+	}
+	return k.Set(k.Art, notes.Tags(strings.FieldsFunc(*tags, func(r rune) bool { return r == ',' || r == '#' })))
+}
+
 func noteNeu(cfg StartConfig, f noFrage, who string) (name string, code int, say string) {
 	title := oneLine(f.Titel)
 	switch {
@@ -213,7 +271,7 @@ func noteNeu(cfg StartConfig, f noFrage, who string) (name string, code int, say
 	case len(f.Text) > notes.MaxText:
 		return "", http.StatusBadRequest, saysNoteTooLong
 	}
-	name, err := cfg.Notes.CreateWith(title, f.Text, notes.Kopf{})
+	name, err := cfg.Notes.CreateWith(title, f.Text, kopfMit(notes.Kopf{}, f.Tags))
 	if err != nil {
 		protokoll.Printf("homes: notizen app: new by %s: %v", who, err)
 		return "", http.StatusServiceUnavailable, saysNoteAppNot
@@ -237,7 +295,7 @@ func noteSpeichern(r *http.Request, cfg StartConfig, f noFrage, who string) (int
 		return http.StatusConflict, saysNoteLang
 	}
 	if err == nil {
-		err = cfg.Notes.Update(f.Name, was.Kopf.With(f.Text), time.Unix(0, ns))
+		err = cfg.Notes.Update(f.Name, kopfMit(was.Kopf, f.Tags).With(f.Text), time.Unix(0, ns))
 	}
 	switch {
 	case err == nil:
