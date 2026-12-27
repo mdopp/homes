@@ -446,7 +446,7 @@ func TestPlaylists(t *testing.T) {
 // A list on a speaker: Music Assistant's players only, by the songs' ids; only
 // from home.
 func TestMusikAufDemLautsprecher(t *testing.T) {
-	s, _ := musikHaus(t)
+	s, j := musikHaus(t)
 	boxAn(s.ha)
 	out := s.will(200, "GET", "/napi/hoeren/musik/lautsprecher", "dev1", "")
 	if b := out["lautsprecher"].([]any); len(b) != 1 || b[0].(map[string]any)["entity_id"] != "media_player.kueche_ma" {
@@ -455,6 +455,10 @@ func TestMusikAufDemLautsprecher(t *testing.T) {
 	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche","lieder":["l1"]}`)
 	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche_ma","lieder":["film"]}`)
 	s.will(404, "POST", "/napi/hoeren/musik/lautsprecher", "dev1", `{"entity_id":"media_player.kueche_ma","lieder":[]}`)
+	// a song that is gone from the collection does not silence the row (2026-12-27)
+	if gibt, err := j.sammlung.Vorhanden(context.Background(), []string{"weg", "l1"}); err != nil || len(gibt) != 1 || gibt[0] != "l1" {
+		t.Errorf("a row with a song that is gone: %v %v", gibt, err)
+	}
 	d := s.will(200, "POST", "/napi/hoeren/musik/lautsprecher/steuern", "dev1", `{"entity_id":"media_player.kueche_ma","was":"stand"}`)
 	if d["da"] != true || d["titel"] != "Ablegen" || d["von"] != "Nordlicht" || d["laut"] != 0.4 {
 		t.Errorf("how it stands: %v", d)

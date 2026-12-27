@@ -6,6 +6,7 @@
 package sammlung
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
@@ -309,19 +310,30 @@ func bekannt(ls []jellyfin.Stueck) map[string]bool {
 	return da
 }
 
-// Pruefen refuses what is not in the music, looking afresh once when an id is new.
+// Pruefen refuses what is not in the music.
 func (s *Service) Pruefen(ctx context.Context, ids ...string) error {
+	if gibt, err := s.Vorhanden(ctx, ids); err != nil || len(gibt) < len(ids) {
+		return cmp.Or(err, ErrUnbekannt)
+	}
+	return nil
+}
+
+// Vorhanden are those of ids that are in the music, looking afresh once when
+// one is new: a row the phone kept may name a song that is gone, and the
+// others play all the same. ErrUnbekannt when none is left.
+func (s *Service) Vorhanden(ctx context.Context, ids []string) ([]string, error) {
 	_, da, err := s.stand(ctx, immer)
 	if err == nil && fehlt(da, ids) {
 		_, da, err = s.stand(ctx, time.Minute)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(ids) == 0 || fehlt(da, ids) {
-		return ErrUnbekannt
+	gibt := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !da[id] })
+	if len(gibt) == 0 {
+		return nil, ErrUnbekannt
 	}
-	return nil
+	return gibt, nil
 }
 
 func fehlt(da map[string]bool, ids []string) bool {

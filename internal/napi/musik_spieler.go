@@ -15,7 +15,6 @@ import (
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/player"
-	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sammlung"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
@@ -55,6 +54,7 @@ func (m spielerAPI) routes(gs gruppen) {
 }
 
 func musikFehler(w http.ResponseWriter, r *http.Request, err error) {
+	ablehnung(r, err)
 	var haus errHaus
 	switch code := player.Bekannt(err); {
 	case code != 0:
@@ -73,7 +73,6 @@ func musikFehler(w http.ResponseWriter, r *http.Request, err error) {
 		if errors.As(err, &haus) {
 			wort = "hoeren.haus-weg"
 		}
-		protokoll.Printf("homes: musik: %v", err)
 		fehler(w, http.StatusBadGateway, texte.Von(r).T(wort))
 	}
 }
@@ -249,10 +248,14 @@ func (m spielerAPI) spielen(w http.ResponseWriter, r *http.Request, person strin
 		return err
 	}
 	lieder := in.Lieder[:min(len(in.Lieder), meisteLieder)]
-	if err := m.musik.Pruefen(r.Context(), lieder...); err != nil {
+	gibt, err := m.musik.Vorhanden(r.Context(), lieder)
+	if err != nil {
 		return err
 	}
-	d, kontext, err := m.boxen.MusikSpielen(r.Context(), in.EntityID, lieder, in.Sekunden)
+	if gibt[0] != lieder[0] {
+		in.Sekunden = 0 // the place was in a song that is gone
+	}
+	d, kontext, err := m.boxen.MusikSpielen(r.Context(), in.EntityID, gibt, in.Sekunden)
 	if err != nil {
 		return ausHaus(err)
 	}
