@@ -52,6 +52,19 @@ message), no raw errors, phone layout first. Tests cover the states: idle,
 running, done, failed, timed out. A page or button without them is not
 finished.
 
+**The look and the first day.** Two records of mdopp/gestaltung hold for every
+page, ask for them before you draw one: ADR 0002, the page patterns, and
+ADR 0003, every page works for somebody who sees it for the first time
+(owner, 2026-12-27: „Core der Entwicklung“, and a visual change „nicht
+kompliziert sondern wirklich gleichzeitig ansprechender und
+selbsterklärender“). In short: one way in, one step at a time in „Für
+dich“; a permission where it is first needed; an empty part says the first
+step and has its button; no gesture is the only way; nobody sees a door
+that is locked for them; explaining takes away before it adds. A new or
+changed page brings a test and a picture of its first day (new account,
+nothing in it, no permission), a visual change before and after, and no
+more elements than before.
+
 **The assistant's name appears where you talk to it.** One name for the
 whole box, set once in Laib (box.yml `assistant:` → `HOMES_ASSISTANT`,
 *Homes* by default; `internal/assistent`). Family pages wear the house's
