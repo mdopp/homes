@@ -101,7 +101,9 @@ func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []str
 			s, _ = l.warten(ctx, id, 4*time.Second, func(s ha.State) bool { p, ok := position(s, time.Now()); return ok && p > ab-15 })
 		}
 	}
-	return musikDort(s), kontext, nil
+	d := musikDort(s)
+	d.Schlaf = l.schlaf(ctx, id)
+	return d, kontext, nil
 }
 
 // musikBox is the speaker as Music Assistant knows it.
@@ -134,7 +136,14 @@ func (l *Lautsprecher) MusikSteuern(ctx context.Context, id, was string, wert fl
 		return MusikDort{}, "", err
 	}
 	vorher := musikDort(s)
-	if was == "stand" || !vorher.Da {
+	if !vorher.Da {
+		return vorher, "", nil
+	}
+	if strings.HasPrefix(was, "schlaf") {
+		l.schlafen(ctx, id, was, wert, func(s ha.State) (Dort, string) { d := musikDort(s); return d.Dort, d.Titel })
+	}
+	vorher.Schlaf = l.schlaf(ctx, id)
+	if was == "stand" || strings.HasPrefix(was, "schlaf") {
 		return vorher, "", nil
 	}
 	dienst, ok := musikDienst[was]
@@ -162,5 +171,7 @@ func (l *Lautsprecher) MusikSteuern(ctx context.Context, id, was string, wert fl
 		return MusikDort{}, "", err
 	}
 	s, _ = l.warten(ctx, id, 3*time.Second, func(s ha.State) bool { return in(musikDort(s)) })
-	return musikDort(s), kontext, nil
+	d := musikDort(s)
+	d.Schlaf = vorher.Schlaf
+	return d, kontext, nil
 }
