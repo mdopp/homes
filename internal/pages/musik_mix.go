@@ -48,7 +48,7 @@ func MusikMix(cfg StartConfig) http.HandlerFunc {
 		}
 		person := r.Header.Get("Remote-User")
 		if r.URL.Path == MixBildPath {
-			mixBildZeigen(w, r, cfg)
+			mixBildZeigen(w, r, cfg, person)
 			return
 		}
 		if r.Method != http.MethodPost {

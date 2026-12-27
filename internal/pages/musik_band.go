@@ -62,11 +62,11 @@ func mixBild(bild, name string) string {
 }
 
 // mixBildZeigen answers MixBildPath.
-func mixBildZeigen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+func mixBildZeigen(w http.ResponseWriter, r *http.Request, cfg StartConfig, person string) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	b, err := cfg.Mix.Bild(ctx, r.URL.Query().Get("i"))
-	if ct := http.DetectContentType(b); err == nil && r.Header.Get("Remote-User") != "" && strings.HasPrefix(ct, "image/") {
+	if ct := http.DetectContentType(b); err == nil && person != "" && strings.HasPrefix(ct, "image/") {
 		w.Header().Set("Content-Type", ct)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "private, max-age=86400")

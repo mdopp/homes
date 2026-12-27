@@ -23,12 +23,12 @@ func mixFragen(w http.ResponseWriter, r *http.Request, cfg StartConfig, person s
 		writeWahl(w, r, cfg, http.StatusOK, "", "")
 		return
 	}
-	writeWahl(w, r, cfg, http.StatusOK, "", mixMehr(r, cfg, person))
+	writeWahl(w, r, cfg, http.StatusOK, "", mixMehr(r.Context(), cfg, person))
 }
 
 // mixMehr offers more bands; what to say when it cannot.
-func mixMehr(r *http.Request, cfg StartConfig, person string) string {
-	ctx, cancel := context.WithTimeout(r.Context(), mixWait)
+func mixMehr(ctx context.Context, cfg StartConfig, person string) string {
+	ctx, cancel := context.WithTimeout(ctx, mixWait)
 	defer cancel()
 	err := cfg.Mix.Anbieten(ctx, person)
 	switch {
@@ -54,7 +54,7 @@ func mixWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, person, tu
 			code, problem = http.StatusServiceUnavailable, saysMixSpeich
 		}
 	case "mehr":
-		problem = mixMehr(r, cfg, person)
+		problem = mixMehr(r.Context(), cfg, person)
 	case "suchen":
 		name, err := cfg.Mix.Suchen(ctx, person, r.PostForm.Get("name"))
 		switch {
@@ -67,7 +67,7 @@ func mixWahl(w http.ResponseWriter, r *http.Request, cfg StartConfig, person, tu
 			done = "„" + name + "“ ist dabei."
 		}
 	case "verlauf", "vergessen":
-		code, done, problem = mixVerlauf(ctx, r, cfg, person, tun)
+		code, done, problem = mixVerlauf(ctx, r.PostForm.Get("lieder"), cfg, person, tun)
 	default:
 		return false
 	}

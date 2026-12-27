@@ -146,6 +146,8 @@ type Config struct {
 	Notizen, Dokumente, Energie, Kontakte personHandler
 	// Listen: Einkauf's lists made and deleted; Wunsch: one music wish (pages.ListenApp, WunschApp)
 	Listen, Wunsch personHandler
+	// Mix is „Musik für dich“ with „Was magst du?“, MixBild a band's picture (pages.MixApp)
+	Mix, MixBild personHandler
 	// Raeume: the page Geräte's rooms (pages.RaeumeApp); nil: 404, the app opens the page
 	Raeume Aufteilung
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
@@ -407,6 +409,8 @@ func (c Config) seiten(gs gruppen) {
 	add("energie", c.HA != nil && !c.OhneEnergie, c.Energie, "GET")
 	add("listen", c.Haushalt.Einkauf != nil, c.Listen, "GET", "POST")
 	add("wunsch", c.Haushalt.Wuensche != nil, c.Wunsch, "GET", "POST")
+	add("mix", c.Mix != nil, c.Mix, "GET", "POST")
+	add("mix/bild", c.MixBild != nil, c.MixBild, "GET")
 	add("kontakte", c.Haushalt.Contacts != nil, c.Kontakte, "GET") // POST is the phone's own book
 	if c.Haushalt.Contacts != nil {
 		gs.add("kontakte", "POST /napi/kontakte/tun", func(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Kontakte) })

@@ -182,6 +182,9 @@ func tabelle(s site) []modul.Route {
 	if f.Wuensche != nil {
 		s.napi.Wunsch = pages.WunschApp(f)
 	}
+	if f.Mix != nil {
+		s.napi.Mix, s.napi.MixBild = pages.MixApp(f), pages.MixBildApp(f)
+	}
 	if f.HA != nil && !f.OhneEnergie {
 		s.napi.Energie = pages.EnergieApp(f)
 	}

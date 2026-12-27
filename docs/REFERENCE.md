@@ -4024,6 +4024,16 @@ the net is often bad), the device's bearer, the person the device's
   `{tun: loeschen | zurueckholen, name}`; `POST /napi/wunsch` `{tun, name}` with
   a button's `tun` → the same. A refusal is `{fehler}`: 400, 410 (gone, or
   somebody else's own), 409, 502 (Discogs), 503.
+- `GET /napi/mix` (owner 2026-12-27; `internal/pages/musik_mix_app.go`) is
+  „Musik für dich“, the person's own: `{gefragt, an, lieder, wann?, bands: [{name,
+  mag?, bild?}], vorschlaege: [{id, name, text, bild?, da?}], verlauf?, satz?}`;
+  `gefragt` false: „Was magst du?“ comes first. `?id=<a suggestion's>` adds `band`
+  `{id, name, text, da?, lieder, wunsch?}`. `GET /napi/mix/bild?i=<bild>` is a
+  band's picture. `POST /napi/mix` `{tun, name?, id?, lieder?}` → the same:
+  `band` (tap `name`), `mehr`, `suchen` (`name`), `mischen`, `aus`, `ja` / `nein`
+  (`id`), `wunsch` (`id`, `name` the song), `verlauf` (`lieder: [{Titel, Kanal,
+  Mal, Zuletzt}]`, read on the phone out of Google's export), `vergessen`.
+  A refusal is `{fehler}`: 400, 409, 410 (no longer suggested), 503.
 - `GET /napi/rezepte` → `{rezepte: [{titel, portionen?, zutaten: [text], pfad}]}`,
   the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is
   one `dazu` an ingredient with the recipe's title as `herkunft`, so it works

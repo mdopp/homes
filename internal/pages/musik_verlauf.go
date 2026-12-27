@@ -27,7 +27,7 @@ const (
 
 // mixVerlauf answers tun=verlauf (keep what the script read) and
 // tun=vergessen (forget it).
-func mixVerlauf(ctx context.Context, r *http.Request, cfg StartConfig, person, tun string) (code int, done, problem string) {
+func mixVerlauf(ctx context.Context, lieder string, cfg StartConfig, person, tun string) (code int, done, problem string) {
 	if tun == "vergessen" {
 		if err := cfg.Mix.VerlaufSetzen(person, nil); err != nil {
 			protokoll.Printf("homes: mix: forgetting %s's history: %v", person, err)
@@ -40,7 +40,7 @@ func mixVerlauf(ctx context.Context, r *http.Request, cfg StartConfig, person, t
 		Mal          int
 		Zuletzt      int64 // seconds
 	}
-	if err := json.Unmarshal([]byte(r.PostForm.Get("lieder")), &zeilen); err != nil || len(zeilen) == 0 {
+	if err := json.Unmarshal([]byte(lieder), &zeilen); err != nil || len(zeilen) == 0 {
 		return http.StatusOK, "", saysVerlaufLeer
 	}
 	es := make([]mix.Eintrag, len(zeilen))
