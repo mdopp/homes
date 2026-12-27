@@ -1,6 +1,7 @@
 package gast
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -155,8 +156,50 @@ func TestGeeignet(t *testing.T) {
 		}
 	}
 	for s := range Darf { // what a guest may ask is no lock's, no alarm's, no setting
-		if strings.HasPrefix(s, "lock.") || strings.Contains(s, "alarm") || strings.Contains(s, "set_") || strings.HasPrefix(s, "automation.") {
+		if strings.HasPrefix(s, "lock.") || strings.Contains(s, "alarm") || strings.Contains(s, "set_") && s != "cover.set_cover_position" || strings.HasPrefix(s, "automation.") {
 			t.Errorf("Darf holds %s", s)
+		}
+	}
+}
+
+// Zu einer Lampe gehört genau ein Wert: Helligkeit, Weiß oder Farbe, als ganze
+// Zahl in ihren Grenzen; zu einem Rollladen eine Höhe; zu allem anderen nichts.
+func TestDaten(t *testing.T) {
+	for _, c := range []struct {
+		do, data string
+		want     bool
+	}{
+		{"light.turn_on", `{}`, true},
+		{"light.turn_on", `{"brightness_pct":1}`, true},
+		{"light.turn_on", `{"brightness_pct":100}`, true},
+		{"light.turn_on", `{"brightness_pct":0}`, false},
+		{"light.turn_on", `{"brightness_pct":101}`, false},
+		{"light.turn_on", `{"brightness_pct":50.5}`, false},
+		{"light.turn_on", `{"brightness_pct":"50"}`, false},
+		{"light.turn_on", `{"brightness_pct":null}`, false},
+		{"light.turn_on", `{"color_temp_kelvin":2700}`, true},
+		{"light.turn_on", `{"color_temp_kelvin":1}`, false},
+		{"light.turn_on", `{"rgb_color":[0,128,255]}`, true},
+		{"light.turn_on", `{"rgb_color":[0,128]}`, false},
+		{"light.turn_on", `{"rgb_color":[0,128,256]}`, false},
+		{"light.turn_on", `{"rgb_color":"rot"}`, false},
+		{"light.turn_on", `{"brightness_pct":50,"rgb_color":[1,2,3]}`, false},
+		{"light.turn_on", `{"entity_id":"light.b"}`, false},
+		{"light.turn_off", `{"brightness_pct":50}`, false},
+		{"light.turn_off", `{}`, true},
+		{"cover.set_cover_position", `{"position":0}`, true},
+		{"cover.set_cover_position", `{"position":100}`, true},
+		{"cover.set_cover_position", `{"position":-1}`, false},
+		{"cover.set_cover_position", `{}`, false},
+		{"cover.open_cover", `{"position":5}`, false},
+		{"media_player.volume_up", `{"volume_level":1}`, false},
+	} {
+		var data map[string]any
+		if err := json.Unmarshal([]byte(c.data), &data); err != nil {
+			t.Fatal(err)
+		}
+		if got := Daten(c.do, data); got != c.want {
+			t.Errorf("%s %s: %v", c.do, c.data, got)
 		}
 	}
 }

@@ -3481,9 +3481,10 @@ for is 400, one HA does not know 404.
   funktioniert nur im WLAN des Hauses.“; an unknown, ended or expired
   token, a path behind it or a query: 404 „Diese Einladung ist
   abgelaufen.“ `GET` shows the house's name (HA `location_name`) and the
-  invited things by room, each with its state and its switch or buttons
+  invited things by room as Start's tiles, a level with its sheet
   (posting to the same path), fetched again every 15 s. `POST geraet tun`
-  (`gast.Darf`), from the page itself: allowed now → 303 back; refused →
+  (`gast.Darf`) with at most one of `wert` 0–100 (a lamp's level, 0 is off; a
+  blind's height) or `farbe` (a chip's name) (ADR 0007 §14), from the page itself: allowed now → 303 back; refused →
   403/400 „Das darfst du hier nicht schalten.“; HA failed → 502; with
   `X-Homes-Skript` the sentence as text, else the page with it. 429 over
   20 switches per invitation or 60 requests per address in a burst.
@@ -3503,6 +3504,10 @@ for is 400, one HA does not know 404.
   or with `musik=alles` in the invitation every song the inviter's Jellyfin account sees;
   `hoeren/musik/playlist` changes the guest's own playlists, kept in
   `HOMES_DATA/gaeste-listen.json` until the access ends (409: full; ADR 0007 §12).
+  `ha/call` takes `data` as `gast.Daten` lists it, anything else 404. `POST geraete`
+  `{tun: "stern", entity_id, an}` changes the guest's own favourites, kept in
+  `HOMES_DATA/gaeste-favoriten.json` until the access ends (409 `favorites_full`);
+  `GET geraete` says of each card whether it is a `stern` (ADR 0007 §14).
   With `musik=podcasts` `GET hoeren/podcasts` names the inviter's podcasts
   (`stellen` always empty), and `hoeren/lautsprecher` also takes an episode of
   them; without it 404 (ADR 0007 §13).

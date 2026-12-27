@@ -27,6 +27,9 @@ import "strconv"
 // Assistant pushes it; its id on the page as a whole word, light.flur not
 // in light.flur_2), so N is only the fallback.
 //
+// A slider's sheet says its level while the finger moves and sends it when it
+// lets go; here, as a guest's page lets no script in an attribute run (its CSP).
+//
 // An open sheet (a popover: a slider's, owner 2026-11-03) stays open
 // across the swap, and its button says aria-expanded. A button of class
 // klappt shows and hides the element its aria-controls names, saying
@@ -119,6 +122,8 @@ document.addEventListener('con'+'textmenu',function(e){if(e.target.closest&&e.ta
 addEventListener('offline',function(){weg(true)});addEventListener('online',function(){fresh()});
 document.addEventListener('toggle',function(e){var p=e.target;if(!(p.id&&p.hasAttribute&&p.hasAttribute('popover')))return;
 document.querySelectorAll('.stufe[popovertarget="'+p.id+'"]').forEach(function(b){b.setAttribute('aria-expanded',e.newState==='open'?'true':'false')})},true);
+function zug(e){var i=e.target;return i.type==='range'&&i.form&&i.form.classList.contains('regler')?i:null}
+document.addEventListener('input',function(e){var i=zug(e);if(i)i.form.querySelector('output').value=i.value+' %'});document.addEventListener('change',function(e){var i=zug(e);if(i){if(i.form.requestSubmit)i.form.requestSubmit();else i.form.submit()}});
 function klar(s,ae){s=s.toLowerCase().replace(/ß/g,'ss');if(ae)s=s.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue');try{s=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')}catch(e){}return s.replace(/[^\p{L}\p{N}]/gu,'')}function hat(n,w){return Math.max(klar(n,1).indexOf(klar(w,1)),klar(n).indexOf(klar(w)))>=0}
 function feld(i){if(!(i&&i.matches&&i.matches('input[list],input[data-liste]')))return null;if(i.hasAttribute('list')){i.setAttribute('data-liste',i.getAttribute('list'));i.removeAttribute('list')}return i}function zeilen(i){var u=i.vorschlaege;if(u&&u.isConnected)return u;u=document.createElement('ul');u.className='vorschlaege';u.hidden=true;or(i.closest('label'),i).after(u);i.vorschlaege=u;u.addEventListener('mousedown',function(e){e.preventDefault()});u.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;i.value=b.textContent;u.hidden=true;i.focus()});return u}
 function zeigen(i){var u=zeilen(i),d=document.getElementById(i.getAttribute('data-liste')),q=i.value,ws=q.split(/\s+/).filter(function(w){return klar(w)}),vorn=[],sonst=[];u.textContent='';if(!(d&&ws.length)){u.hidden=true;return}[].forEach.call(d.options,function(o){var n=o.value;if(!(n&&n!==q&&ws.every(function(w){return hat(n,w)})))return;(n.split(/\s+/).some(function(t){return klar(t,1).indexOf(klar(ws[0],1))===0})?vorn:sonst).push(n)});vorn.concat(sonst).slice(0,6).forEach(function(n){var l=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=n;l.appendChild(b);u.appendChild(l)});u.hidden=!u.firstChild}

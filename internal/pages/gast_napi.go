@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/modul"
@@ -64,6 +65,7 @@ var gastWege = map[string]gastWeg{
 	"GET /napi/portal/favorites": gastFrage.favoriten,
 	"GET /napi/portal/state":     gastFrage.stand,
 	"GET /napi/geraete":          gastFrage.geraete,
+	"POST /napi/geraete":         gastFrage.stern,
 	"POST /napi/ha/call":         gastFrage.schalten,
 
 	"GET /napi/hoeren/podcasts":                    gastFrage.podcasts,
@@ -171,41 +173,108 @@ func (g gastFrage) dinge(r *http.Request) ([]gastRaumDinge, ha.Registry, bool) {
 	return gastDinge(g.cfg.allAsSeen(states), reg, g.e), reg, true
 }
 
-// favoriten are what the inviter pinned, in their order, cut to the
-// invitation; without any of it the invitation's things as they are listed.
+// favoriten are the guest's own (gast.Buch.Favoriten), until they changed any what the inviter
+// pinned, in their order, cut to the invitation; without any of it the invitation's things as they are listed.
 func (g gastFrage) favoriten(w http.ResponseWriter, r *http.Request) error {
 	raeume, reg, ok := g.dinge(r)
 	if !ok {
 		napi.Refuse(w, http.StatusBadGateway, "ha_unavailable")
 		return nil
 	}
-	var alle, gewaehlt []ha.State
-	for _, d := range raeume {
-		alle = append(alle, d.dinge...)
-	}
-	if g.cfg.Favorites != nil {
-		ids, err := g.cfg.Favorites.For(g.e.Von)
-		logErrs("gast", map[string]error{"favorites": err})
-		for _, id := range ids {
-			i := slices.IndexFunc(alle, func(s ha.State) bool {
-				return s.EntityID == id || reg.Twins[id] != "" && reg.Twins[id] == reg.Twins[s.EntityID] && strings.HasPrefix(id, "media_player.") && strings.HasPrefix(s.EntityID, "media_player.")
-			})
-			if i >= 0 && !slices.ContainsFunc(gewaehlt, func(s ha.State) bool { return s.EntityID == alle[i].EntityID }) {
-				gewaehlt = append(gewaehlt, alle[i])
-			}
-		}
-	}
-	if len(gewaehlt) == 0 {
-		gewaehlt = alle
+	gewaehlt, err := g.vorn(raeume, reg)
+	if err != nil {
+		return err
 	}
 	napi.Sag(w, map[string]any{"ok": true, "favorites": g.karten(gewaehlt, reg)})
 	return nil
 }
 
+// vorn are the things on the guest's start.
+func (g gastFrage) vorn(raeume []gastRaumDinge, reg ha.Registry) ([]ha.State, error) {
+	var alle, gewaehlt []ha.State
+	for _, d := range raeume {
+		alle = append(alle, d.dinge...)
+	}
+	ids, eigen, err := g.cfg.Gaeste.Favoriten(g.p.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !eigen && g.cfg.Favorites != nil {
+		ids, err = g.cfg.Favorites.For(g.e.Von)
+		logErrs("gast", map[string]error{"favorites": err})
+	}
+	for _, id := range ids {
+		i := slices.IndexFunc(alle, func(s ha.State) bool {
+			return s.EntityID == id || reg.Twins[id] != "" && reg.Twins[id] == reg.Twins[s.EntityID] && strings.HasPrefix(id, "media_player.") && strings.HasPrefix(s.EntityID, "media_player.")
+		})
+		if i >= 0 && !slices.ContainsFunc(gewaehlt, func(s ha.State) bool { return s.EntityID == alle[i].EntityID }) {
+			gewaehlt = append(gewaehlt, alle[i])
+		}
+	}
+	if len(gewaehlt) == 0 && !eigen {
+		gewaehlt = alle
+	}
+	return gewaehlt, nil
+}
+
+// stern puts a thing of the invitation on the guest's own start or takes it off, as the family's
+// POST /napi/geraete does for them; „alle aus“ is not the guest's.
+func (g gastFrage) stern(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Tun      string `json:"tun"`
+		EntityID string `json:"entity_id"`
+		An       bool   `json:"an"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		napi.Refuse(w, http.StatusBadRequest, "bad_json")
+		return nil
+	}
+	if in.Tun != "stern" {
+		return errNichtGast
+	}
+	if !g.takt(w, "f "+g.p.ID, gastSchaltPro) {
+		return nil
+	}
+	raeume, reg, ok := g.dinge(r)
+	if !ok {
+		napi.Refuse(w, http.StatusBadGateway, "ha_unavailable")
+		return nil
+	}
+	if !slices.ContainsFunc(raeume, func(d gastRaumDinge) bool {
+		return slices.ContainsFunc(d.dinge, func(s ha.State) bool { return s.EntityID == in.EntityID })
+	}) {
+		return errNichtGast
+	}
+	da, err := g.vorn(raeume, reg)
+	if err != nil {
+		return err
+	}
+	switch err := g.cfg.Gaeste.FavoritSetzen(g.e.ID, g.p.ID, in.EntityID, in.An, kennungen(da)); {
+	case errors.Is(err, favoriten.ErrFull):
+		napi.Refuse(w, http.StatusConflict, "favorites_full")
+	case errors.Is(err, gast.ErrWeg):
+		return errNichtGast
+	case err != nil:
+		protokoll.Printf("homes: gast %s: pinning: %v", protokoll.Wort(g.e.ID), err)
+		napi.Refuse(w, http.StatusInternalServerError, "favorites_unreadable")
+	default:
+		napi.Sag(w, map[string]any{"ok": true})
+	}
+	return nil
+}
+
+func kennungen(ss []ha.State) []string {
+	out := make([]string, 0, len(ss))
+	for _, s := range ss {
+		out = append(out, s.EntityID)
+	}
+	return out
+}
+
 func (g gastFrage) karten(dinge []ha.State, reg ha.Registry) []map[string]any {
 	out := []map[string]any{}
 	for _, s := range dinge {
-		if c := napi.GastKarte(s, g.sp, reg.TempUnit); c != nil {
+		if c := napi.GastKarte(s, g.sp, reg.TempUnit, true); c != nil {
 			out = append(out, c)
 		}
 	}
@@ -239,9 +308,17 @@ func (g gastFrage) geraete(w http.ResponseWriter, r *http.Request) error {
 		napi.Refuse(w, http.StatusBadGateway, "ha_unavailable")
 		return nil
 	}
-	out := []map[string]any{}
+	da, err := g.vorn(raeume, reg)
+	if err != nil {
+		return err
+	}
+	stern, out := kennungen(da), []map[string]any{}
 	for _, d := range raeume {
 		if ks := g.karten(d.dinge, reg); len(ks) > 0 {
+			for _, k := range ks {
+				id, _ := k["entity_id"].(string)
+				k["stern"] = slices.Contains(stern, id)
+			}
 			out = append(out, map[string]any{"room": roomTitle(d.raum), "cards": ks})
 		}
 	}
@@ -249,7 +326,7 @@ func (g gastFrage) geraete(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// schalten is a tap: gastTun's rule, never with a level or a confirmation. What
+// schalten is a tap, a level or a colour: gastTun's rule, never with a confirmation. What
 // is not the guest's is a 404: a 403 would have the app ask „wirklich?“.
 func (g gastFrage) schalten(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
@@ -264,7 +341,7 @@ func (g gastFrage) schalten(w http.ResponseWriter, r *http.Request) error {
 	if !g.takt(w, "e "+g.e.ID, gastSchaltPro) {
 		return nil
 	}
-	if len(in.Data) > 0 {
+	if !gast.Daten(in.Service, in.Data) {
 		napi.Refuse(w, http.StatusNotFound, g.sp.T("gast.nicht"))
 		return nil
 	}
@@ -276,7 +353,7 @@ func (g gastFrage) schalten(w http.ResponseWriter, r *http.Request) error {
 		}
 		in.Service = d + map[bool]string{true: ".turn_off", false: ".turn_on"}[s.State == "on"]
 	}
-	code, was := gastTun(r, g.cfg, g.e, g.p, in.EntityID, in.Service)
+	code, was := gastTun(r, g.cfg, g.e, g.p, in.EntityID, in.Service, in.Data)
 	if was != "" {
 		if code == http.StatusForbidden {
 			code = http.StatusNotFound

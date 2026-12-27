@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -103,22 +104,22 @@ const zuhauseIP, draussenIP = "192.168.178.23", "203.0.113.9"
 // das Flurlicht; nicht das Badlicht, nicht die andere Flurlampe, nichts
 // Verstecktes, keine Automation — und auch genannt nie das Garagentor
 // oder die Haustür. Kein Weg in die Seiten der Familie, kein ☆, kein
-// Regler, kein Titel, der gerade läuft.
+// Titel, der gerade läuft.
 func TestGastSiehtGenauSeineDinge(t *testing.T) {
 	_, cfg, token := gastHaus(t)
 	rec := gastReq(t, Gast(cfg), "GET", GastPrefix+token, zuhauseIP, nil, map[string]string{"Accept-Language": "de"})
 	head, body, _ := strings.Cut(rec.Body.String(), "<h1>") // the style and the script name every class; the page is after them
-	if rec.Code != http.StatusOK || !strings.Contains(head, `<script nonce="`) {
+	if rec.Code != http.StatusOK || !strings.Contains(head, `<script nonce="`) || !strings.Contains(head, `<header class="head large">`) {
 		t.Fatalf("%d\n%s", rec.Code, rec.Body)
 	}
 	for _, want := range []string{"Hallo Oma", "Du bist zu Gast bei Zuhause.", "Küchenlicht", "Kaffeemaschine", "Radio", "Küchenrollo", "Flurlicht",
-		`action=` + GastPrefix + token + `>`, "role=switch", ">Pause<", ">Hoch<", ">Runter<", "data-auffrischen=15"} {
+		`action=` + GastPrefix + token + `>`, "role=switch", `aria-label="Radio: Pause"`, `aria-label="Küchenrollo: Hoch"`, `aria-label="Küchenrollo: Runter"`, "class=kachel", "data-auffrischen=15"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}
 	}
 	for _, not := range []string{"Badlicht", "Flurlampe oben", "Versteckte Lampe", "Küchenautomatik", "Garagentor", "Haustür", "Geheimes Lied",
-		"/raeume", "/schalten", "anheften", "type=range", "/start", "popover", "data-live"} {
+		"/raeume", "/schalten", "anheften", "/start", "data-seite", "<a ", "data-live"} {
 		if strings.Contains(body, not) {
 			t.Errorf("the guest sees %q", not)
 		}
@@ -215,9 +216,34 @@ func TestGastSchaltet(t *testing.T) {
 	}
 }
 
+// Eine Lampe lässt sich auf der Seite dimmen und färben, ein Rollladen auf eine Höhe
+// stellen, mit denselben Blättern wie bei der Familie; 0 schaltet aus.
+func TestGastStelltStufeUndFarbe(t *testing.T) {
+	fake, cfg, token := gastHaus(t)
+	fake.Set("light.kueche", "on", map[string]any{"friendly_name": "Küchenlicht", "brightness": 128.0, "supported_color_modes": []any{"hs"}})
+	fake.Set("cover.kueche", "open", map[string]any{"friendly_name": "Küchenrollo", "device_class": "shutter", "supported_features": 15.0, "current_position": 30.0})
+	h := Gast(cfg)
+	_, body, _ := strings.Cut(gastReq(t, h, "GET", GastPrefix+token, zuhauseIP, nil, map[string]string{"Accept-Language": "de"}).Body.String(), "<h1>")
+	mustContain(t, body, ">50 %</button>", "type=range", `class=farbchip`, "Warmweiß", ">½</button>")
+	mustNotContain(t, body, "action=/schalten", "onchange", "oninput") // the page's CSP runs no script in an attribute
+	for _, f := range []url.Values{{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "wert": {"25"}}, {"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "farbe": {"rot"}},
+		{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "wert": {"0"}}, {"geraet": {"cover.kueche"}, "tun": {"cover.set_cover_position"}, "wert": {"50"}}} {
+		if rec := gastReq(t, h, "POST", GastPrefix+token, zuhauseIP, f, nil); rec.Code != http.StatusSeeOther {
+			t.Errorf("%v: %d", f, rec.Code)
+		}
+	}
+	c := fake.Calls()
+	if got := strings.Join(calls(fake), ","); got != "light.turn_on light.kueche,light.turn_on light.kueche,light.turn_off light.kueche,cover.set_cover_position cover.kueche" {
+		t.Fatalf("%s", got)
+	}
+	if fmt.Sprint(c[0].Data["brightness_pct"], c[1].Data["rgb_color"], c[3].Data["position"]) != "25 [255 0 0] 50" {
+		t.Errorf("%+v", c)
+	}
+}
+
 // Alles andere lehnt der Server ab, was immer die Seite schickt: ein Ding
 // außerhalb der Einladung, das genannte Tor (auch nur „zu“), die Haustür,
-// was versteckt ist, eine Farbe, eine Position, eine Automation, ein
+// was versteckt ist, ein Wert, der nicht passt, eine Automation, ein
 // Dienst, der nicht zum Ding passt, eine fremde Seite. Home Assistant
 // hört nichts; mit Skript bleibt die Seite und der Satz kommt als Text.
 func TestGastDarfNichtMehr(t *testing.T) {
@@ -235,22 +261,24 @@ func TestGastDarfNichtMehr(t *testing.T) {
 		{url.Values{"geraet": {"cover.garage"}, "tun": {"cover.open_cover"}, "bestaetigt": {"ja"}}, skript, http.StatusForbidden},
 		{url.Values{"geraet": {"lock.haustuer"}, "tun": {"lock.unlock"}}, skript, http.StatusBadRequest},
 		{url.Values{"geraet": {"light.versteckt"}, "tun": {"light.turn_on"}}, skript, http.StatusForbidden},
-		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "farbe": {"rot"}, "wert": {"5"}}, skript, 0}, // its fields go nowhere: plain on
-		{url.Values{"geraet": {"cover.kueche"}, "tun": {"cover.set_cover_position"}, "wert": {"10"}}, skript, http.StatusBadRequest},
+		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "farbe": {"rot"}, "wert": {"5"}}, skript, http.StatusBadRequest}, // a level or a colour, one
+		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "farbe": {"kariert"}}, skript, http.StatusBadRequest},
+		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_on"}, "wert": {"500"}}, skript, http.StatusBadRequest},
+		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_off"}, "wert": {"5"}}, skript, http.StatusBadRequest},
+		{url.Values{"geraet": {"light.bad"}, "tun": {"light.turn_on"}, "wert": {"5"}}, skript, http.StatusForbidden},
+		{url.Values{"geraet": {"cover.garage"}, "tun": {"cover.set_cover_position"}, "wert": {"10"}}, skript, http.StatusForbidden},
+		{url.Values{"geraet": {"cover.kueche"}, "tun": {"cover.set_cover_position"}}, skript, http.StatusBadRequest},
 		{url.Values{"geraet": {"automation.kueche"}, "tun": {"automation.turn_off"}}, skript, http.StatusBadRequest},
 		{url.Values{"geraet": {"light.kueche"}, "tun": {"switch.turn_off"}}, skript, http.StatusBadRequest},
 		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.toggle"}}, skript, http.StatusBadRequest},
 		{url.Values{"geraet": {"light.kueche"}, "tun": {"light.turn_off"}}, map[string]string{"X-Homes-Skript": "1", "Sec-Fetch-Site": "cross-site"}, http.StatusForbidden},
 	} {
 		rec := gastReq(t, h, "POST", GastPrefix+token, zuhauseIP, c.form, c.hdr)
-		if c.code == 0 {
-			continue
-		}
 		if rec.Code != c.code || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || !strings.Contains(rec.Body.String(), "Das darfst du hier nicht schalten.") {
 			t.Errorf("%v: %d %q %s", c.form, rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 		}
 	}
-	if got := strings.Join(calls(fake), ","); got != "light.turn_on light.kueche" {
+	if got := strings.Join(calls(fake), ","); got != "" {
 		t.Fatalf("Home Assistant heard %s", got)
 	}
 	// without script: the page again, the sentence on it

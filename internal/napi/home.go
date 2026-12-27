@@ -141,21 +141,34 @@ func card(s ha.State) map[string]any {
 
 const coverPosition = 4 // HA's supported_features bit
 
+// gastStufen is what a guest's lamp or blind says of its level and colour.
+var gastStufen = map[string]map[string]bool{
+	"light": set("brightness", "color_temp", "color_temp_kelvin", "rgb_color", "color_mode", "supported_color_modes"),
+	"cover": set("current_position"),
+}
+
 // GastKarte is card for a guest (homes ADR 0007 §2): the thing, its state and
 // words, and of its features only what gast.Darf's switches are for: no page,
-// no level, no colour, nothing of what a player plays.
-func GastKarte(s ha.State, sp texte.Sprache, houseUnit string) map[string]any {
+// nothing of what a player plays; a lamp's and a blind's level and a lamp's
+// colour with stufen, for the app's own screens (§14).
+func GastKarte(s ha.State, sp texte.Sprache, houseUnit string, stufen bool) map[string]any {
 	c := card(s)
 	if c == nil {
 		return nil
 	}
 	f, _ := s.Attributes["supported_features"].(float64)
+	domain, _ := c["domain"].(string)
 	for _, k := range append([]string{"page"}, controlAttrs...) {
-		delete(c, k)
+		if !stufen || !gastStufen[domain][k] {
+			delete(c, k)
+		}
 	}
-	switch c["domain"] {
+	switch domain {
 	case "cover":
-		c["supported_features"] = int(f) &^ coverPosition
+		c["supported_features"] = int(f)
+		if !stufen {
+			c["supported_features"] = int(f) &^ coverPosition
+		}
 	case "media_player":
 		c["supported_features"] = int(f)
 	}

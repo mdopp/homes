@@ -4,6 +4,7 @@
 package cards
 
 import (
+	"cmp"
 	"html"
 	"regexp"
 	"strconv"
@@ -62,6 +63,7 @@ type Slider struct {
 	// Farben are a colour lamp's chips under the steps (owner 2026-12-09),
 	// each one post with its farbe; FarbTitel names their row
 	Farben    []Farbe `json:"farben,omitempty"`
+	Path      string  `json:"path,omitempty"` // where it posts instead of SwitchPath (a guest's page)
 	FarbTitel string  `json:"farb_titel,omitempty"`
 }
 
@@ -369,6 +371,11 @@ func (s *Slider) inline(line string) (string, bool) {
 	return html.EscapeString(line[:i]) + s.Button() + html.EscapeString(line[i+len(w):]), true
 }
 
+// form opens one of the slider's posts, with attrs.
+func (s *Slider) form(attrs string) string {
+	return "<form method=post action=" + html.EscapeString(cmp.Or(s.Path, SwitchPath)) + attrs + ">" + s.hidden()
+}
+
 // hidden are a slider form's fields but wert.
 func (s *Slider) hidden() string {
 	return `<input type=hidden name=geraet value="` + html.EscapeString(s.Entity) + `"><input type=hidden name=tun value="` + html.EscapeString(s.Do) +
@@ -384,10 +391,10 @@ func (s *Slider) Sheet() string {
 	var b strings.Builder
 	b.WriteString(`<div popover id=` + id + ` class=blatt role=dialog aria-labelledby=` + id + `-titel>`)
 	b.WriteString(`<p class=blatt-titel id=` + id + `-titel>` + html.EscapeString(s.Name) + `</p>`)
-	b.WriteString(`<form method=post action=` + SwitchPath + ` class=regler>` + s.hidden())
+	b.WriteString(s.form(" class=regler"))
 	b.WriteString(`<p class=blatt-wert><span class=k>` + html.EscapeString(s.Label) + `</span> <output>` + html.EscapeString(s.says()) + `</output></p>`)
 	b.WriteString(`<input type=range name=wert min=0 max=100 step=1 value=` + v + ` aria-label="` + html.EscapeString(s.Name+" "+s.Label) +
-		`" oninput="this.form.querySelector('output').value=this.value+' %'" onchange="this.form.requestSubmit?this.form.requestSubmit():this.form.submit()">`)
+		`">`)
 	b.WriteString(`<noscript><button data-laeuft="Setzt …">Setzen</button></noscript></form>`)
 	if len(s.Steps) > 0 || s.Stopp != nil {
 		b.WriteString(`<div class=schritte>` + s.steps())
@@ -423,7 +430,7 @@ func (s *Slider) Direkt() string {
 func (s *Slider) steps() string {
 	var b strings.Builder
 	for _, st := range s.Steps {
-		b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=wert value=` + strconv.Itoa(max(0, min(st.Value, 100))) +
+		b.WriteString(s.form("") + `<input type=hidden name=wert value=` + strconv.Itoa(max(0, min(st.Value, 100))) +
 			`><button data-laeuft="…" aria-label="` + html.EscapeString(s.Label+" "+st.Label) + `">` + html.EscapeString(st.Label) + `</button></form>`)
 	}
 	return b.String()
@@ -436,7 +443,7 @@ func (s *Slider) chips() string {
 	b.WriteString(`<div class=farben>`)
 	for _, f := range s.Farben {
 		swatch := map[bool]string{true: ` style="--lampe:` + f.Swatch + `"`}[colorRE.MatchString(f.Swatch)]
-		b.WriteString(`<form method=post action=` + SwitchPath + `>` + s.hidden() + `<input type=hidden name=farbe value="` + html.EscapeString(f.Wert) +
+		b.WriteString(s.form("") + `<input type=hidden name=farbe value="` + html.EscapeString(f.Wert) +
 			`"><button class=farbchip` + swatch + ` aria-pressed=` + strconv.FormatBool(f.Jetzt) + ` data-laeuft="…" aria-label="` +
 			html.EscapeString(s.FarbTitel+" "+f.Label) + `">` + html.EscapeString(f.Label) + `</button></form>`)
 	}

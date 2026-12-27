@@ -22,6 +22,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -68,12 +69,37 @@ var (
 )
 
 // Darf is what a guest may ask of a thing: a lamp or a switch on and off,
-// a blind up, down and stopped, a player paused, going on, a step louder
-// or quieter. Nothing that sets anything up, no colour, no automation, no
-// lock, no alarm, no camera, no robot.
+// a blind up, down, stopped or at a height, a player paused, going on, a step
+// louder or quieter. Nothing that sets anything up, no automation, no
+// lock, no alarm, no camera, no robot. What may come with it: Daten.
 var Darf = map[string]bool{"light.turn_on": true, "light.turn_off": true, "switch.turn_on": true, "switch.turn_off": true,
-	"cover.open_cover": true, "cover.close_cover": true, "cover.stop_cover": true,
+	"cover.open_cover": true, "cover.close_cover": true, "cover.stop_cover": true, "cover.set_cover_position": true,
 	"media_player.media_play": true, "media_player.media_pause": true, "media_player.volume_up": true, "media_player.volume_down": true}
+
+// Daten says whether data may go with do: a lamp turned on with one of a
+// brightness, a white or a colour (owner 2026-12-27: „Warum hat Bambi keine %
+// Helligkeit und keine Farben?“), a blind's height; any other key, more than
+// one, or a value out of its range is refused, and everything else goes without.
+func Daten(do string, data map[string]any) bool {
+	if do == "cover.set_cover_position" {
+		return len(data) == 1 && ganz(data["position"], 0, 100)
+	}
+	if len(data) == 0 {
+		return true
+	}
+	if do != "light.turn_on" || len(data) != 1 {
+		return false
+	}
+	rgb, _ := data["rgb_color"].([]any)
+	return ganz(data["brightness_pct"], 1, 100) || ganz(data["color_temp_kelvin"], 1500, 9000) ||
+		len(rgb) == 3 && !slices.ContainsFunc(rgb, func(v any) bool { return !ganz(v, 0, 255) })
+}
+
+// ganz: v is JSON's whole number from lo to hi.
+func ganz(v any, lo, hi float64) bool {
+	f, ok := v.(float64)
+	return ok && f >= lo && f <= hi && f == math.Trunc(f)
+}
 
 // Geeignet says whether a thing may be on a guest's page at all: a lamp,
 // a switch, a player, or a cover that is a blind or shutter (its class
