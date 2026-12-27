@@ -578,6 +578,7 @@ func main() {
 	store.Fort = samba.FromEnv().Fort                                        // whose phones are refused: nobody's of the household any more, the module on or off
 	assistent.Set(os.Getenv("HOMES_ASSISTANT"), os.Getenv("HOMES_WAKEWORD")) // box.yml assistant: and wakeword: (said); "Homes", "Okay Nabu" without
 	cfg := napi.Config{Laib: ops, Witness: &schalter.Witness{Laib: ops}}     // who switched what (haus#89)
+	cfg.Unterwegs = &napi.Unterwegs{Store: store}                            // a phone's finger outside the house (ADR 0009 §8)
 	cfg.Whoami = func(b string) (string, bool) {
 		d, ok := store.Lookup(b)
 		return d.UID, ok

@@ -47,9 +47,9 @@ func (m spielerAPI) routes(gs gruppen) {
 	add("POST /napi/hoeren/musik/nicht", m.nicht)
 	add("POST /napi/hoeren/musik/playlist", m.playlist)
 	if m.boxen != nil {
-		add("GET /napi/hoeren/musik/lautsprecher", m.lautsprecher)
-		add("POST /napi/hoeren/musik/lautsprecher", m.spielen)
-		add("POST /napi/hoeren/musik/lautsprecher/steuern", m.steuern)
+		add("GET /napi/hoeren/musik/lautsprecher", alltag(m.lautsprecher))
+		add("POST /napi/hoeren/musik/lautsprecher", alltag(m.spielen))
+		add("POST /napi/hoeren/musik/lautsprecher/steuern", alltag(m.steuern))
 	}
 }
 

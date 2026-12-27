@@ -86,8 +86,11 @@ func refuse(code int, reason string) error { return &Refusal{code, reason} }
 // it (haus#89; "" when HA named none). A *Refusal when the rule says no —
 // HA hears nothing then; HA's own error when it does not answer.
 func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[string]any, confirmed bool) (string, error) {
-	if err := daheim.Pruefen(ctx); err != nil { // before „wirklich öffnen?“ is asked for nothing
-		return "", err
+	unterwegs := daheim.HatSchluessel(ctx)
+	if !unterwegs {
+		if err := daheim.Pruefen(ctx); err != nil { // before „wirklich öffnen?“ is asked for nothing
+			return "", err
+		}
 	}
 	domain, _, _ := strings.Cut(entityID, ".")
 	if !domains[domain] {
@@ -114,8 +117,14 @@ func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[st
 	if !settingData(domain, action, data) || domain == "vacuum" && action != "set_fan_speed" && !vacuumData(action, data) {
 		return "", refuse(http.StatusBadRequest, "unsupported_service")
 	}
-	if !confirmed && sensitive(ctx, c, entityID, domain, action) {
-		return "", refuse(http.StatusForbidden, "sensitive_action")
+	if !confirmed || unterwegs {
+		heikel := sensitive(ctx, c, entityID, domain, action)
+		if heikel && !confirmed {
+			return "", refuse(http.StatusForbidden, "sensitive_action")
+		}
+		if !heikel {
+			ctx = daheim.Alltag(ctx) // from outside: no door, the five-minute key does
+		}
 	}
 	payload := map[string]any{}
 	for k, v := range data {
