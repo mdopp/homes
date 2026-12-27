@@ -4033,6 +4033,11 @@ the net is often bad), the device's bearer, the person the device's
   `band` (tap `name`), `mehr`, `suchen` (`name`), `mischen`, `aus`, `ja` / `nein`
   (`id`), `wunsch` (`id`, `name` the song), `verlauf` (`lieder: [{Titel, Kanal,
   Mal, Zuletzt}]`, read on the phone out of Google's export), `vergessen`.
+  `neuheiten: [{id, name, text, wunsch?}]` are the last two weeks' records of the
+  person's bands and those that go with them (`internal/listenbrainz` `Frisch`: the
+  whole list is fetched, compared here), `charts` (same shape) the fifty songs heard
+  most in Germany (`internal/charts`, Apple's open list); `wunsch` with only their
+  `id` wishes one. Both kept half a day, missing while their source is silent.
   A refusal is `{fehler}`: 400, 409, 410 (no longer suggested), 503.
 - `GET /napi/rezepte` → `{rezepte: [{titel, portionen?, zutaten: [text], pfad}]}`,
   the newest first (`internal/napi/rezepte.go`). „Auf die Liste“ in the app is

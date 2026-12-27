@@ -1,10 +1,11 @@
 package pages
 
 import (
-	"github.com/mdopp/homes/internal/ha"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mdopp/homes/internal/ha"
 
 	"github.com/mdopp/homes/internal/ha/hafake"
 )

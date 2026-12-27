@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/caldav/davfake"
+	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/mix"
 )
 
@@ -17,6 +20,7 @@ import (
 func TestMixApp(t *testing.T) {
 	now, f := startNow(t), &mixFake{}
 	svc := mix.Open(f, func(context.Context) ([]string, error) { return []string{"m"}, nil }, f, f, t.TempDir(), berlin(t))
+	svc.Liste = f
 	svc.Now = func() time.Time { return now }
 	h := MixApp(StartConfig{Mix: svc, Loc: berlin(t), Now: svc.Now})
 	ruf := func(wer, ziel, body string, want int) (a struct {
@@ -48,6 +52,14 @@ func TestMixApp(t *testing.T) {
 	if len(a.Vorschlaege) != 1 || a.Vorschlaege[0].ID != "n" || a.Vorschlaege[0].Text != "weil du Neue Band und Band <1> magst" {
 		t.Errorf("to find: %+v", a.Vorschlaege)
 	}
+	if n := a.Neuheiten; len(n) != 1 || n[0].ID != "r1" || n[0].Name != "Frisch gepresst" || n[0].Text != "Nah dran · Album · 18.12." {
+		t.Errorf("new, only of bands that go with theirs, each once: %+v", n)
+	}
+	if c := a.Charts; len(c) != 1 || c[0].Name != "Alle singen mit" || c[0].Text != "Glasperlen" {
+		t.Errorf("charts: %+v", c)
+	}
+	ruf("anna", "", `{"tun":"wunsch","id":"c1"}`, 503) // known, but no wish list here
+	ruf("anna", "", `{"tun":"wunsch","id":"weg"}`, 410)
 	if a = ruf("anna", "?id=n", "", 200); a.Band == nil || a.Band.Text != "Passt zu Neue Band und Band <1>" || len(a.Band.Lieder) != 1 || a.Band.Wunsch {
 		t.Errorf("one band: %+v", a.Band)
 	}
@@ -86,6 +98,30 @@ func TestMixBildApp(t *testing.T) {
 		h(rec, httptest.NewRequest("GET", "/napi/mix/bild?i="+i, nil), "anna")
 		if rec.Code != want {
 			t.Errorf("%s: %d", i, rec.Code)
+		}
+	}
+}
+
+// A song of the charts and a new record go on the wish list by their id.
+func TestMixAppWish(t *testing.T) {
+	dav := davfake.New("homes", "pw")
+	t.Cleanup(dav.Close)
+	dav.AddPrincipal("anna")
+	l := einkauf.Open(&caldav.Client{URL: dav.URL, User: "homes", Password: "pw"})
+	l.Ensure(context.Background())
+	now, f := startNow(t), &mixFake{}
+	svc := mix.Open(f, func(context.Context) ([]string, error) { return []string{"m"}, nil }, f, f, t.TempDir(), berlin(t))
+	svc.Liste, svc.Now = f, func() time.Time { return now }
+	h := MixApp(StartConfig{Mix: svc, Wuensche: &einkauf.Wuensche{Listen: l, Dir: t.TempDir()}, Loc: berlin(t), Now: svc.Now})
+	for _, c := range []struct{ body, satz string }{
+		{"", ""}, // offers the first bands
+		{`{"tun":"band","name":"Band 2"}`, ""},
+		{`{"tun":"wunsch","id":"c1"}`, "Glasperlen – Alle singen mit"},
+		{`{"tun":"wunsch","id":"r1"}`, "Nah dran – Frisch gepresst"},
+	} {
+		var a mixAntwort
+		if code, roh := appRuf(t, h, "/napi/mix", c.body, "", &a); code != 200 || !strings.Contains(a.Satz, c.satz) {
+			t.Errorf("%s: %d %s", c.body, code, roh)
 		}
 	}
 }

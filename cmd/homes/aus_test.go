@@ -356,3 +356,5 @@ func (leereMusik) Namen(context.Context, []string) (map[string][]string, error) 
 func (leereMusik) MeistGehoert(context.Context, string) ([]string, error) { return nil, nil }
 
 func (leereMusik) Titel(context.Context, []string) (map[string]string, error) { return nil, nil }
+
+func (leereMusik) Frisch(context.Context) ([]listenbrainz.Neu, error) { return nil, nil }

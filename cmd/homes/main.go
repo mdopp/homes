@@ -22,6 +22,7 @@ import (
 	_ "time/tzdata" // the image is scratch: TZ needs the zone database inside the binary
 
 	"github.com/mdopp/homes/internal/appversion"
+	"github.com/mdopp/homes/internal/charts"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/party"
@@ -776,7 +777,9 @@ func mixFromEnv(f abruf.Fetcher, dir string, loc *time.Location) *mix.Service {
 	if key == nil || eigen == nil {
 		return nil
 	}
-	return mix.Open(key, eigen.Musikordner, listenbrainz.New(f), musicbrainz.New(f), dir, loc)
+	m := mix.Open(key, eigen.Musikordner, listenbrainz.New(f), musicbrainz.New(f), dir, loc)
+	m.Liste = charts.New(f)
+	return m
 }
 
 // sammlungFromEnv is the music in the app's player, with the same two.

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/merken"
@@ -28,6 +29,8 @@ type (
 		Vorschlaege []mixEine `json:"vorschlaege"`
 		Verlauf     string    `json:"verlauf,omitempty"` // what counts out of YouTube Music, „812 Lieder von 143 Bands“
 		Band        *mixEine  `json:"band,omitempty"`    // the one asked for (?id=)
+		Neuheiten   []mixEine `json:"neuheiten"`         // records of the last two weeks, of their bands and those that go with them
+		Charts      []mixEine `json:"charts"`            // heard most in Germany
 		Satz        string    `json:"satz,omitempty"`
 	}
 	mixEine struct {
@@ -50,7 +53,12 @@ const (
 	saysMixNein  = "Das geht hier nicht."
 	saysMixKeine = "Diese Band steht nicht mehr unter deinen Vorschlägen."
 	mixVerlaufMB = 8 << 20
+
+	mixNeuesWarten = 15 * time.Second
 )
+
+// mixArten are MusicBrainz's kinds of a record, as the family says them.
+var mixArten = map[string]string{"Album": "Album", "EP": "EP", "Single": "Single"}
 
 // MixBildApp answers GET /napi/mix/bild?i=: a band's picture.
 func MixBildApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person string) {
@@ -59,7 +67,8 @@ func MixBildApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, pe
 
 // MixApp answers GET /napi/mix (?id=: one suggested band) and POST {tun}:
 // band (tap, name), mehr, suchen (name), verlauf (lieder), vergessen,
-// mischen, aus, and of a suggested band ja, nein, wunsch (id, name: the song).
+// mischen, aus, of a suggested band ja, nein, wunsch (id, name: the song),
+// and wunsch of a new record or a song of the charts (id).
 func MixApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person string) {
 	return func(w http.ResponseWriter, r *http.Request, person string) {
 		ctx, cancel := context.WithTimeout(r.Context(), mixWait)
@@ -77,7 +86,7 @@ func MixApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person
 				return
 			}
 			satz = done
-			if f.Tun != "wunsch" {
+			if f.Tun != "wunsch" || f.Name == "" {
 				f.ID = ""
 			}
 		}
@@ -110,7 +119,7 @@ func MixApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person
 func mixAppStand(ctx context.Context, r *http.Request, cfg StartConfig, person string, st mix.Stand) mixAntwort {
 	bild := cfg.Mix.Bilder(ctx)
 	now, loc := cfg.clock()
-	out := mixAntwort{Gefragt: st.Gefragt, An: st.An, Lieder: len(st.Mix.Lieder), Bands: []mixEine{}, Vorschlaege: []mixEine{}, Verlauf: verlaufZahl(cfg, person)}
+	out := mixAntwort{Gefragt: st.Gefragt, An: st.An, Lieder: len(st.Mix.Lieder), Bands: []mixEine{}, Vorschlaege: []mixEine{}, Neuheiten: []mixEine{}, Charts: []mixEine{}, Verlauf: verlaufZahl(cfg, person)}
 	if out.Lieder > 0 {
 		out.Wann = "gemischt " + texte.Tag(st.Am, now, loc)
 		if st.An {
@@ -130,7 +139,52 @@ func mixAppStand(ctx context.Context, r *http.Request, cfg StartConfig, person s
 	for _, v := range append(da, neu...) {
 		out.Vorschlaege = append(out.Vorschlaege, mixEine{ID: v.MBID, Name: v.Name, Bild: bild(v.Name), Da: v.Da, Text: weil(v)})
 	}
+	mixAppNeues(ctx, cfg, st, &out)
 	return out
+}
+
+// mixAppNeues adds what is new and what everybody hears; what does not answer in time is missing.
+func mixAppNeues(ctx context.Context, cfg StartConfig, st mix.Stand, out *mixAntwort) {
+	ctx, cancel := context.WithTimeout(ctx, mixNeuesWarten)
+	defer cancel()
+	neu, err := cfg.Mix.Neuheiten(ctx, st)
+	if err != nil {
+		protokoll.Printf("homes: mix: new records: %v", err)
+	}
+	for _, n := range neu {
+		text := n.Band
+		if a := mixArten[n.Art]; a != "" {
+			text += " · " + a
+		}
+		if am, err := time.Parse(time.DateOnly, n.Am); err == nil {
+			text += " · " + am.Format("2.1.")
+		}
+		out.Neuheiten = append(out.Neuheiten, mixEine{ID: n.ID, Name: n.Titel, Text: text, Wunsch: cfg.Wuensche != nil})
+	}
+	cs, err := cfg.Mix.Charts(ctx)
+	if err != nil {
+		protokoll.Printf("homes: mix: the charts: %v", err)
+	}
+	for _, c := range cs {
+		out.Charts = append(out.Charts, mixEine{ID: c.ID, Name: c.Titel, Text: c.Band, Wunsch: cfg.Wuensche != nil})
+	}
+}
+
+// mixAppNeu is the new record or the song of the charts with that id.
+func mixAppNeu(ctx context.Context, cfg StartConfig, st mix.Stand, id string) (merken.Lied, bool) {
+	neu, _ := cfg.Mix.Neuheiten(ctx, st)
+	for _, n := range neu {
+		if n.ID == id {
+			return merken.Lied{Kuenstler: n.Band, Titel: n.Titel, Album: n.Art != "Single"}, true
+		}
+	}
+	cs, _ := cfg.Mix.Charts(ctx)
+	for _, c := range cs {
+		if c.ID == id {
+			return merken.Lied{Kuenstler: c.Band, Titel: c.Titel}, true
+		}
+	}
+	return merken.Lied{}, false
 }
 
 // mixAppBand is one suggested band with its most-heard songs; nil when it is none of the person's.
@@ -209,6 +263,11 @@ func mixAppUrteil(ctx context.Context, cfg StartConfig, person string, f mixFrag
 	if err != nil {
 		return nicht(err, saysMixSpeich)
 	}
+	if f.Tun == "wunsch" && f.Name == "" {
+		if l, ok := mixAppNeu(ctx, cfg, st, f.ID); ok {
+			return mixAppWunsch(ctx, cfg, person, l, nicht)
+		}
+	}
 	v, ok := cfg.Mix.Einer(ctx, st, f.ID)
 	if !ok {
 		return http.StatusGone, "", saysMixKeine
@@ -223,10 +282,17 @@ func mixAppUrteil(ctx context.Context, cfg StartConfig, person string, f mixFrag
 		return http.StatusOK, "Gemerkt: " + v.Name + " kommt nicht mehr.", ""
 	}
 	lieder, err := cfg.Mix.Lieder(ctx, v.MBID)
-	if cfg.Wuensche == nil || err != nil || !slices.Contains(lieder, f.Name) {
+	if err != nil || !slices.Contains(lieder, f.Name) {
 		return nicht(err, saysMixWunsch)
 	}
-	g, err := cfg.Wuensche.Wuenschen(ctx, merken.Lied{Kuenstler: v.Name, Titel: f.Name}, person)
+	return mixAppWunsch(ctx, cfg, person, merken.Lied{Kuenstler: v.Name, Titel: f.Name}, nicht)
+}
+
+func mixAppWunsch(ctx context.Context, cfg StartConfig, person string, l merken.Lied, nicht func(error, string) (int, string, string)) (int, string, string) {
+	if cfg.Wuensche == nil {
+		return nicht(nil, saysMixWunsch)
+	}
+	g, err := cfg.Wuensche.Wuenschen(ctx, l, person)
 	if err != nil {
 		return nicht(err, saysMixWunsch)
 	}

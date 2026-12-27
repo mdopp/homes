@@ -40,6 +40,7 @@ var ErrUnbekannt = protokoll.Errorf("keine Band mit diesem Namen")
 type Aehnlich interface {
 	Aehnlich(ctx context.Context, mbid string) ([]listenbrainz.Band, error)
 	MeistGehoert(ctx context.Context, mbid string) ([]string, error)
+	Frisch(ctx context.Context) ([]listenbrainz.Neu, error)
 }
 
 // Bandsuche finds a band by its name (musicbrainz.Client).

@@ -18,8 +18,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mdopp/homes/internal/charts"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/listenbrainz"
 	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -87,12 +89,16 @@ type Service struct {
 	Ordner func(context.Context) ([]string, error)
 	Neben  Aehnlich
 	Suche  Bandsuche
+	Liste  Chartliste // nil: no charts
 	Loc    *time.Location
 	Now    func() time.Time
 
 	path    string
 	mu      sync.Mutex // the file
 	mischen sync.Mutex // one mix at a time
+
+	charts gemerkte[charts.Lied]
+	frisch gemerkte[listenbrainz.Neu]
 
 	hausMu sync.Mutex // the collection as last read (sammlung)
 	haus   map[string]jellyfin.Kuenstler
