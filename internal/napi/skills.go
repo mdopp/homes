@@ -74,12 +74,12 @@ func (a *auftraege) skills(w http.ResponseWriter, r *http.Request) ([]laib.Skill
 		sagFehler(w, http.StatusServiceUnavailable, saysKeinLaibSkills)
 		return nil, false
 	}
-	if list, ok := a.vorrat.liste(a.laib.Skills); ok {
+	if list, ok := a.vorrat.liste(a.skillsHolen); ok {
 		return list, true
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), skillWait)
 	defer cancel()
-	list, err := a.laib.Skills(ctx)
+	list, err := a.skillsHolen(ctx)
 	switch {
 	case err == nil:
 		a.vorrat.merken(list)
@@ -93,6 +93,26 @@ func (a *auftraege) skills(w http.ResponseWriter, r *http.Request) ([]laib.Skill
 	}
 	protokoll.Printf("homes: skills: %v", err)
 	return nil, false
+}
+
+// skillsHolen is Laib's list and the Werkstatt's knowledge, which is the text
+// of the standing card „Wissen“ (laib#1462: Laib does not pass it on). A board
+// that does not answer leaves the knowledge out, never the skills.
+func (a *auftraege) skillsHolen(ctx context.Context) ([]laib.Skill, error) {
+	list, err := a.laib.Skills(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list = slices.DeleteFunc(list, func(s laib.Skill) bool { return s.Kind == "wissen" })
+	text, err := a.brett.Wissen(ctx)
+	if err != nil {
+		protokoll.Printf("homes: skills: the knowledge: %v", err)
+	}
+	if text != "" {
+		list = append(list, laib.Skill{Name: "wissen", Kind: "wissen", Source: "box", Status: "read", Body: text,
+			Description: "Was die Werkstatt über den Besitzer und diese Box gelernt hat; geändert nur mit seinem Ja auf der Karte „Wissen“."})
+	}
+	return list, nil
 }
 
 // GET /napi/skills: {"skills": […]}, Pflichten first, then Grundsätze and Wissen, each by title.
@@ -127,7 +147,7 @@ func (a *auftraege) skill(w http.ResponseWriter, r *http.Request) (laib.Skill, [
 	}
 	i := slices.IndexFunc(list, func(s laib.Skill) bool { return s.Name == name })
 	if i < 0 { // a skill newer than the kept list: Laib's own answer once more
-		if frisch, err := a.laib.Skills(r.Context()); err == nil {
+		if frisch, err := a.skillsHolen(r.Context()); err == nil {
 			a.vorrat.merken(frisch)
 			list, i = frisch, slices.IndexFunc(frisch, func(s laib.Skill) bool { return s.Name == name })
 		}
