@@ -120,6 +120,19 @@ func (l *Lautsprecher) musikBox(ctx context.Context, id string) (string, error) 
 	return id, nil
 }
 
+// amGeraet is the music as the speaker itself says it plays: Music Assistant
+// calls its player idle for a while now and then though it goes on (field
+// report 2026-12-27). Only Music Assistant's own stream counts, by its port.
+func (l *Lautsprecher) amGeraet(ctx context.Context, id string) MusikDort {
+	reg, _ := l.HA.CachedRegistry(ctx)
+	if g := bei(reg, id, "cast"); g != "" {
+		if s, err := l.stand(ctx, g); err == nil && strings.Contains(inhalt(s), ":8097/") {
+			return musikDort(s)
+		}
+	}
+	return MusikDort{}
+}
+
 // musikDienst are the orders to the music there, by the app's word.
 var musikDienst = map[string]string{"pause": "media_pause", "weiter": "media_play", "vor": "media_next_track", "zurueck": "media_previous_track",
 	"springen": "media_seek", "laut": "volume_set", "aus": "media_stop"}
@@ -137,7 +150,9 @@ func (l *Lautsprecher) MusikSteuern(ctx context.Context, id, was string, wert fl
 	}
 	vorher := musikDort(s)
 	if !vorher.Da {
-		return vorher, "", nil
+		if vorher = l.amGeraet(ctx, id); !vorher.Da {
+			return vorher, "", nil
+		}
 	}
 	if strings.HasPrefix(was, "schlaf") {
 		l.schlafen(ctx, id, was, wert, func(s ha.State) (Dort, string) { d := musikDort(s); return d.Dort, d.Titel })

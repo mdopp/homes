@@ -36,6 +36,7 @@ type Quelle struct {
 	Adresse string // GitHub's list of the releases; its /latest is the newest fixed one
 	Fetch   abruf.Fetcher
 	Now     func() time.Time
+	Neu     func() // a newer release than the last one known came; set before the first question, nil: nobody listens
 
 	mu         sync.Mutex
 	neu, vorab stand
@@ -95,8 +96,12 @@ func (q *Quelle) sagen(s *stand, gilt time.Duration, lesen func(context.Context)
 				return
 			}
 			q.mu.Lock()
-			defer q.mu.Unlock()
+			neu := s.version != "" && s.version != v
 			s.version, s.naech = v, q.Now().Add(gilt)
+			q.mu.Unlock()
+			if neu && q.Neu != nil {
+				q.Neu()
+			}
 		}()
 	}
 	return s.version

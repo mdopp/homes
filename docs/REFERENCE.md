@@ -2081,6 +2081,10 @@ asks the internet and waits for its button.
   as Laib tells it nothing), at most every
   10s, the last always; the app then asks `GET /napi/jetzt`. No data
   rides along: each phone gets its own person's lines.
+  `version` (`{}`, owner 2026-12-27: „die Box macht es und schickt eine
+  Push Nachricht“): to every stream when the box saw a newer release of
+  the app; the app then asks `GET /napi/kann` and says it if it is newer
+  than itself. Lost, the app hears it when its stream opens.
 - `GET /napi/portal/start/addable` is what the device picker and the
   app-icon menu read: the actuators (`light|switch|cover|climate|media_player|lock`;
   the camera widget, its snapshot route and the entity history are gone,

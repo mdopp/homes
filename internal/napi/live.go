@@ -696,7 +696,10 @@ func (l *live) sharedOut(teil string) {
 // out sends one frame of event to every open stream, or with person set
 // to set to that person's; one too slow to take it loses it. How many streams it went to.
 func (l *live) out(event string, payload map[string]string, person string) int {
-	data, _ := json.Marshal(payload)
+	data := []byte("{}")
+	if payload != nil {
+		data, _ = json.Marshal(payload)
+	}
 	frame := []byte("event: " + event + "\ndata: " + string(data) + "\n\n")
 	l.mu.Lock()
 	defer l.mu.Unlock()

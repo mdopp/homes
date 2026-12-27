@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -121,6 +122,46 @@ func TestVorab(t *testing.T) {
 	}
 	if (*Quelle)(nil).Vorab() != "" {
 		t.Error("none is none")
+	}
+}
+
+// A newer release is told, the first one known is not: a restart tells nobody anything.
+func TestNeu(t *testing.T) {
+	var mu sync.Mutex
+	tag := "v4.1.47"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		io.WriteString(w, `{"tag_name":"`+tag+`","assets":[{"name":"app-release.apk"}]}`)
+	}))
+	defer srv.Close()
+	now, gesagt := time.Now(), make(chan struct{}, 9)
+	q := &Quelle{Adresse: srv.URL, Fetch: abruf.Fetcher{AllowPrivate: true}, Neu: func() { gesagt <- struct{}{} }}
+	q.Now = func() time.Time { return now }
+	bis := func(v string) {
+		t.Helper()
+		for range 300 {
+			if q.Neueste() == v {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("never %s", v)
+	}
+	weiter := func() { q.mu.Lock(); now = now.Add(2 * time.Hour); q.mu.Unlock() }
+	bis("4.1.47")
+	mu.Lock()
+	tag = "v4.1.48"
+	mu.Unlock()
+	weiter()
+	bis("4.1.48")
+	select {
+	case <-gesagt:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a newer one was not told")
+	}
+	if len(gesagt) > 0 {
+		t.Error("told more than once")
 	}
 }
 

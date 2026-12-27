@@ -281,6 +281,9 @@ func Routen(c Config) []modul.Route {
 	if c.Wartet != nil {
 		lv.wartet, lv.admin = c.Wartet.Kennung, c.Einrichtung.IstAdmin
 	}
+	if c.AppVersion != nil { // a newer app is there: every phone that listens asks what it is (owner 2026-12-27)
+		c.AppVersion.Neu = func() { lv.out("version", nil, "") }
+	}
 	lv.whoami = c.Whoami    // a stream's person, for her korrektur and messung frames
 	if c.Antworten != nil { // a correction of one's own contacts waiting for the phone: its frame (field bug 2026-11-29)
 		c.Antworten.Beobachten(func(f kontaktantwort.Frage) {
