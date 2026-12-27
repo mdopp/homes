@@ -13,6 +13,7 @@ import (
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
+	"github.com/mdopp/homes/internal/familie"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
@@ -35,6 +36,7 @@ type (
 		Fragen   bool        `json:"fragen,omitempty"`  // this person may have them checked („Daten prüfen lassen“)
 		Gruppen  []string    `json:"gruppen,omitempty"` // to choose from, for who may change a contact's
 		Gaeste   bool        `json:"gaeste,omitempty"`  // who visits: their buttons are on „Einladen“
+		Wege     []fdZeile   `json:"wege,omitempty"`    // what else is done with one's own: names, groups, faces, Familie (seite_app.go)
 	}
 	koKontakt struct {
 		UID     string    `json:"uid,omitempty"`
@@ -43,6 +45,7 @@ type (
 		Seite   string    `json:"seite,omitempty"`
 		Zeilen  []koZeile `json:"zeilen,omitempty"`
 		Gruppen []string  `json:"gruppen,omitempty"`
+		Fehlt   string    `json:"fehlt,omitempty"`   // what the link would ask for, where this person may ask
 		Antwort *koOffen  `json:"antwort,omitempty"` // came back on a link, not decided
 		Knoepfe []fdKnopf `json:"knoepfe,omitempty"` // photos, documents, messages: only where there is something
 	}
@@ -105,7 +108,9 @@ func KontakteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 		}
 		out := koAntwort{Satz: satz, Teile: []koTeil{koBuch(r, cfg, sp.T(texte.KontakteHaushalt), sp.T(texte.KontakteLeer), kontaktantwort.Haushalt, haus)}}
 		if meine {
-			out.Teile = append(out.Teile, koBuch(r, cfg, sp.T(texte.KontakteMeine), sp.T(texte.MeineKontakteLeer), kontaktantwort.Privat, eigen))
+			t := koBuch(r, cfg, sp.T(texte.KontakteMeine), sp.T(texte.MeineKontakteLeer), kontaktantwort.Privat, eigen)
+			t.Wege = koWege(r, cfg, eigen)
+			out.Teile = append(out.Teile, t)
 		}
 		if cfg.Gaeste != nil && isAdmin(r) {
 			out.Teile = append(out.Teile, koGaeste(sp, cfg))
@@ -129,6 +134,13 @@ func koBuch(r *http.Request, cfg StartConfig, titel, leer, buch string, all []ca
 		if haus && k.UID != "" { // the links are the shared card's, as on its page
 			k.Gruppen, k.Knoepfe = haushalt.Gruppen(ct), knoepfe(ct)
 		}
+		if k.UID != "" && t.Fragen {
+			k.Fehlt = strings.Join(kontaktantwort.FehltWorte(texte.Von(r), kontaktantwort.Fehlt(ct, cfg.PhoneCountry)), " · ")
+		}
+		if k.UID != "" && !ct.IsFirm() && seiteMitFamilie(r, cfg) {
+			key := map[bool]string{true: familie.Haushalt, false: familie.Handy}[haus] + "/" + k.UID
+			k.Knoepfe = append(k.Knoepfe, saSeite(texte.Von(r).T(texte.FamilieTitel), seiteFamilie, key))
+		}
 		t.Kontakte = append(t.Kontakte, k)
 	}
 	slices.SortStableFunc(t.Kontakte, func(a, b koKontakt) int { return cmp.Compare(namen.Plain(a.Name), namen.Plain(b.Name)) })
@@ -136,6 +148,41 @@ func koBuch(r *http.Request, cfg StartConfig, titel, leer, buch string, all []ca
 		t.Hinweis = leer
 	}
 	return t
+}
+
+// koWege are the pages that tidy one's own contacts, each only where there is one; what waits is counted.
+func koWege(r *http.Request, cfg StartConfig, all []caldav.Contact) (out []fdZeile) {
+	sp, arten := texte.Von(r), seitenArten()
+	weg := func(art, wort, text string) {
+		if arten[art].da(r, cfg) {
+			out = append(out, fdZeile{Titel: wort, Text: text, Knoepfe: []fdKnopf{saSeite(wort, art, "")}})
+		}
+	}
+	offen := func(n int) string {
+		return map[bool]string{true: texte.Anzahl(n, "Vorschlag wartet", "Vorschläge warten")}[n > 0]
+	}
+	weg(seiteFamilie, sp.T(texte.FamilieTitel), "Wer wie zu dir steht")
+	weg(seiteGruppen, sp.T(texte.GruppenTitel), texte.Anzahl(len(kontaktantwort.Gruppenliste(all)), "Gruppe", "Gruppen"))
+	if seiteEigene(r, cfg) {
+		vs, stand := aufraeumenVorschlaege(r, cfg, all)
+		n := len(aufraeumenGehalten(r, cfg, all))
+		for _, v := range vs {
+			if stand[v.UID] != kontaktantwort.Angenommen {
+				n++
+			}
+		}
+		if n > 0 || len(aufraeumenErledigt(r, cfg, all)) > 0 {
+			weg(seiteAufraeumen, sp.T(texte.Aufraeumen), offen(n))
+		}
+	}
+	if privatEigen(r, cfg) {
+		if n := len(cfg.Gesichter.Paare()) + len(cfg.Gesichter.Fragen()) + len(cfg.Gesichter.Wer()); n > 0 {
+			weg(seiteGesichter, "Gesichter auf deinen Fotos", offen(n))
+		}
+	}
+	weg(seiteWer, sp.T(texte.WerIstWer), "Zwei Karten, ein Mensch?")
+	weg(seiteTelefonbuch, "Fürs Telefonbuch", "Vorschläge aus deinem Archiv")
+	return out
 }
 
 var koArten = map[string]string{"mobil": "Mobil", "privat": "Privat", "geschaeftlich": "Geschäftlich"}

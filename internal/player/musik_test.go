@@ -2,6 +2,7 @@ package player
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"testing"
 
@@ -81,6 +82,28 @@ func TestMusikNachDemRadio(t *testing.T) {
 	}
 	if d, _, err := l.MusikSteuern(ctx, k, "pause", 0); err != nil || d.Spielt || !d.Da {
 		t.Errorf("paused: %+v %v", d, err)
+	}
+}
+
+// Music Assistant calls its player idle now and then while the speaker plays on
+// (field report 2026-12-27): then the speaker's own word counts, where it is
+// Music Assistant's stream; anything else that plays there does not.
+func TestMusikAmGeraet(t *testing.T) {
+	l, f := boxen(t)
+	kann := func(mehr map[string]any) map[string]any {
+		m := map[string]any{"friendly_name": "Küche", "supported_features": kannPlay | kannSeek | kannPause | kannStop | kannLaut, "volume_level": 0.2}
+		maps.Copy(m, mehr)
+		return m
+	}
+	f.SetRegistries(nil, []map[string]any{{"id": "c", "identifiers": [][]string{{"cast", "ddd3b687070104cf22c1"}}}, {"id": "m", "identifiers": [][]string{{"music_assistant", "ddd3b687-0701-04cf-22c1"}}}},
+		[]map[string]any{{"entity_id": "media_player.kueche", "device_id": "c", "platform": "cast"}, {"entity_id": "media_player.ma", "device_id": "m", "platform": "music_assistant"}})
+	f.Set("media_player.ma", "idle", kann(nil))
+	for inhalt, da := range map[string]bool{"http://192.0.2.7:8097/single/x.flac": true, "https://funk.example/strom": false, "": false} {
+		f.Set("media_player.kueche", "playing", kann(map[string]any{"media_content_id": inhalt, "media_title": "Lied", "media_position": 53}))
+		d, _, err := l.MusikSteuern(daheim.Erlaubt(t.Context()), "media_player.ma", "stand", 0)
+		if err != nil || d.Da != da || da && (d.Titel != "Lied" || !d.Spielt) {
+			t.Errorf("%q: %+v %v", inhalt, d, err)
+		}
 	}
 }
 

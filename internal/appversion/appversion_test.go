@@ -1,9 +1,12 @@
 package appversion
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,4 +123,69 @@ func TestVorab(t *testing.T) {
 	if (*Quelle)(nil).Vorab() != "" {
 		t.Error("none is none")
 	}
+}
+
+// A newer release is told, the first one known is not: a restart tells nobody anything.
+func TestNeu(t *testing.T) {
+	var mu sync.Mutex
+	tag := "v4.1.47"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		io.WriteString(w, `{"tag_name":"`+tag+`","assets":[{"name":"app-release.apk"}]}`)
+	}))
+	defer srv.Close()
+	now, gesagt := time.Now(), make(chan struct{}, 9)
+	q := &Quelle{Adresse: srv.URL, Fetch: abruf.Fetcher{AllowPrivate: true}, Neu: func() { gesagt <- struct{}{} }}
+	q.Now = func() time.Time { return now }
+	bis := func(v string) {
+		t.Helper()
+		for range 300 {
+			if q.Neueste() == v {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("never %s", v)
+	}
+	weiter := func() { q.mu.Lock(); now = now.Add(2 * time.Hour); q.mu.Unlock() }
+	bis("4.1.47")
+	mu.Lock()
+	tag = "v4.1.48"
+	mu.Unlock()
+	weiter()
+	bis("4.1.48")
+	select {
+	case <-gesagt:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a newer one was not told")
+	}
+	if len(gesagt) > 0 {
+		t.Error("told more than once")
+	}
+}
+
+// The box looks by itself: whoever opens the app first has the answer.
+func TestLaufen(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		const one = `{"tag_name":"v4.1.47","assets":[{"name":"app-release.apk"}]}`
+		io.WriteString(w, map[bool]string{true: one, false: "[" + one + "]"}[strings.HasSuffix(r.URL.Path, "/latest")])
+	}))
+	defer srv.Close()
+	q := &Quelle{Adresse: srv.URL, Fetch: abruf.Fetcher{AllowPrivate: true}, Now: time.Now}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { q.Laufen(ctx, time.Hour); close(done) }()
+	for range 200 {
+		q.mu.Lock()
+		da := q.neu.version == "4.1.47" && q.vorab.version == "4.1.47"
+		q.mu.Unlock()
+		if da {
+			stop()
+			<-done
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("nobody asked, nothing known")
 }

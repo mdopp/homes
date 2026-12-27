@@ -1,7 +1,7 @@
 // Package appversion knows the newest fixed release of the Homes app
 // (owner 2026-12-27: the app says when there is a newer one and updates
 // itself on a tap). The box asks GitHub, so that no phone has to only to look:
-// at most every six hours (a test version: every half hour), and only while somebody uses the app. Nothing
+// by itself, every hour (a test version: every quarter), so the first look at the app has it. Nothing
 // about anybody goes out.
 package appversion
 
@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	gilt      = 6 * time.Hour
-	giltVorab = 30 * time.Minute
+	gilt      = time.Hour
+	giltVorab = 15 * time.Minute
 	nochmal   = time.Hour // after GitHub did not answer
 	datei     = "app-release.apk"
 )
@@ -36,6 +36,7 @@ type Quelle struct {
 	Adresse string // GitHub's list of the releases; its /latest is the newest fixed one
 	Fetch   abruf.Fetcher
 	Now     func() time.Time
+	Neu     func() // a newer release than the last one known came; set before the first question, nil: nobody listens
 
 	mu         sync.Mutex
 	neu, vorab stand
@@ -69,6 +70,20 @@ func (q *Quelle) Vorab() string {
 	return q.sagen(&q.vorab, giltVorab, q.lesenVorab)
 }
 
+// Laufen looks by itself until ctx ends, so nobody opens the app to an old answer.
+func (q *Quelle) Laufen(ctx context.Context, every time.Duration) {
+	for t := time.NewTicker(every); ; {
+		q.Neueste()
+		q.Vorab()
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+	}
+}
+
 func (q *Quelle) sagen(s *stand, gilt time.Duration, lesen func(context.Context) (string, error)) string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -81,8 +96,12 @@ func (q *Quelle) sagen(s *stand, gilt time.Duration, lesen func(context.Context)
 				return
 			}
 			q.mu.Lock()
-			defer q.mu.Unlock()
+			neu := s.version != "" && s.version != v
 			s.version, s.naech = v, q.Now().Add(gilt)
+			q.mu.Unlock()
+			if neu && q.Neu != nil {
+				q.Neu()
+			}
 		}()
 	}
 	return s.version

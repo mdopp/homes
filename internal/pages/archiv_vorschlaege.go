@@ -248,14 +248,16 @@ func telUebernehmen(ctx context.Context, cfg StartConfig, me string, gewaehlt []
 }
 
 // telGesagt is what the last tap did, in plain words.
-func telGesagt(q url.Values) string {
+func telGesagt(q url.Values) string { return gesagt(telWorte(q)) }
+
+func telWorte(q url.Values) (said, problem string) {
 	n, _ := strconv.Atoi(q.Get("n"))
 	nicht, _ := strconv.Atoi(q.Get("nicht"))
-	said := map[string]string{"nehmen": fmt.Sprintf("%d übernommen. Sie kommen beim nächsten Abgleich auf dein Handy.", n), "nein": fmt.Sprintf("Gemerkt: %d kommen nicht wieder.", n)}[q.Get("m")]
-	problem := map[string]string{"zu": "Dein Archiv ist inzwischen zu. Öffne es, dann geht es weiter.", "nichts": "Hake zuerst an, was du übernehmen willst.",
+	said = map[string]string{"nehmen": fmt.Sprintf("%d übernommen. Sie kommen beim nächsten Abgleich auf dein Handy.", n), "nein": fmt.Sprintf("Gemerkt: %d kommen nicht wieder.", n)}[q.Get("m")]
+	problem = map[string]string{"zu": "Dein Archiv ist inzwischen zu. Öffne es, dann geht es weiter.", "nichts": "Hake zuerst an, was du übernehmen willst.",
 		"fehler": "Homes erreicht dein Adressbuch gerade nicht. Versuch es gleich noch einmal."}[q.Get("m")]
 	if nicht > 0 {
 		problem = fmt.Sprintf("%d gingen nicht: Die Karte hat sich inzwischen geändert, oder es wartet schon eine Änderung fürs Handy.", nicht)
 	}
-	return gesagt(said, problem)
+	return said, problem
 }

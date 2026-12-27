@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 // app only draws them.
 type (
 	fdAntwort struct {
+		Titel  string    `json:"titel,omitempty"` // the page's name (seite_app.go)
 		Karten []fdKarte `json:"karten"`
 		Stumm  []string  `json:"stumm,omitempty"` // a source that did not answer, in a sentence
 		Satz   string    `json:"satz,omitempty"`  // what the button did
@@ -29,10 +31,12 @@ type (
 	fdZeile struct {
 		Titel   string    `json:"titel,omitempty"`
 		Text    string    `json:"text,omitempty"`
-		Mehr    string    `json:"mehr,omitempty"` // the worker's report, folded
+		Mehr    string    `json:"mehr,omitempty"`   // the worker's report, folded
+		Bilder  [][]byte  `json:"bilder,omitempty"` // faces, small
 		Knoepfe []fdKnopf `json:"knoepfe,omitempty"`
 	}
-	// fdKnopf opens Link, or sends Tun, ID and Name back, after Frage when there is one.
+	// fdKnopf opens Link, or sends Tun, ID and Name back, after Frage when there is one;
+	// on seite_app.go's pages it opens the Seite, or sends Mit and what Felder ask for.
 	fdKnopf struct {
 		Wort   string `json:"wort"`
 		Haupt  bool   `json:"haupt,omitempty"`
@@ -43,6 +47,12 @@ type (
 		ID     int    `json:"id,omitempty"`
 		Name   string `json:"name,omitempty"`
 		Wert   string `json:"wert,omitempty"` // a guest's choice for the thing Name (gast_app.go)
+
+		Seite   string     `json:"seite,omitempty"`
+		Mit     url.Values `json:"mit,omitempty"`
+		Felder  []fdFeld   `json:"felder,omitempty"`
+		Rueck   url.Values `json:"rueck,omitempty"`   // sent, it undoes the button
+		Zurueck bool       `json:"zurueck,omitempty"` // done, this page is no more
 	}
 )
 

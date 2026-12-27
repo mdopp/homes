@@ -55,6 +55,7 @@ geraet GET /napi/portal/favorites
 geraet GET /napi/portal/start/addable
 geraet GET /napi/portal/state
 geraet GET /napi/rezepte
+geraet GET /napi/seite
 geraet GET /napi/sicherung/letzte
 geraet GET /napi/sicherung/letzte/{quelle}/{pfad...}
 geraet GET /napi/sicherung/schluessel
@@ -110,6 +111,7 @@ geraet POST /napi/messen/{id}/antwort
 geraet POST /napi/messen/{id}/ergebnis
 geraet POST /napi/notizen
 geraet POST /napi/portal/watch
+geraet POST /napi/seite
 geraet POST /napi/sicherung/fehlend
 geraet POST /napi/sicherung/uploads
 geraet POST /napi/skills/neu
