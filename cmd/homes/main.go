@@ -24,6 +24,7 @@ import (
 	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/party"
 	"github.com/mdopp/homes/internal/plugin"
 	"github.com/mdopp/homes/internal/protokoll"
 
@@ -675,7 +676,7 @@ func main() {
 	}
 	cfg.AppVersion = appversion.New(hh.Fetcher)
 	mischer := mixFromEnv(hh.Fetcher, dataDir, hh.Loc)
-	cfg.Sammlung = sammlungFromEnv(mischer, hh.Fetcher, dataDir)
+	cfg.Sammlung, cfg.Party = sammlungFromEnv(mischer, hh.Fetcher, dataDir), party.FromEnv()
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
 		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mischer,
 		samba: samba.FromEnv(), sambaHost: os.Getenv("HOMES_SAMBA_HOST"),

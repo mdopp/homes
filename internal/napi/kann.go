@@ -44,6 +44,9 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 	if admin && c.Gaeste != nil { // „Einladen“ on the app's Kontakte (homes ADR 0007 §8)
 		k.MehrDazu("gaeste")
 	}
+	if admin && c.Party != nil { // „Party“ below the speakers
+		k.MehrDazu("party")
+	}
 	if c.AppsURL != "" { // the box's pages and apps, everyone's
 		k.MehrDazu("apps")
 		k.AppsURL = c.AppsURL + "/"
