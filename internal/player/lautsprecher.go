@@ -89,7 +89,7 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 	slices.SortStableFunc(states, func(a, b ha.State) int { return cmp.Compare(btoi(ma(a.EntityID)), btoi(ma(b.EntityID))) })
 	boxen, schon := []Box{}, map[string]bool{}
 	for _, s := range states {
-		if !nimmtAdresse(s) || reg.Hidden[s.EntityID] || slices.Contains(ohneAdresse, reg.Platforms[s.EntityID]) {
+		if !nimmtAdresse(s) || reg.Hidden[s.EntityID] || nurAnsage(reg, s.EntityID) || slices.Contains(ohneAdresse, reg.Platforms[s.EntityID]) {
 			continue
 		}
 		if t := reg.Twins[s.EntityID]; t != "" {
@@ -102,6 +102,20 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return boxen, nil
+}
+
+// nurAnsage: a voice satellite's own player, which Music Assistant plays on
+// under the satellite's name; one speaker stands in the list once.
+func nurAnsage(reg ha.Registry, id string) bool {
+	if reg.Platforms[id] != "esphome" || reg.DeviceNames[id] == "" {
+		return false
+	}
+	for e, p := range reg.Platforms {
+		if p == musicAssistant && strings.HasPrefix(e, "media_player.") && reg.DeviceNames[e] == reg.DeviceNames[id] {
+			return true
+		}
+	}
+	return false
 }
 
 func btoi(b bool) int {
@@ -265,7 +279,8 @@ type Dort struct {
 	Spielt   bool     `json:"spielt"`
 	Springt  bool     `json:"springt"`
 	Sekunden *float64 `json:"sekunden,omitempty"`
-	Laut     *float64 `json:"laut,omitempty"` // 0 to 1
+	Laut     *float64 `json:"laut,omitempty"`   // 0 to 1
+	Schlaf   *int     `json:"schlaf,omitempty"` // seconds until its sleep timer stops it, or AmEnde
 }
 
 func dort(s ha.State, adresse string, war lauf) Dort {
@@ -283,7 +298,8 @@ func dort(s ha.State, adresse string, war lauf) Dort {
 }
 
 // Steuern does was to the episode on the speaker (stand looks only; pause,
-// weiter, springen to wert seconds, laut to wert of 0 to 1) and says how it
+// weiter, springen to wert seconds, laut to wert of 0 to 1; schlaf in wert
+// minutes, schlafbis when it is at wert seconds) and says how it
 // stands then. Something else that plays there by now is left alone.
 func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wert float64) (Dort, string, error) {
 	id, _, _, err := l.ziel(ctx, id, adresse)
@@ -296,7 +312,13 @@ func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wer
 	}
 	war := l.war(id)
 	d := dort(s, adresse, war)
-	if was == "stand" || !d.Da {
+	if strings.HasPrefix(was, "schlaf") && d.Da {
+		l.schlafen(ctx, id, was, wert, func(s ha.State) (Dort, string) { return dort(s, adresse, war), "" })
+	}
+	if d.Da {
+		d.Schlaf = l.schlaf(ctx, id)
+	}
+	if was == "stand" || !d.Da || strings.HasPrefix(was, "schlaf") {
 		return d, "", nil
 	}
 	in, dienst, daten := func(Dort) bool { return true }, "", map[string]any{"entity_id": id}
@@ -322,7 +344,10 @@ func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wer
 	}
 	// read back: a speaker takes a moment, and some do not do it
 	s, _ = l.warten(ctx, id, 3*time.Second, func(s ha.State) bool { return in(dort(s, adresse, war)) })
-	return dort(s, adresse, war), kontext, nil
+	schlaf := d.Schlaf
+	d = dort(s, adresse, war)
+	d.Schlaf = schlaf
+	return d, kontext, nil
 }
 
 // stand is a speaker's state now; ErrKeinLautsprecher for anything else.
