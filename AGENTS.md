@@ -74,6 +74,14 @@ wake word, also set once in Laib (box.yml `wakeword:` → `HOMES_WAKEWORD`,
 *Okay Nabu* by default; owner 2026-12-04: „Hey Mycroft“ woke the only
 speaker 4× in 3 days, all false alarms); nothing trains a wake word.
 
+**Everything exists once (owner, 2026-12-27: „Es gilt immer: single source of
+truth“; gestaltung ADR 0002 §15).** Before you build a list, a control, a word
+or an answer, look for the one that is there and use or extend it: one
+function draws a thing wherever it stands, one place in `internal/texte` holds
+a word, one answer of `/napi` serves every screen that shows the same thing.
+`scripts/ratchet.py` (dupl) finds copied code; a copy written differently it
+cannot see, so look first.
+
 **Scripts are welcome (owner, 2026-10-24).** Use them wherever they make
 Homes better to use — the pressed button's "Speichert …" (`pressScript`),
 a part fetched after the page, a live state, recording. A page need not
