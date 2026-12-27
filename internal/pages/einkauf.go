@@ -1,10 +1,10 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/platte"
 	"github.com/mdopp/homes/internal/protokoll"
 
@@ -205,65 +204,12 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 			default:
 				said, err = cfg.Wuensche.Stufe(ctx, r.PostForm.Get("uid"), r.PostForm.Get("schritt"))
 			}
-		case "neu":
-			name := strings.Join(strings.Fields(r.PostForm.Get("name")), " ")
-			if name == "" || len([]rune(name)) > 60 {
-				http.Error(w, "Wie soll die Liste heißen? Ein Name mit höchstens 60 Zeichen.", http.StatusBadRequest)
-				return
-			}
-			who := ""
-			if r.PostForm.Get("fuer") == "mich" {
-				who = person
-			}
-			var ref caldav.ListRef
-			ref, err = l.DAV.MakeList(ctx, who, notes.Slug(name), name)
-			if errors.Is(err, caldav.ErrListExists) {
-				http.Error(w, "Eine Liste mit diesem Namen gibt es schon.", http.StatusConflict)
-				return
-			}
-			if err == nil {
-				protokoll.Printf("homes: einkauf: %s made the list %s", person, ref.ID())
-				http.Redirect(w, r, listPath(ref)+sep(listPath(ref))+"neu=1", http.StatusSeeOther)
-				return
-			}
-		case "loeschen":
-			if l.Ref == caldav.Einkauf {
-				http.Error(w, "Die Einkaufsliste des Haushalts bleibt.", http.StatusBadRequest)
-				return
-			}
-			ziel := EinkaufPath + "?geloescht=1"
-			if cfg.Papierkorb != nil { // haus#174: what it held, for 30 days
-				var lists []caldav.List
-				var a caldav.Abzug
-				if lists, err = l.DAV.Lists(ctx, person); err == nil {
-					a, err = l.DAV.ListAbzug(ctx, l.Ref)
-				}
-				if err != nil {
-					break
-				}
-				name, _ := listName(lists, l.Ref)
-				e, kerr := cfg.Papierkorb.Rein("liste", name, person, listeImKorb{Ref: l.Ref.ID(), Name: name, Abzug: a})
-				if kerr != nil {
-					protokoll.Printf("homes: einkauf: papierkorb: %v", kerr)
-					http.Error(w, "Die Liste ließ sich gerade nicht in den Papierkorb legen; sie bleibt. Versuch es gleich noch einmal.", http.StatusServiceUnavailable)
-					return
-				}
-				ziel = EinkaufPath + "?geloescht=" + e.ID
-			}
-			if err = l.DAV.DeleteList(ctx, l.Ref); err == nil {
-				protokoll.Printf("homes: einkauf: %s deleted the list %s", person, l.Ref.ID())
+		case "neu", "loeschen", "zurueckholen":
+			var ziel string
+			if ziel, err = listeTat(ctx, listen(cfg), l.Ref, person, r); err == nil {
 				http.Redirect(w, r, ziel, http.StatusSeeOther)
 				return
 			}
-		case "zurueckholen":
-			ref, said, zerr := listeZurueck(ctx, cfg, l, person, r.PostForm.Get("id"))
-			if zerr != nil {
-				http.Error(w, said, http.StatusConflict)
-				return
-			}
-			protokoll.Printf("homes: einkauf: %s put the list %s back", person, ref.ID())
-			http.Redirect(w, r, listPath(ref)+map[bool]string{true: "?", false: "&"}[ref == caldav.Einkauf]+"zurueck=1", http.StatusSeeOther)
-			return
 		default:
 			http.Error(w, "Das geht hier nicht.", http.StatusBadRequest)
 			return
@@ -271,7 +217,10 @@ func Einkauf(cfg StartConfig) http.HandlerFunc {
 		if err != nil {
 			// a sentence at the bottom, the page as it was (homesScript)
 			code, say := http.StatusServiceUnavailable, saysEinkaufWrite
+			var nein *einkauf.Nein
 			switch {
+			case errors.As(err, &nein):
+				code, say = nein.Code, nein.Satz
 			case errors.Is(err, einkauf.ErrNoLine):
 				code, say = http.StatusConflict, err.Error()
 			case errors.Is(err, caldav.ErrChanged):
@@ -768,64 +717,41 @@ func germanDate(d string) string {
 // einkaufTitle is a wish's title half ("Wanda – Salbei" is Salbei).
 func einkaufTitle(s string) string { _, t := einkauf.Teile(s); return t }
 
-// listeImKorb is a deleted list in the Papierkorb (haus#174): which, its
-// name, and what it held.
-type listeImKorb struct {
-	Ref   string       `json:"ref"`
-	Name  string       `json:"name"`
-	Abzug caldav.Abzug `json:"abzug"`
+// listen makes, deletes and brings back the lists of cfg.
+func listen(cfg StartConfig) einkauf.Verwalten {
+	return einkauf.Verwalten{Listen: cfg.Einkauf, Korb: cfg.Papierkorb}
 }
 
-// listeZurueck makes a deleted list again with all its lines; only its
-// person may for a personal list. The list, or a sentence why not.
-func listeZurueck(ctx context.Context, cfg StartConfig, l *einkauf.Liste, person, id string) (caldav.ListRef, string, error) {
-	if cfg.Papierkorb == nil {
-		return caldav.ListRef{}, papierkorb.ErrWeg.Error(), papierkorb.ErrWeg
+// listeTat is a list made, deleted or brought back, and the page that shows it.
+func listeTat(ctx context.Context, v einkauf.Verwalten, ref caldav.ListRef, person string, r *http.Request) (string, error) {
+	var err error
+	var id, sagt string
+	switch r.PostForm.Get("tun") {
+	case "neu":
+		ref, err = v.Neu(ctx, person, r.PostForm.Get("name"), r.PostForm.Get("fuer") == "mich")
+		sagt = "neu=1"
+	case "loeschen":
+		id, err = v.Loeschen(ctx, person, ref.ID())
+		return EinkaufPath + "?geloescht=" + cmp.Or(id, "1"), err
+	default:
+		ref, err = v.Zurueckholen(ctx, person, r.PostForm.Get("id"))
+		sagt = "zurueck=1"
 	}
-	e, err := cfg.Papierkorb.Holen("liste", id)
-	var d listeImKorb
-	if err == nil {
-		err = json.Unmarshal(e.Daten, &d)
-	}
-	ref, ok := caldav.ParseListRef(d.Ref)
-	if err != nil || !ok || (ref.Personal() && ref.Person != person) {
-		return ref, papierkorb.ErrWeg.Error(), papierkorb.ErrWeg
-	}
-	if _, err := l.DAV.MakeList(ctx, ref.Person, strings.TrimPrefix(ref.Slug, "liste-"), d.Name); err != nil && !errors.Is(err, caldav.ErrListExists) {
-		protokoll.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
-		return ref, "Die Liste ließ sich gerade nicht zurückholen. Versuch es gleich noch einmal; sie bleibt im Papierkorb.", err
-	}
-	if err := l.DAV.ListZurueck(ctx, ref, d.Abzug); err != nil {
-		protokoll.Printf("homes: einkauf: zurueck %s: %v", d.Ref, err)
-		return ref, "Die Liste ist wieder da, aber nicht alle Zeilen kamen zurück. Versuch es gleich noch einmal.", err
-	}
-	cfg.Papierkorb.Raus(e.ID)
-	return ref, "", nil
+	return listPath(ref) + sep(listPath(ref)) + sagt, err
 }
 
 // papierkorbListen is Listen verwalten's „Gelöscht“: the lists this person
 // may put back, each with Zurückholen and how long it still can.
 func papierkorbListen(cfg StartConfig, person string, nur string) string {
-	if cfg.Papierkorb == nil {
-		return ""
-	}
 	var b strings.Builder
 	_, loc := cfg.clock()
-	for _, e := range cfg.Papierkorb.Liste("liste") {
-		var d listeImKorb
-		if json.Unmarshal(e.Daten, &d) != nil {
+	for _, e := range listen(cfg).Geloeschte(person) {
+		if nur != "" && e.ID != nur {
 			continue
 		}
-		ref, ok := caldav.ParseListRef(d.Ref)
-		if !ok || (ref.Personal() && ref.Person != person) || (nur != "" && e.ID != nur) {
-			continue
-		}
-		b.WriteString(`<li><span class=was>„` + html.EscapeString(d.Name) + `“ <small>` + html.EscapeString(count(len(d.Abzug.Objekte), "Zeile", "Zeilen")) +
+		b.WriteString(`<li><span class=was>„` + html.EscapeString(e.Name) + `“ <small>` + html.EscapeString(count(e.Zeilen, "Zeile", "Zeilen")) +
 			` · bis ` + e.Bis().In(loc).Format("02.01.") + `</small></span><form method=post action=` + EinkaufPath +
 			`><input type=hidden name=tun value=zurueckholen><input type=hidden name=id value=` + e.ID + `><button data-laeuft="Holt zurück …">Rückgängig</button></form></li>`)
-	}
-	if b.Len() == 0 {
-		return ""
 	}
 	return b.String()
 }

@@ -19,7 +19,7 @@ func TestLesen(t *testing.T) {
 	}))
 	defer srv.Close()
 	q := New(abruf.Fetcher{AllowPrivate: true})
-	if q.Adresse != "https://api.github.com/repos/mdopp/homes-android/releases/latest" {
+	if q.Adresse != "https://api.github.com/repos/mdopp/homes-android/releases" {
 		t.Fatalf("asks %s", q.Adresse)
 	}
 	q.Adresse = srv.URL
@@ -62,7 +62,7 @@ func TestNeuesteNeverWaitsAndAsksRarely(t *testing.T) {
 		t.Helper()
 		for range 500 {
 			q.mu.Lock()
-			ok := n.Load() == fragen && q.naech.Equal(jetzt.Add(naech))
+			ok := n.Load() == fragen && q.neu.naech.Equal(jetzt.Add(naech))
 			q.mu.Unlock()
 			if ok {
 				return
@@ -89,5 +89,35 @@ func TestNeuesteNeverWaitsAndAsksRarely(t *testing.T) {
 	warte(2, nochmal)
 	if v := q.Neueste(); v != "4.1.47" {
 		t.Errorf("GitHub silent: %q", v)
+	}
+}
+
+// The test versions: the newest of any kind whose file is there.
+func TestVorab(t *testing.T) {
+	antwort := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != "/?per_page=5" {
+			t.Errorf("asks %s", r.URL)
+		}
+		io.WriteString(w, antwort)
+	}))
+	defer srv.Close()
+	q := &Quelle{Adresse: srv.URL + "/", Fetch: abruf.Fetcher{AllowPrivate: true}, Now: time.Now}
+	const da = `"assets":[{"name":"app-release.apk"}]`
+	for _, f := range []struct{ body, want string }{
+		{`[{"tag_name":"v4.1.48-dev.1121","prerelease":true,` + da + `},{"tag_name":"v4.1.47",` + da + `}]`, "4.1.48-dev.1121"},
+		{`[{"tag_name":"v4.1.48-dev.1122","assets":[]},{"tag_name":"v4.1.48-dev.1121",` + da + `}]`, "4.1.48-dev.1121"}, // still being built
+		{`[{"tag_name":"v4.1.48",` + da + `},{"tag_name":"v4.1.48-dev.1130",` + da + `}]`, "4.1.48"},
+		{`[{"tag_name":"probe",` + da + `}]`, ""},
+		{`[]`, ""},
+		{`{"message":"API rate limit exceeded"}`, ""},
+	} {
+		antwort = f.body
+		if got, err := q.lesenVorab(t.Context()); got != f.want || (err == nil) != (f.want != "") {
+			t.Errorf("%s: %q, %v", f.body, got, err)
+		}
+	}
+	if (*Quelle)(nil).Vorab() != "" {
+		t.Error("none is none")
 	}
 }

@@ -10,6 +10,7 @@
 package napi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -143,6 +144,8 @@ type Config struct {
 	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
 	// DokumenteApp, EnergieApp, KontakteApp); nil: no such path, the app opens the page
 	Notizen, Dokumente, Energie, Kontakte personHandler
+	// Listen: Einkauf's lists made and deleted; Wunsch: one music wish (pages.ListenApp, WunschApp)
+	Listen, Wunsch personHandler
 	// Raeume: the page Geräte's rooms (pages.RaeumeApp); nil: 404, the app opens the page
 	Raeume Aufteilung
 	// Katalog: llama's models a card may work on (HOMES_LLM_URL's /models,
@@ -395,13 +398,15 @@ func (c Config) seiten(gs gruppen) {
 	add := func(name string, da bool, h personHandler, verben ...string) {
 		for _, v := range verben {
 			if da {
-				gs.add(name, v+" /napi/"+name, func(w http.ResponseWriter, r *http.Request) { c.seite(w, r, h) })
+				gs.add(cmp.Or(map[string]string{"listen": "einkauf", "wunsch": "musik"}[name], name), v+" /napi/"+name, func(w http.ResponseWriter, r *http.Request) { c.seite(w, r, h) })
 			}
 		}
 	}
 	add("notizen", c.Haushalt.Notes != nil, c.Notizen, "GET", "POST")
 	add("dokumente", c.UploadDir != "", c.Dokumente, "GET", "POST")
 	add("energie", c.HA != nil && !c.OhneEnergie, c.Energie, "GET")
+	add("listen", c.Haushalt.Einkauf != nil, c.Listen, "GET", "POST")
+	add("wunsch", c.Haushalt.Wuensche != nil, c.Wunsch, "GET", "POST")
 	add("kontakte", c.Haushalt.Contacts != nil, c.Kontakte, "GET") // POST is the phone's own book
 	if c.Haushalt.Contacts != nil {
 		gs.add("kontakte", "POST /napi/kontakte/tun", func(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Kontakte) })
