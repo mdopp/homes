@@ -285,14 +285,15 @@ asks the internet and waits for its button.
   was sent out is in none. `karten` is for the app up to 4.1.46. A new account is not made here: that is
   `/box/personen`, behind the login (ADR 0007 §8).
 - **`GET /napi/notizen`** is *Notizen* for the app's own screen (owner
-  2026-12-26): `{"notizen":[{"name","titel","text","art"}],"suche","hinweis"}`, the 40
-  changed last; `?q=` what the page's search finds (no model reads along),
+  2026-12-26): `{"notizen":[{"name","titel","text","art"}],"suche","hinweis",
+  "tags":["kochen"],"weg":[{"id","titel","text"}]}`, the 40 changed last, the tags in
+  use and what was deleted in the last 30 days; `?q=#kochen` the notes with that tag, `?q=` what the page's search finds (no model reads along),
   `?art=rezept` one kind. `?name=` is one: `{"name","titel","art","text","html",
-  "stand","quelle","fest","rezept":{"portionen","zutaten"}}`, `text` without the
+  "stand","quelle","tags","fest","rezept":{"portionen","zutaten"}}`, `text` without the
   note's head, `fest` why it cannot be changed here; 410 when it is gone (a 404
   is a Homes without the path). `POST {"tun":"neu","titel","text"}`,
   `{"tun":"speichern","name","text","stand"}` (409 when somebody changed it
-  since `stand`; its head stays) and `{"tun":"zurueckholen","id"}` answer with
+  since `stand`; its head stays; both take `tags`, as typed with commas, none sent: unchanged) and `{"tun":"zurueckholen","id"}` answer with
   the note, `{"tun":"loeschen","name","stand"}` with the list and `korb`, the id
   to bring it back with for 30 days; each with `satz`, or `{"fehler"}`.
 - **`GET /napi/dokumente`** is *Dokumente* there: `{"dokumente":[{"titel",

@@ -83,6 +83,43 @@ func TestNotizenApp(t *testing.T) {
 	}
 }
 
+// Tags in the app: typed, kept when none are sent, found by „#tag“; what was
+// deleted stands in the list until it is brought back.
+func TestNotizenAppTags(t *testing.T) {
+	_, dir := shelf(t)
+	h := NotizenApp(StartConfig{Notes: dir, Loc: berlin(t), Papierkorb: &papierkorb.Korb{Dir: t.TempDir()}})
+	var n noNotiz
+	appRuf(t, h, "/napi/notizen", `{"tun":"neu","titel":"Zelten","text":"Lampe","tags":"Reisen, #sommer 2027"}`, "", &n)
+	if got := strings.Join(n.Tags, "|"); got != "reisen|sommer-2027" {
+		t.Fatalf("typed: %q", got)
+	}
+	appRuf(t, h, "/napi/notizen", appJSON(noFrageJSON{"speichern", n.Name, "Lampe, Zelt", n.Stand}), "", &n)
+	if len(n.Tags) != 2 || !strings.Contains(n.Text, "Zelt") {
+		t.Errorf("lost by a phone that does not send them: %+v", n)
+	}
+	for q, want := range map[string]int{"%23reisen": 1, "%23reisen+%23sommer-2027": 1, "%23reisen+%23kochen": 0} {
+		var l noListe
+		if _, roh := appRuf(t, h, "/napi/notizen?q="+q, "", "", &l); len(l.Notizen) != want || want == 0 && l.Hinweis == "" {
+			t.Errorf("%s: %s", q, roh)
+		}
+	}
+	var l noListe
+	appRuf(t, h, "/napi/notizen", "", "", &l)
+	if !strings.Contains(strings.Join(l.Tags, " "), "reisen") || len(l.Weg) != 0 {
+		t.Errorf("the tags in use: %+v", l)
+	}
+	n2 := noNotiz{}
+	appRuf(t, h, "/napi/notizen", `{"tun":"speichern","name":"`+n.Name+`","text":"x","stand":"`+n.Stand+`","tags":""}`, "", &n2)
+	if len(n2.Tags) != 0 {
+		t.Errorf("taken off: %v", n2.Tags)
+	}
+	l = noListe{}
+	appRuf(t, h, "/napi/notizen", appJSON(noFrageJSON{Tun: "loeschen", Name: n2.Name, Stand: n2.Stand}), "", &l)
+	if len(l.Weg) != 1 || l.Weg[0].ID != l.Korb || !strings.HasPrefix(l.Weg[0].Text, "bis ") {
+		t.Errorf("deleted: %+v", l.Weg)
+	}
+}
+
 type noFrageJSON struct {
 	Tun   string `json:"tun"`
 	Name  string `json:"name"`
