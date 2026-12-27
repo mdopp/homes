@@ -21,6 +21,7 @@ import (
 	"time"
 	_ "time/tzdata" // the image is scratch: TZ needs the zone database inside the binary
 
+	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/papierkorb"
 	"github.com/mdopp/homes/internal/plugin"
@@ -267,7 +268,7 @@ func familyOf(s site) pages.StartConfig {
 		DocumentsMail: s.docsMail, PaperlessPublicURL: s.paperlessPublic, PaperlessLANOnly: s.paperlessLAN, Sicherung: s.napi.Sicherung,
 		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz}
 	family.Archive, family.ArchivURL = archivOf(s)
-	family.Antworten, family.DNS, family.KontaktURL, family.Plugins, family.AppsURL = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins, s.napi.AppsURL
+	family.Antworten, family.DNS, family.KontaktURL, family.Plugins, family.AppsURL, family.AppVersion = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins, s.napi.AppsURL, s.napi.AppVersion
 	if s.hh.Contacts != nil && !s.familieAus { // Familie, Wer ist wer? and the book „Familie“ (ADR 0005 §2, §5)
 		family.Familie = &familie.Familie{Dav: s.hh.Contacts, Dir: s.dataDir, Land: s.hh.PhoneCountry, Handy: s.antworten}
 	}
@@ -672,6 +673,7 @@ func main() {
 	if counter != nil && cfg.HA != nil {
 		voice = &usage.Voice{HA: cfg.HA, Counter: counter, Since: time.Now(), Log: protokoll.Printf}
 	}
+	cfg.AppVersion = appversion.New(hh.Fetcher)
 	mischer := mixFromEnv(hh.Fetcher, dataDir, hh.Loc)
 	cfg.Sammlung = sammlungFromEnv(mischer, hh.Fetcher, dataDir)
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,

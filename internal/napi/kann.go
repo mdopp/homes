@@ -48,6 +48,7 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 		k.MehrDazu("apps")
 		k.AppsURL = c.AppsURL + "/"
 	}
+	k.AppVersion = c.AppVersion.Neueste()
 	k.Bereiche = c.Module.Bereiche(k, admin, func(wort string) string { return texte.Von(r).T(texte.ID(wort)) }) // the one list of areas (ADR 0001 §13)
 	sagKann(w, r, k)
 }
