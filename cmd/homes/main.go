@@ -414,7 +414,7 @@ func seiten(s site) []modul.Route {
 		person("/apps", http.RedirectHandler(a+"/", http.StatusSeeOther).ServeHTTP)
 	}
 	person(pages.SymbolPath, pages.Symbol()) // the icon and the web app manifest (owner 2026-11-02)
-	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Anmeldung: s.anmeldung, Family: family, Voice: s.voice, Devices: s.store, Messen: s.napi.Messen}
+	boxCfg := pages.BoxConfig{Laib: s.ops, LaibURL: s.laibURL, Tickets: s.tickets, Anmeldung: s.anmeldung, Family: family, Voice: s.voice, Devices: s.store, Origin: s.publicURL, Messen: s.napi.Messen}
 	box := pages.BoxPage(boxCfg)
 	admin("/box", box)
 	admin(pages.ClaudePath, pages.ClaudeAnmelden(boxCfg)) // laib#1561, admins only

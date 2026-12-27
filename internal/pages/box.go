@@ -99,6 +99,7 @@ type BoxConfig struct {
 	Family  StartConfig        // what this box has, and Usage: the "Was wird genutzt" card (haus#50); nil Usage, no card
 	Voice   *usage.Voice       // the voice control's counting, to say when HA refuses it
 	Devices *devices.Store     // the paired phones, Haushalt's row Telefone; nil, no row
+	Origin  string             // Homes' public address, in an invitation's code; "": the request's
 	Messen  *messen.Store      // what the phones measured for Laib's hands (ADR 0006); nil, no row
 	// the Werkstatt's Claude login (laib#1561): its line on the Übersicht and ClaudePath; nil, neither
 	Anmeldung *werkstatt.Anmeldung
@@ -165,12 +166,11 @@ func boxSlotsOn(cfg BoxConfig, page string) []boxSlot {
 func boxPart(ctx context.Context, r *http.Request, cfg BoxConfig, part string, inv invitation) string {
 	ctx, cancel := context.WithTimeout(ctx, boxPartWait)
 	defer cancel()
-	c := cfg.Laib
 	switch part {
 	case "stand":
 		return achtung(ctx, r, cfg)
 	case "einladen":
-		return inviteCard(ctx, c, inv)
+		return inviteCard(ctx, r, cfg, inv)
 	case "haushalt":
 		return haushaltCard(ctx, cfg)
 	case "genutzt":

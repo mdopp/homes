@@ -1642,6 +1642,11 @@ asks the internet and waits for its button.
   `person_invite` lists `signal` in its `tools/list` schema (kept 5 min):
   typed freely, sent as E.164 (`+49…`), a wrong one refused; after it,
   that the number waits for the owner's approval, with the proposal.
+  After it, and by *Code zeigen* (`tun=code`, `benutzer`) beside whoever has
+  no password yet, a QR code `cloud.dopp.homes://setup?server=…&code=…&name=…`
+  that pairs that person's first phone without a password (ADR 0011 §6);
+  `GET /box/einladen?dabei=<user>&seit=<seconds>` says `{"da": bool}`, asked
+  every 3 s while the code stands there.
   *Signal-Nummer nachtragen* on the same card (`tun=signal`: `benutzer`,
   `signal`), once Laib has `person_signal`: one proposal for someone who
   already has an account, said the same way.

@@ -33,7 +33,12 @@ type Device struct {
 	Hash     string    `json:"hash"`
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen,omitempty"`
+	Neu      bool      `json:"neu,omitempty"` // paired with an invitation's code (istFort)
 }
+
+// NeuGilt is how long a just invited person's phone is served before the
+// household's list, read every five minutes, must know the person.
+const NeuGilt = 15 * time.Minute
 
 // Store is the file-backed set.
 type Store struct {
@@ -72,7 +77,9 @@ func (s *Store) verfallen(d Device) bool {
 }
 
 // istFort says whether d's person is gone.
-func (s *Store) istFort(d Device) bool { return s.Fort != nil && s.Fort(d.UID) }
+func (s *Store) istFort(d Device) bool {
+	return s.Fort != nil && s.Fort(d.UID) && !(d.Neu && s.now().Sub(d.Created) < NeuGilt)
+}
 
 // Aufraeumen forgets the phones that lapsed, and those whose person was gone
 // at this look and the one before (one wrong list forgets nobody).
@@ -128,7 +135,9 @@ func hash(token string) string {
 }
 
 // Mint creates a device and returns the one-time plaintext token.
-func (s *Store) Mint(name, uid string) (Device, string, error) {
+func (s *Store) Mint(name, uid string) (Device, string, error) { return s.mint(name, uid, false) }
+
+func (s *Store) mint(name, uid string, neu bool) (Device, string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return Device{}, "", err
@@ -136,7 +145,7 @@ func (s *Store) Mint(name, uid string) (Device, string, error) {
 	token := app.TokenPrefix + base64.RawURLEncoding.EncodeToString(raw)
 	id := make([]byte, 6)
 	rand.Read(id)
-	d := Device{ID: hex.EncodeToString(id), Name: strings.TrimSpace(name), UID: uid, Hash: hash(token), Created: s.now().UTC()}
+	d := Device{ID: hex.EncodeToString(id), Name: strings.TrimSpace(name), UID: uid, Hash: hash(token), Created: s.now().UTC(), Neu: neu}
 	if d.Name == "" {
 		d.Name = "Telefon"
 	}

@@ -47,6 +47,16 @@ days without use.
    updated; the page then says to update the app. Phones already paired are
    not touched by any of it.
 
+6. **Somebody new gets in with such a code and no password** (owner,
+   2026-12-27: „Ja, gleich anmelden“; gestaltung ADR 0003 §1). After „Person
+   einladen“, and by „Code zeigen“ beside whoever has no password yet, the
+   admins' page draws a code for that person's first phone. Homes asks Laib
+   each time who has no password: an account in use gets no code, so an admin
+   cannot get into somebody's things this way. The page says when a phone came
+   in, and the code leaves the screen. What §4 leaves open holds here too. The
+   list of the household's members is read every five minutes only, so a phone
+   paired this way is served for 15 minutes without being on it.
+
 ## Consequences
 
 A caught link opens nothing. What the code cannot prevent: another app opening
