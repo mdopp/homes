@@ -123,6 +123,22 @@ func nimmtAdresse(s ha.State) bool {
 // buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
 const buchVorn = "buch:"
 
+// beiMA is Music Assistant's player of the speaker id: itself, or the same
+// device's other way ("": it knows none).
+func beiMA(reg ha.Registry, id string) string {
+	if reg.Platforms[id] == musicAssistant {
+		return id
+	}
+	if t := reg.Twins[id]; t != "" {
+		for e, z := range reg.Twins {
+			if z == t && reg.Platforms[e] == musicAssistant && strings.HasPrefix(e, "media_player.") && !reg.Hidden[e] {
+				return e
+			}
+		}
+	}
+	return ""
+}
+
 // ziel is the player adresse is played by on the speaker id, and how Music
 // Assistant is told ("": the speaker is told the address itself).
 func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, uri, art string, err error) {
@@ -135,15 +151,8 @@ func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, ur
 		return id, "", "", nil
 	}
 	reg, _ := l.HA.CachedRegistry(ctx)
-	if reg.Platforms[id] == musicAssistant {
-		return id, uri, art, nil
-	}
-	if t := reg.Twins[id]; t != "" {
-		for e, z := range reg.Twins {
-			if z == t && reg.Platforms[e] == musicAssistant && strings.HasPrefix(e, "media_player.") {
-				return e, uri, art, nil
-			}
-		}
+	if e := beiMA(reg, id); e != "" {
+		return e, uri, art, nil
 	}
 	if istBuch {
 		return "", "", "", ErrKeinBuch

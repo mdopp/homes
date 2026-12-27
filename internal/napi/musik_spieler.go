@@ -233,7 +233,7 @@ func liesLang(r *http.Request, in any) error {
 }
 
 func (m spielerAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string) error {
-	return boxen(w, r, m.boxen.MusikBoxen)
+	return boxen(w, r, m.boxen.MusikAlle)
 }
 
 // meisteLieder a speaker is given at once.

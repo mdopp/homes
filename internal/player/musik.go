@@ -32,6 +32,14 @@ func (l *Lautsprecher) MusikBoxen(ctx context.Context) ([]Box, error) {
 	return boxen, nil
 }
 
+// MusikAlle are the speakers of Alle that play music too, by the same ids: what
+// begins as a station and goes on as music stays on one speaker for the app.
+func (l *Lautsprecher) MusikAlle(ctx context.Context) ([]Box, error) {
+	alle, err := l.Alle(ctx)
+	reg, _ := l.HA.CachedRegistry(ctx)
+	return slices.DeleteFunc(alle, func(b Box) bool { return beiMA(reg, b.ID) == "" }), err
+}
+
 const musicAssistant = "music_assistant"
 
 // MusikDort is how the music stands on a speaker: Titel and Von are what it
@@ -61,7 +69,8 @@ func musikDort(s ha.State) MusikDort {
 // MusikSpielen plays the songs (Jellyfin's ids) one after the other, the first
 // from ab seconds on where the speaker can.
 func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []string, ab float64) (MusikDort, string, error) {
-	if err := l.musikBox(ctx, id); err != nil {
+	id, err := l.musikBox(ctx, id)
+	if err != nil {
 		return MusikDort{}, "", err
 	}
 	uris := make([]string, len(lieder))
@@ -95,12 +104,18 @@ func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []str
 	return musikDort(s), kontext, nil
 }
 
-func (l *Lautsprecher) musikBox(ctx context.Context, id string) error {
+// musikBox is the speaker as Music Assistant knows it.
+func (l *Lautsprecher) musikBox(ctx context.Context, id string) (string, error) {
 	reg, _ := l.HA.CachedRegistry(ctx)
-	if !ha.EntityRE.MatchString(id) || reg.Platforms[id] != musicAssistant {
-		return ErrKeinLautsprecher
+	if ha.EntityRE.MatchString(id) {
+		id = beiMA(reg, id)
+	} else {
+		id = ""
 	}
-	return nil
+	if id == "" {
+		return "", ErrKeinLautsprecher
+	}
+	return id, nil
 }
 
 // musikDienst are the orders to the music there, by the app's word.
@@ -110,7 +125,8 @@ var musikDienst = map[string]string{"pause": "media_pause", "weiter": "media_pla
 // MusikSteuern does was to the music on the speaker (stand looks only) and
 // says how it stands then.
 func (l *Lautsprecher) MusikSteuern(ctx context.Context, id, was string, wert float64) (MusikDort, string, error) {
-	if err := l.musikBox(ctx, id); err != nil {
+	id, err := l.musikBox(ctx, id)
+	if err != nil {
 		return MusikDort{}, "", err
 	}
 	s, err := l.stand(ctx, id)
