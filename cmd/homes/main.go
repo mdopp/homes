@@ -57,7 +57,6 @@ import (
 	"github.com/mdopp/homes/internal/mix"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/musicbrainz"
-	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/netz"
 	"github.com/mdopp/homes/internal/notify"
@@ -72,7 +71,6 @@ import (
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/telefon"
-	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/uebernahme"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
@@ -161,13 +159,7 @@ func routes(s site) http.Handler {
 func tabelle(s site) []modul.Route {
 	s.napi.Usage, s.napi.MusicInbox = s.usage, s.musik // the app's songs and ZIPs go where the Musik page looks (haus#107)
 	s.napi.Gesehen = s.gesehen
-	if w := s.hh.Wuensche; w != nil { // the records' ways on, the page's and the app's (owner 2026-12-24)
-		platten := pages.StartConfig{Wuensche: w, Discogs: w.Regale}
-		s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
-		s.napi.MusikLinks = func(ctx context.Context, t texte.Sprache, person string) []musik.Link {
-			return pages.MusikLinks(ctx, platten, t, person)
-		}
-	}
+	s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
 	// a contact's links in the phones' cards, the same as on its page (owner 2026-11-05)
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
 	karte.Archive, karte.ArchivURL = archivOf(s)

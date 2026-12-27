@@ -15,7 +15,6 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/laib/laibfake"
 	"github.com/mdopp/homes/internal/modul"
-	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/warten"
 )
 
@@ -36,7 +35,7 @@ func tick(t *testing.T, cfg StartConfig, name, from string) *httptest.ResponseRe
 func TestAModulesSetupIsForWhenThereIsTime(t *testing.T) {
 	cfg := setupBox(t)
 	_, body, _ := familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
-	mustContain(t, zeitTeil(body), "<b>Fotos auf dem Handy einrichten</b>", `<a class=haupt href="/einrichten/fotos">Einrichten</a>`, `<a class=haupt href="/podcasts#einrichten-podcasts">Einrichten</a>`)
+	mustContain(t, zeitTeil(body), "<b>Fotos auf dem Handy einrichten</b>", `<a class=haupt href="/einrichten/fotos">Einrichten</a>`, `<a class=haupt href="/einrichten/podcasts">Einrichten</a>`)
 	mustNotContain(t, body, "Kalender auf dem Handy", "DAVx", "data-anzahl", "Alle anzeigen") // owner 2026-11-04: the calendar has no setup task
 
 	if rec := tick(t, cfg, "fotos", "/fuer-dich"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/fuer-dich" {
@@ -86,31 +85,14 @@ func TestTheTickByHand(t *testing.T) {
 	}
 }
 
-// owner 2026-11-04: on a module's own page its setup leads while it is
-// open (the steps, the store, the address, the guide, the tick); once done
-// it shrinks to one quiet line at the bottom, to set up another device.
-func TestAModulePageBeforeAndAfterItsSetup(t *testing.T) {
-	fake := absfake.New("k")
-	defer fake.Close()
+// A setup's own page has the steps and the tick; once done the steps alone, for the next device.
+func TestTheSetupsOwnPage(t *testing.T) {
 	cfg := setupBox(t)
-	cfg.Podcasts = podcasts.Open(t.TempDir())
-	_, body, _ := familyPage(t, Podcasts, cfg, "GET", PodcastsPath, "family")
-	mustContain(t, body, `<section class="karte einrichten" id=einrichten-podcasts><h2>Podcasts auf dem Handy einrichten</h2>`,
-		"Lade die App „Audiobookshelf“ aufs Handy.", `href="https://play.google.com/store/apps/details?id=com.audiobookshelf.app">App laden</a>`,
-		"<span class=adresse>https://hoerbuecher.box.test</span>", `href="https://www.audiobookshelf.org/guides/">Ausführliche Anleitung</a>`,
-		`action=/einrichten/podcasts><input type=hidden name=zurueck value="/podcasts">`, `data-laeuft="Hakt ab …">Ist eingerichtet</button>`)
-	before(t, body, "einrichten-podcasts", "Podcast abonnieren")
-	mustNotContain(t, body, "Auf einem weiteren Gerät einrichten")
-
-	tick(t, cfg, "podcasts", "/podcasts")
-	_, body, _ = familyPage(t, Podcasts, cfg, "GET", PodcastsPath, "family")
-	mustContain(t, body, `<p class=leise-weg id=einrichten-podcasts><a href=/einrichten/podcasts>Auf einem weiteren Gerät einrichten</a></p>`)
-	mustNotContain(t, body, "karte einrichten", "Ist eingerichtet")
-	before(t, body, "Podcast abonnieren", "Auf einem weiteren Gerät")
-
-	// its own page has the steps for the next device, no tick
+	_, body, _ := familyPage(t, Einrichten, cfg, "GET", "/einrichten/podcasts", "")
+	mustContain(t, body, "<h1>Podcasts auf dem Handy einrichten</h1>", "Lade die App „Audiobookshelf“", "Ist eingerichtet")
+	tick(t, cfg, "podcasts", "/einrichten/podcasts")
 	_, body, _ = familyPage(t, Einrichten, cfg, "GET", "/einrichten/podcasts", "")
-	mustContain(t, body, "<h1>Podcasts auf dem Handy einrichten</h1>", "Lade die App „Audiobookshelf“")
+	mustContain(t, body, "Lade die App „Audiobookshelf“")
 	mustNotContain(t, body, "Ist eingerichtet")
 	if code, _, _ := familyPage(t, Einrichten, cfg, "GET", "/einrichten/gibtsnicht", ""); code != http.StatusNotFound {
 		t.Errorf("/einrichten/gibtsnicht → %d", code)

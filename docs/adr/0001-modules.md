@@ -552,7 +552,7 @@ silent: it leaves **a trace**, one quiet line where its entry would be.
   `nutzung` (admins) leave theirs on the Box page's „Was Homes kann“
   (H7), which lists every module.
 - **A Mehr module's own page** (owner 2026-11-04, the Mehr audit): `/dokumente`,
-  `/podcasts`, `/gesehen`, `/daten-sichern`, `/standort` and `/netzlaufwerk` on
+  `/daten-sichern`, `/standort` and `/netzlaufwerk` on
   a box without the module are its trace with „Hier anfordern“ (`modulAus`),
   never „Nicht gefunden“ or a setting's name; the wish ends back on that page,
   and an admin gets the module's `/module/<name>`. A bookmark or an app's link
@@ -884,3 +884,10 @@ herauslösen und separat aufführen.“). The area `gesehen` is a tile of its ow
 with films, series and their wishes; the tile `hoeren` is one page in the app
 for music, podcasts, books and radio. The ids and paths stay (`/hoeren-sehen`,
 `/gesehen`): icons on home screens and older apps hold them.
+
+**2026-12-27, five pages are the app's alone** (owner: „Alles auf dem Handy.
+Alles Android.“, „Die 5 genannten können sofort weg“). `/musik`, `/podcasts`,
+`/platte`, `/discogs` and `/gesehen` are gone from the web, a 404; the areas
+`musik`, `podcasts` and `gesehen` stay in `/napi/kann` without a path, so the
+app draws its own screens. Only `/discogs/zurueck` stays: Discogs sends the
+person's browser there.

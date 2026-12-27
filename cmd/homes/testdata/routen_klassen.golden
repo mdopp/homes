@@ -140,7 +140,6 @@ person /auftraege/besprechen/{n}
 person /auftraege/{id}
 person /automationen
 person /daten-sichern
-person /discogs
 person /discogs/zurueck
 person /dokumente
 person /dokumente/
@@ -156,7 +155,6 @@ person /familie
 person /familie/person
 person /fotos
 person /fuer-dich
-person /gesehen
 person /hauskarte
 person /hoeren-sehen
 person /kalender
@@ -182,7 +180,6 @@ person /meine-daten
 person /meine-daten/archiv
 person /meine-daten/archiv/live
 person /module/
-person /musik
 person /musik-fuer-dich
 person /musik-fuer-dich/bild
 person /netzlaufwerk
@@ -190,9 +187,6 @@ person /neuer-auftrag
 person /notizen
 person /notizen/
 person /pair-device
-person /platte
-person /platte/bild
-person /podcasts
 person /raeume
 person /raeume/
 person /rezepte

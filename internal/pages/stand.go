@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/mdopp/homes/internal/musik"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -20,35 +21,34 @@ func bereichStand(r *http.Request, cfg StartConfig, pfad string) string {
 			return "Passwort seit " + dayWords(acc[user], loc)
 		}
 		return "Noch kein Passwort"
-	case MusikPath: // the inbox, read here; beets' own word is Laib's, which Mehr does not wait for
-		if cfg.MusicInbox == "" {
-			return ""
-		} else if n := len(cfg.eingang().Zurueckgelegt()); n > 0 {
-			return texte.Anzahl(n, "Datei", "Dateien") + " " + texte.Von(r).T(texte.MusikNicht)
-		} else if n := len(cfg.eingang().InArbeit()); n > 0 {
-			return texte.Anzahl(n, "Datei", "Dateien") + map[bool]string{true: " wird", false: " werden"}[n == 1] + " einsortiert"
-		}
-		return "Alles einsortiert"
-	case PodcastsPath:
-		if cfg.Podcasts == nil { // no podcasts on this box
-			return ""
-		}
-		if mine, _ := cfg.Podcasts.Meine(user); len(mine) > 0 {
-			return texte.Anzahl(len(mine), "Podcast", "Podcasts") + " abonniert"
-		}
-	case DiscogsPath:
-		if k, ok := cfg.Discogs.Konto(user); ok {
-			return "Verbunden mit „" + k.Name + "“"
-		}
 	}
 	return ""
 }
 
+// musikStand is where the music's inbox stands: the app's line for it. beets'
+// own word is Laib's, which this does not wait for.
+func musikStand(cfg StartConfig) string {
+	if cfg.MusicInbox == "" {
+		return ""
+	}
+	e := &musik.Eingang{Dir: cfg.MusicInbox, Laib: cfg.Laib, Korb: cfg.Papierkorb, Loc: cfg.Loc, Now: cfg.Now}
+	if n := len(e.Zurueckgelegt()); n > 0 {
+		return texte.Anzahl(n, "Datei", "Dateien") + " " + texte.Waehle("").T(texte.MusikNicht)
+	} else if n := len(e.InArbeit()); n > 0 {
+		return texte.Anzahl(n, "Datei", "Dateien") + map[bool]string{true: " wird", false: " werden"}[n == 1] + " einsortiert"
+	}
+	return "Alles einsortiert"
+}
+
 // Zeile is a module's row in the app (owner 2026-11-08: „direkter bauen“): where its tap goes
 // when not to its page (the timeline itself once Reitti is connected) and the line its tile says on Start.
-func Zeile(cfg StartConfig, user, pfad string) (ziel, stand string) {
-	if pfad != StandortPath {
-		return "", bereichStand(&http.Request{Header: http.Header{"Remote-User": {user}}}, cfg, pfad)
+func Zeile(cfg StartConfig, user, name string) (ziel, stand string) {
+	switch name {
+	case "musik":
+		return "", musikStand(cfg)
+	case "standort":
+	default:
+		return "", ""
 	}
 	if _, ok := cfg.Reitti.Konto(user); ok {
 		ziel = AppURL(OnDomain(cfg.Reitti.PublicURL, cfg.PublicURL))

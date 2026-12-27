@@ -93,8 +93,8 @@ func TestEachLeafModuleOff(t *testing.T) {
 	probes := map[string][]probe{
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
-		"podcasts":     {{"/hoeren-sehen", `href="/podcasts"`, `!href="/podcasts"`}, {"/podcasts", "Podcast abonnieren", "Gibt es hier noch nicht"}},
-		"gesehen": {{kacheln, `href="/gesehen"`, `!href="/gesehen"`}, {"/gesehen", "eintragen musst du nichts", "Gibt es hier noch nicht"},
+		"podcasts":     {{"napi:/napi/hoeren/podcasts", "#200", "#404"}, {"/podcasts", "#404", "#404"}}, // the app's alone (owner 2026-12-27)
+		"gesehen": {{"napi:/napi/gesehen", "#200", "#404"}, {"/gesehen", "#404", "#404"},
 			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Was magst du?", "Gibt es hier noch nicht"}},
 		"standort":  {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung": {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
@@ -103,7 +103,7 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"napi:POST /napi/upload", "#400", "#404"}, {"mcp:", `"dokumente_suchen"`, `!"dokumente_suchen"`}},
 		"notizen": {{kacheln, `href="/notizen"`, `!href="/notizen"`}, {"/notizen", "Neue Notiz", "noch nicht eingerichtet"},
 			{"napi:POST /napi/merken", "#400", "#404"}, {"mcp:", `"notiz_anlegen"`, `!"notiz_anlegen"`}},
-		"musik": {{"/hoeren-sehen", `href="/musik"`, `!href="/musik"`}, {"/musik", "Auf dem Handy: Lieder", "#404"}, {"/discogs", "#200", "#404"}},
+		"musik": {{"napi:/napi/musik", "#200", "#404"}, {"/musik", "#404", "#404"}, {"/discogs", "#404", "#404"}},
 		// the music wish list is musik's: it stays with einkauf off, the other lists go
 		"einkauf": {{kacheln, `href="/einkauf"`, `!href="/einkauf"`}, {"/einkauf", "<h1>Einkauf</h1>", "#404"},
 			{"/einkauf?liste=liste-musik", "<h1>Musik</h1>", "<h1>Musik</h1>"}, {"/einkauf?liste=liste-musik", "Listen verwalten", "!Listen verwalten"},

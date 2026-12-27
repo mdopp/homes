@@ -132,7 +132,7 @@ func TestMeineDatenCurrentQuietRunningAndUnread(t *testing.T) {
 		`<span class="punkt lauf"></span><div>Scanner<span class=k>läuft gerade`,
 		`<span class="punkt "></span><div>Eingangsordner<span class=k>zuletzt heute 11:30 · 1 Dokument</span>`)
 	// the app's Standortverlauf row says what Meine Daten says
-	if _, stand := Zeile(cfg, "anna", StandortPath); stand != "Verbunden, noch kein Punkt angekommen" {
+	if _, stand := Zeile(cfg, "anna", "standort"); stand != "Verbunden, noch kein Punkt angekommen" {
 		t.Errorf("the app's row: %q", stand)
 	}
 	// no scan, no inbox, no Reitti, no archive: those rows are not there; an unreadable ledger is one line

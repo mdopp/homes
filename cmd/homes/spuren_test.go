@@ -109,7 +109,7 @@ func TestHierAnfordern(t *testing.T) {
 func TestOffModulePageIsItsTrace(t *testing.T) {
 	fresh, f := spurSite(t)
 	h := fresh()
-	for _, path := range []string{"/standort", "/podcasts"} {
+	for _, path := range []string{"/standort", "/netzlaufwerk"} {
 		page := as(h, "GET", path, "anna", "family", nil).Body.String()
 		for _, want := range []string{"Gibt es hier noch nicht", ">Hier anfordern</button>", `name=zurueck value="` + path + `"`} {
 			if !strings.Contains(page, want) {

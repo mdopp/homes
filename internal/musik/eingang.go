@@ -58,14 +58,6 @@ type Zeile struct {
 	Loeschen bool   `json:"loeschen,omitempty"` // this person may delete it
 }
 
-// Link is a way on from the music: the records, the wish list, Discogs.
-type Link struct {
-	Art   string `json:"art"`
-	Titel string `json:"titel"`
-	Text  string `json:"text,omitempty"` // what it brings
-	Pfad  string `json:"pfad"`           // Homes' page
-}
-
 // beetsStand is what laib's status of beets says of the uploads sorted in (laib
 // templates/beets README: letzte, the last 20, newest first).
 type beetsStand struct {

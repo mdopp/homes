@@ -468,9 +468,7 @@ func writeEinkauf(w http.ResponseWriter, r *http.Request, cfg StartConfig, l *ei
 		b.WriteString(`<form class=einkauf-weg method=post action="` + act + `" data-frage="` + html.EscapeString(count(done, "abgehakte Zeile", "abgehakte Zeilen")) + ` von der Liste nehmen?">` +
 			`<input type=hidden name=tun value=aufraeumen><button data-laeuft="Räumt auf …">Abgehakte entfernen</button></form>`)
 	}
-	if l.Ref == einkauf.MusikListe && cfg.Discogs != nil {
-		b.WriteString(`<p class=wege><a class=knopf href=` + PlattePath + `>Platte erfassen</a></p>`)
-	} else if l.Ref == einkauf.MusikListe && cfg.Wuensche != nil {
+	if l.Ref == einkauf.MusikListe && cfg.Discogs == nil && cfg.Wuensche != nil {
 		b.WriteString(keyHintStyle + keyHint(r, cfg, "Discogs", saysDiscogsEnables, publicBase(r, cfg)+r.URL.RequestURI(), discogsKeys))
 	}
 	if cfg.Notes != nil && !istWunsch(l.Ref) {

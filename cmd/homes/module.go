@@ -131,18 +131,8 @@ func katalog(s site) []modul.Modul {
 			s.usage != nil, "Auf dieser Box läuft kein usage-metrics."),
 	}
 	// what the box decides of the entries: Dokumente only with a way into the
-	// archive (haus#68); Musik with the inbox; Platte erfassen (with Discogs)
-	// and Discogs on their own only without one (owner 2026-10-26)
+	// archive (haus#68)
 	nurWo(ms, "dokumente", func(modul.Eintrag) bool { return s.docsMail != "" || n.UploadDir != "" || s.paperlessPublic != "" })
-	nurWo(ms, "musik", func(e modul.Eintrag) bool {
-		switch {
-		case e.Pfad == pages.MusikPath:
-			return musicInbox != ""
-		case musicInbox != "" || hh.Wuensche == nil:
-			return false
-		}
-		return e.Pfad != pages.PlattePath || hh.Wuensche.Regale != nil
-	})
 	nurWo(ms, "gesehen", func(e modul.Eintrag) bool { return e.Pfad != pages.MixPath || s.mix != nil })
 	if s.dienste == nil { // Laib has not said yet what runs: unknown is not missing, so they wait outside the list (dienstePflegen)
 		return ms
@@ -396,10 +386,7 @@ func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(co
 	}
 	q.Bereiche = bereiche(s, q.IstAdmin) // the start screen's areas (homes-android#290)
 	q.Zeile = func(person string, m modul.Modul) (ziel, stand string) {
-		if pfad := map[string]string{"standort": pages.StandortPath, "musik": pages.MusikPath}[m.Name]; pfad != "" {
-			ziel, stand = pages.Zeile(seiten, person, pfad)
-		}
-		return ziel, stand
+		return pages.Zeile(seiten, person, m.Name)
 	}
 	return q
 }

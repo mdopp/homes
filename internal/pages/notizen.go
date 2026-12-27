@@ -15,6 +15,7 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/markdown"
 	"github.com/mdopp/homes/internal/papierkorb"
+	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 
@@ -594,16 +595,18 @@ func merkenPost(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	defer cancel()
 	if res, ok, err := cfg.Podcasts.AusLink(ctx, r.Header.Get("Remote-User"), link); ok { // a podcast is subscribed, not kept
 		if err != nil {
-			if !knownPodcastError(err) {
+			if !podcasts.Bekannt(err) {
 				protokoll.Printf("homes: podcast from notizen by %s: %v", r.Header.Get("Remote-User"), err)
-				err = errors.New(saysPodcastsDown)
+				err = errors.New("Der Podcast antwortet gerade nicht.")
 			}
 			b := familyHead(r, cfg, "Notizen")
 			b.WriteString(noteStyle + "<h1>Notizen</h1>" + merkenForm(link, hint, err.Error()))
 			writePage(w, http.StatusBadRequest, b)
 			return
 		}
-		writePodcasts(w, r, cfg, http.StatusOK, res.Satz, "", "") // the podcasts, saying what happened
+		b := familyHead(r, cfg, "Notizen") // subscribed; it is heard in the app
+		b.WriteString(noteStyle + "<h1>Notizen</h1>" + gesagt(res.Satz, "") + merkenForm("", "", ""))
+		writePage(w, http.StatusOK, b)
 		return
 	}
 	if g, ok, err := cfg.Wuensche.AusLink(ctx, cfg.Fetcher, link, r.Header.Get("Remote-User")); ok {

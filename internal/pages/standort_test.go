@@ -60,7 +60,7 @@ func TestStandortConnectsWithATokenReittiTakes(t *testing.T) {
 	mustContain(t, page, "<h1>Standortverlauf</h1>", "Einstellungen → API-Token", "Mit Gerät verbinden", `name=token type=password`,
 		`data-laeuft="Prüft bei Reitti …"`, `href="https://reitti.box.test"`)
 	mustNotContain(t, page, "class=lead", "Homes-App")
-	if ziel, stand := Zeile(cfg, "anna", StandortPath); ziel != "" || stand != "Noch nicht verbunden" {
+	if ziel, stand := Zeile(cfg, "anna", "standort"); ziel != "" || stand != "Noch nicht verbunden" {
 		t.Fatalf("the app's row before connecting: %q %q", ziel, stand)
 	}
 	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" || strings.Contains(page, "Verbunden seit") {
@@ -171,10 +171,10 @@ func TestStandortConnectedLeadsWithTheTimeline(t *testing.T) {
 	page := getStandort(cfg, "anna", "").Body.String()
 	mustContain(t, page, `<span class="punkt gelb"></span>Verbunden seit 2. November 2026`, `data-frage=`)
 	mustNotContain(t, page, "class=lead", "Reitti öffnen")
-	if ziel, stand := Zeile(cfg, "anna", StandortPath); ziel != "https://reitti.box.test" || stand != "Verbunden, noch kein Punkt angekommen" {
+	if ziel, stand := Zeile(cfg, "anna", "standort"); ziel != "https://reitti.box.test" || stand != "Verbunden, noch kein Punkt angekommen" {
 		t.Fatalf("the app's row: %q %q", ziel, stand)
 	}
-	if ziel, stand := Zeile(cfg, "ben", StandortPath); ziel != "" || stand != "Noch nicht verbunden" {
+	if ziel, stand := Zeile(cfg, "ben", "standort"); ziel != "" || stand != "Noch nicht verbunden" {
 		t.Fatalf("ben's row from anna's connection: %q %q", ziel, stand)
 	}
 	before(t, page, "<h1>Standortverlauf</h1>", open)
@@ -192,7 +192,7 @@ func TestStandortConnectedLeadsWithTheTimeline(t *testing.T) {
 	mustNotContain(t, page, step, "Verbunden seit")
 	before(t, page, open, "zuletzt aufgezeichnet")
 	trennenLast(t, page)
-	if ziel, stand := Zeile(cfg, "anna", StandortPath); ziel != "https://reitti.box.test" || stand != "Zuletzt heute 08:40" {
+	if ziel, stand := Zeile(cfg, "anna", "standort"); ziel != "https://reitti.box.test" || stand != "Zuletzt heute 08:40" {
 		t.Fatalf("the app's row: %q %q", ziel, stand)
 	}
 
@@ -201,16 +201,16 @@ func TestStandortConnectedLeadsWithTheTimeline(t *testing.T) {
 	page = getStandort(cfg, "anna", "").Body.String()
 	mustNotContain(t, page, "class=vorne")
 	before(t, page, "zuletzt aufgezeichnet", "class=leise-weg")
-	if ziel, stand := Zeile(cfg, "anna", StandortPath); ziel != "" || stand == "" {
+	if ziel, stand := Zeile(cfg, "anna", "standort"); ziel != "" || stand == "" {
 		t.Fatalf("the app's row without Reitti's address: %q %q", ziel, stand)
 	}
 	// Musik's row: the inbox's state, as Mehr says it; no target of its own
-	if ziel, stand := Zeile(cfg, "anna", MusikPath); ziel != "" || stand != "" {
+	if ziel, stand := Zeile(cfg, "anna", "musik"); ziel != "" || stand != "" {
 		t.Fatalf("Musik's row without an inbox: %q %q", ziel, stand)
 	}
 	cfg.MusicInbox = t.TempDir()
 	os.WriteFile(cfg.MusicInbox+"/Sommer.zip", []byte("x"), 0o644)
-	if ziel, stand := Zeile(cfg, "anna", MusikPath); ziel != "" || stand != "1 Datei wird einsortiert" {
+	if ziel, stand := Zeile(cfg, "anna", "musik"); ziel != "" || stand != "1 Datei wird einsortiert" {
 		t.Fatalf("Musik's row with one upload: %q %q", ziel, stand)
 	}
 }

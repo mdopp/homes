@@ -28,8 +28,6 @@ const (
 	iconNotizen      = `<path d="M4 7h16M4 12h16M4 17h10"/>`
 	iconEnergie      = `<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>`
 	iconDokumente    = `<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>`
-	iconPlatte       = `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>`
-	iconDiscogs      = `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`
 	iconPodcasts     = `<circle cx="12" cy="11" r="2"/><path d="M8.5 15a5 5 0 1 1 7 0M6 18a8.5 8.5 0 1 1 12 0M12 13v8"/>`
 	iconSprechen     = `<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>`
 	iconGesehen      = `<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`
@@ -47,7 +45,7 @@ const (
 // bild is each area's picture by its icon key (modul.Katalog); an area
 // the web shows no tile for (the phone's own) has none here.
 var bild = map[string]string{"geraete": iconGeraete, "kalender": iconKalender, "kontakte": iconKontakte, "einkauf": iconEinkauf, "notizen": iconNotizen,
-	"energie": iconEnergie, "dokumente": iconDokumente, "platte": iconPlatte, "discogs": iconDiscogs, "podcasts": iconPodcasts, "sprechen": iconSprechen,
+	"energie": iconEnergie, "dokumente": iconDokumente, "podcasts": iconPodcasts, "sprechen": iconSprechen,
 	"fotos":   `<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>`,
 	"hoeren":  `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>`,
 	"gesehen": iconGesehen, "musik": iconMusik, "daten": iconDaten, "standort": iconStandort, "netzlaufwerk": iconNetzlaufwerk, "aufgaben": iconAufgaben,
@@ -121,7 +119,7 @@ func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
 var zeichenFarbe = map[string]string{
 	"netzlaufwerk": "paper", "dokumente": "paper", "notizen": "paper", "archiv": "paper", "einkauf": "shop", "rezepte": "shop",
 	"kontakte": "people", "familie": "people", "standort": "people", "gesehen": "watch", "hoeren": "listen",
-	"musik-fuer-dich": "listen", "musik": "listen", "platte": "listen", "discogs": "listen", "podcasts": "listen",
+	"musik-fuer-dich": "listen", "musik": "listen", "podcasts": "listen",
 }
 
 // zurueckZuStart opens the head of every family page but Start (gestaltung

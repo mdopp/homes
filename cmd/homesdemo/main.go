@@ -74,7 +74,6 @@ import (
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/podcasts/feedfake"
 	"github.com/mdopp/homes/internal/reitti"
-	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/zugang"
@@ -174,11 +173,8 @@ func main() {
 	if _, err := wishes.Wuenschen(context.Background(), merken.Lied{Kuenstler: "Wanda", Titel: "Salbei", Link: "https://youtube.com/watch?v=Ca7RfL4m744"}, "anna"); err != nil {
 		log.Fatal(err)
 	}
-	// Anna's Discogs is connected (owner 2026-10-26: Platte erfassen on a phone is checked too); the app reaches no Discogs
-	discogsKonto := func(an bool) {
-		os.WriteFile(filepath.Join(dir, "discogs-konten.json"), []byte(map[bool]string{true: `{"anna":{"name":"anna","token":"t","secret":"s","seit":"2026-10-26T10:00:00Z"}}`, false: `{}`}[an]), 0o600)
-	}
-	discogsKonto(true)
+	// Anna's Discogs is connected; the demo reaches none
+	os.WriteFile(filepath.Join(dir, "discogs-konten.json"), []byte(`{"anna":{"name":"anna","token":"t","secret":"s","seit":"2026-10-26T10:00:00Z"}}`), 0o600)
 	shelves := &discogs.Regale{App: &discogs.App{Key: "demo", Secret: "demo", Base: "http://127.0.0.1:1", Web: "https://www.discogs.test"}, Dir: dir}
 	// haus#152: what Anna watched and heard, and the film and book wish list
 	absFake.Hoert("anna", "Krabat", 0.4, false, time.Now().Add(-time.Hour))
@@ -215,7 +211,6 @@ func main() {
 	mux.HandleFunc("/energie", pages.Energie(cfg))
 	mux.HandleFunc("/kalender", pages.Kalender(cfg))
 	mux.HandleFunc("/kalender/verwalten", pages.KalenderVerwalten(cfg))
-	mux.HandleFunc(pages.PlattePath, pages.Platte(cfg))
 	mux.HandleFunc(pages.AktivierungswortPath, pages.Aktivierungswort(cfg))
 	// haus#176: the phone layout gate covers these too
 	upload := filepath.Join(dir, "upload")
@@ -236,7 +231,6 @@ func main() {
 		mux.HandleFunc("/pair-device", pages.PairDevice(store, cfg))
 		mux.HandleFunc("POST "+pages.KoppelnPath, pages.Koppeln(store))
 	}
-	mux.HandleFunc(pages.DiscogsPath, pages.Discogs(cfg))
 	// Standortverlauf, Anna connected (owner 2026-11-04): her newest point came 20 minutes ago;
 	// /demo/standort?punkte=0: none has come yet. The demo's Reitti takes nothing.
 	reittiKonto := func(punkte bool) {
@@ -313,15 +307,7 @@ func main() {
 	zugangDemo()
 	mux.HandleFunc(pages.ZugangPath, pages.Zugang(zug))
 	mux.HandleFunc("/demo/zugang", func(w http.ResponseWriter, r *http.Request) { zugangDemo() })
-	// Musik (owner 2026-11-04: „nur Dateien darstellen“): a file being sorted in, one done, one beets
-	// kept back; /demo/musik?leer=1 empties the inbox and beets' status, ?discogs=0 is Anna without Discogs
-	musikCfg := mitLaib
-	musikCfg.Samba = &samba.Dir{Path: dir}
-	mux.HandleFunc(pages.MusikPath, pages.Musik(musikCfg))
-	mux.HandleFunc("/demo/musik", func(w http.ResponseWriter, r *http.Request) {
-		demoLaib.wishes.Status("beets", laibfake.DemoBeets(inbox, time.Now(), r.URL.Query().Get("leer") == "1"))
-		discogsKonto(r.URL.Query().Get("discogs") != "0")
-	})
+	// the music inbox: a file being sorted in, one done, one beets kept back (the app's, /napi/musik)
 	demoLaib.wishes.Status("beets", laibfake.DemoBeets(inbox, time.Now(), false))
 	seiten := mitLaib // Daten sichern, Netzlaufwerk, Box, Adresse (the tiles' pages)
 	seiten.Reitti = standort.Reitti
@@ -386,8 +372,6 @@ func main() {
 		demoAufgaben(demoLaib.wishes)
 		mitLaib.Laib.ForgetAufgaben()
 	})
-	mux.HandleFunc(pages.PodcastsPath, pages.Podcasts(cfg))
-	mux.HandleFunc(pages.GesehenPath, pages.Gesehen(cfg))
 	mux.HandleFunc(pages.MixPath, pages.MusikMix(cfg))
 	mux.HandleFunc(pages.MixBildPath, pages.MusikMix(cfg))
 	verlag := feedfake.New() // a podcast's publisher
@@ -639,7 +623,7 @@ func demoModule(docs bool, an ...string) *modul.Liste {
 			warum, grund = "", ""
 		}
 		nav := slices.DeleteFunc(pages.Nav(name), func(e modul.Eintrag) bool {
-			return e.Pfad == pages.PlattePath || e.Pfad == pages.DiscogsPath || (e.Pfad == pages.DokumentePath && !docs)
+			return e.Pfad == pages.DokumentePath && !docs
 		})
 		e := map[string]*modul.Einrichtung{"podcasts": einrichten.App("Audiobookshelf", "com.audiobookshelf.app", "https://hoerbuecher.example", "https://www.audiobookshelf.org/guides/", "schritt.anmelden"),
 			"fotos": einrichten.App("Immich", "app.alextran.immich", "https://photos.example", "https://immich.app/docs/features/mobile-app", "schritt.fotos", "schritt.fotos-sichern"),

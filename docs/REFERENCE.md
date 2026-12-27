@@ -100,16 +100,17 @@ asks the internet and waits for its button.
   einfach“): at most twelve tiles, those this box has for the viewer
   (`modul.Katalog`'s `Kachel`, its order, the app's pictures; three a row,
   four from 600 px): Einkauf, Notizen, Kontakte, Dokumente, Dateien (`/netzlaufwerk`; the app opens the
-  files), Hören, Sehen (`/gesehen`), Energie, Archiv, Standort, and in the
-  app for admins Werkstatt. Each with one line of where it stands, else of
+  files), Hören, Energie, Archiv, Standort, and in the app also Sehen, for
+  admins Werkstatt. Each with one line of where it stands, else of
   what is there (*Briefe und Belege*, as in the app): Energie in the app's words (*Haus
   800 W · heute 5,4 kWh erzeugt*, else *heute 3,1 kWh Netzbezug*; owner
   2026-12-06: web and app said it differently, the app's wording won;
   today from HA's history at most every five minutes, within 2 s),
   the app's line for an area (`/napi/einrichtung` "bereiche"), Dateien
-  *Noch kein Passwort*. *Hören* (`/hoeren-sehen`): Musik (*1 Datei
-  wird einsortiert*), Podcasts, each a row with its line, and what the person
-  heard last; the tile is there while one of the rows is. *Einstellungen*
+  *Noch kein Passwort*. *Hören* (`/hoeren-sehen`): *Was magst du?*, and what
+  the person heard last; the tile is there while a row is. Musik, Podcasts,
+  Platte erfassen, Discogs and Sehen are the app's alone: their web pages went
+  (owner 2026-12-27: „Die 5 genannten können sofort weg“). *Einstellungen*
   (`/einstellungen`, the gear): Meine Daten with the box's backup
   (*Gesichert von gestern Abend*, *Nur hier im Haus gesichert*; orange
   *Seit 3 Tagen nicht gesichert*, *Noch nicht gesichert*), Kalender verwalten,
@@ -201,7 +202,7 @@ asks the internet and waits for its button.
   `HOMES_DATA/einrichtung.json` (`{"anna":{"fotos":{"am":"2026-11-04",
   "wie":"hand|app|gesehen"}}}`; what was kept as `erkannt`
   before 2026-12-11 is rewritten to `gesehen` once at start). The block sits on the module's own page
-  (`/podcasts`, `/sprechen`) on top while the task is open,
+  (`/sprechen`) on top while the task is open,
   and shrinks to a quiet „Auf einem weiteren Gerät einrichten“ at the
   bottom once done; a module without a page has `/einrichten/<name>`.
   *Für dich* (`/fuer-dich`, owner 2026-12-22, ADR 0010) is the one place
@@ -237,7 +238,7 @@ asks the internet and waits for its button.
   the contacts' answers, what the viewer's plugins hand over, *Stand: <day>*
   while a plugin cannot say anew), then setup — Laib's tasks (`alle`,
   `person:<login>`, for admins `admins`), a vacuum's part to change, Homes'
-  own (Netzlaufwerk-Passwort, Discogs) — and the modules' apps last. Nothing
+  own (Netzlaufwerk-Passwort) — and the modules' apps last. Nothing
   moves to *Entscheiden* by its age. Each row: its title, one sentence
   (Laib's `https://…` in it are links), one button that leads there: a Laib
   task's `weg` (a Homes page, a conversation with the Bote, `{"schluessel",
@@ -4078,29 +4079,27 @@ download is sorted in) → ticked off when all of it is there.
 One Discogs account per person (owner: "es muss doch ein Schlüssel pro
 User sein"), connected through the household's Discogs app ("Joshua";
 its consumer key and secret from laib: `HOMES_DISCOGS_KEY`,
-`HOMES_DISCOGS_SECRET`, laib#696). *Discogs* (`/discogs`, a tile on a box without a music inbox): "Mit
-Discogs verbinden" sends the person to Discogs, which asks whether the
-app may use their account, and back to `/discogs/zurueck`; Homes keeps
+`HOMES_DISCOGS_SECRET`, laib#696). It is made and ended in the app (`/napi/discogs`, below): the person's
+browser goes to Discogs, which asks whether the app may use their account,
+and back to `/discogs/zurueck`, the one page left, which says how it went;
+Homes keeps
 their token in `discogs-konten.json` (HOMES_DATA, 0600, never shown) for
 them alone, and only for the connection it started for them (OAuth 1.0a,
-PLAINTEXT over https). Once connected the page leads with *Platte
-erfassen*, then *Verbunden mit „…“ seit …*, and ends with a quiet, asked
-*Trennen*, which forgets it. Per person then: a wish already
+PLAINTEXT over https). Per person then: a wish already
 on their shelf is "Hast du schon auf Vinyl"; *Auf die Discogs-Wantlist*
 puts a wish's album on the wantlist of who presses it; a wish whose album
 arrives on its wisher's shelf is ticked off and leaves the wantlist.
-*Platte erfassen* (`/platte`): 1–4 photos of a record. The phone makes
-them small and reads a barcode with the browser's `BarcodeDetector`;
-without a barcode the box's model reads catalogue number, label, artist
+*Platte erfassen* (the app's; `/napi/platte`): 1–4 photos of a record. The
+phone makes them small and reads the barcode; without a barcode the box's model reads catalogue number, label, artist
 and title (`HOMES_LLM_VISION_MODEL`, else the house model; only while it has
 the card, else who has it). Discogs is searched by barcode (its check digit
 checked), then catalogue number and label, then artist and title on vinyl;
-the best five show with their cover (through Homes, `/platte/bild`) and why
+the best five show with their cover (through Homes, `/napi/platte/bild`) and why
 they match, and only *Das ist sie* adds one to the person's collection.
 
 ## Podcasts (haus#123)
 
-`GET /podcasts`, a tile on Start (the module `podcasts`). Anyone in
+The module `podcasts`, heard and subscribed to in the app. Anyone in
 the family subscribes by a link — the feed, a website (its
 `<link rel=alternate type=application/rss+xml>`), Apple Podcasts (its id
 through Apple's lookup), a Spotify show (its name through Apple's
@@ -4109,8 +4108,8 @@ search; a Spotify-only show is said to have no feed) — fetched by
 (`internal/podcasts/feed.go`; owner 2026-12-27: „Homes ist unsere neue
 Podcasts App.“) and keeps no episode: the phone and the speakers play the
 publisher's. `podcasts.json` in HOMES_DATA keeps who subscribed to what and
-up to when the episodes are known. *Meine Podcasts* with *Abo beenden*,
-their newest episodes. The assistant: `podcast_abonnieren(link, person)`.
+up to when the episodes are known. A link kept under Notizen
+(*Aus Link merken*) that is a podcast's subscribes too. The assistant: `podcast_abonnieren(link, person)`.
 Every hour Homes reads the feeds and tells an episode published since only
 to who subscribed, at most three of one podcast at a time; one announced
 ahead waits until it is out. For the voice („Spiele den Podcast …“) it
@@ -4184,19 +4183,19 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 
 ## Musik (haus#107; owner 2026-11-04: „Musik verwalten“)
 
-`GET /musik`, a tile on Start, only with laib's music inbox: `HOMES_MUSIC_INBOX`,
+In the app under Hören, only with laib's music inbox: `HOMES_MUSIC_INBOX`,
 else `/musik-eingang` when it is mounted (laib#639's homes template mounts
 it there; beets sorts it into the music and Jellyfin). Managing the
 household's music, not what is playing, and only its files (owner: „nur
 Dateien darstellen, aber nichts Komplexes“; what came in last is the music
-app's or Jellyfin's). One h1, then:
+app's or Jellyfin's):
 
 - **Hinzufügen**: how music gets in — on the phone, share songs or an
   album as a ZIP to Homes (`POST /napi/musik`); with the network drive
   (`HOMES_SAMBA_DIR`), at home on a computer into `musik-eingang` on the
-  share `Gemeinsam`, linked to `/netzlaufwerk`. Under it one list of the files,
+  share `Gemeinsam`. Under it one list of the files,
   a row each: „wird einsortiert …“ for what is at the inbox's top or in its
-  `.in-arbeit/` (the page refreshes itself every 10 s meanwhile, and says
+  `.in-arbeit/` (the app asks again every 10 s meanwhile, and it says
   after ten minutes that it takes longer and a message follows); „nicht
   übernommen · <when> · von <who>: <reason>“ for what beets kept back
   (`_nicht-importiert/<run>/`; when from the run's name, who from beets'
@@ -4210,29 +4209,20 @@ app's or Jellyfin's). One h1, then:
   where no one knows who; „fertig: 2 Alben,
   24 Titel in der Musik“ for the last week's uploads from beets' own status
   in laib (`letzte`, at most five).
-- **Platten**, by whether one's Discogs is connected: connected, „Platte
-  erfassen“ and „Wunschliste · N“ (the music wish list's open wishes), and
-  last and quiet „Discogs: verbunden mit …“; not connected, the wish list
-  and the quiet „Mit Discogs verbinden“ with what it brings. The wish list
-  is Homes' own (Radicale); Discogs only adds the wantlist. Without the
-  household's Discogs app, an admin sees the way to its keys.
-
 **In the app** (owner 2026-12-24: „Das bisschen was da ist sollte in die
-App.“; `internal/napi/musik.go`, the page's own logic, `internal/musik`), the
+App.“; `internal/napi/musik.go`, the logic in `internal/musik`), the
 device's bearer, the person the device's:
 
 - `GET /napi/musik` → `{dazu: [how music gets in], zeilen: [{stand: wartet |
-  nicht | fertig, name, text, lauf?, loeschen?}], links?: [{art, titel, text?,
-  pfad}]}`: the files as above; `loeschen` where this person may; the links are
-  Homes' pages (Platte erfassen, Wunschliste, Discogs). It never waits for
-  Laib to measure: beets' status as Laib said it last (`laib.Eigenes`).
+  nicht | fertig, name, text, lauf?, loeschen?}]}`: the files as above; `loeschen` where this person may.
+  It never waits for Laib to measure: beets' status as Laib said it last (`laib.Eigenes`).
 - `POST /napi/musik/datei` `{tun: nochmal | loeschen | zurueckholen, lauf?,
   name?, id?}` → the same with `satz`, and after `loeschen` `zurueck`, the id
   for `zurueckholen` (30 days). Who may delete is decided on what Laib says
   now (`EigenesFrisch`); a refusal is `{fehler}` with 400, 403, 409.
 
 Platte erfassen and one's Discogs there too (owner 2026-12-24;
-`internal/napi/platte.go`, the page's logic is `internal/platte`), with the
+`internal/napi/platte.go`, the logic in `internal/platte`), with the
 household's Discogs app only; a phone that is nobody's: 403, everything under
 `/napi/platte` without one's own Discogs: 409, a refusal `{fehler}`:
 
@@ -4302,7 +4292,7 @@ per person; the page shows each only their own. The log has counts, no titles.
 
 ## Sehen (haus#152)
 
-`GET /gesehen` (`internal/pages/gesehen.go`, `internal/gesehen`): what the
+The app's „Sehen“ (`internal/gesehen`): what the
 person signed in watched last in Jellyfin, each their own, an admin too (owner
 2026-12-25: „Ich würde "sehen" herauslösen und separat aufführen.“; what they
 heard in Audiobookshelf is on Hören); „Was als Nächstes?“ puts a title on the

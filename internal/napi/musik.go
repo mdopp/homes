@@ -16,9 +16,8 @@ import (
 // where they stand, what the person may do with one kept back, the ways on.
 type musikAPI struct {
 	ein      *musik.Eingang
-	links    func(context.Context, texte.Sprache, string) []musik.Link // nil: none
-	wuensche *wuenscheAPI                                              // nil: no wish list
-	netz     bool                                                      // music comes in from a computer too
+	wuensche *wuenscheAPI // nil: no wish list
+	netz     bool         // music comes in from a computer too
 	whoami   func(string) (string, bool)
 	admin    func(string) bool
 }
@@ -35,7 +34,6 @@ var anzeigeFrist = 6 * time.Second
 type musikAntwort struct {
 	Dazu     []string      `json:"dazu"` // how music gets in, a sentence each
 	Zeilen   []musik.Zeile `json:"zeilen"`
-	Links    []musik.Link  `json:"links,omitempty"`
 	Wuensche *wunschliste  `json:"wuensche,omitempty"` // what the household wishes, music, films and books
 	Satz     string        `json:"satz,omitempty"`     // what was just done
 	Zurueck  string        `json:"zurueck,omitempty"`  // the id that brings a deleted one back
@@ -53,9 +51,6 @@ func (m *musikAPI) antworten(w http.ResponseWriter, r *http.Request, out musikAn
 		out.Dazu = append(out.Dazu, t.T(texte.MusikComputer))
 	}
 	out.Zeilen = m.ein.Zeilen(ctx, t, person, m.admin(person))
-	if m.links != nil {
-		out.Links = m.links(ctx, t, person)
-	}
 	if m.wuensche != nil {
 		out.Wuensche = m.wuensche.lesen(ctx)
 	}
