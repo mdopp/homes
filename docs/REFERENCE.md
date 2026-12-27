@@ -4139,7 +4139,7 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `GET /napi/hoeren/radio/suche?q=` | | the same with `da` (in the list already): found by name in radio-browser.info, which gets only the word, or what a link leads to |
 | `POST /napi/hoeren/radio` | `{url, name, bild?, text?}` | `{satz}`; added to `sender.m3u`, for everybody |
 | `POST /napi/hoeren/radio/weg` | `{url}` | `{ok}`; out of every list of the folder, for everybody |
-| `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt}]}` |
+| `GET /napi/hoeren/lautsprecher` | | `{lautsprecher: [{entity_id, name, raum, spielt, google}]}`; `google`: a Cast device, which Google shows on the phones itself |
 | `POST /napi/hoeren/lautsprecher` | `{entity_id, url, sekunden}`; `url`: an episode's, a station's, or `buch:<id>` for an audiobook | `{sprung}`: `ja`, `nein`, `unbekannt`. Stations and books go through Music Assistant's player of the same speaker; a book without one: 404 |
 | `POST /napi/hoeren/lautsprecher/holen` | `{entity_id, url}` | `{ok, sekunden?}` |
 | `POST /napi/hoeren/lautsprecher/steuern` | `{entity_id, url, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `springen` (`wert` seconds), `laut` (`wert` 0 to 1) | `{da, spielt, springt, sekunden?, laut?}`: read back; `da` false when it plays something else by now, which is left alone |

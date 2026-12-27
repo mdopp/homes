@@ -25,7 +25,7 @@ func (l *Lautsprecher) MusikBoxen(ctx context.Context) ([]Box, error) {
 	boxen := []Box{}
 	for _, s := range states {
 		if nimmtAdresse(s) && !reg.Hidden[s.EntityID] && reg.Platforms[s.EntityID] == musicAssistant {
-			boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing"})
+			boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Google: bei(reg, s.EntityID, "cast") != ""})
 		}
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
