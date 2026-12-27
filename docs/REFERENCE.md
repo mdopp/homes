@@ -1844,8 +1844,8 @@ asks the internet and waits for its button.
 - The app's newest release:
   `GET /napi/kann` carries `app_version`, the newest fixed release of the
   app („4.1.47“; a guest's too, left out while not known): the box asks
-  GitHub's releases of mdopp/homes-android by itself every hour, only
-  while an app asks it, and nothing about anybody goes out
+  GitHub's releases of mdopp/homes-android by itself every hour,
+  so the first look has it, and nothing about anybody goes out
   (`internal/appversion`, owner 2026-12-27). The app fetches the file itself.
   `app_version_test` beside it is the newest of any kind („4.1.48-dev.1121“,
   asked every quarter of an hour), for a phone that follows the test versions; a
