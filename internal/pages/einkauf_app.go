@@ -198,7 +198,7 @@ func wunschKarten(q *einkauf.Wuensche, it caldav.Item, discogs bool) []fdKarte {
 	if q.MB != nil && !st.Sucht {
 		tun = append(tun, knopf("suchen", "Neu suchen", "Sucht …"))
 	}
-	out := []fdKarte{{Zeilen: []fdZeile{{Titel: it.Summary, Text: strings.TrimSpace(strings.Join(text, "\n")), Knoepfe: append(tun, knopf("haken", "Abhaken", "Hakt ab …"))}}}}
+	out := []fdKarte{{Wartet: st.Sucht, Zeilen: []fdZeile{{Titel: it.Summary, Text: strings.TrimSpace(strings.Join(text, "\n")), Knoepfe: append(tun, knopf("haken", "Abhaken", "Hakt ab …"))}}}}
 	weg := func(titel, text, link string) fdZeile {
 		return fdZeile{Titel: titel, Text: text, Knoepfe: []fdKnopf{{Wort: "Öffnen", Link: link}}}
 	}

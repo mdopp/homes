@@ -4020,7 +4020,7 @@ the net is often bad), the device's bearer, the person the device's
   `internal/pages/einkauf_app.go`) are cards as `GET /napi/fuer-dich` has them,
   `{karten, satz?}`: the lists with *Liste löschen*, the deleted ones with
   *Zurückholen*; one music wish with how far it is, its steps, and where it is
-  to be had. `POST /napi/listen` `{tun: neu, name, wert: mich | haushalt}`,
+  to be had (`wartet` on its card while Homes still looks). `POST /napi/listen` `{tun: neu, name, wert: mich | haushalt}`,
   `{tun: loeschen | zurueckholen, name}`; `POST /napi/wunsch` `{tun, name}` with
   a button's `tun` → the same. A refusal is `{fehler}`: 400, 404 (gone, or
   somebody else's own), 409, 502 (Discogs), 503.

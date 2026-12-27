@@ -22,7 +22,8 @@ type (
 	}
 	fdKarte struct {
 		Titel  string    `json:"titel,omitempty"`
-		Zu     bool      `json:"zu,omitempty"` // folded until tapped: „Weggelegt“
+		Zu     bool      `json:"zu,omitempty"`     // folded until tapped: „Weggelegt“
+		Wartet bool      `json:"wartet,omitempty"` // something here is under way: the app asks again in a moment
 		Zeilen []fdZeile `json:"zeilen"`
 	}
 	fdZeile struct {
