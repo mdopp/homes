@@ -46,6 +46,25 @@ func (t Task) Inbox() int {
 // WissenKey is the key of the Werkstatt's standing card „Wissen“ (laib werkstatt/wissen.py KEY), always blocked to be talked to.
 const WissenKey = "werkstatt-wissen"
 
+// Wissen is the knowledge on that card, from its first heading on; "" on a board without the card.
+func (c *Client) Wissen(ctx context.Context) (string, error) {
+	b, err := c.Board(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range b.tasks() {
+		if wert(t.IdempotencyKey) == WissenKey {
+			s, err := c.Task(ctx, t.ID)
+			_, text, _ := strings.Cut(wert(s.Task.Body), "\n## ")
+			if text != "" {
+				text = "## " + text
+			}
+			return text, err
+		}
+	}
+	return "", nil
+}
+
 // Steht says whether s is that card asking him nothing: the Werkstatt's newest line on it has no chips (laib#1558).
 func (s Show) Steht() bool {
 	steht := true                  // before its first question

@@ -158,7 +158,7 @@ func gescheitert(w http.ResponseWriter, was string, err error) {
 // one that cannot be read stays as the board listed it.
 func (a *auftraege) liste(w http.ResponseWriter, r *http.Request) {
 	if a.laib != nil { // the Skills tab beside the list draws from what is kept
-		a.vorrat.vorwaermen(a.laib.Skills)
+		a.vorrat.vorwaermen(a.skillsHolen)
 	}
 	ctx := r.Context()
 	b, err := a.brett.Board(ctx)

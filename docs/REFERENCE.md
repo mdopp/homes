@@ -3890,7 +3890,9 @@ are set; `HOMES_MODULE_AUS=auftraege` switches it off.
     (pflicht|grundsatz|wissen), quelle (laib|box), hand, ausloeser,
     kopf, werkzeuge, text, status (aktiv|ruht|verweigert), zuletzt,
     naechstes}]}`, Pflichten first, then Grundsätze and Wissen, each by
-    title. Laib's new fields win where it sends them (`kind`, `source`,
+    title. Wissen is the text of the Werkstatt's standing card „Wissen“,
+    read from the board (laib#1462); a board that does not answer leaves
+    it out. Laib's new fields win where it sends them (`kind`, `source`,
     `hand`, `body`, `trigger_text`, `last_run`, `next_run`); before, every
     skill is a Pflicht of Laib's under `ops` (ADR 0039 §3), its trigger
     said in words (*samstags 10:00*, *täglich 05:30*, *zum

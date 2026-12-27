@@ -368,7 +368,7 @@ func (b *Brett) neu(title string, body, assignee any, status, key string) map[st
 func (b *Brett) Wissen() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return task(b.neu("Wissen", "Das weiß die Werkstatt über dich und diese Box.", "qwen", "blocked", "werkstatt-wissen"))["id"].(string)
+	return task(b.neu("Wissen", "Das weiß die Werkstatt über dich und diese Box.\n\n## Wie der Besitzer arbeitet\n- Diagramme gehen immer von 0 bis 100.", "qwen", "blocked", "werkstatt-wissen"))["id"].(string)
 }
 
 // Karte is a card in status, not through the door.

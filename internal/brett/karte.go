@@ -256,21 +256,23 @@ func Aus(t Task) Karte {
 // Karten are the board's cards, in its columns' order.
 func (b Board) Karten() []Karte {
 	out := []Karte{}
-	for _, col := range b.Columns {
-		for _, t := range col.Tasks {
-			out = append(out, Aus(t))
-		}
+	for _, t := range b.tasks() {
+		out = append(out, Aus(t))
 	}
 	return out
+}
+
+func (b Board) tasks() (alle []Task) {
+	for _, col := range b.Columns {
+		alle = append(alle, col.Tasks...)
+	}
+	return alle
 }
 
 // Vor is how many cards of a waiting card's lane are ahead of it: running, or waiting since longer (the field
 // report 2026-12-07: „Qwen 4 arbeitet …“ on a card that waited behind a model test); 0 for any other card.
 func (b Board) Vor(id string) (n int) {
-	var alle []Task
-	for _, col := range b.Columns {
-		alle = append(alle, col.Tasks...)
-	}
+	alle := b.tasks()
 	i := slices.IndexFunc(alle, func(t Task) bool { return t.ID == id })
 	if i < 0 || stand(alle[i]) != "bereit" {
 		return 0

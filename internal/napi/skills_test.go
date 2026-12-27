@@ -3,6 +3,7 @@ package napi
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,6 @@ var skillsHeute = []map[string]any{
 
 var skillsNeu = []map[string]any{
 	{"name": "am-i-right-and-am-i-done", "kind": "grundsatz", "source": "laib", "description": "Bin ich richtig, und bin ich fertig?", "body": "# Fünf Prüfungen\n\n- woher\n- zweiter Weg", "trigger": nil},
-	{"name": "box-wissen", "kind": "wissen", "source": "box", "description": "Was wir über die Box wissen.", "body": "Die Box steht im Keller."},
 	{"name": "giessen", "kind": "pflicht", "source": "box", "hand": "notiz", "description": "Samstags an die Pflanzen erinnern.", "trigger": map[string]any{"pflicht": "0 10 * * 6"},
 		"tools": []string{"note"}, "body": "Erinnere an die Pflanzen.", "status": "active",
 		"last_run": map[string]any{"at": "2026-12-05T10:00:00+01:00", "result": "eine Notiz"}, "next_run": "2026-12-12T10:00:00+01:00"},
@@ -129,21 +129,22 @@ func TestSkillsListeHeute(t *testing.T) {
 // trigger_text, the last and next run; the groups in their order, each by
 // title; a name that cannot be a skill's is left out.
 func TestSkillsListeNeueFelder(t *testing.T) {
-	_, _, h := skillHaus(t, skillsNeu, nil)
+	bf, _, h := skillHaus(t, skillsNeu, nil)
+	bf.Wissen() // the Werkstatt's knowledge is the text of its card, not Laib's to pass on (laib#1462)
 	_, body := raw(t, h, "GET", "/napi/skills", "devM", "")
 	list, m := skillListe(t, body)
 	var order []string
 	for _, s := range list {
 		order = append(order, s["name"].(string))
 	}
-	if strings.Join(order, " ") != "aktualisierung giessen am-i-right-and-am-i-done box-wissen" {
+	if strings.Join(order, " ") != "aktualisierung giessen am-i-right-and-am-i-done wissen" {
 		t.Errorf("order: %v", order)
 	}
 	if g := m["am-i-right-and-am-i-done"]; g["art"] != "grundsatz" || g["hand"] != "" || g["kopf"] != "Grundsatz · Werkstatt" ||
 		g["ausloeser"] != "wenn die Beschreibung zur Aufgabe passt" || len(g["werkzeuge"].([]any)) != 0 || !strings.HasPrefix(g["text"].(string), "# Fünf") || g["titel"] != "Am i right and am i done" {
 		t.Errorf("grundsatz: %v", g)
 	}
-	if w := m["box-wissen"]; w["art"] != "wissen" || w["quelle"] != "box" || w["kopf"] != "Wissen · eigener Skill der Box" {
+	if w := m["wissen"]; !strings.HasPrefix(w["text"].(string), "## Wie der Besitzer arbeitet") || w["art"] != "wissen" || w["quelle"] != "box" || w["kopf"] != "Wissen · eigener Skill der Box" {
 		t.Errorf("wissen: %v", w)
 	}
 	if p := m["giessen"]; p["kopf"] != "Pflicht · samstags 10:00 · Hand: notiz · eigener Skill der Box" || p["zuletzt"] != "Zuletzt gestern 10:00: eine Notiz" ||
@@ -346,8 +347,9 @@ func TestSkillWegUndBrettFehler(t *testing.T) {
 			t.Errorf("%s: %d %s", p, code, body)
 		}
 	}
-	if n := bf.Anfragen(); len(n) != 0 {
-		t.Errorf("the board was asked: %v", n)
+	// read for the knowledge (its card), nothing filed
+	if n := bf.Anfragen(); slices.ContainsFunc(n, func(s string) bool { return !strings.HasPrefix(s, "GET ") }) {
+		t.Errorf("the board was written to: %v", n)
 	}
 	bf.OhneHaus = true
 	for _, p := range skillWege[1:] {
