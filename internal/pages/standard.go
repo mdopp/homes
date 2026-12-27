@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"html"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,7 +18,7 @@ import (
 // A room's standard speaker (owner 2026-11-12: „ein Ausgabegerät in einem Raum zum Standard
 // erheben … konfigurierbar im System“) is HA's label ha.StandardLabel on the Music Assistant
 // player there, in HA for anyone to see (laib ADR 0017); laib's home-assistant template plays
-// music asked for by voice on it. Geräte shows it as the room card's last row; an admin chooses
+// music asked for by voice on it. The gear's page shows it per room; an admin chooses
 // it, as it is the household's, not one person's.
 
 const saysAutomatisch = "automatisch"
@@ -49,26 +50,21 @@ func standardWahlen(states []ha.State, reg ha.Registry, room string) (out []stan
 	return out
 }
 
-// standardZeilen is each room's last row, by the card's title, where the choice matters: two or
-// more speakers Music Assistant plays on (one is the room's anyway, owner 2026-11-13). An admin
-// chooses there, sent on change (homesScript; a no-script page keeps a button), and after the
-// room's choice (saved) the row says so; the others read the standard once one is set.
-func standardZeilen(states []ha.State, reg ha.Registry, admin bool, saved string) map[string]string {
+// standardZeilen is each room's row, by its name, where the choice matters: two or more speakers
+// Music Assistant plays on (one is the room's anyway, owner 2026-11-13); sent on change
+// (homesScript; a no-script page keeps a button), and after the room's choice (saved) it says so.
+func standardZeilen(states []ha.State, reg ha.Registry, saved string) map[string]string {
 	out := map[string]string{}
 	for room := range reg.AreaIDs {
 		wahl := standardWahlen(states, reg, room)
 		jetzt := slices.IndexFunc(wahl, func(c standardWahl) bool { return reg.Standard(c.entity) })
-		if len(wahl) < 2 || (!admin && jetzt < 0) {
+		if len(wahl) < 2 {
 			continue
 		}
 		b := strings.Builder{}
-		b.WriteString(`<li class="tu standard"><div>` + lautsprecherIcon + `<span class=was>Musik spielt auf</span>` + map[bool]string{true: `<span class=gespeichert role=status>Gespeichert</span>`}[room == saved])
-		if !admin {
-			out[trimRunes(room, 60)] = b.String() + `</div><span class=wahl>` + html.EscapeString(wahl[jetzt].name) + `</span></li>`
-			continue
-		}
+		b.WriteString(`<li class="tu standard"><div>` + lautsprecherIcon + `<span class=was>` + html.EscapeString(room) + `</span>` + map[bool]string{true: `<span class=gespeichert role=status>Gespeichert</span>`}[room == saved])
 		id := cards.Card{Title: room}.ID() + "-standard"
-		b.WriteString(`</div><form method=post action="/raeume#` + id + `"><input type=hidden name=raum value="` + html.EscapeString(room) + `">` +
+		b.WriteString(`</div><form method=post action="` + ZahnradPath + `#` + id + `"><input type=hidden name=raum value="` + html.EscapeString(room) + `">` +
 			`<select id=` + id + ` name=standard aria-label="Musik im Raum ` + html.EscapeString(room) + ` spielt auf" onchange="this.setAttribute('aria-busy','true');this.form.requestSubmit()">` +
 			`<option value="">` + saysAutomatisch + `</option>`)
 		for i, c := range wahl {
@@ -88,8 +84,33 @@ const standardStyle = `<style>.karte li.standard>div{position:relative;flex:1 1 
 .standard svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}.standard form{flex:0 1 auto;min-width:0}.standard select{max-width:min(11rem,40vw);min-height:40px;padding:0 10px;border-radius:var(--radius-s);background:var(--card);font-size:.9rem}.standard select[aria-busy=true]{opacity:.6}
 .standard .gespeichert,.standard:has([aria-busy=true])>div::after{position:absolute;inset:0 0 0 26px;display:flex;align-items:center;background:var(--card);color:var(--ink)}.standard:has([aria-busy=true])>div::after{content:"Speichert …"}.gespeichert{animation:weg 4s forwards}@keyframes weg{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}</style>`
 
+// standardKarte is the admins' card on the gear's page: each room with a choice, saved the one
+// just changed; "" without one, or while HA does not answer.
+func standardKarte(r *http.Request, cfg StartConfig, saved string) string {
+	if cfg.HA == nil || !isAdmin(r) {
+		return ""
+	}
+	var states []ha.State
+	var err error
+	var reg ha.Registry
+	var ok bool
+	fetch(r, func(ctx context.Context) { states, err = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) })
+	if err != nil || !ok {
+		logErrs("einstellungen", map[string]error{"home assistant": err})
+		return ""
+	}
+	zeilen, b := standardZeilen(states, reg, saved), strings.Builder{}
+	for _, room := range slices.Sorted(maps.Keys(zeilen)) {
+		b.WriteString(zeilen[room])
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return standardStyle + `<section class=karte><h2>Musik im Raum spielt auf</h2><ul>` + b.String() + `</ul></section>`
+}
+
 // raeumeStandard takes an admin's choice (raum; standard, one of standardWahlen or "" for
-// automatisch), writes it into HA and shows Geräte with what changed.
+// automatisch), writes it into HA and shows the page with what changed.
 func raeumeStandard(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	if !isAdmin(r) {
 		http.Error(w, "Den Standard-Lautsprecher eines Raums wählt ein Admin.", http.StatusForbidden)
@@ -132,5 +153,5 @@ func raeumeStandard(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 		return
 	}
 	protokoll.Printf("homes: räume: %s set the standard speaker of %s to %q", r.Header.Get("Remote-User"), room, entity)
-	writeRaeume(w, r, cfg, room)
+	writeZahnrad(w, r, cfg, room)
 }

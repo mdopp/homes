@@ -99,26 +99,6 @@ func InEiner(gs []string) func(caldav.Contact) bool {
 	}
 }
 
-// Zusammen counts the merge of the groups gs: the people in any of them, and of those the ones in
-// more than one (doppelt), who end up in the merged group once.
-func Zusammen(all []caldav.Contact, gs []string) (personen, doppelt int) {
-	for _, ct := range all {
-		n := 0
-		for _, g := range gs {
-			if ct.UID != "" && haushalt.InGruppe(ct, g) {
-				n++
-			}
-		}
-		if n > 0 {
-			personen++
-		}
-		if n > 1 {
-			doppelt++
-		}
-	}
-	return personen, doppelt
-}
-
 // MitWartenden are all with wer's group changes that wait for the phone already applied (fs,
 // FuersHandy), so a page shows the groups as they will be.
 func MitWartenden(all []caldav.Contact, fs []Frage) []caldav.Contact {

@@ -241,6 +241,7 @@ func Start(cfg StartConfig) http.HandlerFunc {
 		box = boxStatusFor(cfg.Laib)
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
+		cfg.Gesichter.Merke(r.Header.Get("Remote-User"), r.Header.Get("Remote-Email")) // whose Immich key it is: only a page says so, the app does not
 		switch r.URL.Path {
 		case StartBoxPath: // Für dich with Laib's part, after the page (haus#67)
 			startBox(w, r, cfg, box)
@@ -402,7 +403,7 @@ func deineGeraete(sp texte.Sprache, ids []string, err error, states []ha.State, 
 	}
 	mine := meineGeraete(ids, states, reg)
 	if len(mine) == 0 {
-		c.AddLink(sp.T(texte.StartPinWie), "", "/raeume")
+		c.Add(sp.T(texte.StartPinWie), "")
 		return c.HTML()
 	}
 	var ks []kachel

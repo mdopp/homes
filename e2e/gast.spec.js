@@ -28,13 +28,12 @@ async function einladen(page, name, raum) {
   return page.locator('.einladung input').inputValue();
 }
 
-// The guest waits; an admin says yes under „Für dich“; the guest's page goes on by itself.
+// The guest waits; an admin says yes on Box → Gäste; the guest's page goes on by itself.
 async function einlassen(page, gast, name) {
   await expect(gast.getByText('Deine Gastgeber lassen dich gleich rein.')).toBeVisible();
   await gast.screenshot({ path: test.info().outputPath('gast-wartet.png') });
-  await page.goto('/fuer-dich');
-  const karte = page.locator('article', { hasText: `${name} möchte als Gast rein` });
-  await expect(page.locator('article').first()).toContainText(name); // before everything else that waits
+  await page.goto('/box/gaeste');
+  const karte = page.locator('li', { hasText: name }).filter({ has: page.getByRole('button', { name: 'Reinlassen' }) });
   await page.screenshot({ path: test.info().outputPath('gast-frage.png') });
   await karte.getByRole('button', { name: 'Reinlassen' }).click();
   await expect(karte).toHaveCount(0);

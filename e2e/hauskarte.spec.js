@@ -34,15 +34,7 @@ test('the redirect: the same for an admin and another person, the room carried, 
   }
 });
 
-test('Räume and Robert’s page lead to the Rundgang; back is where the tap was', async ({ page }, info) => {
-  await page.goto('/raeume');
-  await page.getByRole('link', { name: 'Hauskarte', exact: true }).click();
-  await expect(page).toHaveURL(rundgang);
-  await expect(page.locator('h1')).toHaveText('Rundgang');
-  await page.goBack();
-  await expect(page).toHaveURL(/\/raeume$/);
-  await expect(page.locator('h1')).toHaveText('Geräte');
-
+test('Robert’s page leads to the Rundgang; back is where the tap was', async ({ page }, info) => {
   await page.goto(`/raeume/${robert}`);
   await page.getByRole('link', { name: 'Zur Hauskarte' }).click();
   await expect(page).toHaveURL(rundgang);

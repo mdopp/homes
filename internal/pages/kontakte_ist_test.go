@@ -3,9 +3,6 @@ package pages
 import (
 	"encoding/base64"
 	"image/color"
-	"net/http/httptest"
-	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/gesichter"
@@ -42,49 +39,4 @@ func istConfig(t *testing.T) (StartConfig, *immichfake.Server) {
 	g.Kontaktbilder(t.Context())
 	g.Kontaktbilder(t.Context())
 	return StartConfig{Contacts: c, Gesichter: g}, fake
-}
-
-// „Ist das …?“ on the contact (owner 2026-11-08): the owner sees its
-// picture beside the person Immich gave its face, with Ja, Nein and Kein
-// Foto, its row counting it and the task's address opening it; Ja merges
-// and says so there, Nein takes the picture out and says so; nothing
-// before the Ja; anyone else neither sees nor answers.
-func TestIstDas(t *testing.T) {
-	cfg, fake := istConfig(t)
-	mustContain(t, as(MeineKontakte, cfg, MeineKontaktePath, "anna", "anna@box.test").Body.String(), `<a href="/kontakte/privat/m">Mama <span class=anzahl aria-label="1 offen">1</span></a>`,
-		`<a href="/kontakte/privat/t">Tina <span class=anzahl aria-label="1 offen">1</span></a>`)
-	if rec := as(Dieselbe, cfg, dieselbeAlle, "anna", "anna@box.test"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "<b>Ist das Mama?</b>") {
-		t.Fatalf("the task asks in place: %d", rec.Code)
-	}
-	body := as(MeineKontakte, cfg, "/kontakte/privat/m", "anna", "anna@box.test").Body.String()
-	mustContain(t, body, "<h1>Mama</h1>", "<h2>Ist das …?</h2>", "<b>Ist das Mama?</b>", "<b>Mama</b><span>Bild im Kontakt</span>", "<i>ohne Namen</i>", `<form method=post action="/kontakte/privat/m">`,
-		`name=kontakt value="privat/m"`, `name=b value="u1"`, `value=ja data-laeuft="Führt zusammen …">Ja, das ist Mama</button>`, `>Nein</button>`, `value=keinfoto class=leise data-laeuft="Nimmt das Bild heraus …">Kein Foto von Mama</button>`)
-	mustNotContain(t, body, "Ist das Tina?")
-	mustContain(t, as(MeineKontakte, cfg, "/kontakte/privat/t", "anna", "anna@box.test").Body.String(), "<b>Ist das Tina?</b>", "<b>Ben</b>")
-	antworte := func(cfg StartConfig, user string, form url.Values) *httptest.ResponseRecorder {
-		return antworteBei(MeineKontakte(cfg), "/kontakte/privat/"+strings.TrimPrefix(form.Get("kontakt"), "privat/"), user, form)
-	}
-	// the contact's picture opens Homes' upload in Immich, the person all its photos, each in a new tab
-	mustContain(t, body, `<a href="https://photos.box.test/photos/a-`, `target=_blank rel=noopener aria-label="Bild im Kontakt"><img`,
-		`<a href="https://photos.box.test/people/u1" target=_blank rel=noopener`)
-	if len(fake.Merges()) != 0 || len(fake.Fotos()) != 2 {
-		t.Fatalf("before an answer: %v %v", fake.Merges(), fake.Fotos())
-	}
-	if rec := antworte(cfg, "ben", url.Values{"kontakt": {"privat/m"}, "b": {"u1"}, "antwort": {"ja"}}); len(fake.Merges()) != 0 || rec.Code != 303 {
-		t.Fatal("ben merged")
-	}
-	if rec := antworte(cfg, "anna", url.Values{"kontakt": {"privat/m"}, "b": {"u1"}, "antwort": {"spaeter"}}); rec.Code != 400 {
-		t.Fatalf("spaeter for a picture: %d", rec.Code)
-	}
-	mustContain(t, antworte(cfg, "anna", url.Values{"kontakt": {"privat/m"}, "b": {"u1"}, "antwort": {"ja"}}).Body.String(), "Zusammengeführt: Die Fotos gehören jetzt zu Mama.")
-	if len(fake.Merges()) != 1 || fake.Merges()[0][0] != "u1" {
-		t.Fatalf("%v", fake.Merges())
-	}
-	body = antworte(cfg, "anna", url.Values{"kontakt": {"privat/t"}, "b": {"p-ben"}, "antwort": {"nein"}}).Body.String()
-	mustContain(t, body, "Homes hat das Bild aus Immich genommen und fragt nach dieser Person nicht wieder.")
-	mustNotContain(t, body, "Ist das Tina?")
-	if len(fake.Fotos()) != 1 || strings.Contains(body, "<h2>Ist das …?</h2>") {
-		t.Fatalf("after Nein: %v", fake.Fotos())
-	}
-	mustContain(t, antworte(cfg, "anna", url.Values{"kontakt": {"privat/t"}, "b": {"p-ben"}, "antwort": {"keinfoto"}}).Body.String(), "Diesen Vorschlag gibt es nicht mehr.")
 }

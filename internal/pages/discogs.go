@@ -5,7 +5,6 @@ import (
 	"errors"
 	"html"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/discogs"
@@ -53,12 +52,4 @@ func DiscogsZurueck(cfg StartConfig) http.HandlerFunc {
 		b.WriteString("<h1>Discogs</h1>" + gesagt(said, problem) + "<p class=k>" + html.EscapeString(saysDiscogsWeiter) + "</p>")
 		writePage(w, http.StatusOK, b)
 	}
-}
-
-// publicBase is Homes' own address, as another site sends a person back to it.
-func publicBase(r *http.Request, cfg StartConfig) string {
-	if p := strings.TrimRight(cfg.PublicURL, "/"); p != "" {
-		return p
-	}
-	return "https://" + r.Host
 }

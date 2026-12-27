@@ -34,32 +34,6 @@ func netzConfig(t *testing.T) StartConfig {
 	return cfg
 }
 
-// The net lives in the person's archive (ADR 0002, owner 2026-11-11): Kontakte
-// and a contact's page carry one link „Dein Netzwerk im Archiv ›“ to the
-// archive's „Steht nahe“, for the viewer who has an archive, and nothing
-// of the net itself; another person, an admin without an archive and a
-// box without the archive's address see no link.
-func TestNetzImArchiv(t *testing.T) {
-	cfg := netzConfig(t)
-	cfg.Archive, cfg.ArchivURL = map[string]bool{"anna": true}, "https://archiv.box.test"
-	link := `<a href="https://archiv.box.test/tresor?tab=nahe">Dein Netzwerk im Archiv ›</a>`
-	for _, body := range []string{as(Kontakte, cfg, KontaktePath, "anna", "anna@box.test").Body.String(), as(Kontakt, cfg, "/kontakte/b", "anna", "anna@box.test").Body.String()} {
-		mustContain(t, body, link)
-		mustNotContain(t, body, "/kontakte/netz", "Steht nahe", "Wer steht wem nahe", "Wie steht")
-		if strings.Count(body, "Dein Netzwerk im Archiv") != 1 {
-			t.Errorf("not one link:\n%s", body)
-		}
-	}
-	for _, who := range []string{"ben", ""} {
-		for _, body := range []string{as(Kontakte, cfg, KontaktePath, who, who+"@box.test").Body.String(), as(Kontakt, cfg, "/kontakte/b", who, who+"@box.test").Body.String()} {
-			mustNotContain(t, body, "Dein Netzwerk im Archiv", "/tresor")
-		}
-	}
-	mustNotContain(t, asAdmin(Kontakte, cfg, KontaktePath).Body.String(), "Dein Netzwerk im Archiv")
-	cfg.ArchivURL = ""
-	mustNotContain(t, as(Kontakte, cfg, KontaktePath, "anna", "anna@box.test").Body.String(), "Dein Netzwerk im Archiv")
-}
-
 // A contact's „Beziehungen“ are only shown (owner 2026-11-29, decision 6:
 // one place to change; ADR 0005: never in the archive): the other and the
 // word the cards carry, no choice, no link into the archive. The key's

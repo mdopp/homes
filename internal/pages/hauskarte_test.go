@@ -42,8 +42,8 @@ func TestHauskarteLeitetZumRundgang(t *testing.T) {
 }
 
 // Without the apps' address or without the Rundgang on the box, no
-// redirect: a page in German says the map is not set up and leads to the
-// room list, whose devices switch; an admin also reads what is missing,
+// redirect: a page in German says the map is not set up and that the
+// devices switch in the app; an admin also reads what is missing,
 // another person not. A phone in English reads it in English.
 func TestHauskarteOhneRundgang(t *testing.T) {
 	for _, cfg := range []StartConfig{{}, {AppsURL: "https://apps.box.test"}, {Rundgang: true}} {
@@ -52,8 +52,7 @@ func TestHauskarteOhneRundgang(t *testing.T) {
 			if code != http.StatusOK || h.Get("Location") != "" {
 				t.Fatalf("%+v as %s: %d %q", cfg, v.user, code, h.Get("Location"))
 			}
-			mustContain(t, body, "<h1>Hauskarte</h1>", "Die Hauskarte ist hier noch nicht eingerichtet. Licht und Geräte schaltest du in der Liste der Räume.",
-				"<a href=/raeume>Zu den Räumen</a>")
+			mustContain(t, body, "<h1>Hauskarte</h1>", "Die Hauskarte ist hier noch nicht eingerichtet. Licht und Geräte schaltest du in der Homes-App.")
 			mustNotContain(t, body, "rundgang/")
 			if v.user == "anna" {
 				mustNotContain(t, body, "Für Admins", "HOMES_APPS_URL")
@@ -67,17 +66,5 @@ func TestHauskarteOhneRundgang(t *testing.T) {
 	req.Header.Set("Accept-Language", "en")
 	rec := httptest.NewRecorder()
 	Hauskarte(StartConfig{}).ServeHTTP(rec, req)
-	mustContain(t, rec.Body.String(), "<h1>House map</h1>", "The house map is not set up here yet.", "<a href=/raeume>To the rooms</a>")
-}
-
-// Räume links to the house map only while there is one; the link is the
-// same redirect.
-func TestRaeumeLinktZurHauskarte(t *testing.T) {
-	_, hc := house(t)
-	cfg := StartConfig{HA: hc}
-	_, raeume, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustNotContain(t, raeume, "/hauskarte")
-	cfg.AppsURL, cfg.Rundgang = "https://apps.box.test", true
-	_, raeume, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, raeume, `<a href=/hauskarte>Hauskarte</a>`)
+	mustContain(t, rec.Body.String(), "<h1>House map</h1>", "The house map is not set up here yet.")
 }

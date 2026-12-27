@@ -92,105 +92,6 @@ func antworteAuf(cfg StartConfig, pfad, id string, form url.Values) *httptest.Re
 	return frag(h, "POST", pfad, "anna", "family", form)
 }
 
-func formOf(vals map[string][]string) url.Values { return url.Values(vals) }
-
-// owner 2026-11-07: the link shows the contact's own fields and nothing
-// else of the house; one answer, then dead; the review before → after;
-// only what was taken is written, over the card's other lines.
-func TestKontaktPruefenFromTheLinkToTheAddressBook(t *testing.T) {
-	cfg, dav := pruefenCfg(t)
-	var logs bytes.Buffer
-	log.SetOutput(&logs)
-	defer log.SetOutput(os.Stderr)
-	token := startLink(t, cfg, "haushalt", "h1", "family,admins")
-	pub := KontaktServer(cfg)
-
-	rec := frag(pub, "GET", "/"+token, "", "", nil)
-	body := rec.Body.String()
-	if rec.Code != 200 {
-		t.Fatalf("form %d", rec.Code)
-	}
-	mustContain(t, body, "Stimmen deine Kontaktdaten?", `name=vorname value="Anna"`, `name=nachname value="Beispiel"`,
-		`value="+49 151 23456789"`, `<option value=mobil selected>`, `value="anna@example.org"`, `name=firma value="Bäckerei"`,
-		`action="/`+token+`"`, ">Stimmt so</button>", "Änderungen senden", "So steht dein Name bisher: Anna Beispiel", ">Ändern</button>")
-	mustNotContain(t, body, "DE00", "Oma", "/kontakte", "/start", "Abmelden", "<nav")
-	for k, want := range map[string]string{"Referrer-Policy": "no-referrer", "Cache-Control": "no-store", "X-Frame-Options": "DENY"} {
-		if got := rec.Header().Get(k); got != want {
-			t.Errorf("%s: %q, want %q", k, got, want)
-		}
-	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "frame-ancestors 'none'") {
-		t.Errorf("CSP %q", csp)
-	}
-
-	answer := formOf(map[string][]string{"vorname": {"Anna"}, "nachname": {"Muster"}, "tel": {"+49 151 99999999", "0711 1234567"}, "tel-art": {"mobil", "geschaeftlich"},
-		"mail": {"anna@example.org", ""}, "adr-strasse": {"Neuer Weg 2"}, "adr-plz": {"12345"}, "adr-ort": {"Stadt"}, "adr-land": {"Deutschland"},
-		"geb-tag": {"12"}, "geb-monat": {"4"}, "geb-jahr": {""}, "firma": {"Bäckerei"}, "position": {"Inhaberin"}, "aktion": {"senden"}})
-	if rec := frag(pub, "POST", "/"+token, "", "", answer); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Danke!") {
-		t.Fatalf("answer %d:\n%s", rec.Code, rec.Body.String())
-	}
-	if card := dav.Objects()["/homes/haushalt-kontakte/h1.vcf"]; card != pruefenKarte {
-		t.Fatalf("the answer was written before the review:\n%s", card)
-	}
-	if rec := frag(pub, "GET", "/"+token, "", "", nil); rec.Code != 404 || !strings.Contains(rec.Body.String(), "Link ungültig oder abgelaufen") {
-		t.Errorf("an answered link: %d", rec.Code)
-	}
-	if rec := frag(pub, "POST", "/"+token, "", "", answer); rec.Code != 404 {
-		t.Errorf("a second answer: %d", rec.Code)
-	}
-
-	open := cfg.Antworten.ZuPruefen("anna")
-	if len(open) != 1 {
-		t.Fatalf("%d to review", len(open))
-	}
-	r := httptest.NewRequest("GET", "/aufgaben", nil)
-	r.Header.Set("Remote-User", "anna")
-	if as := einrichtung(r, cfg); len(as) == 0 || as[0].titel != "1 Kontakt-Antwort prüfen" || as[0].href != AntwortenPath {
-		t.Errorf("tasks %+v", as)
-	}
-	// homes#362: Kontakte has the row while there are any, for the one who asked only
-	_, kontakte, _ := familyPageAs(t, Kontakte, cfg, "GET", KontaktePath, "anna", "family")
-	mustContain(t, kontakte, `<a href="/kontakte/antworten">1 Kontakt-Antwort prüfen</a>`)
-	_, ben, _ := familyPageAs(t, Kontakte, cfg, "GET", KontaktePath, "ben", "family,admins")
-	mustNotContain(t, ben, "Kontakt-Antwort")
-	id := open[0].ID
-	// owner 2026-11-08: no list of answers; the task opens the contact, its row says one waits, the review is on it
-	if rec := frag(Antworten(cfg), "GET", AntwortenPath, "anna", "family", nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/kontakte/h1" {
-		t.Errorf("the task's address: %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	mustContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family", nil).Body.String(), `<a href=/kontakte aria-current=page>Haushalt</a>`,
-		`<a href="/kontakte/h1">Anna Beispiel <span class=anzahl aria-label="1 offen">1</span></a>`)
-	body = frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family", nil).Body.String()
-	mustContain(t, body, `<a href=/kontakte>Kontakte</a> › <span>Anna Beispiel</span></nav>`, "<h1>Anna Beispiel</h1>", "<h2>Antwort auf deinen Link</h2>", "<span class=art>Name</span>",
-		`<span class=vorher>Anna Beispiel</span> → <span class=nachher>Anna Muster</span>`,
-		`<span class=vorher>+49 151 23456789 (mobil)</span> → <span class=nachher>+49 151 99999999 (mobil)</span>`,
-		`0711 1234567 (geschäftlich)</span> <span class=k>(neu)`, "Neuer Weg 2, 12345 Stadt, Deutschland", "12.04.", "Inhaberin",
-		`<form method=post action="/kontakte/h1"><input type=hidden name=id value="`+id+`">`, "Ausgewählte übernehmen", "Alle übernehmen", "Verwerfen")
-	before(t, body, "<h2>Antwort auf deinen Link</h2>", "+49 151 23456789</a>") // what waits first, then the contact
-	mustNotContain(t, frag(Kontakt(cfg), "GET", "/kontakte/h1", "ben", "family", nil).Body.String(), "Antwort auf deinen Link")
-	if rec := frag(Kontakt(cfg), "POST", "/kontakte/h1", "ben", "family", url.Values{"id": {id}, "aktion": {"alle"}}); !strings.Contains(rec.Body.String(), "Diese Antwort gibt es nicht") {
-		t.Errorf("ben decides anna's review: %d", rec.Code)
-	}
-
-	// take the family name (0) and the new position (last) only, on the contact's page
-	got, _ := cfg.Antworten.Eine(id, "anna")
-	last := len(got.Aenderungen) - 1
-	rec = antworteAuf(cfg, "/kontakte/h1", id, url.Values{"aktion": {"auswahl"}, "nimm": {"0", strconv.Itoa(last)}})
-	mustContain(t, rec.Body.String(), "2 Änderungen ins Adressbuch geschrieben", "<h1>Anna Muster</h1>", "nicht übernommen") // the card as written, each change's outcome
-	mustNotContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family", nil).Body.String(), "class=anzahl")         // none waits
-	card := dav.Objects()["/homes/haushalt-kontakte/h1.vcf"]
-	mustContain(t, card, "FN:Anna Muster", "N:Muster;Anna;;;", "TITLE:Inhaberin", "TEL;TYPE=CELL:+49 151 23456789", "X-IBAN:DE00")
-	mustNotContain(t, card, "99999999", "Neuer Weg", "BDAY")
-	if len(cfg.Antworten.ZuPruefen("anna")) != 0 {
-		t.Error("a decided answer is still open")
-	}
-	for _, secret := range []string{"Beispiel", "Muster", "99999999", "anna@example.org", "Neuer Weg", "Inhaberin", token} {
-		if strings.Contains(logs.String(), secret) {
-			t.Errorf("the log holds %q:\n%s", secret, logs.String())
-		}
-	}
-}
-
 // The one page for every link that is none: never made, malformed, over;
 // the same words, the same code. And nothing else of Homes on that listener.
 func TestThePublicListenerServesTheFormOnly(t *testing.T) {
@@ -375,9 +276,6 @@ func TestWhoMayStartAndWhereAHandyKontaktGoes(t *testing.T) {
 	if rec := frag(Pruefen(cfg), "GET", PruefenPath, "anna", "family", nil); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != KontaktePath {
 		t.Errorf("the old start page: %d", rec.Code)
 	}
-	list := frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String()
-	mustContain(t, list, `<a href=/kontakte/privat aria-current=page>Meine</a>`, `<a href="/kontakte/privat/3789r1-2B4D">Oma &lt;b&gt;Hilde&lt;/b&gt;</a>`,
-		`<form method=post action=/kontakte/pruefen class=teilen data-teilen><input type=hidden name=buch value=privat><input type=hidden name=uid value="3789r1-2B4D"><button aria-label="Daten von Oma &lt;b&gt;Hilde&lt;/b&gt; prüfen lassen"`)
 	seite := frag(MeineKontakte(cfg), "GET", "/kontakte/privat/3789r1-2B4D", "anna", "family", nil).Body.String() // her own: what it lacks, and asking (owner 2026-11-28)
 	mustContain(t, seite, `<a href=/kontakte>Kontakte</a> › <a href="/kontakte/privat">Meine</a> › <span>Oma &lt;b&gt;Hilde&lt;/b&gt;</span></nav>`, ">Oma &lt;b&gt;Hilde&lt;/b&gt; selbst fragen</button>", "0711 445566")
 	mustNotContain(t, seite, "Fotos") // not the Immich key's owner
@@ -395,25 +293,6 @@ func TestWhoMayStartAndWhereAHandyKontaktGoes(t *testing.T) {
 	if fh := cfg.Antworten.FuersHandy("anna"); len(fh) != 1 || fh[0].UID != "3789r1-2B4D" {
 		t.Errorf("for the phone: %+v", fh)
 	}
-}
-
-// owner 2026-11-08: „Daten prüfen lassen“ stands right under the contact's name,
-// for an admin on a house contact, with the path back; the list has the
-// search at its top and an icon per row, the same form; no family member
-// sees one on a house contact.
-func TestKontakteActionsAtTheTop(t *testing.T) {
-	cfg, dav := pruefenCfg(t)
-	dav.Put("/homes/haushalt-kontakte/h1.vcf", strings.Replace(pruefenKarte, "END:VCARD", "ADR:;;Hauptstraße 5;Stadt;;12345;\r\nBDAY:1990-04-01\r\nEND:VCARD", 1)) // nothing lacks: no card (kontakte_fehlt_test.go)
-	body := frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family,admins", nil).Body.String()
-	mustContain(t, body, `<a href=/kontakte>Kontakte</a> › <span>Anna Beispiel</span></nav>`, `data-laeuft="Erstellt den Link …" data-kopiert="Link kopiert" data-nochmal="Jetzt teilen">Daten prüfen lassen</button>`)
-	before(t, body, "<h1>Anna Beispiel</h1>", `>Daten prüfen lassen</button>`)
-	before(t, body, `>Daten prüfen lassen</button>`, "+49 151 23456789")
-	mustNotContain(t, body, "Link erstellen")
-	list := frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family,admins", nil).Body.String()
-	before(t, list, "id=kontakte-suche", ">Anna Beispiel<")
-	before(t, list, ">Anna Beispiel<", `aria-label="Daten von Anna Beispiel prüfen lassen"`)
-	mustNotContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "anna", "family", nil).Body.String(), "class=teilen data-teilen>")
-	mustNotContain(t, frag(Kontakt(cfg), "GET", "/kontakte/h1", "anna", "family", nil).Body.String(), "class=teilen data-teilen>")
 }
 
 // An answer whose contact has gone meanwhile is not lost: the task still

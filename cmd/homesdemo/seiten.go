@@ -139,13 +139,11 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 	cfg.Netz.Rechnen(context.Background())
 	cfg.Familie = &familie.Familie{Dav: cfg.Contacts, Dir: dir, Handy: cfg.Antworten} // Familie and Wer ist wer? (ADR 0005 §2, §5)
 	demoFamilie(cfg.Familie)
-	mux.HandleFunc(pages.WerIstWerPath, pages.WerIstWer(cfg))
-	mux.HandleFunc(pages.FamiliePath, pages.Familie(cfg))
-	mux.HandleFunc(pages.FamiliePersonPath, pages.FamiliePerson(cfg))
+	mux.HandleFunc(pages.WerIstWerPath, pages.InDerApp(cfg, ""))
+	mux.HandleFunc(pages.FamiliePath, pages.InDerApp(cfg, ""))
 	// Kontakt prüfen lassen (owner 2026-11-07): the review pages here, the page without a login on a listener of its own, as on the box
 	cfg.DNS, cfg.KontaktURL = demoDNS{}, "http://"+*kontaktAddr // the store is main's, shared with Für dich
 	mux.HandleFunc(pages.PruefenPath, pages.Pruefen(cfg))
-	mux.HandleFunc(pages.KontaktEinladenPath, pages.KontaktEinladen(cfg))
 	mux.HandleFunc(pages.AntwortenPath, pages.Antworten(cfg))
 	mux.HandleFunc(pages.AntwortenPath+"/", pages.Antworten(cfg))
 	// Kontakt austauschen (owner 2026-11-28): the app's /napi/teilen with the bearer "demo" as anna (an admin here), its page /t/<token> on the same listener
@@ -166,17 +164,19 @@ func weitereSeiten(mux *http.ServeMux, cfg pages.StartConfig, dav *davfake.Serve
 	mux.Handle("/napi/kontakte/korrekturen", api)  // what „In meine Kontakte“ left for the phone (owner 2026-11-28)
 	mux.Handle("/napi/kontakte/korrekturen/", api) // and the phone saying what it wrote: e2e plays the phone (Gruppen, owner 2026-11-30)
 	mux.Handle("/napi/kontakte", api)              // the phone's contacts into its mirror, and asking one of them (the names' full path, e2e/namen)
+	mux.Handle("/napi/kontakte/einladen", api)     // a new person's link
 	mux.Handle("/napi/kontakte/fragen", api)       // Kontakte fragen
 	mux.Handle("/napi/kontakte/karte", api)        // a contact's card fresh from the phone, asked by the stream's karte frame (owner 2026-12-01)
 	mux.Handle("/napi/portal/events", api)         // the stream: korrektur and karte frames for the phone (e2e/namen: „Seite frisch“)
 	mux.Handle("/napi/messen", api)                // Das Telefon misst (ADR 0006): what waits for the phone, its answer and result
 	mux.Handle("/napi/messen/", api)
 	go func() { log.Print(http.ListenAndServe(*kontaktAddr, pages.KontaktServer(cfg))) }()
-	mux.HandleFunc(pages.KontaktePath, pages.Kontakte(cfg))
-	mux.HandleFunc(pages.MeineKontaktePath, pages.MeineKontakte(cfg))
+	mux.HandleFunc(pages.KontaktePath, pages.InDerApp(cfg, ""))
+	mux.HandleFunc(pages.MeineKontaktePath, pages.InDerApp(cfg, ""))
 	mux.HandleFunc(pages.MeineKontaktePath+"/", pages.MeineKontakte(cfg))
-	mux.HandleFunc(pages.DieselbePath, pages.Dieselbe(cfg))
-	mux.HandleFunc(pages.KontakteGruppenPath, pages.KontakteGruppen(cfg))
+	mux.HandleFunc(pages.AufraeumenPath, pages.InDerApp(cfg, ""))
+	mux.HandleFunc(pages.DieselbePath, pages.InDerApp(cfg, ""))
+	mux.HandleFunc(pages.KontakteGruppenPath, pages.InDerApp(cfg, ""))
 	mux.HandleFunc(cards.ContactPages, pages.Kontakt(cfg))
 	mux.HandleFunc("/netzlaufwerk", pages.Netzlaufwerk(cfg))
 	boxCfg := pages.BoxConfig{Laib: cfg.Laib, LaibURL: cfg.LaibURL, Family: cfg, Devices: phones, Messen: messungen}

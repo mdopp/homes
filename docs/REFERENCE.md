@@ -37,6 +37,21 @@ asks the internet and waits for its button.
 
 ## Pages, cards and `/napi` (laib#28)
 
+**The app's alone** (owner 2026-12-27: „Alles auf dem Handy. Alles Android.“,
+`internal/pages/in_der_app.go`): `/raeume`, `/energie`, `/notizen` and every
+note, `/einkauf`, `/rezepte`, `/dokumente`, `/dokumente/zuordnen`,
+`/fuer-dich`, `/musik-fuer-dich`, `/familie`, `/hoeren-sehen`, `/kontakte`
+with its lists (`privat`, `privat/aufraeumen`, `gruppen`, `dieselbe`,
+`wer-ist-wer`, `telefonbuch`) have no web page. What is said about these areas
+below is what Homes does and what the app's screen shows, over `/napi`. Their
+addresses stay, as messages, notes and tags carry them: a browser reads „Das
+findest du in der Homes-App auf deinem Handy.“, with a button that opens the
+app at that place (`intent://seite/<path>`, scheme `cloud.dopp.homes`) and the
+app's download. Pages that stay: Start and the gear, the Box and its pages,
+pairing, the calendar, Standort, Meine Daten and the archive's way in, the
+network drive, Sprechen, `/scannen`, `/automationen`, a tag's page, a thing's
+page (`/raeume/<id>`), one contact's page and its review, a guest's page.
+
 - `GET /start` — the family's page behind Authelia (haus#12, haus#35;
   owner 2026-12-06: „Die Webseite sollte genau so clean werden“ as the
   app's start screen, which is the reference, [DOMAIN.md](DOMAIN.md#gestaltungsregeln)):
@@ -413,7 +428,7 @@ asks the internet and waits for its button.
   `GET` only reads it (empty: none). The row's button on Geräte sends the
   same as a form (`geraet`, `zurueck=/raeume#karte-…`) and lands back on
   the card with 303 once the check answered (after 12 s at the latest).
-- `GET /raeume`, `/kalender`, `/kontakte`, `/notizen` — the family's other pages
+- The family's other pages
   (haus#12), from the same cards, in the family's frame. A page whose
   backend is not set has no tab and, reached anyway, says in one sentence
   what is missing (an admin also reads what to set up), never a silent
@@ -421,75 +436,6 @@ asks the internet and waits for its button.
   not answering within 4s is Start's plain line where its rows would be,
   once, never its name or error, which go to the log; the page is a 200
   (haus#33). Anything but GET/HEAD is 405, except `POST /raeume` above.
-  - *Räume*: one card per Home Assistant area (the entity's own, else its
-    device's), rooms by name: lights (on/off, brightness), heating (current
-    and target temperature), covers (open/closed, position), media (what
-    plays), each state in the words /napi sends the app (`internal/geraetewort`,
-    in the reader's language; see the device card under /napi); groups left out, at most 40 rows a room; entities without an
-    area in *Ohne Raum* at the end. What HA hides (`hidden_by` set, or
-    `entity_category` config/diagnostic) is left out here and on Start.
-    Temperatures carry HA's unit: the entity's `temperature_unit`, else
-    `unit_system.temperature` from `/api/config`, °C only when HA says
-    neither. The rooms, the hidden entities and the unit are read once and
-    kept 5 minutes (the rooms shared with `/napi/portal/active`), refreshed
-    in the background whoever asked; until the registries have been read,
-    the page says it is reading them rather than put everything in Ohne
-    Raum. HA not answering: *Licht und Geräte antworten gerade nicht.* Each
-    thing links to its own page, where a lamp or a switch is switched and
-    the ☆ pins it to Start; every row has its ☆ here too.
-    A printer (Home Assistant's IPP integration, its sensors by device,
-    owner 2026-11-14) is one quiet last row of its room: *Drucker ·
-    bereit* (idle, the word the printer's page uses; *druckt*, *angehalten*;
-    another state *erreichbar*) with what asks for a hand, from IPP's
-    `state_reason` keywords (*Papier leer*, *Papierstau*, *Tinte leer*,
-    *Klappe offen*, *Papierfach fehlt*, *Ausgabefach voll*,
-    *Resttintenbehälter voll*; a `-report`, `state_message` in the
-    printer's language and the rest not shown), then *Schwarz 42 %* (the
-    marker named Black or Schwarz; the IPP sensors carry no colour), under 15 % *Schwarz fast leer · 12 %* in
-    the warning colour; while HA has not reached it for less than a day
-    (`unavailable` by its `last_changed`, a printer asleep; owner
-    2026-12-16) *Drucker · schläft* with since when, calm: grey, no
-    warning, no hint under Jetzt or in the app's notification, no
-    `achtung`; after that *Drucker · nicht erreichbar* with since when and
-    the button *Prüfen und neu verbinden* (owner 2026-11-14: its words
-    *Prüfe …* at once, then the row says what the check found — *wieder
-    erreichbar · Schwarz 12 %*, or the network's sentence; while a check
-    runs, *Prüfe Verbindung …* and no button). A reachable printer's row
-    has no button.
-    Its ☆ pins its state sensor like any row (owner 2026-11-14); pinned,
-    Start's tile and the app's say the row's words (*bereit · Schwarz
-    42 %*), not HA's state.
-    It opens the state sensor's page, which says *bereit*, *druckt* or
-    *angehalten*, all colours on one line, and checks the connection
-    (`POST /drucker/pruefen` above). No IPP printer, no row.
-    A lamp HA can dim (a `brightness`, or a colour mode other than
-    `onoff`) has a slider 0–100 % beside its switch (haus#64; a tap on the
-    switch still switches); a cover with a `current_position` its slider,
-    and Hoch, Stopp and Runter as its `supported_features` allow. Both are
-    plain forms to `/schalten`, the slider sent when the finger lets go
-    (one `onchange` attribute; without script, its *Setzen* button); a
-    cover's sheet has Auf, ½, Zu and Stopp. Only a cover whose
-    `device_class` is named and is no garage, door or gate gets the slider
-    (`schalter.CoverFree`, the rule's own line); a garage, door or gate
-    asks before Hoch (*Garagentor öffnen?*, a popover: its *Öffnen* posts
-    `bestaetigt=ja`, the only way the page sends a confirmed call, and only
-    for `cover.open_cover`), as the app does. A cover with no class says to
-    set *Anzeigen als* in HA.
-    A cover wired the wrong way round is listed in `HOMES_COVER_INVERTED`
-    (cover entity ids, comma-separated): Homes shows it turned over (its
-    position 100 − HA's, open where HA says closed) and sends Hoch as HA's
-    `close_cover`, a position as 100 − the slider's, on every family page;
-    the widgets' `/napi` stays as HA says. It is a property of the house's
-    wiring, not of a person, so it lives in the template's config, not in
-    `favoriten.json`.
-    *Weiter in <App>* (haus#64), one pattern for every page that hands
-    over to another app of the box (`pages.App`, `Weiter`): a link *In
-    <App> öffnen* and a line of what is there, from that app's public
-    address in the config; no address, no link. Geräte has *In Home
-    Assistant öffnen* at the top (`HOMES_HA_PUBLIC_URL`, e.g.
-    `https://home.<domain>`; only while HA answers), and a thing's page
-    its device's page in HA (`/config/devices/device/<device_id>`, from the
-    entity registry), else the entity's history (`/history?entity_id=…`).
   - *Kalender*: *Heute* (the day's appointments with time and place),
     *Nächste 14 Tage*, *Erinnerungen* (open reminders, overdue said so; one
     due on a day, not at a time, shows the day and is overdue the day after),
@@ -550,11 +496,6 @@ asks the internet and waits for its button.
     `/kontakte/dieselbe` the next contact with a question (Meine Kontakte
     first), and once none is left shows what belongs to no contact (pairs
     of persons no contact has, the first ten).
-  - *The Kontakte area's selection* (owner 2026-11-08, `kontakte_nav.go`):
-    under the Haushalt pills on every Kontakte page, the segments *Haushalt
-    · Meine*, the current marked, *Meine* for whoever has Meine Kontakte;
-    no row when *Haushalt* would stand alone. On a page below the list, a
-    path back: *Kontakte › Meine › Oma Hilde*.
   - *Familie* (`/familie`, module `familie`, on with `kontakte`, a
     segment of Kontakte beside Haushalt · Meine for whoever is signed in; homes ADR 0005 §2, owner
     2026-11-29): the viewer's family tree, read from her book *Familie*

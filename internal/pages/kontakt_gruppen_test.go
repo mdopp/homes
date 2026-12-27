@@ -64,18 +64,3 @@ func TestKontaktGruppeAendern(t *testing.T) {
 	}
 	mustContain(t, frag(Kontakt(cfg), "POST", "/kontakte/a", "anna", "admins", url.Values{"uid": {"weg"}, "gruppe-dazu": {"Chor"}}).Body.String(), "Diesen Kontakt gibt es nicht mehr.")
 }
-
-// Kontakte: the groups above the list, „Alle“ first; one picked lists its contacts alone, one
-// nobody is in says so.
-func TestKontakteNachGruppe(t *testing.T) {
-	_, c := gruppenBuch(t)
-	cfg := StartConfig{Contacts: c}
-	_, body, _ := familyPage(t, Kontakte, cfg, "GET", "/kontakte", "family")
-	mustContain(t, body, `<ul class=chips aria-label="Gruppen"><li><a href="/kontakte" aria-current=page>Alle</a></li><li><a href="/kontakte?gruppe=Chor">Chor</a></li><li><a href="/kontakte?gruppe=Stammtisch">Stammtisch</a></li></ul>`,
-		">Anna<", ">Ben<", ">Carl<")
-	_, body, _ = familyPage(t, Kontakte, cfg, "GET", "/kontakte?gruppe=stammtisch", "family")
-	mustContain(t, body, `<a href="/kontakte?gruppe=Stammtisch" aria-current=page>Stammtisch</a>`, ">Anna<", ">Ben<")
-	mustNotContain(t, body, ">Carl<", `<a href="/kontakte" aria-current=page>`)
-	_, body, _ = familyPage(t, Kontakte, cfg, "GET", "/kontakte?gruppe=Golf", "family")
-	mustContain(t, body, "In dieser Gruppe ist niemand.")
-}

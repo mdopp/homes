@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -15,8 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/assistent"
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -165,13 +162,6 @@ func archivVon(ctx context.Context, cfg StartConfig, person string) (ar archivSt
 	return ar, err == nil && json.Unmarshal(own, &ar) == nil
 }
 
-// mitAssistent is a task's „Gemeinsam mit <name>“: the Sprechen field's
-// post, the Bote reads the task and leads through it (laib#878).
-func mitAssistent(id int) string {
-	return `<form method=post action=/sprechen><input type=hidden name=nachricht value="Aufgabe #` + strconv.Itoa(id) + ` mit dir erledigen">` +
-		`<button data-laeuft="Fragt ` + html.EscapeString(assistent.Name()) + ` …">Gemeinsam mit ` + html.EscapeString(assistent.Name()) + `</button></form>`
-}
-
 // einrichtung are the rows Homes knows itself, without asking a backend.
 func einrichtung(r *http.Request, cfg StartConfig) []aufgabe {
 	user := r.Header.Get("Remote-User")
@@ -224,23 +214,6 @@ func offen(as []aufgabe) []aufgabe {
 
 // saysAufgabenNicht is the page's line when Laib's tasks cannot be read.
 const saysAufgabenNicht texte.ID = "fuer-dich.stumm.aufgaben"
-
-// einrichtungCard is a card of open tasks under „Für dich“.
-func einrichtungCard(open []aufgabe) string {
-	c := cards.Card{Title: "Für dich"}
-	for _, a := range open {
-		c.AddLink(a.titel, a.sagt(), a.ziel())
-	}
-	return c.HTML()
-}
-
-// urlIn is an address in a sentence Laib wrote; a closing mark is not part of it.
-var urlIn = regexp.MustCompile(`https://[^\s<>"]*[^\s<>".,;:!?)»“]`)
-
-// mitLinks is escaped text with each https address in it a link.
-func mitLinks(s string) string {
-	return urlIn.ReplaceAllStringFunc(html.EscapeString(s), func(u string) string { return `<a href="` + u + `">` + u + `</a>` })
-}
 
 // alsPerson is a device's request as the pages read one: who asks, and
 // whether Homes saw her among the admins; what the device says of it counts nothing.

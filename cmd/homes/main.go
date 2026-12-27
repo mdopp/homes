@@ -167,7 +167,7 @@ func tabelle(s site) []modul.Route {
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
 	karte.Archive, karte.ArchivURL = archivOf(s)
 	s.napi.Haushalt.Karte = pages.KontaktKarte(karte)
-	s.napi.Raeume = pages.RaeumeApp(familyOf(s))     // „Alle Geräte“ there too
+	s.napi.Raeume = pages.RaeumeApp()                // „Alle Geräte“ there too
 	s.napi.FuerDich = pages.FuerDichApp(familyOf(s)) // „Für dich“ on the phone (owner 2026-12-26)
 	f := familyOf(s)
 	if f.Notes != nil { // the app's own screens (owner 2026-12-26)
@@ -390,7 +390,7 @@ func seiten(s site) []modul.Route {
 		rs = append(rs, gs[name]...)
 	}
 	person(pages.StartBoxPath, start)
-	person(pages.HoerenSehenPath, pages.HoerenSehen(family))
+	person(pages.HoerenSehenPath, pages.InDerApp(family, ""))
 	person(pages.ZahnradPath, pages.Zahnrad(family))
 	if f := einrichten.Web("photos", s.domain); f != "" { // the area „fotos“: Immich itself
 		person("/fotos", http.RedirectHandler(f, http.StatusSeeOther).ServeHTTP)
@@ -406,7 +406,7 @@ func seiten(s site) []modul.Route {
 	person("/aufgaben", eine)
 	admin("/box/aufgaben", eine)
 	admin(pages.ZugangPath, pages.Zugang(family))                   // the teaser's access requests, admins (owner 2026-11-08)
-	person(warten.Pfad, pages.FuerDich(family))                     // what is for the person to do, the badge's items first (owner 2026-12-22)
+	person(warten.Pfad, pages.InDerApp(family, ""))                 // what is for the person to do: the app's screen
 	person("/willkommen", pages.Willkommen(family))                 // hello and the next steps (haus#56)
 	person(pages.EinrichtenPages, pages.Einrichten(family))         // a module's setup, ticked by hand (owner 2026-11-04)
 	admin("/adresse", pages.Adresse(family))                        // the household's address (laib#561)

@@ -117,24 +117,21 @@ func TestNamenPauseKennenZusatz(t *testing.T) {
 
 // Schutz 2026-11-30, Namen aufräumen: every row changes a name, so all hide behind the one line,
 // folded open with each name to set by hand; nothing is taken, not even with „Alle passenden
-// übernehmen“; Meine Kontakte still leads there. Another person and an admin see none of anna's.
+// übernehmen“. Another person and an admin see none of anna's.
 func TestNamenPauseAufraeumen(t *testing.T) {
 	namenPause(t)
 	cfg := kennenCfg(t)
-	list := frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String()
-	mustContain(t, list, `<a href="/kontakte/privat/aufraeumen">Namen aufräumen (2)</a>`)
-	page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
-	mustContain(t, page, "<summary>Namen ändert Homes gerade nicht auf deinem Telefon – 2 Vorschläge warten darauf. Bitte im Telefon selbst ändern:</summary>",
-		"<li>Anna (Yoga): Anna / – (Yoga)</li>", "<li>Zoe (Kita): Zoe / – (Kita)</li>")
-	mustNotContain(t, page, "Alle passenden übernehmen", "name=aufraeumen value=passt", "Alles aufgeräumt")
-	frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"alle-passt": {"1"}})
-	frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"aufraeumen": {"passt"}, "uid": {"z"}})
+	page := aufraeumenText(t, cfg, "anna", nil)
+	mustContain(t, page, "Namen ändert Homes gerade nicht auf deinem Telefon – 2 Vorschläge warten darauf. Bitte im Telefon selbst ändern:",
+		"Anna (Yoga): Anna / – (Yoga)\n", "Zoe (Kita): Zoe / – (Kita)\n")
+	mustNotContain(t, page, "[Alle passenden übernehmen]", "[Passt]", "Alles aufgeräumt")
+	aufraeumenText(t, cfg, "anna", url.Values{"alle-passt": {"1"}})
+	aufraeumenText(t, cfg, "anna", url.Values{"aufraeumen": {"passt"}, "uid": {"z"}})
 	if ws := cfg.Antworten.FuersHandy("anna"); len(ws) != 0 {
 		t.Fatalf("taken: %+v", ws)
 	}
-	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
-		body := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String()
-		mustNotContain(t, body, "Namen ändert Homes", "Zoe")
+	for _, v := range []string{"ben", "carla"} {
+		mustNotContain(t, aufraeumenText(t, cfg, v, nil), "Namen ändert Homes", "Zoe")
 	}
 }
 

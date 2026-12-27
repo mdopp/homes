@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/cards"
-	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
@@ -30,19 +29,6 @@ import (
 
 // saugerKartePfad is a vacuum's map under its own page: /raeume/<vacuum>/karte.
 const saugerKartePfad = "/karte"
-
-// saugerTippen is a vacuum's tap in its room: Saugen, or Zur Station while
-// it cleans, with its pressed words; nil while HA does not reach it.
-func saugerTippen(sp texte.Sprache, s ha.State, back string) *cards.Action {
-	do := sauger.Tippen(s)
-	switch do {
-	case "":
-		return nil
-	case "vacuum.return_to_base":
-		return &cards.Action{Label: sp.T(texte.SaugerZurStation), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerKommtHeim)}
-	}
-	return &cards.Action{Label: sp.T(texte.SaugerSaugen), Entity: s.EntityID, Do: do, Back: back, Laeuft: sp.T(texte.SaugerStartet)}
-}
 
 // saugerKnoepfe are a vacuum's tile buttons by its state (sauger.Knoepfe):
 // pictures (▶ ⏸ ⌂) named for a screen reader, each with its pressed words.
@@ -72,20 +58,6 @@ func saugerKachel(sp texte.Sprache, k kachel, states []ha.State, reg ha.Registry
 		}
 	}
 	return k
-}
-
-// saugerZeile is a vacuum's row in its room: its line and its tap's
-// button; none while it says nothing.
-func saugerZeile(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Registry, now time.Time, back string) *cards.Row {
-	row := cards.Row{Text: friendly(s), Detail: geraetewort.Text(sp, s, reg.TempUnit), Href: cards.ThingPage(s.EntityID)}
-	v, ok := sauger.Of(sp, states, reg, s.EntityID, now)
-	if ok {
-		row.Text, row.Detail, row.Warn = v.Name(), v.Text(sp), v.Achtung(sp) != ""
-	}
-	if !ok || v.Tippen() != "" {
-		row.Action = saugerTippen(sp, s, back)
-	}
-	return &row
 }
 
 // saugerTasten are the page's four buttons, each with its pressed words;

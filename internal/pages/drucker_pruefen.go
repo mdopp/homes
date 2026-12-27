@@ -68,16 +68,6 @@ type pruefung struct {
 	at     time.Time
 }
 
-// answered says whether the check has its answer.
-func (p *pruefung) answered() bool {
-	select {
-	case <-p.done:
-		return true
-	default:
-		return false
-	}
-}
-
 // pruefungen are the checks, by Home Assistant and entity.
 var pruefungen = struct {
 	sync.Mutex
@@ -131,9 +121,7 @@ func starten(c *ha.Client, id string, check func(*pruefung)) *pruefung {
 
 // DruckerPruefen is the check's answer for the place on the printer's page:
 // POST starts it (or joins the one running), GET only reads it; either
-// waits for it as long as the page's script does. The row's button on
-// Geräte (zurueck: Räume, a room's card) lands back there with 303 once
-// the check has answered, the row then saying it.
+// waits for it as long as the page's script does.
 func DruckerPruefen(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
@@ -159,19 +147,10 @@ func DruckerPruefen(cfg StartConfig) http.HandlerFunc {
 		if p == nil {
 			return // nothing checked: the place goes
 		}
-		back := r.PostFormValue("zurueck")
 		select {
 		case <-p.done:
-			if inRaeume.MatchString(back) {
-				http.Redirect(w, r, back, http.StatusSeeOther)
-				return
-			}
 			w.Write([]byte(p.html))
 		case <-time.After(12 * time.Second):
-			if inRaeume.MatchString(back) {
-				http.Redirect(w, r, back, http.StatusSeeOther) // the row says „Prüfe …“ while it runs
-				return
-			}
 			w.Write([]byte("<p class=k>" + saysPruefenLange + "</p>"))
 		case <-r.Context().Done():
 		}

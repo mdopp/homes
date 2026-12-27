@@ -104,12 +104,12 @@ func TestPageViewsPerPage(t *testing.T) {
 func TestEachPageCountsAsItself(t *testing.T) {
 	fake, c := metrics(t)
 	h := Counted(c, pagesLike(nil, nil))
-	want := map[string]string{"/familie": "familie", "/familie/person": "familie-person", "/rezepte": "rezeptbuch",
-		"/einkauf/rezepte": "rezepte", "/meine-daten": "meine-daten", "/meine-daten/archiv": "archiv",
+	want := map[string]string{"/familie": "familie", "/rezepte": "rezeptbuch",
+		"/meine-daten": "meine-daten", "/meine-daten/archiv": "archiv",
 		"/tag/homes-b0e70e000001": "tag", "/tag/freigabe/f1": "tag-freigabe", "/einrichten/homes": "einrichten",
-		"/kontakte/wer-ist-wer": "wer-ist-wer", "/kontakte/wer-ist-wer/archiv": "wer-ist-wer-archiv", "/kontakte/telefonbuch": "telefonbuch",
+		"/kontakte/wer-ist-wer": "wer-ist-wer", "/kontakte/telefonbuch": "telefonbuch",
 		"/kontakte/pruefen": "kontakt-pruefen", "/kontakte/antworten": "antworten", "/kontakte/antworten/a1": "antworten",
-		"/kontakte/einladen": "kontakt-einladen", "/kontakte/privat": "meine-kontakte", "/kontakte/privat/u1/fotos": "meine-kontakte",
+		"/kontakte/privat": "meine-kontakte", "/kontakte/privat/u1/fotos": "meine-kontakte",
 		"/kontakte/privat/aufraeumen": "aufraeumen", "/kontakte/dieselbe": "dieselbe", "/kontakte/u1": "kontakt",
 		"/dokumente/zuordnen": "zuordnen", "/dokumente/12": "dokument"}
 	wantCounts := map[string]int64{}

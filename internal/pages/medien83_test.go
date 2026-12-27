@@ -1,7 +1,6 @@
 package pages
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/ha/hafake"
@@ -46,26 +45,4 @@ func twinPlayersHouse(t *testing.T, fake *hafake.HA, tvState, maState string) {
 	fake.Set("media_player.radio_flur", "idle", map[string]any{"friendly_name": "Radio Flur"})
 	fake.Set("media_player.t", "idle", map[string]any{"friendly_name": "t"})
 	fake.Set("media_player.handy", "playing", map[string]any{"friendly_name": "Annas Handy", "media_title": "Tatort", "supported_features": fullPlayer})
-}
-
-// haus#83: a Chromecast that Music Assistant mirrors is one thing, so one
-// row, steered through the entity that plays — Cast's, which pauses
-// Netflix too, while both play; Music Assistant's while only it does. A
-// Jellyfin session is not a thing in the house: not on Start or Räume.
-func TestOnePlayerPerThing(t *testing.T) {
-	fake, hc := house(t)
-	twinPlayersHouse(t, fake, "playing", "playing")
-
-	_, body, _ := familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
-	if n := strings.Count(body, ">TV</a>"); n != 1 {
-		t.Errorf("%d TV tiles on Räume, want 1", n)
-	}
-	mustNotContain(t, body, "media_player.tv_2", "media_player.a_kuche", "Annas Handy", ">t</a>")
-
-	// Music Assistant plays, Cast idles: steer Music Assistant's
-	twinPlayersHouse(t, fake, "idle", "playing")
-	_, body, _ = familyPage(t, Raeume, StartConfig{HA: hc}, "GET", "/raeume", "family")
-	im := section(t, body, "karte-laeuft-gerade")
-	mustContain(t, im, `value="media_player.tv_2"`)
-	mustNotContain(t, im, `value="media_player.tv"`)
 }

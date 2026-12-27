@@ -13,7 +13,6 @@ import (
 
 	"github.com/mdopp/homes/internal/samba"
 	"github.com/mdopp/homes/internal/samba/sambafake"
-	"github.com/mdopp/homes/internal/warten"
 )
 
 // haus#52, laib#296: each person sets their own network-drive password on
@@ -149,21 +148,6 @@ func TestNetzlaufwerkInTheReadersLanguage(t *testing.T) {
 					t.Errorf("%s, %s: still German: %q", lang, user, german)
 				}
 			}
-		}
-	}
-}
-
-// owner 2026-11-07: Start has no Netzlaufwerk line; a password not set yet
-// is a task on „Für dich“, where Start's row leads; one set is none.
-func TestFuerDichLeadsToTheNetzlaufwerk(t *testing.T) {
-	_, cfg := netzlaufwerk(t, true)
-	for user, want := range map[string]bool{"anna": true, "ben": false} {
-		req := httptest.NewRequest("GET", warten.Pfad, nil)
-		req.Header.Set("Remote-User", user)
-		rec := httptest.NewRecorder()
-		FuerDich(cfg).ServeHTTP(rec, req)
-		if got := strings.Contains(rec.Body.String(), `<a class=haupt href="/netzlaufwerk">Einrichten</a>`); got != want {
-			t.Errorf("%s: the task %v, want %v", user, got, want)
 		}
 	}
 }

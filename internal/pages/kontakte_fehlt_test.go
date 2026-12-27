@@ -59,46 +59,6 @@ func TestKontaktSaysWhatItLacksOnTheOwnHandyKontakt(t *testing.T) {
 	}
 }
 
-// Kontakte's chip „Unvollständig (n)“ beside the groups (2: the fake's account sees anna's Oma too), for an admin: the contacts that lack
-// something alone, each with a labelled „Fragen“ and what it lacks in one grey line.
-func TestKontakteUnvollstaendigPerViewer(t *testing.T) {
-	cfg := fehltCfg(t)
-	for _, admin := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
-		list := frag(Kontakte(cfg), "GET", KontaktePath, admin.user, admin.groups, nil).Body.String()
-		mustContain(t, list, `<li><a href="/kontakte" aria-current=page>Alle</a></li><li><a href="/kontakte?fehlt=1">Unvollständig (2)</a></li>`,
-			`aria-label="Daten von Anna Beispiel prüfen lassen"`, ">Ben Muster<", ">Stadtwerke<") // the whole book, the quiet icon
-		mustNotContain(t, list, ">Fragen</button>", "<small class=fehlt-zeile")
-
-		rec := frag(Kontakte(cfg), "GET", fehltPfad, admin.user, admin.groups, nil)
-		only := rec.Body.String()
-		if rec.Code != 200 {
-			t.Fatalf("Unvollständig: %d", rec.Code)
-		}
-		mustContain(t, only, `<a href="/kontakte?fehlt=1" aria-current=page>Unvollständig (2)</a>`, `<a href="/kontakte">Alle</a>`,
-			`<a href="/kontakte/h1">Anna Beispiel</a>`, `<small class=fehlt-zeile>Adresse · Geburtstag</small>`,
-			`class="teilen fragen" data-teilen><input type=hidden name=buch value=haushalt><input type=hidden name=uid value="h1"><button aria-label="Anna selbst fragen" data-laeuft="Erstellt den Link …"`, ">Fragen</button>")
-		mustNotContain(t, only, "Ben Muster", "Stadtwerke", `aria-current=page>Alle`)
-	}
-	for _, q := range []string{KontaktePath, fehltPfad} { // a family member: neither the chip nor the filter
-		body := frag(Kontakte(cfg), "GET", q, "anna", "family", nil).Body.String()
-		mustContain(t, body, ">Ben Muster<", ">Anna Beispiel<")
-		mustNotContain(t, body, "Unvollständig", "Fragen", "fehlt-zeile", "action=/kontakte/pruefen")
-	}
-}
-
-// Nobody lacks anything: no chip; the filter asked for anyway says so in one sentence.
-func TestKontakteUnvollstaendigNobody(t *testing.T) {
-	cfg, _ := pruefenCfg(t)
-	dav, c := calendar(t)
-	dav.AddAddressBook("/homes/haushalt-kontakte/", "Haushalt")
-	dav.Put("/homes/haushalt-kontakte/h1.vcf", strings.Replace(pruefenKarte, "END:VCARD", "ADR:;;Hauptstraße 5;Stadt;;12345;\r\nBDAY:1990-04-01\r\nEND:VCARD", 1))
-	cfg.Contacts = c
-	mustNotContain(t, frag(Kontakte(cfg), "GET", KontaktePath, "mdopp", "family,admins", nil).Body.String(), "Unvollständig", "<ul class=chips")
-	body := frag(Kontakte(cfg), "GET", fehltPfad, "mdopp", "family,admins", nil).Body.String()
-	mustContain(t, body, `Unvollständig (0)</a>`, "<p class=k>Bei allen Kontakten sind Mobilnummer, E-Mail, Adresse und Geburtstag da.</p>")
-	mustNotContain(t, body, "Anna Beispiel</a>")
-}
-
 // The card's button is „Link teilen“'s flow: the same link and message, the same refusal in words.
 func TestKontaktFragenMakesTheSameLink(t *testing.T) {
 	cfg := fehltCfg(t)

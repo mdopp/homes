@@ -214,7 +214,7 @@ func (k kachel) html() string {
 	return b.String()
 }
 
-// kachelnHTML is Deine Geräte: its head with „Alle →“, what a tap does, the
+// kachelnHTML is Deine Geräte: its head, what a tap does, the
 // tiles in the person's order: on a phone a lamp or a lock half the row, a
 // cover and a tile left alone across it (allein); wider, cells (zelle).
 // more did not fit; stand is the time of the values, said without the box.
@@ -223,12 +223,12 @@ func kachelnHTML(sp texte.Sprache, ks []kachel, more int, stand string) string {
 	alleinStellen(ks)
 	var b strings.Builder
 	b.WriteString(kachelStyle + `<section class="karte geraete" aria-labelledby=` + id + `>` + standZeile(sp, stand) + `<div class=kopfzeile><h2 id=` + id + `>` + html.EscapeString(sp.T(texte.Geraete)) +
-		`</h2><a class=alle href=/raeume>` + html.EscapeString(sp.T(texte.GeraeteAlle)) + `</a></div><p class=hinweis>` + html.EscapeString(sp.T(texte.GeraeteHinweis)) + `</p><ul class=kacheln>`)
+		`</h2></div><p class=hinweis>` + html.EscapeString(sp.T(texte.GeraeteHinweis)) + `</p><ul class=kacheln>`)
 	for _, k := range ks {
 		b.WriteString(k.html())
 	}
 	if more > 0 {
-		b.WriteString(`<li class=mehr><a href=/raeume>und ` + strconv.Itoa(more) + ` weitere</a></li>`)
+		b.WriteString(`<li class=mehr>und ` + strconv.Itoa(more) + ` weitere</li>`)
 	}
 	b.WriteString(`</ul></section>`)
 	return b.String()
@@ -283,7 +283,7 @@ const zelle = 320
 // kachelStyle: the house palette, no outlines, a wash of the state's colour while on, open
 // or moving; grey under „Stand …“ without the box (html.weg, homesScript).
 var kachelStyle = `<style>.geraete .kopfzeile{display:flex;justify-content:space-between;align-items:center;gap:12px}.geraete .kopfzeile h2{margin:0}
-.geraete .alle{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:none}.karte.geraete .hinweis{margin:0 2px 10px}.geraete .stand{display:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:var(--radius-m)}.weg .geraete .stand{display:block}
+.karte.geraete .hinweis{margin:0 2px 10px}.geraete .stand{display:none;margin:0 0 14px;padding:12px 14px;background:var(--card);border-radius:var(--radius-m)}.weg .geraete .stand{display:block}
 .karte.geraete{container:kacheln/inline-size}@media (max-width:379px){.karte.geraete{margin-inline:-8px}}.karte ul.kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:none;border:0;border-radius:0}
 .karte .kachel{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"bild stufe" "name name" "worte worte";align-items:center;column-gap:8px;padding:12px;--frei:0px;
 border:0;border-radius:var(--radius-m);background:var(--card);overflow-wrap:normal;container-type:inline-size;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

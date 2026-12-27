@@ -1,12 +1,9 @@
 package pages
 
 import (
-	"html"
 	"math"
 	"strconv"
-	"strings"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/energie"
 )
 
@@ -235,91 +232,6 @@ func (f fluss) zweit() string {
 	return ""
 }
 
-// The picture's geometry, in the SVG's units (about a phone's pixels):
-// pills of pillW × pillH; the battery's ring fuellAbstand outside its
-// pill, fuellBreite wide; a way's air off a pill's border.
-const (
-	pillW, pillH = 124, 68
-	fuellAbstand = 6
-	fuellBreite  = 3.5
-	wegLuft      = 4
-)
-
-type punkt struct{ x, y float64 }
-
-// flussLage is where the pills sit: Solar on top, Netz at the left edge,
-// Akku at the right edge, Haus below; without a battery a triangle,
-// Netz below left, Haus below right; zweit leaves room for a line under
-// the pills.
-func flussLage(akku, zweit bool) (w, h int, at map[string]punkt) {
-	extra := 0
-	if zweit {
-		extra = 22
-	}
-	if akku {
-		return 396, 270 + extra, map[string]punkt{"solar": {198, 40}, "netz": {70, 135}, "akku": {324, 135}, "haus": {198, 230}}
-	}
-	return 396, 200 + extra, map[string]punkt{"solar": {198, 40}, "netz": {92, 160}, "haus": {304, 160}}
-}
-
-// reach is from a pill's centre to its border in the direction (ux, uy),
-// a unit vector. A pill is a stadium: a rectangle with fully rounded ends
-// (owner, 2026-11-03), straight for 2c in the middle, its ends half
-// circles of radius r.
-func reach(ux, uy float64) float64 {
-	r := float64(pillH) / 2
-	c := float64(pillW)/2 - r
-	ax, ay := math.Abs(ux), math.Abs(uy)
-	if ay > 0 && r/ay*ax <= c { // through the straight top or bottom
-		return r / ay
-	}
-	// through an end's half circle, centred (±c, 0)
-	return c*ax + math.Sqrt(c*c*ax*ax-c*c+r*r)
-}
-
-// stadium is the outline of a pill centred at p, grown by out on every
-// side, as a path from the top's middle, clockwise.
-func stadium(p punkt, out float64, n func(float64) string) string {
-	r := float64(pillH)/2 + out
-	c := float64(pillW)/2 - float64(pillH)/2
-	return "M" + n(p.x) + " " + n(p.y-r) + "H" + n(p.x+c) + "A" + n(r) + " " + n(r) + " 0 0 1 " + n(p.x+c) + " " + n(p.y+r) +
-		"H" + n(p.x-c) + "A" + n(r) + " " + n(r) + " 0 0 1 " + n(p.x-c) + " " + n(p.y-r) + "Z"
-}
-
-// weg is a way from von to nach: from the source pill's border to the
-// destination's, along the line between their centres, a little off each
-// (the battery's ring takes its own room). It never enters a pill; its
-// end is where the arrow's tip sits.
-func (f fluss) weg(von, nach string, at map[string]punkt) (punkt, punkt) {
-	a, z := at[von], at[nach]
-	dx, dy := z.x-a.x, z.y-a.y
-	l := math.Hypot(dx, dy)
-	ux, uy := dx/l, dy/l
-	off := func(key string) float64 {
-		if key == "akku" && f.hasFuell {
-			return fuellAbstand + fuellBreite/2 + wegLuft
-		}
-		return wegLuft
-	}
-	s, e := reach(ux, uy)+off(von), reach(ux, uy)+off(nach)
-	return punkt{a.x + ux*s, a.y + uy*s}, punkt{z.x - ux*e, z.y - uy*e}
-}
-
-// pfeilMass is the arrowhead's length along the way and its half width,
-// by the way's width.
-func pfeilMass(width float64) (long, half float64) { return 7 + width*0.8, 4.5 + width*0.6 }
-
-// pfeil is the arrowhead of a way from a to z: its tip at z, the way's
-// end by the destination's border, pointing into it; then its two back
-// corners.
-func pfeil(a, z punkt, width float64) [3]punkt {
-	l := math.Hypot(z.x-a.x, z.y-a.y)
-	ux, uy := (z.x-a.x)/l, (z.y-a.y)/l
-	long, half := pfeilMass(width)
-	bx, by := z.x-ux*long, z.y-uy*long
-	return [3]punkt{z, {bx - uy*half, by + ux*half}, {bx + uy*half, by - ux*half}}
-}
-
 // flussWege are the ways, by their nodes, the colour they are drawn in
 // (the source's: the sun's, the grid's, the battery's) and what they carry.
 func flussWege(k kanten) []struct {
@@ -333,148 +245,6 @@ func flussWege(k kanten) []struct {
 		{"solar", "haus", k.solarHaus}, {"solar", "akku", k.solarAkku}, {"solar", "netz", k.solarNetz},
 		{"akku", "haus", k.akkuHaus}, {"netz", "haus", k.netzHaus}, {"netz", "akku", k.netzAkku},
 	}
-}
-
-// flussHTML is the picture as a card — Jetzt, or a span of the history:
-// the picture, a line when a node is not reachable, over a span its
-// Autarkie, and the same as a table.
-func flussHTML(f fluss) string {
-	any := false
-	for _, da := range f.da {
-		any = any || da
-	}
-	if !any {
-		return ""
-	}
-	k, ok := f.kanten()
-	nameOf := map[string]string{}
-	for _, n := range flussKnoten {
-		nameOf[n.key] = n.name
-	}
-	id := cards.Card{Title: f.title}.ID()
-	var b strings.Builder
-	b.WriteString(`<section class="karte fluss" aria-labelledby=` + id + `><h2 id=` + id + `>` + html.EscapeString(f.title) + `</h2>`)
-	for _, n := range flussKnoten {
-		if f.da[n.key] && f.off[n.key] == "nicht erreichbar" {
-			b.WriteString("<p class=hinweis>" + n.name + " nicht erreichbar: wohin der Strom fließt, zeigt das Bild wieder, sobald " +
-				map[string]string{"solar": "die Anlage", "haus": "der Zähler", "netz": "der Zähler", "akku": "er"}[n.key] + " antwortet.</p>")
-			break
-		}
-	}
-	// the words: each node, then each way
-	type zeile struct{ th, td string }
-	var zeilen []zeile
-	var said []string
-	for _, n := range flussKnoten {
-		if !f.da[n.key] {
-			continue
-		}
-		zahl, s := f.knotenText(n.key, n.name)
-		if !f.known[n.key] {
-			zeilen = append(zeilen, zeile{n.name, f.off[n.key]})
-			said = append(said, n.name+" "+f.off[n.key])
-			continue
-		}
-		zeilen = append(zeilen, zeile{s.String(), zahl})
-		said = append(said, s.String()+" "+zahl)
-		if n.key == "netz" && f.zweit() != "" {
-			zeilen = append(zeilen, zeile{"ins Netz", f.words(f.einsp)})
-			said = append(said, "ins Netz "+f.words(f.einsp))
-		}
-		if n.key == "akku" && f.hasFuell {
-			zeilen = append(zeilen, zeile{"Akku Füllstand", percent0(f.fuell)})
-			said = append(said, "Akku "+percent0(f.fuell)+" voll")
-		}
-	}
-	type aktiv struct {
-		von, nach string
-		v         float64
-	}
-	var aktive []aktiv
-	var wege []string
-	big := 0.0
-	if ok {
-		for _, w := range flussWege(k) {
-			if w.v >= f.least() && f.da[w.von] && f.da[w.nach] {
-				s := nameOf[w.von] + " → " + nameOf[w.nach]
-				zeilen = append(zeilen, zeile{s, f.words(w.v)})
-				wege = append(wege, s+" "+f.words(w.v))
-				aktive = append(aktive, aktiv{w.von, w.nach, w.v})
-				big = math.Max(big, w.v)
-			}
-		}
-	}
-	label := f.title + ": " + strings.Join(said, ", ") + "."
-	if len(wege) > 0 {
-		label += " " + strings.Join(wege, ", ") + "."
-	}
-	vw, vh, at := flussLage(f.da["akku"], f.zweit() != "")
-	b.WriteString(`<div class=fluss-bild><svg viewBox="0 0 ` + strconv.Itoa(vw) + " " + strconv.Itoa(vh) + `" role=img aria-label="` + html.EscapeString(label) + `">`)
-	n := func(v float64) string { return strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64) }
-	// only the ways the power takes now, in the source's colour
-	for _, w := range aktive {
-		a, z := f.weg(w.von, w.nach, at)
-		width := 3 + 4*w.v/big
-		// the line stops inside the head, so its round cap never pokes past the tip
-		long, _ := pfeilMass(width)
-		l := math.Hypot(z.x-a.x, z.y-a.y)
-		t := math.Max(0, (l-long*0.6)/l)
-		e := punkt{a.x + (z.x-a.x)*t, a.y + (z.y-a.y)*t}
-		d := `d="M` + n(a.x) + " " + n(a.y) + "L" + n(e.x) + " " + n(e.y) + `"`
-		h := pfeil(a, z, width)
-		b.WriteString(`<g class="kante ` + w.von + "-" + w.nach + ` von-` + w.von + `"><title>` + nameOf[w.von] + " → " + nameOf[w.nach] + ": " + f.words(w.v) + "</title>")
-		b.WriteString(`<path class=weg ` + d + ` stroke-width=` + n(width) + `></path>`)
-		b.WriteString(`<path class=lauf ` + d + ` stroke-width=` + n(math.Max(1.5, width*0.4)) + `></path>`)
-		b.WriteString(`<path class=pfeil d="M` + n(h[0].x) + " " + n(h[0].y) + "L" + n(h[1].x) + " " + n(h[1].y) + "L" + n(h[2].x) + " " + n(h[2].y) + `Z"></path></g>`)
-	}
-	for _, kn := range flussKnoten {
-		if !f.da[kn.key] {
-			continue
-		}
-		p := at[kn.key]
-		class := "knoten " + kn.key
-		if !f.known[kn.key] {
-			class += " aus"
-		}
-		b.WriteString(`<g class="` + class + `"><rect class=pill x=` + n(p.x-pillW/2) + ` y=` + n(p.y-pillH/2) + ` width=` + strconv.Itoa(pillW) +
-			` height=` + strconv.Itoa(pillH) + ` rx=` + n(pillH/2) + `></rect>`)
-		if kn.key == "akku" && f.hasFuell {
-			// how full: a ring along the pill's outline from the top, clockwise, and its number on it
-			top := punkt{p.x, p.y - float64(pillH)/2 - fuellAbstand}
-			ring := `d="` + stadium(p, fuellAbstand, n) + `"`
-			b.WriteString(`<path class=fuell-spur ` + ring + `></path>`)
-			b.WriteString(`<path class=fuell ` + ring + ` pathLength=100 stroke-dasharray="` + n(math.Min(100, math.Max(0, f.fuell))) + ` 100"></path>`)
-			b.WriteString(`<rect class=fuell-schild x=` + n(top.x-21) + ` y=` + n(top.y-9) + ` width=42 height=18 rx=9></rect>`)
-			b.WriteString(`<text class=fuell-zahl x=` + n(top.x) + ` y=` + n(top.y+4) + ` text-anchor=middle>` + percent0(f.fuell) + `</text>`)
-		}
-		zahl, s := f.knotenText(kn.key, kn.name)
-		if !f.known[kn.key] {
-			b.WriteString(`<text class=wort x=` + n(p.x) + ` y=` + n(p.y-2) + ` text-anchor=middle><tspan class=nm>` + kn.name + `</tspan></text>`)
-			b.WriteString(`<text class=grund x=` + n(p.x) + ` y=` + n(p.y+15) + ` text-anchor=middle>` + html.EscapeString(f.off[kn.key]) + `</text>`)
-		} else {
-			zahlClass := "zahl"
-			if len([]rune(zahl)) > 7 { // "2.320 kWh" fits the pill a size smaller
-				zahlClass = `"zahl lang"`
-			}
-			b.WriteString(`<text class=` + zahlClass + ` x=` + n(p.x) + ` y=` + n(p.y-1) + ` text-anchor=middle>` + html.EscapeString(zahl) + `</text>`)
-			b.WriteString(`<text class=wort x=` + n(p.x) + ` y=` + n(p.y+16) + ` text-anchor=middle>` + html.EscapeString(s.vor) +
-				`<tspan class=nm>` + s.name + `</tspan>` + html.EscapeString(s.nach) + `</text>`)
-			if z := f.zweit(); kn.key == "netz" && z != "" {
-				b.WriteString(`<text class=zweit x=` + n(p.x) + ` y=` + n(p.y+pillH/2+18) + ` text-anchor=middle>` + html.EscapeString(z) + `</text>`)
-			}
-		}
-		b.WriteString("</g>")
-	}
-	b.WriteString("</svg>")
-	if a := f.autarkie(); a != "" {
-		b.WriteString("<p class=autarkie><b>" + a + "</b> Autarkie</p>")
-	}
-	b.WriteString("</div><details><summary>Als Tabelle</summary><table><tbody>")
-	for _, z := range zeilen {
-		b.WriteString("<tr><th scope=row>" + html.EscapeString(z.th) + "</th><td>" + html.EscapeString(z.td) + "</td></tr>")
-	}
-	b.WriteString("</tbody></table></details></section>")
-	return b.String()
 }
 
 // autarkie is, over a span, the share of what the house used that did not
@@ -498,9 +268,6 @@ func (f fluss) eigen() (float64, bool) {
 	}
 	return math.Max(0, 1-f.bezug/f.haus), true // all of the grid's, also what the battery took of it
 }
-
-// percent0 is a percent value as a whole number: "74 %".
-func percent0(v float64) string { return strconv.Itoa(int(math.Round(v))) + " %" }
 
 // share is a share as whole percent: "63 %".
 func share(v float64) string { return strconv.Itoa(int(math.Round(v*100))) + " %" }

@@ -32,17 +32,17 @@ import (
 var pagePaths = map[string]string{"/start": "start", "/raeume": "raeume", "/energie": "energie",
 	"/kalender": "kalender", KontaktePath: "kontakte", "/notizen": "notizen", "/sprechen": "sprechen", "/box": "box", "/box/geraete": "geraete",
 	"/pair-device": "koppeln", cards.SwitchPath: "schalten",
-	EinkaufPath: "einkauf", EinkaufRezeptePath: "rezepte", MixPath: "musik-fuer-dich",
-	DokumentePath: "dokumente", DokumenteSuchePath: "dokumente-suche", ScannenPath: "scannen", TrennblattPath: "trennblatt",
+	EinkaufPath: "einkauf", MixPath: "musik-fuer-dich",
+	DokumentePath: "dokumente", ScannenPath: "scannen", TrennblattPath: "trennblatt",
 	AktivierungswortPath: "aktivierungswort", DatenPath: "daten", StandortPath: "standort", "/netzlaufwerk": "netzlaufwerk",
 	"/willkommen": "willkommen", "/adresse": "adresse", warten.Pfad: "fuer-dich",
 	"/box/einladen": "einladen", "/kalender/verwalten": "kalender-verwalten", "/kalender/hinzufuegen": "kalender-hinzufuegen",
 	"/kalender/aendern": "kalender-aendern",
 	// each its own count, no longer one under kontakt or dokument, or none (onboarding 2026-11-30, wer-nutzt-was)
-	FamiliePath: "familie", FamiliePersonPath: "familie-person", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", HoerenSehenPath: "hoeren-sehen", ZahnradPath: "einstellungen", ArchivPath: "archiv",
-	WerIstWerPath: "wer-ist-wer", WerIstWerArchivPath: "wer-ist-wer-archiv", TelefonbuchPath: "telefonbuch",
-	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", KontaktEinladenPath: "kontakt-einladen", MeineKontaktePath: "meine-kontakte",
-	MeineAufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen", KontakteGruppenPath: "kontakt-gruppen"}
+	FamiliePath: "familie", RezeptePath: "rezeptbuch", MeineDatenPath: "meine-daten", HoerenSehenPath: "hoeren-sehen", ZahnradPath: "einstellungen", ArchivPath: "archiv",
+	WerIstWerPath: "wer-ist-wer", TelefonbuchPath: "telefonbuch",
+	PruefenPath: "kontakt-pruefen", AntwortenPath: "antworten", MeineKontaktePath: "meine-kontakte",
+	AufraeumenPath: "aufraeumen", DieselbePath: "dieselbe", ZuordnenPath: "zuordnen", KontakteGruppenPath: "kontakt-gruppen"}
 
 // fragmentPaths are parts of a page fetched after it (haus#67): the plain
 // lines they show count for their page, a view does not.

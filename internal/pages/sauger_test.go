@@ -99,16 +99,6 @@ func TestSaugerTileButtonsSwitch(t *testing.T) {
 	}
 }
 
-// In its room on Räume: its row with its line and its tap's button, landing back on the room.
-func TestSaugerInItsRoom(t *testing.T) {
-	_, cfg := saugerHaus(t)
-	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	flur := section(t, body, "karte-flur")
-	mustContain(t, flur, "Robert", "lädt · 46 %", `name=tun value="vacuum.start"`, `name=zurueck value="/raeume#karte-flur"`,
-		`<button data-laeuft="startet …">Saugen</button>`, `href="/raeume/`+robert+`"`)
-	mustNotContain(t, flur, "Batterie", "Lebensdauer", "Karte</") // its device's entities are not things of their own here
-}
-
 // Its own page (a long press): Jetzt with state, battery, this run's area
 // and time, the mop; the four buttons, each with its pressed words; the
 // map through Homes; Pflege's bars, the filter „bald tauschen“ in words
@@ -133,7 +123,7 @@ func TestSaugerPage(t *testing.T) {
 		`<span class=teil>Pflegeeinheit</span><span class=wert>88 %</span>`,
 		"<h2 id=karte-letzte-reinigung>Letzte Reinigung</h2>", "gestern 14:00", "fertig",
 		"<h2 id=karte-automationen-mit-diesem-geraet>Automationen mit diesem Gerät</h2>", "Keine Automation nutzt dieses Gerät.",
-		"★ Von Start nehmen", "<a href=/raeume>Alle Räume</a>")
+		"★ Von Start nehmen")
 	before(t, body, "Jetzt", "Pflege")
 	before(t, body, "Pflege", "Letzte Reinigung")
 	before(t, body, "Letzte Reinigung", "Automationen mit diesem Gerät")

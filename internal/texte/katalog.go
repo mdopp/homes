@@ -19,7 +19,6 @@ const (
 	DatenWechselMedien ID = "daten.wechsel.medien"
 	// Meine Daten (homes#342): every source of a person on one page, with its last arrival
 	MeineDatenTitel     ID = "meine-daten.titel"
-	MeineDatenMehr      ID = "meine-daten.mehr"     // its line on Mehr
 	MeineDatenDa        ID = "meine-daten.da"       // the card of the sources that came
 	MeineDatenWege      ID = "meine-daten.wege"     // the card of the sources not set up, and the ways in
 	MeineDatenNachTag   ID = "meine-daten.nach"     // a threshold: „still nach %s“
@@ -70,7 +69,6 @@ const (
 	ModuleSeite         ID = "box.module" // the Box pill
 	// Start's „Deine Geräte“ as the app's tiles (homes-android#245, owner 2026-11-04)
 	Geraete         ID = "geraete.titel"
-	GeraeteAlle     ID = "geraete.alle"     // the head's link to Räume
 	GeraeteHinweis  ID = "geraete.hinweis"  // what a tap and a long press do
 	GeraeteSchaltet ID = "geraete.schaltet" // a tile right after a tap
 	BoxWeg          ID = "verbindung.weg"   // the page cannot reach the box
@@ -123,16 +121,11 @@ const (
 	MusikNicht           ID = "musik.nicht"            // a file beets kept back; its reason after
 	// „Web zeigt, Handy bearbeitet“ (owner 2026-11-05): the calendar and the contacts say where to edit, alike
 	KalenderBearbeiten ID = "kalender.bearbeiten"
-	KontakteBearbeiten ID = "kontakte.bearbeiten"
-	KontakteSuchen     ID = "kontakte.suchen" // the search field: name, number, e-mail
-	KontakteLeer       ID = "kontakte.leer"   // the address book has no card
-	SucheKeine         ID = "suche.keine"     // „%s“: nothing found, the same on every page
-	SucheFehler        ID = "suche.fehler"
-	KontakteAdressbuch ID = "kontakte.adressbuch" // the card's title while the list is not grouped by letter
+	KontakteLeer       ID = "kontakte.leer" // the address book has no card
+	SucheKeine         ID = "suche.keine"   // „%s“: nothing found, the same on every page
 	// the Kontakte area's segments and path (owner 2026-11-08)
 	KontakteHaushalt ID = "kontakte.seg.haushalt"
 	KontakteMeine    ID = "kontakte.seg.meine"
-	KontakteWie      ID = "kontakte.wie"  // the <details> that holds a page's explanation
 	KontaktePfad     ID = "kontakte.pfad" // the path's name for a screen reader
 	// a contact's two fixed links (owner 2026-11-05): the page's buttons, the phone book's labels, what a link says instead
 	KontaktDokumente       ID = "kontakt.dokumente"        // the button to Paperless
@@ -149,7 +142,6 @@ const (
 	KontaktKeineFotos       ID = "kontakt.keine-fotos"       // a firm or nobody Immich knows: no photos to show
 	KontaktKeineNachrichten ID = "kontakt.keine-nachrichten" // no number, no e-mail: nothing to search the archive for
 	MeineKontakte           ID = "meine-kontakte"            // the page, and its line under Kontakte
-	MeineKontakteHinweis    ID = "meine-kontakte.hinweis"    // the page's quiet line
 	MeineKontakteLeer       ID = "meine-kontakte.leer"       // the phone sent none yet
 	MeineKontakteWeg        ID = "meine-kontakte.weg"        // a uid not in the book
 	MeineKontakteRecht      ID = "meine-kontakte.recht"      // the key lacks „%s“ (one or a list)
@@ -212,23 +204,17 @@ const (
 	FamilieVon                 ID = "familie.von"                  // in a chain: „Partner/in von Thomas (Cousin/e)“
 	FamilieAngeheiratet        ID = "familie.angeheiratet"         // a partner of a relative by blood
 	FamilieEhemalsAngeheiratet ID = "familie.ehemals-angeheiratet" // a former partner of one
-	FamilieFragen              ID = "familie.fragen"               // the questions of Wer ist wer?
 	FamilieIchFrage            ID = "familie.ich-frage"            // no card of hers yet
 	FamilieDasBinIch           ID = "familie.das-bin-ich"          // its button
 	FamilieIchGesagt           ID = "familie.ich-gesagt"           // done
 	FamilieImHaushalt          ID = "familie.im-haushalt"          // where a card is, in a picker
 	FamilieAufDemHandy         ID = "familie.auf-dem-handy"
-	FamilieLeer                ID = "familie.leer"        // only she in the tree
-	FamilieWeitere             ID = "familie.weitere"     // tied in, but not by a way from her
-	FamilieAlleLinien          ID = "familie.alle-linien" // the list, folded
-	FamilieIstVon              ID = "familie.ist-von"     // „Anna ist Partner/in von Ben“
+	FamilieWeitere             ID = "familie.weitere" // tied in, but not by a way from her
+	FamilieIstVon              ID = "familie.ist-von" // „Anna ist Partner/in von Ben“
 	FamilieDu                  ID = "familie.du"
 	FamilieGeneration          ID = "familie.generation" // a row without a name
 	FamilieDazu                ID = "familie.dazu"
-	FamilieOeffnet             ID = "familie.oeffnet" // a GET button pressed
-	FamilieWeiter              ID = "familie.weiter"
-	FamilieNeuName             ID = "familie.neu-name" // someone without a card
-	FamilieNeu                 ID = "familie.neu"
+	FamilieNeuName             ID = "familie.neu-name"   // someone without a card
 	FamilieWeg                 ID = "familie.weg-person" // a key no card has
 	FamilieFuerDich            ID = "familie.fuer-dich"  // what she is for the viewer
 	FamilieErstIch             ID = "familie.erst-ich"   // no Ich yet
@@ -240,12 +226,7 @@ const (
 	FamilieWeissNichtGesagt    ID = "familie.weissnicht-gesagt"
 	FamilieEntfernen           ID = "familie.entfernen"
 	FamilieEntferntLaeuft      ID = "familie.entfernt-laeuft"
-	FamilieWieZu               ID = "familie.wie-zu" // the sheet's first line
-	FamilieNeuOption           ID = "familie.neu-option"
 	FamilieIst                 ID = "familie.ist"
-	FamilieAndereRolle         ID = "familie.andere-rolle"
-	FamilieGenauer             ID = "familie.genauer"
-	FamilieGenauerHinweis      ID = "familie.genauer-hinweis"
 	FamilieFrueher             ID = "familie.frueher"
 	FamilieStief               ID = "familie.stief"
 	FamilieHalb                ID = "familie.halb"
@@ -253,11 +234,8 @@ const (
 	FamilieAndere              ID = "familie.andere"
 	FamilieAnderePlatz         ID = "familie.andere-platz"
 	FamilieNurHandy            ID = "familie.nur-handy"
-	FamilieVonJemand           ID = "familie.von-jemand"
-	FamilieRolle               ID = "familie.rolle"
 	FamilieVonWem              ID = "familie.von-wem"
 	FamilieVonBeispiel         ID = "familie.von-beispiel"
-	FamilieSpeichern           ID = "familie.speichern"
 	FamilieWeissNicht          ID = "familie.weissnicht"
 	FamilieWie                 ID = "familie.wie"
 	// Wer ist wer? (homes ADR 0005 §5): one person across the household's book, her phone and her book „Familie“
@@ -282,7 +260,6 @@ const (
 	WerIstWerNicht            ID = "wer-ist-wer.nicht"             // the books could not be read
 	WerIstWerLeer             ID = "wer-ist-wer.leer"              // nothing to ask
 	WerIstWerSelbst           ID = "wer-ist-wer.selbst"            // „%d Karten hat Homes selbst verbunden …“
-	WerIstWerWie              ID = "wer-ist-wer.wie"               // the folded explanation
 	NetzBeziehungen           ID = "netz.beziehungen"              // the section on a contact's page
 	NetzEx                    ID = "netz.ex"                       // a former tie by marriage: „%s“ the kind
 	NetzHalb                  ID = "netz.halb"                     // a half-sibling; the step kinds are netz.stief.<kind>
@@ -293,7 +270,6 @@ const (
 	Gruppen            ID = "gruppen"           // the section on a contact's page, the filter on Kontakte
 	GruppenKeine       ID = "gruppen.keine"     // the contact is in none
 	GruppenAlle        ID = "gruppen.alle"      // the filter's chip for every contact
-	GruppenLeer        ID = "gruppen.leer"      // nobody in the group chosen
 	GruppeDazu         ID = "gruppe.dazu"       // the field's label
 	GruppeBeispiel     ID = "gruppe.beispiel"   // its placeholder
 	GruppeDazuKnopf    ID = "gruppe.dazu.knopf" // and pressed
@@ -316,9 +292,6 @@ const (
 	WerDoch            ID = "wer-ist-das.doch"     // the named side's own name typed: merged after all, „%s“ the name
 	DieselbeKontakt    ID = "dieselbe.kontakt"     // under a named face: its contact's page
 	DieselbeKontaktVon ID = "dieselbe.kontakt.von" // the link's label: „%s“ the name
-	DieselbeVon        ID = "dieselbe.von"         // one question at a time (owner 2026-11-11): which of how many
-	DieselbeNaechste   ID = "dieselbe.naechste"    // the next one, this one left open
-	DieselbeAlle       ID = "dieselbe.alle"        // every question on one page
 	// Kontakt prüfen lassen (owner 2026-11-07): the start, the answers' review, the page without a login
 	PruefenErstelltLaeuft ID = "pruefen.erstellen.laeuft"
 	PruefenText           ID = "pruefen.text"        // the prepared message: the first name, the link
@@ -336,20 +309,18 @@ const (
 	FehltMail             ID = "fehlt.mail"
 	FehltAdresse          ID = "fehlt.adresse"
 	FehltGeburtstag       ID = "fehlt.geburtstag"
-	FehltEines            ID = "fehlt.eines"             // the card on a contact: „%s“ the first name, „%s“ the one field
-	FehltMehrere          ID = "fehlt.mehrere"           // „%s“ the first name, „%s“ the fields, „A, B und C“
-	FehltFragen           ID = "fehlt.fragen"            // its button: „%s“ the first name
-	FehltFragenKurz       ID = "fehlt.fragen.kurz"       // a row's button on Kontakte
-	FehltUnvollstaendig   ID = "fehlt.unvollstaendig"    // the chip: „%d“ how many
-	FehltAlleVollstaendig ID = "fehlt.alle-vollstaendig" // the chip picked, and nobody lacks anything
-	FehltMehrdeutig       ID = "fehlt.mehrdeutig"        // several household cards fit: „%s“ the name
-	FehltMehrdeutigEigen  ID = "fehlt.mehrdeutig.eigen"  // several of one's own contacts fit: „%s“ the name
-	FehltVorText          ID = "fehlt.vor.text"          // the message for a contact no book has: the first name, the link
-	FehltUIDWeg           ID = "fehlt.uid-weg"           // the card the app chose is gone
-	FehltOhneAngaben      ID = "fehlt.ohne-angaben"      // the app sent neither a name, nor a number, nor an e-mail
-	FehltNichtLesbar      ID = "fehlt.nicht-lesbar"      // Radicale not answering, one's own book or the household's
-	FehltAus              ID = "fehlt.aus"               // the app asks, but the box has no public contact page
-	AntwortenAufgabe      ID = "antworten.aufgabe"       // the task: „%s“ how many, „2 Kontakt-Antworten“
+	FehltEines            ID = "fehlt.eines"            // the card on a contact: „%s“ the first name, „%s“ the one field
+	FehltMehrere          ID = "fehlt.mehrere"          // „%s“ the first name, „%s“ the fields, „A, B und C“
+	FehltFragen           ID = "fehlt.fragen"           // its button: „%s“ the first name
+	FehltFragenKurz       ID = "fehlt.fragen.kurz"      // a row's button on Kontakte
+	FehltMehrdeutig       ID = "fehlt.mehrdeutig"       // several household cards fit: „%s“ the name
+	FehltMehrdeutigEigen  ID = "fehlt.mehrdeutig.eigen" // several of one's own contacts fit: „%s“ the name
+	FehltVorText          ID = "fehlt.vor.text"         // the message for a contact no book has: the first name, the link
+	FehltUIDWeg           ID = "fehlt.uid-weg"          // the card the app chose is gone
+	FehltOhneAngaben      ID = "fehlt.ohne-angaben"     // the app sent neither a name, nor a number, nor an e-mail
+	FehltNichtLesbar      ID = "fehlt.nicht-lesbar"     // Radicale not answering, one's own book or the household's
+	FehltAus              ID = "fehlt.aus"              // the app asks, but the box has no public contact page
+	AntwortenAufgabe      ID = "antworten.aufgabe"      // the task: „%s“ how many, „2 Kontakt-Antworten“
 	AntwortenAufgabeWarum ID = "antworten.aufgabe.warum"
 	AntwortWeg            ID = "antwort.weg"
 	AntwortVon            ID = "antwort.von" // the date, the book
@@ -466,8 +437,6 @@ const (
 	FrageNicht            ID = "frage.nicht"
 	// Kontaktdaten eintragen lassen (owner 2026-11-28): the same link and form for a new person
 	EinladenText         ID = "einladen.text"      // the prepared message: „%s“ the link
-	EinladenKnopf        ID = "einladen.knopf"     // Kontakte's button
-	EinladenWozu         ID = "einladen.wozu"      // under it
 	FrageNeuTitel        ID = "frage.neu"          // the public page of such a link
 	FrageNeuHinweis      ID = "frage.neu.hinweis"  // „%s“ who sent it
 	FrageVorHinweis      ID = "frage.vor.hinweis"  // a new person's form showing what the phone knew: „%s“ who sent it
@@ -509,7 +478,6 @@ const (
 	TeilenZuOft          ID = "teilen.zu-oft"
 	TeilenTitel          ID = "teilen.titel"  // the page's heading: „%s“ the first name
 	TeilenWartet         ID = "teilen.wartet" // nothing released yet: „%s“ the first name
-	TeilenKarte          ID = "teilen.karte"  // „%s“ the first name's genitive („Michaels“)
 	TeilenKarteKnopf     ID = "teilen.karte.knopf"
 	TeilenKarteWie       ID = "teilen.karte.wie"
 	TeilenMobil          ID = "teilen.mobil"
@@ -583,134 +551,104 @@ const (
 	StartGut      ID = "start.gut"      // the same place while all is well on the box (owner 2026-11-27)
 	StartPinWie   ID = "start.pin-wie"  // Deine Geräte without one: how to get one
 	// Start as clean as the app's (owner 2026-12-06)
-	StartJetzt            ID = "start.jetzt"         // the hints' section, only while one wants attention
-	StartAusblenden       ID = "start.ausblenden"    // a hint's ×, for a screen reader
-	StartGesichertVor     ID = "start.gesichert-vor" // a backup part gone quiet: „WhatsApp: zuletzt vor 3 Tagen gesichert“
-	StartBereiche         ID = "start.bereiche"      // Alles auf einen Blick
-	StartSprechen         ID = "start.sprechen"      // the Sprechen tile's line: „Sag Homes …“
-	ImHausNiemand         ID = "im-haus.niemand"
-	ImHausDa              ID = "im-haus.da"               // „Anna und Ben da“
-	ImHausEineAn          ID = "im-haus.eine-an"          // „Küche an“
-	ImHausAn              ID = "im-haus.an"               // „3 Lichter an“
-	ImHausAus             ID = "im-haus.aus"              // the button for one lamp
-	ImHausAlleAus         ID = "im-haus.alle-aus"         // the button for all of them
-	Und                   ID = "und"                      // the last „und“ of a list of names
-	ArtSpitzname          ID = "art.spitzname"            // owner 2026-11-29
-	ArtProfil             ID = "art.profil"               // owner 2026-11-29
-	FrageSpitzMehr        ID = "frage.spitz-mehr"         // owner 2026-11-29: one closed link at the end
-	FrageSpitznamen       ID = "frage.spitznamen"         // owner 2026-11-29
-	FrageSpitznamenWozu   ID = "frage.spitznamen-wozu"    // owner 2026-11-29
-	FrageSpitznameNeu     ID = "frage.spitzname-neu"      // owner 2026-11-29
-	FrageHinzufuegen      ID = "frage.hinzufuegen"        // owner 2026-11-29
-	FrageSpitznameWeg     ID = "frage.spitzname-weg"      // owner 2026-11-29
-	FrageProfile          ID = "frage.profile"            // owner 2026-11-29
-	FragePlattform        ID = "frage.plattform"          // owner 2026-11-29
-	FrageProfilName       ID = "frage.profil-name"        // owner 2026-11-29
-	FrageProfilWeg        ID = "frage.profil-weg"         // owner 2026-11-29
-	FrageWeiteresProfil   ID = "frage.weiteres-profil"    // owner 2026-11-29
-	FrageSpitzForm        ID = "frage.spitz-form"         // owner 2026-11-29
-	FragePlattformForm    ID = "frage.plattform-form"     // owner 2026-11-29
-	NeuGrundSpitzname     ID = "neu.grund.spitzname"      // owner 2026-11-29
-	KontaktSpitznamen     ID = "kontakt.spitznamen"       // owner 2026-11-29
-	TeilenSpitznamen      ID = "teilen.spitznamen"        // owner 2026-11-29
-	TeilenProfile         ID = "teilen.profile"           // owner 2026-11-29
-	Kennen                ID = "kennen.titel"             // owner 2026-11-29 (Kennengelernt)
-	KennenLaeuft          ID = "kennen.laeuft"            // owner 2026-11-29 (Kennengelernt)
-	KennenUeber           ID = "kennen.ueber"             // owner 2026-11-29 (Kennengelernt)
-	KennenNiemand         ID = "kennen.niemand"           // owner 2026-11-29 (Kennengelernt)
-	KennenUeberWahl       ID = "kennen.ueber-wahl"        // owner 2026-11-29 (Kennengelernt)
-	KennenSpeichern       ID = "kennen.speichern"         // owner 2026-11-29 (Kennengelernt)
-	KennenBei             ID = "kennen.bei"               // owner 2026-11-29 (Kennengelernt)
-	KennenBeiBeispiel     ID = "kennen.bei-beispiel"      // owner 2026-11-29 (Kennengelernt)
-	KennenVorschlag       ID = "kennen.vorschlag"         // owner 2026-11-29 (Kennengelernt)
-	KennenZusatz          ID = "kennen.zusatz"            // owner 2026-11-29 (Kennengelernt)
-	KennenZusatzBeispiel  ID = "kennen.zusatz-beispiel"   // owner 2026-11-29 (Kennengelernt)
-	KennenUeberDu         ID = "kennen.ueber-du"          // owner 2026-11-29 (Kennengelernt)
-	KennenWartet          ID = "kennen.wartet"            // owner 2026-11-29 (Kennengelernt)
-	KennenGruppe          ID = "kennen.gruppe"            // owner 2026-11-29 (Kennengelernt)
-	KennenOhne            ID = "kennen.ohne"              // owner 2026-11-29 (Kennengelernt)
-	KennenNicht           ID = "kennen.nicht"             // owner 2026-11-29 (Kennengelernt)
-	KennenZusatzForm      ID = "kennen.zusatz-form"       // owner 2026-11-29 (Kennengelernt)
-	KennenSchon           ID = "kennen.schon"             // owner 2026-11-29 (Kennengelernt)
-	KennenFehler          ID = "kennen.fehler"            // owner 2026-11-29 (Kennengelernt)
-	KennenGesagt          ID = "kennen.gesagt"            // owner 2026-11-29 (Kennengelernt)
-	Aufraeumen            ID = "aufraeumen.titel"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenLink        ID = "aufraeumen.link"          // owner 2026-11-29 (Kennengelernt)
-	AufraeumenWozu        ID = "aufraeumen.wozu"          // owner 2026-11-29 (Kennengelernt)
-	AufraeumenNichts      ID = "aufraeumen.nichts"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenAlle        ID = "aufraeumen.alle"          // owner 2026-11-29 (Kennengelernt)
-	AufraeumenZeile       ID = "aufraeumen.zeile"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenZeileGruppe ID = "aufraeumen.zeile-gruppe"  // owner 2026-11-29 (Kennengelernt)
-	AufraeumenPasst       ID = "aufraeumen.passt"         // owner 2026-11-29 (Kennengelernt)
-	AufraeumenLassen      ID = "aufraeumen.lassen"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenGelassen    ID = "aufraeumen.gelassen"      // owner 2026-11-29 (Kennengelernt)
-	AufraeumenGesagt      ID = "aufraeumen.gesagt"        // owner 2026-11-29 (Kennengelernt)
-	AufraeumenWartet      ID = "aufraeumen.wartet"        // field bug 2026-11-30
-	AufraeumenNicht       ID = "aufraeumen.nicht"         // field bug 2026-11-30
-	VorschauNeu           ID = "vorschau.neu"             // owner 2026-11-30: what lands in which field
-	VorschauListe         ID = "vorschau.liste"           // owner 2026-11-30: what lands in which field
-	AufraeumenAnpassen    ID = "aufraeumen.anpassen"      // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenUebernehmen ID = "aufraeumen.uebernehmen"   // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenAbbrechen   ID = "aufraeumen.abbrechen"     // field bug 2026-11-30 (Anpassen statt nur Passt)
-	AufraeumenGruppen     ID = "aufraeumen.gruppen"       // field bug 2026-11-30: the chips' legend
-	AufraeumenGruppeNeu   ID = "aufraeumen.gruppe-neu"    // field bug 2026-11-30: the add field's label
-	AufraeumenNameFehlt   ID = "aufraeumen.name-fehlt"    // field bug 2026-11-30
-	AufraeumenNotizForm   ID = "aufraeumen.notiz-form"    // field bug 2026-11-30
-	AufraeumenErledigt    ID = "aufraeumen.erledigt"      // field bug 2026-11-30: „So lassen“ can be undone
-	AufraeumenDoch        ID = "aufraeumen.doch"          // field bug 2026-11-30: „So lassen“ can be undone
-	GruppenTitel          ID = "gruppen-v.titel"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenWozu           ID = "gruppen-v.wozu"           // owner 2026-11-30 (Gruppen verwalten)
-	GruppenVKeine         ID = "gruppen-v.keine"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenPerson         ID = "gruppen-v.person"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenPersonen       ID = "gruppen-v.personen"       // owner 2026-11-30 (Gruppen verwalten)
-	GruppenAnhaken        ID = "gruppen-v.anhaken"        // owner 2026-11-30 (Gruppen verwalten)
-	GruppenLaedt          ID = "gruppen-v.laedt"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenZusammenlegen  ID = "gruppen-v.zusammenlegen"  // owner 2026-11-30 (Gruppen verwalten)
-	GruppenZusammenWie    ID = "gruppen-v.zusammen-wie"   // owner 2026-11-30 (Gruppen verwalten)
-	GruppenZusammenTitel  ID = "gruppen-v.zusammen-titel" // owner 2026-11-30 (Gruppen verwalten)
-	GruppenZweiWaehlen    ID = "gruppen-v.zwei"           // owner 2026-11-30 (Gruppen verwalten)
-	GruppenZurueck        ID = "gruppen-v.zurueck"        // owner 2026-11-30 (Gruppen verwalten)
-	GruppenNameWaehlen    ID = "gruppen-v.name-waehlen"   // owner 2026-11-30 (Gruppen verwalten)
-	GruppenAndererName    ID = "gruppen-v.anderer-name"   // owner 2026-11-30 (Gruppen verwalten)
-	ScanWie               ID = "scan.wie"                 // owner 2026-12: asked before the split, not put right after
-	ScanMehrere           ID = "scan.wie.mehrere"
-	ScanEins              ID = "scan.wie.eins"
-	ScanTitel             ID = "scan.titel"
-	GruppenNeuerName      ID = "gruppen-v.neuer-name"     // owner 2026-11-30 (Gruppen verwalten)
-	GruppenVorschau       ID = "gruppen-v.vorschau"       // owner 2026-11-30 (Gruppen verwalten)
-	GruppenDoppelt        ID = "gruppen-v.doppelt"        // owner 2026-11-30 (Gruppen verwalten)
-	GruppenEinmal         ID = "gruppen-v.einmal"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenUmbenennen     ID = "gruppen-v.umbenennen"     // owner 2026-11-30 (Gruppen verwalten)
-	GruppenWerDrin        ID = "gruppen-v.wer-drin"       // owner 2026-11-30 (Gruppen verwalten)
-	GruppenVLeer          ID = "gruppen-v.leer"           // owner 2026-11-30 (Gruppen verwalten)
-	GruppenEntfernen      ID = "gruppen-v.entfernen"      // owner 2026-11-30 (Gruppen verwalten)
-	GruppenTeilen         ID = "gruppen-v.teilen"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenNeueName       ID = "gruppen-v.neue-name"      // owner 2026-11-30 (Gruppen verwalten)
-	GruppenInNeue         ID = "gruppen-v.in-neue"        // owner 2026-11-30 (Gruppen verwalten)
-	GruppenAndereWaehlen  ID = "gruppen-v.andere-waehlen" // owner 2026-11-30 (Gruppen verwalten)
-	GruppenInAndere       ID = "gruppen-v.in-andere"      // owner 2026-11-30 (Gruppen verwalten)
-	GruppenAusDieser      ID = "gruppen-v.aus-dieser"     // owner 2026-11-30 (Gruppen verwalten)
-	GruppenDazuTitel      ID = "gruppen-v.dazu-titel"     // owner 2026-11-30 (Gruppen verwalten)
-	GruppenSuche          ID = "gruppen-v.suche"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenLoeschen       ID = "gruppen-v.loeschen"       // owner 2026-11-30 (Gruppen verwalten)
-	GruppenLoeschenFrage  ID = "gruppen-v.loeschen-frage" // owner 2026-11-30 (Gruppen verwalten)
-	GruppenLoeschenJa     ID = "gruppen-v.loeschen-ja"    // owner 2026-11-30 (Gruppen verwalten)
-	GruppenSystem         ID = "gruppen-v.system"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenGibtsNicht     ID = "gruppen-v.gibts-nicht"    // owner 2026-11-30 (Gruppen verwalten)
-	GruppenKeineAuswahl   ID = "gruppen-v.keine-auswahl"  // owner 2026-11-30 (Gruppen verwalten)
-	GruppenSchonSo        ID = "gruppen-v.schon-so"       // owner 2026-11-30 (Gruppen verwalten)
-	GruppenFehler         ID = "gruppen-v.fehler"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenWirdGeaendert  ID = "gruppen-v.wird-geaendert" // owner 2026-11-30 (Gruppen verwalten)
-	GruppenFortschritt    ID = "gruppen-v.fortschritt"    // owner 2026-11-30 (Gruppen verwalten)
-	GruppenApp            ID = "gruppen-v.app"            // owner 2026-11-30 (Gruppen verwalten)
-	GruppenFertig         ID = "gruppen-v.fertig"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenNicht          ID = "gruppen-v.nicht"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenWirdEine       ID = "gruppen-v.wird-eine"      // owner 2026-11-30 (Gruppen verwalten)
-	GruppenKarte          ID = "gruppen-v.karte"          // owner 2026-11-30 (Gruppen verwalten)
-	GruppenKarten         ID = "gruppen-v.karten"         // owner 2026-11-30 (Gruppen verwalten)
-	GruppenNochmal        ID = "gruppen-v.nochmal"        // owner 2026-11-30 (Gruppen verwalten)
-	NameNicht             ID = "name.nicht"               // field bug 2026-11-30
-	NameLaeuft            ID = "name.laeuft"              // field bug 2026-11-30
+	StartJetzt           ID = "start.jetzt"         // the hints' section, only while one wants attention
+	StartAusblenden      ID = "start.ausblenden"    // a hint's ×, for a screen reader
+	StartGesichertVor    ID = "start.gesichert-vor" // a backup part gone quiet: „WhatsApp: zuletzt vor 3 Tagen gesichert“
+	StartBereiche        ID = "start.bereiche"      // Alles auf einen Blick
+	ImHausNiemand        ID = "im-haus.niemand"
+	ImHausDa             ID = "im-haus.da"               // „Anna und Ben da“
+	Und                  ID = "und"                      // the last „und“ of a list of names
+	ArtSpitzname         ID = "art.spitzname"            // owner 2026-11-29
+	ArtProfil            ID = "art.profil"               // owner 2026-11-29
+	FrageSpitzMehr       ID = "frage.spitz-mehr"         // owner 2026-11-29: one closed link at the end
+	FrageSpitznamen      ID = "frage.spitznamen"         // owner 2026-11-29
+	FrageSpitznamenWozu  ID = "frage.spitznamen-wozu"    // owner 2026-11-29
+	FrageSpitznameNeu    ID = "frage.spitzname-neu"      // owner 2026-11-29
+	FrageHinzufuegen     ID = "frage.hinzufuegen"        // owner 2026-11-29
+	FrageSpitznameWeg    ID = "frage.spitzname-weg"      // owner 2026-11-29
+	FrageProfile         ID = "frage.profile"            // owner 2026-11-29
+	FragePlattform       ID = "frage.plattform"          // owner 2026-11-29
+	FrageProfilName      ID = "frage.profil-name"        // owner 2026-11-29
+	FrageProfilWeg       ID = "frage.profil-weg"         // owner 2026-11-29
+	FrageWeiteresProfil  ID = "frage.weiteres-profil"    // owner 2026-11-29
+	FrageSpitzForm       ID = "frage.spitz-form"         // owner 2026-11-29
+	FragePlattformForm   ID = "frage.plattform-form"     // owner 2026-11-29
+	NeuGrundSpitzname    ID = "neu.grund.spitzname"      // owner 2026-11-29
+	KontaktSpitznamen    ID = "kontakt.spitznamen"       // owner 2026-11-29
+	TeilenSpitznamen     ID = "teilen.spitznamen"        // owner 2026-11-29
+	TeilenProfile        ID = "teilen.profile"           // owner 2026-11-29
+	Kennen               ID = "kennen.titel"             // owner 2026-11-29 (Kennengelernt)
+	KennenLaeuft         ID = "kennen.laeuft"            // owner 2026-11-29 (Kennengelernt)
+	KennenUeber          ID = "kennen.ueber"             // owner 2026-11-29 (Kennengelernt)
+	KennenNiemand        ID = "kennen.niemand"           // owner 2026-11-29 (Kennengelernt)
+	KennenUeberWahl      ID = "kennen.ueber-wahl"        // owner 2026-11-29 (Kennengelernt)
+	KennenSpeichern      ID = "kennen.speichern"         // owner 2026-11-29 (Kennengelernt)
+	KennenBei            ID = "kennen.bei"               // owner 2026-11-29 (Kennengelernt)
+	KennenBeiBeispiel    ID = "kennen.bei-beispiel"      // owner 2026-11-29 (Kennengelernt)
+	KennenVorschlag      ID = "kennen.vorschlag"         // owner 2026-11-29 (Kennengelernt)
+	KennenZusatz         ID = "kennen.zusatz"            // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzBeispiel ID = "kennen.zusatz-beispiel"   // owner 2026-11-29 (Kennengelernt)
+	KennenUeberDu        ID = "kennen.ueber-du"          // owner 2026-11-29 (Kennengelernt)
+	KennenWartet         ID = "kennen.wartet"            // owner 2026-11-29 (Kennengelernt)
+	KennenGruppe         ID = "kennen.gruppe"            // owner 2026-11-29 (Kennengelernt)
+	KennenOhne           ID = "kennen.ohne"              // owner 2026-11-29 (Kennengelernt)
+	KennenNicht          ID = "kennen.nicht"             // owner 2026-11-29 (Kennengelernt)
+	KennenZusatzForm     ID = "kennen.zusatz-form"       // owner 2026-11-29 (Kennengelernt)
+	KennenSchon          ID = "kennen.schon"             // owner 2026-11-29 (Kennengelernt)
+	KennenFehler         ID = "kennen.fehler"            // owner 2026-11-29 (Kennengelernt)
+	KennenGesagt         ID = "kennen.gesagt"            // owner 2026-11-29 (Kennengelernt)
+	Aufraeumen           ID = "aufraeumen.titel"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWozu       ID = "aufraeumen.wozu"          // owner 2026-11-29 (Kennengelernt)
+	AufraeumenNichts     ID = "aufraeumen.nichts"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenAlle       ID = "aufraeumen.alle"          // owner 2026-11-29 (Kennengelernt)
+	AufraeumenPasst      ID = "aufraeumen.passt"         // owner 2026-11-29 (Kennengelernt)
+	AufraeumenLassen     ID = "aufraeumen.lassen"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGelassen   ID = "aufraeumen.gelassen"      // owner 2026-11-29 (Kennengelernt)
+	AufraeumenGesagt     ID = "aufraeumen.gesagt"        // owner 2026-11-29 (Kennengelernt)
+	AufraeumenWartet     ID = "aufraeumen.wartet"        // field bug 2026-11-30
+	AufraeumenNicht      ID = "aufraeumen.nicht"         // field bug 2026-11-30
+	AufraeumenAnpassen   ID = "aufraeumen.anpassen"      // field bug 2026-11-30 (Anpassen statt nur Passt)
+	AufraeumenGruppen    ID = "aufraeumen.gruppen"       // field bug 2026-11-30: the chips' legend
+	AufraeumenNameFehlt  ID = "aufraeumen.name-fehlt"    // field bug 2026-11-30
+	AufraeumenNotizForm  ID = "aufraeumen.notiz-form"    // field bug 2026-11-30
+	AufraeumenDoch       ID = "aufraeumen.doch"          // field bug 2026-11-30: „So lassen“ can be undone
+	GruppenTitel         ID = "gruppen-v.titel"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWozu          ID = "gruppen-v.wozu"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenVKeine        ID = "gruppen-v.keine"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenPerson        ID = "gruppen-v.person"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenPersonen      ID = "gruppen-v.personen"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZusammenlegen ID = "gruppen-v.zusammenlegen"  // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZusammenTitel ID = "gruppen-v.zusammen-titel" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenZweiWaehlen   ID = "gruppen-v.zwei"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNameWaehlen   ID = "gruppen-v.name-waehlen"   // owner 2026-11-30 (Gruppen verwalten)
+	ScanWie              ID = "scan.wie"                 // owner 2026-12: asked before the split, not put right after
+	ScanMehrere          ID = "scan.wie.mehrere"
+	ScanEins             ID = "scan.wie.eins"
+	ScanTitel            ID = "scan.titel"
+	GruppenNeuerName     ID = "gruppen-v.neuer-name"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenEinmal        ID = "gruppen-v.einmal"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenUmbenennen    ID = "gruppen-v.umbenennen"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWerDrin       ID = "gruppen-v.wer-drin"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenVLeer         ID = "gruppen-v.leer"           // owner 2026-11-30 (Gruppen verwalten)
+	GruppenTeilen        ID = "gruppen-v.teilen"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenNeueName      ID = "gruppen-v.neue-name"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenAusDieser     ID = "gruppen-v.aus-dieser"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenDazuTitel     ID = "gruppen-v.dazu-titel"     // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSuche         ID = "gruppen-v.suche"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLoeschen      ID = "gruppen-v.loeschen"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenLoeschenFrage ID = "gruppen-v.loeschen-frage" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSystem        ID = "gruppen-v.system"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenGibtsNicht    ID = "gruppen-v.gibts-nicht"    // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKeineAuswahl  ID = "gruppen-v.keine-auswahl"  // owner 2026-11-30 (Gruppen verwalten)
+	GruppenSchonSo       ID = "gruppen-v.schon-so"       // owner 2026-11-30 (Gruppen verwalten)
+	GruppenFehler        ID = "gruppen-v.fehler"         // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWirdGeaendert ID = "gruppen-v.wird-geaendert" // owner 2026-11-30 (Gruppen verwalten)
+	GruppenApp           ID = "gruppen-v.app"            // owner 2026-11-30 (Gruppen verwalten)
+	GruppenWirdEine      ID = "gruppen-v.wird-eine"      // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKarte         ID = "gruppen-v.karte"          // owner 2026-11-30 (Gruppen verwalten)
+	GruppenKarten        ID = "gruppen-v.karten"         // owner 2026-11-30 (Gruppen verwalten)
+	NameNicht            ID = "name.nicht"               // field bug 2026-11-30
+	NameLaeuft           ID = "name.laeuft"              // field bug 2026-11-30
 	// Keine Namen ans Telefon (Schutz 2026-11-30, owner „Ja, alle“; kontaktantwort.NamenAnsTelefon)
 	NamenPause           ID = "namen.pause"            // then „Vorname / Nachname“
 	NamenPauseAufraeumen ID = "namen.pause-aufraeumen" // Namen aufräumen's hidden rows: how many
@@ -860,7 +798,6 @@ const (
 	AutoStumm             ID = "auto.stumm"
 	AutoGeraetStumm       ID = "auto.geraet-stumm"
 	AutoGanzesHaus        ID = "auto.ganzes-haus" // automations of no one room
-	AutoSchaltet          ID = "auto.schaltet"
 )
 
 // A robot vacuum's joystick and its rooms, the Hauskarte (pages sauger.go,
@@ -882,8 +819,7 @@ const (
 	SaugerSteht         ID = "sauger.steht"    // after the stop settled
 	Hauskarte           ID = "hauskarte.titel" // the page
 	HauskarteLink       ID = "hauskarte.link"
-	HauskarteFehlt      ID = "hauskarte.fehlt" // /hauskarte without the Rundgang (ADR 0008)
-	HauskarteZuRaeumen  ID = "hauskarte.zu-raeumen"
+	HauskarteFehlt      ID = "hauskarte.fehlt"   // /hauskarte without the Rundgang (ADR 0008)
 	RaeumeTitel         ID = "sauger.raeume"     // the rooms' card
 	RaeumeNur           ID = "sauger.raeume-nur" // a room's button
 	RaeumeLaeuft        ID = "sauger.raeume-laeuft"
@@ -915,8 +851,6 @@ const (
 
 var de = map[ID]string{
 	"einladen.text":              "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur einmal: %s",
-	"einladen.knopf":             "Jemanden seine Kontaktdaten eintragen lassen",
-	"einladen.wozu":              "Die Person bekommt einen Link und trägt Name, Telefon, Adresse und Co. selbst ein. Du siehst es dir an, bevor es in deine Kontakte kommt.",
 	"frage.neu":                  "Trag deine Kontaktdaten ein",
 	"frage.neu.hinweis":          "Damit dich %s im Adressbuch hat: trag ein, was du teilen magst – nur dein Name ist nötig. Du siehst hier nur, was du selbst einträgst.",
 	"frage.vor.hinweis":          "Damit %s deine Kontaktdaten richtig hat: prüf, was hier steht, ändere oder ergänze, was nicht stimmt, und schick es ab – nur dein Name ist nötig.",
@@ -957,7 +891,6 @@ var de = map[ID]string{
 	"teilen.zu-oft":              "Du hast in der letzten Stunde sehr oft geteilt. Versuch es in ein paar Minuten noch einmal.",
 	"teilen.titel":               "%s möchte etwas mit dir teilen …",
 	"teilen.wartet":              "%s wählt gerade aus, was geteilt wird.",
-	"teilen.karte":               "%s Kontakt speichern",
 	"teilen.karte.knopf":         "%s Karte speichern",
 	"teilen.karte.wie":           "Dein Telefon fragt dann, ob sie in die Kontakte soll.",
 	"teilen.mobil":               "Mobil",
@@ -1038,7 +971,6 @@ var de = map[ID]string{
 	"hinweis.archiv":             "Gut verwahrt",
 	"hinweis.standort":           "Wo du warst",
 	"zahnrad.titel":              "Einstellungen",
-	"zahnrad.zeit":               "Wenn du mal Zeit hast",
 	"zahnrad.admins":             "Nur für Admins",
 	"bereich.archiv":             "Archiv",
 	"bereich.kalender":           "Kalender verwalten",
@@ -1055,16 +987,10 @@ var de = map[ID]string{
 	StartAusblenden:              "Ausblenden",
 	StartGesichertVor:            "%s: zuletzt vor %d Tagen gesichert",
 	StartBereiche:                "Alles auf einen Blick",
-	StartSprechen:                "Sag %s …",
 	ImHausNiemand:                "Niemand zu Hause",
 	ImHausDa:                     "%s da",
-	ImHausEineAn:                 "%s an",
-	ImHausAn:                     "%d Lichter an",
-	ImHausAus:                    "Aus",
-	ImHausAlleAus:                "Alle aus",
 	Und:                          "und",
 	"meine-daten.titel":          "Meine Daten",
-	"meine-daten.mehr":           "Was von dir auf die Box kommt, und wann zuletzt",
 	"meine-daten.da":             "Was ankommt",
 	"meine-daten.wege":           "So kommt mehr dazu",
 	"meine-daten.nach":           "still nach %s",
@@ -1152,7 +1078,6 @@ var de = map[ID]string{
 	NichtSchaltbar:      "Dieses Modul lässt sich noch nicht ausschalten.",
 	ModuleSeite:         "Module",
 	Geraete:             "Deine Geräte",
-	GeraeteAlle:         "Alle →",
 	GeraeteHinweis:      "Tippen schaltet, lange drücken öffnet das Gerät.",
 	GeraeteSchaltet:     "schaltet …",
 	BoxWeg:              "Box nicht erreichbar – versucht es wieder …",
@@ -1217,16 +1142,11 @@ var de = map[ID]string{
 	"musik.discogs-verbinden":         "Mit Discogs verbinden",
 	"musik.discogs-bringt":            "dann erfasst du Platten mit einem Foto in deine Sammlung.",
 	"kalender.bearbeiten":             "Neue Termine und Änderungen machst du auf dem Handy im Haushalts-Kalender oder über den Boten.",
-	"kontakte.bearbeiten":             "Neue Kontakte und Änderungen machst du auf dem Handy in den Haushalts-Kontakten oder über den Boten.",
-	"kontakte.suchen":                 "Name, Nummer, E-Mail",
 	"kontakte.leer":                   "Im Adressbuch steht noch niemand.",
 	"suche.keine":                     "Nichts gefunden für „%s“. Ein Stück vom Wort oder von der Nummer reicht.",
-	"suche.fehler":                    "Die Suche antwortet gerade nicht. Versuch es gleich noch einmal.",
 	"kontakte.seg.haushalt":           "Haushalt",
 	"kontakte.seg.meine":              "Meine",
-	"kontakte.wie":                    "Wie das funktioniert",
 	"kontakte.pfad":                   "Wo du bist",
-	"kontakte.adressbuch":             "Adressbuch",
 	"kontakt.dokumente":               "Dokumente in Paperless",
 	"kontakt.nachrichten":             "Nachrichten im Archiv",
 	"kontakt.dokumente-kurz":          "Dokumente",
@@ -1240,7 +1160,6 @@ var de = map[ID]string{
 	"kontakt.keine-nachrichten":       "Zu diesem Kontakt ist keine Nummer und keine Mail-Adresse bekannt, also keine Nachrichten.",
 	"kontakt.keine-fotos":             "Zu diesem Kontakt gibt es in Immich keine Person, also keine Fotos.",
 	"meine-kontakte":                  "Meine Kontakte",
-	"meine-kontakte.hinweis":          "Deine eigenen Handy-Kontakte; nur du siehst sie. Ändern kannst du sie auf dem Handy.",
 	"meine-kontakte.leer":             "Dein Handy hat noch keine Kontakte geschickt. In der Homes-App: Kontakte übertragen.",
 	"meine-kontakte.weg":              "Diesen Kontakt gibt es in deinen Handy-Kontakten nicht mehr.",
 	"meine-kontakte.recht":            "Dem Immich-Schlüssel von Homes fehlt diese Berechtigung: %s. Ohne sie bekommen neue Kontakte keine Person in Immich, doppelte Personen bleiben getrennt, oder die Bilder deiner Kontakte kommen nicht als Vorschlag. In Immich: oben rechts dein Bild → Kontoeinstellungen → API-Schlüssel, beim Schlüssel „Homes“ auf Bearbeiten tippen und sie ankreuzen.",
@@ -1298,23 +1217,17 @@ var de = map[ID]string{
 	"familie.von":                     "von",
 	"familie.angeheiratet":            "angeheiratet",
 	"familie.ehemals-angeheiratet":    "ehemals angeheiratet",
-	"familie.fragen":                  "Wer ist wer? Offene Fragen: %d ›",
 	"familie.ich-frage":               "Welche Karte bist du? Von dir aus zeigt Homes deine Familie.",
 	"familie.das-bin-ich":             "Das bin ich",
 	"familie.ich-gesagt":              "Gespeichert: von dir aus zeigt Homes jetzt deine Familie.",
 	"familie.im-haushalt":             "Familien-Adressbuch",
 	"familie.auf-dem-handy":           "dein Handy",
-	"familie.leer":                    "Noch steht niemand hier. Tipp unten auf „Weiter“ und sag, wie jemand zu dir steht.",
 	"familie.weitere":                 "Weitere",
-	"familie.alle-linien":             "Alle Beziehungen (%d)",
 	"familie.ist-von":                 "ist %s von %s",
 	"familie.du":                      "Du",
 	"familie.generation":              "Generation %+d",
 	"familie.dazu":                    "Jemanden eintragen",
-	"familie.oeffnet":                 "Öffnet …",
-	"familie.weiter":                  "Weiter",
 	"familie.neu-name":                "Neue Person: Name",
-	"familie.neu":                     "Neu anlegen",
 	"familie.weg-person":              "Diese Person gibt es in deinen Adressbüchern nicht mehr.",
 	"familie.fuer-dich":               "Für dich: %s",
 	"familie.erst-ich":                "Sag Homes zuerst, welche Karte du bist:",
@@ -1326,12 +1239,7 @@ var de = map[ID]string{
 	"familie.weissnicht-gesagt":       "Du hast gesagt: Weiß ich nicht. Homes fragt nicht danach.",
 	"familie.entfernen":               "Entfernen",
 	"familie.entfernt-laeuft":         "Entfernt …",
-	"familie.wie-zu":                  "Wie steht %s zu …",
-	"familie.neu-option":              "Neue Person (Name unten) …",
 	"familie.ist":                     "%s ist …",
-	"familie.andere-rolle":            "Andere Rolle",
-	"familie.genauer":                 "Genauer: früher, Stief-, Halb-, eigene Worte",
-	"familie.genauer-hinweis":         "Gilt für die Rolle oben. „früher“ für Partner/in und die angeheiratete Familie, „Stief-“ für Mutter/Vater, Kind und Geschwister, „Halb-“ für Geschwister.",
 	"familie.frueher":                 "früher (Ex-)",
 	"familie.stief":                   "Stief-",
 	"familie.halb":                    "Halb-",
@@ -1339,11 +1247,8 @@ var de = map[ID]string{
 	"familie.andere":                  "Andere …",
 	"familie.andere-platz":            "z. B. Trauzeugin, aus dem Chor",
 	"familie.nur-handy":               "Deine eigenen Worte kommen nur auf dein Handy, nie ins Adressbuch der Familie.",
-	"familie.von-jemand":              "%s ist … von jemand anderem",
-	"familie.rolle":                   "Rolle",
 	"familie.von-wem":                 "von",
 	"familie.von-beispiel":            "Zum Beispiel: Partner/in von Thomas; früher Partner/in von Peter.",
-	"familie.speichern":               "Speichern",
 	"familie.weissnicht":              "Weiß ich nicht",
 	"familie.wie":                     "Deine Familie steht in deinen eigenen Adressbüchern: zwischen zwei Karten des Familien-Adressbuchs dort (alle sehen es), sonst in deinem Adressbuch „Familie“, nur für dich, und auf deinem Handy. Was jemand über andere für dich ist, liest Homes aus den Beziehungen; gespeichert wird es nicht. Das geht auch ohne Archiv.",
 	"familie.generation.0":            "Urgroßeltern",
@@ -1404,7 +1309,6 @@ var de = map[ID]string{
 	"wer-ist-wer.nicht":               "Homes kann deine Adressbücher gerade nicht lesen. Versuch es gleich noch einmal.",
 	"wer-ist-wer.leer":                "Gerade gibt es nichts zu fragen. Wenn Homes nicht sicher weiß, ob zwei Karten ein Mensch sind, fragt es hier.",
 	"wer-ist-wer.selbst":              "%d Karten hat Homes eben selbst verbunden: gleiche Handynummer oder E-Mail-Adresse und ein passender Name.",
-	"wer-ist-wer.wie":                 "Deine Familie hat ein eigenes Adressbuch „Familie“, nur für dich. Homes verbindet eine Karte dort mit derselben Person im Adressbuch der Familie und auf deinem Handy nur, wenn Handynummer oder E-Mail-Adresse eindeutig gleich sind und der Name passt. Alles andere fragt es dich, nie nur wegen eines gleichen Namens: zwei Thomas bleiben zwei.",
 	"netz.beziehungen":                "Beziehungen",
 	"netz.nur-im-archiv":              "Beziehungen stehen hier gerade nur. Ändern kannst du sie bald hier, bei der Person.",
 	"netz.ex":                         "Ex-%s",
@@ -1416,7 +1320,6 @@ var de = map[ID]string{
 	"gruppen":                         "Gruppen",
 	"gruppen.keine":                   "Noch in keiner Gruppe.",
 	"gruppen.alle":                    "Alle",
-	"gruppen.leer":                    "In dieser Gruppe ist niemand.",
 	"gruppe.dazu":                     "Zu Gruppe hinzufügen",
 	"gruppe.beispiel":                 "z. B. Stammtisch",
 	"gruppe.dazu.knopf":               "Hinzufügen",
@@ -1499,9 +1402,6 @@ var de = map[ID]string{
 	"wer-ist-das.doch":         "Das ist derselbe Name wie links, also doch dieselbe Person: Die Fotos gehören jetzt zu %s.",
 	"dieselbe.kontakt":         "Kontakt",
 	"dieselbe.kontakt.von":     "Kontakt von %s öffnen",
-	"dieselbe.von":             "Frage %d von %d",
-	"dieselbe.naechste":        "Nächste Frage",
-	"dieselbe.alle":            "Alle zeigen",
 
 	// „So hängt alles zusammen“ (owner 2026-11-05): the page, its web's nodes ("knoten.<…>", a word and a line under it), its moments ("<…>" and "<…>.so")
 	// Box → Übersicht, „Was braucht mich?“ (owner 2026-11-06)
@@ -1572,8 +1472,6 @@ var de = map[ID]string{
 	"fehlt.mehrere":              "Bei %s fehlen %s.",
 	"fehlt.fragen":               "%s selbst fragen",
 	"fehlt.fragen.kurz":          "Fragen",
-	"fehlt.unvollstaendig":       "Unvollständig (%d)",
-	"fehlt.alle-vollstaendig":    "Bei allen Kontakten sind Mobilnummer, E-Mail, Adresse und Geburtstag da.",
 	"fehlt.mehrdeutig":           "Zu %s passen mehrere Kontakte im Haushalts-Adressbuch. Wähle den richtigen.",
 	"fehlt.mehrdeutig.eigen":     "Zu %s passen mehrere deiner Kontakte. Wähle den richtigen.",
 	"fehlt.vor.text":             "Hallo %s, ich möchte deine Kontaktdaten in meinem Adressbuch aktuell halten. Magst du kurz prüfen, ob alles stimmt, und ergänzen, was fehlt? Der Link gilt 7 Tage und nur einmal: %s",
@@ -1763,80 +1661,55 @@ var de = map[ID]string{
 	"kennen.fehler":              "Das ließ sich gerade nicht speichern. Versuch es gleich noch einmal.",
 	"kennen.gesagt":              "Gespeichert: %s. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 	"aufraeumen.titel":           "Namen aufräumen",
-	"aufraeumen.link":            "Namen aufräumen (%d)",
 	"aufraeumen.wozu":            "Manche Namen tragen mit, woher du jemanden kennst – „Thomas - Kita“, „Anna (Yoga)“. Hier wird daraus der Name und ein Zusatz, und wo mehrere ihn teilen, eine Gruppe; eine Bemerkung wird eine Notiz. Nachnamen bleiben, wie sie sind. Passt etwas nicht, tippe „Anpassen“. Nichts ändert sich, bevor du tippst.",
 	"aufraeumen.nichts":          "Alles aufgeräumt – kein Name trägt mehr einen Zusatz.",
 	"aufraeumen.alle":            "Alle passenden übernehmen",
-	"aufraeumen.zeile":           "Name %s, Zusatz %s?",
-	"aufraeumen.zeile-gruppe":    "Name %s, Zusatz %s, Gruppe %s?",
 	"aufraeumen.passt":           "Passt",
 	"aufraeumen.lassen":          "So lassen",
 	"aufraeumen.gelassen":        "Bleibt so. Unten unter „Erledigte anzeigen“ kannst du es dir noch anders überlegen.",
 	"aufraeumen.gesagt":          "%d übernommen. Dein Telefon trägt es ein, sobald die Homes-App läuft.",
 	"aufraeumen.wartet":          "Übernommen – dein Telefon trägt es ein.",
 	"aufraeumen.nicht":           "Dein Telefon konnte das nicht eintragen – der Kontakt hat sich dort wohl geändert. Tippe noch einmal „Passt“, „Anpassen“ oder „So lassen“.",
-	"vorschau.neu":               "%s (neu)",
-	"vorschau.liste":             "In der Liste: „%s“",
 	"aufraeumen.anpassen":        "Anpassen",
-	"aufraeumen.uebernehmen":     "Übernehmen",
-	"aufraeumen.abbrechen":       "Abbrechen",
 	"aufraeumen.gruppen":         "Gruppen",
-	"aufraeumen.gruppe-neu":      "Gruppe dazu",
 	"aufraeumen.name-fehlt":      "Gib einen Vor- oder Nachnamen ein.",
 	"aufraeumen.notiz-form":      "Die Notiz darf höchstens 500 Zeichen lang sein.",
-	"aufraeumen.erledigt":        "Erledigte anzeigen (%d)",
 	"aufraeumen.doch":            "Doch anpassen",
 	"gruppen-v.titel":            "Gruppen",
 	"gruppen-v.wozu":             "Die Gruppen deines Telefons, die größten zuerst. Tippe eine an, um sie umzubenennen, aufzuteilen oder Leute hinzuzufügen. Dein Telefon trägt jede Änderung ein.",
 	"gruppen-v.keine":            "Noch keine Gruppen. Eine Gruppe gibst du einem Kontakt auf seiner Seite unter „Kennengelernt“.",
 	"gruppen-v.person":           "Person",
 	"gruppen-v.personen":         "Personen",
-	"gruppen-v.anhaken":          "„%s“ zum Zusammenlegen auswählen",
-	"gruppen-v.laedt":            "Lädt …",
 	"gruppen-v.zusammenlegen":    "Zusammenlegen",
-	"gruppen-v.zusammen-wie":     "Hake zwei oder mehr Gruppen an, die zusammengehören, und tippe „Zusammenlegen“.",
 	"gruppen-v.zusammen-titel":   "Gruppen zusammenlegen",
 	"gruppen-v.zwei":             "Hake mindestens zwei Gruppen an, die zusammengehören.",
-	"gruppen-v.zurueck":          "Zurück zu den Gruppen",
 	"gruppen-v.name-waehlen":     "So soll die Gruppe heißen",
-	"gruppen-v.anderer-name":     "Anderer Name",
 	"scan.wie":                   "Was liegt im Einzug?",
 	"scan.wie.mehrere":           "Mehrere Dokumente",
 	"scan.wie.eins":              "Alles ein Dokument",
 	"scan.titel":                 "Titel, wenn du magst",
 	"gruppen-v.neuer-name":       "Neuer Name",
-	"gruppen-v.vorschau":         "%d Gruppen → „%s“, %s",
-	"gruppen-v.doppelt":          " (%d doppelt)",
 	"gruppen-v.einmal":           "Wer in mehreren war, ist danach einmal drin. Die Kontakte selbst bleiben, wie sie sind.",
 	"gruppen-v.umbenennen":       "Umbenennen",
 	"gruppen-v.wer-drin":         "Wer drin ist",
 	"gruppen-v.leer":             "In dieser Gruppe ist niemand mehr.",
-	"gruppen-v.entfernen":        "Ausgewählte aus der Gruppe entfernen",
 	"gruppen-v.teilen":           "Ausgewählte in eine Gruppe verschieben",
 	"gruppen-v.neue-name":        "Name der neuen Gruppe",
-	"gruppen-v.in-neue":          "In neue Gruppe",
-	"gruppen-v.andere-waehlen":   "Andere Gruppe",
-	"gruppen-v.in-andere":        "In andere Gruppe",
 	"gruppen-v.aus-dieser":       "aus dieser entfernen",
 	"gruppen-v.dazu-titel":       "Jemanden hinzufügen",
 	"gruppen-v.suche":            "Name suchen, dann anhaken",
 	"gruppen-v.loeschen":         "Gruppe löschen",
 	"gruppen-v.loeschen-frage":   "„%s“ löschen? Wer drin ist (%s), bleibt in deinen Kontakten – nur die Gruppe geht.",
-	"gruppen-v.loeschen-ja":      "Ja, Gruppe löschen",
 	"gruppen-v.system":           "„%s“ ist eine Gruppe deines Telefons selbst. Wähle bitte einen anderen Namen.",
 	"gruppen-v.gibts-nicht":      "Diese Gruppe gibt es nicht mehr.",
 	"gruppen-v.keine-auswahl":    "Hake zuerst an, wen es betrifft.",
 	"gruppen-v.schon-so":         "Da ändert sich nichts – es ist schon so.",
 	"gruppen-v.fehler":           "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
 	"gruppen-v.wird-geaendert":   "%s werden geändert – dein Telefon trägt es ein.",
-	"gruppen-v.fortschritt":      "%d von %d eingetragen.",
 	"gruppen-v.app":              "Das geht, sobald die Homes-App auf deinem Telefon läuft – öffne sie, wenn es zu lange dauert.",
-	"gruppen-v.fertig":           "Fertig – dein Telefon hat %s geändert.",
-	"gruppen-v.nicht":            "Diese konnte dein Telefon nicht ändern (%d von %d) – der Kontakt hat sich dort wohl geändert oder ist weg:",
 	"gruppen-v.wird-eine":        "1 Karte wird geändert – dein Telefon trägt es ein.",
 	"gruppen-v.karte":            "Karte",
 	"gruppen-v.karten":           "Karten",
-	"gruppen-v.nochmal":          "Noch einmal senden",
 	"name.nicht":                 "Homes konnte sich das gerade nicht merken. Versuch es gleich noch einmal.",
 	"name.laeuft":                "Speichert …",
 	"namen.pause":                "Namen ändert Homes gerade nicht auf deinem Telefon. Bitte im Telefon selbst ändern:",
@@ -1974,7 +1847,6 @@ var de = map[ID]string{
 	AutoStumm:                    "Welche Automationen es gibt, sagt Home Assistant gerade nicht. Gleich noch einmal versuchen.",
 	AutoGeraetStumm:              "Welche Automationen dieses Gerät nutzen, sagt Home Assistant gerade nicht.",
 	AutoGanzesHaus:               "Im ganzen Haus",
-	AutoSchaltet:                 "Schaltet …",
 	SaugerFahren:                 "Fahren",
 	SaugerFahrenHinweis:          "Gedrückt halten: %s fährt, solange du drückst, und hält an, sobald du loslässt.",
 	SaugerVor:                    "Vorwärts",
@@ -1991,8 +1863,7 @@ var de = map[ID]string{
 	SaugerSteht:                  "steht",
 	Hauskarte:                    "Hauskarte",
 	HauskarteLink:                "Zur Hauskarte",
-	HauskarteFehlt:               "Die Hauskarte ist hier noch nicht eingerichtet. Licht und Geräte schaltest du in der Liste der Räume.",
-	HauskarteZuRaeumen:           "Zu den Räumen",
+	HauskarteFehlt:               "Die Hauskarte ist hier noch nicht eingerichtet. Licht und Geräte schaltest du in der Homes-App.",
 	RaeumeTitel:                  "Nur einen Raum saugen",
 	RaeumeNur:                    "Nur %s saugen",
 	RaeumeLaeuft:                 "startet …",
@@ -2165,6 +2036,10 @@ var de = map[ID]string{
 	"gast.raus":                    "Du hast hier keinen Zugang.",
 	"gast.raus.text":               "Frag deine Gastgeber nach einem neuen QR-Code, wenn du hier schalten möchtest.",
 	"gast.app":                     "Homes als App",
+	"in-der-app.satz":              "Das findest du in der Homes-App auf deinem Handy.",
+	"in-der-app.oeffnen":           "In der App öffnen",
+	"in-der-app.laden":             "App für Android herunterladen",
+	"in-der-app.scanner":           "Scanner einrichten und Trennblätter drucken",
 	"gast.app.wozu":                "Für Android, wenn du öfter hier bist: App laden, dort auf „QR-Code scannen“ tippen und denselben Code noch einmal scannen. Nötig ist sie nicht.",
 	"gast.app.laden":               "App herunterladen",
 	"gaeste.qr":                    "QR-Code zum Link",
@@ -2336,7 +2211,6 @@ var uebersetzt = map[ID]map[string]string{
 	"hinweis.standort":      {"en": "Where you were", "es": "Dónde estuviste", "fr": "Où tu étais"},
 	"einkauf.liste":         {"en": "List", "es": "Lista", "fr": "Liste"},
 	"zahnrad.titel":         {"en": "Settings", "es": "Ajustes", "fr": "Réglages"},
-	"zahnrad.zeit":          {"en": "When you have time", "es": "Cuando tengas tiempo", "fr": "Quand tu auras le temps"},
 	"zahnrad.admins":        {"en": "Admins only", "es": "Solo administradores", "fr": "Admins seulement"},
 	"bereich.rezepte":       {"en": "Recipes", "es": "Recetas", "fr": "Recettes"},
 	"bereich.kalender":      {"en": "Manage calendars", "es": "Gestionar calendarios", "fr": "Gérer les calendriers"},
@@ -2350,19 +2224,13 @@ var uebersetzt = map[ID]map[string]string{
 	StartAusblenden:         {"en": "Hide", "es": "Ocultar", "fr": "Masquer"},
 	StartGesichertVor:       {"en": "%s: last backed up %d days ago", "es": "%s: última copia hace %d días", "fr": "%s : dernière sauvegarde il y a %d jours"},
 	StartBereiche:           {"en": "Everything at a glance", "es": "Todo de un vistazo", "fr": "Tout d'un coup d'œil"},
-	StartSprechen:           {"en": "Tell %s …", "es": "Dile a %s …", "fr": "Dis à %s …"},
 	StartPinWie:             {"en": "Under Devices, tap ☆ on a device and it shows up here.", "es": "En Dispositivos, toca ☆ en un dispositivo y aparecerá aquí.", "fr": "Dans Appareils, touche ☆ sur un appareil et il apparaîtra ici."},
-	GeraeteAlle:             {"en": "All →", "es": "Todos →", "fr": "Tous →"},
 	GeraeteHinweis:          {"en": "Tap to switch, press and hold to open the device.", "es": "Toca para encender o apagar, mantén pulsado para abrir el dispositivo.", "fr": "Touche pour allumer ou éteindre, appui long pour ouvrir l'appareil."},
 	BoxWeg:                  {"en": "Box not reachable – trying again …", "es": "Caja no disponible – reintentando …", "fr": "Box injoignable – nouvel essai …"},
 	Stand:                   {"en": "As of %s", "es": "Estado %s", "fr": "État à %s"},
 	Geraete:                 {"en": "Your devices", "es": "Tus dispositivos", "fr": "Tes appareils"},
 	ImHausNiemand:           {"en": "Nobody home", "es": "No hay nadie en casa", "fr": "Personne à la maison"},
 	ImHausDa:                {"en": "%s home", "es": "%s en casa", "fr": "%s à la maison"},
-	ImHausEineAn:            {"en": "%s on", "es": "%s encendida", "fr": "%s allumée"},
-	ImHausAn:                {"en": "%d lights on", "es": "%d luces encendidas", "fr": "%d lumières allumées"},
-	ImHausAus:               {"en": "Off", "es": "Apagar", "fr": "Éteindre"},
-	ImHausAlleAus:           {"en": "All off", "es": "Apagar todo", "fr": "Tout éteindre"},
 	Und:                     {"en": "and", "es": "y", "fr": "et"},
 	"modul.geraete":         {"en": "Devices", "es": "Dispositivos", "fr": "Appareils"},
 	"modul.energie":         {"en": "Energy", "es": "Energía", "fr": "Énergie"},
@@ -2506,7 +2374,6 @@ var uebersetzt = map[ID]map[string]string{
 	AutoStumm:               {"en": "Home Assistant is not saying which automations there are right now. Try again in a moment.", "es": "Home Assistant no dice ahora qué automatizaciones hay. Vuelve a intentarlo enseguida.", "fr": "Home Assistant ne dit pas pour l'instant quelles automatisations existent. Réessaie dans un instant."},
 	AutoGeraetStumm:         {"en": "Home Assistant is not saying right now which automations use this device.", "es": "Home Assistant no dice ahora qué automatizaciones usan este dispositivo.", "fr": "Home Assistant ne dit pas pour l'instant quelles automatisations utilisent cet appareil."},
 	AutoGanzesHaus:          {"en": "Whole home", "es": "Toda la casa", "fr": "Toute la maison"},
-	AutoSchaltet:            {"en": "Switching …", "es": "Cambiando …", "fr": "Bascule …"},
 	SaugerFahren:            {"en": "Drive", "es": "Conducir", "fr": "Piloter"},
 	SaugerFahrenHinweis:     {"en": "Press and hold: %s drives while you press and stops as soon as you let go.", "es": "Mantén pulsado: %s avanza mientras pulses y se detiene en cuanto sueltes.", "fr": "Maintiens appuyé : %s roule tant que tu appuies et s'arrête dès que tu lâches."},
 	SaugerVor:               {"en": "Forward", "es": "Adelante", "fr": "En avant"},
@@ -2523,8 +2390,7 @@ var uebersetzt = map[ID]map[string]string{
 	SaugerSteht:             {"en": "stopped", "es": "parado", "fr": "à l'arrêt"},
 	Hauskarte:               {"en": "House map", "es": "Mapa de la casa", "fr": "Plan de la maison"},
 	HauskarteLink:           {"en": "To the house map", "es": "Al mapa de la casa", "fr": "Vers le plan de la maison"},
-	HauskarteFehlt:          {"en": "The house map is not set up here yet. Switch lights and devices in the list of rooms.", "es": "El mapa de la casa aún no está configurado aquí. Enciende luces y aparatos en la lista de habitaciones.", "fr": "Le plan de la maison n'est pas encore configuré ici. Allume lumières et appareils dans la liste des pièces."},
-	HauskarteZuRaeumen:      {"en": "To the rooms", "es": "A las habitaciones", "fr": "Vers les pièces"},
+	HauskarteFehlt:          {"en": "The house map is not set up here yet. Switch lights and devices in the Homes app.", "es": "El mapa de la casa aún no está configurado aquí. Enciende luces y aparatos en la aplicación Homes.", "fr": "Le plan de la maison n'est pas encore configuré ici. Allume lumières et appareils dans l'application Homes."},
 	RaeumeTitel:             {"en": "Clean one room only", "es": "Aspirar solo una habitación", "fr": "N'aspirer qu'une pièce"},
 	RaeumeNur:               {"en": "Clean %s only", "es": "Aspirar solo %s", "fr": "N'aspirer que %s"},
 	RaeumeLaeuft:            {"en": "starting …", "es": "arrancando …", "fr": "démarre …"},
@@ -2694,6 +2560,10 @@ var uebersetzt = map[ID]map[string]string{
 	"gast.meldung":                 {"en": "%s wants to use the house as a guest. Let in or refuse: %s", "es": "%s quiere usar la casa como invitado. Dejar entrar o rechazar: %s", "fr": "%s veut utiliser la maison comme invité. Laisser entrer ou refuser : %s"},
 	"gast.raus":                    {"en": "You have no access here.", "es": "No tienes acceso aquí.", "fr": "Tu n'as pas accès ici."},
 	"gast.raus.text":               {"en": "Ask your hosts for a new QR code if you would like to switch things here.", "es": "Pide a tus anfitriones un código QR nuevo si quieres usar esto.", "fr": "Demande un nouveau code QR à tes hôtes si tu veux commander ici."},
+	"in-der-app.satz":              {"en": "You find this in the Homes app on your phone.", "es": "Lo encuentras en la aplicación Homes de tu móvil.", "fr": "Tu le trouves dans l'application Homes sur ton téléphone."},
+	"in-der-app.oeffnen":           {"en": "Open in the app", "es": "Abrir en la aplicación", "fr": "Ouvrir dans l'application"},
+	"in-der-app.laden":             {"en": "Get the app for Android", "es": "Descargar la aplicación para Android", "fr": "Télécharger l'application pour Android"},
+	"in-der-app.scanner":           {"en": "Set up the scanner and print separator sheets", "es": "Configurar el escáner e imprimir hojas separadoras", "fr": "Configurer le scanner et imprimer des feuilles de séparation"},
 	"gast.app":                     {"en": "Homes as an app", "es": "Homes como aplicación", "fr": "Homes en application"},
 	"gast.app.wozu":                {"en": "For Android, if you visit often: get the app, tap “QR-Code scannen” there and scan the same code again. You do not need it.", "es": "Para Android, si vienes a menudo: descarga la aplicación, toca «QR-Code scannen» y escanea el mismo código otra vez. No es necesaria.", "fr": "Pour Android, si tu viens souvent : télécharge l'application, touche « QR-Code scannen » et scanne le même code encore une fois. Elle n'est pas nécessaire."},
 	"gast.app.laden":               {"en": "Download the app", "es": "Descargar la aplicación", "fr": "Télécharger l'application"},

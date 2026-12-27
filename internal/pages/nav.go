@@ -109,10 +109,7 @@ func eintraege(r *http.Request, cfg StartConfig, o modul.Ort) []modul.Eintrag {
 	if cfg.AppsURL != "" { // Laib's list of the box's pages and apps, on its own name (laib Ablauf L-164)
 		es = append(es, modul.Eintrag{Titel: texte.T("bereich.apps"), Pfad: cfg.AppsURL + "/", Icon: iconApps, Ort: modul.Zahnrad, Rang: modul.Rang("apps"), Fuer: angemeldet})
 	}
-	if o == modul.Kachel && len(cfg.Module.Eintraege(r, modul.HoerenSehen, es...)) == 0 { // nothing to hear or watch: no empty tile
-		es = slices.DeleteFunc(es, func(e modul.Eintrag) bool { return e.Pfad == HoerenSehenPath })
-	}
-	return cfg.Module.Eintraege(r, o, es...)
+	return slices.DeleteFunc(cfg.Module.Eintraege(r, o, es...), func(e modul.Eintrag) bool { return slices.Contains(nurApp, e.Pfad) })
 }
 
 // zeichenFarbe is an area's colour in its sign (gestaltung ADR 0002, 7), as the app's KachelIcon; the rest is Homes' green.

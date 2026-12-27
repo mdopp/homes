@@ -17,19 +17,6 @@ func getTrennblatt(t *testing.T, method, target string) *httptest.ResponseRecord
 	return rec
 }
 
-// haus#161: Scannen offers separator sheets — one line on what they do,
-// a number field (5, from 1 to 50) and a button that opens the print page.
-func TestScannenOffersSeparatorSheets(t *testing.T) {
-	body := scanPage(t, &scanLaib{status: map[string]any{"zustand": "bereit", "scanner": true}}, "family")
-	mustContain(t, body, "<details class=trennblaetter><summary>Trennblätter drucken</summary>", saysSeparatorHow, // owner 2026-10-27: folded, rarely needed
-		`<form method=get action=/scannen/trennblatt class=trennblatt>`,
-		`<input id=anzahl type=number name=anzahl value=5 min=1 max=50 step=1 required inputmode=numeric>`,
-		`<button data-laeuft="Öffnet …">Trennblätter drucken</button>`)
-	before(t, body, "<summary>Trennblätter drucken</summary>", "<h3>Letzte Stapel</h3>")
-	// no separator sheets where Scannen is not there for the family
-	mustNotContain(t, scanPage(t, &scanLaib{unset: true}, "family"), "Trennblätter")
-}
-
 // haus#161: the print page is as many A4 sheets as asked for, each its own
 // page, with the PATCH T barcode inline (large, with its quiet zone), the
 // text under it and the German line; a print button and the way back,
@@ -53,7 +40,7 @@ func TestTrennblattPrintsTheSheets(t *testing.T) {
 	}
 	mustContain(t, body, `@page{size:A4;margin:0}`, `page-break-after:always`, `break-after:page`, `.blatt:last-child{page-break-after:auto;break-after:auto}`,
 		`<p class=code>PATCH T</p>`, "Trennblatt – zwischen zwei Dokumente legen. Wiederverwendbar.",
-		`<button type=button onclick="print()">Drucken</button>`, `<a href=/dokumente#scanner>Zurück</a>`,
+		`<button type=button onclick="print()">Drucken</button>`, `<a href=/scannen#scanner>Zurück</a>`,
 		`@media print{.leiste{display:none}`, "3 Trennblätter")
 	mustNotContain(t, body, "https://", "src=", `href=http`, `href="http`, "url(http", "<link") // the SVG's xmlns is a name, not a load
 	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {

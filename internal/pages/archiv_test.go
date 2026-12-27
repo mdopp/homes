@@ -1,13 +1,11 @@
 package pages
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -158,77 +156,4 @@ func archivNichtsGemerkt(t *testing.T, dir string, worte ...string) {
 		}
 		return nil
 	})
-}
-
-// The archive's suggestion in Wer ist wer?'s list, per viewer: anna sees
-// it marked, with its source class and „Warum?“; Ja writes the relation
-// into both household cards and tells the archive; Nein is kept as its id
-// only and the row is gone. Ben and Carla get none of hers.
-func TestWerIstWerArchiv(t *testing.T) {
-	a := &archivV2{whatsapp: "1", text: "WhatsApp-Nachrichten gesichert", offen: true}
-	cfg, dav, dir := archivConfig(t, a)
-	cfg.Plugins.Lesen(context.Background(), "anna")
-	mustContain(t, as(WerIstWer, cfg, WerIstWerPath, "anna", "anna@box.test").Body.String(), `data-nachladen="/kontakte/wer-ist-wer/archiv"`)
-	body := as(WerIstWerArchiv, cfg, WerIstWerArchivPath, "anna", "anna@box.test").Body.String()
-	mustContain(t, body, "Vorschlag aus deinem Archiv · aus euren Nachrichten", "<h2>Ist Thomas Roth Partner/in von Anna Roth?</h2>", `name=id value="bez1"`,
-		`<button name=antwort value=ja data-laeuft="Trägt ein …">Ja</button>`, "Weiß ich nicht", `<a href="https://archiv.box.test/tresor/kante?a=1&amp;b=2">Warum? Im Archiv ansehen ›</a>`)
-	for _, v := range []*httptest.ResponseRecorder{as(WerIstWerArchiv, cfg, WerIstWerArchivPath, "ben", "ben@box.test"), asAdmin(WerIstWerArchiv, cfg, WerIstWerArchivPath)} {
-		mustNotContain(t, v.Body.String(), "Thomas", "bez1")
-	}
-	mustNotContain(t, as(WerIstWer, cfg, WerIstWerPath, "ben", "ben@box.test").Body.String(), "wer-ist-wer/archiv")
-	if rec := antworteBei(WerIstWerArchiv(cfg), WerIstWerArchivPath, "ben", url.Values{"id": {"bez1"}, "antwort": {"ja"}}); rec.Code != http.StatusNotFound {
-		t.Fatalf("ben answers anna's: %d", rec.Code)
-	}
-	rec := antworteBei(WerIstWerArchiv(cfg), WerIstWerArchivPath, "anna", url.Values{"id": {"bez1"}, "antwort": {"ja"}})
-	if rec.Header().Get("Location") != WerIstWerPath+"?archiv=ja" {
-		t.Fatalf("ja: %d %s", rec.Code, rec.Header().Get("Location"))
-	}
-	if card := dav.Objects()["/homes/haushalt-kontakte/h-t.vcf"]; !strings.Contains(card, "RELATED") || !strings.Contains(card, "h-anna") {
-		t.Fatalf("the relation is not on Thomas' card:\n%s", card)
-	}
-	if len(a.entschied) != 1 || !strings.Contains(a.entschied[0], `"id":"bez1","antwort":"ja"`) {
-		t.Fatalf("the archive was not told: %v", a.entschied)
-	}
-	mustContain(t, as(WerIstWer, cfg, WerIstWerPath+"?archiv=ja", "anna", "anna@box.test").Body.String(), "Eingetragen. Homes hat die Beziehung in dein Adressbuch geschrieben.")
-	if rec := antworteBei(WerIstWerArchiv(cfg), WerIstWerArchivPath, "anna", url.Values{"id": {"bez1"}, "antwort": {"nein"}}); rec.Header().Get("Location") != WerIstWerPath+"?archiv=nein" {
-		t.Fatalf("nein: %s", rec.Header().Get("Location"))
-	}
-	mustContain(t, as(WerIstWerArchiv, cfg, WerIstWerArchivPath, "anna", "anna@box.test").Body.String(), "Gerade schlägt dein Archiv nichts vor.")
-	a.offen = false
-	mustContain(t, as(WerIstWerArchiv, cfg, WerIstWerArchivPath, "anna", "anna@box.test").Body.String(), "12 Vorschläge warten in deinem Archiv", "Öffne dein Archiv, dann siehst du sie hier.")
-	archivNichtsGemerkt(t, dir, "Kim", "Uwe", "Kita", "partner")
-}
-
-// Fürs Telefonbuch, live: anna ticks a line and Homes keeps it as a
-// correction for her phone, then tells the archive; ben has no page;
-// closed, the page says how to open the archive.
-func TestTelefonbuchLive(t *testing.T) {
-	a := &archivV2{whatsapp: "1", text: "WhatsApp-Nachrichten gesichert", offen: true}
-	cfg, _, dir := archivConfig(t, a)
-	cfg.Plugins.Lesen(context.Background(), "anna")
-	rec := as(Telefonbuch, cfg, TelefonbuchPath, "anna", "anna@box.test")
-	mustContain(t, rec.Body.String(), "<h1>Fürs Telefonbuch</h1>", `name=id value="tel1"> Thomas Roth: in die Gruppe „Kita“ <span class=k>aus einer gemeinsamen Gruppe</span>`,
-		`<button name=tu value=nehmen data-laeuft="Überträgt …">Übernehmen</button>`)
-	if rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatal("not no-store")
-	}
-	if rec := as(Telefonbuch, cfg, TelefonbuchPath, "ben", "ben@box.test"); rec.Code != http.StatusSeeOther {
-		t.Fatalf("ben: %d", rec.Code)
-	}
-	mustContain(t, antworteBei(Telefonbuch(cfg), TelefonbuchPath, "anna", url.Values{"tu": {"nehmen"}}).Header().Get("Location"), "m=nichts")
-	loc := antworteBei(Telefonbuch(cfg), TelefonbuchPath, "anna", url.Values{"tu": {"nehmen"}, "id": {"tel1"}}).Header().Get("Location")
-	if !strings.Contains(loc, "m=nehmen") || !strings.Contains(loc, "n=1") {
-		t.Fatalf("taken: %s", loc)
-	}
-	if fs := cfg.Antworten.FuersHandy("anna"); len(fs) != 1 || fs[0].UID != "p-t" {
-		t.Fatalf("no correction for anna's phone: %+v", fs)
-	}
-	if len(a.entschied) != 1 || !strings.Contains(a.entschied[0], `"id":"tel1","antwort":"ja"`) {
-		t.Fatalf("the archive was not told: %v", a.entschied)
-	}
-	mustContain(t, as(Telefonbuch, cfg, loc, "anna", "anna@box.test").Body.String(), "1 übernommen. Sie kommen beim nächsten Abgleich auf dein Handy.")
-	a.offen = false
-	mustContain(t, as(Telefonbuch, cfg, TelefonbuchPath, "anna", "anna@box.test").Body.String(), "Öffne dein Archiv, dann siehst du sie hier.",
-		`name=zurueck value="https://www.box.test/kontakte/telefonbuch"`)
-	archivNichtsGemerkt(t, filepath.Join(dir, "plugins.json"), "Kita", "Thomas")
 }

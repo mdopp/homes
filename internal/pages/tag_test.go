@@ -16,7 +16,6 @@ import (
 	"github.com/mdopp/homes/internal/notify"
 	"github.com/mdopp/homes/internal/notify/notifyfake"
 	"github.com/mdopp/homes/internal/tagaktion"
-	"github.com/mdopp/homes/internal/warten"
 )
 
 // ADR 0004 §5, §8: a tag's own page behind the login, and the admins'
@@ -118,7 +117,7 @@ func TestTheTagPagesButtonActsAsThePerson(t *testing.T) {
 func TestTheScannerTagsPage(t *testing.T) {
 	r := newTagRig(t)
 	r.cfg.Tags.Store.Setze("homes-5ca11e000001", tagaktion.ScannerFragen)
-	if rec := tagGet(t, Tag(r.cfg), TagPath+"homes-5ca11e000001", "anna"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != DokumentePath+"#scannen" {
+	if rec := tagGet(t, Tag(r.cfg), TagPath+"homes-5ca11e000001", "anna"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != ScannenPath {
 		t.Fatalf("fragen: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	r.cfg.Tags.Store.Setze("homes-5ca11e000001", tagaktion.ScannerIch)
@@ -191,20 +190,6 @@ func TestAPersonsWishWaitsAndTheFirstAdminAnswers(t *testing.T) {
 	}
 	mustContain(t, tagGet(t, Tag(r.cfg), loc, "anna").Body.String(), "Verbunden: ‚Bürotür‘ startet jetzt ‚Gute Nacht‘.")
 	mustNotContain(t, tagGet(t, Tag(r.cfg), loc, "anna").Body.String(), "<div hidden data-auffrischen=10>")
-}
-
-// On „Für dich“ the wish waits for each admin, the owner and another,
-// until answered; not for the person who asked, nor anyone else.
-func TestTheWishWaitsForTheAdmins(t *testing.T) {
-	r := newTagRig(t)
-	r.cfg.Wartet = &warten.Quellen{Tags: r.cfg.Tags}
-	got, _ := r.cfg.Tags.Aendern(t.Context(), tagaktion.Wunsch{Art: tagaktion.Verbinden, Tag: tagBuero, Automation: "1700000000001"}, tagaktion.Wer{Login: "anna"}, true)
-	for user, sees := range map[string]bool{"michael": true, "petra": true, "anna": false, "ben": false} {
-		body := tagGet(t, FuerDich(r.cfg), warten.Pfad, user).Body.String()
-		if has := strings.Contains(body, TagFreigabePath+got.Freigabe); has != sees {
-			t.Errorf("%s sees the wish: %v", user, has)
-		}
-	}
 }
 
 // The new automation by a sentence: the Bote's answer on the page for an

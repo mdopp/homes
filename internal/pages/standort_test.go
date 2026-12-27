@@ -251,7 +251,6 @@ func TestTilesSayWhereEachStands(t *testing.T) {
 		t.Errorf("Netzlaufwerk's line: %q", got)
 	}
 	tileLine(t, anna, "/standort")
-	before(t, anna, `href="/dokumente"`, `href="/standort"`)
 	before(t, anna, `href="/netzlaufwerk"`, `href="/standort"`)
 	mustContain(t, anna, "<span class=name>Dateien</span>")
 	cfg.Reitti.Verbinden(context.Background(), "ben", "gut-0123")

@@ -31,7 +31,7 @@ const AutomationenPath = "/automationen"
 func Automationen(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != AutomationenPath {
-			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/raeume", "Alle Räume"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Start"}.write(w, r, cfg)
 			return
 		}
 		if !showOnly(w, r, "Automationen") {

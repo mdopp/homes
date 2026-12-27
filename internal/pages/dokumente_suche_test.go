@@ -1,8 +1,6 @@
 package pages
 
 import (
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -41,69 +39,4 @@ func dokSucheCfg(t *testing.T) (*paperlessfake.Server, StartConfig) {
 	)
 	return f, StartConfig{Docs: &paperless.Client{URL: f.URL, Token: "pl"}, PaperlessPublicURL: "https://paperless.box.test", PaperlessLANOnly: true,
 		Now: func() time.Time { return time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC) }}
-}
-
-func getSuche(cfg StartConfig, path, from string) string {
-	req := httptest.NewRequest("GET", path, nil)
-	req.Header.Set("Remote-User", "anna")
-	req.Header.Set("X-Forwarded-For", from)
-	rec := httptest.NewRecorder()
-	DokumenteSuche(cfg).ServeHTTP(rec, req)
-	return rec.Body.String()
-}
-
-// owner 2026-11-06: the Dokumente page opens with the search field, the
-// shortcuts, the Bereiche with their counts, the types and the people,
-// each a list in Homes.
-func TestDokumenteFinden(t *testing.T) {
-	_, cfg := dokSucheCfg(t)
-	cfg.Ablage = nil
-	home := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23"}).Body.String()
-	mustContain(t, home, `<h2 id=finden hidden>Finden</h2><form class=suche method=get action=/dokumente/suche role=search><span class=field>`, `<input type=search name=q`,
-		`<a href="/dokumente/suche?nur=versicherungen">Versicherungen</a>`, `<a href="/dokumente/suche?nur=garantie">Garantie läuft noch</a>`,
-		`<a href="/dokumente/suche?bereich=Haus"><b>Haus</b><span>2 Dokumente</span></a>`, `<b>Versicherung</b><span>1 Dokument</span>`,
-		`<a href="/dokumente/suche?typ=Beleg%2FGarantie">Beleg/Garantie <span>2</span></a>`, `<a href="/dokumente/suche?person=Ben">Für Ben</a>`)
-	before(t, home, "<h2 id=finden hidden>", "In Paperless öffnen")
-}
-
-// A word, a piece of a number or a product finds its document; the row
-// says date, sender, type and its number, and opens it in Paperless.
-func TestDokumenteSuche(t *testing.T) {
-	f, cfg := dokSucheCfg(t)
-	page := getSuche(cfg, "/dokumente/suche?q=4711", "192.168.1.23")
-	mustContain(t, page, "<h1>Gesucht: „4711“</h1>", `value="4711"`, `<a href="/dokumente/1">Stromrechnung Oktober</a>`,
-		"20.10.2026 · Stadtwerke · Rechnung · Rechnung RE-4711 · 84,50 €", `<div id=treffer`)
-	part := getSuche(cfg, "/dokumente/suche?q=waschmasch", "192.168.1.23")
-	if !strings.Contains(part, "Kassenbon Elektromarkt") || strings.Contains(part, "Stromrechnung") {
-		t.Errorf("the part:\n%s", part)
-	}
-	mustContain(t, getSuche(cfg, "/dokumente/suche?q=123456", "192.168.1.23"), "Kfz-Versicherung 2026", "Vers.-Nr. KV 123 456")
-	mustContain(t, getSuche(cfg, "/dokumente/suche?q=gibtsnicht", "192.168.1.23"), "Nichts gefunden für „gibtsnicht“")
-	// a Bereich and a person narrow; the search field keeps them
-	haus := getSuche(cfg, "/dokumente/suche?bereich=Haus&person=Anna", "192.168.1.23")
-	mustContain(t, haus, "<h1>Haus Für Anna</h1>", `<input type=hidden name=bereich value="Haus"><input type=hidden name=person value="Anna">`, "Stromrechnung Oktober")
-	if strings.Contains(haus, "Kassenbon") {
-		t.Errorf("Ben's receipt for Anna:\n%s", haus)
-	}
-	// away from a LAN-only Paperless: said once, the rows without a link
-	away := getSuche(cfg, "/dokumente/suche?q=4711", "203.0.113.7")
-	mustContain(t, away, "Paperless öffnet sich nur zu Hause im WLAN", "<li>Stromrechnung Oktober <span class=k>")
-	// Paperless failing: a plain sentence, not „nichts gefunden“
-	f.Status = 500
-	cfg.Docs = &paperless.Client{URL: f.URL, Token: "pl"} // a new client: nothing kept
-	mustContain(t, getSuche(cfg, "/dokumente/suche?q=4711", "192.168.1.23"), "Paperless antwortet gerade nicht.")
-}
-
-// The shortcuts: each insurance by its kind, number and „kündbar bis“; the
-// warranties still running.
-func TestDokumenteAbkuerzungen(t *testing.T) {
-	_, cfg := dokSucheCfg(t)
-	v := getSuche(cfg, "/dokumente/suche?nur=versicherungen", "192.168.1.23")
-	mustContain(t, v, "<h1>Versicherungen</h1>", `<a href="/dokumente/2">Vollkasko</a>`, "HUK-Coburg · Vers.-Nr. KV 123 456 · kündbar bis 01.12.2026")
-	g := getSuche(cfg, "/dokumente/suche?nur=garantie", "192.168.1.23")
-	mustContain(t, g, "<h1>Garantie läuft noch</h1>", `>Waschmaschine WM 7</a>`, "Garantie bis 01.03.2027")
-	if strings.Contains(g, "Alter Bon") {
-		t.Errorf("an ended warranty:\n%s", g)
-	}
-	mustContain(t, getSuche(StartConfig{}, "/dokumente/suche", ""), "Die Dokumente sind hier noch nicht eingerichtet.")
 }
