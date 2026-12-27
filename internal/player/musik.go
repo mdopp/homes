@@ -81,17 +81,24 @@ func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []str
 	if err != nil {
 		return MusikDort{}, "", err
 	}
+	davor := l.amGeraet(ctx, id)
+	jetzt, ende := l.neuester(ctx, id)
+	defer ende()
 	kontext, err := l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": uris, "media_type": "track", "enqueue": "replace"})
 	if err != nil {
 		return MusikDort{}, "", err
 	}
 	alt, _ := vorher.Attributes["media_title"].(string)
-	s, da := l.warten(ctx, id, 12*time.Second, func(s ha.State) bool {
+	s, da := l.warten(jetzt, id, 12*time.Second, func(s ha.State) bool {
 		t, _ := s.Attributes["media_title"].(string)
 		p, ok := position(s, time.Now())
 		return s.State == "playing" && (vorher.State != "playing" || t != alt || ok && p < 12)
 	})
 	if !da {
+		// Music Assistant may call it idle while the speaker itself plays the new song
+		if d := l.amGeraet(ctx, id); jetzt.Err() == nil && d.Spielt && (!davor.Spielt || d.Titel != davor.Titel) {
+			return d, kontext, nil
+		}
 		return MusikDort{}, "", ErrStumm
 	}
 	if ab >= 5 && kann(s, kannSeek) {
