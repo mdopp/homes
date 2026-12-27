@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -201,6 +202,9 @@ var markeBild = func() string {
 	s := strings.Replace(string(svg), `width="72" height="72"`, `width="52" height="52" aria-hidden="true"`, 1)
 	s = strings.ReplaceAll(s, `"clip"`, `"marke-clip"`)
 	s = strings.ReplaceAll(s, "url(#clip)", "url(#marke-clip)")
+	// on a page the sign has no black square: a light shade of the page's own, and the green of the line below it (owner 2026-12-26)
+	s = regexp.MustCompile(`(id="ground"[^>]*) fill="[^"]*"`).ReplaceAllString(s, `$1 style="fill:var(--ink);fill-opacity:.07"`)
+	s = regexp.MustCompile(`(stroke|fill)="#\w+"`).ReplaceAllString(s, `style="${1}:var(--homes)"`)
 	return s
 }()
 

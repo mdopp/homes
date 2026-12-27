@@ -208,7 +208,7 @@ func TestStartIsHomes(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("status %d", code)
 	}
-	mustContain(t, body, "<title>Homes</title>", "<h1>Homes</h1>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<header class=marke><svg", "url(#marke-clip)", `lang=de`,
+	mustContain(t, body, "<title>Homes</title>", "<h1>Homes</h1>", "<p class=claim>Deinem Zuhause geht es gut.</p>", "<header class=marke><svg", "url(#marke-clip)", `style="stroke:var(--homes)"`, `fill:var(--ink);fill-opacity:.07`, `lang=de`,
 		"<h2 id=karte-deine-geraete>Deine Geräte</h2>", "<h2 id=karte-bereiche>Alles auf einen Blick</h2>", "Anna und Ben da", `aria-label="Einstellungen"`)
 	mustNotContain(t, body, "Ada", "class=konto", "Nichts zu entscheiden", "nichts für dich", "Mittwoch, 14. Oktober", "karte-braucht-dich", "karte-heute", "karte-im-haus", "karte-jetzt", "action=/sprechen",
 		"<nav class=tabs", "<nav class=zurueck", "Alles in Ordnung", "einzurichten", "Alles läuft", "Letzte Sicherung", "Letzte Änderung", "Paperless wird installiert",
