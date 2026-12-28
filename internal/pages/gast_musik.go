@@ -186,6 +186,7 @@ func (m *GastMusik) spielen(ctx context.Context, e gast.Einladung, box, tun, wer
 			return "", errGastWeg
 		}
 		if _, kontext, err = m.Boxen.Spielen(ctx, box, wert, 0, player.Worte{}); err == nil {
+			m.Boxen.Gestartet(ctx, box, e.Name)
 			m.merken(box, gastLauf{einladung: e.ID, tun: tun, wert: wert})
 		}
 		return kontext, err
@@ -203,6 +204,7 @@ func (m *GastMusik) spielen(ctx context.Context, e gast.Einladung, box, tun, wer
 	}
 	ids := ps[i].Lieder[:min(len(ps[i].Lieder), gastLieder)]
 	if _, kontext, err = m.Boxen.MusikSpielen(ctx, box, ids, 0); err == nil && m.Lieder != nil {
+		m.Boxen.Gestartet(ctx, box, e.Name)
 		m.merken(box, gastLauf{einladung: e.ID, tun: tun, wert: wert, lieder: m.Lieder(ctx, ids)})
 	}
 	return kontext, err

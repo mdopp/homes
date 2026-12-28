@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -44,6 +45,7 @@ type watchSet struct {
 	ids    map[string]bool
 	active bool // the device shows the active devices: it wants active_set
 	jetzt  bool // the device shows /napi/jetzt: it wants jetzt frames
+	laeuft bool // the device shows what plays in the house: it wants laeuft frames
 	until  time.Time
 }
 
@@ -99,10 +101,26 @@ type live struct {
 	// what each entity says for /napi/jetzt (zaehlt): a change goes to
 	// every stream as a jetzt frame, at most every l.every, and the app
 	// asks again (owner 2026-12-10, the permanent notification)
-	jetztWas     map[string]string
-	jetztReady   time.Time
-	jetztPending bool
+	jetztWas map[string]string
+	jetzt    weckruf
+
+	// what each speaker plays (spieltGerade): a change is a laeuft frame
+	spieltWas map[string]string
+	laeuft    weckruf
 }
+
+// weckruf is an empty frame that tells the phones to ask again: at most every
+// alle, the last always.
+type weckruf struct {
+	name    string
+	alle    time.Duration
+	will    func(watchSet) bool
+	ready   time.Time
+	pending bool
+}
+
+// defaultLaeuftEvery: a song's change is on every phone about at once.
+const defaultLaeuftEvery = time.Second
 
 func newLive(c *ha.Client, ping, sensorEvery time.Duration) *live {
 	if ping <= 0 {
@@ -112,6 +130,8 @@ func newLive(c *ha.Client, ping, sensorEvery time.Duration) *live {
 		sensorEvery = defaultSensorEvery
 	}
 	l := &live{ha: c, ping: ping, every: sensorEvery, watches: map[string]watchSet{}, subs: map[*listener]bool{}, states: map[string]ha.State{}}
+	l.jetzt = weckruf{name: "jetzt", alle: sensorEvery, will: func(w watchSet) bool { return w.jetzt }}
+	l.laeuft = weckruf{name: "laeuft", alle: defaultLaeuftEvery, will: func(w watchSet) bool { return w.laeuft }}
 	l.reset()
 	return l
 }
@@ -120,7 +140,7 @@ func newLive(c *ha.Client, ping, sensorEvery time.Duration) *live {
 func (l *live) reset() {
 	l.last, l.lastAt, l.ready, l.pending = map[string]string{}, map[string]int64{}, map[string]time.Time{}, map[string]map[string]any{}
 	l.on, l.onAt, l.onKnown = map[string]bool{}, map[string]int64{}, false
-	l.jetztWas = map[string]string{}
+	l.jetztWas, l.spieltWas = map[string]string{}, map[string]string{}
 }
 
 // a device is its token; Homes keeps only a digest of it in memory
@@ -142,6 +162,7 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 		EntityIDs []any `json:"entity_ids"`
 		Active    bool  `json:"active"`
 		Jetzt     bool  `json:"jetzt"`
+		Laeuft    bool  `json:"laeuft"`
 	}
 	json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&body)
 	ids := map[string]bool{}
@@ -154,7 +175,7 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 	dev := deviceOf(r)
 	l.mu.Lock()
 	was, ok := l.watches[dev]
-	l.watches[dev] = watchSet{ids: ids, active: body.Active, jetzt: body.Jetzt, until: now.Add(watchTTL)}
+	l.watches[dev] = watchSet{ids: ids, active: body.Active, jetzt: body.Jetzt, laeuft: body.Laeuft, until: now.Add(watchTTL)}
 	if body.Active && !(ok && was.active && now.Before(was.until)) {
 		for me := range l.subs { // turned active: the set at once
 			if me.device == dev {
@@ -302,8 +323,11 @@ func (l *live) resync(ctx context.Context) {
 		l.cardOf(s)
 		l.activity(s)
 		l.merk(s)
+		merkIn(l.spieltWas, s.EntityID, spieltGerade(s))
 	}
-	l.onKnown = true
+	if l.onKnown = true; len(l.spieltWas) > 0 {
+		l.rufen(&l.laeuft)
+	}
 	l.activeOut()
 }
 
@@ -318,46 +342,64 @@ func (l *live) changed(s ha.State) {
 	if l.merk(s) && l.onKnown {
 		l.jetztOut()
 	}
+	if merkIn(l.spieltWas, s.EntityID, spieltGerade(s)) && l.onKnown {
+		l.rufen(&l.laeuft)
+	}
 }
 
 // merk notes what s says for /napi/jetzt and whether that changed (l.mu held).
 func (l *live) merk(s ha.State) bool {
-	was := zaehlt("de", s)
-	if was == l.jetztWas[s.EntityID] {
+	return merkIn(l.jetztWas, s.EntityID, zaehlt("de", s))
+}
+
+// merkIn keeps was of the entity id and says whether it is another than before.
+func merkIn(m map[string]string, id, was string) bool {
+	if was == m[id] {
 		return false
 	}
 	if was == "" {
-		delete(l.jetztWas, s.EntityID)
+		delete(m, id)
 	} else {
-		l.jetztWas[s.EntityID] = was
+		m[id] = was
 	}
 	return true
+}
+
+// spieltGerade is what a speaker plays, "" for none: its place in the song
+// and its loudness are no news.
+func spieltGerade(s ha.State) string {
+	if !strings.HasPrefix(s.EntityID, "media_player.") || s.State != "playing" && s.State != "paused" {
+		return ""
+	}
+	return fmt.Sprint(s.State, "\n", s.Attributes["media_title"], "\n", s.Attributes["media_artist"], "\n", s.Attributes["media_content_id"])
 }
 
 // jetztOut tells every stream whose watch asked for it that a line of /napi/jetzt may have changed:
 // a jetzt frame, {} (each phone asks for its person's lines); within
 // l.every of the last one it waits, and then one goes (l.mu held).
-func (l *live) jetztOut() {
+func (l *live) jetztOut() { l.rufen(&l.jetzt) }
+
+func (l *live) rufen(r *weckruf) {
 	now := time.Now()
-	if now.Before(l.jetztReady) {
-		if !l.jetztPending {
-			l.jetztPending = true
-			time.AfterFunc(l.jetztReady.Sub(now), func() {
+	if now.Before(r.ready) {
+		if !r.pending {
+			r.pending = true
+			time.AfterFunc(r.ready.Sub(now), func() {
 				l.mu.Lock()
 				defer l.mu.Unlock()
-				l.jetztPending = false
-				l.jetztOut()
+				r.pending = false
+				l.rufen(r)
 			})
 		}
 		return
 	}
-	l.jetztReady = now.Add(l.every)
+	r.ready = now.Add(r.alle)
 	for me := range l.subs {
-		if ws, ok := l.watches[me.device]; !ok || !ws.jetzt || !now.Before(ws.until) {
+		if ws, ok := l.watches[me.device]; !ok || !r.will(ws) || !now.Before(ws.until) {
 			continue
 		}
 		select {
-		case me.ch <- []byte("event: jetzt\ndata: {}\n\n"):
+		case me.ch <- []byte("event: " + r.name + "\ndata: {}\n\n"):
 		default: // too slow: its next ask comes with the stream's next open
 		}
 	}

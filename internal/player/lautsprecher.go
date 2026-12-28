@@ -88,11 +88,18 @@ type Lautsprecher struct {
 	mu     sync.Mutex
 	laeuft map[string]lauf                // by entity: what Homes started there last
 	wartet map[string]*context.CancelFunc // by speaker: the order still waited for
+	wer    map[string]string              // by title in Music Assistant's queues: who laid it on
+
+	aendert sync.Mutex // held while a room's list is changed
 }
 
 // lauf is an episode's address and what the speaker calls it (Music
 // Assistant gives it an id of its own).
-type lauf struct{ adresse, inhalt string }
+type lauf struct {
+	adresse, inhalt string
+	art, wer        string // what it is (ArtFolge ...), and who laid it on
+	worte           Worte
+}
 
 // Alle are the speakers that take an address, by name; of one device reached
 // in two ways only one, not Music Assistant's.
@@ -102,6 +109,11 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 		return nil, err
 	}
 	reg, _ := l.HA.CachedRegistry(ctx)
+	return boxenAus(states, reg), nil
+}
+
+func boxenAus(states []ha.State, reg ha.Registry) []Box {
+	states = slices.Clone(states)
 	ma := func(id string) bool { return reg.Platforms[id] == "music_assistant" }
 	slices.SortStableFunc(states, func(a, b ha.State) int { return cmp.Compare(btoi(ma(a.EntityID)), btoi(ma(b.EntityID))) })
 	boxen, schon := []Box{}, map[string]bool{}
@@ -118,7 +130,7 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Google: bei(reg, s.EntityID, "cast") != ""})
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	return boxen, nil
+	return boxen
 }
 
 // nurAnsage: a voice satellite's own player, which Music Assistant plays on
@@ -212,7 +224,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 		}
 	}
 	vorher := inhalt(s)
-	lief := s.State == "playing" && l.war(id) != lauf{adresse, vorher} // the same again keeps its name
+	lief := s.State == "playing" && !(l.war(id).adresse == adresse && l.war(id).inhalt == vorher) // the same again keeps its name
 	if uri != "" {
 		kontext, err = l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": []string{uri}, "media_type": art, "enqueue": "replace"})
 	} else {
@@ -237,7 +249,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	if l.laeuft == nil {
 		l.laeuft = map[string]lauf{}
 	}
-	l.laeuft[id] = lauf{adresse, inhalt(s)}
+	l.laeuft[id] = lauf{adresse: adresse, inhalt: inhalt(s), art: map[string]string{"radio": ArtRadio, "audiobook": ArtBuch, "": ArtFolge}[art], worte: worte}
 	l.mu.Unlock()
 	switch {
 	case art == "radio", ab < 5 && art == "": // live there is no place to go to, and a seek ends the stream; Music Assistant begins a book where it was itself
@@ -329,6 +341,11 @@ func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wer
 	if err != nil {
 		return Dort{}, "", err
 	}
+	return l.steuern(ctx, id, adresse, was, wert)
+}
+
+// steuern is Steuern for the player that has the address.
+func (l *Lautsprecher) steuern(ctx context.Context, id, adresse, was string, wert float64) (Dort, string, error) {
 	s, err := l.stand(ctx, id)
 	if err != nil {
 		return Dort{}, "", err
@@ -460,6 +477,8 @@ func Bekannt(err error) int {
 		return http.StatusBadRequest
 	case ErrKeinLautsprecher, ErrKeinBuch:
 		return http.StatusNotFound
+	case ErrGleich, ErrVeraendert, ErrNichts, ErrBleibt, ErrLetztes:
+		return http.StatusConflict
 	case ErrStumm:
 		return http.StatusBadGateway
 	}

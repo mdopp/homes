@@ -160,6 +160,7 @@ func routes(s site) http.Handler {
 func tabelle(s site) []modul.Route {
 	s.napi.Usage, s.napi.MusicInbox = s.usage, s.musik // the app's songs and ZIPs go where the Musik page looks (haus#107)
 	s.napi.Gesehen = s.gesehen
+	s.napi.Boxen = s.napi.Lautsprecher() // one for the app, the guest's page and the guest's app
 	s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
 	// a contact's links in the phones' cards, the same as on its page (owner 2026-11-05)
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
@@ -310,10 +311,7 @@ func gastMusikOf(s site) *pages.GastMusik {
 	if s.napi.HA == nil || s.napi.Radio == nil && s.napi.Sammlung == nil && s.podcasts == nil {
 		return nil
 	}
-	m := &pages.GastMusik{Boxen: &player.Lautsprecher{HA: s.napi.HA}, Radio: s.napi.Radio, Pods: s.podcasts}
-	if s.napi.Radio != nil {
-		m.Boxen.Sender = s.napi.Radio.Ist
-	}
+	m := &pages.GastMusik{Boxen: s.napi.Boxen, Radio: s.napi.Radio, Pods: s.podcasts}
 	if s.napi.Sammlung != nil {
 		a := s.napi.Sammlung
 		m.Listen, m.Alles, m.Lieder, m.Bild, m.Welle, m.Text, m.Ton = a.Listen, a.FuerGast, a.Stuecke, a.Bild, a.Welle, a.Text, a.Ton
