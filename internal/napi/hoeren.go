@@ -67,10 +67,12 @@ func (h hoerenAPI) routes(gs gruppen) {
 }
 
 // wer says who a band or an author is and what a station of the house plays;
-// {}: nothing certain is known, or nobody answered now: the page stands without.
+// {}: nothing certain is known; nobody answered now: 503, asked again next time.
 func (h hoerenAPI) wer(w http.ResponseWriter, r *http.Request, _ string) error {
 	return SagUeber(w, r, h.ueber, h.radio)
 }
+
+const saysUeberSpaeter = "Das weiß Homes gerade nicht. Beim nächsten Öffnen fragt es wieder."
 
 // SagUeber is that answer, for the family and for a guest.
 func SagUeber(w http.ResponseWriter, r *http.Request, u *ueber.Service, sr *radio.Service) error {
@@ -97,6 +99,10 @@ func SagUeber(w http.ResponseWriter, r *http.Request, u *ueber.Service, sr *radi
 	}
 	if err != nil {
 		protokoll.Printf("homes: ueber: %v", err)
+		if e.Text == "" { // not {}: the phone would keep for days that there is nothing
+			fehler(w, http.StatusServiceUnavailable, saysUeberSpaeter)
+			return nil
+		}
 	}
 	writeJSON(w, e)
 	return nil

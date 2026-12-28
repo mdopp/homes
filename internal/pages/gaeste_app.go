@@ -23,15 +23,19 @@ import (
 // factor, the page /box/personen does not (homes ADR 0007 §8).
 type (
 	gaAntwort struct {
-		Karten      []fdKarte  `json:"karten"`           // one per open invitation, its people in it; what is over, folded (the app before 4.1.47)
-		Fragen      []fdZeile  `json:"fragen,omitempty"` // who waits for a yes
-		Einladungen []gaOffen  `json:"einladungen"`      // the open ones
-		Vorbei      []fdZeile  `json:"vorbei,omitempty"`
-		Raeume      []gaRaum   `json:"raeume"` // what the form offers
-		Musik       []gastWahl `json:"musik,omitempty"`
-		Stumm       []string   `json:"stumm,omitempty"` // why something is missing
-		Satz        string     `json:"satz,omitempty"`  // what the button did
-		Link        string     `json:"link,omitempty"`  // a new link, only in this answer
+		Karten []fdKarte `json:"karten"` // one per open invitation, its people in it; what is over, folded (the app before 4.1.47)
+		gaListe
+		Raeume []gaRaum   `json:"raeume"` // what the form offers
+		Musik  []gastWahl `json:"musik,omitempty"`
+		Stumm  []string   `json:"stumm,omitempty"` // why something is missing
+		Satz   string     `json:"satz,omitempty"`  // what the button did
+		Link   string     `json:"link,omitempty"`  // a new link, only in this answer
+	}
+	// gaListe is who visits, as „Kontakte“ shows it (owner 2026-12-28: once, not on a page beside it too).
+	gaListe struct {
+		Fragen      []fdZeile `json:"fragen,omitempty"`      // who waits for a yes
+		Einladungen []gaOffen `json:"einladungen,omitempty"` // the open ones; none for who is no admin
+		Vorbei      []fdZeile `json:"vorbei,omitempty"`
 	}
 	// gaOffen is an open invitation: its one state, what it may, who is in.
 	gaOffen struct {
@@ -110,7 +114,7 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		alle   []gast.Einladung
 		gErr   error
 	)
-	out := gaAntwort{Karten: []fdKarte{}, Einladungen: []gaOffen{}, Raeume: []gaRaum{}}
+	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}}
 	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(context.Context) { alle, gErr = cfg.Gaeste.Alle() },
 		func(ctx context.Context) { out.Musik = cfg.GastMusik.angebot(ctx, sp, r.Header.Get("Remote-User")) })
@@ -118,16 +122,14 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 	if gErr != nil {
 		out.Stumm = append(out.Stumm, sp.T("gaeste.liste-weg"))
 	}
+	out.gaListe = gaSortiert(sp, alle, now, loc)
 	var vorbei []fdZeile
 	for _, e := range alle {
 		row := gaesteEinladung(sp, e, now, loc)
 		if !e.Gilt(now) {
 			vorbei = append(vorbei, gaZeile(row))
-			out.Vorbei = append(out.Vorbei, fdZeile{Titel: row.Text, Text: fmt.Sprintf(sp.T("gaeste.bis-am"), texte.Tag(e.Ende().Add(-time.Second), now, loc))})
 			continue
 		}
-		o, fragen := gaEinladung(sp, e, now, loc)
-		out.Einladungen, out.Fragen = append(out.Einladungen, o), append(out.Fragen, fragen...)
 		k := fdKarte{Titel: row.Text}
 		row.Text = ""
 		k.Zeilen = append(k.Zeilen, gaZeile(row))
@@ -154,6 +156,20 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		out.Raeume = append(out.Raeume, g)
 	}
 	return out
+}
+
+// gaSortiert is alle as the app lists them.
+func gaSortiert(sp texte.Sprache, alle []gast.Einladung, now time.Time, loc *time.Location) gaListe {
+	l := gaListe{Einladungen: []gaOffen{}}
+	for _, e := range alle {
+		if !e.Gilt(now) {
+			l.Vorbei = append(l.Vorbei, fdZeile{Titel: gaesteEinladung(sp, e, now, loc).Text, Text: fmt.Sprintf(sp.T("gaeste.bis-am"), texte.Tag(e.Ende().Add(-time.Second), now, loc))})
+			continue
+		}
+		o, fragen := gaEinladung(sp, e, now, loc)
+		l.Einladungen, l.Fragen = append(l.Einladungen, o), append(l.Fragen, fragen...)
+	}
+	return l
 }
 
 // gaEinladung is e as its own page, and who waits for a yes; who was sent out is in neither.

@@ -71,19 +71,46 @@ func (c *Client) Artikel(ctx context.Context, titel string) (Artikel, error) {
 	return Artikel{out.Title, out.Description, text, out.URLs.Mobile.Page}, nil
 }
 
-// Titel is the article about what Wikidata calls id („Q123“).
-func (c *Client) Titel(ctx context.Context, id string) (string, error) {
+// Band is what the band with MusicBrainz's id is called, and its article's
+// title. Wikidata is asked, which knows these ids: MusicBrainz itself takes
+// ten seconds or says it is too busy (measured 2026-12-28).
+func (c *Client) Band(ctx context.Context, kennung string) (heisst []string, titel string, err error) {
+	var fund struct {
+		Query struct {
+			Pages map[string]struct{ Title string }
+		}
+	}
+	q := url.Values{"action": {"query"}, "generator": {"search"}, "gsrsearch": {"haswbstatement:P434=" + kennung}, "gsrlimit": {"1"}, "format": {"json"}}
+	if err := c.get(ctx, c.Daten+"/w/api.php?"+q.Encode(), &fund); err != nil {
+		return nil, "", err
+	}
+	id := ""
+	for _, p := range fund.Query.Pages {
+		id = p.Title
+	}
+	if id == "" {
+		return nil, "", nil
+	}
+	type wort struct{ Value string }
 	var out struct {
 		Entities map[string]struct {
+			Labels    map[string]wort
+			Aliases   map[string][]wort
 			Sitelinks map[string]struct{ Title string }
 		}
 	}
-	q := url.Values{"action": {"wbgetentities"}, "ids": {id}, "props": {"sitelinks"}, "sitefilter": {"dewiki"}, "format": {"json"}}
+	q = url.Values{"action": {"wbgetentities"}, "ids": {id}, "props": {"labels|aliases|sitelinks"}, "languages": {"de|en|mul"}, "sitefilter": {"dewiki"}, "format": {"json"}}
 	if err := c.get(ctx, c.Daten+"/w/api.php?"+q.Encode(), &out); err != nil {
-		return "", err
+		return nil, "", err
 	}
-	if t := out.Entities[id].Sitelinks["dewiki"].Title; t != "" {
-		return t, nil
+	e := out.Entities[id]
+	for _, l := range e.Labels {
+		heisst = append(heisst, l.Value)
 	}
-	return "", ErrKeiner
+	for _, as := range e.Aliases {
+		for _, a := range as {
+			heisst = append(heisst, a.Value)
+		}
+	}
+	return heisst, e.Sitelinks["dewiki"].Title, nil
 }

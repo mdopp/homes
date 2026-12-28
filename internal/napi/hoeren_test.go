@@ -242,11 +242,22 @@ func TestWerIstDas(t *testing.T) {
 	s := hoerenHaus(t)
 	for was, code := range map[string]int{"?band=Nordlicht": 200, "?autor=Ida+Moor": 200, "?sender=http://127.0.0.1:1/fremd": 200, "": 400, "?band=" + strings.Repeat("x", 201): 400} {
 		rec, out := s.frag("GET", "/napi/hoeren/ueber"+was, "dev1", "")
-		if rec.Code != code || code == 200 && len(out) != 0 || code == 400 && out["fehler"] == nil {
+		if rec.Code != code || code == 200 && len(out) != 0 || code != 200 && out["fehler"] == nil {
 			t.Errorf("%.20s: %d %v", was, rec.Code, out)
 		}
 	}
 	if rec, _ := s.frag("GET", "/napi/hoeren/ueber?band=Nordlicht", "dev3", ""); rec.Code != 403 {
 		t.Errorf("nobody: %d", rec.Code)
+	}
+}
+
+// Nobody answered is said as that, or the phone keeps for days that there is
+// nothing (owner 2026-12-28: „Ich sehe hier nichts zur Band“).
+func TestWerIstDasStille(t *testing.T) {
+	u := ueber.Neu(abruf.Fetcher{AllowPrivate: true}, nil, filepath.Join(t.TempDir(), "ueber.json"))
+	u.Wiki.Base = "http://127.0.0.1:1"
+	rec := httptest.NewRecorder()
+	if err := SagUeber(rec, httptest.NewRequest("GET", "/?band=Nordlicht", nil), u, nil); err != nil || rec.Code != 503 || !strings.Contains(rec.Body.String(), "gerade nicht") {
+		t.Errorf("%v %d %s", err, rec.Code, rec.Body)
 	}
 }

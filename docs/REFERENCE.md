@@ -309,7 +309,9 @@ asks the internet and waits for its button.
   "zeilen":[{"art":"telefon|mail|adresse","wert","text"}]}],"hinweis",
   "fragen","gaeste"}]}`, the household's book, the person's own
   Handy-Kontakte, for an admin the guests of the open invitations (`gaeste`),
-  by name and with all of a contact, so a tap opens it at once. `fragen`: this
+  by name and with all of a contact, so a tap opens it at once. Beside
+  `teile` an admin gets `fragen`, `einladungen` and `vorbei` as in
+  `/napi/gaeste`: the guests are answered here (owner 2026-12-28). `fragen`: this
   person may ask with `POST /napi/kontakte/fragen` and its `uid`. A nickname
   has the `art` `spitzname`. A household's contact also has its `gruppen` and
   `knoepfe`, `[{"wort","link","tun":"dokumente|nachrichten|fotos"}]`, each only
@@ -4206,7 +4208,7 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `GET /napi/hoeren/buecher/{id}` | | the same, `dateien: [{id, dauer, groesse}]` in order and `kapitel: [{start, titel}]`, seconds over the whole book, empty without any |
 | `GET /napi/hoeren/buecher/{id}/bild` | | the cover, a JPEG at most 800 wide; 404 without one |
 | `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` as Audiobookshelf answers them |
-| `GET /napi/hoeren/ueber?band=\|autor=\|sender=` | | `{text?, von?, link?}`: who a band or an author is, what a station of the house plays (`internal/ueber`, owner 2026-12-28); a band by its MusicBrainz id, else like the others by a name whose German Wikipedia article is about one of its kind; a station without one by its website's own description. `{}`: nothing certain. Kept in `HOMES_DATA/ueber.json` for everyone; only the name goes out |
+| `GET /napi/hoeren/ueber?band=\|autor=\|sender=` | | `{text?, von?, link?}`: who a band or an author is, what a station of the house plays (`internal/ueber`, owner 2026-12-28); a band by its MusicBrainz id (which Wikidata knows; MusicBrainz itself is too slow to ask), else like the others by a name whose German Wikipedia article is about one of its kind; a station without one by its website's own description. `{}`: nothing certain; `503`: nobody answered now, ask again. Kept in `HOMES_DATA/ueber.json` for everyone; only the name goes out |
 | `GET /napi/hoeren/radio` | | `{sender: [{url, name, bild?, text?, strom?, web?}]}` by name, `web` the station's own website as radio-browser.info knows it, `text` „Pop, Rock · Nordrhein-Westfalen“ from the list (`group-title`), else, as a missing `bild`, from radio-browser.info by the station's address or name; the house's (`HOMES_RADIO_DIR`, the share's `radio/*.strm` and `*.m3u`, which Music Assistant and the voice read too); `strom`: the secure address a phone may play, absent when only a speaker can |
 | `GET /napi/hoeren/radio/suche?q=` | | the same with `da` (in the list already): found by name in radio-browser.info, which gets only the word, or what a link leads to |
 | `POST /napi/hoeren/radio` | `{url, name, bild?, text?}` | `{satz}`; added to `sender.m3u`, for everybody |
