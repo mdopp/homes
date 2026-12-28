@@ -176,6 +176,18 @@ func (c *Client) Call(ctx context.Context, domain, service string, payload map[s
 	return "", nil
 }
 
+// Frage runs a service that answers and reads its answer into out: by
+// entity, what each says.
+func (c *Client) Frage(ctx context.Context, domain, service string, payload map[string]any, out any) error {
+	var a struct {
+		Antwort json.RawMessage `json:"service_response"`
+	}
+	if err := c.do(ctx, "POST", "/api/services/"+url.PathEscape(domain)+"/"+url.PathEscape(service), url.Values{"return_response": {""}}, payload, &a); err != nil {
+		return err
+	}
+	return json.Unmarshal(a.Antwort, out)
+}
+
 // History is one entity's states between start and end, oldest first, in
 // HA's minimal form (state and last_changed per point).
 func (c *Client) History(ctx context.Context, entityID string, start, end time.Time) ([]State, error) {

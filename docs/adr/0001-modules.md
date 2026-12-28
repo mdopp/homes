@@ -891,3 +891,14 @@ Alles Android.“, „Die 5 genannten können sofort weg“). `/musik`, `/podcas
 `musik`, `podcasts` and `gesehen` stay in `/napi/kann` without a path, so the
 app draws its own screens. Only `/discogs/zurueck` stays: Discogs sends the
 person's browser there.
+
+**2026-12-28, one playback per room, everybody's** (owner: „Make it so“, on
+three stages drawn for them). What a speaker plays stands on every phone of the
+household, whoever started it, and everybody pauses it, changes its list or
+takes it to another room. The list is Music Assistant's own queue of that room;
+Homes keeps none beside it, so what the voice or a party's guest added is in
+it. Homes reaches it through Home Assistant's actions, not Music Assistant's
+own door: no key more, nothing new in Laib. Until Home Assistant can move and
+remove one song (its development branch does), Homes lays the songs after the
+playing one on anew. What someone hears on their phone alone is nobody's
+business and is not sent. Guests are not in it yet.

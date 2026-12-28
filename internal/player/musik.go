@@ -73,10 +73,7 @@ func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []str
 	if err != nil {
 		return MusikDort{}, "", err
 	}
-	uris := make([]string, len(lieder))
-	for i, x := range lieder {
-		uris[i] = "jellyfin://track/" + x
-	}
+	uris := liedURIs(lieder)
 	vorher, err := l.stand(ctx, id)
 	if err != nil {
 		return MusikDort{}, "", err

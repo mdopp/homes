@@ -39,6 +39,8 @@ geraet GET /napi/hoeren/buecher
 geraet GET /napi/hoeren/buecher/{id}
 geraet GET /napi/hoeren/buecher/{id}/bild
 geraet GET /napi/hoeren/buecher/{id}/datei/{datei}
+geraet GET /napi/hoeren/laeuft
+geraet GET /napi/hoeren/laeuft/liste
 geraet GET /napi/hoeren/lautsprecher
 geraet GET /napi/hoeren/party
 geraet GET /napi/hoeren/podcasts
@@ -93,6 +95,9 @@ geraet POST /napi/fuer-dich
 geraet POST /napi/gaeste
 geraet POST /napi/geraete
 geraet POST /napi/ha/call
+geraet POST /napi/hoeren/laeuft
+geraet POST /napi/hoeren/laeuft/liste
+geraet POST /napi/hoeren/laeuft/umziehen
 geraet POST /napi/hoeren/lautsprecher
 geraet POST /napi/hoeren/lautsprecher/holen
 geraet POST /napi/hoeren/lautsprecher/steuern

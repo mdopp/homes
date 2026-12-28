@@ -32,7 +32,15 @@ func boxen(t *testing.T) (*Lautsprecher, *hafake.HA) {
 	set("fernseher", "on", "Fernseher", kannPlay|kannSeek, "device_class")
 	set("aus", "unavailable", "Aus", kannPlay)
 	set("radio", "idle", "Radio", kannPause)
-	return &Lautsprecher{HA: &ha.Client{URL: f.URL, Token: "ha"}, Schritt: time.Millisecond}, f
+	return neueBoxen(f), f
+}
+
+func neueBoxen(f *hafake.HA) *Lautsprecher {
+	return &Lautsprecher{HA: &ha.Client{URL: f.URL, Token: "ha"}, Schritt: time.Millisecond}
+}
+
+func maStand(state string, seit time.Time) ha.State {
+	return ha.State{EntityID: "media_player.x", State: state, LastChanged: seit.Format(time.RFC3339Nano)}
 }
 
 func TestWelcheLautsprecher(t *testing.T) {

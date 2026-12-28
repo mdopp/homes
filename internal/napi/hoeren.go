@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
@@ -356,12 +355,15 @@ func sagBoxen(w http.ResponseWriter, alle []player.Box) {
 	writeJSON(w, map[string]any{"lautsprecher": rows})
 }
 
-// boxen are the house's speakers; nil without Home Assistant.
-func (c Config) boxen(f abruf.Fetcher) *player.Lautsprecher {
+// Lautsprecher are the house's speakers; nil without Home Assistant.
+func (c Config) Lautsprecher() *player.Lautsprecher {
 	if c.HA == nil {
 		return nil
 	}
-	l := &player.Lautsprecher{HA: c.HA, Fetch: f}
+	l := &player.Lautsprecher{HA: c.HA}
+	if c.Haushalt.Podcasts != nil {
+		l.Fetch = c.Haushalt.Podcasts.Fetch
+	}
 	if c.Radio != nil {
 		l.Sender = c.Radio.Ist
 	}
@@ -386,6 +388,7 @@ func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string
 	if err != nil {
 		return ausHaus(err)
 	}
+	h.boxen.Gestartet(r.Context(), in.EntityID, gross(person))
 	h.witness.Saw(person, "media_player.play_media", in.EntityID, kontext)
 	writeJSON(w, map[string]any{"sprung": sprung})
 	return nil

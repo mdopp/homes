@@ -80,6 +80,9 @@ type HA struct {
 	intents  map[string]Intent           // a sentence, lower case → what HA's own conversation agent makes of it
 	said     []string                    // the sentences /api/conversation/process was sent
 
+	schlangen map[string]*schlange // Music Assistant's queues, by its player
+	teilNr    int
+
 	floors []map[string]any // the floor registry: floor_id, name; nil: an HA that does not know floors
 }
 
@@ -1051,6 +1054,9 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 		var data map[string]any
 		json.NewDecoder(r.Body).Decode(&data)
 		h.calls = append(h.calls, Call{Domain: parts[0], Service: parts[1], Data: data})
+		if parts[0] == "music_assistant" && h.maDienst(w, r, parts[1], data) {
+			return
+		}
 		if id, ok := data["entity_id"].(string); ok && h.apply {
 			if s, ok := h.states[id]; ok {
 				attrs, _ := s["attributes"].(map[string]any)

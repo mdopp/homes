@@ -2072,6 +2072,10 @@ asks the internet and waits for its button.
   devices only, when they opened that contact's page in Homes; the app
   sends that one card as its export has it now, `POST
   /napi/kontakte/karte`. A frame lost: the page says „Stand vom …“.
+  `laeuft` (`{}`, owner 2026-12-28): to each stream whose watch says
+  `laeuft: true`, when a speaker plays something else, starts, pauses or
+  stops; the phone asks `GET /napi/hoeren/laeuft` again. At most one a
+  second, the last always.
   `jetzt` (`{}`, owner 2026-12-10): to each stream whose watch says
   `jetzt: true`, when an entity's say for `GET /napi/jetzt` changed (it
   needs a look or no longer, a window, a door or a gate opened or closed,
@@ -4213,6 +4217,11 @@ in the module `podcasts`; an error is `{"fehler": a sentence}`.
 | `GET /napi/hoeren/musik/lautsprecher` | | Music Assistant's players, as `/napi/hoeren/lautsprecher` |
 | `POST /napi/hoeren/musik/lautsprecher` | `{entity_id, lieder, sekunden}` | plays the songs (at most 200) there one after the other; as `steuern`. An order waits up to 12 s for the speaker to play; a newer one to the same speaker (also a station, an episode, a book) ends that wait with 502 |
 | `POST /napi/hoeren/musik/lautsprecher/steuern` | `{entity_id, was, wert?}`; `was`: `stand`, `pause`, `weiter`, `vor`, `zurueck`, `springen`, `laut`, `aus`, `schlaf`, `schlafbis` | `{da, spielt, springt, sekunden?, laut?, schlaf?, titel?, von?}` |
+| `GET /napi/hoeren/laeuft` | | `{raeume: [{entity_id, name, google, art, titel, von?, bild?, wer?, spielt, springt, sekunden?, dauer?, laut?, liste, umzug}]}`: what plays or is paused (at most two hours) on the house's speakers, the same for every phone (owner 2026-12-28). `art`: `musik`, `folge`, `radio`, `buch`, `andere` (another app's, which can be paused but neither listed nor moved); `wer`: who laid it on, kept in memory only; `liste`: it has a list; `umzug`: it can go on in another room. A phone whose watch says `laeuft: true` gets a `laeuft` frame when any of it changed. These routes answer at home only; `/napi/kann` says `laeuft` in `mehr` |
+| `POST /napi/hoeren/laeuft` | `{entity_id, was, wert?}`, `was` as `musik/lautsprecher/steuern` | `{ok}` |
+| `POST /napi/hoeren/laeuft/umziehen` | `{entity_id, nach}` | `{ok}`: songs with their whole list (Music Assistant's `transfer_queue`), an episode, a station or a book at its place; what played there ends |
+| `GET /napi/hoeren/laeuft/liste` | `?entity_id=` | `{stelle, lieder: [{id, titel, von?, dauer?, wer?}]}`: Music Assistant's own queue of the room, read through Home Assistant (`get_queue`), from 20 songs before the one that plays (`stelle`) |
+| `POST /napi/hoeren/laeuft/liste` | `{entity_id, was, id?, um?, lieder?}`; `was`: `dazu`, `danach` (`lieder`, at most 200), `weg`, `schieben` (`id`, by `um` places) | the list as it is then. Home Assistant 2026.12 cannot move or remove one song: the ones after the playing song are laid on anew (`replace_next`). 409 with its sentence: the song is with the speaker already, the list changed, or it is the last one |
 | `GET /napi/hoeren/party` | | `{an, bis?, link?}`: the party for guests on Music Assistant (`internal/party`, the box's door beside it); `bis` when it ends by itself (seconds since 1970; missing: the box keeps it open), `link` what a guest's camera opens. An admin's (else 403), at home; `/napi/kann` says `party` in `mehr` |
 | `POST /napi/hoeren/party` | `{an}` | opens it, or closes it and throws every guest out; answers as `GET` |
 

@@ -19,7 +19,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/bote"
@@ -180,6 +179,9 @@ type Config struct {
 	Hoeren *player.Service
 	// Radio: the house's stations beside it; nil, none.
 	Radio *radio.Service
+	// Boxen are the house's speakers (Lautsprecher), one for the household
+	// and its guests: it knows what was started where; nil: made here
+	Boxen *player.Lautsprecher
 	// Sammlung: the household's music in the app's player (musik_spieler.go); nil: no /napi/hoeren/musik
 	Sammlung *sammlung.Service
 	// Party: the door that opens Music Assistant's party for guests (party.go); nil: no /napi/hoeren/party
@@ -386,11 +388,18 @@ func Gruppen(c Config) map[string][]modul.Route {
 	if c.Bote != nil { // the app's Sprechen tile: heard, then one sentence to the Bote (owner 2026-12-06)
 		(&sprechen{bote: c.Bote, whoami: c.Whoami, ha: c.HA, stt: c.STT, usage: c.Usage, notify: c.Notify}).routes(gs)
 	}
+	boxen := c.Boxen
+	if boxen == nil {
+		boxen = c.Lautsprecher()
+	}
+	if boxen != nil && (c.Hoeren != nil || c.Sammlung != nil) { // what plays in the house (owner 2026-12-28)
+		laeuftAPI{boxen: boxen, musik: c.Sammlung, witness: c.Witness, whoami: c.Whoami}.routes(gs)
+	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: c.boxen(pods.Fetch), witness: c.Witness, whoami: c.Whoami, radio: c.Radio}.routes(gs)
+		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: boxen, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}.routes(gs)
 	}
 	if c.Sammlung != nil { // the music in it (owner 2026-12-25)
-		spielerAPI{musik: c.Sammlung, boxen: c.boxen(abruf.Fetcher{}), witness: c.Witness, whoami: c.Whoami}.routes(gs)
+		spielerAPI{musik: c.Sammlung, boxen: boxen, witness: c.Witness, whoami: c.Whoami}.routes(gs)
 	}
 	if c.Party != nil { // the party on the speakers, an administrator's (owner 2026-12-27)
 		partyAPI{tuer: c.Party, whoami: c.Whoami, admin: c.Einrichtung.IstAdmin}.routes(gs)

@@ -259,6 +259,7 @@ func (m spielerAPI) spielen(w http.ResponseWriter, r *http.Request, person strin
 	if err != nil {
 		return ausHaus(err)
 	}
+	m.boxen.Gestartet(r.Context(), in.EntityID, gross(person))
 	m.witness.Saw(person, "music_assistant.play_media", in.EntityID, kontext)
 	writeJSON(w, d)
 	return nil
