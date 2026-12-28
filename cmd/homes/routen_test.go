@@ -34,7 +34,7 @@ func alleSite(t *testing.T) site {
 	s.hh.Wuensche.Regale = &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s"}, Dir: t.TempDir()}
 	s.dataDir = t.TempDir()
 	s.anzeigen = anzeigenOf(s.dataDir) // a display's own door (homes#637)
-	s.fotosTuer = "https://immich.x.home"
+	s.fotosTuer = "https://photos.x.home"
 	s.zertifikate = zertifikateOf(s.dataDir, s.fotosTuer) // the photos from anywhere (ADR 0013)
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
 	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
