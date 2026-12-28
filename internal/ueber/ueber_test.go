@@ -124,12 +124,14 @@ func TestSender(t *testing.T) {
 	}
 }
 
-// Asked once for everyone, also that there is nothing; no answer is asked again.
+// Asked once for everyone, also that there is nothing; no answer is asked again;
+// what is old is said at once and renewed beside it, and never lost.
 func TestGemerkt(t *testing.T) {
 	seiten := map[string]string{wiki + "Ida_Moor": "stumm"}
 	s, n := dienste(t, seiten)
 	frage := func(wer string) (string, error) {
 		e, err := s.Autor(context.Background(), wer)
+		s.warm.Wait()
 		return e.Text, err
 	}
 	if _, err := frage("Ida Moor"); err == nil {
@@ -145,16 +147,55 @@ func TestGemerkt(t *testing.T) {
 	if *n != 3 {
 		t.Errorf("asked %d times", *n)
 	}
-	jetzt := time.Now()
-	s.Now = func() time.Time { return jetzt.Add(giltNichts + time.Hour) }
-	frage("Ida Moor")
-	frage("Niemand")
+	spaeter := func() { jetzt := s.Now().Add(frisch); s.Now = func() time.Time { return jetzt } }
+	spaeter()
+	seiten[wiki+"Ida_Moor"] = artikel("Ida Moor", "Autorin", "Ida Moor schreibt weiter.")
+	for _, will := range []string{"Ida Moor schreibt.", "Ida Moor schreibt weiter."} {
+		if x, _ := frage("Ida Moor"); x != will {
+			t.Errorf("%q, want %q", x, will)
+		}
+	}
 	if *n != 4 {
-		t.Errorf("two weeks later only what was missing: %d", *n)
+		t.Errorf("renewed once: %d", *n)
 	}
-	seiten[wiki+"Ida_Moor"] = "stumm"
-	s.Now = func() time.Time { return jetzt.Add(gilt + time.Hour) }
-	if x, _ := frage("Ida Moor"); x == "" {
-		t.Error("what is known stays while nobody answers")
+	for _, weg := range []string{"stumm", ""} { // nobody answers; the page is gone
+		spaeter()
+		if seiten[wiki+"Ida_Moor"] = weg; weg == "" {
+			delete(seiten, wiki+"Ida_Moor")
+		}
+		for range 2 {
+			if x, _ := frage("Ida Moor"); x != "Ida Moor schreibt weiter." {
+				t.Errorf("%q: what is known stays: %q", weg, x)
+			}
+		}
 	}
+}
+
+// Every band of the music is known before somebody opens its page.
+func TestVorholen(t *testing.T) {
+	seiten := map[string]string{
+		wiki + "Nordlicht_(Band)": artikel("Nordlicht", "deutsche Band", "Nordlicht spielt."),
+		wiki + "Frida_(Band)":     artikel("Frida", "deutsche Band", "Frida singt."),
+	}
+	s, n := dienste(t, seiten)
+	ctx := context.Background()
+	s.runde(ctx, []string{"Nordlicht", "Unbekannt"}, 0)
+	vorher := *n
+	s.runde(ctx, []string{"Nordlicht", "Unbekannt", "Frida"}, 0) // a new one was read in
+	if *n != vorher+1 {
+		t.Errorf("only the new one is asked about: %d after %d", *n, vorher)
+	}
+	vorher = *n
+	if e, err := s.Band(ctx, "Frida"); err != nil || e.Text != "Frida singt." || *n != vorher {
+		t.Errorf("%+v %v, asked %d", e, err, *n-vorher)
+	}
+	seiten[wiki+"A_(Band)"], seiten[wiki+"B_(Band)"], seiten[wiki+"C_(Band)"] = "stumm", "stumm", "stumm"
+	vorher = *n
+	s.runde(ctx, []string{"A", "B", "C", "D", "E"}, 0)
+	if *n != vorher+3 {
+		t.Errorf("a silent service is left alone: %d", *n-vorher)
+	}
+	zu, stop := context.WithCancel(ctx)
+	stop()
+	s.Vorholen(zu, func() []string { return nil }, time.Hour, 0)
 }

@@ -38,13 +38,14 @@ type gemerkt struct {
 }
 
 const (
-	gilt       = 120 * 24 * time.Hour
-	giltNichts = 14 * 24 * time.Hour
-	kuerzest   = 30   // a website's word shorter than this is its name again
-	hoechstens = 5000 // names kept; whoever asks for more only makes Homes ask again
+	frisch     = 3 * 24 * time.Hour  // what is older is said at once, and asked for anew beside it
+	giltNichts = 14 * 24 * time.Hour // so long nobody is asked beforehand again about whom there was nothing
+	kuerzest   = 30                  // a website's word shorter than this is its name again
+	hoechstens = 5000                // names kept; past it the one asked for longest ago goes
 )
 
-// Service keeps the answers in Datei, for everyone.
+// Service keeps the answers in Datei, for everyone and for good (owner 2026-12-28:
+// „Dann ist immer sofort etwas zum Anzeigen da“).
 type Service struct {
 	Wiki    *wikipedia.Client
 	Fetch   abruf.Fetcher
@@ -52,7 +53,9 @@ type Service struct {
 	Datei   string
 	Now     func() time.Time
 
-	mu sync.Mutex
+	mu   sync.Mutex
+	neu  map[string]bool // asked for anew just now
+	warm sync.WaitGroup
 }
 
 // Neu asks the services themselves.
@@ -68,7 +71,11 @@ var (
 
 // Band is a band of the household's music.
 func (s *Service) Band(ctx context.Context, name string) (Eintrag, error) {
-	return s.einmal("band:"+name, func() (Eintrag, error) {
+	return s.einmal(ctx, "band:"+name, s.band(name))
+}
+
+func (s *Service) band(name string) func(context.Context) (Eintrag, error) {
+	return func(ctx context.Context) (Eintrag, error) {
 		if s.Kennung != nil {
 			if id := s.Kennung(ctx, name); id != "" {
 				heisst, titel, err := s.Wiki.Band(ctx, id)
@@ -84,7 +91,7 @@ func (s *Service) Band(ctx context.Context, name string) (Eintrag, error) {
 			}
 		}
 		return s.artikel(ctx, istBand, name+" (Band)", name)
-	})
+	}
 }
 
 func hat(heisst []string, wer string) bool {
@@ -98,12 +105,12 @@ func hat(heisst []string, wer string) bool {
 
 // Autor is who wrote a book.
 func (s *Service) Autor(ctx context.Context, name string) (Eintrag, error) {
-	return s.einmal("autor:"+name, func() (Eintrag, error) { return s.artikel(ctx, istAutor, name) })
+	return s.einmal(ctx, "autor:"+name, func(ctx context.Context) (Eintrag, error) { return s.artikel(ctx, istAutor, name) })
 }
 
 // Sender is a station, by its name or its website.
 func (s *Service) Sender(ctx context.Context, name, web string) (Eintrag, error) {
-	return s.einmal("sender:"+name, func() (Eintrag, error) {
+	return s.einmal(ctx, "sender:"+name, func(ctx context.Context) (Eintrag, error) {
 		e, err := s.artikel(ctx, istSender, name)
 		if err == nil || web == "" {
 			return e, err
@@ -141,30 +148,114 @@ func (s *Service) artikel(ctx context.Context, art *regexp.Regexp, titel ...stri
 	return Eintrag{}, wikipedia.ErrKeiner
 }
 
-// einmal answers from what is kept, else asks and keeps it, also that there is
-// nothing; what did not answer is asked again next time.
-func (s *Service) einmal(wer string, fragen func() (Eintrag, error)) (Eintrag, error) {
+// einmal answers from what is kept, at once whatever its age; a text older than
+// frisch is asked for anew beside that. Nobody known yet, or nothing known for
+// that long: asked now. What did not answer is asked again next time.
+func (s *Service) einmal(ctx context.Context, wer string, fragen func(context.Context) (Eintrag, error)) (Eintrag, error) {
 	s.mu.Lock()
 	k, da := s.lesen()[wer]
+	alt := !da || s.Now().Sub(k.Am) >= frisch
+	erneuern := alt && k.Text != "" && !s.neu[wer]
+	if erneuern {
+		if s.neu == nil {
+			s.neu = map[string]bool{}
+		}
+		s.neu[wer] = true
+		s.warm.Add(1)
+	}
 	s.mu.Unlock()
-	if alt := s.Now().Sub(k.Am); da && (alt < giltNichts || k.Text != "" && alt < gilt) {
+	if erneuern {
+		go func() {
+			defer s.warm.Done()
+			ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+			defer stop()
+			if _, err := s.holen(ctx, wer, fragen); err != nil {
+				protokoll.Printf("homes: ueber: not renewed: %v", err)
+			}
+			s.mu.Lock()
+			delete(s.neu, wer)
+			s.mu.Unlock()
+		}()
+	}
+	if !alt || k.Text != "" {
 		return k.Eintrag, nil
 	}
-	e, err := fragen()
+	return s.holen(ctx, wer, fragen)
+}
+
+// holen asks and keeps the answer, also that there is nothing; a text once
+// there stays when its page is gone.
+func (s *Service) holen(ctx context.Context, wer string, fragen func(context.Context) (Eintrag, error)) (Eintrag, error) {
+	e, err := fragen(ctx)
 	if err != nil && !errors.Is(err, wikipedia.ErrKeiner) {
-		return k.Eintrag, err
+		return Eintrag{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	alle := s.lesen()
-	if len(alle) >= hoechstens {
-		clear(alle)
+	if e.Text == "" {
+		e = alle[wer].Eintrag
+	}
+	if _, da := alle[wer]; !da && len(alle) >= hoechstens {
+		aeltester := ""
+		for w, g := range alle {
+			if aeltester == "" || g.Am.Before(alle[aeltester].Am) {
+				aeltester = w
+			}
+		}
+		delete(alle, aeltester)
 	}
 	alle[wer] = gemerkt{e, s.Now()}
 	if err := jsonfile.Save(s.Datei, alle); err != nil {
 		protokoll.Printf("homes: ueber: not kept: %v", err)
 	}
 	return e, nil
+}
+
+// Vorholen asks beforehand about every band of the household's music, so that
+// a new one is known before somebody opens its page: one after the other with
+// pause between them, a new look every takt, until ctx ends.
+func (s *Service) Vorholen(ctx context.Context, bands func() []string, takt, pause time.Duration) {
+	for {
+		s.runde(ctx, bands(), pause)
+		if !warten(ctx, takt) {
+			return
+		}
+	}
+}
+
+func (s *Service) runde(ctx context.Context, bands []string, pause time.Duration) {
+	s.mu.Lock()
+	da := s.lesen()
+	s.mu.Unlock()
+	neu, stumm := 0, 0
+	for _, b := range bands {
+		if g, ja := da["band:"+b]; ja && (g.Text != "" || s.Now().Sub(g.Am) < giltNichts) {
+			continue
+		}
+		if _, err := s.holen(ctx, "band:"+b, s.band(b)); err != nil {
+			if stumm++; stumm == 3 { // the service is down: the next round goes on
+				break
+			}
+		} else {
+			neu, stumm = neu+1, 0
+		}
+		if !warten(ctx, pause) {
+			return
+		}
+	}
+	if neu > 0 {
+		protokoll.Printf("homes: ueber: %d of %d bands asked about beforehand", neu, len(bands))
+	}
+}
+
+func warten(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
 }
 
 func (s *Service) lesen() map[string]gemerkt {
