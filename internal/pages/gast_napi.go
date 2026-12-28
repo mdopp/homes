@@ -68,6 +68,12 @@ var gastWege = map[string]gastWeg{
 	"POST /napi/geraete":         gastFrage.stern,
 	"POST /napi/ha/call":         gastFrage.schalten,
 
+	"GET /napi/dateien":           gastFrage.dateien,
+	"GET /napi/dateien/{name}":    gastFrage.datei,
+	"PUT /napi/dateien/{name}":    gastFrage.ablegen,
+	"DELETE /napi/dateien/{name}": gastFrage.dateiWeg,
+	"GET /napi/fotos":             gastFrage.fotos,
+
 	"GET /napi/hoeren/podcasts":                    gastFrage.podcasts,
 	"GET /napi/hoeren/radio":                       gastFrage.radio,
 	"GET /napi/hoeren/ueber":                       gastFrage.ueber,
@@ -111,7 +117,7 @@ func gastNapi(cfg StartConfig, d *gastDrossel) func(w http.ResponseWriter, r *ht
 			napi.Fehler(w, http.StatusTooManyRequests, sp.T("gast.zu-viele"))
 			return
 		}
-		if !daheim.Zuhause(r) {
+		if gastZu(r) {
 			napi.Fehler(w, http.StatusForbidden, sp.T("gast.wlan"))
 			return
 		}
@@ -119,7 +125,7 @@ func gastNapi(cfg StartConfig, d *gastDrossel) func(w http.ResponseWriter, r *ht
 			napi.NoSuchPath(w, r)
 			return
 		}
-		e, p, err := gastWer(cfg.Gaeste, r, token)
+		e, p, err := gastHier(cfg.Gaeste, r, token)
 		if err != nil { // no name, no yes yet, thrown out, over: the app asks the page why
 			napi.Fehler(w, http.StatusUnauthorized, sp.T("gast.raus"))
 			return
@@ -129,10 +135,12 @@ func gastNapi(cfg StartConfig, d *gastDrossel) func(w http.ResponseWriter, r *ht
 				napi.Fehler(w, http.StatusForbidden, sp.T("gast.nicht"))
 				return
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+			if r.Method != http.MethodPut { // a file of theirs, as big as their folder takes
+				r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+			}
 		}
-		r2 := r.Clone(context.WithValue(daheim.Erlaubt(r.Context()), gastFrageKey{}, gastFrage{cfg, d, e, p, sp})) // at home (above), and only what the invitation names
-		r2.URL.Path, r2.URL.RawPath = "/"+strings.TrimPrefix(r.URL.Path, GastPrefix+token+"/"), ""
+		r2 := r.Clone(context.WithValue(daheim.NachAdresse(r), gastFrageKey{}, gastFrage{cfg, d, e, p, sp})) // at home only, and only what the invitation names
+		r2.URL.Path, r2.URL.RawPath = "/"+strings.TrimPrefix(r.URL.Path, gastPfad(r, token)+"/"), ""
 		mux.ServeHTTP(w, r2)
 	}
 }
@@ -146,7 +154,7 @@ func (g gastFrage) kann(w http.ResponseWriter, r *http.Request) error {
 		k.Bereiche = append(k.Bereiche, modul.BereichJSON{ID: id, Name: g.sp.T(wort), Icon: icon, Ort: ort})
 	}
 	reg, _ := g.cfg.HA.CachedRegistry(r.Context())
-	if boxen, ss := g.cfg.GastMusik.auswahl(r.Context(), reg, g.e); len(boxen) > 0 {
+	if boxen, ss := g.cfg.GastMusik.auswahl(r.Context(), reg, g.e); len(boxen) > 0 || g.e.Fern != nil && !g.e.Musik.Leer() { // a friend hears on their own phone
 		reihe("hoeren", "hoeren", "kachel", "bereich.hoeren")
 		if g.e.Musik.Lieder() {
 			reihe("musik", "musik", "hoeren", "modul.musik")
@@ -156,6 +164,14 @@ func (g gastFrage) kann(w http.ResponseWriter, r *http.Request) error {
 		}
 		if len(ss) > 0 {
 			reihe("radio", "podcasts", "hoeren", "gast.musik.radio")
+		}
+	}
+	if f := g.e.Fern; f != nil {
+		if f.Fotos && g.cfg.Immich != nil {
+			reihe("fotos", "fotos", "kachel", "gast.fotos")
+		}
+		if f.Ordner && g.cfg.Freunde != nil {
+			reihe("dateien", "netzlaufwerk", "kachel", "gast.ordner")
 		}
 	}
 	napi.SagKann(w, r, k)

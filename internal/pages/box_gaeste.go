@@ -103,7 +103,7 @@ func gaesteTat(r *http.Request, cfg StartConfig, tun, wer string) (fertig, link 
 			return "", "", gaesteFehler(err, "a new link")
 		}
 		protokoll.Printf("homes: gaeste: %s renewed the link of %s", admin, protokoll.Wort(e.ID))
-		return sp.T("gaeste.neuer.fertig"), gastLink(r, cfg, token), ""
+		return sp.T("gaeste.neuer.fertig"), gastLink(r, cfg, e, token), ""
 	}
 	p, err := gastTuer(r, cfg, tun, wer)
 	if err != nil {
@@ -155,7 +155,13 @@ func gastAnlegen(r *http.Request, cfg StartConfig, f url.Values) (link, fertig s
 	if was != "" {
 		return "", "", was
 	}
-	token, e, err := cfg.Gaeste.Neu(r.Header.Get("Remote-User"), f.Get("name"), f["raum"], f["geraet"], musik, bis)
+	neu := gast.Einladung{Von: r.Header.Get("Remote-User"), Name: f.Get("name"), Raeume: f["raum"], Geraete: f["geraet"], Musik: musik, Bis: bis, Fern: gastFern(cfg, f)}
+	token, e, err := "", gast.Einladung{}, error(nil)
+	if neu.Fern != nil {
+		token, e, err = cfg.Gaeste.NeuerFreund(neu)
+	} else {
+		token, e, err = cfg.Gaeste.Neu(neu.Von, neu.Name, neu.Raeume, neu.Geraete, musik, bis)
+	}
 	switch {
 	case errors.Is(err, gast.ErrLeer):
 		return "", "", "gaeste.fehler.leer"
@@ -170,12 +176,17 @@ func gastAnlegen(r *http.Request, cfg StartConfig, f url.Values) (link, fertig s
 	if e.Name != "" {
 		fertig = fmt.Sprintf(sp.T("gaeste.fertig"), e.Name)
 	}
-	return gastLink(r, cfg, token), fertig, ""
+	return gastLink(r, cfg, e, token), fertig, ""
+}
+
+// gastBasis is Homes' own address.
+func gastBasis(cfg StartConfig, r *http.Request) string {
+	return cmp.Or(cfg.PublicURL, "https://"+r.Host)
 }
 
 // gastLink is the address a guest opens.
-func gastLink(r *http.Request, cfg StartConfig, token string) string {
-	return cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token
+func gastLink(r *http.Request, cfg StartConfig, e gast.Einladung, token string) string {
+	return gastBasis(cfg, r) + map[bool]string{true: FreundPrefix, false: GastPrefix}[e.Fern != nil] + token
 }
 
 // gaesteStyle is the form's rooms and choices and the new link's block.
@@ -312,6 +323,15 @@ func gaesteDarf(sp texte.Sprache, e gast.Einladung) (was []string) {
 	}
 	if e.Musik.Podcasts {
 		was = append(was, sp.T("gast.podcasts"))
+	}
+	if f := e.Fern; f != nil {
+		if f.Fotos {
+			was = append(was, sp.T("gast.fotos"))
+		}
+		if f.Ordner {
+			was = append(was, sp.T("gaeste.ordner.kurz"))
+		}
+		was = append(was, sp.T("gaeste.fern.kurz"))
 	}
 	return was
 }

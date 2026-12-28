@@ -282,7 +282,7 @@ func (m *GastMusik) gewaehlt(ctx context.Context, person string, f url.Values) (
 			return gast.Musik{}, "gaeste.fehler.liste"
 		}
 	}
-	if out.Leer() {
+	if out.Leer() || len(f["fern"]) > 0 { // a friend hears on their own phone, speaker or not
 		return out, ""
 	}
 	reg, _ := m.Boxen.HA.CachedRegistry(ctx)

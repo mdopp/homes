@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -30,6 +31,7 @@ import (
 	"github.com/mdopp/homes/internal/plugin"
 	"github.com/mdopp/homes/internal/protokoll"
 
+	"github.com/mdopp/homes/internal/ablage"
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/ansicht"
@@ -240,10 +242,25 @@ func tabelle(s site) []modul.Route {
 		}
 	}
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
-		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
-			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL})})
+		g := pages.StartConfig{Freunde: ablage.FromEnv(), Immich: immichFuerFreunde(), HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL}
+		tuer := pages.Gast(g)
+		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen, Handler: tuer},
+			modul.Route{Muster: pages.FreundPrefix, Klasse: modul.Offen, Handler: tuer}) // a friend's, from anywhere (ADR 0012): /napi/ is past Authelia; a switch from home only
+		if g.Immich != nil {
+			rs = append(rs, modul.Route{Muster: pages.FotosPrefix, Klasse: modul.Offen, Handler: pages.Fotos(g)})
+		}
 	}
 	return rs
+}
+
+// immichFuerFreunde is where a friend's Immich app is passed on to
+// (HOMES_FREUNDE_FOTOS=on, homes ADR 0012); nil: the photos stay at home.
+func immichFuerFreunde() *url.URL {
+	u, err := url.Parse(strings.TrimRight(os.Getenv("HOMES_IMMICH_URL"), "/"))
+	if os.Getenv("HOMES_FREUNDE_FOTOS") != "on" || err != nil || u.Host == "" {
+		return nil
+	}
+	return u
 }
 
 // kontaktServer serves the one page without a login on its own listener
@@ -290,6 +307,7 @@ func familyOf(s site) pages.StartConfig {
 	family.Tags = s.napi.Tags // a tag's page and the wishes for its automations (ADR 0004 §5, §8)
 	family.Zugang = s.zugang  // the teaser's access requests, for the admins' Start and /zugang (owner 2026-11-08)
 	if s.napi.HA != nil {
+		family.Freunde, family.Immich = ablage.FromEnv(), immichFuerFreunde()
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Anzeigen = s.anzeigen

@@ -36,6 +36,9 @@ func alleSite(t *testing.T) site {
 	s.anzeigen = anzeigenOf(s.dataDir) // a display's own door (homes#637)
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
 	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
+	t.Setenv("HOMES_FREUNDE_DIR", t.TempDir()) // a friend's folder and photos (ADR 0012)
+	t.Setenv("HOMES_FREUNDE_FOTOS", "on")
+	t.Setenv("HOMES_IMMICH_URL", "http://127.0.0.1:1")
 	messenAnschliessen(&s)
 	return s
 }

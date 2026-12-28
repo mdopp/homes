@@ -263,6 +263,8 @@ house, and it should work only where the guest is — inside.
 
 ## Consequences
 
+- Amended by ADR 0012 (2026-12-28): an invitation made for a friend opens
+  from anywhere, without anything of the house while away.
 - A guest needs no account, no app and no password, and loses access the
   moment the day ends or an admin ends it. Outside the house the link is
   worth nothing.
