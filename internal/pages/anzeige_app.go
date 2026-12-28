@@ -430,20 +430,24 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 			}
 		}
 		for _, a := range cfg.Anzeigen.Alle() {
-			e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
-			if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
-				e.Akku = &p
-			}
-			if k := a.Kinder; k != nil {
-				e.Kinder = &azKinder{k.Box, k.Laut, k.Dinge}
-			}
-			if !a.Gesehen.IsZero() {
-				e.Gesehen = a.Gesehen.UnixMilli()
-			}
-			out.Anzeigen = append(out.Anzeigen, e)
+			out.Anzeigen = append(out.Anzeigen, azEintragVon(cfg, a))
 		}
 		fdSagen(w, http.StatusOK, out)
 	}
+}
+
+func azEintragVon(cfg StartConfig, a anzeige.Anzeige) azEintrag {
+	e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
+	if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
+		e.Akku = &p
+	}
+	if k := a.Kinder; k != nil {
+		e.Kinder = &azKinder{k.Box, k.Laut, k.Dinge}
+	}
+	if !a.Gesehen.IsZero() {
+		e.Gesehen = a.Gesehen.UnixMilli()
+	}
+	return e
 }
 
 // anzeigenTat does what an admin asked of the displays; link is a new one's.
