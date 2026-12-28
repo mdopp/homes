@@ -2,6 +2,7 @@ package player
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestSpieltAbDerStelle(t *testing.T) {
 		ab   float64
 		want string
 	}{{"kueche", 600, SprungJa}, {"stur", 600, SprungNein}, {"bad", 600, SprungNein}, {"bad", 0, SprungJa}} {
-		if got, _, err := l.Spielen(ctx, "media_player."+c.id, adresse, c.ab); err != nil || got != c.want {
+		if got, _, err := l.Spielen(ctx, "media_player."+c.id, adresse, c.ab, Worte{}); err != nil || got != c.want {
 			t.Errorf("%s from %v: %q %v, want %s", c.id, c.ab, got, err, c.want)
 		}
 	}
@@ -83,7 +84,7 @@ func TestSteuern(t *testing.T) {
 	if d, _, err := l.Steuern(ctx, k, adresse, "pause", 0); err != nil || d.Da || len(f.Calls()) != 0 {
 		t.Errorf("nothing of ours there: %+v %v", d, err)
 	}
-	if _, _, err := l.Spielen(ctx, k, adresse, 600); err != nil {
+	if _, _, err := l.Spielen(ctx, k, adresse, 600, Worte{}); err != nil {
 		t.Fatal(err)
 	}
 	mach := func(was string, wert float64) Dort {
@@ -126,23 +127,23 @@ func TestWasNichtGespieltWird(t *testing.T) {
 	l, f := boxen(t)
 	ctx := daheim.Erlaubt(t.Context())
 	for id, want := range map[string]error{"media_player.aus": ErrKeinLautsprecher, "media_player.fernseher": ErrKeinLautsprecher, "media_player.weg": ErrKeinLautsprecher, "light.x": ErrKeinLautsprecher, "../x": ErrKeinLautsprecher} {
-		if _, _, err := l.Spielen(ctx, id, adresse, 0); !errors.Is(err, want) {
+		if _, _, err := l.Spielen(ctx, id, adresse, 0, Worte{}); !errors.Is(err, want) {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
 	for _, a := range []string{"http://192.168.178.1/", "http://homeassistant.local/x", "media-source://x"} {
-		if _, _, err := l.Spielen(ctx, "media_player.kueche", a, 0); !errors.Is(err, abruf.ErrPrivate) && !errors.Is(err, abruf.ErrNoAddress) {
+		if _, _, err := l.Spielen(ctx, "media_player.kueche", a, 0, Worte{}); !errors.Is(err, abruf.ErrPrivate) && !errors.Is(err, abruf.ErrNoAddress) {
 			t.Errorf("%s: %v", a, err)
 		}
 	}
-	if _, _, err := l.Spielen(t.Context(), "media_player.kueche", adresse, 0); !errors.Is(err, daheim.ErrDraussen) {
+	if _, _, err := l.Spielen(t.Context(), "media_player.kueche", adresse, 0, Worte{}); !errors.Is(err, daheim.ErrDraussen) {
 		t.Errorf("without being at home: %v", err)
 	}
 	if n := len(f.Calls()); n != 0 {
 		t.Errorf("%d calls", n)
 	}
 	f.ApplyCalls(false) // it takes the order and stays silent
-	if _, _, err := l.Spielen(ctx, "media_player.kueche", adresse, 0); !errors.Is(err, ErrStumm) {
+	if _, _, err := l.Spielen(ctx, "media_player.kueche", adresse, 0, Worte{}); !errors.Is(err, ErrStumm) {
 		t.Errorf("silent: %v", err)
 	}
 }
@@ -157,5 +158,26 @@ func TestPositionLaeuftWeiter(t *testing.T) {
 	s.State = "paused"
 	if p, _ := position(s, am.Add(30*time.Second)); p != 100 {
 		t.Errorf("paused %v", p)
+	}
+}
+
+// A Google speaker is told what it plays, for the phones' notice; another is not.
+func TestGoogleErfaehrtDenTitel(t *testing.T) {
+	l, f := boxen(t)
+	f.SetRegistries(nil, nil, []map[string]any{{"entity_id": "media_player.kueche", "platform": "cast"}, {"entity_id": "media_player.bad", "platform": "sonos"}})
+	for id, want := range map[string]string{
+		"kueche": "map[metadata:map[artist:Moos FM images:[map[url:https://example.org/b.jpg]] metadataType:3 title:Folge 1]]",
+		"bad":    "<nil>",
+	} {
+		if _, _, err := l.Spielen(daheim.Erlaubt(t.Context()), "media_player."+id, adresse, 0, Worte{"Folge 1", "Moos FM", "https://example.org/b.jpg"}); err != nil {
+			t.Fatal(err)
+		}
+		c := f.Calls()
+		if got := fmt.Sprint(c[len(c)-1].Data["extra"]); got != want {
+			t.Errorf("%s: %s", id, got)
+		}
+	}
+	if m := (Worte{Titel: "x", Bild: "http://192.168.178.1/b.jpg"}).fuerCast(); fmt.Sprint(m) != "map[metadata:map[artist: metadataType:3 title:x]]" {
+		t.Errorf("a picture without https: %v", m)
 	}
 }

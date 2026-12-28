@@ -374,6 +374,7 @@ type aufBox struct {
 	Sekunden float64 `json:"sekunden"`
 	Was      string  `json:"was"`
 	Wert     float64 `json:"wert"`
+	player.Worte
 }
 
 func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string) error {
@@ -381,7 +382,7 @@ func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string
 	if err := liesDaheim(r, &in); err != nil {
 		return err
 	}
-	sprung, kontext, err := h.boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden)
+	sprung, kontext, err := h.boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden, in.Worte)
 	if err != nil {
 		return ausHaus(err)
 	}

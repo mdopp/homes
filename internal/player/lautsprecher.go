@@ -55,6 +55,22 @@ type Box struct {
 	Google         bool // a Cast device: Google shows on the phones itself what plays there
 }
 
+// Worte are what a Google speaker shows on the phones of what it plays; without
+// them Google writes its player's name there (field report 2026-12-28).
+type Worte struct {
+	Titel string `json:"titel"`
+	Von   string `json:"von"`
+	Bild  string `json:"bild"` // a picture's address on the internet
+}
+
+func (w Worte) fuerCast() map[string]any {
+	m := map[string]any{"metadataType": 3, "title": w.Titel, "artist": w.Von} // 3: a piece of music
+	if strings.HasPrefix(w.Bild, "https://") {
+		m["images"] = []map[string]any{{"url": w.Bild}}
+	}
+	return map[string]any{"metadata": m}
+}
+
 // Did it go to the position? What the app says of it.
 const (
 	SprungJa        = "ja"
@@ -181,7 +197,7 @@ func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, ur
 
 // Spielen plays adresse on the speaker from ab seconds on, and says whether
 // it went there and HA's context id for the act.
-func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float64) (sprung, kontext string, err error) {
+func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float64, worte Worte) (sprung, kontext string, err error) {
 	id, uri, art, err := l.ziel(ctx, id, adresse)
 	if err != nil {
 		return "", "", err
@@ -200,7 +216,11 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	if uri != "" {
 		kontext, err = l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": []string{uri}, "media_type": art, "enqueue": "replace"})
 	} else {
-		kontext, err = l.HA.Call(ctx, "media_player", "play_media", map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"})
+		daten := map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"}
+		if reg, _ := l.HA.CachedRegistry(ctx); worte.Titel != "" && reg.Platforms[id] == "cast" {
+			daten["extra"] = worte.fuerCast()
+		}
+		kontext, err = l.HA.Call(ctx, "media_player", "play_media", daten)
 	}
 	if err != nil {
 		return "", "", err

@@ -529,6 +529,7 @@ type gastAuftrag struct {
 	Sekunden float64  `json:"sekunden"`
 	Was      string   `json:"was"`
 	Wert     float64  `json:"wert"`
+	player.Worte
 }
 
 // auftrag reads one for a speaker of the guest's; nil without an error: said.
@@ -569,7 +570,7 @@ func (g gastFrage) adresseSpielen(w http.ResponseWriter, r *http.Request) error 
 	if tun == gastSender {
 		in.Sekunden = 0
 	}
-	sprung, kontext, err := g.cfg.GastMusik.Boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden)
+	sprung, kontext, err := g.cfg.GastMusik.Boxen.Spielen(r.Context(), in.EntityID, in.URL, in.Sekunden, in.Worte)
 	if err != nil {
 		return napi.AusHaus(err)
 	}

@@ -205,3 +205,12 @@ func TestNapiWartetPerViewer(t *testing.T) {
 		t.Error("the board was asked for anna")
 	}
 }
+
+func TestNamenListe(t *testing.T) {
+	if got := namenListe([]string{"Wohnzimmer ", "Küche", "Wohnzimmer"}); got != "Küche, Wohnzimmer" {
+		t.Errorf("a name twice: %q", got)
+	}
+	if got := namenListe([]string{"d", "c", "b", "a", "a"}); got != "a, b, c und 1 weitere" {
+		t.Errorf("%q", got)
+	}
+}
