@@ -142,6 +142,7 @@ func (l *Liste) Alle(ctx context.Context, person string) ([]MitZeilen, error) {
 // Merken keeps the names of the changes done in dir (HOMES_DATA), so one is
 // not done twice over a restart either.
 func (l *Liste) Merken(dir string) {
+	l.frueher.laden(dir)
 	g := l.getan
 	g.path = filepath.Join(dir, "einkauf-getan.json")
 	if b, err := os.ReadFile(g.path); err == nil {
