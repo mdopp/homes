@@ -58,8 +58,9 @@ type Anzeige struct {
 	ID      string    `json:"id"`
 	Raum    string    `json:"raum,omitempty"` // the room's name in Home Assistant; "": not chosen yet
 	Hash    string    `json:"hash"`
-	Dose    string    `json:"dose,omitempty"` // the switch its charger hangs on; Homes keeps the battery between LadenAb and LadenBis
-	Von     string    `json:"von"`            // the admin who let it in
+	Dose    string    `json:"dose,omitempty"`    // the switch its charger hangs on; Homes keeps the battery between LadenAb and LadenBis
+	Gefragt bool      `json:"gefragt,omitempty"` // an admin said which plug, or none, for this room
+	Von     string    `json:"von"`               // the admin who let it in
 	Seit    time.Time `json:"seit"`
 	Gesehen time.Time `json:"gesehen,omitzero"`
 }
@@ -192,12 +193,16 @@ func (s *Store) Alle() []Anzeige {
 
 // Stellen says which room the display id stands in.
 func (s *Store) Stellen(id, raum string) error {
-	return s.eine(id, func(a *Anzeige) { a.Raum = raum })
+	return s.eine(id, func(a *Anzeige) {
+		if a.Raum != raum { // it hangs on another plug now: the old one is left alone, the admin is asked anew
+			a.Raum, a.Dose, a.Gefragt = raum, "", false
+		}
+	})
 }
 
 // Stecken names the switch the display id charges on; "": none.
 func (s *Store) Stecken(id, dose string) error {
-	return s.eine(id, func(a *Anzeige) { a.Dose = dose })
+	return s.eine(id, func(a *Anzeige) { a.Dose, a.Gefragt = dose, true })
 }
 
 func (s *Store) eine(id string, f func(*Anzeige)) error {

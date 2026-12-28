@@ -97,14 +97,22 @@ type (
 		ID      string `json:"id"`
 		Raum    string `json:"raum"`
 		Dose    string `json:"dose,omitempty"`    // the plug it charges on
+		Fragen  bool   `json:"fragen,omitempty"`  // it has a room and nobody said its plug
 		Akku    *int   `json:"akku,omitempty"`    // %
 		Gesehen int64  `json:"gesehen,omitempty"` // ms, to the hour
+	}
+	// azDose is a switch a display may charge on, with its room.
+	azDose struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Raum string `json:"raum,omitempty"`
 	}
 	azListe struct {
 		Anzeigen []azEintrag `json:"anzeigen"`
 		Raeume   []string    `json:"raeume"`
-		Dosen    []gaDing    `json:"dosen"`          // the switches one may charge on
-		Link     string      `json:"link,omitempty"` // for the QR code, only in the answer that makes it
+		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
+		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
+		Link     string      `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
 	}
 )
 
@@ -404,9 +412,12 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				azNein(w, err)
 				return
 			}
+			if f.Tun == "pruefen" {
+				out.Vorsicht = doseVorsicht(r.Context(), cfg, f.Name)
+			}
 		}
 		for _, a := range cfg.Anzeigen.Alle() {
-			e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose}
+			e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
 			if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
 				e.Akku = &p
 			}
@@ -433,9 +444,11 @@ func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l a
 			return "", cfg.Anzeigen.Stellen(f.ID, f.Name)
 		}
 	case "dose": // "": none any more
-		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d gaDing) bool { return d.ID == f.Name }) {
+		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d azDose) bool { return d.ID == f.Name }) {
 			return "", cfg.Anzeigen.Stecken(f.ID, f.Name)
 		}
+	case "pruefen": // changes nothing; Vorsicht says what speaks against this plug
+		return "", nil
 	case "weg":
 		return "", cfg.Anzeigen.Entfernen(f.ID)
 	}
