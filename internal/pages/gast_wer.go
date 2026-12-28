@@ -173,6 +173,6 @@ func gastApp(sp texte.Sprache, r *http.Request) string {
 	if !strings.Contains(r.UserAgent(), "Android") {
 		return ""
 	}
-	return `<section class=karte><h2>` + html.EscapeString(sp.T("gast.app")) + `</h2><p class=k>` + html.EscapeString(sp.T("gast.app.wozu")) + `</p><p><a class=knopf href="` +
+	return `<section class=karte><h2>` + html.EscapeString(sp.T("gast.app")) + `</h2><p class=k>` + html.EscapeString(sp.T("gast.app.wozu")) + `</p><p><a class=button href="` +
 		app.Quelle + `/releases/latest/download/app-release.apk">` + html.EscapeString(sp.T("gast.app.laden")) + `</a></p></section>`
 }

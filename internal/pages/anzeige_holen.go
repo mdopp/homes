@@ -17,7 +17,7 @@ const anzeigeSeite = "display"
 func anzeigeHolen(w http.ResponseWriter, sp texte.Sprache, nonce string, cfg StartConfig) {
 	t := func(id texte.ID) string { return html.EscapeString(sp.T(id)) }
 	b := gastKopf(sp, nonce, sp.T("anzeige.holen"))
-	b.WriteString(gastOben + "<h1>" + t("anzeige.holen") + "</h1><p>" + t("anzeige.holen.wozu") + `</p><p><a class=knopf href="` +
+	b.WriteString(gastOben + "<h1>" + t("anzeige.holen") + "</h1><p>" + t("anzeige.holen.wozu") + `</p><p><a class=button href="` +
 		html.EscapeString(cfg.AppVersion.Datei()) + `">` + t("gast.app.laden") + "</a></p><p>" + t("anzeige.holen.dann") + "</p>")
 	writePage(w, http.StatusOK, b)
 }
