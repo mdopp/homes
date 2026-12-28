@@ -20,7 +20,6 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/merken"
-	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/namen"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/wikipedia"
@@ -48,7 +47,6 @@ const (
 // Service keeps the answers in Datei, for everyone.
 type Service struct {
 	Wiki    *wikipedia.Client
-	MB      *musicbrainz.Client
 	Fetch   abruf.Fetcher
 	Kennung func(ctx context.Context, band string) string // the band's id in the household's music, "" unknown; nil: no music
 	Datei   string
@@ -59,7 +57,7 @@ type Service struct {
 
 // Neu asks the services themselves.
 func Neu(f abruf.Fetcher, kennung func(context.Context, string) string, datei string) *Service {
-	return &Service{Wiki: wikipedia.New(f), MB: musicbrainz.New(f), Fetch: f, Kennung: kennung, Datei: datei, Now: time.Now}
+	return &Service{Wiki: wikipedia.New(f), Fetch: f, Kennung: kennung, Datei: datei, Now: time.Now}
 }
 
 var (
@@ -73,17 +71,13 @@ func (s *Service) Band(ctx context.Context, name string) (Eintrag, error) {
 	return s.einmal("band:"+name, func() (Eintrag, error) {
 		if s.Kennung != nil {
 			if id := s.Kennung(ctx, name); id != "" {
-				heisst, wd, err := s.MB.Wikidata(ctx, id)
+				heisst, titel, err := s.Wiki.Band(ctx, id)
 				if err != nil {
 					return Eintrag{}, err
 				}
 				if wer := namen.Plain(name); hat(heisst, wer) { // else the id is a namesake's
-					if wd == "" {
+					if titel == "" {
 						return Eintrag{}, wikipedia.ErrKeiner
-					}
-					titel, err := s.Wiki.Titel(ctx, wd)
-					if err != nil {
-						return Eintrag{}, err
 					}
 					return s.artikel(ctx, nil, titel)
 				}

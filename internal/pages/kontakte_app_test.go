@@ -49,7 +49,7 @@ func TestKontakteApp(t *testing.T) {
 	if strings.Join(titel(a), " ") != "Haushalt Meine" || len(a.Teile[1].Kontakte) != 2 || a.Teile[0].Fragen || !a.Teile[1].Fragen {
 		t.Fatalf("anna: %s", roh)
 	}
-	mustNotContain(t, roh, "Emil Geheim", `"gaeste"`)
+	mustNotContain(t, roh, "Emil Geheim", `"gaeste"`, `"einladungen"`)
 	oma := a.Teile[0].Kontakte[0]
 	if oma.UID != "oma" || oma.Name != "Oma Erna" || oma.Seite != "/kontakte/oma" || oma.Zeilen[0].Art != "telefon" || oma.Zeilen[0].Wert != "0170 1234567" || oma.Zeilen[1].Art != "mail" {
 		t.Errorf("a contact of the house: %+v", oma)
@@ -67,6 +67,9 @@ func TestKontakteApp(t *testing.T) {
 	c, roh := ruf("carla") // the admin: no phone's contacts yet, the guests, nobody else's own
 	if strings.Join(titel(c), " ") != "Haushalt Meine Gäste" || !c.Teile[0].Fragen || c.Teile[1].Hinweis == "" || !c.Teile[2].Gaeste || c.Teile[2].Kontakte[0].Name != "Oma" {
 		t.Errorf("the admin: %s", roh)
+	}
+	if len(c.Einladungen) == 0 { // the same as on /napi/gaeste: they are answered in „Kontakte“
+		t.Errorf("the admin's invitations: %s", roh)
 	}
 	mustNotContain(t, roh, "Emil Geheim", "Carla Berg", token)
 }

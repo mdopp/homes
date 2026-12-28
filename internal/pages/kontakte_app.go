@@ -14,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/familie"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/namen"
@@ -28,6 +29,7 @@ type (
 	koAntwort struct {
 		Teile []koTeil `json:"teile"`
 		Satz  string   `json:"satz,omitempty"` // what a button did
+		gaListe
 	}
 	koTeil struct {
 		Titel    string      `json:"titel"`
@@ -113,7 +115,9 @@ func KontakteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 			out.Teile = append(out.Teile, t)
 		}
 		if cfg.Gaeste != nil && isAdmin(r) {
-			out.Teile = append(out.Teile, koGaeste(sp, cfg))
+			t, alle := koGaeste(sp, cfg)
+			now, loc := cfg.clock()
+			out.Teile, out.gaListe = append(out.Teile, t), gaSortiert(sp, alle, now, loc)
 		}
 		fdSagen(w, http.StatusOK, out)
 	}
@@ -230,13 +234,13 @@ func koKarte(ct caldav.Contact, buch string) koKontakt {
 }
 
 // koGaeste are the people of the open invitations; one nobody opened yet by its name.
-func koGaeste(sp texte.Sprache, cfg StartConfig) koTeil {
+func koGaeste(sp texte.Sprache, cfg StartConfig) (koTeil, []gast.Einladung) {
 	t := koTeil{Titel: sp.T("gaeste.titel"), Kontakte: []koKontakt{}, Gaeste: true}
 	alle, err := cfg.Gaeste.Alle()
 	if err != nil {
 		protokoll.Printf("homes: kontakte app: guests: %v", err)
 		t.Hinweis = sp.T("gaeste.liste-weg")
-		return t
+		return t, nil
 	}
 	now, loc := cfg.clock()
 	dazu := func(row cards.Row) { t.Kontakte = append(t.Kontakte, koKontakt{Name: row.Text, Text: row.Detail}) }
@@ -253,7 +257,7 @@ func koGaeste(sp texte.Sprache, cfg StartConfig) koTeil {
 			}
 		}
 	}
-	return t
+	return t, alle
 }
 
 // koTun does a button of a contact's page with the page's own functions: what to say, 200 or why not.

@@ -396,31 +396,6 @@ func (c *Client) Namen(ctx context.Context, ids []string) (map[string][]string, 
 	return m, nil
 }
 
-// Wikidata are the names behind a band's id, its own and its aliases, and
-// what Wikidata calls it („Q123“), "" where MusicBrainz does not say.
-func (c *Client) Wikidata(ctx context.Context, id string) (heisst []string, wd string, err error) {
-	var out struct {
-		Name    string `json:"name"`
-		Aliases []struct {
-			Name string `json:"name"`
-		} `json:"aliases"`
-		Relations relations `json:"relations"`
-	}
-	if err := c.oft(ctx, "artist/"+url.PathEscape(id), url.Values{"inc": {"aliases url-rels"}}, &out); err != nil {
-		return nil, "", err
-	}
-	heisst = []string{out.Name}
-	for _, a := range out.Aliases {
-		heisst = append(heisst, a.Name)
-	}
-	for _, r := range out.Relations {
-		if r.Type == "wikidata" {
-			wd = r.URL.Resource[strings.LastIndex(r.URL.Resource, "/")+1:]
-		}
-	}
-	return heisst, wd, nil
-}
-
 // Titel are the recordings' titles by their ids.
 func (c *Client) Titel(ctx context.Context, ids []string) (map[string]string, error) {
 	var out struct {

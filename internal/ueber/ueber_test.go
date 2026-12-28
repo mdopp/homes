@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/musicbrainz"
 	"github.com/mdopp/homes/internal/wikipedia"
 )
 
@@ -27,6 +26,9 @@ func dienste(t *testing.T, seiten map[string]string) (*Service, *int) {
 		if id := r.URL.Query().Get("ids"); id != "" {
 			wer = id
 		}
+		if was := r.URL.Query().Get("gsrsearch"); was != "" {
+			wer = was
+		}
 		switch b, da := seiten[wer]; {
 		case b == "stumm":
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -40,7 +42,6 @@ func dienste(t *testing.T, seiten map[string]string) (*Service, *int) {
 	f := abruf.Fetcher{AllowPrivate: true}
 	return &Service{
 		Wiki:  &wikipedia.Client{Base: srv.URL, Daten: srv.URL, Fetch: f},
-		MB:    &musicbrainz.Client{Base: srv.URL, Fetch: f, Pause: time.Nanosecond},
 		Fetch: f, Datei: filepath.Join(t.TempDir(), "ueber.json"), Now: time.Now,
 	}, n
 }
@@ -49,10 +50,14 @@ const wiki = "/api/rest_v1/page/summary/"
 
 func TestBand(t *testing.T) {
 	s, _ := dienste(t, map[string]string{
-		"/ws/2/artist/m1":         `{"name":"Nordlicht","relations":[{"type":"wikidata","url":{"resource":"https://www.wikidata.org/wiki/Q7"}}]}`,
-		"/ws/2/artist/m2":         `{"name":"Frida Sund","aliases":[{"name":"Frida"}]}`,
-		"/ws/2/artist/m3":         `{"name":"Sturm"}`,
-		"Q7":                      `{"entities":{"Q7":{"sitelinks":{"dewiki":{"title":"Nordlicht (Kiel)"}}}}}`,
+		"haswbstatement:P434=m1":  `{"query":{"pages":{"70":{"title":"Q7"}}}}`,
+		"haswbstatement:P434=m2":  `{"query":{"pages":{"80":{"title":"Q8"}}}}`,
+		"haswbstatement:P434=m3":  `{"query":{"pages":{"90":{"title":"Q9"}}}}`,
+		"haswbstatement:P434=m9":  `{"batchcomplete":""}`,
+		"haswbstatement:P434=m5":  "stumm",
+		"Q7":                      `{"entities":{"Q7":{"labels":{"mul":{"value":"Nordlicht"}},"sitelinks":{"dewiki":{"title":"Nordlicht (Kiel)"}}}}}`,
+		"Q8":                      `{"entities":{"Q8":{"labels":{"de":{"value":"Frida Sund"}},"aliases":{"de":[{"value":"Frida"}]},"sitelinks":{"dewiki":{"title":"Frida Sund"}}}}}`,
+		"Q9":                      `{"entities":{"Q9":{"labels":{"de":{"value":"Sturm"}},"sitelinks":{}}}}`,
 		wiki + "Nordlicht_(Kiel)": artikel("Nordlicht (Kiel)", "aus Kiel", "Nordlicht spielt See\u00admannslieder."),
 		wiki + "Frida_(Band)":     artikel("Frida (Band)", "deutsche Rockband", "Frida ist eine Band."),
 		wiki + "Frida":            artikel("Frida", "Sängerin der Fünfziger", "Falsch."),
@@ -76,6 +81,14 @@ func TestBand(t *testing.T) {
 	s.Kennung = func(context.Context, string) string { return "m3" } // the collection took it for a namesake
 	if e, err := s.Band(context.Background(), "Frida"); err != nil || e.Text != "Frida ist eine Band." {
 		t.Errorf("a namesake's id: %+v %v", e, err)
+	}
+	s.Kennung = func(context.Context, string) string { return "m9" } // Wikidata does not know the id
+	if e, err := s.Band(context.Background(), "Frida"); err != nil || e.Text != "Frida ist eine Band." {
+		t.Errorf("an unknown id: %+v %v", e, err)
+	}
+	s.Kennung = func(context.Context, string) string { return "m5" }
+	if _, err := s.Band(context.Background(), "Stille"); err == nil {
+		t.Error("silence is not „nothing known“")
 	}
 }
 
