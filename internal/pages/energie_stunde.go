@@ -108,6 +108,7 @@ type wahlBalken struct {
 	name      []string
 	verbrauch []float64
 	hat       []bool
+	stunden   []energie.Stunde // each bar's amounts
 	wahl      int
 }
 
@@ -147,6 +148,7 @@ func wahlOf(view string, bs []bucket, a amounts, geraete []geraet, now time.Time
 		}
 		w.zeile, w.name, w.worte = append(w.zeile, zeile), append(w.name, name), append(w.worte, [2]string{haus, dinge})
 		w.verbrauch, w.hat = append(w.verbrauch, s.Verbrauch()), append(w.hat, hat)
+		w.stunden = append(w.stunden, s)
 		if hat && !at.After(now) {
 			w.wahl = i
 		}
@@ -185,9 +187,14 @@ func wahlWorte(s energie.Stunde, hat bool) (haus, dinge string) {
 		}
 	}
 	haus = strings.Join(parts, " · ")
+	return haus, meiste(s)
+}
+
+// meiste are the three devices that used most, and the rest.
+func meiste(s energie.Stunde) string {
 	top, rest := s.Top(3)
 	if len(top) == 0 {
-		return haus, ""
+		return ""
 	}
 	var gs []string
 	for _, g := range top {
@@ -196,7 +203,7 @@ func wahlWorte(s energie.Stunde, hat bool) (haus, dinge string) {
 	if rest >= 0.005 {
 		gs = append(gs, "Rest "+stundeKWh(rest)+" kWh")
 	}
-	return haus, strings.Join(gs, " · ")
+	return strings.Join(gs, " · ")
 }
 
 // stundeKWh is a bar's amount: to two places below 0,1 (0,05), to one

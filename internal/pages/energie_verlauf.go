@@ -315,10 +315,7 @@ func vergleiche(now time.Time, loc *time.Location, daily amounts) (out []zahlen)
 			if !ok {
 				continue
 			}
-			from := c.from
-			for from.Before(today) && back(from, c.years, c.months, false).Before(first) {
-				from = from.AddDate(0, 0, 1)
-			}
+			from := gemeinsamAb(c.from, today, first, c.years, c.months)
 			if !from.Before(today) { // HA does not have the earlier days yet
 				at := first.AddDate(c.years, c.months, 0)
 				if at.Before(c.from) {
@@ -349,6 +346,15 @@ func vergleiche(now time.Time, loc *time.Location, daily amounts) (out []zahlen)
 		out = append(out, zahlen{title: c.title, klasse: "vergleich", hinweis: "Verglichen mit " + c.than(), z: items})
 	}
 	return out
+}
+
+// gemeinsamAb is the first day from from on whose earlier counterpart HA
+// has too (first: its first day); today when there is none.
+func gemeinsamAb(from, today, first time.Time, years, months int) time.Time {
+	for from.Before(today) && back(from, years, months, false).Before(first) {
+		from = from.AddDate(0, 0, 1)
+	}
+	return from
 }
 
 // html is one key figure: its name, the number, the delta, one quiet

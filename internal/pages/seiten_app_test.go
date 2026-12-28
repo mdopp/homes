@@ -201,3 +201,22 @@ func TestEnergieApp(t *testing.T) {
 		t.Errorf("no meters: %s", roh)
 	}
 }
+
+// The drawn house: each node's power, the grid and the battery into the
+// house above 0; the night is HA's sun's.
+func TestEnergieAppJetztAlsBild(t *testing.T) {
+	fake, hc := house(t)
+	energyHouse(t, fake)
+	fake.Set("sun.sun", "below_horizon", nil)
+	var a enAntwort
+	appRuf(t, EnergieApp(StartConfig{HA: hc, Loc: berlin(t)}), "/napi/energie", "", "", &a)
+	if a.Jetzt == nil || !a.Jetzt.Nacht || a.Jetzt.Satz != "Die Sonne schafft alles" {
+		t.Fatalf("now: %+v", a.Jetzt)
+	}
+	want := map[string]float64{"solar": 3420, "haus": 1180, "netz": -1840, "akku": -400}
+	for _, k := range a.Jetzt.Knoten {
+		if k.Watt == nil || *k.Watt != want[k.ID] {
+			t.Errorf("%s: %+v", k.ID, k)
+		}
+	}
+}

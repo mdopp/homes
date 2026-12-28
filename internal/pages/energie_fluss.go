@@ -480,12 +480,20 @@ func flussHTML(f fluss) string {
 // autarkie is, over a span, the share of what the house used that did not
 // come from the grid; "" where that cannot be said.
 func (f fluss) autarkie() string {
+	if e, ok := f.eigen(); ok {
+		return share(e)
+	}
+	return ""
+}
+
+// eigen is the share of what the house used that did not come from the grid, 0–1.
+func (f fluss) eigen() (float64, bool) {
 	k, ok := f.kanten()
 	in := k.solarHaus + k.akkuHaus + k.netzHaus
 	if !f.spanne || !ok || !f.da["solar"] || !f.da["netz"] || in < f.least() {
-		return ""
+		return 0, false
 	}
-	return share((k.solarHaus + k.akkuHaus) / in)
+	return (k.solarHaus + k.akkuHaus) / in, true
 }
 
 // percent0 is a percent value as a whole number: "74 %".

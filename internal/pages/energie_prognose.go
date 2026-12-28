@@ -182,12 +182,7 @@ func prognose(today, yearStart time.Time, loc *time.Location, daily amounts) (za
 	sel := reihen[0]
 	year := today.Year()
 	title := "Prognose bis Jahresende " + strconv.Itoa(year) + " (geschätzt)"
-	how := "Bis gestern gemessen, der Rest geschätzt "
-	if sel.wieVorjahr {
-		how += "wie im Vorjahr"
-	} else {
-		how += "nach dem Tagesmittel bisher"
-	}
+	how := wieGeschaetzt(sel.wieVorjahr)
 	if sel.since.After(yearStart) {
 		how += " · gezählt ab dem " + strconv.Itoa(sel.since.Day()) + ". " + months[sel.since.Month()-1]
 	}
@@ -205,6 +200,14 @@ func prognose(today, yearStart time.Time, loc *time.Location, daily amounts) (za
 		out.z = append(out.z, z)
 	}
 	return out, true
+}
+
+// wieGeschaetzt says how the rest of a span is estimated.
+func wieGeschaetzt(wieVorjahr bool) string {
+	if wieVorjahr {
+		return "Bis gestern gemessen, der Rest geschätzt wie im Vorjahr"
+	}
+	return "Bis gestern gemessen, der Rest geschätzt nach dem Tagesmittel bisher"
 }
 
 // roughWords is an estimate: whole kWh from 10 on — an estimate has no
