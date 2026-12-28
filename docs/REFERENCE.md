@@ -295,7 +295,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   "text"}],"laeuft":{"raum","titel","von","spielt"},"strom":{"sonne","haus",
   "netz","akku"} (W, %; `netz` below zero is fed in),"an":[lamps],"timer":[{"id",
   "name","rest" (ms, below zero once it rang),"steht"}],"jemand" (the room's
-  motion sensors; absent without one),"stumm":["kalender","einkauf","haus"]}`:
+  motion sensors; absent without one),"licht" (a lamp of the room is on),"stumm":["kalender","einkauf","haus"]}`:
   the household's calendars only, never a person's own or a Google mirror. `POST
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",

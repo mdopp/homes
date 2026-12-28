@@ -54,6 +54,7 @@ type (
 		An      []string  `json:"an"` // the lamps that are on
 		Timer   []azTimer `json:"timer"`
 		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
+		Licht   bool      `json:"licht,omitempty"`  // a lamp of the room is on: whoever sits still is still there
 		Stumm   []string  `json:"stumm,omitempty"`  // kalender, einkauf, haus: not reached, never shown as empty
 	}
 	azZeile struct {
@@ -311,6 +312,7 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string) er
 	reg, _ := cfg.HA.CachedRegistry(ctx)
 	for _, l := range litLamps(states, reg.Hidden) {
 		out.An = append(out.An, friendly(l))
+		out.Licht = out.Licht || raum != "" && reg.Rooms[l.EntityID] == raum
 	}
 	out.Jemand = anzeigeJemand(states, reg, raum)
 	if !cfg.OhneEnergie {

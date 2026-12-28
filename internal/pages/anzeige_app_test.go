@@ -113,7 +113,7 @@ func TestAnzeige(t *testing.T) {
 		}
 		return out
 	}
-	if a := tu(""); a.Raum != "" || a.Jemand != nil {
+	if a := tu(""); a.Raum != "" || a.Jemand != nil || a.Licht {
 		t.Errorf("before it has a room: %+v", a)
 	}
 	if _, code, _ := ruf(imWLAN, neu.Token, AnzeigePfad, `{"tun":"raum","name":"Keller"}`); code != 410 {
@@ -122,7 +122,7 @@ func TestAnzeige(t *testing.T) {
 	a := tu(`{"tun":"raum","name":"Küche"}`)
 	_, _, roh = ruf(imWLAN, neu.Token, AnzeigePfad, "")
 	if a.Raum != "Küche" || len(a.Heute) != 1 || a.Heute[0] != (azZeile{Text: "Zahnarzt", Wann: "13:00–14:00"}) || len(a.Morgen) != 1 || a.Morgen[0].Text != "Restmüll" ||
-		len(a.Einkauf) != 1 || a.Einkauf[0].Text != "Milch" || len(a.An) != 1 || a.An[0] != "Küchenlicht" || len(a.Stumm) != 0 {
+		len(a.Einkauf) != 1 || a.Einkauf[0].Text != "Milch" || len(a.An) != 1 || a.An[0] != "Küchenlicht" || !a.Licht || len(a.Stumm) != 0 {
 		t.Errorf("%s", roh)
 	}
 	mustNotContain(t, roh, "Geheimes Treffen", "Schon vorbei", "anna", "Haustür")
