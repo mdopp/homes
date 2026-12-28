@@ -172,6 +172,19 @@ func (s *Service) Alle(ctx context.Context) ([]Sender, error) {
 	return alle, nil
 }
 
+// Einer is the house's station of that address, with its website.
+func (s *Service) Einer(ctx context.Context, adresse string) (Sender, bool) {
+	s.mu.Lock()
+	alle, _ := s.lesen()
+	s.mu.Unlock()
+	i := slices.IndexFunc(alle, func(d Sender) bool { return d.URL == adresse })
+	if i < 0 {
+		return Sender{}, false
+	}
+	s.ergaenzen(ctx, &alle[i])
+	return alle[i], true
+}
+
 // Ist reports whether adresse is a station of the house, by its own address
 // or the secure one a phone plays.
 func (s *Service) Ist(_ context.Context, adresse string) bool {

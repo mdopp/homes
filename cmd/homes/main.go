@@ -72,6 +72,7 @@ import (
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/telefon"
+	"github.com/mdopp/homes/internal/ueber"
 	"github.com/mdopp/homes/internal/uebernahme"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
@@ -311,7 +312,7 @@ func gastMusikOf(s site) *pages.GastMusik {
 	if s.napi.HA == nil || s.napi.Radio == nil && s.napi.Sammlung == nil && s.podcasts == nil {
 		return nil
 	}
-	m := &pages.GastMusik{Boxen: s.napi.Boxen, Radio: s.napi.Radio, Pods: s.podcasts}
+	m := &pages.GastMusik{Boxen: s.napi.Boxen, Radio: s.napi.Radio, Ueber: s.napi.Ueber, Pods: s.podcasts}
 	if s.napi.Sammlung != nil {
 		a := s.napi.Sammlung
 		m.Listen, m.Alles, m.Lieder, m.Bild, m.Welle, m.Text, m.Ton = a.Listen, a.FuerGast, a.Stuecke, a.Bild, a.Welle, a.Text, a.Ton
@@ -673,6 +674,7 @@ func main() {
 	}
 	cfg.AppVersion = appversion.New(hh.Fetcher)
 	mischer := mixFromEnv(hh.Fetcher, dataDir, hh.Loc)
+	cfg.Ueber = ueberFromEnv(mischer, hh.Fetcher, dataDir)
 	cfg.Sammlung, cfg.Party = sammlungFromEnv(mischer, hh.Fetcher, dataDir), party.FromEnv()
 	st := site{napi: cfg, hh: hh, store: store, ops: ops, proxySecret: proxySecret, laibURL: laibURL,
 		publicURL: os.Getenv("HOMES_PUBLIC_URL"), tickets: werkstatt.FromEnv(), anmeldung: werkstatt.AnmeldungFromEnv(), favorites: cfg.Favorites, bote: b, notify: nt, podcasts: pods, gesehen: gs, mix: mischer,
@@ -780,6 +782,16 @@ func mixFromEnv(f abruf.Fetcher, dir string, loc *time.Location) *mix.Service {
 	m := mix.Open(key, eigen.Musikordner, listenbrainz.New(f), musicbrainz.New(f), dir, loc)
 	m.Liste = charts.New(f)
 	return m
+}
+
+// ueberFromEnv says who a band, an author and a station is; bands by the
+// ids of the household's music where there is one.
+func ueberFromEnv(m *mix.Service, f abruf.Fetcher, dir string) *ueber.Service {
+	var kennung func(context.Context, string) string
+	if m != nil {
+		kennung = m.Kennung
+	}
+	return ueber.Neu(f, kennung, filepath.Join(dir, "ueber.json"))
 }
 
 // sammlungFromEnv is the music in the app's player, with the same two.
