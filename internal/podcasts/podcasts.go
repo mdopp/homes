@@ -45,13 +45,17 @@ var ErrNoFeed = protokoll.Errorf("Unter dieser Adresse ist kein Podcast-Feed.")
 
 // Service is the podcasts: how feeds are fetched, and the store.
 type Service struct {
-	Fetch  abruf.Fetcher
-	Stimme string // the voice's file; "": none
-	path   string
-	mu     sync.Mutex
+	Fetch   abruf.Fetcher
+	Stimme  string // the voice's file; "": none
+	Quellen string // the box's own directories to search (Quelle); "": Homes' alone
+	path    string
+	mu      sync.Mutex
 
 	feedsMu sync.Mutex
 	feeds   map[string]gelesen
+
+	bilderMu sync.Mutex
+	bilder   map[string]string // bildMerken
 }
 
 // Open is the service with its store in dir.
@@ -62,6 +66,7 @@ func Open(dir string) *Service {
 // FromEnv is Open, with the voice's file in HOMES_RADIO_DIR if there is one.
 func FromEnv(dir string) *Service {
 	s := Open(dir)
+	s.Quellen = os.Getenv("HOMES_PODCAST_QUELLEN")
 	if d := os.Getenv("HOMES_RADIO_DIR"); d != "" {
 		s.Stimme = filepath.Join(d, Stimme)
 	}
@@ -99,7 +104,7 @@ func (s *Service) Abonnieren(ctx context.Context, person, link string) (Ergebnis
 	if person == "" {
 		return Ergebnis{}, protokoll.Errorf("Abonnieren geht nur angemeldet.")
 	}
-	found, err := FindFeed(ctx, s.Fetch, link)
+	found, err := FindFeed(ctx, s.Fetch, quellen(s.Quellen), link)
 	if err != nil {
 		return Ergebnis{}, err
 	}
@@ -235,7 +240,7 @@ func (s *Service) AusLink(ctx context.Context, person, link string) (Ergebnis, b
 // is); any other error is the box's trouble, said in a sentence by the
 // caller.
 func Bekannt(err error) bool {
-	for _, e := range []error{ErrNoFeed, ErrNoFeedFound, ErrSpotifyOnly, abruf.ErrNoAddress, abruf.ErrPrivate, abruf.ErrNoAnswer} {
+	for _, e := range []error{ErrNoFeed, ErrNoFeedFound, ErrSpotifyOnly, ErrStumm, abruf.ErrNoAddress, abruf.ErrPrivate, abruf.ErrNoAnswer} {
 		if errors.Is(err, e) {
 			return true
 		}

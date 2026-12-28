@@ -4199,10 +4199,24 @@ All of it is the device's person's alone (a phone that is nobody's: 403),
 in the module `podcasts`; an error is `{"fehler": a sentence}`.
 `internal/napi/hoeren.go`, `internal/player`, `internal/abs`.
 
+**Finding a podcast by its name** (owner 2026-12-28) asks the directories of
+`internal/podcasts/quellen.json` at once: Apple, fyyd, Podverse. An entry says
+where a directory is asked and what its JSON calls a hit's feed, name, maker,
+picture and episodes; nothing is programmed per directory. A new one is an
+entry and a recorded answer in `testdata/quellen/<name>.json`, which
+`TestJedeQuelle` reads with it; on a box, a file of the same shape named by
+`HOMES_PODCAST_QUELLEN` adds one, replaces one by name or leaves one out
+(`"aus": true`). Once a day each is asked its `probe`, and the log says which
+one no longer answers as described. A silent one does not stop the others.
+Only the typed words go out, from the box, never who asks. What wants a login
+or answers no JSON does not fit.
+
 | Route | Body | Answer |
 |---|---|---|
 | `GET /napi/hoeren/podcasts` | | `{podcasts: [{feed, titel}], stellen: [stelle]}`, last heard first |
 | `POST /napi/hoeren/podcasts` | `{link}` | `{titel, satz, schon}` |
+| `GET /napi/hoeren/podcasts/suche?q=` | | `{treffer: [{feed, titel, von?, bild?, folgen?, zuletzt?, da?}]}`: podcasts by their name, the fitting ones first; `bild` for the next route, `zuletzt` the day of the newest episode, `da`: subscribed already. Subscribed with `{link: feed}` |
+| `GET /napi/hoeren/podcasts/bild?i=` | | the picture of a hit, fetched by Homes |
 | `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
 | `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
 | `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, dazu_ms, stelle?}]}` by title; `dazu_ms`: when it came to the library |

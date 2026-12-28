@@ -728,6 +728,7 @@ func main() {
 	go dienstePflegen(ctx, start, st.napi.Module, 30*time.Second, time.Hour)
 	go st.napi.AppVersion.Laufen(ctx, 5*time.Minute)
 	go bandsVorholen(ctx, st.napi)
+	go st.hh.Podcasts.Pruefen(ctx)
 	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten
 	go st.gaeste.Pflegen(ctx, time.Hour)                                        // what a guest kept goes with the invitation
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
