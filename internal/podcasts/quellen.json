@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Apple",
+    "adresse": "https://itunes.apple.com/search?media=podcast&country=DE&limit=25&term={suche}",
+    "treffer": "results",
+    "feed": "feedUrl",
+    "titel": "collectionName",
+    "von": "artistName",
+    "bild": "artworkUrl600",
+    "folgen": "trackCount",
+    "zuletzt": "releaseDate",
+    "probe": "lage der nation"
+  },
+  {
+    "name": "fyyd",
+    "adresse": "https://api.fyyd.de/0.2/search/podcast?count=25&term={suche}",
+    "treffer": "data",
+    "feed": "xmlURL",
+    "titel": "title",
+    "von": "author",
+    "bild": "layoutImageURL",
+    "folgen": "episode_count",
+    "zuletzt": "lastpub",
+    "probe": "lage der nation"
+  },
+  {
+    "name": "Podverse",
+    "adresse": "https://api.podverse.fm/api/v1/podcast?page=1&sort=top-past-year&searchTitle={suche}",
+    "treffer": "0",
+    "feed": "feedUrls.0.url",
+    "titel": "title",
+    "von": "authors.0.name",
+    "bild": "shrunkImageUrl",
+    "folgen": "",
+    "zuletzt": "lastEpisodePubDate",
+    "probe": "lage der nation"
+  }
+]

@@ -1,0 +1,85 @@
+{
+ "status": 1,
+ "msg": "ok",
+ "meta": {
+  "paging": {
+   "count": 20,
+   "page": 0,
+   "first_page": 0,
+   "last_page": 0,
+   "next_page": null,
+   "prev_page": null
+  },
+  "API_INFO": {
+   "API_VERSION": "0.2"
+  },
+  "SERVER": "88.99.101.163",
+  "duration": 0
+ },
+ "data": [
+  {
+   "title": "Lage der Nation - der Politik-Podcast aus Berlin",
+   "id": 44980,
+   "xmlURL": "https://feeds.lagedernation.org/feeds/ldn-mp3.xml",
+   "htmlURL": "https://lagedernation.org",
+   "imgURL": "https://lagedernation.org/wp-content/blogs.dir/10/files/2020/06/apple_podcast_artwork_reverse.png",
+   "status": 200,
+   "status_since": "2026-12-25 17:44:06",
+   "slug": "lage-der-nation",
+   "layoutImageURL": "https://img-1.fyyd.de/pd/layout/44980f2718c38e30e0b67eea55031f632653b.jpg",
+   "thumbImageURL": "https://img-1.fyyd.de/pd/thumbs/44980f2718c38e30e0b67eea55031f632653b.png",
+   "smallImageURL": "https://img-1.fyyd.de/pd/small/44980f2718c38e30e0b67eea55031f632653b.jpg",
+   "microImageURL": "https://img-1.fyyd.de/pd/micro/44980f2718c38e30e0b67eea55031f632653b.png",
+   "language": "de",
+   "generator": "Podlove Podcast Publisher v4.5.11",
+   "categories": [
+    155,
+    160,
+    181
+   ],
+   "lastpub": "2026-12-26T12:58:26+01:00",
+   "rank": 136,
+   "url_fyyd": "https://fyyd.de/podcast/lage-der-nation/0",
+   "description": "Jede Woche lassen Philip Banse und Ulf Buermeyer die politische Woche Revue passieren und kommentieren die Lage der Nation.",
+   "subtitle": "Wöchentliche Analyse der politischen Ereignisse in Deutschland und der Welt - mit Philip Banse und Ulf Buermeyer",
+   "tcolor": "#fff",
+   "color": "#1c3b83",
+   "episode_count": 523,
+   "iflags": null,
+   "paymentURL": "https://plus.lagedernation.org/",
+   "author": "Philip Banse & Ulf Buermeyer"
+  },
+  {
+   "title": "The Pioneer White House Briefing",
+   "id": 68480,
+   "xmlURL": "https://access.acast.com/rss/race-to-the-white-house",
+   "htmlURL": "https://www.thepioneer.de/originals/race-to-the-white-house",
+   "imgURL": "https://assets.pippa.io/shows/62bab93c6a4a28edaa633176/1773596163025-0fb96bb1-a4e6-4915-8a45-d2647df11c59.jpeg",
+   "status": 200,
+   "status_since": "2026-08-06 10:42:05",
+   "slug": "race-to-the-white-house-der-podcast-aus-dem-inneren-des-praesidentschaftswahlkampfs",
+   "layoutImageURL": "https://img-1.fyyd.de/pd/layout/6848000e361b4184e35277e9f42a879b731c7.jpg",
+   "thumbImageURL": "https://img-1.fyyd.de/pd/thumbs/6848000e361b4184e35277e9f42a879b731c7.png",
+   "smallImageURL": "https://img-1.fyyd.de/pd/small/6848000e361b4184e35277e9f42a879b731c7.jpg",
+   "microImageURL": "https://img-1.fyyd.de/pd/micro/6848000e361b4184e35277e9f42a879b731c7.png",
+   "language": "de",
+   "generator": "acast.com",
+   "categories": [
+    155,
+    160,
+    181
+   ],
+   "lastpub": "2025-05-01T03:00:00+02:00",
+   "rank": 1,
+   "url_fyyd": "https://fyyd.de/podcast/race-to-the-white-house-der-podcast-aus-dem-inneren-des-praesidentschaftswahlkampfs/0",
+   "description": "Julius van de Laar und Gordon Repinski sprechen in dieser Folge über die Town Hall-Meetings, die Trump und Biden zur gleichen Zeit, aber getrennt voneinander abgehalten haben. Sie beleuchten zudem, wie Demokraten und Republikaner versuchen die Wähler der Gegenseite davon abhalten wollen ihre Stimme abzugeben.&nbsp;Außerdem: Wie Basketballer Lebron James und weitere prominente Sportler auch im Wahlkampf klar Stellung für die Demokraten beziehen, Kanye West veröffentlicht einen seltsamen Wahl-Werbespot und was kommende Woche im Wahlkampf wichtig wird.",
+   "subtitle": "Wie US-Wähler von den Urnen ferngehalten werden sollen",
+   "tcolor": "#fff",
+   "color": "#7414aa",
+   "episode_count": 42,
+   "iflags": "99",
+   "paymentURL": null,
+   "author": "The Pioneer"
+  }
+ ]
+}

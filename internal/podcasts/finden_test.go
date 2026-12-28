@@ -19,7 +19,13 @@ func TestFindFeed(t *testing.T) {
 		switch r.URL.Path {
 		case "/feed.xml":
 			w.Header().Set("Content-Type", "application/rss+xml")
-			w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Lage</title></channel></rss>`))
+			w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Lage</title><item><enclosure url="x.mp3" type="audio/mpeg"/></item></channel></rss>`))
+		case "/news.xml":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Neues vom Verzeichnis</title></channel></rss>`))
+		case "/verzeichnis":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><head><link rel="alternate" type="application/rss+xml" href="/news.xml"></head><body><script>{"webFeed":"http:\/\/` + r.Host + `\/feed.xml"}</script></body></html>`))
 		case "/podcast":
 			w.Header().Set("Content-Type", "text/html")
 			w.Write([]byte(`<html><head><link rel="alternate" type="application/rss+xml" title="Feed" href="/feed.xml"></head></html>`))
@@ -40,7 +46,7 @@ func TestFindFeed(t *testing.T) {
 			w.Write([]byte(`{"results":[]}`))
 		case "/search":
 			if strings.Contains(r.URL.Query().Get("term"), "Lage der Nation") {
-				w.Write([]byte(`{"results":[{"feedUrl":"https://feeds.example/lage"}]}`))
+				w.Write([]byte(`{"results":[{"feedUrl":"https://feeds.example/andere","collectionName":"Die Lage"},{"feedUrl":"https://feeds.example/lage","collectionName":"Lage der Nation – Politik"}]}`))
 				return
 			}
 			w.Write([]byte(`{"results":[]}`))
@@ -50,24 +56,29 @@ func TestFindFeed(t *testing.T) {
 	old := appleBase
 	appleBase = srv.URL
 	defer func() { appleBase = old }()
+	qs := []Quelle{{Name: "x", Adresse: srv.URL + "/search?term={suche}", Treffer: "results", Feed: "feedUrl", Titel: "collectionName"}}
 	f := abruf.Fetcher{AllowPrivate: true}
 	ctx := context.Background()
 	for link, want := range map[string]string{
 		srv.URL + "/feed.xml":              srv.URL + "/feed.xml",
 		"Hör mal: " + srv.URL + "/podcast": srv.URL + "/feed.xml",
+		srv.URL + "/verzeichnis":           srv.URL + "/feed.xml", // not the directory's own news
 	} {
-		if got, err := FindFeed(ctx, f, link); err != nil || got.Feed != want || got.ByName != "" {
+		if got, err := FindFeed(ctx, f, qs, link); err != nil || got.Feed != want || got.ByName != "" {
 			t.Errorf("%s → %+v %v", link, got, err)
 		}
 	}
 	// Apple's page: the id through the lookup, without fetching the page (here a podcasts.apple.com address cannot be reached)
-	if got, err := FindFeed(ctx, f, "https://podcasts.apple.com/de/podcast/lage-der-nation/id1234567"); err != nil || got.Feed != "https://feeds.example/lage" {
+	if got, err := FindFeed(ctx, f, qs, "https://podcasts.apple.com/de/podcast/lage-der-nation/id1234567"); err != nil || got.Feed != "https://feeds.example/lage" {
 		t.Errorf("apple: %+v %v", got, err)
 	}
-	if got, err := FindFeed(ctx, f, srv.URL+"/show/abc"); err != nil || got.Feed != "https://feeds.example/lage" || got.ByName != "Lage der Nation" {
+	if got, err := FindFeed(ctx, f, qs, srv.URL+"/show/abc"); err != nil || got.Feed != "https://feeds.example/lage" || got.ByName != "Lage der Nation" {
 		t.Errorf("by name: %+v %v", got, err)
 	}
-	if _, err := FindFeed(ctx, f, srv.URL+"/leer"); !errors.Is(err, ErrNoFeedFound) {
+	if _, err := FindFeed(ctx, f, qs, srv.URL+"/show/nur"); !errors.Is(err, ErrNoFeedFound) {
+		t.Errorf("no podcast of that name: %v", err)
+	}
+	if _, err := FindFeed(ctx, f, qs, srv.URL+"/leer"); !errors.Is(err, ErrNoFeedFound) {
 		t.Errorf("nothing: %v", err)
 	}
 }

@@ -32,6 +32,7 @@ var ErrSpotifyOnly = protokoll.Errorf("Diesen Podcast gibt es offenbar nur bei S
 var (
 	reAppleID  = regexp.MustCompile(`/id(\d{5,})`)
 	reAltFeed  = regexp.MustCompile(`(?is)<link\s[^>]*>`)
+	reFeedLink = regexp.MustCompile(`(?i)["'](https?:(?:\\?/){2}[^"'\s<>]*(?:\.rss|\.xml|/feed|/rss)/?(?:\?[^"'\s<>]*)?)["']`) // a link, or in the page's data
 	reHref     = regexp.MustCompile(`(?is)href\s*=\s*["']([^"']+)["']`)
 	reType     = regexp.MustCompile(`(?is)type\s*=\s*["']application/(rss|atom)\+xml["']`)
 	reTitleTag = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
@@ -40,9 +41,9 @@ var (
 
 // FindFeed is the feed behind a link someone sent: the feed itself, an
 // Apple Podcasts page (by its id through Apple's lookup), a website's
-// feed link, or — for a Spotify show or a page without one — a search on
-// Apple's directory by the show's name.
-func FindFeed(ctx context.Context, f abruf.Fetcher, link string) (Found, error) {
+// feed that carries audio, or — for a Spotify show or a page without one —
+// the podcast of the show's name in the directories (suche.go).
+func FindFeed(ctx context.Context, f abruf.Fetcher, qs []Quelle, link string) (Found, error) {
 	u, err := abruf.Address(link)
 	if err != nil {
 		return Found{}, err
@@ -65,23 +66,18 @@ func FindFeed(ctx context.Context, f abruf.Fetcher, link string) (Found, error) 
 	}
 	spotify := strings.HasSuffix(host, "spotify.com")
 	if !spotify {
-		for _, l := range reAltFeed.FindAllString(body, -1) {
-			if !reType.MatchString(l) {
-				continue
-			}
-			if h := reHref.FindStringSubmatch(l); h != nil {
-				if ref, err := url.Parse(html.UnescapeString(h[1])); err == nil {
-					base, _ := url.Parse(final)
-					return Found{Feed: base.ResolveReference(ref).String()}, nil
-				}
-			}
+		if feed := seitenFeed(ctx, f, final, body); feed != "" {
+			return Found{Feed: feed}, nil
 		}
 	}
 	name := pageName(body)
 	if name == "" {
 		return Found{}, ErrNoFeedFound
 	}
-	feed, err := appleLookup(ctx, f, appleBase+"/search?media=podcast&limit=1&term="+url.QueryEscape(name))
+	feed, err := nachName(ctx, f, qs, name)
+	if err == ErrStumm {
+		return Found{}, err
+	}
 	if err != nil {
 		if spotify {
 			return Found{}, ErrSpotifyOnly
@@ -90,6 +86,44 @@ func FindFeed(ctx context.Context, f abruf.Fetcher, link string) (Found, error) 
 	}
 	return Found{Feed: feed, ByName: name, Spotify: spotify}, nil
 }
+
+// seitenFeed is the feed with audio a page names: the ones it declares, then
+// the ones it links to. A directory's page declares its own news and links
+// to the show's feed (podcast.de, owner 2026-12-28).
+func seitenFeed(ctx context.Context, f abruf.Fetcher, final, body string) string {
+	base, err := url.Parse(final)
+	if err != nil {
+		return ""
+	}
+	var hin []string
+	for _, l := range reAltFeed.FindAllString(body, -1) {
+		if h := reHref.FindStringSubmatch(l); h != nil && reType.MatchString(l) {
+			hin = append(hin, h[1])
+		}
+	}
+	for _, m := range reFeedLink.FindAllStringSubmatch(body, -1) {
+		hin = append(hin, strings.ReplaceAll(m[1], `\/`, "/"))
+	}
+	gefragt := map[string]bool{}
+	for _, h := range hin {
+		ref, err := url.Parse(html.UnescapeString(h))
+		if err != nil {
+			continue
+		}
+		u := base.ResolveReference(ref)
+		if gefragt[u.String()] || len(gefragt) == seitenFeeds {
+			continue
+		}
+		gefragt[u.String()] = true
+		if _, _, raw, _, err := f.Get(ctx, u); err == nil && audioFeed(string(raw[:min(len(raw), 1<<20)])) {
+			return u.String()
+		}
+	}
+	return ""
+}
+
+// seitenFeeds is how many addresses of one page are looked at.
+const seitenFeeds = 6
 
 // isFeed is an RSS or Atom document.
 func isFeed(ct, body string) bool {
@@ -118,8 +152,7 @@ func pageName(body string) string {
 	return strings.TrimSpace(name)
 }
 
-// appleLookup asks Apple's podcast directory (lookup or search) and takes
-// the first result's feedUrl.
+// appleLookup asks Apple's podcast directory for one podcast's feedUrl.
 func appleLookup(ctx context.Context, f abruf.Fetcher, api string) (string, error) {
 	u, err := url.Parse(api)
 	if err != nil {
@@ -174,27 +207,7 @@ func PodcastLink(ctx context.Context, f abruf.Fetcher, link string) bool {
 	if isFeed(ct, body) {
 		return audioFeed(body)
 	}
-	for _, l := range reAltFeed.FindAllString(body, -1) {
-		if !reType.MatchString(l) {
-			continue
-		}
-		h := reHref.FindStringSubmatch(l)
-		if h == nil {
-			continue
-		}
-		ref, err := url.Parse(html.UnescapeString(h[1]))
-		if err != nil {
-			continue
-		}
-		base, _ := url.Parse(final)
-		fu := base.ResolveReference(ref)
-		_, _, feed, _, err := f.Get(ctx, fu)
-		if err == nil && audioFeed(string(feed[:min(len(feed), 1<<20)])) {
-			return true
-		}
-		break // the page's first feed is its own; a second is a comments feed
-	}
-	return false
+	return seitenFeed(ctx, f, final, body) != ""
 }
 
 // audioFeed is a feed whose items carry audio, or that names itself for

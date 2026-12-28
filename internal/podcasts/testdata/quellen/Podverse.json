@@ -1,0 +1,43 @@
+[
+ [
+  {
+   "id": "Z-NvItPhxK",
+   "podcastIndexId": "437880",
+   "podcastGuid": "9dfbd227-a87b-48ea-9229-9da5f0331b7a",
+   "credentialsRequired": false,
+   "description": "Wöchentliche Analyse der politischen Ereignisse in Deutschland und der Welt - mit Philip Banse und Ulf Buermeyer",
+   "feedLastUpdated": "2026-12-26T11:58:26.000Z",
+   "funding": [
+    {
+     "value": "Lage-Plus-Abo",
+     "url": "https://plus.lagedernation.org/"
+    }
+   ],
+   "hasLiveItem": false,
+   "hasSeasons": false,
+   "hasVideo": false,
+   "hideDynamicAdsWarning": false,
+   "imageUrl": "https://lagedernation.org/wp-content/blogs.dir/10/files/2020/06/apple_podcast_artwork_reverse.png",
+   "isExplicit": false,
+   "itunesFeedType": "episodic",
+   "lastEpisodePubDate": "2026-12-26T11:58:26.000Z",
+   "lastEpisodeTitle": "LdN508 „Mann mit der Peitsche“ - wie im Bundestag Mehrheiten entstehen (Dirk Wiese, SPD)",
+   "lastFoundInPodcastIndex": "2026-12-26T21:13:59.054Z",
+   "latestLiveItemStatus": "none",
+   "linkUrl": "https://lagedernation.org",
+   "medium": "podcast",
+   "shrunkImageUrl": "https://images.podverse.fm/podcast-images/Z-NvItPhxK/lagedernationderpolitikpodcastausberlin-54.jpg",
+   "sortableTitle": "lage der nation - der politik-podcast aus berlin",
+   "subtitle": "Wöchentliche Analyse der politischen Ereignisse in Deutschland und der Welt - mit Philip Banse und Ulf Buermeyer",
+   "title": "Lage der Nation - der Politik-Podcast aus Berlin",
+   "value": [],
+   "createdAt": "2020-11-16T00:52:57.422Z",
+   "feedUrls": [
+    {
+     "url": "https://feeds.lagedernation.org/feeds/ldn-mp3.xml"
+    }
+   ]
+  }
+ ],
+ 1
+]

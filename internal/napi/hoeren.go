@@ -43,6 +43,8 @@ func (h hoerenAPI) routes(gs gruppen) {
 	add := jePerson(gs, "podcasts", h.whoami, hoerenFehler)
 	add("GET /napi/hoeren/podcasts", h.podcasts)
 	add("POST /napi/hoeren/podcasts", h.abonnieren)
+	add("GET /napi/hoeren/podcasts/suche", h.podcastSuchen)
+	add("GET /napi/hoeren/podcasts/bild", h.podcastBild)
 	add("POST /napi/hoeren/podcasts/beenden", h.beenden)
 	add("POST /napi/hoeren/stelle", h.stelle)
 	add("GET /napi/hoeren/buecher", h.buecher)
@@ -215,6 +217,24 @@ func (h hoerenAPI) abonnieren(w http.ResponseWriter, r *http.Request, person str
 	}
 	writeJSON(w, map[string]any{"titel": res.Title, "satz": res.Satz, "schon": res.Schon})
 	return nil
+}
+
+func (h hoerenAPI) podcastSuchen(w http.ResponseWriter, r *http.Request, person string) error {
+	gefunden, err := h.pods.Suchen(r.Context(), person, r.URL.Query().Get("q"))
+	if err == nil {
+		writeJSON(w, map[string]any{"treffer": gefunden})
+	}
+	return err
+}
+
+// podcastBild is the picture of a hit: Homes fetches it, the phone asks no directory.
+func (h hoerenAPI) podcastBild(w http.ResponseWriter, r *http.Request, _ string) error {
+	art, raw, err := h.pods.BildVon(r.Context(), r.URL.Query().Get("i"))
+	if err == nil {
+		w.Header().Set("Content-Type", art)
+		w.Write(raw)
+	}
+	return err
 }
 
 func (h hoerenAPI) beenden(w http.ResponseWriter, r *http.Request, person string) error {
