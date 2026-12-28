@@ -52,43 +52,42 @@ func standardHouse(t *testing.T, sonos bool) (*hafake.HA, *ha.Client) {
 	return fake, hc
 }
 
-// standardPost is an admin's (or anyone's) choice, sent from Geräte itself.
+// standardPost is an admin's (or anyone's) choice, sent from the gear's page itself.
 func standardPost(t *testing.T, cfg StartConfig, user, groups string, form url.Values) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest("POST", "/raeume", strings.NewReader(form.Encode()))
+	req := httptest.NewRequest("POST", ZahnradPath, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	req.Header.Set("Remote-User", user)
 	req.Header.Set("Remote-Groups", groups)
 	rec := httptest.NewRecorder()
-	bewacht(Raeume(cfg))(rec, req)
+	bewacht(Zahnrad(cfg))(rec, req)
 	return rec
 }
 
 // labels is an entity's labels in the fake's registry now.
 func labels(fake *hafake.HA, id string) any { return fake.Entity(id)["labels"] }
 
-// owner 2026-11-12: a room's standard speaker, chosen on Geräte by an
+// owner 2026-11-12: a room's standard speaker, chosen on the gear's page by an
 // admin (the household's, not one person's), kept as HA's label
-// „Standard-Lautsprecher“ on the Music Assistant player, and shown to
-// everyone once chosen; owner 2026-11-13: one quiet last row of the room's
-// card, and only where there is a choice. Per viewer: the box's owner (an
+// „Standard-Lautsprecher“ on the Music Assistant player; owner 2026-11-13:
+// one quiet row, and only where there is a choice; the family sees none. Per viewer: the box's owner (an
 // admin), another person, an admin who is not the owner.
-func TestRaeumeStandardSpeakerPerViewer(t *testing.T) {
+func TestStandardSpeakerPerViewer(t *testing.T) {
 	fake, hc := standardHouse(t, true)
 	cfg := StartConfig{HA: hc}
-	row := `<li class="tu standard"><div>` + lautsprecherIcon + `<span class=was>Musik spielt auf</span>`
-	choice := `</div><form method=post action="/raeume#karte-wohnzimmer-standard"><input type=hidden name=raum value="Wohnzimmer">` +
+	row := `<li class="tu standard"><div>` + lautsprecherIcon + `<span class=was>Wohnzimmer</span>`
+	choice := `</div><form method=post action="/einstellungen#karte-wohnzimmer-standard"><input type=hidden name=raum value="Wohnzimmer">` +
 		`<select id=karte-wohnzimmer-standard name=standard aria-label="Musik im Raum Wohnzimmer spielt auf" onchange="this.setAttribute('aria-busy','true');this.form.requestSubmit()">`
 	for _, admin := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}} {
-		_, body, _ := familyPageAs(t, Raeume, cfg, "GET", "/raeume", admin.user, admin.groups)
+		_, body, _ := familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, admin.user, admin.groups)
 		mustContain(t, body, row+choice+`<option value="">automatisch</option><option value="media_player.jbl_bar_300_ecdf_2">JBL Bar 300</option>`+
 			`<option value="media_player.sonos_one">Sonos One</option></select><noscript><button>Speichern</button></noscript></form></li></ul></section>`)
 		mustNotContain(t, body, `value="media_player.home_assistant_voice_0907c9_media_player"`, `value="media_player.jbl_bar_300_ecdf"`, `name=raum value="Küche"`,
 			`<h2 id=karte-wohnzimmer>Wohnzimmer</h2><form`, "Gespeichert")
 	}
-	_, family, _ := familyPageAs(t, Raeume, cfg, "GET", "/raeume", "anna", "family")
-	mustNotContain(t, family, "Musik spielt auf", "<select name=standard")
+	_, family, _ := familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, "anna", "family")
+	mustNotContain(t, family, "Musik im Raum", "<select name=standard")
 
 	// anna may not choose; nothing changes in HA
 	if rec := standardPost(t, cfg, "anna", "family", url.Values{"raum": {"Wohnzimmer"}, "standard": {"media_player.jbl_bar_300_ecdf_2"}}); rec.Code != http.StatusForbidden {
@@ -110,9 +109,8 @@ func TestRaeumeStandardSpeakerPerViewer(t *testing.T) {
 	if !reflect.DeepEqual(e["labels"], []any{"musik", "standard_lautsprecher"}) || e["area_id"] != "wohnzimmer" {
 		t.Fatalf("the bar's Music Assistant player: %v", e)
 	}
-	_, family, _ = familyPageAs(t, Raeume, cfg, "GET", "/raeume", "anna", "family")
-	mustContain(t, family, row+`</div><span class=wahl>JBL Bar 300</span></li></ul></section>`)
-	mustNotContain(t, family, "<select", "Gespeichert")
+	_, family, _ = familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, "anna", "family")
+	mustNotContain(t, family, "Musik im Raum", "<select", "Gespeichert")
 
 	// automatisch takes the label off again, the player's own stays
 	rec = standardPost(t, cfg, "mdopp", "family,admins", url.Values{"raum": {"Wohnzimmer"}, "standard": {""}})
@@ -120,14 +118,14 @@ func TestRaeumeStandardSpeakerPerViewer(t *testing.T) {
 	if got := labels(fake, "media_player.jbl_bar_300_ecdf_2"); !reflect.DeepEqual(got, []any{"musik"}) {
 		t.Fatalf("labels after automatisch: %v", got)
 	}
-	_, family, _ = familyPageAs(t, Raeume, cfg, "GET", "/raeume", "anna", "family")
-	mustNotContain(t, family, "Musik spielt auf")
+	_, family, _ = familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, "anna", "family")
+	mustNotContain(t, family, "Musik im Raum")
 }
 
 // One speaker Music Assistant plays on is the room's anyway: no row, for
 // an admin or anyone, even with the label on it; none at all, no row
 // either (the kitchen's Chromecast); two, the row (above).
-func TestRaeumeStandardSpeakerOnlyWithAChoice(t *testing.T) {
+func TestStandardSpeakerOnlyWithAChoice(t *testing.T) {
 	fake, hc := standardHouse(t, false)
 	cfg := StartConfig{HA: hc}
 	if rec := standardPost(t, cfg, "ben", "admins", url.Values{"raum": {"Wohnzimmer"}, "standard": {"media_player.jbl_bar_300_ecdf_2"}}); rec.Code != 200 {
@@ -137,16 +135,15 @@ func TestRaeumeStandardSpeakerOnlyWithAChoice(t *testing.T) {
 		t.Fatalf("labels: %v", got)
 	}
 	for _, v := range []struct{ user, groups string }{{"mdopp", "family,admins"}, {"ben", "admins"}, {"anna", "family"}} {
-		_, body, _ := familyPageAs(t, Raeume, cfg, "GET", "/raeume", v.user, v.groups)
-		mustContain(t, body, `<h2 id=karte-wohnzimmer>Wohnzimmer</h2>`, `<h2 id=karte-kueche>Küche</h2>`)
-		mustNotContain(t, body, "Musik spielt auf", "name=standard", "Standard-Lautsprecher")
+		_, body, _ := familyPageAs(t, Zahnrad, cfg, "GET", ZahnradPath, v.user, v.groups)
+		mustNotContain(t, body, "Musik im Raum", "name=standard", "Standard-Lautsprecher")
 	}
 }
 
 // What cannot be the standard is refused in a sentence, HA unchanged: a
 // speaker Music Assistant does not play on (the voice could not play
 // there), a room that is not one, a post from elsewhere.
-func TestRaeumeStandardSpeakerRefuses(t *testing.T) {
+func TestStandardSpeakerRefuses(t *testing.T) {
 	fake, hc := standardHouse(t, true)
 	cfg := StartConfig{HA: hc}
 	for _, c := range []struct {
@@ -163,13 +160,13 @@ func TestRaeumeStandardSpeakerRefuses(t *testing.T) {
 			t.Errorf("%v: %d %q", c.form, rec.Code, rec.Body)
 		}
 	}
-	req := httptest.NewRequest("POST", "/raeume", strings.NewReader("raum=Wohnzimmer&standard=media_player.jbl_bar_300_ecdf_2"))
+	req := httptest.NewRequest("POST", ZahnradPath, strings.NewReader("raum=Wohnzimmer&standard=media_player.jbl_bar_300_ecdf_2"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Remote-User", "ben")
 	req.Header.Set("Remote-Groups", "admins")
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
-	bewacht(Raeume(cfg)).ServeHTTP(rec, req)
+	bewacht(Zahnrad(cfg)).ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("a post from elsewhere: %d", rec.Code)
 	}

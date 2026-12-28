@@ -25,7 +25,6 @@ import (
 // Überspringen; from the hourly run (gesichter.Vorschlagen), for the key's
 // owner. Asked on the contact's page (2026-11-08): this, the task's
 // address, opens the next such contact, then what belongs to none.
-const DieselbePath = KontaktePath + "/dieselbe"
 
 const (
 	dieselbeJeSeite = 10
@@ -34,90 +33,6 @@ const (
 
 const dieselbeStyle = `<style>.paar{margin:18px 0 0;padding:14px;border-radius:var(--radius-m);background:var(--card)}.paar .zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}.paar figure{margin:0;text-align:center;min-width:0}.paar img,.paar .ohne{display:block;width:96px;height:96px;margin:0 auto 8px;border-radius:50%;object-fit:cover;background:var(--edge)}
 .paar figure>a{display:block}.paar .weitere{display:flex;justify-content:center;gap:4px;margin:-2px 0 8px}.paar .weitere img{width:44px;height:44px;margin:0;border-radius:var(--radius-s)}.paar figcaption{overflow-wrap:anywhere}.paar figcaption b{display:block}.paar figcaption i,.paar figcaption span,.paar figcaption small{display:block;color:var(--muted);font-size:.85rem}.paar figcaption small{font-size:.78rem;margin-top:2px}.paar form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.paar form button{flex:1 1 auto}.paar form button.leise{flex:0 0 auto}.paar form input{flex:1 1 100%;min-width:0;min-height:44px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 12px}.paar form.vorschlag p{flex:1 1 100%;margin:0}div.gut form.rueck{margin:-10px -6px -10px auto}</style>`
-
-// Dieselbe is the task's address, and the answers to what is left (POST
-// as on a contact's page, immichAntwort).
-func Dieselbe(cfg StartConfig) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		said, problem := "", ""
-		if r.Method == http.MethodPost {
-			var ok bool
-			if said, problem, ok = immichAntwort(w, r, cfg); !ok {
-				return
-			}
-		} else if !showOnly(w, r, texte.Von(r).T(texte.Dieselbe)) {
-			return
-		}
-		if !privatEigen(r, cfg) {
-			http.Redirect(w, r, KontaktePath, http.StatusSeeOther)
-			return
-		}
-		writePage(w, http.StatusOK, dieselbeRest(r, cfg, said, problem)) // every question answered right here (owner 2026-11-09: no click-through)
-	}
-}
-
-// dieselbeRest is the page: the outcome and one question at a time (owner
-// 2026-11-11: „rigoros einfach“; six cards of three kinds stood on one
-// page), answered in place, the next one following; under it which one
-// of how many it is, „Nächste Frage“ (?ab=) and „Alle zeigen“ (?alle=1:
-// the first pairs, every „Ist das …?“ and every „Wer ist das?“ at once).
-// One tap first (owner 2026-11-11): „Dieselbe Person?“ and „Ist das …?“
-// come before „Wer ist das?“, which asks for typing. The face of a pair
-// just answered Nein comes first, whatever was asked.
-func dieselbeRest(r *http.Request, cfg StartConfig, said, problem string) *strings.Builder {
-	t := func(id texte.ID) string { return html.EscapeString(texte.Von(r).T(id)) }
-	b := kontakteHead(r, cfg, texte.Von(r).T(texte.Dieselbe), "", texte.Von(r).T(texte.Dieselbe))
-	b.WriteString(dieselbeStyle)
-	dann, fragen, paare := werDann(r, cfg, problem), cfg.Gesichter.Fragen(), cfg.Gesichter.Paare()
-	wer := slices.DeleteFunc(slices.Clone(cfg.Gesichter.Wer()), func(s gesichter.Seite) bool {
-		return slices.ContainsFunc(dann, func(d gesichter.Seite) bool { return d.ID == s.ID })
-	})
-	paare = paare[:min(len(paare), dieselbeJeSeite)]
-	n, action, fuss := len(dann)+len(wer)+len(fragen)+len(paare), DieselbePath+"?alle=1", ""
-	einzeln := r.URL.Query().Get("alle") == "" && n > 1
-	if einzeln { // one of them: the others are cut away
-		ab, _ := strconv.Atoi(r.URL.Query().Get("ab"))
-		if ab < 0 || ab >= n || len(dann) > 0 {
-			ab = 0
-		}
-		action = DieselbePath + "?ab=" + strconv.Itoa(ab)
-		fuss = fmt.Sprintf(`<p class=k>%s · <a href="%s?ab=%d">%s</a> · <a href="%s?alle=1">%s</a></p>`, html.EscapeString(fmt.Sprintf(texte.Von(r).T(texte.DieselbeVon), ab+1, n)),
-			DieselbePath, (ab+1)%n, t(texte.DieselbeNaechste), DieselbePath, t(texte.DieselbeAlle))
-		dann, paare, fragen, wer = eine(dann, &ab), eine(paare, &ab), eine(fragen, &ab), eine(wer, &ab)
-	}
-	oben, paarTeil := werTeil(cfg, dann, nil, action), ""
-	for _, p := range paare {
-		paarTeil += paarKarte(cfg, p, action)
-	}
-	if paarTeil != "" && (einzeln || oben != "") {
-		paarTeil = "<h2>" + t(texte.Dieselbe) + "</h2>" + paarTeil
-	}
-	karten := oben + paarTeil + istFragen(cfg, fragen, action) + werTeil(cfg, nil, wer, action)
-	if einzeln && karten != "" { // the page's name is the question asked: one heading
-		karten = strings.Replace(strings.Replace(karten, "<h2>", "<h1>", 1), "</h2>", "</h1>", 1)
-	} else {
-		b.WriteString("<h1>" + t(texte.Dieselbe) + "</h1>")
-	}
-	if len(dann)+len(wer) > 0 {
-		b.WriteString(werNamen(r, cfg))
-	}
-	b.WriteString(werGesagtZeile(r, said, problem, action) + karten)
-	if n == 0 {
-		b.WriteString("<p class=k>" + t(texte.DieselbeLeer) + "</p>")
-	}
-	b.WriteString(fuss + wieDas(texte.IstDasHinweis, texte.DieselbeHinweis))
-	return b
-}
-
-// eine is the one of xs at *ab, or none; *ab moves on past xs.
-func eine[T any](xs []T, ab *int) []T {
-	i := *ab
-	*ab -= len(xs)
-	if i < 0 || i >= len(xs) {
-		return nil
-	}
-	return xs[i : i+1]
-}
 
 // immichAntwort passes the key owner's answer on: about a contact's
 // picture (kontakt, b, antwort ja|nein|keinfoto) or a pair (a, b, antwort

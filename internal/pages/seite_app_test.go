@@ -29,6 +29,26 @@ func seiteRuf(t *testing.T, cfg StartConfig, person, art, name string, mit url.V
 	return rec.Code, out, strings.NewReplacer(`\u003c`, "<", `\u003e`, ">", `\u0026`, "&").Replace(rec.Body.String())
 }
 
+// aufraeumenText is „Namen aufräumen“ in the app as person reads it, after answering mit: the
+// sentence, each card's title („# “) and each row, „Titel: Text [Knopf]“.
+func aufraeumenText(t *testing.T, cfg StartConfig, person string, mit url.Values) string {
+	t.Helper()
+	_, a, _ := seiteRuf(t, cfg, person, seiteAufraeumen, "", mit)
+	b := strings.Builder{}
+	b.WriteString(a.Satz + "\n")
+	for _, k := range a.Karten {
+		b.WriteString("# " + k.Titel + "\n")
+		for _, z := range k.Zeilen {
+			b.WriteString(z.Titel + ": " + strings.ReplaceAll(z.Text, "\n", " · "))
+			for _, n := range z.Knoepfe {
+				b.WriteString(" [" + n.Wort + "]")
+			}
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
+}
+
 // knopfVon is the first button with this word.
 func knopfVon(t *testing.T, a fdAntwort, wort string) fdKnopf {
 	t.Helper()

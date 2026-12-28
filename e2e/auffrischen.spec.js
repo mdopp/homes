@@ -1,7 +1,7 @@
 // A page fetched again changes only what changed (owner 2026-12-19: „Das
 // einmal die Sekunde neu laden ist ein kontinuierlicher Reset der Seite und
-// alles springt.“), on Räume, in a browser on a phone: the scroll stays,
-// the rooms' cards are the same elements (never drawn again), a switch
+// alles springt.“), on a device's page, in a browser on a phone: the scroll stays,
+// its cards are the same elements (never drawn again), a switch
 // changed elsewhere turns in place; a change of a thing not on the page
 // fetches nothing, a page fetched again that is the same touches nothing.
 // A picture of the Flur's card after the changes. (Until 2026-12-22 on
@@ -42,15 +42,15 @@ const gleich = (page) => page.evaluate(() => ({
 
 test('pushes: the scroll stays, the cards are not drawn again, a switch turns in place', async ({ page, request }, info) => {
   const geholt = [];
-  page.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname === '/raeume' && r.headers()['x-homes-skript']) geholt.push(Date.now()); });
-  await page.goto('/raeume');
-  const flur = page.locator('section.karte[aria-labelledby=karte-flur]');
+  page.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname === '/raeume/light.flur' && r.headers()['x-homes-skript']) geholt.push(Date.now()); });
+  await page.goto('/raeume/light.flur');
+  const flur = page.locator('section.karte').first();
   await expect(flur).toBeVisible();
   await flur.scrollIntoViewIfNeeded();
   const y = await page.evaluate(() => scrollY);
   await marken(page);
-  const licht = flur.getByRole('switch', { name: 'Flurlicht' });
-  await expect(licht).toHaveAttribute('aria-checked', 'false');
+  const licht = flur.locator('button').first();
+  await expect(licht).toHaveText('Einschalten');
 
   // a thing not on the page: nothing fetched, nothing touched
   await request.get('/demo/setze?id=light.nirgends&state=on&name=Nirgends');
@@ -61,7 +61,7 @@ test('pushes: the scroll stays, the cards are not drawn again, a switch turns in
   // a thing on the page, changed elsewhere, several times: it turns in place
   for (const state of ['on', 'off', 'on']) {
     await request.get(`/demo/setze?id=light.flur&state=${state}&name=Flurlicht`);
-    await expect(licht).toHaveAttribute('aria-checked', state === 'on' ? 'true' : 'false');
+    await expect(licht).toHaveText(state === 'on' ? 'Ausschalten' : 'Einschalten');
   }
   expect(geholt.length, 'fetched again by push').toBeGreaterThan(0);
   expect(await gleich(page)).toEqual({ bleibt: true, karten: [] });

@@ -27,7 +27,7 @@ const HauskartePath = "/hauskarte"
 func Hauskarte(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != HauskartePath {
-			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/raeume", "Alle Räume"}.write(w, r, cfg)
+			missing{http.StatusNotFound, saysNoSuchPage, "Nicht gefunden", "/start", "Start"}.write(w, r, cfg)
 			return
 		}
 		if !showOnly(w, r, "Hauskarte") {
@@ -44,7 +44,6 @@ func Hauskarte(cfg StartConfig) http.HandlerFunc {
 		if isAdmin(r) {
 			b.WriteString("<p class=k>Für Admins: Die Hauskarte ist der Rundgang (laib-apps). Homes braucht seine Adresse (HOMES_APPS_URL) und seinen Schlüssel (HOMES_RUNDGANG_TOKEN), die Laib mit dem Rundgang einrichtet.</p>")
 		}
-		b.WriteString("<p><a href=/raeume>" + html.EscapeString(sp.T(texte.HauskarteZuRaeumen)) + "</a></p>")
 		writePage(w, http.StatusOK, b)
 	}
 }

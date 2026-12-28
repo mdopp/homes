@@ -15,7 +15,6 @@ import (
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
-	"github.com/mdopp/homes/internal/energie"
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
@@ -419,26 +418,6 @@ func TestPinAndSwitchThroughTheRoutes(t *testing.T) {
 	}
 	if c := fake.Calls(); len(c) != 1 || c[0].Domain != "light" || c[0].Service != "turn_off" || c[0].Data["entity_id"] != "light.decke" {
 		t.Fatalf("HA got %+v", c)
-	}
-}
-
-// haus#12: Homes serves Energie from the same choice of sensors as the
-// widgets' energy picture (the template's HOMES_ENERGY_*).
-func TestEnergiePageServedFromTheWidgetsSensors(t *testing.T) {
-	s, fake, _ := fullSite(t)
-	fake.Set("sensor.inverter", "2500", map[string]any{"friendly_name": "Inverter", "device_class": "power", "unit_of_measurement": "W"})
-	s.napi.Energy = energie.Map{Flow: map[string]string{"pv": "sensor.inverter"}}
-	rec := page(routes(s), "/energie")
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<tr><th scope=row>Solar erzeugt</th><td>2,5 kW</td></tr>") {
-		t.Fatalf("/energie → %d:\n%s", rec.Code, rec.Body.String())
-	}
-}
-
-// A path under Energie that Homes does not serve is a 404 with the way back.
-func TestEnergieSubpathIsA404(t *testing.T) {
-	s, _, _ := fullSite(t)
-	if rec := page(routes(s), "/energie/heute"); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "<a href=/energie>Energie</a>") {
-		t.Fatalf("/energie/heute → %d:\n%s", rec.Code, rec.Body.String())
 	}
 }
 

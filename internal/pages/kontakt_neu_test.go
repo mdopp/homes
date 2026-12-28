@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"log"
-	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
@@ -17,50 +15,14 @@ import (
 	"github.com/mdopp/homes/internal/laib"
 )
 
-// einladenLink makes a new person's link as anna (an admin) and returns its token.
+// einladenLink makes a new person's link as anna and returns its token.
 func einladenLink(t *testing.T, cfg StartConfig) string {
 	t.Helper()
-	req := httptest.NewRequest("POST", KontaktEinladenPath, strings.NewReader(""))
-	req.Header.Set("Sec-Fetch-Site", "same-origin")
-	req.Header.Set("Remote-User", "anna")
-	req.Header.Set("Remote-Name", "Anna Beispiel")
-	req.Header.Set("Remote-Groups", "family,admins")
-	rec := httptest.NewRecorder()
-	KontaktEinladen(cfg).ServeHTTP(rec, req)
-	m := linkRE.FindStringSubmatch(rec.Body.String())
-	if rec.Code != 200 || m == nil || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || !strings.Contains(rec.Body.String(), "7 Tage und nur einmal") {
-		t.Fatalf("no link (%d):\n%s", rec.Code, rec.Body.String())
+	link, _, err := cfg.Antworten.Einladen("anna", "Anna", cfg.KontaktURL)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return m[1]
-}
-
-// owner 2026-11-28: Kontakte's button and its link, anyone's (its answer is for their own
-// Handy-Kontakte: „Warum ins Haushalt-Telefonbuch und nicht meins?“); a GET goes back to Kontakte.
-func TestKontaktEinladenForAnyone(t *testing.T) {
-	cfg, _ := pruefenCfg(t)
-	for _, wer := range []struct{ user, groups string }{{"anna", "family,admins"}, {"ben", "family"}} {
-		mustContain(t, frag(Kontakte(cfg), "GET", KontaktePath, wer.user, wer.groups, nil).Body.String(),
-			`<form method=post action=/kontakte/einladen class=einladen data-teilen>`, "Jemanden seine Kontaktdaten eintragen lassen", `data-laeuft="Erstellt den Link …"`)
-	}
-	einladenLink(t, cfg)
-	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "ben", "family", url.Values{}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "in meine Kontakte") {
-		t.Errorf("a family member: %d %s", rec.Code, rec.Body.String())
-	}
-	if f := cfg.Antworten.ZuPruefen("ben"); len(f) != 0 {
-		t.Errorf("an answer before one was sent: %+v", f)
-	}
-	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "", "", url.Values{}); rec.Code != 403 {
-		t.Errorf("no one: %d", rec.Code)
-	}
-	if rec := frag(bewacht(KontaktEinladen(cfg)), "POST", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != 403 {
-		t.Errorf("from elsewhere: %d", rec.Code)
-	}
-	if rec := frag(KontaktEinladen(cfg), "GET", KontaktEinladenPath, "anna", "family,admins", nil); rec.Code != http.StatusSeeOther {
-		t.Errorf("a GET: %d", rec.Code)
-	}
-	off := cfg
-	off.KontaktURL = ""
-	mustNotContain(t, frag(Kontakte(off), "GET", KontaktePath, "anna", "family,admins", nil).Body.String(), "/kontakte/einladen")
+	return link[strings.LastIndex(link, "/")+1:]
 }
 
 // The public page of such a link: the same form, empty, titled for a new person, without

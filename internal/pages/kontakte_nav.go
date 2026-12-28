@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/app"
-	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -57,32 +56,9 @@ func segmente(name, cur string, ss ...segment) string {
 	return b.String() + "</nav>"
 }
 
-// kontaktTeilen is „Kontakt teilen“ (owner 2026-12-23: in Kontakte, no tile): the app's own screen, so on an Android phone
-// alone; without the app the phone lands on the app's setup page, never on nothing.
-func kontaktTeilen(r *http.Request, cfg StartConfig) string {
-	if r.Header.Get("Remote-User") == "" || !strings.Contains(r.UserAgent(), "Android") {
-		return ""
-	}
-	ziel := inDerApp("austausch", publicBase(r, cfg)+einrichten.Seite(einrichten.Homes))
-	return `<p class=wege><a class=knopf href="` + html.EscapeString(ziel) + `">` + wort("bereich.austausch") + `</a></p>`
-}
-
 // inDerApp opens the app's own screen schirm from a page on an Android phone; a phone whose app has none lands on sonst.
 func inDerApp(schirm, sonst string) string {
 	return "intent://" + schirm + "#Intent;scheme=" + app.Scheme + ";package=" + app.Paket + ";S.browser_fallback_url=" + url.QueryEscape(sonst) + ";end"
-}
-
-// wieDas is a page's explanation, folded away at its end.
-func wieDas(saetze ...texte.ID) string {
-	var b strings.Builder
-	for _, s := range saetze {
-		b.WriteString("<p class=k>" + wort(s) + "</p>")
-	}
-	return wieDasHTML(b.String())
-}
-
-func wieDasHTML(saetze string) string {
-	return "<details class=wie><summary>" + wort(texte.KontakteWie) + "</summary>" + saetze + "</details>"
 }
 
 // The segments are a row of words, the current underlined in the accent;

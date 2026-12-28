@@ -32,44 +32,6 @@ import (
 // ergänzen“ before → after as against that card, or „Verwerfen“. Nothing
 // reaches an address book without it.
 
-// KontaktEinladenPath makes the link (POST), as PruefenPath does for a card.
-const KontaktEinladenPath = KontaktePath + "/einladen"
-
-// einladenKnopf is Kontakte's button (pruefenScript shares the link).
-func einladenKnopf(r *http.Request, cfg StartConfig) string {
-	if !cfg.pruefenAn() || r.Header.Get("Remote-User") == "" {
-		return ""
-	}
-	return `<form method=post action=` + KontaktEinladenPath + ` class=einladen data-teilen><button data-laeuft="` + wort(texte.PruefenErstelltLaeuft) + `" data-kopiert="` + wort(texte.PruefenKopiert) +
-		`" data-nochmal="` + wort(texte.PruefenNochmal) + `">` + wort(texte.EinladenKnopf) + `</button></form>`
-}
-
-// KontaktEinladen makes a new person's link and answers the message to send with it, a refusal as one
-// plain sentence; a GET goes to Kontakte.
-func KontaktEinladen(cfg StartConfig) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		switch {
-		case r.Method != http.MethodPost:
-			http.Redirect(w, r, KontaktePath, http.StatusSeeOther)
-			return
-		case !cfg.pruefenAn():
-			http.Error(w, "Nur von Homes' eigener Seite.", http.StatusForbidden)
-			return
-		}
-		von, _, _ := strings.Cut(strings.TrimSpace(r.Header.Get("Remote-Name")), " ")
-		link, f, err := cfg.Antworten.Einladen(r.Header.Get("Remote-User"), von, cfg.KontaktURL)
-		if err != nil {
-			protokoll.Printf("homes: kontakt einladen: the link not made: %v", err)
-			http.Error(w, texte.Von(r).T(texte.PruefenNicht), http.StatusServiceUnavailable)
-			return
-		}
-		protokoll.Printf("homes: kontakt einladen: link %s made", protokoll.Wort(f.ID))
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprintf(w, texte.Von(r).T(texte.EinladenText), link)
-	}
-}
-
 // KontaktNeu is the review of the viewer's new person's answer f (Antworten finds it): GET
 // shows it, POST decides it (aktion anlegen | ergaenzen with ziel, a card's UID | verwerfen).
 // Open, it asks first „Ist das jemand, den du schon hast?“ (owner 2026-11-28): the household's

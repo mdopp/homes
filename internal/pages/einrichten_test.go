@@ -1,21 +1,13 @@
 package pages
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/einrichten"
-	"github.com/mdopp/homes/internal/laib"
-	"github.com/mdopp/homes/internal/laib/laibfake"
-	"github.com/mdopp/homes/internal/modul"
-	"github.com/mdopp/homes/internal/warten"
 )
 
 // tick is the person's „Ist eingerichtet“ on a module's block, from Homes' own page.
@@ -28,32 +20,6 @@ func tick(t *testing.T, cfg StartConfig, name, from string) *httptest.ResponseRe
 	rec := httptest.NewRecorder()
 	Einrichten(cfg).ServeHTTP(rec, req)
 	return rec
-}
-
-// owner 2026-11-04: a module with its own app is a task; ticked, it is
-// gone from „Für dich“. It never carries a number (owner 2026-12-22).
-func TestAModulesSetupIsForWhenThereIsTime(t *testing.T) {
-	cfg := setupBox(t)
-	_, body, _ := familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
-	mustContain(t, zeitTeil(body), "<b>Fotos auf dem Handy einrichten</b>", `<a class=haupt href="/einrichten/fotos">Einrichten</a>`, `<a class=haupt href="/einrichten/podcasts">Einrichten</a>`)
-	mustNotContain(t, body, "Kalender auf dem Handy", "DAVx", "data-anzahl", "Alle anzeigen") // owner 2026-11-04: the calendar has no setup task
-
-	if rec := tick(t, cfg, "fotos", "/fuer-dich"); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/fuer-dich" {
-		t.Fatalf("tick: %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body)
-	}
-	_, body, _ = familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
-	mustContain(t, body, "<b>Podcasts auf dem Handy einrichten</b>")
-	mustNotContain(t, body, "Fotos auf dem Handy")
-
-	for _, weg := range []string{"//evil.example", `/\evil.example`, "https://evil.example", ""} { // back only within Homes
-		if rec := tick(t, cfg, "fotos", weg); rec.Header().Get("Location") != "/einrichten/fotos" {
-			t.Errorf("back to %q: %q", weg, rec.Header().Get("Location"))
-		}
-	}
-
-	tick(t, cfg, "podcasts", "/podcasts")
-	_, body, _ = familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
-	mustContain(t, body, "Gerade ist nichts für dich zu tun.")
 }
 
 // The person's tick: from Homes' own page only, back where it was
@@ -96,121 +62,5 @@ func TestTheSetupsOwnPage(t *testing.T) {
 	mustNotContain(t, body, "Ist eingerichtet")
 	if code, _, _ := familyPage(t, Einrichten, cfg, "GET", "/einrichten/gibtsnicht", ""); code != http.StatusNotFound {
 		t.Errorf("/einrichten/gibtsnicht → %d", code)
-	}
-}
-
-// A module that leaves the box takes its task along (owner 2026-11-04: its
-// steps are gone with it); the others stay.
-func TestARemovedModuleDropsItsTask(t *testing.T) {
-	cfg := setupBox(t, "podcasts", "notizen")
-	_, body, _ := familyPage(t, FuerDich, cfg, "GET", warten.Pfad, "family")
-	mustContain(t, body, "Podcasts auf dem Handy einrichten")
-	mustNotContain(t, body, "Fotos", "Immich")
-}
-
-// A setup is done once the module's service saw a device of the person's
-// (Audiobookshelf: a session from its phone app), marked „gesehen“ and
-// shown as „Erledigt, gesehen am …“ — per viewer: the owner's phone ticks
-// only hers; another person with only the web page keeps hers open; an
-// admin who is not the owner gets her own from her own phone, never from
-// the owner's. A task ticked by hand never says „gesehen“.
-func TestGesehenPerViewer(t *testing.T) {
-	f := absfake.New("k")
-	defer f.Close()
-	f.Sitzung("anna", true)  // the owner
-	f.Sitzung("ben", false)  // another person: the web page only
-	f.Sitzung("clara", true) // an admin who is not the owner
-	ab := &abs.Client{URL: f.URL, Token: "k"}
-	l, err := modul.Bauen([]modul.Modul{
-		{Name: "hoerbuecher", Titel: "Hörbücher", Einrichtung: einrichten.App("Audiobookshelf", "com.audiobookshelf.app", "https://hoerbuecher.box.test", "https://www.audiobookshelf.org/guides/", "schritt.anmelden")},
-		{Name: "fotos", Titel: "Fotos", Einrichtung: einrichten.App("Immich", "app.alextran.immich", "https://photos.box.test", "https://immich.app/docs", "schritt.fotos")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	am := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
-	cfg := StartConfig{Module: l, Einrichtung: &einrichten.Quellen{Module: l, Haken: einrichten.Open(t.TempDir()), Now: func() time.Time { return am },
-		Gesehen: map[string]func(context.Context, string) (bool, error){"hoerbuecher": ab.HatGeraet}}}
-	for _, v := range []struct {
-		user, groups string
-		seen         bool
-	}{{"anna", "family,admins", true}, {"ben", "family", false}, {"clara", "family,admins", true}} {
-		_, body, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, v.user, v.groups)
-		offen := zeitTeil(body)
-		if v.seen {
-			mustNotContain(t, offen, "Hörbücher auf dem Handy einrichten")
-		} else {
-			mustContain(t, offen, "Hörbücher auf dem Handy einrichten")
-			mustNotContain(t, body, "gesehen am")
-		}
-		mustContain(t, offen, "Fotos auf dem Handy einrichten") // no check for Immich: open for everyone
-		if s := cfg.Einrichtung.Haken.Von(v.user)["hoerbuecher"]; v.seen != (s == einrichten.Stand{Am: "2026-12-11", Wie: einrichten.Gesehen}) {
-			t.Errorf("%s kept %+v", v.user, s)
-		}
-	}
-	_, body, _ := familyPageAs(t, Einrichten, cfg, "GET", EinrichtenPages+"hoerbuecher", "anna", "family,admins")
-	mustContain(t, body, "<p class=k>Erledigt, gesehen am 11.12.2026</p>")
-	mustNotContain(t, body, "<form method=post") // seen: nothing left to tick
-
-	// ben ticks it by hand: done, and it does not say „gesehen“
-	req := httptest.NewRequest("POST", EinrichtenPages+"hoerbuecher", strings.NewReader("zurueck=/fuer-dich"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Remote-User", "ben")
-	req.Header.Set("Sec-Fetch-Site", "same-origin")
-	Einrichten(cfg).ServeHTTP(httptest.NewRecorder(), req)
-	_, body, _ = familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "ben", "family")
-	mustNotContain(t, body, "Hörbücher auf dem Handy", "gesehen am")
-}
-
-// Immich and the Bote are checked by Laib (laib docs/DATA.md, flow 40:
-// `laib status <service>`'s „gesehen“, logins only): per viewer — the
-// owner's Immich app ticks only her Fotos; another person who has written
-// to the Bote gets only her Sprechen; an admin who is not the owner gets
-// neither the owner's Fotos nor anything for Passwörter, which no check
-// reads (no second program reads Vaultwarden's database, owner
-// 2026-12-11): it stays open until she ticks it. A check that did not
-// measure (no „gesehen“) leaves every task open.
-func TestGesehenVonLaibPerViewer(t *testing.T) {
-	fake := laibfake.New()
-	srv := fake.Server()
-	defer srv.Close()
-	lc := &laib.Client{URL: srv.URL, Token: "t"}
-	fake.Status("immich", `{"gesehen":{"anna":"2026-11-04"}}`)
-	fake.Status("bote", `{"gesehen":{"ben":""}}`)
-	app := func(name string) *modul.Einrichtung {
-		return einrichten.App(name, "app."+name, "https://"+name+".box.test", "https://"+name+".example/docs", "schritt.anmelden")
-	}
-	l, err := modul.Bauen([]modul.Modul{{Name: "fotos", Titel: "Fotos", Einrichtung: app("Immich")},
-		{Name: "passwoerter", Titel: "Passwörter", Einrichtung: app("Bitwarden")}, {Name: "sprechen", Titel: "Sprechen", Einrichtung: app("Signal")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	am := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
-	q := &einrichten.Quellen{Module: l, Haken: einrichten.Open(t.TempDir()), Now: func() time.Time { return am },
-		Gesehen: map[string]func(context.Context, string) (bool, error){"fotos": lc.GesehenVon("immich"), "sprechen": lc.GesehenVon("bote")}}
-	cfg := StartConfig{Module: l, Einrichtung: q}
-	titel := map[string]string{"fotos": "Fotos auf dem Handy einrichten", "passwoerter": "Passwörter auf dem Handy einrichten", "sprechen": "Sprechen auf dem Handy einrichten"}
-	for _, v := range []struct {
-		user, groups, seen string
-	}{{"anna", "family,admins", "fotos"}, {"ben", "family", "sprechen"}, {"clara", "family,admins", ""}} {
-		_, body, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, v.user, v.groups)
-		offen := zeitTeil(body)
-		for m, tt := range titel {
-			if m == v.seen {
-				mustNotContain(t, offen, tt)
-			} else {
-				mustContain(t, offen, tt)
-			}
-			if s := q.Haken.Von(v.user)[m]; (m == v.seen) != (s == einrichten.Stand{Am: "2026-12-11", Wie: einrichten.Gesehen}) {
-				t.Errorf("%s %s kept %+v", v.user, m, s)
-			}
-		}
-	}
-
-	// Immich's check did not measure: dora's Fotos stays open, nothing is kept for her
-	fake.Status("immich", `{"andere":1}`)
-	_, body, _ := familyPageAs(t, FuerDich, cfg, "GET", warten.Pfad, "dora", "family")
-	mustContain(t, zeitTeil(body), titel["fotos"])
-	if s := q.Haken.Von("dora"); len(s) != 0 {
-		t.Errorf("dora kept %+v", s)
 	}
 }

@@ -141,7 +141,6 @@ var (
 	notSetHA       = notSet{"Licht und Geräte sind hier noch nicht eingerichtet.", "Für Admins: Home Assistant ist nicht verbunden (HOMES_HA_TOKEN, das home-assistant beim Einrichten erzeugt)."}
 	notSetCalendar = notSet{"Der Kalender ist hier noch nicht eingerichtet.", "Für Admins: Homes hat kein Radicale-Konto (RADICALE_USER in services/homes/values.yml, das Passwort HOMES_RADICALE_PASSWORD)."}
 	notSetContacts = notSet{"Die Kontakte sind hier noch nicht eingerichtet.", notSetCalendar.admin}
-	notSetNotes    = notSet{"Die Notizen sind hier noch nicht eingerichtet.", "Für Admins: Homes hat keinen Notizen-Ordner (HOMES_NOTES_DIR, von file-share)."}
 	notSetDocs     = notSet{"Die Dokumente sind hier noch nicht eingerichtet.", "Für Admins: Paperless ist nicht verbunden (HOMES_PAPERLESS_TOKEN)."}
 )
 

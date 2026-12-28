@@ -22,7 +22,7 @@ func tileOf(t *testing.T, g, id string) string {
 
 // owner, 2026-11-04 („Das Design ist großartig! Bitte auf der Webseite
 // genau so umsetzen!“): Deine Geräte as the app's tiles, variant A2. The
-// head says „Alle →“ and what a tap does; the picture says the state.
+// head says what a tap does; the picture says the state.
 // A dimmer has its level („aus“, „60 %“) as the button to its sheet and
 // the tile as its switch; a cover takes the row with ▲ ■ ▼ and its tile
 // opens the sheet, which has Stopp; a garage asks before it opens; a lock
@@ -37,7 +37,7 @@ func TestDeineGeraeteAreTheAppsTiles(t *testing.T) {
 	_, body := startPage(t, cfg, "family")
 	g := section(t, body, "karte-deine-geraete")
 	mustContain(t, body, `<section class="karte geraete" aria-labelledby=karte-deine-geraete><p class=stand>Box nicht erreichbar – versucht es wieder …<br>Stand 10:00</p>`+
-		`<div class=kopfzeile><h2 id=karte-deine-geraete>Deine Geräte</h2><a class=alle href=/raeume>Alle →</a></div>`,
+		`<div class=kopfzeile><h2 id=karte-deine-geraete>Deine Geräte</h2></div>`,
 		`<p class=hinweis>Tippen schaltet, lange drücken öffnet das Gerät.</p><ul class=kacheln>`)
 	mustNotContain(t, g, "★", "☆", "<b class=zustand>", "balken")
 

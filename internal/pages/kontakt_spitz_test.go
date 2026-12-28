@@ -56,26 +56,6 @@ func TestSpitznamenVomFormularInsAdressbuch(t *testing.T) {
 	mustContain(t, card, "NICKNAME:Anni,Alt,Mrs. B_99#1", "X-SOCIALPROFILE;TYPE=Discord:anna.b", "X-IBAN:DE00")
 }
 
-// The card's nicknames and tags show under its name, and the list's search finds by them — the
-// household's card for everyone of the house, one's own Handy-Kontakt for its owner alone.
-func TestSpitznamenAufDerKontaktseiteJeBetrachter(t *testing.T) {
-	cfg, dav := pruefenCfg(t)
-	dav.Put("/homes/haushalt-kontakte/h1.vcf", strings.Replace(pruefenKarte, "ORG:", "NICKNAME:Anni\r\nX-SOCIALPROFILE;TYPE=Steam:anni_88\r\nORG:", 1))
-	dav.Put("/anna/handy-kontakte/k1.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:3789r1-2B4D\r\nFN:Oma Hilde\r\nNICKNAME:Omi<script>\r\nEND:VCARD\r\n")
-	chips := []string{`<ul class=spitz aria-label="Spitznamen und Profile"><li class=chip>Anni</li><li class=chip>Steam: anni_88</li></ul>`}
-	for _, v := range [][2]string{{"anna", "family"}, {"ben", "family"}, {"carla", "family,admins"}} {
-		mustContain(t, frag(Kontakt(cfg), "GET", "/kontakte/h1", v[0], v[1], nil).Body.String(), chips...)
-		mustContain(t, frag(Kontakte(cfg), "GET", "/kontakte", v[0], v[1], nil).Body.String(), `data-suche="annabeispielbackereianni`, `anni88`)
-	}
-	own := frag(MeineKontakte(cfg), "GET", MeineKontaktePath+"/3789r1-2B4D", "anna", "family", nil).Body.String()
-	mustContain(t, own, `<li class=chip>Omi&lt;script&gt;</li>`)
-	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
-		if body := frag(MeineKontakte(cfg), "GET", MeineKontaktePath+"/3789r1-2B4D", v[0], v[1], nil).Body.String(); strings.Contains(body, "Omi") {
-			t.Errorf("%s sees anna's own contact's nickname", v[0])
-		}
-	}
-}
-
 // Kontakt austauschen: the nicknames and tags the sharer released show on the guest's page.
 func TestTeilenKarteSpitznamen(t *testing.T) {
 	k := &teilen.Karte{Name: "Anna", Spitznamen: []string{"Anni", "<b>"}, Profile: []teilen.Profil{{Plattform: "Steam", Name: "anni_88"}}}

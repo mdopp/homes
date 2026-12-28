@@ -315,7 +315,7 @@ func TestStartMeineGeraeteEmptySaysHow(t *testing.T) {
 	} {
 		_, body := startPage(t, StartConfig{HA: hc, Favorites: fav}, "")
 		g := section(t, body, "karte-deine-geraete")
-		if !strings.Contains(g, "Tippe unter Geräte bei einem Gerät auf ☆, dann erscheint es hier.") || !strings.Contains(g, `href="/raeume"`) {
+		if !strings.Contains(g, "Tippe unter Geräte bei einem Gerät auf ☆, dann erscheint es hier.") {
 			t.Errorf("%s: Meine Geräte does not say how it fills:\n%s", name, g)
 		}
 	}
@@ -394,10 +394,10 @@ func zahnradPageAs(t *testing.T, cfg StartConfig, user, groups string) (int, str
 	return code, body
 }
 
-// kalenderModule is a box with the Kalender module on, and Notizen, a tile.
+// kalenderModule is a box with the Kalender module on, and Dateien, a tile.
 func kalenderModule(t *testing.T, more ...modul.Modul) *modul.Liste {
 	t.Helper()
-	l, err := modul.Bauen(append([]modul.Modul{{Name: "kalender", Nav: Nav("kalender")}, {Name: "notizen", Nav: Nav("notizen")}}, more...))
+	l, err := modul.Bauen(append([]modul.Modul{{Name: "kalender", Nav: Nav("kalender")}, {Name: "netzlaufwerk", Nav: Nav("netzlaufwerk")}}, more...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,9 +405,7 @@ func kalenderModule(t *testing.T, more ...modul.Modul) *modul.Liste {
 }
 
 // owner 2026-12-06: Alles auf einen Blick is every area this box has for
-// the viewer, in the catalog's order, a line each where there is one: the
-// energy on Energie, „Sag Homes …“ on Sprechen (the tile the app shows
-// too); an area the box lacks is a trace under the grid, „Gibt es hier
+// the viewer, in the catalog's order, but what is the app's alone (InDerApp); an area the box lacks is a trace under the grid, „Gibt es hier
 // noch nicht“, not a tile.
 func TestStartTilesFromTheCatalog(t *testing.T) {
 	fake, hc := house(t)
@@ -416,11 +414,10 @@ func TestStartTilesFromTheCatalog(t *testing.T) {
 		modul.Modul{Name: "podcasts", Titel: "Podcasts", Warum: modul.Fehlt, Grund: "Kein Audiobookshelf.", Nav: Nav("podcasts")})
 	_, body := startPage(t, StartConfig{HA: hc, Module: l}, "family")
 	g := section(t, body, "karte-bereiche")
-	mustContain(t, g, `<a href="/notizen">`, `<a href="/energie">`)
-	mustNotContain(t, g, `href="/kalender"`, `href="/podcasts"`, `href="/raeume"`, `href="/sprechen"`, `href="/hoeren-sehen"`) // nothing to hear or watch: no empty tile
-	before(t, g, `href="/notizen"`, `href="/energie"`)
-	before(t, body, `href="/sprechen"`, "karte-bereiche") // the microphone, in the head
-	mustNotContain(t, body, "id=spuren")                  // behind the gear
+	mustContain(t, g, `<a href="/netzlaufwerk">`)
+	mustNotContain(t, g, `href="/energie"`, `href="/notizen"`, `href="/kalender"`, `href="/podcasts"`, `href="/raeume"`, `href="/sprechen"`, `href="/hoeren-sehen"`) // nothing to hear or watch: no empty tile
+	before(t, body, `href="/sprechen"`, "karte-bereiche")                                                                                                            // the microphone, in the head
+	mustNotContain(t, body, "id=spuren")                                                                                                                             // behind the gear
 	_, rad := zahnradPageAs(t, StartConfig{HA: hc, Module: l}, "anna", "family")
 	mustContain(t, rad, `<a href="/kalender"><b>Kalender verwalten</b>`, "<h2 id=spuren>Gibt es hier noch nicht</h2>", `id="spur-podcasts"`)
 }

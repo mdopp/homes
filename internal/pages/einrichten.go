@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"html"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -127,12 +126,4 @@ func gesehenAm(r *http.Request, s *einrichten.Stand) string {
 		day = t.Format("02.01.2006")
 	}
 	return fmt.Sprintf(texte.Von(r).T(texte.GesehenAm), day)
-}
-
-// zahl is the counter beside an entry: the open tasks, none at 0.
-func zahl(n int) string {
-	if n == 0 {
-		return ""
-	}
-	return ` <span class=anzahl aria-label="` + html.EscapeString(fmt.Sprintf(texte.T(texte.Offen), n)) + `">` + strconv.Itoa(n) + `</span>`
 }

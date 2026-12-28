@@ -6,16 +6,15 @@ import (
 )
 
 // RaeumeApp is Geräte's rooms for the app's own screen (owner 2026-12-26:
-// „Alles auf dem Handy“): the page's things in the page's order.
-func RaeumeApp(cfg StartConfig) napi.Aufteilung {
+// „Alles auf dem Handy“): what stands where, in order.
+func RaeumeApp() napi.Aufteilung {
 	return func(states []ha.State, reg ha.Registry) ([]napi.Raum, []string) {
 		var lichter []string
 		for _, l := range litLamps(states, reg.Hidden) {
 			lichter = append(lichter, l.EntityID)
 		}
-		now, loc := cfg.clock()
 		raeume := []napi.Raum{}
-		for _, k := range raumDinge("de", states, reg, nil, printerRows("de", states, reg, now, loc, cfg.HA), now) {
+		for _, k := range raumDinge(states, reg) {
 			raum := napi.Raum{Name: roomTitle(k.raum)}
 			for _, t := range k.dinge {
 				if t.id != "" {

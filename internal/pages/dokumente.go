@@ -1,23 +1,16 @@
 package pages
 
 import (
-	"html"
 	"net/http"
 	"net/mail"
-	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/daheim"
-	"github.com/mdopp/homes/internal/paperless"
-	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // DokumentePath is the Dokumente page (haus#68); a document's own page is
 // below it (cards.DocumentPages, Dokument).
-const DokumentePath = "/dokumente"
 
 // What the Dokumente page says (haus#68), in the family's words.
 const (
@@ -31,85 +24,6 @@ const (
 	saysPaperlessLAN = "Paperless öffnet sich nur zu Hause im WLAN; gerade bist du unterwegs. Ablegen geht hier auch von unterwegs."
 	saysOnlyAtHome   = "Nur zu Hause im WLAN."
 )
-
-// what a refused upload says: napi's reason in the family's words
-var uploadSays = map[string]string{
-	"unsupported type":     "Das geht nicht: nur Fotos (JPG, PNG) und PDFs.",
-	"empty file":           "Die Datei ist leer.",
-	"file too large":       "Die Datei ist zu groß, höchstens 25 MB.",
-	"request too large":    "Zusammen zu groß, höchstens 64 MB auf einmal.",
-	"too many files":       "Höchstens 20 Dateien auf einmal.",
-	"no file part":         "Bitte zuerst eine Datei wählen.",
-	"busy":                 "Gerade wird schon abgelegt. Gleich noch einmal versuchen.",
-	"insufficient_storage": "Auf der Box ist gerade kein Platz. Sag einem Admin Bescheid.",
-	"too_slow":             "Das Hochladen hat zu lange gedauert. Noch einmal versuchen, am besten im WLAN.",
-}
-
-const saysUploadFailed = "Das Ablegen hat nicht geklappt. Später noch einmal versuchen."
-
-// Dokumente is the family's way into the archive (haus#68): put a document
-// in by mail (a mailto to HOMES_DOCUMENTS_MAIL) or right here (a file or
-// the camera, into Paperless's inbox like the app's, haus#10), open
-// Paperless itself ("Weiter in", haus#64), and in a line what happens to
-// a document. Each part only when its config is set; none set, the page
-// says so (laib#418).
-func Dokumente(cfg StartConfig) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != DokumentePath {
-			Elsewhere(cfg)(w, r)
-			return
-		}
-		if !cfg.hasDocs() {
-			modulAus(w, r, cfg, "dokumente", DokumentePath)
-			return
-		}
-		switch r.Method {
-		case http.MethodGet, http.MethodHead:
-			q := r.URL.Query()
-			done, problem, see := "", "", ""
-			n, err := strconv.Atoi(q.Get("abgelegt"))
-			if err == nil && n == 1 {
-				done = saysFiled
-			} else if err == nil && n > 1 {
-				done = strconv.Itoa(n) + saysFiledMany
-			}
-			if done != "" {
-				see = cfg.seeFiled(r, n, q.Get("datei"))
-			}
-			if why := q.Get("fehler"); why != "" {
-				problem = uploadSays[why]
-				if problem == "" {
-					problem = saysUploadFailed
-				}
-			}
-			writeDokumente(w, r, cfg, http.StatusOK, done, see, problem)
-		case http.MethodPost:
-			if cfg.Ablage == nil {
-				http.Error(w, "Ablegen geht hier nicht.", http.StatusNotFound)
-				return
-			}
-			placed, code, why := cfg.Ablage.Store(w, r, r.Header.Get("Remote-User")) // theirs from the start (laib DATA.md gap 6)
-			if code != 0 {
-				protokoll.Printf("homes: dokumente: upload by %s refused: %d %s", r.Header.Get("Remote-User"), code, protokoll.Wort(why))
-				http.Redirect(w, r, DokumentePath+"?fehler="+url.QueryEscape(why), http.StatusSeeOther)
-				return
-			}
-			to := DokumentePath + "?abgelegt=" + strconv.Itoa(len(placed))
-			if mark := fileMark(placed); mark != "" {
-				to += "&datei=" + mark // the name's random part only: the title stays out of the URL
-			}
-			http.Redirect(w, r, to, http.StatusSeeOther)
-		default:
-			w.Header().Set("Allow", "GET, HEAD, POST")
-			http.Error(w, "Nur Anzeigen und das Formular.", http.StatusMethodNotAllowed)
-		}
-	}
-}
-
-// hasDocs says the Dokumente page has at least one way in.
-func (cfg StartConfig) hasDocs() bool {
-	return cfg.DocumentsMail != "" || cfg.Ablage != nil || cfg.PaperlessPublicURL != ""
-}
 
 // MailAddress is an address from the config as a mailto takes it: one
 // plain address (name@host), no display name, nothing a mailto would read
@@ -137,36 +51,10 @@ const FiledPages = "/dokumente/abgelegt/"
 // markRE is the random part napi puts in a placed file's name,
 // <stem>-<mark>.<ext>.
 var markRE = regexp.MustCompile(`^[0-9a-f]{8}$`)
-var placedRE = regexp.MustCompile(`-([0-9a-f]{8})\.[a-z]+$`)
-
-// fileMark is the mark of the one file just placed; "" for several or a
-// name without one.
-func fileMark(placed []string) string {
-	if len(placed) != 1 {
-		return ""
-	}
-	if m := placedRE.FindStringSubmatch(placed[0]); m != nil {
-		return m[1]
-	}
-	return ""
-}
 
 // paperlessOpens says the person can open Paperless from where they are.
 func (cfg StartConfig) paperlessOpens(r *http.Request) bool {
 	return cfg.paperless().Set() && (!cfg.PaperlessLANOnly || atHome(r))
-}
-
-// seeFiled is the link under "Liegt in Paperless": one file with its mark,
-// Homes' /dokumente/abgelegt/<mark> (the document once Paperless has read
-// it); otherwise Paperless's newest. "" where Paperless does not open.
-func (cfg StartConfig) seeFiled(r *http.Request, n int, mark string) string {
-	if !cfg.paperlessOpens(r) {
-		return ""
-	}
-	if n == 1 && cfg.Docs != nil && markRE.MatchString(mark) {
-		return `<a href="` + FiledPages + mark + `">` + html.EscapeString(saysSeeFiled) + `</a>`
-	}
-	return `<a href="` + html.EscapeString(cfg.paperless().href(newestPath)) + `">` + html.EscapeString(saysSeeNewest) + `</a>`
 }
 
 // atHome says whether a link that opens at home only is shown as one. No
@@ -182,74 +70,3 @@ const dokStyle = `<style>.lead{color:var(--muted)}.ablegen{margin:18px 0 0}.able
 .weg label{display:block;font-size:.85rem;color:var(--muted);margin:12px 0 6px}.weg input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:var(--radius-s);padding:0 14px;min-height:44px}
 .weg input[type=file]{width:100%;font:inherit;color:var(--muted)}.weg button{margin:14px 0 0;width:100%}@media (min-width:36rem){.weg button{width:auto}}
 .adresse{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9rem;color:var(--ink);overflow-wrap:anywhere}</style>`
-
-func writeDokumente(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, done, see, problem string) {
-	scan := readScan(r, cfg)
-	b := familyHead(r, cfg, "Dokumente")
-	if scan.moving() {
-		b.WriteString(refreshEvery(scan.refresh())) // the scan moves on by itself; the page follows in place
-	}
-	b.WriteString(dokStyle + dokFindenStyle + scanStyle + gekoppeltStyle + "<h1>Dokumente</h1>")
-	if done != "" {
-		b.WriteString("<div class=gut role=status><span class=punkt></span><p>" + html.EscapeString(done) + " " + see + "</p></div>")
-	}
-	finden, zuletzt := dokFinden(r, cfg)        // one wait for both
-	b.WriteString(gesagt("", problem) + finden) // owner 2026-11-06: the way into one's documents first
-	if p := cfg.paperless(); p.Set() {          // owner 2026-11-04: the archive itself leads, its way in big; LAN-only, said in one line, away from home too
-		b.WriteString(vorne(p.href(newestPath), "In Paperless öffnen"))
-		if cfg.PaperlessLANOnly {
-			b.WriteString(zustand(map[bool]string{false: "gelb"}[atHome(r)], map[bool]string{true: saysOnlyAtHome, false: saysPaperlessLAN}[atHome(r)]))
-		}
-	}
-	scanning := scanSection(r, cfg, scan)
-	if scan.active() { // a stack running or waiting comes first
-		b.WriteString(scanning)
-		scanning = ""
-	}
-	b.WriteString(dokWege(r, cfg, scanning != "" && scan.err == nil))
-	if cfg.Ablage != nil { // what the page is for, first and big (the Mehr audit, owner 2026-11-04); the title once a file is chosen
-		b.WriteString(`<form class=ablegen method=post action=` + DokumentePath + ` enctype=multipart/form-data><label class=vorne>Foto machen oder Datei ablegen` +
-			`<input type=file name=file accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple required onchange="this.form.querySelector('.gewaehlt').textContent=[...this.files].map(f=>f.name).join(', ')"></label>` +
-			`<p class="k gewaehlt" role=status></p><div class=danach><label for=titel>Titel (wenn du magst)</label><input id=titel type=text name=filename maxlength=80 autocomplete=off placeholder="z. B. Stromrechnung Oktober">` +
-			`<button type=submit data-laeuft="Lädt hoch …">Ablegen</button></div><p class=k>` + html.EscapeString(saysUploadHow) + `</p></form>`)
-	}
-	if cfg.DocumentsMail != "" { // the person's own address first (owner 2026-11-10, laib templates/paperless): theirs; the household's: Dokumente sorts; „Dokumente-Adresse kopieren“ copies <login>+doc+
-		eigen := html.EscapeString(strings.ToLower(r.Header.Get("Remote-User")) + "+doc@" + cfg.DocumentsMail[strings.LastIndex(cfg.DocumentsMail, "@")+1:])
-		addr := html.EscapeString(cfg.DocumentsMail)
-		b.WriteString(`<p class=k>Oder per Mail an deine Adresse <a href="mailto:` + eigen + `">` + eigen + `</a>: es gehört dir. <button type=button class=leise data-kopie="` + eigen[:strings.LastIndex(eigen, "@")] + `+" onclick="navigator.clipboard.writeText(this.dataset.kopie).then(()=>{this.textContent='Kopiert'})">Dokumente-Adresse kopieren</button> – hinter dem + den Absender anhängen. Für den Haushalt an <a href="mailto:` + addr + `">` + addr + `</a>. ` + html.EscapeString(saysMailHow) + `</p>`)
-	}
-	b.WriteString(zuletzt.HTML() + scanning + wieDasHTML("<p class=k>"+html.EscapeString(saysDocsLead)+"</p>"))
-	writePage(w, code, b)
-}
-
-// dokWege are Dokumente's ways to what had no way in (homes#362): Scannen
-// to the scan's buttons below when scan, and for an admin the scans
-// nobody could be given while there are any.
-func dokWege(r *http.Request, cfg StartConfig, scan bool) string {
-	out := ""
-	if scan {
-		out = `<a class=knopf href=#scannen>Scannen</a> `
-	}
-	if cfg.Zuordnen != nil && isAdmin(r) {
-		if n := offeneScans(cfg.Zuordnen); n > 0 {
-			out += `<a class=knopf href=` + ZuordnenPath + `>Scans zuordnen (` + strconv.Itoa(n) + `)</a>`
-		}
-	}
-	if out == "" {
-		return ""
-	}
-	return `<p class=dok-wege>` + out + `</p>`
-}
-
-// zuletztAbgelegt is the five documents the archive got last (Recent: by
-// when they were filed), each to its
-// page where Paperless opens; no rows when Paperless is silent.
-func zuletztAbgelegt(r *http.Request, cfg StartConfig, docs []paperless.Doc) cards.Card {
-	c, opens := cards.Card{Title: "Zuletzt abgelegt"}, cfg.paperlessOpens(r)
-	now, loc := cfg.clock()
-	for _, d := range docs {
-		detail := strings.Trim(d.Correspondent+" · "+map[bool]string{false: "abgelegt " + dayWord(d.Added, now, loc)}[d.Added.IsZero()], " ·")
-		c.AddLink(d.Title, detail, map[bool]string{true: cards.DocumentPages + strconv.Itoa(d.ID)}[opens]) // away from a LAN-only Paperless: no link
-	}
-	return c
-}

@@ -20,50 +20,6 @@ const (
 	saysNoMeters = "Für dieses Haus ist noch kein Stromzähler eingerichtet."
 )
 
-// Energie is the house's power (haus#12), in the Android widget's look
-// (owner, 2026-11-03): Jetzt, what the house uses and what the sun, the
-// grid and the battery do right now, as the flow picture
-// (energie_fluss.go); then the history, whose Tag is today so far (the
-// owner, 2026-11-03: no separate Heute block, the Tag picture says it). The sensors are package energie's choice, the widgets'
-// energy picture's too. None found is one plain line; HA not answering is
-// one plain line; its history alone not answering keeps Jetzt. A path
-// under /energie/ is a 404 with the way back.
-func Energie(cfg StartConfig) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !showOnly(w, r, "Energie") {
-			return
-		}
-		if cfg.HA == nil {
-			notSetHA.write(w, r, cfg, "Energie")
-			return
-		}
-		if r.URL.Path != "/energie" {
-			missing{http.StatusNotFound, "Diese Seite gibt es nicht.", "Energie", "/energie", "Energie"}.write(w, r, cfg)
-			return
-		}
-		view := zeitraumOf(r)
-		x := energieLesen(r, cfg, view)
-		b := familyHead(r, cfg, "Energie")
-		b.WriteString(refreshEvery(60)) // Jetzt follows the sun; the history is HA's statistics, not every second
-		b.WriteString("<h1>Energie</h1>")
-		if x.sagt != "" {
-			b.WriteString("<p class=k>" + x.sagt + "</p>")
-			writePage(w, http.StatusOK, b)
-			return
-		}
-		b.WriteString(verlaufStyle)
-		if x.hatJetzt {
-			b.WriteString(flussHTML(x.jetzt))
-		}
-		if x.hatVerlauf {
-			now, loc := cfg.clock()
-			b.WriteString("<div id=verlauf></div>")
-			b.WriteString(verlaufHTML(view, now, loc, x.daily, x.hourly, x.geraete, x.err))
-		}
-		writePage(w, http.StatusOK, b)
-	}
-}
-
 // energieStand is the house's power as read for one span, for the page and
 // the app: sagt is why there is nothing to show, err why the history is not.
 type energieStand struct {

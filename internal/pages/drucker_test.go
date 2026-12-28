@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,81 +109,6 @@ func TestDruckerBlackAmongMarkers(t *testing.T) {
 		Attributes: map[string]any{"friendly_name": "P Cyan"}}}}}
 	if _, ok := colour.Black(); ok {
 		t.Error("a printer with only cyan has black")
-	}
-	if r := colour.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · bereit" || r.Detail != "" {
-		t.Errorf("row without black %+v", r)
-	}
-}
-
-// Reachable: „Drucker · bereit“ (idle, the page's word) with the black ink, in the printer's
-// room; its tap opens the state sensor's own page; the other colours are
-// not on the row.
-func TestDruckerReachable(t *testing.T) {
-	fake, hc := house(t)
-	epson(t, fake, "idle", 42)
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `<a href="/raeume/sensor.epson_wf_3540_series">Drucker · bereit</a> <span class=k>Schwarz 42 %</span>`)
-	before(t, body, "karte-buero", "Drucker · bereit")
-	before(t, body, "Schreibtisch", "Drucker · bereit") // the printer last in its room
-	mustNotContain(t, body, "Cyan", "Gelb", "Uptime", "fast leer")
-}
-
-// zweiTageSpaeter is druckerCfg two days on: the fake's states changed more
-// than drucker.Schlafzeit before, so an unavailable printer is „nicht
-// erreichbar“, no longer asleep.
-func zweiTageSpaeter(hc *ha.Client) StartConfig {
-	cfg := druckerCfg(hc)
-	cfg.Now = func() time.Time { return time.Date(2026, 10, 16, 15, 0, 0, 0, time.UTC) }
-	return cfg
-}
-
-// Unreachable (HA says unavailable) for more than a day: „nicht
-// erreichbar“ since when, no ink; unknown says it is not reachable too,
-// without a since.
-func TestDruckerUnreachable(t *testing.T) {
-	fake, hc := house(t)
-	epson(t, fake, "unavailable", 12)
-	_, body, _ := familyPage(t, Raeume, zweiTageSpaeter(hc), "GET", "/raeume", "")
-	mustContain(t, body, `<a href="/raeume/sensor.epson_wf_3540_series">Drucker · nicht erreichbar</a> <span class=k>seit Mi 14.10. 10:00</span>`)
-	mustNotContain(t, body, "Schwarz", "Drucker · bereit")
-	p := printer{drucker.Drucker{Status: ha.State{EntityID: "sensor.p", State: "unknown"}}}
-	if r := p.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Detail != "" {
-		t.Errorf("unknown %+v", r)
-	}
-	gone := printer{drucker.Drucker{Inks: []ha.State{{EntityID: "sensor.p_black", State: "unavailable", Attributes: map[string]any{"friendly_name": "P Black"}}}}}
-	if r := gone.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Text != "Drucker · nicht erreichbar" || r.Href != "/raeume/sensor.p_black" {
-		t.Errorf("missing state sensor %+v", r)
-	}
-}
-
-// Under 15 % the black is a warning, in words and in its colour; at 15 %
-// it is not yet.
-func TestDruckerInkWarning(t *testing.T) {
-	for _, c := range []struct {
-		level  float64
-		detail string
-		warn   bool
-	}{{12, "Schwarz fast leer · 12 %", true}, {14.6, "Schwarz 15 %", false}, {15, "Schwarz 15 %", false}, {0, "Schwarz fast leer · 0 %", true}} {
-		p := printer{drucker.Drucker{Status: ha.State{EntityID: "sensor.p", State: "printing"}, Inks: []ha.State{{EntityID: "sensor.p_k",
-			State: decimalDot(c.level), Attributes: map[string]any{"friendly_name": "P Black ink"}}}}}
-		if r := p.row("de", "Drucker", time.Now(), time.UTC, nil, "/raeume"); r.Detail != c.detail || r.Warn != c.warn {
-			t.Errorf("%v: %+v", c.level, r)
-		}
-	}
-	fake, hc := house(t)
-	epson(t, fake, "idle", 12)
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · bereit</a> <span class="k warn">Schwarz fast leer · 12 %</span>`)
-}
-
-// No IPP printer, no row and nothing about printers.
-func TestDruckerNone(t *testing.T) {
-	fake, hc := house(t)
-	rooms(t, fake)
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustNotContain(t, body, "Drucker", "Schwarz", "k warn")
-	if ps := findPrinters([]ha.State{{EntityID: "sensor.x", State: "1"}}, ha.Registry{}); len(ps) != 0 {
-		t.Errorf("printers %+v", ps)
 	}
 }
 
@@ -393,90 +317,6 @@ func TestDruckerCheckOnlyAPrinter(t *testing.T) {
 	}
 }
 
-// pruefeForm is the row's button as a form sends it (with script, as Homes'
-// script sends a form; without, the browser's own POST).
-func pruefeForm(t *testing.T, cfg StartConfig, form url.Values) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest("POST", DruckerPruefenPath, strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Remote-User", "anna")
-	req.Header.Set("Sec-Fetch-Site", "same-origin")
-	rec := httptest.NewRecorder()
-	bewacht(DruckerPruefen(cfg)).ServeHTTP(rec, req)
-	return rec
-}
-
-// The owner (2026-11-14): „einen Button auf der Karte … ‚Prüfen und neu
-// verbinden‘“. Only an unreachable printer's row has it: a form to the
-// check that says „Prüfe …“ on the button at once; a reachable one stays
-// quiet.
-func TestDruckerRowButtonOnlyWhenUnreachable(t *testing.T) {
-	fake, hc := house(t)
-	epsonAt(t, fake, "unavailable")
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `<form method=post action=/drucker/pruefen><input type=hidden name=geraet value="sensor.epson_wf_3540_series">`,
-		`<input type=hidden name=zurueck value="/raeume#karte-buero"><button data-laeuft="Prüfe …">Prüfen und neu verbinden</button></form>`)
-	fake, hc = house(t)
-	epsonAt(t, fake, "idle")
-	_, body, _ = familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustNotContain(t, body, "Prüfen und neu verbinden", "action=/drucker/pruefen")
-}
-
-// The row's button checks as the printer's page does and lands back on the
-// card (303), whose row then says what the check found: the network's
-// sentence, the button again; or, reachable again, „wieder erreichbar“
-// with the black ink. A zurueck that is not Räume gets no redirect.
-func TestDruckerRowButtonAnswersInTheRow(t *testing.T) {
-	fastChecks(t)
-	fake, hc := house(t)
-	epsonAt(t, fake, "unavailable")
-	cfg := zweiTageSpaeter(hc)
-	cfg.Probe = func(context.Context, string) erreichbar.Antwort { return erreichbar.Nicht }
-	form := url.Values{"geraet": {"sensor.epson_wf_3540_series"}, "tun": {"pruefen"}, "zurueck": {"/raeume#karte-buero"}}
-	rec := pruefeForm(t, cfg, form)
-	if rec.Code != 303 || rec.Header().Get("Location") != "/raeume#karte-buero" {
-		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	if calls := fake.Calls(); len(calls) != 1 || calls[0].Service != "reload_config_entry" {
-		t.Fatalf("calls %+v", calls)
-	}
-	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · nicht erreichbar</a> <span class=k>Der Drucker antwortet nicht im Netz. Ist er an und im WLAN?</span>`,
-		"Prüfen und neu verbinden")
-
-	fake, hc = house(t)
-	epsonAt(t, fake, "unavailable")
-	cfg = druckerCfg(hc)
-	go func() { // HA reaches it again while Homes waits
-		time.Sleep(60 * time.Millisecond)
-		epson(t, fake, "idle", 12)
-		epsonAt(t, fake, "idle")
-	}()
-	if rec := pruefeForm(t, cfg, form); rec.Code != 303 {
-		t.Fatalf("%d", rec.Code)
-	}
-	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · wieder erreichbar</a> <span class="k warn">Schwarz fast leer · 12`)
-	mustNotContain(t, body, "Prüfen und neu verbinden")
-
-	form.Set("zurueck", "https://example.org/")
-	if rec := pruefeForm(t, cfg, form); rec.Code != 200 || rec.Header().Get("Location") != "" {
-		t.Errorf("elsewhere: %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-}
-
-// While a check runs, the row says so and offers no second one.
-func TestDruckerRowWhileChecking(t *testing.T) {
-	fake, hc := house(t)
-	epsonAt(t, fake, "unavailable")
-	release := make(chan struct{})
-	p := starten(hc, "sensor.epson_wf_3540_series", func(*pruefung) { <-release })
-	defer func() { close(release); <-p.done }()
-	_, body, _ := familyPage(t, Raeume, zweiTageSpaeter(hc), "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · nicht erreichbar</a> <span class=k>Prüfe Verbindung …</span>`)
-	mustNotContain(t, body, "Prüfen und neu verbinden")
-}
-
 // HA's IPP diagnostics answer 500 while the printer is unreachable (they
 // read the coordinator's data). The host they gave while it was reachable
 // is kept in HOMES_DATA/drucker.json by device and asked then, before the
@@ -524,57 +364,4 @@ func TestDruckerRemembersTheAddress(t *testing.T) {
 	if strings.Join(asked, ",") != "EPSON0A36A8.local." {
 		t.Errorf("asked %v", asked)
 	}
-}
-
-// The owner (2026-11-14): „Wird auch der Status ‚druckt‘ dargestellt?“ The
-// row says the state in words, and what asks for a hand before the ink.
-func TestDruckerRowSaysTheState(t *testing.T) {
-	fake, hc := house(t)
-	epson(t, fake, "printing", 12)
-	_, body, _ := familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · druckt</a> <span class="k warn">Schwarz fast leer · 12 %</span>`)
-	fake, hc = house(t)
-	epson(t, fake, "stopped", 40)
-	fake.Set("sensor.epson_wf_3540_series", "stopped", map[string]any{"friendly_name": "EPSON WF-3540 Series", "device_class": "enum",
-		"state_reason": "media-empty-error", "state_message": "Load paper in tray 1"})
-	_, body, _ = familyPage(t, Raeume, druckerCfg(hc), "GET", "/raeume", "")
-	mustContain(t, body, `Drucker · angehalten</a> <span class="k warn">Papier leer · Schwarz 40 %</span>`)
-	mustNotContain(t, body, "Load paper")
-}
-
-// The owner (2026-11-14): „In der Liste hat der Drucker keinen Stern für
-// Favoriten.“ The printer's row has the ☆ every row has, pinning its state
-// sensor, beside the check's button while unreachable; pinned, Start's tile
-// says Geräte's words (the app's from napi's text), not HA's „idle“.
-func TestDruckerRowPins(t *testing.T) {
-	fake, hc := house(t)
-	epsonAt(t, fake, "idle")
-	cfg := druckerCfg(hc)
-	cfg.Favorites = favorites(t, `{"anna": []}`)
-	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	buero := section(t, body, "karte-buero")
-	mustContain(t, buero, `<form method=post action="/raeume/sensor.epson_wf_3540_series"><input type=hidden name=stern value=an>`,
-		`name=zurueck value="/raeume#karte-buero"`, `aria-label="Drucker auf Start zeigen">☆</button>`)
-	if n := strings.Count(buero, "name=stern"); n != 1 { // the printer's, once
-		t.Errorf("%d stars in the Büro, want 1", n)
-	}
-	rec := post(t, Ding(cfg), "/raeume/sensor.epson_wf_3540_series", url.Values{"stern": {"an"}, "zurueck": {"/raeume#karte-buero"}}, "anna", nil)
-	if rec.Code != 303 || rec.Header().Get("Location") != "/raeume#karte-buero" {
-		t.Fatalf("pin → %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	if got, _ := cfg.Favorites.For("anna"); strings.Join(got, ",") != "sensor.epson_wf_3540_series" {
-		t.Fatalf("anna: %v", got)
-	}
-	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, section(t, body, "karte-buero"), `aria-label="Drucker von Start nehmen">★</button>`)
-	_, start := startPage(t, cfg, "")
-	mustContain(t, start, "bereit · Schwarz fast leer · 12 %")
-	mustNotContain(t, start, ">idle<")
-
-	fake, hc = house(t) // unreachable: the button and the ☆ side by side
-	epsonAt(t, fake, "unavailable")
-	cfg = druckerCfg(hc)
-	cfg.Favorites = favorites(t, `{"anna": []}`)
-	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, section(t, body, "karte-buero"), "Prüfen und neu verbinden</button></form>", `aria-label="Drucker auf Start zeigen">☆</button>`)
 }

@@ -74,11 +74,23 @@ func (f *scanLaib) client(t *testing.T) *laib.Client {
 	return &laib.Client{URL: srv.URL, Token: "t"}
 }
 
+// getScannen is the scanner's page as anna sees it, hdr on top.
+func getScannen(cfg StartConfig, path string, hdr map[string]string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("GET", path, nil)
+	req.Header.Set("Remote-User", "anna")
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	bewacht(Scannen(cfg)).ServeHTTP(rec, req)
+	return rec
+}
+
 // scanPage is the Dokumente page with a scan service as f says, seen from
 // home (192.168.1.23) by anna in groups.
 func scanPage(t *testing.T, f *scanLaib, groups string) string {
 	t.Helper()
-	return scanPageAt(t, f, groups, "/dokumente")
+	return scanPageAt(t, f, groups, "/scannen")
 }
 
 // scanPageAt is scanPage at target, the redirect after an order.
@@ -87,14 +99,14 @@ func scanPageAt(t *testing.T, f *scanLaib, groups, target string) string {
 	_, cfg := dokumente(t)
 	cfg.Laib, cfg.SambaHost = f.client(t), "kraftwerk"
 	cfg.Loc, cfg.Now = berlin(t), func() time.Time { return startNow(t) }
-	rec := getDokumente(cfg, target, map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": groups})
+	rec := getScannen(cfg, target, map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": groups})
 	if rec.Code != 200 {
 		t.Fatalf("%d\n%s", rec.Code, rec.Body)
 	}
 	return rec.Body.String()
 }
 
-// haus#76: after a jam (wartet-auf-rest) Scannen comes first on the page,
+// haus#76: after a jam (wartet-auf-rest) the page
 // says from which sheet the rest goes in, and offers Weiter, Abschließen
 // and Verwerfen — each a POST to /scannen; no new stack while one waits,
 // and the scanner's own reason stays in the log.
@@ -104,17 +116,14 @@ func TestScannenAfterAJamSaysWhereToGoOn(t *testing.T) {
 		`<form method=post action=/scannen><input type=hidden name=tun value=weiter><button data-laeuft="Scannt weiter …">Weiter</button></form>`,
 		`value=abschliessen><button>Abschließen</button>`, `value=verwerfen><button>Verwerfen</button>`)
 	mustNotContain(t, body, "Stapel scannen", "sane_start", "device I/O", "<div hidden data-auffrischen")
-	before(t, body, "<h2>Scannen</h2>", "Oder per Mail an")
 }
 
 // haus#76: „Stapel scannen“ only with a SANE scanner (scanner: true) and
-// nothing running; the inbox folder is always there. At rest Scannen
-// follows the other ways in.
+// nothing running; the inbox folder is always there.
 func TestScannenOffersAStackOnlyWithAScanner(t *testing.T) {
 	for _, z := range []string{"bereit", "fertig", "fehler"} {
 		body := scanPage(t, &scanLaib{status: map[string]any{"zustand": z, "scanner": true}}, "family")
 		mustContain(t, body, `data-laeuft="Startet …">Stapel scannen</button>`)
-		before(t, body, "Foto machen oder Datei ablegen", "<h2>Scannen</h2>")
 		body = scanPage(t, &scanLaib{status: map[string]any{"zustand": z, "scanner": false}}, "family")
 		mustNotContain(t, body, "Stapel scannen", "action=/scannen>")
 		mustContain(t, body, `\\kraftwerk\Gemeinsam\scan-eingang`, "nur zu Hause im WLAN")
@@ -143,25 +152,25 @@ func TestScannenShowsTheLastStacks(t *testing.T) {
 	mustContain(t, scanPage(t, &scanLaib{status: map[string]any{"zustand": "bereit"}}, "family"), saysNoStacks)
 }
 
-// haus#76, haus#77: a box without the scan service shows the family no
-// Scannen at all, an admin „Scannen einrichten“ (a proposal, laib#571)
+// haus#76, haus#77: a box without the scan service tells the family there
+// is no scanner yet, an admin „Scannen einrichten“ (a proposal, laib#571)
 // and a device by hand; a Laib that does not give homes the verb tells only
 // an admin what to do; a scan service not answering is one plain line.
 func TestScannenWithoutTheService(t *testing.T) {
 	body := scanPage(t, &scanLaib{unset: true}, "family")
-	mustNotContain(t, body, "Scannen", "scan-eingang", "Scannen einrichten", "name=geraet")
-	mustContain(t, body, "Foto machen oder Datei ablegen")
+	mustNotContain(t, body, "scan-eingang", "Scannen einrichten", "name=geraet")
+	mustContain(t, body, saysScanKeiner)
 	body = scanPage(t, &scanLaib{unset: true}, "family,admins")
-	mustContain(t, body, `<section class="weg scannen" id=scanner><h2>Scannen</h2>`, saysScanUnset,
+	mustContain(t, body, `<section class="weg scannen" id=scanner>`, saysScanUnset,
 		`value=einrichten><button>Scannen einrichten</button>`, `name=geraet`, "Adresse von Hand")
 	mustNotContain(t, body, "Stapel scannen", "Scanner suchen")
-	mustNotContain(t, scanPage(t, &scanLaib{old: true}, "family"), "Scannen", "policy.yml")
-	mustContain(t, scanPage(t, &scanLaib{old: true}, "family,admins"), "<h2>Scannen</h2>", saysScanOld, "v0.20.0")
+	mustNotContain(t, scanPage(t, &scanLaib{old: true}, "family"), "Laib", "policy.yml")
+	mustContain(t, scanPage(t, &scanLaib{old: true}, "family,admins"), saysScanOld, "v0.20.0")
 
 	_, cfg := dokumente(t)
 	cfg.Laib = &laib.Client{URL: "http://127.0.0.1:1", Token: "t"}
-	body = getDokumente(cfg, "/dokumente", nil).Body.String()
-	mustContain(t, body, "<h2>Scannen</h2>", saysScanSilent)
+	body = getScannen(cfg, "/scannen", nil).Body.String()
+	mustContain(t, body, "<h1>Scannen</h1>", saysScanSilent)
 	mustNotLeak(t, body)
 }
 
@@ -174,7 +183,7 @@ func TestScannenPassesTheOrderOn(t *testing.T) {
 	cfg.Laib = f.client(t)
 	h := Scannen(cfg)
 	rec := post(t, h, "/scannen", url.Values{"tun": {"weiter"}}, "anna", nil)
-	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/dokumente?tut=weiter&seit=") { // haus#195
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/scannen?tut=weiter&seit=") { // haus#195
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if len(f.orders) != 1 || f.orders[0]["action"] != "weiter" || f.orders[0]["person"] != "anna" {
@@ -201,8 +210,8 @@ func TestScannenPassesTheOrderOn(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/scannen", nil))
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/dokumente#scannen" { // a link to Scannen: its buttons (homes#362)
-		t.Errorf("GET → %d %q", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<h1>Scannen</h1>") { // the scanner's own page (owner 2026-12-27)
+		t.Errorf("GET → %d %s", rec.Code, rec.Body.String())
 	}
 
 	// Laib refuses: the page says it did not work, in the family's words
@@ -262,7 +271,7 @@ func TestScannerEinrichtenProposes(t *testing.T) {
 	h := Scannen(cfg)
 	admin := map[string]string{"Remote-Groups": "admins"}
 	rec := post(t, h, "/scannen", url.Values{"tun": {"einrichten"}, "geraet": {"epson2:net:192.168.178.87"}}, "anna", admin)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/dokumente?gesagt=vorgeschlagen&vorschlag=42#scanner" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/scannen?gesagt=vorgeschlagen&vorschlag=42#scanner" {
 		t.Fatalf("%d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if len(f.orders) != 1 || f.orders[0]["action"] != "einrichten" || f.orders[0]["geraet"] != "epson2:net:192.168.178.87" {
@@ -270,7 +279,7 @@ func TestScannerEinrichtenProposes(t *testing.T) {
 	}
 	for _, bad := range []string{`epson2:net:1.2.3.4"; rm`, "epson2:net:$HOME", "nur-text", "epson2:net:1.2.3.4\nX"} {
 		rec := post(t, h, "/scannen", url.Values{"tun": {"einrichten"}, "geraet": {bad}}, "anna", admin)
-		if rec.Header().Get("Location") != "/dokumente?gesagt=geraet#scanner" {
+		if rec.Header().Get("Location") != "/scannen?gesagt=geraet#scanner" {
 			t.Errorf("%q → %q", bad, rec.Header().Get("Location"))
 		}
 	}
@@ -289,7 +298,7 @@ func TestScannerEinrichtenProposes(t *testing.T) {
 	cfg.Now = func() time.Time { return time.Unix(1792757939, 0) }
 	h = Scannen(cfg)
 	for _, do := range []string{"suchen", "pruefen", "probe"} {
-		if rec := post(t, h, "/scannen", url.Values{"tun": {do}}, "anna", admin); rec.Header().Get("Location") != "/dokumente?tut="+do+"&seit=1792757939#scanner" {
+		if rec := post(t, h, "/scannen", url.Values{"tun": {do}}, "anna", admin); rec.Header().Get("Location") != "/scannen?tut="+do+"&seit=1792757939#scanner" {
 			t.Errorf("admin %s → %d %q", do, rec.Code, rec.Header().Get("Location"))
 		}
 	}
@@ -299,14 +308,14 @@ func TestScannerEinrichtenProposes(t *testing.T) {
 
 	// the page after: the sentence and the inbox with the proposal's number
 	cfg.Loc, cfg.Now = berlin(t), func() time.Time { return startNow(t) }
-	page := getDokumente(cfg, "/dokumente?gesagt=vorgeschlagen&vorschlag=42", admin).Body.String()
+	page := getScannen(cfg, "/scannen?gesagt=vorgeschlagen&vorschlag=42", admin).Body.String()
 	mustContain(t, page, scanSaid["vorgeschlagen"], `<a href="https://laib.box.test/inbox">Zur Inbox (Vorschlag #42)</a>`, `<details id=scanner class=einrichten open>`)
-	page = getDokumente(cfg, "/dokumente?gesagt=geraet", admin).Body.String()
+	page = getScannen(cfg, "/scannen?gesagt=geraet", admin).Body.String()
 	mustContain(t, page, scanSaid["geraet"])
 
 	// a box without the service: the same proposal adds it, no device needed
 	f.unset = true
-	if rec := post(t, h, "/scannen", url.Values{"tun": {"einrichten"}}, "anna", admin); rec.Header().Get("Location") != "/dokumente?gesagt=vorgeschlagen&vorschlag=42#scanner" {
+	if rec := post(t, h, "/scannen", url.Values{"tun": {"einrichten"}}, "anna", admin); rec.Header().Get("Location") != "/scannen?gesagt=vorgeschlagen&vorschlag=42#scanner" {
 		t.Errorf("einrichten without the service → %q", rec.Header().Get("Location"))
 	}
 	if _, has := f.orders[len(f.orders)-1]["geraet"]; has {
@@ -326,7 +335,7 @@ func TestScannerEinrichtenFollowsTheOrder(t *testing.T) {
 	now := startNow(t)
 	at := func(d time.Duration) string { return now.Add(d).UTC().Format(time.RFC3339) }
 	after := func(do string, ago time.Duration) string {
-		return "/dokumente?tut=" + do + "&seit=" + strconv.FormatInt(now.Add(-ago).Unix(), 10)
+		return "/scannen?tut=" + do + "&seit=" + strconv.FormatInt(now.Add(-ago).Unix(), 10)
 	}
 	admins := "family,admins"
 	old := map[string]any{"zustand": "fertig", "at": at(-time.Hour), "funde": []any{}, "detail": "kein Scanner gefunden"}
@@ -375,7 +384,7 @@ func TestScannerEinrichtenFollowsTheOrder(t *testing.T) {
 	mustNotContain(t, body, "<div hidden data-auffrischen", "Sucht nach Scannern …</p>")
 
 	// a link too old, or made up: no following
-	for _, target := range []string{after("suchen", time.Hour), "/dokumente?tut=suchen&seit=x", "/dokumente?tut=redo&seit=" + strconv.FormatInt(now.Unix(), 10)} {
+	for _, target := range []string{after("suchen", time.Hour), "/scannen?tut=suchen&seit=x", "/scannen?tut=redo&seit=" + strconv.FormatInt(now.Unix(), 10)} {
 		mustNotContain(t, scanPageAt(t, f, admins, target), "<div hidden data-auffrischen", "Laib hat den Auftrag", "Sucht nach Scannern …</p>")
 	}
 
@@ -435,14 +444,14 @@ func TestScannenListsWhatPaperlessStillHas(t *testing.T) {
 		{Stapel: "D", Ende: "fertig", Dokumente: []laib.StackDoc{{ID: 5}, {}}}, // Paperless still reads one
 	}
 	cfg := StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}
-	got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all)
+	got := shownStacks(httptest.NewRequest("GET", "/scannen", nil), cfg, all)
 	if len(got) != 4 || got[0].Stapel != "A" || len(got[0].docs) != 1 || got[0].docs[0].title != "Rechnung 2023" ||
 		!got[1].gone || got[1].line() != "Nichts für den Haushalt in Paperless" || got[2].Stapel != "C" || got[2].gone || got[3].gone || got[3].line() != "2 Dokumente" {
 		t.Fatalf("shown: %+v", got)
 	}
 	// Paperless not answering: how many, each stack once
 	cfg.Docs = &paperless.Client{URL: "http://127.0.0.1:1", Token: "pl"}
-	if got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all); len(got) != 4 || got[0].line() != "2 Dokumente" || got[1].gone {
+	if got := shownStacks(httptest.NewRequest("GET", "/scannen", nil), cfg, all); len(got) != 4 || got[0].line() != "2 Dokumente" || got[1].gone {
 		t.Fatalf("Paperless away: %+v", got)
 	}
 }
@@ -471,7 +480,7 @@ func TestScannenListsAStackFromPaperless(t *testing.T) {
 	_, cfg := dokumente(t)
 	cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return startNow(t) }
 	cfg.Docs = &paperless.Client{URL: fake.URL, Token: "pl"}
-	rec := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": "family"})
+	rec := getScannen(cfg, "/scannen", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": "family"})
 	body := rec.Body.String()
 	mustContain(t, body, `<details data-stapel="2026-10-29T17-07-46" open><summary><b>2 Dokumente</b>`, "nur für Anna", "6 Seiten",
 		`<a href="https://paperless.box.test/documents/11/details">Stromrechnung Teil 1</a>`,
@@ -479,7 +488,7 @@ func TestScannenListsAStackFromPaperless(t *testing.T) {
 		`<a href="https://paperless.box.test/documents?custom_field_query=%5B%22AND%22%2C%5B%5B7%2C%22exact%22%2C%222026-10-29T17-07-46%22%5D%5D%5D">Den ganzen Stapel in Paperless öffnen</a>`,
 		`<details data-stapel="2026-10-29T10-00-00"><summary><b>1 Dokument</b>`, "aus dem Ordner · Ben",
 		`<a href="https://paperless.box.test/documents/20/details">Brief</a>`, "localStorage")
-	mustNotContain(t, body[strings.Index(body, "<h2>Scannen</h2>"):], "Anderer Stapel", "nur für Ben") // Zuletzt abgelegt lists it, above
+	mustNotContain(t, body[strings.Index(body, "<h1>Scannen</h1>"):], "Anderer Stapel", "nur für Ben") // Zuletzt abgelegt lists it, above
 	before(t, body, "Stromrechnung Teil 1", "Stromrechnung Teil 2")
 }
 
@@ -488,7 +497,7 @@ func TestScannenListsAStackFromPaperless(t *testing.T) {
 // free again, without waiting 30 seconds. A taken one goes on as before.
 func TestScannenShowsARefusedStartInPlace(t *testing.T) {
 	now := startNow(t)
-	seit := "/dokumente?tut=start&seit=" + strconv.FormatInt(now.Add(-time.Second).Unix(), 10)
+	seit := "/scannen?tut=start&seit=" + strconv.FormatInt(now.Add(-time.Second).Unix(), 10)
 	grund := "„Nur für mich“ geht gerade nicht: Paperless antwortet nicht. Nichts gescannt; versuche es in ein paar Minuten noch einmal."
 	f := &scanLaib{status: map[string]any{"zustand": "fertig", "at": now.UTC().Format(time.RFC3339), "scanner": true,
 		"auftrag": map[string]any{"aktion": "start", "at": now.UTC().Format(time.RFC3339), "angenommen": false, "grund": grund}}}
@@ -571,14 +580,14 @@ func TestScannenEinDokument(t *testing.T) {
 	_, cfg := dokumente(t)
 	cfg.Laib = f.client(t)
 	wahl := `<input type=radio name=wie value=mehrere checked> Mehrere Dokumente`
-	if body := getDokumente(cfg, "/dokumente", nil).Body.String(); strings.Contains(body, "name=wie") || !strings.Contains(body, "name=fuer") {
+	if body := getScannen(cfg, "/scannen", nil).Body.String(); strings.Contains(body, "name=wie") || !strings.Contains(body, "name=fuer") {
 		t.Error("the choice without a Dokumente to take it")
 	}
 	cfg.Stapel = d.Client("geheim")
-	mustContain(t, getDokumente(cfg, "/dokumente", nil).Body.String(), "Was liegt im Einzug?", wahl, `value=eins> Alles ein Dokument`, `name=titel maxlength=120`, `data-person="anna"`)
-	mustContain(t, getDokumente(cfg, "/dokumente", map[string]string{"Accept-Language": "fr"}).Body.String(), "Tout en un document")
+	mustContain(t, getScannen(cfg, "/scannen", nil).Body.String(), "Was liegt im Einzug?", wahl, `value=eins> Alles ein Dokument`, `name=titel maxlength=120`, `data-person="anna"`)
+	mustContain(t, getScannen(cfg, "/scannen", map[string]string{"Accept-Language": "fr"}).Body.String(), "Tout en un document")
 	f.status["kann"] = nil
-	if strings.Contains(getDokumente(cfg, "/dokumente", nil).Body.String(), "name=wie") {
+	if strings.Contains(getScannen(cfg, "/scannen", nil).Body.String(), "name=wie") {
 		t.Error("the choice for a Dokumente from before it")
 	}
 
@@ -614,7 +623,7 @@ func TestScannenFollowsAStackOrder(t *testing.T) {
 	now := startNow(t)
 	at := func(d time.Duration) string { return now.Add(d).UTC().Format(time.RFC3339) }
 	after := func(do string, ago time.Duration) string {
-		return "/dokumente?tut=" + do + "&seit=" + strconv.FormatInt(now.Add(-ago).Unix(), 10)
+		return "/scannen?tut=" + do + "&seit=" + strconv.FormatInt(now.Add(-ago).Unix(), 10)
 	}
 
 	// the order goes on, the page is told when
@@ -623,7 +632,7 @@ func TestScannenFollowsAStackOrder(t *testing.T) {
 	cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return now }
 	for _, do := range []string{"start", "weiter"} {
 		rec := post(t, Scannen(cfg), "/scannen", url.Values{"tun": {do}}, "anna", nil)
-		if want := "/dokumente?tut=" + do + "&seit=" + strconv.FormatInt(now.Unix(), 10); rec.Header().Get("Location") != want {
+		if want := "/scannen?tut=" + do + "&seit=" + strconv.FormatInt(now.Unix(), 10); rec.Header().Get("Location") != want {
 			t.Errorf("%s → %q, want %q", do, rec.Header().Get("Location"), want)
 		}
 	}
@@ -719,8 +728,8 @@ func TestScannenOffersAStackWhileTheQueueRuns(t *testing.T) {
 func TestScannenFollowsAStartWhileTheQueueRuns(t *testing.T) {
 	now := startNow(t)
 	at := func(d time.Duration) string { return now.Add(d).UTC().Format(time.RFC3339) }
-	after := "/dokumente?tut=start&seit=" + strconv.FormatInt(now.Add(-2*time.Second).Unix(), 10)
-	late := "/dokumente?tut=start&seit=" + strconv.FormatInt(now.Add(-31*time.Second).Unix(), 10)
+	after := "/scannen?tut=start&seit=" + strconv.FormatInt(now.Add(-2*time.Second).Unix(), 10)
+	late := "/scannen?tut=start&seit=" + strconv.FormatInt(now.Add(-31*time.Second).Unix(), 10)
 	working := func() map[string]any {
 		return map[string]any{"zustand": "trennt", "einzug": "frei", "scanner": true, "at": at(0),
 			"trennt": map[string]any{"stapel": "2026-10-14T09-52-00", "schritt": "trennt", "seite": 13, "seiten": 40},
@@ -798,7 +807,7 @@ func TestScannenSaysWhatToCheck(t *testing.T) {
 	all := []laib.Stack{{Stapel: "2026-10-14T09-07-00", Ende: "fertig", Dokumente: []laib.StackDoc{
 		{ID: 31}, {ID: 32, Pruefen: why}}}}
 	cfg := StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}
-	got := shownStacks(httptest.NewRequest("GET", "/dokumente", nil), cfg, all)
+	got := shownStacks(httptest.NewRequest("GET", "/scannen", nil), cfg, all)
 	if len(got) != 1 || len(got[0].docs) != 2 || got[0].doubtful() != 1 {
 		t.Fatalf("shown: %+v", got)
 	}
@@ -850,9 +859,9 @@ func TestScannenPrivateStackPerViewer(t *testing.T) {
 		_, cfg := dokumente(t)
 		cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return startNow(t) }
 		cfg.Docs = &paperless.Client{URL: fake.URL, Token: "pl"}
-		rec := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-User": user, "Remote-Groups": groups})
+		rec := getScannen(cfg, "/scannen", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-User": user, "Remote-Groups": groups})
 		body := rec.Body.String()
-		return body[strings.Index(body, "<h2>Scannen</h2>"):]
+		return body[strings.Index(body, "<h1>Scannen</h1>"):]
 	}
 	gone := `<details data-stapel="2026-10-28T09-00-00"><summary><b>Nichts für den Haushalt in Paperless</b>`
 
@@ -880,7 +889,7 @@ func TestScannenOwnPrivateStackSharedOrPaperlessAway(t *testing.T) {
 	fake.Field(7, "Stapel", "string")
 	fake.Add(paperlessfake.Doc{ID: 31, Title: "Grundsteuer", Fields: map[int]any{7: "S"}})
 	all := []laib.Stack{{Stapel: "S", Ende: "fertig", Fuer: "person", Person: "mdopp", Dokumente: []laib.StackDoc{{ID: 31}, {ID: 32}}}}
-	req := httptest.NewRequest("GET", "/dokumente", nil)
+	req := httptest.NewRequest("GET", "/scannen", nil)
 	req.Header.Set("Remote-User", "Mdopp")
 	got := shownStacks(req, StartConfig{Docs: &paperless.Client{URL: fake.URL, Token: "pl"}}, all)
 	if len(got) != 1 || got[0].hidden() || got[0].gone || len(got[0].docs) != 1 || got[0].docs[0].title != "Grundsteuer" || got[0].line() != "1 Dokument" {
@@ -909,7 +918,7 @@ func TestScannenWaitingStackPerViewer(t *testing.T) {
 		f := &scanLaib{status: privat}
 		_, cfg := dokumente(t)
 		cfg.Laib, cfg.Loc, cfg.Now = f.client(t), berlin(t), func() time.Time { return startNow(t) }
-		body := getDokumente(cfg, "/dokumente", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-User": v.user, "Remote-Groups": v.groups}).Body.String()
+		body := getScannen(cfg, "/scannen", map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-User": v.user, "Remote-Groups": v.groups}).Body.String()
 		buttons := []string{"value=weiter>", "value=abschliessen>", "value=verwerfen>"}
 		if v.may {
 			mustContain(t, body, buttons...)
@@ -975,12 +984,12 @@ func TestScannenShowsTheStarterWhatTheyCanOpen(t *testing.T) {
 	cfg.Laib, cfg.Loc, cfg.Now, cfg.Stapel = f.client(t), berlin(t), func() time.Time { return startNow(t) }, d.Client("geheim")
 	cfg.Docs = &paperless.Client{URL: pl.URL, Token: "pl"}
 	home := map[string]string{"X-Forwarded-For": "192.168.1.23", "Remote-Groups": "family"}
-	mustContain(t, getDokumente(cfg, "/dokumente", home).Body.String(), "<b>3 Dokumente</b>",
+	mustContain(t, getScannen(cfg, "/scannen", home).Body.String(), "<b>3 Dokumente</b>",
 		`<a href="https://paperless.box.test/documents/11/details">Muster Versicherung - Kfz-Versicherung Antrag</a>`,
 		`<li>Einwilligung <span class=zweifel>Bitte prüfen: der Anfang fehlt</span> <span class=k>In Paperless noch nicht zu sehen`, `<li>Brief an Ben <span class=k>Gehört einer anderen Person.`)
 	n := len(d.Wuensche())
 	home["Remote-User"] = "ben"
-	body := getDokumente(cfg, "/dokumente", home).Body.String()
+	body := getScannen(cfg, "/scannen", home).Body.String()
 	mustContain(t, body, "<b>1 Dokument</b>")
 	mustNotContain(t, body, "Einwilligung", "Brief an Ben")
 	if len(d.Wuensche()) != n {
@@ -988,5 +997,5 @@ func TestScannenShowsTheStarterWhatTheyCanOpen(t *testing.T) {
 	}
 	home["Remote-User"] = "anna"
 	d.Nein = "Paperless antwortet gerade nicht."
-	mustContain(t, getDokumente(cfg, "/dokumente", home).Body.String(), "<b>1 Dokument</b>") // the household's list stays
+	mustContain(t, getScannen(cfg, "/scannen", home).Body.String(), "<b>1 Dokument</b>") // the household's list stays
 }

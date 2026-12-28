@@ -20,7 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// ScannenPath is where the Dokumente page's Scannen buttons post (haus#76).
+// ScannenPath is the scanner's page and where its buttons post (haus#76).
 const ScannenPath = "/scannen"
 
 // What Scannen says (haus#76, laib#568): the scan service's state in the
@@ -28,6 +28,7 @@ const ScannenPath = "/scannen"
 const (
 	saysScanOld      = "Scannen geht auf dieser Box noch nicht: Laib kann es hier noch nicht."
 	saysScanOldAd    = "Für Admins: Homes braucht Laib ab v0.20.0 und in policy.yml beim homes-Hand das Verb scan."
+	saysScanKeiner   = "Hier ist noch kein Scanner eingerichtet. Ein Admin kann das auf dieser Seite tun."
 	saysScanSilent   = "Der Scanner antwortet gerade nicht."
 	saysScanNotDone  = "Das hat nicht geklappt: Der Scanner antwortet gerade nicht."
 	saysScanUnset    = "Scannen ist auf dieser Box noch nicht eingerichtet. „Scannen einrichten“ legt einen Vorschlag in die Inbox; die Box richtet den Dienst ein, sobald du ihn freigibst."
@@ -92,12 +93,17 @@ var scanPerson = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 // a scan, it decides nothing about the box (haus#1).
 func Scannen(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost { // a link to Scannen (Meine Daten): its buttons on Dokumente (homes#362)
-			http.Redirect(w, r, DokumentePath+"#scannen", http.StatusSeeOther)
+		if cfg.Laib == nil {
+			Elsewhere(cfg)(w, r)
 			return
 		}
-		if cfg.Laib == nil {
-			http.Redirect(w, r, DokumentePath, http.StatusSeeOther)
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			writeScannen(w, r, cfg, http.StatusOK, "")
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "GET, HEAD, POST")
+			http.Error(w, "Nur Anzeigen und die Knöpfe.", http.StatusMethodNotAllowed)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
@@ -130,10 +136,10 @@ func Scannen(cfg StartConfig) http.HandlerFunc {
 			fuer = person // only for them; the household's is the default and not sent
 		}
 		if code, say := passOn(r, cfg, do, person, fuer); say != "" {
-			writeDokumente(w, r, cfg, code, "", "", say)
+			writeScannen(w, r, cfg, code, say)
 			return
 		}
-		to := DokumentePath
+		to := ScannenPath
 		if stackOrder[do] { // the page shows Startet … until the scan writes the stack's state (haus#195)
 			now, _ := cfg.clock()
 			to += "?tut=" + do + "&seit=" + strconv.FormatInt(now.Unix(), 10)
@@ -143,6 +149,19 @@ func Scannen(cfg StartConfig) http.HandlerFunc {
 		}
 		http.Redirect(w, r, to, http.StatusSeeOther)
 	}
+}
+
+// writeScannen is the scanner's page: its state and buttons, the last
+// stacks, and for an admin its setup. Putting a document in, and finding
+// one, is the app's (InDerApp).
+func writeScannen(w http.ResponseWriter, r *http.Request, cfg StartConfig, code int, problem string) {
+	scan := readScan(r, cfg)
+	b := familyHead(r, cfg, "Scannen")
+	if scan.moving() {
+		b.WriteString(refreshEvery(scan.refresh())) // the scan moves on by itself; the page follows in place
+	}
+	b.WriteString(dokStyle + scanStyle + gekoppeltStyle + "<h1>Scannen</h1>" + gesagt("", problem) + scanSection(r, cfg, scan))
+	writePage(w, code, b)
 }
 
 // passOn passes the order on, with the status and the sentence when it did not. A stack waiting for
@@ -188,7 +207,7 @@ func notYours(r *http.Request, st laib.Scan) bool {
 // to the page with a fixed sentence and the way to the inbox.
 func scanEinrichten(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	say := func(key, nr string) {
-		to := DokumentePath + "?gesagt=" + key
+		to := ScannenPath + "?gesagt=" + key
 		if nr != "" {
 			to += "&vorschlag=" + nr
 		}
@@ -356,11 +375,6 @@ func (o scanOrder) setup() scanOrder {
 	return scanOrder{}
 }
 
-// active is a stack running or waiting: the section goes to the top.
-func (s scanning) active() bool {
-	return s.on && s.err == nil && (busy(s.st.Zustand) || s.st.Zustand == "wartet-auf-rest")
-}
-
 // moving is a state that changes by itself: a stack in work, a search,
 // a setup order whose result is still to come.
 func (s scanning) moving() bool {
@@ -415,30 +429,27 @@ func scanState(st laib.Scan) (string, string) {
 	return oneLine(st.Detail), ""
 }
 
-// scanSection is the Dokumente page's Scannen (haus#76): the state,
+// scanSection is the scanner's page (haus#76): the state,
 // „Stapel scannen“ with a scanner and nothing running, after a jam
 // Weiter, Abschließen and Verwerfen; the inbox folder; the last stacks,
 // each document leading to Paperless where it opens. A box without the
-// service shows nothing; a Laib that cannot yet says so to an admin.
+// service says so and an admin sets it up; a Laib that cannot yet tells an admin.
 func scanSection(r *http.Request, cfg StartConfig, s scanning) string {
 	if !s.on {
 		return ""
 	}
+	if (errors.Is(s.err, laib.ErrNoScan) || errors.Is(s.err, laib.ErrNoTool)) && !isAdmin(r) {
+		return `<p>` + html.EscapeString(saysScanKeiner) + `</p>`
+	}
 	if errors.Is(s.err, laib.ErrNoScan) {
-		if !isAdmin(r) {
-			return ""
-		}
-		return `<section class="weg scannen" id=scanner><h2>Scannen</h2>` + scanSaying(r, cfg) + `<p class=k>` + html.EscapeString(saysScanUnset) + `</p>` +
+		return `<section class="weg scannen" id=scanner>` + scanSaying(r, cfg) + `<p class=k>` + html.EscapeString(saysScanUnset) + `</p>` +
 			`<div class=knoepfe>` + scanButton("Scannen einrichten", "einrichten") + `</div>` + byHand("Mit diesem Scanner einrichten") + `</section>`
 	}
 	if errors.Is(s.err, laib.ErrNoTool) {
-		if !isAdmin(r) {
-			return ""
-		}
-		return `<section class=weg><h2>Scannen</h2><p class=k>` + html.EscapeString(saysScanOld+" "+saysScanOldAd) + `</p></section>`
+		return `<section class=weg><p class=k>` + html.EscapeString(saysScanOld+" "+saysScanOldAd) + `</p></section>`
 	}
 	var b strings.Builder
-	b.WriteString(`<section class="weg scannen" id=scannen aria-live=polite><h2>Scannen</h2>`)
+	b.WriteString(`<section class="weg scannen" id=scannen aria-live=polite>`)
 	if s.err != nil {
 		protokoll.Printf("homes: dokumente page: scan: %v", s.err)
 		b.WriteString(`<p>` + html.EscapeString(saysScanSilent) + `</p></section>`)

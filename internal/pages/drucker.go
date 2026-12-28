@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
@@ -23,65 +22,6 @@ func findPrinters(states []ha.State, reg ha.Registry) []printer {
 	var out []printer
 	for _, p := range drucker.Find(states, reg) {
 		out = append(out, printer{p})
-	}
-	return out
-}
-
-// row is the printer's one quiet row on its room's card: its state in
-// words (bereit, druckt, angehalten; „wieder erreichbar“ after a check
-// found it again) with what asks for a hand and the black ink (Detail), or
-// asleep or not reachable, calm (since when, or what the last check found, with „Prüfen
-// und neu verbinden“, owner 2026-11-14). check is the printer's check running or answered;
-// back the card the button lands on.
-func (p printer) row(sp texte.Sprache, name string, now time.Time, loc *time.Location, check *pruefung, back string) cards.Row {
-	r := cards.Row{Text: name + " · " + p.Word(sp, now), Href: cards.ThingPage(p.ID())}
-	answered := check != nil && check.answered()
-	if !p.Reachable() {
-		if p.Status.State == "unavailable" {
-			r.Detail = changedWords(p.Status, now, loc)
-		}
-		p.checkRow(&r, check, answered, back)
-		return r
-	}
-	r.Text = name + " · " + map[bool]string{true: "wieder erreichbar", false: p.Word(sp, now)}[answered && check.wieder]
-	r.Detail, r.Warn = p.Detail()
-	return r
-}
-
-// checkRow is an unreachable printer's row with its check: „Prüfe Verbindung
-// …“ while it runs, what it found once answered, and the button that
-// checks (again), a form to DruckerPruefenPath that lands back on the card.
-func (p printer) checkRow(r *cards.Row, check *pruefung, answered bool, back string) {
-	switch {
-	case check != nil && !answered:
-		r.Detail = saysPruefe
-		return
-	case answered && check.netz != "":
-		r.Detail = check.netz
-	}
-	if p.Status.EntityID != "" {
-		r.Action = &cards.Action{Label: "Prüfen und neu verbinden", Entity: p.Status.EntityID, Do: "pruefen", Back: back,
-			Path: DruckerPruefenPath, Laeuft: "Prüfe …"}
-	}
-}
-
-// printerRows are the rows for Räume's room cards: „Drucker“, or each
-// printer's name when the house has more than one. c is the Home
-// Assistant the checks were asked of.
-func printerRows(sp texte.Sprache, states []ha.State, reg ha.Registry, now time.Time, loc *time.Location, c *ha.Client) []roomExtra {
-	ps := findPrinters(states, reg)
-	out := make([]roomExtra, 0, len(ps))
-	for _, p := range ps {
-		name := "Drucker"
-		if len(ps) > 1 && p.Status.EntityID != "" {
-			name = friendly(p.Status)
-		}
-		title := trimRunes(p.Room, 60)
-		if title == "" {
-			title = noRoom
-		}
-		row := p.row(sp, name, now, loc, laufend(c, p.Status.EntityID), "/raeume#"+cards.Card{Title: title}.ID())
-		out = append(out, roomExtra{room: p.Room, name: name, entity: p.Status.EntityID, row: row})
 	}
 	return out
 }

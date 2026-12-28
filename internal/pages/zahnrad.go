@@ -1,75 +1,52 @@
 package pages
 
 import (
-	"context"
 	"html"
 	"net/http"
 	"slices"
 	"strings"
 
-	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/texte"
-	"github.com/mdopp/homes/internal/warten"
 )
 
-// Two lists behind Start (owner 2026-12-23, „radikal einfach“): Hören,
-// what is heard behind one tile, and the gear, what is
+// ZahnradPath is the gear (owner 2026-12-23, „radikal einfach“): what is
 // seldom needed — the person's own, the admins' apart, what this box
-// lacks, and who is signed in. Both are modul.Katalog's rows at their Ort.
-const (
-	HoerenSehenPath = "/hoeren-sehen"
-	ZahnradPath     = "/einstellungen"
-)
-
-// HoerenSehen is the page of „Hören“: Musik and Podcasts, each with where it
-// stands, and what the person signed in heard last (owner 2026-12-25: what is
-// watched has a tile of its own, Gesehen).
-func HoerenSehen(cfg StartConfig) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !showOnly(w, r, "Hören") {
-			return
-		}
-		titel := texte.Von(r).T("bereich.hoeren")
-		b := familyHead(r, cfg, titel)
-		b.WriteString("<h1>" + html.EscapeString(titel) + "</h1>" + bereichListe(r, cfg, startDaten{}, "", eintraege(r, cfg, modul.HoerenSehen)))
-		if person := r.Header.Get("Remote-User"); person != "" && cfg.Gesehen != nil && cfg.Gesehen.Buecher != nil {
-			now, loc := cfg.clock()
-			var k gesehen.Karte
-			fetch(r, func(ctx context.Context) { k = cfg.Gesehen.Gehoert(ctx, person, now, loc) })
-			b.WriteString(gesehenKarte(k))
-		}
-		writePage(w, http.StatusOK, b)
-	}
-}
+// lacks, and who is signed in; modul.Katalog's rows at their Ort.
+const ZahnradPath = "/einstellungen"
 
 // Zahnrad is the page behind Start's gear. The box's red and yellow come
 // after the page, as on Start.
 func Zahnrad(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !showOnly(w, r, "Die Einstellungen") {
+		if r.Method == http.MethodPost && cfg.HA != nil { // a room's standard speaker (owner 2026-11-12)
+			raeumeStandard(w, r, cfg)
 			return
 		}
-		sp := texte.Von(r)
-		b := familyHead(r, cfg, sp.T("zahnrad.titel"))
-		b.WriteString("<h1>" + html.EscapeString(sp.T("zahnrad.titel")) + "</h1>")
-		es := eintraege(r, cfg, modul.Zahnrad)
-		if angemeldet(r) {
-			es = append(es, modul.Eintrag{Titel: sp.T("zahnrad.zeit"), Pfad: warten.Pfad, Icon: iconAufgaben})
+		if showOnly(w, r, "Die Einstellungen") {
+			writeZahnrad(w, r, cfg, "")
 		}
-		admins := func(e modul.Eintrag) bool { return e.Pfad == "/box" }
-		s := startDaten{kept: boxGemerkt(cfg)}
-		s.now, s.loc = cfg.clock()
-		b.WriteString(bereichListe(r, cfg, s, "", slices.DeleteFunc(slices.Clone(es), admins)))
-		if i := slices.IndexFunc(es, admins); i >= 0 {
-			b.WriteString(bereichListe(r, cfg, s, sp.T("zahnrad.admins"), es[i:i+1]))
-			if cfg.Laib != nil {
-				b.WriteString(kachelScript + nachladen(StartBoxPath+"?nur=box", "", ""))
-			}
-		}
-		b.WriteString(spurenKarte(r, cfg) + kontoZeile(r)) // what this box lacks, „Hier anfordern“ (ADR 0001 §10)
-		writePage(w, http.StatusOK, b)
 	}
+}
+
+// writeZahnrad is the gear's page; saved is the room whose standard speaker was just chosen.
+func writeZahnrad(w http.ResponseWriter, r *http.Request, cfg StartConfig, saved string) {
+	sp := texte.Von(r)
+	b := familyHead(r, cfg, sp.T("zahnrad.titel"))
+	b.WriteString("<h1>" + html.EscapeString(sp.T("zahnrad.titel")) + "</h1>")
+	es := eintraege(r, cfg, modul.Zahnrad)
+	admins := func(e modul.Eintrag) bool { return e.Pfad == "/box" }
+	s := startDaten{kept: boxGemerkt(cfg)}
+	s.now, s.loc = cfg.clock()
+	b.WriteString(bereichListe(r, cfg, s, "", slices.DeleteFunc(slices.Clone(es), admins)))
+	if i := slices.IndexFunc(es, admins); i >= 0 {
+		b.WriteString(bereichListe(r, cfg, s, sp.T("zahnrad.admins"), es[i:i+1]))
+		if cfg.Laib != nil {
+			b.WriteString(kachelScript + nachladen(StartBoxPath+"?nur=box", "", ""))
+		}
+	}
+	b.WriteString(standardKarte(r, cfg, saved) + spurenKarte(r, cfg) + kontoZeile(r)) // what this box lacks, „Hier anfordern“ (ADR 0001 §10)
+	writePage(w, http.StatusOK, b)
 }
 
 // boxGemerkt is Laib's status as kept; nil without one.

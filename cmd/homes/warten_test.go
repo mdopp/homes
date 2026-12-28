@@ -57,7 +57,7 @@ func wartenSite(t *testing.T) (site, *laibfake.Laib, *brettfake.Brett) {
 // His evening of that day: two cards of the board ask him (one is „Wissen“,
 // the other stopped with a report and no question), sixteen things for when
 // there is time. The badge and the notification's line (/napi/jetzt),
-// /napi/wartet, Start's row, the page and the Box page say 2, the board's own
+// /napi/wartet, Start's row and the Box page say 2, the board's own
 // list labels those two; the tile „Werkstatt“ says no number of them, nothing of the sixteen counts; and at 0
 // nothing at all: no number, no line, no badge, no „0“.
 func TestEverySurfaceSaysTheOneCount(t *testing.T) {
@@ -90,10 +90,6 @@ func TestEverySurfaceSaysTheOneCount(t *testing.T) {
 		}
 	}
 	alle(2, "1 Auftrag fragt dich · 1 Auftrag kommt nicht weiter")
-	if l := seite(h, warten.Pfad, "michael", true); strings.Count(l, "<li data-zeit=\"aufgabe-") != 16 || !strings.Contains(l, "Der Auftrag kommt nicht weiter. Weiter versuchen oder beenden?") ||
-		!strings.Contains(l, "<summary>Mehr</summary><p>Angehalten von der Werkstatt") {
-		t.Errorf("the sixteen folded, the report behind Mehr:\n%s", l)
-	}
 
 	// with releases and a request too
 	lf.Offen = []map[string]any{
@@ -193,17 +189,6 @@ func jedeOberflaeche(t *testing.T, s site, h http.Handler, p string, st warten.S
 	}
 	if strings.Contains(start, "href=/fuer-dich") != (st.Anzahl > 0) {
 		t.Errorf("%s: Start's row: %s", p, start)
-	}
-	// the page: as many cards as the number says
-	l := seite(h, warten.Pfad, p, admin)
-	if n := strings.Count(l, "<article class=karte data-fuer-dich="); n != st.Anzahl {
-		t.Errorf("%s: the page lists %d items, warten.Fuer %d", p, n, st.Anzahl)
-	}
-	if n := zahlIn(l, `<span class=orange data-anzahl>(\d+)</span>`); n != st.Anzahl {
-		t.Errorf("%s: the page's number %d", p, n)
-	}
-	if st.Anzahl == 0 && !strings.Contains(l, "Gerade ") {
-		t.Errorf("%s: the page does not say that nothing waits", p)
 	}
 	// the setup list an older app shows: nothing of it is orange
 	var ein struct{ Aufgaben []struct{ Dringend bool } }

@@ -208,8 +208,8 @@ func TestStartTilesAndAccountFollowTheViewer(t *testing.T) {
 	mustNotContain(t, body, "/mehr", "<nav class=tabs", "<nav class=zurueck", `href="/meine-daten"`, "class=konto")
 
 	_, body = zahnradPageAs(t, StartConfig{Module: kalenderModule(t)}, "anna", "family")
-	mustContain(t, body, `<a href="/meine-daten">`, `<a href="/fuer-dich"><b>Wenn du mal Zeit hast</b>`)
-	mustNotContain(t, body, `href="/box"`, "Nur für Admins")
+	mustContain(t, body, `<a href="/meine-daten">`)
+	mustNotContain(t, body, `href="/box"`, `href="/fuer-dich"`, "Nur für Admins")
 	mustContain(t, body, `<p class=konto>Angemeldet als <span class=wer>anna</span> · <a href=/abmelden>Abmelden</a></p>`)
 	before(t, body, `href="/kalender"`, "class=konto")
 

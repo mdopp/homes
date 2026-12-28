@@ -30,7 +30,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -44,7 +44,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -53,7 +53,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -99,7 +99,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -122,7 +122,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -168,7 +168,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -191,7 +191,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -237,7 +237,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -251,7 +251,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /discogs/zurueck
@@ -260,7 +260,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -320,7 +320,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -329,7 +329,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -389,7 +389,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -398,7 +398,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -444,7 +444,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -458,7 +458,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -467,7 +467,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -513,7 +513,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -527,7 +527,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -536,7 +536,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -582,7 +582,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -596,7 +596,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -605,7 +605,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -651,7 +651,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -665,7 +665,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -674,7 +674,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -720,7 +720,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -734,7 +734,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -743,7 +743,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -789,7 +789,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -803,7 +803,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -812,7 +812,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -858,7 +858,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -872,7 +872,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -881,7 +881,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -927,7 +927,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -941,7 +941,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -950,7 +950,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -996,7 +996,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1010,7 +1010,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1019,7 +1019,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1065,7 +1065,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1079,7 +1079,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1088,7 +1088,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1134,7 +1134,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1148,7 +1148,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1157,7 +1157,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1203,7 +1203,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1217,7 +1217,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1226,7 +1226,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1272,7 +1272,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1286,7 +1286,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1295,7 +1295,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1341,7 +1341,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1355,7 +1355,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1364,7 +1364,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1410,7 +1410,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1424,7 +1424,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1433,7 +1433,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1479,7 +1479,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1493,7 +1493,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1502,7 +1502,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1548,7 +1548,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1562,7 +1562,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1571,7 +1571,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1617,7 +1617,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1631,7 +1631,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1640,7 +1640,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1686,7 +1686,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1700,7 +1700,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1709,7 +1709,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1755,7 +1755,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1769,7 +1769,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1778,7 +1778,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort
@@ -1824,7 +1824,7 @@ GET /medien/radio → /
 GET /schalten → /schalten
 GET /aktivierungswort → /aktivierungswort
 GET /energie → /energie
-GET /energie/heute → /energie/
+GET /energie/heute → /
 GET /kalender → /kalender
 GET /kalender/verwalten → /kalender/verwalten
 GET /kalender/hinzufuegen → /kalender/hinzufuegen
@@ -1838,7 +1838,7 @@ GET /dokumente/x1 → /dokumente/
 GET /scannen → /scannen
 GET /scannen/trennblatt → /scannen/trennblatt
 GET /einkauf → /einkauf
-GET /einkauf/rezepte → /einkauf/rezepte
+GET /einkauf/rezepte → /
 GET /musik → /
 GET /discogs → /
 GET /discogs/zurueck → /
@@ -1847,7 +1847,7 @@ GET /platte/bild → /
 GET /podcasts → /
 GET /gesehen → /
 GET /musik-fuer-dich → /musik-fuer-dich
-GET /musik-fuer-dich/bild → /musik-fuer-dich/bild
+GET /musik-fuer-dich/bild → /
 GET /daten-sichern → /daten-sichern
 GET /nachrichten-sichern → /
 GET /standort → /standort

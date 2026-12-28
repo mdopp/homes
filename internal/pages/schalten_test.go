@@ -90,8 +90,8 @@ func TestSchaltenSwitchesAndGoesBack(t *testing.T) {
 	}{
 		{"light.buero", "light.turn_off", "/start", "/start"},
 		{"light.flur", "light.turn_on", "/raeume/light.flur", "/raeume/light.flur"},
-		{"light.kueche", "light.turn_off", "/raeume#karte-kueche", "/raeume#karte-kueche"}, // a lamp switched in Räume (haus#12)
-		{"light.flur", "light.turn_off", "/raeume", "/raeume"},
+		{"light.kueche", "light.turn_off", "/raeume/light.kueche", "/raeume/light.kueche"},
+		{"light.flur", "light.turn_off", "/raeume", "/start"},
 		{"switch.kaffee", "switch.turn_off", "", "/start"},
 		{"media_player.wohnzimmer", "media_player.media_pause", "/start", "/start"},
 	} {
@@ -104,30 +104,6 @@ func TestSchaltenSwitchesAndGoesBack(t *testing.T) {
 	if got := calls(fake); !reflect.DeepEqual(got, want) {
 		t.Fatalf("HA got %v, want %v", got, want)
 	}
-}
-
-// "Alle aus" turns off every lamp Räume counted as on — not a group, not
-// what HA hides — each by its own call, through the same rule. Räume says
-// them in one line with that button (owner 2026-12-06: moved from Start's
-// Im Haus); one lamp is its own Aus; none, no line.
-func TestSchaltenAllLightsOff(t *testing.T) {
-	fake, cfg := switchHouse(t)
-	_, body, _ := familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, body, `<section class="karte lichter-an" aria-label="2 Lichter an"><ul><li class=tu><div>2 Lichter an</div><form method=post action=/schalten>`,
-		`<input type=hidden name=tun value="alle-lichter-aus"><input type=hidden name=zurueck value="/raeume">`, ">Alle aus</button>")
-	rec := post(t, Schalten(cfg), "/schalten", url.Values{"tun": {"alle-lichter-aus"}, "zurueck": {"/raeume"}}, "anna", nil)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume" {
-		t.Fatalf("→ %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	if got, want := calls(fake), []string{"light.turn_off light.buero", "light.turn_off light.kueche"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("HA got %v, want %v", got, want)
-	}
-	fake.Set("light.kueche", "off", nil)
-	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustContain(t, body, `<div>Bürolicht an</div>`, `<input type=hidden name=geraet value="light.buero"><input type=hidden name=tun value="light.turn_off">`, ">Aus</button>")
-	fake.Set("light.buero", "off", nil)
-	_, body, _ = familyPage(t, Raeume, cfg, "GET", "/raeume", "family")
-	mustNotContain(t, body, "lichter-an", "Alle aus")
 }
 
 // What a page may switch is narrower than the widgets' rule, never wider:
@@ -379,12 +355,6 @@ func TestDingPinSaysABrokenFilePlainly(t *testing.T) {
 	}
 	mustContain(t, body, "Deine Favoriten lassen sich gerade nicht lesen.", "<p><a href=/raeume/light.buero>Zurück zum Gerät</a></p>")
 	mustNotLeak(t, body, "favoriten.json", "unexpected", "JSON")
-	if _, err := cfg.Favorites.For("anna"); err == nil {
-		t.Fatal("the broken file was written over")
-	}
-	// from Räume, the way back is to the room (haus#12)
-	rec = post(t, Ding(cfg), "/raeume/light.buero", url.Values{"stern": {"an"}, "zurueck": {"/raeume#karte-buero"}}, "anna", nil)
-	mustContain(t, rec.Body.String(), "Deine Favoriten lassen sich gerade nicht lesen.", "<p><a href=/raeume#karte-buero>Zurück zu den Räumen</a></p>")
 	if _, err := cfg.Favorites.For("anna"); err == nil {
 		t.Fatal("the broken file was written over")
 	}

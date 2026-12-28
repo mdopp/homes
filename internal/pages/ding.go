@@ -39,10 +39,10 @@ func Ding(cfg StartConfig) http.HandlerFunc {
 		}
 		id := strings.TrimPrefix(r.URL.Path, cards.ThingPages)
 		if id == "" && !pinning {
-			http.Redirect(w, r, "/raeume", http.StatusFound)
+			http.Redirect(w, r, "/start", http.StatusFound)
 			return
 		}
-		none := missing{http.StatusNotFound, "Dieses Gerät gibt es nicht.", "Räume", "/raeume", "Alle Räume"}
+		none := missing{http.StatusNotFound, "Dieses Gerät gibt es nicht.", "Gerät", "/start", "Start"}
 		if base, ok := strings.CutSuffix(id, saugerKartePfad); ok && !pinning && strings.HasPrefix(base, "vacuum.") && ha.EntityRE.MatchString(base) {
 			saugerKarte(w, r, cfg, base) // a robot vacuum's map, through Homes (owner 2026-12-15)
 			return
@@ -195,7 +195,6 @@ func dingEnde(b *strings.Builder, r *http.Request, cfg StartConfig, id string, r
 		b.WriteString(star(id, favs, favErr))
 	}
 	b.WriteString(cfg.homeAssistant().Weiter(haThing(id, reg.Devices[id]), saysThingInHA))
-	b.WriteString("<p><a href=/raeume>Alle Räume</a></p>")
 }
 
 // mitDirekt is a thing's row, and for a lamp its steps and chips in a row
@@ -244,10 +243,6 @@ func pin(w http.ResponseWriter, r *http.Request, cfg StartConfig, id string) {
 	}
 	cfg.Usage.Count("stern." + r.PostForm.Get("stern"))
 	back, backText := cards.ThingPage(id), "Zurück zum Gerät"
-	switch z := r.PostForm.Get("zurueck"); {
-	case inRaeume.MatchString(z):
-		back, backText = z, "Zurück zu den Räumen"
-	}
 	err := cfg.Favorites.Set(r.Header.Get("Remote-User"), id, on)
 	if err == nil {
 		http.Redirect(w, r, back, http.StatusSeeOther)

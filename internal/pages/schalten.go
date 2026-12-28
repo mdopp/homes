@@ -228,11 +228,11 @@ func wertOf(v string) (wert int, given, ok bool) {
 	return n, true, true
 }
 
-// backTo is where a switch lands: Start, Räume (one room on it),
+// backTo is where a switch lands: Start,
 // Automationen (one room on it), or the page of a thing that has one;
 // anything else is Start.
 func backTo(path string) string {
-	if inRaeume.MatchString(path) || inAutomationen.MatchString(path) {
+	if inAutomationen.MatchString(path) {
 		return path
 	}
 	if id, ok := strings.CutPrefix(path, cards.ThingPages); ok && ha.EntityRE.MatchString(id) {
@@ -242,9 +242,6 @@ func backTo(path string) string {
 	}
 	return "/start"
 }
-
-// inRaeume is Räume, or one room's card on it (cards.Card.ID).
-var inRaeume = regexp.MustCompile(`^/raeume(#karte(-[a-z0-9]+)*)?$`)
 
 // inAutomationen is Automationen, or one room's card on it.
 var inAutomationen = regexp.MustCompile(`^` + AutomationenPath + `(#karte(-[a-z0-9]+)*)?$`)

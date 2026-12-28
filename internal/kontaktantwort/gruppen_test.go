@@ -53,9 +53,6 @@ func TestGruppenliste(t *testing.T) {
 // several loses only the others; one in it in another spelling gets the name as picked.
 func TestZusammenlegen(t *testing.T) {
 	all, gs := gruppenKarten(), []string{"Renegades", "TFC", "tfc ORGA"}
-	if p, d := Zusammen(all, gs); p != 4 || d != 1 {
-		t.Fatalf("personen %d, doppelt %d", p, d)
-	}
 	got := wie(Umgruppieren(all, InEiner(gs), gs, "Renegades"))
 	if got != "ben: TFC>, tfc ORGA>\ncem: renegades>, >Renegades\ndora: TFC>, >Renegades" {
 		t.Fatalf("\n%s", got)

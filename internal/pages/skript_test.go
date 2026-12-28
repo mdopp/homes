@@ -11,36 +11,6 @@ import (
 	"time"
 )
 
-// Every family page carries the one Homes script in its head, before the
-// selection, so a page swapped in keeps it; the pages that change by
-// themselves carry their interval, the others none. The script holds
-// nothing a leak probe looks for.
-func TestFamilyPagesCarryTheHomesScript(t *testing.T) {
-	_, hc := house(t)
-	_, cal := calendar(t)
-	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
-	all := StartConfig{HA: hc, Calendar: cal, Notes: nd}
-	for _, p := range []struct {
-		page  func(StartConfig) http.HandlerFunc
-		path  string
-		every string // the marker after data-auffrischen=; "": none
-	}{{Start, "/start", "120 data-live=alle"}, {Raeume, "/raeume", "120 data-live=seite"}, {Energie, "/energie", "60"},
-		{Kalender, "/kalender", ""}, {Notizen, "/notizen", ""}} {
-		_, body, _ := familyPage(t, p.page, all, "GET", p.path, "family")
-		mustContain(t, body, homesScript, homesStyle)
-		before(t, body, homesScript, "<h1")
-		if p.every != "" {
-			mustContain(t, body, `<div hidden data-auffrischen=`+p.every+`></div>`)
-		} else {
-			mustNotContain(t, body, `<div hidden data-auffrischen`)
-		}
-	}
-	mustNotLeak(t, homesScript+homesStyle)
-	if strings.Contains(homesScript, "|") {
-		t.Error("the script holds a |, which leak probes of note tables look for")
-	}
-}
-
 // A switch the script sent (X-Homes-Skript) that fails is answered in a
 // sentence, text/plain with the refusal's code or 502, so the page stays
 // and shows it; the same switch sent by the browser itself still gets
@@ -63,19 +33,10 @@ func TestSchaltenAnswersTheScriptInASentence(t *testing.T) {
 		t.Fatalf("browser's own: %q", rec.Header().Get("Content-Type"))
 	}
 	fake.FailCalls(0)
-	rec = post(t, h, "/schalten", url.Values{"geraet": {"light.flur"}, "tun": {"light.turn_on"}, "zurueck": {"/raeume#karte-flur"}}, "anna", script)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume#karte-flur" {
+	rec = post(t, h, "/schalten", url.Values{"geraet": {"light.flur"}, "tun": {"light.turn_on"}, "zurueck": {"/raeume/light.flur"}}, "anna", script)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/raeume/light.flur" {
 		t.Fatalf("done: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
-}
-
-// What waits says so on its button, what removes asks first, an address
-// to copy has its button.
-func TestButtonsSayWhatRuns(t *testing.T) {
-	nd := notesDir(t, map[string]time.Duration{"Einkaufsliste": time.Hour})
-	_, body, _ := familyPage(t, Notizen, StartConfig{Notes: nd}, "GET", "/notizen", "family")
-	mustContain(t, body, `<button data-laeuft="Legt an …">Anlegen</button>`)
-	mustContain(t, copyField("https://caldav.box.test/anna/privat/"), `<button type=button data-kopieren>Kopieren</button>`)
 }
 
 // The pages' push (owner, 2026-10-24): /live streams each change of a

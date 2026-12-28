@@ -2,15 +2,11 @@ package pages
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/caldav"
-	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/kontaktantwort"
-	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -38,11 +34,11 @@ func meineKontakte(ctx context.Context, cfg StartConfig, person string) ([]calda
 	return kontaktantwort.Eigene(ctx, cfg.Contacts, person)
 }
 
-// MeineKontakte is the list, each one's page and its „Fotos“.
+// MeineKontakte is each own contact's page and its „Fotos“; the list is the app's.
 func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uid := strings.TrimPrefix(r.URL.Path, MeineKontaktePath+"/")
-		e, ok := kontaktPost(w, r, cfg, r.URL.Path == MeineKontaktePath)
+		e, ok := kontaktPost(w, r, cfg, false)
 		if !ok {
 			return
 		}
@@ -56,49 +52,14 @@ func MeineKontakte(cfg StartConfig) http.HandlerFunc {
 		if err == nil && meineSeite(w, r, cfg, all, uid, e) {
 			return
 		}
-		if r.URL.Path != MeineKontaktePath {
-			kontaktWeg(w, r, cfg, e, kontaktantwort.Privat, uid, texte.Von(r).T(texte.MeineKontakteWeg))
-			return
-		}
-		b := kontakteHead(r, cfg, texte.Von(r).T(texte.MeineKontakte), MeineKontaktePath, texte.Von(r).T(texte.KontakteMeine))
-		b.WriteString(kontakteStyle + "<h1>" + wort(texte.MeineKontakte) + "</h1>")
-		if privatEigen(r, cfg) && cfg.Gesichter.Fehlt() != "" {
-			b.WriteString(gesagt("", fmt.Sprintf(texte.Von(r).T(texte.MeineKontakteRecht), cfg.Gesichter.Fehlt())))
-		}
-		if err != nil {
-			protokoll.Printf("homes: meine kontakte: %v", err)
-			b.WriteString("<p class=k>" + saysNoContacts + "</p>")
-		} else {
-			meineListe(b, r, cfg, all)
-		}
-		b.WriteString(wieDas(texte.MeineKontakteHinweis))
-		writePage(w, http.StatusOK, b)
+		kontaktWeg(w, r, cfg, e, kontaktantwort.Privat, uid, texte.Von(r).T(texte.MeineKontakteWeg))
 	}
 }
 
-// meineListe is Meine Kontakte's list: the groups as chips, one picked (Kennengelernt bei, owner
-// 2026-11-29), „Namen aufräumen (n)“, the rows.
-func meineListe(b *strings.Builder, r *http.Request, cfg StartConfig, all []caldav.Contact) {
-	gruppe, leer := oneLine(r.URL.Query().Get("gruppe")), texte.MeineKontakteLeer // Kennengelernt bei (owner 2026-11-29): one group picked
-	chips := ""
-	if gs := haushalt.AlleGruppen(all); len(gs) > 0 {
-		chips = gruppenStyle + `<ul class=chips>` + strings.ReplaceAll(gruppenChips(append([]string{""}, gs...), gruppe, false), `href="`+KontaktePath, `href="`+MeineKontaktePath) + `</ul>`
-	}
-	if gruppe != "" {
-		leer, all = texte.GruppenLeer, slices.DeleteFunc(slices.Clone(all), func(ct caldav.Contact) bool { return !haushalt.InGruppe(ct, gruppe) })
-	}
-	b.WriteString(aufraeumenLink(r, cfg, all) + gruppenLink(r, cfg) + werIstWerLink(r, cfg))
-	kontakteListe(b, kontaktZeilen(r, cfg, all, kontaktantwort.Privat), leer, chips)
-}
-
-// meineSeite writes Namen aufräumen or the page of one's own contact uid of all; false when it is neither.
+// meineSeite writes the page of one's own contact uid of all; false when there is none.
 func meineSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, all []caldav.Contact, uid string, e entschieden) bool {
-	if r.URL.Path == MeineAufraeumenPath { // Namen aufräumen (owner 2026-11-29)
-		aufraeumenSeite(w, r, cfg, all, e)
-		return true
-	}
 	for _, ct := range all {
-		if r.URL.Path == MeineKontaktePath || ct.UID != uid {
+		if ct.UID != uid {
 			continue
 		}
 		fotos := ""

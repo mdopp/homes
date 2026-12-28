@@ -32,7 +32,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
@@ -205,10 +204,10 @@ func main() {
 	mux.HandleFunc(pages.EinrichtenPages, pages.Einrichten(cfg))
 	mux.HandleFunc(pages.GaestePath, pages.Gaeste(cfg))
 	mux.HandleFunc(pages.GastPrefix, pages.Gast(cfg))
-	mux.HandleFunc("/raeume", pages.Raeume(cfg))
+	mux.HandleFunc("/raeume", pages.InDerApp(cfg, ""))
 	mux.HandleFunc(cards.ThingPages, pages.Ding(cfg))
 	mux.HandleFunc(cards.SwitchPath, pages.Schalten(cfg))
-	mux.HandleFunc("/energie", pages.Energie(cfg))
+	mux.HandleFunc("/energie", pages.InDerApp(cfg, ""))
 	mux.HandleFunc("/kalender", pages.Kalender(cfg))
 	mux.HandleFunc("/kalender/verwalten", pages.KalenderVerwalten(cfg))
 	mux.HandleFunc(pages.AktivierungswortPath, pages.Aktivierungswort(cfg))
@@ -221,9 +220,7 @@ func main() {
 	doku.Docs = demoPaperless()                                                        // the search, the Bereiche, Zuletzt abgelegt (owner 2026-11-06)
 	doku.Zuordnen = &demoZuordnen{offen: []pages.Scan{{ID: 41, Zeichen: "z41", Absender: "Praxis Dr. Muster", Datum: "3. November 2026", Seiten: 2, Seit: "heute 09:14"}},
 		personen: []pages.Person{{Login: "anna", Name: "Anna"}, {Login: "ben", Name: "Ben"}}} // laib DATA.md gap 6
-	mux.HandleFunc("/dokumente", pages.Dokumente(doku))
-	mux.HandleFunc(pages.ZuordnenPath, pages.ZuordnenSeite(doku))
-	mux.HandleFunc(pages.DokumenteSuchePath, pages.DokumenteSuche(doku))
+	mux.HandleFunc(pages.ZuordnenPath, pages.InDerApp(doku, ""))
 	mux.HandleFunc("/willkommen", pages.Willkommen(cfg))
 	store, err := devices.Open(dir)
 	if err == nil { // haus#172: pairing and removing a phone, end to end
@@ -246,9 +243,9 @@ func main() {
 	standort.Reitti = &reitti.Reitti{URL: "http://127.0.0.1:1", PublicURL: "https://reitti.example", Dir: dir}
 	mux.HandleFunc(pages.StandortPath, pages.Standort(standort))
 	mux.HandleFunc("/demo/standort", func(w http.ResponseWriter, r *http.Request) { reittiKonto(r.URL.Query().Get("punkte") != "0") })
-	mux.HandleFunc("/notizen", pages.Notizen(cfg))
-	mux.HandleFunc(pages.RezeptePath, pages.Rezepte(cfg)) // the household's recipes (owner 2026-11-27)
-	mux.HandleFunc(cards.NotePages, pages.Notizen(cfg))
+	mux.HandleFunc("/notizen", pages.InDerApp(cfg, ""))
+	mux.HandleFunc(pages.RezeptePath, pages.InDerApp(cfg, "")) // the household's recipes (owner 2026-11-27)
+	mux.HandleFunc(cards.NotePages, pages.InDerApp(cfg, ""))
 	// a Laib whose task list takes a while: Start's Aufgaben line fills
 	// itself after the page (owner 2026-11-03)
 	demoLaib := &laibFake{wishes: laibfake.New()}
@@ -265,6 +262,7 @@ func main() {
 	wartenDemo := &warten.Quellen{Gaeste: cfg.Gaeste, Laib: mitLaib.Laib, Brett: &brett.Client{URL: brettSrv.URL, Key: brettfake.Key}, HA: cfg.HA,
 		LaibURL: "https://laib.example"} // Homes' own links relative: the demo is on its own address
 	mitLaib.Wartet = wartenDemo
+	mux.HandleFunc(pages.DokumentePath, pages.InDerApp(mitLaib, ""))
 	// Start with the demo's Laib (owner 2026-11-07: Start as the box shows it, before and after):
 	// Immich red, two yellow, a decision waiting; Anna is an admin
 	start := mitLaib
@@ -290,7 +288,7 @@ func main() {
 	mux.HandleFunc(pages.HoerenPath, pages.Hoeren(start))
 	mux.HandleFunc("/start", pages.Start(start))
 	mux.HandleFunc(pages.StartBoxPath, pages.Start(start))
-	mux.HandleFunc(pages.HoerenSehenPath, pages.HoerenSehen(start))
+	mux.HandleFunc(pages.HoerenSehenPath, pages.InDerApp(start, ""))
 	mux.HandleFunc(pages.ZahnradPath, pages.Zahnrad(start))
 	mux.HandleFunc(pages.SpurenPath, pages.Start(start))
 	mux.HandleFunc(pages.AnfordernPath, pages.Anfordern(mitLaib))
@@ -334,30 +332,10 @@ func main() {
 	saugerDemo(mux, cfg, fake)                          // the robot vacuum and the automations (owner 2026-12-15), after the tag's automations
 	wartenDemo.Tags = aufgaben.Tags
 	aufgaben.Gaeste, aufgaben.Wartet, aufgaben.Weg = cfg.Gaeste, wartenDemo, warten.OpenWeg(dir)
-	var ruhig atomic.Bool // nothing for anyone (?lage=leer)
-	ruhe := pages.StartConfig{Module: cfg.Module, Wartet: &warten.Quellen{}}
-	voll, still := pages.FuerDich(aufgaben), pages.FuerDich(ruhe)
-	mux.HandleFunc(warten.Pfad, func(w http.ResponseWriter, r *http.Request) {
-		map[bool]http.HandlerFunc{false: voll, true: still}[ruhig.Load()](w, r)
-	})
+	mux.HandleFunc(warten.Pfad, pages.InDerApp(aufgaben, ""))
 	for _, alt := range []string{"/wartet", "/aufgaben"} {
 		mux.Handle(alt, http.RedirectHandler(warten.Pfad, http.StatusFound))
 	}
-	// /demo/fuer-dich: the owner's evening of 2026-12-22 (?lage=besitzer): two cards ask, no release waits, sixteen
-	// things for another day; ?lage=leer nothing at all
-	mux.HandleFunc("/demo/fuer-dich", func(w http.ResponseWriter, r *http.Request) {
-		os.Remove(filepath.Join(dir, "fuer-dich.json"))
-		brettDemo.Leeren()
-		ohneInbox.Store(true)
-		if ruhig.Store(r.URL.Query().Get("lage") == "leer"); !ruhig.Load() {
-			demoLaib.wishes.Aufgaben(demoSechzehn(), []map[string]any{{"name": "OFFSITE_KEY", "dienst": "backup", "label": "Sicherung außer Haus: Zugang eintragen",
-				"warum": "Ohne ihn liegen die Sicherungen nur zu Hause.", "link": "https://laib.example/schluessel?name=OFFSITE_KEY"}})
-			brettDemo.Schreibt(brettDemo.Wissen(), "werkstatt", "Soll sich die Werkstatt merken, dass Diagramme immer von 0 bis 100 gehen?\nwahl: [\"Übernehmen\", \"Nein\"]")
-			brettDemo.Schreibt(brettDemo.Karte("Kalender: Schulferien eintragen", "blocked"), "werkstatt",
-				"Angehalten von der Werkstatt (16:40): seit 15:58 keine Änderung am Arbeitsstand, 14 gleiche Schritte hintereinander. Stand: Entwurf für 3 von 6 Ferien liegt auf der Karte.")
-		}
-		mitLaib.Laib.ForgetAufgaben()
-	})
 	mux.HandleFunc("/demo/wunsch", func(w http.ResponseWriter, r *http.Request) { // a wish moved on in Laib: wartet, abgelehnt, …
 		demoLaib.wishes.Setze(r.URL.Query().Get("modul"), r.URL.Query().Get("stand"), "")
 		mitLaib.Laib.ForgetWuensche()
@@ -372,8 +350,7 @@ func main() {
 		demoAufgaben(demoLaib.wishes)
 		mitLaib.Laib.ForgetAufgaben()
 	})
-	mux.HandleFunc(pages.MixPath, pages.MusikMix(cfg))
-	mux.HandleFunc(pages.MixBildPath, pages.MusikMix(cfg))
+	mux.HandleFunc(pages.MixPath, pages.InDerApp(cfg, ""))
 	verlag := feedfake.New() // a podcast's publisher
 	defer verlag.Close()
 	verlag.Add("/demo/feed.xml", "Demo-Podcast")
@@ -387,8 +364,7 @@ func main() {
 	live.HA = cfg.HA
 	list.Changed = func(r caldav.ListRef) { live.Tell(pages.ListeLive(r)) }
 	mux.Handle(pages.LivePath, live)
-	mux.HandleFunc(pages.EinkaufPath, pages.Einkauf(cfg))
-	mux.HandleFunc(pages.EinkaufRezeptePath, pages.Einkauf(cfg))
+	mux.HandleFunc(pages.EinkaufPath, pages.InDerApp(cfg, ""))
 	mux.HandleFunc("/demo/fehler", func(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(r.URL.Query().Get("status"))
 		fake.FailCalls(n)
@@ -693,28 +669,6 @@ func demoAufgaben(f *laibfake.Laib) {
 		{"id": 2, "titel": "Wächter von außen einrichten", "warum": "Wie es geht: https://laib.example/hilfe/waechter", "fuer": "admins", "seit": "2026-11-01", "von": "claude"}},
 		[]map[string]any{{"name": "DOKUMENTE_MAIL_PASSWORD_ANNA", "dienst": "archiv-anna", "label": "Dokumenten-Mails: Passwort des Postfachs",
 			"warum": "Damit dein Archiv die Mails an anna+doc abholt.", "link": "https://laib.example/schluessel?name=DOKUMENTE_MAIL_PASSWORD_ANNA"}})
-}
-
-// demoSechzehn are Laib's tasks of that evening: the admins', the household's, Ben's own.
-func demoSechzehn() (out []map[string]any) {
-	for i, a := range [][4]string{
-		{"admins", "Zweite Festplatte für die Sicherung anstecken", "Dann überlebt alles auch eine kaputte Platte.", ""},
-		{"admins", "Wächter von außen einrichten", "Er meldet sich, wenn die Box ganz ausfällt.", ""},
-		{"admins", "Router: Portfreigabe für das VPN prüfen", "Unterwegs kommt sonst niemand ins Heimnetz.", ""},
-		{"admins", "Lautsprecher in der Küche neu aufspielen", "Er versteht dann „Okay Nabu“ besser.", ""},
-		{"admins", "Drucker: Toner bestellen", "Schwarz steht bei 8 %.", ""},
-		{"admins", "Alte Fotos vom USB-Stick übernehmen", "Der Stick steckt noch in der Box.", ""},
-		{"alle", "Homes-App koppeln", "Dann hast du das Haus auf dem Handy.", "/willkommen"},
-		{"person:ben", "Passwort für das Netzlaufwerk festlegen", "Damit du deine Dateien am Computer öffnen kannst.", "/netzlaufwerk"},
-		{"alle", "Notfallkontakte eintragen", "Sie stehen dann auf jedem Handy der Familie.", "/kontakte"},
-	} {
-		t := map[string]any{"id": 20 + i, "titel": a[1], "warum": a[2], "fuer": a[0], "seit": "2026-11-20", "von": "laib"}
-		if a[3] != "" {
-			t["weg"] = map[string]any{"seite": a[3]}
-		}
-		out = append(out, t)
-	}
-	return out
 }
 
 // demoZuordnen is „Wem gehört dieser Scan?“ with one scan Dokumente could not give anyone.

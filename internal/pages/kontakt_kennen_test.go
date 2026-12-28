@@ -89,25 +89,18 @@ func TestKennenAendernFuersTelefon(t *testing.T) {
 // lassen gone for good; per viewer.
 func TestAufraeumenJeBetrachter(t *testing.T) {
 	cfg := kennenCfg(t)
-	list := frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String()
-	mustContain(t, list, `<a href="/kontakte/privat/aufraeumen">Namen aufräumen (2)</a>`, `<a href="/kontakte/privat?gruppe=Kita">Kita</a>`)
-	page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
-	mustContain(t, page, "<b>Anna (Yoga)</b>", "<b>Zoe (Kita)</b>", "Alle passenden übernehmen",
-		// owner 2026-11-30: what lands in which field, phone-contact style; Anna's N had it all in the first name
-		"<dt>Vorname</dt><dd><ins>Anna</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Yoga</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Anna (Yoga)“</p>",
-		"<dt>Vorname</dt><dd><ins>Zoe</ins></dd><dt>Nachname</dt><dd><span class=leer>—</span></dd><dt>Zusatz</dt><dd><ins>Kita</ins></dd><dt>Gruppe</dt><dd><ins>Kita (neu)</ins></dd></dl><p class=\"liste-name k\">In der Liste: „Zoe (Kita)“</p>")
-	mustNotContain(t, page, "<b>Thomas Kita</b>", "<b>Agnes Büscher</b>", "<b>Alexander Block</b>", "Gruppe Büscher", "Gruppe Block", "Gruppe Yoga")
-	for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
-		body := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String()
-		mustContain(t, body, "Alles aufgeräumt")
-		mustNotContain(t, body, "<b>Zoe (Kita)</b>", "<b>Anna (Yoga)</b>")
+	page := aufraeumenText(t, cfg, "anna", nil)
+	mustContain(t, page, "Anna (Yoga): Vorname: Anna · ", "Zusatz: Yoga", "Zoe (Kita): Vorname: Zoe · ", "Zusatz: Kita · ", "[Alle passenden übernehmen]")
+	mustNotContain(t, page, "Thomas Kita", "Agnes Büscher", "Alexander Block", "Büscher", "Gruppe: Yoga")
+	for _, v := range []string{"ben", "carla"} {
+		mustNotContain(t, aufraeumenText(t, cfg, v, nil), "Zoe", "Yoga")
 	}
-	body := frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"aufraeumen": {"lassen"}, "uid": {"y"}}).Body.String()
-	mustContain(t, body, "Bleibt so.", "Erledigte anzeigen (1)") // field bug 2026-11-30: reopened from there
-	mustNotContain(t, strings.Split(body, "<details class=erledigt")[0], "Anna (Yoga)</b>")
-	body = frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", url.Values{"alle-passt": {"1"}}).Body.String()
-	mustContain(t, body, "1 übernommen.", "<b>Zoe (Kita)</b></p><p class=wartet-tel role=status>Übernommen – dein Telefon trägt es ein.</p></li>")
-	mustNotContain(t, body, `value="z"`, "Alles aufgeräumt")
+	body := aufraeumenText(t, cfg, "anna", url.Values{"aufraeumen": {"lassen"}, "uid": {"y"}})
+	mustContain(t, body, "Bleibt so.", "# Erledigte") // field bug 2026-11-30: reopened from there
+	mustNotContain(t, strings.Split(body, "# Erledigte")[0], "Anna (Yoga):")
+	body = aufraeumenText(t, cfg, "anna", url.Values{"alle-passt": {"1"}})
+	mustContain(t, body, "1 übernommen.", "Zoe (Kita): Übernommen – dein Telefon trägt es ein.\n")
+	mustNotContain(t, body, "Alles aufgeräumt")
 	ws := cfg.Antworten.FuersHandy("anna")
 	if len(ws) != 1 || ws[0].UID != "z" {
 		t.Fatalf("%+v", ws)
@@ -131,19 +124,18 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 			cfg := kennenCfg(t)
 			dav := cfg.Contacts
 			passt := url.Values{"aufraeumen": {"passt"}, "uid": {"z"}}
-			mustContain(t, frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", passt).Body.String(), "1 übernommen.", "Übernommen – dein Telefon trägt es ein.")
-			frag(MeineKontakte(cfg), "POST", MeineAufraeumenPath, "anna", "family", passt) // a second tap: nothing twice
+			mustContain(t, aufraeumenText(t, cfg, "anna", passt), "1 übernommen.", "Übernommen – dein Telefon trägt es ein.")
+			aufraeumenText(t, cfg, "anna", passt) // a second tap: nothing twice
 			ws := cfg.Antworten.FuersHandy("anna")
 			if len(ws) != 1 {
 				t.Fatalf("waiting: %+v", ws)
 			}
-			for _, v := range [][2]string{{"ben", "family"}, {"carla", "family,admins"}} {
-				if len(cfg.Antworten.FuersHandy(v[0])) != 0 {
-					t.Errorf("%s's phone gets anna's", v[0])
+			for _, v := range []string{"ben", "carla"} {
+				if len(cfg.Antworten.FuersHandy(v)) != 0 {
+					t.Errorf("%s's phone gets anna's", v)
 				}
-				mustNotContain(t, frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, v[0], v[1], nil).Body.String(), "Zoe", "Übernommen")
+				mustNotContain(t, aufraeumenText(t, cfg, v, nil), "Zoe", "Übernommen")
 			}
-			mustContain(t, frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String(), "Namen aufräumen (1)") // Anna (Yoga) alone is open
 			alle := []int{0, 1, 2}
 			switch fall {
 			case "abweichend": // the mirror's card changed before the phone's answer came (a backup, another phone): still a suggestion
@@ -156,7 +148,7 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 				t.Fatal(err)
 			}
 			err = kontaktantwort.Spiegeln(context.Background(), dav, "anna", f, "")
-			page := frag(MeineKontakte(cfg), "GET", MeineAufraeumenPath, "anna", "family", nil).Body.String()
+			page := aufraeumenText(t, cfg, "anna", nil)
 			karte := kennenKarte(t, cfg, "z")
 			switch fall {
 			case "geschrieben":
@@ -168,13 +160,12 @@ func TestAufraeumenPasstBisInsTelefon(t *testing.T) {
 				if !errors.Is(err, caldav.ErrAbweichend) || !strings.Contains(karte, "N:Neu;Zoe;;;\r\n") || strings.Contains(karte, "CATEGORIES") {
 					t.Fatalf("a changed mirror: %v\n%s", err, karte)
 				}
-				mustNotContain(t, page, "<b>Zoe (Kita)</b>", "Dein Telefon konnte") // the phone wrote it: decided, though the mirror lags
+				mustNotContain(t, page, "Zoe (Kita)", "Dein Telefon konnte") // the phone wrote it: decided, though the mirror lags
 			case "nicht":
 				if err != nil || strings.Contains(karte, "\nN:") {
 					t.Fatalf("nothing written, yet the mirror: %v\n%s", err, karte)
 				}
-				mustContain(t, page, "<b>Zoe (Kita)</b></p><p class=fehler role=status>Dein Telefon konnte das nicht eintragen", `value="z"`)
-				mustContain(t, frag(MeineKontakte(cfg), "GET", MeineKontaktePath, "anna", "family", nil).Body.String(), "Namen aufräumen (2)")
+				mustContain(t, page, "Zoe (Kita): ", " · Dein Telefon konnte das nicht eintragen", "[Passt]")
 			}
 		})
 	}

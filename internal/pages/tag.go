@@ -50,12 +50,12 @@ func Tag(cfg StartConfig) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimPrefix(r.URL.Path, TagPath)
 		if !tagPageID.MatchString(id) {
-			missing{http.StatusNotFound, "Diesen Tag kennt Homes nicht.", "Geräte", "/raeume", "Zu den Räumen"}.write(w, r, cfg)
+			missing{http.StatusNotFound, "Diesen Tag kennt Homes nicht.", "Geräte", "/start", "Start"}.write(w, r, cfg)
 			return
 		}
 		if r.Method != http.MethodPost {
 			if cfg.Tags.Von(id) == tagaktion.ScannerFragen { // the scanner asks for whom: Homes' own Scannen
-				http.Redirect(w, r, DokumentePath+"#scannen", http.StatusSeeOther)
+				http.Redirect(w, r, ScannenPath, http.StatusSeeOther)
 				return
 			}
 			tagSeite(w, r, cfg, id, tagGesagt{})

@@ -89,24 +89,23 @@ func TestEachLeafModuleOff(t *testing.T) {
 		"dokumente", "notizen", "musik", "einkauf", "kalender", "kontakte", "konto", "familie", "geraete", "energie", "sprechen", "nutzung", "auftraege"}
 	// what each serves while on, and what it answers off: a path and a word on it
 	type probe struct{ path, on, off string }
-	const kacheln = "/start" // the tiles (owner 2026-12-06: no bar, no pills)
+	const inDerApp, weg = "Das findest du in der Homes-App", "Gibt es hier noch nicht" // an area without a web page (owner 2026-12-27)
 	probes := map[string][]probe{
 		"werkstatt":    {{"/box", `box-werkstatt`, "!box-werkstatt"}},
 		"netzlaufwerk": {{"/start", `href="/netzlaufwerk"`, `!href="/netzlaufwerk"`}, {"/netzlaufwerk", "Passwort", "Gibt es hier noch nicht"}},
 		"podcasts":     {{"napi:/napi/hoeren/podcasts", "#200", "#404"}, {"/podcasts", "#404", "#404"}}, // the app's alone (owner 2026-12-27)
 		"gesehen": {{"napi:/napi/gesehen", "#200", "#404"}, {"/gesehen", "#404", "#404"},
-			{"/hoeren-sehen", `href="/musik-fuer-dich"`, `!href="/musik-fuer-dich"`}, {"/musik-fuer-dich", "Was magst du?", "Gibt es hier noch nicht"}},
+			{"/musik-fuer-dich", inDerApp, weg}},
 		"standort":  {{"/start", `href="/standort"`, `!href="/standort"`}, {"/standort", "Reitti", "Gibt es hier noch nicht"}, {"napi:/napi/standort", "#200", "#503"}},
 		"sicherung": {{"/meine-daten", "Handy wechseln", "!Handy wechseln"}, {"napi:/napi/sicherung/stand", "#200", "#503"}},
 		// H4: the app's paths and the Bote's tools follow (their widgets went, owner 2026-11-27)
-		"dokumente": {{"/start", `href="/dokumente"`, `!href="/dokumente"`}, {"/dokumente", "scan@example.org", "Gibt es hier noch nicht"},
+		"dokumente": {{"/dokumente", inDerApp, weg},
 			{"napi:POST /napi/upload", "#400", "#404"}, {"mcp:", `"dokumente_suchen"`, `!"dokumente_suchen"`}},
-		"notizen": {{kacheln, `href="/notizen"`, `!href="/notizen"`}, {"/notizen", "Neue Notiz", "noch nicht eingerichtet"},
+		"notizen": {{"/notizen", inDerApp, weg},
 			{"napi:POST /napi/merken", "#400", "#404"}, {"mcp:", `"notiz_anlegen"`, `!"notiz_anlegen"`}},
 		"musik": {{"napi:/napi/musik", "#200", "#404"}, {"/musik", "#404", "#404"}, {"/discogs", "#404", "#404"}},
 		// the music wish list is musik's: it stays with einkauf off, the other lists go
-		"einkauf": {{kacheln, `href="/einkauf"`, `!href="/einkauf"`}, {"/einkauf", "<h1>Einkauf</h1>", "#404"},
-			{"/einkauf?liste=liste-musik", "<h1>Musik</h1>", "<h1>Musik</h1>"}, {"/einkauf?liste=liste-musik", "Listen verwalten", "!Listen verwalten"},
+		"einkauf": {{"/einkauf?liste=liste-musik", inDerApp, inDerApp},
 			{"mcp:", `"einkaufsliste_dazu"`, `!"einkaufsliste_dazu"`}},
 		// H5, one Radicale account: each goes alone, the others keep theirs
 		"kalender": {{"/einstellungen", `href="/kalender"`, `!href="/kalender"`}, {"/kalender", "Milch kaufen", "noch nicht eingerichtet"},
@@ -114,13 +113,13 @@ func TestEachLeafModuleOff(t *testing.T) {
 			{"mcp:", `"termin_anlegen"`, `!"termin_anlegen"`}},
 		"kontakte": {{"/kontakte/urn:uuid:b", "Bernd Bauer", "!Bernd Bauer"},
 			{"napi:POST /napi/kontakte", "#415", "#503"}, {"mcp:", `"kontakte_suchen"`, `!"kontakte_suchen"`}},
-		"familie": {{"/kontakte", `href=/familie`, `!href=/familie`}, {"/familie", "<h1>Familie</h1>", "!<h1>Familie</h1>"}}, // ADR 0005 §2
+		"familie": {{"/familie", inDerApp, "!" + inDerApp}}, // ADR 0005 §2
 		"konto":   {{"napi:/napi/gemeinsam/kontakte", "#200", "#503"}, {"napi:/napi/gemeinsam/kalender", "#200", "#503"}},
 		// H6: the house, its energy (Braucht geraete), the microphone, the counts
-		"geraete": {{"/raeume", "<h1>Geräte</h1>", "!<h1>Geräte</h1>"}, {"/aktivierungswort", "#200", "#404"},
+		"geraete": {{"/raeume", inDerApp, "!" + inDerApp}, {"/aktivierungswort", "#200", "#404"},
 			{"napi:/napi/portal/state?entity_id=light.decke", "#200", "#404"}, {"napi:POST /napi/ha/call", "#400", "#404"},
 			{"napi:POST /napi/portal/watch", "#200", "#404"}, {"napi:/napi/portal/favorites", "#200", "#404"}},
-		"energie":  {{"/start", `href="/energie"`, `!href="/energie"`}, {"/energie", "#200", "#404"}, {"napi:/napi/portal/energy", "#200", "#404"}},
+		"energie":  {{"/energie", "#200", "#404"}, {"napi:/napi/portal/energy", "#200", "#404"}},
 		"sprechen": {{"/start", `href="/sprechen"`, `!href="/sprechen"`}, {"/willkommen", "App „Signal“", "!App „Signal“"}},
 		"nutzung":  {{"/box/nutzung", "box-genutzt", "!box-genutzt"}},
 		// laib ADR 0038 §4: anna is no admin here, so on is her 403, off the surface's 404

@@ -51,12 +51,6 @@ func (o wartet) bei(cfg StartConfig, buch, uid, name string) (*kontaktantwort.Fr
 	return map[bool]*kontaktantwort.Frage{true: &a}[da], o.fragen[key], o.paare[cfg.Gesichter.Link(key, name)]
 }
 
-// zahl is how many things wait about the contact, its row's count.
-func (o wartet) zahl(cfg StartConfig, buch, uid, name string) int {
-	a, f, p := o.bei(cfg, buch, uid, name)
-	return len(f) + len(p) + map[bool]int{true: 1}[a != nil]
-}
-
 // entschieden is what a POST to a contact's page ended with; antwort the
 // review just decided, with what became of each change.
 type entschieden struct {
@@ -73,15 +67,12 @@ func kontaktPost(w http.ResponseWriter, r *http.Request, cfg StartConfig, nurZei
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	r.ParseForm()
-	switch { // Kennengelernt and Namen aufräumen (owner 2026-11-29), one's own contacts
+	switch { // Kennengelernt (owner 2026-11-29), one's own contacts
 	case r.PostForm.Has("name-konflikt") || r.PostForm.Has("wert-konflikt"): // the phone has another name or value: both, one tap (Namen-Entwurf 2026-11-30, owner 2026-12-01)
 		e.said, e.problem = konfliktSetzen(r, cfg)
 		return e, true
 	case r.PostForm.Has("kennen"):
 		e.said, e.problem = kennenAendern(r, cfg)
-		return e, true
-	case r.PostForm.Has("aufraeumen") || r.PostForm.Has("alle-passt"):
-		e.said, e.problem = aufraeumenPost(r, cfg)
 		return e, true
 	}
 	if r.PostForm.Has("gruppe-dazu") || r.PostForm.Has("gruppe-weg") { // Gruppen (owner 2026-11-10)

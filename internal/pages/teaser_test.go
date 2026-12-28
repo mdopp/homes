@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -191,7 +192,7 @@ func TestZugangAnfragen(t *testing.T) {
 	req.Header.Set("Remote-User", "anna")
 	req.Header.Set("Remote-Groups", "family,admins")
 	start := offeneAufgaben(req, cfg)
-	mustContain(t, start, "Zugangsanfrage von Oma Hilde", "0711 445566", `href="/zugang"`)
+	mustContain(t, start, "Zugangsanfrage von Oma Hilde", "0711 445566", ZugangPath)
 	req.Header.Set("Remote-Groups", "family")
 	mustNotContain(t, offeneAufgaben(req, cfg), "Zugangsanfrage")
 	// the admins' page, and Erledigt
@@ -495,13 +496,9 @@ func TestOeffentlichesTellAnonym(t *testing.T) {
 
 // offeneAufgaben is „Für dich“ for the viewer; a request is nothing for „Wenn du mal Zeit hast“.
 func offeneAufgaben(r *http.Request, cfg StartConfig) string {
-	if a := einrichtungCard(offen(aufgabenListe(r, cfg, laibTeil{}))); strings.Contains(a, "Zugang") {
-		return "among what has time: " + a
+	var b strings.Builder
+	for _, e := range (&warten.Quellen{Zugang: cfg.Zugang}).Fuer(r.Context(), "de", r.Header.Get("Remote-User"), isAdmin(r)).Eintraege {
+		fmt.Fprintf(&b, "%s · %s · %s\n", e.Titel, e.Warum, e.Link)
 	}
-	cfg.Wartet = &warten.Quellen{Zugang: cfg.Zugang}
-	rec := httptest.NewRecorder()
-	w := httptest.NewRequest("GET", warten.Pfad, nil)
-	w.Header = r.Header.Clone()
-	FuerDich(cfg).ServeHTTP(rec, w)
-	return rec.Body.String()
+	return b.String()
 }
