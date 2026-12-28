@@ -15,7 +15,11 @@ type Rezept struct {
 	Name, Titel string
 	Portionen   int
 	Zutaten     []string
+	Schritte    []string // how it is made, one line each, their numbers left out
 }
+
+// reNummer is what stands before a step or a thing in a list.
+var reNummer = regexp.MustCompile(`^(?:\d+[.)]|[-*])\s+`)
 
 var rePortionen = regexp.MustCompile(`(?i)\bfür\s+(\d+)\b`)
 
@@ -25,11 +29,12 @@ var rePortionen = regexp.MustCompile(`(?i)\bfür\s+(\d+)\b`)
 func AusNotiz(n notes.Note) Rezept {
 	r := Rezept{Name: n.Name, Titel: n.Title}
 	_, body := notes.SplitKopf(n.Text)
-	in := false
+	in, danach := false, false
 	for _, l := range strings.Split(body, "\n") {
 		t := strings.TrimSpace(l)
 		if strings.HasPrefix(t, "#") {
 			in = strings.Contains(strings.ToLower(t), "zutaten")
+			danach = danach || in
 			continue
 		}
 		if r.Portionen == 0 && !in && len(r.Zutaten) == 0 {
@@ -38,6 +43,9 @@ func AusNotiz(n notes.Note) Rezept {
 			}
 		}
 		if !in {
+			if danach && t != "" && !strings.HasPrefix(t, "Quelle:") {
+				r.Schritte = append(r.Schritte, reNummer.ReplaceAllString(t, ""))
+			}
 			continue
 		}
 		if z, ok := strings.CutPrefix(t, "- "); ok {

@@ -3,6 +3,8 @@ package pages
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/notes"
 )
 
 const imWLAN, vonFern = "192.168.178.50", "203.0.113.9"
@@ -46,6 +49,12 @@ func TestAnzeige(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Anzeigen.Now = cfg.Now
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "waffeln.md"), []byte("---\nart: rezept\n---\n# Waffeln\n\n*Für 4 Portionen*\n\n## Zutaten\n\n- 500 g Mehl\n- 10 Eier\n\n## Zubereitung\n\n1. Alles rühren.\n2. Backen.\n\nQuelle: https://rezepte.test/1\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "tagebuch.md"), []byte("# Tagebuch\n\nNur für mich.\n"), 0o644)
+	if cfg.Notes, err = notes.Open(dir); err != nil {
+		t.Fatal(err)
+	}
 	cfg.Einrichtung = &einrichten.Quellen{Module: &modul.Liste{}, Admins: &einrichten.Admins{Liste: func() ([]string, bool) { return []string{"anna"}, true }}}
 
 	admin := func(person, body string) (out azListe, code int) {
@@ -129,6 +138,17 @@ func TestAnzeige(t *testing.T) {
 		t.Errorf("%s", roh)
 	}
 	mustNotContain(t, roh, "Geheimes Treffen", "Schon vorbei", "anna", "Haustür")
+
+	_, code, roh = ruf(imWLAN, neu.Token, AnzeigePfad+"/rezepte", "")
+	if code != 200 || strings.TrimSpace(roh) != `{"rezepte":[{"titel":"Waffeln","portionen":4,"zutaten":["500 g Mehl","10 Eier"],"schritte":["Alles rühren.","Backen."]}]}` {
+		t.Errorf("the recipes, and no other note: %d %s", code, roh)
+	}
+	if _, code, _ = ruf(vonFern, neu.Token, AnzeigePfad+"/rezepte", ""); code != 403 {
+		t.Errorf("the recipes from outside: %d", code)
+	}
+	if _, code, _ = ruf(imWLAN, "", AnzeigePfad+"/rezepte", ""); code != 401 {
+		t.Errorf("the recipes without a key: %d", code)
+	}
 
 	if a = tu(`{"tun":"timer","name":"Nudeln","sekunden":540}`); len(a.Timer) != 1 || a.Timer[0].Rest != 540000 {
 		t.Fatalf("%+v", a.Timer)
