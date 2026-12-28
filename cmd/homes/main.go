@@ -727,6 +727,7 @@ func main() {
 	go schliesseWuensche(ctx, ops, st.napi.Module, time.Minute) // a wish for what is on now is done (ADR 0001 §10)
 	go dienstePflegen(ctx, start, st.napi.Module, 30*time.Second, time.Hour)
 	go st.napi.AppVersion.Laufen(ctx, 5*time.Minute)
+	go bandsVorholen(ctx, st.napi)
 	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten
 	go st.gaeste.Pflegen(ctx, time.Hour)                                        // what a guest kept goes with the invitation
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
@@ -792,6 +793,14 @@ func ueberFromEnv(m *mix.Service, f abruf.Fetcher, dir string) *ueber.Service {
 		kennung = m.Kennung
 	}
 	return ueber.Neu(f, kennung, filepath.Join(dir, "ueber.json"))
+}
+
+// bandsVorholen keeps who a band is known before somebody asks (owner
+// 2026-12-28: „Am besten schon wenn wir Musik importieren“).
+func bandsVorholen(ctx context.Context, c napi.Config) {
+	if c.Sammlung != nil && c.Ueber != nil {
+		c.Ueber.Vorholen(ctx, c.Sammlung.Baender, 10*time.Minute, 2*time.Second)
+	}
 }
 
 // sammlungFromEnv is the music in the app's player, with the same two.

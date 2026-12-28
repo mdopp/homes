@@ -55,6 +55,35 @@ func TestWelcheLautsprecher(t *testing.T) {
 	}
 }
 
+// A speaker that starts its network anew is back in seconds: it stays in the
+// list, and what is to play there waits for it.
+func TestKurzWeg(t *testing.T) {
+	l, f := boxen(t)
+	weg := time.Date(2026, 10, 14, 10, 0, 0, 0, time.UTC) // hafake's last_changed
+	l.Now = func() time.Time { return weg.Add(5 * time.Second) }
+	alle, err := l.Alle(t.Context())
+	if err != nil || len(alle) != 4 || alle[0].Name != "Aus" || !alle[0].Weg || alle[1].Weg {
+		t.Errorf("%+v %v", alle, err)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	if _, _, err := l.Spielen(ctx, "media_player.aus", adresse, 0, Worte{}); err != ErrKeinLautsprecher || len(f.Calls()) != 0 {
+		t.Errorf("it did not come back: %v", err)
+	}
+	l.Schritt = 20 * time.Millisecond
+	go func() {
+		time.Sleep(30 * time.Millisecond)
+		f.Set("media_player.aus", "idle", map[string]any{"friendly_name": "Aus", "supported_features": kannPlay})
+	}()
+	if _, _, err := l.Spielen(ctx, "media_player.aus", adresse, 0, Worte{}); err != nil {
+		t.Errorf("back again, it plays: %v", err)
+	}
+	f.Set("media_player.aus", "unavailable", map[string]any{"supported_features": kannPlay})
+	l.Now = func() time.Time { return weg.Add(nochDa + time.Second) }
+	if alle, _ := l.Alle(t.Context()); len(alle) != 3 {
+		t.Errorf("really gone: %+v", alle)
+	}
+}
+
 // It says whether the speaker went to the position: read back, not assumed.
 func TestSpieltAbDerStelle(t *testing.T) {
 	l, f := boxen(t)

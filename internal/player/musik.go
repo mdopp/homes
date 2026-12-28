@@ -74,7 +74,7 @@ func (l *Lautsprecher) MusikSpielen(ctx context.Context, id string, lieder []str
 		return MusikDort{}, "", err
 	}
 	uris := liedURIs(lieder)
-	vorher, err := l.stand(ctx, id)
+	vorher, err := l.bereit(ctx, id)
 	if err != nil {
 		return MusikDort{}, "", err
 	}

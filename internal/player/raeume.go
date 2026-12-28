@@ -81,7 +81,7 @@ func (l *Lautsprecher) Raeume(ctx context.Context) ([]Raum, error) {
 	}
 	reg, _ := l.HA.CachedRegistry(ctx)
 	raeume := []Raum{}
-	for _, b := range boxenAus(states, reg) {
+	for _, b := range l.boxenAus(states, reg) {
 		if r, da := l.raum(ctx, b, states, reg); da {
 			raeume = append(raeume, r)
 		}

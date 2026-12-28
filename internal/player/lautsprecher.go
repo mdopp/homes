@@ -52,6 +52,7 @@ var ohneAdresse = []string{"jellyfin", "plex", "emby", "spotify"}
 type Box struct {
 	ID, Name, Raum string
 	Spielt         bool
+	Weg            bool // it was there seconds ago (kurzWeg)
 	Google         bool // a Cast device: Google shows on the phones itself what plays there
 }
 
@@ -82,6 +83,7 @@ const (
 type Lautsprecher struct {
 	HA      *ha.Client
 	Fetch   abruf.Fetcher                                  // whether an address is the internet's
+	Now     func() time.Time                               // nil: time.Now
 	Schritt time.Duration                                  // between two looks at a speaker; 0: 500 ms
 	Sender  func(ctx context.Context, adresse string) bool // whether it is a station of the house; nil: none is
 
@@ -110,16 +112,19 @@ func (l *Lautsprecher) Alle(ctx context.Context) ([]Box, error) {
 		return nil, err
 	}
 	reg, _ := l.HA.CachedRegistry(ctx)
-	return boxenAus(states, reg), nil
+	return l.boxenAus(states, reg), nil
 }
 
-func boxenAus(states []ha.State, reg ha.Registry) []Box {
+func (l *Lautsprecher) boxenAus(states []ha.State, reg ha.Registry) []Box {
 	states = slices.Clone(states)
 	ma := func(id string) bool { return reg.Platforms[id] == "music_assistant" }
-	slices.SortStableFunc(states, func(a, b ha.State) int { return cmp.Compare(btoi(ma(a.EntityID)), btoi(ma(b.EntityID))) })
+	slices.SortStableFunc(states, func(a, b ha.State) int { // the way that answers first
+		return cmp.Or(cmp.Compare(btoi(l.kurzWeg(a)), btoi(l.kurzWeg(b))), cmp.Compare(btoi(ma(a.EntityID)), btoi(ma(b.EntityID))))
+	})
 	boxen, schon := []Box{}, map[string]bool{}
 	for _, s := range states {
-		if !nimmtAdresse(s) || reg.Hidden[s.EntityID] || nurAnsage(reg, s.EntityID) || slices.Contains(ohneAdresse, reg.Platforms[s.EntityID]) {
+		weg := l.kurzWeg(s)
+		if !nimmtAdresse(s) && !weg || reg.Hidden[s.EntityID] || nurAnsage(reg, s.EntityID) || slices.Contains(ohneAdresse, reg.Platforms[s.EntityID]) {
 			continue
 		}
 		if t := reg.Twins[s.EntityID]; t != "" {
@@ -128,7 +133,7 @@ func boxenAus(states []ha.State, reg ha.Registry) []Box {
 			}
 			schon[t] = true
 		}
-		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Google: bei(reg, s.EntityID, "cast") != ""})
+		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Weg: weg, Google: bei(reg, s.EntityID, "cast") != ""})
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return boxen
@@ -161,8 +166,25 @@ func kann(s ha.State, was int) bool {
 }
 
 func nimmtAdresse(s ha.State) bool {
-	return strings.HasPrefix(s.EntityID, "media_player.") && s.State != "unavailable" && s.State != "unknown" &&
-		kann(s, kannPlay) && s.Attributes["device_class"] != "tv"
+	return istBox(s) && s.State != "unavailable" && s.State != "unknown"
+}
+
+func istBox(s ha.State) bool {
+	return strings.HasPrefix(s.EntityID, "media_player.") && kann(s, kannPlay) && s.Attributes["device_class"] != "tv"
+}
+
+// nochDa is how long a speaker that left the network still counts as there:
+// some start their network anew when they renew their address and are back in
+// seconds (owner 2026-12-28, after Music Assistant 2.11.3).
+const nochDa = 10 * time.Second
+
+func (l *Lautsprecher) kurzWeg(s ha.State) bool {
+	jetzt := time.Now
+	if l.Now != nil {
+		jetzt = l.Now
+	}
+	am, err := time.Parse(time.RFC3339Nano, s.LastChanged)
+	return err == nil && s.State == "unavailable" && istBox(s) && jetzt().Sub(am) < nochDa
 }
 
 // buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
@@ -215,7 +237,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	if err != nil {
 		return "", "", err
 	}
-	s, err := l.stand(ctx, id)
+	s, err := l.bereit(ctx, id)
 	if err != nil {
 		return "", "", err
 	}
@@ -399,6 +421,17 @@ func (l *Lautsprecher) stand(ctx context.Context, id string) (ha.State, error) {
 	s, err := l.HA.State(ctx, id)
 	if err == ha.ErrNotFound || err == nil && !nimmtAdresse(s) {
 		return s, ErrKeinLautsprecher
+	}
+	return s, err
+}
+
+// bereit is stand for playing: one that is away for a moment is waited for.
+func (l *Lautsprecher) bereit(ctx context.Context, id string) (ha.State, error) {
+	s, err := l.stand(ctx, id)
+	if err == ErrKeinLautsprecher && l.kurzWeg(s) {
+		if s, da := l.warten(ctx, id, nochDa, nimmtAdresse); da {
+			return s, nil
+		}
 	}
 	return s, err
 }

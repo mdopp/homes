@@ -93,6 +93,21 @@ func (s *Service) Bereit() {
 	s.lesen()
 }
 
+// Baender are the bands of the collection as last read.
+func (s *Service) Baender() []string {
+	s.mu.Lock()
+	ls := s.lieder
+	s.mu.Unlock()
+	da, bands := map[string]bool{}, []string{}
+	for _, l := range ls {
+		if l.Band != "" && !da[l.Band] {
+			da[l.Band] = true
+			bands = append(bands, l.Band)
+		}
+	}
+	return bands
+}
+
 // lesen starts a reading, or says the one under way. With s.mu held.
 func (s *Service) lesen() *lauf {
 	if s.liest != nil {
