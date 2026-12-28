@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -323,6 +324,34 @@ func gaesteDrin(e gast.Einladung) (n int) {
 		}
 	}
 	return n
+}
+
+// GaesteStand is the line of the tile „Gäste“ (owner 2026-12-28: „Gäste sollten eine eigene Kachel sein“): who waits
+// for a yes, else who is in; "" when nobody is.
+func GaesteStand(b *gast.Buch, now time.Time) string {
+	alle, err := b.Alle()
+	if err != nil {
+		return ""
+	}
+	wartet, drin := 0, 0
+	for _, e := range alle {
+		if !e.Gilt(now) {
+			continue
+		}
+		drin += gaesteDrin(e)
+		for _, p := range e.Leute {
+			if p.Wartet() {
+				wartet++
+			}
+		}
+	}
+	switch {
+	case wartet > 0:
+		return texte.Anzahl(wartet, "möchte herein", "möchten herein")
+	case drin > 0:
+		return strconv.Itoa(drin) + " dabei"
+	}
+	return ""
 }
 
 func gaesteDabei(sp texte.Sprache, n int) string {

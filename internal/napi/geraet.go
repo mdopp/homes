@@ -233,7 +233,7 @@ func saugerRaeume(ctx context.Context, c *ha.Client, blatt map[string]any, v sau
 func einstellungRows(sp texte.Sprache, es []einstellungen.Einstellung) []map[string]any {
 	out := []map[string]any{}
 	for _, e := range es {
-		name := e.Name
+		name := texte.EinstName(sp, e.Name)
 		if e.Art == einstellungen.Saugkraft {
 			name = sp.T(texte.EinstSaugkraft)
 		}

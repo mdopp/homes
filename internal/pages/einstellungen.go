@@ -26,7 +26,7 @@ func geraetEinstellungen(sp texte.Sprache, es []einstellungen.Einstellung, back 
 	b.WriteString(`<section class="karte einstellungen" id=einstellungen><h2>` + html.EscapeString(sp.T(texte.EinstTitel)) + `</h2><p class=k>` +
 		html.EscapeString(sp.T(texte.EinstHinweis)) + `</p><ul>`)
 	for _, e := range es {
-		name := e.Name
+		name := texte.EinstName(sp, e.Name)
 		if e.Art == einstellungen.Saugkraft {
 			name = sp.T(texte.EinstSaugkraft)
 		}

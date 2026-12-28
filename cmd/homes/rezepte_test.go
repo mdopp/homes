@@ -10,6 +10,7 @@ import (
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/brett/brettfake"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/notes"
 	"github.com/mdopp/homes/internal/paperless"
 	"github.com/mdopp/homes/internal/paperless/paperlessfake"
@@ -107,6 +108,44 @@ func TestTheEnergyTileSaysTheWebsLine(t *testing.T) {
 
 // keinAdmin: nobody is an admin of the box.
 func keinAdmin(string) bool { return false }
+
+// Owner 2026-12-28 („Gäste sollten eine eigene Kachel sein“): an admin's tile says who waits for a yes, else who is in,
+// and nothing while nobody is; nobody else gets a line.
+func TestTheGaesteTileSaysWhoWaitsOrIsIn(t *testing.T) {
+	s, _, _ := fullSite(t)
+	s.gaeste = gast.Oeffnen(t.TempDir())
+	admin := func(p string) bool { return p == "anna" }
+	zeile := func(person string) string { return bereiche(s, admin)(t.Context(), person)["gaeste"] }
+	_, e, err := s.gaeste.Neu("anna", "Oma", nil, []string{"light.flur"}, gast.Musik{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := zeile("anna"); got != "" {
+		t.Fatalf("invited, nobody there: %q", got)
+	}
+	_, p, err := s.gaeste.Anmelden(e.ID, "Lena")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := zeile("anna"); got != "1 möchte herein" {
+		t.Fatalf("one waits: %q", got)
+	}
+	if got := zeile("ben"); got != "" {
+		t.Fatalf("not an admin, still a line: %q", got)
+	}
+	if _, err := s.gaeste.Herein(e.ID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := zeile("anna"); got != "1 dabei" {
+		t.Fatalf("let in: %q", got)
+	}
+	if _, err := s.gaeste.Hinaus(e.ID, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := zeile("anna"); got != "" {
+		t.Fatalf("sent out: %q", got)
+	}
+}
 
 // Owner field feedback 2026-12-07: the app's tile „Werkstatt“ says what
 // runs, never what needs him (2026-12-22: „Für dich“'s); only an admin's (the Werkstatt is theirs), none while the

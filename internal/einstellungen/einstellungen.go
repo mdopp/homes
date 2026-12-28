@@ -5,10 +5,11 @@
 // device in HA's device registry (select.select_option, switch.turn_on and
 // turn_off, number.set_value), each named as HA names it less the device's
 // name. Any device, not just a vacuum. Package schalter allows exactly
-// these calls; a person hid an entity in HA, it stays out.
+// these calls; a person hid an entity in HA, it stays out, as does what is only a technician's (nurTechnik).
 package einstellungen
 
 import (
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -76,7 +77,7 @@ func Fuer(states []ha.State, reg ha.Registry, id string) []Einstellung {
 	}
 	var mehr []Einstellung
 	for _, s := range states {
-		if s.EntityID == id || reg.Devices[s.EntityID] != dev || reg.UserHidden[s.EntityID] {
+		if s.EntityID == id || reg.Devices[s.EntityID] != dev || reg.UserHidden[s.EntityID] || nurTechnik(reg.Name(s)) {
 			continue
 		}
 		if e, ok := eine(s, reg); ok {
@@ -86,6 +87,15 @@ func Fuer(states []ha.State, reg ha.Registry, id string) []Einstellung {
 	sort.SliceStable(mehr, func(i, j int) bool { return strings.ToLower(mehr[i].Name) < strings.ToLower(mehr[j].Name) })
 	return append(out, mehr...)
 }
+
+// nurTechnik is a setting no person changes on purpose (owner 2026-12-28: „anders als selbsterklärend“): a device's radio
+// lock, which would cut it off from Homes, the voice and every automation, and what HA names in the maker's code
+// (a garage door's doorOpenDuration).
+func nurTechnik(name string) bool {
+	return strings.EqualFold(name, "RF protection state") || kamel.MatchString(name)
+}
+
+var kamel = regexp.MustCompile(`^[a-z]+([A-Z][a-z]+)+$`)
 
 // eine is s as a setting, !ok when it is none (another domain, a select
 // without options).
