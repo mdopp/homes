@@ -1,0 +1,441 @@
+package pages
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/app"
+	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/player"
+	"github.com/mdopp/homes/internal/protokoll"
+)
+
+// The household's displays (owner 2026-12-28, homes#637): below AnzeigePfad a
+// display with its own key is answered, at home only, and nothing else of
+// /napi knows that key. It shows what anybody in the kitchen may read: the
+// household's calendar, the shopping list, what plays, the power, the lamps
+// that are on, the room's timers. Nobody's own calendar, list or message.
+const (
+	AnzeigePfad     = "/napi/anzeige"
+	anzeigeTermine  = 6
+	anzeigeEinkauf  = 60
+	saysAnzeigeWeg  = "Dieses Display ist abgemeldet. Zeig ihm in Homes am Handy einen neuen Code."
+	saysAnzeigeDa   = "Das geht nur im WLAN zu Hause."
+	saysAnzeigeCode = "Der Code gilt nicht mehr. Hol dir in Homes am Handy einen neuen."
+	saysAnzeigeNein = "Das geht hier nicht."
+	saysAnzeigeFort = "Das gibt es nicht mehr."
+	saysAnzeigeVoll = "Mehr passen hier nicht hin."
+	saysAnzeigeZeit = "Ein Timer läuft zwischen einer Sekunde und einem Tag."
+	saysAnzeigeHaus = "Homes erreicht das gerade nicht. Versuch es gleich noch einmal."
+	saysAnzeigeOft  = "Zu viele Versuche. Warte einen Moment."
+)
+
+type (
+	azAntwort struct {
+		Raum    string    `json:"raum"`             // "": not chosen yet
+		Raeume  []string  `json:"raeume"`           // to choose from
+		Jetzt   int64     `json:"jetzt"`            // Homes' clock in ms: the timers count against it, not the tablet's
+		Heute   []azZeile `json:"heute"`            //
+		Morgen  []azZeile `json:"morgen"`           //
+		Einkauf []azDing  `json:"einkauf"`          // what is still to buy
+		Laeuft  *azLaeuft `json:"laeuft,omitempty"` // this room's, else what plays elsewhere
+		Strom   *azStrom  `json:"strom,omitempty"`
+		An      []string  `json:"an"` // the lamps that are on
+		Timer   []azTimer `json:"timer"`
+		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
+		Stumm   []string  `json:"stumm,omitempty"`  // kalender, einkauf, haus: not reached, never shown as empty
+	}
+	azZeile struct {
+		Text  string `json:"text"`
+		Wann  string `json:"wann"`
+		Farbe string `json:"farbe,omitempty"`
+	}
+	azDing struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	azLaeuft struct {
+		Raum   string `json:"raum"`
+		Titel  string `json:"titel"`
+		Von    string `json:"von,omitempty"`
+		Spielt bool   `json:"spielt"`
+	}
+	// azStrom in watts: grid above zero is bought, below it is fed in; the battery's percent.
+	azStrom struct {
+		Sonne *float64 `json:"sonne,omitempty"`
+		Haus  *float64 `json:"haus,omitempty"`
+		Netz  *float64 `json:"netz,omitempty"`
+		Akku  *float64 `json:"akku,omitempty"`
+	}
+	azTimer struct {
+		ID    string `json:"id"`
+		Name  string `json:"name,omitempty"`
+		Rest  int64  `json:"rest"` // ms left, below zero once it rang
+		Steht bool   `json:"steht"`
+	}
+	azFrage struct {
+		Tun      string `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Sekunden int    `json:"sekunden"`
+		Prozent  int    `json:"prozent"`
+	}
+	// azEintrag is a display as the admins' list shows it.
+	azEintrag struct {
+		ID      string `json:"id"`
+		Raum    string `json:"raum"`
+		Dose    string `json:"dose,omitempty"`    // the plug it charges on
+		Akku    *int   `json:"akku,omitempty"`    // %
+		Gesehen int64  `json:"gesehen,omitempty"` // ms, to the hour
+	}
+	azListe struct {
+		Anzeigen []azEintrag `json:"anzeigen"`
+		Raeume   []string    `json:"raeume"`
+		Dosen    []gaDing    `json:"dosen"`          // the switches one may charge on
+		Link     string      `json:"link,omitempty"` // for the QR code, only in the answer that makes it
+	}
+)
+
+func azFehler(w http.ResponseWriter, code int, satz string) {
+	fdSagen(w, code, map[string]string{"fehler": satz})
+}
+
+// azNein says why a change was not made.
+func azNein(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, anzeige.ErrWeg):
+		azFehler(w, http.StatusGone, saysAnzeigeFort)
+	case errors.Is(err, anzeige.ErrVoll):
+		azFehler(w, http.StatusConflict, saysAnzeigeVoll)
+	case errors.Is(err, anzeige.ErrDauer):
+		azFehler(w, http.StatusBadRequest, saysAnzeigeZeit)
+	default:
+		protokoll.Printf("homes: anzeige: %v", err)
+		azFehler(w, http.StatusServiceUnavailable, saysAnzeigeHaus)
+	}
+}
+
+// Anzeige answers a display: POST …/koppeln {code} → {token}, GET its page, POST a tap on it.
+func Anzeige(cfg StartConfig) http.HandlerFunc {
+	d := &gastDrossel{je: map[string]*eimer{}, now: time.Now}
+	return func(w http.ResponseWriter, r *http.Request) {
+		if herkunft(r) != ungesagt { // the app is no browser
+			azFehler(w, http.StatusForbidden, saysAnzeigeNein)
+			return
+		}
+		if !daheim.Zuhause(r) {
+			azFehler(w, http.StatusForbidden, saysAnzeigeDa)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+		if r.URL.Path == AnzeigePfad+"/koppeln" && r.Method == http.MethodPost {
+			anzeigeKoppeln(w, r, cfg, d)
+			return
+		}
+		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		a, ok := cfg.Anzeigen.Wer(key)
+		switch {
+		case !ok:
+			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
+		case r.URL.Path != AnzeigePfad:
+			azFehler(w, http.StatusNotFound, saysAnzeigeNein)
+		case r.Method == http.MethodGet:
+			fdSagen(w, http.StatusOK, anzeigeLesen(r, cfg, a))
+		case r.Method == http.MethodPost:
+			var f azFrage
+			if json.NewDecoder(r.Body).Decode(&f) != nil {
+				azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+				return
+			}
+			if err := anzeigeTat(r, cfg, a, f); err != nil {
+				azNein(w, err)
+				return
+			}
+			if f.Tun == "raum" {
+				a.Raum = f.Name
+			}
+			fdSagen(w, http.StatusOK, anzeigeLesen(r, cfg, a))
+		default:
+			azFehler(w, http.StatusMethodNotAllowed, saysAnzeigeNein)
+		}
+	}
+}
+
+func anzeigeKoppeln(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *gastDrossel) {
+	if !d.darf(anschluss(clientIP(r)), 10, 6*time.Second) {
+		azFehler(w, http.StatusTooManyRequests, saysAnzeigeOft)
+		return
+	}
+	var in struct{ Code string }
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+		return
+	}
+	a, key, err := cfg.Anzeigen.Einloesen(in.Code)
+	switch {
+	case errors.Is(err, anzeige.ErrCode):
+		azFehler(w, http.StatusGone, saysAnzeigeCode)
+	case err != nil:
+		azNein(w, err)
+	default:
+		protokoll.Printf("homes: anzeige: a new display is in, let in by %s", a.Von)
+		fdSagen(w, http.StatusOK, map[string]string{"token": key, "id": a.ID})
+	}
+}
+
+func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) error {
+	um := time.Duration(f.Sekunden) * time.Second
+	if f.Sekunden > 86400 || f.Sekunden < -86400 {
+		return anzeige.ErrDauer
+	}
+	switch f.Tun {
+	case "raum":
+		if raeume, _ := anzeigeRaeume(r.Context(), cfg); !slices.Contains(raeume, f.Name) {
+			return anzeige.ErrWeg
+		}
+		return cfg.Anzeigen.Stellen(a.ID, f.Name)
+	case "haken":
+		if cfg.Einkauf == nil {
+			return anzeige.ErrWeg
+		}
+		return cfg.Einkauf.Haken(r.Context(), f.ID, true)
+	case "timer":
+		return cfg.Anzeigen.Starten(a.Raum, f.Name, um)
+	case "akku":
+		cfg.Anzeigen.Akku(a.ID, f.Prozent)
+		return nil
+	case "pause", "weiter", "mehr", "weg":
+		return cfg.Anzeigen.Stellt(a.Raum, f.ID, f.Tun, um)
+	}
+	return anzeige.ErrWeg
+}
+
+// anzeigeRaeume are the house's rooms in Home Assistant.
+func anzeigeRaeume(ctx context.Context, cfg StartConfig) ([]string, bool) {
+	raeume := []string{}
+	if cfg.HA == nil {
+		return raeume, false
+	}
+	reg, ok := cfg.HA.CachedRegistry(ctx)
+	for name := range reg.AreaIDs {
+		raeume = append(raeume, name)
+	}
+	slices.Sort(raeume)
+	return raeume, ok
+}
+
+func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort {
+	now, loc := cfg.clock()
+	out := azAntwort{Raum: a.Raum, Jetzt: now.UnixMilli(), Heute: []azZeile{}, Morgen: []azZeile{}, Einkauf: []azDing{}, An: []string{}, Timer: []azTimer{}}
+	var kalErr, einErr, haErr, boxErr error
+	fetch(r,
+		func(ctx context.Context) { out.Raeume, _ = anzeigeRaeume(ctx, cfg) },
+		func(ctx context.Context) { kalErr = out.kalender(ctx, cfg, now, loc) },
+		func(ctx context.Context) { einErr = out.einkauf(ctx, cfg) },
+		func(ctx context.Context) { haErr = out.haus(ctx, cfg, a.Raum) },
+		func(ctx context.Context) { boxErr = out.laeuft(ctx, cfg, a.Raum) })
+	logErrs("anzeige", map[string]error{"calendar": kalErr, "shopping": einErr, "home assistant": haErr, "speakers": boxErr})
+	for _, x := range []struct {
+		wort string
+		err  error
+	}{{"kalender", kalErr}, {"einkauf", einErr}, {"haus", cmp.Or(haErr, boxErr)}} {
+		if x.err != nil {
+			out.Stumm = append(out.Stumm, x.wort)
+		}
+	}
+	for _, t := range cfg.Anzeigen.Timer(a.Raum) {
+		out.Timer = append(out.Timer, azTimer{t.ID, t.Name, t.Bleibt(now).Milliseconds(), t.Rest > 0})
+	}
+	return out
+}
+
+// kalender is today and tomorrow from the household's calendars alone, never a person's own or their Google one.
+func (out *azAntwort) kalender(ctx context.Context, cfg StartConfig, now time.Time, loc *time.Location) error {
+	if cfg.Calendar == nil {
+		return nil
+	}
+	heute := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	morgen, dann := heute.AddDate(0, 0, 1), heute.AddDate(0, 0, 2)
+	es, err := cfg.Calendar.Events(ctx, heute, dann)
+	if err != nil {
+		return err
+	}
+	for _, e := range es {
+		if !strings.EqualFold(e.CalendarName, caldav.WriteName) && !slices.Contains([]string{"haushalt", "familie", "abo"}, caldav.KindOf(e.Calendar)) {
+			continue
+		}
+		if e.Start.Before(morgen) && (e.AllDay || e.End.Equal(e.Start) || e.End.After(now)) && len(out.Heute) < anzeigeTermine {
+			out.Heute = append(out.Heute, azZeile{Text: summary(e.Summary), Wann: todaySpan(e, heute, morgen, loc)})
+		}
+		if e.End.After(morgen) || !e.Start.Before(morgen) {
+			if len(out.Morgen) < anzeigeTermine {
+				out.Morgen = append(out.Morgen, azZeile{Text: summary(e.Summary), Wann: todaySpan(e, morgen, dann, loc)})
+			}
+		}
+	}
+	return nil
+}
+
+func (out *azAntwort) einkauf(ctx context.Context, cfg StartConfig) error {
+	if cfg.Einkauf == nil {
+		return nil
+	}
+	zs, err := cfg.Einkauf.Lesen(ctx)
+	for _, z := range zs {
+		if !z.Done && len(out.Einkauf) < anzeigeEinkauf {
+			out.Einkauf = append(out.Einkauf, azDing{z.UID, z.Summary})
+		}
+	}
+	return err
+}
+
+func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string) error {
+	if cfg.HA == nil {
+		return nil
+	}
+	states, err := cfg.HA.States(ctx)
+	if err != nil {
+		return err
+	}
+	reg, _ := cfg.HA.CachedRegistry(ctx)
+	for _, l := range litLamps(states, reg.Hidden) {
+		out.An = append(out.An, friendly(l))
+	}
+	out.Jemand = anzeigeJemand(states, reg, raum)
+	if !cfg.OhneEnergie {
+		out.Strom = anzeigeStrom(cfg, states)
+	}
+	return nil
+}
+
+// anzeigeJemand says whether a motion or presence sensor of raum sees somebody; nil when none answers.
+func anzeigeJemand(states []ha.State, reg ha.Registry, raum string) *bool {
+	var da *bool
+	for _, s := range states {
+		art, _ := s.Attributes["device_class"].(string)
+		if raum == "" || reg.Rooms[s.EntityID] != raum || !strings.HasPrefix(s.EntityID, "binary_sensor.") ||
+			!slices.Contains([]string{"motion", "occupancy", "presence"}, art) || s.State != "on" && s.State != "off" {
+			continue
+		}
+		ja := s.State == "on" || da != nil && *da
+		da = &ja
+	}
+	return da
+}
+
+// anzeigeStrom is the power now; nil when no sensor says a number.
+func anzeigeStrom(cfg StartConfig, states []ha.State) *azStrom {
+	var s azStrom
+	legs, _, _ := cfg.Energy.Pick(states)
+	for _, l := range legs {
+		v, err := strconv.ParseFloat(l.State.State, 64)
+		if err != nil {
+			continue
+		}
+		if u, _ := l.State.Attributes["unit_of_measurement"].(string); strings.EqualFold(u, "kW") {
+			v *= 1000
+		}
+		switch l.Key {
+		case "pv":
+			s.Sonne = &v
+		case "house":
+			s.Haus = &v
+		case "grid":
+			s.Netz = &v
+		}
+	}
+	if p, _, ok := cfg.Energy.Charge(states); ok {
+		s.Akku = &p
+	}
+	if s == (azStrom{}) {
+		return nil
+	}
+	return &s
+}
+
+// laeuft is what plays in this room, else the first that plays anywhere.
+func (out *azAntwort) laeuft(ctx context.Context, cfg StartConfig, raum string) error {
+	if cfg.GastMusik == nil || cfg.GastMusik.Boxen == nil {
+		return nil
+	}
+	alle, err := cfg.GastMusik.Boxen.Raeume(ctx)
+	if err != nil || len(alle) == 0 {
+		return err
+	}
+	reg, _ := cfg.HA.CachedRegistry(ctx)
+	i := max(0, slices.IndexFunc(alle, func(b player.Raum) bool { return raum != "" && reg.Rooms[b.ID] == raum }))
+	b := alle[i]
+	out.Laeuft = &azLaeuft{Raum: cmp.Or(reg.Rooms[b.ID], b.Name), Titel: b.Titel, Von: b.Von, Spielt: b.Spielt}
+	return nil
+}
+
+// AnzeigenApp answers GET and POST /napi/anzeigen for an admin's phone: the
+// displays, a code for a new one, where one stands, and sending it away.
+func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person string) {
+	return func(w http.ResponseWriter, r *http.Request, person string) {
+		if !cfg.Einrichtung.IstAdmin(person) {
+			azFehler(w, http.StatusForbidden, "Displays einrichten können nur die Admins der Box.")
+			return
+		}
+		out := azListe{Anzeigen: []azEintrag{}, Dosen: anzeigeDosen(r.Context(), cfg)}
+		out.Raeume, _ = anzeigeRaeume(r.Context(), cfg)
+		if r.Method == http.MethodPost {
+			var f azFrage
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&f) != nil {
+				azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+				return
+			}
+			var err error
+			out.Link, err = anzeigenTat(r, cfg, person, f, out)
+			if err != nil {
+				azNein(w, err)
+				return
+			}
+		}
+		for _, a := range cfg.Anzeigen.Alle() {
+			e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose}
+			if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
+				e.Akku = &p
+			}
+			if !a.Gesehen.IsZero() {
+				e.Gesehen = a.Gesehen.UnixMilli()
+			}
+			out.Anzeigen = append(out.Anzeigen, e)
+		}
+		fdSagen(w, http.StatusOK, out)
+	}
+}
+
+// anzeigenTat does what an admin asked of the displays; link is a new one's.
+func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l azListe) (link string, err error) {
+	switch f.Tun {
+	case "neu":
+		code, err := cfg.Anzeigen.Anbieten(person)
+		if err != nil {
+			return "", err
+		}
+		return app.Scheme + "://display?server=" + url.QueryEscape(cmp.Or(cfg.PublicURL, "https://"+r.Host)) + "&code=" + code, nil
+	case "raum":
+		if slices.Contains(l.Raeume, f.Name) {
+			return "", cfg.Anzeigen.Stellen(f.ID, f.Name)
+		}
+	case "dose": // "": none any more
+		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d gaDing) bool { return d.ID == f.Name }) {
+			return "", cfg.Anzeigen.Stecken(f.ID, f.Name)
+		}
+	case "weg":
+		return "", cfg.Anzeigen.Entfernen(f.ID)
+	}
+	return "", anzeige.ErrWeg
+}

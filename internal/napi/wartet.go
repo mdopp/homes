@@ -25,6 +25,8 @@ func (c Config) wartet(w http.ResponseWriter, r *http.Request) {
 func (c Config) fuerDich(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.FuerDich) }
 
 // gaeste is GET and POST /napi/gaeste; that the person is an admin, the handler checks.
+func (c Config) anzeigen(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Anzeigen) }
+
 func (c Config) gaeste(w http.ResponseWriter, r *http.Request) { c.seite(w, r, c.Gaeste) }
 
 // seite hands a page's own answer the device's person.
