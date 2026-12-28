@@ -141,6 +141,8 @@ type Config struct {
 	// Gaeste: „Einladen“ as the app's screen, admins only (pages.GaesteApp);
 	// nil: 404, and no „gaeste“ in /napi/kann
 	Gaeste personHandler
+	// Anzeigen: the household's displays, admins only (pages.AnzeigenApp); nil: 404, and no „anzeigen“ in /napi/kann
+	Anzeigen personHandler
 	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
 	// DokumenteApp, EnergieApp, KontakteApp); nil: no such path, the app opens the page
 	Notizen, Dokumente, Energie, Kontakte personHandler
@@ -277,6 +279,8 @@ func Routen(c Config) []modul.Route {
 	add("GET /napi/fuer-dich", c.fuerDich)            // „Für dich“ as the app's screen (owner 2026-12-26)
 	add("POST /napi/fuer-dich", c.fuerDich)           // a button of it
 	add("GET /napi/gaeste", c.gaeste)                 // guests' invitations, an admin's (homes ADR 0007 §8)
+	add("GET /napi/anzeigen", c.anzeigen)             // the displays, an admin's (homes#637)
+	add("POST /napi/anzeigen", c.anzeigen)            // a code for a new one, its room, or away with it
 	add("POST /napi/gaeste", c.gaeste)                // a new one, or a button of one
 	add("GET /napi/wartet", c.wartet)                 // what waits for the person, the badge's items (owner 2026-12-11)
 	add("POST /napi/einrichtung/apps", c.einrichtung) // the phone's installed apps tick theirs

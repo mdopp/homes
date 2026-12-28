@@ -21,6 +21,7 @@ import (
 	"time"
 	_ "time/tzdata" // the image is scratch: TZ needs the zone database inside the binary
 
+	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/charts"
 	"github.com/mdopp/homes/internal/energie"
@@ -112,6 +113,7 @@ type site struct {
 	haPublic    string          // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
 	inverted    map[string]bool // haus#64: covers wired the wrong way round, shown and set turned over
 	weg         *warten.Weg     // what each person put away of „Wenn du mal Zeit hast“
+	anzeigen    *anzeige.Store  // the household's displays (homes#637); nil: the file is broken, said in the log
 	gaeste      *gast.Buch      // the guests' invitations (ADR 0007); served only with Home Assistant
 	radicale    string          // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
 	views       *ansicht.Store  // haus#66: each person's calendar colours and hidden calendars
@@ -194,6 +196,9 @@ func tabelle(s site) []modul.Route {
 	if f.Gaeste != nil && f.HA != nil {
 		s.napi.Gaeste = pages.GaesteApp(f) // „Einladen“ (homes ADR 0007 §8)
 	}
+	if f.Anzeigen != nil {
+		s.napi.Anzeigen = pages.AnzeigenApp(f)
+	}
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
@@ -228,6 +233,11 @@ func tabelle(s site) []modul.Route {
 	}
 	if s.rundgangToken != "" && s.napi.HA != nil { // the Rundgang asks for the house and switches (pages/rundgang.go)
 		intern(pages.Rundgang(familyOf(s), s.rundgangToken), pages.RundgangPfad+".json", pages.RundgangPfad+"/")
+	}
+	if s.anzeigen != nil { // a display's page: its own key, at home only (homes#637)
+		for _, m := range []string{pages.AnzeigePfad, pages.AnzeigePfad + "/"} {
+			rs = append(rs, modul.Route{Muster: m, Handler: pages.Anzeige(f), Klasse: modul.Offen})
+		}
 	}
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
@@ -282,6 +292,7 @@ func familyOf(s site) pages.StartConfig {
 	if s.napi.HA != nil {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
+	family.Anzeigen = s.anzeigen
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen
@@ -304,6 +315,16 @@ func familyOf(s site) pages.StartConfig {
 		family.Ablage = napi.NewUploads(s.napi.UploadDir)
 	}
 	return family
+}
+
+// anzeigenOf are the household's displays kept in dir; nil when their file cannot be read.
+func anzeigenOf(dir string) *anzeige.Store {
+	s, err := anzeige.Open(dir)
+	if err != nil {
+		protokoll.Printf("homes: the displays: %v", err)
+		return nil
+	}
+	return s
 }
 
 // gastMusikOf is the music a guest may be given (ADR 0007 §2): the app's
@@ -688,6 +709,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
+	st.anzeigen = anzeigenOf(dataDir)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)
@@ -729,6 +751,7 @@ func main() {
 	go st.napi.AppVersion.Laufen(ctx, 5*time.Minute)
 	go bandsVorholen(ctx, st.napi)
 	go st.hh.Podcasts.Pruefen(ctx)
+	go pages.AnzeigenLaden(ctx, familyOf(st), time.Minute)                      // a display's plug on and off, so its battery lasts
 	go store.Pflegen(ctx, time.Hour)                                            // phones long away, or of someone gone, are forgotten
 	go st.gaeste.Pflegen(ctx, time.Hour)                                        // what a guest kept goes with the invitation
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not

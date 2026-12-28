@@ -14,6 +14,7 @@ geraet DELETE /napi/auftraege/{id}
 geraet DELETE /napi/ausloeser/tag/{tag}
 geraet DELETE /napi/gemeinsam/kalender/{kalender}/{uid}
 geraet DELETE /napi/gemeinsam/kontakte/{uid}
+geraet GET /napi/anzeigen
 geraet GET /napi/assistent
 geraet GET /napi/auftraege
 geraet GET /napi/auftraege/modelle
@@ -75,6 +76,7 @@ geraet HEAD /napi/sicherung/uploads/{id}
 geraet HEAD /napi/standort/import/{id}
 geraet PATCH /napi/sicherung/uploads/{id}
 geraet PATCH /napi/standort/import/{id}
+geraet POST /napi/anzeigen
 geraet POST /napi/auftraege
 geraet POST /napi/auftraege/besprechen
 geraet POST /napi/auftraege/diktat
@@ -142,6 +144,8 @@ intern /mcp/haushalt
 offen /.well-known/assetlinks.json
 offen /gast/
 offen /healthz
+offen /napi/anzeige
+offen /napi/anzeige/
 offen POST /napi/koppeln
 person /
 person /abmelden

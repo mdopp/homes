@@ -33,6 +33,7 @@ func alleSite(t *testing.T) site {
 	s.napi.Party = &party.Client{URL: "http://127.0.0.1:1", Key: "k"}
 	s.hh.Wuensche.Regale = &discogs.Regale{App: &discogs.App{Key: "k", Secret: "s"}, Dir: t.TempDir()}
 	s.dataDir = t.TempDir()
+	s.anzeigen = anzeigenOf(s.dataDir) // a display's own door (homes#637)
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
 	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
 	messenAnschliessen(&s)

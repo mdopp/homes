@@ -20,6 +20,7 @@ import (
 	"github.com/mdopp/homes/internal/plugin"
 
 	"github.com/mdopp/homes/internal/ansicht"
+	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
 	"github.com/mdopp/homes/internal/bumper"
@@ -89,6 +90,7 @@ type StartConfig struct {
 	// Geräte: no Energie tab, no energy line on Start
 	OhneEnergie bool
 	Calendar    *caldav.Client
+	Anzeigen    *anzeige.Store // the household's displays (homes#637); nil: none
 	Contacts    *caldav.Client // a contact's page (haus#28)
 	Notes       *notes.Dir
 	Library     *qmd.Client       // Notizen's search by meaning (haus#13); nil: by words, said so

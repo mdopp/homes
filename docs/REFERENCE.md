@@ -285,6 +285,28 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   "stern"]}]}`, the things and their order the page's (`raumDinge`), the cards
   the favourites'. `POST {"tun":"licht_aus"}` turns off the lamps `lichter`
   counts, `{"tun":"stern","entity_id","an"}` pins one to the person's start.
+- **`/napi/anzeige`** is a display's own door (owner 2026-12-28, homes#637): a
+  tablet in the kitchen, nobody's account. `POST …/koppeln {"code"}` →
+  `{"token","id"}`, once, within ten minutes, for a code an admin's phone shows;
+  the token (`homes_display_…`, its SHA-256 in `HOMES_DATA/anzeigen.json`) opens
+  `/napi/anzeige` and no other path, from the house's network only (403
+  outside, 401 once it was sent away). `GET` is the page: `{"raum","raeume",
+  "jetzt" (Homes' clock, ms),"heute":[{"text","wann"}],"morgen","einkauf":[{"id",
+  "text"}],"laeuft":{"raum","titel","von","spielt"},"strom":{"sonne","haus",
+  "netz","akku"} (W, %; `netz` below zero is fed in),"an":[lamps],"timer":[{"id",
+  "name","rest" (ms, below zero once it rang),"steht"}],"jemand" (the room's
+  motion sensors; absent without one),"stumm":["kalender","einkauf","haus"]}`:
+  the household's calendars only, never a person's own or a Google mirror. `POST
+  {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
+  "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
+  "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
+  "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` for the QR
+  code, `{"tun":"raum","id","name"}` moves one, `{"tun":"weg","id"}` ends it.
+  `{"tun":"dose","id","name":"switch.…"}` names the plug its charger hangs on
+  (`dosen` offers them, `""` none): the display says its battery (`POST
+  /napi/anzeige {"tun":"akku","prozent"}`) and Homes switches the plug on at
+  30 %, off at 80 %, and on when it heard nothing for half an hour.
 - **`GET /napi/gaeste`** is *Gäste* for the app's own screen „Einladen“,
   admins only (403 for others; `gaeste` in `/napi/kann`'s `mehr` says so
   beforehand): `{"karten":[…as in /napi/fuer-dich, one per open invitation, its
