@@ -71,7 +71,7 @@ func TestSeiteAppFamilie(t *testing.T) {
 	if code != http.StatusOK || a.Satz == "" {
 		t.Fatalf("%d %s", code, body)
 	}
-	mustContain(t, body, "Noch steht niemand hier.")
+	mustContain(t, body, "Noch steht niemand hier.", `"titel":"Jemanden eintragen","dazu":true`)
 	k = knopfVon(t, a, "Beziehung eintragen")
 	k.Mit.Set("k", "haushalt/h-t")
 	k.Mit.Set("art", "geschwister")
