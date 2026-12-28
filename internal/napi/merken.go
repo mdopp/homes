@@ -26,6 +26,8 @@ import (
 // the words around it are the hint ("#tags" become tags). The answer:
 // {"titel", "art", "kurz": the line to show, "schon": kept before,
 // "teilweise": only link and title, "notiz": the note's page on Homes or ""}.
+// With "fragen" a podcast is only recognised: {"art":"podcast","link"}, and the
+// app opens its page to add one with it.
 // A refusal is {"error": a German sentence} with 4xx; a page that does not
 // answer, 502.
 
@@ -62,7 +64,8 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Text string `json:"text"`
+		Text   string `json:"text"`
+		Fragen bool   `json:"fragen"` // a podcast is not subscribed: the app shows it to be added
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&in); err != nil {
 		answer(http.StatusBadRequest, map[string]string{"error": "Das kam nicht lesbar an."})
@@ -77,6 +80,10 @@ func (c Config) merken(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	// a song or an album goes on the music wish list, not into a note
 	person, _ := c.uid(r)
+	if in.Fragen && h.Podcasts != nil && podcasts.PodcastLink(ctx, h.Fetcher, link) {
+		answer(http.StatusOK, map[string]any{"titel": "", "art": "podcast", "kurz": "", "schon": false, "teilweise": false, "notiz": "", "link": link})
+		return
+	}
 	if res, ok, err := h.Podcasts.AusLink(ctx, person, link); ok { // a podcast is subscribed, not kept
 		if err != nil {
 			code := http.StatusBadRequest

@@ -270,13 +270,40 @@ type Gefunden struct {
 	Da      bool   `json:"da,omitempty"`
 }
 
-// Suchen finds podcasts by their name for person. Only the words go out.
+// nachLink is the one podcast behind link; the directories, asked by its
+// name, add who makes it and its picture when they know this very one.
+func (s *Service) nachLink(ctx context.Context, qs []Quelle, link string) ([]Treffer, error) {
+	found, err := FindFeed(ctx, s.Fetch, qs, link)
+	if err != nil {
+		return nil, err
+	}
+	k, err := s.kanal(ctx, found.Feed, folgenFrisch)
+	if err != nil {
+		return nil, err
+	}
+	er := Treffer{Feed: found.Feed, Titel: k.titel, Folgen: len(k.folgen)}
+	ts, _ := suchen(ctx, s.Fetch, qs, k.titel) // without them it is shown plainer
+	if i := slices.IndexFunc(ts, func(t Treffer) bool { return derselbe(t, er) }); i >= 0 {
+		er.Von, er.Bild = ts[i].Von, ts[i].Bild
+	}
+	return []Treffer{er}, nil
+}
+
+// Suchen finds podcasts by their name for person, or the one behind a link
+// (a page shared to Homes, owner 2026-12-28: „Seite an Homes teilen startet
+// den hinzufügen für Podcasts Prozess“). Only the words go out.
 func (s *Service) Suchen(ctx context.Context, person, was string) ([]Gefunden, error) {
 	out := []Gefunden{}
 	if len(woerter(was)) == 0 {
 		return out, nil
 	}
-	ts, err := suchen(ctx, s.Fetch, quellen(s.Quellen), was)
+	qs, finden := quellen(s.Quellen), s.nachLink
+	if was = strings.TrimSpace(was); !webadresse(was) {
+		finden = func(ctx context.Context, qs []Quelle, was string) ([]Treffer, error) {
+			return suchen(ctx, s.Fetch, qs, was)
+		}
+	}
+	ts, err := finden(ctx, qs, was)
 	if err != nil {
 		return nil, err
 	}

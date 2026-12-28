@@ -103,3 +103,52 @@ func TestSuchen(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A page shared to Homes: the one podcast behind it, with what a directory
+// adds, and without a directory still that one.
+func TestSuchenNachLink(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/seite":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><head><title>Waldfunk</title><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>`))
+		case "/feed":
+			w.Header().Set("Content-Type", "application/rss+xml")
+			w.Write([]byte(`<?xml version="1.0"?><rss xmlns:itunes="x"><channel><title>Waldfunk</title></channel></rss>`))
+		case "/leer":
+			w.Header().Set("Content-Type", "text/html")
+			w.Write([]byte(`<html><title>Nur eine Seite</title></html>`))
+		default:
+			if r.URL.Query().Get("q") != "Waldfunk" {
+				http.Error(w, "nein", http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`[{"n":"Waldfunk Extra","f":"https://b.example/x","w":"Ute"},{"n":"Waldfunk","f":"` + srv.URL + `/feed","w":"Ida Falk","b":"https://b.example/b.png"}]`))
+		}
+	}))
+	defer srv.Close()
+	s := Open(t.TempDir())
+	s.Fetch = abruf.Fetcher{AllowPrivate: true}
+	for _, adresse := range []string{srv.URL + "/suche?q={suche}", srv.URL + "/tot"} {
+		s.Quellen = filepath.Join(t.TempDir(), "quellen.json")
+		os.WriteFile(s.Quellen, []byte(`[{"name":"Apple","aus":true},{"name":"fyyd","aus":true},{"name":"Podverse","aus":true},{"name":"Eins","adresse":"`+adresse+`","feed":"f","titel":"n","von":"w","bild":"b"}]`), 0o600)
+		g, err := s.Suchen(t.Context(), "anna", " "+srv.URL+"/seite ")
+		if err != nil || len(g) != 1 || g[0].Feed != srv.URL+"/feed" || g[0].Titel != "Waldfunk" || g[0].Da {
+			t.Fatalf("%s: %+v %v", adresse, g, err)
+		}
+		if mit := adresse != srv.URL+"/tot"; mit != (g[0].Von == "Ida Falk" && g[0].Bild != "") {
+			t.Errorf("%s: %+v", adresse, g[0])
+		}
+	}
+	if _, err := s.Suchen(t.Context(), "anna", srv.URL+"/leer"); err == nil || !Bekannt(err) {
+		t.Errorf("a page without a podcast is said: %v", err)
+	}
+	if _, err := s.Abonnieren(t.Context(), "anna", srv.URL+"/feed"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.Suchen(t.Context(), "anna", srv.URL+"/seite"); len(g) != 1 || !g[0].Da {
+		t.Errorf("subscribed already: %+v", g)
+	}
+}
