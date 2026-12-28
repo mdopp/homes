@@ -4061,7 +4061,8 @@ the net is often bad), the device's bearer, the person the device's
   `GET /napi/fuer-dich`: `{titel, karten, satz?}`. `art` is `aufraeumen` (names),
   `gruppen` (`name`: one), `wer-ist-wer`, `gesichter` (the Immich key's owner),
   `telefonbuch` (who has the archive), `scans` (admins), `familie` (`name`: one
-  person). A line may carry `bilder` (faces, base64). A button opens `seite`
+  person). A line may carry `bilder` (faces, base64); a card with `dazu` has the
+  ways something is added, one button under the thumb. A button opens `seite`
   (with `name`) or `link`, or sends its `mit` with what its `felder` ask for:
   `{name, wort?, wert?, wahl?: [{wert, wort, an?}], viele?, frei?, hinweis?}`, a
   text, one of `wahl` (`frei`: or another, typed), any of them (`viele`); `rueck`

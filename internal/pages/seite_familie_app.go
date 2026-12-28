@@ -229,9 +229,9 @@ func saBaum(r *http.Request, bm familie.Baum) []fdKarte {
 	if len(weitere) > 0 {
 		out = append(out, teil(sp.T(texte.FamilieWeitere), weitere))
 	}
-	dazu := fdKarte{Titel: sp.T(texte.FamilieDazu)}
+	dazu := fdKarte{Titel: sp.T(texte.FamilieDazu), Dazu: true}
 	if len(gens) == 1 && len(reihen[0]) == 1 {
-		dazu.Zeilen = []fdZeile{{Text: "Noch steht niemand hier. Trag ein, wie jemand zu dir steht."}}
+		out = append(out, fdKarte{Zeilen: []fdZeile{{Text: "Noch steht niemand hier. Trag ein, wie jemand zu dir steht."}}})
 	}
 	var wer []fdWahl
 	for _, p := range bm.Waehlbar {
