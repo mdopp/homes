@@ -304,7 +304,10 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` for the QR
   code, `{"tun":"raum","id","name"}` moves one, `{"tun":"weg","id"}` ends it.
   `{"tun":"dose","id","name":"switch.…"}` names the plug its charger hangs on
-  (`dosen` offers them, `""` none): the display says its battery (`POST
+  (`dosen` offers them with their `raum`, `""` none; `fragen` on a display:
+  its room was chosen and nobody said the plug yet, also after a move, which
+  lets the old plug go; `{"tun":"pruefen","name"}` changes nothing and says in
+  `vorsicht` when a lamp hangs on it or an automation uses it): the display says its battery (`POST
   /napi/anzeige {"tun":"akku","prozent"}`) and Homes switches the plug on at
   30 %, off at 80 %, and on when it heard nothing for half an hour.
 - **`GET /napi/gaeste`** is *Gäste* for the app's own screen „Einladen“,

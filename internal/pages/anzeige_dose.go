@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/automationen"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -13,8 +14,8 @@ import (
 )
 
 // anzeigeDosen are the switches an admin may name for a display's charger.
-func anzeigeDosen(ctx context.Context, cfg StartConfig) []gaDing {
-	out := []gaDing{}
+func anzeigeDosen(ctx context.Context, cfg StartConfig) []azDose {
+	out := []azDose{}
 	if cfg.HA == nil {
 		return out
 	}
@@ -30,12 +31,48 @@ func anzeigeDosen(ctx context.Context, cfg StartConfig) []gaDing {
 			if raum := reg.Rooms[s.EntityID]; raum != "" && !strings.Contains(name, raum) {
 				name += " (" + raum + ")"
 			}
-			out = append(out, gaDing{s.EntityID, name})
+			out = append(out, azDose{s.EntityID, name, reg.Rooms[s.EntityID]})
 		}
 	}
-	slices.SortFunc(out, func(a, b gaDing) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortFunc(out, func(a, b azDose) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return out
 }
+
+// doseVorsicht says what speaks against dose as a charger's plug: a lamp hangs on it, or an automation uses it; "" for nothing.
+func doseVorsicht(ctx context.Context, cfg StartConfig, dose string) string {
+	if cfg.HA == nil || !strings.HasPrefix(dose, "switch.") {
+		return ""
+	}
+	states, err := cfg.HA.States(ctx)
+	if err != nil {
+		return saysDoseUngeprueft
+	}
+	reg, _ := cfg.HA.CachedRegistry(ctx)
+	geraet, name, lampe := reg.Devices[dose], dose, false
+	for _, s := range states {
+		if s.EntityID == dose {
+			name = friendly(s)
+		}
+		lampe = lampe || geraet != "" && reg.Devices[s.EntityID] == geraet && strings.HasPrefix(s.EntityID, "light.")
+	}
+	klein := strings.ToLower(name)
+	lampe = lampe || slices.ContainsFunc([]string{"licht", "lampe", "leuchte"}, func(w string) bool { return strings.Contains(klein, w) })
+	var out []string
+	if lampe {
+		out = append(out, "Daran hängt wohl eine Lampe. Sie ginge dann mit dem Laden an und aus.")
+	}
+	as, err := automationen.Fuer(ctx, cfg.HA, states, dose, geraet)
+	if err != nil {
+		protokoll.Printf("homes: anzeige: what uses the plug: %v", err)
+		return strings.Join(append(out, saysDoseUngeprueft), " ")
+	}
+	if len(as) > 0 {
+		out = append(out, "Die Automatisierung „"+as[0].Name+"“ schaltet sie auch schon. Beide kämen sich in die Quere.")
+	}
+	return strings.Join(out, " ")
+}
+
+const saysDoseUngeprueft = "Homes kann gerade nicht nachsehen, ob schon etwas anderes sie schaltet."
 
 // AnzeigenLaden keeps each display's battery between a third and four fifths, by its plug, until ctx ends.
 func AnzeigenLaden(ctx context.Context, cfg StartConfig, takt time.Duration) {

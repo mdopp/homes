@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -46,9 +47,54 @@ func TestAnzeigenLaden(t *testing.T) {
 	if _, ok := s.Prozent(a.ID); ok {
 		t.Error("an old reading passes for today's")
 	}
-	if d := anzeigeDosen(t.Context(), cfg); len(d) != 1 || d[0].Name != "Kaffeemaschine (Küche)" {
+	if d := anzeigeDosen(t.Context(), cfg); len(d) != 1 || d[0].Name != "Kaffeemaschine (Küche)" || d[0].Raum != "Küche" {
 		t.Errorf("%+v", d)
 	}
 	fake.Set("switch.kaffee", "unavailable", nil)
 	steht("unavailable")
+}
+
+// Eine Steckdose, an der eine Lampe hängt oder die eine Automatisierung
+// schaltet, bekommt vor der Wahl einen Satz; eine freie keinen.
+func TestDoseVorsicht(t *testing.T) {
+	fake, cfg, _ := gastHaus(t)
+	sagt := func(dose, will string) {
+		t.Helper()
+		if s := doseVorsicht(t.Context(), cfg, dose); (s == "") != (will == "") || !strings.Contains(s, will) {
+			t.Errorf("%s: %q, want %q", dose, s, will)
+		}
+	}
+	sagt("switch.kaffee", "")
+	fake.Set("switch.schrank", "on", map[string]any{"friendly_name": "Schranklicht"})
+	sagt("switch.schrank", "eine Lampe")
+	fake.AddAutomation("morgens", "Kaffee am Morgen", map[string]any{"actions": []any{map[string]any{"action": "switch.turn_on", "target": map[string]any{"entity_id": "switch.kaffee"}}}})
+	sagt("switch.kaffee", "„Kaffee am Morgen“")
+	fake.Close()
+	sagt("switch.kaffee", "nicht nachsehen")
+}
+
+// Nach der Wahl eines Raums fragt Homes nach der Steckdose, einmal, und nach
+// einem Umzug neu; die alte Steckdose fasst es dann nicht mehr an.
+func TestDoseGefragt(t *testing.T) {
+	s, err := anzeige.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := s.Anbieten("anna")
+	a, _, _ := s.Einloesen(code)
+	ist := func(raum, dose string, gefragt bool) {
+		t.Helper()
+		if x := s.Alle()[0]; x.Raum != raum || x.Dose != dose || x.Gefragt != gefragt {
+			t.Errorf("%+v", x)
+		}
+	}
+	s.Stellen(a.ID, "Küche")
+	ist("Küche", "", false)
+	s.Stecken(a.ID, "switch.kaffee")
+	s.Stellen(a.ID, "Küche")
+	ist("Küche", "switch.kaffee", true)
+	s.Stellen(a.ID, "Büro")
+	ist("Büro", "", false)
+	s.Stecken(a.ID, "")
+	ist("Büro", "", true)
 }
