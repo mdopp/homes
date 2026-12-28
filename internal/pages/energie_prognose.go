@@ -84,16 +84,16 @@ func prognoseReihe(today, yearStart time.Time, loc *time.Location, key, name str
 // Netzbezug) and what went into the grid — when HA has all
 // of it. heute is where now falls, in bars from
 // the left; −1 for a span without an estimate.
-func schaetze(view string, now time.Time, loc *time.Location, daily amounts, bs []bucket) (heute float64) {
+func schaetze(view string, now time.Time, loc *time.Location, daily amounts, bs []bucket, r reihen) (heute float64) {
 	if view != "jahr" && view != "monat" {
 		return -1
 	}
 	today := midnight(now, loc)
 	yearStart := time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc)
 	est := map[string]schaetzer{}
-	for _, s := range energySeries {
-		if e, ok := schaetzerFor(today, yearStart, loc, daily[s.key]); ok {
-			est[s.key] = e
+	for _, k := range r.alle {
+		if e, ok := schaetzerFor(today, yearStart, loc, daily[k]); ok {
+			est[k] = e
 		}
 	}
 	if len(est) == 0 {
@@ -139,7 +139,7 @@ func schaetze(view string, now time.Time, loc *time.Location, daily amounts, bs 
 			}
 			return sum, any && all
 		}
-		bs[i].vorjahr, bs[i].hasVorjahr = lastYear("solar", "bezug")
+		bs[i].vorjahr, bs[i].hasVorjahr = lastYear(r.rein...)
 		bs[i].vorjahrEinsp, bs[i].hasVorjahrEins = lastYear("einsp")
 	}
 	return heute

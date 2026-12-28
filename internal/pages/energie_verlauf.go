@@ -37,6 +37,17 @@ var energySeries = []struct{ key, name string }{
 	{"solar", "Erzeugt"}, {"einsp", "Ins Netz"}, {"bezug", "Netzbezug"},
 }
 
+// reihen are the series a chart's bars have; rein those of them above the
+// line, in whose sum last year's bar stands behind.
+type reihen struct{ alle, rein []string }
+
+var (
+	// zaehlerReihen: what the meters say, the battery beside them
+	zaehlerReihen = reihen{[]string{"solar", "einsp", "bezug", "entladen", "geladen"}, []string{"solar", "bezug"}}
+	// hausReihen: what the house used and from where, and what left it (hausTeile)
+	hausReihen = reihen{[]string{"solar", "akku", "bezug", "geladen", "einsp"}, []string{"solar", "akku", "bezug"}}
+)
+
 // views are the history's spans: today by the hour, the last seven days,
 // this month and this year, by day, by month.
 var views = []struct{ key, name string }{{"tag", "Tag"}, {"woche", "Woche"}, {"monat", "Monat"}, {"jahr", "Jahr"}}
@@ -149,12 +160,12 @@ type bucket struct {
 
 // buckets are the chosen span's bars: today's 24 hours, the last seven
 // days, this month's days, this year's months.
-func buckets(view string, now time.Time, loc *time.Location, daily, hourly amounts) (title string, out []bucket) {
+func buckets(view string, now time.Time, loc *time.Location, daily, hourly amounts, r reihen) (title string, out []bucket) {
 	today := midnight(now, loc)
 	take := func(a amounts, at time.Time, b *bucket) {
-		for _, s := range energySeries {
-			if v, ok := a[s.key][at.Unix()]; ok {
-				b.v[s.key] += v
+		for _, k := range r.alle {
+			if v, ok := a[k][at.Unix()]; ok {
+				b.v[k] += v
 			}
 		}
 	}
@@ -192,9 +203,9 @@ func buckets(view string, now time.Time, loc *time.Location, daily, hourly amoun
 		for m := time.January; m <= time.December; m++ {
 			from := time.Date(today.Year(), m, 1, 0, 0, 0, 0, loc)
 			b := bucket{at: from.Unix(), label: string([]rune(months[m-1])[:1]), long: months[m-1] + " " + strconv.Itoa(today.Year()), v: map[string]float64{}}
-			for _, s := range energySeries {
-				if v, ok := sumDays(daily[s.key], from, from.AddDate(0, 1, 0)); ok {
-					b.v[s.key] = v
+			for _, k := range r.alle {
+				if v, ok := sumDays(daily[k], from, from.AddDate(0, 1, 0)); ok {
+					b.v[k] = v
 				}
 			}
 			out = append(out, b)
@@ -225,7 +236,7 @@ func verlaufHTML(view string, now time.Time, loc *time.Location, daily, hourly a
 		b.WriteString("<p class=k>" + saysNoStatsYet + "</p>")
 		return b.String()
 	}
-	title, bs := buckets(view, now, loc, daily, hourly)
+	title, bs := buckets(view, now, loc, daily, hourly, zaehlerReihen)
 	any := false
 	for _, x := range bs {
 		any = any || len(x.v) > 0
@@ -235,7 +246,7 @@ func verlaufHTML(view string, now time.Time, loc *time.Location, daily, hourly a
 	} else {
 		// the span's own numbers are what was; the chart adds the estimate
 		b.WriteString(flussHTML(flussSpanne(spanneTitel(view, title), bs, daily, hourly)))
-		heute := schaetze(view, now, loc, daily, bs)
+		heute := schaetze(view, now, loc, daily, bs, zaehlerReihen)
 		rest := map[string]string{"jahr": "der Rest des Jahres", "monat": "der Rest des Monats"}[view]
 		a := daily // the bars' battery and devices
 		if view == "tag" {

@@ -50,7 +50,7 @@ type (
 		Nach string  `json:"nach"`
 		Teil float64 `json:"teil"` // of the strongest way, 0–1
 	}
-	// enBalken: kWh by solar, bezug, einsp; geschaetzt the rest of its period.
+	// enBalken: kWh by hausReihen; geschaetzt the rest of its period.
 	enBalken struct {
 		Kurz  string `json:"kurz,omitempty"`
 		Lang  string `json:"lang"`
@@ -62,7 +62,7 @@ type (
 		Gestern    map[string]float64 `json:"gestern,omitempty"`
 		KWh        map[string]float64 `json:"kwh"`
 		Geschaetzt map[string]float64 `json:"geschaetzt,omitempty"`
-		Vorjahr    *float64           `json:"vorjahr,omitempty"` // what came in then
+		Vorjahr    *float64           `json:"vorjahr,omitempty"` // what the house used then
 	}
 	enZahlen struct {
 		Titel  string   `json:"titel"`
@@ -105,7 +105,9 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 		out.Hinweis = saysNoStatsYet
 		return
 	}
-	title, bs := buckets(view, now, loc, x.daily, x.hourly)
+	title, bs := buckets(view, now, loc, x.daily, x.hourly, zaehlerReihen)
+	tage, stunden := hausTeile(x.daily), hausTeile(x.hourly)
+	_, haus := buckets(view, now, loc, tage, stunden, hausReihen)
 	any := false
 	for _, b := range bs {
 		any = any || len(b.v) > 0
@@ -114,15 +116,15 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 		out.Titel = title
 		summe := flussSpanne(spanneTitel(view, title), bs, x.daily, x.hourly)
 		out.Summe = enBild(summe)
-		out.Heute = schaetze(view, now, loc, x.daily, bs)
+		out.Heute = schaetze(view, now, loc, tage, haus, hausReihen)
 		a := x.daily
 		if view == "tag" {
 			a = x.hourly
 		}
 		wahl := wahlOf(view, bs, a, x.geraete, now.In(loc))
 		out.Wahl = wahl.wahl
-		enSumme(out.Summe, summe, wahl.stunden)
-		for i, b := range bs {
+		enSumme(out.Summe, summe, wahl.stunden, haus)
+		for i, b := range haus {
 			z := enBalken{Kurz: b.label, Lang: wahl.name[i], Haus: wahl.worte[i][0], Dinge: wahl.worte[i][1], KWh: b.v, Geschaetzt: b.est}
 			z.Satz, z.Woher = balkenWorte(view, b, wahl, i)
 			if b.hasVorjahr {
@@ -136,7 +138,7 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 	alle := vergleiche(now, loc, x.daily)
 	today := midnight(now, loc)
 	if view == "tag" {
-		enGestern(out, x, bs, now, loc)
+		enGestern(out, x, bs, haus, now, loc)
 	}
 	out.Gegen = gegenVorjahr(view, today, loc, x.daily)
 	if p, ok := prognose(today, time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc), loc, x.daily); ok {

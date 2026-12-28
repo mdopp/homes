@@ -332,7 +332,10 @@ asks the internet and waits for its button.
   (grid and battery: into the house, out of it below 0); a span's `summe` has `eigen` (the share without the grid, 0–100),
   `kwh` (`solar`, `haus`, `bezug`, `einsp`) and `dinge`; a bar has `satz` and `woher`, what it says when touched. `tag` runs
   from midnight to midnight: each bar has `gestern`, yesterday's same hour as `kwh`, and `gestern` beside `summe` is what
-  yesterday came to; before today's first value there are the bars and no `summe`. `monat` and `jahr` have
+  yesterday came to. What a bar has (`kwh`, `gestern`, `geschaetzt`, and `summe.kwh` as their sum; owner 2026-12-28) is
+  what the house used: `solar`, `akku` and `bezug` (from the grid into the house) add up to `satz`; `geladen` and `einsp` are
+  what went into the battery and the grid. `vorjahr` is that use a year before, without the battery where HA did not count it
+  yet. `eigen` counts all of the grid's, also what the battery took of it. Before today's first value there are the bars and no `summe`. `monat` and `jahr` have
   `"gegen":{"jahr","text","zeilen":[{"id","ist","rest","vorjahr","vorjahr_rest","satz","gut","text"}]}`: measured until
   yesterday, the rest estimated, and last year's same days and its rest, left out when HA lacks some of them.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`

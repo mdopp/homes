@@ -34,6 +34,32 @@ type (
 	}
 )
 
+// hausTeile turns what the meters say, hour by hour or day by day, into what
+// the house used from the sun, the battery and the grid, and what went into
+// the battery and the grid: every span's bars add up from the same hours or
+// days. Days before the battery was counted are there without it.
+func hausTeile(a amounts) amounts {
+	out := amounts{}
+	for _, m := range []string{"solar", "bezug", "einsp", "entladen", "geladen"} {
+		for at := range a[m] {
+			s := energie.Stunde{Solar: a["solar"][at], Einsp: a["einsp"][at], Bezug: a["bezug"][at], Entladen: a["entladen"][at], Geladen: a["geladen"][at]}
+			for _, t := range []struct {
+				key, von string
+				v        float64
+			}{{"solar", "solar", s.Selbst()}, {"akku", "entladen", s.Akku()}, {"bezug", "bezug", s.Netz()}, {"geladen", "geladen", s.Geladen}, {"einsp", "einsp", s.Einsp}} {
+				if a[t.von] == nil {
+					continue
+				}
+				if out[t.key] == nil {
+					out[t.key] = map[int64]float64{}
+				}
+				out[t.key][at] = t.v
+			}
+		}
+	}
+	return out
+}
+
 // istNacht asks HA's sun; without it, no power from the roof is night.
 func istNacht(states []ha.State, f fluss) bool {
 	for _, s := range states {
@@ -77,25 +103,22 @@ func jetztSatz(f fluss) string {
 	return "Sonne, Akku und Netz helfen zusammen"
 }
 
-// enSumme adds a span's numbers and what used most over all its bars.
-func enSumme(out *enFluss, f fluss, stunden []energie.Stunde) {
+// enSumme adds a span's numbers, its bars' (haus) in sum, and what used most
+// over all of them. eigen counts all that came from the grid, also what the
+// battery took of it.
+func enSumme(out *enFluss, f fluss, stunden []energie.Stunde, haus []bucket) {
 	if e, ok := f.eigen(); ok {
 		e = math.Round(e * 100)
 		out.Eigen = &e
 	}
 	out.KWh = map[string]float64{}
-	for k, v := range map[string]float64{"solar": f.solar, "haus": f.haus} {
-		if f.known[k] {
-			out.KWh[k] = v
+	for _, b := range haus {
+		for k, v := range b.v {
+			out.KWh[k] += v
 		}
 	}
-	if f.known["netz"] {
-		if f.hasBezug {
-			out.KWh["bezug"] = f.bezug
-		}
-		if f.hasEinsp {
-			out.KWh["einsp"] = f.einsp
-		}
+	if f.known["haus"] {
+		out.KWh["haus"] = out.KWh["solar"] + out.KWh["akku"] + out.KWh["bezug"]
 	}
 	var alle energie.Stunde
 	for _, s := range stunden {
@@ -115,9 +138,10 @@ func enSumme(out *enFluss, f fluss, stunden []energie.Stunde) {
 // enGestern lays yesterday behind the day: each hour's amounts, what the day
 // came to, and an hour without a value yet says yesterday's. The bars are
 // there from midnight on, before today has a value.
-func enGestern(out *enAntwort, x energieStand, heute []bucket, now time.Time, loc *time.Location) {
+func enGestern(out *enAntwort, x energieStand, heute, haus []bucket, now time.Time, loc *time.Location) {
 	mittag := midnight(now, loc).Add(-12 * time.Hour)
-	_, bs := buckets("tag", mittag, loc, x.daily, x.hourly)
+	_, bs := buckets("tag", mittag, loc, x.daily, x.hourly, zaehlerReihen)
+	_, teile := buckets("tag", mittag, loc, nil, hausTeile(x.hourly), hausReihen)
 	alt := wahlOf("tag", bs, x.hourly, x.geraete, mittag)
 	je := map[int]int{} // by the clock: a day may have 23 or 25 hours
 	any := false
@@ -130,31 +154,32 @@ func enGestern(out *enAntwort, x energieStand, heute []bucket, now time.Time, lo
 	}
 	f := flussSpanne("Gestern", bs, x.daily, x.hourly)
 	out.Gestern = enBild(f)
-	enSumme(out.Gestern, f, alt.stunden)
+	enSumme(out.Gestern, f, alt.stunden, teile)
 	if len(out.Balken) == 0 { // nothing today yet
 		w := wahlOf("tag", heute, x.hourly, x.geraete, now.In(loc))
-		for i, b := range heute {
+		for i, b := range haus {
 			out.Balken = append(out.Balken, enBalken{Kurz: b.label, Lang: w.name[i], Haus: w.worte[i][0], KWh: b.v})
 			out.Balken[i].Satz, out.Balken[i].Woher = balkenWorte("tag", b, w, i)
 		}
 		out.Titel, out.Wahl = "Heute, Stunde für Stunde", w.wahl
 	}
-	for i, b := range heute {
+	for i, b := range haus {
 		j, ok := je[time.Unix(b.at, 0).In(loc).Hour()]
 		if !ok || len(bs[j].v) == 0 {
 			continue
 		}
 		z := &out.Balken[i]
-		z.Gestern = bs[j].v
+		z.Gestern = teile[j].v
 		if len(b.v) == 0 {
-			satz, woher := balkenWorte("tag", bs[j], alt, j)
+			satz, woher := balkenWorte("tag", teile[j], alt, j)
 			z.Satz, z.Woher = strings.Replace(satz, ":", " gestern:", 1), woher
 			z.Dinge = ""
 		}
 	}
 }
 
-// balkenWorte are a touched bar's two lines: what the house used, and from where.
+// balkenWorte are a touched bar's lines: what the house used, from where, and
+// under that what went into the battery and the grid.
 func balkenWorte(view string, b bucket, w *wahlBalken, i int) (satz, woher string) {
 	name := w.name[i]
 	if view == "jahr" {
@@ -163,18 +188,20 @@ func balkenWorte(view string, b bucket, w *wahlBalken, i int) (satz, woher strin
 	if !w.hat[i] {
 		return name + ": noch keine Werte", ""
 	}
-	s := w.stunden[i]
-	var teile []string
-	for _, p := range []struct {
-		v     float64
-		worte string
-	}{{s.Selbst(), "von der Sonne"}, {s.Entladen, "aus dem Akku"}, {s.Bezug, "aus dem Netz"}} {
-		if p.v >= 0.005 {
-			teile = append(teile, stundeKWh(p.v)+" "+p.worte)
+	satzVon := func(keys ...string) string {
+		var teile []string
+		for _, k := range keys {
+			if v := b.v[k]; v >= 0.005 {
+				teile = append(teile, stundeKWh(v)+" "+teilWorte[k])
+			}
 		}
+		return strings.Join(teile, " · ")
 	}
-	return name + ": " + stundeKWh(s.Verbrauch()) + " kWh verbraucht", strings.Join(teile, " · ")
+	woher = strings.Trim(satzVon("solar", "akku", "bezug")+"\n"+satzVon("geladen", "einsp"), "\n")
+	return name + ": " + stundeKWh(b.v["solar"]+b.v["akku"]+b.v["bezug"]) + " kWh verbraucht", woher
 }
+
+var teilWorte = map[string]string{"solar": "von der Sonne", "akku": "aus dem Akku", "bezug": "aus dem Netz", "geladen": "in den Akku", "einsp": "ins Netz"}
 
 // gegenVorjahr is this month or year against last year's: the days until
 // yesterday, and what the rest may bring; nil for the shorter spans.
