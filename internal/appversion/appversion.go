@@ -70,6 +70,14 @@ func (q *Quelle) Vorab() string {
 	return q.sagen(&q.vorab, giltVorab, q.lesenVorab)
 }
 
+// Datei is where the newest release's file is, a test version too: what a new display gets.
+func (q *Quelle) Datei() string {
+	if v := q.Vorab(); v != "" {
+		return app.Quelle + "/releases/download/v" + v + "/" + datei
+	}
+	return app.Quelle + "/releases/latest/download/" + datei
+}
+
 // Laufen looks by itself until ctx ends, so nobody opens the app to an old answer.
 func (q *Quelle) Laufen(ctx context.Context, every time.Duration) {
 	for t := time.NewTicker(every); ; {

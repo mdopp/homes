@@ -98,6 +98,10 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			http.Error(w, sp.T("gast.nicht"), http.StatusMethodNotAllowed)
 			return
 		}
+		if token == anzeigeSeite && rest == "" && !post {
+			anzeigeHolen(w, sp, nonce, cfg)
+			return
+		}
 		r = r.WithContext(daheim.Erlaubt(r.Context())) // at home (above), and only what the invitation names (gastSchalten)
 		e, p, err := gastWer(cfg.Gaeste, r, token)
 		drin := err == nil
