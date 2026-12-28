@@ -164,6 +164,8 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
 		case cfg.Kinder != nil && (r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad):
 			cfg.Kinder.kinder(w, r.WithContext(daheim.NachAdresse(r)), a)
+		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
+			anzeigeRezepte(w, r, cfg)
 		case r.URL.Path != AnzeigePfad:
 			azFehler(w, http.StatusNotFound, saysAnzeigeNein)
 		case r.Method == http.MethodGet:

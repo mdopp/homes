@@ -289,7 +289,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   tablet in the kitchen, nobody's account. `POST …/koppeln {"code"}` →
   `{"token","id"}`, once, within ten minutes, for a code an admin's phone shows;
   the token (`homes_display_…`, its SHA-256 in `HOMES_DATA/anzeigen.json`) opens
-  `/napi/anzeige` and no other path, from the house's network only (403
+  `/napi/anzeige` and what is below it, from the house's network only (403
   outside, 401 once it was sent away). `GET` is the page: `{"raum","raeume",
   "jetzt" (Homes' clock, ms),"heute":[{"text","wann"}],"morgen","einkauf":[{"id",
   "text"}],"laeuft":{"raum","titel","von","spielt"},"strom":{"sonne","haus",
@@ -318,6 +318,9 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `POST {"tun":"neu","name"}` adds `link` and `passwort`, said this once; `{"tun":"sperren","id"}`. `{fehler}` with 400, 403, 409, 410.
   `/napi/zertifikat/<token>` is the page the link opens (no login), its button hands out the `.p12` once; `/napi/zertifikat`
   itself is Caddy's question: 204 or 403 by `X-Homes-Zertifikat`, the certificate's SHA-256.
+- **`GET /napi/anzeige/rezepte`** (a display's key) is the household's recipes
+  whole, for its „Menü“: `{"rezepte":[{"titel","portionen","zutaten",
+  "schritte"}]}`, newest first; no other note.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
   "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` and
   `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the
