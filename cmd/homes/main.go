@@ -78,6 +78,7 @@ import (
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
 	"github.com/mdopp/homes/internal/werkstatt"
+	"github.com/mdopp/homes/internal/zertifikat"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
@@ -106,18 +107,20 @@ type site struct {
 	bote        *bote.Client         // haus#12: the Sprechen field's Bote; nil, no field
 	samba       *samba.Dir           // haus#52: the network drive's passwords; nil, no page
 	sambaHost   string
-	usage       *usage.Counter  // haus#50: what the family uses, anonymously; nil, nothing counted
-	voice       *usage.Voice    // haus#50: the voice control's runs from HA; nil, not counted
-	welcome     bool            // haus#56: Start sends a device's first visit to /willkommen
-	stt         pages.STT       // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
-	haPublic    string          // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
-	inverted    map[string]bool // haus#64: covers wired the wrong way round, shown and set turned over
-	weg         *warten.Weg     // what each person put away of „Wenn du mal Zeit hast“
-	anzeigen    *anzeige.Store  // the household's displays (homes#637); nil: the file is broken, said in the log
-	gaeste      *gast.Buch      // the guests' invitations (ADR 0007); served only with Home Assistant
-	radicale    string          // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
-	views       *ansicht.Store  // haus#66: each person's calendar colours and hidden calendars
-	dataDir     string          // Homes' data folder (HOMES_DATA): the Papierkorb (haus#174)
+	usage       *usage.Counter    // haus#50: what the family uses, anonymously; nil, nothing counted
+	voice       *usage.Voice      // haus#50: the voice control's runs from HA; nil, not counted
+	welcome     bool              // haus#56: Start sends a device's first visit to /willkommen
+	stt         pages.STT         // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
+	haPublic    string            // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
+	inverted    map[string]bool   // haus#64: covers wired the wrong way round, shown and set turned over
+	weg         *warten.Weg       // what each person put away of „Wenn du mal Zeit hast“
+	anzeigen    *anzeige.Store    // the household's displays (homes#637); nil: the file is broken, said in the log
+	zertifikate *zertifikat.Store // the devices for the photos from anywhere (ADR 0013); nil without fotosTuer, and when the file is broken
+	fotosTuer   string            // HOMES_FOTOS_TUER, https://immich.<domain>
+	gaeste      *gast.Buch        // the guests' invitations (ADR 0007); served only with Home Assistant
+	radicale    string            // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
+	views       *ansicht.Store    // haus#66: each person's calendar colours and hidden calendars
+	dataDir     string            // Homes' data folder (HOMES_DATA): the Papierkorb (haus#174)
 	// haus#68: the Dokumente page's mail address, Paperless's public address and whether it is LAN-only
 	docsMail, paperlessPublic string
 	paperlessLAN              bool
@@ -199,6 +202,7 @@ func tabelle(s site) []modul.Route {
 	if f.Anzeigen != nil {
 		s.napi.Anzeigen = pages.AnzeigenApp(f)
 	}
+	s.napi.Zertifikate = pages.ZertifikateApp(f)
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
@@ -239,6 +243,7 @@ func tabelle(s site) []modul.Route {
 			rs = append(rs, modul.Route{Muster: m, Handler: pages.Anzeige(f), Klasse: modul.Offen})
 		}
 	}
+	rs = append(rs, zertifikatRouten(f)...)
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
 			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL})})
@@ -293,6 +298,7 @@ func familyOf(s site) pages.StartConfig {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Anzeigen = s.anzeigen
+	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
 	if s.napi.Boxen != nil { // a display as a child's player (homes#647)
 		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts}
 		if s.napi.Hoeren != nil {
@@ -328,6 +334,28 @@ func anzeigenOf(dir string) *anzeige.Store {
 	s, err := anzeige.Open(dir)
 	if err != nil {
 		protokoll.Printf("homes: the displays: %v", err)
+		return nil
+	}
+	return s
+}
+
+// zertifikatRouten: Caddy asks who may see the photos from anywhere, a new device fetches its certificate (ADR 0013).
+func zertifikatRouten(f pages.StartConfig) []modul.Route {
+	if f.Zertifikate == nil {
+		return nil
+	}
+	h := pages.Zertifikat(f)
+	return []modul.Route{{Muster: pages.ZertifikatPfad, Handler: h, Klasse: modul.Offen}, {Muster: pages.ZertifikatPfad + "/", Handler: h, Klasse: modul.Offen}}
+}
+
+// zertifikateOf are the devices for the photos from anywhere, kept in dir; nil without that door, and when their file cannot be read.
+func zertifikateOf(dir, tuer string) *zertifikat.Store {
+	if tuer == "" {
+		return nil
+	}
+	s, err := zertifikat.Open(dir)
+	if err != nil {
+		protokoll.Printf("homes: the devices for the photos: %v", err)
 		return nil
 	}
 	return s
@@ -716,6 +744,8 @@ func main() {
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
 	st.anzeigen = anzeigenOf(dataDir)
+	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
+	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
 	st.napi.Bote = b                         // the app's Sprechen tile speaks to the Bote as the web's field
 	st.napi.Brett = brett.FromEnv()          // the Aufträge: the board's door in the bote pod, not Laib (laib ADR 0038 §4)

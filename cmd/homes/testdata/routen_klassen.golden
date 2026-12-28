@@ -72,6 +72,7 @@ geraet GET /napi/start
 geraet GET /napi/wartet
 geraet GET /napi/whoami
 geraet GET /napi/wunsch
+geraet GET /napi/zertifikate
 geraet HEAD /napi/sicherung/uploads/{id}
 geraet HEAD /napi/standort/import/{id}
 geraet PATCH /napi/sicherung/uploads/{id}
@@ -131,6 +132,7 @@ geraet POST /napi/standort
 geraet POST /napi/standort/import
 geraet POST /napi/upload
 geraet POST /napi/wunsch
+geraet POST /napi/zertifikate
 geraet PUT /napi/gemeinsam/kalender/{kalender}/{uid}
 geraet PUT /napi/gemeinsam/kontakte/{uid}
 intern /intern/messen
@@ -146,6 +148,8 @@ offen /gast/
 offen /healthz
 offen /napi/anzeige
 offen /napi/anzeige/
+offen /napi/zertifikat
+offen /napi/zertifikat/
 offen POST /napi/koppeln
 person /
 person /abmelden

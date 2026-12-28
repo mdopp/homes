@@ -58,6 +58,7 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
+	"github.com/mdopp/homes/internal/zertifikat"
 	"github.com/mdopp/homes/internal/zugang"
 )
 
@@ -90,9 +91,11 @@ type StartConfig struct {
 	// Geräte: no Energie tab, no energy line on Start
 	OhneEnergie bool
 	Calendar    *caldav.Client
-	Anzeigen    *anzeige.Store // the household's displays (homes#637); nil: none
-	Kinder      *KinderSpieler // a display as a child's player (homes#647); nil: none
-	Contacts    *caldav.Client // a contact's page (haus#28)
+	Anzeigen    *anzeige.Store    // the household's displays (homes#637); nil: none
+	Zertifikate *zertifikat.Store // the devices for the photos from anywhere (homes ADR 0013); nil: that door is not there
+	FotosTuer   string            // its address (HOMES_FOTOS_TUER)
+	Kinder      *KinderSpieler    // a display as a child's player (homes#647); nil: none
+	Contacts    *caldav.Client    // a contact's page (haus#28)
 	Notes       *notes.Dir
 	Library     *qmd.Client       // Notizen's search by meaning (haus#13); nil: by words, said so
 	Judge       *judge.Client     // the house model's tidy-up of Notizen's hits (haus#13); nil: none
