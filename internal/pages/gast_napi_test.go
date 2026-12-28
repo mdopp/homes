@@ -115,7 +115,7 @@ func TestGastHatNurSeineWege(t *testing.T) {
 		t.Fatalf("only %d routes found", len(alle))
 	}
 	erlaubt := []string{"GET /napi/assistent", "GET /napi/start", "GET /napi/kann", "GET /napi/jetzt", "GET /napi/box/home", "GET /napi/portal/favorites", "GET /napi/portal/state",
-		"GET /napi/geraete", "POST /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/podcasts", "GET /napi/hoeren/radio", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
+		"GET /napi/geraete", "POST /napi/geraete", "POST /napi/ha/call", "GET /napi/hoeren/podcasts", "GET /napi/hoeren/radio", "GET /napi/hoeren/ueber", "GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher",
 		"POST /napi/hoeren/lautsprecher/steuern", "POST /napi/hoeren/lautsprecher/holen", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
 		"GET /napi/hoeren/musik/welle/{id}", "GET /napi/hoeren/musik/text/{id}", "GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher",
 		"POST /napi/hoeren/musik/lautsprecher/steuern", "POST /napi/hoeren/musik/playlist"}

@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/ueber"
 )
 
 // The music a guest chooses (owner 2026-12-26, homes ADR 0007 §2): a station
@@ -38,6 +39,7 @@ const (
 type GastMusik struct {
 	Boxen  *player.Lautsprecher
 	Radio  *radio.Service
+	Ueber  *ueber.Service    // nil: nobody is asked
 	Pods   *podcasts.Service // nil: none to give
 	Listen func(ctx context.Context, person string) ([]jellyfin.Playlist, error)
 	Alles  func(ctx context.Context, person string) ([]jellyfin.Stueck, error) // every song the person's account sees; nil: not to be given

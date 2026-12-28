@@ -122,6 +122,15 @@ func (s *Service) sammlung(ctx context.Context) (map[string]jellyfin.Kuenstler, 
 	return m, ordner, nil
 }
 
+// Kennung is a band's MusicBrainz id as the household's music has it, "" for none.
+func (s *Service) Kennung(ctx context.Context, name string) string {
+	alle, _, err := s.sammlung(ctx)
+	if err != nil {
+		return ""
+	}
+	return alle[namen.Plain(name)].MBID
+}
+
 // Anbieten offers a dozen more bands: what the person hears most, then any
 // of the collection.
 func (s *Service) Anbieten(ctx context.Context, person string) error {

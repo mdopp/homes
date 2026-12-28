@@ -51,6 +51,7 @@ import (
 	"github.com/mdopp/homes/internal/tagaktion"
 	"github.com/mdopp/homes/internal/teilen"
 	"github.com/mdopp/homes/internal/telefon"
+	"github.com/mdopp/homes/internal/ueber"
 	"github.com/mdopp/homes/internal/usage"
 	"github.com/mdopp/homes/internal/warten"
 )
@@ -177,6 +178,8 @@ type Config struct {
 	// Hoeren: where each person stopped listening, and the audiobooks (hoeren.go);
 	// nil, or no Haushalt.Podcasts: no /napi/hoeren
 	Hoeren *player.Service
+	// Ueber: who a band, an author or a station is; nil, nobody is asked.
+	Ueber *ueber.Service
 	// Radio: the house's stations beside it; nil, none.
 	Radio *radio.Service
 	// Boxen are the house's speakers (Lautsprecher), one for the household
@@ -396,7 +399,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		laeuftAPI{boxen: boxen, musik: c.Sammlung, witness: c.Witness, whoami: c.Whoami}.routes(gs)
 	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: boxen, witness: c.Witness, whoami: c.Whoami, radio: c.Radio}.routes(gs)
+		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: boxen, witness: c.Witness, whoami: c.Whoami, radio: c.Radio, ueber: c.Ueber}.routes(gs)
 	}
 	if c.Sammlung != nil { // the music in it (owner 2026-12-25)
 		spielerAPI{musik: c.Sammlung, boxen: boxen, witness: c.Witness, whoami: c.Whoami}.routes(gs)

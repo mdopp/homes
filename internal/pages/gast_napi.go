@@ -70,6 +70,7 @@ var gastWege = map[string]gastWeg{
 
 	"GET /napi/hoeren/podcasts":                    gastFrage.podcasts,
 	"GET /napi/hoeren/radio":                       gastFrage.radio,
+	"GET /napi/hoeren/ueber":                       gastFrage.ueber,
 	"GET /napi/hoeren/lautsprecher":                gastFrage.boxen,
 	"POST /napi/hoeren/lautsprecher":               gastFrage.adresseSpielen,
 	"POST /napi/hoeren/lautsprecher/steuern":       gastFrage.adresseSteuern,
@@ -384,6 +385,15 @@ func (g gastFrage) radio(w http.ResponseWriter, r *http.Request) error {
 	}
 	napi.Sag(w, map[string]any{"sender": ss})
 	return nil
+}
+
+// ueber is who a band is and what a station plays, where the guest was given music at all.
+func (g gastFrage) ueber(w http.ResponseWriter, r *http.Request) error {
+	m := g.cfg.GastMusik
+	if m == nil || m.Ueber == nil || !(g.e.Musik.Radio || g.e.Musik.Alles || len(g.e.Musik.Listen) > 0) {
+		return errNichtGast
+	}
+	return napi.SagUeber(w, r, m.Ueber, m.Radio)
 }
 
 // podcasts are the inviter's subscriptions as they are now: which, never how

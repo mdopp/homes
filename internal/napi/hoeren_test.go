@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/podcasts/feedfake"
 	"github.com/mdopp/homes/internal/radio"
+	"github.com/mdopp/homes/internal/ueber"
 )
 
 // spielerHaus is a box with Audiobookshelf and Home Assistant: dev1 is
@@ -49,6 +51,8 @@ func hoerenHaus(t *testing.T) spielerHaus {
 		}
 		cfg.Haushalt.Podcasts, cfg.Hoeren = pods, player.Open(c, dir)
 		cfg.Radio = radio.Open(t.TempDir())
+		cfg.Ueber = ueber.Neu(abruf.Fetcher{AllowPrivate: true}, nil, filepath.Join(dir, "ueber.json"))
+		cfg.Ueber.Wiki.Base = feeds.URL
 		cfg.Radio.Fetch, cfg.Radio.Verzeichnis = abruf.Fetcher{AllowPrivate: true}, feeds.URL
 	})
 	hafk.ApplyCalls(true)
@@ -230,5 +234,19 @@ func TestEineFolgeAufDemLautsprecher(t *testing.T) {
 	s.ha.Down(true)
 	if rec, out := s.frag("POST", "/napi/hoeren/lautsprecher", "dev1", auf); rec.Code != 502 || !strings.HasPrefix(fmt.Sprint(out["fehler"]), "Der Lautsprecher antwortet") {
 		t.Errorf("Home Assistant down: %d %v", rec.Code, out)
+	}
+}
+
+// Nothing known is {} and no error: the page stands without; nobody's phone asks nothing.
+func TestWerIstDas(t *testing.T) {
+	s := hoerenHaus(t)
+	for was, code := range map[string]int{"?band=Nordlicht": 200, "?autor=Ida+Moor": 200, "?sender=http://127.0.0.1:1/fremd": 200, "": 400, "?band=" + strings.Repeat("x", 201): 400} {
+		rec, out := s.frag("GET", "/napi/hoeren/ueber"+was, "dev1", "")
+		if rec.Code != code || code == 200 && len(out) != 0 || code == 400 && out["fehler"] == nil {
+			t.Errorf("%.20s: %d %v", was, rec.Code, out)
+		}
+	}
+	if rec, _ := s.frag("GET", "/napi/hoeren/ueber?band=Nordlicht", "dev3", ""); rec.Code != 403 {
+		t.Errorf("nobody: %d", rec.Code)
 	}
 }

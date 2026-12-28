@@ -18,6 +18,7 @@ import (
 	"github.com/mdopp/homes/internal/radio"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
+	"github.com/mdopp/homes/internal/ueber"
 )
 
 // hoerenAPI is the app's player (owner 2026-12-24, ADR 0001 §17): what the
@@ -31,6 +32,7 @@ type hoerenAPI struct {
 	boxen   *player.Lautsprecher // nil: no Home Assistant
 	radio   *radio.Service       // nil: no folder of stations
 	witness *schalter.Witness
+	ueber   *ueber.Service // nil: nobody is asked
 	whoami  func(bearer string) (string, bool)
 }
 
@@ -47,6 +49,9 @@ func (h hoerenAPI) routes(gs gruppen) {
 	add("GET /napi/hoeren/buecher/{id}", h.buch)
 	add("GET /napi/hoeren/buecher/{id}/bild", h.bild)
 	add(dateiRoute, h.datei)
+	if h.ueber != nil {
+		add("GET /napi/hoeren/ueber", h.wer)
+	}
 	if h.radio != nil {
 		add("GET /napi/hoeren/radio", h.sender)
 		add("GET /napi/hoeren/radio/suche", h.senderSuchen)
@@ -59,6 +64,42 @@ func (h hoerenAPI) routes(gs gruppen) {
 		add("POST /napi/hoeren/lautsprecher/holen", alltag(h.holen))
 		add("POST /napi/hoeren/lautsprecher/steuern", alltag(h.steuern))
 	}
+}
+
+// wer says who a band or an author is and what a station of the house plays;
+// {}: nothing certain is known, or nobody answered now: the page stands without.
+func (h hoerenAPI) wer(w http.ResponseWriter, r *http.Request, _ string) error {
+	return SagUeber(w, r, h.ueber, h.radio)
+}
+
+// SagUeber is that answer, for the family and for a guest.
+func SagUeber(w http.ResponseWriter, r *http.Request, u *ueber.Service, sr *radio.Service) error {
+	q := r.URL.Query()
+	band, autor, sender := q.Get("band"), q.Get("autor"), q.Get("sender")
+	if len(band)+len(autor) > 200 {
+		return errAnfrage
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	var e ueber.Eintrag
+	var err error
+	switch {
+	case band != "":
+		e, err = u.Band(ctx, band)
+	case autor != "":
+		e, err = u.Autor(ctx, autor)
+	case sender != "" && sr != nil:
+		if d, da := sr.Einer(ctx, sender); da {
+			e, err = u.Sender(ctx, d.Name, d.Web)
+		}
+	default:
+		return errAnfrage
+	}
+	if err != nil {
+		protokoll.Printf("homes: ueber: %v", err)
+	}
+	writeJSON(w, e)
+	return nil
 }
 
 type personRoute = func(w http.ResponseWriter, r *http.Request, person string) error
