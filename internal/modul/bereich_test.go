@@ -56,9 +56,9 @@ func TestBereicheFollowModulesAndViewer(t *testing.T) {
 		has, lack []string
 	}{
 		{"a person", mehr("ausloeser"), false, []string{"geraete", "dokumente", "ausloeser", "meine-daten"}, []string{"musik", "platte", "box", "auftraege", "archiv", "kalender"}},
-		{"an admin, not the owner", mehr("ausloeser", "auftraege"), true, []string{"box", "auftraege"}, []string{"archiv", "musik"}},
+		{"an admin, not the owner", mehr("ausloeser", "auftraege", "gaeste"), true, []string{"box", "auftraege", "gaeste"}, []string{"archiv", "musik"}},
 		{"the owner with her archive", mehr("archiv"), true, []string{"archiv", "box"}, []string{"ausloeser", "auftraege"}},
-		{"an admin's key for a person", mehr("auftraege"), false, nil, []string{"auftraege", "box"}},
+		{"an admin's key for a person", mehr("auftraege", "gaeste"), false, nil, []string{"auftraege", "gaeste", "box"}},
 	} {
 		got := ids(c.k, c.admin)
 		for _, id := range c.has {
@@ -99,7 +99,7 @@ func TestStartHasTwelveTiles(t *testing.T) {
 		return out
 	}
 	for o, want := range map[Ort][]string{
-		Kachel:      {"einkauf", "notizen", "kontakte", "dokumente", "netzlaufwerk", "hoeren", "gesehen", "energie", "archiv", "standort", "auftraege"},
+		Kachel:      {"einkauf", "notizen", "kontakte", "dokumente", "netzlaufwerk", "hoeren", "gesehen", "energie", "archiv", "standort", "auftraege", "gaeste"},
 		HoerenSehen: {"musik-fuer-dich", "musik", "podcasts"},
 		Zahnrad:     {"meine-daten", "kalender", "apps", "box"},
 	} {

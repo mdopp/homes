@@ -411,8 +411,18 @@ func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client, l *laib.Client) map[str
 	return out
 }
 
+// gaesteStand is who waits or is in, on the tile „Gäste“, where main offers it.
+func (s site) gaesteStand(out map[string]string, now time.Time) {
+	if s.gaeste == nil || s.napi.HA == nil {
+		return
+	}
+	if st := pages.GaesteStand(s.gaeste, now); st != "" {
+		out["gaeste"] = st
+	}
+}
+
 // bereiche are the app's start screen's areas' lines for a person (homes-android#290), each read within 2 s, none while its
-// backend is silent: ausloeser the tags and their last run, archiv the archive's own line, dokumente Paperless' week, energie the web tile's, auftraege the board (admins).
+// backend is silent: ausloeser the tags and their last run, archiv the archive's own line, dokumente Paperless' week, energie the web tile's, auftraege the board, gaeste who waits or is in (admins).
 func bereiche(s site, admin func(string) bool) func(context.Context, string) map[string]string {
 	return func(ctx context.Context, person string) map[string]string {
 		out := map[string]string{}
@@ -443,6 +453,9 @@ func bereiche(s site, admin func(string) bool) func(context.Context, string) map
 			if board, err := b.Board(c); err == nil {
 				out["auftraege"] = board.Offen()
 			}
+		}
+		if admin(person) {
+			s.gaesteStand(out, now)
 		}
 		return out
 	}

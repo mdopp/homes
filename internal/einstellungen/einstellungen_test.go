@@ -107,3 +107,27 @@ func TestNoneWithoutWhatTheyNeed(t *testing.T) {
 		}
 	}
 }
+
+// Owner 2026-12-28 („anders als selbsterklärend“): the lock of a dimmer's own buttons is offered, the lock of its radio,
+// which would cut it off from Homes, is not, nor what the maker named in code.
+func TestWhatOnlyATechnicianChangesStaysOut(t *testing.T) {
+	fake := hafake.New("tok")
+	t.Cleanup(fake.Close)
+	ids := map[string]string{"select.lampe_local": "Local protection state", "select.lampe_rf": "RF protection state", "number.lampe_dauer": "doorOpenDuration"}
+	ents := []map[string]any{{"entity_id": "light.lampe", "device_id": "d"}}
+	fake.Set("light.lampe", "on", map[string]any{"friendly_name": "Lampe"})
+	for id, name := range ids {
+		ents = append(ents, map[string]any{"entity_id": id, "device_id": "d"})
+		fake.Set(id, "Unprotected", map[string]any{"friendly_name": "Lampe " + name, "options": []any{"Unprotected", "NoOperationPossible"}, "min": 0.0, "max": 9.0})
+	}
+	fake.SetRegistries(nil, []map[string]any{{"id": "d", "name": "Lampe"}}, ents)
+	c := &ha.Client{URL: fake.URL, Token: "tok"}
+	states, err := c.States(t.Context())
+	reg, ok := c.CachedRegistry(t.Context())
+	if err != nil || !ok {
+		t.Fatal(err, ok)
+	}
+	if es := Fuer(states, reg, "light.lampe"); len(es) != 1 || es[0].Entity != "select.lampe_local" {
+		t.Errorf("offered: %+v", es)
+	}
+}

@@ -58,6 +58,7 @@ var Katalog = []Bereich{
 	{ID: "archiv", Wort: "bereich.archiv", Icon: "archiv", Ort: Kachel, Pfad: "/meine-daten/archiv", Wer: Angemeldet, Mehr: "archiv", App: true}, // the person's archive itself, the web's and the app's
 	{ID: "standort", Wort: "bereich.standort", Icon: "standort", Modul: "standort", Ort: Kachel, Pfad: "/standort", Wer: Angemeldet, App: true},
 	{ID: "auftraege", Wort: "modul.auftraege", Icon: "auftraege", Modul: "auftraege", Ort: Kachel, Wer: NurAdmins, Mehr: "auftraege", App: true}, // the phone's own (laib ADR 0038 §4)
+	{ID: "gaeste", Wort: "bereich.gaeste", Icon: "gaeste", Ort: Kachel, Wer: NurAdmins, Mehr: "gaeste", App: true},                               // who visits, the phone's own (owner 2026-12-28); last, so no tile moves
 
 	{ID: "musik-fuer-dich", Wort: "bereich.musikmix", Icon: "musik", Modul: "gesehen", Ort: HoerenSehen, Pfad: "/musik-fuer-dich", Wer: Angemeldet}, // with Jellyfin's key only (cmd chooses)
 	{ID: "musik", Wort: "modul.musik", Icon: "musik", Modul: "musik", Ort: HoerenSehen, App: true},

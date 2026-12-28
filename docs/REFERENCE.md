@@ -282,7 +282,9 @@ asks the internet and waits for its button.
   `"fragen":[…rows]` who waits for a yes, `"einladungen":[{"id","name","text",
   "darf","dabei":[…rows]}]` the open ones with one state each („Ist dabei · bis
   Sonntag“), who is in with their time, `"vorbei":[…rows]` what is over; who
-  was sent out is in none. `karten` is for the app up to 4.1.46. A new account is not made here: that is
+  was sent out is in none. `karten` is for the app up to 4.1.46. The app's tile
+  „Gäste“ opens it (owner 2026-12-28), an admin's; its line says who waits for a
+  yes, else who is in. A new account is not made here: that is
   `/box/personen`, behind the login (ADR 0007 §8).
 - **`GET /napi/notizen`** is *Notizen* for the app's own screen (owner
   2026-12-26): `{"notizen":[{"name","titel","text","art"}],"suche","hinweis",
