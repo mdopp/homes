@@ -185,7 +185,7 @@ func (m *GastMusik) spielen(ctx context.Context, e gast.Einladung, box, tun, wer
 		if !slices.ContainsFunc(m.sender(ctx), func(s radio.Sender) bool { return s.URL == wert }) {
 			return "", errGastWeg
 		}
-		if _, kontext, err = m.Boxen.Spielen(ctx, box, wert, 0); err == nil {
+		if _, kontext, err = m.Boxen.Spielen(ctx, box, wert, 0, player.Worte{}); err == nil {
 			m.merken(box, gastLauf{einladung: e.ID, tun: tun, wert: wert})
 		}
 		return kontext, err

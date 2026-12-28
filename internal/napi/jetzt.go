@@ -188,6 +188,7 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 		geraete = j.geraete(person, states, reg, sp, j.uhr())
 	}
 	var offenNamen, anNamen []string
+	spielt := map[string]bool{} // one speaker, known in two ways, is named once
 	offenSeite := "/raeume"
 	for _, s := range states {
 		c := card(s)
@@ -198,7 +199,9 @@ func (j jetzt) haus(ctx context.Context, person string, sp texte.Sprache) (gerae
 		case "offen":
 			offenNamen, offenSeite = append(offenNamen, c["name"].(string)), c["page"].(string)
 		case "an":
-			anNamen = append(anNamen, c["name"].(string))
+			if t := reg.Twins[s.EntityID]; t == "" || !spielt[t] {
+				anNamen, spielt[t] = append(anNamen, c["name"].(string)), true
+			}
 		}
 	}
 	if len(offenNamen) > 1 {
@@ -242,9 +245,14 @@ func (j jetzt) uhr() time.Time {
 	return time.Now()
 }
 
-// namenListe is up to three names by the alphabet, „und 2 weitere“ for the rest.
+// namenListe is up to three names by the alphabet, „und 2 weitere“ for the
+// rest; a name two things share (a room's lamp and its speaker) once.
 func namenListe(namen []string) string {
+	for i, n := range namen {
+		namen[i] = strings.TrimSpace(n)
+	}
 	slices.SortFunc(namen, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	namen = slices.Compact(namen)
 	if len(namen) <= 3 {
 		return strings.Join(namen, ", ")
 	}

@@ -74,7 +74,7 @@ func TestMusikNachDemRadio(t *testing.T) {
 	if alle, err := l.MusikAlle(ctx); err != nil || len(alle) != 1 || alle[0].ID != k || !alle[0].Google {
 		t.Errorf("once, by the id the station has: %+v %v", alle, err)
 	}
-	if _, _, err := l.Spielen(ctx, k, adresse, 0); err != nil {
+	if _, _, err := l.Spielen(ctx, k, adresse, 0, Worte{}); err != nil {
 		t.Fatal(err)
 	}
 	d, _, err := l.MusikSpielen(ctx, k, []string{"a"}, 0)
@@ -122,7 +122,7 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 	ctx := daheim.Erlaubt(t.Context())
 	const k = "media_player.kueche"
 	for i := range 2 { // the second time it plays already
-		if sprung, _, err := l.Spielen(ctx, k, adresse, 596); err != nil || sprung != SprungJa {
+		if sprung, _, err := l.Spielen(ctx, k, adresse, 596, Worte{}); err != nil || sprung != SprungJa {
 			t.Fatalf("a station, %d: %q %v", i, sprung, err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 		t.Errorf("louder: %+v %v", d, err)
 	}
 	const buch = "buch:b1"
-	if sprung, _, err := l.Spielen(ctx, k, buch, 700); err != nil || sprung != SprungJa {
+	if sprung, _, err := l.Spielen(ctx, k, buch, 700, Worte{}); err != nil || sprung != SprungJa {
 		t.Fatalf("a book: %q %v", sprung, err)
 	}
 	c := f.Calls()
@@ -147,10 +147,10 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 	}
 	f.SetRegistries(nil, nil, []map[string]any{{"entity_id": k, "platform": "cast"}})
 	l.HA = &ha.Client{URL: f.URL, Token: "ha"}
-	if _, _, err := l.Spielen(ctx, k, buch, 0); err != ErrKeinBuch {
+	if _, _, err := l.Spielen(ctx, k, buch, 0, Worte{}); err != ErrKeinBuch {
 		t.Errorf("no Music Assistant: %v", err)
 	}
-	if sprung, _, err := l.Spielen(ctx, k, adresse, 596); err != nil || sprung != SprungJa || f.Calls()[len(f.Calls())-1].Service != "play_media" {
+	if sprung, _, err := l.Spielen(ctx, k, adresse, 596, Worte{}); err != nil || sprung != SprungJa || f.Calls()[len(f.Calls())-1].Service != "play_media" {
 		t.Errorf("a station without it: %q %v", sprung, err)
 	}
 }
