@@ -53,8 +53,10 @@ type Raum struct {
 	Sekunden *float64 `json:"sekunden,omitempty"`
 	Dauer    float64  `json:"dauer,omitempty"`
 	Laut     *float64 `json:"laut,omitempty"`
-	Liste    bool     `json:"liste"` // songs one after the other, which everybody may change
-	Umzug    bool     `json:"umzug"` // it can go on in another room
+	Schlaf   *int     `json:"schlaf,omitempty"` // as Dort.Schlaf
+	Seit     int64    `json:"seit,omitempty"`   // when somebody last laid something on through Homes, in ms
+	Liste    bool     `json:"liste"`            // songs one after the other, which everybody may change
+	Umzug    bool     `json:"umzug"`            // it can go on in another room
 
 	ma string // Music Assistant's player, when it plays there
 	lauf
@@ -117,6 +119,7 @@ func (l *Lautsprecher) raum(ctx context.Context, b Box, states []ha.State, reg h
 	d := musikDort(s)
 	r = Raum{ID: b.ID, Name: strings.TrimSpace(b.Name), Google: b.Google, Art: ArtAndere, Titel: d.Titel, Von: d.Von, Spielt: d.Spielt, Springt: d.Springt, Sekunden: d.Sekunden, Laut: d.Laut, ma: ma}
 	r.Dauer, _ = s.Attributes["media_duration"].(float64)
+	r.Schlaf, r.Seit = l.schlaf(ctx, b.ID), l.seitWann(b.ID)
 	if war := l.war(s.EntityID); war.adresse != "" && spieltNoch(s, war.adresse, war) {
 		r.lauf, r.Art, r.Wer, r.Umzug = war, war.art, war.wer, true
 		r.Titel, r.Von, r.Bild = cmp.Or(war.worte.Titel, r.Titel), cmp.Or(war.worte.Von, r.Von), war.worte.Bild
@@ -439,11 +442,21 @@ func (l *Lautsprecher) vonWem(id string) string {
 	return l.wer[id]
 }
 
+func (l *Lautsprecher) seitWann(id string) int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.seit[id]
+}
+
 // Gestartet keeps that wer laid on what plays on the speaker now.
 func (l *Lautsprecher) Gestartet(ctx context.Context, id, wer string) {
 	reg, _ := l.HA.CachedRegistry(ctx)
 	ma := beiMA(reg, id)
 	l.mu.Lock()
+	if l.seit == nil {
+		l.seit = map[string]int64{}
+	}
+	l.seit[id] = time.Now().UnixMilli()
 	for _, e := range []string{id, ma} {
 		if w, ok := l.laeuft[e]; ok {
 			w.wer = wer

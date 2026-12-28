@@ -88,6 +88,7 @@ type Lautsprecher struct {
 	mu     sync.Mutex
 	laeuft map[string]lauf                // by entity: what Homes started there last
 	wartet map[string]*context.CancelFunc // by speaker: the order still waited for
+	seit   map[string]int64               // by speaker: when somebody last laid something on, in ms
 	wer    map[string]string              // by title in Music Assistant's queues: who laid it on
 
 	aendert sync.Mutex // held while a room's list is changed

@@ -216,3 +216,26 @@ func TestLangeStillIstVorbei(t *testing.T) {
 		t.Error("paused an hour ago does not")
 	}
 }
+
+// Something new laid on is told from what went on: the phones bring back a notice that was put away.
+func TestSeitWannUndSchlafuhr(t *testing.T) {
+	l, f := haus(t)
+	f.Set("media_player.kueche", "playing", map[string]any{"friendly_name": "Küche ", "supported_features": kannPlay, "media_content_id": "http://box:8097/flow/x.flac"})
+	f.Set("media_player.kueche_ma", "playing", spielt("Moos", "library://track/1"))
+	f.SetQueue("media_player.kueche_ma", 0, 0, "library://track/1")
+	if r := raeume(t, l)[0]; r.Seit != 0 || r.Schlaf != nil {
+		t.Fatalf("started by voice: %+v", r)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	l.Gestartet(ctx, "media_player.kueche", "Anna")
+	if _, err := l.RaumSteuern(ctx, "media_player.kueche", "schlaf", 30); err != nil {
+		t.Fatal(err)
+	}
+	r := raeume(t, l)[0]
+	if r.Seit == 0 || r.Wer != "Anna" || r.Schlaf == nil || *r.Schlaf < 1700 || *r.Schlaf > 1800 {
+		t.Errorf("%+v", r)
+	}
+	if _, err := l.RaumSteuern(ctx, "media_player.kueche", "schlaf", 0); err != nil {
+		t.Fatal(err)
+	}
+}
