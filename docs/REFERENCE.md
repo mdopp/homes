@@ -4050,6 +4050,14 @@ the net is often bad), the device's bearer, the person the device's
   or `weg`; `id`, and a new line's `zeile`, are made by the phone (letters,
   digits, `-`, 8 to 80). The phone sends a change until it is in `getan` or
   `abgelehnt`.
+- `POST /napi/einkauf/gesagt?liste=<id>` (owner 2026-12-28; there when the box has
+  speech-to-text, then `gesagt: true` in `GET /napi/einkauf`), a WAV as
+  `POST /napi/sprechen/hoeren` takes it → `{zeilen: [text]}`: the house model takes the
+  sentence apart (`internal/judge/einkauf.go`) and writes a thing as the list had it when
+  it was ticked off before (`HOMES_DATA/einkauf-frueher.json`, per list, 400 things). A
+  line with nothing in it that was said is dropped; without the model Homes splits at
+  commas and „und“. Nothing is put on the list: the phone sends each as `dazu`. The
+  dictation's refusals, 410 a list that is gone or not theirs. Nothing said is kept.
 - **Once each.** Homes keeps the `id` of every change done for 90 days
   (`HOMES_DATA/einkauf-getan.json`), so one sent again changes nothing, also
   when the line is ticked otherwise or deleted since; and a new line is

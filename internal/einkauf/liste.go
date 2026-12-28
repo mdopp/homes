@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -23,16 +24,18 @@ type Liste struct {
 
 	mu    *sync.Mutex
 	getan *getan // the app's changes done already (nachtrag.go)
+	// what was ticked off before (gesprochen.go)
+	frueher *frueher
 }
 
 // Open is the household's shopping list on c.
 func Open(c *caldav.Client) *Liste {
-	return &Liste{DAV: c, Ref: caldav.Einkauf, mu: &sync.Mutex{}, getan: &getan{}}
+	return &Liste{DAV: c, Ref: caldav.Einkauf, mu: &sync.Mutex{}, getan: &getan{}, frueher: &frueher{}}
 }
 
 // Andere is another list on the same Radicale, told the same way.
 func (l *Liste) Andere(r caldav.ListRef) *Liste {
-	return &Liste{DAV: l.DAV, Ref: r, Changed: l.Changed, mu: l.mu, getan: l.getan}
+	return &Liste{DAV: l.DAV, Ref: r, Changed: l.Changed, mu: l.mu, getan: l.getan, frueher: l.frueher}
 }
 
 // Ensure makes the list when it is not there yet (at start, so a phone
@@ -130,7 +133,13 @@ func (l *Liste) Haken(ctx context.Context, uid string, done bool) error {
 				return nil
 			}
 			it.Done = done
-			return l.DAV.UpdateItem(ctx, it)
+			if err := l.DAV.UpdateItem(ctx, it); err != nil {
+				return err
+			}
+			if done {
+				l.frueher.merken(l.Ref, it.Summary, time.Now())
+			}
+			return nil
 		}
 		return ErrNoLine
 	})

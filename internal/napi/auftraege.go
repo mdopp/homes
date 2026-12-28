@@ -393,9 +393,17 @@ func (a *auftraege) diktat(w http.ResponseWriter, r *http.Request) {
 // the Sprechen tile alike: {"text"}, or {"fehler"} in words — keinSTT
 // when the box has no speech-to-text.
 func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, keinSTT string) {
+	if text, ok := gehoert(w, r, h, stt, keinSTT); ok {
+		w.Header().Set("Cache-Control", "no-store")
+		answer(w, http.StatusOK, map[string]string{"text": text})
+	}
+}
+
+// gehoert is the words of the recording in r's body; !ok: the refusal is written.
+func gehoert(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, keinSTT string) (string, bool) {
 	if !stt.Hoert(h) {
 		sagFehler(w, http.StatusServiceUnavailable, keinSTT)
-		return
+		return "", false
 	}
 	speech, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxDiktat))
 	var tooBig *http.MaxBytesError
@@ -403,10 +411,10 @@ func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, ke
 	switch {
 	case errors.As(err, &tooBig):
 		sagFehler(w, http.StatusRequestEntityTooLarge, saysDiktatZuLang)
-		return
+		return "", false
 	case err != nil || !wav:
 		sagFehler(w, http.StatusBadRequest, saysDiktatUnlesbar)
-		return
+		return "", false
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), diktatWait)
 	defer cancel()
@@ -420,9 +428,9 @@ func hoeren(w http.ResponseWriter, r *http.Request, h *ha.Client, stt ha.STT, ke
 		protokoll.Printf("homes: speech-to-text %s: %v", protokoll.Wort(stt.Provider), err)
 		sagFehler(w, http.StatusBadGateway, saysDiktatSchweigt)
 	default:
-		w.Header().Set("Cache-Control", "no-store")
-		answer(w, http.StatusOK, map[string]string{"text": text})
+		return text, true
 	}
+	return "", false
 }
 
 // haltKern and haltWort: a line of haltWort with a haltKern is „Stopp“ („Stopp!“, „Hör auf“, „Halt, sofort“); „Halt, mach noch X“ is a line for the worker.

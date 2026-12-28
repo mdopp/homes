@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/gesehen"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -22,11 +25,17 @@ type einkaufAPI struct {
 	liste   *einkauf.Liste
 	rezepte bool // the box has recipes: Homes' page of them
 	whoami  func(string) (string, bool)
+	ha      *ha.Client
+	stt     ha.STT
+	modell  *judge.Client // takes a spoken sentence apart; nil: Homes does it plainly
 }
 
 func (e *einkaufAPI) routes(gs gruppen) {
 	gs.add("einkauf", "GET /napi/einkauf", e.get)
 	gs.add("einkauf", "POST /napi/einkauf", e.post)
+	if e.stt.Hoert(e.ha) {
+		gs.add("einkauf", "POST /napi/einkauf/gesagt", e.gesagt)
+	}
 }
 
 // einkaufFrist is how long the changes of one request may take; what is left
@@ -56,6 +65,7 @@ type abgelehnt struct {
 type einkaufAntwort struct {
 	Listen    []einkaufListe `json:"listen,omitempty"`
 	Rezepte   string         `json:"rezepte,omitempty"`
+	Gesagt    bool           `json:"gesagt,omitempty"`    // a recording for the list is understood (POST …/gesagt)
 	Getan     []string       `json:"getan,omitempty"`     // the changes done, now or before
 	Abgelehnt []abgelehnt    `json:"abgelehnt,omitempty"` // the changes that never will be, and why
 	Fehler    string         `json:"fehler,omitempty"`
@@ -123,5 +133,43 @@ func (e *einkaufAPI) antworten(ctx context.Context, w http.ResponseWriter, r *ht
 	if e.rezepte {
 		out.Rezepte = "/rezepte"
 	}
+	out.Gesagt = e.stt.Hoert(e.ha)
 	writeJSON(w, out)
+}
+
+// modellFrist is how long the model may think over a sentence; then Homes takes it apart plainly.
+var modellFrist = 20 * time.Second
+
+// POST /napi/einkauf/gesagt?liste=<id>, a WAV as the dictation takes it → {"zeilen": [text]}: what was said, a line a
+// thing, written as it was bought before (owner 2026-12-28). It puts nothing on the list: the phone does, as with
+// every line, and can take it back. Neither the recording nor the words are kept or logged.
+func (e *einkaufAPI) gesagt(w http.ResponseWriter, r *http.Request) {
+	ref, ok := caldav.ParseListRef(r.URL.Query().Get("liste"))
+	if !ok || (ref.Personal() && ref.Person != personOf(r, e.whoami)) {
+		fehler(w, http.StatusGone, texte.Von(r).T("einkauf.liste-weg"))
+		return
+	}
+	satz, ok := gehoert(w, r, e.ha, e.stt, saysKeinHoeren)
+	if !ok {
+		return
+	}
+	var zeilen []string
+	if e.modell != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), modellFrist)
+		defer cancel()
+		l, err := e.modell.Einkauf(ctx, satz, e.liste.Andere(ref).Frueher(150))
+		if err != nil {
+			protokoll.Printf("homes: napi einkauf: the model took no sentence apart: %v", err)
+		}
+		zeilen = einkauf.Gesagt(l, satz)
+	}
+	if len(zeilen) == 0 {
+		zeilen = einkauf.Zerlegen(satz)
+	}
+	if len(zeilen) == 0 {
+		fehler(w, http.StatusUnprocessableEntity, saysDiktatLeer)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]any{"zeilen": zeilen})
 }

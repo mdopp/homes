@@ -356,7 +356,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		gs.add("netzlaufwerk", "POST /napi/netzlaufwerk", laufwerk{c.Samba, c.SambaHost, c.Geraet}.post)
 	}
 	if l := c.Haushalt.Einkauf; l != nil { // the app's own shopping list, also without a net (owner 2026-12-24)
-		(&einkaufAPI{liste: l, rezepte: c.Haushalt.Notes != nil, whoami: c.Whoami}).routes(gs)
+		(&einkaufAPI{liste: l, rezepte: c.Haushalt.Notes != nil, whoami: c.Whoami, ha: c.HA, stt: c.STT, modell: c.Hausmodell}).routes(gs)
 		if d := c.Haushalt.Notes; d != nil {
 			gs.add("einkauf", "GET /napi/rezepte", rezepte(d))
 		}

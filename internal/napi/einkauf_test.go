@@ -11,7 +11,11 @@ import (
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/haushalt"
+	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/judge/proxyfake"
 )
 
 // einkaufBox is a box with the household's list and one of anna's own; each
@@ -101,5 +105,48 @@ func TestEinkaufWhenRadicaleIsAway(t *testing.T) {
 	}
 	if code, out := einkaufRuf(t, h, "anna", "kein json"); code != 400 || out.Fehler == "" {
 		t.Errorf("%d %+v", code, out)
+	}
+}
+
+// Said for the list (owner 2026-12-28): the model takes the sentence apart knowing what was ticked off before; what it
+// makes up is dropped, a silent model is no reason to fail, somebody else's list is none. Nothing lands on the list here.
+func TestEinkaufGesagt(t *testing.T) {
+	dav := davfake.New("homes", "pw")
+	t.Cleanup(dav.Close)
+	dav.AddPrincipal("anna")
+	l := einkauf.Open(&caldav.Client{URL: dav.URL, User: "homes", Password: "pw"})
+	if err := l.Ensure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fake := hafake.New("tok")
+	t.Cleanup(fake.Close)
+	fake.SetSTT("stt.faster_whisper", "Zwei Liter Milch und Hefe")
+	px := proxyfake.New("haus")
+	t.Cleanup(px.Close)
+	px.Content = `{"zeilen":["2 l Hafermilch","Hefe","Kaviar"]}`
+	h := Handler(Config{Validate: StaticValidator([]string{"anna", "ben"}), Whoami: func(b string) (string, bool) { return b, true },
+		HA: &ha.Client{URL: fake.URL, Token: "tok"}, STT: ha.STT{Provider: "stt.faster_whisper"},
+		Hausmodell: &judge.Client{URL: px.Base(), Model: "haus", Key: "k"}, Haushalt: haushalt.Config{Einkauf: l}})
+	if _, a := einkaufRuf(t, h, "anna", `{"aenderungen":[{"id":"aenderung-1","liste":"einkauf","was":"dazu","zeile":"zeile-0001","text":"1 l Hafermilch"},{"id":"aenderung-2","liste":"einkauf","was":"haken","zeile":"zeile-0001"}]}`); !a.Gesagt || len(a.Getan) != 2 {
+		t.Fatalf("%+v", a)
+	}
+	sagen := func(wer, liste string) (int, string) {
+		return raw(t, h, "POST", "/napi/einkauf/gesagt?liste="+liste, wer, string(wavOf(1600)))
+	}
+	if code, body := sagen("anna", "einkauf"); code != 200 || strings.TrimSpace(body) != `{"zeilen":["2 l Hafermilch","Hefe"]}` {
+		t.Errorf("%d %s", code, body)
+	}
+	if c := px.Chats(); len(c) != 1 || !strings.Contains(string(c[0].Body), `- Hafermilch`) {
+		t.Errorf("the model did not hear what was bought before: %d", len(c))
+	}
+	px.Status = 500
+	if code, body := sagen("anna", "einkauf"); code != 200 || strings.TrimSpace(body) != `{"zeilen":["2 Liter Milch","Hefe"]}` {
+		t.Errorf("without the model: %d %s", code, body)
+	}
+	if code, _ := sagen("ben", "anna/geschenke"); code != http.StatusGone {
+		t.Errorf("somebody else's list: %d", code)
+	}
+	if _, a := einkaufRuf(t, h, "anna", ""); len(a.Listen[0].Zeilen) != 1 {
+		t.Errorf("only the phone puts lines on the list: %+v", a.Listen[0])
 	}
 }
