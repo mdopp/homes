@@ -293,6 +293,12 @@ func familyOf(s site) pages.StartConfig {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Anzeigen = s.anzeigen
+	if s.napi.Boxen != nil { // a display as a child's player (homes#647)
+		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts}
+		if s.napi.Hoeren != nil {
+			family.Kinder.Konten = s.napi.Hoeren.Konten
+		}
+	}
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen

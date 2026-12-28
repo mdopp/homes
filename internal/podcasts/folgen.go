@@ -75,3 +75,10 @@ func (s *Service) Neueste(ctx context.Context, person string, n int) ([]Folge, e
 	slices.SortStableFunc(fs, func(a, b Folge) int { return b.Am.Compare(a.Am) })
 	return fs[:min(n, len(fs))], err
 }
+
+// Podcast is one podcast by its feed, whoever subscribed: its episodes, the
+// newest first, and its cover's address.
+func (s *Service) Podcast(ctx context.Context, feed string) (folgen []Folge, bild string, err error) {
+	k, err := s.kanal(ctx, feed, 2*Takt)
+	return k.folgen, k.bild, err
+}

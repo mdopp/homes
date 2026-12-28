@@ -1,0 +1,394 @@
+// Package kinderbild draws what the e-reader in the children's room shows
+// (owner 2026-12-28, homes#647: „den kobo als Podcasts Player und Hörbücher
+// im Kinderzimmer“): a finished grey picture and where a finger on it does
+// what. The reader itself knows nothing; it shows the picture and says where
+// it was touched. Who looks at it cannot read yet, so the covers and the signs
+// say everything and the words are for practising.
+package kinderbild
+
+import (
+	"image"
+	"image/color"
+	"image/draw"
+	"math"
+
+	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/vector"
+)
+
+// The Kobo Touch's screen, upright.
+const (
+	Breite = 600
+	Hoehe  = 800
+	rand   = 24
+	kachel = (Breite - 3*rand) / 2
+	leiste = 650 // where the bar below the covers begins
+	// JeSeite is how many covers one page holds.
+	JeSeite = 4
+)
+
+// What a field does.
+const (
+	Oeffnen  = "oeffnen" // play the thing with this ID
+	Seite    = "seite"   // turn to the page ID, "1", "2", …
+	Regal    = "regal"   // back to the covers
+	Spieler  = "spieler" // to what plays
+	Pause    = "pause"
+	Weiter   = "weiter"
+	Vorige   = "vorige"
+	Naechste = "naechste"
+	Lauter   = "lauter"
+	Leiser   = "leiser"
+)
+
+// Feld is where a finger does something.
+type Feld struct {
+	Wo      image.Rectangle
+	Tun, ID string
+}
+
+// Ding is a podcast or a book with its cover; Bild nil: only its name.
+type Ding struct {
+	ID, Titel string
+	Bild      image.Image
+}
+
+// Stueck is what plays, or is paused.
+type Stueck struct {
+	Ding
+	Folge        string // the episode; "" for a book
+	Spielt       bool
+	Laut         int  // 0 to Stufen
+	Vor, Zurueck bool // there is a next, an earlier one
+}
+
+// Stufen is how many steps the loudness has; the last is what the parents allow.
+const Stufen = 5
+
+type blatt struct {
+	*image.Gray
+	felder []Feld
+}
+
+func neu() *blatt {
+	b := &blatt{Gray: image.NewGray(image.Rect(0, 0, Breite, Hoehe))}
+	draw.Draw(b, b.Bounds(), image.White, image.Point{}, draw.Src)
+	return b
+}
+
+func (b *blatt) feld(r image.Rectangle, tun, id string) {
+	b.felder = append(b.felder, Feld{r, tun, id})
+}
+
+// Wo is the field under x, y; ok false when nothing is there.
+func Wo(fs []Feld, x, y int) (Feld, bool) {
+	for _, f := range fs {
+		if image.Pt(x, y).In(f.Wo) {
+			return f, true
+		}
+	}
+	return Feld{}, false
+}
+
+// Covers draws page seite (from 0) of dinge, and below it what plays, if anything.
+func Covers(dinge []Ding, seite int, laeuft *Stueck) (*image.Gray, []Feld) {
+	b := neu()
+	seiten := max(1, (len(dinge)+JeSeite-1)/JeSeite)
+	seite = min(max(seite, 0), seiten-1)
+	for i, d := range dinge[min(seite*JeSeite, len(dinge)):min((seite+1)*JeSeite, len(dinge))] {
+		x, y := rand+(i%2)*(kachel+rand), rand+(i/2)*(kachel+48)
+		r := image.Rect(x, y, x+kachel, y+kachel)
+		b.cover(r, d)
+		b.zeile(d.Titel, 24, x, y+kachel+30, kachel)
+		b.feld(image.Rect(x, y, x+kachel, y+kachel+44), Oeffnen, d.ID)
+	}
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, leiste, Breite-2*rand, 3, 1) })
+	if laeuft != nil {
+		r := image.Rect(rand, leiste+24, rand+112, leiste+136)
+		b.cover(r, laeuft.Ding)
+		b.zeichen(map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], 210, leiste+80, 44)
+		b.feld(image.Rect(0, leiste, 156, Hoehe), Spieler, "")
+		b.feld(image.Rect(156, leiste, 280, Hoehe), map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], "")
+	}
+	if seiten > 1 {
+		b.pfeil(370, leiste+80, false, seite > 0)
+		b.pfeil(530, leiste+80, true, seite < seiten-1)
+		for i := range seiten {
+			b.punkt(float32(450+(2*i-seiten+1)*11), leiste+80, 7, i == seite)
+		}
+		if seite > 0 {
+			b.feld(image.Rect(300, leiste, 430, Hoehe), Seite, zahl(seite-1))
+		}
+		if seite < seiten-1 {
+			b.feld(image.Rect(470, leiste, Breite, Hoehe), Seite, zahl(seite+1))
+		}
+	}
+	return b.Gray, b.felder
+}
+
+// Spielt draws the one thing that plays: its cover, large, and what a hand needs.
+func Spielt(s Stueck) (*image.Gray, []Feld) {
+	b := neu()
+	b.haus(60, 62)
+	b.feld(image.Rect(0, 0, 130, 130), Regal, "")
+	const g = 380
+	x := (Breite - g) / 2
+	b.cover(image.Rect(x, 40, x+g, 40+g), s.Ding)
+	b.mitte(s.Titel, 34, 466, Breite-2*rand)
+	b.mitte(s.Folge, 24, 502, Breite-2*rand)
+
+	tun := map[bool]string{true: Pause, false: Weiter}[s.Spielt]
+	b.zeichen(tun, Breite/2, 590, 66)
+	b.feld(image.Rect(210, 516, 390, 664), tun, "")
+	if s.Zurueck {
+		b.sprung(120, 590, false)
+		b.feld(image.Rect(40, 516, 205, 664), Vorige, "")
+	}
+	if s.Vor {
+		b.sprung(480, 590, true)
+		b.feld(image.Rect(395, 516, 560, 664), Naechste, "")
+	}
+
+	b.lautsprecher(84, 732, 0)
+	b.lautsprecher(504, 732, 2)
+	for i := range Stufen {
+		h := 18 + 11*i
+		r := image.Rect(180+i*52, 732+31-h, 180+i*52+32, 732+31)
+		b.stufe(r, i < s.Laut)
+	}
+	b.feld(image.Rect(0, 672, 170, Hoehe), Leiser, "")
+	b.feld(image.Rect(440, 672, Breite, Hoehe), Lauter, "")
+	return b.Gray, b.felder
+}
+
+// Satz is a page with one sentence, for whoever sets the reader up.
+func Satz(titel, text string) *image.Gray {
+	b := neu()
+	b.haus(Breite/2, 220)
+	b.mitte(titel, 38, 330, Breite-2*rand)
+	for i, z := range umbruch(text, 26, Breite-4*rand) {
+		b.mitte(z, 26, 385+i*36, Breite-2*rand)
+	}
+	return b.Gray
+}
+
+// --- the signs ---
+
+func (b *blatt) flaeche(c color.Color, f func(*vector.Rasterizer)) {
+	z := vector.NewRasterizer(Breite, Hoehe)
+	f(z)
+	z.Draw(b, b.Bounds(), image.NewUniform(c), image.Point{})
+}
+
+func vieleck(z *vector.Rasterizer, p ...float32) {
+	z.MoveTo(p[0], p[1])
+	for i := 2; i < len(p); i += 2 {
+		z.LineTo(p[i], p[i+1])
+	}
+	z.ClosePath()
+}
+
+func kreis(z *vector.Rasterizer, x, y, r float32) {
+	const n = 64
+	for i := range n {
+		a := 2 * math.Pi * float64(i) / n
+		px, py := x+r*float32(math.Cos(a)), y+r*float32(math.Sin(a))
+		if i == 0 {
+			z.MoveTo(px, py)
+		} else {
+			z.LineTo(px, py)
+		}
+	}
+	z.ClosePath()
+}
+
+// kasten is a box with round corners.
+func kasten(z *vector.Rasterizer, x, y, w, h, r float32) {
+	const k = 0.5523
+	z.MoveTo(x+r, y)
+	z.LineTo(x+w-r, y)
+	z.CubeTo(x+w-r+k*r, y, x+w, y+r-k*r, x+w, y+r)
+	z.LineTo(x+w, y+h-r)
+	z.CubeTo(x+w, y+h-r+k*r, x+w-r+k*r, y+h, x+w-r, y+h)
+	z.LineTo(x+r, y+h)
+	z.CubeTo(x+r-k*r, y+h, x, y+h-r+k*r, x, y+h-r)
+	z.LineTo(x, y+r)
+	z.CubeTo(x, y+r-k*r, x+r-k*r, y, x+r, y)
+	z.ClosePath()
+}
+
+// zeichen is a black disc of radius r with the sign for pausing or playing on.
+func (b *blatt) zeichen(tun string, x, y, r float32) {
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kreis(z, x, y, r) })
+	b.flaeche(color.White, func(z *vector.Rasterizer) {
+		if tun == Pause {
+			kasten(z, x-0.36*r, y-0.42*r, 0.26*r, 0.84*r, 3)
+			kasten(z, x+0.10*r, y-0.42*r, 0.26*r, 0.84*r, 3)
+			return
+		}
+		vieleck(z, x-0.28*r, y-0.46*r, x+0.52*r, y, x-0.28*r, y+0.46*r)
+	})
+}
+
+// pfeil turns the page; one that leads nowhere is not there.
+func (b *blatt) pfeil(x, y float32, rechts, da bool) {
+	if !da {
+		return
+	}
+	d := map[bool]float32{true: 1, false: -1}[rechts]
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x-16*d, y-30, x+24*d, y, x-16*d, y+30) })
+}
+
+// sprung leads to the next or the earlier episode.
+func (b *blatt) sprung(x, y float32, vor bool) {
+	d := map[bool]float32{true: 1, false: -1}[vor]
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x-24*d, y-32, x+22*d, y, x-24*d, y+32) })
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x+27*d-5, y-32, 10, 64, 3) })
+}
+
+func (b *blatt) punkt(x, y, r float32, voll bool) {
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kreis(z, x, y, r) })
+	if !voll {
+		b.flaeche(color.White, func(z *vector.Rasterizer) { kreis(z, x, y, r-2.5) })
+	}
+}
+
+func (b *blatt) stufe(r image.Rectangle, voll bool) {
+	x, y, w, h := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, 5) })
+	if !voll {
+		b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x+3, y+3, w-6, h-6, 3) })
+	}
+}
+
+// lautsprecher with wellen waves: none is quieter, two is louder.
+func (b *blatt) lautsprecher(x, y float32, wellen int) {
+	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+		vieleck(z, x-26, y-11, x-12, y-11, x+6, y-28, x+6, y+28, x-12, y+11, x-26, y+11)
+	})
+	for i := range wellen {
+		r := float32(20 + 15*i)
+		b.bogen(x+4, y, r)
+	}
+}
+
+func (b *blatt) bogen(x, y, r float32) {
+	const n, dick = 20, 6
+	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+		for i := range 2 * n {
+			k, rr := i, r
+			if i >= n {
+				k, rr = 2*n-1-i, r-dick
+			}
+			a := -0.85 + 1.7*float64(k)/(n-1)
+			px, py := x+rr*float32(math.Cos(a)), y+rr*float32(math.Sin(a))
+			if i == 0 {
+				z.MoveTo(px, py)
+			} else {
+				z.LineTo(px, py)
+			}
+		}
+		z.ClosePath()
+	})
+}
+
+// haus leads back to all the covers.
+func (b *blatt) haus(x, y float32) {
+	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+		vieleck(z, x-34, y, x, y-32, x+34, y, x+24, y, x+24, y+30, x-24, y+30, x-24, y)
+	})
+	b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x-8, y+6, 16, 24, 2) })
+}
+
+// --- covers and words ---
+
+func (b *blatt) cover(r image.Rectangle, d Ding) {
+	x, y, w := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx())
+	if d.Bild == nil {
+		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, w, 14) })
+		zeilen := umbruch(d.Titel, 30, r.Dx()-32)
+		for i, s := range zeilen[:min(4, len(zeilen))] {
+			b.wort(s, 30, r.Min.X+(r.Dx()-breit(s, 30))/2, r.Min.Y+r.Dy()/2+i*36-(min(4, len(zeilen))-1)*18+10, color.White)
+		}
+		return
+	}
+	grau := image.NewGray(image.Rect(0, 0, r.Dx(), r.Dy()))
+	xdraw.CatmullRom.Scale(grau, grau.Bounds(), d.Bild, mitteAus(d.Bild.Bounds()), xdraw.Src, nil)
+	spreizen(grau)
+	maske := image.NewAlpha(grau.Bounds())
+	z := vector.NewRasterizer(r.Dx(), r.Dy())
+	kasten(z, 0, 0, w, w, 14)
+	z.Draw(maske, maske.Bounds(), image.Opaque, image.Point{})
+	draw.DrawMask(b, r, grau, image.Point{}, maske, image.Point{}, draw.Over)
+}
+
+// mitteAus is the largest square in the middle of r.
+func mitteAus(r image.Rectangle) image.Rectangle {
+	n := min(r.Dx(), r.Dy())
+	x, y := r.Min.X+(r.Dx()-n)/2, r.Min.Y+(r.Dy()-n)/2
+	return image.Rect(x, y, x+n, y+n)
+}
+
+// spreizen uses the paper's whole range from black to white: covers are made
+// for lit colours and look flat in sixteen greys.
+func spreizen(g *image.Gray) {
+	var n [256]int
+	for _, p := range g.Pix {
+		n[p]++
+	}
+	rand := len(g.Pix) / 50
+	lo, hi := 0, 255
+	for s := n[0]; s < rand && lo < 254; s += n[lo] {
+		lo++
+	}
+	for s := n[255]; s < rand && hi > lo+1; s += n[hi] {
+		hi--
+	}
+	for i, p := range g.Pix {
+		g.Pix[i] = uint8(min(255, max(0, (int(p)-lo)*255/(hi-lo))))
+	}
+}
+
+var schrift = func() *opentype.Font {
+	f, err := opentype.Parse(gobold.TTF)
+	if err != nil {
+		panic(err) // compiled in
+	}
+	return f
+}()
+
+func satz(groesse float64) font.Face {
+	f, _ := opentype.NewFace(schrift, &opentype.FaceOptions{Size: groesse, DPI: 72, Hinting: font.HintingFull})
+	return f
+}
+
+func breit(s string, groesse float64) int { return font.MeasureString(satz(groesse), s).Ceil() }
+
+func (b *blatt) wort(s string, groesse float64, x, y int, c color.Color) {
+	(&font.Drawer{Dst: b, Src: image.NewUniform(c), Face: satz(groesse), Dot: fixed.P(x, y)}).DrawString(s)
+}
+
+// zeile is s in one line of at most w, cut with „…“.
+func (b *blatt) zeile(s string, groesse float64, x, y, w int) {
+	b.wort(kurz(s, groesse, w), groesse, x, y, color.Black)
+}
+
+func (b *blatt) mitte(s string, groesse float64, y, w int) {
+	s = kurz(s, groesse, w)
+	b.wort(s, groesse, (Breite-breit(s, groesse))/2, y, color.Black)
+}
+
+func kurz(s string, groesse float64, w int) string {
+	if breit(s, groesse) <= w {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 0 && breit(string(r)+"…", groesse) > w {
+		r = r[:len(r)-1]
+	}
+	return string(r) + "…"
+}
