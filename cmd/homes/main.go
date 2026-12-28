@@ -116,7 +116,7 @@ type site struct {
 	weg         *warten.Weg       // what each person put away of „Wenn du mal Zeit hast“
 	anzeigen    *anzeige.Store    // the household's displays (homes#637); nil: the file is broken, said in the log
 	zertifikate *zertifikat.Store // the devices for the photos from anywhere (ADR 0013); nil without fotosTuer, and when the file is broken
-	fotosTuer   string            // HOMES_FOTOS_TUER, https://immich.<domain>
+	fotosTuer   string            // HOMES_FOTOS_TUER, https://photos.<domain>
 	gaeste      *gast.Buch        // the guests' invitations (ADR 0007); served only with Home Assistant
 	radicale    string            // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
 	views       *ansicht.Store    // haus#66: each person's calendar colours and hidden calendars
