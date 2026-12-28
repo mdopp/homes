@@ -95,7 +95,7 @@ func flussJetzt(legs []energie.Leg) fluss {
 
 // flussSpanne is a span's amounts from its bars: what the sun made, what
 // came from the grid and went into it; the house used Solar − Ins Netz +
-// Netzbezug. The history reads no battery. A series the history has but
+// Netzbezug, and what the battery gave less what it took. A series the history has but
 // this span has no value for is "keine Werte", and the house then is not
 // known either.
 func flussSpanne(title string, bs []bucket, daily, hourly amounts) fluss {
@@ -121,7 +121,7 @@ func flussSpanne(title string, bs []bucket, daily, hourly amounts) fluss {
 		}
 	}
 	f.solar, f.bezug, f.einsp = sum["solar"], sum["bezug"], sum["einsp"]
-	f.haus = math.Max(0, f.solar-f.einsp+f.bezug)
+	f.haus = math.Max(0, f.solar-f.einsp+f.bezug+sum["entladen"]-sum["geladen"])
 	return f
 }
 
@@ -493,7 +493,10 @@ func (f fluss) eigen() (float64, bool) {
 	if !f.spanne || !ok || !f.da["solar"] || !f.da["netz"] || in < f.least() {
 		return 0, false
 	}
-	return (k.solarHaus + k.akkuHaus) / in, true
+	if f.haus < f.least() {
+		return 0, false
+	}
+	return math.Max(0, 1-f.bezug/f.haus), true // all of the grid's, also what the battery took of it
 }
 
 // percent0 is a percent value as a whole number: "74 %".

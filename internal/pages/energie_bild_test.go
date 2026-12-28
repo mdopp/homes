@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -57,20 +58,20 @@ func TestEnergieAppTagMitGestern(t *testing.T) {
 	cfg := zweiTage(t, fake, 10)
 	cfg.HA = hc
 	a := energieAntwort(t, cfg, "tag", time.Date(2026, 10, 14, 10, 0, 0, 0, berlin(t)))
-	if len(a.Balken) != 24 || !nah(a.Balken[9].KWh["solar"], 0.2) || !nah(a.Balken[9].Gestern["solar"], 0.4) ||
+	if len(a.Balken) != 24 || !nah(a.Balken[9].KWh["solar"], 0.15) || !nah(a.Balken[9].Gestern["solar"], 0.3) ||
 		len(a.Balken[15].KWh) != 0 || !nah(a.Balken[15].Gestern["einsp"], 0.1) {
 		t.Fatalf("the bars: %+v", a.Balken)
 	}
-	if b := a.Balken[9]; b.Satz != "9–10 Uhr: 0,2 kWh verbraucht" || b.Woher != "0,2 von der Sonne · 0,05 aus dem Netz" {
+	if b := a.Balken[9]; b.Satz != "9–10 Uhr: 0,2 kWh verbraucht" || b.Woher != "0,2 von der Sonne · 0,05 aus dem Netz\n0,05 ins Netz" {
 		t.Errorf("9 o'clock: %q, %q", b.Satz, b.Woher)
 	}
 	if b := a.Balken[15]; b.Satz != "15–16 Uhr gestern: 0,4 kWh verbraucht" || b.Haus != "noch keine Werte" {
 		t.Errorf("15 o'clock: %q, %q", b.Satz, b.Haus)
 	}
-	if s := a.Summe; s == nil || !nah(s.KWh["solar"], 2) || !nah(s.KWh["haus"], 2) || s.Eigen == nil || *s.Eigen != 75 {
+	if s := a.Summe; s == nil || !nah(s.KWh["solar"], 1.5) || !nah(s.KWh["haus"], 2) || s.Eigen == nil || *s.Eigen != 75 {
 		t.Errorf("today: %+v", s)
 	}
-	if s := a.Gestern; s == nil || !nah(s.KWh["solar"], 9.6) || !nah(s.KWh["einsp"], 2.4) || *s.Eigen != 75 {
+	if s := a.Gestern; s == nil || !nah(s.KWh["solar"], 7.2) || !nah(s.KWh["einsp"], 2.4) || *s.Eigen != 75 {
 		t.Errorf("yesterday: %+v", s)
 	}
 	if a.Gegen != nil {
@@ -85,7 +86,7 @@ func TestEnergieAppKurzNachMitternacht(t *testing.T) {
 	cfg := zweiTage(t, fake, 0)
 	cfg.HA = hc
 	a := energieAntwort(t, cfg, "tag", time.Date(2026, 10, 14, 0, 5, 0, 0, berlin(t)))
-	if len(a.Balken) != 24 || a.Summe != nil || a.Gestern == nil || !nah(a.Balken[0].Gestern["solar"], 0.4) || a.Balken[0].KWh == nil {
+	if len(a.Balken) != 24 || a.Summe != nil || a.Gestern == nil || !nah(a.Balken[0].Gestern["solar"], 0.3) || a.Balken[0].KWh == nil {
 		t.Errorf("after midnight: %+v", a)
 	}
 }
@@ -108,7 +109,7 @@ func TestEnergieAppGegenVorjahr(t *testing.T) {
 	if z := a.Gegen.Zeilen[0]; z.ID != "solar" || z.Gut == nil || !*z.Gut || !nah(*z.Vorjahr+*z.VorjahrRest, 365) {
 		t.Errorf("the sun over the year: %+v", z)
 	}
-	if b := a.Balken[6]; b.Satz != "Juli: 62 kWh verbraucht" || b.Woher != "31 von der Sonne · 31 aus dem Netz" {
+	if b := a.Balken[6]; b.Satz != "Juli: 62 kWh verbraucht" || b.Woher != "31 von der Sonne · 31 aus dem Netz\n31 ins Netz" {
 		t.Errorf("July: %q, %q", b.Satz, b.Woher)
 	}
 	if a = energieAntwort(t, cfg, "monat", time.Date(2026, 10, 1, 9, 0, 0, 0, berlin(t))); a.Gegen == nil || a.Gegen.Text != saysMonthJustBegun || a.Gegen.Zeilen != nil {
@@ -161,5 +162,83 @@ func TestEnergieJetztSatz(t *testing.T) {
 	}
 	if s := jetztSatz(fluss{da: alle, known: map[string]bool{"haus": true}}); s != "" {
 		t.Errorf("a silent meter: %q", s)
+	}
+}
+
+// akkuTage is a house whose battery the grid filled on the 12th and which
+// lived from it on the 13th, as the owner's did (2026-12-28: „Der 22. Dez
+// wirkt falsch“): in 2025 the same days, its battery counted from akkuAb on.
+func akkuTage(t *testing.T, fake *hafake.HA, akkuAb time.Time) StartConfig {
+	t.Helper()
+	loc := berlin(t)
+	kwh := map[string]any{"device_class": "energy", "unit_of_measurement": "kWh", "state_class": "total_increasing"}
+	today := time.Date(2026, 10, 14, 0, 0, 0, 0, loc)
+	for id, je := range map[string][3]float64{ // on any day, on a 12th, on a 13th
+		"sensor.sonne": {3, 2, 3}, "sensor.bezug": {5, 11, 0.5}, "sensor.einsp": {1, 1, 1}, "sensor.ab": {0, 0, 6}, "sensor.auf": {0, 6, 0.5}} {
+		fake.Set(id, "100", kwh)
+		from := time.Date(2025, 1, 1, 0, 0, 0, 0, loc)
+		if id == "sensor.ab" || id == "sensor.auf" {
+			from = akkuAb
+		}
+		statDays(t, fake, id, from, today, func(d time.Time) float64 {
+			switch d.Day() {
+			case 12:
+				return je[1]
+			case 13:
+				return je[2]
+			}
+			return je[0]
+		}, []hafake.Stat{{Start: today, Change: je[1] / 10}})
+	}
+	fake.SetEnergyPrefs(map[string]any{"energy_sources": []any{map[string]any{"type": "battery", "stat_energy_from": "sensor.ab", "stat_energy_to": "sensor.auf"}}})
+	return StartConfig{Loc: loc, Energy: energie.Map{Stats: energie.Stats{Bezug: "sensor.bezug", Einspeisung: "sensor.einsp", Solar: "sensor.sonne"}}}
+}
+
+// Every span's bars are what the house used, the battery among it.
+func TestEnergieAppMitAkku(t *testing.T) {
+	fake, hc := house(t)
+	cfg := akkuTage(t, fake, time.Date(2025, 1, 1, 0, 0, 0, 0, berlin(t)))
+	cfg.HA = hc
+	now := time.Date(2026, 10, 14, 10, 0, 0, 0, berlin(t))
+	gleich := func(was string, m map[string]float64, solar, akku, bezug, geladen, einsp float64) {
+		t.Helper()
+		if !nah(m["solar"], solar) || !nah(m["akku"], akku) || !nah(m["bezug"], bezug) || !nah(m["geladen"], geladen) || !nah(m["einsp"], einsp) {
+			t.Errorf("%s: %v", was, m)
+		}
+	}
+	for view, i := range map[string]int{"monat": 11, "woche": 4} {
+		a := energieAntwort(t, cfg, view, now)
+		gleich(view+", filled", a.Balken[i].KWh, 0, 0, 6, 6, 1)
+		gleich(view+", lived from", a.Balken[i+1].KWh, 1.5, 6, 0.5, 0.5, 1)
+		b := a.Balken[i+1]
+		if !strings.HasSuffix(b.Satz, ": 8 kWh verbraucht") || b.Woher != "1,5 von der Sonne · 6 aus dem Akku · 0,5 aus dem Netz\n0,5 in den Akku · 1 ins Netz" {
+			t.Errorf("%s: %q %q", view, b.Satz, b.Woher)
+		}
+	}
+	m := energieAntwort(t, cfg, "monat", now)
+	if v := m.Balken[12].Vorjahr; v == nil || !nah(*v, 8) {
+		t.Errorf("last year's day, the battery too: %v", v)
+	}
+	gleich("the month's last day, as last year's", m.Balken[30].Geschaetzt, 2, 0, 5, 0, 1)
+	j := energieAntwort(t, cfg, "jahr", now) // July: 29 days of 2+5, the 12th, the 13th
+	gleich("July", j.Balken[6].KWh, 59.5, 6, 151.5, 6.5, 31)
+	if v := j.Balken[6].Vorjahr; v == nil || !nah(*v, 217) {
+		t.Errorf("last July: %v", v)
+	}
+	d := energieAntwort(t, cfg, "tag", now)
+	gleich("an hour", d.Balken[0].KWh, 0, 0, 0.6, 0.6, 0.1)
+	if s := d.Summe; !nah(s.KWh["haus"], 0.6) || s.Eigen == nil || *s.Eigen != 0 {
+		t.Errorf("a day that fills the battery from the grid: %+v", s)
+	}
+}
+
+// A battery counted only since spring: last year's bars stay, without it.
+func TestEnergieAppVorjahrOhneAkku(t *testing.T) {
+	fake, hc := house(t)
+	cfg := akkuTage(t, fake, time.Date(2026, 3, 1, 0, 0, 0, 0, berlin(t)))
+	cfg.HA = hc
+	a := energieAntwort(t, cfg, "monat", time.Date(2026, 10, 14, 10, 0, 0, 0, berlin(t)))
+	if v := a.Balken[12].Vorjahr; v == nil || !nah(*v, 2.5) {
+		t.Errorf("last year without the battery: %v", v)
 	}
 }

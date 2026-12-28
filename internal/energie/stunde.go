@@ -38,6 +38,18 @@ func (s Stunde) Selbst() float64 {
 	return math.Max(0, s.Solar-s.Einsp-s.Geladen)
 }
 
+// Akku and Netz are the rest of Verbrauch: what of it the battery gave, and
+// what came from the grid straight into the house — Bezug less what went on
+// into the battery (owner 2026-12-28: a day the battery was filled from the
+// grid stood twice as high as the house used).
+func (s Stunde) Akku() float64 {
+	return math.Max(0, math.Min(s.Entladen, s.Verbrauch()-s.Selbst()))
+}
+
+func (s Stunde) Netz() float64 {
+	return math.Max(0, s.Verbrauch()-s.Selbst()-s.Akku())
+}
+
 // Top is the n devices that used most in the hour (parts of another
 // device left out, as are those that used nothing) and the rest of
 // Verbrauch, never below 0. No device: nothing, and no rest.
