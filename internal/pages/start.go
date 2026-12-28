@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mdopp/homes/internal/ablage"
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/appversion"
 	"github.com/mdopp/homes/internal/geraetewort"
@@ -161,10 +163,12 @@ type StartConfig struct {
 	// domains (net.DefaultResolver). nil: no such pages
 	Antworten  *kontaktantwort.Store
 	DNS        kontaktantwort.Resolver
-	KontaktURL string        // the page's own host, https://kontakt.<domain> (HOMES_KONTAKT_URL)
-	Teilen     *teilen.Store // Kontakt austauschen's sessions, shared with /napi/teilen (owner 2026-11-28); nil: /t/ is 404
-	Gaeste     *gast.Buch    // the guests' invitations (ADR 0007): Box → Gäste and /gast/<token>; nil: neither
-	GastMusik  *GastMusik    // what a guest may play (gast_musik.go); nil: no music to choose
+	KontaktURL string         // the page's own host, https://kontakt.<domain> (HOMES_KONTAKT_URL)
+	Teilen     *teilen.Store  // Kontakt austauschen's sessions, shared with /napi/teilen (owner 2026-11-28); nil: /t/ is 404
+	Gaeste     *gast.Buch     // the guests' invitations (ADR 0007): Box → Gäste and /gast/<token>; nil: neither
+	Freunde    *ablage.Ablage // the friends' folders (ADR 0012); nil: none
+	Immich     *url.URL       // where a friend's Immich app is passed on to; nil: nowhere
+	GastMusik  *GastMusik     // what a guest may play (gast_musik.go); nil: no music to choose
 	// The teaser on the domain itself (owner 2026-11-08): the Host the
 	// public listener answers it on (HOMES_TEASER_HOST; "": no teaser, and
 	// no Host check), the requests, and whom bote-notify tells of a new one

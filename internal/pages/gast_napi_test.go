@@ -119,7 +119,15 @@ func TestGastHatNurSeineWege(t *testing.T) {
 		"POST /napi/hoeren/lautsprecher/steuern", "POST /napi/hoeren/lautsprecher/holen", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
 		"GET /napi/hoeren/musik/welle/{id}", "GET /napi/hoeren/musik/text/{id}", "GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher",
 		"POST /napi/hoeren/musik/lautsprecher/steuern", "POST /napi/hoeren/musik/playlist"}
+	freund := []string{"GET /napi/dateien", "GET /napi/dateien/{name}", "PUT /napi/dateien/{name}", "DELETE /napi/dateien/{name}", "GET /napi/fotos"} // ADR 0012: no guest's
 	for m := range gastWege {
+		if slices.Contains(freund, m) {
+			method, weg, _ := strings.Cut(m, " ")
+			if code, _, rec := g.frag(method, strings.Replace(weg, "{name}", "x", 1), "{}"); code != http.StatusNotFound {
+				t.Errorf("%s for a guest: %d %s", m, code, rec.Body)
+			}
+			continue
+		}
 		if !slices.Contains(erlaubt, m) {
 			t.Errorf("a new way for guests, not agreed here: %s", m)
 		}

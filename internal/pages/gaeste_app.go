@@ -27,6 +27,7 @@ type (
 		gaListe
 		Raeume []gaRaum   `json:"raeume"` // what the form offers
 		Musik  []gastWahl `json:"musik,omitempty"`
+		Fern   []gastWahl `json:"fern,omitempty"`  // a friend's: from anywhere, and what is there then
 		Stumm  []string   `json:"stumm,omitempty"` // why something is missing
 		Satz   string     `json:"satz,omitempty"`  // what the button did
 		Link   string     `json:"link,omitempty"`  // a new link, only in this answer
@@ -63,6 +64,7 @@ type (
 		Geraet []string `json:"geraet"`
 		Musik  []string `json:"musik"`
 		Liste  []string `json:"liste"`
+		Fern   []string `json:"fern"`
 		Bis    string   `json:"bis"` // YYYY-MM-DD; "": until ended
 	}
 )
@@ -84,7 +86,7 @@ func GaesteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, per
 			}
 			var nein texte.ID
 			if f.Tun == "neu" {
-				v := url.Values{"name": {f.Name}, "raum": f.Raum, "geraet": f.Geraet, "musik": f.Musik, "liste": f.Liste, "bis": {f.Bis}}
+				v := url.Values{"name": {f.Name}, "raum": f.Raum, "geraet": f.Geraet, "musik": f.Musik, "liste": f.Liste, "fern": f.Fern, "bis": {f.Bis}}
 				if f.Bis == "" {
 					v.Set("dauer", "immer")
 				}
@@ -114,7 +116,7 @@ func gaesteLesen(r *http.Request, cfg StartConfig) gaAntwort {
 		alle   []gast.Einladung
 		gErr   error
 	)
-	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}}
+	out := gaAntwort{Karten: []fdKarte{}, Raeume: []gaRaum{}, Fern: gastFernAngebot(cfg, sp)}
 	fetch(r, func(ctx context.Context) { states, haErr = cfg.HA.States(ctx) }, func(ctx context.Context) { reg, ok = cfg.HA.CachedRegistry(ctx) },
 		func(context.Context) { alle, gErr = cfg.Gaeste.Alle() },
 		func(ctx context.Context) { out.Musik = cfg.GastMusik.angebot(ctx, sp, r.Header.Get("Remote-User")) })

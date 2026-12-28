@@ -79,7 +79,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		sp := texte.Von(r)
-		token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, GastPrefix), "/")
+		token, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, gastPfad(r, "")), "/")
 		post := r.Method == http.MethodPost
 		if strings.HasPrefix(rest, gastNapiWeg) { // the app's screens, for a guest
 			api(w, r, token)
@@ -90,7 +90,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			h.Set("Retry-After", "60")
 			gastHinweis(w, r, sp, nonce, http.StatusTooManyRequests, "gast.zu-viele", "")
 			return
-		case !daheim.Zuhause(r): // before the token: outside, the link says nothing about itself
+		case gastZu(r): // before the token: outside, the link says nothing about itself
 			gastHinweis(w, r, sp, nonce, http.StatusForbidden, "gast.wlan", "gast.wlan.text")
 			return
 		case !post && r.Method != http.MethodGet && r.Method != http.MethodHead:
@@ -102,8 +102,8 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 			anzeigeHolen(w, sp, nonce, cfg)
 			return
 		}
-		r = r.WithContext(daheim.Erlaubt(r.Context())) // at home (above), and only what the invitation names (gastSchalten)
-		e, p, err := gastWer(cfg.Gaeste, r, token)
+		r = r.WithContext(daheim.NachAdresse(r)) // at home only, and only what the invitation names (gastSchalten)
+		e, p, err := gastHier(cfg.Gaeste, r, token)
 		drin := err == nil
 		if errors.Is(err, errGastNeu) {
 			err = nil
@@ -259,7 +259,7 @@ func gastFertig(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.
 		gastSeite(w, r, cfg, e, p, token, nonce, "")
 		return
 	}
-	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
+	http.Redirect(w, r, gastPfad(r, token), http.StatusSeeOther)
 }
 
 // gastSeite is the guest's page; problem, when set, is said above the
@@ -285,13 +285,16 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 		bei += " " + fmt.Sprintf(sp.T("gast.bis"), e.Bis.Add(-time.Second).In(loc).Format("02.01.2006"))
 	}
 	dinge := gastDinge(cfg.allAsSeen(states), reg, e)
-	karten, stumm := gastKarten(sp, dinge, reg.TempUnit, GastPrefix+token), ""
+	karten, stumm := gastKarten(sp, dinge, reg.TempUnit, gastPfad(r, token)), ""
 	switch {
 	case haErr != nil || !ok:
 		logErrs("gast", map[string]error{"home assistant": haErr})
 		karten, stumm = nil, sp.T("gast.weg")
 	case len(karten) == 0:
 		stumm = sp.T("gast.nichts")
+		if e.Fern != nil {
+			stumm = sp.T("gast.fern")
+		}
 	}
 	if gastInApp(r) {
 		a := gastAntwort{Stand: "drin", Titel: hallo, Text: bei, Karten: gastTeile(karten), Fehler: cmp.Or(problem, stumm)}
@@ -312,10 +315,10 @@ func gastSeite(w http.ResponseWriter, r *http.Request, cfg StartConfig, e gast.E
 		}
 	}
 	if stumm == "" {
-		b.WriteString(gastKacheln(sp, dinge, reg.TempUnit, GastPrefix+token, cfg.jetzt()))
+		b.WriteString(gastKacheln(sp, dinge, reg.TempUnit, gastPfad(r, token), cfg.jetzt()))
 	}
 	if haErr == nil && ok {
-		b.WriteString(cfg.GastMusik.karte(r.Context(), sp, reg, e, GastPrefix+token))
+		b.WriteString(cfg.GastMusik.karte(r.Context(), sp, reg, e, gastPfad(r, token)))
 	}
 	b.WriteString(`<p class="k nur">` + html.EscapeString(sp.T("gast.nur")) + `</p>` + gastApp(sp, r))
 	writePage(w, http.StatusOK, b)

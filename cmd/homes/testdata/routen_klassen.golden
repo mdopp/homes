@@ -146,6 +146,8 @@ offen /gast/
 offen /healthz
 offen /napi/anzeige
 offen /napi/anzeige/
+offen /napi/fotos/
+offen /napi/gast/
 offen POST /napi/koppeln
 person /
 person /abmelden

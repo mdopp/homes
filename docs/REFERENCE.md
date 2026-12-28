@@ -3491,6 +3491,19 @@ for is 400, one HA does not know 404.
   station or playlist is `POST geraet tun=musik.sender|musik.liste wert`,
   answered when the speaker plays (502 „Die Musik startet gerade nicht.“);
   one refused or thrown out reads „Du hast hier keinen Zugang.“ (403).
+- **`/napi/gast/<token>`** (no login; homes ADR 0012): a friend's door, from
+  anywhere. The same pages and `/napi` ways as `/gast/<token>` below, for
+  invitations with `fern` only (made by `POST /napi/gaeste {tun:"neu",
+  fern:["zugang","ordner","fotos"]}`; the offer is `fern` in its answer; no
+  room is needed). Away from the house the invitation is cut to the stations
+  and podcasts: no room, thing, speaker, playlist or song, not even by name.
+  A friend's own ways: `GET …/napi/dateien` → `{dateien:[{name,groesse,am}],
+  frei}`, `GET|PUT|DELETE …/napi/dateien/<name>` (the body is the file; a
+  taken name gets a number, the answer says `name`; 507 full), `GET
+  …/napi/fotos` → `{adresse}`. `kann` names them `dateien` and `fotos`.
+- **`/napi/fotos/<key>/…`** (no login; ADR 0012 §5): a friend's Immich app,
+  passed on to `HOMES_IMMICH_URL`: `/.well-known/immich` and `/api/…`
+  without administration, else 404; ten logins, then one a minute.
 - **`/gast/<token>`** (no login, no proxy secret; laib's route lets it
   past Authelia from the LAN only, `lanBypass`): only from a private,
   loopback or link-local address as Caddy saw it, else 403 „Dieser Link

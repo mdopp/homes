@@ -112,7 +112,7 @@ func gastAnmelden(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	if cfg.Notify != nil {
 		go gastMelden(cfg, e, p)
 	}
-	c := &http.Cookie{Name: gastCookie + e.ID, Value: eigen, Path: GastPrefix, MaxAge: 400 * 24 * 3600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+	c := &http.Cookie{Name: gastCookie + e.ID, Value: eigen, Path: gastPfad(r, ""), MaxAge: 400 * 24 * 3600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
 	if !e.Bis.IsZero() {
 		c.MaxAge = max(int(e.Bis.Sub(p.Seit).Seconds()), 1)
 	}
@@ -121,7 +121,7 @@ func gastAnmelden(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 		gastWartet(w, r, sp, p, nonce)
 		return
 	}
-	http.Redirect(w, r, GastPrefix+token, http.StatusSeeOther)
+	http.Redirect(w, r, gastPfad(r, token), http.StatusSeeOther)
 }
 
 // gastMelden tells the admin who made the invitation through bote-notify, as
@@ -162,7 +162,7 @@ func gastName(w http.ResponseWriter, r *http.Request, sp texte.Sprache, code int
 	if problem != "" {
 		b.WriteString(`<div class=achtung role=alert><p>` + t(problem) + `</p></div>`)
 	}
-	b.WriteString(`<form class=gname method=post data-ganz action="` + html.EscapeString(GastPrefix+token) + `"><label>` + t("gast.name") +
+	b.WriteString(`<form class=gname method=post data-ganz action="` + html.EscapeString(gastPfad(r, token)) + `"><label>` + t("gast.name") +
 		`<input type=text name=name required maxlength=40 autocomplete=given-name></label><button>` + t("gast.los") + `</button></form>` + gastApp(sp, r))
 	writePage(w, code, b)
 }

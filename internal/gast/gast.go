@@ -145,6 +145,7 @@ type Einladung struct {
 	Name    string    `json:"name,omitempty"`
 	Raeume  []string  `json:"raeume,omitempty"`  // Home Assistant's room names: everything Geeignet in them, as they are when the guest switches
 	Geraete []string  `json:"geraete,omitempty"` // entity ids
+	Fern    *Fern     `json:"fern,omitempty"`    // a friend's: opens from anywhere (fern.go)
 	Musik   Musik     `json:"musik,omitzero"`    // what the guest may choose to play, on the invited speakers
 	Von     string    `json:"von"`               // the admin's login
 	Am      time.Time `json:"am"`
@@ -260,20 +261,24 @@ func (b *Buch) aendern(f func([]Einladung) ([]Einladung, error)) error {
 // Neu makes an invitation by von for name, its rooms, things and music, until bis
 // (zero: until ended), and says the link's token: the only time it exists.
 func (b *Buch) Neu(von, name string, raeume, geraete []string, musik Musik, bis time.Time) (string, Einladung, error) {
-	name, raeume, geraete = strings.Join(strings.Fields(name), " "), sauber(raeume), sauber(geraete)
+	return b.neu(Einladung{Von: von, Name: name, Raeume: raeume, Geraete: geraete, Musik: musik, Bis: bis})
+}
+
+func (b *Buch) neu(e Einladung) (string, Einladung, error) {
+	e.Name, e.Raeume, e.Geraete = strings.Join(strings.Fields(e.Name), " "), sauber(e.Raeume), sauber(e.Geraete)
 	switch {
-	case len(raeume)+len(geraete) == 0:
+	case len(e.Raeume)+len(e.Geraete) == 0 && e.Fern == nil:
 		return "", Einladung{}, ErrLeer
-	case utf8.RuneCountInString(name) > NameLaenge || len(raeume)+len(geraete) > Dinge || len(musik.Listen) > Dinge || !bis.IsZero() && !bis.After(b.now()):
+	case utf8.RuneCountInString(e.Name) > NameLaenge || len(e.Raeume)+len(e.Geraete) > Dinge || len(e.Musik.Listen) > Dinge || !e.Bis.IsZero() && !e.Bis.After(b.now()):
 		return "", Einladung{}, ErrForm
 	}
-	for _, id := range geraete {
+	for _, id := range e.Geraete {
 		if !ha.EntityRE.MatchString(id) {
 			return "", Einladung{}, ErrForm
 		}
 	}
 	token, id := neuesToken()
-	e := Einladung{ID: id, Hash: hash(token), Name: name, Raeume: raeume, Geraete: geraete, Musik: musik, Von: von, Am: b.now(), Bis: bis}
+	e.ID, e.Hash, e.Am = id, hash(token), b.now()
 	err := b.aendern(func(all []Einladung) ([]Einladung, error) {
 		now := b.now()
 		if len(slices.DeleteFunc(slices.Clone(all), func(x Einladung) bool { return !x.Gilt(now) })) >= Offen {
