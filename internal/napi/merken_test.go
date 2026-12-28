@@ -152,7 +152,14 @@ func TestShareAPodcast(t *testing.T) {
 	nd, _ := notes.Open(t.TempDir())
 	h := Handler(Config{Validate: StaticValidator([]string{"dev1"}), Whoami: func(string) (string, bool) { return "anna", true },
 		Haushalt: haushalt.Config{Notes: nd, Fetcher: abruf.Fetcher{AllowPrivate: true}, PublicURL: "https://homes.box.test", Podcasts: pods}})
-	code, out := shareText(t, h, "dev1", `{"text":"Lage der Nation – der Politik-Podcast `+site.URL+`/"}`)
+	code, out := shareText(t, h, "dev1", `{"text":"Lage der Nation `+site.URL+`/","fragen":true}`)
+	if code != 200 || out["art"] != "podcast" || out["link"] != site.URL+"/" {
+		t.Fatalf("a podcast is only recognised: %d %v", code, out)
+	}
+	if mine, _ := pods.Meine("anna"); len(mine) != 0 {
+		t.Errorf("subscribed without her tap: %+v", mine)
+	}
+	code, out = shareText(t, h, "dev1", `{"text":"Lage der Nation – der Politik-Podcast `+site.URL+`/"}`)
 	if code != 200 || out["art"] != "podcast" || !strings.HasPrefix(out["kurz"].(string), "Abonniert: „Lage der Nation“.") || out["notiz"] != "https://homes.box.test/podcasts" {
 		t.Fatalf("%d %v", code, out)
 	}

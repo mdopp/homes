@@ -2278,6 +2278,9 @@ asks the internet and waits for its button.
   `HOMES_PUBLIC_URL`); a text without a link or an address at home 400, a
   page that does not answer 502, no notes 404 — each `{"error": "<a
   German sentence>"}`. Up to 75 s (a page, then the house model).
+  With `"fragen": true` a podcast is only recognised, not subscribed:
+  `{"art":"podcast","link"}`, and the app opens „Podcasts“ to add it with
+  that link (owner 2026-12-28).
 - The camera capture: `POST /napi/upload` (multipart, `file` parts, an
   optional `filename`) stores into `HOMES_UPLOAD_DIR/von-<login>/`, the
   device's person's folder in the share's folder Paperless consumes (laib
@@ -4215,7 +4218,7 @@ or answers no JSON does not fit.
 |---|---|---|
 | `GET /napi/hoeren/podcasts` | | `{podcasts: [{feed, titel}], stellen: [stelle]}`, last heard first |
 | `POST /napi/hoeren/podcasts` | `{link}` | `{titel, satz, schon}` |
-| `GET /napi/hoeren/podcasts/suche?q=` | | `{treffer: [{feed, titel, von?, bild?, folgen?, zuletzt?, da?}]}`: podcasts by their name, the fitting ones first; `bild` for the next route, `zuletzt` the day of the newest episode, `da`: subscribed already. Subscribed with `{link: feed}` |
+| `GET /napi/hoeren/podcasts/suche?q=` | | `{treffer: [{feed, titel, von?, bild?, folgen?, zuletzt?, da?}]}`: podcasts by their name, the fitting ones first, or for a web address the one behind it (400 with a sentence: none); `bild` for the next route, `zuletzt` the day of the newest episode, `da`: subscribed already. Subscribed with `{link: feed}` |
 | `GET /napi/hoeren/podcasts/bild?i=` | | the picture of a hit, fetched by Homes |
 | `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
 | `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
