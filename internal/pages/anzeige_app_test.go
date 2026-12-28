@@ -76,6 +76,9 @@ func TestAnzeige(t *testing.T) {
 	if code != 200 || !ok || len(l.Raeume) != 5 {
 		t.Fatalf("%d %+v", code, l)
 	}
+	if l.Seite != "https://www.box.test/gast/display#"+wort {
+		t.Errorf("the code's page: %q", l.Seite)
+	}
 	if _, code, _ := ruf(vonFern, "", AnzeigePfad+"/koppeln", `{"code":"`+wort+`"}`); code != 403 {
 		t.Errorf("paired from outside: %d", code)
 	}

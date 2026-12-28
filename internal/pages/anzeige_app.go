@@ -56,6 +56,7 @@ type (
 		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
 		Licht   bool      `json:"licht,omitempty"`  // a lamp of the room is on: whoever sits still is still there
 		Stumm   []string  `json:"stumm,omitempty"`  // kalender, einkauf, haus: not reached, never shown as empty
+		App     string    `json:"app,omitempty"`    // the app's newest version, for the display to get itself
 	}
 	azZeile struct {
 		Text  string `json:"text"`
@@ -113,6 +114,7 @@ type (
 		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
 		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
 		Link     string      `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
+		Seite    string      `json:"seite,omitempty"`    // the same as a page: it hands out the app, and the app reads the code behind it
 	}
 )
 
@@ -246,7 +248,7 @@ func anzeigeRaeume(ctx context.Context, cfg StartConfig) ([]string, bool) {
 
 func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort {
 	now, loc := cfg.clock()
-	out := azAntwort{Raum: a.Raum, Jetzt: now.UnixMilli(), Heute: []azZeile{}, Morgen: []azZeile{}, Einkauf: []azDing{}, An: []string{}, Timer: []azTimer{}}
+	out := azAntwort{Raum: a.Raum, Jetzt: now.UnixMilli(), Heute: []azZeile{}, Morgen: []azZeile{}, Einkauf: []azDing{}, An: []string{}, Timer: []azTimer{}, App: cfg.AppVersion.Vorab()}
 	var kalErr, einErr, haErr, boxErr error
 	fetch(r,
 		func(ctx context.Context) { out.Raeume, _ = anzeigeRaeume(ctx, cfg) },
@@ -411,6 +413,9 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 			if err != nil {
 				azNein(w, err)
 				return
+			}
+			if _, code, ok := strings.Cut(out.Link, "&code="); ok { // behind the #: a browser never sends it
+				out.Seite = cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + anzeigeSeite + "#" + code
 			}
 			if f.Tun == "pruefen" {
 				out.Vorsicht = doseVorsicht(r.Context(), cfg, f.Name)

@@ -295,13 +295,15 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   "text"}],"laeuft":{"raum","titel","von","spielt"},"strom":{"sonne","haus",
   "netz","akku"} (W, %; `netz` below zero is fed in),"an":[lamps],"timer":[{"id",
   "name","rest" (ms, below zero once it rang),"steht"}],"jemand" (the room's
-  motion sensors; absent without one),"licht" (a lamp of the room is on),"stumm":["kalender","einkauf","haus"]}`:
+  motion sensors; absent without one),"licht" (a lamp of the room is on),"app" (the app's newest version),"stumm":["kalender","einkauf","haus"]}`:
   the household's calendars only, never a person's own or a Google mirror. `POST
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
-  "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` for the QR
+  "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` and
+  `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the
+  app's newest version, the app then reads the same QR code) for the QR
   code, `{"tun":"raum","id","name"}` moves one, `{"tun":"weg","id"}` ends it.
   `{"tun":"dose","id","name":"switch.…"}` names the plug its charger hangs on
   (`dosen` offers them with their `raum`, `""` none; `fragen` on a display:
