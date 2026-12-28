@@ -328,6 +328,13 @@ asks the internet and waits for its button.
   "vorjahr"}],"heute","vergleich":[{"titel","text","zeilen":[{"name","zahl",
   "gegen","gut","text"}]}]}`: the page's numbers and words, drawn by the app;
   `wahl` the bar shown first, `haus` and `dinge` what it says, `teil` a way's share of the strongest, `heute` −1 when it is not shown.
+  For the drawn page (owner 2026-12-28) also, as numbers: `jetzt` has `satz` (one sentence), `nacht` and each node's `watt`
+  (grid and battery: into the house, out of it below 0); a span's `summe` has `eigen` (the share without the grid, 0–100),
+  `kwh` (`solar`, `haus`, `bezug`, `einsp`) and `dinge`; a bar has `satz` and `woher`, what it says when touched. `tag` runs
+  from midnight to midnight: each bar has `gestern`, yesterday's same hour as `kwh`, and `gestern` beside `summe` is what
+  yesterday came to; before today's first value there are the bars and no `summe`. `monat` and `jahr` have
+  `"gegen":{"jahr","text","zeilen":[{"id","ist","rest","vorjahr","vorjahr_rest","satz","gut","text"}]}`: measured until
+  yesterday, the rest estimated, and last year's same days and its rest, left out when HA lacks some of them.
 - `POST /schalten` — a family page's button (haus#35): `geraet`, `tun`
   (`light|switch.turn_on|turn_off`, `media_player.media_pause`, Geräte's
   `cover.open_cover|stop_cover|close_cover|set_cover_position` (haus#64),

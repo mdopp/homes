@@ -20,12 +20,22 @@ type (
 		Wahl      int        `json:"wahl"`  // the bar shown first
 		Heute     float64    `json:"heute"` // where now falls, in bars; −1: not shown
 		Vergleich []enZahlen `json:"vergleich,omitempty"`
+		// the page after the sketch of 2026-12-28 (energie_bild.go)
+		Gestern *enFluss `json:"gestern,omitempty"` // Tag: what yesterday came to
+		Gegen   *enGegen `json:"gegen,omitempty"`   // Monat and Jahr against last year's
 	}
 	enFluss struct {
 		Titel    string     `json:"titel"`
 		Knoten   []enKnoten `json:"knoten"`
 		Wege     []enWeg    `json:"wege"`
 		Autarkie string     `json:"autarkie,omitempty"`
+		// now: one sentence, and whether the sun is down; over a span: the
+		// share without the grid (0–100), the amounts, what used most
+		Satz  string             `json:"satz,omitempty"`
+		Nacht bool               `json:"nacht,omitempty"`
+		Eigen *float64           `json:"eigen,omitempty"`
+		KWh   map[string]float64 `json:"kwh,omitempty"`
+		Dinge string             `json:"dinge,omitempty"`
 	}
 	enKnoten struct {
 		ID   string   `json:"id"` // solar, haus, netz, akku
@@ -33,6 +43,7 @@ type (
 		Text string   `json:"text"`
 		Mehr string   `json:"mehr,omitempty"` // the grid's other way over a span
 		Voll *float64 `json:"voll,omitempty"` // the battery, 0–100
+		Watt *float64 `json:"watt,omitempty"` // now; grid and battery: into the house, out of it below 0
 	}
 	enWeg struct {
 		Von  string  `json:"von"`
@@ -41,10 +52,14 @@ type (
 	}
 	// enBalken: kWh by solar, bezug, einsp; geschaetzt the rest of its period.
 	enBalken struct {
-		Kurz       string             `json:"kurz,omitempty"`
-		Lang       string             `json:"lang"`
-		Haus       string             `json:"haus"`            // what the house used, from where
-		Dinge      string             `json:"dinge,omitempty"` // what used most of it
+		Kurz  string `json:"kurz,omitempty"`
+		Lang  string `json:"lang"`
+		Haus  string `json:"haus"`            // what the house used, from where
+		Dinge string `json:"dinge,omitempty"` // what used most of it
+		Satz  string `json:"satz"`            // „Juli: 347 kWh verbraucht“
+		Woher string `json:"woher,omitempty"` // „210 von der Sonne · 12 aus dem Netz“
+		// Tag: yesterday's same hour, behind today's (owner 2026-12-28)
+		Gestern    map[string]float64 `json:"gestern,omitempty"`
 		KWh        map[string]float64 `json:"kwh"`
 		Geschaetzt map[string]float64 `json:"geschaetzt,omitempty"`
 		Vorjahr    *float64           `json:"vorjahr,omitempty"` // what came in then
@@ -71,6 +86,7 @@ func EnergieApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, pe
 		out := enAntwort{Hinweis: x.sagt, Zeitraum: view, Heute: -1}
 		if x.hatJetzt {
 			out.Jetzt = enBild(x.jetzt)
+			enJetzt(out.Jetzt, x.jetzt, x.nacht)
 		}
 		if x.hatVerlauf {
 			now, loc := cfg.clock()
@@ -96,7 +112,8 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 	}
 	if any {
 		out.Titel = title
-		out.Summe = enBild(flussSpanne(spanneTitel(view, title), bs, x.daily, x.hourly))
+		summe := flussSpanne(spanneTitel(view, title), bs, x.daily, x.hourly)
+		out.Summe = enBild(summe)
 		out.Heute = schaetze(view, now, loc, x.daily, bs)
 		a := x.daily
 		if view == "tag" {
@@ -104,8 +121,10 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 		}
 		wahl := wahlOf(view, bs, a, x.geraete, now.In(loc))
 		out.Wahl = wahl.wahl
+		enSumme(out.Summe, summe, wahl.stunden)
 		for i, b := range bs {
 			z := enBalken{Kurz: b.label, Lang: wahl.name[i], Haus: wahl.worte[i][0], Dinge: wahl.worte[i][1], KWh: b.v, Geschaetzt: b.est}
+			z.Satz, z.Woher = balkenWorte(view, b, wahl, i)
 			if b.hasVorjahr {
 				z.Vorjahr = &b.vorjahr
 			}
@@ -116,6 +135,10 @@ func enVerlauf(out *enAntwort, x energieStand, view string, now time.Time, loc *
 	}
 	alle := vergleiche(now, loc, x.daily)
 	today := midnight(now, loc)
+	if view == "tag" {
+		enGestern(out, x, bs, now, loc)
+	}
+	out.Gegen = gegenVorjahr(view, today, loc, x.daily)
 	if p, ok := prognose(today, time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, loc), loc, x.daily); ok {
 		alle = append(alle, p)
 	}

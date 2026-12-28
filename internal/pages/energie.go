@@ -70,6 +70,7 @@ type energieStand struct {
 	sagt                 string
 	hatJetzt, hatVerlauf bool
 	jetzt                fluss
+	nacht                bool // the sun is down
 	daily, hourly        amounts
 	geraete              []geraet
 	err                  error
@@ -105,9 +106,9 @@ func energieLesen(r *http.Request, cfg StartConfig, view string) (x energieStand
 			// last year's January on: the comparisons and the forecast
 			x.daily, dailyE = statsFor(ctx, cfg.HA, slots, time.Date(today.Year()-1, time.January, 1, 0, 0, 0, 0, loc), today.AddDate(0, 0, 1), "day", loc)
 		})
-		if view == "tag" {
+		if view == "tag" { // and yesterday's hours, which lie behind today's in the app
 			reads = append(reads, func(ctx context.Context) {
-				x.hourly, hourlyE = statsFor(ctx, cfg.HA, slots, today, today.AddDate(0, 0, 1), "hour", loc)
+				x.hourly, hourlyE = statsFor(ctx, cfg.HA, slots, today.AddDate(0, 0, -1), today.AddDate(0, 0, 1), "hour", loc)
 			})
 		}
 	}
@@ -118,6 +119,7 @@ func energieLesen(r *http.Request, cfg StartConfig, view string) (x energieStand
 	}
 	if x.hatJetzt {
 		x.jetzt = flussJetzt(legs)
+		x.nacht = istNacht(states, x.jetzt)
 		if x.jetzt.da["akku"] {
 			x.jetzt.fuell, _, x.jetzt.hasFuell = cfg.Energy.Charge(states)
 		}
