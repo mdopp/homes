@@ -143,6 +143,8 @@ type Config struct {
 	Gaeste personHandler
 	// Anzeigen: the household's displays, admins only (pages.AnzeigenApp); nil: 404, and no „anzeigen“ in /napi/kann
 	Anzeigen personHandler
+	// Zertifikate: the devices for the photos from anywhere, admins only (pages.ZertifikateApp, ADR 0013); nil: 404, and no „zertifikate“ in /napi/kann
+	Zertifikate personHandler
 	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
 	// DokumenteApp, EnergieApp, KontakteApp); nil: no such path, the app opens the page
 	Notizen, Dokumente, Energie, Kontakte personHandler
@@ -271,14 +273,16 @@ func Routen(c Config) []modul.Route {
 		}
 		writeJSON(w, map[string]any{"gut": laib.Gut(ready, rows)})
 	})
-	add("GET /napi/kann", c.kann)                     // what this box can do, for the app (ADR 0001 §2)
-	add("POST /napi/kann/anfordern", c.anfordern)     // a wish for what it cannot yet (§10)
-	add("GET /napi/start", Start)                     // Start's sections in their one order (owner 2026-12-06)
-	add("GET /napi/einrichtung", c.einrichtung)       // the person's modules and their setup tasks
-	add("GET /napi/jetzt", jetzt{c}.get)              // what matters now, the app's live notification (owner 2026-12-07)
-	add("GET /napi/fuer-dich", c.fuerDich)            // „Für dich“ as the app's screen (owner 2026-12-26)
-	add("POST /napi/fuer-dich", c.fuerDich)           // a button of it
-	add("GET /napi/gaeste", c.gaeste)                 // guests' invitations, an admin's (homes ADR 0007 §8)
+	add("GET /napi/kann", c.kann)                 // what this box can do, for the app (ADR 0001 §2)
+	add("POST /napi/kann/anfordern", c.anfordern) // a wish for what it cannot yet (§10)
+	add("GET /napi/start", Start)                 // Start's sections in their one order (owner 2026-12-06)
+	add("GET /napi/einrichtung", c.einrichtung)   // the person's modules and their setup tasks
+	add("GET /napi/jetzt", jetzt{c}.get)          // what matters now, the app's live notification (owner 2026-12-07)
+	add("GET /napi/fuer-dich", c.fuerDich)        // „Für dich“ as the app's screen (owner 2026-12-26)
+	add("POST /napi/fuer-dich", c.fuerDich)       // a button of it
+	add("GET /napi/gaeste", c.gaeste)             // guests' invitations, an admin's (homes ADR 0007 §8)
+	add("GET /napi/zertifikate", c.zertifikate)   // the devices for the photos from anywhere, an admin's (ADR 0013)
+	add("POST /napi/zertifikate", c.zertifikate)
 	add("GET /napi/anzeigen", c.anzeigen)             // the displays, an admin's (homes#637)
 	add("POST /napi/anzeigen", c.anzeigen)            // a code for a new one, its room, or away with it
 	add("POST /napi/gaeste", c.gaeste)                // a new one, or a button of one

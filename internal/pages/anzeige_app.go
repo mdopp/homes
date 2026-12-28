@@ -401,18 +401,13 @@ func (out *azAntwort) laeuft(ctx context.Context, cfg StartConfig, raum string) 
 // displays, a code for a new one, where one stands, and sending it away.
 func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, person string) {
 	return func(w http.ResponseWriter, r *http.Request, person string) {
-		if !cfg.Einrichtung.IstAdmin(person) {
-			azFehler(w, http.StatusForbidden, "Displays einrichten können nur die Admins der Box.")
+		var f azFrage
+		if !adminFragt(w, r, cfg, person, &f, "Displays einrichten können nur die Admins der Box.", saysAnzeigeNein) {
 			return
 		}
 		out := azListe{Anzeigen: []azEintrag{}, Dosen: anzeigeDosen(r.Context(), cfg)}
 		out.Raeume, _ = anzeigeRaeume(r.Context(), cfg)
 		if r.Method == http.MethodPost {
-			var f azFrage
-			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&f) != nil {
-				azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
-				return
-			}
 			var err error
 			out.Link, err = anzeigenTat(r, cfg, person, f, out)
 			if err != nil {
@@ -434,6 +429,19 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 		}
 		fdSagen(w, http.StatusOK, out)
 	}
+}
+
+// adminFragt reads what an admin asks into f; false when it was refused: nobody else may (nur), and what cannot be read is not done (unklar).
+func adminFragt(w http.ResponseWriter, r *http.Request, cfg StartConfig, person string, f any, nur, unklar string) bool {
+	if !cfg.Einrichtung.IstAdmin(person) {
+		azFehler(w, http.StatusForbidden, nur)
+		return false
+	}
+	if r.Method == http.MethodPost && json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(f) != nil {
+		azFehler(w, http.StatusBadRequest, unklar)
+		return false
+	}
+	return true
 }
 
 func azEintragVon(cfg StartConfig, a anzeige.Anzeige) azEintrag {

@@ -8,9 +8,11 @@ require (
 	github.com/mdopp/gestaltung v0.2.1
 	golang.org/x/image v0.45.0
 	rsc.io/qr v0.2.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (
-	golang.org/x/sys v0.47.0 // indirect
-	golang.org/x/text v0.41.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

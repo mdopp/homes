@@ -313,6 +313,11 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.
+- **`GET /napi/zertifikate`**, admins only (`zertifikate` in `mehr`; ADR 0013): the devices that may reach Immich from anywhere,
+  `{"geraete":[{"id","name","seit","bis","gesehen","wartet"}],"adresse"}` (times in ms; `wartet`: its file was not fetched yet).
+  `POST {"tun":"neu","name"}` adds `link` and `passwort`, said this once; `{"tun":"sperren","id"}`. `{fehler}` with 400, 403, 409, 410.
+  `/napi/zertifikat/<token>` is the page the link opens (no login), its button hands out the `.p12` once; `/napi/zertifikat`
+  itself is Caddy's question: 204 or 403 by `X-Homes-Zertifikat`, the certificate's SHA-256.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
   "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` and
   `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the
