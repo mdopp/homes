@@ -31,6 +31,7 @@ type Folge struct {
 type kanal struct {
 	titel  string
 	folgen []Folge // the newest first
+	bild   string  // its cover's address
 }
 
 type wort struct {
@@ -93,6 +94,15 @@ func lesen(raw []byte, charset string) (kanal, error) {
 				var w wort
 				_ = d.DecodeElement(&w, &e)
 				k.titel = strings.Join(strings.Fields(w.Text), " ")
+			case tiefe == 2 && e.Name.Local == "image": // itunes:image has it in href, RSS's own in url
+				var b struct {
+					Href string `xml:"href,attr"`
+					URL  string `xml:"url"`
+				}
+				_ = d.DecodeElement(&b, &e)
+				if a := strings.TrimSpace(cmp.Or(b.Href, b.URL)); b.Href != "" || k.bild == "" {
+					k.bild = a // iTunes' is the large one
+				}
 			default:
 				tiefe++
 			}

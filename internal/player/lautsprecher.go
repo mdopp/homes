@@ -190,6 +190,9 @@ func (l *Lautsprecher) kurzWeg(s ha.State) bool {
 // buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
 const buchVorn = "buch:"
 
+// BuchAdresse is the audiobook id's address for Spielen.
+func BuchAdresse(id string) string { return buchVorn + id }
+
 // beiMA is Music Assistant's player of the speaker id.
 func beiMA(reg ha.Registry, id string) string { return bei(reg, id, musicAssistant) }
 

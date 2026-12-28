@@ -200,8 +200,19 @@ func TestHatFolge(t *testing.T) {
 func TestStimmeNurInsInternet(t *testing.T) {
 	s, _ := service(t)
 	s.Fetch = abruf.Fetcher{}
-	s.feeds = map[string]gelesen{"f": {time.Now(), kanal{"A", []Folge{{Klang: "http://192.168.178.1/a.mp3", Am: time.Now()}}}}}
+	s.feeds = map[string]gelesen{"f": {time.Now(), kanal{titel: "A", folgen: []Folge{{Klang: "http://192.168.178.1/a.mp3", Am: time.Now()}}}}}
 	if err := s.sagen(context.Background(), []Abo{{Feed: "f", Title: "A"}}); err != nil || len(gesagt(t, s)) != 0 {
 		t.Errorf("%v %v", err, gesagt(t, s))
+	}
+}
+
+// The cover: iTunes' large one before RSS's own, which comes first in some feeds; none is none.
+func TestBildImFeed(t *testing.T) {
+	const itunes, rss = `<itunes:image href="https://example.org/gross.jpg"/>`, `<image><url>https://example.org/klein.png</url><title>x</title></image>`
+	for name, x := range map[string][2]string{"both": {rss + itunes, "gross.jpg"}, "the other way": {itunes + rss, "gross.jpg"}, "only RSS": {rss, "klein.png"}, "none": {"", ""}} {
+		k, err := lesen([]byte(`<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>`+x[0]+`<title>Waldfunk</title></channel></rss>`), "")
+		if err != nil || k.titel != "Waldfunk" || !strings.HasSuffix(k.bild, x[1]) || (x[1] == "") != (k.bild == "") {
+			t.Errorf("%s: %+v %v", name, k, err)
+		}
 	}
 }

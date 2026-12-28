@@ -91,6 +91,7 @@ type StartConfig struct {
 	OhneEnergie bool
 	Calendar    *caldav.Client
 	Anzeigen    *anzeige.Store // the household's displays (homes#637); nil: none
+	Kinder      *KinderSpieler // a display as a child's player (homes#647); nil: none
 	Contacts    *caldav.Client // a contact's page (haus#28)
 	Notes       *notes.Dir
 	Library     *qmd.Client       // Notizen's search by meaning (haus#13); nil: by words, said so

@@ -300,6 +300,19 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **A display as a child's player** (owner 2026-12-28, homes#647: an e-reader in
+  the children's room): `GET /napi/anzeige/bild.png` is the finished picture,
+  600×800 grey PNG (`internal/kinderbild`), with an `ETag` (`If-None-Match` →
+  304), and `POST /napi/anzeige/tipp {"x","y"}` a touch on it, answered with the
+  picture after it. The covers, four a page; then what plays: pause, earlier and
+  next episode, quieter and louder in five steps. It starts only what a parent
+  chose, on their one speaker, never louder than they allow; what somebody else
+  plays there is left alone. An admin's phone asks
+  `POST /napi/anzeigen {"tun":"auswahl"}` for `auswahl{dinge[{art,id,titel}],
+  boxen[{id,name,raum}], stumm[]}` (`art` podcast or buch: their own) and sets it
+  with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
+  `kinder` the display is a room's page again. The entries of `anzeigen` carry
+  `kinder` the same way.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
   "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` and
   `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the

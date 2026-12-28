@@ -63,7 +63,30 @@ type Anzeige struct {
 	Von     string    `json:"von"`               // the admin who let it in
 	Seit    time.Time `json:"seit"`
 	Gesehen time.Time `json:"gesehen,omitzero"`
+	Kinder  *Kinder   `json:"kinder,omitempty"` // it is a child's player instead of a room's page
 }
+
+// Kinder is what a child hears with this display (homes#647): only what Von
+// chose, on one speaker, never louder than Laut.
+type Kinder struct {
+	Von   string `json:"von"` // whose podcasts and audiobooks they are
+	Box   string `json:"box"`
+	Laut  int    `json:"laut"` // % of the speaker
+	Dinge []Ding `json:"dinge"`
+}
+
+// Ding is a podcast (ID its feed) or an audiobook (ID its number on the shelf).
+type Ding struct {
+	Art   string `json:"art"` // Podcast or Buch
+	ID    string `json:"id"`
+	Titel string `json:"titel"`
+}
+
+// The kinds of a Ding.
+const (
+	Podcast = "podcast"
+	Buch    = "buch"
+)
 
 // Timer is one of a room's timers: it runs until Bis, or stands with Rest left.
 type Timer struct {
@@ -203,6 +226,11 @@ func (s *Store) Stellen(id, raum string) error {
 // Stecken names the switch the display id charges on; "": none.
 func (s *Store) Stecken(id, dose string) error {
 	return s.eine(id, func(a *Anzeige) { a.Dose, a.Gefragt = dose, true })
+}
+
+// FuerKinder makes the display id a child's player; nil: a room's page again.
+func (s *Store) FuerKinder(id string, k *Kinder) error {
+	return s.eine(id, func(a *Anzeige) { a.Kinder = k })
 }
 
 func (s *Store) eine(id string, f func(*Anzeige)) error {

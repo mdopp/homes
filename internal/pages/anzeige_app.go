@@ -87,20 +87,22 @@ type (
 		Steht bool   `json:"steht"`
 	}
 	azFrage struct {
-		Tun      string `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Sekunden int    `json:"sekunden"`
-		Prozent  int    `json:"prozent"`
+		Tun      string    `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku
+		ID       string    `json:"id"`
+		Name     string    `json:"name"`
+		Sekunden int       `json:"sekunden"`
+		Prozent  int       `json:"prozent"`
+		Kinder   *azKinder `json:"kinder"` // with kinder: what a child hears there; nil: a room's page again
 	}
 	// azEintrag is a display as the admins' list shows it.
 	azEintrag struct {
-		ID      string `json:"id"`
-		Raum    string `json:"raum"`
-		Dose    string `json:"dose,omitempty"`    // the plug it charges on
-		Fragen  bool   `json:"fragen,omitempty"`  // it has a room and nobody said its plug
-		Akku    *int   `json:"akku,omitempty"`    // %
-		Gesehen int64  `json:"gesehen,omitempty"` // ms, to the hour
+		ID      string    `json:"id"`
+		Raum    string    `json:"raum"`
+		Dose    string    `json:"dose,omitempty"`    // the plug it charges on
+		Fragen  bool      `json:"fragen,omitempty"`  // it has a room and nobody said its plug
+		Akku    *int      `json:"akku,omitempty"`    // %
+		Gesehen int64     `json:"gesehen,omitempty"` // ms, to the hour
+		Kinder  *azKinder `json:"kinder,omitempty"`  // it is a child's player
 	}
 	// azDose is a switch a display may charge on, with its room.
 	azDose struct {
@@ -113,6 +115,7 @@ type (
 		Raeume   []string    `json:"raeume"`
 		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
 		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
+		Auswahl  *azAuswahl  `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
 		Link     string      `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
 		Seite    string      `json:"seite,omitempty"`    // the same as a page: it hands out the app, and the app reads the code behind it
 	}
@@ -159,6 +162,8 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		switch {
 		case !ok:
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
+		case cfg.Kinder != nil && (r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad):
+			cfg.Kinder.kinder(w, r.WithContext(daheim.NachAdresse(r)), a)
 		case r.URL.Path != AnzeigePfad:
 			azFehler(w, http.StatusNotFound, saysAnzeigeNein)
 		case r.Method == http.MethodGet:
@@ -414,6 +419,9 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				azNein(w, err)
 				return
 			}
+			if f.Tun == "auswahl" {
+				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person)
+			}
 			if _, code, ok := strings.Cut(out.Link, "&code="); ok { // behind the #: a browser never sends it
 				out.Seite = cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + anzeigeSeite + "#" + code
 			}
@@ -422,17 +430,24 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 			}
 		}
 		for _, a := range cfg.Anzeigen.Alle() {
-			e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
-			if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
-				e.Akku = &p
-			}
-			if !a.Gesehen.IsZero() {
-				e.Gesehen = a.Gesehen.UnixMilli()
-			}
-			out.Anzeigen = append(out.Anzeigen, e)
+			out.Anzeigen = append(out.Anzeigen, azEintragVon(cfg, a))
 		}
 		fdSagen(w, http.StatusOK, out)
 	}
+}
+
+func azEintragVon(cfg StartConfig, a anzeige.Anzeige) azEintrag {
+	e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
+	if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
+		e.Akku = &p
+	}
+	if k := a.Kinder; k != nil {
+		e.Kinder = &azKinder{k.Box, k.Laut, k.Dinge}
+	}
+	if !a.Gesehen.IsZero() {
+		e.Gesehen = a.Gesehen.UnixMilli()
+	}
+	return e
 }
 
 // anzeigenTat does what an admin asked of the displays; link is a new one's.
@@ -451,6 +466,14 @@ func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l a
 	case "dose": // "": none any more
 		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d azDose) bool { return d.ID == f.Name }) {
 			return "", cfg.Anzeigen.Stecken(f.ID, f.Name)
+		}
+	case "auswahl": // changes nothing
+		if cfg.Kinder != nil {
+			return "", nil
+		}
+	case "kinder":
+		if cfg.Kinder != nil {
+			return "", cfg.Kinder.waehlen(r.Context(), cfg.Anzeigen, person, f.ID, f.Kinder)
 		}
 	case "pruefen": // changes nothing; Vorsicht says what speaks against this plug
 		return "", nil

@@ -268,6 +268,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"napi/unterwegs.go":     2, // a phone's signature, by its key; the speakers, which open no door
 		"schalter/schalter.go":  1, // an act the rule does not call sensitive: the five-minute key is enough
 		"pages/anzeige_dose.go": 1, // a display's charger, on the plug an admin chose for it
+		"pages/anzeige_app.go":  1, // a child's display, at home only: the one speaker an admin chose, never louder than they allow (homes#647)
 		"pages/gast.go":         1, // a guest's link, at home only
 		"pages/gast_napi.go":    1, // the same guest's app, at home only
 		"pages/rundgang_tun.go": 1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)
