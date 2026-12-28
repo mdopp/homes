@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/ablage"
+	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha/hafake"
+	"github.com/mdopp/homes/internal/modul"
 )
 
 const unterwegsIP = "203.0.113.9"
@@ -237,5 +239,34 @@ func TestFreundFotos(t *testing.T) {
 	}
 	if code, _ := f.freundFrag("GET", "/napi/dateien", ""); code == 200 {
 		t.Error("the folder still opens after the end")
+	}
+}
+
+// „Einladen“ legt einen Freund an, ganz ohne Raum, mit Podcasts und Radio; der
+// Link führt an seine Tür. Ohne den Haken bleibt es beim Gast und beim Raum.
+func TestFreundEinladen(t *testing.T) {
+	_, cfg, _, _ := freundHaus(t)
+	cfg.Einrichtung = &einrichten.Quellen{Module: &modul.Liste{}, Admins: &einrichten.Admins{Liste: func() ([]string, bool) { return []string{"anna"}, true }}}
+	neu := func(body string) (o struct {
+		Link, Fehler string
+		Fern         []gastWahl
+	}) {
+		req := httptest.NewRequest("POST", "/napi/gaeste", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		GaesteApp(*cfg)(rec, req, "anna")
+		json.Unmarshal(rec.Body.Bytes(), &o)
+		return o
+	}
+	o := neu(`{"tun":"neu","name":"Robin","musik":["radio","podcasts"],"fern":["ordner","fotos"]}`)
+	if !strings.HasPrefix(o.Link, "https://www.example.org"+FreundPrefix) || len(o.Fern) != 3 {
+		t.Fatalf("a friend without a room: %+v", o)
+	}
+	alle, _ := cfg.Gaeste.Alle()
+	i := slices.IndexFunc(alle, func(e gast.Einladung) bool { return e.Name == "Robin" })
+	if e := alle[i]; e.Fern == nil || !e.Fern.Ordner || !e.Fern.Fotos || !e.Musik.Radio || !e.Musik.Podcasts {
+		t.Errorf("the invitation is %+v", e)
+	}
+	if o := neu(`{"tun":"neu","name":"Toni","musik":["radio"]}`); o.Link != "" {
+		t.Errorf("a guest without a room got %q", o.Link)
 	}
 }
