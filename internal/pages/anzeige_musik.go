@@ -79,8 +79,10 @@ func anzeigeLaeuft(ctx context.Context, cfg StartConfig, raum string) (*azLaeuft
 		h := sha256.Sum256([]byte(b.Spieler + "\n" + b.Titel + "\n" + b.Von))
 		out.Vor, out.Laut, out.Bild = b.Liste, b.Laut != nil, hex.EncodeToString(h[:6])
 		out.Sender = b.Sender
-		if boxen, _ := raumBoxen(ctx, cfg, raum); len(boxen) > 1 { // with only one it says nothing new (owner 2026-12-29)
-			out.Box = b.Name
+		if out.Film { // else the choice of speakers below it names the one that plays (owner 2026-12-29)
+			if boxen, _ := raumBoxen(ctx, cfg, raum); len(boxen) > 1 {
+				out.Box = b.Name
+			}
 		}
 		if b.Laut != nil {
 			n := int(math.Round(*b.Laut * 100))
@@ -237,7 +239,8 @@ func (m *GastMusik) begonnen(raum string) (raumBeginn, bool) {
 }
 
 // raumBoxen are the speakers a room's display plays on, the one it takes by
-// itself first: the room's standard (owner 2026-12-29), without one the one
+// itself first: the one that plays, so the page names one speaker and no
+// second; else the room's standard (owner 2026-12-29), without one the one
 // named like the room, else a Google one. Never none without an error.
 func raumBoxen(ctx context.Context, cfg StartConfig, raum string) ([]player.Box, error) {
 	alle, err := cfg.GastMusik.Boxen.MusikAlle(ctx)
@@ -245,8 +248,16 @@ func raumBoxen(ctx context.Context, cfg StartConfig, raum string) ([]player.Box,
 	if len(alle) == 0 {
 		return nil, cmp.Or(err, player.ErrKeinLautsprecher)
 	}
+	spielt := map[string]bool{}
+	if rs, err := cfg.GastMusik.Boxen.Raeume(ctx); err == nil {
+		for _, r := range rs {
+			spielt[r.ID] = r.Spielt
+		}
+	}
 	rang := func(b player.Box) int {
 		switch {
+		case spielt[b.ID]:
+			return -2
 		case b.Standard:
 			return -1
 		case strings.EqualFold(strings.TrimSpace(b.Name), strings.TrimSpace(raum)):
