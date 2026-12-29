@@ -124,18 +124,15 @@ func timerTat(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, f azFrage
 	case (f.Tun == "timer" || f.Tun == "mehr") && um < time.Second:
 		return anzeige.ErrDauer
 	}
-	if f.Tun == "mehr" { // one that rang takes no more time: it is set again
-		now, _ := cfg.clock()
-		ts, err := stimmeTimer(ctx, cfg.HA, stimme, now)
-		if err != nil {
+	klingelt, name, err := stimmeKlingelt(ctx, cfg, stimme, f)
+	if err != nil {
+		return err
+	}
+	if klingelt && f.Tun == "mehr" { // one that rang takes no more time: it is set again
+		if err := timerTat(ctx, cfg, a, azFrage{Tun: "weg", ID: f.ID}, 0); err != nil && !errors.Is(err, errKlingelt) {
 			return err
 		}
-		if i := slices.IndexFunc(ts, func(t azTimer) bool { return t.ID == f.ID && t.Rest < 0 }); i >= 0 {
-			if err := timerTat(ctx, cfg, a, azFrage{Tun: "weg", ID: f.ID}, 0); err != nil {
-				return err
-			}
-			f = azFrage{Tun: "timer", Name: ts[i].Name}
-		}
+		f = azFrage{Tun: "timer", Name: name}
 	}
 	was, daten := map[string]string{"timer": "create_timer", "pause": "pause_timer", "weiter": "unpause_timer", "mehr": "add_time", "weg": "cancel_timer"}[f.Tun],
 		map[string]any{"entity_id": stimme}
@@ -153,10 +150,50 @@ func timerTat(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, f azFrage
 		return err
 	}
 	if f.Tun == "weg" { // cancelled it is still listed, and one that rang cannot be cancelled
-		_, err := cfg.HA.Call(ctx, stimmeListe, "remove_timer", daten)
-		return err
+		if _, err := cfg.HA.Call(ctx, stimmeListe, "remove_timer", daten); err != nil {
+			return err
+		}
+		return stimmeStill(ctx, cfg, stimme, klingelt)
 	}
 	return nil
+}
+
+// stimmeKlingelt says whether the timer f takes away or prolongs rang, and its name.
+func stimmeKlingelt(ctx context.Context, cfg StartConfig, stimme string, f azFrage) (bool, string, error) {
+	if f.Tun != "mehr" && f.Tun != "weg" {
+		return false, "", nil
+	}
+	now, _ := cfg.clock()
+	ts, err := stimmeTimer(ctx, cfg.HA, stimme, now)
+	i := slices.IndexFunc(ts, func(t azTimer) bool { return t.ID == f.ID && t.Rest < 0 })
+	if err != nil || i < 0 {
+		return false, "", err
+	}
+	return true, ts[i].Name, nil
+}
+
+// errKlingelt: only the device itself can end its ringing.
+var errKlingelt = protokoll.Errorf("Das Sprachgerät klingelt noch. Sag „Stop“ oder drück auf seinen Knopf.")
+
+// klingelSchalter ends the name of the switch that is on while the device
+// rings (Voice PE 26.12.0); off, it is silent.
+const klingelSchalter = "_timer_ringing"
+
+// stimmeStill ends the ringing of a timer that was taken away (owner
+// 2026-12-29: „weg“ took it off the list and it rang on until he said „Stop“).
+func stimmeStill(ctx context.Context, cfg StartConfig, stimme string, klingelt bool) error {
+	if !klingelt {
+		return nil
+	}
+	reg, _ := cfg.HA.CachedRegistry(ctx)
+	geraete := stimmeGeraete(stimme, reg)
+	for e, d := range reg.Devices {
+		if strings.HasPrefix(e, "switch.") && strings.HasSuffix(e, klingelSchalter) && slices.Contains(geraete, d) {
+			_, err := cfg.HA.Call(ctx, "switch", "turn_off", map[string]any{"entity_id": e})
+			return err
+		}
+	}
+	return errKlingelt
 }
 
 // stimmeStellen puts the voice device id into the display's room: that pairs them.

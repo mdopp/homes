@@ -2,6 +2,7 @@ package pages
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -113,6 +114,44 @@ func TestStimmeUndDisplayTeilenDieTimer(t *testing.T) {
 	}
 	if out = ruf(`{"tun":"weg","id":"` + out.Timer[0].ID + `"}`); out.Timer == nil || len(out.Timer) != 0 {
 		t.Errorf("%+v", out.Timer)
+	}
+	// „Weg“ ends the ringing as well, where the device lets it be ended; an older one is not said to be silent
+	const schalter = "switch.voice_1_timer_ringing"
+	for _, x := range []struct {
+		da, rang bool
+		will     error
+	}{{false, false, nil}, {false, true, errKlingelt}, {true, true, nil}, {true, false, nil}} {
+		ents := []map[string]any{{"entity_id": liste, "device_id": "voice", "platform": "esphome", "area_id": "kueche"}, {"entity_id": "switch.anderes_timer_ringing", "device_id": "lampe"}}
+		if x.da {
+			ents = append(ents, map[string]any{"entity_id": schalter, "device_id": "voice", "platform": "esphome"})
+		}
+		fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche"}}, []map[string]any{{"id": "voice", "name": "Hersteller Voice 1"}, {"id": "lampe", "name": "Lampe"}}, ents)
+		cfg.HA = &ha.Client{URL: fake.URL, Token: "ha-token"}
+		ctx, hier := daheim.Erlaubt(t.Context()), a
+		hier.Raum = "Küche"
+		if err := timerTat(ctx, cfg, hier, azFrage{Tun: "timer", Name: "Tee"}, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if x.rang {
+			fake.TimerKlingelt(liste, "Tee", now.Add(-time.Minute))
+		}
+		ts, _ := stimmeTimer(ctx, cfg.HA, liste, now)
+		vorher := len(fake.Calls())
+		if err := timerTat(ctx, cfg, hier, azFrage{Tun: "weg", ID: ts[0].ID}, 0); !errors.Is(err, x.will) {
+			t.Errorf("%+v: %v", x, err)
+		}
+		if ts, _ := stimmeTimer(ctx, cfg.HA, liste, now); len(ts) != 0 {
+			t.Errorf("%+v: still there: %+v", x, ts)
+		}
+		var aus []any
+		for _, c := range fake.Calls()[vorher:] {
+			if c.Domain == "switch" {
+				aus = append(aus, c.Service, c.Data["entity_id"])
+			}
+		}
+		if still := x.da && x.rang; still != (len(aus) == 2 && aus[0] == "turn_off" && aus[1] == schalter) || !still && len(aus) != 0 {
+			t.Errorf("%+v: %v", x, aus)
+		}
 	}
 	fake.Set(liste, "unavailable", nil)
 	ruf(`{"tun":"timer","sekunden":60}`)
