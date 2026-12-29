@@ -315,8 +315,8 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   under the gear), without one the one named like the room, else a Google one;
   `boxen` (`[{"id","text"}]`) is there when the room has several.
   `film: true` on `laeuft` is a television's or another app's and no music.
-  `POST {"tun":"spielen","id","box"}` starts one of these on
-  that speaker, or on `box`, another of the room's; until it plays `laeuft` says `wartet: true` with „Startet …“ in
+  `POST {"tun":"spielen","id","name"}` starts one of these on
+  that speaker, or on `name`, the id of another of `boxen`; until it plays `laeuft` says `wartet: true` with „Startet …“ in
   `von`, and for half a minute why not if it did not.
 - **The weather** (`anzeige_wetter.go`, owner 2026-12-29): `wetter` is what a
   weather entity of Home Assistant says (`grad`, `art` its condition, `wort`,

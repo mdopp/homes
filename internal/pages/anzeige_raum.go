@@ -155,7 +155,7 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 	case kinderbild.Spielen:
 		box := s.box
 		s.wo, s.seite, s.box = kinderbild.Hoeren, 0, ""
-		return anzeigeTat(r, cfg, *a, azFrage{Tun: "spielen", ID: f.ID, Box: box})
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "spielen", ID: f.ID, Name: box})
 	default: // haken, weg
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: f.Tun, ID: f.ID})
 	}

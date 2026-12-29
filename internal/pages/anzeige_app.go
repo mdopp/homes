@@ -106,7 +106,6 @@ type (
 		Name     string    `json:"name"`
 		Sekunden int       `json:"sekunden"`
 		Prozent  int       `json:"prozent"`
-		Box      string    `json:"box"`    // with spielen: another speaker of the room; "": its own
 		Kinder   *azKinder `json:"kinder"` // with kinder: what a child hears there; nil: a room's page again
 	}
 	// azEintrag is a display as the admins' list shows it.
@@ -278,7 +277,7 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 	case "musik":
 		return musikTat(r.Context(), cfg, a.Raum, f.Name)
 	case "spielen":
-		return raumSpielen(r.Context(), cfg, a, f.ID, f.Box)
+		return raumSpielen(r.Context(), cfg, a, f.ID, f.Name)
 	case "akku":
 		cfg.Anzeigen.Akku(a.ID, f.Prozent)
 		return nil
