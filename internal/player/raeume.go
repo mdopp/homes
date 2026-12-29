@@ -58,8 +58,10 @@ type Raum struct {
 	Liste    bool     `json:"liste"`            // songs one after the other, which everybody may change
 	Umzug    bool     `json:"umzug"`            // it can go on in another room
 
-	Spieler string `json:"-"` // the entity that says it, with its cover
-	ma      string // Music Assistant's player, when it plays there
+	Spieler  string `json:"-"` // the entity that says it, with its cover
+	Standard bool   `json:"-"` // Box.Standard
+	Inhalt   string `json:"-"` // what kind it calls it: music, movie; "": it does not say
+	ma       string // Music Assistant's player, when it plays there
 	lauf
 }
 
@@ -118,8 +120,9 @@ func (l *Lautsprecher) raum(ctx context.Context, b Box, states []ha.State, reg h
 		return r, false
 	}
 	d := musikDort(s)
-	r = Raum{ID: b.ID, Name: strings.TrimSpace(b.Name), Google: b.Google, Art: ArtAndere, Titel: d.Titel, Von: d.Von, Spielt: d.Spielt, Springt: d.Springt, Sekunden: d.Sekunden, Laut: d.Laut, Spieler: s.EntityID, ma: ma}
+	r = Raum{ID: b.ID, Name: strings.TrimSpace(b.Name), Google: b.Google, Art: ArtAndere, Titel: d.Titel, Von: d.Von, Spielt: d.Spielt, Springt: d.Springt, Sekunden: d.Sekunden, Laut: d.Laut, Spieler: s.EntityID, Standard: b.Standard, ma: ma}
 	r.Dauer, _ = s.Attributes["media_duration"].(float64)
+	r.Inhalt, _ = s.Attributes["media_content_type"].(string)
 	r.Schlaf, r.Seit = l.schlaf(ctx, b.ID), l.seitWann(b.ID)
 	if war := l.war(s.EntityID); war.adresse != "" && spieltNoch(s, war.adresse, war) {
 		r.lauf, r.Art, r.Wer, r.Umzug = war, war.art, war.wer, true

@@ -37,6 +37,21 @@ func (s *Service) HatFolge(ctx context.Context, person, adresse string) (bool, e
 	return slices.ContainsFunc(ks, func(k kanal) bool { return k.hat(adresse) }), err
 }
 
+// Welche is the episode of person's podcasts whose sound adresse is, and its
+// podcast's feed; of feeds read before only, for nobody waits for it.
+func (s *Service) Welche(person, adresse string) (f Folge, feed string, da bool) {
+	abos, _ := s.Meine(person)
+	s.feedsMu.Lock()
+	defer s.feedsMu.Unlock()
+	for _, a := range abos {
+		fs := s.feeds[a.Feed].k.folgen
+		if i := slices.IndexFunc(fs, func(f Folge) bool { return f.Klang == adresse }); i >= 0 {
+			return fs[i], a.Feed, true
+		}
+	}
+	return Folge{}, "", false
+}
+
 // alle are the podcasts of abos in their order, read side by side, four at a
 // time; one that did not answer is empty, and an error says so.
 func (s *Service) alle(ctx context.Context, abos []Abo, frisch time.Duration) (ks []kanal, err error) {

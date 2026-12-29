@@ -167,6 +167,7 @@ func tabelle(s site) []modul.Route {
 	s.napi.Usage, s.napi.MusicInbox = s.usage, s.musik // the app's songs and ZIPs go where the Musik page looks (haus#107)
 	s.napi.Gesehen = s.gesehen
 	s.napi.Boxen = s.napi.Lautsprecher() // one for the app, the guest's page and the guest's app
+	s.napi.Mit = player.NeueMitschrift(s.napi.Boxen, s.napi.Hoeren)
 	s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
 	// a contact's links in the phones' cards, the same as on its page (owner 2026-11-05)
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
@@ -302,11 +303,8 @@ func familyOf(s site) pages.StartConfig {
 	}
 	family.Anzeigen = s.anzeigen
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
-	if s.napi.Boxen != nil { // a display as a child's player (homes#647)
-		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts}
-		if s.napi.Hoeren != nil {
-			family.Kinder.Regal = s.napi.Hoeren.Regal
-		}
+	if s.napi.Mit != nil { // a display as a child's player (homes#647)
+		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts, Regal: s.napi.Hoeren.Regal, Mit: s.napi.Mit}
 	}
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {

@@ -16,10 +16,13 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/buecher"
+	"github.com/mdopp/homes/internal/buecher/buecherfake"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/notes"
@@ -243,21 +246,21 @@ func TestAnzeigeHoerenAussuchen(t *testing.T) {
 	fake, cfg, _, nord := gastMitMusik(t, alleMusik)
 	fake.ApplyCalls(true)
 	a := anzeige.Anzeige{ID: "d1", Raum: "Küche", Von: "anna"}
-	h := hoerenLesen(t.Context(), cfg, a.Raum)
+	h := hoerenLesen(t.Context(), cfg, a)
 	if h.Box != "Küchenbox" || len(h.Sender) != 1 || len(h.Stumm) != 0 {
 		t.Fatalf("%+v", h)
 	}
 	ctx := daheim.Erlaubt(t.Context())
 	flur := a
 	flur.Raum = "Flur"
-	if err := raumSpielen(ctx, cfg, flur, h.Sender[0].ID); !errors.Is(err, player.ErrKeinLautsprecher) {
+	if err := raumSpielen(ctx, cfg, flur, h.Sender[0].ID, ""); !errors.Is(err, player.ErrKeinLautsprecher) {
 		t.Errorf("a room without a speaker: %v", err)
 	}
-	if b := hoerenBild(hoerenLesen(t.Context(), cfg, flur.Raum)); len(b.Zeilen) != 0 || b.Leer != "In diesem Raum steht kein Lautsprecher." {
+	if b := hoerenBild(hoerenLesen(t.Context(), cfg, flur), "", ""); len(b.Zeilen) != 0 || b.Leer != "In diesem Raum steht kein Lautsprecher." {
 		t.Errorf("%+v", b)
 	}
 	for _, id := range []string{"sender:http://woanders.example/strom", "playlists:p1", "buecher:b1"} {
-		if err := raumSpielen(ctx, cfg, a, id); !errors.Is(err, anzeige.ErrWeg) {
+		if err := raumSpielen(ctx, cfg, a, id, ""); !errors.Is(err, anzeige.ErrWeg) {
 			t.Errorf("%s, which nobody offered: %v", id, err)
 		}
 	}
@@ -265,7 +268,7 @@ func TestAnzeigeHoerenAussuchen(t *testing.T) {
 		t.Fatalf("played %d already", n)
 	}
 	for i, id := range []string{"sender:" + nord} {
-		if err := raumSpielen(ctx, cfg, a, id); err != nil {
+		if err := raumSpielen(ctx, cfg, a, id, ""); err != nil {
 			t.Fatal(err)
 		}
 		for n := 0; n < 2000; n++ {
@@ -299,8 +302,162 @@ func TestHoerenBildSagtWasFehlt(t *testing.T) {
 		"In diesem Raum steht kein Lautsprecher.":                  {},
 		saysAnzeigeHaus: {Stumm: []string{"boxen"}},
 	} {
-		if b := hoerenBild(h); b.Leer != will || len(b.Zeilen) != 0 {
+		if b := hoerenBild(h, "", ""); b.Leer != will || len(b.Zeilen) != 0 {
 			t.Errorf("%s: %+v", will, b)
+		}
+	}
+}
+
+// Ein Display, das einer Person gehört, zeigt deren Playlists, Hörbücher und
+// Podcasts. Dasselbe Display für alle oder für jemand anderen zeigt nichts
+// davon und spielt es auch nicht auf Zuruf. Ein Admin gibt es sich selbst oder
+// jemandem ohne Konto, nie einer anderen Person mit Konto.
+func TestDisplayGehoertEinerPerson(t *testing.T) {
+	fake, cfg, _, _ := gastMitMusik(t, alleMusik)
+	fake.ApplyCalls(true)
+	regal := t.TempDir()
+	if err := buecherfake.Lege(regal, "H. M./Der Wal/01.mp3", buecherfake.MP3(600, "")); err != nil {
+		t.Fatal(err)
+	}
+	b := buecher.Open(regal, t.TempDir())
+	cfg.GastMusik.Boxen.Buch = b.Eines
+	cfg.Kinder = &KinderSpieler{Boxen: cfg.GastMusik.Boxen, Regal: b, Mit: player.NeueMitschrift(cfg.GastMusik.Boxen, player.Open(b, t.TempDir()))}
+	var err error
+	if cfg.Anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	code, _, _ := cfg.Anzeigen.Anbieten("anna")
+	a, _, err := cfg.Anzeigen.Einloesen(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for wem, will := range map[string]error{"ben": anzeige.ErrWeg, "ohne: ": anzeige.ErrName, "ohne:" + strings.Repeat("x", 41): anzeige.ErrName, "anna": nil, "": nil} {
+		if err := gehoertSetzen(cfg, "anna", a.ID, wem); !errors.Is(err, will) {
+			t.Errorf("%q: %v", wem, err)
+		}
+	}
+	for _, wem := range []string{"ohne:Emil", "ohne: emil "} { // the same child
+		if err := gehoertSetzen(cfg, "anna", a.ID, wem); err != nil {
+			t.Error(err)
+		}
+	}
+	if l := anzeigeLeute(cfg, "anna"); len(l) != 2 || l[0] != (azDing{"anna", "Anna"}) || l[1] != (azDing{"ohne:Emil", "Emil"}) {
+		t.Errorf("%+v", l)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	arten := func(wem string) (azHoeren, string) {
+		a.Raum, a.Gehoert = "Küche", wem
+		h := hoerenLesen(ctx, cfg, a)
+		var s []string
+		for _, l := range h.Listen {
+			s = append(s, l.ID)
+		}
+		return h, strings.Join(s, " ")
+	}
+	h, got := arten("anna")
+	if got != "playlists buecher sender" || len(h.Stumm) != 0 {
+		t.Fatalf("anna: %q %+v", got, h)
+	}
+	lied, buch := h.Listen[0].Dinge[0], h.Listen[1].Dinge[0]
+	if len(h.Listen[0].Dinge) != 2 || lied.Text != "Sommerfest" || buch.Text != "Der Wal" {
+		t.Errorf("%+v", h.Listen)
+	}
+	if _, got := arten("ben"); got != "buecher sender" {
+		t.Errorf("ben: %q", got)
+	}
+	if err := raumSpielen(ctx, cfg, a, lied.ID, ""); !errors.Is(err, anzeige.ErrWeg) {
+		t.Errorf("ben's display plays anna's: %v", err)
+	}
+	for _, wem := range []string{"", "ohne:Emil"} {
+		if _, got := arten(wem); got != "" {
+			t.Errorf("%q: %q", wem, got)
+		}
+		for _, id := range []string{lied.ID, buch.ID} {
+			if err := raumSpielen(ctx, cfg, a, id, ""); !errors.Is(err, anzeige.ErrWeg) {
+				t.Errorf("%q plays %s: %v", wem, id, err)
+			}
+		}
+	}
+	if n := gespielt(fake); n != 0 {
+		t.Fatalf("played %d", n)
+	}
+	h, _ = arten("anna")
+	if x := hoerenBild(h, kinderbild.Buecher, ""); x.An != kinderbild.Buecher || len(x.Listen) != 3 || len(x.Zeilen) != 1 {
+		t.Errorf("%+v", x)
+	}
+	for i, id := range []string{lied.ID, buch.ID} {
+		if err := raumSpielen(ctx, cfg, a, id, ""); err != nil {
+			t.Fatal(err)
+		}
+		for n := 0; n < 1000 && gespielt(fake) != i+1; n++ {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if gespielt(fake) != i+1 {
+			t.Errorf("%s: played %d", id, gespielt(fake))
+		}
+	}
+}
+
+// Ein Raum mit mehreren Geräten: es spielt auf seinem Standard, nicht auf dem,
+// das heißt wie der Raum; ein anderes lässt sich aussuchen, keins aus einem
+// anderen Raum. Neben einem Film steht kein Radio.
+func TestDisplaySpieltAufDemStandard(t *testing.T) {
+	fake, cfg, _, nord := gastMitMusik(t, alleMusik)
+	fake.ApplyCalls(true)
+	fake.SetLabels([]map[string]any{{"label_id": "std", "name": ha.StandardLabel}})
+	raeume := func(labels []string) {
+		fake.SetRegistries([]map[string]any{{"area_id": "kueche", "name": "Küche"}, {"area_id": "bad", "name": "Bad"}}, nil,
+			[]map[string]any{{"entity_id": "media_player.kueche", "area_id": "kueche", "platform": "music_assistant"},
+				{"entity_id": "media_player.tv", "area_id": "kueche", "platform": "music_assistant", "labels": labels},
+				{"entity_id": "media_player.bad_ma", "area_id": "bad", "platform": "music_assistant"}})
+		cfg.HA = &ha.Client{URL: cfg.HA.URL, Token: cfg.HA.Token} // what it had read before is gone
+		cfg.GastMusik.Boxen.HA = cfg.HA
+	}
+	kann := 512.0 + 1 + 4096
+	fake.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": kann})
+	fake.Set("media_player.tv", "idle", map[string]any{"friendly_name": "Fernseher", "supported_features": kann})
+	a := anzeige.Anzeige{ID: "d1", Raum: "Küche"}
+	raeume(nil)
+	if h := hoerenLesen(t.Context(), cfg, a); h.Box != "Küche" || len(h.Boxen) != 2 {
+		t.Fatalf("without a standard: %+v", h)
+	}
+	raeume([]string{"std"})
+	h := hoerenLesen(t.Context(), cfg, a)
+	if h.Box != "Fernseher" || len(h.Boxen) != 2 || h.Boxen[1].Text != "Küche" {
+		t.Fatalf("the standard: %+v", h)
+	}
+	if b := hoerenBild(h, "", h.Boxen[1].ID); b.Box != "Küche" || !b.Mehrere {
+		t.Errorf("%+v", b)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	if err := raumSpielen(ctx, cfg, a, "sender:"+nord, "media_player.bad_ma"); !errors.Is(err, player.ErrKeinLautsprecher) {
+		t.Errorf("another room's: %v", err)
+	}
+	auf := func(wahl, will string) {
+		t.Helper()
+		n := gespielt(fake)
+		if err := raumSpielen(ctx, cfg, a, "sender:"+nord, wahl); err != nil {
+			t.Fatal(err)
+		}
+		for range 1000 {
+			if _, da := cfg.GastMusik.begonnen(a.Raum); !da {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		cs := slices.DeleteFunc(slices.Clone(fake.Calls()), func(c hafake.Call) bool { return c.Service != "play_media" })
+		if len(cs) != n+1 || cs[n].Data["entity_id"] != will {
+			t.Errorf("%q: %+v", wahl, cs)
+		}
+	}
+	auf("", "media_player.tv")
+	auf("media_player.kueche", "media_player.kueche")
+
+	fake.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": kann})
+	for art, film := range map[string]bool{"movie": true, "": true, "music": false} {
+		fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Der Nachbar", "media_content_type": art})
+		if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || l == nil || l.Film != film {
+			t.Errorf("%q: %+v %v", art, l, err)
 		}
 	}
 }

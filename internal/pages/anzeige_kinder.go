@@ -68,6 +68,7 @@ type KinderSpieler struct {
 	Boxen *player.Lautsprecher
 	Pods  *podcasts.Service // nil: no podcasts
 	Regal *buecher.Regal    // nil: no audiobooks
+	Mit   *player.Mitschrift
 
 	mu     sync.Mutex
 	stand  map[string]kinderStand // by display
@@ -224,7 +225,7 @@ func (k *KinderSpieler) tun(ctx context.Context, a anzeige.Anzeige, f kinderbild
 		if d := a.Kinder.Dinge[i]; d == s.ding && !s.fehler && k.jetzt(ctx, a, s) != nil { // it is on: only look at it
 			k.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 		} else {
-			k.spielen(ctx, a, d, 0)
+			k.spielen(ctx, a, d, folgeWeiter)
 		}
 	case kinderbild.Vorige:
 		k.spielen(ctx, a, s.ding, s.folge-1)
@@ -259,8 +260,8 @@ func (k *KinderSpieler) steuern(ctx context.Context, a anzeige.Anzeige, s kinder
 func (k *KinderSpieler) spielen(ctx context.Context, a anzeige.Anzeige, d anzeige.Ding, n int) {
 	seit := time.Now()
 	neu := kinderStand{seite: k.lesen(a.ID).seite, spieler: true, ding: d, seit: seit}
-	var err error
-	neu.adresse, neu.worte, neu.folge, neu.mehr, err = k.stueck(ctx, d, n)
+	st, err := k.stueck(ctx, a.Person(), d, n)
+	neu.adresse, neu.worte, neu.folge, neu.mehr = st.adresse, st.worte, st.folge, st.mehr
 	if err != nil {
 		protokoll.Printf("homes: anzeige %s: nothing to play: %v", protokoll.Wort(a.ID), err)
 		neu.adresse, neu.fehler = "-", true
@@ -272,7 +273,7 @@ func (k *KinderSpieler) spielen(ctx context.Context, a anzeige.Anzeige, d anzeig
 	go func() {
 		defer ende()
 		k.leise(ctx, a)
-		_, _, err := k.Boxen.Spielen(ctx, a.Kinder.Box, neu.adresse, 0, neu.worte)
+		err := k.Mit.Spielen(ctx, a.Kinder.Box, st.adresse, st.worte, a.Person(), st.stelle)
 		if err == nil {
 			return
 		}
@@ -285,20 +286,41 @@ func (k *KinderSpieler) spielen(ctx context.Context, a anzeige.Anzeige, d anzeig
 	}()
 }
 
-// stueck is what the speaker is told of d.
-func (k *KinderSpieler) stueck(ctx context.Context, d anzeige.Ding, n int) (adresse string, w player.Worte, folge int, mehr bool, err error) {
+// folgeWeiter is the episode person is in the middle of, else the newest.
+const folgeWeiter = -1
+
+// kinderStueck is what the speaker is told, and what a place in it is kept under.
+type kinderStueck struct {
+	adresse string
+	worte   player.Worte
+	stelle  player.Stelle
+	folge   int
+	mehr    bool
+}
+
+// stueck is d for person, of a podcast its episode n or folgeWeiter.
+func (k *KinderSpieler) stueck(ctx context.Context, person string, d anzeige.Ding, n int) (kinderStueck, error) {
 	if d.Art == anzeige.Buch {
-		return player.BuchAdresse(d.ID), player.Worte{Titel: d.Titel}, 0, false, nil
+		st := player.Stelle{Buch: d.ID, Titel: d.Titel}
+		if b, err := k.Regal.Eines(d.ID); err == nil {
+			st.Dauer = b.Dauer
+		}
+		return kinderStueck{adresse: player.BuchAdresse(d.ID), worte: player.Worte{Titel: d.Titel}, stelle: st}, nil
 	}
 	if k.Pods == nil {
-		return "", w, 0, false, podcasts.ErrNoFeed
+		return kinderStueck{}, podcasts.ErrNoFeed
 	}
 	fs, bild, err := k.Pods.Podcast(ctx, d.ID)
 	if err != nil || len(fs) == 0 {
-		return "", w, 0, false, cmp.Or(err, podcasts.ErrNoFeed)
+		return kinderStueck{}, cmp.Or(err, podcasts.ErrNoFeed)
+	}
+	if n == folgeWeiter {
+		mitten := k.Mit.Zuletzt(person, d.ID)
+		n = slices.IndexFunc(fs, func(f podcasts.Folge) bool { return f.ID == mitten })
 	}
 	n = min(max(n, 0), len(fs)-1)
-	return fs[n].Klang, player.Worte{Titel: fs[n].Titel, Von: d.Titel, Bild: bild}, n, n < len(fs)-1, nil
+	return kinderStueck{fs[n].Klang, player.Worte{Titel: fs[n].Titel, Von: d.Titel, Bild: bild},
+		player.Stelle{Feed: d.ID, Folge: fs[n].ID, Titel: fs[n].Titel}, n, n < len(fs)-1}, nil
 }
 
 // leise brings a speaker somebody left louder than the parents allow down, before it plays.

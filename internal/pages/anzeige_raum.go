@@ -33,6 +33,9 @@ type raumStand struct {
 	rezepte  []azRezept // as they were when the page was opened
 	stumm    bool       // they were not reached
 	vorrat   []kinderbild.Vorrat
+	boxen    []azDing // the room's speakers, when their page was opened
+	liste    string   // the list it was opened from
+	box      string   // the one chosen for what is begun next; "": the room's own
 	beruehrt time.Time
 }
 
@@ -99,6 +102,7 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 	s.beruehrt = now
 	defer func() { b.setzen(a.ID, s) }()
 	n, _ := strconv.Atoi(f.ID)
+	vorher := s.wo
 	switch f.Tun {
 	case kinderbild.Seite:
 		s.seite = n
@@ -115,9 +119,14 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 			s.vorrat, err = vorratLesen(r.Context(), cfg.Einkauf)
 			return err
 		}
+		if f.ID == kinderbild.Boxen {
+			s.boxen, s.liste = hoerenLesen(r.Context(), cfg, *a).Boxen, vorher
+		}
 		if f.ID == "" {
 			s.rezepte = nil
 		}
+	case kinderbild.Box:
+		s.wo, s.seite, s.box = s.liste, 0, f.ID
 	case kinderbild.Drauf:
 		i := slices.IndexFunc(s.vorrat, func(v kinderbild.Vorrat) bool { return v.Text == f.ID })
 		if i < 0 {
@@ -144,8 +153,9 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		s.wo = kinderbild.Hoeren // paused, it stays in sight
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "musik", Name: musikWort[f.Tun]})
 	case kinderbild.Spielen:
-		s.wo, s.seite = kinderbild.Hoeren, 0
-		return anzeigeTat(r, cfg, *a, azFrage{Tun: "spielen", ID: f.ID})
+		box := s.box
+		s.wo, s.seite, s.box = kinderbild.Hoeren, 0, ""
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "spielen", ID: f.ID, Name: box})
 	default: // haken, weg
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: f.Tun, ID: f.ID})
 	}
@@ -219,6 +229,12 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 			return kinderbild.LaengerSeite(l.Timer[i])
 		}
 		s.wo = "" // it rang meanwhile
+	case s.wo == kinderbild.Boxen:
+		var zs []kinderbild.RaumZeile
+		for _, x := range s.boxen {
+			zs = append(zs, kinderbild.RaumZeile{ID: x.ID, Text: x.Text})
+		}
+		return kinderbild.Auswahl("Worauf soll es spielen?", zs, saysAnzeigeHaus, kinderbild.Box, s.seite, s.liste)
 	case s.wo == kinderbild.Timers:
 		return kinderbild.TimerSeite()
 	case s.wo == kinderbild.Rezepte:
@@ -239,9 +255,9 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	bild := raumBild(l, now)
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
 	switch s.wo {
-	case kinderbild.Hoeren, kinderbild.Sender:
+	case kinderbild.Hoeren, kinderbild.Sender, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Podcasts:
 		if s.wo != kinderbild.Hoeren || bild.Musik == nil {
-			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a.Raum))
+			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a), s.wo, s.box)
 		}
 	}
 	return kinderbild.Raum(bild, s.wo, s.seite)

@@ -54,6 +54,7 @@ type GastMusik struct {
 	covers map[string]gastCover // by invitation
 
 	beginnt map[string]raumBeginn // by room: what its display asked for and does not play yet
+	eigenes map[string]eigenes    // by person: what their own displays offer
 }
 
 // boxen are the speakers e lets the guest play on: invited themselves, or as

@@ -191,6 +191,9 @@ type Config struct {
 	// Boxen are the house's speakers (Lautsprecher), one for the household
 	// and its guests: it knows what was started where; nil: made here
 	Boxen *player.Lautsprecher
+	// Mit keeps a person's place while one of Boxen plays for them, for the
+	// app and the displays; nil: nobody's is kept
+	Mit *player.Mitschrift
 	// Sammlung: the household's music in the app's player (musik_spieler.go); nil: no /napi/hoeren/musik
 	Sammlung *sammlung.Service
 	// Party: the door that opens Music Assistant's party for guests (party.go); nil: no /napi/hoeren/party
@@ -411,7 +414,7 @@ func Gruppen(c Config) map[string][]modul.Route {
 		laeuftAPI{boxen: boxen, musik: c.Sammlung, witness: c.Witness, whoami: c.Whoami}.routes(gs)
 	}
 	if pods := c.Haushalt.Podcasts; pods != nil && c.Hoeren != nil { // the app's player (owner 2026-12-24)
-		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: boxen, witness: c.Witness, whoami: c.Whoami, radio: c.Radio, ueber: c.Ueber}.routes(gs)
+		hoerenAPI{stellen: c.Hoeren, pods: pods, boxen: boxen, mit: c.Mit, witness: c.Witness, whoami: c.Whoami, radio: c.Radio, ueber: c.Ueber}.routes(gs)
 	}
 	if c.Sammlung != nil { // the music in it (owner 2026-12-25)
 		spielerAPI{musik: c.Sammlung, boxen: boxen, witness: c.Witness, whoami: c.Whoami}.routes(gs)

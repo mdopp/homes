@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/app"
@@ -82,6 +83,7 @@ type (
 		Laut   bool   `json:"laut,omitempty"`   // it can be louder and quieter
 		Wartet bool   `json:"wartet,omitempty"` // it was only just asked for, or did not begin: von says which
 		Bild   string `json:"bild,omitempty"`   // changes with the cover, which is …/cover
+		Film   bool   `json:"film,omitempty"`   // the television's, or another app's, and no music: no radio beside it
 		dort   player.Raum
 	}
 	// azStrom in watts: grid above zero is bought, below it is fed in; the battery's percent.
@@ -115,6 +117,8 @@ type (
 		Akku    *int      `json:"akku,omitempty"`    // %
 		Gesehen int64     `json:"gesehen,omitempty"` // ms, to the hour
 		Kinder  *azKinder `json:"kinder,omitempty"`  // it is a child's player
+		Gehoert string    `json:"gehoert,omitempty"` // whose it is, as in leute; none: everybody's
+		Wem     string    `json:"wem,omitempty"`     // their name
 	}
 	// azDose is a switch a display may charge on, with its room.
 	azDose struct {
@@ -126,6 +130,7 @@ type (
 		Anzeigen []azEintrag `json:"anzeigen"`
 		Raeume   []string    `json:"raeume"`
 		Stimmen  []azStimme  `json:"stimmen,omitempty"`  // the voice devices, and in which room each stands
+		Leute    []azDing    `json:"leute"`              // whom the asking admin may give a display to
 		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
 		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
 		Auswahl  *azAuswahl  `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
@@ -144,6 +149,8 @@ func azNein(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, anzeige.ErrWeg):
 		azFehler(w, http.StatusGone, saysAnzeigeFort)
+	case errors.Is(err, anzeige.ErrName):
+		azFehler(w, http.StatusBadRequest, "Schreib einen Namen mit höchstens 40 Zeichen.")
 	case errors.Is(err, anzeige.ErrVoll):
 		azFehler(w, http.StatusConflict, saysAnzeigeVoll)
 	case errors.Is(err, daheim.ErrDraussen):
@@ -190,7 +197,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case r.URL.Path == anzeigeCoverPfad && r.Method == http.MethodGet:
 			bilder.covers.sagen(w, r, cfg, a.Raum)
 		case r.URL.Path == anzeigeHoerenPfad && r.Method == http.MethodGet:
-			fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a.Raum))
+			fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a))
 		case r.URL.Path == anzeigeVorratPfad && r.Method == http.MethodGet:
 			vorratSagen(w, r, cfg)
 		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
@@ -270,7 +277,7 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 	case "musik":
 		return musikTat(r.Context(), cfg, a.Raum, f.Name)
 	case "spielen":
-		return raumSpielen(r.Context(), cfg, a, f.ID)
+		return raumSpielen(r.Context(), cfg, a, f.ID, f.Name)
 	case "akku":
 		cfg.Anzeigen.Akku(a.ID, f.Prozent)
 		return nil
@@ -467,6 +474,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				out.Stimmen = stimmen(states, reg)
 			}
 		}
+		out.Leute = anzeigeLeute(cfg, person)
 		for _, a := range cfg.Anzeigen.Alle() {
 			out.Anzeigen = append(out.Anzeigen, azEintragVon(cfg, a))
 		}
@@ -487,8 +495,49 @@ func adminFragt(w http.ResponseWriter, r *http.Request, cfg StartConfig, person 
 	return true
 }
 
+// anzeigeWem is the name of whom a display belongs to.
+func anzeigeWem(id string) string {
+	if name, ohne := strings.CutPrefix(id, anzeige.OhneZugang); ohne {
+		return name
+	}
+	return capital(id)
+}
+
+// anzeigeLeute are the asking admin and the people without an account. A
+// display shows what its person hears to everybody in the room, so an admin
+// gives it to themselves, and to nobody else who has an account.
+func anzeigeLeute(cfg StartConfig, person string) []azDing {
+	out := []azDing{{ID: person, Text: anzeigeWem(person)}}
+	for _, a := range cfg.Anzeigen.Alle() {
+		d := azDing{ID: a.Gehoert, Text: anzeigeWem(a.Gehoert)}
+		if strings.HasPrefix(a.Gehoert, anzeige.OhneZugang) && !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// gehoertSetzen gives the display id to wem: the admin, a name without an account, or everybody ("").
+func gehoertSetzen(cfg StartConfig, person, id, wem string) error {
+	if name, ohne := strings.CutPrefix(wem, anzeige.OhneZugang); ohne {
+		name = strings.Join(strings.Fields(name), " ")
+		if name == "" || len([]rune(name)) > 40 || strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+			return anzeige.ErrName
+		}
+		for _, d := range anzeigeLeute(cfg, person)[1:] { // „max“ is the Max there is
+			if strings.EqualFold(d.Text, name) {
+				name = d.Text
+			}
+		}
+		wem = anzeige.OhneZugang + name
+	} else if wem != "" && wem != person {
+		return anzeige.ErrWeg
+	}
+	return cfg.Anzeigen.Gehoeren(id, wem)
+}
+
 func azEintragVon(cfg StartConfig, a anzeige.Anzeige) azEintrag {
-	e := azEintrag{ID: a.ID, Raum: a.Raum, Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
+	e := azEintrag{ID: a.ID, Raum: a.Raum, Gehoert: a.Gehoert, Wem: anzeigeWem(a.Gehoert), Dose: a.Dose, Fragen: a.Raum != "" && !a.Gefragt}
 	if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
 		e.Akku = &p
 	}
@@ -520,6 +569,8 @@ func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l *
 		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d azDose) bool { return d.ID == f.Name }) {
 			return cfg.Anzeigen.Stecken(f.ID, f.Name)
 		}
+	case "gehoert": // "": everybody's
+		return gehoertSetzen(cfg, person, f.ID, f.Name)
 	case "stimme":
 		return stimmeStellen(r.Context(), cfg, f.ID, f.Name)
 	case "auswahl": // changes nothing

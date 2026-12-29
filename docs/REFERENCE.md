@@ -308,8 +308,15 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   speaker, "" without one),"sender":[{"id","text"}],"stumm"}`: the household's stations.
   A display in a shared room is nobody's, so nobody's playlists and no audiobook,
   whose place would be somebody's; what is one child's is the child's player,
-  below. `POST {"tun":"spielen","id"}` starts a station on
-  that speaker; until it plays `laeuft` says `wartet: true` with „Startet …“ in
+  below. A display that belongs to a person with an account has `listen`
+  (`[{"id":"playlists"|"buecher"|"podcasts"|"sender","text","dinge":[{"id","text"}]}]`,
+  only kinds with something in them, books in the middle first): theirs alone.
+  `box` is the room's standard speaker (HA's label „Standard-Lautsprecher“, set
+  under the gear), without one the one named like the room, else a Google one;
+  `boxen` (`[{"id","text"}]`) is there when the room has several.
+  `film: true` on `laeuft` is a television's or another app's and no music.
+  `POST {"tun":"spielen","id","name"}` starts one of these on
+  that speaker, or on `name`, the id of another of `boxen`; until it plays `laeuft` says `wartet: true` with „Startet …“ in
   `von`, and for half a minute why not if it did not.
 - **The weather** (`anzeige_wetter.go`, owner 2026-12-29): `wetter` is what a
   weather entity of Home Assistant says (`grad`, `art` its condition, `wort`,
@@ -370,6 +377,16 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the
   app's newest version, the app then reads the same QR code) for the QR
   code, `{"tun":"raum","id","name"}` moves one, `{"tun":"weg","id"}` ends it.
+  `{"tun":"gehoert","id","name"}` says whose it is (owner 2026-12-29): `""`
+  everybody's, the asking admin's own login, or `ohne:<name>` for a person
+  without an account, a child; never another person with an account, for a
+  display shows what is theirs to the whole room. `leute` offers them
+  (`[{"id","text"}]`), an entry carries `gehoert` and `wem`, their name.
+  **Places** (`internal/player/mitschrift.go`): what a person starts on a
+  speaker, from their phone, their display or the child's player that is theirs,
+  begins where they stopped, and Homes keeps how far the speaker is every 15
+  seconds until something else plays there. Not kept: what was begun by voice,
+  and after a restart of Homes the rest of what was playing.
   `{"tun":"dose","id","name":"switch.…"}` names the plug its charger hangs on
   (`dosen` offers them with their `raum`, `""` none; `fragen` on a display:
   its room was chosen and nobody said the plug yet, also after a move, which

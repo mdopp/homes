@@ -43,7 +43,8 @@ func TestAnzeigeKinder(t *testing.T) {
 	if cfg.Anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Kinder = &KinderSpieler{Pods: pods, Boxen: &player.Lautsprecher{HA: cfg.HA, Fetch: abruf.Fetcher{AllowPrivate: true}, Schritt: time.Millisecond}}
+	boxen, hoeren := &player.Lautsprecher{HA: cfg.HA, Fetch: abruf.Fetcher{AllowPrivate: true}, Schritt: time.Millisecond}, player.Open(nil, t.TempDir())
+	cfg.Kinder = &KinderSpieler{Pods: pods, Boxen: boxen, Mit: &player.Mitschrift{Boxen: boxen, Stellen: hoeren, Takt: 5 * time.Millisecond}}
 	cfg.Einrichtung = &einrichten.Quellen{Module: &modul.Liste{}, Admins: &einrichten.Admins{Liste: func() ([]string, bool) { return []string{"anna"}, true }}}
 	code, _, _ := cfg.Anzeigen.Anbieten("anna")
 	a, key, err := cfg.Anzeigen.Einloesen(code)
