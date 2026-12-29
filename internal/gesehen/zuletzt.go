@@ -18,7 +18,6 @@ const (
 	SagtJellyfinNoUser = "In Jellyfin hast du noch kein Konto. Melde dich einmal in Jellyfin an; danach steht hier, was du schaust."
 	SagtJellyfinNone   = "Noch nichts zu Ende geschaut."
 	SagtABSDown        = "Audiobookshelf antwortet gerade nicht. Lade die Seite gleich noch einmal."
-	SagtABSNoUser      = "In Audiobookshelf hast du noch kein Konto. Melde dich einmal in Audiobookshelf an; danach steht hier, was du hörst."
 	SagtABSNone        = "Noch kein Hörbuch angefangen."
 	SagtNaechstes      = "Ein Film, eine Serie oder ein Buch, das du als Nächstes willst: Es kommt auf die Wunschliste „" + ListName + "“ – außer die Box hat es schon oder du hast es schon gesehen."
 	SagtWunschDown     = "Die Wunschliste ist gerade nicht erreichbar. Versuch es gleich noch einmal; dein Titel steht noch im Feld."
@@ -52,7 +51,7 @@ type dienst struct {
 
 var (
 	schauen = dienst{"Geschaut", "jellyfin", jellyfin.ErrNoUser, [3]string{SagtJellyfinNoUser, SagtJellyfinDown, SagtJellyfinNone}}
-	hoeren  = dienst{"Gehört", "audiobookshelf", abs.ErrNoUser, [3]string{SagtABSNoUser, SagtABSDown, SagtABSNone}}
+	hoeren  = dienst{"Gehört", "audiobookshelf", abs.ErrNoUser, [3]string{SagtABSNone, SagtABSDown, SagtABSNone}}
 )
 
 // Geschaut is what person watched last in Jellyfin; never anybody else's.

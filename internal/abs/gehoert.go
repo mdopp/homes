@@ -2,7 +2,6 @@ package abs
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"sort"
@@ -17,8 +16,8 @@ import (
 // family member's — GET /api/users/:id, as UserController.findOne answers
 // it, with each progress's displayTitle. Reading only.
 
-// ErrNoUser is a person without an account in Audiobookshelf (they never
-// signed in there).
+// ErrNoUser is a person without an account in Audiobookshelf: only who signed
+// in there while it had a page (until 2026-12-29) has one; Homes plays without.
 var ErrNoUser = protokoll.Errorf("kein Konto in Audiobookshelf")
 
 // Gehoert is one book a person listened to: its title, how far (0–1),
@@ -128,34 +127,4 @@ func (c *Client) HatBuch(ctx context.Context, title string, plain func(string) s
 		}
 	}
 	return "", false, nil
-}
-
-// HatGeraet: has the person listened in an Audiobookshelf app on a phone?
-// GET /api/users/:id/listening-sessions, the newest 50: ABS's DeviceInfo
-// gives a phone's session an sdkVersion (Android) or a model (iOS), the
-// web page neither. A person ABS does not know has none.
-func (c *Client) HatGeraet(ctx context.Context, person string) (bool, error) {
-	id, err := c.userID(ctx, person)
-	if errors.Is(err, ErrNoUser) {
-		return false, nil
-	} else if err != nil {
-		return false, err
-	}
-	var out struct {
-		Sessions []struct {
-			DeviceInfo struct {
-				SDKVersion string `json:"sdkVersion"`
-				Model      string `json:"model"`
-			} `json:"deviceInfo"`
-		} `json:"sessions"`
-	}
-	if err := c.do(ctx, http.MethodGet, "/api/users/"+url.PathEscape(id)+"/listening-sessions?itemsPerPage=50", nil, &out); err != nil {
-		return false, err
-	}
-	for _, s := range out.Sessions {
-		if s.DeviceInfo.SDKVersion != "" || s.DeviceInfo.Model != "" {
-			return true, nil
-		}
-	}
-	return false, nil
 }

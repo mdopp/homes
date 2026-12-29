@@ -188,23 +188,19 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   that is on and has an app is one task per person
   (`internal/einrichten`), „<Titel> auf dem Handy einrichten“, and so is
   the Homes app; a module that is off has none. Today: Sprechen
-  (Signal, with `HOMES_BOTE_SIGNAL`), and four modules Homes only leads
+  (Signal, with `HOMES_BOTE_SIGNAL`), and three modules Homes only leads
   to, on while Laib runs their service (`laib status`, asked at start,
   again every 30 s doubling to 5 min until Laib answers, then hourly;
   until the first answer they are not listed at all, never „Hier
   anfordern“): `fotos` (immich, the Immich app), `passwoerter` (vaultwarden,
-  Bitwarden), `filme` (media, Jellyfin), `hoerbuecher` (audiobookshelf,
-  the Audiobookshelf app, „Hörbücher und Podcasts“; owner 2026-11-04 — on
-  without Homes' ABS token too, and the only task for that app: Podcasts
-  has none). Kalender has no setup task (owner
+  Bitwarden), `filme` (media, Jellyfin); Audiobookshelf has none
+  since 2026-12-29, Homes plays its books and its page is gone. Kalender has no setup task (owner
   2026-11-04: the iPhone's way is to be thought anew first). A task is done when Homes can
   tell — a phone paired for the person (the Homes app), the phone
   reporting the module's app installed (`POST /napi/einrichtung/apps`),
   the module's service having seen a device or app login of theirs —
   Jellyfin a device other than its web page (`GET /Devices` with
-  `HOMES_JELLYFIN_KEY`), Audiobookshelf a listening session from its
-  phone app (`GET /api/users/:id/listening-sessions` with
-  `HOMES_ABS_TOKEN`), and where Homes holds no such key Laib's own
+  `HOMES_JELLYFIN_KEY`), and where Homes holds no such key Laib's own
   checks (owner 2026-12-11; laib docs/DATA.md, flow 40): Immich a
   phone-app session (`fotos`), the Bote a first message answered
   (`sprechen`), each a login in `laib status immich|bote`'s field „gesehen“
@@ -4259,8 +4255,8 @@ or answers no JSON does not fit.
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time
   ahead counts as now). The later one wins. `hoeren.json` in HOMES_DATA, by
   person, the last 3,000 each. A book's `sekunden` are over the whole book.
-- **A book's position is also in the person's Audiobookshelf account**, so
-  one begun in its app goes on here and the other way round. Only the
+- **A book's position is also in the person's Audiobookshelf account**, for
+  who has one (from when it had a page, until 2026-12-29). Only the
   account itself may write there: Homes, an administrator of it, makes a key
   of the person's (`homes-hoeren`), valid an hour, kept in memory only and
   replaced, not added to. The books are read with it too, so ABS's limits
