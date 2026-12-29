@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"os"
@@ -101,14 +102,64 @@ func setzen(mem []byte, v fbVar, zeile, x, y int, g byte) {
 	}
 }
 
-// zeigen puts the picture on the panel; art ganz flashes and leaves no ghosts.
-func (s *schirm) zeigen(b *image.Gray, art uint32) error {
-	for y := range Hoehe {
-		for x := range Breite {
-			setzen(s.mem, s.v, s.zeile, x, y, b.GrayAt(x, y).Y)
+// zeigen puts the parts wo of the picture on the panel; art ganz flashes and
+// leaves no ghosts. Only what is named is drawn, so the rest stands still.
+func (s *schirm) zeigen(b *image.Gray, wo []image.Rectangle, art uint32) error {
+	var err error
+	for _, r := range wo {
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			for x := r.Min.X; x < r.Max.X; x++ {
+				setzen(s.mem, s.v, s.zeile, x, y, b.GrayAt(x, y).Y)
+			}
 		}
+		s.marke++
+		u := teil(s.v, r)
+		u.Welle, u.Art, u.Marke, u.Waerme = mxcAuto, art, s.marke, ambient
+		err = errors.Join(err, ioctl(s.f, mxcSend, unsafe.Pointer(&u)))
 	}
-	s.marke++
-	u := mxcUpdate{Breite: s.v.Xres, Hoehe: s.v.Yres, Welle: mxcAuto, Art: art, Marke: s.marke, Waerme: ambient}
-	return ioctl(s.f, mxcSend, unsafe.Pointer(&u))
+	return err
+}
+
+// teil is where r lies on the panel, turned like setzen's pixels.
+func teil(v fbVar, r image.Rectangle) mxcUpdate {
+	if v.Xres > v.Yres {
+		r = image.Rect(r.Min.Y, int(v.Yres)-r.Max.X, r.Max.Y, int(v.Yres)-r.Min.X)
+	}
+	return mxcUpdate{Oben: uint32(r.Min.Y), Links: uint32(r.Min.X), Breite: uint32(r.Dx()), Hoehe: uint32(r.Dy())}
+}
+
+// unterschied are the parts in which neu differs from alt: bands of rows, each
+// as wide as what changed in it, on the panel's grid of eight.
+func unterschied(alt, neu *image.Gray) (out []image.Rectangle) {
+	const luft, raster = 24, 8
+	if alt == nil {
+		return []image.Rectangle{neu.Rect}
+	}
+	var r image.Rectangle
+	fertig := func() {
+		if !r.Empty() {
+			r = image.Rect(r.Min.X/raster*raster, r.Min.Y/raster*raster, (r.Max.X+raster-1)/raster*raster, (r.Max.Y+raster-1)/raster*raster)
+			out = append(out, r.Intersect(neu.Rect))
+		}
+		r = image.Rectangle{}
+	}
+	for y := range Hoehe {
+		a, n := alt.Pix[y*alt.Stride:][:Breite], neu.Pix[y*neu.Stride:][:Breite]
+		if bytes.Equal(a, n) {
+			if y-r.Max.Y >= luft {
+				fertig()
+			}
+			continue
+		}
+		links, rechts := 0, Breite
+		for a[links] == n[links] {
+			links++
+		}
+		for a[rechts-1] == n[rechts-1] {
+			rechts--
+		}
+		r = r.Union(image.Rect(links, y, rechts, y+1))
+	}
+	fertig()
+	return out
 }

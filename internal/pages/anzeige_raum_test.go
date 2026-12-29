@@ -139,11 +139,12 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 15*time.Minute {
 		t.Errorf("%+v", ts)
 	}
+	tippen(kinderbild.Gehe, kinderbild.Timers) // the large timer opens all that run
 	tippen(kinderbild.Weg, ts[0].ID)
+	tippen(kinderbild.Gehe, kinderbild.Menue) // none left: the page to set one
 	if len(cfg.Anzeigen.Timer(a.Raum)) != 0 {
 		t.Error("the timer is still there")
 	}
-	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Rezepte)
 	tippen(kinderbild.Gehe, "0")
 	now = now.Add(time.Hour)
@@ -176,8 +177,21 @@ func TestRaumBildSagtWasFehlt(t *testing.T) {
 	for _, x := range b.Timer {
 		rest = append(rest, x.Rest+strconv.FormatBool(x.Um))
 	}
-	if got := strings.Join(rest, " "); got != "noch 2 minfalse gleichfalse gleichtrue Pausefalse" {
+	if got := strings.Join(rest, " "); got != "2 minfalse 10 sfalse 0 strue Pausefalse" {
 		t.Error(got)
+	}
+	for _, x := range []struct {
+		rest int64
+		wort string
+		bis  time.Duration
+	}{{600_000, "10 min", time.Minute}, {599_000, "10 min", 59 * time.Second}, {61_000, "2 min", time.Second}, {60_000, "60 s", 10 * time.Second}, {50_001, "60 s", time.Millisecond}, {50_000, "50 s", 10 * time.Second}, {4_000, "10 s", 4 * time.Second}} {
+		z := azTimer{Rest: x.rest}
+		if raumRest(z) != x.wort || wieder(azAntwort{Timer: []azTimer{z, {Rest: -1}, {Rest: 7, Steht: true}}}, now) != x.bis {
+			t.Errorf("%d: %s, again in %v", x.rest, raumRest(z), wieder(azAntwort{Timer: []azTimer{z}}, now))
+		}
+	}
+	if d := wieder(azAntwort{}, now.Add(50*time.Second)); d != 10*time.Second {
+		t.Errorf("the clock's next minute: %v", d)
 	}
 	if b = raumBild(azAntwort{}, now); b.Kalender != "" || b.Liste != "Nichts zu besorgen" {
 		t.Errorf("%+v", b)
@@ -200,11 +214,11 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 	png.Encode(&cover, image.NewGray(image.Rect(0, 0, 40, 40)))
 	fake.SetBild(box, hafake.Bild{Typ: "image/png", Daten: cover.Bytes()})
 	l, err := anzeigeLaeuft(t.Context(), cfg, raum)
-	if err != nil || l == nil || !l.Hier || !l.Laut || l.Titel != "Mondlied" || l.Bild == "" {
+	if err != nil || l == nil || !l.Hier || !l.Laut || l.Titel != "Mondlied" || l.Bild == "" || l.Box != "" || l.Stufe == nil || *l.Stufe != 50 {
 		t.Fatalf("%+v %v", l, err)
 	}
 	var c raumCovers
-	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt {
+	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt || m.Stufe != 50 {
 		t.Errorf("%+v", m)
 	}
 	rec := httptest.NewRecorder()
@@ -224,7 +238,8 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 	if err := musikTat(ctx, cfg, "Bad", "pause"); !errors.Is(err, player.ErrNichts) || len(fake.Calls()) != vorher {
 		t.Errorf("the bathroom stopped the kitchen: %v", err)
 	}
-	for was, dienst := range map[string]string{"lauter": "volume_set", "pause": "media_pause"} {
+	for _, x := range [][2]string{{"lauter", "volume_set"}, {"pause", "media_pause"}} { // in this order: what is paused gets no louder
+		was, dienst := x[0], x[1]
 		if err := musikTat(ctx, cfg, raum, was); err != nil {
 			t.Errorf("%s: %v", was, err)
 		}
@@ -421,6 +436,11 @@ func TestDisplaySpieltAufDemStandard(t *testing.T) {
 	if h := hoerenLesen(t.Context(), cfg, a); h.Box != "Küche" || len(h.Boxen) != 2 {
 		t.Fatalf("without a standard: %+v", h)
 	}
+	fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Mondlied"})
+	if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || l.Box != "Fernseher" {
+		t.Errorf("which of the two plays: %+v %v", l, err)
+	}
+	fake.Set("media_player.tv", "idle", map[string]any{"friendly_name": "Fernseher", "supported_features": kann})
 	raeume([]string{"std"})
 	h := hoerenLesen(t.Context(), cfg, a)
 	if h.Box != "Fernseher" || len(h.Boxen) != 2 || h.Boxen[1].Text != "Küche" {

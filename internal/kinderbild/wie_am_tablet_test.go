@@ -24,20 +24,34 @@ func TestWieAmTablet(t *testing.T) {
 	if got := worte(menueTeile); !slices.Equal(got, auch) {
 		t.Errorf("menu %q, everywhere else %q", got, d.Menue)
 	}
-	if wortSender != d.Worte["sender"] || wortDrauf != d.Worte["drauf"] {
-		t.Errorf("buttons %q %q, everywhere else %q", wortSender, wortDrauf, d.Worte)
+	if wortDrauf != d.Worte["drauf"] || wortWeg != d.Worte["weg"] {
+		t.Errorf("buttons %q %q, everywhere else %q", wortDrauf, wortWeg, d.Worte)
 	}
-	if want := []string{"uhr", "reiter", "inhalt", "timer"}; !slices.Equal(d.Aufbau, want) {
+
+	if want := []string{"uhr", "reiter", "inhalt", "jetzt"}; !slices.Equal(d.Aufbau, want) {
 		t.Fatalf("the order is now %q: draw it, and test it below", d.Aufbau)
 	}
 
-	// Wherever one is, the tabs stand in the same line and order; the content is below them, the timers below that.
+	// Wherever one is, the tabs stand in the same line and order, the content below them, and at the bottom the one thing that counts.
 	r := kueche()
+	r.Musik = &RaumMusik{Titel: "Mondlied", Spielt: true}
+	r.Dinge = []RaumDing{{ID: "l", Name: "Decke"}}
 	r.Auswahl = RaumAuswahl{Box: "Küche", Zeilen: []RaumZeile{{ID: "1", Text: "Welle Nord"}}}
-	oben := 0
-	for _, an := range []string{Hoeren, Termine, Einkauf, Menue} {
+	still := r
+	still.Timer = nil
+	ruhig := still
+	ruhig.Musik = nil
+	var folge []string
+	for _, x := range []RaumBild{r, still, ruhig} {
+		folge = append(folge, jetztArt(x, Termine))
+	}
+	if !slices.Equal(folge, d.Jetzt) {
+		t.Errorf("at the bottom %q, everywhere else %q", folge, d.Jetzt)
+	}
+	oben, jetzt := 0, 0
+	for _, an := range []string{Hoeren, Termine, Einkauf, Zimmer, Menue} {
 		_, felder := Raum(r, an, 0)
-		letztes, inhalt, timer := -1, 0, Hoehe
+		letztes, inhalt, unten := -1, 0, Hoehe
 		for _, f := range felder {
 			i := slices.IndexFunc(reiterTeile, func(z RaumZeile) bool { return f.Tun == Gehe && f.ID == z.ID })
 			switch {
@@ -49,8 +63,8 @@ func TestWieAmTablet(t *testing.T) {
 					t.Errorf("%s: the tab %s moved: %v", an, f.ID, f.Wo)
 				}
 				letztes = f.Wo.Min.X
-			case f.Tun == Weg || f.Tun == Gehe && len(f.ID) > len(Laenger) && f.ID[:len(Laenger)] == Laenger:
-				timer = min(timer, f.Wo.Min.Y)
+			case f.Wo.Max.Y == Hoehe:
+				unten = min(unten, f.Wo.Min.Y)
 			default:
 				inhalt = max(inhalt, f.Wo.Max.Y)
 				if f.Wo.Min.Y < oben {
@@ -58,8 +72,11 @@ func TestWieAmTablet(t *testing.T) {
 				}
 			}
 		}
-		if timer == Hoehe || inhalt > timer {
-			t.Errorf("%s: timers from %d, content to %d", an, timer, inhalt)
+		if jetzt == 0 {
+			jetzt = unten
+		}
+		if unten == Hoehe || inhalt > unten || unten != jetzt {
+			t.Errorf("%s: the timer from %d, elsewhere %d, content to %d", an, unten, jetzt, inhalt)
 		}
 	}
 }

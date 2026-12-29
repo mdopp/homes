@@ -181,19 +181,27 @@ const klingelSchalter = "_timer_ringing"
 
 // stimmeStill ends the ringing of a timer that was taken away (owner
 // 2026-12-29: „weg“ took it off the list and it rang on until he said „Stop“).
-func stimmeStill(ctx context.Context, cfg StartConfig, stimme string, klingelt bool) error {
-	if !klingelt {
+func stimmeStill(ctx context.Context, cfg StartConfig, stimme string, laut bool) error {
+	if !laut {
 		return nil
 	}
 	reg, _ := cfg.HA.CachedRegistry(ctx)
+	if s := klingelt(stimme, reg); s != "" {
+		_, err := cfg.HA.Call(ctx, "switch", "turn_off", map[string]any{"entity_id": s})
+		return err
+	}
+	return errKlingelt
+}
+
+// klingelt is the switch that is on while stimme rings, "" where it has none.
+func klingelt(stimme string, reg ha.Registry) string {
 	geraete := stimmeGeraete(stimme, reg)
 	for e, d := range reg.Devices {
 		if strings.HasPrefix(e, "switch.") && strings.HasSuffix(e, klingelSchalter) && slices.Contains(geraete, d) {
-			_, err := cfg.HA.Call(ctx, "switch", "turn_off", map[string]any{"entity_id": e})
-			return err
+			return e
 		}
 	}
-	return errKlingelt
+	return ""
 }
 
 // stimmeStellen puts the voice device id into the display's room: that pairs them.

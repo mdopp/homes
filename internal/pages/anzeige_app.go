@@ -46,23 +46,24 @@ const (
 
 type (
 	azAntwort struct {
-		Raum    string    `json:"raum"`             // "": not chosen yet
-		Raeume  []string  `json:"raeume"`           // to choose from
-		Jetzt   int64     `json:"jetzt"`            // Homes' clock in ms: the timers count against it, not the tablet's
-		Heute   []azZeile `json:"heute"`            //
-		Morgen  []azZeile `json:"morgen"`           //
-		Einkauf []azDing  `json:"einkauf"`          // what is still to buy
-		Laeuft  *azLaeuft `json:"laeuft,omitempty"` // this room's, else what plays elsewhere
-		Strom   *azStrom  `json:"strom,omitempty"`
-		Wetter  *azWetter `json:"wetter,omitempty"`
-		Drinnen *int      `json:"drinnen,omitempty"` // degrees in the room
-		An      []string  `json:"an"`                // the lamps that are on
-		Timer   []azTimer `json:"timer"`
-		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
-		Licht   bool      `json:"licht,omitempty"`  // a lamp of the room is on: whoever sits still is still there
-		Stumm   []string  `json:"stumm,omitempty"`  // kalender, einkauf, haus: not reached, never shown as empty
-		Bild    bool      `json:"bild,omitempty"`   // it is a child's player: the picture is what to show
-		App     string    `json:"app,omitempty"`    // the app's newest version, for the display to get itself
+		Raum    string     `json:"raum"`             // "": not chosen yet
+		Raeume  []string   `json:"raeume"`           // to choose from
+		Jetzt   int64      `json:"jetzt"`            // Homes' clock in ms: the timers count against it, not the tablet's
+		Heute   []azZeile  `json:"heute"`            //
+		Morgen  []azZeile  `json:"morgen"`           //
+		Einkauf []azDing   `json:"einkauf"`          // what is still to buy
+		Laeuft  *azLaeuft  `json:"laeuft,omitempty"` // this room's, else what plays elsewhere
+		Strom   *azStrom   `json:"strom,omitempty"`
+		Wetter  *azWetter  `json:"wetter,omitempty"`
+		Drinnen *int       `json:"drinnen,omitempty"` // degrees in the room
+		An      []string   `json:"an"`                // the lamps that are on
+		Timer   []azTimer  `json:"timer"`
+		Geraete []azGeraet `json:"geraete,omitempty"` // the room's lamps, blinds and plugs
+		Jemand  *bool      `json:"jemand,omitempty"`  // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
+		Licht   bool       `json:"licht,omitempty"`   // a lamp of the room is on: whoever sits still is still there
+		Stumm   []string   `json:"stumm,omitempty"`   // kalender, einkauf, haus: not reached, never shown as empty
+		Bild    bool       `json:"bild,omitempty"`    // it is a child's player: the picture is what to show
+		App     string     `json:"app,omitempty"`     // the app's newest version, for the display to get itself
 	}
 	azZeile struct {
 		Text  string `json:"text"`
@@ -77,6 +78,9 @@ type (
 		Raum   string `json:"raum"`
 		Titel  string `json:"titel"`
 		Von    string `json:"von,omitempty"`
+		Sender string `json:"sender,omitempty"` // the station whose song it is
+		Box    string `json:"box,omitempty"`    // the speaker, where the room has several
+		Stufe  *int   `json:"stufe,omitempty"`  // how loud, in percent
 		Spielt bool   `json:"spielt"`
 		Hier   bool   `json:"hier,omitempty"`   // it is this room's speaker: the display may steer it
 		Vor    bool   `json:"vor,omitempty"`    // there is a next song and one before
@@ -99,6 +103,7 @@ type (
 		Rest   int64  `json:"rest"` // ms left, below zero once it rang
 		Steht  bool   `json:"steht"`
 		Stimme bool   `json:"stimme,omitempty"` // the room's voice device keeps it, and rings: the display does not
+		Stoppt bool   `json:"stoppt,omitempty"` // and „weg“ ends its ringing; without it only a word or its button does
 	}
 	azFrage struct {
 		Tun      string    `json:"tun"` // raum, haken, drauf, timer, pause, weiter, mehr, weg, akku, musik, spielen
@@ -278,6 +283,8 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 		return err
 	case "musik":
 		return musikTat(r.Context(), cfg, a.Raum, f.Name)
+	case kinderbild.Schalten:
+		return anzeigeSchalten(r.Context(), cfg, a, f.ID)
 	case "spielen":
 		return raumSpielen(r.Context(), cfg, a, f.ID, f.Name)
 	case "akku":
@@ -384,12 +391,17 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, no
 	}
 	out.Jemand = anzeigeJemand(states, reg, raum)
 	out.Drinnen = drinnen(states, reg, raum)
+	out.Geraete = anzeigeGeraete(cfg, states, reg, raum)
 	if s := stimmeIn(states, reg, raum); s != "" {
 		ts, err := stimmeTimer(ctx, cfg.HA, s, now)
 		if err != nil {
 			return err
 		}
-		out.Timer = append(out.Timer, ts...)
+		stoppt := klingelt(s, reg) != ""
+		for _, t := range ts {
+			t.Stoppt = stoppt
+			out.Timer = append(out.Timer, t)
+		}
 	}
 	if out.Wetter, err = anzeigeWetter(ctx, cfg.HA, states, reg, now); err != nil { // the rest of the page stands without it
 		logErrs("anzeige", map[string]error{"weather": err})

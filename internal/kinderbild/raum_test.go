@@ -11,12 +11,12 @@ import (
 
 func kueche() RaumBild {
 	return RaumBild{Uhr: "17:42", Tag: "Dienstag, 29.12.", Name: "Küche",
-		Timer:   []RaumTimer{{ID: "a", Name: "Nudeln", Um: true}, {ID: "b", Name: "Kuchen", Rest: "noch 24 min"}},
+		Timer:   []RaumTimer{{ID: "a", Name: "Nudeln", Um: true}, {ID: "b", Name: "Kuchen", Rest: "24 min"}},
 		Heute:   []RaumZeile{{Wann: "18:30", Text: "Elternabend in der Schule"}, {Wann: "20:00", Text: "Spieleabend"}},
 		Morgen:  []RaumZeile{{Wann: "ganztags", Text: "Müll rausstellen"}},
 		Einkauf: []RaumZeile{{ID: "1", Text: "Milch"}, {ID: "2", Text: "Eier"}, {ID: "3", Text: "Brot"}, {ID: "4", Text: "Äpfel"}, {ID: "5", Text: "Butter"}, {ID: "6", Text: "Reis"}},
 		Himmel:  "pouring", Draussen: "8°", Wort: "starker Regen", Drinnen: "20°", WetterHeute: "3 bis 9°, starker Regen", WetterMorgen: "−2 bis 4°, bewölkt",
-		Unten: "Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %"}
+		Haus: []string{"Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %"}}
 }
 
 func probe() image.Image {
@@ -34,17 +34,17 @@ func TestRaumseiten(t *testing.T) {
 	leer := RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Kalender: "Der Kalender antwortet gerade nicht."}
 	frei := RaumBild{Uhr: "8:05", Tag: "Donnerstag, 31.12.", Name: "Wohnzimmer", Liste: "Nichts zu besorgen", Himmel: "partlycloudy", Draussen: "−12°", Wort: "leicht bewölkt", Drinnen: "21°", WetterHeute: "−12 bis −3°, Schneeregen"}
 	voll := kueche()
-	voll.Timer = append(voll.Timer, RaumTimer{ID: "c", Rest: "gleich"})
+	voll.Timer = append(voll.Timer, RaumTimer{ID: "c", Rest: "24 min"})
 	voll.Heute = append(voll.Heute, RaumZeile{Wann: "21:00", Text: "Anruf"}, RaumZeile{Wann: "22:00", Text: "Noch einer"})
 	voll.Morgen = append(voll.Morgen, RaumZeile{Wann: "8:00", Text: "Zahnarzt"})
 	var viel []RaumZeile
 	for i, w := range []string{"Milch", "Eier", "Brot", "Äpfel", "Butter", "Reis", "Tomaten", "Kaffee", "Nudeln", "Salz", "Zucker"} {
 		viel = append(viel, RaumZeile{ID: zahl(i + 1), Text: w})
 	}
-	voll.Musik = &RaumMusik{Titel: "Ein Lied mit einem wirklich sehr langen Namen, das nicht passt", Von: "Die Glasperlen", Vor: true, Laut: true}
+	voll.Musik = &RaumMusik{Titel: "Ein Lied mit einem wirklich sehr langen Namen, das nicht passt", Von: "Die Glasperlen", Box: "Wohnzimmer", Vor: true, Laut: true, Stufe: 80}
 	ruhig, liste := kueche(), RaumBild{Uhr: "9:30", Tag: "Mittwoch, 30.12.", Name: "Küche", Einkauf: viel}
 	ruhig.Timer = nil
-	ruhig.Musik = &RaumMusik{Titel: "Mondlied", Von: "Glasperlen", Bild: probe(), Spielt: true, Vor: true, Laut: true}
+	ruhig.Musik = &RaumMusik{Titel: "Mondlied", Von: "Glasperlen", Sender: "Welle Nord", Box: "Soundbar", Bild: probe(), Spielt: true, Laut: true, Stufe: 35}
 	radio := RaumBild{Uhr: "9:30", Tag: "Mittwoch, 30.12.", Name: "Küche", Liste: "Nichts zu besorgen", Musik: &RaumMusik{Titel: "Welle Nord", Spielt: true}}
 	startet := radio
 	startet.Musik = &RaumMusik{Titel: "Sommerfest", Von: "Startet …", Spielt: true, Wartet: true}
@@ -62,6 +62,25 @@ func TestRaumseiten(t *testing.T) {
 	person.Auswahl.An, person.Auswahl.Mehrere, person.Auswahl.Box = Buecher, true, "Wohnzimmer"
 	person.Auswahl.Zeilen = []RaumZeile{{ID: "1", Text: "Die Insel im Nebel"}, {ID: "2", Text: "Der kleine Wal"}, {ID: "3", Text: "Nachts im Leuchtturm"}}
 	film.Musik = &RaumMusik{Titel: "Der Nachbar", Spielt: true, Film: true}
+	einer, zwei, steht, stopp, langes := kueche(), kueche(), kueche(), kueche(), ruhig
+	einer.Timer = []RaumTimer{{ID: "n", Name: "Nudeln", Rest: "12 min"}}
+	zwei.Timer = append(einer.Timer, RaumTimer{ID: "b", Name: "Kuchen", Rest: "124 min"})
+	zweiMusik := zwei
+	zweiMusik.Musik = ruhig.Musik
+	steht.Timer = []RaumTimer{{ID: "n", Rest: "Pause"}}
+	stopp.Timer = []RaumTimer{{ID: "n", Name: "Kartoffelauflauf mit Käse", Um: true, Klingelt: true}}
+	lied := *voll.Musik
+	langes.Musik = &lied
+	langes.Musik.Spielt = true
+	zimmer := kueche()
+	zimmer.Timer = nil
+	for i, w := range []string{"Decke", "Esstisch", "Herdlicht unter der Haube", "Leselampe", "Rollladen links", "Rollladen rechts", "Kaffeemaschine"} {
+		zimmer.Dinge = append(zimmer.Dinge, RaumDing{ID: zahl(i + 1), Name: w, Wort: map[bool]string{true: "An · 40 %", false: "Aus"}[i%3 == 0], An: i%3 == 0})
+	}
+	zimmerTimer := zweiMusik
+	zimmerTimer.Dinge = zimmer.Dinge
+	sender := hoeren
+	sender.Musik = ruhig.Musik
 	type seite struct {
 		bild   *image.Gray
 		felder []Feld
@@ -72,33 +91,46 @@ func TestRaumseiten(t *testing.T) {
 		seite
 		tun string
 	}{
-		"kueche":        {s(Raum(kueche(), "", 0)), "gehe:hoeren gehe:einkauf gehe:menue weg:a gehe:laenger:b weg:b"},
-		"voll":          {s(Raum(voll, "", 0)), "gehe:hoeren gehe:einkauf gehe:menue weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c"},
-		"musik":         {s(Raum(ruhig, "", 0)), "gehe:termine gehe:einkauf gehe:menue gehe:sender pause: vorige: naechste: leiser: lauter:"},
-		"musik-termine": {s(Raum(ruhig, Termine, 0)), "gehe:hoeren gehe:einkauf gehe:menue"},
-		"musik-eng":     {s(Raum(voll, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:menue weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c gehe:sender weiter: vorige: naechste: leiser: lauter:"},
-		"radio":         {s(Raum(radio, "", 0)), "gehe:termine gehe:einkauf gehe:menue gehe:sender pause:"},
-		"startet":       {s(Raum(startet, "", 0)), "gehe:termine gehe:einkauf gehe:menue gehe:sender"},
-		"hoeren":        {s(Raum(hoeren, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:menue spielen:1 spielen:2 spielen:3 spielen:4 spielen:5 spielen:6 spielen:7 seite:1"},
-		"hoeren-2":      {s(Raum(hoeren, Sender, 1)), "gehe:termine gehe:einkauf gehe:menue spielen:8 spielen:9 seite:0"},
-		"hoeren-eng":    {s(Raum(voll2, Sender, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c spielen:1 spielen:2 spielen:3 seite:1"},
-		"hoeren-leer":   {s(Raum(frei, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:menue"},
-		"person":        {s(Raum(person, Buecher, 0)), "gehe:termine gehe:einkauf gehe:menue gehe:playlists gehe:podcasts gehe:sender spielen:1 spielen:2 spielen:3 gehe:boxen"},
-		"film":          {s(Raum(film, "", 0)), "gehe:termine gehe:einkauf gehe:menue pause:"},
+		"kueche":        {s(Raum(kueche(), "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue weg:a"},
+		"voll":          {s(Raum(voll, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue weg:a"},
+		"musik":         {s(Raum(ruhig, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
+		"musik-termine": {s(Raum(ruhig, Termine, 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
+		"musik-eng":     {s(Raum(voll, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue weg:a weiter: vorige: naechste: leiser: lauter:"},
+		"radio":         {s(Raum(radio, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
+		"startet":       {s(Raum(startet, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"hoeren":        {s(Raum(hoeren, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue spielen:1 spielen:2 spielen:3 spielen:4 spielen:5 spielen:6 spielen:7 seite:1"},
+		"radio-lied":    {s(Raum(sender, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue pause: leiser: lauter: spielen:1 spielen:2 spielen:3 seite:1"},
+		"hoeren-2":      {s(Raum(hoeren, Sender, 1)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue spielen:8 spielen:9 seite:0"},
+		"hoeren-eng":    {s(Raum(voll2, Sender, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:zimmer gehe:menue weg:a weiter: vorige: naechste: leiser: lauter: spielen:1 spielen:2 seite:1"},
+		"hoeren-leer":   {s(Raum(frei, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue"},
+		"person":        {s(Raum(person, Buecher, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue gehe:playlists gehe:podcasts gehe:sender spielen:1 spielen:2 spielen:3 gehe:boxen"},
+		"film":          {s(Raum(film, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
 		"boxen":         {s(Auswahl("Worauf soll es spielen?", []RaumZeile{{ID: "w", Text: "Wohnzimmer"}, {ID: "s", Text: "Soundbar"}, {ID: "f", Text: "Fernseher"}}, "", Box, 0, Hoeren)), "box:w box:s box:f gehe:hoeren"},
-		"menue":         {s(Raum(frei, Menue, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:rezepte gehe:timers"},
-		"einkauf":       {s(Raum(liste, Einkauf, 0)), "gehe:hoeren gehe:termine gehe:menue haken:1 haken:2 haken:3 haken:4 haken:5 haken:6 haken:7 gehe:hinzu seite:1"},
-		"einkauf-2":     {s(Raum(liste, Einkauf, 1)), "gehe:hoeren gehe:termine gehe:menue haken:8 haken:9 haken:10 haken:11 gehe:hinzu seite:0"},
-		"einkauf-leer":  {s(Raum(frei, Einkauf, 0)), "gehe:hoeren gehe:termine gehe:menue gehe:hinzu"},
-		"laenger":       {s(LaengerSeite(RaumTimer{ID: "b", Name: "Kuchen", Rest: "noch 24 min"})), "mehr:1 mehr:2 mehr:3 mehr:4 mehr:5 mehr:7 mehr:10 mehr:15 mehr:20 mehr:30 mehr:45 mehr:60 gehe:"},
-		"flur":          {s(Raum(leer, "", 0)), "gehe:hoeren gehe:einkauf gehe:menue"},
-		"frei":          {s(Raum(frei, "", 0)), "gehe:hoeren gehe:einkauf gehe:menue"},
-		"ohne-dienst":   {s(Raum(RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Draussen: "6°"}, "", 0)), "gehe:hoeren gehe:einkauf gehe:menue"},
-		"timer":         {s(TimerSeite()), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:menue"},
+		"menue":         {s(Raum(frei, Menue, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:zimmer gehe:rezepte gehe:timers"},
+		"einkauf":       {s(Raum(liste, Einkauf, 0)), "gehe:hoeren gehe:termine gehe:zimmer gehe:menue haken:1 haken:2 haken:3 haken:4 haken:5 haken:6 haken:7 gehe:hinzu seite:1"},
+		"einkauf-2":     {s(Raum(liste, Einkauf, 1)), "gehe:hoeren gehe:termine gehe:zimmer gehe:menue haken:8 haken:9 haken:10 haken:11 gehe:hinzu seite:0"},
+		"einkauf-leer":  {s(Raum(frei, Einkauf, 0)), "gehe:hoeren gehe:termine gehe:zimmer gehe:menue gehe:hinzu"},
+		"laenger":       {s(LaengerSeite(RaumTimer{ID: "b", Name: "Kuchen", Rest: "24 min"})), "mehr:1 mehr:2 mehr:3 mehr:4 mehr:5 mehr:7 mehr:10 mehr:15 mehr:20 mehr:30 mehr:45 mehr:60 gehe:"},
+		"flur":          {s(Raum(leer, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"frei":          {s(Raum(frei, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"ohne-dienst":   {s(Raum(RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Draussen: "6°"}, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"timer":         {s(TimerSeite(Menue)), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:menue"},
 		"raeume":        {s(Auswahl("Wo steht dieses Display?", raeume, "", Raumist, 0, "")), "raum:Bad raum:Büro raum:Flur raum:Küche"},
 		"rezepte-leer":  {s(Auswahl("Rezepte", nil, "Noch kein Rezept da.", Gehe, 0, Menue)), "gehe:menue"},
 		"rezept":        {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 0)), "seite:1 gehe:rezepte"},
 		"rezept-2":      {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1)), "seite:0 gehe:rezepte"},
+		"laeuft":        {s(Raum(einer, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
+		"zwei":          {s(Raum(zwei, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
+		"zwei-musik":    {s(Raum(zweiMusik, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
+		"pause":         {s(Raum(steht, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
+		"stopp":         {s(Raum(stopp, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue weg:n"},
+		"langes-lied":   {s(Raum(langes, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
+		"zimmer":        {s(Raum(zimmer, Zimmer, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue schalten:1 schalten:2 schalten:3 schalten:4 schalten:5 schalten:6 schalten:7"},
+		"zimmer-timer":  {s(Raum(zimmerTimer, Zimmer, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue gehe:timers gehe:laenger:n schalten:1 schalten:2 schalten:3 schalten:4 schalten:5 schalten:6 seite:1"},
+		"zimmer-2":      {s(Raum(zimmerTimer, Zimmer, 1)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue gehe:timers gehe:laenger:n schalten:7 seite:0"},
+		"zimmer-leer":   {s(Raum(RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Geraete: "In diesem Raum gibt es nichts zu schalten."}, Zimmer, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue"},
+		"laufende":      {s(LaufendeSeite(voll.Timer, 0)), "weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c gehe:neutimer gehe:"},
+		"menue-haus":    {s(Raum(kueche(), Menue, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:zimmer weg:a gehe:rezepte gehe:timers"},
 	} {
 		var tun []string
 		for i, a := range x.felder {

@@ -46,6 +46,7 @@ type Raum struct {
 	Art      string   `json:"art"`
 	Titel    string   `json:"titel"`
 	Von      string   `json:"von,omitempty"`
+	Sender   string   `json:"sender,omitempty"` // the station, where Titel is its song
 	Bild     string   `json:"bild,omitempty"`
 	Wer      string   `json:"wer,omitempty"` // who laid it on, where Homes knows
 	Spielt   bool     `json:"spielt"`
@@ -132,6 +133,9 @@ func (l *Lautsprecher) raum(ctx context.Context, b Box, states []ha.State, reg h
 		r.Liste = r.Art == ArtMusik
 		if q, err := l.schlange(ctx, ma, 0, 0); err == nil && q.Jetzt != nil {
 			r.Wer = l.vonWem(q.Jetzt.ID)
+			if e := q.Jetzt.eintrag(""); r.Art == ArtRadio && e.Titel != r.Titel && !strings.Contains(e.Titel, "://") {
+				r.Sender = e.Titel
+			}
 		}
 	}
 	r.Titel = cmp.Or(r.Titel, r.Name)

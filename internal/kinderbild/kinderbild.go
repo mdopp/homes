@@ -225,7 +225,11 @@ func kasten(z *vector.Rasterizer, x, y, w, h, r float32) {
 // zeichen is a black disc of radius r with the sign for pausing or playing on.
 func (b *blatt) zeichen(tun string, x, y, r float32) {
 	b.flaeche(color.Black, func(z *vector.Rasterizer) { kreis(z, x, y, r) })
-	b.flaeche(color.White, func(z *vector.Rasterizer) {
+	b.zeichenIn(color.White, tun, x, y, r)
+}
+
+func (b *blatt) zeichenIn(c color.Color, tun string, x, y, r float32) {
+	b.flaeche(c, func(z *vector.Rasterizer) {
 		if tun == Pause {
 			kasten(z, x-0.36*r, y-0.42*r, 0.26*r, 0.84*r, 3)
 			kasten(z, x+0.10*r, y-0.42*r, 0.26*r, 0.84*r, 3)
