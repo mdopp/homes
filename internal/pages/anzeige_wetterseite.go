@@ -165,6 +165,9 @@ const zeigenEreignis = "homes_zeigen"
 // Assistant: a timer set by voice, a song, or what a voice device was asked.
 // Without a display it listens to nothing. Until ctx ends.
 func AnzeigenHorchen(ctx context.Context, h *ha.Client, s *anzeige.Store, pause time.Duration) {
+	if h == nil || s == nil {
+		return
+	}
 	war := map[string]string{} // what a timer list or a speaker said last; one goroutine at a time
 	neu := func(z ha.State) {
 		was := z.State

@@ -87,32 +87,20 @@ func (b *blatt) wieLaut(prozent, von, zu, y int) {
 }
 
 // folge is the list of what plays, opened where it is; the page's number is one more than the list's, 0 is „where it is“.
+// Its arrows stand beside the heading, away from those that skip, and the way to something else has the whole row below
+// (owner 2026-12-29: „die < > sind zum verwechseln ähnlich und nahe zum skip“).
 func (b *blatt) folge(r RaumBild, seite, y, ende int) {
-	const hoch, anderes = 56, "Etwas anderes"
+	const hoch = 56
 	f := r.Folge
-	b.wort(f.Kopf, 26, rand, y+30, color.Black)
-	wohin := Sender
-	if len(r.Auswahl.Listen) > 0 {
-		wohin = r.Auswahl.Listen[0].ID
-	}
-	w := font.MeasureString(leicht(26), anderes).Ceil()
-	b.in(leicht(26), anderes, Breite-rand-w-24, y+30, w, color.Black)
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
-		x, m := float32(Breite-rand-13), float32(y+21)
-		vieleck(z, x, m-9, x+12, m, x, m+9)
-	})
-	b.feld(image.Rect(Breite-rand-w-60, y-6, Breite, y+46), Gehe, wohin)
-	y += 48
-	fuss := ende - 50
-	je := max(1, (ende-y)/hoch)
-	if len(f.Zeilen) > je {
-		je = max(1, (fuss-y)/hoch)
-	}
+	je := max(1, (ende-y-kopfHoch-hoch)/hoch)
 	seiten := (len(f.Zeilen) + je - 1) / je
 	if seite--; seite < 0 {
 		seite = f.An / je
 	}
 	seite = min(seite, seiten-1)
+	b.wort(f.Kopf, 26, rand, y+30, color.Black)
+	b.blaetternAb(seite, seiten, y+22, 1)
+	y += kopfHoch
 	for i, z := range ausschnitt(f.Zeilen, seite, je) {
 		schrift, x := leicht(28), rand
 		if seite*je+i == f.An {
@@ -130,7 +118,18 @@ func (b *blatt) folge(r RaumBild, seite, y, ende int) {
 		y += hoch
 		b.strich(y-1, 1)
 	}
-	if seiten > 1 {
-		b.blaetternAb(seite, seiten, fuss+27, 1)
+	b.anderes(r.Auswahl, ende-hoch)
+}
+
+// anderes leads from what plays to what else there is.
+func (b *blatt) anderes(a RaumAuswahl, y int) {
+	wort, wohin := "Radiosender auswählen", Sender
+	if len(a.Listen) > 0 {
+		wort, wohin = "Etwas anderes zum Hören auswählen", a.Listen[0].ID
 	}
+	b.in(satz(28), wort, rand, y+37, Breite-2*rand-30, color.Black)
+	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+		vieleck(z, Breite-rand-14, float32(y+16), Breite-rand, float32(y+27), Breite-rand-14, float32(y+38))
+	})
+	b.feld(image.Rect(0, y, Breite, y+56), Gehe, wohin)
 }
