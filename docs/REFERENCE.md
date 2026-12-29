@@ -289,7 +289,8 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   "jetzt" (Homes' clock, ms),"heute":[{"text","wann"}],"morgen","einkauf":[{"id",
   "text"}],"laeuft":{"raum","titel","von","spielt","hier","vor","laut","wartet","bild"},"strom":{"sonne","haus",
   "netz","akku"} (W, %; `netz` below zero is fed in),"an":[lamps],"timer":[{"id",
-  "name","rest" (ms, below zero once it rang),"steht"}],"jemand" (the room's
+  "name","rest" (ms, below zero once it rang),"steht","stimme","stoppt"}],
+  "geraete":[{"id","name","art","wort","an"}],"jemand" (the room's
   motion sensors; absent without one),"licht" (a lamp of the room is on),"app" (the app's newest version),"stumm":["kalender","einkauf","haus"]}`:
   the household's calendars only, never a person's own or a Google mirror. `POST
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
@@ -298,6 +299,12 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `GET /napi/anzeige/vorrat` → `{"vorrat":["Milch",…]}` is what was bought before,
   most often first, without what is on the list; `POST {"tun":"drauf","name"}`
   puts one of these back on it, and nothing else.
+- **The room's own things** (`anzeige_geraete.go`, owner 2026-12-29): `geraete`
+  are the lamps, the blinds and the plugs (`device_class: outlet`) of the
+  display's room that answer. `POST {"tun":"schalten","id"}` turns one over, on
+  or off, up or down; anything else is 410. Never a door, a gate, a garage, a
+  lock, a cover without a class, another room's thing or the plug a display is
+  charged by: a display has no person behind it.
 - **What plays in the display's room** (`anzeige_musik.go`, owner 2026-12-29):
   `laeuft` with `hier: true` is this room's speaker, and only that one can be
   steered: `POST {"tun":"musik","name":"pause"|"weiter"|"vor"|"zurueck"|"lauter"|
@@ -332,7 +339,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   timers: one said aloud is on the display, one set on the display rings there,
   and `stimme: true` on a timer tells the display not to ring as well. `weg`
   on one that rings also ends the ringing, with the device's switch „Timer
-  ringing“ (Voice PE 26.12.0); an older one is silenced only by „Stop“ or its
+  ringing“ (Voice PE 26.12.0; then `stoppt: true`); an older one is silenced only by „Stop“ or its
   button, and `weg` says so with 409. A timer the
   display set before stays its own. `stimmen` in `GET /napi/anzeigen` are the
   devices (`{"id","name","raum"}`); `POST {"tun":"stimme","id":<display>,
@@ -341,8 +348,10 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
 - **A display that shows only pictures** (owner 2026-12-29: a room copes with a
   Kobo as with a phone or a tablet) gets any page as `bild.png` and answers with
   `tipp`, below: without a child's player it is its room's page, drawn from the
-  same answer as the tablet's (`anzeige_raum.go`): the clock, four parts that are
-  always there, the timers (longer by a choice of minutes), the weather and the room's degrees.
+  same answer as the tablet's (`anzeige_raum.go`): the clock and the room's degrees,
+  five parts that are always there, and at the bottom, large, the one thing that
+  counts (`kinderbild/jetzt.go`, gestaltung ADR 0002 rule 30): the next timer,
+  else what plays, else the weather.
   „Hören“ is what plays there with its buttons, else the stations;
   it is in front while something plays, else „Termine“. „Einkaufen“ has the list and what is
   often bought, to put on it by a tap; „Menü“ the recipes and the timers. A new display is

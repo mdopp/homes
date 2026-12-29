@@ -139,11 +139,12 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 15*time.Minute {
 		t.Errorf("%+v", ts)
 	}
+	tippen(kinderbild.Gehe, kinderbild.Timers) // the large timer opens all that run
 	tippen(kinderbild.Weg, ts[0].ID)
+	tippen(kinderbild.Gehe, kinderbild.Menue) // none left: the page to set one
 	if len(cfg.Anzeigen.Timer(a.Raum)) != 0 {
 		t.Error("the timer is still there")
 	}
-	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Rezepte)
 	tippen(kinderbild.Gehe, "0")
 	now = now.Add(time.Hour)
@@ -176,7 +177,7 @@ func TestRaumBildSagtWasFehlt(t *testing.T) {
 	for _, x := range b.Timer {
 		rest = append(rest, x.Rest+strconv.FormatBool(x.Um))
 	}
-	if got := strings.Join(rest, " "); got != "noch 2 minfalse gleichfalse gleichtrue Pausefalse" {
+	if got := strings.Join(rest, " "); got != "2 minfalse 1 minfalse 1 mintrue Pausefalse" {
 		t.Error(got)
 	}
 	if b = raumBild(azAntwort{}, now); b.Kalender != "" || b.Liste != "Nichts zu besorgen" {
@@ -224,7 +225,8 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 	if err := musikTat(ctx, cfg, "Bad", "pause"); !errors.Is(err, player.ErrNichts) || len(fake.Calls()) != vorher {
 		t.Errorf("the bathroom stopped the kitchen: %v", err)
 	}
-	for was, dienst := range map[string]string{"lauter": "volume_set", "pause": "media_pause"} {
+	for _, x := range [][2]string{{"lauter", "volume_set"}, {"pause", "media_pause"}} { // in this order: what is paused gets no louder
+		was, dienst := x[0], x[1]
 		if err := musikTat(ctx, cfg, raum, was); err != nil {
 			t.Errorf("%s: %v", was, err)
 		}

@@ -91,11 +91,14 @@ func (b *blatt) tropfen(x, y, h float32) {
 }
 
 // laenger is a clock with a plus: this timer gets more time.
-func (b *blatt) laenger(x, y float32) {
-	b.scheibe(color.Black, x-8, y, 18)
-	b.scheibe(color.White, x-8, y, 14.5)
-	b.balken(x-9.5, y-10, 3, 11.5)
-	b.balken(x-9.5, y-1.5, 10, 3)
-	b.balken(x+14, y-1.75, 15, 3.5)
-	b.balken(x+19.75, y-7.5, 3.5, 15)
+func (b *blatt) laenger(vorn, grund color.Color, x, y, m float32) {
+	b.scheibe(vorn, x-8*m, y, 18*m)
+	b.scheibe(grund, x-8*m, y, 14.5*m)
+	balken := func(dx, dy, w, h float32) {
+		b.flaeche(vorn, func(z *vector.Rasterizer) { kasten(z, x+dx*m, y+dy*m, w*m, h*m, 0) })
+	}
+	balken(-9.5, -10, 3, 11.5)
+	balken(-9.5, -1.5, 10, 3)
+	balken(14, -1.75, 15, 3.5)
+	balken(19.75, -7.5, 3.5, 15)
 }

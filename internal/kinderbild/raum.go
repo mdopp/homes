@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"slices"
 	"strconv"
+	"strings"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
@@ -20,22 +21,25 @@ import (
 
 // What a field of the room's page does, besides Seite.
 const (
-	Haken   = "haken"    // the thing ID is bought
-	Mehr    = "mehr"     // ID minutes more for the timer whose page it is
-	Weg     = "weg"      // the timer ID is over
-	Stellen = "timer"    // a new one of ID minutes
-	Gehe    = "gehe"     // to the page ID: "", Menue, Timers, Rezepte, or a recipe's number
-	Raumist = "raum"     // it stands in the room ID
-	Menue   = "menue"    // what is not needed all the time (owner 2026-12-29: „hinter menu verstecken wie auf dem tablet“)
-	Hoeren  = "hoeren"   // what plays in the room, else what could
-	Termine = "termine"  // the dates
-	Laenger = "laenger:" // and a timer's ID: by how much?
-	Einkauf = "einkauf"  // the shopping list
-	Hinzu   = "hinzu"    // what is often bought, to put on it
-	Drauf   = "drauf"    // the thing named ID goes on the list
-	Timers  = "timers"   // the page to set one
-	Rezepte = "rezepte"  // the recipes' page
-	Spielen = "spielen"  // the thing ID begins on the room's speaker
+	Haken    = "haken"    // the thing ID is bought
+	Mehr     = "mehr"     // ID minutes more for the timer whose page it is
+	Weg      = "weg"      // the timer ID is over
+	Stellen  = "timer"    // a new one of ID minutes
+	Gehe     = "gehe"     // to the page ID: "", Menue, Timers, Rezepte, or a recipe's number
+	Raumist  = "raum"     // it stands in the room ID
+	Menue    = "menue"    // what is not needed all the time (owner 2026-12-29: „hinter menu verstecken wie auf dem tablet“)
+	Hoeren   = "hoeren"   // what plays in the room, else what could
+	Termine  = "termine"  // the dates
+	Laenger  = "laenger:" // and a timer's ID: by how much?
+	Einkauf  = "einkauf"  // the shopping list
+	Hinzu    = "hinzu"    // what is often bought, to put on it
+	Drauf    = "drauf"    // the thing named ID goes on the list
+	Timers   = "timers"   // the page to set one
+	Rezepte  = "rezepte"  // the recipes' page
+	Zimmer   = "zimmer"   // the room's own lamps, blinds and plugs
+	Schalten = "schalten" // the thing ID goes on or off, up or down
+	NeuTimer = "neutimer" // the page to set one, while others run
+	Spielen  = "spielen"  // the thing ID begins on the room's speaker
 
 	// The lists of what there is to hear.
 	Playlists = "playlists" // of whom the display belongs to, with the next two
@@ -76,11 +80,19 @@ type RaumBild struct {
 	Heute, Morgen             []RaumZeile
 	Kalender                  string // instead of both, when it does not answer
 	Einkauf                   []RaumZeile
-	Liste                     string // instead of the list, when there is nothing or no answer
-	Unten                     string // what plays, the power
+	Liste                     string   // instead of the list, when there is nothing or no answer
+	Haus                      []string // the power, and what plays elsewhere: behind the menu
+	Dinge                     []RaumDing
+	Geraete                   string // instead of the things, when there is none or no answer
 	Himmel, Draussen, Wort    string // Home Assistant's condition, „8°“ and „Regen“, or nothing
 	Drinnen                   string // „21°“ where the room has a thermometer
 	WetterHeute, WetterMorgen string
+}
+
+// RaumDing is a lamp, a blind or a plug of the room; Wort says how it is.
+type RaumDing struct {
+	ID, Name, Wort string
+	An             bool
 }
 
 // RaumTimer is one with what is left in words; Um: it rang. Klingelt: a voice device in the room rings, which only listens to a word.
@@ -131,11 +143,8 @@ const (
 	unten   = 704 // where the buttons at the bottom begin
 	zeile   = 50  // a row a finger hits
 	wannW   = 138 // the column of the times
-	meTimer = 3
-	tagKopf = 46 // a day's heading with the room below it
-	tagHoch = 36 // a date
-	wetterY = 676
-	bis     = 652 // where the part above the weather ends
+	tagKopf = 46  // a day's heading with the room below it
+	tagHoch = 36  // a date
 )
 
 // Raum draws the room's page with the part an: Hoeren or one of its lists,
@@ -147,26 +156,22 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 	b := neu()
 	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
 	b.rechts(leicht(27), r.Tag, 58, 290)
-	b.rechts(leicht(27), r.Name, 96, 290)
+	b.rechts(leicht(27), strings.TrimSpace(r.Name+" "+r.Drinnen), 96, 290)
 	b.strich(124, 3)
 	if an == "" {
 		an = Termine
-		if r.Musik != nil && (r.Musik.Spielt || r.Musik.Wartet) {
-			an = Hoeren
-		}
 	}
-	y, ende := b.reiter(r, an, 134), bis
-	if ts := r.Timer[:min(meTimer, len(r.Timer))]; len(ts) > 0 {
-		ende = bis - 8 - len(ts)*66
-		for i, t := range ts {
-			b.timer(t, ende+12+i*66)
-		}
-	}
+	y, ende := b.reiter(r, an, 134), b.jetzt(r, an)
 	switch {
-	case an == Hoeren && r.Musik != nil:
-		b.musik(*r.Musik, y, ende)
 	case istHoeren(an):
-		b.auswahl(r.Auswahl, seite, y, ende)
+		if r.Musik != nil {
+			y = b.musik(*r.Musik, y)
+		}
+		if r.Musik == nil || !r.Musik.Film { // nobody looks for a station beside a film (owner 2026-12-29)
+			b.auswahl(r.Auswahl, seite, y, ende)
+		}
+	case an == Zimmer:
+		b.geraete(r, seite, y, ende)
 	case an == Einkauf:
 		b.liste(r, seite, y, ende)
 	case an == Menue:
@@ -176,6 +181,9 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 			y += 68
 			b.strich(y-1, 1)
 		}
+		for i, z := range r.Haus {
+			b.in(leicht(27), z, rand, y+44+i*40, Breite-2*rand, color.Black)
+		}
 	case r.Kalender != "":
 		b.in(leicht(26), r.Kalender, rand, y+28, Breite-2*rand, color.Black)
 	default:
@@ -184,20 +192,16 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 		y = b.tag("Heute", r.WetterHeute, r.Heute, y, heute)
 		b.tag("Morgen", r.WetterMorgen, r.Morgen, y, frei-heute)
 	}
-	b.wetter(r)
-	if r.Unten != "" {
-		b.in(leicht(23), r.Unten, rand, Hoehe-12, Breite-2*rand, color.Black)
-	}
 	return b.Gray, b.felder
 }
 
 // The words and their order are gestaltung's (ADR 0002 rule 29): the tablet has the same.
 var (
-	reiterTeile = []RaumZeile{{ID: Hoeren, Text: "Hören"}, {ID: Termine, Text: "Termine"}, {ID: Einkauf, Text: "Einkaufen"}, {ID: Menue, Text: "Menü"}}
+	reiterTeile = []RaumZeile{{ID: Hoeren, Text: "Medien"}, {ID: Termine, Text: "Termine"}, {ID: Einkauf, Text: "Einkaufen"}, {ID: Zimmer, Text: "Raum"}, {ID: Menue, Text: "Menü"}}
 	menueTeile  = []RaumZeile{{ID: Rezepte, Text: "Rezepte"}, {ID: Timers, Text: "Timer"}}
 )
 
-const wortSender, wortDrauf = "Radio", "Hinzufügen"
+const wortDrauf, wortWeg = "Hinzufügen", "Weg"
 
 func istHoeren(an string) bool {
 	return slices.Contains([]string{Hoeren, Playlists, Buecher, Podcasts, Sender}, an)
@@ -209,52 +213,69 @@ func (b *blatt) reiter(r RaumBild, an string, y int) int {
 	if n := len(r.Einkauf); n > 0 {
 		teile[2].Text += " " + zahl(n)
 	}
+	const schrift, finger = 26, 84
+	const strich = 34 // the menu is a sign (gestaltung's displays.json): three lines
+	weite := func(t RaumZeile) int {
+		if t.ID == Menue {
+			return strich
+		}
+		return breit(t.Text, schrift)
+	}
 	platz := Breite - 2*rand
 	for _, t := range teile {
-		platz -= breit(t.Text, 28)
+		platz -= weite(t)
 	}
 	luft, x := min(56, platz/(len(teile)-1)), rand
 	for _, t := range teile {
-		w, f, hier := breit(t.Text, 28), leicht(28), t.ID == an || t.ID == Hoeren && istHoeren(an)
+		w, f, hier := weite(t), leicht(schrift), t.ID == an || t.ID == Hoeren && istHoeren(an)
 		if hier {
-			f = satz(28)
+			f = satz(schrift)
 			draw.Draw(b, image.Rect(x, y+40, x+w, y+45), image.Black, image.Point{}, draw.Src)
 		}
 		if !hier || t.ID != an && r.Musik != nil { // from its lists back to what plays
-			b.feld(image.Rect(max(0, x-luft/2), y, min(Breite, x+w+luft/2), y+54), Gehe, t.ID)
+			links, rechts := max(0, x-luft/2), min(Breite-finger, x+w+luft/2)
+			if t.ID == Menue {
+				links, rechts = Breite-finger, Breite
+			}
+			b.feld(image.Rect(links, y, rechts, y+54), Gehe, t.ID)
 		}
-		b.in(f, t.Text, x, y+30, w+luft, color.Black)
+		if t.ID == Menue {
+			for i := range 3 {
+				draw.Draw(b, image.Rect(x, y+9+i*9, x+w, y+13+i*9), image.Black, image.Point{}, draw.Src)
+			}
+		} else {
+			b.in(f, t.Text, x, y+30, w+luft, color.Black)
+		}
 		x += w + luft
 	}
 	return y + 62
 }
 
-func (b *blatt) musik(m RaumMusik, y, ende int) {
-	mitte := ende - 58
-	g := min(290, mitte-72-y)
-	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Titel: map[bool]string{false: "Hören", true: "Läuft"}[m.Film], Bild: m.Bild})
-	x := rand + g + 24
+// musik is what plays with its buttons, the lists below it; it says where they begin.
+func (b *blatt) musik(m RaumMusik, y int) int {
+	const g, tasten = 108, 84
+	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Bild: m.Bild})
+	if m.Bild == nil {
+		b.zeichenIn(color.White, Weiter, rand+g/2, float32(y+g/2), 44)
+	}
+	x := rand + g + 20
 	zs := umbruch(m.Titel, 30, Breite-rand-x)
-	n := min(max(1, min(4, (g-62)/38-1)), len(zs))
-	for i, z := range zs[:n] {
-		b.wort(kurz(z, 30, Breite-rand-x), 30, x, y+32+i*38, color.Black)
+	b.wort(zs[0], 30, x, y+30, color.Black)
+	if len(zs) > 1 {
+		b.wort(kurz(strings.Join(zs[1:], " "), 30, Breite-rand-x), 30, x, y+66, color.Black)
 	}
-	anderes := y + g - 54
-	if von := y + 36 + n*38; von+8 <= anderes {
-		b.in(leicht(27), m.Von, x, von, Breite-rand-x, color.Black)
-	}
-	if !m.Film { // nobody looks for a station beside a film (owner 2026-12-29)
-		b.knopf(image.Rect(x, anderes, Breite-rand, y+g), wortSender, Gehe, Sender)
-	}
+	b.in(leicht(27), m.Von, x, y+30+min(len(zs), 2)*36, Breite-rand-x, color.Black)
+	y += g + 8
 	if m.Wartet {
-		return
+		return y
 	}
-	taste := func(tun string, x, w int) { b.feld(image.Rect(x-w, mitte-58, x+w, mitte+58), tun, "") }
+	mitte := y + tasten/2
+	taste := func(tun string, x, w int) { b.feld(image.Rect(x-w, y, x+w, y+tasten), tun, "") }
 	tun := Weiter
 	if m.Spielt {
 		tun = Pause
 	}
-	b.zeichen(tun, 300, float32(mitte), 54)
+	b.zeichen(tun, 300, float32(mitte), 40)
 	taste(tun, 300, 58)
 	if m.Vor {
 		b.sprung(178, float32(mitte), false)
@@ -268,6 +289,7 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 		b.lautsprecher(534, float32(mitte), 2)
 		taste(Lauter, 541, 58)
 	}
+	return y + tasten + 10
 }
 
 // arten are the kinds beside each other, the open one black.
@@ -349,29 +371,6 @@ func (b *blatt) liste(r RaumBild, seite, y, ende int) {
 	b.blaettern(seite, (len(r.Einkauf)+je-1)/je, knopf+30)
 }
 
-func (b *blatt) wetter(r RaumBild) {
-	if r.Draussen == "" && r.Drinnen == "" && r.Wort == "" {
-		return
-	}
-	b.strich(wetterY-12, 2)
-	x := rand
-	if b.himmel(r.Himmel, rand+36, wetterY+42) {
-		x = rand + 88
-	}
-	wort := r.Wort
-	if wort == "" {
-		wort = "draußen"
-	}
-	if r.Draussen != "" || r.Wort != "" {
-		b.wort(r.Draussen, 50, x, wetterY+42, color.Black)
-		b.in(leicht(25), wort, x, wetterY+74, 400-x, color.Black)
-	}
-	if r.Drinnen != "" {
-		b.wort(r.Drinnen, 50, 430, wetterY+42, color.Black)
-		b.in(leicht(25), "drinnen", 430, wetterY+74, Breite-rand-430, color.Black)
-	}
-}
-
 func (b *blatt) timer(t RaumTimer, y int) {
 	name := t.Name
 	if name == "" {
@@ -392,8 +391,8 @@ func (b *blatt) timer(t RaumTimer, y int) {
 	b.in(satz(28), name, rand, y+41, 170, color.Black)
 	b.in(leicht(28), t.Rest, 206, y+41, 180, color.Black)
 	b.knopf(image.Rect(392, y, 480, y+58), "", Gehe, Laenger+t.ID)
-	b.laenger(436, float32(y+29))
-	b.knopf(image.Rect(488, y, Breite-rand, y+58), "Weg", Weg, t.ID)
+	b.laenger(color.Black, color.White, 436, float32(y+29), 1)
+	b.knopf(image.Rect(488, y, Breite-rand, y+58), wortWeg, Weg, t.ID)
 }
 
 func (b *blatt) tag(kopf, wetter string, zs []RaumZeile, y, hoechstens int) int {
@@ -480,8 +479,23 @@ var (
 )
 
 // TimerSeite asks how long.
-func TimerSeite() (*image.Gray, []Feld) {
-	return minuten("Timer: wie viele Minuten?", "", Minuten, Stellen, Menue)
+func TimerSeite(zurueck string) (*image.Gray, []Feld) {
+	return minuten("Timer: wie viele Minuten?", "", Minuten, Stellen, zurueck)
+}
+
+// LaufendeSeite are the timers that run, each with more time or away.
+func LaufendeSeite(ts []RaumTimer, seite int) (*image.Gray, []Feld) {
+	const je = 6
+	b := neu()
+	b.zeile("Timer", 34, rand, 66, Breite-2*rand)
+	b.strich(88, 3)
+	for i, t := range ausschnitt(ts, seite, je) {
+		b.timer(t, 108+i*78)
+	}
+	b.knopf(image.Rect(rand, unten-76, Breite/2-8, unten-12), "Neuer Timer", Gehe, NeuTimer)
+	b.blaettern(seite, (len(ts)+je-1)/je, unten+40)
+	b.zurueck("")
+	return b.Gray, b.felder
 }
 
 // LaengerSeite asks by how much t gets longer.

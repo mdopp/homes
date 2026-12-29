@@ -235,8 +235,13 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 			zs = append(zs, kinderbild.RaumZeile{ID: x.ID, Text: x.Text})
 		}
 		return kinderbild.Auswahl("Worauf soll es spielen?", zs, saysAnzeigeHaus, kinderbild.Box, s.seite, s.liste)
+	case s.wo == kinderbild.NeuTimer:
+		return kinderbild.TimerSeite(kinderbild.Timers)
 	case s.wo == kinderbild.Timers:
-		return kinderbild.TimerSeite()
+		if ts := raumBild(anzeigeLesen(r, cfg, a), now).Timer; len(ts) > 0 {
+			return kinderbild.LaufendeSeite(ts, s.seite)
+		}
+		return kinderbild.TimerSeite(kinderbild.Menue)
 	case s.wo == kinderbild.Rezepte:
 		var zs []kinderbild.RaumZeile
 		for i, x := range s.rezepte {
@@ -256,7 +261,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
 	switch s.wo {
 	case kinderbild.Hoeren, kinderbild.Sender, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Podcasts:
-		if s.wo != kinderbild.Hoeren || bild.Musik == nil {
+		if bild.Musik == nil || !bild.Musik.Film {
 			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a), s.wo, s.box)
 		}
 	}
@@ -269,7 +274,7 @@ var wochentage = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donne
 func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 	out := kinderbild.RaumBild{Uhr: now.Format("15:04"), Tag: fmt.Sprintf("%s, %d.%d.", wochentage[now.Weekday()], now.Day(), now.Month()), Name: l.Raum}
 	for _, t := range l.Timer {
-		out.Timer = append(out.Timer, kinderbild.RaumTimer{ID: t.ID, Name: t.Name, Rest: raumRest(t), Um: t.Rest <= 0 && !t.Steht, Klingelt: t.Stimme})
+		out.Timer = append(out.Timer, kinderbild.RaumTimer{ID: t.ID, Name: t.Name, Rest: raumRest(t), Um: t.Rest <= 0 && !t.Steht, Klingelt: t.Stimme && !t.Stoppt})
 	}
 	zeilen := func(zs []azZeile) (out []kinderbild.RaumZeile) {
 		for _, z := range zs {
@@ -312,10 +317,21 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 			teile = append(teile, fmt.Sprintf("Akku %.0f %%", *s.Akku))
 		}
 	}
-	if s := l.Laeuft; s != nil && s.Spielt && !s.Hier {
-		teile = append(teile, cmp.Or(s.Titel, "Musik")+" ("+s.Raum+")")
+	if len(teile) > 0 {
+		out.Haus = append(out.Haus, strings.Join(teile, " · "))
 	}
-	out.Unten = strings.Join(teile, " · ")
+	if s := l.Laeuft; s != nil && s.Spielt && !s.Hier {
+		out.Haus = append(out.Haus, s.Raum+": "+cmp.Or(s.Titel, "Musik"))
+	}
+	for _, g := range l.Geraete {
+		out.Dinge = append(out.Dinge, kinderbild.RaumDing{ID: g.ID, Name: g.Name, Wort: g.Wort, An: g.An})
+	}
+	switch {
+	case slices.Contains(l.Stumm, "haus"):
+		out.Geraete = saysAnzeigeHaus
+	case len(l.Geraete) == 0:
+		out.Geraete = "In diesem Raum gibt es nichts zu schalten."
+	}
 	return out
 }
 
@@ -329,7 +345,7 @@ func raumRest(t azTimer) string {
 		return "Pause"
 	}
 	if m := (t.Rest + 59_999) / 60_000; m > 1 {
-		return fmt.Sprintf("noch %d min", m)
+		return fmt.Sprintf("%d min", m)
 	}
-	return "gleich"
+	return "1 min"
 }
