@@ -1,5 +1,8 @@
 # Homes — notes for coding agents
 
+This project follows the household's Blaupause, https://github.com/mdopp/blaupause (`regeln/`):
+security, look, documentation, size, working with the owner, review. A rule is changed there, not here.
+
 Everything a coding agent (Claude Code, pi, anyone else) needs to change
 Homes: the rules, the gates, how to test and ship, and the traps. Humans
 start at the [README](README.md); the full page-by-page reference is
