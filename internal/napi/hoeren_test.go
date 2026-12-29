@@ -1,18 +1,23 @@
 package napi
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	bildjpeg "image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
+	"github.com/mdopp/homes/internal/buecher"
+	"github.com/mdopp/homes/internal/buecher/buecherfake"
 	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
@@ -21,26 +26,31 @@ import (
 	"github.com/mdopp/homes/internal/ueber"
 )
 
-// spielerHaus is a box with Audiobookshelf and Home Assistant: dev1 is
+// spielerHaus is a box with audiobooks and Home Assistant: dev1 is
 // anna's phone, dev2 ben's, dev3 nobody's.
 type spielerHaus struct {
-	t    *testing.T
-	h    http.Handler
-	abs  *absfake.Server
-	ha   *hafake.HA
-	feed string
+	t     *testing.T
+	h     http.Handler
+	buch  string // the shelf's folder
+	regal *buecher.Regal
+	ha    *hafake.HA
+	feed  string
 }
 
 func hoerenHaus(t *testing.T) spielerHaus {
 	t.Helper()
-	fake := absfake.New("k")
-	t.Cleanup(fake.Close)
+	regal := t.TempDir()
+	for name, inhalt := range map[string][]byte{"01.mp3": buecherfake.MP3(420, "0123456789"), "02.mp3": buecherfake.MP3(300, ""), "cover.png": bildchen(t),
+		"metadata.json": []byte(`{"title":"Der Wal","authors":["H. M."],"chapters":[{"start":0,"title":"An Land"},{"start":420.5,"title":"Auf See"}]}`)} {
+		if err := buecherfake.Lege(regal, "h/wal/"+name, inhalt); err != nil {
+			t.Fatal(err)
+		}
+	}
 	feeds := feedfake.New()
 	t.Cleanup(feeds.Close)
 	feeds.Add("/lage", "Lage der Nation")
-	fake.Hoerbuch("b1", "Der Wal", "H. M.", []byte("0123456789"), []byte("abcde"))
-	c := &abs.Client{URL: fake.URL, Token: "k"}
 	dir := t.TempDir()
+	r := buecher.Open(regal, dir)
 	pods := podcasts.Open(dir)
 	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
 	hafk, h := houseWith(t, func(cfg *Config) {
@@ -49,7 +59,7 @@ func hoerenHaus(t *testing.T) spielerHaus {
 			p := map[string]string{"dev1": "anna", "dev2": "ben"}[b]
 			return p, p != ""
 		}
-		cfg.Haushalt.Podcasts, cfg.Hoeren = pods, player.Open(c, dir)
+		cfg.Haushalt.Podcasts, cfg.Hoeren = pods, player.Open(r, dir)
 		cfg.Radio = radio.Open(t.TempDir())
 		cfg.Ueber = ueber.Neu(abruf.Fetcher{AllowPrivate: true}, nil, filepath.Join(dir, "ueber.json"))
 		cfg.Ueber.Wiki.Base = feeds.URL
@@ -57,7 +67,7 @@ func hoerenHaus(t *testing.T) spielerHaus {
 	})
 	hafk.ApplyCalls(true)
 	hafk.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": 512 | 2 | 4096})
-	return spielerHaus{t, h, fake, hafk, feeds.URL + "/lage"}
+	return spielerHaus{t, h, regal, r, hafk, feeds.URL + "/lage"}
 }
 
 func (s spielerHaus) frag(method, path, bearer, body string, kopf ...string) (*httptest.ResponseRecorder, map[string]any) {
@@ -148,55 +158,68 @@ func TestRadioFuerDasGanzeHaus(t *testing.T) {
 	}
 }
 
+func bildchen(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 1000, 500))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 func TestEinHoerbuchFuerDieApp(t *testing.T) {
 	s := hoerenHaus(t)
-	s.abs.Konto("anna")
 	_, out := s.frag("GET", "/napi/hoeren/buecher", "dev1", "")
 	b := out["buecher"].([]any)[0].(map[string]any)
-	if b["id"] != "b1" || b["titel"] != "Der Wal" || b["autor"] != "H. M." || b["dauer"] != 900.0 || b["groesse"] != 15.0 || b["stelle"] != nil {
+	if b["titel"] != "Der Wal" || b["autor"] != "H. M." || int(b["dauer"].(float64)+0.5) != 720 || b["groesse"].(float64) < 1000 || b["stelle"] != nil || b["ordner"] != nil {
 		t.Errorf("%v", b)
 	}
-	_, out = s.frag("GET", "/napi/hoeren/buecher/b1", "dev1", "")
+	wal := "/napi/hoeren/buecher/" + b["id"].(string)
+	_, out = s.frag("GET", wal, "dev1", "")
 	ds := out["dateien"].([]any)
-	if len(ds) != 2 || ds[1].(map[string]any)["id"] != "b1-1" || ds[1].(map[string]any)["dauer"] != 300.0 || ds[1].(map[string]any)["groesse"] != 5.0 {
+	if len(ds) != 2 || int(ds[1].(map[string]any)["dauer"].(float64)+0.5) != 300 || ds[1].(map[string]any)["name"] != nil {
 		t.Fatalf("%v", out)
 	}
 	if ks := out["kapitel"].([]any); len(ks) != 2 || ks[1].(map[string]any)["start"] != 420.5 || ks[1].(map[string]any)["titel"] != "Auf See" {
 		t.Errorf("chapters: %v", out["kapitel"])
 	}
-	if rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/bild", "dev1", ""); rec.Code != 200 || rec.Body.String() != "bild von b1" || rec.Header().Get("Content-Type") != "image/jpeg" {
-		t.Errorf("cover: %d %q", rec.Code, rec.Body)
+	rec, _ := s.frag("GET", wal+"/bild", "dev1", "")
+	if c, err := bildjpeg.DecodeConfig(rec.Body); err != nil || c.Width != 800 || c.Height != 400 || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("cover: %d %+v %v", rec.Code, c, err)
 	}
 	// the whole, a part, a part of the same file as before, past its end
-	rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/datei/b1-0", "dev1", "")
-	etag := rec.Header().Get("ETag")
-	if rec.Code != 200 || rec.Body.String() != "0123456789" || etag == "" || rec.Header().Get("Content-Type") != "audio/mpeg" {
-		t.Errorf("%d %q %v", rec.Code, rec.Body, rec.Header())
+	erste := wal + "/datei/" + ds[0].(map[string]any)["id"].(string)
+	rec, _ = s.frag("GET", erste, "dev1", "")
+	etag, ganz := rec.Header().Get("ETag"), rec.Body.String()
+	if rec.Code != 200 || !strings.HasSuffix(ganz, "0123456789") || etag == "" || rec.Header().Get("Content-Type") != "audio/mpeg" {
+		t.Errorf("%d %d %v", rec.Code, len(ganz), rec.Header())
 	}
 	for _, c := range []struct {
 		bereich, wenn, want string
 		code                int
-	}{{"bytes=4-", etag, "456789", 206}, {"bytes=2-3", "", "23", 206}, {"bytes=4-", `"another file"`, "0123456789", 200}, {"bytes=99-", "", "", 416}} {
-		rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/datei/b1-0", "dev1", "", "Range", c.bereich, "If-Range", c.wenn)
+	}{{"bytes=-6", etag, "456789", 206}, {"bytes=0-1", "", "\xff\xfb", 206}, {"bytes=4-", `"another file"`, ganz, 200}, {"bytes=99999-", "", "", 416}} {
+		rec, _ := s.frag("GET", erste, "dev1", "", "Range", c.bereich, "If-Range", c.wenn)
 		if rec.Code != c.code || c.want != "" && rec.Body.String() != c.want || rec.Code == 206 && rec.Header().Get("Content-Range") == "" {
-			t.Errorf("%s %s: %d %q", c.bereich, c.wenn, rec.Code, rec.Body)
+			t.Errorf("%s %s: %d", c.bereich, c.wenn, rec.Code)
 		}
 	}
 	// nothing but a book's own audio files
-	for _, p := range []string{"b1/datei/b1-9", "b1/datei/..%2F..%2Fme", "b1/datei/cover", "b2/datei/b1-0", "..%2Fme", "b2", "b2/bild"} {
-		if rec, out := s.frag("GET", "/napi/hoeren/buecher/"+p, "dev1", ""); rec.Code != 404 || out["fehler"] != abs.ErrKeinBuch.Error() {
+	for _, p := range []string{wal + "/datei/b1-9", wal + "/datei/..%2F..%2Fme", wal + "/datei/metadata.json", "/napi/hoeren/buecher/b2/datei/x", "/napi/hoeren/buecher/..%2Fh", "/napi/hoeren/buecher/b2", "/napi/hoeren/buecher/b2/bild"} {
+		if rec, out := s.frag("GET", p, "dev1", ""); rec.Code != 404 || out["fehler"] != buecher.ErrKeinBuch.Error() {
 			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
 		}
 	}
-	if rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/datei/b1-0", "dev3", ""); rec.Code != 403 {
+	if rec, _ := s.frag("GET", erste, "dev3", ""); rec.Code != 403 {
 		t.Errorf("nobody's phone: %d", rec.Code)
 	}
-	if rec, _ := s.frag("GET", "/napi/hoeren/buecher/b1/datei/b1-0", "falsch", ""); rec.Code != 401 {
+	if rec, _ := s.frag("GET", erste, "falsch", ""); rec.Code != 401 {
 		t.Errorf("no paired phone: %d", rec.Code)
 	}
-	s.abs.Close()
+	spaeter := time.Now().Add(time.Hour)
+	s.regal.Now = func() time.Time { return spaeter }
+	os.RemoveAll(s.buch)
 	if rec, out := s.frag("GET", "/napi/hoeren/buecher", "dev1", ""); rec.Code != 502 || !strings.HasPrefix(fmt.Sprint(out["fehler"]), "Die Hörbücher") {
-		t.Errorf("Audiobookshelf down: %d %v", rec.Code, out)
+		t.Errorf("the folder away: %d %v", rec.Code, out)
 	}
 }
 

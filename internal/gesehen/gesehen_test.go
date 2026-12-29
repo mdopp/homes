@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/player"
 )
 
 // fakeFilme is Jellyfin for the tests: what each person played, the
@@ -35,8 +35,8 @@ func (f *fakeFilme) HatFilm(_ context.Context, name string) (string, bool, error
 
 type fakeBuecher struct{ lib []string }
 
-func (f *fakeBuecher) Gehoerte(context.Context, string, int) ([]abs.Gehoert, error) { return nil, nil }
-func (f *fakeBuecher) HatBuch(_ context.Context, t string, plain func(string) string) (string, bool, error) {
+func (f *fakeBuecher) Gehoerte(string, int) ([]player.Buch, error) { return nil, nil }
+func (f *fakeBuecher) HatBuch(t string, plain func(string) string) (string, bool, error) {
 	for _, l := range f.lib {
 		if plain(l) == plain(t) {
 			return l, true, nil
@@ -73,7 +73,7 @@ func TestWuenschen(t *testing.T) {
 	want("anna", "dark", Serie, "Hast du schon gesehen: „dark“.", false)
 	want("ben", "Dark", Serie, "Auf der Wunschliste „Filme & Bücher“: „Dark“.", true) // ben has not seen it
 	want("anna", "DUNE", Film, "„Dune“ ist schon in Jellyfin – du kannst gleich anfangen.", false)
-	want("anna", "Momo", Buch, "„Momo“ gibt es schon als Hörbuch in Audiobookshelf.", false)
+	want("anna", "Momo", Buch, "„Momo“ gibt es schon als Hörbuch, in der App unter Hören.", false)
 	want("anna", "Krabat", Buch, "Auf der Wunschliste „Filme & Bücher“: „Krabat“.", true)
 	open, err := s.Wuensche(ctx)
 	if err != nil || len(open) != 3 || open[0].Summary != "Arrival (Film)" || open[0].Herkunft != "von anna" || open[2].Summary != "Krabat (Buch)" {

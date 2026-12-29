@@ -1,6 +1,6 @@
 // Package gesehen is what each person watched and heard (haus#152): the
 // films and series they played in Jellyfin, the audiobooks they listened
-// to in Audiobookshelf, and the household's film and book wish list in
+// to in Homes, and the household's film and book wish list in
 // Radicale („Was als Nächstes?“), where a title goes unless the box has it
 // already or the person has seen it. Reading the two apps only; the list
 // is the one thing written.
@@ -10,10 +10,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/namen"
+	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
@@ -48,10 +48,10 @@ type Filme interface {
 	HatFilm(ctx context.Context, name string) (string, bool, error)
 }
 
-// Buecher is Audiobookshelf as this needs it (Homes' admin key, laib#676).
+// Buecher is Homes' own player as this needs it.
 type Buecher interface {
-	Gehoerte(ctx context.Context, person string, n int) ([]abs.Gehoert, error)
-	HatBuch(ctx context.Context, title string, plain func(string) string) (string, bool, error)
+	Gehoerte(person string, n int) ([]player.Buch, error)
+	HatBuch(title string, plain func(string) string) (string, bool, error)
 }
 
 // Service is the page's backends; any may be nil: Filme no films, Buecher
@@ -107,10 +107,10 @@ func (s *Service) Wuenschen(ctx context.Context, person, titel string, art Art) 
 			return Gewuenscht{Schon: true, Satz: "„" + name + "“ ist schon in Jellyfin – du kannst gleich anfangen."}, nil
 		}
 	case art == Buch && s.Buecher != nil:
-		if name, ok, err := s.Buecher.HatBuch(ctx, titel, namen.Plain); err != nil {
-			protokoll.Printf("homes: gesehen: audiobookshelf: %v", err)
+		if name, ok, err := s.Buecher.HatBuch(titel, namen.Plain); err != nil {
+			protokoll.Printf("homes: gesehen: the audiobooks: %v", err)
 		} else if ok {
-			return Gewuenscht{Schon: true, Satz: "„" + name + "“ gibt es schon als Hörbuch in Audiobookshelf."}, nil
+			return Gewuenscht{Schon: true, Satz: "„" + name + "“ gibt es schon als Hörbuch, in der App unter Hören."}, nil
 		}
 	}
 	if s.DAV == nil {

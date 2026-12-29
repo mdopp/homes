@@ -193,8 +193,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   again every 30 s doubling to 5 min until Laib answers, then hourly;
   until the first answer they are not listed at all, never „Hier
   anfordern“): `fotos` (immich, the Immich app), `passwoerter` (vaultwarden,
-  Bitwarden), `filme` (media, Jellyfin); Audiobookshelf has none
-  since 2026-12-29, Homes plays its books and its page is gone. Kalender has no setup task (owner
+  Bitwarden), `filme` (media, Jellyfin). Kalender has no setup task (owner
   2026-11-04: the iPhone's way is to be thought anew first). A task is done when Homes can
   tell — a phone paired for the person (the Homes app), the phone
   reporting the module's app installed (`POST /napi/einrichtung/apps`),
@@ -4227,10 +4226,10 @@ or answers no JSON does not fit.
 | `GET /napi/hoeren/podcasts/bild?i=` | | the picture of a hit, fetched by Homes |
 | `POST /napi/hoeren/podcasts/beenden` | `{feed}` | `{satz}` |
 | `POST /napi/hoeren/stelle` | a stelle | `{stelle}`: the one that stands, which may be another phone's later one |
-| `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, dazu_ms, stelle?}]}` by title; `dazu_ms`: when it came to the library |
+| `GET /napi/hoeren/buecher` | | `{buecher: [{id, titel, autor, dauer, groesse, dazu_ms, stelle?}]}` by title; `dazu_ms`: when its files are from |
 | `GET /napi/hoeren/buecher/{id}` | | the same, `dateien: [{id, dauer, groesse}]` in order and `kapitel: [{start, titel}]`, seconds over the whole book, empty without any |
 | `GET /napi/hoeren/buecher/{id}/bild` | | the cover, a JPEG at most 800 wide; 404 without one |
-| `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` as Audiobookshelf answers them |
+| `GET /napi/hoeren/buecher/{id}/datei/{datei}` | | the sound; `Range` and `If-Range` with the `ETag`, so a broken download goes on |
 | `GET /napi/hoeren/ueber?band=\|autor=\|sender=` | | `{text?, von?, link?}`: who a band or an author is, what a station of the house plays (`internal/ueber`, owner 2026-12-28); a band by its MusicBrainz id (which Wikidata knows; MusicBrainz itself is too slow to ask), else like the others by a name whose German Wikipedia article is about one of its kind; a station without one by its website's own description. `{}`: nothing certain; `503`: nobody answered now, ask again. Kept for good in `HOMES_DATA/ueber.json` for everyone and answered from there at once; a text older than three days is asked for anew beside the answer. Every band of the music is asked about beforehand, a new one within minutes of being read in; only the name goes out |
 | `GET /napi/hoeren/radio` | | `{sender: [{url, name, bild?, text?, strom?, web?}]}` by name, `web` the station's own website as radio-browser.info knows it, `text` „Pop, Rock · Nordrhein-Westfalen“ from the list (`group-title`), else, as a missing `bild`, from radio-browser.info by the station's address or name; the house's (`HOMES_RADIO_DIR`, the share's `radio/*.strm` and `*.m3u`, which Music Assistant and the voice read too); `strom`: the secure address a phone may play, absent when only a speaker can |
 | `GET /napi/hoeren/radio/suche?q=` | | the same with `da` (in the list already): found by name in radio-browser.info, which gets only the word, or what a link leads to |
@@ -4265,15 +4264,25 @@ or answers no JSON does not fit.
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time
   ahead counts as now). The later one wins. `hoeren.json` in HOMES_DATA, by
   person, the last 3,000 each. A book's `sekunden` are over the whole book.
-- **A book's position is also in the person's Audiobookshelf account**, for
-  who has one (from when it had a page, until 2026-12-29). Only the
-  account itself may write there: Homes, an administrator of it, makes a key
-  of the person's (`homes-hoeren`), valid an hour, kept in memory only and
-  replaced, not added to. The books are read with it too, so ABS's limits
-  for that person hold. A person ABS does not know (they never signed in),
-  or an ABS that is silent: Homes' own position stands.
-- **A file** is asked of ABS only by the book's and the file's id, and only
-  if ABS lists it as that book's audio.
+- **The audiobooks are a folder** (`HOMES_HOERBUECHER_DIR`, the share's
+  `audiobooks`, only read; `internal/buecher`, owner 2026-12-29:
+  „wenn wir dadurch das system verschlanken“). A folder with MP3, M4A or M4B
+  files in it is a book. Title, authors and chapters come from the
+  `metadata.json` in it (Audiobookshelf wrote those), else from the files'
+  tags, else from the folders' names (`<author>/<title>`,
+  `<series>/<NNN> - <title>`); the cover from a picture beside the files,
+  `cover.*` first, else from the first file that carries one. The files are in
+  the order of their disc and track numbers when each has its own, else by
+  name, 2 before 10. What was read is kept in `HOMES_DATA/buecher.json` and
+  read again when a folder's names, sizes or times change; Homes looks at most
+  every 30 seconds, when somebody asks.
+- **A place in a book is the person's own**, kept by Homes alone, on every
+  phone of theirs.
+- **A file** is only ever one of that book's audio files, by its id; a link
+  out of the folder is not followed.
+- **A book on a speaker** is played by Music Assistant, which reads the same
+  folder (`filesystem_local`) and knows a book by the path of its first file;
+  its order follows the same rule.
 - **A speaker** (Home Assistant's media players that take an address; no
   television, one of two of the same device) plays the publisher's address,
   which must be the internet's (`abruf.Oeffentlich`); then Homes sends
@@ -4396,7 +4405,7 @@ per person; the page shows each only their own. The log has counts, no titles.
 The app's „Sehen“ (`internal/gesehen`): what the
 person signed in watched last in Jellyfin, each their own, an admin too (owner
 2026-12-25: „Ich würde "sehen" herauslösen und separat aufführen.“; what they
-heard in Audiobookshelf is on Hören); „Was als Nächstes?“ puts a title on the
+heard is on Hören); „Was als Nächstes?“ puts a title on the
 household's list „Filme & Bücher“, unless the box has it or they saw it.
 
 **In the app** (owner 2026-12-24: „Die Übersichtsseite gesehen & gehört auch in

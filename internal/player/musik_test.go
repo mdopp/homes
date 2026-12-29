@@ -2,11 +2,13 @@ package player
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 )
@@ -134,12 +136,21 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 	if d, _, err := l.Steuern(ctx, k, adresse, "laut", 0.5); err != nil || !d.Da || *d.Laut != 0.5 {
 		t.Errorf("louder: %+v %v", d, err)
 	}
+	l.Buch = func(id string) (buecher.Buch, error) {
+		if id != "b1" {
+			return buecher.Buch{}, buecher.ErrKeinBuch
+		}
+		return buecher.Buch{Ordner: "H. M./Der Wal", Dateien: []buecher.Datei{{Name: "01 - Auf See.mp3"}}}, nil
+	}
 	const buch = "buch:b1"
+	if _, _, err := l.Spielen(ctx, k, "buch:weg", 0, Worte{}); !errors.Is(err, buecher.ErrKeinBuch) {
+		t.Errorf("a book there is not: %v", err)
+	}
 	if sprung, _, err := l.Spielen(ctx, k, buch, 700, Worte{}); err != nil || sprung != SprungJa {
 		t.Fatalf("a book: %q %v", sprung, err)
 	}
 	c := f.Calls()
-	if ids, _ := c[len(c)-2].Data["media_id"].([]any); !slices.Equal(ids, []any{"audiobookshelf://audiobook/b1"}) || c[len(c)-1].Data["seek_position"] != 700.0 {
+	if ids, _ := c[len(c)-2].Data["media_id"].([]any); !slices.Equal(ids, []any{"filesystem_local://audiobook/H. M./Der Wal/01 - Auf See.mp3"}) || c[len(c)-1].Data["seek_position"] != 700.0 {
 		t.Errorf("a book: %+v", c[len(c)-2:])
 	}
 	if wo, da, _, err := l.Holen(ctx, k, buch); err != nil || !da || wo != 700 {

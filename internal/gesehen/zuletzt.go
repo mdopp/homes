@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/jellyfin"
+	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -17,8 +17,8 @@ const (
 	SagtJellyfinDown   = "Jellyfin antwortet gerade nicht. Lade die Seite gleich noch einmal."
 	SagtJellyfinNoUser = "In Jellyfin hast du noch kein Konto. Melde dich einmal in Jellyfin an; danach steht hier, was du schaust."
 	SagtJellyfinNone   = "Noch nichts zu Ende geschaut."
-	SagtABSDown        = "Audiobookshelf antwortet gerade nicht. Lade die Seite gleich noch einmal."
-	SagtABSNone        = "Noch kein Hörbuch angefangen."
+	SagtHoerenDown     = "An die Hörbücher kommt Homes gerade nicht heran. Lade die Seite gleich noch einmal."
+	SagtHoerenNone     = "Noch kein Hörbuch angefangen."
 	SagtNaechstes      = "Ein Film, eine Serie oder ein Buch, das du als Nächstes willst: Es kommt auf die Wunschliste „" + ListName + "“ – außer die Box hat es schon oder du hast es schon gesehen."
 	SagtWunschDown     = "Die Wunschliste ist gerade nicht erreichbar. Versuch es gleich noch einmal; dein Titel steht noch im Feld."
 )
@@ -51,7 +51,7 @@ type dienst struct {
 
 var (
 	schauen = dienst{"Geschaut", "jellyfin", jellyfin.ErrNoUser, [3]string{SagtJellyfinNoUser, SagtJellyfinDown, SagtJellyfinNone}}
-	hoeren  = dienst{"Gehört", "audiobookshelf", abs.ErrNoUser, [3]string{SagtABSNone, SagtABSDown, SagtABSNone}}
+	hoeren  = dienst{"Gehört", "hoerbuecher", nil, [3]string{SagtHoerenNone, SagtHoerenDown, SagtHoerenNone}}
 )
 
 // Geschaut is what person watched last in Jellyfin; never anybody else's.
@@ -60,10 +60,10 @@ func (s *Service) Geschaut(ctx context.Context, person string, now time.Time, lo
 	return karte(schauen, xs, err, func(x jellyfin.Gesehen) Eintrag { return filmZeile(x, now, loc) })
 }
 
-// Gehoert is what person listened to last in Audiobookshelf.
-func (s *Service) Gehoert(ctx context.Context, person string, now time.Time, loc *time.Location) Karte {
-	xs, err := s.Buecher.Gehoerte(ctx, person, Zeigen)
-	return karte(hoeren, xs, err, func(x abs.Gehoert) Eintrag { return buchZeile(x, now, loc) })
+// Gehoert is what person listened to last.
+func (s *Service) Gehoert(_ context.Context, person string, now time.Time, loc *time.Location) Karte {
+	xs, err := s.Buecher.Gehoerte(person, Zeigen)
+	return karte(hoeren, xs, err, func(x player.Buch) Eintrag { return buchZeile(x, now, loc) })
 }
 
 // Gewuenschtes are the wish list's open lines, the household's.
@@ -86,7 +86,7 @@ func (s *Service) Gewuenschtes(ctx context.Context) Karte {
 func karte[T any](d dienst, xs []T, err error, zeile func(T) Eintrag) Karte {
 	k := Karte{Titel: d.titel, Zeilen: []Eintrag{}}
 	switch {
-	case errors.Is(err, d.keinKonto):
+	case d.keinKonto != nil && errors.Is(err, d.keinKonto):
 		k.Satz = d.sagt[0]
 	case err != nil:
 		protokoll.Printf("homes: gesehen: %s: %v", protokoll.Wort(d.name), err)
@@ -120,15 +120,13 @@ func filmZeile(g jellyfin.Gesehen, now time.Time, loc *time.Location) Eintrag {
 
 // buchZeile is a book's: "Hörbuch · zu Ende gehört · gestern",
 // "Hörbuch · 40 % · heute".
-func buchZeile(h abs.Gehoert, now time.Time, loc *time.Location) Eintrag {
+func buchZeile(h player.Buch, now time.Time, loc *time.Location) Eintrag {
 	parts := []string{"Hörbuch"}
-	if h.Fertig {
+	if h.Stelle.Fertig {
 		parts = append(parts, "zu Ende gehört")
 	} else {
-		parts = append(parts, strconv.Itoa(int(h.Fortschritt*100+0.5))+" %")
+		parts = append(parts, strconv.Itoa(int(min(1, h.Stelle.Sekunden/h.Dauer)*100+0.5))+" %")
 	}
-	if !h.Zuletzt.IsZero() {
-		parts = append(parts, texte.Tag(h.Zuletzt, now, loc))
-	}
+	parts = append(parts, texte.Tag(time.UnixMilli(h.Stelle.Am), now, loc))
 	return Eintrag{h.Titel, strings.Join(parts, " · ")}
 }
