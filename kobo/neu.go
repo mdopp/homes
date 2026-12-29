@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // A newer program comes over the air (owner 2026-12-30: „kann das nicht als
@@ -52,7 +53,11 @@ func (p programm) fassung() string {
 	if p.summe == "" {
 		return ""
 	}
-	return "Software " + p.summe[:6]
+	vom := ""
+	if t, err := time.Parse(time.DateOnly, gebaut); err == nil {
+		vom = " vom " + t.Format("02.01.2006")
+	}
+	return "Software " + p.summe[:6] + vom
 }
 
 // will says whether the one Homes has is to be fetched.

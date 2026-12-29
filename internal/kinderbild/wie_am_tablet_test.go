@@ -72,6 +72,9 @@ func TestWieAmTablet(t *testing.T) {
 				}
 			}
 		}
+		if f, ok := Wo(felder, 540, 80); r.Draussen != "" && (!ok || f.Tun != Gehe || f.ID != Wetter) { // the cloud and the degrees
+			t.Errorf("%s: a finger on the weather: %+v", an, f)
+		}
 		if jetzt == 0 {
 			jetzt = unten
 		}

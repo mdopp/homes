@@ -370,7 +370,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   player it pauses and goes on, `"lang"` leads to the covers, and no sign hangs. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock and it may not. The Kobo's program: `kobo/README.md`. It says which
-  it runs with `X-Homes-Programm` (SHA-256), is answered with Homes' own, and fetches
+  it runs with `X-Homes-Programm` (SHA-256) and of which day with `X-Homes-Programm-Vom`, is answered with Homes' own, and fetches
   that at `GET /napi/anzeige/programm` (gzip) when it is another one; the menu says it.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`
   and shows the same picture.

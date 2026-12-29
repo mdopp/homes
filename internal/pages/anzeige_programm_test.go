@@ -71,4 +71,9 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 			t.Errorf("%q: %q", hat, s)
 		}
 	}
+	r.Header.Set(programmKopf, summe)
+	r.Header.Set(programmVomKopf, "2026-12-30")
+	if s := cfg.Programm.stand(r); s != "Software "+summe[:6]+" vom 30.12.2026, aktuell" {
+		t.Error(s)
+	}
 }

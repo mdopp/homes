@@ -20,7 +20,8 @@ import (
 //go:embed wurzeln.pem
 var wurzeln []byte // the Kobo's own list is of 2016
 
-// gebaut is when this was built: a Kobo whose battery was empty thinks it is
+// gebaut is the day of the last change here (-ldflags, from git): so the same
+// source is the same program, whenever it is built. And a Kobo whose battery was empty thinks it is
 // 1970, and every certificate would be of the future.
 var gebaut = "2026-12-29"
 
@@ -75,6 +76,7 @@ func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Heade
 	r.Header.Set("X-Homes-Taste", "ja") // this Kobo has a key below its screen
 	if h.ich != "" {
 		r.Header.Set(programmKopf, h.ich)
+		r.Header.Set("X-Homes-Programm-Vom", gebaut)
 	}
 	if marke != "" {
 		r.Header.Set("If-None-Match", marke)
