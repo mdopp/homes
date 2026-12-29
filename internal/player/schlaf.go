@@ -141,6 +141,7 @@ func (l *Lautsprecher) bisStelle(ctx context.Context, id string, stelle float64,
 
 // stillen stops what plays on the speaker, by whichever way it plays.
 func (l *Lautsprecher) stillen(ctx context.Context, id string, reg ha.Registry) {
+	l.senderBefehl(ctx, id, "aus")
 	wege := []string{id}
 	for e, z := range reg.Twins {
 		if z == reg.Twins[id] && e != id && strings.HasPrefix(e, "media_player.") {

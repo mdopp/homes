@@ -144,6 +144,7 @@ var musikDienst = map[string]string{"pause": "media_pause", "weiter": "media_pla
 // MusikSteuern does was to the music on the speaker (stand looks only) and
 // says how it stands then.
 func (l *Lautsprecher) MusikSteuern(ctx context.Context, id, was string, wert float64) (MusikDort, string, error) {
+	l.senderBefehl(ctx, id, was)
 	id, err := l.musikBox(ctx, id)
 	if err != nil {
 		return MusikDort{}, "", err

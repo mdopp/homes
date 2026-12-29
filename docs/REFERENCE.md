@@ -4363,6 +4363,13 @@ or answers no JSON does not fit.
 | `GET /napi/hoeren/party` | | `{an, bis?, link?}`: the party for guests on Music Assistant (`internal/party`, the box's door beside it); `bis` when it ends by itself (seconds since 1970; missing: the box keeps it open), `link` what a guest's camera opens. An admin's (else 403), at home; `/napi/kann` says `party` in `mehr` |
 | `POST /napi/hoeren/party` | `{an}` | opens it, or closes it and throws every guest out; answers as `GET` |
 
+A station that falls silent goes on by itself (`internal/player/wieder.go`, owner
+2026-12-30): every ten seconds Homes looks at the speakers that play one. When one
+stops, Homes asks the station: if it delivers, a person ended it and it stays off;
+if not, it is laid on again on the same speaker as soon as it delivers, for at most
+a quarter of an hour. *Pause*, *aus*, another programme there or a television on in
+that room ends the waiting.
+
 - **A stelle** is `{feed, folge}` (the episode's guid) or `{buch}`, with
   `titel, sekunden, dauer, fertig, am_ms` (when it was last heard; a time
   ahead counts as now). The later one wins. `hoeren.json` in HOMES_DATA, by

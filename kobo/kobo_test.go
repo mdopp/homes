@@ -501,3 +501,19 @@ func TestItIsToldWhatIsNew(t *testing.T) {
 	h.neu <- struct{}{}
 	bis(2)
 }
+
+func TestItSaysSinceWhenHomesIsAway(t *testing.T) {
+	jetzt := time.Now()
+	for vor, will := range map[time.Duration]string{
+		20 * time.Second: "Seit weniger als einer Minute. ", 70 * time.Second: "Seit einer Minute. ", 7 * time.Minute: "Seit 7 Minuten. ",
+		119 * time.Minute: "Seit 119 Minuten. ", 5 * time.Hour: "Seit 5 Stunden. ", 73 * time.Hour: "Seit 3 Tagen. ",
+	} {
+		if s := (&spieler{gut: jetzt.Add(-vor)}).seit(jetzt); s != will {
+			t.Errorf("%v: %q", vor, s)
+		}
+	}
+	neu := &spieler{} // never answered since the start: from the first time it was asked
+	if neu.seit(jetzt); neu.seit(jetzt.Add(3*time.Minute)) != "Seit 3 Minuten. " {
+		t.Error("the first silence is not remembered")
+	}
+}
