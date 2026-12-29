@@ -287,6 +287,9 @@ func (b *blatt) arten(a RaumAuswahl, y int) int {
 	return y + hoch + 12
 }
 
+// kopfHoch is the line above a list, with its pages at the right.
+const kopfHoch = 50
+
 // auswahl is what there is to hear, and its things.
 func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
 	if len(a.Listen) > 1 {
@@ -299,27 +302,34 @@ func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
 		return
 	}
 	const hoch = 56
-	fuss := ende - 54
-	je := max(1, (fuss-y)/hoch)
+	je := max(1, (ende-y)/hoch)
+	if a.Mehrere || len(a.Zeilen) > je { // the speaker and the pages above the list, away from the buttons that skip
+		je = max(1, (ende-y-kopfHoch)/hoch)
+		b.worauf(a, y)
+		b.blaettern(seite, (len(a.Zeilen)+je-1)/je, y+22)
+		y += kopfHoch
+	}
 	for _, z := range ausschnitt(a.Zeilen, seite, je) {
 		b.in(leicht(30), z.Text, rand, y+38, Breite-2*rand, color.Black)
 		b.feld(image.Rect(0, y, Breite, y+hoch), Spielen, z.ID)
 		y += hoch
 		b.strich(y-1, 1)
 	}
-	if a.Mehrere { // a list opens (owner 2026-12-29)
-		wo := kurzIn(leicht(25), "Spielt auf: "+a.Box, 290)
-		b.in(leicht(25), wo, rand, fuss+36, 290, color.Black)
-		x, y := float32(rand+font.MeasureString(leicht(25), wo).Ceil()+12), float32(fuss+22)
-		b.flaeche(color.Black, func(z *vector.Rasterizer) {
-			z.MoveTo(x, y)
-			z.LineTo(x+20, y)
-			z.LineTo(x+10, y+13)
-			z.ClosePath()
-		})
-		b.feld(image.Rect(0, fuss, 366, fuss+54), Gehe, Boxen)
+}
+
+// worauf heads the choice: which speaker, where there are several, and a tap opens their list (owner 2026-12-29).
+func (b *blatt) worauf(a RaumAuswahl, y int) {
+	if !a.Mehrere {
+		if len(a.Listen) == 0 {
+			b.wort("Radiosender", 26, rand, y+30, color.Black)
+		}
+		return
 	}
-	b.blaettern(seite, (len(a.Zeilen)+je-1)/je, fuss+27)
+	wo := kurzIn(leicht(25), "Spielt auf: "+a.Box, 290)
+	b.in(leicht(25), wo, rand, y+31, 290, color.Black)
+	x, m := float32(rand+font.MeasureString(leicht(25), wo).Ceil()+12), float32(y+17)
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x, m, x+20, m, x+10, m+13) })
+	b.feld(image.Rect(0, y-5, 366, y+kopfHoch), Gehe, Boxen)
 }
 
 // liste is what is to buy, with what is often bought behind „Hinzufügen“.
