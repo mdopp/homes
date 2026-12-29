@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einkauf"
@@ -38,10 +38,10 @@ import (
 func leafSite(t *testing.T) site {
 	t.Helper()
 	s := kannSite(t)
-	dead := &abs.Client{URL: "http://127.0.0.1:1", Token: "abs"}
+	regal := buecher.Open(t.TempDir(), t.TempDir())
 	s.podcasts = podcasts.Open(t.TempDir())
-	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(dead, t.TempDir())
-	s.gesehen = &gesehen.Service{Buecher: dead}
+	s.hh.Podcasts, s.napi.Haushalt.Podcasts, s.napi.Hoeren = s.podcasts, s.podcasts, player.Open(regal, t.TempDir())
+	s.gesehen = &gesehen.Service{Buecher: s.napi.Hoeren}
 	s.mix = mix.Open(leereMusik{}, func(context.Context) ([]string, error) { return nil, nil }, leereMusik{}, leereMusik{}, t.TempDir(), time.UTC)
 	s.napi.Reitti = &reitti.Reitti{URL: "http://127.0.0.1:1", Dir: t.TempDir()}
 	s.napi.Sicherung = napi.NewSicherung(t.TempDir(), t.TempDir())

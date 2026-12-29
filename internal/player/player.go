@@ -1,16 +1,12 @@
 // Package player is where each person stopped listening, for the app's
 // player (owner 2026-12-24): an episode by its podcast's feed and its own id
 // there (the phone loads both from the publisher, the box holds neither), an
-// audiobook by Audiobookshelf's id, its position over the whole book. The
-// store is hoeren.json in HOMES_DATA, by person. A book's position is the
-// person's own in Audiobookshelf too (abs.Konten), so what they heard there
-// goes on here and the other way round; without an account there, or while
-// Audiobookshelf is silent, Homes' own stands.
+// audiobook by its id on the shelf (package buecher), its position over the
+// whole book. The store is hoeren.json in HOMES_DATA, by person.
 package player
 
 import (
 	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -20,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/jsonfile"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -63,18 +59,18 @@ func (s Stelle) gueltig() bool {
 	return (podcast || buch) && max(len(s.Feed), len(s.Folge), len(s.Buch), len(s.Titel)) <= langText && s.Am > 0
 }
 
-// Service is the store and the people's accounts in Audiobookshelf.
+// Service is the store and the shelf of audiobooks.
 type Service struct {
-	Konten *abs.Konten
-	Now    func() time.Time // tests; nil: time.Now
+	Regal *buecher.Regal   // nil: no audiobooks
+	Now   func() time.Time // tests; nil: time.Now
 
 	path string
 	mu   sync.Mutex
 }
 
 // Open is the service with its store in dir.
-func Open(c *abs.Client, dir string) *Service {
-	return &Service{Konten: &abs.Konten{ABS: c}, path: filepath.Join(dir, File)}
+func Open(r *buecher.Regal, dir string) *Service {
+	return &Service{Regal: r, path: filepath.Join(dir, File)}
 }
 
 func (s *Service) load() (map[string][]Stelle, error) {
@@ -108,8 +104,8 @@ func (s *Service) stellen(person string) ([]Stelle, error) {
 }
 
 // Merken keeps where the person stopped and answers what stands: n, or the
-// one heard later on another phone (or, a book, in Audiobookshelf).
-func (s *Service) Merken(ctx context.Context, person string, n Stelle) (Stelle, error) {
+// one heard later on another phone.
+func (s *Service) Merken(person string, n Stelle) (Stelle, error) {
 	jetzt := time.Now
 	if s.Now != nil {
 		jetzt = s.Now
@@ -119,12 +115,8 @@ func (s *Service) Merken(ctx context.Context, person string, n Stelle) (Stelle, 
 		return Stelle{}, ErrStelle
 	}
 	if n.Buch != "" {
-		if dort, err := s.abgleichen(ctx, person, n); errors.Is(err, abs.ErrKeinBuch) {
+		if _, err := s.Eines(n.Buch); errors.Is(err, buecher.ErrKeinBuch) { // a shelf that cannot be read now takes nobody's place
 			return Stelle{}, err
-		} else if err != nil { // Homes keeps it; the next one after it carries it over
-			protokoll.Printf("homes: hoeren: Audiobookshelf did not take a position: %v", err)
-		} else {
-			n = dort
 		}
 	}
 	s.mu.Lock()
@@ -149,53 +141,30 @@ func (s *Service) Merken(ctx context.Context, person string, n Stelle) (Stelle, 
 	return n, jsonfile.Save(s.path, st)
 }
 
-// abgleichen brings a book's position to the person's Audiobookshelf account,
-// or answers the later one that stands there.
-func (s *Service) abgleichen(ctx context.Context, person string, n Stelle) (Stelle, error) {
-	err := s.Konten.Als(ctx, person, func(c *abs.Client, eigen bool) error {
-		if !eigen { // no account there: Homes keeps it, for a book there is
-			_, _, err := c.Hoerbuch(ctx, n.Buch)
-			return err
-		}
-		dort, da, err := c.Stand(ctx, n.Buch)
-		if err != nil {
-			return err
-		}
-		if da && dort.Am.UnixMilli() > n.Am {
-			n = ausStand(n, dort)
-			return nil
-		}
-		return c.SetzeStand(ctx, n.Buch, abs.Stand{Sekunden: n.Sekunden, Dauer: n.Dauer, Fertig: n.Fertig, Am: time.UnixMilli(n.Am)})
-	})
-	return n, err
-}
-
-func ausStand(n Stelle, d abs.Stand) Stelle {
-	n.Sekunden, n.Dauer, n.Fertig, n.Am = d.Sekunden, cmp.Or(d.Dauer, n.Dauer), d.Fertig, d.Am.UnixMilli()
-	return n
+// Eines is one book of the shelf.
+func (s *Service) Eines(id string) (buecher.Buch, error) {
+	if s.Regal == nil {
+		return buecher.Buch{}, buecher.ErrKeinBuch
+	}
+	return s.Regal.Eines(id)
 }
 
 // Buch is an audiobook and where the person stopped in it; Stelle nil: not begun.
 type Buch struct {
-	abs.Buch
+	buecher.Buch
 	Stelle *Stelle
 }
 
-// Buecher are the audiobooks the person may hear, by title, each with the
-// later of the two positions.
-func (s *Service) Buecher(ctx context.Context, person string) ([]Buch, error) {
+// Buecher are the audiobooks by title, each with the person's place in it.
+func (s *Service) Buecher(person string) ([]Buch, error) {
+	if s.Regal == nil {
+		return nil, nil
+	}
 	alle, err := s.stellen(person)
 	if err != nil {
 		return nil, err
 	}
-	var bs []abs.Buch
-	dort := map[string]abs.Stand{}
-	err = s.Konten.Als(ctx, person, func(c *abs.Client, eigen bool) (err error) {
-		if bs, err = c.Hoerbuecher(ctx); err == nil && eigen {
-			dort, err = c.Staende(ctx)
-		}
-		return err
-	})
+	bs, err := s.Regal.Alle()
 	if err != nil {
 		return nil, err
 	}
@@ -205,11 +174,23 @@ func (s *Service) Buecher(ctx context.Context, person string) ([]Buch, error) {
 		if i := slices.IndexFunc(alle, func(st Stelle) bool { return st.Buch == b.ID }); i >= 0 {
 			x.Stelle = &alle[i]
 		}
-		if d, da := dort[b.ID]; da && (d.Sekunden > 0 || d.Fertig) && (x.Stelle == nil || d.Am.UnixMilli() > x.Stelle.Am) {
-			st := ausStand(Stelle{Buch: b.ID, Dauer: b.Dauer}, d)
-			x.Stelle = &st
-		}
 		out = append(out, x)
 	}
 	return out, nil
+}
+
+// Gehoerte are the n books the person listened to last, the last first.
+func (s *Service) Gehoerte(person string, n int) ([]Buch, error) {
+	bs, err := s.Buecher(person)
+	bs = slices.DeleteFunc(bs, func(b Buch) bool { return b.Stelle == nil || b.Stelle.Sekunden <= 0 && !b.Stelle.Fertig })
+	slices.SortStableFunc(bs, func(a, b Buch) int { return cmp.Compare(b.Stelle.Am, a.Stelle.Am) })
+	return bs[:min(n, len(bs))], err
+}
+
+// HatBuch is the title of the shelf's book that is the one asked for.
+func (s *Service) HatBuch(title string, plain func(string) string) (string, bool, error) {
+	if s.Regal == nil {
+		return "", false, nil
+	}
+	return s.Regal.HatBuch(title, plain)
 }

@@ -105,11 +105,11 @@ func katalog(s site) []modul.Modul {
 			Env: []string{"HOMES_MUSIC_INBOX", "HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_TOKEN", "HOMES_DISCOGS_KEY", "HOMES_DISCOGS_SECRET", "HOMES_LLM_VISION_MODEL", "HOMES_PARTY_URL", "HOMES_PARTY_KEY"},
 			App: modul.Angebot{Teilen: strings.Fields(map[bool]string{true: "musik"}[musicInbox != ""])}}, // Teilen → Homes: POST /napi/musik
 			musicInbox != "" || hh.Wuensche != nil, "Auf dieser Box gibt es keinen Musik-Eingang."),
-		bau(modul.Modul{Name: "podcasts", Backend: "audiobookshelf", Env: []string{"HOMES_ABS_URL", "HOMES_ABS_TOKEN", "HOMES_RADIO_DIR", "HOMES_PODCAST_QUELLEN"}}, // the app's setup is hoerbuecher's
-			s.podcasts != nil, "Auf dieser Box läuft kein Audiobookshelf."),
+		bau(modul.Modul{Name: "podcasts", Backend: "file-share", Env: []string{"HOMES_HOERBUECHER_DIR", "HOMES_RADIO_DIR", "HOMES_PODCAST_QUELLEN"}}, // the app's setup is hoerbuecher's
+			s.podcasts != nil, "Auf dieser Box gibt es keinen Ordner für Hörbücher und Radio."),
 		bau(modul.Modul{Name: "gesehen", Backend: "media",
-			Env: []string{"HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_KEY", "HOMES_JELLYFIN_TOKEN", "HOMES_ABS_URL", "HOMES_ABS_TOKEN"}},
-			s.gesehen != nil, "Auf dieser Box laufen weder Jellyfin noch Audiobookshelf."),
+			Env: []string{"HOMES_JELLYFIN_URL", "HOMES_JELLYFIN_KEY", "HOMES_JELLYFIN_TOKEN", "HOMES_HOERBUECHER_DIR"}},
+			s.gesehen != nil, "Auf dieser Box gibt es weder Filme noch Hörbücher."),
 		bau(modul.Modul{Name: "sicherung", Backend: "archiv",
 			Env: []string{"HOMES_ARCHIV_DIR", "HOMES_ARCHIV_INTERN", "HOMES_ARCHIV_SECRET_"},
 			App: modul.Angebot{Sicherung: []string{"whatsapp", "signal", "sms"}, Teilen: []string{"archiv"}, Mehr: []string{"daten-sichern"}}}, // Teilen → „Ins Archiv“: a Facebook or LinkedIn export, encrypted on the phone

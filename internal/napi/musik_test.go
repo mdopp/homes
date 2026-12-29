@@ -12,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/einrichten"
@@ -119,12 +117,9 @@ func (f filmeFake) HatFilm(context.Context, string) (string, bool, error) { retu
 // wish as Musik has it. What was heard is not here (owner 2026-12-25).
 func TestGesehenPerViewer(t *testing.T) {
 	now := time.Date(2026, 12, 24, 18, 0, 0, 0, time.UTC)
-	books := absfake.New("k")
-	defer books.Close()
-	books.Hoert("anna", "Krabat", 0.4, false, now.Add(-time.Hour))
 	dav := davfake.New("homes", "pw")
 	defer dav.Close()
-	svc := &gesehen.Service{Filme: filmeFake{"anna": {{Name: "Dune", Jahr: 2021, Zuletzt: now.Add(-24 * time.Hour)}}, "chef": nil}, Buecher: &abs.Client{URL: books.URL, Token: "k"},
+	svc := &gesehen.Service{Filme: filmeFake{"anna": {{Name: "Dune", Jahr: 2021, Zuletzt: now.Add(-24 * time.Hour)}}, "chef": nil},
 		DAV: &caldav.Client{URL: dav.URL, User: "homes", Password: "pw"}}
 	cfg := Config{Validate: StaticValidator([]string{"anna", "ben", "chef"}), Whoami: jemand, Gesehen: svc, Haushalt: haushalt.Config{Loc: time.UTC}, Now: func() time.Time { return now }}
 	h := Handler(cfg)

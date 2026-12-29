@@ -11,7 +11,6 @@ import (
 	_ "image/gif" // covers come as any of these
 	_ "image/jpeg"
 	"image/png"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -23,8 +22,8 @@ import (
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
@@ -61,9 +60,9 @@ type kinderStand struct {
 
 // KinderSpieler is what the displays of children show and play.
 type KinderSpieler struct {
-	Boxen  *player.Lautsprecher
-	Pods   *podcasts.Service // nil: no podcasts
-	Konten *abs.Konten       // nil: no audiobooks
+	Boxen *player.Lautsprecher
+	Pods  *podcasts.Service // nil: no podcasts
+	Regal *buecher.Regal    // nil: no audiobooks
 
 	mu     sync.Mutex
 	stand  map[string]kinderStand // by display
@@ -324,16 +323,8 @@ func (k *KinderSpieler) cover(ctx context.Context, von string, d anzeige.Ding) i
 
 func (k *KinderSpieler) coverRoh(ctx context.Context, von string, d anzeige.Ding) (raw []byte, err error) {
 	switch {
-	case d.Art == anzeige.Buch && k.Konten != nil:
-		err = k.Konten.Als(ctx, von, func(c *abs.Client, _ bool) error {
-			res, err := c.Titelbild(ctx, d.ID)
-			if err != nil {
-				return err
-			}
-			defer res.Body.Close()
-			raw, err = io.ReadAll(io.LimitReader(res.Body, 8<<20))
-			return err
-		})
+	case d.Art == anzeige.Buch && k.Regal != nil:
+		return k.Regal.Titelbild(d.ID)
 	case d.Art == anzeige.Podcast && k.Pods != nil:
 		var adresse string
 		if _, adresse, err = k.Pods.Podcast(ctx, d.ID); err != nil || adresse == "" {
@@ -400,14 +391,12 @@ func (k *KinderSpieler) auswahl(ctx context.Context, person string) *azAuswahl {
 			out.Dinge = append(out.Dinge, anzeige.Ding{Art: anzeige.Podcast, ID: a.Feed, Titel: a.Title})
 		}
 	}
-	if k.Konten != nil {
-		stumm("buecher", k.Konten.Als(ctx, person, func(c *abs.Client, _ bool) error {
-			bs, err := c.Hoerbuecher(ctx)
-			for _, b := range bs {
-				out.Dinge = append(out.Dinge, anzeige.Ding{Art: anzeige.Buch, ID: b.ID, Titel: b.Titel})
-			}
-			return err
-		}))
+	if k.Regal != nil {
+		bs, err := k.Regal.Alle()
+		stumm("buecher", err)
+		for _, b := range bs {
+			out.Dinge = append(out.Dinge, anzeige.Ding{Art: anzeige.Buch, ID: b.ID, Titel: b.Titel})
+		}
 	}
 	boxen, err := k.Boxen.Alle(ctx)
 	stumm("boxen", err)

@@ -63,11 +63,16 @@ func Open(dir string) *Service {
 	return &Service{path: filepath.Join(dir, File)}
 }
 
-// FromEnv is Open, with the voice's file in HOMES_RADIO_DIR if there is one.
+// FromEnv is Open, with the voice's file in HOMES_RADIO_DIR if there is one;
+// nil on a box with neither a folder for radio nor one for audiobooks.
 func FromEnv(dir string) *Service {
+	d := os.Getenv("HOMES_RADIO_DIR")
+	if d == "" && os.Getenv("HOMES_HOERBUECHER_DIR") == "" {
+		return nil
+	}
 	s := Open(dir)
 	s.Quellen = os.Getenv("HOMES_PODCAST_QUELLEN")
-	if d := os.Getenv("HOMES_RADIO_DIR"); d != "" {
+	if d != "" {
 		s.Stimme = filepath.Join(d, Stimme)
 	}
 	return s

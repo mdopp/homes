@@ -48,7 +48,7 @@ same house on your home screen.
   decides anything itself.
 - **Only what your box has:** each area shows up only when the box runs
   its service (Home Assistant, Radicale, Paperless, Jellyfin,
-  Audiobookshelf, Reitti, …).
+  Reitti, …).
 - **Private by default:** no outside scripts or fonts, no tracking. Homes
   counts anonymously which pages and buttons are used, never who
   ([how](docs/USAGE.md)).

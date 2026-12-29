@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"github.com/mdopp/homes/internal/player"
 	"hash/fnv"
 	"image"
 	"image/color"
@@ -45,9 +46,9 @@ import (
 	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/plugin"
 
-	"github.com/mdopp/homes/internal/abs"
-	"github.com/mdopp/homes/internal/abs/absfake"
 	"github.com/mdopp/homes/internal/ansicht"
+	"github.com/mdopp/homes/internal/buecher"
+	"github.com/mdopp/homes/internal/buecher/buecherfake"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
 	"github.com/mdopp/homes/internal/cards"
@@ -156,8 +157,13 @@ func main() {
 	dav.AddCalendar("/homes/haushalt/", "Haushalt")
 	dav.AddPrincipal("anna")
 	demoTermine(dav, time.Now())
-	absFake := absfake.New("demo")
-	defer absFake.Close()
+	regal := filepath.Join(dir, "hoerbuecher") // two books, one finished
+	for _, b := range []string{"Otfried Preußler/Krabat", "Michael Ende/Momo"} {
+		if err := buecherfake.Lege(regal, b+"/01.mp3", buecherfake.MP3(3600, "")); err != nil {
+			log.Fatal(err)
+		}
+	}
+	hoeren := player.Open(buecher.Open(regal, dir), dir)
 	pods := podcasts.Open(dir)
 	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
 	cal := &caldav.Client{URL: dav.URL, User: "homes", Password: "demo", Loc: time.Local}
@@ -176,9 +182,11 @@ func main() {
 	os.WriteFile(filepath.Join(dir, "discogs-konten.json"), []byte(`{"anna":{"name":"anna","token":"t","secret":"s","seit":"2026-10-26T10:00:00Z"}}`), 0o600)
 	shelves := &discogs.Regale{App: &discogs.App{Key: "demo", Secret: "demo", Base: "http://127.0.0.1:1", Web: "https://www.discogs.test"}, Dir: dir}
 	// haus#152: what Anna watched and heard, and the film and book wish list
-	absFake.Hoert("anna", "Krabat", 0.4, false, time.Now().Add(-time.Hour))
-	absFake.Hoert("anna", "Momo", 1, true, time.Now().Add(-50*time.Hour))
-	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: &abs.Client{URL: absFake.URL, Token: "demo"}, DAV: cal}
+	if bs, err := hoeren.Buecher("anna"); err == nil && len(bs) == 2 { // by title: Krabat, Momo
+		hoeren.Merken("anna", player.Stelle{Buch: bs[0].ID, Sekunden: 1440, Dauer: 3600, Am: time.Now().Add(-time.Hour).UnixMilli()})
+		hoeren.Merken("anna", player.Stelle{Buch: bs[1].ID, Sekunden: 3600, Dauer: 3600, Fertig: true, Am: time.Now().Add(-50 * time.Hour).UnixMilli()})
+	}
+	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: hoeren, DAV: cal}
 	live := &pages.Live{}
 	cfg := pages.StartConfig{Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, demoMusik{}, demoMusik{}, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
@@ -610,7 +618,7 @@ func demoModule(docs bool, an ...string) *modul.Liste {
 		m("kalender", "radicale", "", ""), m("kontakte", "radicale", "", ""), m("familie", "radicale", "", ""), m("einkauf", "radicale", "", ""), m("notizen", "file-share", "", ""),
 		m("musik", "beets", "", ""), m("gesehen", "media", "", ""), m("dokumente", "paperless", "", ""),
 		m("standort", "reitti", modul.Fehlt, "Auf dieser Box läuft kein Reitti."),
-		m("podcasts", "audiobookshelf", "", ""), m("sprechen", "bote", "", ""), m("netzlaufwerk", "file-share", modul.Aus, "Auf dieser Box ausgeschaltet."),
+		m("podcasts", "file-share", "", ""), m("sprechen", "bote", "", ""), m("netzlaufwerk", "file-share", modul.Aus, "Auf dieser Box ausgeschaltet."),
 		m("fotos", "immich", "", ""), m("filme", "media", "", "")})
 	if err != nil {
 		log.Fatal(err)

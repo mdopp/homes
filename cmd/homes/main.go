@@ -31,11 +31,11 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/abruf"
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
 	"github.com/mdopp/homes/internal/brett"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/bumper"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/devices"
@@ -305,7 +305,7 @@ func familyOf(s site) pages.StartConfig {
 	if s.napi.Boxen != nil { // a display as a child's player (homes#647)
 		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts}
 		if s.napi.Hoeren != nil {
-			family.Kinder.Konten = s.napi.Hoeren.Konten
+			family.Kinder.Regal = s.napi.Hoeren.Regal
 		}
 	}
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
@@ -658,12 +658,10 @@ func main() {
 	}
 	hh.Version = Version
 	var pods *podcasts.Service
-	if c := abs.FromEnv(); c != nil { // haus#123: HOMES_ABS_URL and HOMES_ABS_TOKEN from laib (laib#676)
-		pods = podcasts.FromEnv(dataDir)
-		hh.Podcasts, cfg.Hoeren = pods, player.Open(c, dataDir)
-		cfg.Radio = radio.FromEnv()
+	if pods = podcasts.FromEnv(dataDir); pods != nil {
+		hh.Podcasts, cfg.Hoeren, cfg.Radio = pods, player.Open(buecher.FromEnv(dataDir), dataDir), radio.FromEnv()
 	}
-	gs := gesehenFromEnv(hh.Calendar)
+	gs := gesehenFromEnv(hh.Calendar, cfg.Hoeren)
 	if hh.Calendar != nil {
 		hh.Einkauf = einkauf.Open(hh.Calendar) // haus#118: the household's shopping list, haus/einkauf
 		hh.Einkauf.Merken(dataDir)
@@ -819,15 +817,15 @@ func main() {
 }
 
 // gesehenFromEnv is Gesehen & Gehört's backends (haus#152): Jellyfin with
-// its API key (HOMES_JELLYFIN_KEY, laib's media template mints it), ABS with
-// Homes' key, the wish list on dav; nil when neither app is there.
-func gesehenFromEnv(dav *caldav.Client) *gesehen.Service {
+// its API key (HOMES_JELLYFIN_KEY, laib's media template mints it), the
+// audiobooks from Homes' own player, the wish list on dav; nil when neither app is there.
+func gesehenFromEnv(dav *caldav.Client, buch *player.Service) *gesehen.Service {
 	g := &gesehen.Service{DAV: dav}
 	if jf := jellyfin.KeyFromEnv(); jf != nil {
 		g.Filme = jf
 	}
-	if a := abs.FromEnv(); a != nil {
-		g.Buecher = a
+	if buch != nil && buch.Regal != nil {
+		g.Buecher = buch
 	}
 	if g.Filme == nil && g.Buecher == nil {
 		return nil

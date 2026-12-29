@@ -235,7 +235,7 @@ carries an `ETag` and is a 304 on `If-None-Match`.
     {"name": "kalender", "titel": "Kalender",        "an": true,  "backend": "radicale", "standard": "caldav"},
     {"name": "standort", "titel": "Standortverlauf", "an": false, "backend": "reitti",
      "warum": "fehlt", "grund": "Auf dieser Box läuft kein Reitti."},
-    {"name": "podcasts", "titel": "Podcasts",        "an": false, "backend": "audiobookshelf",
+    {"name": "podcasts", "titel": "Podcasts",        "an": false, "backend": "file-share",
      "warum": "aus",   "grund": "Auf dieser Box ausgeschaltet."}
   ],
   "app": {
@@ -367,7 +367,7 @@ these places:
 | kalender, kontakte, einkauf, konto | Radicale (`caldav.Client`) | likely none: Nextcloud speaks CalDAV/CardDAV. Collection discovery in `caldav` and the account in `haushalt.FromEnv` |
 | dokumente | Paperless (`paperless.Client`) | `haushalt.Config.Documents`, `StartConfig.Docs`, `napi` tools: an `Ablage` {Suchen, Dokument, Ablegen} |
 | gesehen, musik („hast du schon“) | Jellyfin | already interfaces: `gesehen.Filme`, `einkauf.Bibliothek` (Plex fits behind them) |
-| podcasts (its audiobooks) | Audiobookshelf (`abs.Client`) | `player.Konten`; the podcasts themselves need no service |
+| podcasts (its audiobooks) | the share's folder (`buecher.Regal`) | no service |
 | standort | Reitti | `napi.standort.r`, `pages.Standort` (Dawarich, OwnTracks Recorder) |
 | geraete, energie | Home Assistant | none foreseen; HA is the integration layer |
 
@@ -396,8 +396,8 @@ module: `LAIB_URL`, `LAIB_TOKEN`, `LAIB_PUBLIC_URL`, `LAIB_DOMAIN`,
 | `notizen` | Notizen | file-share (folder); opt. qmd, the house model | `HOMES_NOTES_DIR`; opt. `HOMES_QMD_URL`, `_COLLECTION`, `HOMES_LLM_URL`, `_KEY`, `_MODEL` | `/notizen`, `/notizen/…`, `/rezepte` · Haushalt | – | `POST merken` | teilen `merken`; the app's „Öffnen“ row `rezepte` (no widget since 2026-11-27) |
 | `dokumente` | Dokumente | paperless | `HOMES_PAPERLESS_URL`, `_TOKEN`; opt. `_PUBLIC_URL`, `_LAN_ONLY`, `HOMES_DOKUMENTE_URL`, `HOMES_UPLOAD_DIR`, `HOMES_DOCUMENTS_MAIL`, `HOMES_DOCUMENTS_DIR`, `HOMES_QMD_DOCUMENTS` | `/dokumente`, `/dokumente/…`, `/scannen`, `/scannen/trennblatt` · Mehr | – | `POST upload` | teilen `dokument` (no widget since 2026-11-27) |
 | `musik` | Musik | music inbox (beets), radicale (wishes), MusicBrainz; opt. media (Jellyfin, for the wish list), Discogs, the house model | `HOMES_MUSIC_INBOX` (or the `/musik-eingang` mount); opt. `HOMES_JELLYFIN_URL`, `_TOKEN`, `HOMES_DISCOGS_KEY`, `_SECRET`, `HOMES_LLM_VISION_MODEL` | `/musik`, `/discogs`, `/discogs/zurueck`, `/platte`, `/platte/bild` · Mehr | – | `POST musik` | teilen `musik` (with the inbox); Bote wish tools |
-| `podcasts` | Podcasts | audiobookshelf; opt. the share's radio folder | `HOMES_ABS_URL`, `HOMES_ABS_TOKEN`; opt. `HOMES_RADIO_DIR` | `/podcasts` · Mehr | – | – | Bote podcast tool; new episodes told |
-| `gesehen` | Gesehen & Gehört | media (Jellyfin) and/or audiobookshelf; radicale (wishes) | `HOMES_JELLYFIN_URL`, `HOMES_JELLYFIN_KEY`; `HOMES_ABS_*` | `/gesehen` · Mehr | – | – | – |
+| `podcasts` | Podcasts | the share's audiobook or radio folder | `HOMES_HOERBUECHER_DIR` or `HOMES_RADIO_DIR` | `/podcasts` · Mehr | – | – | Bote podcast tool; new episodes told |
+| `gesehen` | Gesehen & Gehört | media (Jellyfin) and/or the audiobooks' folder; radicale (wishes) | `HOMES_JELLYFIN_URL`, `HOMES_JELLYFIN_KEY`; `HOMES_HOERBUECHER_DIR` | `/gesehen` · Mehr | – | – | – |
 | `sicherung` | Daten sichern | archiv (each person's inbox) | `HOMES_ARCHIV_DIR`; opt. `HOMES_ARCHIV_INTERN`, `HOMES_ARCHIV_SECRET_<PERSON>` | `/daten-sichern` · Mehr | – | `sicherung/*` (503 while off) | sicherung `whatsapp`, `signal`, `sms`; teilen `archiv`; mehr `daten-sichern` |
 | `standort` | Standortverlauf | reitti | `HOMES_REITTI_URL`; opt. `HOMES_REITTI_PUBLIC_URL` | `/standort` · Mehr | – | `standort`, `standort/import/*` (503 while off) | teilen `standort-import`; mehr `standortverlauf` |
 | `netzlaufwerk` | Netzlaufwerk | file-share (Samba) | `HOMES_SAMBA_DIR`, `HOMES_SAMBA_HOST` | `/netzlaufwerk` · Mehr | – | – | – |
@@ -868,6 +868,12 @@ Teilen bitte direkt.“
   App. Also Go, keine Rücksicht direkt bauen“). Homes reads the feeds itself,
   tells of a new episode and hands the voice each podcast's newest one;
   Audiobookshelf keeps the audiobooks only.
+- **Homes reads the audiobooks itself** (2026-12-29: „wenn wir dadurch das
+  system verschlanken, dann würde ich audiobookshelf raus nehmen“). The
+  points above that name Audiobookshelf are history: the books are the share's
+  folder, a place in one is kept by Homes per person, and Music Assistant
+  reads the same folder for a speaker. Old places are not carried over
+  („Du brauchst die Stände nicht übernehmen!“).
 - **The phone gets the whole collection at once** and searches, sorts and
   leafs by itself, at once and without a net; Homes has no search route.
 - **Jellyfin keeps everything**: hearts, plays and playlists are the

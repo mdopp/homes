@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -19,8 +20,8 @@ import (
 // Whether it went there is read back, never assumed: many speakers say they
 // can and do not. A radio station and an audiobook go through Music Assistant
 // (owner 2026-12-25: „Radio hat einen, aber es kommt nichts an“, „Hörbücher
-// haben keinen cast Button“): it converts a stream no speaker takes, and has
-// Audiobookshelf as its own source, so no address without a login is opened.
+// haben keinen cast Button“): it converts a stream no speaker takes, and reads
+// the audiobooks' folder itself, so no address without a login is opened.
 // Acting is the house's (package daheim): the ha client refuses it from
 // outside.
 
@@ -86,6 +87,7 @@ type Lautsprecher struct {
 	Now     func() time.Time                               // nil: time.Now
 	Schritt time.Duration                                  // between two looks at a speaker; 0: 500 ms
 	Sender  func(ctx context.Context, adresse string) bool // whether it is a station of the house; nil: none is
+	Buch    func(id string) (buecher.Buch, error)          // a book of the shelf; nil: there is none
 
 	mu     sync.Mutex
 	laeuft map[string]lauf                // by entity: what Homes started there last
@@ -187,7 +189,7 @@ func (l *Lautsprecher) kurzWeg(s ha.State) bool {
 	return err == nil && s.State == "unavailable" && istBox(s) && jetzt().Sub(am) < nochDa
 }
 
-// buchVorn begins an audiobook's address: buch:<its id in Audiobookshelf>.
+// buchVorn begins an audiobook's address: buch:<its id on the shelf>.
 const buchVorn = "buch:"
 
 // BuchAdresse is the audiobook id's address for Spielen.
@@ -217,7 +219,14 @@ func bei(reg ha.Registry, id, platform string) string {
 func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, uri, art string, err error) {
 	buch, istBuch := strings.CutPrefix(adresse, buchVorn)
 	if istBuch {
-		uri, art = "audiobookshelf://audiobook/"+buch, "audiobook"
+		if l.Buch == nil {
+			return "", "", "", buecher.ErrKeinBuch
+		}
+		b, err := l.Buch(buch)
+		if err != nil {
+			return "", "", "", err
+		}
+		uri, art = "filesystem_local://audiobook/"+b.Erste(), "audiobook" // Music Assistant calls a book by its first file
 	} else if l.Sender != nil && l.Sender(ctx, adresse) {
 		uri, art = adresse, "radio"
 	} else {

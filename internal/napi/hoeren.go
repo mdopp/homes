@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
+	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/player"
@@ -23,7 +24,7 @@ import (
 
 // hoerenAPI is the app's player (owner 2026-12-24, ADR 0001 §17): what the
 // device's person subscribed to and where they stopped; the audiobooks and
-// their files from Audiobookshelf, never its keys or addresses; an episode
+// their files from the household's folder, never a path of it; an episode
 // on a speaker at home. The episodes themselves the phone loads from the
 // publisher. Every answer is that person's alone.
 type hoerenAPI struct {
@@ -133,7 +134,7 @@ func jePerson(gs gruppen, modul string, whoami func(string) (string, bool), sage
 var errAnfrage = protokoll.Errorf("Das hat Homes nicht verstanden.")
 
 // errHaus marks what Home Assistant did not do; anything else unknown is
-// Audiobookshelf's.
+// the box's own.
 type errHaus struct{ error }
 
 func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
@@ -144,7 +145,7 @@ func hoerenFehler(w http.ResponseWriter, r *http.Request, err error) {
 		fehler(w, code, err.Error())
 	case errors.Is(err, errAnfrage), podcasts.Bekannt(err), radio.Bekannt(err):
 		fehler(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, abs.ErrKeinBuch):
+	case errors.Is(err, buecher.ErrKeinBuch):
 		fehler(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, daheim.ErrDraussen): // the answer is draussen's
 	default:
@@ -259,19 +260,19 @@ func (h hoerenAPI) stelle(w http.ResponseWriter, r *http.Request, person string)
 	if err := liesKoerper(r, &in); err != nil {
 		return err
 	}
-	s, err := h.stellen.Merken(r.Context(), person, in)
+	s, err := h.stellen.Merken(person, in)
 	if err == nil {
 		writeJSON(w, map[string]any{"stelle": s})
 	}
 	return err
 }
 
-func buchZeile(b abs.Buch) map[string]any {
+func buchZeile(b buecher.Buch) map[string]any {
 	return map[string]any{"id": b.ID, "titel": b.Titel, "autor": b.Autor, "dauer": b.Dauer, "groesse": b.Groesse, "dazu_ms": b.DazuMs}
 }
 
-func (h hoerenAPI) buecher(w http.ResponseWriter, r *http.Request, person string) error {
-	bs, err := h.stellen.Buecher(r.Context(), person)
+func (h hoerenAPI) buecher(w http.ResponseWriter, _ *http.Request, person string) error {
+	bs, err := h.stellen.Buecher(person)
 	if err != nil {
 		return err
 	}
@@ -287,48 +288,53 @@ func (h hoerenAPI) buecher(w http.ResponseWriter, r *http.Request, person string
 	return nil
 }
 
-func (h hoerenAPI) buch(w http.ResponseWriter, r *http.Request, person string) error {
-	return h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) error {
-		b, ds, err := c.Hoerbuch(r.Context(), r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		dateien := []map[string]any{}
-		for _, d := range ds {
-			dateien = append(dateien, map[string]any{"id": d.ID, "dauer": d.Dauer, "groesse": d.Groesse})
-		}
-		z := buchZeile(b)
-		z["dateien"], z["kapitel"] = dateien, append([]abs.Kapitel{}, b.Kapitel...)
-		writeJSON(w, z)
-		return nil
-	})
-}
-
-// bild is a book's cover, made small by Audiobookshelf.
-func (h hoerenAPI) bild(w http.ResponseWriter, r *http.Request, person string) error {
-	return h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) error {
-		res, err := c.Titelbild(r.Context(), r.PathValue("id"))
-		if err != nil {
-			return err
-		}
-		defer res.Body.Close()
-		w.Header().Set("Content-Type", "image/jpeg")
-		io.Copy(w, io.LimitReader(res.Body, 4<<20))
-		return nil
-	})
-}
-
-// datei passes one audio file of a book on.
-func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, person string) error {
-	var res *http.Response
-	err := h.stellen.Konten.Als(r.Context(), person, func(c *abs.Client, _ bool) (err error) {
-		res, err = c.DateiHolen(r.Context(), r.PathValue("id"), r.PathValue("datei"), r.Header.Get("Range"), r.Header.Get("If-Range"))
-		return err
-	})
+func (h hoerenAPI) buch(w http.ResponseWriter, r *http.Request, _ string) error {
+	b, err := h.stellen.Eines(r.PathValue("id"))
 	if err != nil {
 		return err
 	}
-	tonWeiter(w, res)
+	dateien := []map[string]any{}
+	for _, d := range b.Dateien {
+		dateien = append(dateien, map[string]any{"id": d.ID, "dauer": d.Dauer, "groesse": d.Groesse})
+	}
+	z := buchZeile(b)
+	z["dateien"], z["kapitel"] = dateien, append([]buecher.Kapitel{}, b.Kapitel...)
+	writeJSON(w, z)
+	return nil
+}
+
+// bild is a book's cover, made small.
+func (h hoerenAPI) bild(w http.ResponseWriter, r *http.Request, _ string) error {
+	if h.stellen.Regal == nil {
+		return buecher.ErrKeinBuch
+	}
+	b, err := h.stellen.Regal.Titelbild(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Write(b)
+	return nil
+}
+
+// datei sends one audio file of a book, or the range of it asked for, so a
+// broken download goes on where it stopped.
+func (h hoerenAPI) datei(w http.ResponseWriter, r *http.Request, _ string) error {
+	if h.stellen.Regal == nil {
+		return buecher.ErrKeinBuch
+	}
+	f, art, err := h.stellen.Regal.Datei(r.PathValue("id"), r.PathValue("datei"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	i, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", art)
+	w.Header().Set("ETag", fmt.Sprintf(`"%x-%x"`, i.ModTime().UnixNano(), i.Size()))
+	http.ServeContent(w, r, "", i.ModTime(), f)
 	return nil
 }
 
@@ -428,6 +434,9 @@ func (c Config) Lautsprecher() *player.Lautsprecher {
 		return nil
 	}
 	l := &player.Lautsprecher{HA: c.HA}
+	if c.Hoeren != nil {
+		l.Buch = c.Hoeren.Eines
+	}
 	if c.Haushalt.Podcasts != nil {
 		l.Fetch = c.Haushalt.Podcasts.Fetch
 	}
