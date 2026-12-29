@@ -202,6 +202,9 @@ func tabelle(s site) []modul.Route {
 	if f.Anzeigen != nil {
 		s.napi.Anzeigen = pages.AnzeigenApp(f)
 	}
+	if f.Samba != nil {
+		s.napi.Mitbewohner = pages.MitbewohnerApp(f, s.store)
+	}
 	s.napi.Zertifikate = pages.ZertifikateApp(f)
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},

@@ -143,6 +143,8 @@ type Config struct {
 	Gaeste personHandler
 	// Anzeigen: the household's displays, admins only (pages.AnzeigenApp); nil: 404, and no „anzeigen“ in /napi/kann
 	Anzeigen personHandler
+	// Mitbewohner: who lives here and ending an access, admins only (pages.MitbewohnerApp); nil: 404, and no „mitbewohner“ in /napi/kann
+	Mitbewohner personHandler
 	// Zertifikate: the devices for the photos from anywhere, admins only (pages.ZertifikateApp, ADR 0013); nil: 404, and no „zertifikate“ in /napi/kann
 	Zertifikate personHandler
 	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
@@ -283,6 +285,8 @@ func Routen(c Config) []modul.Route {
 	add("GET /napi/gaeste", c.gaeste)             // guests' invitations, an admin's (homes ADR 0007 §8)
 	add("GET /napi/zertifikate", c.zertifikate)   // the devices for the photos from anywhere, an admin's (ADR 0013)
 	add("POST /napi/zertifikate", c.zertifikate)
+	add("GET /napi/mitbewohner", c.mitbewohner)       // who lives here, an admin's
+	add("POST /napi/mitbewohner", c.mitbewohner)      // asks Laib to end an access
 	add("GET /napi/anzeigen", c.anzeigen)             // the displays, an admin's (homes#637)
 	add("POST /napi/anzeigen", c.anzeigen)            // a code for a new one, its room, or away with it
 	add("POST /napi/gaeste", c.gaeste)                // a new one, or a button of one

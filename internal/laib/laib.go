@@ -686,6 +686,18 @@ func (c *Client) Note(ctx context.Context, kind, text string) error {
 	return err
 }
 
+// PersonRemove asks for the card that ends a resident's access; a human
+// approves it in Laib. A card that waits already is answered again.
+func (c *Client) PersonRemove(ctx context.Context, user string) (Proposed, error) {
+	var out Proposed
+	text, err := c.CallTyped(ctx, "person_remove", map[string]any{"user": user})
+	if err != nil {
+		return out, err
+	}
+	err = decodeJSON("person_remove", text, &out)
+	return out, err
+}
+
 // PersonSignal sets or changes a person's Signal number (laib#596): a
 // box.yml proposal the owner approves; number as E.164.
 func (c *Client) PersonSignal(ctx context.Context, user, number string) (Proposed, error) {

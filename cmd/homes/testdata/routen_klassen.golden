@@ -51,6 +51,7 @@ geraet GET /napi/kann
 geraet GET /napi/kontakte
 geraet GET /napi/listen
 geraet GET /napi/messen
+geraet GET /napi/mitbewohner
 geraet GET /napi/notizen
 geraet GET /napi/portal/active
 geraet GET /napi/portal/energy
@@ -118,6 +119,7 @@ geraet POST /napi/listen
 geraet POST /napi/merken
 geraet POST /napi/messen/{id}/antwort
 geraet POST /napi/messen/{id}/ergebnis
+geraet POST /napi/mitbewohner
 geraet POST /napi/notizen
 geraet POST /napi/portal/watch
 geraet POST /napi/seite

@@ -329,6 +329,14 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `vorsicht` when a lamp hangs on it or an automation uses it): the display says its battery (`POST
   /napi/anzeige {"tun":"akku","prozent"}`) and Homes switches the plug on at
   30 %, off at 80 %, and on when it heard nothing for half an hour.
+- **`GET /napi/mitbewohner`**, admins only (`mitbewohner` in `mehr`): who
+  lives here, `{"leute":[{"login","name","text","zeilen":[{"titel","text"}],
+  "beenden":{"wort","frage","weg","bleibt","dazu"},"wartet","warum"}],"stumm",
+  "inbox"}`; `zeilen` are the phones and the network drive. One of `beenden`
+  (the button and its question), `wartet` (a card waits) or `warum` (oneself,
+  the last admin, an older Laib) is there. `POST {"login"}` asks Laib
+  (`person_remove`) for the card that ends the access; a human approves it in
+  Laib's Inbox. `{fehler}` with 400, 403, 409, 502.
 - **`GET /napi/gaeste`** is *Gäste* for the app's own screen „Einladen“,
   admins only (403 for others; `gaeste` in `/napi/kann`'s `mehr` says so
   beforehand): `{"karten":[…as in /napi/fuer-dich, one per open invitation, its
