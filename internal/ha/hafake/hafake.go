@@ -1028,6 +1028,8 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"require_restart":false}`))
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/image_proxy/"):
 		h.bild(w, strings.TrimPrefix(r.URL.Path, "/api/image_proxy/"))
+	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/media_player_proxy/"):
+		h.bild(w, strings.TrimPrefix(r.URL.Path, "/api/media_player_proxy/"))
 	case strings.HasPrefix(r.URL.Path, "/api/config/automation/config/"):
 		h.automation(w, r, strings.TrimPrefix(r.URL.Path, "/api/config/automation/config/"))
 	case r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/events/"):
