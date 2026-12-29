@@ -1,5 +1,5 @@
-github.com/mdopp/gestaltung v0.2.1 h1:Qn/b+z00u/FbkIOt/DXW11r/PTQRFI1hsBzVEm+e5Qw=
-github.com/mdopp/gestaltung v0.2.1/go.mod h1:vxJo+D5MQ155EpBYMGTukWbh3hXNHqcyB1plj7rvJk4=
+github.com/mdopp/gestaltung v0.3.0 h1:ayzRTUEZnXo/XmOKWuSmcqonKogHXIXapCy3nrYvaFc=
+github.com/mdopp/gestaltung v0.3.0/go.mod h1:vxJo+D5MQ155EpBYMGTukWbh3hXNHqcyB1plj7rvJk4=
 golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
 golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
 golang.org/x/image v0.45.0 h1:FMb1nTbH5H9vF55SriQHgFw5GnNL9Jg6L25BwXKzhB0=
