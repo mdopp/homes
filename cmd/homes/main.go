@@ -135,7 +135,7 @@ type site struct {
 	gesichter                 *gesichter.Gesichter         // Immich for the contacts (HOMES_IMMICH_*): Fotos, faces, a person per contact; nil, none
 	netz                      *netz.Netz                   // the relations on a contact's page, from the phone books daily (owner 2026-11-09; the net itself is the archive's, ADR 0002); nil, none
 	antworten                 *kontaktantwort.Store        // Kontakt prüfen lassen (owner 2026-11-07): the links and answers, in HOMES_DATA
-	kontaktURL                string                       // the public page's host (HOMES_KONTAKT_URL, https://kontakt.<domain>); "", no links
+	kontaktURL                string                       // the public page's host (HOMES_KONTAKT_URL, https://<domain>); "", no links
 	// the teaser on the domain itself (owner 2026-11-08): its Host on the public listener (HOMES_TEASER_HOST; "", none),
 	// whom bote-notify tells of a request (HOMES_TEASER_PERSON, box.yml notify.person) and the requests, in HOMES_DATA
 	teaserHost, teaserPerson string

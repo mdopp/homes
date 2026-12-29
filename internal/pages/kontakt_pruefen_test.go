@@ -66,7 +66,7 @@ func frag(h http.Handler, method, target, user, groups string, form url.Values) 
 	return rec
 }
 
-var linkRE = regexp.MustCompile(`https://kontakt\.example\.org/([A-Za-z0-9_-]{43})`)
+var linkRE = regexp.MustCompile(`https://(?:kontakt|box)\.example\.org/([A-Za-z0-9_-]{43})`)
 
 // startLink makes the link for buch/uid as anna and returns its token.
 func startLink(t *testing.T, cfg StartConfig, buch, uid, groups string) string {
