@@ -23,8 +23,9 @@ const (
 	Mehr    = "mehr"    // a minute more for the timer ID
 	Weg     = "weg"     // the timer ID is over
 	Stellen = "timer"   // a new one of ID minutes
-	Gehe    = "gehe"    // to the page ID: "", Timers, Rezepte, or a recipe's number
+	Gehe    = "gehe"    // to the page ID: "", Menue, Timers, Rezepte, or a recipe's number
 	Raumist = "raum"    // it stands in the room ID
+	Menue   = "menue"   // what is not needed all the time (owner 2026-12-29: „hinter menu verstecken wie auf dem tablet“)
 	Timers  = "timers"  // the page to set one
 	Rezepte = "rezepte" // the recipes' page
 )
@@ -38,7 +39,8 @@ type RaumBild struct {
 	Einkauf                   []RaumZeile
 	Liste                     string // instead of the list, when there is nothing or no answer
 	Unten                     string // what plays, the power
-	Grad                      string // „draußen 8°“, or nothing
+	Himmel, Draussen, Wort    string // Home Assistant's condition, „8°“ and „Regen“, or nothing
+	Drinnen                   string // „21°“ where the room has a thermometer
 	WetterHeute, WetterMorgen string
 }
 
@@ -100,13 +102,7 @@ func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
 	b := neu()
 	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
 	b.rechts(leicht(27), r.Tag, 58, 290)
-	wo := r.Name
-	if r.Grad != "" { // a long room's name gives way
-		if wo += ", " + r.Grad; font.MeasureString(leicht(27), wo).Ceil() > 290 {
-			wo = r.Grad
-		}
-	}
-	b.rechts(leicht(27), wo, 96, 290)
+	b.rechts(leicht(27), r.Name, 96, 290)
 	b.strich(124, 3)
 	y := 134
 	for _, t := range r.Timer[:min(meTimer, len(r.Timer))] {
@@ -126,9 +122,29 @@ func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
 	if r.Unten != "" {
 		b.in(leicht(23), r.Unten, rand, unten-16, Breite-2*rand, color.Black)
 	}
-	b.knopf(image.Rect(rand, unten, Breite/2-8, Hoehe-16), "Timer", Gehe, Timers)
-	b.knopf(image.Rect(Breite/2+8, unten, Breite-rand, Hoehe-16), "Rezepte", Gehe, Rezepte)
+	b.knopf(image.Rect(rand, unten, 164, Hoehe-16), "Menü", Gehe, Menue)
+	x := 190
+	if b.himmel(r.Himmel, 226, 744) {
+		x = 276
+	}
+	if r.Draussen != "" {
+		b.wort(r.Draussen, 46, x, 742, color.Black)
+	}
+	wort := r.Wort
+	if wort == "" && r.Draussen != "" {
+		wort = "draußen"
+	}
+	b.in(leicht(23), wort, x, 774, 446-x, color.Black)
+	if r.Drinnen != "" {
+		b.wort(r.Drinnen, 46, 470, 742, color.Black)
+		b.in(leicht(23), "drinnen", 470, 774, Breite-rand-470, color.Black)
+	}
 	return b.Gray, b.felder
+}
+
+// MenueSeite is what is behind „Menü“.
+func MenueSeite() (*image.Gray, []Feld) {
+	return Auswahl("Menü", []RaumZeile{{ID: Rezepte, Text: "Rezepte"}, {ID: Timers, Text: "Timer"}}, "", Gehe, 0, "")
 }
 
 func (b *blatt) timer(t RaumTimer, y int) {
@@ -233,7 +249,7 @@ func TimerSeite() (*image.Gray, []Feld) {
 		x, y := rand+(i%3)*(w+15), 116+(i/3)*(h+15)
 		b.knopf(image.Rect(x, y, x+w, y+h), strconv.Itoa(m), Stellen, strconv.Itoa(m))
 	}
-	b.zurueck("")
+	b.zurueck(Menue)
 	return b.Gray, b.felder
 }
 
@@ -241,8 +257,8 @@ func (b *blatt) zurueck(wohin string) {
 	b.knopf(image.Rect(rand, unten, Breite/2-8, Hoehe-16), "Zurück", Gehe, wohin)
 }
 
-// Auswahl is a list to choose from: every row does tun, with its ID.
-func Auswahl(kopf string, zs []RaumZeile, leer, tun string, seite int, zurueck bool) (*image.Gray, []Feld) {
+// Auswahl is a list to choose from: every row does tun, with its ID; from the question for the room no way leads back.
+func Auswahl(kopf string, zs []RaumZeile, leer, tun string, seite int, zurueck string) (*image.Gray, []Feld) {
 	b := neu()
 	b.zeile(kopf, 34, rand, 74, Breite-2*rand)
 	const hoch, je = 70, 8
@@ -259,8 +275,8 @@ func Auswahl(kopf string, zs []RaumZeile, leer, tun string, seite int, zurueck b
 		b.strich(y-1, 1)
 	}
 	b.blaettern(seite, (len(zs)+je-1)/je, unten+40)
-	if zurueck {
-		b.zurueck("")
+	if tun != Raumist {
+		b.zurueck(zurueck)
 	}
 	return b.Gray, b.felder
 }

@@ -54,4 +54,15 @@ func TestAnzeigeWetter(t *testing.T) {
 	if w = lies(eigene...); *w.Grad != 6 || w.Heute != "" || w.Art != "" {
 		t.Errorf("a station without a service: %+v", w)
 	}
+
+	kueche := []ha.State{innen, mess("sensor.i2", "Kühlschrank", "5", "temperature"), mess("sensor.i3", "Gerät", "48", "temperature"), mess("sensor.i4", "Feuchte", "15", "humidity"), mess("sensor.i5", "Herd", "24", "temperature")}
+	for _, s := range kueche {
+		reg.Rooms[s.EntityID] = "Küche"
+	}
+	if g := drinnen(kueche, reg, "Küche"); g == nil || *g != 20 {
+		t.Errorf("the kitchen: %v", g)
+	}
+	if drinnen(kueche, reg, "Flur") != nil || drinnen(kueche, reg, "") != nil {
+		t.Error("another room's degrees")
+	}
 }

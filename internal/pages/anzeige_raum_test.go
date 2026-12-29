@@ -101,6 +101,7 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 			t.Errorf("%s: done %v", z.Summary, z.Done)
 		}
 	}
+	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Timers)
 	tippen(kinderbild.Stellen, "10")
 	ts := cfg.Anzeigen.Timer(a.Raum)
@@ -115,6 +116,7 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if len(cfg.Anzeigen.Timer(a.Raum)) != 0 {
 		t.Error("the timer is still there")
 	}
+	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Rezepte)
 	tippen(kinderbild.Gehe, "0")
 	now = now.Add(time.Hour)

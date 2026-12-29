@@ -26,7 +26,7 @@ const (
 )
 
 type raumStand struct {
-	wo       string // "" the room's page, kinderbild.Timers, kinderbild.Rezepte, or a recipe's number
+	wo       string // "" the room's page, kinderbild.Menue, Timers, Rezepte, or a recipe's number
 	seite    int
 	rezepte  []azRezept // as they were when the page was opened
 	stumm    bool       // they were not reached
@@ -136,9 +136,11 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		if !da {
 			leer = saysAnzeigeHaus
 		}
-		return kinderbild.Auswahl("Wo steht dieses Display?", zs, leer, kinderbild.Raumist, s.seite, false)
+		return kinderbild.Auswahl("Wo steht dieses Display?", zs, leer, kinderbild.Raumist, s.seite, "")
 	}
 	switch n, err := strconv.Atoi(s.wo); {
+	case s.wo == kinderbild.Menue:
+		return kinderbild.MenueSeite()
 	case s.wo == kinderbild.Timers:
 		return kinderbild.TimerSeite()
 	case s.wo == kinderbild.Rezepte:
@@ -150,7 +152,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		if s.stumm {
 			leer = saysAnzeigeHaus
 		}
-		return kinderbild.Auswahl("Rezepte", zs, leer, kinderbild.Gehe, s.seite, true)
+		return kinderbild.Auswahl("Rezepte", zs, leer, kinderbild.Gehe, s.seite, kinderbild.Menue)
 	case err == nil && n >= 0 && n < len(s.rezepte):
 		z := s.rezepte[n]
 		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite)
@@ -177,8 +179,12 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 	if w := l.Wetter; w != nil {
 		out.WetterHeute, out.WetterMorgen = w.Heute, w.Morgen
 		if w.Grad != nil {
-			out.Grad = "draußen " + gradWort(*w.Grad)
+			out.Draussen = gradWort(*w.Grad)
 		}
+		out.Himmel, out.Wort = w.Art, w.Wort
+	}
+	if l.Drinnen != nil {
+		out.Drinnen = gradWort(*l.Drinnen)
 	}
 	if slices.Contains(l.Stumm, "kalender") {
 		out.Kalender = "Der Kalender antwortet gerade nicht."
