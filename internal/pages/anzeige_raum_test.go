@@ -2,6 +2,7 @@ package pages
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"net/http"
@@ -17,9 +18,12 @@ import (
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/caldav/davfake"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/notes"
+	"github.com/mdopp/homes/internal/player"
 )
 
 // Ein Kobo in der Küche: er fragt nach dem Raum, zeigt dann dessen Seite, und
@@ -98,7 +102,7 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	tippen(kinderbild.Gehe, kinderbild.Einkauf)
 	dazu("Eier") // before the finger comes down, somewhere else
 	tippen(kinderbild.Haken, "*")
-	tippen(kinderbild.Gehe, "")
+	tippen(kinderbild.Gehe, kinderbild.Termine)
 	offen, _ := cfg.Einkauf.Lesen(t.Context())
 	for _, z := range offen {
 		if z.Done != (z.Summary == "Milch") {
@@ -119,7 +123,7 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 		t.Errorf("milk is not on the list again: %v", offen)
 	}
 	tippen(kinderbild.Gehe, kinderbild.Einkauf)
-	tippen(kinderbild.Gehe, "")
+	tippen(kinderbild.Gehe, kinderbild.Termine)
 	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Timers)
 	tippen(kinderbild.Stellen, "10")
@@ -174,5 +178,59 @@ func TestRaumBildSagtWasFehlt(t *testing.T) {
 	}
 	if b = raumBild(azAntwort{}, now); b.Kalender != "" || b.Liste != "Nichts zu besorgen" {
 		t.Errorf("%+v", b)
+	}
+}
+
+// Läuft im Raum des Displays Musik, steht sie vorn und lässt sich bedienen;
+// was woanders läuft, wird nur gesagt.
+func TestAnzeigeMusikImRaum(t *testing.T) {
+	fake, cfg, _, _ := gastMitMusik(t, alleMusik)
+	fake.ApplyCalls(true)
+	reg, _ := cfg.HA.CachedRegistry(t.Context())
+	box := "media_player.kueche"
+	raum := reg.Rooms[box]
+	if raum == "" {
+		t.Fatalf("no room for %s: %v", box, reg.Rooms)
+	}
+	fake.Set(box, "playing", map[string]any{"friendly_name": "Küchenbox", "media_title": "Mondlied", "media_artist": "Glasperlen", "volume_level": 0.5, "supported_features": 1.0 + 4 + 512 + 16384})
+	var cover bytes.Buffer
+	png.Encode(&cover, image.NewGray(image.Rect(0, 0, 40, 40)))
+	fake.SetBild(box, hafake.Bild{Typ: "image/png", Daten: cover.Bytes()})
+	l, err := anzeigeLaeuft(t.Context(), cfg, raum)
+	if err != nil || l == nil || !l.Hier || !l.Laut || l.Titel != "Mondlied" || l.Bild == "" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	var c raumCovers
+	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt {
+		t.Errorf("%+v", m)
+	}
+	rec := httptest.NewRecorder()
+	if c.sagen(rec, httptest.NewRequest("GET", anzeigeCoverPfad, nil), cfg, raum); rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), cover.Bytes()) {
+		t.Errorf("the cover: %d", rec.Code)
+	}
+	woanders, _ := anzeigeLaeuft(t.Context(), cfg, "Bad")
+	if woanders == nil || woanders.Hier || woanders.Bild != "" || c.musik(t.Context(), cfg, woanders) != nil {
+		t.Errorf("another room's: %+v", woanders)
+	}
+	rec = httptest.NewRecorder()
+	if c.sagen(rec, httptest.NewRequest("GET", anzeigeCoverPfad, nil), cfg, "Bad"); rec.Code != http.StatusNotFound {
+		t.Errorf("another room's cover: %d", rec.Code)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	vorher := len(fake.Calls())
+	if err := musikTat(ctx, cfg, "Bad", "pause"); !errors.Is(err, player.ErrNichts) || len(fake.Calls()) != vorher {
+		t.Errorf("the bathroom stopped the kitchen: %v", err)
+	}
+	for was, dienst := range map[string]string{"lauter": "volume_set", "pause": "media_pause"} {
+		if err := musikTat(ctx, cfg, raum, was); err != nil {
+			t.Errorf("%s: %v", was, err)
+		}
+		cs := fake.Calls()
+		if len(cs) == vorher || !slices.ContainsFunc(cs[vorher:], func(c hafake.Call) bool { return c.Service == dienst }) {
+			t.Errorf("%s: %v", was, cs[vorher:])
+		}
+	}
+	if err := musikTat(ctx, cfg, raum, "aus"); err == nil {
+		t.Error("an order nobody can tap")
 	}
 }

@@ -28,7 +28,7 @@ const (
 )
 
 type raumStand struct {
-	wo       string // "" the room's page, kinderbild.Menue, Einkauf, Hinzu, Timers, Rezepte, Laenger with a timer, or a recipe's number
+	wo       string // "" or a part of the room's page (kinderbild.Musik, Termine, Einkauf, Menue), or a page: Hinzu, Timers, Rezepte, Laenger with a timer, or a recipe's number
 	seite    int
 	rezepte  []azRezept // as they were when the page was opened
 	stumm    bool       // they were not reached
@@ -38,6 +38,7 @@ type raumStand struct {
 
 // raumBilder is where each display is, in memory.
 type raumBilder struct {
+	covers raumCovers
 	mu     sync.Mutex
 	stand  map[string]raumStand
 	felder map[string][]kinderbild.Feld // of the picture it was last given: what a finger there meant
@@ -139,6 +140,9 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		id := strings.TrimPrefix(s.wo, kinderbild.Laenger)
 		s.wo = ""
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: id, Sekunden: n * 60})
+	case kinderbild.Pause, kinderbild.Weiter, kinderbild.Vorige, kinderbild.Naechste, kinderbild.Lauter, kinderbild.Leiser:
+		s.wo = kinderbild.Musik // paused, it stays in sight
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "musik", Name: musikWort[f.Tun]})
 	default: // haken, weg
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: f.Tun, ID: f.ID})
 	}
@@ -188,9 +192,6 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	}
 	now, _ := cfg.clock()
 	switch n, err := strconv.Atoi(s.wo); {
-	case s.wo == kinderbild.Einkauf:
-		l := raumBild(anzeigeLesen(r, cfg, a), now)
-		return kinderbild.EinkaufSeite(l.Einkauf, l.Liste, s.seite)
 	case s.wo == kinderbild.Hinzu:
 		return kinderbild.HinzuSeite(s.vorrat, s.seite)
 	case strings.HasPrefix(s.wo, kinderbild.Laenger):
@@ -198,9 +199,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		if i := slices.IndexFunc(l.Timer, func(t kinderbild.RaumTimer) bool { return kinderbild.Laenger+t.ID == s.wo && !t.Um }); i >= 0 {
 			return kinderbild.LaengerSeite(l.Timer[i])
 		}
-		return kinderbild.Raum(l) // it rang meanwhile
-	case s.wo == kinderbild.Menue:
-		return kinderbild.MenueSeite()
+		s.wo = "" // it rang meanwhile
 	case s.wo == kinderbild.Timers:
 		return kinderbild.TimerSeite()
 	case s.wo == kinderbild.Rezepte:
@@ -217,7 +216,10 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		z := s.rezepte[n]
 		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite)
 	}
-	return kinderbild.Raum(raumBild(anzeigeLesen(r, cfg, a), now))
+	l := anzeigeLesen(r, cfg, a)
+	bild := raumBild(l, now)
+	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
+	return kinderbild.Raum(bild, s.wo, s.seite)
 }
 
 var wochentage = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}
@@ -269,7 +271,7 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 			teile = append(teile, fmt.Sprintf("Akku %.0f %%", *s.Akku))
 		}
 	}
-	if s := l.Laeuft; s != nil && s.Spielt {
+	if s := l.Laeuft; s != nil && s.Spielt && !s.Hier {
 		teile = append(teile, cmp.Or(s.Titel, "Musik")+" ("+s.Raum+")")
 	}
 	out.Unten = strings.Join(teile, " · ")

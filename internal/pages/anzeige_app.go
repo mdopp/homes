@@ -75,6 +75,11 @@ type (
 		Titel  string `json:"titel"`
 		Von    string `json:"von,omitempty"`
 		Spielt bool   `json:"spielt"`
+		Hier   bool   `json:"hier,omitempty"` // it is this room's speaker: the display may steer it
+		Vor    bool   `json:"vor,omitempty"`  // there is a next song and one before
+		Laut   bool   `json:"laut,omitempty"` // it can be louder and quieter
+		Bild   string `json:"bild,omitempty"` // changes with the cover, which is …/cover
+		dort   player.Raum
 	}
 	// azStrom in watts: grid above zero is bought, below it is fed in; the battery's percent.
 	azStrom struct {
@@ -91,7 +96,7 @@ type (
 		Stimme bool   `json:"stimme,omitempty"` // the room's voice device keeps it, and rings: the display does not
 	}
 	azFrage struct {
-		Tun      string    `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku
+		Tun      string    `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku, musik
 		ID       string    `json:"id"`
 		Name     string    `json:"name"`
 		Sekunden int       `json:"sekunden"`
@@ -140,6 +145,8 @@ func azNein(w http.ResponseWriter, err error) {
 		azFehler(w, http.StatusConflict, saysAnzeigeVoll)
 	case errors.Is(err, daheim.ErrDraussen):
 		azFehler(w, http.StatusForbidden, saysAnzeigeDa)
+	case errors.Is(err, player.ErrNichts):
+		azFehler(w, http.StatusConflict, player.ErrNichts.Error())
 	case errors.Is(err, anzeige.ErrDauer):
 		azFehler(w, http.StatusBadRequest, saysAnzeigeZeit)
 	default:
@@ -177,6 +184,8 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 			} else {
 				bilder.raum(w, r, cfg, a)
 			}
+		case r.URL.Path == anzeigeCoverPfad && r.Method == http.MethodGet:
+			bilder.covers.sagen(w, r, cfg, a.Raum)
 		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
 			anzeigeRezepte(w, r, cfg)
 		case r.URL.Path != AnzeigePfad:
@@ -241,6 +250,8 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 			return anzeige.ErrWeg
 		}
 		return cfg.Einkauf.Haken(r.Context(), f.ID, true)
+	case "musik":
+		return musikTat(r.Context(), cfg, a.Raum, f.Name)
 	case "akku":
 		cfg.Anzeigen.Akku(a.ID, f.Prozent)
 		return nil
@@ -404,22 +415,6 @@ func anzeigeStrom(cfg StartConfig, states []ha.State) *azStrom {
 		return nil
 	}
 	return &s
-}
-
-// laeuft is what plays in this room, else the first that plays anywhere.
-func (out *azAntwort) laeuft(ctx context.Context, cfg StartConfig, raum string) error {
-	if cfg.GastMusik == nil || cfg.GastMusik.Boxen == nil {
-		return nil
-	}
-	alle, err := cfg.GastMusik.Boxen.Raeume(ctx)
-	if err != nil || len(alle) == 0 {
-		return err
-	}
-	reg, _ := cfg.HA.CachedRegistry(ctx)
-	i := max(0, slices.IndexFunc(alle, func(b player.Raum) bool { return raum != "" && reg.Rooms[b.ID] == raum }))
-	b := alle[i]
-	out.Laeuft = &azLaeuft{Raum: cmp.Or(reg.Rooms[b.ID], b.Name), Titel: b.Titel, Von: b.Von, Spielt: b.Spielt}
-	return nil
 }
 
 // AnzeigenApp answers GET and POST /napi/anzeigen for an admin's phone: the

@@ -58,7 +58,16 @@ const maxBild = 5 << 20
 // content type; an image/… type only. ErrNotFound for an entity HA has no
 // picture of.
 func (c *Client) Bild(ctx context.Context, entityID string) ([]byte, string, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.URL, "/")+"/api/image_proxy/"+url.PathEscape(entityID), nil)
+	return c.bild(ctx, "image_proxy", entityID)
+}
+
+// Cover is the picture of what plays on a speaker, the same way.
+func (c *Client) Cover(ctx context.Context, entityID string) ([]byte, string, error) {
+	return c.bild(ctx, "media_player_proxy", entityID)
+}
+
+func (c *Client) bild(ctx context.Context, wo, entityID string) ([]byte, string, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(c.URL, "/")+"/api/"+wo+"/"+url.PathEscape(entityID), nil)
 	if err != nil {
 		return nil, "", err
 	}
