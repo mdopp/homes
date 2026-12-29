@@ -76,6 +76,10 @@ func TestListeLesenUndWegnehmen(t *testing.T) {
 	if err != nil || namen(alle) != "Anton|Berta FM|Caesar" || alle[1].Bild != "https://b.example/b.png" {
 		t.Fatalf("%v %+v", err, alle)
 	}
+	s.Verzeichnis, s.Fetch = "http://127.0.0.1:1", abruf.Fetcher{} // for the names nobody is asked
+	if ns, err := s.Namen(); err != nil || namen(ns) != "Anton|Berta FM|Caesar" || len(s.mehr)+len(s.stroeme) != 0 {
+		t.Errorf("the names: %v %+v", err, ns)
+	}
 	for _, u := range []string{"http://c.example/live", "http://a.example/live"} {
 		if err := s.Weg(u); err != nil {
 			t.Fatal(err)

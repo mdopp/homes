@@ -3,6 +3,7 @@ package pages
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
@@ -264,7 +265,7 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 		t.Fatalf("%+v %v", l, err)
 	}
 	var c raumCovers
-	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt || m.Stufe != 50 {
+	if m, _ := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt || m.Stufe != 50 {
 		t.Errorf("%+v", m)
 	}
 	rec := httptest.NewRecorder()
@@ -272,7 +273,10 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 		t.Errorf("the cover: %d", rec.Code)
 	}
 	woanders, _ := anzeigeLaeuft(t.Context(), cfg, "Bad")
-	if woanders == nil || woanders.Hier || woanders.Bild != "" || c.musik(t.Context(), cfg, woanders) != nil {
+	if m, _ := c.musik(t.Context(), cfg, woanders); m != nil {
+		t.Errorf("another room's picture: %+v", m)
+	}
+	if woanders == nil || woanders.Hier || woanders.Bild != "" {
 		t.Errorf("another room's: %+v", woanders)
 	}
 	rec = httptest.NewRecorder()
@@ -578,11 +582,92 @@ func TestDisplaySpieltAufDemStandard(t *testing.T) {
 	auf("", "media_player.tv")
 	auf("media_player.kueche", "media_player.kueche")
 
+	// what plays goes along to the speaker that is chosen
+	if zieht, err := raumUmziehen(ctx, cfg, a, "media_player.bad_ma"); zieht || !errors.Is(err, player.ErrKeinLautsprecher) {
+		t.Errorf("to another room: %v %v", zieht, err)
+	}
+	if zieht, err := raumUmziehen(ctx, cfg, a, "media_player.kueche"); zieht || err != nil {
+		t.Errorf("to where it plays: %v %v", zieht, err)
+	}
+	n := len(fake.Calls())
+	if err := anzeigeTat(httptest.NewRequestWithContext(ctx, "POST", AnzeigePfad, nil), cfg, a, azFrage{Tun: "umziehen", ID: "media_player.tv"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := anzeigeLaeuft(ctx, cfg, a.Raum); l == nil || l.Von != "Zieht um auf Fernseher …" && l.Wartet {
+		t.Errorf("meanwhile: %+v", l)
+	}
+	for range 1000 {
+		if _, da := cfg.GastMusik.begonnen(a.Raum); !da {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	var tat []string
+	for _, c := range fake.Calls()[n:] {
+		tat = append(tat, c.Service+" "+fmt.Sprint(c.Data["entity_id"]))
+	}
+	if !slices.Contains(tat, "play_media media_player.tv") || !slices.Contains(tat, "media_stop media_player.kueche") {
+		t.Errorf("moved: %v", tat)
+	}
+	fake.Set("media_player.tv", "idle", map[string]any{"friendly_name": "Fernseher", "supported_features": kann})
+	fake.Set("media_player.kueche", "playing", map[string]any{"friendly_name": "Küche", "supported_features": kann, "app_id": "Spotify", "media_content_id": "spotify:x", "media_content_type": "music", "media_title": "Mondlied"})
+	if zieht, err := raumUmziehen(ctx, cfg, a, "media_player.tv"); zieht || err != nil {
+		t.Errorf("another app's: %v %v", zieht, err)
+	}
+	if l, _ := anzeigeLaeuft(ctx, cfg, a.Raum); l == nil || !strings.HasPrefix(l.Von, "Das kommt aus einer anderen App") {
+		t.Errorf("why not: %+v", l)
+	}
+	cfg.GastMusik.beginnt = nil
+
 	fake.Set("media_player.kueche", "idle", map[string]any{"friendly_name": "Küche", "supported_features": kann})
 	for art, film := range map[string]bool{"movie": true, "": true, "music": false} {
 		fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Der Nachbar", "media_content_type": art})
 		if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || l == nil || l.Film != film {
 			t.Errorf("%q: %+v %v", art, l, err)
 		}
+	}
+}
+
+// Ein Cover, das lange braucht, hält die Seite nicht auf: sie steht ohne es da,
+// und die nächste hat es. Kommt es nicht, wird nicht dauernd danach gefragt.
+func TestEinLangsamesCoverHaeltNichtAuf(t *testing.T) {
+	frei, gefragt := make(chan struct{}), make(chan struct{}, 10)
+	art := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		gefragt <- struct{}{}
+		<-frei
+		w.Header().Set("Content-Type", "image/png")
+		w.WriteHeader(art)
+		png.Encode(w, image.NewGray(image.Rect(0, 0, 40, 40)))
+	}))
+	defer srv.Close()
+	cfg := StartConfig{HA: &ha.Client{URL: srv.URL, Token: "t"}}
+	l := &azLaeuft{Hier: true, Titel: "Mondlied", Bild: "a", dort: player.Raum{Spieler: "media_player.kueche"}}
+	var c raumCovers
+	for range 2 {
+		if m, kommt := c.musik(t.Context(), cfg, l); m.Bild != nil || !kommt {
+			t.Fatalf("still on its way: %v %v", m.Bild, kommt)
+		}
+	}
+	close(frei)
+	bis := func(ok func(*kinderbild.RaumMusik, bool) bool) {
+		t.Helper()
+		for range 500 {
+			if ok(c.musik(t.Context(), cfg, l)) {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Error("it never came to that")
+	}
+	bis(func(m *kinderbild.RaumMusik, kommt bool) bool { return m.Bild != nil && !kommt })
+	if n := len(gefragt); n != 1 {
+		t.Errorf("asked %d times", n)
+	}
+	art, l.Bild = http.StatusBadGateway, "b"
+	bis(func(m *kinderbild.RaumMusik, kommt bool) bool { return m.Bild == nil && !kommt })
+	c.musik(t.Context(), cfg, l)
+	if n := len(gefragt); n != 2 {
+		t.Errorf("one that does not come was asked for %d times", n-1)
 	}
 }

@@ -172,6 +172,14 @@ func (s *Service) Alle(ctx context.Context) ([]Sender, error) {
 	return alle, nil
 }
 
+// Namen is every station by name and address, from the folder alone: nobody in
+// the internet is asked for its picture or website.
+func (s *Service) Namen() ([]Sender, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lesen()
+}
+
 // Einer is the house's station of that address, with its website.
 func (s *Service) Einer(ctx context.Context, adresse string) (Sender, bool) {
 	s.mu.Lock()

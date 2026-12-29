@@ -313,6 +313,9 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 		return folgeAb(r.Context(), cfg, a.Raum, f.ID)
 	case kinderbild.Schalten:
 		return anzeigeSchalten(r.Context(), cfg, a, f.ID)
+	case "umziehen":
+		_, err := raumUmziehen(r.Context(), cfg, a, f.ID)
+		return err
 	case "spielen":
 		return raumSpielen(r.Context(), cfg, a, f.ID, f.Name)
 	case "akku":

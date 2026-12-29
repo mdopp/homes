@@ -56,9 +56,9 @@ func anzeigeLaeuft(ctx context.Context, cfg StartConfig, raum string) (*azLaeuft
 		return nil, nil
 	}
 	if s, da := cfg.GastMusik.begonnen(raum); da {
-		l := &azLaeuft{Raum: raum, Titel: s.titel, Von: "Startet …", Spielt: true, Hier: true, Wartet: true}
+		l := &azLaeuft{Raum: raum, Titel: s.titel, Von: cmp.Or(s.wort, "Startet …"), Spielt: true, Hier: true, Wartet: true}
 		if s.nein {
-			l.Von, l.Spielt = "Das geht gerade nicht. Versuch es noch einmal.", false
+			l.Von, l.Spielt = cmp.Or(s.wort, "Das geht gerade nicht. Versuch es noch einmal."), false
 		}
 		return l, nil
 	}
@@ -138,6 +138,49 @@ type raumCovers struct {
 	mu   sync.Mutex
 	roh  map[string][]byte // empty: it has none
 	bild map[string]image.Image
+	holt string    // the one being fetched
+	erst time.Time // it did not come: not asked before then
+}
+
+const (
+	coverWart  = 300 * time.Millisecond // so long a page waits for its cover
+	coverKommt = 1500 * time.Millisecond
+	coverRuht  = 30 * time.Second
+)
+
+// gleich is the cover, if it comes at once; kommt says that it is still being
+// fetched: the page stands without it, and the next one has it.
+func (c *raumCovers) gleich(ctx context.Context, cfg StartConfig, l *azLaeuft) (m image.Image, kommt bool) {
+	c.mu.Lock()
+	_, da := c.roh[l.Bild]
+	m = c.bild[l.Bild]
+	holt, ruht := c.holt == l.Bild, time.Now().Before(c.erst)
+	if !da && !holt && !ruht {
+		c.holt = l.Bild
+	}
+	c.mu.Unlock()
+	if da || holt || ruht {
+		return m, holt && !da
+	}
+	fertig := make(chan image.Image, 1)
+	go func() {
+		_, m := c.holen(context.WithoutCancel(ctx), cfg, l)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.holt == l.Bild {
+			c.holt = ""
+		}
+		if _, da := c.roh[l.Bild]; !da {
+			c.erst = time.Now().Add(coverRuht)
+		}
+		fertig <- m
+	}()
+	select {
+	case m = <-fertig:
+		return m, false
+	case <-time.After(coverWart):
+		return nil, true
+	}
 }
 
 func (c *raumCovers) holen(ctx context.Context, cfg StartConfig, l *azLaeuft) ([]byte, image.Image) {
@@ -191,19 +234,19 @@ func (c *raumCovers) sagen(w http.ResponseWriter, r *http.Request, cfg StartConf
 }
 
 // musik is what the picture shows of it; nil where nothing plays in the room.
-func (c *raumCovers) musik(ctx context.Context, cfg StartConfig, l *azLaeuft) *kinderbild.RaumMusik {
+func (c *raumCovers) musik(ctx context.Context, cfg StartConfig, l *azLaeuft) (out *kinderbild.RaumMusik, kommt bool) {
 	if l == nil || !l.Hier {
-		return nil
+		return nil, false
 	}
 	if l.Wartet {
-		return &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Spielt: l.Spielt, Wartet: true}
+		return &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Spielt: l.Spielt, Wartet: true}, false
 	}
-	_, m := c.holen(ctx, cfg, l)
-	out := &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Sender: l.Sender, Box: l.Box, Bild: m, Spielt: l.Spielt, Vor: l.Vor, Laut: l.Laut, Film: l.Film}
+	m, kommt := c.gleich(ctx, cfg, l)
+	out = &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Sender: l.Sender, Box: l.Box, Bild: m, Spielt: l.Spielt, Vor: l.Vor, Laut: l.Laut, Film: l.Film}
 	if l.Stufe != nil {
 		out.Stufe = *l.Stufe
 	}
-	return out
+	return out, kommt
 }
 
 // musikWort is the order behind a sign of the picture.
@@ -243,6 +286,7 @@ const eigenesGilt = time.Minute
 
 type raumBeginn struct {
 	titel string
+	wort  string // "": it starts, or it did not
 	seit  time.Time
 	nein  bool
 }
@@ -361,7 +405,7 @@ func hoerenLesen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) azHoer
 		return h
 	}
 	if cfg.GastMusik.Radio != nil {
-		ss, err := cfg.GastMusik.Radio.Alle(ctx)
+		ss, err := cfg.GastMusik.Radio.Namen()
 		if err != nil {
 			protokoll.Printf("homes: anzeige: the stations: %v", err)
 			h.Stumm = append(h.Stumm, kinderbild.Sender)
@@ -417,21 +461,38 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id, au
 		}
 		box = boxen[i]
 	}
-	neu := raumBeginn{titel: titel, seit: time.Now()}
-	m.mu.Lock()
-	if m.beginnt == nil {
-		m.beginnt = map[string]raumBeginn{}
+	m.beginne(ctx, a, raumBeginn{titel: titel}, func(ctx context.Context) error {
+		err := beginnen(ctx, box.ID)
+		if err == nil {
+			m.Boxen.Gestartet(ctx, box.ID, "Display "+a.Raum)
+		}
+		return err
+	})
+	return nil
+}
+
+// beginne does what takes a speaker seconds; the room's page says neu
+// meanwhile, and that it failed if it did.
+func (m *GastMusik) beginne(ctx context.Context, a anzeige.Anzeige, neu raumBeginn, tun func(context.Context) error) {
+	neu.seit = time.Now()
+	setzen := func(s raumBeginn) { // under the lock
+		if m.beginnt == nil {
+			m.beginnt = map[string]raumBeginn{}
+		}
+		m.beginnt[a.Raum] = s
 	}
-	m.beginnt[a.Raum] = neu
+	m.mu.Lock()
+	setzen(neu)
 	m.mu.Unlock()
+	if neu.nein {
+		return
+	}
 	ctx, ende := context.WithTimeout(context.WithoutCancel(ctx), kinderStart)
 	go func() {
 		defer ende()
-		err := beginnen(ctx, box.ID)
+		err := tun(ctx)
 		if err != nil {
 			protokoll.Printf("homes: anzeige %s: playing: %v", protokoll.Wort(a.ID), err)
-		} else {
-			m.Boxen.Gestartet(ctx, box.ID, "Display "+a.Raum)
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -440,17 +501,47 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id, au
 		}
 		delete(m.beginnt, a.Raum)
 		if err != nil {
-			m.beginnt[a.Raum] = raumBeginn{titel: neu.titel, seit: time.Now(), nein: true}
+			setzen(raumBeginn{titel: neu.titel, seit: time.Now(), nein: true})
 		}
 	}()
-	return nil
+}
+
+// raumUmziehen takes what plays in the room along to auf, another speaker of
+// it (owner 2026-12-30: „das "spielt auf" sollte dann auch die wiedergabe
+// dorthin verschieben“); false when there is nothing to take along.
+func raumUmziehen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, auf string) (bool, error) {
+	l, err := anzeigeLaeuft(ctx, cfg, a.Raum)
+	if err != nil || l == nil || !l.Hier || l.Wartet || l.Film || l.dort.ID == auf {
+		return false, err
+	}
+	boxen, err := raumBoxen(ctx, cfg, a.Raum)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(boxen, func(b player.Box) bool { return b.ID == auf })
+	if i < 0 {
+		return false, player.ErrKeinLautsprecher
+	}
+	if !l.dort.Umzug { // begun by another app, which alone could
+		cfg.GastMusik.beginne(ctx, a, raumBeginn{titel: l.Titel, wort: "Das kommt aus einer anderen App und lässt sich von hier nicht verschieben.", nein: true}, nil)
+		return false, nil
+	}
+	cfg.GastMusik.beginne(ctx, a, raumBeginn{titel: l.Titel, wort: "Zieht um auf " + strings.TrimSpace(boxen[i].Name) + " …"}, func(ctx context.Context) error {
+		_, err := cfg.GastMusik.Boxen.Umziehen(ctx, l.dort.ID, auf)
+		return err
+	})
+	return true, nil
 }
 
 // zuBeginnen is what the display offered under id, by its title, and how it is started; nil when it offered none.
 func (m *GastMusik) zuBeginnen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id string) (titel string, f func(ctx context.Context, box string) error) {
 	art, was, _ := strings.Cut(id, ":")
 	if art == kinderbild.Sender {
-		alle := m.sender(ctx)
+		if m.Radio == nil {
+			return "", nil
+		}
+		alle, err := m.Radio.Namen()
+		logErrs("anzeige", map[string]error{"radio": err})
 		i := slices.IndexFunc(alle, func(s radio.Sender) bool { return s.URL == was })
 		if i < 0 {
 			return "", nil

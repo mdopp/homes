@@ -322,6 +322,8 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   under the gear), without one the one named like the room, else a Google one;
   `boxen` (`[{"id","text"}]`) is there when the room has several.
   `film: true` on `laeuft` is a television's or another app's and no music.
+  `POST {"tun":"umziehen","id"}` takes what plays along to another of `boxen`
+  (nothing plays: nothing happens; another app's stays, and `laeuft` says so).
   `POST {"tun":"spielen","id","name"}` starts one of these on
   that speaker, or on `name`, the id of another of `boxen`; until it plays `laeuft` says `wartet: true` with „Startet …“ in
   `von`, and for half a minute why not if it did not.
