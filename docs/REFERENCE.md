@@ -352,7 +352,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   five parts that are always there, and at the bottom, large, the one thing that
   counts (`kinderbild/jetzt.go`, gestaltung ADR 0002 rule 30): the next timer,
   else what plays, else the weather. `laeuft` also says
-  `sender` (whose song it is), `box` (the speaker, where the room has several) and `stufe` (how loud, 0 to 100). `X-Homes-Wieder` says in how many ms the
+  `sender` (whose song it is), `box` (a film's speaker, where the room has several) and `stufe` (how loud, 0 to 100). `X-Homes-Wieder` says in how many ms the
   picture is another one (the clock's minute, a timer's next step: minutes, below
   one tens of seconds). The Kobo redraws only what changed, flashes to clear
   ghosts only when nobody has touched it for half a minute, and keeps the

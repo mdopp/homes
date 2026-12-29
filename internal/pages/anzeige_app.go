@@ -79,7 +79,7 @@ type (
 		Titel  string `json:"titel"`
 		Von    string `json:"von,omitempty"`
 		Sender string `json:"sender,omitempty"` // the station whose song it is
-		Box    string `json:"box,omitempty"`    // the speaker, where the room has several
+		Box    string `json:"box,omitempty"`    // the speaker of a film, where the room has several; else the first of the choice
 		Stufe  *int   `json:"stufe,omitempty"`  // how loud, in percent
 		Spielt bool   `json:"spielt"`
 		Hier   bool   `json:"hier,omitempty"`   // it is this room's speaker: the display may steer it

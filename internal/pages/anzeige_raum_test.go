@@ -437,8 +437,13 @@ func TestDisplaySpieltAufDemStandard(t *testing.T) {
 		t.Fatalf("without a standard: %+v", h)
 	}
 	fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Mondlied"})
-	if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || l.Box != "Fernseher" {
-		t.Errorf("which of the two plays: %+v %v", l, err)
+	if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || !l.Film || l.Box != "Fernseher" {
+		t.Errorf("a film has no choice below it: %+v %v", l, err)
+	}
+	fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Mondlied", "media_content_type": "music"})
+	l, err := anzeigeLaeuft(t.Context(), cfg, "Küche")
+	if h := hoerenLesen(t.Context(), cfg, a); err != nil || l.Box != "" || h.Box != "Fernseher" {
+		t.Errorf("one speaker, named once: %+v %v %s", l, err, h.Box)
 	}
 	fake.Set("media_player.tv", "idle", map[string]any{"friendly_name": "Fernseher", "supported_features": kann})
 	raeume([]string{"std"})
