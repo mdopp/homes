@@ -1,0 +1,5 @@
+#!/bin/sh
+# udev runs this at every start and waits for it: hand over at once, one time
+mkdir /tmp/homes-laeuft 2>/dev/null || exit 0
+/usr/local/homes/lauf >/dev/null 2>&1 </dev/null &
+exit 0
