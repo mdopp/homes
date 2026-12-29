@@ -51,6 +51,8 @@ type homes struct {
 	marke     string          // of the picture shown
 	ruhe      time.Duration   // so long without a finger the radio may go off; 0: never, the page has a clock
 	wieder    time.Time       // when the picture is another one, zero: not said
+	ich       string          // the sum of the program that asks
+	programm  string          // the sum of the one Homes has; "": it has none
 	schild    image.Rectangle // where the picture says what the key does; empty: nowhere
 }
 
@@ -71,6 +73,9 @@ func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Heade
 		r.Header.Set("Authorization", "Bearer "+h.schluesel)
 	}
 	r.Header.Set("X-Homes-Taste", "ja") // this Kobo has a key below its screen
+	if h.ich != "" {
+		r.Header.Set(programmKopf, h.ich)
+	}
 	if marke != "" {
 		r.Header.Set("If-None-Match", marke)
 	}
@@ -102,6 +107,9 @@ func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image
 	h.wieder = time.Time{}
 	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wieder")); e == nil && n > 0 { // a map without it is nil, and says ""
 		h.wieder = time.Now().Add(time.Duration(n) * time.Millisecond)
+	}
+	if p := kopf.Get(programmKopf); p != "" {
+		h.programm = p
 	}
 	switch {
 	case err != nil:

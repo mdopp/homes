@@ -98,6 +98,7 @@ type RaumBild struct {
 	Folge                     RaumFolge  // what comes after what plays
 	Ausblick                  RaumWetter // for the page of the weather
 	Taste                     bool       // the reader has a key: say what it does
+	Software                  string     // of the reader, small in the menu
 	Licht                     string     // LichtAn: a lamp of the room is on; "": it has none
 }
 
@@ -193,6 +194,7 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 		for i, z := range r.Haus {
 			b.in(leicht(27), z, rand, y+44+i*40, Breite-2*rand, color.Black)
 		}
+		b.in(leicht(20), r.Software, rand, ende-14, Breite-2*rand, color.Black)
 	case r.Kalender != "":
 		b.in(leicht(26), r.Kalender, rand, y+28, Breite-2*rand, color.Black)
 	default:
@@ -406,12 +408,14 @@ type Vorrat struct {
 	Drauf bool
 }
 
-// HinzuSeite is what is often bought: a tap puts it on the list, and it stays where it is, with its circle full.
-func HinzuSeite(vs []Vorrat, seite int) (*image.Gray, []Feld) {
+// HinzuSeite is what is often bought, or leer: a tap puts it on the list, and it stays where it is, with its circle full.
+func HinzuSeite(vs []Vorrat, leer string, seite int) (*image.Gray, []Feld) {
 	b := neu()
 	b.wort("Was fehlt?", 34, rand, 66, color.Black)
 	if len(vs) == 0 {
-		b.in(leicht(27), "Hier steht bald, was ihr oft kauft.", rand, 144, Breite-2*rand, color.Black)
+		for i, z := range umbruch(leer, 27, Breite-2*rand) {
+			b.in(leicht(27), z, rand, 144+i*40, Breite-2*rand, color.Black)
+		}
 	}
 	const hoch, je = 64, 18
 	for i, v := range ausschnitt(vs, seite, je) {

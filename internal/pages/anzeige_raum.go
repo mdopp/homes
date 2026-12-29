@@ -39,6 +39,14 @@ type raumStand struct {
 	beruehrt time.Time
 }
 
+// leer is what an empty page says: nichts, or that nobody answered.
+func (s raumStand) leer(nichts string) string {
+	if s.stumm {
+		return saysAnzeigeHaus
+	}
+	return nichts
+}
+
 // raumBilder is where each display is, in memory.
 type raumBilder struct {
 	covers raumCovers
@@ -140,6 +148,7 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		if f.ID == kinderbild.Hinzu {
 			var err error
 			s.vorrat, err = vorratLesen(r.Context(), cfg.Einkauf)
+			s.stumm = err != nil
 			return err
 		}
 		if f.ID == kinderbild.Boxen {
@@ -193,6 +202,10 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 }
 
 const anzeigeVorratPfad = AnzeigePfad + "/vorrat"
+
+// saysVorratLeer says how something gets there (owner 2026-12-30: „dann sollte
+// er mir sagen wie ich da etwas rein bekomme“).
+const saysVorratLeer = "Noch keine Vorschläge da. Schreibt am Handy in Homes unter „Einkauf“ auf, was fehlt. Was ihr davon abhakt, steht danach hier, und ein Tipp setzt es wieder auf die Liste."
 
 // vorratLesen is what was bought before, most often first, with what is ticked
 // off on the list now; what is still to be bought is not there.
@@ -265,7 +278,7 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 	}
 	switch n, err := strconv.Atoi(s.wo); {
 	case s.wo == kinderbild.Hinzu:
-		return kinderbild.HinzuSeite(s.vorrat, s.seite)
+		return kinderbild.HinzuSeite(s.vorrat, s.leer(saysVorratLeer), s.seite)
 	case strings.HasPrefix(s.wo, kinderbild.Laenger):
 		l := raumBild(lesen(), now)
 		if i := slices.IndexFunc(l.Timer, func(t kinderbild.RaumTimer) bool { return kinderbild.Laenger+t.ID == s.wo && !t.Um }); i >= 0 {
@@ -290,11 +303,7 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		for i, x := range s.rezepte {
 			zs = append(zs, kinderbild.RaumZeile{ID: strconv.Itoa(i), Text: x.Titel})
 		}
-		leer := "Noch kein Rezept da. Teile eins am Handy mit Homes, dann steht es hier."
-		if s.stumm {
-			leer = saysAnzeigeHaus
-		}
-		return kinderbild.Auswahl("Rezepte", zs, leer, kinderbild.Gehe, s.seite, kinderbild.Menue)
+		return kinderbild.Auswahl("Rezepte", zs, s.leer("Noch kein Rezept da. Teile eins am Handy mit Homes, dann steht es hier."), kinderbild.Gehe, s.seite, kinderbild.Menue)
 	case err == nil && n >= 0 && n < len(s.rezepte):
 		z := s.rezepte[n]
 		taste := kinderbild.RezeptTaste{Da: r.Header.Get(tasteKopf) != ""}
@@ -309,6 +318,7 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 	bild := raumBild(l, now)
 	bild.Taste = r.Header.Get(tasteKopf) != ""
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
+	bild.Software = cfg.Programm.stand(r)
 	switch s.wo {
 	case kinderbild.Wetter:
 		bild.Ausblick = ausblick(r.Context(), cfg).bild()

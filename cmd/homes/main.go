@@ -302,6 +302,7 @@ func familyOf(s site) pages.StartConfig {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Anzeigen = s.anzeigen
+	family.Programm = pages.KoboProgramm("/kobo.gz") // the Containerfile puts it there
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
 	if s.napi.Mit != nil { // a display as a child's player (homes#647)
 		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts, Regal: s.napi.Hoeren.Regal, Mit: s.napi.Mit}

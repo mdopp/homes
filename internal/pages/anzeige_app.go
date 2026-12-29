@@ -189,6 +189,7 @@ var anzeigeLesbar = map[string]func(http.ResponseWriter, *http.Request, StartCon
 	anzeigeFolgePfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
 		fdSagen(w, http.StatusOK, anzeigeFolge(r.Context(), cfg, a.Raum))
 	},
+	programmPfad: programmSagen,
 	anzeigeWartenPfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
 		anzeigeWarten(w, r, cfg)
 	},
@@ -224,6 +225,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case !ok:
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
 		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
+			cfg.Programm.nennen(w, r)
 			if cfg.Kinder != nil && a.Kinder != nil {
 				cfg.Kinder.kinder(w, r, a)
 			} else {

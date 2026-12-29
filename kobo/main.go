@@ -80,9 +80,13 @@ func main() {
 	k.netze = netzeHolen(k)
 	key, _ := os.ReadFile(eigenes + "/schluessel")
 	server, _ := os.ReadFile("/usr/local/homes/server.txt")
-	s := &spieler{g: k, h: &homes{c: klient(), server: strings.TrimSpace(string(server)), schluesel: string(key)}, e: horchen(k)}
-	if s.laufen() == normal {
+	p := programmHier("/usr/local/homes/kobo", eigenes)
+	s := &spieler{g: k, p: p, h: &homes{c: klient(), server: strings.TrimSpace(string(server)), schluesel: string(key), ich: p.summe}, e: horchen(k)}
+	switch s.laufen() {
+	case normal:
 		ablegen("einmal-normal", "")
+	case erneuert:
+		os.Exit(ausgangNeu)
 	}
 	// the script starts the Kobo anew
 }

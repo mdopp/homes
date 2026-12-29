@@ -4,11 +4,16 @@ WORKDIR /src
 COPY go.mod ./
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.Version=${VERSION:-dev}" -o /homes ./cmd/homes
+# the program for a Kobo (kobo/), which fetches it from Homes: built as
+# kobo/bauen.sh does, byte for byte, because it is told by its sum. Go 1.23 is
+# the last for its kernel; the toolchain's own sum is checked by Go
+RUN cd kobo && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 GOTOOLCHAIN=go1.23.12 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /kobo . && gzip -9n /kobo
 FROM scratch
 # the roots a page in the internet is checked against (Aus Link merken,
 # Share → Homes, the podcasts' Apple lookup): without them every https
 # address was "Das Zertifikat der Seite stimmt nicht"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /homes /homes
+COPY --from=build /kobo.gz /kobo.gz
 EXPOSE 8650
 ENTRYPOINT ["/homes"]

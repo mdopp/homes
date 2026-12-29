@@ -1,0 +1,77 @@
+package pages
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"os"
+
+	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/protokoll"
+)
+
+// A Kobo keeps its program itself up to date (owner 2026-12-30: „kann das nicht
+// als over the air update in die software selbst?“). It says with every
+// question which it is, by its sum; the answer names the one that came with
+// this Homes, and the Kobo fetches it when nobody touches it (kobo/neu.go).
+const (
+	programmPfad = AnzeigePfad + "/programm"
+	programmKopf = "X-Homes-Programm"
+)
+
+// Programm is the Kobo's program as it lies in Homes' image.
+type Programm struct {
+	Gz    []byte
+	Summe string // SHA-256 of the program itself
+}
+
+// KoboProgramm reads it; nil without one: then none is offered.
+func KoboProgramm(datei string) *Programm {
+	gz, err := os.ReadFile(datei)
+	if err != nil {
+		return nil
+	}
+	z, err := gzip.NewReader(bytes.NewReader(gz))
+	h := sha256.New()
+	if err == nil {
+		_, err = io.Copy(h, z)
+	}
+	if err != nil {
+		protokoll.Printf("homes: anzeige: the Kobo's program: %v", err)
+		return nil
+	}
+	return &Programm{gz, hex.EncodeToString(h.Sum(nil))}
+}
+
+// nennen tells a Kobo which program Homes has.
+func (p *Programm) nennen(w http.ResponseWriter, r *http.Request) {
+	if p != nil && r.Header.Get(programmKopf) != "" {
+		w.Header().Set(programmKopf, p.Summe)
+	}
+}
+
+// stand is the menu's line; "" for a display that does not say what it runs.
+func (p *Programm) stand(r *http.Request) string {
+	hat := r.Header.Get(programmKopf)
+	switch {
+	case len(hat) < 6:
+		return ""
+	case p == nil:
+		return "Software " + hat[:6]
+	case hat == p.Summe:
+		return "Software " + hat[:6] + ", aktuell"
+	}
+	return "Software " + hat[:6] + ", eine neue kommt von selbst"
+}
+
+func programmSagen(w http.ResponseWriter, _ *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
+	if cfg.Programm == nil {
+		azFehler(w, http.StatusNotFound, saysAnzeigeNein)
+		return
+	}
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Write(cfg.Programm.Gz)
+}

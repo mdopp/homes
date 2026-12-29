@@ -369,7 +369,9 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   room's lamps go on or off; `"lang"` leads to the first page. On a child's
   player it pauses and goes on, `"lang"` leads to the covers, and no sign hangs. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
-  it the page has a clock and it may not. The Kobo's program: `kobo/README.md`.
+  it the page has a clock and it may not. The Kobo's program: `kobo/README.md`. It says which
+  it runs with `X-Homes-Programm` (SHA-256), is answered with Homes' own, and fetches
+  that at `GET /napi/anzeige/programm` (gzip) when it is another one; the menu says it.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`
   and shows the same picture.
 - **A display as a child's player** (owner 2026-12-28, homes#647: an e-reader in
