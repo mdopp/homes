@@ -31,12 +31,11 @@ import (
 
 // KontaktFrage is the one page of Homes without a login (owner
 // 2026-11-07): the link a person sent one of their contacts,
-// https://kontakt.<domain>/<token>. homes.<domain> stays wholly behind
-// Authelia; this page has a host of its own (Laib's homes route
-// `kontakt`, auth none, Caddy limiting the rate and the body) and a
-// listener of its own (HOMES_KONTAKT_LISTEN) on which Homes registers
-// nothing but this page (KontaktServer): a routing mistake on the public
-// host reaches no other Homes route. It shows that contact's own fields
+// https://<domain>/<token>. www.<domain> stays wholly behind Authelia; this
+// page is on the domain itself (Laib's homes route `@`, auth none, Caddy
+// limiting the rate and the body) and on a listener of its own
+// (HOMES_KONTAKT_LISTEN) on which Homes registers nothing but the public
+// pages (KontaktServer): a routing mistake there reaches no other Homes route. It shows that contact's own fields
 // and nothing of the house, takes one answer and is dead then, or after
 // 14 days. A token that is no link, one answered, one over and one never
 // made all get the same page; requests are limited per address and in
@@ -47,9 +46,10 @@ import (
 
 // KontaktServer is everything the public listener serves: the page at
 // /<token>, Kontakt austauschen's /t/<token> (Teilen), and a robots.txt
-// and a favicon that say nothing. With a
-// TeaserHost (owner 2026-11-08) the listener tells its two hosts apart:
-// that Host gets the teaser, the kontakt host these pages, any other 404.
+// and a favicon that say nothing. With a TeaserHost (owner 2026-11-08) the
+// teaser is on the same address (owner 2026-12-29, fewer addresses): what has
+// a link's form is a link, every other path the teaser's. Any Host but the
+// teaser's and the links' own gets 404.
 func KontaktServer(cfg StartConfig) http.Handler {
 	page, teilen := KontaktFrage(cfg), Teilen(cfg)
 	teaser := Teaser(cfg)
@@ -59,12 +59,12 @@ func KontaktServer(cfg StartConfig) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if cfg.TeaserHost != "" {
-			switch host := hostOf(r); {
-			case strings.EqualFold(host, cfg.TeaserHost):
-				teaser(w, r)
-				return
-			case !strings.EqualFold(host, kontakt):
+			if host := hostOf(r); !strings.EqualFold(host, cfg.TeaserHost) && !strings.EqualFold(host, kontakt) {
 				http.Error(w, saysNoSuchPage, http.StatusNotFound)
+				return
+			}
+			if !strings.HasPrefix(r.URL.Path, TeilenPrefix) && !kontaktantwort.TokenForm(strings.TrimPrefix(r.URL.Path, "/")) {
+				teaser(w, r)
 				return
 			}
 		}

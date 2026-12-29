@@ -6,7 +6,7 @@ On a Laib box the `homes` template does all of this; this page is for running it
 LAIB_URL=http://host.containers.internal:5900 LAIB_TOKEN=<the homes hand's token, minted on laib add homes> \
 HOMES_PROXY_SECRET=<what Caddy sends as X-Homes-Proxy> LAIB_PUBLIC_URL=https://laib.<domain> \
 HOMES_LISTEN=0.0.0.0:8650 HOMES_ASSISTANT=Homes HOMES_WAKEWORD="Okay Nabu" \
-HOMES_KONTAKT_LISTEN=0.0.0.0:8652 HOMES_KONTAKT_URL=https://kontakt.<domain> \
+HOMES_KONTAKT_LISTEN=0.0.0.0:8652 HOMES_KONTAKT_URL=https://<domain> \
 HOMES_TEASER_HOST=<domain> HOMES_TEASER_PERSON=<box.yml notify.person> \
 HOMES_APP_SHA256=<the Homes app's signing certificate SHA-256, AB:CD:…; comma-separated for several> \
 HOMES_HA_URL=http://host.containers.internal:8123 HOMES_HA_TOKEN=<a long-lived HA token> \
@@ -75,7 +75,7 @@ address: none of them.
 
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves
-that one page and nothing else, behind Laib's route `kontakt.<domain>` (auth
+that one page and nothing else, behind Laib's route on the domain itself (auth
 none, rate and body limited in Caddy); either unset, no listener and no
 links. *Kontakt austauschen*'s page (`/t/<token>`, its Server-Sent Events
 stream `/t/<token>/live` and `.vcf`) is on the same listener; its sessions
@@ -91,8 +91,9 @@ since 2026-12-01 (owner „Leg los“), names go 1:1 and are checked against
 the phone's fresh card before it writes; a name held during the pause comes
 back to its owner as a conflict, never sent by itself.
 `HOMES_TEASER_HOST` puts the teaser for visitors without an account
-on the same listener for that Host (Laib's route on the domain itself,
-auth none); unset, the listener is Kontakt prüfen lassen's alone, on any
+on the same listener and the same address (Laib's route on the domain
+itself, auth none): a path with a link's form is a link, every other one the
+teaser's, any other Host 404; unset, the listener is Kontakt prüfen lassen's alone, on any
 Host. `HOMES_TEASER_PERSON` is whom Homes tells of a *Zugang anfragen*
 request (box.yml `notify.person`); unset, nobody, the request still waits
 on the admins' Start. `HOMES_APP_SHA256` is the Homes app's signing

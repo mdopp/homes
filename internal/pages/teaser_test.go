@@ -20,8 +20,8 @@ import (
 	"github.com/mdopp/homes/internal/zugang"
 )
 
-// teaserCfg is the public listener with both hosts: the teaser on
-// box.example.org, Kontakt prüfen lassen on kontakt.example.org,
+// teaserCfg is the public listener on box.example.org: the teaser and,
+// behind a link's form, Kontakt prüfen lassen;
 // bote-notify's messages recorded (laib#1360), the clock held.
 func teaserCfg(t *testing.T) (StartConfig, func() []string) {
 	t.Helper()
@@ -30,6 +30,7 @@ func teaserCfg(t *testing.T) (StartConfig, func() []string) {
 	t.Cleanup(sagt.Close)
 	cfg.Notify = &notify.Client{URL: sagt.URL(), Key: "n"}
 	cfg.TeaserHost, cfg.TeaserPerson, cfg.PublicURL = "box.example.org", "mama", "https://www.example.org"
+	cfg.KontaktURL = "https://box.example.org"
 	cfg.Zugang = &zugang.Store{Path: filepath.Join(t.TempDir(), zugang.Datei), Now: cfg.Now}
 	return cfg, sagt.Sent
 }
@@ -64,10 +65,10 @@ func anfrage(name, kontakt, nachricht string) url.Values {
 	return url.Values{"name": {name}, "kontakt": {kontakt}, "nachricht": {nachricht}}
 }
 
-// Owner 2026-11-08: the domain itself shows the teaser, the kontakt host its
-// pages as before, any other host nothing; the teaser may be indexed, the
-// form not; nothing but the page, the form and robots.txt is there.
-func TestTeaserDispatchesByHost(t *testing.T) {
+// Owner 2026-11-08, 2026-12-29: the domain itself shows the teaser and, behind
+// an address with a link's form, the contact's page; any other host nothing;
+// the teaser may be indexed, the form and the links not.
+func TestTeaserAndLinksShareTheDomain(t *testing.T) {
 	cfg, _ := teaserCfg(t)
 	pub := KontaktServer(cfg)
 	rec := holVon(pub, "https://box.example.org/", "192.168.178.20")
@@ -97,15 +98,18 @@ func TestTeaserDispatchesByHost(t *testing.T) {
 			t.Errorf("%s: %d %q", p, rec.Code, rec.Header().Get("X-Robots-Tag"))
 		}
 	}
-	// the kontakt host answers as before: its robots say no, a token that is none is its page
-	if rec := hol(pub, "https://kontakt.example.org/robots.txt"); rec.Body.String() != "User-agent: *\nDisallow: /\n" {
-		t.Errorf("kontakt's robots.txt: %q", rec.Body.String())
+	// a link opens on the same address, never indexed; one that is none says so, for both kinds of link
+	token := startLink(t, cfg, "haushalt", "h1", "family,admins")
+	if rec := hol(pub, "https://box.example.org/"+token); rec.Code != 200 || !strings.Contains(rec.Body.String(), "<form") || rec.Header().Get("X-Robots-Tag") != "noindex, nofollow" || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("a link on the domain: %d %v", rec.Code, rec.Header())
 	}
-	if rec := hol(pub, "https://kontakt.example.org/keintoken"); rec.Code != 404 || !strings.Contains(rec.Body.String(), "Link ungültig") {
-		t.Errorf("kontakt's page: %d", rec.Code)
+	for _, p := range []string{"/" + strings.Repeat("C", 43), "/t/" + strings.Repeat("C", 43), "/t/x"} {
+		if rec := hol(pub, "https://box.example.org"+p); rec.Code != 404 || !strings.Contains(rec.Body.String(), "Link ungültig") {
+			t.Errorf("%s, no link: %d", p, rec.Code)
+		}
 	}
 	// any other host, nothing
-	for _, h := range []string{"https://www.example.org/", "https://example.org/", "https://198.51.100.4/", "https://kontakt.example.org.evil.net/"} {
+	for _, h := range []string{"https://www.example.org/", "https://example.org/", "https://198.51.100.4/", "https://kontakt.example.org/", "https://box.example.org.evil.net/"} {
 		if rec := hol(pub, h); rec.Code != 404 || strings.Contains(rec.Body.String(), "<form") {
 			t.Errorf("%s: %d", h, rec.Code)
 		}

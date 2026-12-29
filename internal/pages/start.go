@@ -164,7 +164,7 @@ type StartConfig struct {
 	// domains (net.DefaultResolver). nil: no such pages
 	Antworten  *kontaktantwort.Store
 	DNS        kontaktantwort.Resolver
-	KontaktURL string        // the page's own host, https://kontakt.<domain> (HOMES_KONTAKT_URL)
+	KontaktURL string        // the page's own host, https://<domain> (HOMES_KONTAKT_URL)
 	Teilen     *teilen.Store // Kontakt austauschen's sessions, shared with /napi/teilen (owner 2026-11-28); nil: /t/ is 404
 	Gaeste     *gast.Buch    // the guests' invitations (ADR 0007): Box → Gäste and /gast/<token>; nil: neither
 	GastMusik  *GastMusik    // what a guest may play (gast_musik.go); nil: no music to choose

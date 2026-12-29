@@ -19,7 +19,7 @@ import (
 
 // Kontakt austauschen (owner 2026-11-28): the page the other phone opens
 // when two phones touch or a QR code is shown, /t/<token> on the public
-// kontakt listener, without a login. It names the sharer's first name from
+// public listener, without a login. It names the sharer's first name from
 // the start („Michael möchte etwas mit dir teilen …“) and follows what the
 // sharer releases in the app, live (/t/<token>/live, Server-Sent Events;
 // reloading shows the same): their card's chosen fields with a .vcf to
@@ -35,7 +35,7 @@ import (
 // or over, it says so; nothing released is served then. A card at the foot
 // tells what Homes is.
 
-// TeilenPrefix is the page's path on the kontakt listener.
+// TeilenPrefix is the page's path on the public listener.
 const TeilenPrefix = "/t/"
 
 // teilenPing keeps the live stream open through proxies.

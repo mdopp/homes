@@ -754,7 +754,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
     fails, the sentence is copied and the button says *Link kopiert*; a
     share sheet the browser refuses as too late leaves *Jetzt teilen* for
     the next tap. The link: 32 random bytes, base64url,
-    `https://kontakt.<domain>/<token>`. Homes keeps only its SHA-256; a new link for the same
+    `https://<domain>/<token>`. Homes keeps only its SHA-256; a new link for the same
     contact retires the open one. The fields (owner 2026-11-07 and
     2026-11-08): the name (since the name redesign, Namen-Entwurf
     2026-11-30, owner „Ja“: a card's name as the phone shows it,
@@ -1058,9 +1058,11 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
     https://github.com/mdopp/homes on a box without one.
   - *Die Box*, the teaser on the domain itself (owner 2026-11-08: a
     visitor without an account sees what the box is; `www.<domain>` stays
-    behind Authelia). The same public listener, told apart by Host
-    (`HOMES_TEASER_HOST`, `pages.Teaser`; unset: no teaser and no Host
-    check; any other Host there is 404): `GET /` the page
+    behind Authelia). The same public listener and address as the contact
+    links (owner 2026-12-29, one address less): `/t/…` and a path with a
+    link's form are links, all else the teaser's (`HOMES_TEASER_HOST`,
+    `pages.Teaser`; unset: no teaser and no Host check; any Host but it
+    and `HOMES_KONTAKT_URL`'s is 404): `GET /` the page
     (`internal/pages/teaser.html`, a file of its own so a word is changed
     without code; no script, inline SVG, nothing fetched from elsewhere,
     not even a font (owner 2026-11-12); wrapped by Homes, *Anmelden* to
@@ -2518,7 +2520,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   the card instead (the answer to a 409), in the same order of books.
   Answers:
   - `200 {"ok": true, "wo": "eigen", "kontakt": "Anna Beispiel",
-    "vorname": "Anna", "link": "https://kontakt.<domain>/<token>", "text":
+    "vorname": "Anna", "link": "https://<domain>/<token>", "text":
     "Hallo Anna, ich möchte deine Kontaktdaten … Der Link gilt 14 Tage und
     nur einmal: <link>", "fehlt": ["Adresse", "Geburtstag"], "telefon":
     "+4915123456789", "mail": "anna@example.org", "gueltig_bis":
@@ -2569,7 +2571,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   a link for a person the household has no card of, where they enter
   their own data. `POST /napi/kontakte/einladen`, no body (one is
   ignored). Answers:
-  - `200 {"ok": true, "link": "https://kontakt.<domain>/<token>",
+  - `200 {"ok": true, "link": "https://<domain>/<token>",
     "text": "Hallo, magst du mir deine Kontaktdaten geben? Trag sie hier
     ein, dann kommen sie in meine Kontakte. Der Link gilt 7 Tage und nur
     einmal: <link>", "gueltig_bis": "2026-12-05T09:30:00Z"}` — exactly
