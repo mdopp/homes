@@ -43,7 +43,7 @@ func (k *Konten) now() time.Time {
 }
 
 // Als runs f as the person's own account, eigen true; a person ABS does not
-// know yet (they never signed in there) as Homes, eigen false: they may read,
+// know (they never signed in there) as Homes, eigen false: they may read,
 // and have no position in ABS. A key ABS no longer takes is made anew once.
 func (k *Konten) Als(ctx context.Context, person string, f func(c *Client, eigen bool) error) error {
 	for neu := false; ; neu = true {

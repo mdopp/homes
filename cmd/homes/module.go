@@ -14,7 +14,6 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/samba"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/einrichten"
@@ -143,8 +142,7 @@ func katalog(s site) []modul.Modul {
 			"HOMES_IMMICH_URL", "HOMES_IMMICH_KEY", "HOMES_IMMICH_PUBLIC_URL", "HOMES_FOTOS_TUER"), // a contact's Fotos, its face (owner 2026-11-05), a person per contact (2026-11-06)
 		link("passwoerter", "vaultwarden", "Vaultwarden", einrichten.App("Bitwarden", "com.x8bit.bitwarden", einrichten.Web("vault", s.domain),
 			"https://bitwarden.com/help/getting-started-mobile/", "schritt.tresor", "schritt.tresor-passwort")),
-		link("filme", "media", "Jellyfin", einrichten.App("Jellyfin", "org.jellyfin.mobile", einrichten.Web("media", s.domain), "https://jellyfin.org/docs/general/clients/", "schritt.anmelden")),
-		link("hoerbuecher", "audiobookshelf", "Audiobookshelf", einrichten.App("Audiobookshelf", "com.audiobookshelf.app", einrichten.Web("hoerbuecher", s.domain), "https://www.audiobookshelf.org/guides/", "schritt.anmelden")))
+		link("filme", "media", "Jellyfin", einrichten.App("Jellyfin", "org.jellyfin.mobile", einrichten.Web("media", s.domain), "https://jellyfin.org/docs/general/clients/", "schritt.anmelden")))
 }
 
 // nurWo keeps of a module's entries those the box has.
@@ -275,7 +273,7 @@ var schaltbar = map[string]func(*site){
 	"nutzung":   func(s *site) { s.usage, s.voice = nil, nil },
 	"auftraege": func(s *site) { s.napi.OhneAuftraege = true },
 	// the services Homes only leads to: off, their setup and task are gone, nothing else knew of them
-	"fotos": func(*site) {}, "passwoerter": func(*site) {}, "filme": func(*site) {}, "hoerbuecher": func(*site) {},
+	"fotos": func(*site) {}, "passwoerter": func(*site) {}, "filme": func(*site) {},
 }
 
 // haushalt changes the Haushalt source's backends, the Bote's and
@@ -392,21 +390,18 @@ func einrichtung(s site, gekoppelt func(string) bool, gesehen map[string]func(co
 }
 
 // geraeteGesehen are the modules' own checks (a task is only ever asked of
-// a module that is on): Jellyfin's devices and Audiobookshelf's listening
-// sessions, where Homes holds a key that may read every person's; Immich's
+// a module that is on): Jellyfin's devices,
+// where Homes holds a key that may read every person's; Immich's
 // phone-app sessions and the Bote's writers from Laib's checks, `laib status`'s
 // „gesehen“ (laib DATA.md flow 40). Passwörter none: no second program reads
 // Vaultwarden's database (owner 2026-12-11), so the person ticks it.
-func geraeteGesehen(jf *jellyfin.Client, ab *abs.Client, l *laib.Client) map[string]func(context.Context, string) (bool, error) {
+func geraeteGesehen(jf *jellyfin.Client, l *laib.Client) map[string]func(context.Context, string) (bool, error) {
 	out := map[string]func(context.Context, string) (bool, error){}
 	if l != nil {
 		out["fotos"], out["sprechen"] = l.GesehenVon("immich"), l.GesehenVon("bote")
 	}
 	if jf != nil {
 		out["filme"] = jf.HatGeraet
-	}
-	if ab != nil {
-		out["hoerbuecher"] = ab.HatGeraet
 	}
 	return out
 }

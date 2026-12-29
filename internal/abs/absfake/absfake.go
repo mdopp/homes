@@ -21,7 +21,6 @@ type Server struct {
 	n        int
 	users    []string                    // the users by name (haus#152)
 	progress map[string][]map[string]any // a user's progress, as findOne answers it
-	sessions map[string][]map[string]any // a user's listening sessions, newest first, as getListeningSessions answers them
 	books    []string                    // the book library's titles
 	// the app's player (hoerbuch.go): audiobooks with files, API keys by user id and their names
 	hoerbuecher       []buch
@@ -30,7 +29,7 @@ type Server struct {
 
 // New starts the fake.
 func New(token string) *Server {
-	s := &Server{Token: token, progress: map[string][]map[string]any{}, sessions: map[string][]map[string]any{}}
+	s := &Server{Token: token, progress: map[string][]map[string]any{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
 }
@@ -44,19 +43,6 @@ func (s *Server) Hoert(user, title string, progress float64, finished bool, at t
 	s.n++
 	s.progress[user] = append(s.progress[user], map[string]any{"libraryItemId": "book" + itoa(s.n), "episodeId": nil, "mediaItemType": "book",
 		"displayTitle": title, "progress": progress, "isFinished": finished, "lastUpdate": at.UnixMilli(), "finishedAt": nil})
-}
-
-// Sitzung is a listening session of user from a phone (its DeviceInfo has
-// an sdkVersion, as ABS gives "Abs Android") or else the web page (none).
-func (s *Server) Sitzung(user string, phone bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.user(user)
-	info := map[string]any{"clientName": "Abs Web", "osName": "Linux", "browserName": "Firefox"}
-	if phone {
-		info = map[string]any{"clientName": "Abs Android", "sdkVersion": "34", "manufacturer": "Google", "model": "Pixel"}
-	}
-	s.sessions[user] = append([]map[string]any{{"id": "s" + itoa(len(s.sessions[user])), "deviceInfo": info}}, s.sessions[user]...)
 }
 
 // user makes the user name known once. s.mu is held.
@@ -114,15 +100,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			us = append(us, map[string]any{"id": "u" + itoa(i), "username": u, "type": "user"})
 		}
 		answer(map[string]any{"users": us})
-	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/users/") && strings.HasSuffix(r.URL.Path, "/listening-sessions"):
-		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/users/"), "/listening-sessions")
-		for i, u := range s.users {
-			if "u"+itoa(i) == id {
-				answer(map[string]any{"total": len(s.sessions[u]), "page": 0, "sessions": s.sessions[u]})
-				return
-			}
-		}
-		http.NotFound(w, r)
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/api/users/"):
 		id := strings.TrimPrefix(r.URL.Path, "/api/users/")
 		for i, u := range s.users {

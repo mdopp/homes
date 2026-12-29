@@ -16,12 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mdopp/homes/internal/abs"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
-	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -97,10 +95,10 @@ func TestTheCatalogBuilds(t *testing.T) {
 	for _, m := range katalog(site{dienste: map[string]bool{}}) {
 		names[m.Name] = true
 	}
-	if len(names) != 23 { // familie since homes ADR 0005 §2, auftraege since laib ADR 0038
-		t.Errorf("the catalog has %d modules, ADR 0001 §7 lists 23", len(names))
+	if len(names) != 22 { // familie since homes ADR 0005 §2, auftraege since laib ADR 0038
+		t.Errorf("the catalog has %d modules, ADR 0001 §7 lists 22", len(names))
 	}
-	if n := len(katalog(site{})); n != 19 { // Laib silent: the four link modules wait (dienstePflegen)
+	if n := len(katalog(site{})); n != 19 { // Laib silent: the three link modules wait (dienstePflegen)
 		t.Errorf("Laib silent, %d modules", n)
 	}
 }
@@ -146,7 +144,7 @@ func TestTheSetupsAreWhole(t *testing.T) {
 	if m, _ := l.Eins("kalender"); m.Einrichtung != nil { // owner 2026-11-04: no calendar task, iPhone to be thought anew
 		t.Errorf("kalender has a setup: %+v", m.Einrichtung)
 	}
-	if apps != 5 || steps < 9 {
+	if apps != 4 || steps < 9 {
 		t.Errorf("%d modules with a setup, %d steps", apps, steps)
 	}
 	if !l.An("fotos") || !l.An("filme") || l.An("passwoerter") {
@@ -157,52 +155,28 @@ func TestTheSetupsAreWhole(t *testing.T) {
 	}
 	s.dienste = nil
 	l, _ = modul.Bauen(katalog(s))
-	for _, name := range []string{"fotos", "passwoerter", "filme", "hoerbuecher"} {
+	for _, name := range []string{"fotos", "passwoerter", "filme"} {
 		if m, ok := l.Eins(name); ok {
 			t.Errorf("Laib silent: %+v", m)
 		}
 	}
 }
 
-// owner 2026-11-04: „Ich sehe keine Beschreibung für Audiobookshelf.“ Audiobookshelf's app is
-// set up once, as Hörbücher und Podcasts, whenever Laib runs it — with Homes' own ABS token
-// or without; the phone saying it has the app ticks the task; Podcasts adds no second one.
-func TestHoerbuecherIsSetUpOnce(t *testing.T) {
+// owner 2026-12-29: nobody uses Audiobookshelf's app any more, Homes plays the books;
+// no page and no setup leads there, though the service runs.
+func TestNothingLeadsToAudiobookshelf(t *testing.T) {
 	s, _, _ := fullSite(t)
 	s.dataDir, s.publicURL = t.TempDir(), "https://homes.example"
 	s.dienste["audiobookshelf"] = true
-	for _, pods := range []*podcasts.Service{nil, {}} { // no ABS token, then Podcasts on
-		s.podcasts = pods
-		l, err := modul.Bauen(katalog(s))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if m, _ := l.Eins("podcasts"); m.An() != (pods != nil) || m.Einrichtung != nil {
-			t.Errorf("podcasts: on %v, setup %+v", m.An(), m.Einrichtung)
-		}
-		s.napi.Module = l
-		q := einrichtung(s, nil, nil)
-		var abs []einrichten.Aufgabe
-		for _, a := range q.Fuer("anna") {
-			if a.Einrichtung.Paket == "com.audiobookshelf.app" {
-				abs = append(abs, a)
-			}
-		}
-		if len(abs) != 1 || abs[0].Modul != "hoerbuecher" || abs[0].Titel != "Hörbücher und Podcasts auf dem Handy einrichten" ||
-			abs[0].Einrichtung.Web != "https://hoerbuecher.example" || abs[0].Erledigt != nil {
-			t.Fatalf("podcasts %v: %+v", pods != nil, abs)
-		}
+	l, err := modul.Bauen(katalog(s))
+	if err != nil {
+		t.Fatal(err)
 	}
-	q := einrichtung(s, nil, nil)
-	if n, err := q.Installiert("anna", []string{"com.audiobookshelf.app"}); err != nil || n != 1 {
-		t.Fatalf("ticked %d, %v", n, err)
-	}
-	if a, _ := q.Eine("anna", "hoerbuecher"); a.Erledigt == nil || a.Erledigt.Wie != einrichten.Handy {
-		t.Errorf("not ticked by the phone: %+v", a.Erledigt)
-	}
-	delete(s.dienste, "audiobookshelf")
-	if l, _ := modul.Bauen(katalog(s)); l.An("hoerbuecher") {
-		t.Error("on without Audiobookshelf")
+	s.napi.Module = l
+	for _, a := range einrichtung(s, nil, nil).Fuer("anna") {
+		if strings.Contains(a.Einrichtung.Web+a.Einrichtung.Paket, "audiobookshelf") || strings.Contains(a.Einrichtung.Web, "hoerbuecher") {
+			t.Errorf("%+v", a)
+		}
 	}
 }
 
@@ -307,21 +281,20 @@ func TestEveryAreaHasItsModule(t *testing.T) {
 }
 
 // The modules whose service Homes reads with a key for every person check
-// their setup themselves: Jellyfin's devices (filme), Audiobookshelf's
-// sessions (hoerbuecher); without the key, no check. Fotos and Sprechen
+// their setup themselves: Jellyfin's devices (filme); without the key, no check. Fotos and Sprechen
 // ask Laib's checks; Passwörter none. What was kept as
 // „erkannt“ before 2026-12-11 is „gesehen“ after the start, once.
 func TestSetupsSeenByTheirService(t *testing.T) {
-	if got := geraeteGesehen(nil, nil, nil); len(got) != 0 {
+	if got := geraeteGesehen(nil, nil); len(got) != 0 {
 		t.Errorf("no keys: %v", got)
 	}
-	got := geraeteGesehen(&jellyfin.Client{URL: "http://jf"}, &abs.Client{URL: "http://abs"}, nil)
-	if len(got) != 2 || got["filme"] == nil || got["hoerbuecher"] == nil {
-		t.Errorf("both keys: %v", slices.Collect(maps.Keys(got)))
+	got := geraeteGesehen(&jellyfin.Client{URL: "http://jf"}, nil)
+	if len(got) != 1 || got["filme"] == nil {
+		t.Errorf("Jellyfin's key: %v", slices.Collect(maps.Keys(got)))
 	}
 	// Laib's checks (owner 2026-12-11): Immich's and the Bote's „gesehen“; never
 	// Passwörter, whose database no second program reads: the person ticks it
-	got = geraeteGesehen(nil, nil, &laib.Client{URL: "http://laib"})
+	got = geraeteGesehen(nil, &laib.Client{URL: "http://laib"})
 	if k := slices.Sorted(maps.Keys(got)); !slices.Equal(k, []string{"fotos", "sprechen"}) {
 		t.Errorf("with Laib: %v", k)
 	}
