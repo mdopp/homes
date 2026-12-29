@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -84,11 +85,17 @@ type brett struct {
 	netz      error
 	an, aus   int
 	schluesel []string
+	wo        []image.Rectangle
+	blitze    int
 }
 
-func (b *brett) zeigen(m *image.Gray, _ bool) {
+func (b *brett) zeigen(m *image.Gray, wo []image.Rectangle, ganz bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.wo = wo
+	if ganz {
+		b.blitze++
+	}
 	b.bilder = append(b.bilder, m)
 }
 func (b *brett) letztes() *image.Gray {
@@ -104,10 +111,12 @@ func (b *brett) sagt(string, ...any) {}
 
 // haus is Homes: one number, one key, a picture as grey as the touches it had.
 type haus struct {
-	mu    sync.Mutex
-	tipps []punkt
-	fremd bool
-	akku  int
+	mu     sync.Mutex
+	tipps  []punkt
+	fremd  bool
+	stumm  bool
+	akku   int
+	wieder string
 }
 
 func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +128,13 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Prozent int
 	}
 	json.NewDecoder(r.Body).Decode(&in)
+	if h.wieder != "" {
+		w.Header().Set("X-Homes-Wieder", h.wieder)
+	}
 	switch {
+	case h.stumm:
+		w.WriteHeader(http.StatusBadGateway)
+		return
 	case r.URL.Path == "/napi/anzeige/koppeln" && in.Code == "123456":
 		w.Write([]byte(`{"token":"homes_display_x","id":"a"}`))
 		return
@@ -287,5 +302,102 @@ func TestSeiten(t *testing.T) {
 		}
 		png.Encode(f, s.Bild)
 		f.Close()
+	}
+}
+
+// Owner 2026-12-29: „teilweise lange alles zurück setzt und dann neu baut“.
+func TestOnlyWhatChangedIsDrawn(t *testing.T) {
+	a := leer()
+	if wo := unterschied(nil, a); len(wo) != 1 || wo[0] != a.Rect {
+		t.Errorf("the first picture: %v", wo)
+	}
+	if wo := unterschied(a, leer()); len(wo) != 0 {
+		t.Errorf("the same one: %v", wo)
+	}
+	b := leer()
+	for _, p := range []image.Point{{30, 20}, {200, 95}, {200, 110}, {50, 700}, {599, 799}} {
+		b.SetGray(p.X, p.Y, color.Gray{})
+	}
+	want := []image.Rectangle{image.Rect(24, 16, 32, 24), image.Rect(200, 88, 208, 112), image.Rect(48, 696, 56, 704), image.Rect(592, 792, 600, 800)}
+	if wo := unterschied(a, b); !slices.Equal(wo, want) {
+		t.Errorf("%v", wo)
+	}
+	if u := teil(fbVar{Xres: 600, Yres: 800}, image.Rect(24, 16, 32, 40)); u.Oben != 16 || u.Links != 24 || u.Breite != 8 || u.Hoehe != 24 {
+		t.Errorf("upright: %+v", u)
+	}
+	v, r := fbVar{Xres: 800, Yres: 600, Bits: 8}, image.Rect(24, 16, 32, 40)
+	mem := make([]byte, 800*600)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			setzen(mem, v, 800, x, y, 9)
+		}
+	}
+	u := teil(v, r)
+	n := 0
+	for y := u.Oben; y < u.Oben+u.Hoehe; y++ {
+		for x := u.Links; x < u.Links+u.Breite; x++ {
+			n += int(mem[y*800+x]) / 9
+		}
+	}
+	if n != 8*24 {
+		t.Errorf("on its side the part is not where the pixels are: %+v, %d", u, n)
+	}
+}
+
+func TestItFlashesOnlyWhenNobodyTouches(t *testing.T) {
+	s, b, _, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt, s.gemalt = time.Now(), alt+1
+	if s.still(); b.blitze != 0 {
+		t.Error("it flashed under the finger")
+	}
+	s.zuletzt = time.Now().Add(-ruhig - time.Second)
+	if s.still(); b.blitze != 1 || s.gemalt != 0 {
+		t.Errorf("the ghosts stay: %d", b.blitze)
+	}
+	if s.still(); b.blitze != 1 {
+		t.Error("it flashes on and on")
+	}
+}
+
+func TestAShortSilenceIsNotSeen(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now()
+	stumm := func(wie bool) { h.mu.Lock(); h.stumm = wie; h.mu.Unlock() }
+	stumm(true)
+	n := len(b.bilder)
+	for range 3 {
+		if wie := s.still(); wie != "" {
+			t.Fatal(wie)
+		}
+	}
+	if len(b.bilder) != n || b.aus != 2 || b.an != 1 {
+		t.Errorf("the picture went, or no new connection: %d %d %d", len(b.bilder)-n, b.aus, b.an)
+	}
+	stumm(false)
+	h.mu.Lock()
+	h.tipps = append(h.tipps, punkt{})
+	h.mu.Unlock()
+	if s.still(); s.fehler != 0 || !s.an || b.letztes().GrayAt(0, 0).Y != 1 {
+		t.Error("it did not go on by itself")
+	}
+}
+
+func TestItLooksAgainWhenThePictureChanges(t *testing.T) {
+	s, _, h, _, _ := neuerSpieler(t, "homes_display_x")
+	for _, x := range []struct {
+		sagt     string
+		von, bis time.Duration
+	}{{"", nachsehen, nachsehen}, {"600000", nachsehen, nachsehen}, {"8000", 7 * time.Second, 8200 * time.Millisecond}, {"5", time.Second, time.Second}} {
+		h.wieder = x.sagt
+		s.h.bild()
+		if d := s.takt(); d < x.von || d > x.bis {
+			t.Errorf("%q: %v", x.sagt, d)
+		}
+	}
+	s.an = false
+	if s.takt() != nachsehen {
+		t.Error("asleep it keeps its own time")
 	}
 }

@@ -351,7 +351,11 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   same answer as the tablet's (`anzeige_raum.go`): the clock and the room's degrees,
   five parts that are always there, and at the bottom, large, the one thing that
   counts (`kinderbild/jetzt.go`, gestaltung ADR 0002 rule 30): the next timer,
-  else what plays, else the weather.
+  else what plays, else the weather. `X-Homes-Wieder` says in how many ms the
+  picture is another one (the clock's minute, a timer's next step: minutes, below
+  one tens of seconds). The Kobo redraws only what changed, flashes to clear
+  ghosts only when nobody has touched it for half a minute, and keeps the
+  picture while Homes is silent for up to three minutes.
   „Hören“ is what plays there with its buttons, else the stations;
   it is in front while something plays, else „Termine“. „Einkaufen“ has the list and what is
   often bought, to put on it by a tap; „Menü“ the recipes and the timers. A new display is

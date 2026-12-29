@@ -30,12 +30,12 @@ func (k *kobo) sagt(f string, a ...any) {
 	fmt.Fprintf(k.log, time.Now().Format("15:04:05 ")+f+"\n", a...)
 }
 
-func (k *kobo) zeigen(b *image.Gray, alles bool) {
+func (k *kobo) zeigen(b *image.Gray, wo []image.Rectangle, alles bool) {
 	art := uint32(teilweis)
 	if alles {
 		art = ganz
 	}
-	if err := k.s.zeigen(b, art); err != nil {
+	if err := k.s.zeigen(b, wo, art); err != nil {
 		k.sagt("screen: %v", err)
 	}
 }

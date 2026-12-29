@@ -87,7 +87,7 @@ func (b *raumBilder) raum(w http.ResponseWriter, r *http.Request, cfg StartConfi
 			}
 		}
 	}
-	m, felder := b.malen(r, cfg, a, b.lesen(a.ID, now))
+	m, felder := b.malen(r, w.Header(), cfg, a, b.lesen(a.ID, now))
 	b.mu.Lock()
 	if b.felder == nil {
 		b.felder = map[string][]kinderbild.Feld{}
@@ -206,7 +206,7 @@ func vorratSagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
 	fdSagen(w, http.StatusOK, map[string]any{"vorrat": out})
 }
 
-func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, s raumStand) (*image.Gray, []kinderbild.Feld) {
+func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a anzeige.Anzeige, s raumStand) (*image.Gray, []kinderbild.Feld) {
 	if a.Raum == "" {
 		raeume, da := anzeigeRaeume(r.Context(), cfg)
 		var zs []kinderbild.RaumZeile
@@ -220,11 +220,16 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		return kinderbild.Auswahl("Wo steht dieses Display?", zs, leer, kinderbild.Raumist, s.seite, "")
 	}
 	now, _ := cfg.clock()
+	lesen := func() azAntwort {
+		l := anzeigeLesen(r, cfg, a)
+		kopf.Set(wiederKopf, strconv.FormatInt(wieder(l, now).Milliseconds(), 10))
+		return l
+	}
 	switch n, err := strconv.Atoi(s.wo); {
 	case s.wo == kinderbild.Hinzu:
 		return kinderbild.HinzuSeite(s.vorrat, s.seite)
 	case strings.HasPrefix(s.wo, kinderbild.Laenger):
-		l := raumBild(anzeigeLesen(r, cfg, a), now)
+		l := raumBild(lesen(), now)
 		if i := slices.IndexFunc(l.Timer, func(t kinderbild.RaumTimer) bool { return kinderbild.Laenger+t.ID == s.wo && !t.Um }); i >= 0 {
 			return kinderbild.LaengerSeite(l.Timer[i])
 		}
@@ -238,7 +243,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	case s.wo == kinderbild.NeuTimer:
 		return kinderbild.TimerSeite(kinderbild.Timers)
 	case s.wo == kinderbild.Timers:
-		if ts := raumBild(anzeigeLesen(r, cfg, a), now).Timer; len(ts) > 0 {
+		if ts := raumBild(lesen(), now).Timer; len(ts) > 0 {
 			return kinderbild.LaufendeSeite(ts, s.seite)
 		}
 		return kinderbild.TimerSeite(kinderbild.Menue)
@@ -256,7 +261,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		z := s.rezepte[n]
 		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite)
 	}
-	l := anzeigeLesen(r, cfg, a)
+	l := lesen()
 	bild := raumBild(l, now)
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
 	switch s.wo {
@@ -339,13 +344,37 @@ func raumKW(w float64) string {
 	return strings.Replace(fmt.Sprintf("%.1f kW", w/1000), ".", ",", 1)
 }
 
-// raumRest is said in minutes: the picture comes a few times a minute, not every second.
+// wiederKopf says in how many milliseconds the picture is another one: the
+// clock's next minute, a timer's next step.
+const wiederKopf = "X-Homes-Wieder"
+
+func wieder(l azAntwort, now time.Time) time.Duration {
+	out := now.Truncate(time.Minute).Add(time.Minute).Sub(now)
+	for _, t := range l.Timer {
+		if t.Rest <= 0 || t.Steht {
+			continue
+		}
+		schritt := int64(60_000)
+		if t.Rest <= 60_000 {
+			schritt = 10_000
+		}
+		bis := t.Rest % schritt
+		if bis == 0 {
+			bis = schritt
+		}
+		out = min(out, time.Duration(bis)*time.Millisecond)
+	}
+	return out
+}
+
+// raumRest is said in minutes, the last one in steps of ten seconds (owner
+// 2026-12-29): paper is no place for every second.
 func raumRest(t azTimer) string {
 	if t.Steht {
 		return "Pause"
 	}
-	if m := (t.Rest + 59_999) / 60_000; m > 1 {
-		return fmt.Sprintf("%d min", m)
+	if t.Rest > 60_000 {
+		return fmt.Sprintf("%d min", (t.Rest+59_999)/60_000)
 	}
-	return "1 min"
+	return fmt.Sprintf("%d s", max(0, t.Rest+9_999)/10_000*10)
 }

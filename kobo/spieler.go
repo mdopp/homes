@@ -10,12 +10,15 @@ const (
 	nachsehen = 20 * time.Second // does the picture still hold
 	akkuAlle  = 10 * time.Minute
 	fensterZu = 12 * time.Second // to choose the Kobo's own program at the start
-	sauber    = 8                // after so many small updates one that clears the ghosts
+	geduld    = 3 * time.Minute  // so long Homes may be silent before the picture goes
+	ruhig     = 30 * time.Second // nobody touched it: a flash disturbs nobody
+	alt       = 3.0              // so many screens redrawn: clear the ghosts in a quiet moment
+	uralt     = 15.0             // at the latest
 )
 
 // geraet is what the player needs of the Kobo; the tests have another.
 type geraet interface {
-	zeigen(b *image.Gray, ganz bool)
+	zeigen(b *image.Gray, wo []image.Rectangle, ganz bool)
 	verbinden() error // joins the network, errKeinNetz when it knows none
 	trennen()
 	akku() (int, bool)
@@ -52,19 +55,32 @@ type spieler struct {
 	e               ereignisse
 	an              bool        // the radio is on
 	stehen          *image.Gray // what the panel shows
-	klein           int
+	da              *image.Gray // with the mark of a finger, if there is one
+	gemalt          float64     // screens redrawn since the last flash
+	fehler          int         // times in a row Homes was silent
 	zuletzt, akkuAm time.Time
+	gut             time.Time // Homes answered last
 }
 
 func (s *spieler) malen(b *image.Gray, ganz bool) {
-	if s.klein++; s.klein >= sauber {
-		ganz = true
+	s.stehen = b
+	s.zeigen(b, ganz || s.gemalt >= uralt)
+}
+
+// zeigen draws only what is new on the panel; ganz all of it, with a flash.
+func (s *spieler) zeigen(b *image.Gray, ganz bool) {
+	wo := unterschied(s.da, b)
+	for _, r := range wo {
+		s.gemalt += float64(r.Dx()*r.Dy()) / (Breite * Hoehe)
 	}
 	if ganz {
-		s.klein = 0
+		wo, s.gemalt = []image.Rectangle{b.Rect}, 0
 	}
-	s.stehen = b
-	s.g.zeigen(b, ganz)
+	if len(wo) == 0 {
+		return
+	}
+	s.da = b
+	s.g.zeigen(b, wo, ganz)
 }
 
 // warten is what the finger is on, or taste, or "" after lang.
@@ -185,10 +201,9 @@ func (s *spieler) spielen() string {
 	if wie := s.antwort(s.h.bild()); wie != "" {
 		return wie
 	}
-	uhr := time.NewTicker(nachsehen)
-	defer uhr.Stop()
 	for {
 		wie := ""
+		uhr := time.NewTimer(s.takt())
 		select {
 		case p := <-s.e.tipps:
 			wie = s.finger(p)
@@ -200,27 +215,61 @@ func (s *spieler) spielen() string {
 		case <-uhr.C:
 			wie = s.still()
 		}
+		uhr.Stop()
 		if wie != "" {
 			return wie
 		}
 	}
 }
 
+// takt is how long the picture holds: until Homes said it is another one, and
+// never longer than somebody may wait for what others did.
+func (s *spieler) takt() time.Duration {
+	if !s.an || s.h.wieder.IsZero() {
+		return nachsehen
+	}
+	return min(nachsehen, max(time.Second, time.Until(s.h.wieder)+100*time.Millisecond))
+}
+
 // still is a moment nobody touches it.
 func (s *spieler) still() string {
-	if !s.an {
+	if !s.an && s.fehler == 0 {
 		return ""
 	}
-	if s.h.ruhe > 0 && time.Since(s.zuletzt) > s.h.ruhe { // the picture stays
+	if s.gemalt >= alt && time.Since(s.zuletzt) > ruhig {
+		s.malen(s.stehen, true)
+	}
+	if s.fehler == 0 && s.h.ruhe > 0 && time.Since(s.zuletzt) > s.h.ruhe { // the picture stays
 		s.g.trennen()
 		s.an = false
 		return ""
 	}
-	if n, ok := s.g.akku(); ok && time.Since(s.akkuAm) > akkuAlle {
+	if n, ok := s.g.akku(); ok && s.fehler == 0 && time.Since(s.akkuAm) > akkuAlle {
 		s.akkuAm = time.Now()
 		s.h.akku(n)
 	}
-	return s.antwort(s.h.bild())
+	b, err := s.holen()
+	if err == nil || errors.Is(err, errFremd) || time.Since(s.gut) >= geduld {
+		return s.antwort(b, err)
+	}
+	// Homes starts anew, or the Wi-Fi hung: the picture stays, and the next try may do
+	if s.fehler++; s.fehler > 1 {
+		s.g.trennen()
+		s.an = false
+	}
+	s.g.sagt("silent, %d: %v", s.fehler, err)
+	return ""
+}
+
+// holen is Homes' picture, over a new connection where the old one was given up.
+func (s *spieler) holen() (*image.Gray, error) {
+	if !s.an {
+		if err := s.g.verbinden(); err != nil {
+			return nil, err
+		}
+		s.an = true
+	}
+	return s.h.bild()
 }
 
 // finger is a touch on Homes' picture. After a rest the picture may be an old
@@ -229,7 +278,7 @@ func (s *spieler) finger(p punkt) string {
 	s.zuletzt = time.Now()
 	vorher := s.stehen
 	if p.X >= 0 {
-		s.g.zeigen(druck(vorher, p), false)
+		s.zeigen(druck(vorher, p), false)
 	}
 	if !s.an {
 		if err := s.g.verbinden(); err != nil {
@@ -245,6 +294,9 @@ func (s *spieler) finger(p punkt) string {
 		return s.antwort(s.h.bild())
 	}
 	b, err := s.h.tipp(p)
+	if err != nil && !errors.Is(err, errFremd) { // whether the touch arrived, the picture says
+		b, err = s.h.bild()
+	}
 	if err == nil && b == nil {
 		b = vorher
 	}
@@ -257,6 +309,10 @@ func (s *spieler) finger(p punkt) string {
 
 // antwort shows what Homes gave, or says why there is nothing.
 func (s *spieler) antwort(b *image.Gray, err error) string {
+	s.fehler = 0
+	if err == nil {
+		s.gut = time.Now()
+	}
 	switch {
 	case errors.Is(err, errFremd): // an admin sent it away
 		s.h.schluesel = ""

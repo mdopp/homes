@@ -177,8 +177,21 @@ func TestRaumBildSagtWasFehlt(t *testing.T) {
 	for _, x := range b.Timer {
 		rest = append(rest, x.Rest+strconv.FormatBool(x.Um))
 	}
-	if got := strings.Join(rest, " "); got != "2 minfalse 1 minfalse 1 mintrue Pausefalse" {
+	if got := strings.Join(rest, " "); got != "2 minfalse 10 sfalse 0 strue Pausefalse" {
 		t.Error(got)
+	}
+	for _, x := range []struct {
+		rest int64
+		wort string
+		bis  time.Duration
+	}{{600_000, "10 min", time.Minute}, {599_000, "10 min", 59 * time.Second}, {61_000, "2 min", time.Second}, {60_000, "60 s", 10 * time.Second}, {50_001, "60 s", time.Millisecond}, {50_000, "50 s", 10 * time.Second}, {4_000, "10 s", 4 * time.Second}} {
+		z := azTimer{Rest: x.rest}
+		if raumRest(z) != x.wort || wieder(azAntwort{Timer: []azTimer{z, {Rest: -1}, {Rest: 7, Steht: true}}}, now) != x.bis {
+			t.Errorf("%d: %s, again in %v", x.rest, raumRest(z), wieder(azAntwort{Timer: []azTimer{z}}, now))
+		}
+	}
+	if d := wieder(azAntwort{}, now.Add(50*time.Second)); d != 10*time.Second {
+		t.Errorf("the clock's next minute: %v", d)
 	}
 	if b = raumBild(azAntwort{}, now); b.Kalender != "" || b.Liste != "Nichts zu besorgen" {
 		t.Errorf("%+v", b)

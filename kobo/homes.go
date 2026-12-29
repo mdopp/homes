@@ -50,6 +50,7 @@ type homes struct {
 	schluesel string
 	marke     string        // of the picture shown
 	ruhe      time.Duration // so long without a finger the radio may go off; 0: never, the page has a clock
+	wieder    time.Time     // when the picture is another one, zero: not said
 }
 
 func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Header, []byte, error) {
@@ -91,6 +92,10 @@ func (h *homes) tipp(p punkt) (*image.Gray, error) {
 }
 
 func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image.Gray, error) {
+	h.wieder = time.Time{}
+	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wieder")); e == nil && n > 0 { // a map without it is nil, and says ""
+		h.wieder = time.Now().Add(time.Duration(n) * time.Millisecond)
+	}
 	switch {
 	case err != nil:
 		return nil, err
