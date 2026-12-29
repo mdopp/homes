@@ -162,6 +162,11 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		}
 	case kinderbild.Box:
 		s.wo, s.seite, s.box = s.liste, 0, f.ID
+		zieht, err := raumUmziehen(r.Context(), cfg, *a, f.ID)
+		if zieht {
+			s.box = "" // the room's own is that one now
+		}
+		return err
 	case kinderbild.Drauf:
 		i := slices.IndexFunc(s.vorrat, func(v kinderbild.Vorrat) bool { return v.Text == f.ID })
 		if i < 0 {
@@ -317,21 +322,37 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		}
 		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite, taste)
 	}
+	var h azHoeren
+	var f azFolge
+	var w azAusblick
+	hoert := slices.Contains([]string{kinderbild.Hoeren, kinderbild.Sender, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Podcasts}, s.wo)
+	var wg sync.WaitGroup // at once: a finger waits for the slowest, not for all of them
+	if hoert {
+		wg.Go(func() { h = hoerenLesen(r.Context(), cfg, a) })
+	}
+	if s.wo == kinderbild.Hoeren {
+		wg.Go(func() { f = anzeigeFolge(r.Context(), cfg, a.Raum) })
+	}
+	if s.wo == kinderbild.Wetter {
+		wg.Go(func() { w = ausblick(r.Context(), cfg) })
+	}
 	l := lesen()
+	wg.Wait()
 	bild := raumBild(l, now)
 	bild.Taste = r.Header.Get(tasteKopf) != ""
-	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
+	var kommt bool
+	if bild.Musik, kommt = b.covers.musik(r.Context(), cfg, l.Laeuft); kommt {
+		kopf.Set(wiederKopf, strconv.FormatInt(coverKommt.Milliseconds(), 10))
+	}
 	bild.Software = cfg.Programm.stand(r)
-	switch s.wo {
-	case kinderbild.Wetter:
-		bild.Ausblick = ausblick(r.Context(), cfg).bild()
-	case kinderbild.Hoeren, kinderbild.Sender, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Podcasts:
-		if bild.Musik == nil || !bild.Musik.Film {
-			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a), s.wo, s.box)
-		}
-		if s.wo == kinderbild.Hoeren && l.Laeuft != nil && l.Laeuft.Folge {
-			bild.Folge = anzeigeFolge(r.Context(), cfg, a.Raum).bild()
-		}
+	if s.wo == kinderbild.Wetter {
+		bild.Ausblick = w.bild()
+	}
+	if hoert && (bild.Musik == nil || !bild.Musik.Film) {
+		bild.Auswahl = hoerenBild(h, s.wo, s.box)
+	}
+	if s.wo == kinderbild.Hoeren && l.Laeuft != nil && l.Laeuft.Folge {
+		bild.Folge = f.bild()
 	}
 	return kinderbild.Raum(bild, s.wo, s.seite)
 }
