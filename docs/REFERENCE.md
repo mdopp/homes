@@ -287,7 +287,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `/napi/anzeige` and what is below it, from the house's network only (403
   outside, 401 once it was sent away). `GET` is the page: `{"raum","raeume",
   "jetzt" (Homes' clock, ms),"heute":[{"text","wann"}],"morgen","einkauf":[{"id",
-  "text"}],"laeuft":{"raum","titel","von","spielt"},"strom":{"sonne","haus",
+  "text"}],"laeuft":{"raum","titel","von","spielt","hier","vor","laut","wartet","bild"},"strom":{"sonne","haus",
   "netz","akku"} (W, %; `netz` below zero is fed in),"an":[lamps],"timer":[{"id",
   "name","rest" (ms, below zero once it rang),"steht"}],"jemand" (the room's
   motion sensors; absent without one),"licht" (a lamp of the room is on),"app" (the app's newest version),"stumm":["kalender","einkauf","haus"]}`:
@@ -295,6 +295,18 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **What plays in the display's room** (`anzeige_musik.go`, owner 2026-12-29):
+  `laeuft` with `hier: true` is this room's speaker, and only that one can be
+  steered: `POST {"tun":"musik","name":"pause"|"weiter"|"vor"|"zurueck"|"lauter"|
+  "leiser"}` (`vor`: it has songs after and before; `laut`: its loudness can be
+  set), 409 when nothing plays there. `GET /napi/anzeige/cover` is its picture,
+  404 without one; `bild` changes when it does. Another room's music is only
+  said. `GET /napi/anzeige/hoeren` is what there is to hear: `{"box" (the room's
+  speaker, "" without one),"playlists":[{"id","text"}],"buecher","sender",
+  "stumm"}`: the playlists of the admin who let the display in, the household's
+  audiobooks and stations. `POST {"tun":"spielen","id"}` starts one of them on
+  that speaker; until it plays `laeuft` says `wartet: true` with „Startet …“ in
+  `von`, and for half a minute why not if it did not.
 - **The weather** (`anzeige_wetter.go`, owner 2026-12-29): `wetter` is what a
   weather entity of Home Assistant says (`grad`, `art` its condition, `wort`,
   `heute` and `morgen` as „2 bis 7°, Regen“ from `weather.get_forecasts`). A
@@ -316,10 +328,12 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
 - **A display that shows only pictures** (owner 2026-12-29: a room copes with a
   Kobo as with a phone or a tablet) gets any page as `bild.png` and answers with
   `tipp`, below: without a child's player it is its room's page, drawn from the
-  same answer as the tablet's (`anzeige_raum.go`): clock, timers (longer by
-  a choice of minutes), dates, the weather and the room's degrees, the shopping list behind its
-  button (with what is often bought, to put on it by a tap), „Menü“ with the recipes and the
-  timers, or choose the room. `X-Homes-Schlaf` is
+  same answer as the tablet's (`anzeige_raum.go`): the clock, four parts that are
+  always there, the timers (longer by a choice of minutes), the weather and the room's degrees.
+  „Hören“ is what plays there with its buttons, else the playlists, audiobooks and stations;
+  it is in front while something plays, else „Termine“. „Einkaufen“ has the list and what is
+  often bought, to put on it by a tap; „Menü“ the recipes and the timers. A new display is
+  first asked for its room. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock and it may not. The Kobo's program: `kobo/README.md`.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`

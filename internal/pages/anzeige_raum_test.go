@@ -234,3 +234,71 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 		t.Error("an order nobody can tap")
 	}
 }
+
+// Läuft im Raum nichts, bietet das Display an, was dort zu hören ist: die
+// Playlists von dem, der es eingerichtet hat, und die Sender. Ein Tipp spielt
+// auf dem Lautsprecher des Raums; bis er anfängt, steht da „Startet …“.
+func TestAnzeigeHoerenAussuchen(t *testing.T) {
+	fake, cfg, _, nord := gastMitMusik(t, alleMusik)
+	fake.ApplyCalls(true)
+	a := anzeige.Anzeige{ID: "d1", Raum: "Küche", Von: "anna"}
+	h := hoerenLesen(t.Context(), cfg, a)
+	if h.Box != "Küchenbox" || len(h.Playlists) != 2 || h.Playlists[0].Text != "Sommerfest" || len(h.Sender) != 1 || len(h.Stumm) != 0 {
+		t.Fatalf("%+v", h)
+	}
+	if fremd := hoerenLesen(t.Context(), cfg, anzeige.Anzeige{Raum: "Küche", Von: "paul"}); len(fremd.Playlists) != 0 {
+		t.Errorf("somebody else's lists: %+v", fremd.Playlists)
+	}
+	ctx := daheim.Erlaubt(t.Context())
+	flur := a
+	flur.Raum = "Flur"
+	if err := raumSpielen(ctx, cfg, flur, h.Sender[0].ID); !errors.Is(err, player.ErrKeinLautsprecher) {
+		t.Errorf("a room without a speaker: %v", err)
+	}
+	if b := hoerenBild(hoerenLesen(t.Context(), cfg, flur), kinderbild.Sender); len(b.Zeilen) != 0 || b.Leer != "In diesem Raum steht kein Lautsprecher." {
+		t.Errorf("%+v", b)
+	}
+	if err := raumSpielen(ctx, cfg, a, "sender:http://woanders.example/strom"); !errors.Is(err, anzeige.ErrWeg) {
+		t.Errorf("an address nobody offered: %v", err)
+	}
+	if n := gespielt(fake); n != 0 {
+		t.Fatalf("played %d already", n)
+	}
+	for i, id := range []string{"sender:" + nord, "playlists:p1"} {
+		if err := raumSpielen(ctx, cfg, a, id); err != nil {
+			t.Fatal(err)
+		}
+		for n := 0; n < 2000; n++ {
+			if s, da := cfg.GastMusik.begonnen(a.Raum); !da || s.nein {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if s, da := cfg.GastMusik.begonnen(a.Raum); da || gespielt(fake) != i+1 {
+			t.Errorf("%s: %+v, played %d", id, s, gespielt(fake))
+		}
+	}
+	// what was only just asked for is said, and nothing of it can be steered
+	for nein, von := range map[bool]string{false: "Startet …", true: "Das geht gerade nicht. Versuch es noch einmal."} {
+		cfg.GastMusik.beginnt = map[string]raumBeginn{"Küche": {titel: "Sommerfest", seit: time.Now(), nein: nein}}
+		l, err := anzeigeLaeuft(t.Context(), cfg, "Küche")
+		if err != nil || !l.Wartet || l.Titel != "Sommerfest" || l.Von != von || l.Spielt == nein || l.Vor || l.Laut {
+			t.Errorf("%+v %v", l, err)
+		}
+		if err := musikTat(ctx, cfg, "Küche", "pause"); !errors.Is(err, player.ErrNichts) {
+			t.Errorf("steered before it began: %v", err)
+		}
+	}
+}
+
+// Wer nicht antwortet, steht nicht als leer da.
+func TestHoerenBildSagtWasFehlt(t *testing.T) {
+	for art, will := range map[string]string{kinderbild.Hoeren: "Die Playlists antworten gerade nicht.", kinderbild.Buecher: "Noch kein Hörbuch da."} {
+		if b := hoerenBild(azHoeren{Box: "Küche", Stumm: []string{kinderbild.Playlists}}, art); b.Leer != will || len(b.Zeilen) != 0 {
+			t.Errorf("%s: %+v", art, b)
+		}
+	}
+	if b := hoerenBild(azHoeren{Stumm: []string{"boxen"}}, ""); b.Leer != saysAnzeigeHaus {
+		t.Errorf("%+v", b)
+	}
+}

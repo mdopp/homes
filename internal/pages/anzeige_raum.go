@@ -28,7 +28,7 @@ const (
 )
 
 type raumStand struct {
-	wo       string // "" or a part of the room's page (kinderbild.Musik, Termine, Einkauf, Menue), or a page: Hinzu, Timers, Rezepte, Laenger with a timer, or a recipe's number
+	wo       string // "" or a part of the room's page (kinderbild.Hoeren or a list of it, Termine, Einkauf, Menue), or a page: Hinzu, Timers, Rezepte, Laenger with a timer, or a recipe's number
 	seite    int
 	rezepte  []azRezept // as they were when the page was opened
 	stumm    bool       // they were not reached
@@ -141,8 +141,11 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		s.wo = ""
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: id, Sekunden: n * 60})
 	case kinderbild.Pause, kinderbild.Weiter, kinderbild.Vorige, kinderbild.Naechste, kinderbild.Lauter, kinderbild.Leiser:
-		s.wo = kinderbild.Musik // paused, it stays in sight
+		s.wo = kinderbild.Hoeren // paused, it stays in sight
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "musik", Name: musikWort[f.Tun]})
+	case kinderbild.Spielen:
+		s.wo, s.seite = kinderbild.Hoeren, 0
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "spielen", ID: f.ID})
 	default: // haken, weg
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: f.Tun, ID: f.ID})
 	}
@@ -219,6 +222,12 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	l := anzeigeLesen(r, cfg, a)
 	bild := raumBild(l, now)
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
+	switch s.wo {
+	case kinderbild.Hoeren, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Sender:
+		if s.wo != kinderbild.Hoeren || bild.Musik == nil {
+			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a), s.wo)
+		}
+	}
 	return kinderbild.Raum(bild, s.wo, s.seite)
 }
 

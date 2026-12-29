@@ -52,6 +52,9 @@ type GastMusik struct {
 	mu     sync.Mutex
 	laeuft map[string]gastLauf  // by speaker
 	covers map[string]gastCover // by invitation
+
+	beginnt  map[string]raumBeginn // by room: what its display asked for and does not play yet
+	zuHoeren map[string]hoerenVon  // by admin: what their displays offer
 }
 
 // boxen are the speakers e lets the guest play on: invited themselves, or as
