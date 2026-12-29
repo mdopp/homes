@@ -24,6 +24,16 @@ func TestTheFileIsReadAsPeopleWriteIt(t *testing.T) {
 	}
 }
 
+func TestSeveralNetworksInOneFile(t *testing.T) {
+	got := netzeLesen("Netz A\r\ngeheim123\r\n\r\nNetz B\r\ngeheim456\r\n")
+	if len(got) != 2 || got[0] != (netz{"Netz A", "geheim123"}) || got[1] != (netz{"Netz B", "geheim456"}) {
+		t.Errorf("%+v", got)
+	}
+	if got := netzeLesen("nur ein Name"); got != nil {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestTheReportNamesNoNetworkAndNoPassword(t *testing.T) {
 	n := netz{"Netz A", "geheim123"}
 	got := still("Trying to associate with 0a:1b:2c:3d:4e:5f (SSID='Netz A' freq=2437 MHz)\nPSK (ASCII passphrase) - hexdump(len=9): geheim123\nCTRL-EVENT-DISCONNECTED - reason=15 Netz A\nsomething else\nWPA: "+n.psk(), n.Name, n.Wort, n.psk())

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -90,8 +91,11 @@ func main() {
 // finger asks for three taps and learns from them; it does not wait for ever.
 func finger(s *schirm, b *bericht) bool {
 	tipps := make(chan punkt, 8)
+	b.sagt("Fingerfeld geweckt: %s", wecken())
 	namen, _ := filepath.Glob("/dev/input/event*")
-	for _, n := range namen {
+	anzahl, arten := make([]atomic.Int32, len(namen)), make([]atomic.Value, len(namen))
+	for i, n := range namen {
+		arten[i].Store("")
 		f, err := os.Open(n)
 		if err != nil {
 			b.sagt("Eingabe %s: %v", n, err)
@@ -104,6 +108,9 @@ func finger(s *schirm, b *bericht) bool {
 				if err != nil {
 					return
 				}
+				if n := anzahl[i].Add(1); n <= 24 {
+					arten[i].Store(fmt.Sprintf("%s %d/%d=%d", arten[i].Load(), e.Art, e.Was, e.Wert))
+				}
 				if p, ok := t.nimm(e); ok {
 					tipps <- p
 				}
@@ -111,6 +118,12 @@ func finger(s *schirm, b *bericht) bool {
 		}()
 	}
 	b.sagt("Eingaben: %d", len(namen))
+	b.sagt("%s", geraete())
+	defer func() {
+		for i := range namen {
+			b.sagt("%s: %d Meldungen %s", namen[i], anzahl[i].Load(), arten[i].Load())
+		}
+	}()
 	var roh []punkt
 	for i := range ziele {
 		if i > 0 {
@@ -134,16 +147,49 @@ func finger(s *schirm, b *bericht) bool {
 	return ok
 }
 
+// wecken starts the infrared touch panel of the older makes, which sleeps
+// when the Kobo's own program goes; "nein" where there is no such switch.
+func wecken() string {
+	for _, p := range []string{"/sys/devices/virtual/input/input1/neocmd", "/sys/devices/platform/imx-i2c.1/i2c-1/1-0050/neocmd"} {
+		if _, err := os.Stat(p); err == nil {
+			return fmt.Sprint("ja, Fehler: ", os.WriteFile(p, []byte("a"), 0))
+		}
+	}
+	return "nein"
+}
+
+// geraete are the input devices' names, as the kernel lists them.
+func geraete() string {
+	raw, _ := os.ReadFile("/proc/bus/input/devices")
+	var out []string
+	for _, l := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(l, "N:") || strings.HasPrefix(l, "H:") {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
 // wlan joins the network of wlan.txt, or else the one the Kobo's settings kept.
 func wlan(b *bericht) bool {
 	const datei = "/mnt/onboard/wlan.txt"
 	raw, _ := os.ReadFile(datei)
-	n, eigenes := netzLesen(string(raw))
+	netze := netzeLesen(string(raw))
+	eigenes := len(netze) > 0
 	os.Remove(datei) // a password does not lie about
-	b.sagt("wlan.txt: %d Bytes, %v", len(raw), eigenes)
+	b.sagt("wlan.txt: %d Bytes, %d Netze", len(raw), len(netze))
+	b.sagt("Funk an: %v", funkAn())
 	b.sagt("WLAN: %.900s", lauf("/bin/sh", "/usr/local/homes/wlan", map[bool]string{true: "an", false: "alles"}[eigenes]))
 	if eigenes {
-		if !anmelden(n, b) {
+		drin := false
+		for i, n := range netze {
+			b.sagt("== Netz %d", i+1)
+			if drin = anmelden(n, b); drin {
+				break
+			}
+		}
+		if !drin {
+			b.sagt("--- Kernel\n%s\n---", kern(lauf("dmesg")))
 			return false
 		}
 		b.sagt("%.300s", lauf("/bin/sh", "/usr/local/homes/wlan", "adresse"))

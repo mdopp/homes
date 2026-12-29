@@ -9,12 +9,30 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 )
 
 // netz is the network somebody wrote into wlan.txt on the Kobo's drive: its
 // name on the first line, its password on the second. The file goes once it is read.
 type netz struct{ Name, Wort string }
+
+// netzeLesen takes several, one after the other: name, password, name, password.
+func netzeLesen(text string) (out []netz) {
+	text = strings.TrimPrefix(strings.ReplaceAll(text, "\r", ""), "\ufeff")
+	var z []string
+	for _, l := range strings.Split(text, "\n") {
+		if strings.TrimSpace(l) != "" {
+			z = append(z, l)
+		}
+	}
+	for i := 0; i+1 < len(z) && len(out) < 3; i += 2 {
+		if n, ok := netzLesen(z[i] + "\n" + z[i+1]); ok {
+			out = append(out, n)
+		}
+	}
+	return out
+}
 
 func netzLesen(text string) (netz, bool) {
 	text = strings.TrimPrefix(strings.ReplaceAll(text, "\r", ""), "\ufeff")
@@ -82,6 +100,31 @@ func still(log string, geheim ...string) string {
 	return strings.Join(out, "\n")
 }
 
+// kern keeps what the kernel said last about the radio.
+func kern(dmesg string) string {
+	var out []string
+	for _, l := range strings.Split(dmesg, "\n") {
+		if s := strings.ToLower(l); strings.Contains(s, "ar6") || strings.Contains(s, "wlan") || strings.Contains(s, "sdio") || strings.Contains(s, "mmc1") || strings.Contains(s, "wmi") {
+			out = append(out, inGaens.ReplaceAllString(macs.ReplaceAllString(l, "<mac>"), "<name>"))
+		}
+	}
+	return strings.Join(out[max(0, len(out)-30):], "\n")
+}
+
+// funkAn gives the radio its power where no kernel module does (the Kobo
+// Touch of 2011, KOReader's ntx_io 208).
+func funkAn() error {
+	f, err := os.Open("/dev/ntx_io")
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), 208, 1); e != 0 {
+		return e
+	}
+	return nil
+}
+
 // gesehen says of every access point with that name how it wants to be spoken to.
 func gesehen(scan, name string) (out []string) {
 	for _, l := range strings.Split(scan, "\n") { // bssid, frequency, signal, flags, ssid
@@ -104,7 +147,7 @@ func lauf(name string, a ...string) string {
 func anmelden(n netz, b *bericht) bool {
 	schnittstelle := os.Getenv("INTERFACE")
 	if schnittstelle == "" {
-		schnittstelle = "eth0"
+		schnittstelle = "wlan0"
 	}
 	const konf, log = "/tmp/homes-wpa.conf", "/tmp/homes-wpa.log"
 	if err := os.WriteFile(konf, []byte(n.konf()), 0o600); err != nil {
