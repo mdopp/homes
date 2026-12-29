@@ -12,7 +12,6 @@ import (
 	"image/png"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -135,10 +134,20 @@ func finger(s *schirm, b *bericht) bool {
 	return ok
 }
 
-// wlan joins the network the Kobo already knows; the script says how, this waits for an address.
+// wlan joins the network of wlan.txt, or else the one the Kobo's settings kept.
 func wlan(b *bericht) bool {
-	out, err := exec.Command("/bin/sh", "/usr/local/homes/wlan").CombinedOutput()
-	b.sagt("WLAN: %v\n%.700s", err, out)
+	const datei = "/mnt/onboard/wlan.txt"
+	raw, _ := os.ReadFile(datei)
+	n, eigenes := netzLesen(string(raw))
+	os.Remove(datei) // a password does not lie about
+	b.sagt("wlan.txt: %d Bytes, %v", len(raw), eigenes)
+	b.sagt("WLAN: %.900s", lauf("/bin/sh", "/usr/local/homes/wlan", map[bool]string{true: "an", false: "alles"}[eigenes]))
+	if eigenes {
+		if !anmelden(n, b) {
+			return false
+		}
+		b.sagt("%.300s", lauf("/bin/sh", "/usr/local/homes/wlan", "adresse"))
+	}
 	for range 30 {
 		as, _ := net.InterfaceAddrs()
 		for _, a := range as {
