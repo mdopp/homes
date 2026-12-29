@@ -1,6 +1,7 @@
 package napi
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -159,7 +160,11 @@ func TestTheTagsAddressAndScannerFragen(t *testing.T) {
 		t.Fatalf("%d %s", code, body)
 	}
 	_, body = raw(t, h, "POST", "/napi/ausloeser", "dev2", `{"art":"nfc","tag":"`+id+`"}`)
-	if m := reply(t, body); m["oeffnen"] != "https://www.example.org/dokumente#scannen" || m["aktion"] != "scanner-fragen" || m["text"] == "" {
+	if m := reply(t, body); m["oeffnen"] != "https://www.example.org/scannen" || fmt.Sprint(m["wahl"]) != "[map[id:scanner-ich titel:Für mich] map[id:scanner-haushalt titel:Für den Haushalt]]" || m["aktion"] != "scanner-fragen" || m["text"] == "" {
 		t.Fatalf("%s", body)
+	}
+	code, body = raw(t, h, "POST", "/napi/ausloeser", "dev2", `{"art":"nfc","tag":"`+id+`","fuer":"haus"}`)
+	if m := reply(t, body); code != 400 || m["ok"] != false {
+		t.Fatalf("an answer there is not: %d %s", code, body)
 	}
 }
