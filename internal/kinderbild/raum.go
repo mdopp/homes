@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"strconv"
 
 	"golang.org/x/image/font"
@@ -160,7 +161,7 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 	case an == Einkauf:
 		b.liste(r, seite, y, ende)
 	case an == Menue:
-		for _, z := range []RaumZeile{{ID: Rezepte, Text: "Rezepte"}, {ID: Timers, Text: "Timer"}} {
+		for _, z := range menueTeile {
 			b.in(leicht(30), z.Text, rand, y+44, Breite-2*rand, color.Black)
 			b.feld(image.Rect(0, y, Breite, y+68), Gehe, z.ID)
 			y += 68
@@ -181,17 +182,24 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 	return b.Gray, b.felder
 }
 
+// The words and their order are gestaltung's (ADR 0002 rule 29): the tablet has the same.
+var (
+	reiterTeile = []RaumZeile{{ID: Hoeren, Text: "Hören"}, {ID: Termine, Text: "Termine"}, {ID: Einkauf, Text: "Einkaufen"}, {ID: Menue, Text: "Menü"}}
+	menueTeile  = []RaumZeile{{ID: Rezepte, Text: "Rezepte"}, {ID: Timers, Text: "Timer"}}
+)
+
+const wortSender, wortDrauf = "Radio", "Hinzufügen"
+
 func istHoeren(an string) bool {
 	return an == Hoeren || an == Sender
 }
 
 // reiter are the parts, always all and always there; the one that is on bold and underlined.
 func (b *blatt) reiter(r RaumBild, an string, y int) int {
-	liste := "Einkaufen"
+	teile := slices.Clone(reiterTeile)
 	if n := len(r.Einkauf); n > 0 {
-		liste += " " + zahl(n)
+		teile[2].Text += " " + zahl(n)
 	}
-	teile := []RaumZeile{{ID: Hoeren, Text: "Hören"}, {ID: Termine, Text: "Termine"}, {ID: Einkauf, Text: liste}, {ID: Menue, Text: "Menü"}}
 	platz := Breite - 2*rand
 	for _, t := range teile {
 		platz -= breit(t.Text, 28)
@@ -226,7 +234,7 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 	if von := y + 36 + n*38; von+8 <= anderes {
 		b.in(leicht(27), m.Von, x, von, Breite-rand-x, color.Black)
 	}
-	b.knopf(image.Rect(x, anderes, Breite-rand, y+g), "Radio", Gehe, Sender)
+	b.knopf(image.Rect(x, anderes, Breite-rand, y+g), wortSender, Gehe, Sender)
 	if m.Wartet {
 		return
 	}
@@ -286,7 +294,7 @@ func (b *blatt) liste(r RaumBild, seite, y, ende int) {
 		b.feld(image.Rect(0, y, Breite, y+hoch), Haken, z.ID)
 		y += hoch
 	}
-	b.knopf(image.Rect(rand, knopf, 264, ende), "Hinzufügen", Gehe, Hinzu)
+	b.knopf(image.Rect(rand, knopf, 264, ende), wortDrauf, Gehe, Hinzu)
 	b.blaettern(seite, (len(r.Einkauf)+je-1)/je, knopf+30)
 }
 
