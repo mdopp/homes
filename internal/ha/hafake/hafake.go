@@ -47,6 +47,8 @@ type HA struct {
 	order    []string
 	gemeldet map[string]time.Time // an entity's last_reported pinned (Gemeldet); absent: now
 	calls    []Call
+	timer    map[string][]*timer // by the voice device's list
+	timerNr  int
 	history  map[string][]map[string]any
 	histDown bool
 	queries  []url.Values
@@ -1054,6 +1056,10 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 		var data map[string]any
 		json.NewDecoder(r.Body).Decode(&data)
 		h.calls = append(h.calls, Call{Domain: parts[0], Service: parts[1], Data: data})
+		if parts[0] == "timer_list" {
+			h.timerDienst(w, parts[1], data)
+			return
+		}
 		if parts[0] == "music_assistant" && h.maDienst(w, r, parts[1], data) {
 			return
 		}
@@ -1433,6 +1439,15 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			result = res
+		case "config/device_registry/update":
+			h.devices = slices.Clone(h.devices)
+			for i, d := range h.devices {
+				if d["id"] == m["device_id"] {
+					h.devices[i] = maps.Clone(d)
+					h.devices[i]["area_id"] = m["area_id"]
+				}
+			}
+			result = map[string]any{}
 		case "config/label_registry/create", "config/entity_registry/get", "config/entity_registry/update":
 			res, ok := h.registryWrite(m)
 			if !ok {
