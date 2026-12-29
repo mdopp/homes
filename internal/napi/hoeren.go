@@ -31,6 +31,7 @@ type hoerenAPI struct {
 	stellen *player.Service
 	pods    *podcasts.Service
 	boxen   *player.Lautsprecher // nil: no Home Assistant
+	mit     *player.Mitschrift   // nil: only the phone keeps the place
 	radio   *radio.Service       // nil: no folder of stations
 	witness *schalter.Witness
 	ueber   *ueber.Service // nil: nobody is asked
@@ -465,9 +466,29 @@ func (h hoerenAPI) spielen(w http.ResponseWriter, r *http.Request, person string
 		return ausHaus(err)
 	}
 	h.boxen.Gestartet(r.Context(), in.EntityID, gross(person))
+	h.mitschreiben(r.Context(), in, sprung, person)
 	h.witness.Saw(person, "media_player.play_media", in.EntityID, kontext)
 	writeJSON(w, map[string]any{"sprung": sprung})
 	return nil
+}
+
+// mitschreiben keeps person's place while the speaker plays, also when their phone sleeps.
+func (h hoerenAPI) mitschreiben(ctx context.Context, in aufBox, sprung, person string) {
+	if h.mit == nil || sprung == player.SprungNein {
+		return
+	}
+	st := player.Stelle{Titel: in.Titel}
+	if id, buch := strings.CutPrefix(in.URL, player.BuchAdresse("")); buch {
+		st.Buch = id
+		if b, err := h.stellen.Eines(id); err == nil {
+			st.Dauer = b.Dauer
+		}
+	} else if f, feed, da := h.pods.Welche(person, in.URL); da {
+		st.Feed, st.Folge, st.Titel = feed, f.ID, f.Titel
+	} else {
+		return // a station, or nothing of theirs
+	}
+	h.mit.Folgen(ctx, in.EntityID, in.URL, person, st)
 }
 
 // holen takes the episode back to the phone: the speaker stops, sekunden is

@@ -55,6 +55,7 @@ type Box struct {
 	Spielt         bool
 	Weg            bool // it was there seconds ago (kurzWeg)
 	Google         bool // a Cast device: Google shows on the phones itself what plays there
+	Standard       bool // its room's, as an admin set it (ha.StandardLabel)
 }
 
 // Worte are what a Google speaker shows on the phones of what it plays; without
@@ -135,7 +136,8 @@ func (l *Lautsprecher) boxenAus(states []ha.State, reg ha.Registry) []Box {
 			}
 			schon[t] = true
 		}
-		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Weg: weg, Google: bei(reg, s.EntityID, "cast") != ""})
+		boxen = append(boxen, Box{ID: s.EntityID, Name: reg.Name(s), Raum: reg.Rooms[s.EntityID], Spielt: s.State == "playing", Weg: weg, Google: bei(reg, s.EntityID, "cast") != "",
+			Standard: reg.Standard(cmp.Or(beiMA(reg, s.EntityID), s.EntityID))})
 	}
 	slices.SortStableFunc(boxen, func(a, b Box) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return boxen
@@ -351,6 +353,7 @@ type Dort struct {
 	Sekunden *float64 `json:"sekunden,omitempty"`
 	Laut     *float64 `json:"laut,omitempty"`   // 0 to 1
 	Schlaf   *int     `json:"schlaf,omitempty"` // seconds until its sleep timer stops it, or AmEnde
+	dauer    float64
 }
 
 func dort(s ha.State, adresse string, war lauf) Dort {
@@ -361,6 +364,7 @@ func dort(s ha.State, adresse string, war lauf) Dort {
 	if p, ok := position(s, time.Now()); ok {
 		d.Sekunden = &p
 	}
+	d.dauer, _ = s.Attributes["media_duration"].(float64)
 	if v, ok := s.Attributes["volume_level"].(float64); ok && kann(s, kannLaut) {
 		d.Laut = &v
 	}

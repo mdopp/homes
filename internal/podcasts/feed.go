@@ -24,8 +24,8 @@ const (
 
 // Folge is one episode as its publisher's feed has it; Klang is the sound's address.
 type Folge struct {
-	Podcast, Titel, Text, Klang string
-	Am                          time.Time // when it was published; zero: the feed does not say
+	ID, Podcast, Titel, Text, Klang string    // ID: the feed's guid, else the sound's address, as the app names a place in it
+	Am                              time.Time // when it was published; zero: the feed does not say
 }
 
 type kanal struct {
@@ -128,6 +128,7 @@ func folge(d *xml.Decoder, e xml.StartElement) (Folge, bool) {
 		Description []wort `xml:"description"`
 		Summary     []wort `xml:"summary"`
 		PubDate     string `xml:"pubDate"`
+		GUID        string `xml:"guid"`
 		Enclosure   []struct {
 			URL  string `xml:"url,attr"`
 			Type string `xml:"type,attr"`
@@ -145,6 +146,7 @@ func folge(d *xml.Decoder, e xml.StartElement) (Folge, bool) {
 			f.Klang = a
 		}
 	}
+	f.ID = cmp.Or(strings.TrimSpace(x.GUID), f.Klang)
 	return f, f.Klang != ""
 }
 

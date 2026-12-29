@@ -57,6 +57,11 @@ func TestRaumseiten(t *testing.T) {
 	voll2.Auswahl = hoeren.Auswahl
 	frei.Auswahl = RaumAuswahl{Leer: "In diesem Raum steht kein Lautsprecher."}
 	schritte := []string{"Den Ofen auf 180 Grad vorheizen und die Form einfetten.", strings.Repeat("Alles gut verrühren und eine Weile ziehen lassen. ", 12), "Backen."}
+	person, film := hoeren, ruhig
+	person.Auswahl.Listen = []RaumZeile{{ID: Playlists, Text: "Playlists"}, {ID: Buecher, Text: "Hörbücher"}, {ID: Podcasts, Text: "Podcasts"}, {ID: Sender, Text: "Radio"}}
+	person.Auswahl.An, person.Auswahl.Mehrere, person.Auswahl.Box = Buecher, true, "Wohnzimmer"
+	person.Auswahl.Zeilen = []RaumZeile{{ID: "1", Text: "Die Insel im Nebel"}, {ID: "2", Text: "Der kleine Wal"}, {ID: "3", Text: "Nachts im Leuchtturm"}}
+	film.Musik = &RaumMusik{Titel: "Der Nachbar", Spielt: true, Film: true}
 	type seite struct {
 		bild   *image.Gray
 		felder []Feld
@@ -78,6 +83,9 @@ func TestRaumseiten(t *testing.T) {
 		"hoeren-2":      {s(Raum(hoeren, Sender, 1)), "gehe:termine gehe:einkauf gehe:menue spielen:8 spielen:9 seite:0"},
 		"hoeren-eng":    {s(Raum(voll2, Sender, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:menue weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c spielen:1 spielen:2 spielen:3 seite:1"},
 		"hoeren-leer":   {s(Raum(frei, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:menue"},
+		"person":        {s(Raum(person, Buecher, 0)), "gehe:termine gehe:einkauf gehe:menue gehe:playlists gehe:podcasts gehe:sender spielen:1 spielen:2 spielen:3 gehe:boxen"},
+		"film":          {s(Raum(film, "", 0)), "gehe:termine gehe:einkauf gehe:menue pause:"},
+		"boxen":         {s(Auswahl("Worauf soll es spielen?", []RaumZeile{{ID: "w", Text: "Wohnzimmer"}, {ID: "s", Text: "Soundbar"}, {ID: "f", Text: "Fernseher"}}, "", Box, 0, Hoeren)), "box:w box:s box:f gehe:hoeren"},
 		"menue":         {s(Raum(frei, Menue, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:rezepte gehe:timers"},
 		"einkauf":       {s(Raum(liste, Einkauf, 0)), "gehe:hoeren gehe:termine gehe:menue haken:1 haken:2 haken:3 haken:4 haken:5 haken:6 haken:7 gehe:hinzu seite:1"},
 		"einkauf-2":     {s(Raum(liste, Einkauf, 1)), "gehe:hoeren gehe:termine gehe:menue haken:8 haken:9 haken:10 haken:11 gehe:hinzu seite:0"},

@@ -10,6 +10,7 @@
 package anzeige
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -54,6 +55,7 @@ var (
 	ErrCode  = protokoll.Errorf("anzeige: the pairing code is not valid")
 	ErrVoll  = protokoll.Errorf("anzeige: there are as many as there may be")
 	ErrWeg   = protokoll.Errorf("anzeige: it is no longer there")
+	ErrName  = protokoll.Errorf("anzeige: that is no name")
 	ErrDauer = protokoll.Errorf("anzeige: a timer runs between a second and a day")
 )
 
@@ -67,7 +69,24 @@ type Anzeige struct {
 	Von     string    `json:"von"`               // the admin who let it in
 	Seit    time.Time `json:"seit"`
 	Gesehen time.Time `json:"gesehen,omitzero"`
-	Kinder  *Kinder   `json:"kinder,omitempty"` // it is a child's player instead of a room's page
+	Kinder  *Kinder   `json:"kinder,omitempty"`  // it is a child's player instead of a room's page
+	Gehoert string    `json:"gehoert,omitempty"` // whose it is (owner 2026-12-29): a login, or OhneZugang and a name; "": everybody's
+}
+
+// OhneZugang begins a person who has no account, only a name: a child. No login
+// can hold the colon, so nobody signs in as one. The same name is the same
+// person on every display.
+const OhneZugang = "ohne:"
+
+// Person is whom the display keeps places for: its owner, else itself.
+func (a Anzeige) Person() string { return cmp.Or(a.Gehoert, "display:"+a.ID) }
+
+// Konto is its owner's login; "" for everybody's display and for a name without an account.
+func (a Anzeige) Konto() string {
+	if strings.HasPrefix(a.Gehoert, OhneZugang) {
+		return ""
+	}
+	return a.Gehoert
 }
 
 // Kinder is what a child hears with this display (homes#647): only what Von
@@ -253,6 +272,11 @@ func (s *Store) Stellen(id, raum string) error {
 // Stecken names the switch the display id charges on; "": none.
 func (s *Store) Stecken(id, dose string) error {
 	return s.eine(id, func(a *Anzeige) { a.Dose, a.Gefragt = dose, true })
+}
+
+// Gehoeren says whose the display id is; "": everybody's.
+func (s *Store) Gehoeren(id, person string) error {
+	return s.eine(id, func(a *Anzeige) { a.Gehoert = person })
 }
 
 // FuerKinder makes the display id a child's player; nil: a room's page again.

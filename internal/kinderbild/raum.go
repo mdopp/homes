@@ -38,7 +38,12 @@ const (
 	Spielen = "spielen"  // the thing ID begins on the room's speaker
 
 	// The lists of what there is to hear.
-	Sender = "sender"
+	Playlists = "playlists" // of whom the display belongs to, with the next two
+	Buecher   = "buecher"
+	Podcasts  = "podcasts"
+	Sender    = "sender"
+	Boxen     = "boxen" // the room's speakers
+	Box       = "box"   // one of them
 )
 
 // RaumMusik is what plays in the room; Vor: there is a next song and one before; Laut: it can be louder.
@@ -46,6 +51,7 @@ type RaumMusik struct {
 	Titel, Von        string
 	Bild              image.Image // nil: none
 	Spielt, Vor, Laut bool
+	Film              bool // from the television or another app, and no music
 	Wartet            bool // it was only just asked for, or did not begin: Von says which, and there is nothing to steer
 }
 
@@ -53,9 +59,12 @@ type RaumMusik struct {
 // a shared room is nobody's (owner 2026-12-29), so nobody's playlists, and no
 // audiobook, whose place would be somebody's.
 type RaumAuswahl struct {
-	Zeilen []RaumZeile
-	Leer   string // instead of an empty list
-	Box    string // where it plays
+	Zeilen  []RaumZeile
+	Leer    string      // instead of an empty list
+	Box     string      // where it plays
+	Mehrere bool        // there is a choice of speakers
+	Listen  []RaumZeile // the kinds there are, where the display belongs to a person; none: only stations
+	An      string      // the one that is open
 }
 
 // RaumBild is what is known of the room now.
@@ -191,7 +200,7 @@ var (
 const wortSender, wortDrauf = "Radio", "Hinzufügen"
 
 func istHoeren(an string) bool {
-	return an == Hoeren || an == Sender
+	return slices.Contains([]string{Hoeren, Playlists, Buecher, Podcasts, Sender}, an)
 }
 
 // reiter are the parts, always all and always there; the one that is on bold and underlined.
@@ -223,7 +232,7 @@ func (b *blatt) reiter(r RaumBild, an string, y int) int {
 func (b *blatt) musik(m RaumMusik, y, ende int) {
 	mitte := ende - 58
 	g := min(290, mitte-72-y)
-	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Titel: "Hören", Bild: m.Bild})
+	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Titel: map[bool]string{false: "Hören", true: "Läuft"}[m.Film], Bild: m.Bild})
 	x := rand + g + 24
 	zs := umbruch(m.Titel, 30, Breite-rand-x)
 	n := min(max(1, min(4, (g-62)/38-1)), len(zs))
@@ -234,7 +243,9 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 	if von := y + 36 + n*38; von+8 <= anderes {
 		b.in(leicht(27), m.Von, x, von, Breite-rand-x, color.Black)
 	}
-	b.knopf(image.Rect(x, anderes, Breite-rand, y+g), wortSender, Gehe, Sender)
+	if !m.Film { // nobody looks for a station beside a film (owner 2026-12-29)
+		b.knopf(image.Rect(x, anderes, Breite-rand, y+g), wortSender, Gehe, Sender)
+	}
 	if m.Wartet {
 		return
 	}
@@ -259,8 +270,35 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 	}
 }
 
-// auswahl is what there is to hear: the three lists, the one that is open black, and its things.
+// arten are the kinds beside each other, the open one black.
+func (b *blatt) arten(a RaumAuswahl, y int) int {
+	const hoch, luft = 52, 10
+	platz := Breite - 2*rand - luft*(len(a.Listen)-1)
+	for _, z := range a.Listen {
+		platz -= breit(z.Text, 25)
+	}
+	x, innen := rand, min(24, platz/(2*len(a.Listen)))
+	for _, z := range a.Listen {
+		r := image.Rect(x, y, x+breit(z.Text, 25)+2*innen, y+hoch)
+		x = r.Max.X + luft
+		f, tinte := leicht(25), color.Black
+		b.flaeche(color.Black, func(v *vector.Rasterizer) { kasten(v, float32(r.Min.X), float32(y), float32(r.Dx()), hoch, 14) })
+		if z.ID == a.An {
+			f, tinte = satz(25), color.White
+		} else {
+			b.flaeche(color.White, func(v *vector.Rasterizer) { kasten(v, float32(r.Min.X+3), float32(y+3), float32(r.Dx()-6), hoch-6, 11) })
+			b.feld(r, Gehe, z.ID)
+		}
+		b.in(f, z.Text, r.Min.X+innen, y+35, r.Dx(), tinte)
+	}
+	return y + hoch + 12
+}
+
+// auswahl is what there is to hear, and its things.
 func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
+	if len(a.Listen) > 1 {
+		y = b.arten(a, y)
+	}
 	if len(a.Zeilen) == 0 {
 		for i, z := range umbruch(a.Leer, 27, Breite-2*rand) {
 			b.in(leicht(27), z, rand, y+32+i*38, Breite-2*rand, color.Black)
@@ -276,7 +314,20 @@ func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
 		y += hoch
 		b.strich(y-1, 1)
 	}
-	b.in(leicht(25), "Spielt auf: "+a.Box, rand, fuss+36, 330, color.Black)
+	if a.Mehrere { // a list opens (owner 2026-12-29)
+		wo := kurzIn(leicht(25), "Spielt auf: "+a.Box, 290)
+		b.in(leicht(25), wo, rand, fuss+36, 290, color.Black)
+		x, y := float32(rand+font.MeasureString(leicht(25), wo).Ceil()+12), float32(fuss+22)
+		b.flaeche(color.Black, func(z *vector.Rasterizer) {
+			z.MoveTo(x, y)
+			z.LineTo(x+20, y)
+			z.LineTo(x+10, y+13)
+			z.ClosePath()
+		})
+		b.feld(image.Rect(0, fuss, 366, fuss+54), Gehe, Boxen)
+	} else {
+		b.in(leicht(25), "Spielt auf: "+a.Box, rand, fuss+36, 330, color.Black)
+	}
 	b.blaettern(seite, (len(a.Zeilen)+je-1)/je, fuss+27)
 }
 
