@@ -19,15 +19,19 @@ import (
 
 // What a field of the room's page does, besides Seite.
 const (
-	Haken   = "haken"   // the thing ID is bought
-	Mehr    = "mehr"    // a minute more for the timer ID
-	Weg     = "weg"     // the timer ID is over
-	Stellen = "timer"   // a new one of ID minutes
-	Gehe    = "gehe"    // to the page ID: "", Menue, Timers, Rezepte, or a recipe's number
-	Raumist = "raum"    // it stands in the room ID
-	Menue   = "menue"   // what is not needed all the time (owner 2026-12-29: „hinter menu verstecken wie auf dem tablet“)
-	Timers  = "timers"  // the page to set one
-	Rezepte = "rezepte" // the recipes' page
+	Haken   = "haken"    // the thing ID is bought
+	Mehr    = "mehr"     // ID minutes more for the timer whose page it is
+	Weg     = "weg"      // the timer ID is over
+	Stellen = "timer"    // a new one of ID minutes
+	Gehe    = "gehe"     // to the page ID: "", Menue, Timers, Rezepte, or a recipe's number
+	Raumist = "raum"     // it stands in the room ID
+	Menue   = "menue"    // what is not needed all the time (owner 2026-12-29: „hinter menu verstecken wie auf dem tablet“)
+	Laenger = "laenger:" // and a timer's ID: by how much?
+	Einkauf = "einkauf"  // the shopping list
+	Hinzu   = "hinzu"    // what is often bought, to put on it
+	Drauf   = "drauf"    // the thing named ID goes on the list
+	Timers  = "timers"   // the page to set one
+	Rezepte = "rezepte"  // the recipes' page
 )
 
 // RaumBild is what is known of the room now.
@@ -93,12 +97,13 @@ const (
 	zeile   = 50  // a row a finger hits
 	wannW   = 138 // the column of the times
 	meTimer = 3
-	meHeute = 3
-	meMorg  = 2
+	tagKopf = 46 // a day's heading with the room below it
+	tagHoch = 36 // a date
+	wetterY = 572
 )
 
-// Raum draws the room's page; seite turns the shopping list.
-func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
+// Raum draws the room's page. The list is behind its button (owner 2026-12-29: „das muss nicht immer da stehen, wenn der screen so klein ist“).
+func Raum(r RaumBild) (*image.Gray, []Feld) {
 	b := neu()
 	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
 	b.rechts(leicht(27), r.Tag, 58, 290)
@@ -112,34 +117,46 @@ func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
 	y += 6
 	if r.Kalender != "" {
 		b.in(leicht(26), r.Kalender, rand, y+28, Breite-2*rand, color.Black)
-		y += 50
 	} else {
-		y = b.tag("Heute", r.WetterHeute, r.Heute, y, meHeute)
-		y = b.tag("Morgen", r.WetterMorgen, r.Morgen, y, meMorg)
+		frei := (wetterY - 12 - y - 2*tagKopf) / tagHoch
+		heute := min(max(1, len(r.Heute)), frei-1) // tomorrow keeps a line
+		y = b.tag("Heute", r.WetterHeute, r.Heute, y, heute)
+		b.tag("Morgen", r.WetterMorgen, r.Morgen, y, frei-heute)
 	}
-	b.strich(y, 2)
-	b.liste(r, seite, y+8)
+	b.wetter(r)
 	if r.Unten != "" {
-		b.in(leicht(23), r.Unten, rand, unten-16, Breite-2*rand, color.Black)
+		b.in(leicht(23), r.Unten, rand, unten-14, Breite-2*rand, color.Black)
 	}
-	b.knopf(image.Rect(rand, unten, 164, Hoehe-16), "Menü", Gehe, Menue)
-	x := 190
-	if b.himmel(r.Himmel, 226, 744) {
-		x = 276
+	b.knopf(image.Rect(rand, unten, 204, Hoehe-16), "Menü", Gehe, Menue)
+	liste := "Einkaufen"
+	if n := len(r.Einkauf); n > 0 {
+		liste += " · " + zahl(n)
 	}
-	if r.Draussen != "" {
-		b.wort(r.Draussen, 46, x, 742, color.Black)
+	b.knopf(image.Rect(220, unten, Breite-rand, Hoehe-16), liste, Gehe, Einkauf)
+	return b.Gray, b.felder
+}
+
+func (b *blatt) wetter(r RaumBild) {
+	if r.Draussen == "" && r.Drinnen == "" && r.Wort == "" {
+		return
+	}
+	b.strich(wetterY-8, 2)
+	x := rand
+	if b.himmel(r.Himmel, rand+36, wetterY+42) {
+		x = rand + 88
 	}
 	wort := r.Wort
-	if wort == "" && r.Draussen != "" {
+	if wort == "" {
 		wort = "draußen"
 	}
-	b.in(leicht(23), wort, x, 774, 446-x, color.Black)
-	if r.Drinnen != "" {
-		b.wort(r.Drinnen, 46, 470, 742, color.Black)
-		b.in(leicht(23), "drinnen", 470, 774, Breite-rand-470, color.Black)
+	if r.Draussen != "" || r.Wort != "" {
+		b.wort(r.Draussen, 50, x, wetterY+42, color.Black)
+		b.in(leicht(25), wort, x, wetterY+74, 400-x, color.Black)
 	}
-	return b.Gray, b.felder
+	if r.Drinnen != "" {
+		b.wort(r.Drinnen, 50, 430, wetterY+42, color.Black)
+		b.in(leicht(25), "drinnen", 430, wetterY+74, Breite-rand-430, color.Black)
+	}
 }
 
 // MenueSeite is what is behind „Menü“.
@@ -166,7 +183,8 @@ func (b *blatt) timer(t RaumTimer, y int) {
 	}
 	b.in(satz(28), name, rand, y+41, 170, color.Black)
 	b.in(leicht(28), t.Rest, 206, y+41, 180, color.Black)
-	b.knopf(image.Rect(392, y, 480, y+58), "+1", Mehr, t.ID)
+	b.knopf(image.Rect(392, y, 480, y+58), "", Gehe, Laenger+t.ID)
+	b.laenger(436, float32(y+29))
 	b.knopf(image.Rect(488, y, Breite-rand, y+58), "Weg", Weg, t.ID)
 }
 
@@ -196,21 +214,52 @@ func (b *blatt) tag(kopf, wetter string, zs []RaumZeile, y, hoechstens int) int 
 	return y + 10
 }
 
-func (b *blatt) liste(r RaumBild, seite, y int) {
-	b.wort("Einkaufen", 26, rand, y+30, color.Black)
-	if r.Liste != "" {
-		b.in(leicht(26), r.Liste, rand+wannW+10, y+30, Breite-2*rand-wannW-10, color.Black)
-		return
+// EinkaufSeite is the shopping list; leer stands there instead when there is nothing or no answer.
+func EinkaufSeite(zs []RaumZeile, leer string, seite int) (*image.Gray, []Feld) {
+	b := neu()
+	b.wort("Einkaufen", 34, rand, 66, color.Black)
+	b.knopf(image.Rect(346, 24, Breite-rand, 88), "Hinzufügen", Gehe, Hinzu)
+	if leer != "" {
+		b.in(leicht(27), leer, rand, 144, Breite-2*rand, color.Black)
 	}
-	je := max(1, (unten-40-y-54)/zeile)
-	b.blaettern(seite, (len(r.Einkauf)+je-1)/je, y+27)
-	y += 54
-	for _, z := range ausschnitt(r.Einkauf, seite, je) {
-		b.punkt(rand+16, float32(y+zeile/2), 14, false)
-		b.in(leicht(29), z.Text, rand+48, y+zeile/2+10, Breite-2*rand-48, color.Black)
-		b.feld(image.Rect(0, y, Breite, y+zeile), Haken, z.ID)
-		y += zeile
+	const hoch, je = 64, 9
+	y := 106
+	for _, z := range ausschnitt(zs, seite, je) {
+		b.punkt(rand+18, float32(y+hoch/2), 16, false)
+		b.in(leicht(31), z.Text, rand+54, y+hoch/2+11, Breite-2*rand-54, color.Black)
+		b.feld(image.Rect(0, y, Breite, y+hoch), Haken, z.ID)
+		y += hoch
 	}
+	b.blaettern(seite, (len(zs)+je-1)/je, unten+40)
+	b.zurueck("")
+	return b.Gray, b.felder
+}
+
+// Vorrat is a thing often bought; Drauf: it is on the list.
+type Vorrat struct {
+	Text  string
+	Drauf bool
+}
+
+// HinzuSeite is what is often bought: a tap puts it on the list, and it stays where it is, with its circle full.
+func HinzuSeite(vs []Vorrat, seite int) (*image.Gray, []Feld) {
+	b := neu()
+	b.wort("Was fehlt?", 34, rand, 66, color.Black)
+	if len(vs) == 0 {
+		b.in(leicht(27), "Hier steht bald, was ihr oft kauft.", rand, 144, Breite-2*rand, color.Black)
+	}
+	const hoch, je = 64, 18
+	for i, v := range ausschnitt(vs, seite, je) {
+		x, y := (i/9)*Breite/2, 106+i%9*hoch
+		b.punkt(float32(x+rand+18), float32(y+hoch/2), 16, v.Drauf)
+		b.in(leicht(28), v.Text, x+rand+48, y+hoch/2+10, Breite/2-rand-54, color.Black)
+		if !v.Drauf {
+			b.feld(image.Rect(x, y, x+Breite/2, y+hoch), Drauf, v.Text)
+		}
+	}
+	b.blaettern(seite, (len(vs)+je-1)/je, unten+40)
+	b.zurueck(Einkauf)
+	return b.Gray, b.felder
 }
 
 func ausschnitt[T any](alle []T, seite, je int) []T {
@@ -237,19 +286,40 @@ func (b *blatt) blaettern(seite, seiten, y int) {
 	}
 }
 
-// Minuten are the timers one can set with a finger.
-var Minuten = []int{1, 3, 5, 7, 10, 12, 15, 20, 25, 30, 45, 60}
+// Minuten are the timers one can set with a finger, Dazu by how much one can make them longer.
+var (
+	Minuten = []int{1, 3, 5, 7, 10, 12, 15, 20, 25, 30, 45, 60}
+	Dazu    = []int{1, 2, 3, 4, 5, 7, 10, 15, 20, 30, 45, 60}
+)
 
 // TimerSeite asks how long.
 func TimerSeite() (*image.Gray, []Feld) {
-	b := neu()
-	b.wort("Timer: wie viele Minuten?", 34, rand, 74, color.Black)
-	const w, h = 174, 126
-	for i, m := range Minuten {
-		x, y := rand+(i%3)*(w+15), 116+(i/3)*(h+15)
-		b.knopf(image.Rect(x, y, x+w, y+h), strconv.Itoa(m), Stellen, strconv.Itoa(m))
+	return minuten("Timer: wie viele Minuten?", "", Minuten, Stellen, Menue)
+}
+
+// LaengerSeite asks by how much t gets longer.
+func LaengerSeite(t RaumTimer) (*image.Gray, []Feld) {
+	name := t.Name
+	if name == "" {
+		name = "Timer"
 	}
-	b.zurueck(Menue)
+	return minuten(name+" verlängern", t.Rest+" · wie viele Minuten dazu?", Dazu, Mehr, "")
+}
+
+func minuten(kopf, satz string, ms []int, tun, zurueck string) (*image.Gray, []Feld) {
+	b := neu()
+	b.zeile(kopf, 34, rand, 60, Breite-2*rand)
+	b.in(leicht(26), satz, rand, 98, Breite-2*rand, color.Black)
+	const w, h = 174, 126
+	for i, m := range ms {
+		x, y := rand+(i%3)*(w+15), 122+(i/3)*(h+15)
+		wort := strconv.Itoa(m)
+		if tun == Mehr {
+			wort = "+" + wort
+		}
+		b.knopf(image.Rect(x, y, x+w, y+h), wort, tun, strconv.Itoa(m))
+	}
+	b.zurueck(zurueck)
 	return b.Gray, b.felder
 }
 

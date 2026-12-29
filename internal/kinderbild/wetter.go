@@ -57,7 +57,7 @@ func (b *blatt) scheibe(c color.Color, x, y, r float32) {
 }
 
 func (b *blatt) balken(x, y, w, h float32) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, h/2) })
+	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, min(w, h)/2) })
 }
 
 func (b *blatt) sonne(x, y, r float32) {
@@ -88,4 +88,14 @@ func (b *blatt) wolke(x, y float32) {
 
 func (b *blatt) tropfen(x, y, h float32) {
 	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x+2, y, x+7, y, x, y+h, x-5, y+h) })
+}
+
+// laenger is a clock with a plus: this timer gets more time.
+func (b *blatt) laenger(x, y float32) {
+	b.scheibe(color.Black, x-8, y, 18)
+	b.scheibe(color.White, x-8, y, 14.5)
+	b.balken(x-9.5, y-10, 3, 11.5)
+	b.balken(x-9.5, y-1.5, 10, 3)
+	b.balken(x+14, y-1.75, 15, 3.5)
+	b.balken(x+19.75, y-7.5, 3.5, 15)
 }

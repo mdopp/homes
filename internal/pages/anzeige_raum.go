@@ -2,6 +2,7 @@ package pages
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"image"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -26,10 +28,11 @@ const (
 )
 
 type raumStand struct {
-	wo       string // "" the room's page, kinderbild.Menue, Timers, Rezepte, or a recipe's number
+	wo       string // "" the room's page, kinderbild.Menue, Einkauf, Hinzu, Timers, Rezepte, Laenger with a timer, or a recipe's number
 	seite    int
 	rezepte  []azRezept // as they were when the page was opened
 	stumm    bool       // they were not reached
+	vorrat   []kinderbild.Vorrat
 	beruehrt time.Time
 }
 
@@ -106,9 +109,24 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 			s.stumm = err != nil
 			return err
 		}
+		if f.ID == kinderbild.Hinzu {
+			var err error
+			s.vorrat, err = vorratLesen(r.Context(), cfg.Einkauf)
+			return err
+		}
 		if f.ID == "" {
 			s.rezepte = nil
 		}
+	case kinderbild.Drauf:
+		i := slices.IndexFunc(s.vorrat, func(v kinderbild.Vorrat) bool { return v.Text == f.ID })
+		if i < 0 {
+			return anzeige.ErrWeg
+		}
+		if _, err := cfg.Einkauf.Dazu(r.Context(), []einkauf.Zeile{{Posten: einkauf.Parse(f.ID)}}); err != nil {
+			return err
+		}
+		s.vorrat = slices.Clone(s.vorrat)
+		s.vorrat[i].Drauf = true
 	case kinderbild.Raumist:
 		if err := anzeigeTat(r, cfg, *a, azFrage{Tun: "raum", Name: f.ID}); err != nil {
 			return err
@@ -118,11 +136,41 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		s.wo, s.seite = "", 0
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "timer", Name: f.ID + " Minuten", Sekunden: n * 60})
 	case kinderbild.Mehr:
-		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: f.ID, Sekunden: 60})
+		id := strings.TrimPrefix(s.wo, kinderbild.Laenger)
+		s.wo = ""
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: id, Sekunden: n * 60})
 	default: // haken, weg
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: f.Tun, ID: f.ID})
 	}
 	return nil
+}
+
+// vorratLesen is what was bought before, most often first, with what is ticked
+// off on the list now; what is still to be bought is not there.
+func vorratLesen(ctx context.Context, l *einkauf.Liste) (out []kinderbild.Vorrat, err error) {
+	if l == nil {
+		return nil, anzeige.ErrWeg
+	}
+	items, err := l.Lesen(ctx)
+	da := map[string]bool{}
+	for _, it := range items {
+		if !it.Done {
+			da[einkauf.Parse(it.Summary).Key()] = true
+		}
+	}
+	dazu := func(was string) {
+		if k := einkauf.Parse(was).Key(); !da[k] && len(out) < 72 { // four pages
+			da[k] = true
+			out = append(out, kinderbild.Vorrat{Text: was})
+		}
+	}
+	for _, was := range l.Frueher(200) {
+		dazu(was)
+	}
+	for _, it := range items {
+		dazu(it.Summary)
+	}
+	return out, err
 }
 
 func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, s raumStand) (*image.Gray, []kinderbild.Feld) {
@@ -138,7 +186,19 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		}
 		return kinderbild.Auswahl("Wo steht dieses Display?", zs, leer, kinderbild.Raumist, s.seite, "")
 	}
+	now, _ := cfg.clock()
 	switch n, err := strconv.Atoi(s.wo); {
+	case s.wo == kinderbild.Einkauf:
+		l := raumBild(anzeigeLesen(r, cfg, a), now)
+		return kinderbild.EinkaufSeite(l.Einkauf, l.Liste, s.seite)
+	case s.wo == kinderbild.Hinzu:
+		return kinderbild.HinzuSeite(s.vorrat, s.seite)
+	case strings.HasPrefix(s.wo, kinderbild.Laenger):
+		l := raumBild(anzeigeLesen(r, cfg, a), now)
+		if i := slices.IndexFunc(l.Timer, func(t kinderbild.RaumTimer) bool { return kinderbild.Laenger+t.ID == s.wo && !t.Um }); i >= 0 {
+			return kinderbild.LaengerSeite(l.Timer[i])
+		}
+		return kinderbild.Raum(l) // it rang meanwhile
 	case s.wo == kinderbild.Menue:
 		return kinderbild.MenueSeite()
 	case s.wo == kinderbild.Timers:
@@ -157,8 +217,7 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 		z := s.rezepte[n]
 		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite)
 	}
-	now, _ := cfg.clock()
-	return kinderbild.Raum(raumBild(anzeigeLesen(r, cfg, a), now), s.seite)
+	return kinderbild.Raum(raumBild(anzeigeLesen(r, cfg, a), now))
 }
 
 var wochentage = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}

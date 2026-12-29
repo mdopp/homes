@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -93,14 +94,32 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if a, _ = cfg.Anzeigen.Wer(key); a.Raum != raeume[0] {
 		t.Fatalf("it stands in %q", a.Raum)
 	}
-	dazu("Butter") // before the finger comes down, somewhere else
+	dazu("Butter")
+	tippen(kinderbild.Gehe, kinderbild.Einkauf)
+	dazu("Eier") // before the finger comes down, somewhere else
 	tippen(kinderbild.Haken, "*")
+	tippen(kinderbild.Gehe, "")
 	offen, _ := cfg.Einkauf.Lesen(t.Context())
 	for _, z := range offen {
 		if z.Done != (z.Summary == "Milch") {
 			t.Errorf("%s: done %v", z.Summary, z.Done)
 		}
 	}
+	tippen(kinderbild.Gehe, kinderbild.Einkauf)
+	tippen(kinderbild.Gehe, kinderbild.Hinzu)
+	if v := b.lesen(a.ID, now).vorrat; len(v) != 1 || v[0].Text != "Milch" {
+		t.Errorf("what was bought before, without what is on the list: %v", v)
+	}
+	tippen(kinderbild.Drauf, "Milch")
+	if v := b.lesen(a.ID, now).vorrat; !v[0].Drauf {
+		t.Error("the circle is still empty")
+	}
+	offen, _ = cfg.Einkauf.Lesen(t.Context())
+	if !slices.ContainsFunc(offen, func(z caldav.Item) bool { return z.Summary == "Milch" && !z.Done }) {
+		t.Errorf("milk is not on the list again: %v", offen)
+	}
+	tippen(kinderbild.Gehe, kinderbild.Einkauf)
+	tippen(kinderbild.Gehe, "")
 	tippen(kinderbild.Gehe, kinderbild.Menue)
 	tippen(kinderbild.Gehe, kinderbild.Timers)
 	tippen(kinderbild.Stellen, "10")
@@ -108,8 +127,9 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if len(ts) != 1 || ts[0].Bleibt(now) != 10*time.Minute {
 		t.Fatalf("%+v", ts)
 	}
-	tippen(kinderbild.Mehr, ts[0].ID)
-	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 11*time.Minute {
+	tippen(kinderbild.Gehe, kinderbild.Laenger+ts[0].ID)
+	tippen(kinderbild.Mehr, "5")
+	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 15*time.Minute {
 		t.Errorf("%+v", ts)
 	}
 	tippen(kinderbild.Weg, ts[0].ID)

@@ -316,8 +316,9 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
 - **A display that shows only pictures** (owner 2026-12-29: a room copes with a
   Kobo as with a phone or a tablet) gets any page as `bild.png` and answers with
   `tipp`, below: without a child's player it is its room's page, drawn from the
-  same answer as the tablet's (`anzeige_raum.go`): clock, timers, dates, the
-  list, the weather and the room's degrees, „Menü“ with the recipes and the
+  same answer as the tablet's (`anzeige_raum.go`): clock, timers (longer by
+  a choice of minutes), dates, the weather and the room's degrees, the shopping list behind its
+  button (with what is often bought, to put on it by a tap), „Menü“ with the recipes and the
   timers, or choose the room. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock and it may not. The Kobo's program: `kobo/README.md`.
