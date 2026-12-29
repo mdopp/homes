@@ -74,14 +74,18 @@ func (b *raumBilder) setzen(id string, s raumStand) {
 func (b *raumBilder) raum(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
 	now, _ := cfg.clock()
 	if r.URL.Path == kinderTippPfad {
-		x, y, ok := kinderFinger(w, r)
+		t, ok := kinderFinger(w, r)
 		if !ok {
 			return
 		}
 		b.mu.Lock()
 		felder := b.felder[a.ID]
 		b.mu.Unlock()
-		if f, ok := kinderbild.Wo(felder, x, y); ok {
+		f, ok := kinderbild.Wo(felder, t.X, t.Y)
+		if t.Taste != "" {
+			f, ok = tasteTut(felder, t.Taste), true
+		}
+		if ok {
 			if err := b.tun(r, cfg, &a, f, now); err != nil {
 				protokoll.Printf("homes: anzeige %s: %s: %v", protokoll.Wort(a.ID), f.Tun, err)
 			}
@@ -94,7 +98,26 @@ func (b *raumBilder) raum(w http.ResponseWriter, r *http.Request, cfg StartConfi
 	}
 	b.felder[a.ID] = felder
 	b.mu.Unlock()
+	if f, ok := kinderbild.Taste(felder); ok {
+		w.Header().Set(schildKopf, fmt.Sprintf("%d %d %d %d", f.Schild.Min.X, f.Schild.Min.Y, f.Schild.Max.X, f.Schild.Max.Y))
+	}
 	bildSagen(w, r, m)
+}
+
+// A reader with a key below its screen says so (tasteKopf) and learns where the
+// key's sign hangs, to answer a press at once (schildKopf: left, top, right, bottom).
+const (
+	tasteKopf  = "X-Homes-Taste"
+	schildKopf = "X-Homes-Schild"
+)
+
+// tasteTut is what the sign over the key says; held, or where none hangs, it
+// leads to the first page.
+func tasteTut(felder []kinderbild.Feld, wie string) kinderbild.Feld {
+	if f, ok := kinderbild.Taste(felder); ok && wie == tasteKurz {
+		return f
+	}
+	return kinderbild.Feld{Tun: kinderbild.Gehe}
 }
 
 func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f kinderbild.Feld, now time.Time) error {
@@ -149,6 +172,10 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		id := strings.TrimPrefix(s.wo, kinderbild.Laenger)
 		s.wo = ""
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: id, Sekunden: n * 60})
+	case kinderbild.Minute:
+		return anzeigeTat(r, cfg, *a, azFrage{Tun: "mehr", ID: f.ID, Sekunden: 60})
+	case kinderbild.Licht:
+		return anzeigeLicht(r.Context(), cfg, *a, f.ID == kinderbild.LichtAn)
 	case kinderbild.Pause, kinderbild.Weiter, kinderbild.Vorige, kinderbild.Naechste, kinderbild.Lauter, kinderbild.Leiser:
 		s.wo = kinderbild.Hoeren // paused, it stays in sight
 		return anzeigeTat(r, cfg, *a, azFrage{Tun: "musik", Name: musikWort[f.Tun]})
@@ -259,10 +286,17 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		return kinderbild.Auswahl("Rezepte", zs, leer, kinderbild.Gehe, s.seite, kinderbild.Menue)
 	case err == nil && n >= 0 && n < len(s.rezepte):
 		z := s.rezepte[n]
-		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite)
+		taste := kinderbild.RezeptTaste{Da: r.Header.Get(tasteKopf) != ""}
+		if taste.Da {
+			if ts := raumBild(lesen(), now).Timer; len(ts) > 0 && ts[0].Um {
+				taste.Um = &ts[0]
+			}
+		}
+		return kinderbild.Rezept(z.Titel, z.Zutaten, z.Schritte, s.seite, taste)
 	}
 	l := lesen()
 	bild := raumBild(l, now)
+	bild.Taste = r.Header.Get(tasteKopf) != ""
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
 	switch s.wo {
 	case kinderbild.Hoeren, kinderbild.Sender, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Podcasts:
@@ -330,6 +364,9 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 	}
 	for _, g := range l.Geraete {
 		out.Dinge = append(out.Dinge, kinderbild.RaumDing{ID: g.ID, Name: g.Name, Wort: g.Wort, An: g.An})
+		if g.Art == "light" && out.Licht != kinderbild.LichtAn {
+			out.Licht = map[bool]string{true: kinderbild.LichtAn, false: kinderbild.LichtAus}[g.An]
+		}
 	}
 	switch {
 	case slices.Contains(l.Stumm, "haus"):

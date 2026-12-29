@@ -2,6 +2,7 @@ package pages
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -102,6 +103,27 @@ func TestAnzeigeGeraete(t *testing.T) {
 	if err := anzeigeSchalten(t.Context(), cfg, a, "light.decke"); err == nil {
 		t.Error("switched without being at home")
 	}
+	// a reader's key: the room's lamps, all of them, and nothing else
+	for _, x := range []struct {
+		an   bool
+		will string
+	}{{true, "turn_on light.anrichte"}, {false, "turn_off light.anrichte turn_off light.decke"}, {true, "turn_on light.anrichte turn_on light.decke"}, {false, "turn_off light.anrichte turn_off light.decke"}} {
+		vorher := len(fake.Calls())
+		if err := anzeigeLicht(ctx, cfg, a, x.an); err != nil {
+			t.Fatal(err)
+		}
+		var tat []string
+		for _, c := range fake.Calls()[vorher:] {
+			tat = append(tat, c.Service+" "+fmt.Sprint(c.Data["entity_id"]))
+		}
+		if got := strings.Join(tat, " "); got != x.will {
+			t.Errorf("all lamps %v: %s", x.an, got)
+		}
+	}
+	if err := anzeigeLicht(t.Context(), cfg, a, true); err == nil {
+		t.Error("the key switches without being at home")
+	}
+	anzeigeSchalten(ctx, cfg, a, "light.decke") // on again, as before
 	for id, will := range map[string]string{"light.decke": "turn_off", "light.anrichte": "turn_on", "switch.kaffee": "turn_on", "cover.rollladen": "close_cover", "cover.verkehrt": "close_cover"} {
 		if err := anzeigeSchalten(ctx, cfg, a, id); err != nil {
 			t.Fatal(id, err)

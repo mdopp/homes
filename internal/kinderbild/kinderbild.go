@@ -46,10 +46,12 @@ const (
 	Leiser   = "leiser"
 )
 
-// Feld is where a finger does something.
+// Feld is where a finger does something; Schild is where its sign hangs, if the
+// reader's key does the same.
 type Feld struct {
 	Wo      image.Rectangle
 	Tun, ID string
+	Schild  image.Rectangle
 }
 
 // Ding is a podcast or a book with its cover; Bild nil: only its name.
@@ -73,6 +75,7 @@ const Stufen = 5
 type blatt struct {
 	*image.Gray
 	felder []Feld
+	hub    int // room kept at the bottom for the key's sign
 }
 
 func neu() *blatt {
@@ -82,7 +85,7 @@ func neu() *blatt {
 }
 
 func (b *blatt) feld(r image.Rectangle, tun, id string) {
-	b.felder = append(b.felder, Feld{r, tun, id})
+	b.felder = append(b.felder, Feld{Wo: r, Tun: tun, ID: id})
 }
 
 // Wo is the field under x, y; ok false when nothing is there.

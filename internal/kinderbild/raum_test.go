@@ -82,6 +82,18 @@ func TestRaumseiten(t *testing.T) {
 	sender := hoeren
 	sender.Musik = ruhig.Musik
 	sender.Auswahl.Mehrere, sender.Auswahl.Box = true, "Soundbar"
+	// a reader with a key: the lamps are off, unless said otherwise
+	taste := func(r RaumBild) RaumBild {
+		r.Taste = true
+		if r.Licht == "" {
+			r.Licht = LichtAus
+		}
+		return r
+	}
+	steht2, hell, dunkel := sender, frei, frei
+	stumm := *sender.Musik
+	stumm.Spielt = false
+	steht2.Musik, hell.Licht, dunkel.Taste = &stumm, LichtAn, true
 	type seite struct {
 		bild   *image.Gray
 		felder []Feld
@@ -118,8 +130,20 @@ func TestRaumseiten(t *testing.T) {
 		"timer":         {s(TimerSeite(Menue)), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:menue"},
 		"raeume":        {s(Auswahl("Wo steht dieses Display?", raeume, "", Raumist, 0, "")), "raum:Bad raum:Büro raum:Flur raum:Küche"},
 		"rezepte-leer":  {s(Auswahl("Rezepte", nil, "Noch kein Rezept da.", Gehe, 0, Menue)), "gehe:menue"},
-		"rezept":        {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 0)), "seite:1 gehe:rezepte"},
-		"rezept-2":      {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1)), "seite:0 gehe:rezepte"},
+		"rezept":        {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 0, RezeptTaste{})), "seite:1 gehe:rezepte"},
+		"rezept-2":      {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1, RezeptTaste{})), "seite:0 seite:2 gehe:rezepte"},
+		"taste-weg":     {s(Raum(taste(kueche()), "", 0)), "weg:a gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue weg:a"},
+		"taste-stopp":   {s(Raum(taste(stopp), "", 0)), "weg:n gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue weg:n"},
+		"taste-minute":  {s(Raum(taste(zweiMusik), "", 0)), "minute:n gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
+		"taste-pause":   {s(Raum(taste(ruhig), "", 0)), "pause: gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
+		"taste-weiter":  {s(Raum(taste(steht2), Hoeren, 0)), "weiter: gehe:termine gehe:einkauf gehe:zimmer gehe:menue weiter: leiser: lauter: spielen:1 spielen:2 gehe:boxen seite:1"},
+		"taste-licht":   {s(Raum(taste(hell), "", 0)), "licht:aus gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"taste-kauf":    {s(Raum(taste(liste), Einkauf, 0)), "licht:an gehe:hoeren gehe:termine gehe:zimmer gehe:menue haken:1 haken:2 haken:3 haken:4 haken:5 haken:6 gehe:hinzu seite:1"},
+		"taste-nichts":  {s(Raum(dunkel, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
+		"taste-rezept":  {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1, RezeptTaste{Da: true})), "seite:2 seite:0 seite:2 gehe:rezepte"},
+		"taste-lang":    {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 2, RezeptTaste{Da: true})), "seite:3 seite:1 seite:3 gehe:rezepte"},
+		"taste-ende":    {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 9, RezeptTaste{Da: true})), "gehe: seite:3 gehe:rezepte"},
+		"taste-um":      {s(Rezept("Apfelkuchen", nil, schritte, 0, RezeptTaste{Da: true, Um: &RaumTimer{ID: "n", Name: "Nudeln", Um: true}})), "weg:n seite:1 gehe:rezepte"},
 		"laeuft":        {s(Raum(einer, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
 		"zwei":          {s(Raum(zwei, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
 		"zwei-musik":    {s(Raum(zweiMusik, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue gehe:timers gehe:laenger:n"},
@@ -140,7 +164,7 @@ func TestRaumseiten(t *testing.T) {
 				t.Errorf("%s: %s is no place for a finger: %v", name, a.Tun, a.Wo)
 			}
 			for _, b := range x.felder[i+1:] {
-				if a.Wo.Overlaps(b.Wo) {
+				if a.Schild.Empty() && a.Wo.Overlaps(b.Wo) { // the sign hangs over what stands at the bottom
 					t.Errorf("%s: %s and %s overlap", name, a.Tun, b.Tun)
 				}
 			}
@@ -156,6 +180,29 @@ func TestRaumseiten(t *testing.T) {
 			png.Encode(f, x.bild)
 			f.Close()
 		}
+	}
+}
+
+// Der Finger auf dem Schild und die Taste darunter tun dasselbe; ohne Taste hängt keins.
+func TestSchildUndTaste(t *testing.T) {
+	r := kueche()
+	r.Timer = []RaumTimer{{ID: "n", Name: "Nudeln", Rest: "12 min"}}
+	if _, fs := Raum(r, "", 0); len(fs) == 0 {
+		t.Fatal("no fields")
+	} else if f, ok := Taste(fs); ok {
+		t.Errorf("a sign without a key: %+v", f)
+	}
+	r.Taste = true
+	b, fs := Raum(r, "", 0)
+	f, ok := Taste(fs)
+	if !ok || f.Tun != Minute || f.ID != "n" || f.Schild.Max.Y != Hoehe || f.Schild.Min.X+f.Schild.Max.X != Breite {
+		t.Fatalf("%+v", f)
+	}
+	if g, _ := Wo(fs, Breite/2, Hoehe-10); g != f {
+		t.Errorf("a finger on the sign does %+v", g)
+	}
+	if b.GrayAt(f.Schild.Min.X+6, Hoehe-3).Y != 255 {
+		t.Error("the sign is not light on the black strip")
 	}
 }
 

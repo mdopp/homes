@@ -45,10 +45,10 @@ func strom(es ...ereignis) *bytes.Buffer {
 }
 
 func TestATouchIsSaidTurnedWhenTheFingerLeaves(t *testing.T) {
-	tipps, tasten := make(chan punkt, 1), make(chan struct{}, 1)
+	tipps, tasten, haus := make(chan punkt, 1), make(chan struct{}, 1), make(chan string, 1)
 	// a finger at 100, 700 of the picture: the panel says ABS_X 700, ABS_Y 599-100
 	hoeren(strom(ereignis{evAbs, absX, 700}, ereignis{evAbs, absY, 499}, ereignis{evAbs, absDruck, 101}, ereignis{},
-		ereignis{evAbs, absDruck, 0}, ereignis{}, ereignis{evKey, tasteAn, 1}, ereignis{evKey, tasteAn, 0}), tipps, tasten)
+		ereignis{evAbs, absDruck, 0}, ereignis{}, ereignis{evKey, tasteAn, 1}, ereignis{evKey, tasteAn, 0}, ereignis{evKey, tasteHaus, 1}, ereignis{evKey, tasteHaus, 0}), tipps, tasten, haus)
 	select {
 	case p := <-tipps:
 		if p != (punkt{100, 700}) {
@@ -59,6 +59,48 @@ func TestATouchIsSaidTurnedWhenTheFingerLeaves(t *testing.T) {
 	}
 	if len(tasten) != 1 {
 		t.Error("the switch was not heard")
+	}
+	if len(haus) != 1 || <-haus != tasteKurz {
+		t.Error("the key was not heard")
+	}
+}
+
+func TestTheKeyHeldIsSaidOnceAndWhileItIsHeld(t *testing.T) {
+	var h halter
+	wie := make(chan string, 3)
+	h.nimm(1, func(s string) { wie <- s })
+	h.nimm(2, func(s string) { wie <- s }) // the kernel repeats a held key
+	select {
+	case s := <-wie:
+		if s != tasteLang {
+			t.Error(s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing said")
+	}
+	if h.nimm(0, func(s string) { wie <- s }); len(wie) != 0 {
+		t.Errorf("letting go says %s as well", <-wie)
+	}
+}
+
+func TestTheKeyTurnsItsSignOverAndTellsHomes(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	h.schild = "200 770 400 800"
+	s.antwort(s.h.bild())
+	n := len(b.bilder)
+	if wie := s.haus(tasteKurz); wie != "" || !slices.Equal(h.tasten, []string{tasteKurz}) {
+		t.Fatalf("%q %v", wie, h.tasten)
+	}
+	if m := b.bilder[n]; m.GrayAt(300, 780).Y != 0 || m.GrayAt(300, 760).Y != 255 || len(b.wo) == 0 {
+		t.Error("the sign did not turn over at once")
+	}
+	if b.letztes().GrayAt(300, 780).Y != 255 {
+		t.Error("it stays turned over")
+	}
+	h.schild = ""
+	h.tipps = append(h.tipps, punkt{})
+	if s.antwort(s.h.bild()); !s.h.schild.Empty() {
+		t.Error("an old sign is kept")
 	}
 }
 
@@ -117,6 +159,8 @@ type haus struct {
 	stumm  bool
 	akku   int
 	wieder string
+	schild string
+	tasten []string
 }
 
 func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -126,6 +170,7 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Code    string
 		X, Y    int
 		Prozent int
+		Taste   string
 	}
 	json.NewDecoder(r.Body).Decode(&in)
 	if h.wieder != "" {
@@ -149,7 +194,14 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{}`))
 		return
 	case r.URL.Path == "/napi/anzeige/tipp":
-		h.tipps = append(h.tipps, punkt{in.X, in.Y})
+		if in.Taste != "" {
+			h.tasten = append(h.tasten, in.Taste)
+		} else {
+			h.tipps = append(h.tipps, punkt{in.X, in.Y})
+		}
+	}
+	if h.schild != "" && r.Header.Get("X-Homes-Taste") != "" {
+		w.Header().Set("X-Homes-Schild", h.schild)
 	}
 	marke := string(rune('a' + len(h.tipps)))
 	if r.Header.Get("If-None-Match") == marke {
@@ -175,7 +227,7 @@ func neuerSpieler(t *testing.T, key string) (*spieler, *brett, *haus, chan punkt
 	t.Cleanup(srv.Close)
 	b := &brett{}
 	tipps, tasten := make(chan punkt, 9), make(chan struct{}, 1)
-	return &spieler{g: b, h: &homes{c: srv.Client(), server: srv.URL, schluesel: key}, e: ereignisse{tipps, tasten}, an: true}, b, h, tipps, tasten
+	return &spieler{g: b, h: &homes{c: srv.Client(), server: srv.URL, schluesel: key}, e: ereignisse{tipps, tasten, make(chan string, 1)}, an: true}, b, h, tipps, tasten
 }
 
 // mitte is where a page's button is touched.
@@ -260,11 +312,15 @@ func TestSentAwayItAsksForANewNumber(t *testing.T) {
 }
 
 func TestTheWayBackToTheKobo(t *testing.T) {
-	s, _, _, tipps, tasten := neuerSpieler(t, "homes_display_x")
+	s, brett, _, tipps, tasten := neuerSpieler(t, "homes_display_x")
 	tasten <- struct{}{}
 	p := mitte(t, satz("", "", knopf{"", zurueck}, knopf{"", neuStarten}, knopf{"", normal}), normal)
 	go func() {
-		time.Sleep(300 * time.Millisecond)
+		for da := 0; da < 2; time.Sleep(10 * time.Millisecond) { // Homes' picture, then the menu
+			brett.mu.Lock()
+			da = len(brett.bilder)
+			brett.mu.Unlock()
+		}
 		tipps <- p
 	}()
 	if wie := s.spielen(); wie != normal {

@@ -67,11 +67,15 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := &raumBilder{}
+	hatTaste := false
 	ruf := func(pfad, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest("GET", pfad, nil)
 		if body != "" {
 			r = httptest.NewRequest("POST", pfad, strings.NewReader(body))
+		}
+		if hatTaste {
+			r.Header.Set(tasteKopf, "ja")
 		}
 		a, _ = cfg.Anzeigen.Wer(key)
 		rec := httptest.NewRecorder()
@@ -156,6 +160,43 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if b.lesen(a.ID, now).wo != "" {
 		t.Error("a list nobody looks at stays")
 	}
+
+	// the key below a reader's screen does what its sign says; held, it leads to the first page
+	if ruf(kinderBildPfad, "").Header().Get(schildKopf) != "" {
+		t.Error("a sign for a reader without a key")
+	}
+	hatTaste = true
+	druecken := func(wie string) string {
+		return ruf(kinderTippPfad, `{"taste":"`+wie+`"}`).Header().Get(schildKopf)
+	}
+	if err := cfg.Anzeigen.Starten(a.Raum, "Nudeln", 5*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if ruf(kinderBildPfad, "").Header().Get(schildKopf) == "" {
+		t.Error("nobody says what the key does")
+	}
+	druecken(tasteKurz)
+	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 6*time.Minute {
+		t.Errorf("a minute more: %+v", ts)
+	}
+	tippen(kinderbild.Gehe, kinderbild.Menue)
+	tippen(kinderbild.Gehe, kinderbild.Rezepte)
+	tippen(kinderbild.Gehe, "0")
+	druecken(tasteKurz)
+	if s := b.lesen(a.ID, now); s.wo != "0" || s.seite != 1 {
+		t.Errorf("the next step: %+v", s)
+	}
+	now = now.Add(7 * time.Minute)
+	ruf(kinderBildPfad, "")
+	druecken(tasteKurz)
+	if len(cfg.Anzeigen.Timer(a.Raum)) != 0 || b.lesen(a.ID, now).seite != 1 {
+		t.Errorf("it rang while cooking: %+v", b.lesen(a.ID, now))
+	}
+	druecken(tasteLang)
+	if s := b.lesen(a.ID, now); s.wo != "" {
+		t.Errorf("held: %+v", s)
+	}
+	hatTaste = false
 
 	marke := ruf(kinderBildPfad, "").Header().Get("ETag")
 	r := httptest.NewRequest("GET", kinderBildPfad, nil)

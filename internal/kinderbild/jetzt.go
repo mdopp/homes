@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"strings"
 
+	"golang.org/x/image/font"
 	"golang.org/x/image/vector"
 )
 
@@ -79,7 +80,7 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 		return jetztY - 12
 	}
 	b.wetter(r)
-	return bis
+	return bis - b.hub
 }
 
 func (b *blatt) streifen(oben int) {
@@ -104,6 +105,13 @@ func (b *blatt) gross(ts []RaumTimer) {
 		g := passt(name, w, 88, 64, 44)
 		name = kurz(name, g, w)
 		b.wort(name, g, (Breite-breit(name, g))/2, jetztY+90, color.White)
+		if b.hub > 0 { // the sign over the key says „Weg“
+			if s := "Und sag „Stop“"; t.Klingelt {
+				b.in(leicht(27), s, (Breite-font.MeasureString(leicht(27), s).Ceil())/2, jetztY+138, Breite, color.White)
+			}
+			b.feld(image.Rect(0, jetztY, Breite, Hoehe), Weg, t.ID)
+			return
+		}
 		x := (Breite - 220) / 2
 		if t.Klingelt { // this device hears only a word, or its own button
 			x = rand
@@ -127,7 +135,7 @@ func (b *blatt) gross(ts []RaumTimer) {
 		}
 		unter += ts[1].Rest
 	}
-	b.in(leicht(28), unter, rand, jetztY+158, Breite-2*rand, color.White)
+	b.in(leicht(28), unter, rand, jetztY+158-b.hub/2, Breite-2*rand, color.White)
 	b.laenger(color.White, color.Black, 506, jetztY+72, 2.4)
 	b.feld(image.Rect(0, jetztY, 440, Hoehe), Gehe, Timers)
 	b.feld(image.Rect(440, jetztY, Breite, Hoehe), Gehe, Laenger+t.ID)
@@ -147,9 +155,10 @@ func (b *blatt) wetter(r RaumBild) {
 	if r.Draussen == "" && r.Wort == "" {
 		return
 	}
+	wetterY := wetterY - b.hub
 	b.strich(wetterY-14, 2)
 	x := rand
-	if b.himmel(r.Himmel, rand+36, wetterY+56) {
+	if b.himmel(r.Himmel, rand+36, float32(wetterY+56)) {
 		x = rand + 100
 	}
 	if r.Draussen != "" {

@@ -48,9 +48,10 @@ type homes struct {
 	c         *http.Client
 	server    string
 	schluesel string
-	marke     string        // of the picture shown
-	ruhe      time.Duration // so long without a finger the radio may go off; 0: never, the page has a clock
-	wieder    time.Time     // when the picture is another one, zero: not said
+	marke     string          // of the picture shown
+	ruhe      time.Duration   // so long without a finger the radio may go off; 0: never, the page has a clock
+	wieder    time.Time       // when the picture is another one, zero: not said
+	schild    image.Rectangle // where the picture says what the key does; empty: nowhere
 }
 
 func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Header, []byte, error) {
@@ -69,6 +70,7 @@ func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Heade
 	if h.schluesel != "" {
 		r.Header.Set("Authorization", "Bearer "+h.schluesel)
 	}
+	r.Header.Set("X-Homes-Taste", "ja") // this Kobo has a key below its screen
 	if marke != "" {
 		r.Header.Set("If-None-Match", marke)
 	}
@@ -91,6 +93,11 @@ func (h *homes) tipp(p punkt) (*image.Gray, error) {
 	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]int{"x": p.X, "y": p.Y}, ""))
 }
 
+// taste is the picture after the key, kurz or lang.
+func (h *homes) taste(wie string) (*image.Gray, error) {
+	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]string{"taste": wie}, ""))
+}
+
 func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image.Gray, error) {
 	h.wieder = time.Time{}
 	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wieder")); e == nil && n > 0 { // a map without it is nil, and says ""
@@ -111,6 +118,8 @@ func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image
 		return nil, err
 	}
 	h.marke = kopf.Get("ETag")
+	h.schild = image.Rectangle{}
+	fmt.Sscan(kopf.Get("X-Homes-Schild"), &h.schild.Min.X, &h.schild.Min.Y, &h.schild.Max.X, &h.schild.Max.Y)
 	s, _ := strconv.Atoi(kopf.Get("X-Homes-Schlaf"))
 	h.ruhe = time.Duration(s) * time.Second
 	g := leer()
