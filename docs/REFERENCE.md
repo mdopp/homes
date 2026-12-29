@@ -295,6 +295,13 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **The weather** (`anzeige_wetter.go`, owner 2026-12-29): `wetter` is what a
+  weather entity of Home Assistant says (`grad`, `art` its condition, `wort`,
+  `heute` and `morgen` as „2 bis 7°, Regen“ from `weather.get_forecasts`). A
+  temperature sensor whose room or name is outside (Garten, Terrasse, Balkon,
+  Außen…, Wetterstation) gives `grad` instead, `hier: true`; of several the
+  coldest. No weather entity and no such sensor: no `wetter`. Homes asks no
+  service itself; laib's `WETTER` adds Met.no to Home Assistant.
 - **A voice device beside a display** (owner 2026-12-29): the room pairs them
   (`anzeige_stimme.go`). While a device with Home Assistant's `timer_list`
   (2026.12; a Voice PE) stands in the display's room, that list is the room's

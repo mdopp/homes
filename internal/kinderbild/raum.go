@@ -31,13 +31,15 @@ const (
 
 // RaumBild is what is known of the room now.
 type RaumBild struct {
-	Uhr, Tag, Name string
-	Timer          []RaumTimer
-	Heute, Morgen  []RaumZeile
-	Kalender       string // instead of both, when it does not answer
-	Einkauf        []RaumZeile
-	Liste          string // instead of the list, when there is nothing or no answer
-	Unten          string // what plays, the power
+	Uhr, Tag, Name            string
+	Timer                     []RaumTimer
+	Heute, Morgen             []RaumZeile
+	Kalender                  string // instead of both, when it does not answer
+	Einkauf                   []RaumZeile
+	Liste                     string // instead of the list, when there is nothing or no answer
+	Unten                     string // what plays, the power
+	Grad                      string // „draußen 8°“, or nothing
+	WetterHeute, WetterMorgen string
 }
 
 // RaumTimer is one with what is left in words; Um: it rang. Klingelt: a voice device in the room rings, which only listens to a word.
@@ -98,7 +100,13 @@ func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
 	b := neu()
 	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
 	b.rechts(leicht(27), r.Tag, 58, 290)
-	b.rechts(leicht(27), r.Name, 96, 290)
+	wo := r.Name
+	if r.Grad != "" { // a long room's name gives way
+		if wo += ", " + r.Grad; font.MeasureString(leicht(27), wo).Ceil() > 290 {
+			wo = r.Grad
+		}
+	}
+	b.rechts(leicht(27), wo, 96, 290)
 	b.strich(124, 3)
 	y := 134
 	for _, t := range r.Timer[:min(meTimer, len(r.Timer))] {
@@ -110,8 +118,8 @@ func Raum(r RaumBild, seite int) (*image.Gray, []Feld) {
 		b.in(leicht(26), r.Kalender, rand, y+28, Breite-2*rand, color.Black)
 		y += 50
 	} else {
-		y = b.tag("Heute", r.Heute, y, meHeute)
-		y = b.tag("Morgen", r.Morgen, y, meMorg)
+		y = b.tag("Heute", r.WetterHeute, r.Heute, y, meHeute)
+		y = b.tag("Morgen", r.WetterMorgen, r.Morgen, y, meMorg)
 	}
 	b.strich(y, 2)
 	b.liste(r, seite, y+8)
@@ -146,13 +154,21 @@ func (b *blatt) timer(t RaumTimer, y int) {
 	b.knopf(image.Rect(488, y, Breite-rand, y+58), "Weg", Weg, t.ID)
 }
 
-func (b *blatt) tag(kopf string, zs []RaumZeile, y, hoechstens int) int {
+func (b *blatt) tag(kopf, wetter string, zs []RaumZeile, y, hoechstens int) int {
 	b.wort(kopf, 26, rand, y+28, color.Black)
-	if len(zs) == 0 {
+	if len(zs) == 0 && wetter == "" {
 		b.in(leicht(26), "nichts", rand+wannW, y+28, 300, color.Black)
 		return y + 44
 	}
-	if n := len(zs) - hoechstens; n > 0 {
+	if len(zs) == 0 {
+		zs = []RaumZeile{{Text: "Kein Termin"}}
+	}
+	n, w := len(zs)-hoechstens, Breite-2*rand-wannW
+	if n > 0 {
+		w -= 170
+	}
+	b.in(leicht(26), wetter, rand+wannW, y+28, w, color.Black)
+	if n > 0 {
 		b.rechts(leicht(24), "und "+zahl(n)+" mehr", y+28, 200)
 	}
 	y += 36
