@@ -65,14 +65,24 @@ func (n netz) psk() string {
 	return hex.EncodeToString(out[:32])
 }
 
-func (n netz) konf() string {
-	return fmt.Sprintf("ctrl_interface=/var/run/wpa_supplicant\nap_scan=1\nnetwork={\n\tssid=%s\n\tscan_ssid=1\n\tproto=RSN WPA\n\tkey_mgmt=WPA-PSK\n\tpsk=%s\n}\n",
-		hex.EncodeToString([]byte(n.Name)), n.psk())
+// The ways to join, tried in this order. The Kobo Touch's radio is asked to
+// look for a network of no name when wpa_supplicant starts, and is then too
+// busy to scan (seen 2026-12-29: „scan complete: 13“); with ap_scan=2 it is
+// told the network and looks for it itself.
+var wege = []struct{ Name, Kopf, Netz string }{
+	{"der Funk sucht selbst, WPA2", "ap_scan=2", "proto=RSN\n\tpairwise=CCMP\n\tgroup=CCMP"},
+	{"der Funk sucht selbst, WPA2 gemischt", "ap_scan=2", "proto=RSN\n\tpairwise=CCMP\n\tgroup=TKIP"},
+	{"erst suchen, dann anmelden", "ap_scan=1", "proto=RSN WPA"},
+}
+
+func (n netz) konf(kopf, art string) string {
+	return fmt.Sprintf("ctrl_interface=/var/run/wpa_supplicant\n%s\nnetwork={\n\tssid=%s\n\tkey_mgmt=WPA-PSK\n\t%s\n\tpsk=%s\n}\n",
+		kopf, hex.EncodeToString([]byte(n.Name)), art, n.psk())
 }
 
 var (
 	macs    = regexp.MustCompile(`(?i)\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b`)
-	worte   = regexp.MustCompile(`(?i)CTRL-EVENT|reason|4-Way|handshake|associat|authenticat|reject|timeout|timed out|State:|WPA: |failed|mismatch|ioctl`)
+	worte   = regexp.MustCompile(`(?i)CTRL-EVENT|reason|4-Way|handshake|associat|authenticat|reject|timeout|timed out|State:|WPA: |failed|mismatch|ioctl|EAPOL|group`)
 	inGaens = regexp.MustCompile(`'[^']*'|"[^"]*"`)
 )
 
@@ -81,7 +91,7 @@ var (
 func still(log string, geheim ...string) string {
 	var out []string
 	for _, l := range strings.Split(log, "\n") {
-		if !worte.MatchString(l) || strings.Contains(l, "hexdump") {
+		if !worte.MatchString(l) || strings.Contains(l, "hexdump") || strings.Contains(l, "perstate") {
 			continue
 		}
 		l = inGaens.ReplaceAllString(macs.ReplaceAllString(l, "<mac>"), "<name>")
@@ -94,8 +104,8 @@ func still(log string, geheim ...string) string {
 			out = append(out, l)
 		}
 	}
-	if len(out) > 120 {
-		out = append(out[:80], out[len(out)-40:]...)
+	if len(out) > 60 {
+		out = append(out[:35], out[len(out)-25:]...)
 	}
 	return strings.Join(out, "\n")
 }
@@ -143,51 +153,90 @@ func lauf(name string, a ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// anmelden joins n and writes down every step, never the name nor the password.
-func anmelden(n netz, b *bericht) bool {
-	schnittstelle := os.Getenv("INTERFACE")
-	if schnittstelle == "" {
-		schnittstelle = "wlan0"
+const konf, wpaLog = "/tmp/homes-wpa.conf", "/tmp/homes-wpa.log"
+
+func schnittstelle() string {
+	if s := os.Getenv("INTERFACE"); s != "" {
+		return s
 	}
-	const konf, log = "/tmp/homes-wpa.conf", "/tmp/homes-wpa.log"
-	if err := os.WriteFile(konf, []byte(n.konf()), 0o600); err != nil {
-		b.sagt("wlan: %v", err)
-		return false
-	}
-	defer os.Remove(konf)
+	return "wlan0"
+}
+
+// starten runs wpa_supplicant anew with this configuration.
+func starten(text string) error {
+	exec.Command("wpa_cli", "-i", schnittstelle(), "terminate").Run()
 	exec.Command("killall", "wpa_supplicant").Run()
-	time.Sleep(time.Second)
-	f, err := os.Create(log)
+	time.Sleep(2 * time.Second)
+	if err := os.WriteFile(konf, []byte(text), 0o600); err != nil {
+		return err
+	}
+	f, err := os.Create(wpaLog)
 	if err != nil {
-		b.sagt("wlan: %v", err)
-		return false
+		return err
 	}
 	defer f.Close()
-	c := exec.Command("wpa_supplicant", "-D", "wext", "-d", "-i", schnittstelle, "-O", "/var/run/wpa_supplicant", "-c", konf)
+	c := exec.Command("wpa_supplicant", "-D", "wext", "-d", "-s", "-i", schnittstelle(), "-C", "/var/run/wpa_supplicant", "-c", konf)
 	c.Stdout, c.Stderr = f, f
-	if err := c.Start(); err != nil {
-		b.sagt("wpa_supplicant: %v", err)
-		return false
+	return c.Start()
+}
+
+// umsehen says how many networks the radio hears and how those of wlan.txt
+// want to be spoken to; no other is described, and none named.
+func umsehen(netze []netz, b *bericht) {
+	defer os.Remove(konf)
+	if err := starten("ctrl_interface=/var/run/wpa_supplicant\nap_scan=0\n"); err != nil {
+		b.sagt("umsehen: %v", err)
+		return
 	}
-	stand, drin := "", false
-	for i := range 100 {
+	scan := ""
+	for i := range 6 {
+		time.Sleep(3 * time.Second)
+		if i%2 == 0 {
+			b.sagt("suchen: %.60s", lauf("wpa_cli", "-i", schnittstelle(), "scan"))
+			continue
+		}
+		if scan = lauf("wpa_cli", "-i", schnittstelle(), "scan_results"); strings.Count(scan, "\n") > 0 {
+			break
+		}
+	}
+	b.sagt("gehört: %d Netze", strings.Count(scan, "\n"))
+	for i, n := range netze {
+		b.sagt("Netz %d: %s", i+1, strings.Join(gesehen(scan, n.Name), "; "))
+	}
+}
+
+// anmelden joins n, one way after the other, and writes down every step,
+// never the name nor the password.
+func anmelden(n netz, b *bericht) bool {
+	defer os.Remove(konf)
+	for _, w := range wege {
+		b.sagt("-- %s", w.Name)
+		if err := starten(n.konf(w.Kopf, w.Netz)); err != nil {
+			b.sagt("wpa_supplicant: %v", err)
+			return false
+		}
+		if verbunden(b) {
+			return true
+		}
+		raw, _ := os.ReadFile(wpaLog)
+		b.sagt("--- wpa_supplicant\n%s\n---", still(string(raw), n.Name, n.Wort, n.psk(), hex.EncodeToString([]byte(n.Name))))
+	}
+	return false
+}
+
+func verbunden(b *bericht) bool {
+	stand := ""
+	for i := range 60 {
 		time.Sleep(500 * time.Millisecond)
-		for _, l := range strings.Split(lauf("wpa_cli", "-i", schnittstelle, "status"), "\n") {
+		for _, l := range strings.Split(lauf("wpa_cli", "-i", schnittstelle(), "status"), "\n") {
 			if s, ok := strings.CutPrefix(l, "wpa_state="); ok && s != stand {
 				stand = s
 				b.sagt("%4.1f s: %s", float64(i)/2, s)
 			}
 		}
-		if drin = stand == "COMPLETED"; drin {
-			break
+		if stand == "COMPLETED" {
+			return true
 		}
 	}
-	for _, l := range gesehen(lauf("wpa_cli", "-i", schnittstelle, "scan_results"), n.Name) {
-		b.sagt("Netz: %s", l)
-	}
-	if !drin {
-		raw, _ := os.ReadFile(log)
-		b.sagt("--- wpa_supplicant\n%s\n---", still(string(raw), n.Name, n.Wort, n.psk(), hex.EncodeToString([]byte(n.Name))))
-	}
-	return drin
+	return false
 }

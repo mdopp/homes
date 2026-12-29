@@ -10,11 +10,13 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -96,7 +98,7 @@ func finger(s *schirm, b *bericht) bool {
 	anzahl, arten := make([]atomic.Int32, len(namen)), make([]atomic.Value, len(namen))
 	for i, n := range namen {
 		arten[i].Store("")
-		f, err := os.Open(n)
+		fd, err := syscall.Open(n, syscall.O_RDONLY, 0) // read as it blocks: this kernel is of 2010
 		if err != nil {
 			b.sagt("Eingabe %s: %v", n, err)
 			continue
@@ -104,7 +106,7 @@ func finger(s *schirm, b *bericht) bool {
 		go func() {
 			var t tipper
 			for {
-				e, err := lesen(f)
+				e, err := lesen(leser(fd))
 				if err != nil {
 					return
 				}
@@ -119,7 +121,9 @@ func finger(s *schirm, b *bericht) bool {
 	}
 	b.sagt("Eingaben: %d", len(namen))
 	b.sagt("%s", geraete())
+	vorher := stoerung()
 	defer func() {
+		b.sagt("Fingerfeld vorher: %s\nFingerfeld nachher: %s", vorher, stoerung())
 		for i := range namen {
 			b.sagt("%s: %d Meldungen %s", namen[i], anzahl[i].Load(), arten[i].Load())
 		}
@@ -128,6 +132,7 @@ func finger(s *schirm, b *bericht) bool {
 	for i := range ziele {
 		if i > 0 {
 			s.zeigen(bild(fmt.Sprintf("punkt%d", i)), ganz)
+			wecken()
 		}
 		select {
 		case p := <-tipps:
@@ -158,6 +163,33 @@ func wecken() string {
 	return "nein"
 }
 
+// leser reads a file descriptor without Go's poller in between.
+type leser int
+
+func (l leser) Read(p []byte) (int, error) {
+	n, err := syscall.Read(int(l), p)
+	if n <= 0 && err == nil {
+		err = io.EOF
+	}
+	return max(n, 0), err
+}
+
+// stoerung is how often the touch panel called the processor: does it see a
+// finger at all?
+func stoerung() string {
+	raw, _ := os.ReadFile("/proc/interrupts")
+	var out []string
+	for _, l := range strings.Split(string(raw), "\n") {
+		if s := strings.ToLower(l); strings.Contains(s, "neo") || strings.Contains(s, "touch") || strings.Contains(s, "zforce") || strings.Contains(s, "-ts") || strings.Contains(s, "_ts") {
+			out = append(out, strings.Join(strings.Fields(l), " "))
+		}
+	}
+	if out == nil {
+		return "nicht genannt: " + strings.Join(strings.Fields(string(raw)), " ")
+	}
+	return strings.Join(out, "; ")
+}
+
 // geraete are the input devices' names, as the kernel lists them.
 func geraete() string {
 	raw, _ := os.ReadFile("/proc/bus/input/devices")
@@ -181,6 +213,7 @@ func wlan(b *bericht) bool {
 	b.sagt("Funk an: %v", funkAn())
 	b.sagt("WLAN: %.900s", lauf("/bin/sh", "/usr/local/homes/wlan", map[bool]string{true: "an", false: "alles"}[eigenes]))
 	if eigenes {
+		umsehen(netze, b)
 		drin := false
 		for i, n := range netze {
 			b.sagt("== Netz %d", i+1)

@@ -45,7 +45,7 @@ func TestTheReportNamesNoNetworkAndNoPassword(t *testing.T) {
 	if !strings.Contains(got, "reason=15") || strings.Contains(got, "something else") {
 		t.Error(got)
 	}
-	if k := n.konf(); strings.Contains(k, "Netz A") || !strings.Contains(k, "ssid=4e65747a2041") {
+	if k := n.konf(wege[0].Kopf, wege[0].Netz); strings.Contains(k, "Netz A") || !strings.Contains(k, "ssid=4e65747a2041") || !strings.Contains(k, "ap_scan=2") {
 		t.Error(k)
 	}
 	if g := gesehen("0a:1b:2c:3d:4e:5f\t2437\t-40\t[WPA2-PSK-CCMP]\tNetz A\nff\t1\t2\t3\tAnderes", "Netz A"); len(g) != 1 || g[0] != "2437 MHz -40 [WPA2-PSK-CCMP]" {
