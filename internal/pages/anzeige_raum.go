@@ -174,6 +174,12 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 		return out
 	}
 	out.Heute, out.Morgen = zeilen(l.Heute), zeilen(l.Morgen)
+	if w := l.Wetter; w != nil {
+		out.WetterHeute, out.WetterMorgen = w.Heute, w.Morgen
+		if w.Grad != nil {
+			out.Grad = "draußen " + gradWort(*w.Grad)
+		}
+	}
 	if slices.Contains(l.Stumm, "kalender") {
 		out.Kalender = "Der Kalender antwortet gerade nicht."
 	}

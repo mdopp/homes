@@ -51,6 +51,7 @@ type (
 		Einkauf []azDing  `json:"einkauf"`          // what is still to buy
 		Laeuft  *azLaeuft `json:"laeuft,omitempty"` // this room's, else what plays elsewhere
 		Strom   *azStrom  `json:"strom,omitempty"`
+		Wetter  *azWetter `json:"wetter,omitempty"`
 		An      []string  `json:"an"` // the lamps that are on
 		Timer   []azTimer `json:"timer"`
 		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
@@ -270,7 +271,7 @@ func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort
 		func(ctx context.Context) { out.Raeume, _ = anzeigeRaeume(ctx, cfg) },
 		func(ctx context.Context) { kalErr = out.kalender(ctx, cfg, now, loc) },
 		func(ctx context.Context) { einErr = out.einkauf(ctx, cfg) },
-		func(ctx context.Context) { haErr = out.haus(ctx, cfg, a.Raum) },
+		func(ctx context.Context) { haErr = out.haus(ctx, cfg, a.Raum, now.In(loc)) },
 		func(ctx context.Context) { boxErr = out.laeuft(ctx, cfg, a.Raum) })
 	logErrs("anzeige", map[string]error{"calendar": kalErr, "shopping": einErr, "home assistant": haErr, "speakers": boxErr})
 	for _, x := range []struct {
@@ -328,7 +329,7 @@ func (out *azAntwort) einkauf(ctx context.Context, cfg StartConfig) error {
 	return err
 }
 
-func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string) error {
+func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, now time.Time) error {
 	if cfg.HA == nil {
 		return nil
 	}
@@ -343,11 +344,14 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string) er
 	}
 	out.Jemand = anzeigeJemand(states, reg, raum)
 	if s := stimmeIn(states, reg, raum); s != "" {
-		ts, err := stimmeTimer(ctx, cfg.HA, s, time.UnixMilli(out.Jetzt))
+		ts, err := stimmeTimer(ctx, cfg.HA, s, now)
 		if err != nil {
 			return err
 		}
 		out.Timer = append(out.Timer, ts...)
+	}
+	if out.Wetter, err = anzeigeWetter(ctx, cfg.HA, states, reg, now); err != nil { // the rest of the page stands without it
+		logErrs("anzeige", map[string]error{"weather": err})
 	}
 	if !cfg.OhneEnergie {
 		out.Strom = anzeigeStrom(cfg, states)
