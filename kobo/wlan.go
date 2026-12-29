@@ -184,7 +184,7 @@ func starten(text string) error {
 // want to be spoken to; no other is described, and none named.
 func umsehen(netze []netz, b *bericht) {
 	defer os.Remove(konf)
-	if err := starten("ctrl_interface=/var/run/wpa_supplicant\nap_scan=0\n"); err != nil {
+	if err := starten("ctrl_interface=/var/run/wpa_supplicant\nap_scan=1\n"); err != nil {
 		b.sagt("umsehen: %v", err)
 		return
 	}
