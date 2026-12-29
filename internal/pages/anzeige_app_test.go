@@ -165,7 +165,19 @@ func TestAnzeige(t *testing.T) {
 	if a = tu(`{"tun":"haken","id":"` + a.Einkauf[0].ID + `"}`); len(a.Einkauf) != 0 {
 		t.Errorf("ticked off: %+v", a.Einkauf)
 	}
+	if _, code, roh = ruf(imWLAN, neu.Token, AnzeigePfad+"/vorrat", ""); code != 200 || strings.TrimSpace(roh) != `{"vorrat":["Milch"]}` {
+		t.Errorf("what was bought before: %d %s", code, roh)
+	}
+	if _, code, _ = ruf(imWLAN, neu.Token, AnzeigePfad, `{"tun":"drauf","name":"Unfug"}`); code != 410 {
+		t.Errorf("a word of its own on the list: %d", code)
+	}
+	if a = tu(`{"tun":"drauf","name":"Milch"}`); len(a.Einkauf) != 1 {
+		t.Errorf("on the list again: %+v", a.Einkauf)
+	}
 	dav.Close()
+	if _, code, _ = ruf(imWLAN, neu.Token, AnzeigePfad+"/vorrat", ""); code == 200 {
+		t.Error("a list nobody could read passes for nothing bought before")
+	}
 	if a = tu(""); strings.Join(a.Stumm, " ") != "kalender einkauf" || len(a.Timer) != 1 {
 		t.Errorf("Radicale is gone, the timer stays: %+v", a)
 	}

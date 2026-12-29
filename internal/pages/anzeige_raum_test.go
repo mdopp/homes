@@ -236,18 +236,16 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 }
 
 // Läuft im Raum nichts, bietet das Display an, was dort zu hören ist: die
-// Playlists von dem, der es eingerichtet hat, und die Sender. Ein Tipp spielt
-// auf dem Lautsprecher des Raums; bis er anfängt, steht da „Startet …“.
+// Radiosender des Haushalts. Es gehört niemandem: keine Playlists und keine
+// Hörbücher, auch nicht von dem, der es eingerichtet hat, und auch nicht auf
+// Zuruf. Ein Tipp spielt auf dem Lautsprecher des Raums; bis er anfängt, steht da „Startet …“.
 func TestAnzeigeHoerenAussuchen(t *testing.T) {
 	fake, cfg, _, nord := gastMitMusik(t, alleMusik)
 	fake.ApplyCalls(true)
 	a := anzeige.Anzeige{ID: "d1", Raum: "Küche", Von: "anna"}
-	h := hoerenLesen(t.Context(), cfg, a)
-	if h.Box != "Küchenbox" || len(h.Playlists) != 2 || h.Playlists[0].Text != "Sommerfest" || len(h.Sender) != 1 || len(h.Stumm) != 0 {
+	h := hoerenLesen(t.Context(), cfg, a.Raum)
+	if h.Box != "Küchenbox" || len(h.Sender) != 1 || len(h.Stumm) != 0 {
 		t.Fatalf("%+v", h)
-	}
-	if fremd := hoerenLesen(t.Context(), cfg, anzeige.Anzeige{Raum: "Küche", Von: "paul"}); len(fremd.Playlists) != 0 {
-		t.Errorf("somebody else's lists: %+v", fremd.Playlists)
 	}
 	ctx := daheim.Erlaubt(t.Context())
 	flur := a
@@ -255,16 +253,18 @@ func TestAnzeigeHoerenAussuchen(t *testing.T) {
 	if err := raumSpielen(ctx, cfg, flur, h.Sender[0].ID); !errors.Is(err, player.ErrKeinLautsprecher) {
 		t.Errorf("a room without a speaker: %v", err)
 	}
-	if b := hoerenBild(hoerenLesen(t.Context(), cfg, flur), kinderbild.Sender); len(b.Zeilen) != 0 || b.Leer != "In diesem Raum steht kein Lautsprecher." {
+	if b := hoerenBild(hoerenLesen(t.Context(), cfg, flur.Raum)); len(b.Zeilen) != 0 || b.Leer != "In diesem Raum steht kein Lautsprecher." {
 		t.Errorf("%+v", b)
 	}
-	if err := raumSpielen(ctx, cfg, a, "sender:http://woanders.example/strom"); !errors.Is(err, anzeige.ErrWeg) {
-		t.Errorf("an address nobody offered: %v", err)
+	for _, id := range []string{"sender:http://woanders.example/strom", "playlists:p1", "buecher:b1"} {
+		if err := raumSpielen(ctx, cfg, a, id); !errors.Is(err, anzeige.ErrWeg) {
+			t.Errorf("%s, which nobody offered: %v", id, err)
+		}
 	}
 	if n := gespielt(fake); n != 0 {
 		t.Fatalf("played %d already", n)
 	}
-	for i, id := range []string{"sender:" + nord, "playlists:p1"} {
+	for i, id := range []string{"sender:" + nord} {
 		if err := raumSpielen(ctx, cfg, a, id); err != nil {
 			t.Fatal(err)
 		}
@@ -293,12 +293,14 @@ func TestAnzeigeHoerenAussuchen(t *testing.T) {
 
 // Wer nicht antwortet, steht nicht als leer da.
 func TestHoerenBildSagtWasFehlt(t *testing.T) {
-	for art, will := range map[string]string{kinderbild.Hoeren: "Die Playlists antworten gerade nicht.", kinderbild.Buecher: "Noch kein Hörbuch da."} {
-		if b := hoerenBild(azHoeren{Box: "Küche", Stumm: []string{kinderbild.Playlists}}, art); b.Leer != will || len(b.Zeilen) != 0 {
-			t.Errorf("%s: %+v", art, b)
+	for will, h := range map[string]azHoeren{
+		"Noch kein Sender da. Füge einen in Homes am Handy hinzu.": {Box: "Küche"},
+		"Die Radiosender antworten gerade nicht.":                  {Box: "Küche", Stumm: []string{kinderbild.Sender}},
+		"In diesem Raum steht kein Lautsprecher.":                  {},
+		saysAnzeigeHaus: {Stumm: []string{"boxen"}},
+	} {
+		if b := hoerenBild(h); b.Leer != will || len(b.Zeilen) != 0 {
+			t.Errorf("%s: %+v", will, b)
 		}
-	}
-	if b := hoerenBild(azHoeren{Stumm: []string{"boxen"}}, ""); b.Leer != saysAnzeigeHaus {
-		t.Errorf("%+v", b)
 	}
 }

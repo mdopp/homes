@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/radio"
 )
 
 // What plays in a display's room, and the buttons for it (owner 2026-12-29).
@@ -28,7 +29,6 @@ import (
 const (
 	anzeigeCoverPfad  = AnzeigePfad + "/cover"
 	anzeigeHoerenPfad = AnzeigePfad + "/hoeren"
-	hoerenGilt        = time.Minute      // what there is to hear, read again
 	spielenNein       = 30 * time.Second // that it did not begin stays to be read
 	musikStufe        = 0.05
 )
@@ -165,21 +165,13 @@ var musikWort = map[string]string{kinderbild.Pause: "pause", kinderbild.Weiter: 
 
 // --- what there is to hear ---
 
-// azHoeren is what the room's speaker can be given: the playlists of the admin
-// who let the display in, the household's audiobooks and stations.
+// azHoeren is what the room's speaker can be given: the household's stations. A
+// display in a shared room is nobody's (owner 2026-12-29): nobody's playlists,
+// and no audiobook, whose place would be somebody's. A child's player has its own.
 type azHoeren struct {
-	Box       string   `json:"box"` // the speaker's name; "": the room has none
-	Playlists []azDing `json:"playlists"`
-	Buecher   []azDing `json:"buecher"`
-	Sender    []azDing `json:"sender"`
-	Stumm     []string `json:"stumm,omitempty"` // boxen, playlists, buecher: not reached, never shown as empty
-}
-
-// hoerenVon is one admin's, with the playlists' songs.
-type hoerenVon struct {
-	azHoeren
-	lieder map[string][]string
-	bis    time.Time
+	Box    string   `json:"box"` // the speaker's name; "": the room has none
+	Sender []azDing `json:"sender"`
+	Stumm  []string `json:"stumm,omitempty"` // boxen, sender: not reached, never shown as none
 }
 
 type raumBeginn struct {
@@ -214,58 +206,24 @@ func raumBox(ctx context.Context, cfg StartConfig, raum string) (player.Box, err
 	return slices.MinFunc(alle, func(a, b player.Box) int { return cmp.Compare(rang(a), rang(b)) }), nil
 }
 
-func (m *GastMusik) hoerenVon(ctx context.Context, cfg StartConfig, von string) hoerenVon {
-	m.mu.Lock()
-	h, da := m.zuHoeren[von]
-	m.mu.Unlock()
-	if da && time.Now().Before(h.bis) {
+func hoerenLesen(ctx context.Context, cfg StartConfig, raum string) azHoeren {
+	h := azHoeren{Sender: []azDing{}}
+	if cfg.GastMusik == nil || cfg.GastMusik.Boxen == nil {
 		return h
 	}
-	h = hoerenVon{azHoeren: azHoeren{Playlists: []azDing{}, Buecher: []azDing{}, Sender: []azDing{}}, lieder: map[string][]string{}, bis: time.Now().Add(hoerenGilt)}
-	stumm := func(was string, err error) {
+	if cfg.GastMusik.Radio != nil {
+		ss, err := cfg.GastMusik.Radio.Alle(ctx)
 		if err != nil {
-			protokoll.Printf("homes: anzeige: %s: %v", protokoll.Wort(was), err)
-			h.Stumm = append(h.Stumm, was)
-			h.bis = time.Time{}
+			protokoll.Printf("homes: anzeige: the stations: %v", err)
+			h.Stumm = append(h.Stumm, kinderbild.Sender)
+		}
+		for _, s := range ss {
+			h.Sender = append(h.Sender, azDing{ID: kinderbild.Sender + ":" + s.URL, Text: s.Name})
 		}
 	}
-	if m.Listen != nil {
-		ps, err := m.Listen(ctx, von)
-		stumm(kinderbild.Playlists, err)
-		for _, p := range ps {
-			if len(p.Lieder) > 0 {
-				h.Playlists = append(h.Playlists, azDing{ID: kinderbild.Playlists + ":" + p.ID, Text: p.Name})
-				h.lieder[p.ID] = p.Lieder[:min(len(p.Lieder), gastLieder)]
-			}
-		}
-	}
-	if cfg.Kinder != nil && cfg.Kinder.Regal != nil {
-		bs, err := cfg.Kinder.Regal.Alle()
-		stumm(kinderbild.Buecher, err)
-		for _, b := range bs {
-			h.Buecher = append(h.Buecher, azDing{ID: kinderbild.Buecher + ":" + b.ID, Text: b.Titel})
-		}
-	}
-	for _, s := range m.sender(ctx) {
-		h.Sender = append(h.Sender, azDing{ID: kinderbild.Sender + ":" + s.URL, Text: s.Name})
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.zuHoeren == nil {
-		m.zuHoeren = map[string]hoerenVon{}
-	}
-	m.zuHoeren[von] = h
-	return h
-}
-
-func hoerenLesen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) azHoeren {
-	if cfg.GastMusik == nil || cfg.GastMusik.Boxen == nil {
-		return azHoeren{Playlists: []azDing{}, Buecher: []azDing{}, Sender: []azDing{}}
-	}
-	h := cfg.GastMusik.hoerenVon(ctx, cfg, a.Von).azHoeren
-	b, err := raumBox(ctx, cfg, a.Raum)
+	b, err := raumBox(ctx, cfg, raum)
 	if err != nil && !errors.Is(err, player.ErrKeinLautsprecher) {
-		h.Stumm = append(slices.Clone(h.Stumm), "boxen")
+		h.Stumm = append(h.Stumm, "boxen")
 	}
 	h.Box = strings.TrimSpace(b.Name)
 	return h
@@ -278,9 +236,8 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id str
 	if m == nil || m.Boxen == nil {
 		return player.ErrKeinLautsprecher
 	}
-	h := m.hoerenVon(ctx, cfg, a.Von)
-	alle := slices.Concat(h.Playlists, h.Buecher, h.Sender)
-	i := slices.IndexFunc(alle, func(d azDing) bool { return d.ID == id })
+	alle := m.sender(ctx)
+	i := slices.IndexFunc(alle, func(s radio.Sender) bool { return kinderbild.Sender+":"+s.URL == id })
 	if i < 0 {
 		return anzeige.ErrWeg
 	}
@@ -288,7 +245,7 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id str
 	if err != nil {
 		return err
 	}
-	neu := raumBeginn{titel: alle[i].Text, seit: time.Now()}
+	neu := raumBeginn{titel: alle[i].Name, seit: time.Now()}
 	m.mu.Lock()
 	if m.beginnt == nil {
 		m.beginnt = map[string]raumBeginn{}
@@ -298,7 +255,7 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id str
 	ctx, ende := context.WithTimeout(context.WithoutCancel(ctx), kinderStart)
 	go func() {
 		defer ende()
-		err := m.raumBeginnt(ctx, box.ID, id, neu.titel, h.lieder)
+		_, _, err := m.Boxen.Spielen(ctx, box.ID, alle[i].URL, 0, player.Worte{})
 		if err != nil {
 			protokoll.Printf("homes: anzeige %s: playing: %v", protokoll.Wort(a.ID), err)
 		} else {
@@ -317,41 +274,18 @@ func raumSpielen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id str
 	return nil
 }
 
-func (m *GastMusik) raumBeginnt(ctx context.Context, box, id, titel string, lieder map[string][]string) (err error) {
-	switch art, was, _ := strings.Cut(id, ":"); art {
-	case kinderbild.Playlists:
-		_, _, err = m.Boxen.MusikSpielen(ctx, box, lieder[was], 0)
-	case kinderbild.Buecher:
-		_, _, err = m.Boxen.Spielen(ctx, box, player.BuchAdresse(was), 0, player.Worte{Titel: titel})
-	default:
-		_, _, err = m.Boxen.Spielen(ctx, box, was, 0, player.Worte{})
-	}
-	return err
-}
-
-// hoerenBild is the list art of it for the picture.
-func hoerenBild(h azHoeren, art string) kinderbild.RaumAuswahl {
-	if art == kinderbild.Hoeren || art == "" {
-		art = kinderbild.Playlists
-	}
-	x := map[string]struct {
-		ds         []azDing
-		leer, nein string
-	}{
-		kinderbild.Playlists: {h.Playlists, "Noch keine Playlist da. Lege eine in Homes am Handy an.", "Die Playlists antworten gerade nicht."},
-		kinderbild.Buecher:   {h.Buecher, "Noch kein Hörbuch da.", "Die Hörbücher antworten gerade nicht."},
-		kinderbild.Sender:    {h.Sender, "Noch kein Sender da. Füge einen in Homes am Handy hinzu.", ""},
-	}[art]
-	out := kinderbild.RaumAuswahl{Art: art, Leer: x.leer, Box: h.Box}
+// hoerenBild is the list for the picture.
+func hoerenBild(h azHoeren) kinderbild.RaumAuswahl {
+	out := kinderbild.RaumAuswahl{Leer: "Noch kein Sender da. Füge einen in Homes am Handy hinzu.", Box: h.Box}
 	switch {
-	case slices.Contains(h.Stumm, art):
-		out.Leer = x.nein
 	case slices.Contains(h.Stumm, "boxen"):
 		out.Leer = saysAnzeigeHaus
+	case slices.Contains(h.Stumm, kinderbild.Sender):
+		out.Leer = "Die Radiosender antworten gerade nicht."
 	case h.Box == "":
 		out.Leer = "In diesem Raum steht kein Lautsprecher."
 	default:
-		for _, d := range x.ds {
+		for _, d := range h.Sender {
 			out.Zeilen = append(out.Zeilen, kinderbild.RaumZeile{ID: d.ID, Text: d.Text})
 		}
 	}
