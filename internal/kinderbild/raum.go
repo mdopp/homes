@@ -40,10 +40,10 @@ type RaumBild struct {
 	Unten          string // what plays, the power
 }
 
-// RaumTimer is one with what is left in words; Um: it rang.
+// RaumTimer is one with what is left in words; Um: it rang. Klingelt: a voice device in the room rings, which only listens to a word.
 type RaumTimer struct {
 	ID, Name, Rest string
-	Um             bool
+	Um, Klingelt   bool
 }
 
 // RaumZeile is a date with its time, or a thing with its ID.
@@ -128,10 +128,15 @@ func (b *blatt) timer(t RaumTimer, y int) {
 	if name == "" {
 		name = "Timer"
 	}
-	if t.Um { // it cannot ring: it is black instead
+	if t.Um { // the reader cannot ring: it is black instead
 		r := image.Rect(rand, y, Breite-rand, y+60)
 		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), Breite-2*rand, 60, 14) })
-		b.in(satz(30), "Fertig: "+name, rand+20, y+41, Breite-2*rand-40, color.White)
+		w := Breite - 2*rand - 40
+		if t.Klingelt {
+			w -= 170
+			b.in(leicht(25), "Sag „Stop“", rand+w+40, y+39, 150, color.White)
+		}
+		b.in(satz(30), "Fertig: "+name, rand+20, y+41, w, color.White)
 		b.feld(r, Weg, t.ID)
 		return
 	}

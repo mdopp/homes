@@ -83,7 +83,7 @@ func TestTheCommandsThatChangeSomething(t *testing.T) {
 		}
 	}
 	slices.Sort(changes)
-	want := []string{"config/entity_registry/update", "config/label_registry/create", "tag/create", "tag/delete", "tag/update"}
+	want := []string{"config/device_registry/update", "config/entity_registry/update", "config/label_registry/create", "tag/create", "tag/delete", "tag/update"}
 	if !slices.Equal(changes, want) {
 		t.Errorf("commands that change something: %v, want %v", changes, want)
 	}

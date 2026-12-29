@@ -82,10 +82,11 @@ type (
 		Akku  *float64 `json:"akku,omitempty"`
 	}
 	azTimer struct {
-		ID    string `json:"id"`
-		Name  string `json:"name,omitempty"`
-		Rest  int64  `json:"rest"` // ms left, below zero once it rang
-		Steht bool   `json:"steht"`
+		ID     string `json:"id"`
+		Name   string `json:"name,omitempty"`
+		Rest   int64  `json:"rest"` // ms left, below zero once it rang
+		Steht  bool   `json:"steht"`
+		Stimme bool   `json:"stimme,omitempty"` // the room's voice device keeps it, and rings: the display does not
 	}
 	azFrage struct {
 		Tun      string    `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku
@@ -114,6 +115,7 @@ type (
 	azListe struct {
 		Anzeigen []azEintrag `json:"anzeigen"`
 		Raeume   []string    `json:"raeume"`
+		Stimmen  []azStimme  `json:"stimmen,omitempty"`  // the voice devices, and in which room each stands
 		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
 		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
 		Auswahl  *azAuswahl  `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
@@ -134,6 +136,8 @@ func azNein(w http.ResponseWriter, err error) {
 		azFehler(w, http.StatusGone, saysAnzeigeFort)
 	case errors.Is(err, anzeige.ErrVoll):
 		azFehler(w, http.StatusConflict, saysAnzeigeVoll)
+	case errors.Is(err, daheim.ErrDraussen):
+		azFehler(w, http.StatusForbidden, saysAnzeigeDa)
 	case errors.Is(err, anzeige.ErrDauer):
 		azFehler(w, http.StatusBadRequest, saysAnzeigeZeit)
 	default:
@@ -154,6 +158,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 			azFehler(w, http.StatusForbidden, saysAnzeigeDa)
 			return
 		}
+		r = r.WithContext(daheim.NachAdresse(r)) // its speaker, and the room's voice device
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		if r.URL.Path == AnzeigePfad+"/koppeln" && r.Method == http.MethodPost {
 			anzeigeKoppeln(w, r, cfg, d)
@@ -165,7 +170,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case !ok:
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
 		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
-			if r = r.WithContext(daheim.NachAdresse(r)); cfg.Kinder != nil && a.Kinder != nil {
+			if cfg.Kinder != nil && a.Kinder != nil {
 				cfg.Kinder.kinder(w, r, a)
 			} else {
 				bilder.raum(w, r, cfg, a)
@@ -234,13 +239,11 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 			return anzeige.ErrWeg
 		}
 		return cfg.Einkauf.Haken(r.Context(), f.ID, true)
-	case "timer":
-		return cfg.Anzeigen.Starten(a.Raum, f.Name, um)
 	case "akku":
 		cfg.Anzeigen.Akku(a.ID, f.Prozent)
 		return nil
-	case "pause", "weiter", "mehr", "weg":
-		return cfg.Anzeigen.Stellt(a.Raum, f.ID, f.Tun, um)
+	case "timer", "pause", "weiter", "mehr", "weg":
+		return timerTat(r.Context(), cfg, a, f, um)
 	}
 	return anzeige.ErrWeg
 }
@@ -279,8 +282,9 @@ func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort
 		}
 	}
 	for _, t := range cfg.Anzeigen.Timer(a.Raum) {
-		out.Timer = append(out.Timer, azTimer{t.ID, t.Name, t.Bleibt(now).Milliseconds(), t.Rest > 0})
+		out.Timer = append(out.Timer, azTimer{ID: t.ID, Name: t.Name, Rest: t.Bleibt(now).Milliseconds(), Steht: t.Rest > 0})
 	}
+	slices.SortStableFunc(out.Timer, func(a, b azTimer) int { return cmp.Compare(a.Rest, b.Rest) })
 	return out
 }
 
@@ -338,6 +342,13 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string) er
 		out.Licht = out.Licht || raum != "" && reg.Rooms[l.EntityID] == raum
 	}
 	out.Jemand = anzeigeJemand(states, reg, raum)
+	if s := stimmeIn(states, reg, raum); s != "" {
+		ts, err := stimmeTimer(ctx, cfg.HA, s, time.UnixMilli(out.Jetzt))
+		if err != nil {
+			return err
+		}
+		out.Timer = append(out.Timer, ts...)
+	}
 	if !cfg.OhneEnergie {
 		out.Strom = anzeigeStrom(cfg, states)
 	}
@@ -430,6 +441,12 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				out.Vorsicht = doseVorsicht(r.Context(), cfg, f.Name)
 			}
 		}
+		if cfg.HA != nil {
+			if states, err := cfg.HA.States(r.Context()); err == nil { // else none is offered; the rest of the page stands
+				reg, _ := cfg.HA.CachedRegistry(r.Context())
+				out.Stimmen = stimmen(states, reg)
+			}
+		}
 		for _, a := range cfg.Anzeigen.Alle() {
 			out.Anzeigen = append(out.Anzeigen, azEintragVon(cfg, a))
 		}
@@ -483,6 +500,8 @@ func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l *
 		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d azDose) bool { return d.ID == f.Name }) {
 			return cfg.Anzeigen.Stecken(f.ID, f.Name)
 		}
+	case "stimme":
+		return stimmeStellen(r.Context(), cfg, f.ID, f.Name)
 	case "auswahl": // changes nothing
 		if cfg.Kinder != nil {
 			return nil

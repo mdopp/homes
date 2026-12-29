@@ -295,6 +295,16 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **A voice device beside a display** (owner 2026-12-29): the room pairs them
+  (`anzeige_stimme.go`). While a device with Home Assistant's `timer_list`
+  (2026.12; a Voice PE) stands in the display's room, that list is the room's
+  timers: one said aloud is on the display, one set on the display rings there,
+  and `stimme: true` on a timer tells the display not to ring as well. Only a
+  word („Stop“) or its button silences the device; Homes cannot. A timer the
+  display set before stays its own. `stimmen` in `GET /napi/anzeigen` are the
+  devices (`{"id","name","raum"}`); `POST {"tun":"stimme","id":<display>,
+  "name":<timer_list…>}` puts one, with its speaker, into the display's room in
+  Home Assistant.
 - **A display that shows only pictures** (owner 2026-12-29: a room copes with a
   Kobo as with a phone or a tablet) gets any page as `bild.png` and answers with
   `tipp`, below: without a child's player it is its room's page, drawn from the

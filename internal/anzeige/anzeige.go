@@ -45,8 +45,8 @@ const (
 	falscheZahlen  = 10
 	meisteTimer    = 12 // a room's
 	laengsterTimer = 24 * time.Hour
-	// klingelt is how long a timer that ran out stays to be seen.
-	klingelt = 30 * time.Minute
+	// Klingelt is how long a timer that ran out stays to be seen.
+	Klingelt = 30 * time.Minute
 	nameLang = 40
 )
 
@@ -289,7 +289,7 @@ func (s *Store) Timer(raum string) []Timer {
 	defer s.mu.Unlock()
 	now, out := s.now(), []Timer{}
 	for _, t := range s.in.Timer {
-		if t.Raum == raum && t.Bleibt(now) > -klingelt {
+		if t.Raum == raum && t.Bleibt(now) > -Klingelt {
 			out = append(out, t)
 		}
 	}
@@ -309,7 +309,7 @@ func (s *Store) Starten(raum, name string, dauer time.Duration) error {
 	}
 	return s.mit(func(in *inhalt) error {
 		now := s.now()
-		in.Timer = slices.DeleteFunc(in.Timer, func(t Timer) bool { return t.Bleibt(now) <= -klingelt })
+		in.Timer = slices.DeleteFunc(in.Timer, func(t Timer) bool { return t.Bleibt(now) <= -Klingelt })
 		n := 0
 		for _, t := range in.Timer {
 			if t.Raum == raum {

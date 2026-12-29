@@ -165,7 +165,7 @@ var wochentage = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donne
 func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 	out := kinderbild.RaumBild{Uhr: now.Format("15:04"), Tag: fmt.Sprintf("%s, %d.%d.", wochentage[now.Weekday()], now.Day(), now.Month()), Name: l.Raum}
 	for _, t := range l.Timer {
-		out.Timer = append(out.Timer, kinderbild.RaumTimer{ID: t.ID, Name: t.Name, Rest: raumRest(t), Um: t.Rest <= 0 && !t.Steht})
+		out.Timer = append(out.Timer, kinderbild.RaumTimer{ID: t.ID, Name: t.Name, Rest: raumRest(t), Um: t.Rest <= 0 && !t.Steht, Klingelt: t.Stimme})
 	}
 	zeilen := func(zs []azZeile) (out []kinderbild.RaumZeile) {
 		for _, z := range zs {
