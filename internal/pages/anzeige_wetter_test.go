@@ -1,14 +1,18 @@
 package pages
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/ha/hafake"
 )
 
 // Das Wetter kommt aus Home Assistant; steht draußen ein eigenes Thermometer,
@@ -64,5 +68,101 @@ func TestAnzeigeWetter(t *testing.T) {
 	}
 	if drinnen(kueche, reg, "Flur") != nil || drinnen(kueche, reg, "") != nil {
 		t.Error("another room's degrees")
+	}
+}
+
+// Heute und morgen nach der Uhr, dann die Tage danach; ohne Vorhersage steht das da.
+func TestAusblick(t *testing.T) {
+	loc := time.FixedZone("CET", 3600)
+	now := time.Date(2026, 12, 29, 16, 20, 0, 0, loc)
+	var stunden, tage []string
+	for h := range 30 {
+		stunden = append(stunden, `{"datetime":"`+now.Truncate(time.Hour).Add(time.Duration(h)*time.Hour).UTC().Format(time.RFC3339)+`","condition":"rainy","temperature":-0.6,"precipitation":`+[]string{"0", "0.3", "2.4"}[h%3]+`}`)
+	}
+	for d := range 8 {
+		tage = append(tage, `{"datetime":"`+now.AddDate(0, 0, d).UTC().Format(time.RFC3339)+`","condition":"cloudy","temperature":4.4,"templow":-2}`)
+	}
+	stumm := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch body := make([]byte, 200); {
+		case r.URL.Path == "/api/states" && stumm:
+			w.Write([]byte(`[]`))
+		case r.URL.Path == "/api/states":
+			w.Write([]byte(`[{"entity_id":"weather.haus","state":"rainy","attributes":{}}]`))
+		default:
+			n, _ := r.Body.Read(body)
+			teile := tage
+			if strings.Contains(string(body[:n]), "hourly") {
+				teile = stunden
+			}
+			w.Write([]byte(`{"service_response":{"weather.haus":{"forecast":[` + strings.Join(teile, ",") + `]}}}`))
+		}
+	}))
+	defer srv.Close()
+	cfg := StartConfig{HA: &ha.Client{URL: srv.URL, Token: "t"}, Now: func() time.Time { return now }, Loc: loc}
+	a := ausblick(daheim.Erlaubt(t.Context()), cfg)
+	wann := func(zs []azStunde) (out []string) {
+		for _, z := range zs {
+			out = append(out, z.Wann)
+		}
+		return out
+	}
+	if !slices.Equal(wann(a.Heute), []string{"17", "19", "21", "23"}) || !slices.Equal(wann(a.Morgen), []string{"6", "9", "12", "15", "18", "21"}) {
+		t.Errorf("%v %v", wann(a.Heute), wann(a.Morgen))
+	}
+	if a.Heute[0].Regen != "0,3 mm" || a.Heute[1].Regen != "" || a.Heute[2].Regen != "2 mm" || a.Heute[0].Grad != "−1°" {
+		t.Errorf("%+v", a.Heute)
+	}
+	if len(a.Tage) != tageDanach || a.Tage[0] != (azTag{"Donnerstag", "cloudy", -2, 4}) || a.Stumm || a.bild().Leer != "" {
+		t.Errorf("%+v", a.Tage)
+	}
+	stumm = true
+	if a = ausblick(daheim.Erlaubt(t.Context()), cfg); !a.Stumm || a.bild().Leer == "" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// Fragt jemand das Sprachgerät im Raum nach dem Wetter, zeigen es die Displays
+// dieses Raums sofort; auch ein Timer und ein Lied wecken sie, eine Lampe nicht.
+func TestAnzeigenHorchen(t *testing.T) {
+	fake := hafake.New("t")
+	t.Cleanup(fake.Close)
+	s, err := anzeige.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, ende := context.WithTimeout(t.Context(), 20*time.Second)
+	defer ende()
+	go AnzeigenHorchen(ctx, &ha.Client{URL: fake.URL, Token: "t"}, s, 10*time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
+	if fake.Subscribed() != 0 {
+		t.Error("without a display it listens")
+	}
+	code, _, _ := s.Anbieten("anna")
+	if _, _, err := s.Einloesen(code); err != nil {
+		t.Fatal(err)
+	}
+	stand := s.Warten(ctx, 0) // it listens now
+	for _, x := range []func(){
+		func() { fake.Change("timer_list.kueche", "1", nil) },
+		func() { fake.Change("media_player.kueche", "playing", map[string]any{"media_title": "Mondlied"}) },
+		func() { fake.Ereignis(zeigenEreignis, map[string]any{"was": "wetter", "raum": "Küche"}) },
+	} {
+		x()
+		neu := s.Warten(ctx, stand)
+		if neu == stand {
+			t.Fatal("not told")
+		}
+		stand = neu
+	}
+	if was, _, rest := s.Zeigt("Küche", time.Now()); was != anzeige.Wetter || rest > 15*time.Second || rest < 10*time.Second {
+		t.Errorf("%q %v", was, rest)
+	}
+	fake.Change("light.kueche", "on", nil)
+	fake.Ereignis(zeigenEreignis, map[string]any{"was": "tanzen", "raum": "Bad"})
+	kurz, aus := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer aus()
+	if s.Warten(kurz, stand) != stand {
+		t.Error("a lamp or something unknown woke them")
 	}
 }

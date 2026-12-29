@@ -5,30 +5,31 @@ import (
 	"image/color"
 	"strings"
 
+	"golang.org/x/image/font"
 	"golang.org/x/image/vector"
 )
 
 // The bottom of the room's page says the one thing that counts now, large
 // enough for two metres (owner 2026-12-29: „der nächste timer ist immer sehr
 // klein, obwohl er doch gerade sehr wichtig ist“; gestaltung ADR 0002 rule 30):
-// the next timer, else what plays, else the weather.
+// the next timer, else what plays. Else it is free: the weather stands beside
+// the clock (owner 2026-12-29).
 
 const (
-	jetztY  = 612 // the black strip's top; the timer never stands higher or lower
-	duennH  = 46  // what plays, a thin line above the timer
-	wetterY = 684
-	bis     = 658 // where the part above the weather ends
+	jetztY = 612        // the black strip's top; the timer never stands higher or lower
+	duennH = 46         // what plays, a thin line above the timer
+	bis    = Hoehe - 16 // where the part above ends when nothing counts
 )
 
-// jetztArt is which of the three it is; what is open above is not said again.
+// jetztArt is which of the two it is, or "".
 func jetztArt(r RaumBild, an string) string {
 	switch {
 	case len(r.Timer) > 0:
 		return "timer"
-	case r.spielt() && !istHoeren(an):
+	case r.spielt() || r.Musik != nil && istHoeren(an): // there also what is paused
 		return "spielt"
 	}
-	return "wetter"
+	return ""
 }
 
 func (r RaumBild) spielt() bool { return r.Musik != nil && (r.Musik.Spielt || r.Musik.Wartet) }
@@ -38,7 +39,7 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 	switch jetztArt(r, an) {
 	case "timer":
 		oben := jetztY
-		if r.spielt() && !istHoeren(an) {
+		if r.spielt() || r.Musik != nil && istHoeren(an) {
 			oben -= duennH
 		}
 		b.streifen(oben)
@@ -78,7 +79,9 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 		b.in(leicht(30), unterTitel(*r.Musik), rand, y+46, w, color.White)
 		return jetztY - 12
 	}
-	b.wetter(r)
+	if b.hub > 0 {
+		return Hoehe - schildH - 12
+	}
 	return bis
 }
 
@@ -104,6 +107,13 @@ func (b *blatt) gross(ts []RaumTimer) {
 		g := passt(name, w, 88, 64, 44)
 		name = kurz(name, g, w)
 		b.wort(name, g, (Breite-breit(name, g))/2, jetztY+90, color.White)
+		if b.hub > 0 { // the sign over the key says „Weg“
+			if s := "Und sag „Stop“"; t.Klingelt {
+				b.in(leicht(27), s, (Breite-font.MeasureString(leicht(27), s).Ceil())/2, jetztY+138, Breite, color.White)
+			}
+			b.feld(image.Rect(0, jetztY, Breite, Hoehe), Weg, t.ID)
+			return
+		}
 		x := (Breite - 220) / 2
 		if t.Klingelt { // this device hears only a word, or its own button
 			x = rand
@@ -127,7 +137,7 @@ func (b *blatt) gross(ts []RaumTimer) {
 		}
 		unter += ts[1].Rest
 	}
-	b.in(leicht(28), unter, rand, jetztY+158, Breite-2*rand, color.White)
+	b.in(leicht(28), unter, rand, jetztY+158-b.hub/2, Breite-2*rand, color.White)
 	b.laenger(color.White, color.Black, 506, jetztY+72, 2.4)
 	b.feld(image.Rect(0, jetztY, 440, Hoehe), Gehe, Timers)
 	b.feld(image.Rect(440, jetztY, Breite, Hoehe), Gehe, Laenger+t.ID)
@@ -141,26 +151,6 @@ func passt(s string, w int, groessen ...float64) float64 {
 		}
 	}
 	return groessen[len(groessen)-1]
-}
-
-func (b *blatt) wetter(r RaumBild) {
-	if r.Draussen == "" && r.Wort == "" {
-		return
-	}
-	b.strich(wetterY-14, 2)
-	x := rand
-	if b.himmel(r.Himmel, rand+36, wetterY+56) {
-		x = rand + 100
-	}
-	if r.Draussen != "" {
-		b.wort(r.Draussen, 76, x, wetterY+82, color.Black)
-		x += breit(r.Draussen, 76) + 24
-	}
-	wort := r.Wort
-	if wort == "" {
-		wort = "draußen"
-	}
-	b.in(leicht(38), wort, x, wetterY+78, Breite-rand-x, color.Black)
 }
 
 // geraete are the room's own things (owner 2026-12-29): black is on, a tap switches.
@@ -192,10 +182,16 @@ func (b *blatt) geraete(r RaumBild, seite, y, ende int) {
 	b.blaettern(seite, (len(r.Dinge)+je-1)/je, ende-27)
 }
 
-// unterTitel is the line below what plays: by whom, and the station.
+// unterTitel is the line below what plays: by whom, the station, and a film's speaker.
 func unterTitel(m RaumMusik) string {
-	if m.Von != "" && m.Sender != "" {
-		return m.Von + " · " + m.Sender
+	var teile []string
+	for _, s := range []string{m.Von, m.Sender} {
+		if s != "" {
+			teile = append(teile, s)
+		}
 	}
-	return m.Von + m.Sender
+	if m.Box != "" && !m.Wartet {
+		teile = append(teile, "auf "+m.Box)
+	}
+	return strings.Join(teile, " · ")
 }

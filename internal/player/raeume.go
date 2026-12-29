@@ -182,11 +182,11 @@ func (l *Lautsprecher) RaumSteuern(ctx context.Context, id, was string, wert flo
 		_, kontext, err = l.MusikSteuern(ctx, r.ma, was, wert)
 		return kontext, err
 	}
-	s, err := l.stand(ctx, r.ID)
+	s, err := l.stand(ctx, r.Spieler) // the entity that plays, which need not be the one the room is named by
 	if err != nil {
 		return "", err
 	}
-	_, kontext, err = l.steuern(ctx, r.ID, inhalt(s), was, wert)
+	_, kontext, err = l.steuern(ctx, r.Spieler, inhalt(s), was, wert)
 	return kontext, err
 }
 
@@ -333,6 +333,50 @@ func (l *Lautsprecher) RaumAendern(ctx context.Context, id string, a Aendern, we
 		return l.umordnen(ctx, r.ma, vorher, a)
 	}
 	return out, "", ErrBefehl
+}
+
+// RaumAb goes to the song id of what comes next in the room's list; those
+// between are left out, as if each had been skipped.
+func (l *Lautsprecher) RaumAb(ctx context.Context, raum, id string) error {
+	r, err := l.suchen(ctx, raum)
+	if err != nil {
+		return err
+	}
+	if !r.Liste {
+		return ErrNichts
+	}
+	l.aendert.Lock()
+	defer l.aendert.Unlock()
+	alle, err := l.liste(ctx, r.ma)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(alle.Lieder, func(e Eintrag) bool { return e.ID == id })
+	if i <= alle.Stelle {
+		return ErrVeraendert
+	}
+	ziel := alle.Lieder[i]
+	if i > alle.Stelle+1 {
+		if _, _, err = l.restLegen(ctx, r.ma, slices.Clone(alle.Lieder[i:]), alle); err != nil {
+			return err
+		}
+	}
+	for range 2 { // the speaker may hold the old next song already
+		d, _, err := l.MusikSteuern(ctx, r.ma, "vor", 0)
+		if err != nil || d.Titel == ziel.Titel || i == alle.Stelle+1 {
+			return err
+		}
+	}
+	return nil
+}
+
+// Buch is the audiobook's id, where Homes laid one on; "": it is none.
+func (r Raum) Buch() string {
+	id, da := strings.CutPrefix(r.adresse, buchVorn)
+	if !da {
+		return ""
+	}
+	return id
 }
 
 func liedURIs(ids []string) []string {

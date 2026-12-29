@@ -141,6 +141,20 @@ func TestAnzeigeKinder(t *testing.T) {
 	if s, _, _ := stand(); s != "paused" {
 		t.Errorf("pause: %s", s)
 	}
+	taste := func(wie, will string) { // the reader's key: pause and on, held the covers
+		t.Helper()
+		rec := ruf(imWLAN, kinderTippPfad, `{"taste":"`+wie+`"}`, "")
+		if s, _, _ := stand(); rec.Code != 200 || s != will || cfg.Kinder.lesen(a.ID).spieler != (wie == tasteKurz) {
+			t.Errorf("the key, %s: %d %s", wie, rec.Code, s)
+		}
+	}
+	taste(tasteKurz, "playing")
+	taste(tasteKurz, "paused")
+	taste(tasteLang, "paused")
+	if rec := ruf(imWLAN, kinderTippPfad, `{"taste":"oben"}`, ""); rec.Code != 400 {
+		t.Errorf("a key nobody knows: %d", rec.Code)
+	}
+	cfg.Kinder.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 	tippen("480", "590") // the next, an older one
 	bis("the next episode", func() bool { _, was, _ := stand(); return was == "https://example.org/4.mp3" })
 	bis("and back", func() bool {

@@ -17,6 +17,11 @@ player (homes#647). It decides nothing and stores nothing of the household.
 the display's own key, in `/etc/homes`, a part of the Kobo no computer sees.
 Homes can send the display away at any time.
 
+## The key below the screen
+
+The sign above it says what it does now; pressed, the sign turns over at once.
+Held for more than half a second it leads to the first page.
+
 ## Taking it off
 
 - Once: the switch at the top, „Zum normalen Kobo“. The next start is Homes again.

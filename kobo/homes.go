@@ -48,9 +48,10 @@ type homes struct {
 	c         *http.Client
 	server    string
 	schluesel string
-	marke     string        // of the picture shown
-	ruhe      time.Duration // so long without a finger the radio may go off; 0: never, the page has a clock
-	wieder    time.Time     // when the picture is another one, zero: not said
+	marke     string          // of the picture shown
+	ruhe      time.Duration   // so long without a finger the radio may go off; 0: never, the page has a clock
+	wieder    time.Time       // when the picture is another one, zero: not said
+	schild    image.Rectangle // where the picture says what the key does; empty: nowhere
 }
 
 func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Header, []byte, error) {
@@ -69,6 +70,7 @@ func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Heade
 	if h.schluesel != "" {
 		r.Header.Set("Authorization", "Bearer "+h.schluesel)
 	}
+	r.Header.Set("X-Homes-Taste", "ja") // this Kobo has a key below its screen
 	if marke != "" {
 		r.Header.Set("If-None-Match", marke)
 	}
@@ -91,6 +93,11 @@ func (h *homes) tipp(p punkt) (*image.Gray, error) {
 	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]int{"x": p.X, "y": p.Y}, ""))
 }
 
+// taste is the picture after the key, kurz or lang.
+func (h *homes) taste(wie string) (*image.Gray, error) {
+	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]string{"taste": wie}, ""))
+}
+
 func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image.Gray, error) {
 	h.wieder = time.Time{}
 	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wieder")); e == nil && n > 0 { // a map without it is nil, and says ""
@@ -111,11 +118,47 @@ func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image
 		return nil, err
 	}
 	h.marke = kopf.Get("ETag")
+	h.schild = image.Rectangle{}
+	fmt.Sscan(kopf.Get("X-Homes-Schild"), &h.schild.Min.X, &h.schild.Min.Y, &h.schild.Max.X, &h.schild.Max.Y)
 	s, _ := strconv.Atoi(kopf.Get("X-Homes-Schlaf"))
 	h.ruhe = time.Duration(s) * time.Second
 	g := leer()
 	draw.Draw(g, g.Bounds(), m, m.Bounds().Min, draw.Src)
 	return g, nil
+}
+
+// warten says on neu whenever Homes has something new for this display, until
+// ende. A Homes that does not know the question is not asked again.
+func (h *homes) warten(neu chan<- struct{}, ende <-chan struct{}, pause time.Duration) {
+	f := &homes{c: h.c, server: h.server, schluesel: h.schluesel} // its own: the other one is the player's
+	stand := uint64(0)
+	for {
+		code, _, raw, err := f.fragen(http.MethodGet, "/napi/anzeige/warten?stand="+strconv.FormatUint(stand, 10), nil, "")
+		if code == http.StatusNotFound || code == http.StatusUnauthorized {
+			return
+		}
+		var a struct{ Stand uint64 }
+		if err != nil || code != http.StatusOK || json.Unmarshal(raw, &a) != nil {
+			select {
+			case <-ende:
+				return
+			case <-time.After(pause):
+			}
+			continue
+		}
+		if a.Stand != stand {
+			stand = a.Stand
+			select {
+			case neu <- struct{}{}:
+			default: // it is told already
+			}
+		}
+		select {
+		case <-ende:
+			return
+		default:
+		}
+	}
 }
 
 // koppeln trades the number for this display's own key.

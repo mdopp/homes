@@ -156,6 +156,19 @@ func zahlSeite(getippt, hinweis string) seite {
 	return s
 }
 
+// umgekehrt has black and white of r the other way round: the key was pressed.
+func umgekehrt(b *image.Gray, r image.Rectangle) *image.Gray {
+	c := image.NewGray(b.Bounds())
+	copy(c.Pix, b.Pix)
+	r = r.Intersect(c.Bounds())
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c.SetGray(x, y, color.Gray{Y: 255 - c.GrayAt(x, y).Y})
+		}
+	}
+	return c
+}
+
 // druck marks where the finger was, at once: the answer takes a moment.
 func druck(b *image.Gray, p punkt) *image.Gray {
 	c := image.NewGray(b.Bounds())

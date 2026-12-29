@@ -8,6 +8,7 @@ import (
 
 const (
 	nachsehen = 20 * time.Second // does the picture still hold
+	warteFehl = 20 * time.Second // Homes did not say whether something is new
 	akkuAlle  = 10 * time.Minute
 	fensterZu = 12 * time.Second // to choose the Kobo's own program at the start
 	geduld    = 3 * time.Minute  // so long Homes may be silent before the picture goes
@@ -35,18 +36,21 @@ const (
 )
 
 const (
-	taste    = "taste" // the switch at the top
-	nochmal  = "nochmal"
-	zurueck  = "zurueck"
-	saysAuf  = "Ich verbinde mich mit Homes …"
-	saysWeg  = "Homes ist gerade nicht da"
-	saysNetz = "Das WLAN fehlt"
+	taste     = "taste" // the switch at the top
+	tasteKurz = "kurz"  // the key below the screen
+	tasteLang = "lang"
+	nochmal   = "nochmal"
+	zurueck   = "zurueck"
+	saysAuf   = "Ich verbinde mich mit Homes …"
+	saysWeg   = "Homes ist gerade nicht da"
+	saysNetz  = "Das WLAN fehlt"
 )
 
-// ereignisse are the finger and the switch.
+// ereignisse are the finger, the switch and the key below the screen.
 type ereignisse struct {
 	tipps  <-chan punkt
 	tasten <-chan struct{}
+	haus   <-chan string // tasteKurz, tasteLang
 }
 
 type spieler struct {
@@ -198,22 +202,35 @@ func (s *spieler) koppeln() string {
 // spielen shows Homes' picture and passes the finger on.
 func (s *spieler) spielen() string {
 	s.zuletzt, s.h.marke = time.Now(), ""
+	select {
+	case <-s.e.haus: // pressed on a page of the Kobo's own, where it means nothing
+	default:
+	}
 	if wie := s.antwort(s.h.bild()); wie != "" {
 		return wie
 	}
+	neu, ende := make(chan struct{}, 1), make(chan struct{})
+	defer close(ende)
+	go s.h.warten(neu, ende, warteFehl)
 	for {
 		wie := ""
 		uhr := time.NewTimer(s.takt())
 		select {
 		case p := <-s.e.tipps:
 			wie = s.finger(p)
+		case t := <-s.e.haus:
+			wie = s.haus(t)
 		case <-s.e.tasten:
 			if wie = s.menue(); wie == zurueck {
 				s.h.marke = ""
-				wie = s.finger(punkt{-1, -1})
+				wie = s.tat(nil, s.h.bild)
 			}
 		case <-uhr.C:
 			wie = s.still()
+		case <-neu: // a timer set by voice, a song, an answer to show
+			if s.an {
+				wie = s.still()
+			}
 		}
 		uhr.Stop()
 		if wie != "" {
@@ -272,13 +289,23 @@ func (s *spieler) holen() (*image.Gray, error) {
 	return s.h.bild()
 }
 
-// finger is a touch on Homes' picture. After a rest the picture may be an old
-// one: what the finger meant holds only if Homes still shows the same.
+// finger is a touch on Homes' picture.
 func (s *spieler) finger(p punkt) string {
+	return s.tat(druck(s.stehen, p), func() (*image.Gray, error) { return s.h.tipp(p) })
+}
+
+// haus is the key below the screen: its sign turns over at once.
+func (s *spieler) haus(wie string) string {
+	return s.tat(umgekehrt(s.stehen, s.h.schild), func() (*image.Gray, error) { return s.h.taste(wie) })
+}
+
+// tat shows gleich and does tun. After a rest the picture may be an old one:
+// what was meant holds only if Homes still shows the same.
+func (s *spieler) tat(gleich *image.Gray, tun func() (*image.Gray, error)) string {
 	s.zuletzt = time.Now()
 	vorher := s.stehen
-	if p.X >= 0 {
-		s.zeigen(druck(vorher, p), false)
+	if gleich != nil {
+		s.zeigen(gleich, false)
 	}
 	if !s.an {
 		if err := s.g.verbinden(); err != nil {
@@ -290,21 +317,26 @@ func (s *spieler) finger(p punkt) string {
 			return s.antwort(b, err)
 		}
 	}
-	if p.X < 0 {
-		return s.antwort(s.h.bild())
-	}
-	b, err := s.h.tipp(p)
-	if err != nil && !errors.Is(err, errFremd) { // whether the touch arrived, the picture says
+	b, err := tun()
+	if err != nil && !errors.Is(err, errFremd) { // whether it arrived, the picture says
 		b, err = s.h.bild()
 	}
 	if err == nil && b == nil {
 		b = vorher
 	}
+	s.vergessen() // touched again while waiting: it meant the old picture
+	return s.antwort(b, err)
+}
+
+func (s *spieler) vergessen() {
 	select {
-	case <-s.e.tipps: // touched again while waiting: it meant the old picture
+	case <-s.e.tipps:
 	default:
 	}
-	return s.antwort(b, err)
+	select {
+	case <-s.e.haus:
+	default:
+	}
 }
 
 // antwort shows what Homes gave, or says why there is nothing.

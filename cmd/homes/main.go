@@ -775,7 +775,8 @@ func main() {
 	flushed := make(chan struct{})
 	go func() { st.usage.Run(counting, 5*time.Minute); close(flushed) }()
 	go st.voice.Run(ctx, time.Minute)
-	if hh.Calendar != nil { // the collections there from the start (owner 2026-10-24), of the modules on
+	go pages.AnzeigenHorchen(ctx, st.napi.HA, st.anzeigen, 10*time.Second) // a display learns at once what is new
+	if hh.Calendar != nil {                                                // the collections there from the start (owner 2026-10-24), of the modules on
 		go ensureHaushalt(ctx, hh.Calendar, st.napi.Module)
 	}
 	go quellenWegStart(ctx, st.hh.Contacts, dataDir) // once: the „Quelle:“ lines out of the firm cards (owner 2026-11-05)

@@ -36,7 +36,7 @@ import (
 // allowed; the display's key opens nothing else.
 const (
 	kinderBildPfad = AnzeigePfad + "/bild.png" // GET, with If-None-Match
-	kinderTippPfad = AnzeigePfad + "/tipp"     // POST {x, y} → the next picture
+	kinderTippPfad = AnzeigePfad + "/tipp"     // POST {x, y} or {taste} → the next picture
 	kinderDinge    = 40
 	kinderCover    = 400 // pixels a cover is kept with
 	kinderPixel    = 40_000_000
@@ -96,12 +96,14 @@ func (k *KinderSpieler) setzen(id string, f func(*kinderStand)) {
 func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, a anzeige.Anzeige) {
 	ctx := r.Context()
 	if r.URL.Path == kinderTippPfad {
-		x, y, ok := kinderFinger(w, r)
+		t, ok := kinderFinger(w, r)
 		if !ok {
 			return
 		}
 		_, felder := k.malen(ctx, a)
-		if f, ok := kinderbild.Wo(felder, x, y); ok {
+		if t.Taste != "" {
+			k.taste(ctx, a, t.Taste)
+		} else if f, ok := kinderbild.Wo(felder, t.X, t.Y); ok {
 			k.tun(ctx, a, f)
 		}
 	}
@@ -110,14 +112,33 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, a anzeige
 	bildSagen(w, r, bild)
 }
 
-// kinderFinger is where the display was touched.
-func kinderFinger(w http.ResponseWriter, r *http.Request) (x, y int, ok bool) {
-	var tipp struct{ X, Y int }
-	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&tipp) != nil {
-		azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
-		return 0, 0, false
+// taste is the reader's key for who cannot read yet: pause and on, held the covers.
+func (k *KinderSpieler) taste(ctx context.Context, a anzeige.Anzeige, wie string) {
+	st := k.jetzt(ctx, a, k.lesen(a.ID))
+	switch {
+	case wie == tasteLang:
+		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Regal})
+	case st != nil && st.Spielt:
+		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Pause})
+	case st != nil:
+		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Weiter})
 	}
-	return tipp.X, tipp.Y, true
+}
+
+// tipp is where the display was touched, or how long its key was held.
+type tipp struct {
+	X, Y  int
+	Taste string
+}
+
+const tasteKurz, tasteLang = "kurz", "lang"
+
+func kinderFinger(w http.ResponseWriter, r *http.Request) (t tipp, ok bool) {
+	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&t) != nil || t.Taste != "" && t.Taste != tasteKurz && t.Taste != tasteLang {
+		azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+		return t, false
+	}
+	return t, true
 }
 
 // bildSagen sends a picture, unless the display shows this one already.

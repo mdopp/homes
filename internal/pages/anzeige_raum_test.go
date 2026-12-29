@@ -67,11 +67,15 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := &raumBilder{}
+	hatTaste := false
 	ruf := func(pfad, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest("GET", pfad, nil)
 		if body != "" {
 			r = httptest.NewRequest("POST", pfad, strings.NewReader(body))
+		}
+		if hatTaste {
+			r.Header.Set(tasteKopf, "ja")
 		}
 		a, _ = cfg.Anzeigen.Wer(key)
 		rec := httptest.NewRecorder()
@@ -156,6 +160,43 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if b.lesen(a.ID, now).wo != "" {
 		t.Error("a list nobody looks at stays")
 	}
+
+	// the key below a reader's screen does what its sign says; held, it leads to the first page
+	if ruf(kinderBildPfad, "").Header().Get(schildKopf) != "" {
+		t.Error("a sign for a reader without a key")
+	}
+	hatTaste = true
+	druecken := func(wie string) string {
+		return ruf(kinderTippPfad, `{"taste":"`+wie+`"}`).Header().Get(schildKopf)
+	}
+	if err := cfg.Anzeigen.Starten(a.Raum, "Nudeln", 5*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if ruf(kinderBildPfad, "").Header().Get(schildKopf) == "" {
+		t.Error("nobody says what the key does")
+	}
+	druecken(tasteKurz)
+	if ts = cfg.Anzeigen.Timer(a.Raum); ts[0].Bleibt(now) != 6*time.Minute {
+		t.Errorf("a minute more: %+v", ts)
+	}
+	tippen(kinderbild.Gehe, kinderbild.Menue)
+	tippen(kinderbild.Gehe, kinderbild.Rezepte)
+	tippen(kinderbild.Gehe, "0")
+	druecken(tasteKurz)
+	if s := b.lesen(a.ID, now); s.wo != "0" || s.seite != 1 {
+		t.Errorf("the next step: %+v", s)
+	}
+	now = now.Add(7 * time.Minute)
+	ruf(kinderBildPfad, "")
+	druecken(tasteKurz)
+	if len(cfg.Anzeigen.Timer(a.Raum)) != 0 || b.lesen(a.ID, now).seite != 1 {
+		t.Errorf("it rang while cooking: %+v", b.lesen(a.ID, now))
+	}
+	druecken(tasteLang)
+	if s := b.lesen(a.ID, now); s.wo != "" {
+		t.Errorf("held: %+v", s)
+	}
+	hatTaste = false
 
 	marke := ruf(kinderBildPfad, "").Header().Get("ETag")
 	r := httptest.NewRequest("GET", kinderBildPfad, nil)
@@ -331,8 +372,10 @@ func TestDisplayGehoertEinerPerson(t *testing.T) {
 	fake, cfg, _, _ := gastMitMusik(t, alleMusik)
 	fake.ApplyCalls(true)
 	regal := t.TempDir()
-	if err := buecherfake.Lege(regal, "H. M./Der Wal/01.mp3", buecherfake.MP3(600, "")); err != nil {
-		t.Fatal(err)
+	for _, datei := range []string{"01 - An Bord", "02 - Der Sturm", "03 - Land"} {
+		if err := buecherfake.Lege(regal, "H. M./Der Wal/"+datei+".mp3", buecherfake.MP3(600, "")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	b := buecher.Open(regal, t.TempDir())
 	cfg.GastMusik.Boxen.Buch = b.Eines
@@ -410,6 +453,58 @@ func TestDisplayGehoertEinerPerson(t *testing.T) {
 		if gespielt(fake) != i+1 {
 			t.Errorf("%s: played %d", id, gespielt(fake))
 		}
+	}
+
+	// the book's chapters stand above it, also on everybody's display: the room hears it anyway
+	for n := 0; n < 1000; n++ {
+		if _, wartet := cfg.GastMusik.begonnen("Küche"); !wartet {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	l, err := anzeigeLaeuft(ctx, cfg, "Küche")
+	if err != nil || !l.Hier {
+		t.Fatalf("%+v %v", l, err)
+	}
+	st, _ := cfg.HA.State(ctx, l.dort.Spieler)
+	st.Attributes["supported_features"] = 1.0 + 2 + 4 + 512 + 16384 // it seeks
+	fake.Set(l.dort.Spieler, "playing", st.Attributes)
+	folge := func(an int) azFolge {
+		t.Helper()
+		f := anzeigeFolge(ctx, cfg, "Küche")
+		if f.Art != "kapitel" || len(f.Zeilen) != 3 || f.An != an || f.Zeilen[1].Lang != 600 {
+			t.Fatalf("want %d: %+v", an, f)
+		}
+		return f
+	}
+	f := folge(0)
+	if x := f.bild(); x.Kopf != "Kapitel" || x.Zeilen[1].Wann != "10 min" {
+		t.Errorf("%+v", x)
+	}
+	if err := folgeAb(ctx, cfg, "Küche", f.Zeilen[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	folge(2)
+	if err := musikTat(ctx, cfg, "Küche", "vor"); !errors.Is(err, player.ErrNichts) {
+		t.Errorf("after the last: %v", err)
+	}
+	if err := musikTat(ctx, cfg, "Küche", "zurueck"); err != nil {
+		t.Error(err)
+	}
+	folge(1)
+	if l, _ := anzeigeLaeuft(ctx, cfg, "Küche"); !l.Folge || !l.Vor || l.Von != f.Zeilen[1].Text {
+		t.Errorf("%+v", l)
+	}
+	for _, id := range []string{"", "k", "k9", "k-1"} {
+		if err := folgeAb(ctx, cfg, "Küche", id); !errors.Is(err, player.ErrVeraendert) {
+			t.Errorf("%q: %v", id, err)
+		}
+	}
+	if err := folgeAb(ctx, cfg, "Bad", "k0"); !errors.Is(err, player.ErrNichts) {
+		t.Errorf("from the bathroom: %v", err)
+	}
+	if x := anzeigeFolge(ctx, cfg, "Bad"); x.Art != "" || x.Stumm {
+		t.Errorf("the bathroom's: %+v", x)
 	}
 }
 

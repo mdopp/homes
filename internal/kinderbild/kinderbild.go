@@ -46,10 +46,12 @@ const (
 	Leiser   = "leiser"
 )
 
-// Feld is where a finger does something.
+// Feld is where a finger does something; Schild is where its sign hangs, if the
+// reader's key does the same.
 type Feld struct {
 	Wo      image.Rectangle
 	Tun, ID string
+	Schild  image.Rectangle
 }
 
 // Ding is a podcast or a book with its cover; Bild nil: only its name.
@@ -73,6 +75,7 @@ const Stufen = 5
 type blatt struct {
 	*image.Gray
 	felder []Feld
+	hub    int // room kept at the bottom for the key's sign
 }
 
 func neu() *blatt {
@@ -82,7 +85,7 @@ func neu() *blatt {
 }
 
 func (b *blatt) feld(r image.Rectangle, tun, id string) {
-	b.felder = append(b.felder, Feld{r, tun, id})
+	b.felder = append(b.felder, Feld{Wo: r, Tun: tun, ID: id})
 }
 
 // Wo is the field under x, y; ok false when nothing is there.
@@ -380,6 +383,18 @@ func (b *blatt) wort(s string, groesse float64, x, y int, c color.Color) {
 // zeile is s in one line of at most w, cut with „…“.
 func (b *blatt) zeile(s string, groesse float64, x, y, w int) {
 	b.wort(kurz(s, groesse, w), groesse, x, y, color.Black)
+}
+
+func breitIn(f font.Face, s string) int { return font.MeasureString(f, s).Ceil() }
+
+// mitteIn writes s with its middle at x.
+func (b *blatt) mitteIn(groesse float64, fett bool, s string, x, y int) {
+	f := leicht(groesse)
+	if fett {
+		f = satz(groesse)
+	}
+	w := breitIn(f, s)
+	b.in(f, s, x-w/2, y, w, color.Black)
 }
 
 func (b *blatt) mitte(s string, groesse float64, y, w int) {

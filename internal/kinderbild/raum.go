@@ -36,10 +36,16 @@ const (
 	Drauf    = "drauf"    // the thing named ID goes on the list
 	Timers   = "timers"   // the page to set one
 	Rezepte  = "rezepte"  // the recipes' page
+	Wetter   = "wetter"   // what is ahead: today, tomorrow, the days after
 	Zimmer   = "zimmer"   // the room's own lamps, blinds and plugs
+	Springen = "springen" // to a chapter or a song of what plays
 	Schalten = "schalten" // the thing ID goes on or off, up or down
 	NeuTimer = "neutimer" // the page to set one, while others run
 	Spielen  = "spielen"  // the thing ID begins on the room's speaker
+	Minute   = "minute"   // one minute more for the timer ID
+	Licht    = "licht"    // the room's lamps, all of them, LichtAn or LichtAus
+	LichtAn  = "an"
+	LichtAus = "aus"
 
 	// The lists of what there is to hear.
 	Playlists = "playlists" // of whom the display belongs to, with the next two
@@ -75,7 +81,7 @@ type RaumAuswahl struct {
 
 // RaumBild is what is known of the room now.
 type RaumBild struct {
-	Uhr, Tag, Name            string
+	Uhr, Tag                  string
 	Musik                     *RaumMusik
 	Auswahl                   RaumAuswahl // where no music is shown
 	Timer                     []RaumTimer
@@ -86,9 +92,13 @@ type RaumBild struct {
 	Haus                      []string // the power, and what plays elsewhere: behind the menu
 	Dinge                     []RaumDing
 	Geraete                   string // instead of the things, when there is none or no answer
-	Himmel, Draussen, Wort    string // Home Assistant's condition, „8°“ and „Regen“, or nothing
+	Himmel, Draussen          string // Home Assistant's condition and „8°“, or nothing
 	Drinnen                   string // „21°“ where the room has a thermometer
 	WetterHeute, WetterMorgen string
+	Folge                     RaumFolge  // what comes after what plays
+	Ausblick                  RaumWetter // for the page of the weather
+	Taste                     bool       // the reader has a key: say what it does
+	Licht                     string     // LichtAn: a lamp of the room is on; "": it has none
 }
 
 // RaumDing is a lamp, a blind or a plug of the room; Wort says how it is.
@@ -156,22 +166,19 @@ const (
 // that the parts stay where they are. seite turns a list.
 func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 	b := neu()
-	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
-	b.rechts(leicht(27), r.Tag, 58, 290)
-	b.rechts(leicht(27), strings.TrimSpace(r.Name+" "+r.Drinnen), 96, 290)
-	b.strich(124, 3)
+	b.kopf(r)
 	if an == "" {
 		an = Termine
+	}
+	if r.Taste {
+		b.hub = hub
 	}
 	y, ende := b.reiter(r, an, 134), b.jetzt(r, an)
 	switch {
 	case istHoeren(an):
-		if r.Musik != nil {
-			y = b.musik(*r.Musik, y)
-		}
-		if r.Musik == nil || !r.Musik.Film { // nobody looks for a station beside a film (owner 2026-12-29)
-			b.auswahl(r.Auswahl, seite, y, ende)
-		}
+		b.medien(r, an, seite, y, ende)
+	case an == Wetter:
+		b.ausblick(r.Ausblick, y, ende)
 	case an == Zimmer:
 		b.geraete(r, seite, y, ende)
 	case an == Einkauf:
@@ -193,6 +200,9 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 		heute := min(max(1, len(r.Heute)), frei-1) // tomorrow keeps a line
 		y = b.tag("Heute", r.WetterHeute, r.Heute, y, heute)
 		b.tag("Morgen", r.WetterMorgen, r.Morgen, y, frei-heute)
+	}
+	if r.Taste {
+		b.raumSchild(r, an)
 	}
 	return b.Gray, b.felder
 }
@@ -251,78 +261,6 @@ func (b *blatt) reiter(r RaumBild, an string, y int) int {
 		x += w + luft
 	}
 	return y + 62
-}
-
-// musik is what plays with its buttons, the lists below it; it says where they begin.
-func (b *blatt) musik(m RaumMusik, y int) int {
-	const g, tasten = 124, 84
-	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Bild: m.Bild})
-	if m.Bild == nil {
-		b.zeichenIn(color.White, Weiter, rand+g/2, float32(y+g/2), 44)
-	}
-	x := rand + g + 20
-	w, unter := Breite-rand-x, 0
-	zs := umbruch(m.Titel, 30, w)
-	b.wort(zs[0], 30, x, y+28, color.Black)
-	if len(zs) > 1 {
-		b.wort(kurz(strings.Join(zs[1:], " "), 30, w), 30, x, y+62, color.Black)
-		unter = 34
-	}
-	unter += y + 62
-	for _, s := range []string{m.Von, m.woher()} { // what, by whom, and from where it comes and goes (owner 2026-12-29)
-		if s != "" {
-			b.in(leicht(26), s, x, unter, w, color.Black)
-			unter += 34
-		}
-	}
-	y += g + 8
-	if m.Wartet {
-		return y
-	}
-	mitte := y + tasten/2
-	taste := func(tun string, x, w int) { b.feld(image.Rect(x-w, y, x+w, y+tasten), tun, "") }
-	tun := Weiter
-	if m.Spielt {
-		tun = Pause
-	}
-	b.zeichen(tun, 300, float32(mitte), 40)
-	taste(tun, 300, 58)
-	if m.Vor {
-		b.sprung(178, float32(mitte), false)
-		taste(Vorige, 178, 58)
-		b.sprung(422, float32(mitte), true)
-		taste(Naechste, 422, 58)
-	}
-	if m.Laut {
-		b.lautsprecher(52, float32(mitte), 0)
-		taste(Leiser, 58, 58)
-		b.lautsprecher(534, float32(mitte), 2)
-		taste(Lauter, 541, 58)
-		b.wieLaut(m.Stufe, y+tasten+3)
-		y += 14
-	}
-	return y + tasten + 6
-}
-
-// woher is the station and the speaker in one line.
-func (m RaumMusik) woher() string {
-	switch {
-	case m.Wartet || m.Box == "":
-		return m.Sender
-	case m.Sender == "":
-		return "auf " + m.Box
-	}
-	return m.Sender + " · auf " + m.Box
-}
-
-// wieLaut is how loud it is, from the quiet sign to the loud one: 0 to 100.
-func (b *blatt) wieLaut(prozent, y int) {
-	const h = 10
-	w := float32(Breite - 2*rand)
-	b.flaeche(color.Gray{Y: 190}, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), w, h, h/2) })
-	if voll := w * float32(min(max(prozent, 0), 100)) / 100; voll >= h {
-		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), voll, h, h/2) })
-	}
 }
 
 // arten are the kinds beside each other, the open one black.
@@ -486,20 +424,27 @@ func ausschnitt[T any](alle []T, seite, je int) []T {
 }
 
 // blaettern draws the two arrows at the right, y their middle, where there are pages.
-func (b *blatt) blaettern(seite, seiten, y int) {
+func (b *blatt) blaettern(seite, seiten, y int) { b.blaetternAb(seite, seiten, y, 0) }
+
+// blaetternAb counts its pages from ab on.
+func (b *blatt) blaetternAb(seite, seiten, y, ab int) {
 	if seiten < 2 {
 		return
 	}
 	seite = min(max(seite, 0), seiten-1)
-	b.pfeil(420, float32(y), false, seite > 0)
-	b.pfeil(540, float32(y), true, seite < seiten-1)
 	s := zahl(seite+1) + "/" + zahl(seiten)
 	b.in(leicht(23), s, 480-font.MeasureString(leicht(23), s).Ceil()/2, y+8, 80, color.Black)
+	b.pfeile(seite, seiten, y, ab)
+}
+
+func (b *blatt) pfeile(seite, seiten, y, ab int) {
+	b.pfeil(420, float32(y), false, seite > 0)
+	b.pfeil(540, float32(y), true, seite < seiten-1)
 	if seite > 0 {
-		b.feld(image.Rect(370, y-26, 450, y+27), Seite, zahl(seite-1))
+		b.feld(image.Rect(370, y-26, 450, y+27), Seite, zahl(ab+seite-1))
 	}
 	if seite < seiten-1 {
-		b.feld(image.Rect(510, y-26, Breite, y+27), Seite, zahl(seite+1))
+		b.feld(image.Rect(510, y-26, Breite, y+27), Seite, zahl(ab+seite+1))
 	}
 }
 
@@ -583,53 +528,81 @@ func Auswahl(kopf string, zs []RaumZeile, leer, tun string, seite int, zurueck s
 	return b.Gray, b.felder
 }
 
-// Rezept draws page seite of a recipe: what goes in, then the steps.
-func Rezept(titel string, zutaten, schritte []string, seite int) (*image.Gray, []Feld) {
+// RezeptTaste is what a reader's key has to say on a recipe: Um is a timer that rang meanwhile.
+type RezeptTaste struct {
+	Da bool
+	Um *RaumTimer
+}
+
+// Rezept draws page seite of a recipe: what goes in, then one step a page, as
+// large as it fits (owner 2026-12-29), so that a key or a finger goes on.
+func Rezept(titel string, zutaten, schritte []string, seite int, taste RezeptTaste) (*image.Gray, []Feld) {
 	b := neu()
+	if taste.Da {
+		b.hub = hub
+	}
 	b.zeile(titel, 34, rand, 66, Breite-2*rand)
 	b.strich(88, 3)
-	type satzZeile struct {
-		s         string
-		x         int
-		fett, vor bool // vor: a little room before it
-	}
-	var zs []satzZeile
-	absatz := func(marke, s string) {
-		for i, t := range umbruch(s, 28, Breite-2*rand-40) {
-			if i == 0 {
-				zs = append(zs, satzZeile{marke, rand, true, true})
+	fuss := unten - b.hub
+	var seiten []rezeptSeite
+	if len(zutaten) > 0 {
+		var zs []string
+		for _, z := range zutaten {
+			for i, t := range umbruch(z, 30, Breite-2*rand-30) {
+				zs = append(zs, map[bool]string{true: "–  ", false: "    "}[i == 0]+t)
 			}
-			zs = append(zs, satzZeile{t, rand + 40, false, false})
 		}
-	}
-	for _, s := range zutaten {
-		absatz("–", s)
+		seiten = teilen("Zutaten", zs, 30, fuss)
 	}
 	for i, s := range schritte {
-		absatz(zahl(i+1), s)
-	}
-	const hoch, vor, oben = 38, 10, 104
-	s, y := 0, oben
-	for i := 0; i < len(zs); i++ {
-		z := zs[i]
-		if z.vor {
-			y += vor
-		}
-		if y+hoch > unten-14 {
-			s, y = s+1, oben
-		}
-		if s == seite {
-			f := leicht(28)
-			if z.fett {
-				f = satz(26)
+		kopf := "Schritt " + zahl(i+1) + " von " + zahl(len(schritte))
+		g := 28.0
+		for _, x := range []float64{46, 40, 34} {
+			if len(umbruch(s, x, Breite-2*rand)) <= jeRezept(x, fuss) {
+				g = x
+				break
 			}
-			b.in(f, z.s, z.x, y+30, Breite-rand-z.x, color.Black)
 		}
-		if !z.fett { // a mark stands on its paragraph's first line
-			y += hoch
+		seiten = append(seiten, teilen(kopf, umbruch(s, g, Breite-2*rand), g, fuss)...)
+	}
+	seite = min(max(seite, 0), max(0, len(seiten)-1))
+	if len(seiten) > 0 {
+		s := seiten[seite]
+		b.wort(s.kopf, 26, rand, 128, color.Black)
+		for i, z := range s.zeilen {
+			b.in(leicht(s.schrift), z, rand, rezeptOben+int(s.schrift)+i*rezeptHoch(s.schrift), Breite-2*rand, color.Black)
 		}
 	}
-	b.blaettern(seite, s+1, unten+40)
-	b.zurueck(Rezepte)
+	b.pfeile(seite, len(seiten), fuss+40, 0) // without „2/5“: the heading says which step
+	b.knopf(image.Rect(rand, fuss, Breite/2-8, fuss+Hoehe-16-unten), "Zurück", Gehe, Rezepte)
+	switch {
+	case !taste.Da:
+	case taste.Um != nil:
+		b.schild(strings.TrimSpace(taste.Um.Name+" fertig")+": "+wortWeg, Weg, taste.Um.ID, false)
+	case seite < len(seiten)-1:
+		b.schild("nächster Schritt", Seite, zahl(seite+1), false)
+	default:
+		b.schild("Fertig", Gehe, "", false)
+	}
 	return b.Gray, b.felder
+}
+
+const rezeptOben = 146
+
+type rezeptSeite struct {
+	kopf    string
+	zeilen  []string
+	schrift float64
+}
+
+func rezeptHoch(schrift float64) int { return int(schrift * 1.34) }
+
+// jeRezept is how many lines of that size a page holds.
+func jeRezept(schrift float64, fuss int) int { return (fuss - 16 - rezeptOben) / rezeptHoch(schrift) }
+
+func teilen(kopf string, zeilen []string, schrift float64, fuss int) (out []rezeptSeite) {
+	for z := range slices.Chunk(zeilen, jeRezept(schrift, fuss)) {
+		out = append(out, rezeptSeite{kopf, z, schrift})
+	}
+	return out
 }

@@ -77,7 +77,11 @@ func anzeigeLaeuft(ctx context.Context, cfg StartConfig, raum string) (*azLaeuft
 	out := &azLaeuft{Raum: cmp.Or(reg.Rooms[b.ID], b.Name), Titel: b.Titel, Von: b.Von, Spielt: b.Spielt, Hier: i >= 0, dort: b, Film: b.Art == player.ArtAndere && b.Inhalt != "music"}
 	if out.Hier {
 		h := sha256.Sum256([]byte(b.Spieler + "\n" + b.Titel + "\n" + b.Von))
-		out.Vor, out.Laut, out.Bild = b.Liste, b.Laut != nil, hex.EncodeToString(h[:6])
+		if ks := kapitel(cfg, b); len(ks) > 0 {
+			out.Von, out.Vor, out.Folge = ks[kapitelJetzt(ks, b)].Titel, b.Springt, true
+		}
+		out.Folge = out.Folge || b.Liste
+		out.Vor, out.Laut, out.Bild = out.Vor || b.Liste, b.Laut != nil, hex.EncodeToString(h[:6])
 		out.Sender = b.Sender
 		if out.Film { // else the choice of speakers below it names the one that plays (owner 2026-12-29)
 			if boxen, _ := raumBoxen(ctx, cfg, raum); len(boxen) > 1 {
@@ -103,7 +107,19 @@ func musikTat(ctx context.Context, cfg StartConfig, raum, was string) error {
 	}
 	wert := 0.0
 	switch was {
-	case "pause", "weiter", "vor", "zurueck":
+	case "pause", "weiter":
+	case "vor", "zurueck":
+		if ks := kapitel(cfg, l.dort); len(ks) > 0 {
+			i := kapitelJetzt(ks, l.dort)
+			if was == "vor" {
+				if i++; i == len(ks) {
+					return player.ErrNichts
+				}
+			} else if l.dort.Sekunden != nil && *l.dort.Sekunden-ks[i].Start < kapitelVorn {
+				i = max(0, i-1)
+			}
+			was, wert = "springen", ks[i].Start
+		}
 	case "lauter", "leiser":
 		if l.dort.Laut == nil {
 			return player.ErrBefehl

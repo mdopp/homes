@@ -3,6 +3,7 @@ package pages
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -62,31 +63,54 @@ func anzeigeGeraete(cfg StartConfig, states []ha.State, reg ha.Registry, raum st
 	return out
 }
 
-// anzeigeSchalten turns one of them over: on or off, up or down.
-func anzeigeSchalten(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id string) error {
+// anzeigeDa are the things of the display's room now.
+func anzeigeDa(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) ([]azGeraet, error) {
 	if cfg.HA == nil {
-		return anzeige.ErrWeg
+		return nil, anzeige.ErrWeg
 	}
 	states, err := cfg.HA.States(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	reg, _ := cfg.HA.CachedRegistry(ctx)
-	gs := anzeigeGeraete(cfg, states, reg, a.Raum)
+	return anzeigeGeraete(cfg, states, reg, a.Raum), nil
+}
+
+// anzeigeSchalten turns one of them over: on or off, up or down.
+func anzeigeSchalten(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, id string) error {
+	gs, err := anzeigeDa(ctx, cfg, a)
+	if err != nil {
+		return err
+	}
 	i := slices.IndexFunc(gs, func(g azGeraet) bool { return g.ID == id })
 	if i < 0 {
 		return anzeige.ErrWeg
 	}
-	do := map[bool]string{true: "turn_off", false: "turn_on"}[gs[i].An]
-	if gs[i].Art == "cover" {
-		do = map[bool]string{true: "close_cover", false: "open_cover"}[gs[i].An]
+	return anzeigeUm(ctx, cfg, a, gs[i])
+}
+
+// anzeigeLicht turns all lamps of the room on, or off: what a reader's key does.
+func anzeigeLicht(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, an bool) error {
+	gs, err := anzeigeDa(ctx, cfg, a)
+	for _, g := range gs {
+		if g.Art == "light" && g.An != an {
+			err = errors.Join(err, anzeigeUm(ctx, cfg, a, g))
+		}
 	}
-	call, _ := cfg.asHA(id, gs[i].Art+"."+do, 0)
-	kontext, err := schalter.Do(ctx, cfg.HA, id, call, nil, false)
+	return err
+}
+
+func anzeigeUm(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, g azGeraet) error {
+	do := map[bool]string{true: "turn_off", false: "turn_on"}[g.An]
+	if g.Art == "cover" {
+		do = map[bool]string{true: "close_cover", false: "open_cover"}[g.An]
+	}
+	call, _ := cfg.asHA(g.ID, g.Art+"."+do, 0)
+	kontext, err := schalter.Do(ctx, cfg.HA, g.ID, call, nil, false)
 	if err != nil {
 		return err
 	}
-	protokoll.Printf("homes: anzeige %s switched %s on %s", protokoll.Wort(a.ID), call, id)
-	cfg.Witness.Saw("display", call, id, kontext)
+	protokoll.Printf("homes: anzeige %s switched %s on %s", protokoll.Wort(a.ID), call, g.ID)
+	cfg.Witness.Saw("display", call, g.ID, kontext)
 	return nil
 }
