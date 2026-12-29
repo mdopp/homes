@@ -13,9 +13,7 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -27,6 +25,8 @@ var (
 	ziele  = []punkt{{90, 110}, {510, 110}, {90, 690}}
 	zeilen = []string{"schirm", "finger", "wlan", "homes"}
 )
+
+const wlanDatei = "/mnt/onboard/wlan.txt"
 
 const ordner = "/mnt/onboard/.adds/homes"
 
@@ -67,8 +67,13 @@ func main() {
 	geht["schirm"] = err == nil
 	b.sagt("Zeigen: %v", err)
 	geht["finger"] = finger(s, b)
-	s.zeigen(bild("wlan"), ganz)
-	geht["wlan"] = wlan(b)
+	zeilen := zeilen
+	if _, err := os.Stat(wlanDatei); err != nil { // nobody asks for the network this time
+		zeilen = zeilen[:2]
+	} else {
+		s.zeigen(bild("wlan"), ganz)
+		geht["wlan"] = wlan(b)
+	}
 	if geht["wlan"] {
 		server, _ := os.ReadFile(ordner + "/server.txt")
 		for range 3 {
@@ -88,79 +93,6 @@ func main() {
 	}
 	s.zeigen(m, ganz)
 	time.Sleep(40 * time.Second)
-}
-
-// finger asks for three taps and learns from them; it does not wait for ever.
-func finger(s *schirm, b *bericht) bool {
-	tipps := make(chan punkt, 8)
-	b.sagt("Fingerfeld geweckt: %s", wecken())
-	namen, _ := filepath.Glob("/dev/input/event*")
-	anzahl, arten := make([]atomic.Int32, len(namen)), make([]atomic.Value, len(namen))
-	for i, n := range namen {
-		arten[i].Store("")
-		fd, err := syscall.Open(n, syscall.O_RDONLY, 0) // read as it blocks: this kernel is of 2010
-		if err != nil {
-			b.sagt("Eingabe %s: %v", n, err)
-			continue
-		}
-		go func() {
-			var t tipper
-			for {
-				e, err := lesen(leser(fd))
-				if err != nil {
-					return
-				}
-				if n := anzahl[i].Add(1); n <= 24 {
-					arten[i].Store(fmt.Sprintf("%s %d/%d=%d", arten[i].Load(), e.Art, e.Was, e.Wert))
-				}
-				if p, ok := t.nimm(e); ok {
-					tipps <- p
-				}
-			}
-		}()
-	}
-	b.sagt("Eingaben: %d", len(namen))
-	b.sagt("%s", geraete())
-	vorher := stoerung()
-	defer func() {
-		b.sagt("Fingerfeld vorher: %s\nFingerfeld nachher: %s", vorher, stoerung())
-		for i := range namen {
-			b.sagt("%s: %d Meldungen %s", namen[i], anzahl[i].Load(), arten[i].Load())
-		}
-	}()
-	var roh []punkt
-	for i := range ziele {
-		if i > 0 {
-			s.zeigen(bild(fmt.Sprintf("punkt%d", i)), ganz)
-			wecken()
-		}
-		select {
-		case p := <-tipps:
-			roh = append(roh, p)
-			b.sagt("Tipp %d: %d/%d", i, p.X, p.Y)
-		case <-time.After(60 * time.Second):
-			b.sagt("Tipp %d: keiner", i)
-			return false
-		}
-		time.Sleep(700 * time.Millisecond)
-		for len(tipps) > 0 { // a finger that bounced
-			<-tipps
-		}
-	}
-	l, ok := lernen(ziele, roh)
-	b.sagt("Lage: %+v %v", l, ok)
-	return ok
-}
-
-// wecken starts the infrared touch panel of the older makes, which sleeps
-// when the Kobo's own program goes; "nein" where there is no such switch.
-func wecken() string {
-	for _, p := range []string{"/sys/devices/virtual/input/input1/neocmd", "/sys/devices/platform/imx-i2c.1/i2c-1/1-0050/neocmd"} {
-		if _, err := os.Stat(p); err == nil {
-			return fmt.Sprint("ja, Fehler: ", os.WriteFile(p, []byte("a"), 0))
-		}
-	}
-	return "nein"
 }
 
 // leser reads a file descriptor without Go's poller in between.
@@ -204,11 +136,10 @@ func geraete() string {
 
 // wlan joins the network of wlan.txt, or else the one the Kobo's settings kept.
 func wlan(b *bericht) bool {
-	const datei = "/mnt/onboard/wlan.txt"
-	raw, _ := os.ReadFile(datei)
+	raw, _ := os.ReadFile(wlanDatei)
 	netze := netzeLesen(string(raw))
 	eigenes := len(netze) > 0
-	os.Remove(datei) // a password does not lie about
+	os.Remove(wlanDatei) // a password does not lie about
 	b.sagt("wlan.txt: %d Bytes, %d Netze", len(raw), len(netze))
 	b.sagt("Funk an: %v", funkAn())
 	b.sagt("WLAN: %.900s", lauf("/bin/sh", "/usr/local/homes/wlan", map[bool]string{true: "an", false: "alles"}[eigenes]))

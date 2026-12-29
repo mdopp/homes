@@ -115,3 +115,31 @@ func TestEveryPictureIsThereAndFits(t *testing.T) {
 		}
 	}
 }
+
+// The panel as its driver reports it (neonode.c): across, down, pressure,
+// then the button; one touch is one tap, and three teach how it lies.
+func TestTheTouchOfTheMakeOf2011(t *testing.T) {
+	var ti tipper
+	var roh []punkt
+	for _, z := range ziele {
+		for _, druck := range []int32{101, 0} {
+			for _, e := range []ereignis{{evAbs, absY, int32(Breite - z.X)}, {evAbs, absX, int32(z.Y)}, {evAbs, absDruck, druck}, {evKey, btnTouch, min(druck, 1)}} {
+				if p, ok := ti.nimm(e); ok {
+					roh = append(roh, p)
+				}
+			}
+		}
+	}
+	if len(roh) != len(ziele) {
+		t.Fatalf("%d taps: %v", len(roh), roh)
+	}
+	l, ok := lernen(ziele, roh)
+	if !ok || !l.Tausch {
+		t.Fatalf("%+v %v", l, ok)
+	}
+	for i, p := range roh {
+		if q := l.auf(p); abs(q.X-ziele[i].X) > 2 || abs(q.Y-ziele[i].Y) > 2 {
+			t.Errorf("%v is %v", ziele[i], q)
+		}
+	}
+}

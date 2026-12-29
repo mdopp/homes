@@ -8,12 +8,12 @@ def text(d, x, y, s, size, bold=False, fill=0):
         d.text((x, y), l, font=ImageFont.truetype(F if bold else N, size), fill=fill); y += int(size * 1.35)
 def seite(name, titel, satz, punkt=None):
     m = Image.new("L", (600, 800), 255); d = ImageDraw.Draw(m)
-    text(d, 60, 330, titel, 44, True); text(d, 60, 400, satz, 26)
+    text(d, 60, 330, titel, 44, True); text(d, 60, 345 + 59 * (1 + titel.count("\n")), satz, 26)
     if punkt:
         x, y = punkt; d.ellipse((x-34, y-34, x+34, y+34), fill=0); d.ellipse((x-8, y-8, x+8, y+8), fill=255)
     m.save(f"bilder/{name}.png", optimize=True)
 for i, p in enumerate([(90, 110), (510, 110), (90, 690)]):
-    seite(f"punkt{i}", "Tippe auf den Punkt", f"{i+1} von 3", p)
+    seite(f"punkt{i}", "Tippe mit dem Finger\nauf den Punkt", f"{i+1} von 3", p)
 seite("wlan", "Ich suche das WLAN", "Das dauert bis zu einer Minute.")
 m = Image.new("L", (600, 800), 255); d = ImageDraw.Draw(m)
 text(d, 60, 90, "Fertig", 52, True)
