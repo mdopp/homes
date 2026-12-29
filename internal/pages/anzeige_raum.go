@@ -123,7 +123,7 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 		if i < 0 {
 			return anzeige.ErrWeg
 		}
-		if _, err := cfg.Einkauf.Dazu(r.Context(), []einkauf.Zeile{{Posten: einkauf.Parse(f.ID)}}); err != nil {
+		if err := anzeigeTat(r, cfg, *a, azFrage{Tun: "drauf", Name: f.ID}); err != nil {
 			return err
 		}
 		s.vorrat = slices.Clone(s.vorrat)
@@ -152,6 +152,8 @@ func (b *raumBilder) tun(r *http.Request, cfg StartConfig, a *anzeige.Anzeige, f
 	return nil
 }
 
+const anzeigeVorratPfad = AnzeigePfad + "/vorrat"
+
 // vorratLesen is what was bought before, most often first, with what is ticked
 // off on the list now; what is still to be bought is not there.
 func vorratLesen(ctx context.Context, l *einkauf.Liste) (out []kinderbild.Vorrat, err error) {
@@ -178,6 +180,20 @@ func vorratLesen(ctx context.Context, l *einkauf.Liste) (out []kinderbild.Vorrat
 		dazu(it.Summary)
 	}
 	return out, err
+}
+
+// vorratSagen answers with it.
+func vorratSagen(w http.ResponseWriter, r *http.Request, cfg StartConfig) {
+	vs, err := vorratLesen(r.Context(), cfg.Einkauf)
+	if err != nil {
+		azNein(w, err)
+		return
+	}
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = v.Text
+	}
+	fdSagen(w, http.StatusOK, map[string]any{"vorrat": out})
 }
 
 func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, s raumStand) (*image.Gray, []kinderbild.Feld) {
@@ -223,9 +239,9 @@ func (b *raumBilder) malen(r *http.Request, cfg StartConfig, a anzeige.Anzeige, 
 	bild := raumBild(l, now)
 	bild.Musik = b.covers.musik(r.Context(), cfg, l.Laeuft)
 	switch s.wo {
-	case kinderbild.Hoeren, kinderbild.Playlists, kinderbild.Buecher, kinderbild.Sender:
+	case kinderbild.Hoeren, kinderbild.Sender:
 		if s.wo != kinderbild.Hoeren || bild.Musik == nil {
-			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a), s.wo)
+			bild.Auswahl = hoerenBild(hoerenLesen(r.Context(), cfg, a.Raum))
 		}
 	}
 	return kinderbild.Raum(bild, s.wo, s.seite)

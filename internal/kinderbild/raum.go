@@ -37,9 +37,7 @@ const (
 	Spielen = "spielen"  // the thing ID begins on the room's speaker
 
 	// The lists of what there is to hear.
-	Playlists = "playlists"
-	Buecher   = "buecher"
-	Sender    = "sender"
+	Sender = "sender"
 )
 
 // RaumMusik is what plays in the room; Vor: there is a next song and one before; Laut: it can be louder.
@@ -50,9 +48,10 @@ type RaumMusik struct {
 	Wartet            bool // it was only just asked for, or did not begin: Von says which, and there is nothing to steer
 }
 
-// RaumAuswahl is one list of what there is to hear.
+// RaumAuswahl is what there is to hear: the household's stations. A display in
+// a shared room is nobody's (owner 2026-12-29), so nobody's playlists, and no
+// audiobook, whose place would be somebody's.
 type RaumAuswahl struct {
-	Art    string // Playlists, Buecher or Sender
 	Zeilen []RaumZeile
 	Leer   string // instead of an empty list
 	Box    string // where it plays
@@ -183,7 +182,7 @@ func Raum(r RaumBild, an string, seite int) (*image.Gray, []Feld) {
 }
 
 func istHoeren(an string) bool {
-	return an == Hoeren || an == Playlists || an == Buecher || an == Sender
+	return an == Hoeren || an == Sender
 }
 
 // reiter are the parts, always all and always there; the one that is on bold and underlined.
@@ -227,7 +226,7 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 	if von := y + 36 + n*38; von+8 <= anderes {
 		b.in(leicht(27), m.Von, x, von, Breite-rand-x, color.Black)
 	}
-	b.knopf(image.Rect(x, anderes, Breite-rand, y+g), "Anderes", Gehe, Playlists)
+	b.knopf(image.Rect(x, anderes, Breite-rand, y+g), "Radio", Gehe, Sender)
 	if m.Wartet {
 		return
 	}
@@ -254,17 +253,6 @@ func (b *blatt) musik(m RaumMusik, y, ende int) {
 
 // auswahl is what there is to hear: the three lists, the one that is open black, and its things.
 func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
-	const w = (Breite - 2*rand - 24) / 3
-	for i, z := range []RaumZeile{{ID: Playlists, Text: "Playlists"}, {ID: Buecher, Text: "Hörbücher"}, {ID: Sender, Text: "Radio"}} {
-		r := image.Rect(rand+i*(w+12), y, rand+i*(w+12)+w, y+52)
-		if z.ID != a.Art {
-			b.knopf(r, z.Text, Gehe, z.ID)
-			continue
-		}
-		b.flaeche(color.Black, func(v *vector.Rasterizer) { kasten(v, float32(r.Min.X), float32(y), w, 52, 14) })
-		b.wort(z.Text, 28, r.Min.X+(w-breit(z.Text, 28))/2, y+36, color.White)
-	}
-	y += 62
 	if len(a.Zeilen) == 0 {
 		for i, z := range umbruch(a.Leer, 27, Breite-2*rand) {
 			b.in(leicht(27), z, rand, y+32+i*38, Breite-2*rand, color.Black)

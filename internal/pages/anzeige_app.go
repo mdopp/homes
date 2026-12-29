@@ -16,7 +16,9 @@ import (
 	"github.com/mdopp/homes/internal/app"
 	"github.com/mdopp/homes/internal/caldav"
 	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -97,7 +99,7 @@ type (
 		Stimme bool   `json:"stimme,omitempty"` // the room's voice device keeps it, and rings: the display does not
 	}
 	azFrage struct {
-		Tun      string    `json:"tun"` // raum, haken, timer, pause, weiter, mehr, weg, akku, musik, spielen
+		Tun      string    `json:"tun"` // raum, haken, drauf, timer, pause, weiter, mehr, weg, akku, musik, spielen
 		ID       string    `json:"id"`
 		Name     string    `json:"name"`
 		Sekunden int       `json:"sekunden"`
@@ -188,7 +190,9 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case r.URL.Path == anzeigeCoverPfad && r.Method == http.MethodGet:
 			bilder.covers.sagen(w, r, cfg, a.Raum)
 		case r.URL.Path == anzeigeHoerenPfad && r.Method == http.MethodGet:
-			fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a))
+			fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a.Raum))
+		case r.URL.Path == anzeigeVorratPfad && r.Method == http.MethodGet:
+			vorratSagen(w, r, cfg)
 		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
 			anzeigeRezepte(w, r, cfg)
 		case r.URL.Path != AnzeigePfad:
@@ -253,6 +257,16 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 			return anzeige.ErrWeg
 		}
 		return cfg.Einkauf.Haken(r.Context(), f.ID, true)
+	case "drauf": // only what was bought before: whoever stands there writes nothing of their own
+		vs, err := vorratLesen(r.Context(), cfg.Einkauf)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(vs, func(v kinderbild.Vorrat) bool { return v.Text == f.Name }) {
+			return anzeige.ErrWeg
+		}
+		_, err = cfg.Einkauf.Dazu(r.Context(), []einkauf.Zeile{{Posten: einkauf.Parse(f.Name)}})
+		return err
 	case "musik":
 		return musikTat(r.Context(), cfg, a.Raum, f.Name)
 	case "spielen":
