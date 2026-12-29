@@ -330,8 +330,10 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   (`anzeige_stimme.go`). While a device with Home Assistant's `timer_list`
   (2026.12; a Voice PE) stands in the display's room, that list is the room's
   timers: one said aloud is on the display, one set on the display rings there,
-  and `stimme: true` on a timer tells the display not to ring as well. Only a
-  word („Stop“) or its button silences the device; Homes cannot. A timer the
+  and `stimme: true` on a timer tells the display not to ring as well. `weg`
+  on one that rings also ends the ringing, with the device's switch „Timer
+  ringing“ (Voice PE 26.12.0); an older one is silenced only by „Stop“ or its
+  button, and `weg` says so with 409. A timer the
   display set before stays its own. `stimmen` in `GET /napi/anzeigen` are the
   devices (`{"id","name","raum"}`); `POST {"tun":"stimme","id":<display>,
   "name":<timer_list…>}` puts one, with its speaker, into the display's room in

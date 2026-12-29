@@ -149,6 +149,8 @@ func azNein(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, anzeige.ErrWeg):
 		azFehler(w, http.StatusGone, saysAnzeigeFort)
+	case errors.Is(err, errKlingelt):
+		azFehler(w, http.StatusConflict, errKlingelt.Error())
 	case errors.Is(err, anzeige.ErrName):
 		azFehler(w, http.StatusBadRequest, "Schreib einen Namen mit höchstens 40 Zeichen.")
 	case errors.Is(err, anzeige.ErrVoll):
