@@ -52,7 +52,8 @@ type (
 		Laeuft  *azLaeuft `json:"laeuft,omitempty"` // this room's, else what plays elsewhere
 		Strom   *azStrom  `json:"strom,omitempty"`
 		Wetter  *azWetter `json:"wetter,omitempty"`
-		An      []string  `json:"an"` // the lamps that are on
+		Drinnen *int      `json:"drinnen,omitempty"` // degrees in the room
+		An      []string  `json:"an"`                // the lamps that are on
 		Timer   []azTimer `json:"timer"`
 		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
 		Licht   bool      `json:"licht,omitempty"`  // a lamp of the room is on: whoever sits still is still there
@@ -343,6 +344,7 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, no
 		out.Licht = out.Licht || raum != "" && reg.Rooms[l.EntityID] == raum
 	}
 	out.Jemand = anzeigeJemand(states, reg, raum)
+	out.Drinnen = drinnen(states, reg, raum)
 	if s := stimmeIn(states, reg, raum); s != "" {
 		ts, err := stimmeTimer(ctx, cfg.HA, s, now)
 		if err != nil {

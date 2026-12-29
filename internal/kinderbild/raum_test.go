@@ -14,7 +14,7 @@ func kueche() RaumBild {
 		Heute:   []RaumZeile{{Wann: "18:30", Text: "Elternabend in der Schule"}, {Wann: "20:00", Text: "Spieleabend"}},
 		Morgen:  []RaumZeile{{Wann: "ganztags", Text: "Müll rausstellen"}},
 		Einkauf: []RaumZeile{{ID: "1", Text: "Milch"}, {ID: "2", Text: "Eier"}, {ID: "3", Text: "Brot"}, {ID: "4", Text: "Äpfel"}, {ID: "5", Text: "Butter"}, {ID: "6", Text: "Reis"}},
-		Grad:    "draußen 8°", WetterHeute: "3 bis 9°, starker Regen", WetterMorgen: "−2 bis 4°, bewölkt",
+		Himmel:  "pouring", Draussen: "8°", Wort: "starker Regen", Drinnen: "20°", WetterHeute: "3 bis 9°, starker Regen", WetterMorgen: "−2 bis 4°, bewölkt",
 		Unten: "Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %"}
 }
 
@@ -23,7 +23,15 @@ func kueche() RaumBild {
 // die Bilder zum Ansehen ab.
 func TestRaumseiten(t *testing.T) {
 	leer := RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Kalender: "Der Kalender antwortet gerade nicht."}
-	frei := RaumBild{Uhr: "8:05", Tag: "Donnerstag, 31.12.", Name: "Wohnzimmer", Liste: "Nichts zu besorgen", Grad: "draußen −12°", WetterHeute: "−12 bis −3°, Schneeregen"}
+	frei := RaumBild{Uhr: "8:05", Tag: "Donnerstag, 31.12.", Name: "Wohnzimmer", Liste: "Nichts zu besorgen", Himmel: "partlycloudy", Draussen: "−12°", Wort: "leicht bewölkt", Drinnen: "21°", WetterHeute: "−12 bis −3°, Schneeregen"}
+	voll := kueche()
+	voll.Timer = append(voll.Timer, RaumTimer{ID: "c", Rest: "gleich"})
+	voll.Heute = append(voll.Heute, RaumZeile{Wann: "21:00", Text: "Anruf"}, RaumZeile{Wann: "22:00", Text: "Noch einer"})
+	voll.Morgen = append(voll.Morgen, RaumZeile{Wann: "8:00", Text: "Zahnarzt"})
+	var viel []RaumZeile
+	for i, w := range []string{"Milch", "Eier", "Brot", "Äpfel", "Butter", "Reis", "Tomaten", "Kaffee", "Nudeln", "Salz", "Zucker"} {
+		viel = append(viel, RaumZeile{ID: zahl(i + 1), Text: w})
+	}
 	schritte := []string{"Den Ofen auf 180 Grad vorheizen und die Form einfetten.", strings.Repeat("Alles gut verrühren und eine Weile ziehen lassen. ", 12), "Backen."}
 	type seite struct {
 		bild   *image.Gray
@@ -35,13 +43,21 @@ func TestRaumseiten(t *testing.T) {
 		seite
 		tun string
 	}{
-		"kueche":       {s(Raum(kueche(), 0)), "weg:a mehr:b weg:b seite:1 haken:1 haken:2 gehe:timers gehe:rezepte"},
-		"kueche-2":     {s(Raum(kueche(), 1)), "weg:a mehr:b weg:b seite:0 seite:2 haken:3 haken:4 gehe:timers gehe:rezepte"},
-		"flur":         {s(Raum(leer, 0)), "gehe:timers gehe:rezepte"},
-		"frei":         {s(Raum(frei, 0)), "gehe:timers gehe:rezepte"},
-		"timer":        {s(TimerSeite()), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:"},
-		"raeume":       {s(Auswahl("Wo steht dieses Display?", raeume, "", Raumist, 0, false)), "raum:Bad raum:Büro raum:Flur raum:Küche"},
-		"rezepte-leer": {s(Auswahl("Rezepte", nil, "Noch kein Rezept da.", Gehe, 0, true)), "gehe:"},
+		"kueche":       {s(Raum(kueche())), "weg:a gehe:laenger:b weg:b gehe:menue gehe:einkauf"},
+		"voll":         {s(Raum(voll)), "weg:a gehe:laenger:b weg:b gehe:laenger:c weg:c gehe:menue gehe:einkauf"},
+		"einkauf":      {s(EinkaufSeite(viel, "", 0)), "gehe:hinzu haken:1 haken:2 haken:3 haken:4 haken:5 haken:6 haken:7 haken:8 haken:9 seite:1 gehe:"},
+		"einkauf-2":    {s(EinkaufSeite(viel, "", 1)), "gehe:hinzu haken:10 haken:11 seite:0 gehe:"},
+		"einkauf-leer": {s(EinkaufSeite(nil, "Nichts zu besorgen", 0)), "gehe:hinzu gehe:"},
+		"hinzu":        {s(HinzuSeite([]Vorrat{{"Milch", true}, {"Bananen", false}, {"Hafer", false}, {"Joghurt", false}, {"Käse", false}, {"Tomaten", false}, {"Spülmittel", false}, {"Zahnpasta", false}, {"Nudeln", false}, {"Toilettenpapier", false}, {"Kaffee", false}}, 0)), "drauf:Bananen drauf:Hafer drauf:Joghurt drauf:Käse drauf:Tomaten drauf:Spülmittel drauf:Zahnpasta drauf:Nudeln drauf:Toilettenpapier drauf:Kaffee gehe:einkauf"},
+		"hinzu-leer":   {s(HinzuSeite(nil, 0)), "gehe:einkauf"},
+		"laenger":      {s(LaengerSeite(RaumTimer{ID: "b", Name: "Kuchen", Rest: "noch 24 min"})), "mehr:1 mehr:2 mehr:3 mehr:4 mehr:5 mehr:7 mehr:10 mehr:15 mehr:20 mehr:30 mehr:45 mehr:60 gehe:"},
+		"flur":         {s(Raum(leer)), "gehe:menue gehe:einkauf"},
+		"frei":         {s(Raum(frei)), "gehe:menue gehe:einkauf"},
+		"menue":        {s(MenueSeite()), "gehe:rezepte gehe:timers gehe:"},
+		"ohne-dienst":  {s(Raum(RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Draussen: "6°"})), "gehe:menue gehe:einkauf"},
+		"timer":        {s(TimerSeite()), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:menue"},
+		"raeume":       {s(Auswahl("Wo steht dieses Display?", raeume, "", Raumist, 0, "")), "raum:Bad raum:Büro raum:Flur raum:Küche"},
+		"rezepte-leer": {s(Auswahl("Rezepte", nil, "Noch kein Rezept da.", Gehe, 0, Menue)), "gehe:menue"},
 		"rezept":       {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 0)), "seite:1 gehe:rezepte"},
 		"rezept-2":     {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1)), "seite:0 gehe:rezepte"},
 	} {
@@ -68,5 +84,31 @@ func TestRaumseiten(t *testing.T) {
 			png.Encode(f, x.bild)
 			f.Close()
 		}
+	}
+}
+
+// Jedes Wetter, das Home Assistant kennt, hat sein eigenes Zeichen; „exceptional“ sagt nur das Wort.
+func TestHimmel(t *testing.T) {
+	arten := []string{"sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "snowy", "lightning", "windy"}
+	alle := neu()
+	gesehen := map[string]string{}
+	for i, art := range arten {
+		b := neu()
+		if !b.himmel(art, 100, 100) {
+			t.Errorf("%s has no sign", art)
+		}
+		if a := gesehen[string(b.Pix)]; a != "" {
+			t.Errorf("%s looks like %s", art, a)
+		}
+		gesehen[string(b.Pix)] = art
+		alle.himmel(art, float32(80+i%4*130), float32(80+i/4*110))
+	}
+	if neu().himmel("exceptional", 100, 100) {
+		t.Error("a sign for what has none")
+	}
+	if dir := os.Getenv("SEITEN"); dir != "" {
+		f, _ := os.Create(dir + "/himmel.png")
+		png.Encode(f, alle.Gray)
+		f.Close()
 	}
 }

@@ -58,7 +58,9 @@ func anzeigeWetter(ctx context.Context, c *ha.Client, states []ha.State, reg ha.
 		}
 		w.Heute, w.Morgen, err = vorhersage(ctx, c, s.EntityID, now)
 	}
-	if g := thermometer(states, reg); g != nil {
+	if g := thermometer(states, reg, func(wo string) bool {
+		return slices.ContainsFunc(draussen, func(w string) bool { return strings.Contains(wo, w) })
+	}); g != nil {
 		w.Grad, w.Hier = g, true
 	}
 	if w == (azWetter{}) {
@@ -69,14 +71,25 @@ func anzeigeWetter(ctx context.Context, c *ha.Client, states []ha.State, reg ha.
 
 func grad(g float64) *int { n := int(math.Round(g)); return &n }
 
-// thermometer is the household's own outside; of several the coldest: the others stand in the sun.
-func thermometer(states []ha.State, reg ha.Registry) *int {
+// drinnen is the room's own thermometer; what is colder or warmer than a room is the fridge or a device.
+func drinnen(states []ha.State, reg ha.Registry, raum string) *int {
+	if raum == "" {
+		return nil
+	}
+	raeume := slices.DeleteFunc(slices.Clone(states), func(s ha.State) bool {
+		v, err := strconv.ParseFloat(s.State, 64)
+		return err != nil || v < 10 || v > 40 || reg.Rooms[s.EntityID] != raum
+	})
+	return thermometer(raeume, reg, func(string) bool { return true })
+}
+
+// thermometer is the coldest where passt says yes to its room and name: the others stand in the sun or on something warm.
+func thermometer(states []ha.State, reg ha.Registry, passt func(wo string) bool) *int {
 	var kalt *float64
 	for _, s := range states {
 		wo := strings.ToLower(reg.Rooms[s.EntityID] + " " + friendly(s))
 		v, err := strconv.ParseFloat(s.State, 64)
-		if err != nil || !strings.HasPrefix(s.EntityID, "sensor.") || s.Attributes["device_class"] != "temperature" || reg.Hidden[s.EntityID] ||
-			!slices.ContainsFunc(draussen, func(w string) bool { return strings.Contains(wo, w) }) {
+		if err != nil || !strings.HasPrefix(s.EntityID, "sensor.") || s.Attributes["device_class"] != "temperature" || reg.Hidden[s.EntityID] || !passt(wo) {
 			continue
 		}
 		if kalt == nil || v < *kalt {
