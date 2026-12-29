@@ -159,3 +159,12 @@ func TestStimmeUndDisplayTeilenDieTimer(t *testing.T) {
 		t.Error("a voice device that is off keeps no timers")
 	}
 }
+
+// „Stelle den Timer auf 5 Minuten“ ist kein Timer, der „den“ heißt.
+func TestTimerName(t *testing.T) {
+	for gesagt, will := range map[string]string{"den": "", " Einen": "", "Nudeln": "Nudeln", "Den Haag": "Den Haag", "": ""} {
+		if got := timerName(gesagt); got != will {
+			t.Errorf("%q: %q", gesagt, got)
+		}
+	}
+}

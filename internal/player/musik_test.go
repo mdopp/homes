@@ -39,7 +39,7 @@ func TestMusikSpieltDieListe(t *testing.T) {
 		}
 		return d
 	}
-	if d := steuern("vor", 0); d.Titel != "das nächste" {
+	if d := steuern("vor", 0); d.Titel != "Lied b" {
 		t.Errorf("next: %+v", d)
 	}
 	if d := steuern("laut", 3); d.Laut == nil || *d.Laut != 1 {

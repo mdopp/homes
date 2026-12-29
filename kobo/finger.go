@@ -18,6 +18,8 @@ const (
 	absDruck       = 24
 	btnTouch       = 0x14a
 	tasteAn        = 116
+	tasteHaus      = 102 // below the screen
+	lange          = 600 * time.Millisecond
 	ereignisLaenge = 16 // struct input_event on 32 bit
 )
 
@@ -61,7 +63,7 @@ func aufSchirm(p punkt) punkt { return punkt{Breite - 1 - p.Y, p.X} }
 
 // horchen passes the finger and the switch on. The panel wakes by being opened.
 func horchen(k *kobo) ereignisse {
-	tipps, tasten := make(chan punkt, 1), make(chan struct{}, 1)
+	tipps, tasten, haus := make(chan punkt, 1), make(chan struct{}, 1), make(chan string, 1)
 	namen, _ := filepath.Glob("/dev/input/event*")
 	for _, n := range namen {
 		fd, err := syscall.Open(n, syscall.O_RDONLY, 0) // read as it blocks: this kernel is of 2010
@@ -69,13 +71,27 @@ func horchen(k *kobo) ereignisse {
 			k.sagt("%s: %v", n, err)
 			continue
 		}
-		go hoeren(leser(fd), tipps, tasten)
+		go hoeren(leser(fd), tipps, tasten, haus)
 	}
-	return ereignisse{tipps, tasten}
+	return ereignisse{tipps, tasten, haus}
 }
 
-func hoeren(r io.Reader, tipps chan<- punkt, tasten chan<- struct{}) {
+// halter turns the key below the screen into kurz, when it is let go, or lang,
+// while it is still held.
+type halter struct{ uhr *time.Timer }
+
+func (h *halter) nimm(wert int32, sagen func(string)) {
+	switch {
+	case wert == 1:
+		h.uhr = time.AfterFunc(lange, func() { sagen(tasteLang) })
+	case wert == 0 && h.uhr != nil && h.uhr.Stop():
+		sagen(tasteKurz)
+	}
+}
+
+func hoeren(r io.Reader, tipps chan<- punkt, tasten chan<- struct{}, haus chan<- string) {
 	var t tipper
+	var h halter
 	var zuletzt time.Time
 	for {
 		e, err := lesen(r)
@@ -88,6 +104,14 @@ func hoeren(r io.Reader, tipps chan<- punkt, tasten chan<- struct{}) {
 			case tipps <- aufSchirm(p):
 			default: // one waits already
 			}
+		}
+		if e.Art == evKey && e.Was == tasteHaus {
+			h.nimm(e.Wert, func(wie string) {
+				select {
+				case haus <- wie:
+				default:
+				}
+			})
 		}
 		if e.Art == evKey && e.Was == tasteAn && e.Wert == 0 {
 			select {

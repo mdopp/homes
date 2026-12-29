@@ -258,3 +258,34 @@ func TestSeitWannUndSchlafuhr(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// To a later song of the list: those between are left out, also one the
+// speaker holds already; what plays, what was played and an unknown one are none.
+func TestZuEinemLiedDerListe(t *testing.T) {
+	const kueche, ma = "media_player.kueche", "media_player.kueche_ma"
+	for fest := range 2 {
+		l, f := haus(t)
+		f.ApplyCalls(true)
+		ctx := daheim.Erlaubt(t.Context())
+		f.Set(ma, "playing", spielt("Lied a", "library://track/a"))
+		f.SetQueue(ma, 0, fest, "library://track/a", "library://track/b", "library://track/c", "library://track/d", "library://track/e")
+		q, err := l.RaumListe(ctx, kueche)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := l.RaumAb(ctx, kueche, q.Lieder[3].ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.Queue(ma); len(got) != 2 || got[0] != "library://track/d" || got[1] != "library://track/e" {
+			t.Errorf("held %d: %v", fest, got)
+		}
+		for _, id := range []string{q.Lieder[0].ID, "längst weg"} {
+			if err := l.RaumAb(ctx, kueche, id); err != ErrVeraendert {
+				t.Errorf("%s: %v", id, err)
+			}
+		}
+		if q, _ = l.RaumListe(ctx, kueche); l.RaumAb(ctx, kueche, q.Lieder[q.Stelle+1].ID) != nil || len(f.Queue(ma)) != 1 {
+			t.Errorf("the very next: %v", f.Queue(ma))
+		}
+	}
+}

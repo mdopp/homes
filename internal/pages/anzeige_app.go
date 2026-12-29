@@ -63,7 +63,12 @@ type (
 		Licht   bool       `json:"licht,omitempty"`   // a lamp of the room is on: whoever sits still is still there
 		Stumm   []string   `json:"stumm,omitempty"`   // kalender, einkauf, haus: not reached, never shown as empty
 		Bild    bool       `json:"bild,omitempty"`    // it is a child's player: the picture is what to show
+		Zeigen  *azZeigen  `json:"zeigen,omitempty"`  // what the room's voice device was just asked, for a moment
 		App     string     `json:"app,omitempty"`     // the app's newest version, for the display to get itself
+	}
+	azZeigen struct {
+		Was  string `json:"was"`  // wetter
+		Rest int64  `json:"rest"` // ms
 	}
 	azZeile struct {
 		Text  string `json:"text"`
@@ -83,7 +88,8 @@ type (
 		Stufe  *int   `json:"stufe,omitempty"`  // how loud, in percent
 		Spielt bool   `json:"spielt"`
 		Hier   bool   `json:"hier,omitempty"`   // it is this room's speaker: the display may steer it
-		Vor    bool   `json:"vor,omitempty"`    // there is a next song and one before
+		Vor    bool   `json:"vor,omitempty"`    // there is a next song or chapter and one before
+		Folge  bool   `json:"folge,omitempty"`  // …/folge has the chapters or songs
 		Laut   bool   `json:"laut,omitempty"`   // it can be louder and quieter
 		Wartet bool   `json:"wartet,omitempty"` // it was only just asked for, or did not begin: von says which
 		Bild   string `json:"bild,omitempty"`   // changes with the cover, which is …/cover
@@ -172,6 +178,28 @@ func azNein(w http.ResponseWriter, err error) {
 	}
 }
 
+// anzeigeLesbar are the questions a display asks beside its page.
+var anzeigeLesbar = map[string]func(http.ResponseWriter, *http.Request, StartConfig, anzeige.Anzeige){
+	anzeigeHoerenPfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
+		fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a))
+	},
+	anzeigeWetterPfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
+		fdSagen(w, http.StatusOK, ausblick(r.Context(), cfg))
+	},
+	anzeigeFolgePfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
+		fdSagen(w, http.StatusOK, anzeigeFolge(r.Context(), cfg, a.Raum))
+	},
+	anzeigeWartenPfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
+		anzeigeWarten(w, r, cfg)
+	},
+	anzeigeVorratPfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
+		vorratSagen(w, r, cfg)
+	},
+	anzeigeRezeptePfad: func(w http.ResponseWriter, r *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
+		anzeigeRezepte(w, r, cfg)
+	},
+}
+
 // Anzeige answers a display: POST …/koppeln {code} → {token}, GET its page, POST a tap on it.
 func Anzeige(cfg StartConfig) http.HandlerFunc {
 	d, bilder := &gastDrossel{je: map[string]*eimer{}, now: time.Now}, &raumBilder{}
@@ -203,12 +231,8 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 			}
 		case r.URL.Path == anzeigeCoverPfad && r.Method == http.MethodGet:
 			bilder.covers.sagen(w, r, cfg, a.Raum)
-		case r.URL.Path == anzeigeHoerenPfad && r.Method == http.MethodGet:
-			fdSagen(w, http.StatusOK, hoerenLesen(r.Context(), cfg, a))
-		case r.URL.Path == anzeigeVorratPfad && r.Method == http.MethodGet:
-			vorratSagen(w, r, cfg)
-		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
-			anzeigeRezepte(w, r, cfg)
+		case anzeigeLesbar[r.URL.Path] != nil && r.Method == http.MethodGet:
+			anzeigeLesbar[r.URL.Path](w, r, cfg, a)
 		case r.URL.Path != AnzeigePfad:
 			azFehler(w, http.StatusNotFound, saysAnzeigeNein)
 		case r.Method == http.MethodGet:
@@ -283,6 +307,8 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 		return err
 	case "musik":
 		return musikTat(r.Context(), cfg, a.Raum, f.Name)
+	case kinderbild.Springen:
+		return folgeAb(r.Context(), cfg, a.Raum, f.ID)
 	case kinderbild.Schalten:
 		return anzeigeSchalten(r.Context(), cfg, a, f.ID)
 	case "spielen":
@@ -328,6 +354,9 @@ func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort
 		if x.err != nil {
 			out.Stumm = append(out.Stumm, x.wort)
 		}
+	}
+	if was, _, rest := cfg.Anzeigen.Zeigt(a.Raum, time.Now()); was != "" {
+		out.Zeigen = &azZeigen{was, rest.Milliseconds()}
 	}
 	for _, t := range cfg.Anzeigen.Timer(a.Raum) {
 		out.Timer = append(out.Timer, azTimer{ID: t.ID, Name: t.Name, Rest: t.Bleibt(now).Milliseconds(), Steht: t.Rest > 0})

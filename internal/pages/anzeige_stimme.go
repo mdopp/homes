@@ -76,6 +76,16 @@ func stimmeIn(states []ha.State, reg ha.Registry, raum string) string {
 	return ""
 }
 
+// timerName is a timer's name as it was said; a lone article is none: Home
+// Assistant takes „Stelle den Timer auf …“ for one called „den“ (owner 2026-12-29).
+func timerName(gesagt string) string {
+	switch strings.ToLower(strings.TrimSpace(gesagt)) {
+	case "der", "die", "das", "den", "dem", "ein", "eine", "einen", "nen", "mein", "meinen", "mir", "uns", "noch", "bitte":
+		return ""
+	}
+	return gesagt
+}
+
 // stimmeTimer are the timers it keeps; one that rang stays to be seen as long as a display's own.
 func stimmeTimer(ctx context.Context, c *ha.Client, id string, now time.Time) ([]azTimer, error) {
 	var a map[string]struct {
@@ -92,7 +102,7 @@ func stimmeTimer(ctx context.Context, c *ha.Client, id string, now time.Time) ([
 	}
 	var out []azTimer
 	for _, t := range a[id].Timers {
-		z := azTimer{ID: t.ID, Name: t.Name, Rest: int64(t.Rest * 1000), Steht: t.Status == "paused", Stimme: true}
+		z := azTimer{ID: t.ID, Name: timerName(t.Name), Rest: int64(t.Rest * 1000), Steht: t.Status == "paused", Stimme: true}
 		if t.Status == "finished" {
 			z.Rest = min(-1, t.Ende.Sub(now).Milliseconds())
 		}

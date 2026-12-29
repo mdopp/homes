@@ -360,7 +360,14 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   „Hören“ is what plays there with its buttons, else the stations;
   it is in front while something plays, else „Termine“. „Einkaufen“ has the list and what is
   often bought, to put on it by a tap; „Menü“ the recipes and the timers. A new display is
-  first asked for its room. `X-Homes-Schlaf` is
+  first asked for its room. A recipe is read one step a page, as large as it
+  fits. A reader with a key below its screen says so with `X-Homes-Taste` and
+  gets a small sign right above it (`kinderbild/schild.go`, owner 2026-12-29);
+  `X-Homes-Schild` is where it hangs (left, top, right, bottom), and
+  `POST …/tipp {"taste":"kurz"}` does what it says: a ringing timer ends, a
+  running one gets a minute, what plays pauses, a recipe goes on, else the
+  room's lamps go on or off; `"lang"` leads to the first page. On a child's
+  player it pauses and goes on, `"lang"` leads to the covers, and no sign hangs. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock and it may not. The Kobo's program: `kobo/README.md`.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`
@@ -383,6 +390,18 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   `POST {"tun":"neu","name"}` adds `link` and `passwort`, said this once; `{"tun":"sperren","id"}`. `{fehler}` with 400, 403, 409, 410.
   `/napi/zertifikat/<token>` is the page the link opens (no login), its button hands out the `.p12` once; `/napi/zertifikat`
   itself is Caddy's question: 204 or 403 by `X-Homes-Zertifikat`, the certificate's SHA-256.
+- **What is new on a display** (a display's key): `GET /napi/anzeige/warten?stand=N`
+  answers `{"stand":M}` at once when anything changed since N, else after 25 s;
+  Homes follows Home Assistant's timers and players for it. Home Assistant's event
+  `homes_zeigen {"was":"wetter","raum"}` (Laib's sentence „Wie wird das Wetter?“)
+  makes the displays of that room show the weather for 15 s: `zeigen:{"was","rest"}`
+  in `GET /napi/anzeige`. `GET /napi/anzeige/wetter` is the outlook:
+  `heute`/`morgen` `[{"wann","art","grad","regen"}]`, `tage` `[{"name","art","von","bis"}]`,
+  `stumm` when Home Assistant does not say. `GET /napi/anzeige/folge` is what plays
+  in parts: `{"art":"kapitel"|"lieder"|"","an","zeilen":[{"id","text","von","lang"}]}`
+  (`laeuft.folge` says there is one), and `POST /napi/anzeige {"tun":"springen","id"}`
+  goes to one of them, 409 when it is gone; `vor` and `zurueck` step through a
+  book's chapters. A timer whose name is a lone article has none.
 - **`GET /napi/anzeige/rezepte`** (a display's key) is the household's recipes
   whole, for its „Menü“: `{"rezepte":[{"titel","portionen","zutaten",
   "schritte"}]}`, newest first; no other note.

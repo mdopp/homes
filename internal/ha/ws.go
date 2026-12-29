@@ -735,21 +735,16 @@ func (c *Client) Subscribe(ctx context.Context, fn func(State)) error {
 // once HA has confirmed the subscription: from then on no change is
 // missed, so that is the moment to read what changed while away.
 func (c *Client) SubscribeSynced(ctx context.Context, synced func(), fn func(State)) error {
-	w, err := c.dial(ctx)
-	if err != nil {
-		return err
-	}
-	defer w.close()
-	defer w.closeOn(ctx)()
-	subID, err := w.send(map[string]any{"type": "subscribe_events", "event_type": "state_changed"})
-	if err != nil {
-		return err
-	}
-	ping := time.NewTicker(30 * time.Second)
-	defer ping.Stop()
+	return c.Horchen(ctx, synced, fn, "", nil)
+}
+
+// wach keeps the connection alive with a ping every half minute, until the
+// returned func is called.
+func (w *wsConn) wach() func() {
 	stop := make(chan struct{})
-	defer close(stop)
 	go func() {
+		ping := time.NewTicker(30 * time.Second)
+		defer ping.Stop()
 		for {
 			select {
 			case <-stop:
@@ -761,6 +756,28 @@ func (c *Client) SubscribeSynced(ctx context.Context, synced func(), fn func(Sta
 			}
 		}
 	}()
+	return func() { close(stop) }
+}
+
+// Horchen is SubscribeSynced, and calls auf with the data of every event named
+// ereignis, which an automation or a spoken sentence fires; "": none.
+func (c *Client) Horchen(ctx context.Context, synced func(), fn func(State), ereignis string, auf func(map[string]any)) error {
+	w, err := c.dial(ctx)
+	if err != nil {
+		return err
+	}
+	defer w.close()
+	defer w.closeOn(ctx)()
+	subID, err := w.send(map[string]any{"type": "subscribe_events", "event_type": "state_changed"})
+	if err != nil {
+		return err
+	}
+	if ereignis != "" {
+		if _, err := w.send(map[string]any{"type": "subscribe_events", "event_type": ereignis}); err != nil {
+			return err
+		}
+	}
+	defer w.wach()()
 	for {
 		w.nc.SetReadDeadline(time.Now().Add(90 * time.Second))
 		var m struct {
@@ -768,10 +785,8 @@ func (c *Client) SubscribeSynced(ctx context.Context, synced func(), fn func(Sta
 			Type    string `json:"type"`
 			Success *bool  `json:"success"`
 			Event   struct {
-				Data struct {
-					EntityID string `json:"entity_id"`
-					NewState *State `json:"new_state"`
-				} `json:"data"`
+				Art  string          `json:"event_type"`
+				Data json.RawMessage `json:"data"`
 			} `json:"event"`
 		}
 		if err := w.readJSON(&m); err != nil {
@@ -780,15 +795,29 @@ func (c *Client) SubscribeSynced(ctx context.Context, synced func(), fn func(Sta
 			}
 			return err
 		}
+		var neu struct {
+			EntityID string `json:"entity_id"`
+			NewState *State `json:"new_state"`
+		}
+		if m.Type == "event" && ereignis != "" && m.Event.Art == ereignis {
+			var daten map[string]any
+			if json.Unmarshal(m.Event.Data, &daten) == nil {
+				auf(daten)
+			}
+			continue
+		}
+		if m.Type == "event" {
+			json.Unmarshal(m.Event.Data, &neu) // another shape is no new state
+		}
 		switch {
 		case m.Type == "result" && m.ID == subID && m.Success != nil && !*m.Success:
 			return protokoll.Errorf("ha: subscribe_events refused")
 		case m.Type == "result" && m.ID == subID && m.Success != nil && synced != nil:
 			go synced()
-		case m.Type == "event" && m.Event.Data.NewState != nil:
-			s := *m.Event.Data.NewState
+		case m.Type == "event" && neu.NewState != nil:
+			s := *neu.NewState
 			if s.EntityID == "" {
-				s.EntityID = m.Event.Data.EntityID
+				s.EntityID = neu.EntityID
 			}
 			fn(s)
 		}

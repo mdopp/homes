@@ -62,6 +62,7 @@ type HA struct {
 	regsDown bool
 	tempUnit string // /api/config's unit_system.temperature; "" makes /api/config fail
 	subs     []*conn
+	horcht   map[string][]horcher // by the event's name
 	assist   []Pipeline
 	notAdmin bool
 	stt      map[string]string // provider → the words it hears
@@ -762,6 +763,23 @@ func (h *HA) Change(entityID, state string, attrs map[string]any) {
 	}
 }
 
+// horcher is a client that listens to an event of its own.
+type horcher struct {
+	c  *conn
+	id any
+}
+
+// Ereignis fires an event, as an automation or a spoken sentence does; false: nobody listens to it.
+func (h *HA) Ereignis(art string, daten map[string]any) bool {
+	h.mu.Lock()
+	hs := append([]horcher(nil), h.horcht[art]...)
+	h.mu.Unlock()
+	for _, x := range hs {
+		x.c.send(map[string]any{"id": x.id, "type": "event", "event": map[string]any{"event_type": art, "data": daten}})
+	}
+	return len(hs) > 0
+}
+
 // Subscribed is how many WebSocket clients hold a state_changed subscription.
 func (h *HA) Subscribed() int {
 	h.mu.Lock()
@@ -1103,6 +1121,11 @@ func (h *HA) serve(w http.ResponseWriter, r *http.Request) {
 				case "media_next_track":
 					attrs = maps.Clone(attrs)
 					attrs["media_title"], attrs["media_position"] = "das nächste", 0.0
+					if q := h.schlangen[id]; q != nil && q.stelle+1 < len(q.teile) {
+						q.stelle, q.fest = q.stelle+1, max(0, q.fest-1)
+						uri := q.teile[q.stelle].uri
+						attrs["media_title"], attrs["media_content_id"] = "Lied "+uri[strings.LastIndex(uri, "/")+1:], uri
+					}
 					h.set(id, "playing", attrs)
 				case "volume_set":
 					attrs = maps.Clone(attrs)
@@ -1386,6 +1409,12 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			if m["event_type"] == "state_changed" {
 				c.subID = m["id"]
 				h.subs = append(h.subs, c)
+			} else {
+				art, _ := m["event_type"].(string)
+				if h.horcht == nil {
+					h.horcht = map[string][]horcher{}
+				}
+				h.horcht[art] = append(h.horcht[art], horcher{c, m["id"]})
 			}
 		case "config/area_registry/list":
 			result = h.areas

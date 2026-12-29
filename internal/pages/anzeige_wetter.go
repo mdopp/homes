@@ -46,11 +46,8 @@ var draussen = []string{"außen", "aussen", "draußen", "draussen", "garten", "t
 // anzeigeWetter is nil where Home Assistant knows no weather and no thermometer is outside.
 func anzeigeWetter(ctx context.Context, c *ha.Client, states []ha.State, reg ha.Registry, now time.Time) (*azWetter, error) {
 	var w azWetter
-	i := slices.IndexFunc(states, func(s ha.State) bool {
-		return strings.HasPrefix(s.EntityID, "weather.") && s.State != "unavailable" && s.State != "unknown"
-	})
 	var err error
-	if i >= 0 {
+	if i := slices.IndexFunc(states, istWetter); i >= 0 {
 		s := states[i]
 		w.Art, w.Wort = s.State, wetterWorte[s.State]
 		if g, ok := s.Attributes["temperature"].(float64); ok {
@@ -103,13 +100,11 @@ func thermometer(states []ha.State, reg ha.Registry, passt func(wo string) bool)
 }
 
 func vorhersage(ctx context.Context, c *ha.Client, id string, now time.Time) (heute, morgen string, err error) {
-	var a map[string]struct {
-		Forecast []haTag `json:"forecast"`
-	}
-	if err := c.Frage(ctx, "weather", "get_forecasts", map[string]any{"entity_id": id, "type": "daily"}, &a); err != nil {
+	tage, err := vorschau(ctx, c, id, "daily")
+	if err != nil {
 		return "", "", err
 	}
-	for _, t := range a[id].Forecast {
+	for _, t := range tage {
 		switch t.Wann.In(now.Location()).Format(time.DateOnly) {
 		case now.Format(time.DateOnly):
 			heute = cmp.Or(heute, t.satz())

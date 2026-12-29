@@ -141,6 +141,7 @@ type angebot struct {
 
 // Store is the file and the open codes.
 type Store struct {
+	Winke
 	path   string
 	mu     sync.Mutex
 	in     inhalt
