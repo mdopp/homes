@@ -41,10 +41,10 @@ func TestRaumseiten(t *testing.T) {
 	for i, w := range []string{"Milch", "Eier", "Brot", "Äpfel", "Butter", "Reis", "Tomaten", "Kaffee", "Nudeln", "Salz", "Zucker"} {
 		viel = append(viel, RaumZeile{ID: zahl(i + 1), Text: w})
 	}
-	voll.Musik = &RaumMusik{Titel: "Ein Lied mit einem wirklich sehr langen Namen, das nicht passt", Von: "Die Glasperlen", Vor: true, Laut: true}
+	voll.Musik = &RaumMusik{Titel: "Ein Lied mit einem wirklich sehr langen Namen, das nicht passt", Von: "Die Glasperlen", Box: "Wohnzimmer", Vor: true, Laut: true, Stufe: 80}
 	ruhig, liste := kueche(), RaumBild{Uhr: "9:30", Tag: "Mittwoch, 30.12.", Name: "Küche", Einkauf: viel}
 	ruhig.Timer = nil
-	ruhig.Musik = &RaumMusik{Titel: "Mondlied", Von: "Glasperlen", Bild: probe(), Spielt: true, Vor: true, Laut: true}
+	ruhig.Musik = &RaumMusik{Titel: "Mondlied", Von: "Glasperlen", Sender: "Welle Nord", Box: "Soundbar", Bild: probe(), Spielt: true, Laut: true, Stufe: 35}
 	radio := RaumBild{Uhr: "9:30", Tag: "Mittwoch, 30.12.", Name: "Küche", Liste: "Nichts zu besorgen", Musik: &RaumMusik{Titel: "Welle Nord", Spielt: true}}
 	startet := radio
 	startet.Musik = &RaumMusik{Titel: "Sommerfest", Von: "Startet …", Spielt: true, Wartet: true}
@@ -79,6 +79,8 @@ func TestRaumseiten(t *testing.T) {
 	}
 	zimmerTimer := zweiMusik
 	zimmerTimer.Dinge = zimmer.Dinge
+	sender := hoeren
+	sender.Musik = ruhig.Musik
 	type seite struct {
 		bild   *image.Gray
 		felder []Feld
@@ -97,6 +99,7 @@ func TestRaumseiten(t *testing.T) {
 		"radio":         {s(Raum(radio, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue pause:"},
 		"startet":       {s(Raum(startet, "", 0)), "gehe:hoeren gehe:einkauf gehe:zimmer gehe:menue"},
 		"hoeren":        {s(Raum(hoeren, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue spielen:1 spielen:2 spielen:3 spielen:4 spielen:5 spielen:6 spielen:7 seite:1"},
+		"radio-lied":    {s(Raum(sender, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue pause: leiser: lauter: spielen:1 spielen:2 spielen:3 seite:1"},
 		"hoeren-2":      {s(Raum(hoeren, Sender, 1)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue spielen:8 spielen:9 seite:0"},
 		"hoeren-eng":    {s(Raum(voll2, Sender, 0)), "gehe:hoeren gehe:termine gehe:einkauf gehe:zimmer gehe:menue weg:a weiter: vorige: naechste: leiser: lauter: spielen:1 spielen:2 seite:1"},
 		"hoeren-leer":   {s(Raum(frei, Hoeren, 0)), "gehe:termine gehe:einkauf gehe:zimmer gehe:menue"},

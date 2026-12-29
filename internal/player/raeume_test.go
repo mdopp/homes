@@ -91,6 +91,25 @@ func TestRaumMitListe(t *testing.T) {
 	}
 }
 
+// A station's song hides neither the station nor, on a display, the speaker
+// (owner 2026-12-29: „das von wo geht verloren“); an address is no name.
+func TestRaumSagtDenSender(t *testing.T) {
+	l, f := haus(t)
+	f.Set("media_player.kueche_ma", "playing", spielt("Moos", "library://radio/7"))
+	f.SetQueue("media_player.kueche_ma", 0, 0, "library://radio/7")
+	if rs := raeume(t, l); len(rs) != 1 || rs[0].Art != ArtRadio || rs[0].Titel != "Moos" || rs[0].Sender != "Lied 7" {
+		t.Errorf("%+v", rs)
+	}
+	f.Set("media_player.kueche_ma", "playing", spielt("Lied 7", "library://radio/7"))
+	if rs := raeume(t, l); rs[0].Sender != "" {
+		t.Errorf("said twice: %+v", rs)
+	}
+	f.Set("media_player.kueche_ma", "playing", spielt("Moos", "library://track/7"))
+	if rs := raeume(t, l); rs[0].Sender != "" {
+		t.Errorf("a song has no station: %+v", rs)
+	}
+}
+
 func letzter(f *hafake.HA) hafake.Call {
 	cs := slices.DeleteFunc(f.Calls(), func(c hafake.Call) bool { return c.Service == "get_queue" })
 	return cs[len(cs)-1]

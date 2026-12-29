@@ -47,8 +47,8 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 				vieleck(z, rand, float32(oben+13), rand+17, float32(oben)+22.5, rand, float32(oben+32))
 			})
 			wort := r.Musik.Titel
-			if r.Musik.Von != "" {
-				wort += " · " + r.Musik.Von
+			if u := unterTitel(*r.Musik); u != "" {
+				wort += " · " + u
 			}
 			b.in(leicht(27), wort, rand+30, oben+32, Breite-2*rand-30, color.White)
 			b.flaeche(color.Gray{Y: 120}, func(z *vector.Rasterizer) { kasten(z, rand, jetztY, Breite-2*rand, 2, 0) })
@@ -75,7 +75,7 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 			zs, y = zs[1:], y+52
 		}
 		b.wort(kurz(strings.Join(zs, " "), 44, w), 44, rand, y, color.White)
-		b.in(leicht(30), r.Musik.Von, rand, y+46, w, color.White)
+		b.in(leicht(30), unterTitel(*r.Musik), rand, y+46, w, color.White)
 		return jetztY - 12
 	}
 	b.wetter(r)
@@ -190,4 +190,12 @@ func (b *blatt) geraete(r RaumBild, seite, y, ende int) {
 		b.in(leicht(25), d.Wort, x0+16, y0+72, w-32, vorn)
 	}
 	b.blaettern(seite, (len(r.Dinge)+je-1)/je, ende-27)
+}
+
+// unterTitel is the line below what plays: by whom, and the station.
+func unterTitel(m RaumMusik) string {
+	if m.Von != "" && m.Sender != "" {
+		return m.Von + " · " + m.Sender
+	}
+	return m.Von + m.Sender
 }

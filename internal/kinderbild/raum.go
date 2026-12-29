@@ -53,6 +53,8 @@ const (
 // RaumMusik is what plays in the room; Vor: there is a next song and one before; Laut: it can be louder.
 type RaumMusik struct {
 	Titel, Von        string
+	Sender, Box       string      // whose song it is, and the speaker
+	Stufe             int         // how loud, 0 to 100, where Laut
 	Bild              image.Image // nil: none
 	Spielt, Vor, Laut bool
 	Film              bool // from the television or another app, and no music
@@ -253,18 +255,26 @@ func (b *blatt) reiter(r RaumBild, an string, y int) int {
 
 // musik is what plays with its buttons, the lists below it; it says where they begin.
 func (b *blatt) musik(m RaumMusik, y int) int {
-	const g, tasten = 108, 84
+	const g, tasten = 124, 84
 	b.cover(image.Rect(rand, y, rand+g, y+g), Ding{Bild: m.Bild})
 	if m.Bild == nil {
 		b.zeichenIn(color.White, Weiter, rand+g/2, float32(y+g/2), 44)
 	}
 	x := rand + g + 20
-	zs := umbruch(m.Titel, 30, Breite-rand-x)
-	b.wort(zs[0], 30, x, y+30, color.Black)
+	w, unter := Breite-rand-x, 0
+	zs := umbruch(m.Titel, 30, w)
+	b.wort(zs[0], 30, x, y+28, color.Black)
 	if len(zs) > 1 {
-		b.wort(kurz(strings.Join(zs[1:], " "), 30, Breite-rand-x), 30, x, y+66, color.Black)
+		b.wort(kurz(strings.Join(zs[1:], " "), 30, w), 30, x, y+62, color.Black)
+		unter = 34
 	}
-	b.in(leicht(27), m.Von, x, y+30+min(len(zs), 2)*36, Breite-rand-x, color.Black)
+	unter += y + 62
+	for _, s := range []string{m.Von, m.woher()} { // what, by whom, and from where it comes and goes (owner 2026-12-29)
+		if s != "" {
+			b.in(leicht(26), s, x, unter, w, color.Black)
+			unter += 34
+		}
+	}
 	y += g + 8
 	if m.Wartet {
 		return y
@@ -288,8 +298,31 @@ func (b *blatt) musik(m RaumMusik, y int) int {
 		taste(Leiser, 58, 58)
 		b.lautsprecher(534, float32(mitte), 2)
 		taste(Lauter, 541, 58)
+		b.wieLaut(m.Stufe, y+tasten+3)
+		y += 14
 	}
-	return y + tasten + 10
+	return y + tasten + 6
+}
+
+// woher is the station and the speaker in one line.
+func (m RaumMusik) woher() string {
+	switch {
+	case m.Wartet || m.Box == "":
+		return m.Sender
+	case m.Sender == "":
+		return "auf " + m.Box
+	}
+	return m.Sender + " · auf " + m.Box
+}
+
+// wieLaut is how loud it is, from the quiet sign to the loud one: 0 to 100.
+func (b *blatt) wieLaut(prozent, y int) {
+	const h = 10
+	w := float32(Breite - 2*rand)
+	b.flaeche(color.Gray{Y: 190}, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), w, h, h/2) })
+	if voll := w * float32(min(max(prozent, 0), 100)) / 100; voll >= h {
+		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), voll, h, h/2) })
+	}
 }
 
 // arten are the kinds beside each other, the open one black.
@@ -347,8 +380,6 @@ func (b *blatt) auswahl(a RaumAuswahl, seite, y, ende int) {
 			z.ClosePath()
 		})
 		b.feld(image.Rect(0, fuss, 366, fuss+54), Gehe, Boxen)
-	} else {
-		b.in(leicht(25), "Spielt auf: "+a.Box, rand, fuss+36, 330, color.Black)
 	}
 	b.blaettern(seite, (len(a.Zeilen)+je-1)/je, fuss+27)
 }

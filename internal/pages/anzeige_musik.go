@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"image"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -77,6 +78,14 @@ func anzeigeLaeuft(ctx context.Context, cfg StartConfig, raum string) (*azLaeuft
 	if out.Hier {
 		h := sha256.Sum256([]byte(b.Spieler + "\n" + b.Titel + "\n" + b.Von))
 		out.Vor, out.Laut, out.Bild = b.Liste, b.Laut != nil, hex.EncodeToString(h[:6])
+		out.Sender = b.Sender
+		if boxen, _ := raumBoxen(ctx, cfg, raum); len(boxen) > 1 { // with only one it says nothing new (owner 2026-12-29)
+			out.Box = b.Name
+		}
+		if b.Laut != nil {
+			n := int(math.Round(*b.Laut * 100))
+			out.Stufe = &n
+		}
 	}
 	return out, nil
 }
@@ -172,7 +181,11 @@ func (c *raumCovers) musik(ctx context.Context, cfg StartConfig, l *azLaeuft) *k
 		return &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Spielt: l.Spielt, Wartet: true}
 	}
 	_, m := c.holen(ctx, cfg, l)
-	return &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Bild: m, Spielt: l.Spielt, Vor: l.Vor, Laut: l.Laut, Film: l.Film}
+	out := &kinderbild.RaumMusik{Titel: l.Titel, Von: l.Von, Sender: l.Sender, Box: l.Box, Bild: m, Spielt: l.Spielt, Vor: l.Vor, Laut: l.Laut, Film: l.Film}
+	if l.Stufe != nil {
+		out.Stufe = *l.Stufe
+	}
+	return out
 }
 
 // musikWort is the order behind a sign of the picture.

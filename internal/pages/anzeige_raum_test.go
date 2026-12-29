@@ -214,11 +214,11 @@ func TestAnzeigeMusikImRaum(t *testing.T) {
 	png.Encode(&cover, image.NewGray(image.Rect(0, 0, 40, 40)))
 	fake.SetBild(box, hafake.Bild{Typ: "image/png", Daten: cover.Bytes()})
 	l, err := anzeigeLaeuft(t.Context(), cfg, raum)
-	if err != nil || l == nil || !l.Hier || !l.Laut || l.Titel != "Mondlied" || l.Bild == "" {
+	if err != nil || l == nil || !l.Hier || !l.Laut || l.Titel != "Mondlied" || l.Bild == "" || l.Box != "" || l.Stufe == nil || *l.Stufe != 50 {
 		t.Fatalf("%+v %v", l, err)
 	}
 	var c raumCovers
-	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt {
+	if m := c.musik(t.Context(), cfg, l); m == nil || m.Bild == nil || !m.Laut || !m.Spielt || m.Stufe != 50 {
 		t.Errorf("%+v", m)
 	}
 	rec := httptest.NewRecorder()
@@ -436,6 +436,11 @@ func TestDisplaySpieltAufDemStandard(t *testing.T) {
 	if h := hoerenLesen(t.Context(), cfg, a); h.Box != "Küche" || len(h.Boxen) != 2 {
 		t.Fatalf("without a standard: %+v", h)
 	}
+	fake.Set("media_player.tv", "playing", map[string]any{"friendly_name": "Fernseher", "supported_features": kann, "media_title": "Mondlied"})
+	if l, err := anzeigeLaeuft(t.Context(), cfg, "Küche"); err != nil || l.Box != "Fernseher" {
+		t.Errorf("which of the two plays: %+v %v", l, err)
+	}
+	fake.Set("media_player.tv", "idle", map[string]any{"friendly_name": "Fernseher", "supported_features": kann})
 	raeume([]string{"std"})
 	h := hoerenLesen(t.Context(), cfg, a)
 	if h.Box != "Fernseher" || len(h.Boxen) != 2 || h.Boxen[1].Text != "Küche" {
