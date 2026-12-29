@@ -775,7 +775,7 @@ func main() {
 	flushed := make(chan struct{})
 	go func() { st.usage.Run(counting, 5*time.Minute); close(flushed) }()
 	go st.voice.Run(ctx, time.Minute)
-	go st.napi.Boxen.SenderHalten(ctx) // a station that failed goes on when it delivers again
+	go st.napi.Boxen.SenderHalten(ctx)                                     // a station that failed goes on when it delivers again
 	go pages.AnzeigenHorchen(ctx, st.napi.HA, st.anzeigen, 10*time.Second) // a display learns at once what is new
 	if hh.Calendar != nil {                                                // the collections there from the start (owner 2026-10-24), of the modules on
 		go ensureHaushalt(ctx, hh.Calendar, st.napi.Module)
