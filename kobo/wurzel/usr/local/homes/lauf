@@ -1,0 +1,30 @@
+#!/bin/sh
+# Homes instead of the Kobo's own program. Left alone, once: the switch at the
+# top, „Zum normalen Kobo“. For good: a file named aus in .adds/homes on the
+# drive a computer sees. A program that falls over lets the Kobo's own one be.
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/Kobo
+E=/etc/homes/einmal-normal
+i=0
+while [ $i -lt 60 ] && ! pidof nickel >/dev/null; do sleep 1; i=$((i+1)); done
+[ -e /mnt/onboard/.adds/homes/aus ] && exit 0
+[ -e $E ] && { rm -f $E; sync; exit 0; }
+sleep 12
+P=/proc/$(pidof nickel | cut -d' ' -f1)/environ
+for v in INTERFACE WIFI_MODULE PLATFORM; do
+	w=$(tr '\0' '\n' <"$P" | grep "^$v=" | cut -d= -f2-)
+	[ -n "$w" ] && export $v="$w"
+done
+# sickel starts the Kobo anew when nickel is gone: it goes first
+killall -9 sickel fickel 2>/dev/null
+killall hindenburg nickel 2>/dev/null
+sleep 2
+killall -9 nickel 2>/dev/null
+mkdir -p /etc/homes
+n=0
+while ! /usr/local/homes/kobo; do
+	n=$((n+1))
+	[ $n -ge 3 ] && { : > $E; break; }
+	sleep 5
+done
+sync
+reboot

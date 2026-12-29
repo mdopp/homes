@@ -23,7 +23,7 @@ func neu(t *testing.T) (*Store, *time.Time, string) {
 // A code lets one display in, once and for ten minutes; its key is never in the file.
 func TestEinCodeEineAnzeige(t *testing.T) {
 	s, now, dir := neu(t)
-	code, err := s.Anbieten("anna")
+	code, _, err := s.Anbieten("anna")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestEinCodeEineAnzeige(t *testing.T) {
 	if _, _, err := s.Einloesen(code); !errors.Is(err, ErrCode) {
 		t.Errorf("a used code: %v", err)
 	}
-	spaet, _ := s.Anbieten("anna")
+	spaet, _, _ := s.Anbieten("anna")
 	*now = now.Add(CodeGilt + time.Second)
 	if _, _, err := s.Einloesen(spaet); !errors.Is(err, ErrCode) {
 		t.Errorf("an old code: %v", err)
@@ -118,5 +118,47 @@ func TestTimer(t *testing.T) {
 		if err := s.Starten("Küche", "", d); !errors.Is(err, ErrDauer) {
 			t.Errorf("%v: %v", d, err)
 		}
+	}
+}
+
+// A display without a camera is let in by six digits: once, by the same
+// admin's word, and never by trying numbers.
+func TestTheNumberDoesWhatTheCodeDoes(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	code, zahl, err := s.Anbieten("anna")
+	if err != nil || len(zahl) != 6 {
+		t.Fatalf("%q %v", zahl, err)
+	}
+	a, key, err := s.Einloesen(zahl)
+	if err != nil || a.Von != "anna" || key == "" {
+		t.Fatalf("%+v %v", a, err)
+	}
+	for _, w := range []string{zahl, code} {
+		if _, _, err := s.Einloesen(w); !errors.Is(err, ErrCode) {
+			t.Errorf("a second time: %v", err)
+		}
+	}
+	code, zahl, _ = s.Anbieten("anna")
+	falsch := "000000"
+	if zahl == falsch {
+		falsch = "000001"
+	}
+	for range falscheZahlen {
+		s.Einloesen(falsch)
+	}
+	if _, _, err := s.Einloesen(zahl); !errors.Is(err, ErrCode) {
+		t.Errorf("after %d wrong ones the right one still counts: %v", falscheZahlen, err)
+	}
+	if _, _, err := s.Einloesen(code); err != nil {
+		t.Errorf("the code itself cannot be guessed and stays good: %v", err)
+	}
+	_, zahl, _ = s.Anbieten("anna")
+	if _, _, err := s.Einloesen(zahl); err != nil {
+		t.Errorf("a new number after the wrong ones: %v", err)
+	}
+	_, zahl, _ = s.Anbieten("anna")
+	s.Now = func() time.Time { return time.Now().Add(CodeGilt + time.Minute) }
+	if _, _, err := s.Einloesen(zahl); !errors.Is(err, ErrCode) {
+		t.Errorf("a number too old: %v", err)
 	}
 }

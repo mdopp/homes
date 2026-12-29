@@ -1,0 +1,20 @@
+#!/bin/sh
+# wlan an|adresse|aus: wakes the radio, asks for an address, lets it sleep
+PLATFORM=${PLATFORM:-freescale} INTERFACE=${INTERFACE:-wlan0} WIFI_MODULE=${WIFI_MODULE:-ar6000}
+D=/drivers/$PLATFORM/wifi
+case "$1" in
+an)
+	[ ! -e $D/sdio_wifi_pwr.ko ] || lsmod | grep -q sdio_wifi_pwr || insmod $D/sdio_wifi_pwr.ko
+	lsmod | grep -q "^$WIFI_MODULE" || { insmod $D/$WIFI_MODULE.ko; sleep 2; }
+	ifconfig $INTERFACE up
+	[ "$WIFI_MODULE" != dhd ] || wlarm_le -i $INTERFACE up
+	;;
+adresse)
+	udhcpc -S -i $INTERFACE -s /etc/udhcpc.d/default.script -t 15 -T 3 -A 3 -b -q >/dev/null 2>&1
+	;;
+aus)
+	wpa_cli -i $INTERFACE terminate >/dev/null 2>&1
+	ifconfig $INTERFACE 0.0.0.0
+	ifconfig $INTERFACE down
+	;;
+esac

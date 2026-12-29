@@ -1,0 +1,291 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unsafe"
+)
+
+func TestTheKernelsStructsHaveTheirSizes(t *testing.T) {
+	if n := unsafe.Sizeof(mxcUpdate{}); n != 68 {
+		t.Fatalf("update %d", n)
+	}
+	if n := uintptr(mxcSend) >> 16 & 0x3fff; n != 68 {
+		t.Fatalf("update %d", n)
+	}
+	if n := unsafe.Sizeof(fbVar{}); n != 160 {
+		t.Fatalf("var %d", n)
+	}
+	if n := unsafe.Sizeof(fbFix{}); n != 68 {
+		t.Fatalf("fix %d", n)
+	}
+}
+
+// strom is what the kernel hands out for these events.
+func strom(es ...ereignis) *bytes.Buffer {
+	var b bytes.Buffer
+	for _, e := range es {
+		binary.Write(&b, binary.LittleEndian, [2]uint32{})
+		binary.Write(&b, binary.LittleEndian, e)
+	}
+	return &b
+}
+
+func TestATouchIsSaidTurnedWhenTheFingerLeaves(t *testing.T) {
+	tipps, tasten := make(chan punkt, 1), make(chan struct{}, 1)
+	// a finger at 100, 700 of the picture: the panel says ABS_X 700, ABS_Y 599-100
+	hoeren(strom(ereignis{evAbs, absX, 700}, ereignis{evAbs, absY, 499}, ereignis{evAbs, absDruck, 101}, ereignis{},
+		ereignis{evAbs, absDruck, 0}, ereignis{}, ereignis{evKey, tasteAn, 1}, ereignis{evKey, tasteAn, 0}), tipps, tasten)
+	select {
+	case p := <-tipps:
+		if p != (punkt{100, 700}) {
+			t.Errorf("%+v", p)
+		}
+	default:
+		t.Error("no touch")
+	}
+	if len(tasten) != 1 {
+		t.Error("the switch was not heard")
+	}
+}
+
+func TestTheNetworksOfWlanTxt(t *testing.T) {
+	ns := netzeLesen("\ufeffIEEE\r\npassword\r\n\r\n Zweites Netz \nThisIsAPassword\nohne\nkurz\n")
+	if len(ns) != 2 || ns[0].PSK != "f42c6fc52df0ebef9ebb4b90b38a5f902e83fe1b135a70e23aed762e9710a12e" { // IEEE 802.11i, annex H.4
+		t.Fatalf("%+v", ns)
+	}
+	if k := ns[0].konf("CCMP"); strings.Contains(k, "password") || !strings.Contains(k, "ap_scan=2") || !strings.Contains(k, "ssid=49454545") {
+		t.Error(k)
+	}
+}
+
+func TestAnEmptyClockDoesNotRefuseEveryCertificate(t *testing.T) {
+	if zeit(time.Unix(0, 0)).Year() < 2026 {
+		t.Error("1970")
+	}
+}
+
+// brett is a Kobo without a screen.
+type brett struct {
+	mu        sync.Mutex
+	bilder    []*image.Gray
+	netz      error
+	an, aus   int
+	schluesel []string
+}
+
+func (b *brett) zeigen(m *image.Gray, _ bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.bilder = append(b.bilder, m)
+}
+func (b *brett) letztes() *image.Gray {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.bilder[len(b.bilder)-1]
+}
+func (b *brett) verbinden() error    { b.an++; return b.netz }
+func (b *brett) trennen()            { b.aus++ }
+func (b *brett) akku() (int, bool)   { return 50, true }
+func (b *brett) merken(s string)     { b.schluesel = append(b.schluesel, s) }
+func (b *brett) sagt(string, ...any) {}
+
+// haus is Homes: one number, one key, a picture as grey as the touches it had.
+type haus struct {
+	mu    sync.Mutex
+	tipps []punkt
+	fremd bool
+	akku  int
+}
+
+func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var in struct {
+		Code    string
+		X, Y    int
+		Prozent int
+	}
+	json.NewDecoder(r.Body).Decode(&in)
+	switch {
+	case r.URL.Path == "/napi/anzeige/koppeln" && in.Code == "123456":
+		w.Write([]byte(`{"token":"homes_display_x","id":"a"}`))
+		return
+	case r.URL.Path == "/napi/anzeige/koppeln":
+		w.WriteHeader(http.StatusGone)
+		return
+	case h.fremd || r.Header.Get("Authorization") != "Bearer homes_display_x":
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	case r.URL.Path == "/napi/anzeige":
+		h.akku = in.Prozent
+		w.Write([]byte(`{}`))
+		return
+	case r.URL.Path == "/napi/anzeige/tipp":
+		h.tipps = append(h.tipps, punkt{in.X, in.Y})
+	}
+	marke := string(rune('a' + len(h.tipps)))
+	if r.Header.Get("If-None-Match") == marke {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Header().Set("ETag", marke)
+	w.Header().Set("X-Homes-Schlaf", "600")
+	b := leer()
+	b.SetGray(0, 0, color.Gray{Y: uint8(len(h.tipps))})
+	png.Encode(w, b)
+}
+
+func (h *haus) getippt() []punkt {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]punkt{}, h.tipps...)
+}
+
+func neuerSpieler(t *testing.T, key string) (*spieler, *brett, *haus, chan punkt, chan struct{}) {
+	h := &haus{}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	b := &brett{}
+	tipps, tasten := make(chan punkt, 9), make(chan struct{}, 1)
+	return &spieler{g: b, h: &homes{c: srv.Client(), server: srv.URL, schluesel: key}, e: ereignisse{tipps, tasten}, an: true}, b, h, tipps, tasten
+}
+
+// mitte is where a page's button is touched.
+func mitte(t *testing.T, s seite, tun string) punkt {
+	for _, f := range s.Felder {
+		if f.Tun == tun {
+			return punkt{(f.Wo.Min.X + f.Wo.Max.X) / 2, (f.Wo.Min.Y + f.Wo.Max.Y) / 2}
+		}
+	}
+	t.Fatalf("no %s", tun)
+	return punkt{}
+}
+
+func TestSixDigitsPairIt(t *testing.T) {
+	s, b, _, tipps, _ := neuerSpieler(t, "")
+	var richtig []punkt // looked up before it draws: a font is one hand's at a time
+	for _, z := range []string{"1", "2", "9", loeschen, "3", "4", "5", "6"} {
+		richtig = append(richtig, mitte(t, zahlSeite("", ""), z))
+	}
+	for _, z := range "999999" { // a wrong number asks again
+		tipps <- mitte(t, zahlSeite("", ""), string(z))
+	}
+	go func() {
+		for _, p := range richtig {
+			tipps <- p
+		}
+	}()
+	if wie := s.koppeln(); wie != "" || s.h.schluesel != "homes_display_x" || len(b.schluesel) != 1 {
+		t.Fatalf("%q %q %v", wie, s.h.schluesel, b.schluesel)
+	}
+}
+
+func TestTheFingerGoesToHomesAndItsPictureComesBack(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	if wie := s.antwort(s.h.bild()); wie != "" {
+		t.Fatal(wie)
+	}
+	if wie := s.finger(punkt{30, 40}); wie != "" || len(h.getippt()) != 1 || h.getippt()[0] != (punkt{30, 40}) {
+		t.Fatalf("%q %v", wie, h.getippt())
+	}
+	if b.letztes().GrayAt(0, 0).Y != 1 {
+		t.Error("the picture after the touch is not shown")
+	}
+	n := len(b.bilder)
+	s.still()
+	if len(b.bilder) != n {
+		t.Error("the same picture was drawn again")
+	}
+	if h.akku != 50 {
+		t.Error("the battery was not said")
+	}
+}
+
+func TestAfterARestAnOldPictureIsNotObeyed(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now().Add(-11 * time.Minute)
+	s.still()
+	if s.an || b.aus != 1 {
+		t.Fatal("the radio stays on")
+	}
+	s.finger(punkt{1, 1}) // nothing changed meanwhile: it counts
+	if b.an != 1 || len(h.getippt()) != 1 {
+		t.Fatalf("%d %v", b.an, h.getippt())
+	}
+	s.an = false
+	h.mu.Lock()
+	h.tipps = append(h.tipps, punkt{}) // Homes shows something else by now
+	h.mu.Unlock()
+	s.finger(punkt{2, 2})
+	if len(h.getippt()) != 2 || b.letztes().GrayAt(0, 0).Y != 2 {
+		t.Errorf("a touch on an old picture was obeyed: %v", h.getippt())
+	}
+}
+
+func TestSentAwayItAsksForANewNumber(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	h.fremd = true
+	if wie := s.spielen(); wie != nochmal || s.h.schluesel != "" || len(b.schluesel) != 1 || b.schluesel[0] != "" {
+		t.Errorf("%q %q %v", wie, s.h.schluesel, b.schluesel)
+	}
+}
+
+func TestTheWayBackToTheKobo(t *testing.T) {
+	s, _, _, tipps, tasten := neuerSpieler(t, "homes_display_x")
+	tasten <- struct{}{}
+	p := mitte(t, satz("", "", knopf{"", zurueck}, knopf{"", neuStarten}, knopf{"", normal}), normal)
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		tipps <- p
+	}()
+	if wie := s.spielen(); wie != normal {
+		t.Error(wie)
+	}
+	s, b, _, tipps, _ := neuerSpieler(t, "")
+	b.netz, s.an = errKeinNetz, false
+	tipps <- mitte(t, satz("", "", knopf{"", neuStarten}, knopf{"", normal}), normal)
+	if wie := s.netz(); wie != normal {
+		t.Error(wie)
+	}
+	b.netz = errors.New("away")
+	tipps <- mitte(t, satz("", "", knopf{"", nochmal}, knopf{"", normal}), nochmal)
+	if wie := s.netz(); wie != nochmal {
+		t.Error(wie)
+	}
+}
+
+// The pages for whoever wants to look: SEITEN=<folder> go test -run Seiten.
+func TestSeiten(t *testing.T) {
+	dir := os.Getenv("SEITEN")
+	if dir == "" {
+		dir = t.TempDir()
+	}
+	netz := "Geh zum normalen Kobo und schließe ihn an den PC an. Lege ganz oben die Datei wlan.txt an: erste Zeile der Name, zweite Zeile das Passwort. Dann neu starten."
+	for n, s := range map[string]seite{
+		"1-start": satz("Homes", saysAuf, knopf{"Zum normalen Kobo", normal}), "2-zahl": zahlSeite("482", ""),
+		"3-falsch": zahlSeite("", "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Zahnrad, Displays, Neues Display."),
+		"4-netz":   satz(saysNetz, netz, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
+		"5-menue":  satz("Pause?", "", knopf{"Weiter", zurueck}, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
+	} {
+		f, err := os.Create(dir + "/" + n + ".png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		png.Encode(f, s.Bild)
+		f.Close()
+	}
+}

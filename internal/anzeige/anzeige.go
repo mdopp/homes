@@ -17,7 +17,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
+	"math/big"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,6 +41,8 @@ const (
 
 	meisteAnzeigen = 20
 	meisteCodes    = 5
+	zahlLang       = 6
+	falscheZahlen  = 10
 	meisteTimer    = 12 // a room's
 	laengsterTimer = 24 * time.Hour
 	// klingelt is how long a timer that ran out stays to be seen.
@@ -111,19 +115,21 @@ type inhalt struct {
 }
 
 type angebot struct {
-	von string
-	bis time.Time
+	von  string
+	zahl string // the hash of the six digits that stand for the same, for a display without a camera
+	bis  time.Time
 }
 
 // Store is the file and the open codes.
 type Store struct {
-	path  string
-	mu    sync.Mutex
-	in    inhalt
-	codes map[string]angebot // by the code's hash
-	akkus map[string]akku    // what each display last said of its battery, by id; in memory
-	seit  time.Time          // since when this Homes listens
-	Now   func() time.Time   // the tests'; nil: time.Now
+	path   string
+	mu     sync.Mutex
+	in     inhalt
+	codes  map[string]angebot // by the code's hash
+	falsch int                // wrong numbers since the last code
+	akkus  map[string]akku    // what each display last said of its battery, by id; in memory
+	seit   time.Time          // since when this Homes listens
+	Now    func() time.Time   // the tests'; nil: time.Now
 }
 
 // Open reads the store in dir, or starts one.
@@ -153,25 +159,46 @@ func hash(geheim string) string {
 
 func kennung() string { return strings.ToLower(rand.Text()[:12]) }
 
-// Anbieten is a new code for one display, on the word of von, an admin.
-func (s *Store) Anbieten(von string) (string, error) {
+// Anbieten is a new code for one display, on the word of von, an admin, and
+// the number that does the same for a display that has fingers but no camera.
+func (s *Store) Anbieten(von string) (code, zahl string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	maps.DeleteFunc(s.codes, func(_ string, a angebot) bool { return now.After(a.bis) })
 	if len(s.in.Anzeigen) >= meisteAnzeigen || len(s.codes) >= meisteCodes {
-		return "", ErrVoll
+		return "", "", ErrVoll
 	}
-	code := rand.Text()
-	s.codes[hash(code)] = angebot{von, now.Add(CodeGilt)}
-	return code, nil
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", "", err
+	}
+	code, zahl, s.falsch = rand.Text(), fmt.Sprintf("%06d", n), 0
+	s.codes[hash(code)] = angebot{von, hash(zahl), now.Add(CodeGilt)}
+	return code, zahl, nil
 }
 
-// Einloesen makes the display a code stands for, once, with its key in plain: only now.
+// zuZahl is the offer six digits stand for. A number can be guessed, so after
+// falscheZahlen wrong ones none counts until an admin asks for a new code.
+func (s *Store) zuZahl(zahl string) string {
+	h := hash(zahl)
+	for k, a := range s.codes {
+		if s.falsch < falscheZahlen && subtle.ConstantTimeCompare([]byte(a.zahl), []byte(h)) == 1 {
+			return k
+		}
+	}
+	s.falsch++
+	return ""
+}
+
+// Einloesen makes the display a code or its number stands for, once, with its key in plain: only now.
 func (s *Store) Einloesen(code string) (Anzeige, string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	h, now := hash(code), s.now()
+	if len(code) == zahlLang {
+		h = s.zuZahl(code)
+	}
 	a, da := s.codes[h]
 	delete(s.codes, h)
 	if !da || now.After(a.bis) {

@@ -21,6 +21,20 @@ jobs:
         run: scripts/loc.sh
       - name: colours only from the shared look, mdopp/gestaltung (its ADR 0001)
         run: python3 -m unittest scripts/test_farben.py && python3 scripts/farben.py
+  kobo:
+    # the program on a Kobo Touch: its own module, for a kernel of 2010
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kobo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kobo/go.mod
+          cache-dependency-path: kobo/go.sum
+      - run: go vet . && go test . && GOARCH=arm GOARM=7 go vet .
+      - run: sh bauen.sh https://www.example.org /tmp/KoboRoot.tgz
   ratchet:
     # dead code, staticcheck, duplicates and complexity only go down; the
     # tools pinned in the script, today's findings in scripts/ratchet/

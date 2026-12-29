@@ -1,0 +1,69 @@
+package kinderbild
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"strings"
+	"testing"
+)
+
+func kueche() RaumBild {
+	return RaumBild{Uhr: "17:42", Tag: "Dienstag, 29.12.", Name: "Küche",
+		Timer:   []RaumTimer{{ID: "a", Name: "Nudeln", Um: true}, {ID: "b", Name: "Kuchen", Rest: "noch 24 min"}},
+		Heute:   []RaumZeile{{Wann: "18:30", Text: "Elternabend in der Schule"}, {Wann: "20:00", Text: "Spieleabend"}},
+		Morgen:  []RaumZeile{{Wann: "ganztags", Text: "Müll rausstellen"}},
+		Einkauf: []RaumZeile{{ID: "1", Text: "Milch"}, {ID: "2", Text: "Eier"}, {ID: "3", Text: "Brot"}, {ID: "4", Text: "Äpfel"}, {ID: "5", Text: "Butter"}, {ID: "6", Text: "Reis"}},
+		Unten:   "Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %"}
+}
+
+// Jede Seite des Raums: kein Feld liegt auf einem anderen, jedes trifft ein
+// Finger, und jedes tut, was man an seiner Stelle sieht. SEITEN=<Ordner> legt
+// die Bilder zum Ansehen ab.
+func TestRaumseiten(t *testing.T) {
+	leer := RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Name: "Flur", Liste: "Nichts zu besorgen", Kalender: "Der Kalender antwortet gerade nicht."}
+	schritte := []string{"Den Ofen auf 180 Grad vorheizen und die Form einfetten.", strings.Repeat("Alles gut verrühren und eine Weile ziehen lassen. ", 12), "Backen."}
+	type seite struct {
+		bild   *image.Gray
+		felder []Feld
+	}
+	s := func(b *image.Gray, f []Feld) seite { return seite{b, f} }
+	raeume := []RaumZeile{{ID: "Bad", Text: "Bad"}, {ID: "Büro", Text: "Büro"}, {ID: "Flur", Text: "Flur"}, {ID: "Küche", Text: "Küche"}}
+	for name, x := range map[string]struct {
+		seite
+		tun string
+	}{
+		"kueche":       {s(Raum(kueche(), 0)), "weg:a mehr:b weg:b seite:1 haken:1 haken:2 gehe:timers gehe:rezepte"},
+		"kueche-2":     {s(Raum(kueche(), 1)), "weg:a mehr:b weg:b seite:0 seite:2 haken:3 haken:4 gehe:timers gehe:rezepte"},
+		"flur":         {s(Raum(leer, 0)), "gehe:timers gehe:rezepte"},
+		"timer":        {s(TimerSeite()), "timer:1 timer:3 timer:5 timer:7 timer:10 timer:12 timer:15 timer:20 timer:25 timer:30 timer:45 timer:60 gehe:"},
+		"raeume":       {s(Auswahl("Wo steht dieses Display?", raeume, "", Raumist, 0, false)), "raum:Bad raum:Büro raum:Flur raum:Küche"},
+		"rezepte-leer": {s(Auswahl("Rezepte", nil, "Noch kein Rezept da.", Gehe, 0, true)), "gehe:"},
+		"rezept":       {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 0)), "seite:1 gehe:rezepte"},
+		"rezept-2":     {s(Rezept("Apfelkuchen", []string{"200 g Mehl", "4 Äpfel"}, schritte, 1)), "seite:0 gehe:rezepte"},
+	} {
+		var tun []string
+		for i, a := range x.felder {
+			tun = append(tun, a.Tun+":"+a.ID)
+			if !a.Wo.In(image.Rect(0, 0, Breite, Hoehe)) || a.Wo.Dx() < 80 || a.Wo.Dy() < 50 {
+				t.Errorf("%s: %s is no place for a finger: %v", name, a.Tun, a.Wo)
+			}
+			for _, b := range x.felder[i+1:] {
+				if a.Wo.Overlaps(b.Wo) {
+					t.Errorf("%s: %s and %s overlap", name, a.Tun, b.Tun)
+				}
+			}
+		}
+		if got := strings.Join(tun, " "); got != x.tun {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, x.tun)
+		}
+		if dir := os.Getenv("SEITEN"); dir != "" {
+			f, err := os.Create(dir + "/raum-" + name + ".png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			png.Encode(f, x.bild)
+			f.Close()
+		}
+	}
+}
