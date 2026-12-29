@@ -33,7 +33,8 @@ var errKeinNetz = errors.New("no network is known")
 // How the player ends.
 const (
 	neuStarten = "neu"
-	normal     = "normal" // once into the Kobo's own program
+	normal     = "normal"   // once into the Kobo's own program
+	erneuert   = "erneuert" // a newer program lies in this one's place
 )
 
 const (
@@ -58,6 +59,9 @@ type spieler struct {
 	g               geraet
 	h               *homes
 	e               ereignisse
+	p               programm
+	bewaehrt        bool        // it has shown a picture of Homes'
+	versucht        string      // the program that was fetched last, by its sum
 	an              bool        // the radio is on
 	stehen          *image.Gray // what the panel shows
 	da              *image.Gray // with the mark of a finger, if there is one
@@ -117,7 +121,7 @@ func (s *spieler) fragen(se seite) string {
 }
 
 func (s *spieler) menue() string {
-	return s.fragen(satz("Pause?", "", knopf{"Weiter", zurueck}, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}))
+	return s.fragen(satz("Pause?", s.p.fassung(), knopf{"Weiter", zurueck}, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}))
 }
 
 // laufen is the player from the start until somebody ends it.
@@ -138,7 +142,7 @@ func (s *spieler) laufen() string {
 		if wie == "" {
 			wie = s.spielen()
 		}
-		if wie == neuStarten || wie == normal {
+		if wie == neuStarten || wie == normal || wie == erneuert {
 			return wie
 		}
 	}
@@ -277,6 +281,9 @@ func (s *spieler) still() string {
 	if s.gemalt >= alt && time.Since(s.zuletzt) > ruhig {
 		s.malen(s.stehen, true)
 	}
+	if s.fehler == 0 && time.Since(s.zuletzt) > ruhig && s.erneuern() {
+		return erneuert
+	}
 	if s.fehler == 0 && s.h.ruhe > 0 && time.Since(s.zuletzt) > s.h.ruhe { // the picture stays
 		s.g.trennen()
 		s.an = false
@@ -364,6 +371,10 @@ func (s *spieler) vergessen() {
 func (s *spieler) antwort(b *image.Gray, err error) string {
 	s.fehler = 0
 	if err == nil {
+		if !s.bewaehrt {
+			s.p.gut()
+			s.bewaehrt = true
+		}
 		s.gut = time.Now()
 	}
 	switch {

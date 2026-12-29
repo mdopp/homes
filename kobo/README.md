@@ -17,6 +17,15 @@ player (homes#647). It decides nothing and stores nothing of the household.
 the display's own key, in `/etc/homes`, a part of the Kobo no computer sees.
 Homes can send the display away at any time.
 
+## A newer program
+
+Homes' image holds the program built with it. With every picture Homes names
+its sum; a Kobo that runs another one fetches it when nobody has touched it for
+half a minute and the battery is above 20 %, checks the sum and starts again.
+The one before stays until the new one has shown a picture; a new one that does
+not start gives way to it and is not tried again (`neu.go`, `wurzel/…/lauf`).
+What lies beside the program (`lauf`, `start`, `wlan`) changes only by cable.
+
 ## The key below the screen
 
 The sign above it says what it does now; pressed, the sign turns over at once.

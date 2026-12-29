@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -154,15 +157,18 @@ func (b *brett) sagt(string, ...any) {}
 
 // haus is Homes: one number, one key, a picture as grey as the touches it had.
 type haus struct {
-	mu     sync.Mutex
-	tipps  []punkt
-	fremd  bool
-	stumm  bool
-	akku   int
-	wieder string
-	schild string
-	tasten []string
-	neu    chan struct{} // what is new; nil: a Homes that does not know the question
+	mu       sync.Mutex
+	tipps    []punkt
+	fremd    bool
+	stumm    bool
+	akku     int
+	wieder   string
+	schild   string
+	tasten   []string
+	programm string
+	gz       []byte
+	geholt   int
+	neu      chan struct{} // what is new; nil: a Homes that does not know the question
 }
 
 func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -190,6 +196,9 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Taste   string
 	}
 	json.NewDecoder(r.Body).Decode(&in)
+	if h.programm != "" && r.Header.Get(programmKopf) != "" {
+		w.Header().Set(programmKopf, h.programm)
+	}
 	if h.wieder != "" {
 		w.Header().Set("X-Homes-Wieder", h.wieder)
 	}
@@ -205,6 +214,10 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case h.fremd || r.Header.Get("Authorization") != "Bearer homes_display_x":
 		w.WriteHeader(http.StatusUnauthorized)
+		return
+	case r.URL.Path == "/napi/anzeige/programm":
+		h.geholt++
+		w.Write(h.gz)
 		return
 	case r.URL.Path == "/napi/anzeige":
 		h.akku = in.Prozent
@@ -515,5 +528,105 @@ func TestItSaysSinceWhenHomesIsAway(t *testing.T) {
 	neu := &spieler{} // never answered since the start: from the first time it was asked
 	if neu.seit(jetzt); neu.seit(jetzt.Add(3*time.Minute)) != "Seit 3 Minuten. " {
 		t.Error("the first silence is not remembered")
+	}
+}
+
+// The program comes over the air once, only as Homes named it, and the old one
+// stays until the new one has shown a picture.
+func TestANewerProgramComesOverTheAir(t *testing.T) {
+	d := t.TempDir()
+	pfad := filepath.Join(d, "kobo")
+	os.WriteFile(pfad, []byte("alt"), 0o755)
+	neu := []byte("ein neues Programm")
+	var gz bytes.Buffer
+	z := gzip.NewWriter(&gz)
+	z.Write(neu)
+	z.Close()
+	s, _, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.p = programmHier(pfad, d)
+	s.h.ich = s.p.summe
+	liegt := func() string { b, _ := os.ReadFile(pfad); return string(b) }
+	stelle := func(sum string, b []byte) { h.mu.Lock(); h.programm, h.gz = sum, b; h.mu.Unlock() }
+
+	stelle(s.p.summe, gz.Bytes())
+	s.antwort(s.h.bild())
+	if s.erneuern() || h.geholt != 0 {
+		t.Error("the same one was fetched")
+	}
+	stelle(summe(neu), gz.Bytes()[:gz.Len()-6])
+	s.h.marke = ""
+	s.antwort(s.h.bild())
+	if s.erneuern() || liegt() != "alt" {
+		t.Error("half a program was taken")
+	}
+	if s.erneuern() || h.geholt != 1 {
+		t.Errorf("it is fetched over and over: %d", h.geholt)
+	}
+	stelle(summe([]byte("anderes")), gz.Bytes())
+	s.h.marke = ""
+	s.antwort(s.h.bild())
+	if s.erneuern() || liegt() != "alt" {
+		t.Error("another program than the one named was taken")
+	}
+	stelle(summe(neu), gz.Bytes())
+	s.h.marke = ""
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now()
+	if s.still() == erneuert {
+		t.Error("while somebody touches it")
+	}
+	s.zuletzt = time.Now().Add(-time.Minute)
+	if wie := s.still(); wie != erneuert || liegt() != string(neu) {
+		t.Fatalf("%q %q", wie, liegt())
+	}
+	if b, _ := os.ReadFile(pfad + ".alt"); string(b) != "alt" {
+		t.Error("the old one is gone")
+	}
+	if i, _ := os.Stat(pfad); i.Mode().Perm() != 0o755 {
+		t.Error(i.Mode())
+	}
+	p := programmHier(pfad, d)
+	os.WriteFile(filepath.Join(d, "schlecht"), []byte(strings.Repeat("a", 64)), 0o600)
+	if p.will(strings.Repeat("a", 64)) || !p.will(strings.Repeat("b", 64)) {
+		t.Error("one that did not start is fetched again, or none ever")
+	}
+	if p.gut(); vorhanden(pfad+".alt") || vorhanden(filepath.Join(d, "neu")) {
+		t.Error("the old one stays though the new one works")
+	}
+}
+
+func vorhanden(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// lauf's loop, with programs of the shell: the new one breaks, the old one comes back.
+func TestAProgramThatDoesNotStartGivesWay(t *testing.T) {
+	raw, err := os.ReadFile("wurzel/usr/local/homes/lauf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, schleife, _ := strings.Cut(string(raw), "K=${KOBO")
+	schleife, _, _ = strings.Cut("K=${KOBO"+schleife, "sync\nreboot")
+	schleife = strings.ReplaceAll(schleife, "sleep 5", ":")
+	for name, c := range map[string]struct{ kobo, alt, will string }{
+		"the new one breaks":        {"echo neu; exit 1", "echo alt; exit 0", "neu alt"},
+		"it is another program now": {"echo eins; echo 'echo zwei' > $0; exit 7", "", "eins zwei"},
+		"it never showed a picture": {"echo neu; exit 0", "", "neu"},
+		"there is none before it":   {"echo x; exit 1", "", "x x x"},
+	} {
+		d := t.TempDir()
+		k := filepath.Join(d, "kobo")
+		os.WriteFile(k, []byte("#!/bin/sh\n"+c.kobo+"\n"), 0o755)
+		if name == "the new one breaks" { // the update happens while it runs: alt appears after the start
+			os.WriteFile(k, []byte("#!/bin/sh\necho eins\necho '#!/bin/sh\necho neu; exit 1' > "+k+".n; chmod 755 "+k+".n\necho '#!/bin/sh\n"+c.alt+"' > "+k+".alt; chmod 755 "+k+".alt\necho summe > "+d+"/neu; mv "+k+".n "+k+"\nexit 7\n"), 0o755)
+			c.will = "eins neu alt"
+		}
+		cmd := exec.Command("sh", "-c", "E="+d+"/einmal\n"+schleife)
+		cmd.Env = append(os.Environ(), "KOBO="+k, "HOMES="+d)
+		out, _ := cmd.Output()
+		if got := strings.Join(strings.Fields(string(out)), " "); got != c.will {
+			t.Errorf("%s: %q, want %q", name, got, c.will)
+		}
+		if name == "the new one breaks" && !vorhanden(d+"/schlecht") {
+			t.Error("the broken one is not remembered")
+		}
 	}
 }

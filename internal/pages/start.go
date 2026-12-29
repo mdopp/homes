@@ -92,6 +92,7 @@ type StartConfig struct {
 	OhneEnergie bool
 	Calendar    *caldav.Client
 	Anzeigen    *anzeige.Store    // the household's displays (homes#637); nil: none
+	Programm    *Programm         // the Kobo's own, for its displays; nil: none
 	Zertifikate *zertifikat.Store // the devices for the photos from anywhere (homes ADR 0013); nil: that door is not there
 	FotosTuer   string            // its address (HOMES_FOTOS_TUER)
 	Kinder      *KinderSpieler    // a display as a child's player (homes#647); nil: none

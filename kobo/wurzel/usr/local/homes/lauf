@@ -20,8 +20,24 @@ killall hindenburg nickel 2>/dev/null
 sleep 2
 killall -9 nickel 2>/dev/null
 mkdir -p /etc/homes
+# A program fetched over the air that never showed a picture: the one before
+# comes back, and that one is not fetched again (kobo/neu.go).
+K=${KOBO:-/usr/local/homes/kobo}
+H=${HOMES:-/etc/homes}
+zurueck() {
+	[ -e $K.alt ] || return 1
+	mv $K.alt $K
+	mv $H/neu $H/schlecht 2>/dev/null
+	sync
+}
+zurueck
 n=0
-while ! /usr/local/homes/kobo; do
+while :; do
+	$K
+	c=$?
+	[ $c = 0 ] && break
+	[ $c = 7 ] && continue
+	zurueck && continue
 	n=$((n+1))
 	[ $n -ge 3 ] && { : > $E; break; }
 	sleep 5
