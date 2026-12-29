@@ -129,8 +129,27 @@ type Ergebnis struct {
 	Name    string // the tag's name in HA, "" for one it does not know
 	Aktion  string // its action of Homes' own, "" for HA's
 	Text    string // what the phone says; "" for HA's (the app says „gemeldet“)
-	Oeffnen string // where it leads on: Homes' Scannen for scanner-fragen
+	Oeffnen string // where it leads on in the browser, for an app that does not know Wahl: Homes' Scannen
+	Wahl    []Wahl // what the phone asks, for whom, for scanner-fragen
 	Laeufe  []Lauf // what the tag's automations made of it (§9); nil: none trigger on it
+}
+
+// Wahl is one answer to a tag that asks: the action it starts and its words.
+type Wahl struct {
+	ID    string `json:"id"`
+	Titel string `json:"titel"`
+}
+
+var fuerWen = []Wahl{{ScannerIch, "Für mich"}, {ScannerHaushalt, "Für den Haushalt"}}
+
+// Gewaehlt is the answer to tag's question (§8): the scanner starts for the
+// one who answers or for the household; only a tag that asks takes one.
+func (d *Dienst) Gewaehlt(ctx context.Context, tag, person, fuer string) (Ergebnis, error) {
+	if d.Von(tag) != ScannerFragen || fuer != ScannerIch && fuer != ScannerHaushalt {
+		return Ergebnis{}, nein(http.StatusBadRequest, "Dieser Tag fragt nicht, für wen gescannt wird.")
+	}
+	text, err := d.scannen(ctx, fuer, person)
+	return Ergebnis{Name: d.Name(ctx, tag), Aktion: fuer, Text: text}, err
 }
 
 // scanLogin is a person the scan service takes (box.yml people, lower case),
@@ -171,7 +190,7 @@ func (d *Dienst) AusloesenMit(ctx context.Context, tag, person string, scan func
 	}
 	out := Ergebnis{Aktion: akt}
 	if akt == ScannerFragen {
-		out.Text, out.Oeffnen = "Wähle auf Homes, für wen gescannt wird.", strings.TrimRight(d.PublicURL, "/")+"/dokumente#scannen"
+		out.Text, out.Oeffnen, out.Wahl = "Für wen wird gescannt?", strings.TrimRight(d.PublicURL, "/")+"/scannen", fuerWen
 	} else {
 		text, err := d.scannen(ctx, akt, person)
 		if err != nil {

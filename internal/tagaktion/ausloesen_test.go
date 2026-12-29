@@ -19,11 +19,42 @@ func TestScannerFragenLeadsToScannen(t *testing.T) {
 	r := newRig(t)
 	r.d.Store.Setze(scanner, ScannerFragen)
 	e, err := r.d.Ausloesen(daheim.Erlaubt(context.Background()), scanner, "anna")
-	if err != nil || e.Aktion != ScannerFragen || e.Oeffnen != "https://www.example.org/dokumente#scannen" || e.Text == "" {
+	if err != nil || e.Aktion != ScannerFragen || e.Oeffnen != "https://www.example.org/scannen" || e.Text == "" || len(e.Wahl) != 2 {
 		t.Fatalf("%+v %v", e, err)
 	}
 	if len(r.ha.Calls()) != 0 || len(r.laib.Scanauftraege()) != 0 || len(r.ha.Events()) != 0 {
 		t.Fatal("asking for whom started something")
+	}
+}
+
+// The answer starts the scanner for whoever answers, or for the household;
+// a tag that does not ask takes none.
+func TestTheAnswerToATagThatAsks(t *testing.T) {
+	r := newRig(t)
+	ctx := daheim.Erlaubt(context.Background())
+	r.ha.SetRegistries(nil, nil, []map[string]any{
+		{"entity_id": "button.scanner_haushalt", "unique_id": KnopfHaushalt},
+		{"entity_id": "button.scanner_ben", "unique_id": KnopfPerson + "ben"},
+	})
+	r.d.Store.Setze(scanner, ScannerFragen)
+	for i, c := range []struct{ fuer, knopf, text string }{
+		{ScannerIch, "button.scanner_ben", "Der Scanner startet – nur für dich."},
+		{ScannerHaushalt, "button.scanner_haushalt", "Der Scanner startet – für den Haushalt."},
+	} {
+		e, err := r.d.Gewaehlt(ctx, scanner, "ben", c.fuer)
+		if calls := r.ha.Calls(); err != nil || e.Text != c.text || len(calls) != i+1 || calls[i].Data["entity_id"] != c.knopf {
+			t.Fatalf("%s: %+v %v %+v", c.fuer, e, err, calls)
+		}
+	}
+	if _, err := r.d.Gewaehlt(ctx, scanner, "ben", ScannerFragen); Als(err).Status != http.StatusBadRequest {
+		t.Errorf("no answer: %v", err)
+	}
+	r.d.Store.Setze(scanner, "")
+	if _, err := r.d.Gewaehlt(ctx, scanner, "ben", ScannerHaushalt); Als(err).Status != http.StatusBadRequest {
+		t.Errorf("a tag that does not ask: %v", err)
+	}
+	if n := len(r.ha.Calls()); n != 2 {
+		t.Errorf("%d calls", n)
 	}
 }
 

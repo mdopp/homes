@@ -30,8 +30,9 @@ import (
 // household; that tag reports nothing to HA. A tag's automations (§8) are
 // in ausloeser_automationen.go.
 //
-//	POST /napi/ausloeser      {"art":"nfc","tag":id} → {"ok":true,"name":"Bürotür"|"","aktion"?,"text"?,"oeffnen"?,
+//	POST /napi/ausloeser      {"art":"nfc","tag":id} → {"ok":true,"name":"Bürotür"|"","aktion"?,"text"?,"oeffnen"?,"wahl"?:[{"id","titel"}],
 //	                          "ergebnisse"?:[{"automation","name","lief","grund"}]}
+//	                          {"art":"nfc","tag":id,"fuer":a wahl's id} → the scanner starts for them
 //	                          {"art":"laden","zustand":"an"|"aus","ladeart":…} → {"ok":true}
 //	POST /napi/ausloeser/tag  {"name":"Bürotür","tag"?,"aktion"?} → {"ok":true,"tag":id,"uri":"<HOMES_PUBLIC_URL>/tag/<id>","aktion"}
 //	DELETE /napi/ausloeser/tag/{tag} → {"ok":true}
@@ -70,12 +71,18 @@ func (a *ausloeser) telefon(r *http.Request) (telefon.Geraet, bool) {
 }
 
 // nfc is a touched tag: its action of Homes' own, else HA's tag_scanned.
-func (a *ausloeser) nfc(w http.ResponseWriter, r *http.Request, tag, person string) {
+func (a *ausloeser) nfc(w http.ResponseWriter, r *http.Request, tag, person, fuer string) {
 	var scan func(context.Context, string) bool
 	if g, ok := a.telefon(r); ok { // HA's own scan by the phone's device; else the raw tag_scanned
 		scan = func(ctx context.Context, tag string) bool { return a.tel.Tag(ctx, g, tag) }
 	}
-	e, err := a.tag.AusloesenMit(r.Context(), tag, person, scan)
+	var e tagaktion.Ergebnis
+	var err error
+	if fuer != "" { // the answer to a tag that asks for whom (§8)
+		e, err = a.tag.Gewaehlt(r.Context(), tag, person, fuer)
+	} else {
+		e, err = a.tag.AusloesenMit(r.Context(), tag, person, scan)
+	}
 	if err != nil {
 		nein := tagaktion.Als(err)
 		refuse(w, nein.Status, nein.Satz)
@@ -86,7 +93,7 @@ func (a *ausloeser) nfc(w http.ResponseWriter, r *http.Request, tag, person stri
 		out["aktion"], out["text"] = e.Aktion, e.Text
 	}
 	if e.Oeffnen != "" {
-		out["oeffnen"] = e.Oeffnen
+		out["oeffnen"], out["wahl"] = e.Oeffnen, e.Wahl
 	}
 	if len(e.Laeufe) > 0 { // what the tag's automations made of it (§9)
 		erg := []map[string]any{}
@@ -116,6 +123,7 @@ func (a *ausloeser) melden(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Art     string `json:"art"`
 		Tag     string `json:"tag"`
+		Fuer    string `json:"fuer"`
 		Zustand string `json:"zustand"`
 		Ladeart string `json:"ladeart"`
 	}
@@ -130,7 +138,7 @@ func (a *ausloeser) melden(w http.ResponseWriter, r *http.Request) {
 			refuse(w, http.StatusBadRequest, "Diesen Tag kennt Homes nicht. Beschreibe ihn in der App neu.")
 			return
 		}
-		a.nfc(w, r, in.Tag, person)
+		a.nfc(w, r, in.Tag, person, in.Fuer)
 	case "laden":
 		if in.Zustand != "an" && in.Zustand != "aus" || !ladeart[in.Ladeart] {
 			refuse(w, http.StatusBadRequest, "Das kam nicht lesbar an.")

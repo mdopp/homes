@@ -2186,10 +2186,12 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   „Scanner – fragen, für wen“, „Scanner – direkt für mich“, „Scanner –
   direkt für den Haushalt“; the scanner's only with Laib). Touching a
   scanner tag sends nothing to HA. `scanner-fragen` starts nothing and
-  answers `{"ok":true,"name","aktion":"scanner-fragen","text":"Wähle auf
-  Homes, für wen gescannt wird.","oeffnen":"<HOMES_PUBLIC_URL>/dokumente#scannen"}`:
-  the app opens that address (Dokumente's Scannen, für mich / für den
-  Haushalt). `scanner-ich` and `scanner-haushalt` press the scanner's
+  answers `{"ok":true,"name","aktion":"scanner-fragen","text":"Für wen wird
+  gescannt?","wahl":[{"id":"scanner-ich","titel":"Für mich"},{"id":
+  "scanner-haushalt","titel":"Für den Haushalt"}],"oeffnen":
+  "<HOMES_PUBLIC_URL>/scannen"}`: the app asks right there and sends the answer
+  as `{"art":"nfc","tag":id,"fuer":<the id>}` (400 for a tag that does not ask);
+  an app before `wahl` opens the address. `scanner-ich` and `scanner-haushalt` press the scanner's
   button in HA (§6), found by `unique_id` in HA's entity registry
   (`laib-scan-person-<login>` of the device's person, `laib-scan-haushalt`;
   `button.press`); while HA has no such enabled button they order `laib
