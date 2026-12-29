@@ -38,7 +38,7 @@ type (
 		Frage string   `json:"frage"`
 		Weg   []string `json:"weg"`    // what ends
 		Da    []string `json:"bleibt"` // what stays
-		Dazu  string   `json:"dazu"`   // the vault, and that it is approved in Laib
+		Dazu  string   `json:"dazu"`   // the vault, which this does not lock
 	}
 )
 
