@@ -205,6 +205,11 @@ func TestAnzeigeRaumAlsBild(t *testing.T) {
 	if b.raum(rec, r, cfg, a); rec.Code != http.StatusNotModified {
 		t.Errorf("the same picture again: %d", rec.Code)
 	}
+
+	b = &raumBilder{} // Homes began anew, and the reader still shows the page
+	if ruf(kinderTippPfad, `{"x":555,"y":160}`); b.lesen(a.ID, now).wo != kinderbild.Menue {
+		t.Error("the first finger after that is lost")
+	}
 }
 
 // Was der Raum nicht weiß, sagt er; leer ist es nur, wenn es leer ist.

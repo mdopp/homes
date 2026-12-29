@@ -89,6 +89,9 @@ func (b *raumBilder) raum(w http.ResponseWriter, r *http.Request, cfg StartConfi
 		b.mu.Lock()
 		felder := b.felder[a.ID]
 		b.mu.Unlock()
+		if felder == nil { // Homes began anew; the reader still shows the page
+			_, felder = b.malen(r, http.Header{}, cfg, a, b.lesen(a.ID, now))
+		}
 		f, ok := kinderbild.Wo(felder, t.X, t.Y)
 		if t.Taste != "" {
 			f, ok = tasteTut(felder, t.Taste), true

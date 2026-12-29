@@ -7,7 +7,8 @@ RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.Version=${VERSION:-dev}" -o /
 # the program for a Kobo (kobo/), which fetches it from Homes: built as
 # kobo/bauen.sh does, byte for byte, because it is told by its sum. Go 1.23 is
 # the last for its kernel; the toolchain's own sum is checked by Go
-RUN cd kobo && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 GOTOOLCHAIN=go1.23.12 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /kobo . && gzip -9n /kobo
+ARG KOBO_VOM=2026-12-29
+RUN cd kobo && CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 GOTOOLCHAIN=go1.23.12 go build -trimpath -buildvcs=false -ldflags "-s -w -X main.gebaut=$KOBO_VOM" -o /kobo . && gzip -9n /kobo
 FROM scratch
 # the roots a page in the internet is checked against (Aus Link merken,
 # Share → Homes, the podcasts' Apple lookup): without them every https

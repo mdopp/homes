@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -20,6 +21,8 @@ import (
 const (
 	programmPfad = AnzeigePfad + "/programm"
 	programmKopf = "X-Homes-Programm"
+	// the day of its last change (owner 2026-12-30: „die version sollte aber bitte auch das datum des builds darstellen“)
+	programmVomKopf = "X-Homes-Programm-Vom"
 )
 
 // Programm is the Kobo's program as it lies in Homes' image.
@@ -56,15 +59,20 @@ func (p *Programm) nennen(w http.ResponseWriter, r *http.Request) {
 // stand is the menu's line; "" for a display that does not say what it runs.
 func (p *Programm) stand(r *http.Request) string {
 	hat := r.Header.Get(programmKopf)
-	switch {
-	case len(hat) < 6:
+	if len(hat) < 6 {
 		return ""
-	case p == nil:
-		return "Software " + hat[:6]
-	case hat == p.Summe:
-		return "Software " + hat[:6] + ", aktuell"
 	}
-	return "Software " + hat[:6] + ", eine neue kommt von selbst"
+	wort := "Software " + hat[:6]
+	if t, err := time.Parse(time.DateOnly, r.Header.Get(programmVomKopf)); err == nil {
+		wort += " vom " + t.Format("02.01.2006")
+	}
+	switch {
+	case p == nil:
+		return wort
+	case hat == p.Summe:
+		return wort + ", aktuell"
+	}
+	return wort + ", eine neue kommt von selbst"
 }
 
 func programmSagen(w http.ResponseWriter, _ *http.Request, cfg StartConfig, _ anzeige.Anzeige) {
