@@ -3,7 +3,8 @@
 // im Kinderzimmer“): a finished grey picture and where a finger on it does
 // what. The reader itself knows nothing; it shows the picture and says where
 // it was touched. Who looks at it cannot read yet, so the covers and the signs
-// say everything and the words are for practising.
+// say everything and the words are for practising. In a room of its own the
+// same reader shows the room's page (raum.go).
 package kinderbild
 
 import (
@@ -382,12 +383,15 @@ func (b *blatt) mitte(s string, groesse float64, y, w int) {
 	b.wort(s, groesse, (Breite-breit(s, groesse))/2, y, color.Black)
 }
 
-func kurz(s string, groesse float64, w int) string {
-	if breit(s, groesse) <= w {
+func kurz(s string, groesse float64, w int) string { return kurzIn(satz(groesse), s, w) }
+
+func kurzIn(f font.Face, s string, w int) string {
+	breit := func(s string) int { return font.MeasureString(f, s).Ceil() }
+	if breit(s) <= w {
 		return s
 	}
 	r := []rune(s)
-	for len(r) > 0 && breit(string(r)+"…", groesse) > w {
+	for len(r) > 0 && breit(string(r)+"…") > w {
 		r = r[:len(r)-1]
 	}
 	return string(r) + "…"

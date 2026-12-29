@@ -4,3 +4,7 @@ module github.com/mdopp/homes/kobo
 go 1.23.0
 
 toolchain go1.23.12
+
+require golang.org/x/image v0.25.0
+
+require golang.org/x/text v0.23.0 // indirect

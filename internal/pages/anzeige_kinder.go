@@ -42,6 +42,11 @@ const (
 	kinderPixel    = 40_000_000
 	kinderStart    = 45 * time.Second
 
+	// schlafKopf says after how many seconds without a finger a reader may turn
+	// its radio off; a room's page has none, its clock has to go on.
+	schlafKopf   = "X-Homes-Schlaf"
+	kinderSchlaf = "600"
+
 	saysKinderNicht = "Das geht gerade nicht."
 )
 
@@ -90,17 +95,32 @@ func (k *KinderSpieler) setzen(id string, f func(*kinderStand)) {
 func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, a anzeige.Anzeige) {
 	ctx := r.Context()
 	if r.URL.Path == kinderTippPfad {
-		var tipp struct{ X, Y int }
-		if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&tipp) != nil {
-			azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+		x, y, ok := kinderFinger(w, r)
+		if !ok {
 			return
 		}
 		_, felder := k.malen(ctx, a)
-		if f, ok := kinderbild.Wo(felder, tipp.X, tipp.Y); ok && a.Kinder != nil {
+		if f, ok := kinderbild.Wo(felder, x, y); ok {
 			k.tun(ctx, a, f)
 		}
 	}
 	bild, _ := k.malen(ctx, a)
+	w.Header().Set(schlafKopf, kinderSchlaf)
+	bildSagen(w, r, bild)
+}
+
+// kinderFinger is where the display was touched.
+func kinderFinger(w http.ResponseWriter, r *http.Request) (x, y int, ok bool) {
+	var tipp struct{ X, Y int }
+	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&tipp) != nil {
+		azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+		return 0, 0, false
+	}
+	return tipp.X, tipp.Y, true
+}
+
+// bildSagen sends a picture, unless the display shows this one already.
+func bildSagen(w http.ResponseWriter, r *http.Request, bild *image.Gray) {
 	var b bytes.Buffer
 	if err := png.Encode(&b, bild); err != nil {
 		azNein(w, err)
@@ -121,7 +141,7 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, a anzeige
 
 // malen is the picture as it stands now, and what a finger does on it.
 func (k *KinderSpieler) malen(ctx context.Context, a anzeige.Anzeige) (*image.Gray, []kinderbild.Feld) {
-	if a.Kinder == nil || len(a.Kinder.Dinge) == 0 {
+	if len(a.Kinder.Dinge) == 0 {
 		return kinderbild.Satz("Fast fertig", "Wähle in Homes am Handy, was hier zu hören ist und auf welchem Lautsprecher."), nil
 	}
 	s := k.lesen(a.ID)

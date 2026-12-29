@@ -1,0 +1,34 @@
+# A Kobo Touch as a Homes display
+
+An old Kobo Touch (N905, the make of 2011, software 4.38) shows the picture
+Homes draws for it and says where it was touched: a room's page, or a child's
+player (homes#647). It decides nothing and stores nothing of the household.
+
+## Putting it on
+
+1. `sh bauen.sh https://www.<domain> KoboRoot.tgz`
+2. Copy `KoboRoot.tgz` into `.kobo` on the Kobo's drive, and beside `.kobo` a
+   file `wlan.txt`: the network's name in the first line, its password in the
+   second (WPA2, 2.4 GHz). Eject.
+3. The Kobo restarts and asks for six digits: in Homes, gear, „Displays“,
+   „Neues Display“.
+
+`wlan.txt` is deleted once read. What stays is the key WPA2 derives from it and
+the display's own key, in `/etc/homes`, a part of the Kobo no computer sees.
+Homes can send the display away at any time.
+
+## Taking it off
+
+- Once: the switch at the top, „Zum normalen Kobo“. The next start is Homes again.
+- For good: an empty file `aus` in `.adds/homes` on its drive.
+- A program that ends badly three times starts the Kobo's own one.
+
+## What this make needs
+
+- Linux 2.6.35, so Go 1.23 at the newest, and `syscall`, not Go's poller, for
+  the touch panel.
+- The radio (AR6003) joins only with `ap_scan=2`; asked to scan first it stays
+  busy, which is also why the Kobo's own program does not get in.
+- The panel's X runs down and its Y from the right (`aufSchirm`).
+- It has no loudspeaker: a timer that is over is black, and does not ring.
+- `homes-log.txt` on its drive says what went wrong, no names and no passwords.

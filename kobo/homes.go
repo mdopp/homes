@@ -1,10 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
 	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"image/draw"
+	"image/png"
+	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -29,12 +38,98 @@ func klient() *http.Client {
 		TLSClientConfig: &tls.Config{RootCAs: pool, Time: func() time.Time { return zeit(time.Now()) }}}}
 }
 
-// antwortet: Homes is there when it refuses this display, which it does not know yet.
-func antwortet(c *http.Client, server string) (int, error) {
-	r, err := c.Get(server + "/napi/anzeige/bild.png")
-	if err != nil {
-		return 0, err
+var (
+	errFremd = errors.New("Homes does not know this display")
+	errZahl  = errors.New("the number is not valid")
+)
+
+// homes is Homes as this display sees it: a picture, and a finger on it.
+type homes struct {
+	c         *http.Client
+	server    string
+	schluesel string
+	marke     string        // of the picture shown
+	ruhe      time.Duration // so long without a finger the radio may go off; 0: never, the page has a clock
+}
+
+func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Header, []byte, error) {
+	var b io.Reader
+	if was != nil {
+		j, err := json.Marshal(was)
+		if err != nil {
+			return 0, nil, nil, err
+		}
+		b = bytes.NewReader(j)
 	}
-	r.Body.Close()
-	return r.StatusCode, nil
+	r, err := http.NewRequest(art, h.server+pfad, b)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	if h.schluesel != "" {
+		r.Header.Set("Authorization", "Bearer "+h.schluesel)
+	}
+	if marke != "" {
+		r.Header.Set("If-None-Match", marke)
+	}
+	a, err := h.c.Do(r)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	defer a.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(a.Body, 4<<20))
+	return a.StatusCode, a.Header, raw, err
+}
+
+// bild is Homes' picture; nil when it is the one shown.
+func (h *homes) bild() (*image.Gray, error) {
+	return h.lesen(h.fragen(http.MethodGet, "/napi/anzeige/bild.png", nil, h.marke))
+}
+
+// tipp is the picture after a finger was at p.
+func (h *homes) tipp(p punkt) (*image.Gray, error) {
+	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]int{"x": p.X, "y": p.Y}, ""))
+}
+
+func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image.Gray, error) {
+	switch {
+	case err != nil:
+		return nil, err
+	case code == http.StatusNotModified:
+		return nil, nil
+	case code == http.StatusUnauthorized:
+		return nil, errFremd
+	case code != http.StatusOK:
+		return nil, fmt.Errorf("Homes answers %d", code)
+	}
+	m, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	h.marke = kopf.Get("ETag")
+	s, _ := strconv.Atoi(kopf.Get("X-Homes-Schlaf"))
+	h.ruhe = time.Duration(s) * time.Second
+	g := leer()
+	draw.Draw(g, g.Bounds(), m, m.Bounds().Min, draw.Src)
+	return g, nil
+}
+
+// koppeln trades the number for this display's own key.
+func (h *homes) koppeln(zahl string) error {
+	code, _, raw, err := h.fragen(http.MethodPost, "/napi/anzeige/koppeln", map[string]string{"code": zahl}, "")
+	if err != nil {
+		return err
+	}
+	if code == http.StatusGone || code == http.StatusTooManyRequests {
+		return errZahl
+	}
+	var a struct{ Token string }
+	if code != http.StatusOK || json.Unmarshal(raw, &a) != nil || a.Token == "" {
+		return fmt.Errorf("Homes answers %d", code)
+	}
+	h.schluesel, h.marke = a.Token, ""
+	return nil
+}
+
+func (h *homes) akku(prozent int) {
+	h.fragen(http.MethodPost, "/napi/anzeige", map[string]any{"tun": "akku", "prozent": prozent}, "")
 }

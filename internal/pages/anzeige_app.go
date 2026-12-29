@@ -56,6 +56,7 @@ type (
 		Jemand  *bool     `json:"jemand,omitempty"` // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
 		Licht   bool      `json:"licht,omitempty"`  // a lamp of the room is on: whoever sits still is still there
 		Stumm   []string  `json:"stumm,omitempty"`  // kalender, einkauf, haus: not reached, never shown as empty
+		Bild    bool      `json:"bild,omitempty"`   // it is a child's player: the picture is what to show
 		App     string    `json:"app,omitempty"`    // the app's newest version, for the display to get itself
 	}
 	azZeile struct {
@@ -117,6 +118,7 @@ type (
 		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
 		Auswahl  *azAuswahl  `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
 		Link     string      `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
+		Zahl     string      `json:"zahl,omitempty"`     // six digits that do the same, for a display without a camera
 		Seite    string      `json:"seite,omitempty"`    // the same as a page: it hands out the app, and the app reads the code behind it
 	}
 )
@@ -142,7 +144,7 @@ func azNein(w http.ResponseWriter, err error) {
 
 // Anzeige answers a display: POST …/koppeln {code} → {token}, GET its page, POST a tap on it.
 func Anzeige(cfg StartConfig) http.HandlerFunc {
-	d := &gastDrossel{je: map[string]*eimer{}, now: time.Now}
+	d, bilder := &gastDrossel{je: map[string]*eimer{}, now: time.Now}, &raumBilder{}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if herkunft(r) != ungesagt { // the app is no browser
 			azFehler(w, http.StatusForbidden, saysAnzeigeNein)
@@ -162,8 +164,12 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		switch {
 		case !ok:
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
-		case cfg.Kinder != nil && (r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad):
-			cfg.Kinder.kinder(w, r.WithContext(daheim.NachAdresse(r)), a)
+		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
+			if r = r.WithContext(daheim.NachAdresse(r)); cfg.Kinder != nil && a.Kinder != nil {
+				cfg.Kinder.kinder(w, r, a)
+			} else {
+				bilder.raum(w, r, cfg, a)
+			}
 		case r.URL.Path == anzeigeRezeptePfad && r.Method == http.MethodGet:
 			anzeigeRezepte(w, r, cfg)
 		case r.URL.Path != AnzeigePfad:
@@ -255,7 +261,7 @@ func anzeigeRaeume(ctx context.Context, cfg StartConfig) ([]string, bool) {
 
 func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort {
 	now, loc := cfg.clock()
-	out := azAntwort{Raum: a.Raum, Jetzt: now.UnixMilli(), Heute: []azZeile{}, Morgen: []azZeile{}, Einkauf: []azDing{}, An: []string{}, Timer: []azTimer{}, App: cfg.AppVersion.Vorab()}
+	out := azAntwort{Bild: cfg.Kinder != nil && a.Kinder != nil, Raum: a.Raum, Jetzt: now.UnixMilli(), Heute: []azZeile{}, Morgen: []azZeile{}, Einkauf: []azDing{}, An: []string{}, Timer: []azTimer{}, App: cfg.AppVersion.Vorab()}
 	var kalErr, einErr, haErr, boxErr error
 	fetch(r,
 		func(ctx context.Context) { out.Raeume, _ = anzeigeRaeume(ctx, cfg) },
@@ -410,9 +416,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 		out := azListe{Anzeigen: []azEintrag{}, Dosen: anzeigeDosen(r.Context(), cfg)}
 		out.Raeume, _ = anzeigeRaeume(r.Context(), cfg)
 		if r.Method == http.MethodPost {
-			var err error
-			out.Link, err = anzeigenTat(r, cfg, person, f, out)
-			if err != nil {
+			if err := anzeigenTat(r, cfg, person, f, &out); err != nil {
 				azNein(w, err)
 				return
 			}
@@ -460,35 +464,37 @@ func azEintragVon(cfg StartConfig, a anzeige.Anzeige) azEintrag {
 	return e
 }
 
-// anzeigenTat does what an admin asked of the displays; link is a new one's.
-func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l azListe) (link string, err error) {
+// anzeigenTat does what an admin asked of the displays; a new one's link and number go into l.
+func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l *azListe) error {
 	switch f.Tun {
 	case "neu":
-		code, err := cfg.Anzeigen.Anbieten(person)
+		code, zahl, err := cfg.Anzeigen.Anbieten(person)
 		if err != nil {
-			return "", err
+			return err
 		}
-		return app.Scheme + "://display?server=" + url.QueryEscape(cmp.Or(cfg.PublicURL, "https://"+r.Host)) + "&code=" + code, nil
+		l.Zahl = zahl
+		l.Link = app.Scheme + "://display?server=" + url.QueryEscape(cmp.Or(cfg.PublicURL, "https://"+r.Host)) + "&code=" + code
+		return nil
 	case "raum":
 		if slices.Contains(l.Raeume, f.Name) {
-			return "", cfg.Anzeigen.Stellen(f.ID, f.Name)
+			return cfg.Anzeigen.Stellen(f.ID, f.Name)
 		}
 	case "dose": // "": none any more
 		if f.Name == "" || slices.ContainsFunc(l.Dosen, func(d azDose) bool { return d.ID == f.Name }) {
-			return "", cfg.Anzeigen.Stecken(f.ID, f.Name)
+			return cfg.Anzeigen.Stecken(f.ID, f.Name)
 		}
 	case "auswahl": // changes nothing
 		if cfg.Kinder != nil {
-			return "", nil
+			return nil
 		}
 	case "kinder":
 		if cfg.Kinder != nil {
-			return "", cfg.Kinder.waehlen(r.Context(), cfg.Anzeigen, person, f.ID, f.Kinder)
+			return cfg.Kinder.waehlen(r.Context(), cfg.Anzeigen, person, f.ID, f.Kinder)
 		}
 	case "pruefen": // changes nothing; Vorsicht says what speaks against this plug
-		return "", nil
+		return nil
 	case "weg":
-		return "", cfg.Anzeigen.Entfernen(f.ID)
+		return cfg.Anzeigen.Entfernen(f.ID)
 	}
-	return "", anzeige.ErrWeg
+	return anzeige.ErrWeg
 }

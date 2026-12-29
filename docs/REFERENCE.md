@@ -295,6 +295,15 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   {"tun":"raum","name"}`, `{"tun":"haken","id"}`, `{"tun":"timer","name",
   "sekunden"}`, `{"tun":"pause"|"weiter"|"weg","id"}`, `{"tun":"mehr","id",
   "sekunden"}` answer with the page as it is then. Timers are the room's.
+- **A display that shows only pictures** (owner 2026-12-29: a room copes with a
+  Kobo as with a phone or a tablet) gets any page as `bild.png` and answers with
+  `tipp`, below: without a child's player it is its room's page, drawn from the
+  same answer as the tablet's (`anzeige_raum.go`): clock, timers, dates, the
+  list, set a timer, read a recipe, or choose the room. `X-Homes-Schlaf` is
+  after how many seconds without a finger it may turn its radio off; without
+  it the page has a clock and it may not. The Kobo's program: `kobo/README.md`.
+  A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`
+  and shows the same picture.
 - **A display as a child's player** (owner 2026-12-28, homes#647: an e-reader in
   the children's room): `GET /napi/anzeige/bild.png` is the finished picture,
   600×800 grey PNG (`internal/kinderbild`), with an `ETag` (`If-None-Match` →
@@ -317,7 +326,9 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   whole, for its „Menü“: `{"rezepte":[{"titel","portionen","zutaten",
   "schritte"}]}`, newest first; no other note.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
-  "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link` and
+  "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link`, `zahl` (six
+  digits that do the same as the code, for a display with fingers but no
+  camera; ten wrong ones and none counts until the next code) and
   `seite` (`/gast/display#<code>`, at home only: the page hands a tablet the
   app's newest version, the app then reads the same QR code) for the QR
   code, `{"tun":"raum","id","name"}` moves one, `{"tun":"weg","id"}` ends it.

@@ -147,6 +147,7 @@ internal/<thing>  the household's own logic (einkauf, energie, favoriten,
 docs/adr/         Homes' own decisions (ADR 0001: modules)
 docs/             REFERENCE (pages, /napi), RUN (env, commands), USAGE (the
                   counts), TAKEOUT (Google import, German), img/ (README pictures)
+kobo/             the program on a Kobo Touch (kobo/README.md), a module of its own
 e2e/              Playwright against cmd/homesdemo
 scripts/          loc.sh (caps, import rules), ratchet.py (+ ratchet/ baselines),
                   readme_langs.py (the four READMEs)

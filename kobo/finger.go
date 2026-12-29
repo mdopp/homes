@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/binary"
 	"io"
+	"path/filepath"
+	"syscall"
+	"time"
 )
 
-// The touch panel tells where in its own directions; which way they run
-// differs between the Kobo Touch's makes, so three taps teach it.
+// punkt is a place on the panel or, turned (aufSchirm), on the picture.
 type punkt struct{ X, Y int }
 
 const (
@@ -15,7 +17,7 @@ const (
 	absMX, absMY   = 0x35, 0x36
 	absDruck       = 24
 	btnTouch       = 0x14a
-	tasteHome      = 102
+	tasteAn        = 116
 	ereignisLaenge = 16 // struct input_event on 32 bit
 )
 
@@ -53,43 +55,56 @@ func (t *tipper) nimm(e ereignis) (punkt, bool) {
 	return punkt{}, false
 }
 
-// lage is how the panel lies: swapped axes, then each maybe from the other end.
-type lage struct{ Tausch, SpiegelX, SpiegelY bool }
+// aufSchirm is where on the picture a touch was: this make's panel reports
+// down as X and, from the right, across as Y (Kobo's neonode.c).
+func aufSchirm(p punkt) punkt { return punkt{Breite - 1 - p.Y, p.X} }
 
-func (l lage) auf(p punkt) punkt {
-	if l.Tausch {
-		p.X, p.Y = p.Y, p.X
+// horchen passes the finger and the switch on. The panel wakes by being opened.
+func horchen(k *kobo) ereignisse {
+	tipps, tasten := make(chan punkt, 1), make(chan struct{}, 1)
+	namen, _ := filepath.Glob("/dev/input/event*")
+	for _, n := range namen {
+		fd, err := syscall.Open(n, syscall.O_RDONLY, 0) // read as it blocks: this kernel is of 2010
+		if err != nil {
+			k.sagt("%s: %v", n, err)
+			continue
+		}
+		go hoeren(leser(fd), tipps, tasten)
 	}
-	if l.SpiegelX {
-		p.X = Breite - 1 - p.X
-	}
-	if l.SpiegelY {
-		p.Y = Hoehe - 1 - p.Y
-	}
-	return p
+	return ereignisse{tipps, tasten}
 }
 
-// lernen finds the way the panel lies that brings every tap nearest to the
-// dot it was meant for; ok when none is further off than a finger.
-func lernen(punkte, getippt []punkt) (best lage, ok bool) {
-	weit := 1 << 30
-	for i := range 8 {
-		l := lage{i&1 != 0, i&2 != 0, i&4 != 0}
-		m := 0
-		for j, p := range punkte {
-			q := l.auf(getippt[j])
-			m = max(m, abs(p.X-q.X), abs(p.Y-q.Y))
+func hoeren(r io.Reader, tipps chan<- punkt, tasten chan<- struct{}) {
+	var t tipper
+	var zuletzt time.Time
+	for {
+		e, err := lesen(r)
+		if err != nil {
+			return
 		}
-		if m < weit {
-			best, weit = l, m
+		if p, ok := t.nimm(e); ok && time.Since(zuletzt) > 300*time.Millisecond { // a finger that bounced counts once
+			zuletzt = time.Now()
+			select {
+			case tipps <- aufSchirm(p):
+			default: // one waits already
+			}
+		}
+		if e.Art == evKey && e.Was == tasteAn && e.Wert == 0 {
+			select {
+			case tasten <- struct{}{}:
+			default:
+			}
 		}
 	}
-	return best, weit < 90
 }
 
-func abs(n int) int {
-	if n < 0 {
-		return -n
+// leser reads a file descriptor without Go's poller in between.
+type leser int
+
+func (l leser) Read(p []byte) (int, error) {
+	n, err := syscall.Read(int(l), p)
+	if n <= 0 && err == nil {
+		err = io.EOF
 	}
-	return n
+	return max(n, 0), err
 }

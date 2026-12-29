@@ -18,7 +18,7 @@ func TestAnzeigenLaden(t *testing.T) {
 	}
 	now := time.Now()
 	s.Now, cfg.Anzeigen = func() time.Time { return now }, s
-	code, _ := s.Anbieten("anna")
+	code, _, _ := s.Anbieten("anna")
 	a, _, err := s.Einloesen(code)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestDoseGefragt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, _ := s.Anbieten("anna")
+	code, _, _ := s.Anbieten("anna")
 	a, _, _ := s.Einloesen(code)
 	ist := func(raum, dose string, gefragt bool) {
 		t.Helper()

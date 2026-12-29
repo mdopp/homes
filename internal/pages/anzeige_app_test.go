@@ -81,6 +81,9 @@ func TestAnzeige(t *testing.T) {
 		t.Errorf("no admin: %d", code)
 	}
 	l, code := admin("anna", `{"tun":"neu"}`)
+	if len(l.Zahl) != 6 {
+		t.Errorf("the number for a display without a camera: %q", l.Zahl)
+	}
 	_, wort, ok := strings.Cut(l.Link, "://display?server=https%3A%2F%2Fwww.box.test&code=")
 	if code != 200 || !ok || len(l.Raeume) != 5 {
 		t.Fatalf("%d %+v", code, l)

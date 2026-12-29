@@ -45,7 +45,7 @@ func TestAnzeigeKinder(t *testing.T) {
 	}
 	cfg.Kinder = &KinderSpieler{Pods: pods, Boxen: &player.Lautsprecher{HA: cfg.HA, Fetch: abruf.Fetcher{AllowPrivate: true}, Schritt: time.Millisecond}}
 	cfg.Einrichtung = &einrichten.Quellen{Module: &modul.Liste{}, Admins: &einrichten.Admins{Liste: func() ([]string, bool) { return []string{"anna"}, true }}}
-	code, _ := cfg.Anzeigen.Anbieten("anna")
+	code, _, _ := cfg.Anzeigen.Anbieten("anna")
 	a, key, err := cfg.Anzeigen.Einloesen(code)
 	if err != nil {
 		t.Fatal(err)
