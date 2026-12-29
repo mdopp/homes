@@ -273,6 +273,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"pages/gast_napi.go":    1, // the same guest's app, at home only
 		"pages/rundgang_tun.go": 1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)
 		"player/schlaf.go":      1, // a speaker's sleep timer: set by somebody who may, for the one stop later
+		"player/wieder.go":      1, // a station that failed laid on again: the same, on the same speaker, within a quarter of an hour
 		"telefon/telefon.go":    1, // a phone's registration in HA removed: nothing is switched
 	}
 	if !maps.Equal(got, want) {

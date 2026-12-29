@@ -95,6 +95,7 @@ type Lautsprecher struct {
 	wartet map[string]*context.CancelFunc // by speaker: the order still waited for
 	seit   map[string]int64               // by speaker: when somebody last laid something on, in ms
 	wer    map[string]string              // by title in Music Assistant's queues: who laid it on
+	sender map[string]sender              // by speaker: the station it plays or should (wieder.go)
 
 	aendert sync.Mutex // held while a room's list is changed
 }
@@ -311,6 +312,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 // Holen stops the episode Homes started on the speaker and says how far it
 // is; da false when the speaker plays something else by now, which stays.
 func (l *Lautsprecher) Holen(ctx context.Context, id, adresse string) (sekunden float64, da bool, kontext string, err error) {
+	l.senderBefehl(ctx, id, "aus")
 	id, _, _, err = l.ziel(ctx, id, adresse)
 	if err != nil {
 		return 0, false, "", err
@@ -376,6 +378,7 @@ func dort(s ha.State, adresse string, war lauf) Dort {
 // minutes, schlafbis when it is at wert seconds) and says how it
 // stands then. Something else that plays there by now is left alone.
 func (l *Lautsprecher) Steuern(ctx context.Context, id, adresse, was string, wert float64) (Dort, string, error) {
+	l.senderBefehl(ctx, id, was)
 	id, _, _, err := l.ziel(ctx, id, adresse)
 	if err != nil {
 		return Dort{}, "", err

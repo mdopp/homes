@@ -338,3 +338,34 @@ func isTimeout(err error) bool {
 	var t interface{ Timeout() bool }
 	return errors.As(err, &t) && t.Timeout()
 }
+
+// so much sound a stream has to bring, and so long it may take
+const (
+	stromTon  = 8 << 10
+	stromWait = 6 * time.Second
+)
+
+// Liefert says whether a stream brings sound now; a short answer that ends (a
+// playlist) counts too.
+func (f Fetcher) Liefert(ctx context.Context, adresse string) bool {
+	u, err := url.Parse(adresse)
+	if err != nil || checkURL(u) != nil {
+		return false
+	}
+	ctx, ende := context.WithTimeout(ctx, cmp.Or(f.Wait, stromWait))
+	defer ende()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("User-Agent", userAgent)
+	c := f.client()
+	defer c.CloseIdleConnections()
+	res, err := c.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	n, err := io.CopyN(io.Discard, res.Body, stromTon)
+	return res.StatusCode == http.StatusOK && n > 0 && (err == nil || errors.Is(err, io.EOF))
+}

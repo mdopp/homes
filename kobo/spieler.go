@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"time"
 )
@@ -63,7 +64,7 @@ type spieler struct {
 	gemalt          float64     // screens redrawn since the last flash
 	fehler          int         // times in a row Homes was silent
 	zuletzt, akkuAm time.Time
-	gut             time.Time // Homes answered last
+	gut             time.Time // Homes answered last; before its first answer: when it was first asked
 }
 
 func (s *spieler) malen(b *image.Gray, ganz bool) {
@@ -150,7 +151,7 @@ func (s *spieler) netz() string {
 		return ""
 	}
 	s.g.sagt("network: %v", err)
-	se := satz(saysNetz, "Ist es zu weit weg oder aus? Ich probiere es jede Minute wieder.", knopf{"Jetzt probieren", nochmal}, knopf{"Zum normalen Kobo", normal})
+	se := satz(saysNetz, s.seit(time.Now())+"Ist es zu weit weg oder aus? Ich probiere es jede Minute wieder.", knopf{"Jetzt probieren", nochmal}, knopf{"Zum normalen Kobo", normal})
 	if errors.Is(err, errKeinNetz) {
 		se = satz(saysNetz, "Geh zum normalen Kobo und schließe ihn an den PC an. Lege ganz oben die Datei wlan.txt an: erste Zeile der Name, zweite Zeile das Passwort. Dann neu starten.",
 			knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal})
@@ -160,6 +161,26 @@ func (s *spieler) netz() string {
 		return t
 	}
 	return nochmal
+}
+
+// seit is since when Homes has not answered (owner 2026-12-30: „Bitte füge ein
+// "seit" hinzu“): how long, because the Kobo's clock may be wrong.
+func (s *spieler) seit(jetzt time.Time) string {
+	if s.gut.IsZero() {
+		s.gut = jetzt
+	}
+	wort := "weniger als einer Minute"
+	switch m := int(jetzt.Sub(s.gut).Minutes()); {
+	case m >= 2*24*60:
+		wort = fmt.Sprintf("%d Tagen", m/(24*60))
+	case m >= 2*60:
+		wort = fmt.Sprintf("%d Stunden", m/60)
+	case m >= 2:
+		wort = fmt.Sprintf("%d Minuten", m)
+	case m == 1:
+		wort = "einer Minute"
+	}
+	return "Seit " + wort + ". "
 }
 
 func (s *spieler) koppeln() string {
@@ -354,7 +375,7 @@ func (s *spieler) antwort(b *image.Gray, err error) string {
 		s.g.sagt("Homes: %v", err)
 		s.g.trennen()
 		s.an = false
-		se := satz(saysWeg, "Ich probiere es gleich wieder.", knopf{"Jetzt probieren", nochmal})
+		se := satz(saysWeg, s.seit(time.Now())+"Ich probiere es gleich wieder.", knopf{"Jetzt probieren", nochmal})
 		s.malen(se.Bild, true)
 		if s.warten(se, 30*time.Second) == taste {
 			if t := s.menue(); t != zurueck {

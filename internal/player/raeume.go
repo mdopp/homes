@@ -63,6 +63,7 @@ type Raum struct {
 	Standard bool   `json:"-"` // Box.Standard
 	Inhalt   string `json:"-"` // what kind it calls it: music, movie; "": it does not say
 	ma       string // Music Assistant's player, when it plays there
+	strom    string // what that calls it
 	lauf
 }
 
@@ -129,7 +130,7 @@ func (l *Lautsprecher) raum(ctx context.Context, b Box, states []ha.State, reg h
 		r.lauf, r.Art, r.Wer, r.Umzug = war, war.art, war.wer, true
 		r.Titel, r.Von, r.Bild = cmp.Or(war.worte.Titel, r.Titel), cmp.Or(war.worte.Von, r.Von), war.worte.Bild
 	} else if ma != "" {
-		r.Art, r.Umzug = artAus(inhalt(eigen)), true
+		r.Art, r.Umzug, r.strom = artAus(inhalt(eigen)), true, inhalt(eigen)
 		r.Liste = r.Art == ArtMusik
 		if q, err := l.schlange(ctx, ma, 0, 0); err == nil && q.Jetzt != nil {
 			r.Wer = l.vonWem(q.Jetzt.ID)
@@ -174,6 +175,7 @@ func (l *Lautsprecher) suchen(ctx context.Context, id string) (Raum, error) {
 // RaumSteuern does was to whatever plays in the room and says HA's context
 // for it; the app asks how it stands then.
 func (l *Lautsprecher) RaumSteuern(ctx context.Context, id, was string, wert float64) (kontext string, err error) {
+	l.senderBefehl(ctx, id, was)
 	r, err := l.suchen(ctx, id)
 	if err != nil {
 		return "", err
@@ -537,6 +539,7 @@ func (l *Lautsprecher) Umziehen(ctx context.Context, von, nach string) (kontext 
 	if nach == r.ID {
 		return "", ErrBefehl
 	}
+	l.senderBefehl(ctx, von, "aus")
 	if r.adresse != "" { // Homes laid it on: it lays it on there, then ends it here
 		ab := 0.0
 		if r.Sekunden != nil {
