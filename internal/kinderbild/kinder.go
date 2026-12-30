@@ -457,8 +457,18 @@ func Liste(s Stueck, zs []Zeile, an, seite int) (*image.Gray, []Feld) {
 }
 
 // Ruht draws on a finished page that the reader sleeps, and says where: there
-// it writes itself that it wakes up.
+// it writes itself that it wakes up. The whole page fades behind a white
+// chequerboard (owner 2026-12-30: „fast alles erkennbar, aber definitiv ein
+// anderes bild“), of single dots: with larger squares small text frays. The
+// moon alone stays black.
 func Ruht(m *image.Gray) image.Rectangle {
+	for y := range Hoehe {
+		for x := range Breite {
+			if (x+y)%2 == 0 {
+				m.SetGray(x, y, color.Gray{Y: 255})
+			}
+		}
+	}
 	b, wo := &blatt{Gray: m}, image.Rect(396, 0, Breite, 108)
 	x := float32(wo.Min.X+wo.Max.X) / 2
 	b.scheibe(color.Black, x, 40, 28)
