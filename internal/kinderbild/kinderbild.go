@@ -72,7 +72,8 @@ type Stueck struct {
 	Stelle       float64   // seconds
 	Dauer        float64   // 0: nobody knows
 	Kapitel      []float64 // where each begins; nil: it has none
-	Liste        bool      // there are chapters or episodes to choose from
+	Liste        bool      // there are chapters to choose from
+	Andere       bool      // there is more in its series
 }
 
 // Stufen is how many steps the loudness has; the last is what the parents allow.
@@ -183,13 +184,24 @@ func Spielt(s Stueck) (*image.Gray, []Feld) {
 		b.feld(image.Rect(0, 402, Breite, 500), Zeit, "")
 		b.mitte(rest(s.Dauer-s.Stelle), 24, 478, Breite-2*rand)
 	}
-	if s.Liste { // beside the cover, for above is the battery's place: the chapters, or what else is in the series
+	if s.Liste { // beside the cover, for above is the battery's place: the chapters
 		for i := range 3 {
 			y := float32(152 + i*20)
 			b.scheibe(color.Black, 518, y, 5)
 			b.linie(color.Black, 534, y, 566, y, 7)
 		}
 		b.feld(image.Rect(460, 110, Breite, 234), Folgen, "")
+	}
+
+	if s.Andere { // on the other side the others of its series, a pile as on the shelf
+		for i, c := range []color.Gray{{0xaa}, {0x66}, {}} {
+			ein := float32(2-i) * 6
+			b.bk(c, 30+ein, 140+float32(i)*9, 60-2*ein, 46, 7)
+			if i < 2 {
+				b.bk(color.White, 30+ein, 145+float32(i)*9, 60-2*ein, 46, 7)
+			}
+		}
+		b.feld(image.Rect(0, 110, 140, 234), Andere, "")
 	}
 
 	tun := map[bool]string{true: Pause, false: Weiter}[s.Spielt]

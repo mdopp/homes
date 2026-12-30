@@ -24,7 +24,8 @@ type Kapitel struct {
 const (
 	hoechstTag     = 8 << 20 // a longer tag than that is not read for its chapters
 	hoechstKapitel = 500
-	wenigMarken    = 3 // fewer times in the words are a remark, no list
+	langerAnfang   = 60 // seconds before the first time
+	wenigMarken    = 3  // fewer times in the words are a remark, no list
 )
 
 // Kapitel are an episode's chapters, from the same places the app takes them:
@@ -84,20 +85,22 @@ func ordnen(ks []Kapitel) []Kapitel {
 
 var (
 	reMarke = regexp.MustCompile(`^\W*(?:\d{1,2}\.\s+)?\W*((?:\d{1,2}:)?\d{1,2}:\d{2})([\s)\]|:–—-]*)(\S.*)$`)
-	reZeile = regexp.MustCompile(`(?i)<br\s*/?>|</p>|</li>|</div>`)
-	reTag   = regexp.MustCompile(`<[^>]*>`)
+	// „Rate mal (05:18)“, as the WDR writes them; who made it may stand behind
+	reHinten = regexp.MustCompile(`^[\s•*–-]*(\S.*?)\s*[(\[]((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]][.\s]*(?:[Vv]on .{1,80})?$`)
+	reZeile  = regexp.MustCompile(`(?i)<br\s*/?>|</p>|</li>|</div>`)
+	reTag    = regexp.MustCompile(`<[^>]*>`)
 )
 
 // marken are the times publishers write into the words, one a line („(12:30)
-// Thema“): three at least, in their order and within the episode.
+// Thema“ or „Thema (12:30)“): three at least, in their order and within the
+// episode. What comes long before the first is a chapter too.
 func marken(text string, dauer float64) (ks []Kapitel) {
 	text = html.UnescapeString(reTag.ReplaceAllString(reZeile.ReplaceAllString(text, "\n"), ""))
 	for z := range strings.Lines(text) {
-		m := reMarke.FindStringSubmatch(strings.TrimSpace(z))
-		if m == nil || m[2] == "" || strings.HasPrefix(m[3], "Uhr") {
+		k, ok := marke(strings.TrimSpace(z))
+		if !ok {
 			continue
 		}
-		k := Kapitel{sekunden(m[1]), strings.TrimSpace(m[3])}
 		if len(ks) > 0 && k.Start <= ks[len(ks)-1].Start || dauer > 0 && k.Start >= dauer {
 			return nil
 		}
@@ -106,7 +109,21 @@ func marken(text string, dauer float64) (ks []Kapitel) {
 	if len(ks) < wenigMarken {
 		return nil
 	}
+	if ks[0].Start >= langerAnfang {
+		ks = append(ks, Kapitel{0, "Anfang"})
+	}
 	return ordnen(ks)
+}
+
+// marke is the chapter a line names.
+func marke(z string) (Kapitel, bool) {
+	if m := reMarke.FindStringSubmatch(z); m != nil && m[2] != "" && !strings.HasPrefix(m[3], "Uhr") {
+		return Kapitel{sekunden(m[1]), strings.TrimSpace(m[3])}, true
+	}
+	if m := reHinten.FindStringSubmatch(z); m != nil {
+		return Kapitel{sekunden(m[2]), m[1]}, true
+	}
+	return Kapitel{}, false
 }
 
 // sekunden reads „1:02:03“, „12:30“, „750“ and „00:01:02.500“; 0 when it is none.

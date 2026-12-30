@@ -13,8 +13,8 @@ import (
 func kindSeiten() map[string]func() (*image.Gray, []Feld) {
 	ds := []Ding{{ID: "a", Titel: "Die Waldbande", Mehrere: true}, {ID: "b", Titel: "Drachenfreunde", Mehrere: true}, {ID: "c", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "d", Titel: "Sternenfunk", Weit: 1}}
 	viele := append(append([]Ding{}, ds...), ds...)
-	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true}
-	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Liste: true}
+	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true, Andere: true}
+	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Andere: true}
 	dinge := []RaumDing{{"1", "Deckenlicht", "Aus", false, Deckenlicht}, {"2", "Nachtlicht", "An · 20 %", true, Nachtlicht}, {"3", "Sterne", "Aus", false, Sterne}, {"4", "Rollo", "Offen", true, Rollo}, {"5", "Steckdose am Bett", "Aus", false, Dose}}
 	kapitel := []Zeile{{"0", "Los geht es", true}, {"1", "Im Regen", true}, {"2", "Der alte Turm", false}, {"3", "Wer ist da, und warum klopft er so spät noch an die Tür vom Baumhaus?", false}, {"4", "Wieder zu Hause", false}}
 	folgen := make([]Ding, 145)

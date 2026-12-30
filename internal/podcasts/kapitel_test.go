@@ -48,9 +48,12 @@ func TestKapitel(t *testing.T) {
 		mehr, ton string
 		will      []Kapitel
 	}{
-		"its sound's own":  {"", "/mit.mp3", []Kapitel{{0, "Anfang"}, {61.5, "Der Mond"}}},
-		"the feed's list":  {`<podcast:chapters url="` + srv.URL + `/liste"/>`, "/ohne.mp3", []Kapitel{{0, "Eins"}, {30, "Zwei"}}},
-		"in the feed":      {`<psc:chapters><psc:chapter start="00:00:00" title="Los"/><psc:chapter start="00:02:00.500" title="Weiter"/></psc:chapters>`, "/ohne.mp3", []Kapitel{{0, "Los"}, {120.5, "Weiter"}}},
+		"its sound's own": {"", "/mit.mp3", []Kapitel{{0, "Anfang"}, {61.5, "Der Mond"}}},
+		"the feed's list": {`<podcast:chapters url="` + srv.URL + `/liste"/>`, "/ohne.mp3", []Kapitel{{0, "Eins"}, {30, "Zwei"}}},
+		"in the feed":     {`<psc:chapters><psc:chapter start="00:00:00" title="Los"/><psc:chapter start="00:02:00.500" title="Weiter"/></psc:chapters>`, "/ohne.mp3", []Kapitel{{0, "Los"}, {120.5, "Weiter"}}},
+		"behind the words": {"<description>Heute mit Mia. Du hörst:\n\nRate mal (01:18)\nÜber den Mond (02:18)\n- Wieso? - Frage des Tages (03:47)\nBen lacht (04:42) Von Kim Beispiel.</description>", "/ohne.mp3",
+			[]Kapitel{{0, "Anfang"}, {78, "Rate mal"}, {138, "Über den Mond"}, {227, "Wieso? - Frage des Tages"}, {282, "Ben lacht"}}},
+		"times of day":     {"<description>Krimi (18:00)\nQuiz (19:00)\nund um (20:15) noch etwas</description>", "/ohne.mp3", nil},
 		"in the words":     {`<description>&lt;p&gt;(00:10) Eins&lt;/p&gt;&lt;p&gt;1:20 - Zwei &amp;amp; drei&lt;br&gt;02:30 Vier</description>`, "/ohne.mp3", []Kapitel{{10, "Eins"}, {80, "Zwei & drei"}, {150, "Vier"}}},
 		"times, no list":   {`<description>Um 20:15 Uhr geht es los&lt;br&gt;18:00 Uhr Einlass</description>`, "/ohne.mp3", nil},
 		"beyond its end":   {`<description>1:00 a&lt;br&gt;2:00 b&lt;br&gt;12:00 c</description>`, "/ohne.mp3", nil},

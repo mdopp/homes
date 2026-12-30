@@ -14,7 +14,8 @@ import (
 // What a field does there.
 const (
 	Reiter    = "reiter"  // to the page ID: KindMedien, KindRaum, KindUhr
-	Folgen    = "folgen"  // its chapters, or what else is in its series
+	Folgen    = "folgen"  // its chapters
+	Andere    = "andere"  // what else is in its series
 	Zeit      = "zeit"    // to that place in what plays: ID is how far, 0 to 1 (Bei)
 	WeckAn    = "weckan"  // the alarm on or off
 	WeckZeit  = "weckum"  // ID minutes later, or earlier
