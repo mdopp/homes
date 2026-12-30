@@ -11,6 +11,38 @@ import (
 	"github.com/mdopp/homes/internal/abruf"
 )
 
+// Ein Cover gibt es nur, wenn Reihe (oder Autor) und Titel dieselben sind, wie
+// auch immer Nummer und Klammern dastehen: lieber keins als ein falsches.
+func TestCover(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".jpg") {
+			fmt.Fprint(w, r.URL.Path)
+			return
+		}
+		fmt.Fprintf(w, `{"data":[{"title":"Folge 12: und der Sturm","cover_xl":"%[1]s/fremd.jpg","artist":{"name":"Graue Maus"}},
+			{"title":"Folge 13: und der Sturm im Glas","cover_xl":"%[1]s/glas.jpg","artist":{"name":"Die Mondkatzen ???"}},
+			{"title":"012/und der Sturm","cover_xl":"%[1]s/sturm.jpg","artist":{"name":"Die Mondkatzen ???"}},
+			{"title":"Los (Die Waldbande 1)","cover_xl":"%[1]s/los.jpg","artist":{"name":"A. Autorin"}},
+			{"title":"Der Wal","cover_xl":"%[1]s/wal.jpg","artist":{"name":"H. M."}}]}`, srv.URL)
+	}))
+	defer srv.Close()
+	c := New(abruf.Fetcher{AllowPrivate: true})
+	c.Base = srv.URL
+	for _, x := range [][4]string{
+		{"Die Mondkatzen Fragezeichen", "012 - und der Sturm", "", "/sturm.jpg"},
+		{"Die Mondkatzen ???", "Die Mondkatzen ???, Folge 12: Und der Sturm", "", "/sturm.jpg"},
+		{"Die Waldbande", "Los", "", "/los.jpg"},
+		{"", "Der Wal (ungekürzt)", "H. M.", "/wal.jpg"},
+		{"", "Der Wal", "Jemand", ""}, {"", "Der Wal", "", ""}, {"Die Mondkatzen ???", "012", "", ""}, {"Die Mondkatzen ???", "und der Wind", "", ""},
+	} {
+		raw, err := c.Cover(t.Context(), x[0], x[1], x[2])
+		if string(raw) != x[3] || (x[3] == "") != errors.Is(err, ErrKeines) {
+			t.Errorf("%q %q %q: %q %v", x[0], x[1], x[2], raw, err)
+		}
+	}
+}
+
 // Ein Bild gibt es nur unter genau dem Namen; ein ähnlicher Name, der graue
 // Platzhalter und eine Absage geben keins.
 func TestBild(t *testing.T) {

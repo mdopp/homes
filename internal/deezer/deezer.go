@@ -1,10 +1,12 @@
-// Package deezer asks Deezer's open catalogue (no account) for the picture of
+// Package deezer asks Deezer's open catalogue (no account) for a story's cover
+// (owner 2026-12-30: „suche ruhig das cover!“) and for the picture of
 // an audio series (owner 2026-12-30: „versuch bitte auch gute bilder für die
 // reihen zur verfügung zu stellen“): it has one for the series itself, where
 // others have only the volumes' covers. The name goes out, never who asks.
 package deezer
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -41,15 +43,36 @@ var (
 // Bild is the picture of who goes by that name, and by no other.
 func (c *Client) Bild(ctx context.Context, name string) ([]byte, error) {
 	name = klammerRE.ReplaceAllString(fragezeichenRE.ReplaceAllString(name, "???"), "")
-	raw, err := c.get(ctx, c.Base+"/search/artist?limit=10&q="+url.QueryEscape(name))
+	ts, err := c.suchen(ctx, "artist", name)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range ts {
+		if blank(x.Name) == blank(name) && x.Bild != "" && !strings.Contains(x.Bild, "/artist//") { // an address without a sum is the grey stand-in
+			return c.get(ctx, x.Bild)
+		}
+	}
+	return nil, ErrKeines
+}
+
+// treffer is an artist (Name, Bild) or an album (Titel, Cover, Von).
+type treffer struct {
+	Name  string `json:"name"`
+	Bild  string `json:"picture_xl"`
+	Titel string `json:"title"`
+	Cover string `json:"cover_xl"`
+	Von   struct {
+		Name string `json:"name"`
+	} `json:"artist"`
+}
+
+func (c *Client) suchen(ctx context.Context, was, worte string) ([]treffer, error) {
+	raw, err := c.get(ctx, c.Base+"/search/"+was+"?limit=10&q="+url.QueryEscape(worte))
 	if err != nil {
 		return nil, err
 	}
 	var out struct {
-		Data []struct {
-			Name string `json:"name"`
-			Bild string `json:"picture_xl"`
-		} `json:"data"`
+		Data  []treffer `json:"data"`
 		Error struct {
 			Type string `json:"type"`
 		} `json:"error"`
@@ -60,12 +83,48 @@ func (c *Client) Bild(ctx context.Context, name string) ([]byte, error) {
 	if out.Error.Type != "" { // asked too often, for one
 		return nil, protokoll.Errorf("deezer: %s", protokoll.Wort(out.Error.Type))
 	}
-	for _, x := range out.Data {
-		if blank(x.Name) == blank(name) && x.Bild != "" && !strings.Contains(x.Bild, "/artist//") { // an address without a sum is the grey stand-in
-			return c.get(ctx, x.Bild)
+	return out.Data, nil
+}
+
+// Cover is the cover of the story titel, of the series reihe or, without one,
+// by autor. What is found has to be called just so: a wrong cover is worse for
+// a child than none.
+func (c *Client) Cover(ctx context.Context, reihe, titel, autor string) ([]byte, error) {
+	reihe = klammerRE.ReplaceAllString(fragezeichenRE.ReplaceAllString(reihe, "???"), "")
+	titel = fragezeichenRE.ReplaceAllString(titel, "???")
+	kern := Kern(titel, reihe)
+	wer := cmp.Or(reihe, autor)
+	if kern == "" || wer == "" {
+		return nil, ErrKeines
+	}
+	ts, err := c.suchen(ctx, "album", wer+" "+kern)
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range ts {
+		if Kern(x.Titel, reihe) == kern && strings.Contains(blank(x.Von.Name+" "+x.Titel), blank(wer)) && x.Cover != "" && !strings.Contains(x.Cover, "/cover//") {
+			return c.get(ctx, x.Cover)
 		}
 	}
 	return nil, ErrKeines
+}
+
+var folgeRE = regexp.MustCompile(`^(?:folge|band|teil|nr|episode|cd)?\s*\d+\s+`)
+
+// Kern is what a story itself is called: its title without the series, its
+// number, what stands in brackets, case and signs.
+func Kern(titel, reihe string) string {
+	worte := func(s string) string {
+		return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+	}
+	k, vorn := worte(klammerRE.ReplaceAllString(titel, ""))+" ", worte(reihe)+" "
+	for range 2 { // "Name 12 - …" and "12 - Name - …"
+		if vorn != " " {
+			k = strings.TrimPrefix(k, vorn)
+		}
+		k = folgeRE.ReplaceAllString(k, "")
+	}
+	return strings.TrimSpace(k)
 }
 
 func (c *Client) get(ctx context.Context, adresse string) ([]byte, error) {
