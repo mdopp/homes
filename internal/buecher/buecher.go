@@ -57,9 +57,11 @@ type Buch struct {
 	Kapitel  []Kapitel `json:"kapitel"`
 	Dateien  []Datei   `json:"dateien"` // in the order they are heard
 	Ordner   string    `json:"ordner"`
-	Merkmal  string    `json:"merkmal"` // of its files: another one, and the book is read anew
-	Bild     string    `json:"bild"`    // the picture's file; "" none
-	BildAb   int64     `json:"bild_ab"` // where it lies in an audio file
+	Reihe    string    `json:"reihe,omitempty"` // the series it says it is of
+	Band     string    `json:"band,omitempty"`  // and its place there
+	Merkmal  string    `json:"merkmal"`         // of its files: another one, and the book is read anew
+	Bild     string    `json:"bild"`            // the picture's file; "" none
+	BildAb   int64     `json:"bild_ab"`         // where it lies in an audio file
 	BildLang int64     `json:"bild_lang"`
 }
 
@@ -134,6 +136,11 @@ func (r *Regal) Alle() ([]Buch, error) {
 	}
 	r.buecher, r.gelesen = neu, r.now()
 	if anders {
+		rs, in := Reihen(neu), 0
+		for _, x := range rs {
+			in += len(x.Buecher)
+		}
+		protokoll.Printf("homes: buecher: %d books, %d of them in %d series", len(neu), in, len(rs))
 		if err := jsonfile.Save(r.ablage, neu); err != nil {
 			protokoll.Printf("homes: buecher: keeping the shelf: %v", err)
 		}
@@ -212,6 +219,7 @@ func kennung(s string) string {
 
 func merkmal(dateien []fs.FileInfo) string {
 	var sb strings.Builder
+	sb.WriteString("2\n")       // what Homes reads of a book: another number, and every book is read anew
 	for _, i := range dateien { // WalkDir gives them in one order
 		sb.WriteString(i.Name() + "\x00" + i.ModTime().UTC().Format(time.RFC3339Nano) + "\x00" + strconv.FormatInt(i.Size(), 10) + "\n")
 	}
@@ -222,6 +230,7 @@ func merkmal(dateien []fs.FileInfo) string {
 type absWorte struct {
 	Title    string   `json:"title"`
 	Authors  []string `json:"authors"`
+	Series   []string `json:"series"`
 	Chapters []struct {
 		Start float64 `json:"start"`
 		Title string  `json:"title"`
@@ -308,6 +317,7 @@ func (b *Buch) worte(root *os.Root, album, von string) {
 	if b.Autor == "." {
 		b.Autor = ""
 	}
+	b.reihe(w.Series)
 	if len(w.Chapters) > 1 {
 		b.Kapitel = nil
 		for _, k := range w.Chapters {

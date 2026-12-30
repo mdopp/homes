@@ -4,14 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"image/png"
+	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mdopp/homes/internal/abruf"
 	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/buecher"
+	"github.com/mdopp/homes/internal/buecher/buecherfake"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/podcasts"
@@ -102,10 +111,10 @@ func TestAnzeigeKinder(t *testing.T) {
 	tippen("100", "100")
 
 	l, _ := admin(`{"tun":"auswahl"}`)
-	if l.Auswahl == nil || len(l.Auswahl.Dinge) != 1 || l.Auswahl.Dinge[0].Titel != "Waldfunk" {
-		t.Fatalf("only what is hers: %+v", l.Auswahl)
+	if l.Auswahl == nil || len(l.Auswahl.Dinge) != 1+len(podcasts.FuerKinder()) || l.Auswahl.Dinge[0].Titel != "Waldfunk" || l.Auswahl.Dinge[0].Gruppe != "" || l.Auswahl.Dinge[1].Gruppe != "vorschlag" {
+		t.Fatalf("what is hers, then what is free: %+v", l.Auswahl)
 	}
-	for name, body := range map[string]string{"another's podcast": strings.ReplaceAll(feed, "anna", "ben"), "a lamp": ""} {
+	for name, body := range map[string]string{"no podcast": strings.ReplaceAll(feed, "anna", "niemand"), "a lamp": ""} {
 		b := box
 		if body == "" {
 			b, body = "light.kueche", feed
@@ -181,5 +190,104 @@ func TestAnzeigeKinder(t *testing.T) {
 
 	if _, code := admin(`{"tun":"kinder","id":"` + a.ID + `"}`); code != 200 || cfg.Anzeigen.Alle()[0].Kinder != nil {
 		t.Errorf("a room's page again: %d", code)
+	}
+}
+
+// Eine Reihe wird als Ganzes ausgesucht: das Kind sieht ein Bild, tippt sich
+// hinein und wieder hinaus, und ein neuer Band ist von selbst dabei. Ein
+// Podcast aus der Suche geht auch, ohne dass ihn jemand abonniert hat.
+func TestKinderReihe(t *testing.T) {
+	const box = "media_player.kind"
+	fake, cfg, _ := gastHaus(t)
+	fake.Set(box, "idle", map[string]any{"friendly_name": "Kinderzimmer", "volume_level": 0.2, "supported_features": 512.0 + 1 + 4 + 16384})
+	ordner, jetzt := t.TempDir(), time.Now()
+	lege := func(name string) {
+		if err := buecherfake.Lege(ordner, name+"/1.mp3", buecherfake.MP3(60, "")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 6 {
+		lege("B/Waldbande/00" + strconv.Itoa(i+1) + " - Band " + strconv.Itoa(i+1))
+	}
+	lege("B/Allein")
+	regal := buecher.Open(ordner, t.TempDir())
+	regal.Now = func() time.Time { return jetzt }
+	feeds := feedfake.New()
+	t.Cleanup(feeds.Close)
+	suche := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"results": []map[string]any{{"feedUrl": feeds.Add("/neu.xml", "Sternenfunk"), "collectionName": "Sternenfunk", "artistName": "Radio Nord", "trackCount": 5}}})
+	}))
+	t.Cleanup(suche.Close)
+	pods := podcasts.Open(t.TempDir())
+	pods.Fetch = abruf.Fetcher{AllowPrivate: true}
+	pods.Quellen = filepath.Join(t.TempDir(), "quellen.json")
+	os.WriteFile(pods.Quellen, []byte(`[{"name":"Apple","adresse":"`+suche.URL+`/?{suche}","treffer":"results","feed":"feedUrl","titel":"collectionName","von":"artistName","folgen":"trackCount"},{"name":"fyyd","aus":true},{"name":"Podverse","aus":true}]`), 0o600)
+	var err error
+	if cfg.Anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	boxen := &player.Lautsprecher{HA: cfg.HA, Fetch: abruf.Fetcher{AllowPrivate: true}, Schritt: time.Millisecond}
+	k := &KinderSpieler{Pods: pods, Regal: regal, Boxen: boxen, Mit: &player.Mitschrift{Boxen: boxen, Stellen: player.Open(nil, t.TempDir()), Takt: 5 * time.Millisecond}}
+	code, _, _ := cfg.Anzeigen.Anbieten("anna")
+	a, key, err := cfg.Anzeigen.Einloesen(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	w := k.auswahl(ctx, "anna", "sternenfunk")
+	eins := func(titel string) azWahl {
+		t.Helper()
+		i := slices.IndexFunc(w.Dinge, func(x azWahl) bool { return x.Titel == titel })
+		if i < 0 {
+			t.Fatalf("no %s in %+v", titel, w)
+		}
+		return w.Dinge[i]
+	}
+	reihe, band, allein, neu := eins("Waldbande"), eins("Band 1"), eins("Allein"), eins("Sternenfunk")
+	if reihe.Art != anzeige.Reihe || !strings.HasPrefix(reihe.Unter, "6 Hörbücher") || band.Reihe != reihe.ID || allein.Reihe != "" || neu.Gruppe != "suche" || neu.Unter != "Radio Nord · 5 Folgen" {
+		t.Errorf("%+v %+v %+v %+v", reihe, band, allein, neu)
+	}
+	if err := k.waehlen(ctx, cfg.Anzeigen, "anna", a.ID, &azKinder{Box: box, Laut: 40, Dinge: []anzeige.Ding{reihe.Ding, neu.Ding}}); err != nil {
+		t.Fatal(err)
+	}
+	if abos, _ := pods.Meine("anna"); len(abos) != 0 {
+		t.Errorf("subscribed for her: %+v", abos)
+	}
+	a, _ = cfg.Anzeigen.Wer(key)
+	tun := func(was, id string) { k.tun(daheim.Erlaubt(ctx), a, kinderbild.Feld{Tun: was, ID: id}) }
+	sieht := func(will int, drin bool) {
+		t.Helper()
+		if ds, _, in := k.offen(a, k.lesen(a.ID)); len(ds) != will || in != drin {
+			t.Errorf("%d covers, in a series %v; want %d %v", len(ds), in, will, drin)
+		}
+	}
+	sieht(2, false)
+	tun(kinderbild.Oeffnen, "reihe:"+reihe.ID)
+	sieht(6, true)
+	tun(kinderbild.Seite, "1")
+	lege("B/Waldbande/007 - Band 7")
+	jetzt = jetzt.Add(time.Minute)
+	sieht(7, true)
+	sechs := k.baende(reihe.ID)[5]
+	tun(kinderbild.Oeffnen, kinderID(sechs))
+	if s := k.lesen(a.ID); s.ding != sechs || !s.spieler || !k.darf(a, sechs) || k.darf(a, allein.Ding) {
+		t.Errorf("a volume plays: %+v", s)
+	}
+	tun(kinderbild.Regal, "")
+	sieht(7, true)
+	tun(kinderbild.Regal, "")
+	sieht(2, false)
+	tun(kinderbild.Oeffnen, "reihe:"+reihe.ID)
+	if s := k.lesen(a.ID); s.darin != 1 {
+		t.Errorf("it opens where the book is that was heard: page %d", s.darin)
+	}
+	tun(kinderbild.Oeffnen, kinderID(allein.Ding))
+	if s := k.lesen(a.ID); s.ding != sechs {
+		t.Error("a book nobody chose")
+	}
+	k.malen(ctx, a)
+	feeds.Close()
+	if w = k.auswahl(ctx, "anna", ""); len(w.Stumm) != 0 {
+		t.Errorf("without a search nobody is asked: %v", w.Stumm)
 	}
 }

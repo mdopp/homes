@@ -372,6 +372,7 @@ func (s *Service) Pruefen(ctx context.Context) {
 				protokoll.Printf("homes: podcasts: check: %s ok, %d hits", protokoll.Wort(q.Name), len(ts))
 			}
 		}
+		s.vorschlaegePruefen(ctx)
 		select {
 		case <-ctx.Done():
 			return

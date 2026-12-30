@@ -1,0 +1,18 @@
+[
+  {"feed": "https://kinder.wdr.de/radio/diemaus/audio/diemaus-60/diemaus-60-106.podcast", "titel": "Die Maus zum Hören", "von": "WDR", "was": "Lach- und Sachgeschichten"},
+  {"feed": "https://kinder.wdr.de/radio/diemaus/audio/gute-nacht-mit-der-maus/diemaus-gute-nacht-104.podcast", "titel": "Gute Nacht mit der Maus", "von": "WDR", "was": "zum Einschlafen"},
+  {"feed": "https://feeds.br.de/anna-und-die-wilden-tiere/feed.xml", "titel": "Anna und die wilden Tiere", "von": "BR", "was": "Tiere"},
+  {"feed": "https://feeds.megaphone.fm/KBBF5520541713", "titel": "WAS IST WAS", "von": "Tessloff", "was": "Wissen"},
+  {"feed": "https://feeds.br.de/checkpod-der-podcast-mit-checker-tobi/feed.xml", "titel": "CheckPod mit Checker Tobi", "von": "BR", "was": "Wissen"},
+  {"feed": "https://feeds.br.de/pumuckl/feed.xml", "titel": "Pumuckl", "von": "BR", "was": "Hörspiel"},
+  {"feed": "https://www.ndr.de/mediathek/media/podcast5994.xml", "titel": "Die Pfefferkörner", "von": "NDR", "was": "Hörspiel, Krimi"},
+  {"feed": "https://www1.wdr.de/mediathek/audio/wdr/mumins/mumins-hoerspiel-100.podcast", "titel": "Die Mumins", "von": "WDR", "was": "Hörspiel"},
+  {"feed": "https://feeds.br.de/betthupferl/feed.xml", "titel": "Betthupferl", "von": "BR", "was": "zum Einschlafen"},
+  {"feed": "https://www.ohrenbaer.de/podcast/podcast.feed.podcast.xml", "titel": "Ohrenbär", "von": "ARD", "was": "Geschichten"},
+  {"feed": "https://www.mdr.de/kultur/podcast/figarino/fahrradladen-mdr-100.xml", "titel": "Figarinos Fahrradladen", "von": "MDR", "was": "Hörspiel"},
+  {"feed": "https://www.kakadu.de/kinderhoerspiel-118.xml", "titel": "Kakadu, das Kinderhörspiel", "von": "Deutschlandfunk Kultur", "was": "Hörspiel"},
+  {"feed": "https://www.kakadu.de/kakadu-104.xml", "titel": "Kakadu, der Kinderpodcast", "von": "Deutschlandfunk Kultur", "was": "Wissen"},
+  {"feed": "https://feeds.br.de/lachlabor/feed.xml", "titel": "Lachlabor", "von": "BR", "was": "Wissen zum Miträtseln"},
+  {"feed": "https://www.ndr.de/nachrichten/info/podcast4670.xml", "titel": "Mikado, Hörspiele und Märchen", "von": "NDR", "was": "Geschichten"},
+  {"feed": "https://www.ndr.de/nachrichten/info/podcast4223.xml", "titel": "Mikado, der Kinderpodcast", "von": "NDR", "was": "Wissen"}
+]

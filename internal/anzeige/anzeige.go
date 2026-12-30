@@ -98,7 +98,8 @@ type Kinder struct {
 	Dinge []Ding `json:"dinge"`
 }
 
-// Ding is a podcast (ID its feed) or an audiobook (ID its number on the shelf).
+// Ding is a podcast (ID its feed), an audiobook (ID its number on the shelf)
+// or a series of them (ID its own), whatever volumes it has by now.
 type Ding struct {
 	Art   string `json:"art"` // Podcast or Buch
 	ID    string `json:"id"`
@@ -109,6 +110,7 @@ type Ding struct {
 const (
 	Podcast = "podcast"
 	Buch    = "buch"
+	Reihe   = "reihe"
 )
 
 // Timer is one of a room's timers: it runs until Bis, or stands with Rest left.

@@ -507,7 +507,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				return
 			}
 			if f.Tun == "auswahl" {
-				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person)
+				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person, f.Name)
 			}
 			if _, code, ok := strings.Cut(out.Link, "&code="); ok { // behind the #: a browser never sends it
 				out.Seite = cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + anzeigeSeite + "#" + code

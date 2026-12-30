@@ -384,8 +384,13 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   next episode, quieter and louder in five steps. It starts only what a parent
   chose, on their one speaker, never louder than they allow; what somebody else
   plays there is left alone. An admin's phone asks
-  `POST /napi/anzeigen {"tun":"auswahl"}` for `auswahl{dinge[{art,id,titel}],
-  boxen[{id,name,raum}], stumm[]}` (`art` podcast or buch: their own) and sets it
+  `POST /napi/anzeigen {"tun":"auswahl","name"}` for `auswahl{dinge[{art,id,titel,
+  unter,gruppe,reihe}], boxen[{id,name,raum}], stumm[]}`: their own podcasts, the
+  free series for children (`gruppe` vorschlag, `internal/podcasts/kinder.json`),
+  what the directories have for the words in `name` (`gruppe` suche), the shelf's
+  series (`art` reihe, `internal/buecher/reihe.go`) and its books (`reihe`: the
+  series one is of). A series is one cover the child opens, and a new volume is
+  there by itself (owner 2026-12-30). A podcast needs no subscription. It is set
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.

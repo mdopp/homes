@@ -58,6 +58,7 @@ type Feld struct {
 type Ding struct {
 	ID, Titel string
 	Bild      image.Image
+	Mehrere   bool // a series: a finger opens it
 }
 
 // Stueck is what plays, or is paused.
@@ -99,14 +100,18 @@ func Wo(fs []Feld, x, y int) (Feld, bool) {
 }
 
 // Covers draws page seite (from 0) of dinge, and below it what plays, if anything.
-func Covers(dinge []Ding, seite int, laeuft *Stueck) (*image.Gray, []Feld) {
+func Covers(dinge []Ding, seite int, laeuft *Stueck, inReihe bool) (*image.Gray, []Feld) {
 	b := neu()
 	seiten := max(1, (len(dinge)+JeSeite-1)/JeSeite)
 	seite = min(max(seite, 0), seiten-1)
 	for i, d := range dinge[min(seite*JeSeite, len(dinge)):min((seite+1)*JeSeite, len(dinge))] {
 		x, y := rand+(i%2)*(kachel+rand), rand+(i/2)*(kachel+48)
 		r := image.Rect(x, y, x+kachel, y+kachel)
-		b.cover(r, d)
+		if d.Mehrere {
+			b.stapel(r, d)
+		} else {
+			b.cover(r, d)
+		}
 		b.zeile(d.Titel, 24, x, y+kachel+30, kachel)
 		b.feld(image.Rect(x, y, x+kachel, y+kachel+44), Oeffnen, d.ID)
 	}
@@ -118,11 +123,25 @@ func Covers(dinge []Ding, seite int, laeuft *Stueck) (*image.Gray, []Feld) {
 		b.feld(image.Rect(0, leiste, 156, Hoehe), Spieler, "")
 		b.feld(image.Rect(156, leiste, 280, Hoehe), map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], "")
 	}
+	if inReihe { // the way out in the middle, where the dots are else
+		b.kacheln(445, leiste+80)
+		b.feld(image.Rect(390, leiste, 500, Hoehe), Regal, "")
+		b.pfeil(340, leiste+80, false, seite > 0)
+		b.pfeil(550, leiste+80, true, seite < seiten-1)
+		if seite > 0 {
+			b.feld(image.Rect(285, leiste, 390, Hoehe), Seite, zahl(seite-1))
+		}
+		if seite < seiten-1 {
+			b.feld(image.Rect(500, leiste, Breite, Hoehe), Seite, zahl(seite+1))
+		}
+		return b.Gray, b.felder
+	}
 	if seiten > 1 {
 		b.pfeil(370, leiste+80, false, seite > 0)
 		b.pfeil(530, leiste+80, true, seite < seiten-1)
 		for i := range seiten {
-			b.punkt(float32(450+(2*i-seiten+1)*11), leiste+80, 7, i == seite)
+			enge := min(11, 48/float32(seiten-1)) // between the arrows, however many they are
+			b.punkt(450+float32(2*i-seiten+1)*enge, leiste+80, min(7, enge*0.8), i == seite)
 		}
 		if seite > 0 {
 			b.feld(image.Rect(300, leiste, 430, Hoehe), Seite, zahl(seite-1))
@@ -313,6 +332,26 @@ func (b *blatt) haus(x, y float32) {
 }
 
 // --- covers and words ---
+
+// stapel is a series: its first cover with others behind it.
+func (b *blatt) stapel(r image.Rectangle, d Ding) {
+	x, y, w := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx())
+	for i, grau := range []color.Gray{{0xaa}, {0x66}} {
+		ein := float32(2-i) * 11
+		b.flaeche(grau, func(z *vector.Rasterizer) { kasten(z, x+ein, y+22-ein, w-2*ein, w-22, 12) })
+		b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x+ein, y+22-ein+7, w-2*ein, w-29, 12) })
+	}
+	b.cover(image.Rect(r.Min.X+11, r.Min.Y+22, r.Max.X-11, r.Max.Y), d)
+}
+
+// kacheln is the sign of all covers: four of them.
+func (b *blatt) kacheln(x, y float32) {
+	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+		for i := range 4 {
+			kasten(z, x-30+float32(i%2)*33, y-30+float32(i/2)*33, 27, 27, 6)
+		}
+	})
+}
 
 func (b *blatt) cover(r image.Rectangle, d Ding) {
 	x, y, w := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx())
