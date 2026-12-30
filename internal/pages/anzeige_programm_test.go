@@ -5,9 +5,11 @@ import (
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
+	"log"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/anzeige"
@@ -78,11 +80,18 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 	}
 }
 
-// Nur vier Zahlen kommen ins Protokoll, nichts sonst, was jemand hineinschreibt.
-func TestWachRE(t *testing.T) {
-	for s, will := range map[string]bool{"412 530 900 1": true, "": false, "412 530": false, "1 2 3 4\nx": false, "a b c d": false} {
-		if wachRE.MatchString(s) != will {
-			t.Errorf("%q", s)
+// Nur vier Zahlen kommen ins Protokoll, und sie stehen dort lesbar.
+func TestWachSagen(t *testing.T) {
+	var b bytes.Buffer
+	log.SetOutput(&b)
+	defer log.SetOutput(os.Stderr)
+	for s, will := range map[string]string{"412 530 900 1": "radio 412 ms, network 530 ms, address 900 ms, tries 1", "": "", "412 530": "", "1 2 3 4\nx": "", "a b c d": "", "1 2 3 -4": "", "1 2 3 4 5": ""} {
+		b.Reset()
+		r := httptest.NewRequest("GET", kinderBildPfad, nil)
+		r.Header.Set(wachKopf, s)
+		wachSagen(r, "a1")
+		if got := b.String(); (will == "") != (got == "") || !strings.Contains(got, will) {
+			t.Errorf("%q: %q", s, got)
 		}
 	}
 }
