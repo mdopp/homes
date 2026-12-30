@@ -70,6 +70,7 @@ type Anzeige struct {
 	Seit    time.Time `json:"seit"`
 	Gesehen time.Time `json:"gesehen,omitzero"`
 	Kinder  *Kinder   `json:"kinder,omitempty"`  // it is a child's player instead of a room's page
+	Wecker  *Wecker   `json:"wecker,omitempty"`  // its alarm; nil: never set
 	Gehoert string    `json:"gehoert,omitempty"` // whose it is (owner 2026-12-29): a login, or OhneZugang and a name; "": everybody's
 }
 
@@ -98,7 +99,8 @@ type Kinder struct {
 	Dinge []Ding `json:"dinge"`
 }
 
-// Ding is a podcast (ID its feed) or an audiobook (ID its number on the shelf).
+// Ding is a podcast (ID its feed), an audiobook (ID its number on the shelf)
+// or a series of them (ID its own), whatever volumes it has by now.
 type Ding struct {
 	Art   string `json:"art"` // Podcast or Buch
 	ID    string `json:"id"`
@@ -109,6 +111,7 @@ type Ding struct {
 const (
 	Podcast = "podcast"
 	Buch    = "buch"
+	Reihe   = "reihe"
 )
 
 // Timer is one of a room's timers: it runs until Bis, or stands with Rest left.

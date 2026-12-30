@@ -58,6 +58,8 @@ type Feld struct {
 type Ding struct {
 	ID, Titel string
 	Bild      image.Image
+	Mehrere   bool    // a series: a finger opens it
+	Weit      float64 // how much of it was heard, 0 to 1; 1: all
 }
 
 // Stueck is what plays, or is paused.
@@ -65,8 +67,12 @@ type Stueck struct {
 	Ding
 	Folge        string // the episode; "" for a book
 	Spielt       bool
-	Laut         int  // 0 to Stufen
-	Vor, Zurueck bool // there is a next, an earlier one
+	Laut         int       // 0 to Stufen
+	Vor, Zurueck bool      // there is a next, an earlier one
+	Stelle       float64   // seconds
+	Dauer        float64   // 0: nobody knows
+	Kapitel      []float64 // where each begins; nil: it has none
+	Liste        bool      // there are chapters or episodes to choose from
 }
 
 // Stufen is how many steps the loudness has; the last is what the parents allow.
@@ -98,62 +104,93 @@ func Wo(fs []Feld, x, y int) (Feld, bool) {
 	return Feld{}, false
 }
 
-// Covers draws page seite (from 0) of dinge, and below it what plays, if anything.
-func Covers(dinge []Ding, seite int, laeuft *Stueck) (*image.Gray, []Feld) {
+// Covers draws page seite (from 0) of dinge, and below it what plays, if
+// anything. The books of a series (inReihe) have no signs above them, but the house.
+func Covers(dinge []Ding, seite int, laeuft *Stueck, inReihe bool) (*image.Gray, []Feld) {
 	b := neu()
 	seiten := max(1, (len(dinge)+JeSeite-1)/JeSeite)
 	seite = min(max(seite, 0), seiten-1)
-	for i, d := range dinge[min(seite*JeSeite, len(dinge)):min((seite+1)*JeSeite, len(dinge))] {
-		x, y := rand+(i%2)*(kachel+rand), rand+(i/2)*(kachel+48)
-		r := image.Rect(x, y, x+kachel, y+kachel)
-		b.cover(r, d)
-		b.zeile(d.Titel, 24, x, y+kachel+30, kachel)
-		b.feld(image.Rect(x, y, x+kachel, y+kachel+44), Oeffnen, d.ID)
+	g, links, oben, abstand := kachel, rand, rand, kachel+rand
+	if !inReihe {
+		b.oben(KindMedien)
+		g, links, oben, abstand = 212, 60, 114, 268
 	}
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, leiste, Breite-2*rand, 3, 1) })
-	if laeuft != nil {
-		r := image.Rect(rand, leiste+24, rand+112, leiste+136)
-		b.cover(r, laeuft.Ding)
-		b.zeichen(map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], 210, leiste+80, 44)
-		b.feld(image.Rect(0, leiste, 156, Hoehe), Spieler, "")
-		b.feld(image.Rect(156, leiste, 280, Hoehe), map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], "")
+	for i, d := range ausschnitt(dinge, seite, JeSeite) {
+		x, y := links+(i%2)*abstand, oben+(i/2)*(g+48)
+		r := image.Rect(x, y, x+g, y+g)
+		if d.Mehrere {
+			b.stapel(r, d)
+		} else {
+			b.cover(r, d)
+		}
+		b.gehoert(r, d.Weit)
+		b.zeile(d.Titel, 24, x, y+g+30, g)
+		b.feld(image.Rect(x, y, x+g, y+g+40), Oeffnen, d.ID)
 	}
-	if seiten > 1 {
-		b.pfeil(370, leiste+80, false, seite > 0)
-		b.pfeil(530, leiste+80, true, seite < seiten-1)
-		for i := range seiten {
-			b.punkt(float32(450+(2*i-seiten+1)*11), leiste+80, 7, i == seite)
-		}
-		if seite > 0 {
-			b.feld(image.Rect(300, leiste, 430, Hoehe), Seite, zahl(seite-1))
-		}
-		if seite < seiten-1 {
-			b.feld(image.Rect(470, leiste, Breite, Hoehe), Seite, zahl(seite+1))
-		}
+	b.unten(laeuft)
+	if !inReihe {
+		b.weiterblaettern(seite, seiten)
+		return b.Gray, b.felder
+	}
+	b.haus(445, leiste+80) // the way out in the middle, where the dots are else
+	b.feld(image.Rect(390, leiste+12, 500, Hoehe), Regal, "")
+	b.pfeil(340, leiste+80, false, seite > 0)
+	b.pfeil(550, leiste+80, true, seite < seiten-1)
+	if seite > 0 {
+		b.feld(image.Rect(285, leiste+12, 390, Hoehe), Seite, zahl(seite-1))
+	}
+	if seite < seiten-1 {
+		b.feld(image.Rect(500, leiste+12, Breite, Hoehe), Seite, zahl(seite+1))
 	}
 	return b.Gray, b.felder
 }
 
-// Spielt draws the one thing that plays: its cover, large, and what a hand needs.
+// gehoert says on a cover how far it was heard: a bar, or a tick when it is through.
+func (b *blatt) gehoert(r image.Rectangle, weit float64) {
+	x, y, w := float32(r.Min.X+16), float32(r.Max.Y-36), float32(r.Dx()-32)
+	switch {
+	case weit >= 1:
+		b.scheibe(color.White, float32(r.Max.X-34), float32(r.Max.Y-34), 28)
+		b.scheibe(color.Black, float32(r.Max.X-34), float32(r.Max.Y-34), 24)
+		b.haken(color.White, float32(r.Max.X-34), float32(r.Max.Y-34))
+	case weit > 0:
+		b.bk(color.White, x, y, w, 20, 10)
+		b.bk(color.Black, x+3, y+3, w-6, 14, 7)
+		b.bk(color.White, x+5, y+5, w-10, 10, 5)
+		b.bk(color.Black, x+3, y+3, max(14, (w-6)*float32(weit)), 14, 7)
+	}
+}
+
+// Spielt draws the one thing that plays: its cover, large, how far it is, and what a hand needs.
 func Spielt(s Stueck) (*image.Gray, []Feld) {
 	b := neu()
 	b.haus(60, 62)
 	b.feld(image.Rect(0, 0, 130, 130), Regal, "")
-	const g = 380
+	g := 380
+	if s.Dauer > 0 {
+		g = 296
+	}
 	x := (Breite - g) / 2
-	b.cover(image.Rect(x, 40, x+g, 40+g), s.Ding)
-	b.mitte(s.Titel, 34, 466, Breite-2*rand)
-	b.mitte(s.Folge, 24, 502, Breite-2*rand)
+	b.cover(image.Rect(x, 24, x+g, 24+g), s.Ding)
+	b.mitte(s.Titel, 34, 24+g+44, Breite-2*rand)
+	b.mitte(s.Folge, 24, 24+g+80, Breite-2*rand)
+	if s.Dauer > 0 {
+		b.weit(s, rand, 418, Breite-2*rand, 26)
+		b.mitte(rest(s.Dauer-s.Stelle), 24, 478, Breite-2*rand)
+	}
+	if s.Liste {
+		b.feld(image.Rect(rand, 330, Breite-rand, 500), Folgen, "")
+	}
 
 	tun := map[bool]string{true: Pause, false: Weiter}[s.Spielt]
-	b.zeichen(tun, Breite/2, 590, 66)
+	b.zeichen(tun, Breite/2, 586, 66)
 	b.feld(image.Rect(210, 516, 390, 664), tun, "")
 	if s.Zurueck {
-		b.sprung(120, 590, false)
+		b.sprung(120, 586, false)
 		b.feld(image.Rect(40, 516, 205, 664), Vorige, "")
 	}
 	if s.Vor {
-		b.sprung(480, 590, true)
+		b.sprung(480, 586, true)
 		b.feld(image.Rect(395, 516, 560, 664), Naechste, "")
 	}
 
@@ -169,6 +206,17 @@ func Spielt(s Stueck) (*image.Gray, []Feld) {
 	return b.Gray, b.felder
 }
 
+func rest(sekunden float64) string {
+	n := int(math.Ceil(sekunden / 60))
+	switch {
+	case n < 2:
+		return "gleich zu Ende"
+	case n < 60:
+		return "noch " + zahl(n) + " Minuten"
+	}
+	return "noch " + zahl(n/60) + " Std. " + zahl(n%60) + " Min."
+}
+
 // Satz is a page with one sentence, for whoever sets the reader up.
 func Satz(titel, text string) *image.Gray {
 	b := neu()
@@ -182,13 +230,62 @@ func Satz(titel, text string) *image.Gray {
 
 // --- the signs ---
 
-func (b *blatt) flaeche(c color.Color, f func(*vector.Rasterizer)) {
-	z := vector.NewRasterizer(Breite, Hoehe)
+func (b *blatt) flaeche(c color.Color, f func(*pfad)) {
+	z := &pfad{}
 	f(z)
-	z.Draw(b, b.Bounds(), image.NewUniform(c), image.Point{})
+	z.malen(b, image.NewUniform(c))
 }
 
-func vieleck(z *vector.Rasterizer, p ...float32) {
+// pfad is an outline: kept first, so that only the pixels around it are
+// worked through, not the whole screen for every stroke.
+type pfad struct {
+	schritte []schritt
+	um       image.Rectangle
+}
+
+type schritt struct {
+	art byte // m, l, c, z
+	p   [6]float32
+}
+
+func (z *pfad) dazu(art byte, p ...float32) {
+	s := schritt{art: art}
+	copy(s.p[:], p)
+	z.schritte = append(z.schritte, s)
+	for i := 0; i < len(p); i += 2 {
+		x, y := int(math.Floor(float64(p[i]))), int(math.Floor(float64(p[i+1])))
+		z.um = z.um.Union(image.Rect(x, y, x+2, y+2))
+	}
+}
+
+func (z *pfad) MoveTo(x, y float32)             { z.dazu('m', x, y) }
+func (z *pfad) LineTo(x, y float32)             { z.dazu('l', x, y) }
+func (z *pfad) CubeTo(a, b, c, d, x, y float32) { z.dazu('c', a, b, c, d, x, y) }
+func (z *pfad) ClosePath()                      { z.dazu('z') }
+func (z *pfad) malen(b draw.Image, src image.Image) {
+	um := z.um.Intersect(b.Bounds())
+	if um.Empty() {
+		return
+	}
+	r := vector.NewRasterizer(um.Dx(), um.Dy())
+	x, y := float32(um.Min.X), float32(um.Min.Y)
+	for _, s := range z.schritte {
+		p := s.p
+		switch s.art {
+		case 'm':
+			r.MoveTo(p[0]-x, p[1]-y)
+		case 'l':
+			r.LineTo(p[0]-x, p[1]-y)
+		case 'c':
+			r.CubeTo(p[0]-x, p[1]-y, p[2]-x, p[3]-y, p[4]-x, p[5]-y)
+		default:
+			r.ClosePath()
+		}
+	}
+	r.Draw(b, um, src, image.Point{})
+}
+
+func vieleck(z *pfad, p ...float32) {
 	z.MoveTo(p[0], p[1])
 	for i := 2; i < len(p); i += 2 {
 		z.LineTo(p[i], p[i+1])
@@ -196,7 +293,7 @@ func vieleck(z *vector.Rasterizer, p ...float32) {
 	z.ClosePath()
 }
 
-func kreis(z *vector.Rasterizer, x, y, r float32) {
+func kreis(z *pfad, x, y, r float32) {
 	const n = 64
 	for i := range n {
 		a := 2 * math.Pi * float64(i) / n
@@ -211,7 +308,7 @@ func kreis(z *vector.Rasterizer, x, y, r float32) {
 }
 
 // kasten is a box with round corners.
-func kasten(z *vector.Rasterizer, x, y, w, h, r float32) {
+func kasten(z *pfad, x, y, w, h, r float32) {
 	const k = 0.5523
 	z.MoveTo(x+r, y)
 	z.LineTo(x+w-r, y)
@@ -227,12 +324,12 @@ func kasten(z *vector.Rasterizer, x, y, w, h, r float32) {
 
 // zeichen is a black disc of radius r with the sign for pausing or playing on.
 func (b *blatt) zeichen(tun string, x, y, r float32) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kreis(z, x, y, r) })
+	b.flaeche(color.Black, func(z *pfad) { kreis(z, x, y, r) })
 	b.zeichenIn(color.White, tun, x, y, r)
 }
 
 func (b *blatt) zeichenIn(c color.Color, tun string, x, y, r float32) {
-	b.flaeche(c, func(z *vector.Rasterizer) {
+	b.flaeche(c, func(z *pfad) {
 		if tun == Pause {
 			kasten(z, x-0.36*r, y-0.42*r, 0.26*r, 0.84*r, 3)
 			kasten(z, x+0.10*r, y-0.42*r, 0.26*r, 0.84*r, 3)
@@ -248,34 +345,34 @@ func (b *blatt) pfeil(x, y float32, rechts, da bool) {
 		return
 	}
 	d := map[bool]float32{true: 1, false: -1}[rechts]
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x-16*d, y-30, x+24*d, y, x-16*d, y+30) })
+	b.flaeche(color.Black, func(z *pfad) { vieleck(z, x-16*d, y-30, x+24*d, y, x-16*d, y+30) })
 }
 
 // sprung leads to the next or the earlier episode.
 func (b *blatt) sprung(x, y float32, vor bool) {
 	d := map[bool]float32{true: 1, false: -1}[vor]
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x-24*d, y-32, x+22*d, y, x-24*d, y+32) })
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x+27*d-5, y-32, 10, 64, 3) })
+	b.flaeche(color.Black, func(z *pfad) { vieleck(z, x-24*d, y-32, x+22*d, y, x-24*d, y+32) })
+	b.flaeche(color.Black, func(z *pfad) { kasten(z, x+27*d-5, y-32, 10, 64, 3) })
 }
 
 func (b *blatt) punkt(x, y, r float32, voll bool) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kreis(z, x, y, r) })
+	b.flaeche(color.Black, func(z *pfad) { kreis(z, x, y, r) })
 	if !voll {
-		b.flaeche(color.White, func(z *vector.Rasterizer) { kreis(z, x, y, r-2.5) })
+		b.flaeche(color.White, func(z *pfad) { kreis(z, x, y, r-2.5) })
 	}
 }
 
 func (b *blatt) stufe(r image.Rectangle, voll bool) {
 	x, y, w, h := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, 5) })
+	b.flaeche(color.Black, func(z *pfad) { kasten(z, x, y, w, h, 5) })
 	if !voll {
-		b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x+3, y+3, w-6, h-6, 3) })
+		b.flaeche(color.White, func(z *pfad) { kasten(z, x+3, y+3, w-6, h-6, 3) })
 	}
 }
 
 // lautsprecher with wellen waves: none is quieter, two is louder.
 func (b *blatt) lautsprecher(x, y float32, wellen int) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+	b.flaeche(color.Black, func(z *pfad) {
 		vieleck(z, x-26, y-11, x-12, y-11, x+6, y-28, x+6, y+28, x-12, y+11, x-26, y+11)
 	})
 	for i := range wellen {
@@ -286,7 +383,7 @@ func (b *blatt) lautsprecher(x, y float32, wellen int) {
 
 func (b *blatt) bogen(x, y, r float32) {
 	const n, dick = 20, 6
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+	b.flaeche(color.Black, func(z *pfad) {
 		for i := range 2 * n {
 			k, rr := i, r
 			if i >= n {
@@ -306,18 +403,29 @@ func (b *blatt) bogen(x, y, r float32) {
 
 // haus leads back to all the covers.
 func (b *blatt) haus(x, y float32) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+	b.flaeche(color.Black, func(z *pfad) {
 		vieleck(z, x-34, y, x, y-32, x+34, y, x+24, y, x+24, y+30, x-24, y+30, x-24, y)
 	})
-	b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x-8, y+6, 16, 24, 2) })
+	b.flaeche(color.White, func(z *pfad) { kasten(z, x-8, y+6, 16, 24, 2) })
 }
 
 // --- covers and words ---
 
+// stapel is a series: its first cover with others behind it.
+func (b *blatt) stapel(r image.Rectangle, d Ding) {
+	x, y, w := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx())
+	for i, grau := range []color.Gray{{0xaa}, {0x66}} {
+		ein := float32(2-i) * 11
+		b.flaeche(grau, func(z *pfad) { kasten(z, x+ein, y+22-ein, w-2*ein, w-22, 12) })
+		b.flaeche(color.White, func(z *pfad) { kasten(z, x+ein, y+22-ein+7, w-2*ein, w-29, 12) })
+	}
+	b.cover(image.Rect(r.Min.X+11, r.Min.Y+22, r.Max.X-11, r.Max.Y), d)
+}
+
 func (b *blatt) cover(r image.Rectangle, d Ding) {
 	x, y, w := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx())
 	if d.Bild == nil {
-		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, w, 14) })
+		b.flaeche(color.Black, func(z *pfad) { kasten(z, x, y, w, w, 14) })
 		zeilen := umbruch(d.Titel, 30, r.Dx()-32)
 		for i, s := range zeilen[:min(4, len(zeilen))] {
 			b.wort(s, 30, r.Min.X+(r.Dx()-breit(s, 30))/2, r.Min.Y+r.Dy()/2+i*36-(min(4, len(zeilen))-1)*18+10, color.White)
@@ -328,9 +436,9 @@ func (b *blatt) cover(r image.Rectangle, d Ding) {
 	xdraw.CatmullRom.Scale(grau, grau.Bounds(), d.Bild, mitteAus(d.Bild.Bounds()), xdraw.Src, nil)
 	spreizen(grau)
 	maske := image.NewAlpha(grau.Bounds())
-	z := vector.NewRasterizer(r.Dx(), r.Dy())
+	z := &pfad{}
 	kasten(z, 0, 0, w, w, 14)
-	z.Draw(maske, maske.Bounds(), image.Opaque, image.Point{})
+	z.malen(maske, image.Opaque)
 	draw.DrawMask(b, r, grau, image.Point{}, maske, image.Point{}, draw.Over)
 }
 

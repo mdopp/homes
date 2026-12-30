@@ -38,6 +38,7 @@ const (
 	kinderBildPfad = AnzeigePfad + "/bild.png" // GET, with If-None-Match
 	kinderTippPfad = AnzeigePfad + "/tipp"     // POST {x, y} or {taste} → the next picture
 	kinderDinge    = 40
+	kinderTreffer  = 12
 	kinderCover    = 400 // pixels a cover is kept with
 	kinderPixel    = 40_000_000
 	kinderStart    = 45 * time.Second
@@ -46,21 +47,31 @@ const (
 	// its radio off; a room's page has none, its clock has to go on.
 	schlafKopf   = "X-Homes-Schlaf"
 	kinderSchlaf = "600"
+	// weckKopf says in how many milliseconds an alarm goes: a reader whose radio is off turns it on then.
+	weckKopf    = "X-Homes-Wecken"
+	kinderSchau = 30 * time.Second // how far it is, while it plays
 
 	saysKinderNicht = "Das geht gerade nicht."
 )
 
 // kinderStand is where one display is, in memory: after a restart it shows the covers.
 type kinderStand struct {
+	reiter  string // kinderbild.KindRaum, KindUhr, WeckSeite; "": what there is to hear
+	raum    int    // the page of the room's things
 	seite   int
-	spieler bool // it shows what plays, not the covers
+	reihe   string // the series that is open
+	darin   int    // and the page in it
+	spieler bool   // it shows what plays, not the covers
 	ding    anzeige.Ding
 	folge   int // of the podcast's episodes, 0 the newest
 	adresse string
 	worte   player.Worte
 	seit    time.Time // started just now: the speaker needs a moment
+	ab      float64   // where it began, until the speaker says where it is
 	fehler  bool
 	mehr    bool // there is an older episode
+	liste   bool // the chapters or episodes are open
+	zeilen  int  // their page; -1: where it plays
 }
 
 // KinderSpieler is what the displays of children show and play.
@@ -69,10 +80,12 @@ type KinderSpieler struct {
 	Pods  *podcasts.Service // nil: no podcasts
 	Regal *buecher.Regal    // nil: no audiobooks
 	Mit   *player.Mitschrift
+	Ruf   time.Duration // from one call of an alarm to the next; 0: weckRuf
 
 	mu     sync.Mutex
 	stand  map[string]kinderStand // by display
 	covers map[string]image.Image // by kind and id; nil: it has none
+	weckt  map[string]*weckruf    // by display
 }
 
 func (k *KinderSpieler) lesen(id string) kinderStand {
@@ -93,36 +106,61 @@ func (k *KinderSpieler) setzen(id string, f func(*kinderStand)) {
 }
 
 // kinder answers a child's display: its picture, or a touch and the picture after it.
-func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, a anzeige.Anzeige) {
+func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
 	ctx := r.Context()
 	if r.URL.Path == kinderTippPfad {
 		t, ok := kinderFinger(w, r)
 		if !ok {
 			return
 		}
-		_, felder := k.malen(ctx, a)
+		_, felder := k.malen(ctx, cfg, a)
 		if t.Taste != "" {
-			k.taste(ctx, a, t.Taste)
+			k.taste(ctx, cfg, a, t.Taste)
 		} else if f, ok := kinderbild.Wo(felder, t.X, t.Y); ok {
-			k.tun(ctx, a, f)
+			k.tun(ctx, cfg, a, f)
+		}
+		if neu := cfg.Anzeigen.Alle(); slices.ContainsFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID }) {
+			a = neu[slices.IndexFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID })]
 		}
 	}
-	bild, _ := k.malen(ctx, a)
-	w.Header().Set(schlafKopf, kinderSchlaf)
+	bild, _ := k.malen(ctx, cfg, a)
+	k.weiter(w.Header(), cfg, a)
 	bildSagen(w, r, bild)
 }
 
-// taste is the reader's key for who cannot read yet: pause and on, held the covers.
-func (k *KinderSpieler) taste(ctx context.Context, a anzeige.Anzeige, wie string) {
-	st := k.jetzt(ctx, a, k.lesen(a.ID))
-	switch {
-	case wie == tasteLang:
-		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Regal})
-	case st != nil && st.Spielt:
-		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Pause})
-	case st != nil:
-		k.tun(ctx, a, kinderbild.Feld{Tun: kinderbild.Weiter})
+// weiter says when the picture is another one, and when the radio may rest.
+func (k *KinderSpieler) weiter(kopf http.Header, cfg StartConfig, a anzeige.Anzeige) {
+	now, _ := cfg.clock()
+	s, um := k.lesen(a.ID), k.naechster(a, now)
+	wieder := kinderSchau
+	if s.reiter == kinderbild.KindUhr || k.klingelt(a.ID) {
+		wieder = now.Truncate(time.Minute).Add(time.Minute).Sub(now)
+	} else {
+		kopf.Set(schlafKopf, kinderSchlaf) // no clock is seen that would stand still
 	}
+	if !um.IsZero() {
+		wieder = min(wieder, max(time.Second, um.Sub(now)))
+		kopf.Set(weckKopf, strconv.FormatInt(max(1000, um.Sub(now).Milliseconds()), 10))
+	}
+	kopf.Set(wiederKopf, strconv.FormatInt(wieder.Milliseconds(), 10))
+}
+
+// taste is the reader's key for who cannot read yet: pause and on, held the
+// first page; an alarm it ends.
+func (k *KinderSpieler) taste(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, wie string) {
+	st := k.jetzt(ctx, a, k.lesen(a.ID))
+	was := ""
+	switch {
+	case k.klingelt(a.ID):
+		was = kinderbild.Wach
+	case wie == tasteLang:
+		was = kinderbild.Regal
+	case st != nil && st.Spielt:
+		was = kinderbild.Pause
+	case st != nil:
+		was = kinderbild.Weiter
+	}
+	k.tun(ctx, cfg, a, kinderbild.Feld{Tun: was})
 }
 
 // tipp is where the display was touched, or how long its key was held.
@@ -162,26 +200,162 @@ func bildSagen(w http.ResponseWriter, r *http.Request, bild *image.Gray) {
 }
 
 // malen is the picture as it stands now, and what a finger does on it.
-func (k *KinderSpieler) malen(ctx context.Context, a anzeige.Anzeige) (*image.Gray, []kinderbild.Feld) {
+func (k *KinderSpieler) malen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) (*image.Gray, []kinderbild.Feld) {
+	now, _ := cfg.clock()
+	if k.klingelt(a.ID) {
+		return kinderbild.Klingelt(weckGruss(now), now.Hour(), now.Minute())
+	}
 	if len(a.Kinder.Dinge) == 0 {
 		return kinderbild.Satz("Fast fertig", "Wähle in Homes am Handy, was hier zu hören ist und auf welchem Lautsprecher."), nil
 	}
 	s := k.lesen(a.ID)
+	switch s.reiter {
+	case kinderbild.KindUhr:
+		return kinderbild.Uhr(now.Hour(), now.Minute(), k.weckBild(a, now))
+	case kinderbild.WeckSeite:
+		return kinderbild.WeckStellen(k.weckBild(a, now))
+	}
 	jetzt := k.jetzt(ctx, a, s)
-	if s.spieler && jetzt != nil {
+	switch {
+	case s.reiter == kinderbild.KindRaum:
+		return k.raum(ctx, cfg, a, s, jetzt)
+	case s.spieler && s.liste && jetzt != nil && jetzt.Liste:
+		zs, an := k.zeilen(ctx, a, s, jetzt)
+		return kinderbild.Liste(*jetzt, zs, an, s.zeilen)
+	case s.spieler && jetzt != nil:
 		return kinderbild.Spielt(*jetzt)
 	}
-	seite := kinderSeite(a.Kinder.Dinge, s.seite)
-	dinge := make([]kinderbild.Ding, len(a.Kinder.Dinge))
+	ds, seite, reihe := k.offen(a, s)
+	gehoert := k.gehoert(a)
+	dinge := make([]kinderbild.Ding, len(ds))
 	var wg sync.WaitGroup
-	for i, d := range a.Kinder.Dinge {
-		dinge[i] = kinderbild.Ding{ID: kinderID(d), Titel: d.Titel}
+	for i, d := range ds {
+		dinge[i] = kinderbild.Ding{ID: kinderID(d), Titel: d.Titel, Mehrere: d.Art == anzeige.Reihe}
+		if d.Art == anzeige.Buch {
+			dinge[i].Weit = gehoert[d.ID]
+		}
 		if i/kinderbild.JeSeite == seite { // only what is seen
 			wg.Go(func() { dinge[i].Bild = k.cover(ctx, a.Kinder.Von, d) })
 		}
 	}
 	wg.Wait()
-	return kinderbild.Covers(dinge, seite, jetzt)
+	return kinderbild.Covers(dinge, seite, jetzt, reihe)
+}
+
+// gehoert says how much of each audiobook the display's person heard, 0 to 1.
+func (k *KinderSpieler) gehoert(a anzeige.Anzeige) map[string]float64 {
+	if k.Mit == nil || k.Regal == nil {
+		return nil
+	}
+	bs, err := k.Mit.Stellen.Buecher(a.Person())
+	if err != nil {
+		protokoll.Printf("homes: anzeige: the places: %v", err)
+	}
+	out := map[string]float64{}
+	for _, b := range bs {
+		switch {
+		case b.Stelle == nil:
+		case b.Stelle.Fertig:
+			out[b.ID] = 1
+		case b.Dauer > 0:
+			out[b.ID] = min(0.99, b.Stelle.Sekunden/b.Dauer)
+		}
+	}
+	return out
+}
+
+// raum is the page of the room's lamps, blinds and plugs.
+func (k *KinderSpieler) raum(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, s kinderStand, jetzt *kinderbild.Stueck) (*image.Gray, []kinderbild.Feld) {
+	satz := "Hier gibt es nichts zu schalten."
+	if a.Raum == "" {
+		satz = "Sag in Homes am Handy, in welchem Raum dieses Display steht."
+	}
+	gs, err := anzeigeDa(ctx, cfg, a)
+	if err != nil {
+		protokoll.Printf("homes: anzeige: the room's things: %v", err)
+		satz = saysAnzeigeHaus
+	}
+	var ds []kinderbild.RaumDing
+	for _, g := range gs {
+		ds = append(ds, kinderbild.RaumDing{ID: g.ID, Name: g.Name, Wort: g.Wort, An: g.An, Art: kinderArt(g)})
+	}
+	return kinderbild.KinderRaum(ds, satz, s.raum, jetzt)
+}
+
+// kinderArt is the sign a thing gets: by its name where that says more than its kind.
+func kinderArt(g azGeraet) string {
+	name := strings.ToLower(g.Name)
+	switch {
+	case g.Art == "cover":
+		return kinderbild.Rollo
+	case strings.Contains(name, "nacht"):
+		return kinderbild.Nachtlicht
+	case strings.Contains(name, "stern"), strings.Contains(name, "lichterkette"):
+		return kinderbild.Sterne
+	case g.Art == "switch":
+		return kinderbild.Dose
+	}
+	return kinderbild.Deckenlicht
+}
+
+// zeilen are the chapters of the book that plays, or the podcast's episodes, and which it is.
+func (k *KinderSpieler) zeilen(ctx context.Context, a anzeige.Anzeige, s kinderStand, jetzt *kinderbild.Stueck) (zs []kinderbild.Zeile, an int) {
+	if s.ding.Art == anzeige.Buch {
+		b, err := k.Regal.Eines(s.ding.ID)
+		if err != nil {
+			return nil, 0
+		}
+		an = kapitelBei(b.Kapitel, jetzt.Stelle)
+		for i, x := range b.Kapitel {
+			zs = append(zs, kinderbild.Zeile{ID: strconv.Itoa(i), Text: x.Titel, Gehoert: i < an})
+		}
+		return zs, an
+	}
+	fs, _, err := k.Pods.Podcast(ctx, s.ding.ID)
+	if err != nil {
+		return nil, 0
+	}
+	alle, _ := k.Mit.Stellen.Folgen(a.Person())
+	fertig := map[string]bool{}
+	for _, x := range alle {
+		fertig[x.Folge] = x.Fertig && x.Feed == s.ding.ID
+	}
+	for i, f := range fs {
+		zs = append(zs, kinderbild.Zeile{ID: strconv.Itoa(i), Text: f.Titel, Gehoert: fertig[f.ID]})
+	}
+	return zs, s.folge
+}
+
+// offen is what the covers show: the open series' books, else what was chosen.
+func (k *KinderSpieler) offen(a anzeige.Anzeige, s kinderStand) (ds []anzeige.Ding, seite int, reihe bool) {
+	if s.reihe != "" && slices.ContainsFunc(a.Kinder.Dinge, func(d anzeige.Ding) bool { return d.Art == anzeige.Reihe && d.ID == s.reihe }) {
+		if ds = k.baende(s.reihe); len(ds) > 0 {
+			return ds, kinderSeite(ds, s.darin), true
+		}
+	}
+	return a.Kinder.Dinge, kinderSeite(a.Kinder.Dinge, s.seite), false
+}
+
+// baende are a series' books as the shelf has them now: a new one is there by itself.
+func (k *KinderSpieler) baende(id string) (ds []anzeige.Ding) {
+	if k.Regal == nil {
+		return nil
+	}
+	r, err := k.Regal.Reihe(id)
+	if err != nil {
+		protokoll.Printf("homes: anzeige: a series: %v", err)
+	}
+	for _, b := range r.Buecher {
+		ds = append(ds, anzeige.Ding{Art: anzeige.Buch, ID: b.ID, Titel: b.Titel})
+	}
+	return ds
+}
+
+// darf says whether d is what a parent chose, or a book of a series they chose.
+func (k *KinderSpieler) darf(a anzeige.Anzeige, d anzeige.Ding) bool {
+	return slices.Contains(a.Kinder.Dinge, d) || d.Art == anzeige.Buch && slices.ContainsFunc(a.Kinder.Dinge, func(x anzeige.Ding) bool {
+		return x.Art == anzeige.Reihe && slices.Contains(k.baende(x.ID), d)
+	})
 }
 
 func kinderSeite(ds []anzeige.Ding, seite int) int {
@@ -193,14 +367,21 @@ func kinderID(d anzeige.Ding) string { return d.Art + ":" + d.ID }
 // jetzt is what this display started and its speaker still has; nil when it
 // is over, or somebody plays something else there by now.
 func (k *KinderSpieler) jetzt(ctx context.Context, a anzeige.Anzeige, s kinderStand) *kinderbild.Stueck {
-	if s.adresse == "" || !slices.Contains(a.Kinder.Dinge, s.ding) {
+	if s.adresse == "" || !k.darf(a, s.ding) {
 		return nil
 	}
 	st := &kinderbild.Stueck{Ding: kinderbild.Ding{ID: kinderID(s.ding), Titel: s.ding.Titel, Bild: k.cover(ctx, a.Kinder.Von, s.ding)},
-		Spielt: true, Zurueck: s.folge > 0, Vor: s.mehr}
+		Spielt: true, Zurueck: s.folge > 0, Vor: s.mehr, Stelle: s.ab}
+	var ks []buecher.Kapitel
 	if s.ding.Art == anzeige.Podcast {
-		st.Folge = s.worte.Titel
+		st.Folge, st.Liste = s.worte.Titel, s.folge > 0 || s.mehr
+	} else if b, err := k.Regal.Eines(s.ding.ID); err == nil {
+		st.Dauer = b.Dauer
+		if len(b.Kapitel) > 1 {
+			ks = b.Kapitel
+		}
 	}
+	defer func() { kapitelSagen(st, ks, s.fehler) }()
 	if s.fehler {
 		st.Folge, st.Spielt = saysKinderNicht, false
 		return st
@@ -212,11 +393,32 @@ func (k *KinderSpieler) jetzt(ctx context.Context, a anzeige.Anzeige, s kinderSt
 		if d.Laut != nil {
 			st.Laut = kinderStufe(*d.Laut, a.Kinder.Laut)
 		}
+		if d.Sekunden != nil {
+			st.Stelle = *d.Sekunden
+		}
+		st.Dauer = cmp.Or(st.Dauer, d.Lang())
 	case time.Since(s.seit) < kinderStart: // it is on its way
 	default:
 		return nil
 	}
 	return st
+}
+
+// kapitelSagen adds the book's chapters to what plays: the arrows go from one to the next.
+func kapitelSagen(st *kinderbild.Stueck, ks []buecher.Kapitel, fehler bool) {
+	if len(ks) == 0 || fehler {
+		return
+	}
+	for _, x := range ks {
+		st.Kapitel = append(st.Kapitel, x.Start)
+	}
+	an := kapitelBei(ks, st.Stelle)
+	st.Folge, st.Liste, st.Zurueck, st.Vor = ks[an].Titel, true, true, an+1 < len(ks)
+}
+
+// kapitelBei is the chapter second sek is in.
+func kapitelBei(ks []buecher.Kapitel, sek float64) int {
+	return kapitelJetzt(ks, player.Raum{Sekunden: &sek})
 }
 
 // kinderStufe is the step loudness laut (0 to 1) is, of what hoechstens % allows.
@@ -228,30 +430,39 @@ func kinderStufe(laut float64, hoechstens int) int {
 }
 
 // tun does what the finger is on.
-func (k *KinderSpieler) tun(ctx context.Context, a anzeige.Anzeige, f kinderbild.Feld) {
+func (k *KinderSpieler) tun(ctx context.Context, cfg StartConfig, a anzeige.Anzeige, f kinderbild.Feld) {
+	if k.weckTun(cfg, a, f) || k.gehen(a, f) {
+		return
+	}
 	s := k.lesen(a.ID)
 	switch f.Tun {
-	case kinderbild.Seite:
+	case kinderbild.Wach, kinderbild.Schlummer:
+		k.stillen(cfg, a.ID, f.Tun == kinderbild.Schlummer)
+	case kinderbild.Schalten:
+		if err := anzeigeSchalten(ctx, cfg, a, f.ID); err != nil {
+			protokoll.Printf("homes: anzeige %s: switching: %v", protokoll.Wort(a.ID), err)
+		}
+	case kinderbild.Springen:
 		n, _ := strconv.Atoi(f.ID)
-		k.setzen(a.ID, func(s *kinderStand) { s.seite = n })
-	case kinderbild.Regal:
-		k.setzen(a.ID, func(s *kinderStand) { s.spieler = false })
-	case kinderbild.Spieler:
-		k.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
+		k.springen(ctx, a, s, n)
 	case kinderbild.Oeffnen:
-		i := slices.IndexFunc(a.Kinder.Dinge, func(d anzeige.Ding) bool { return kinderID(d) == f.ID })
+		ds, _, _ := k.offen(a, s)
+		i := slices.IndexFunc(ds, func(d anzeige.Ding) bool { return kinderID(d) == f.ID })
 		if i < 0 {
 			return
 		}
-		if d := a.Kinder.Dinge[i]; d == s.ding && !s.fehler && k.jetzt(ctx, a, s) != nil { // it is on: only look at it
+		if d := ds[i]; d.Art == anzeige.Reihe {
+			hier := max(0, slices.Index(k.baende(d.ID), s.ding)) // where the book is that was heard last
+			k.setzen(a.ID, func(s *kinderStand) { s.reihe, s.darin = d.ID, hier/kinderbild.JeSeite })
+		} else if d == s.ding && !s.fehler && k.jetzt(ctx, a, s) != nil { // it is on: only look at it
 			k.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 		} else {
 			k.spielen(ctx, a, d, folgeWeiter)
 		}
 	case kinderbild.Vorige:
-		k.spielen(ctx, a, s.ding, s.folge-1)
+		k.springen(ctx, a, s, k.nachbar(ctx, a, s, -1))
 	case kinderbild.Naechste:
-		k.spielen(ctx, a, s.ding, s.folge+1)
+		k.springen(ctx, a, s, k.nachbar(ctx, a, s, 1))
 	case kinderbild.Weiter:
 		if s.fehler {
 			k.spielen(ctx, a, s.ding, s.folge)
@@ -271,6 +482,77 @@ func (k *KinderSpieler) tun(ctx context.Context, a anzeige.Anzeige, f kinderbild
 	}
 }
 
+// gehen is what only turns to another page; true: it was that.
+func (k *KinderSpieler) gehen(a anzeige.Anzeige, f kinderbild.Feld) bool {
+	n, _ := strconv.Atoi(f.ID)
+	_, _, reihe := k.offen(a, k.lesen(a.ID))
+	wohin := map[string]func(*kinderStand){
+		kinderbild.Reiter: func(s *kinderStand) {
+			s.reiter, s.spieler = f.ID, false
+			if f.ID == kinderbild.KindMedien {
+				s.reiter = ""
+			}
+		},
+		kinderbild.WeckSeite: func(s *kinderStand) { s.reiter = kinderbild.WeckSeite },
+		// the house: the first page of all, from wherever
+		kinderbild.Regal:   func(s *kinderStand) { s.reiter, s.spieler, s.reihe, s.seite = "", false, "", 0 },
+		kinderbild.Spieler: func(s *kinderStand) { s.reiter, s.spieler, s.liste = "", true, false },
+		kinderbild.Folgen:  func(s *kinderStand) { s.liste, s.zeilen = true, -1 },
+		kinderbild.Seite: func(s *kinderStand) {
+			switch {
+			case s.reiter == kinderbild.KindRaum:
+				s.raum = n
+			case s.spieler:
+				s.zeilen = n
+			case reihe:
+				s.darin = n
+			default:
+				s.seite = n
+			}
+		},
+	}[f.Tun]
+	if wohin != nil {
+		k.setzen(a.ID, wohin)
+	}
+	return wohin != nil
+}
+
+// nachbar is the chapter or episode beside the one that plays; a chapter that
+// is well on its way begins anew first.
+func (k *KinderSpieler) nachbar(ctx context.Context, a anzeige.Anzeige, s kinderStand, d int) int {
+	if s.ding.Art == anzeige.Podcast {
+		return s.folge + d
+	}
+	st := k.jetzt(ctx, a, s)
+	if st == nil || len(st.Kapitel) == 0 {
+		return -1
+	}
+	n := 0
+	for i, ab := range st.Kapitel {
+		if ab <= st.Stelle+0.5 {
+			n = i
+		}
+	}
+	if d < 0 && st.Stelle-st.Kapitel[n] > kapitelVorn {
+		return n
+	}
+	return max(0, n+d)
+}
+
+// springen goes to chapter n of the book, or plays the podcast's episode n.
+func (k *KinderSpieler) springen(ctx context.Context, a anzeige.Anzeige, s kinderStand, n int) {
+	if s.ding.Art == anzeige.Podcast {
+		k.spielen(ctx, a, s.ding, n)
+		return
+	}
+	b, err := k.Regal.Eines(s.ding.ID)
+	if err != nil || n < 0 || n >= len(b.Kapitel) {
+		return
+	}
+	k.setzen(a.ID, func(s *kinderStand) { s.ab = b.Kapitel[n].Start })
+	k.steuern(ctx, a, s, "springen", b.Kapitel[n].Start)
+}
+
 func (k *KinderSpieler) steuern(ctx context.Context, a anzeige.Anzeige, s kinderStand, was string, wert float64) {
 	if _, _, err := k.Boxen.Steuern(ctx, a.Kinder.Box, s.adresse, was, wert); err != nil {
 		protokoll.Printf("homes: anzeige %s: %s: %v", protokoll.Wort(a.ID), protokoll.Wort(was), err)
@@ -280,9 +562,13 @@ func (k *KinderSpieler) steuern(ctx context.Context, a anzeige.Anzeige, s kinder
 // spielen starts d, of a podcast its episode n; the picture does not wait for the speaker.
 func (k *KinderSpieler) spielen(ctx context.Context, a anzeige.Anzeige, d anzeige.Ding, n int) {
 	seit := time.Now()
-	neu := kinderStand{seite: k.lesen(a.ID).seite, spieler: true, ding: d, seit: seit}
+	alt := k.lesen(a.ID)
+	neu := kinderStand{seite: alt.seite, reihe: alt.reihe, darin: alt.darin, spieler: true, ding: d, seit: seit}
 	st, err := k.stueck(ctx, a.Person(), d, n)
 	neu.adresse, neu.worte, neu.folge, neu.mehr = st.adresse, st.worte, st.folge, st.mehr
+	if err == nil {
+		neu.ab = k.Mit.Ab(a.Person(), st.stelle)
+	}
 	if err != nil {
 		protokoll.Printf("homes: anzeige %s: nothing to play: %v", protokoll.Wort(a.ID), err)
 		neu.adresse, neu.fehler = "-", true
@@ -386,6 +672,10 @@ func (k *KinderSpieler) cover(ctx context.Context, von string, d anzeige.Ding) i
 
 func (k *KinderSpieler) coverRoh(ctx context.Context, von string, d anzeige.Ding) (raw []byte, err error) {
 	switch {
+	case d.Art == anzeige.Reihe:
+		if bs := k.baende(d.ID); len(bs) > 0 {
+			return k.Regal.Titelbild(bs[0].ID)
+		}
 	case d.Art == anzeige.Buch && k.Regal != nil:
 		return k.Regal.Titelbild(d.ID)
 	case d.Art == anzeige.Podcast && k.Pods != nil:
@@ -428,9 +718,16 @@ func kinderKlein(raw []byte) image.Image {
 type (
 	// azAuswahl is what a parent may choose from: their own podcasts and books, the speakers.
 	azAuswahl struct {
-		Dinge []anzeige.Ding `json:"dinge"`
-		Boxen []azDose       `json:"boxen"`
-		Stumm []string       `json:"stumm,omitempty"` // podcasts, buecher, boxen: not reached, never shown as empty
+		Dinge []azWahl `json:"dinge"`
+		Boxen []azDose `json:"boxen"`
+		Stumm []string `json:"stumm,omitempty"` // podcasts, buecher, boxen, suche: not reached, never shown as empty
+	}
+	// azWahl is one of them: Unter says more, Gruppe is vorschlag or suche, Reihe the series a book is of.
+	azWahl struct {
+		anzeige.Ding
+		Unter  string `json:"unter,omitempty"`
+		Gruppe string `json:"gruppe,omitempty"`
+		Reihe  string `json:"reihe,omitempty"`
 	}
 	azKinder struct {
 		Box   string         `json:"box"`
@@ -439,8 +736,9 @@ type (
 	}
 )
 
-func (k *KinderSpieler) auswahl(ctx context.Context, person string) *azAuswahl {
-	out := &azAuswahl{Dinge: []anzeige.Ding{}, Boxen: []azDose{}}
+// auswahl is what person may choose from, and what the directories have for suche.
+func (k *KinderSpieler) auswahl(ctx context.Context, person, suche string) *azAuswahl {
+	out := &azAuswahl{Dinge: []azWahl{}, Boxen: []azDose{}}
 	stumm := func(was string, err error) {
 		if err != nil {
 			protokoll.Printf("homes: anzeigen: %s: %v", protokoll.Wort(was), err)
@@ -448,18 +746,12 @@ func (k *KinderSpieler) auswahl(ctx context.Context, person string) *azAuswahl {
 		}
 	}
 	if k.Pods != nil {
-		abos, err := k.Pods.Meine(person)
-		stumm("podcasts", err)
-		for _, a := range abos {
-			out.Dinge = append(out.Dinge, anzeige.Ding{Art: anzeige.Podcast, ID: a.Feed, Titel: a.Title})
-		}
+		out.podcasts(ctx, k.Pods, person, suche, stumm)
 	}
 	if k.Regal != nil {
 		bs, err := k.Regal.Alle()
 		stumm("buecher", err)
-		for _, b := range bs {
-			out.Dinge = append(out.Dinge, anzeige.Ding{Art: anzeige.Buch, ID: b.ID, Titel: b.Titel})
-		}
+		out.buecher(bs)
 	}
 	boxen, err := k.Boxen.Alle(ctx)
 	stumm("boxen", err)
@@ -469,18 +761,71 @@ func (k *KinderSpieler) auswahl(ctx context.Context, person string) *azAuswahl {
 	return out
 }
 
-// waehlen makes the display id a child's player as person asks: only of
-// what is person's own, or what it plays already.
+// podcasts are person's own, then the free series for children, then what was found.
+func (w *azAuswahl) podcasts(ctx context.Context, s *podcasts.Service, person, suche string, stumm func(string, error)) {
+	dazu := func(gruppe, feed, titel string, unter ...string) {
+		if !slices.ContainsFunc(w.Dinge, func(w azWahl) bool { return podcasts.Derselbe(w.ID, feed) }) {
+			w.Dinge = append(w.Dinge, azWahl{Ding: anzeige.Ding{Art: anzeige.Podcast, ID: feed, Titel: titel}, Gruppe: gruppe, Unter: strings.Join(unter, " · ")})
+		}
+	}
+	abos, err := s.Meine(person)
+	stumm("podcasts", err)
+	for _, a := range abos {
+		dazu("", a.Feed, a.Title)
+	}
+	for _, v := range podcasts.FuerKinder() {
+		dazu("vorschlag", v.Feed, v.Titel, v.Von, v.Was)
+	}
+	if suche == "" {
+		return
+	}
+	gefunden, err := s.Suchen(ctx, person, suche)
+	stumm("suche", err)
+	for i, d := range w.Dinge { // what one has already is an answer, too
+		if slices.ContainsFunc(gefunden, func(g podcasts.Gefunden) bool { return podcasts.Derselbe(g.Feed, d.ID) }) {
+			w.Dinge[i].Gruppe = "suche"
+		}
+	}
+	for _, g := range gefunden[:min(len(gefunden), kinderTreffer)] {
+		var unter []string
+		if g.Von != "" {
+			unter = append(unter, g.Von)
+		}
+		if g.Folgen > 0 {
+			unter = append(unter, strconv.Itoa(g.Folgen)+" Folgen")
+		}
+		dazu("suche", g.Feed, g.Titel, unter...)
+	}
+}
+
+// buecher are the series, then every book.
+func (w *azAuswahl) buecher(bs []buecher.Buch) {
+	in := map[string]string{}
+	for _, r := range buecher.Reihen(bs) {
+		w.Dinge = append(w.Dinge, azWahl{Ding: anzeige.Ding{Art: anzeige.Reihe, ID: r.ID, Titel: r.Name}, Unter: strconv.Itoa(len(r.Buecher)) + " Hörbücher, neue kommen von selbst dazu"})
+		for _, b := range r.Buecher {
+			in[b.ID] = r.ID
+		}
+	}
+	for _, b := range bs {
+		w.Dinge = append(w.Dinge, azWahl{Ding: anzeige.Ding{Art: anzeige.Buch, ID: b.ID, Titel: b.Titel}, Reihe: in[b.ID]})
+	}
+}
+
+// waehlen makes the display id a child's player as person asks: of the
+// shelf, and of any podcast there is.
 func (k *KinderSpieler) waehlen(ctx context.Context, st *anzeige.Store, person, id string, will *azKinder) error {
 	if will == nil {
 		return st.FuerKinder(id, nil)
 	}
-	da := k.auswahl(ctx, person)
+	da := k.auswahl(ctx, person, "")
 	for _, a := range st.Alle() {
 		if a.ID != id || a.Kinder == nil {
 			continue
 		}
-		da.Dinge = append(da.Dinge, a.Kinder.Dinge...)
+		for _, d := range a.Kinder.Dinge {
+			da.Dinge = append(da.Dinge, azWahl{Ding: d})
+		}
 		da.Boxen = append(da.Boxen, azDose{ID: a.Kinder.Box})
 	}
 	neu := &anzeige.Kinder{Von: person, Box: will.Box, Laut: min(max(will.Laut, 5), 100)}
@@ -491,11 +836,21 @@ func (k *KinderSpieler) waehlen(ctx context.Context, st *anzeige.Store, person, 
 		return anzeige.ErrWeg
 	}
 	for _, d := range will.Dinge {
-		i := slices.IndexFunc(da.Dinge, func(x anzeige.Ding) bool { return x.Art == d.Art && x.ID == d.ID })
-		if i < 0 {
+		i := slices.IndexFunc(da.Dinge, func(x azWahl) bool { return x.Art == d.Art && x.ID == d.ID })
+		switch {
+		case i >= 0:
+			d = da.Dinge[i].Ding // its title as the shelf has it
+		case d.Art == anzeige.Podcast && k.Pods != nil: // one that was found
+			titel, err := k.Pods.Titel(ctx, d.ID)
+			if err != nil {
+				protokoll.Printf("homes: anzeigen: a podcast that was found: %v", err)
+				return anzeige.ErrWeg
+			}
+			d.Titel = titel
+		default:
 			return anzeige.ErrWeg
 		}
-		neu.Dinge = append(neu.Dinge, da.Dinge[i]) // its title as the shelf has it
+		neu.Dinge = append(neu.Dinge, d)
 	}
 	return st.FuerKinder(id, neu)
 }

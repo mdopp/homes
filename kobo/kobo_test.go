@@ -333,6 +333,27 @@ func TestAfterARestAnOldPictureIsNotObeyed(t *testing.T) {
 	}
 }
 
+func TestAnAlarmTurnsTheRadioOnAgain(t *testing.T) {
+	s, b, _, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now().Add(-11 * time.Minute)
+	s.still()
+	s.h.wecken = time.Now().Add(time.Hour)
+	s.still()
+	if s.an || b.an != 0 {
+		t.Fatal("it wakes too early")
+	}
+	s.h.wecken = time.Now().Add(-time.Second)
+	s.still()
+	if !s.an || b.an != 1 {
+		t.Fatal("the alarm goes and the radio rests")
+	}
+	s.still()
+	if !s.an {
+		t.Error("it falls asleep while the alarm rings")
+	}
+}
+
 func TestSentAwayItAsksForANewNumber(t *testing.T) {
 	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
 	h.fremd = true

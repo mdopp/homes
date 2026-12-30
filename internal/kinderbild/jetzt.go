@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"golang.org/x/image/font"
-	"golang.org/x/image/vector"
 )
 
 // The bottom of the room's page says the one thing that counts now, large
@@ -44,7 +43,7 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 		}
 		b.streifen(oben)
 		if oben < jetztY { // to be read, not to be touched
-			b.flaeche(color.White, func(z *vector.Rasterizer) {
+			b.flaeche(color.White, func(z *pfad) {
 				vieleck(z, rand, float32(oben+13), rand+17, float32(oben)+22.5, rand, float32(oben+32))
 			})
 			wort := r.Musik.Titel
@@ -52,7 +51,7 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 				wort += " · " + u
 			}
 			b.in(leicht(27), wort, rand+30, oben+32, Breite-2*rand-30, color.White)
-			b.flaeche(color.Gray{Y: 120}, func(z *vector.Rasterizer) { kasten(z, rand, jetztY, Breite-2*rand, 2, 0) })
+			b.flaeche(color.Gray{Y: 120}, func(z *pfad) { kasten(z, rand, jetztY, Breite-2*rand, 2, 0) })
 		}
 		b.gross(r.Timer)
 		return oben - 12
@@ -86,14 +85,14 @@ func (b *blatt) jetzt(r RaumBild, an string) int {
 }
 
 func (b *blatt) streifen(oben int) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, 0, float32(oben), Breite, float32(Hoehe-oben), 0) })
+	b.flaeche(color.Black, func(z *pfad) { kasten(z, 0, float32(oben), Breite, float32(Hoehe-oben), 0) })
 }
 
 // ring is a button's outline on the strip.
 func (b *blatt) ring(r image.Rectangle) {
 	x, y, w, h := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())
-	b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, 18) })
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x+4, y+4, w-8, h-8, 14) })
+	b.flaeche(color.White, func(z *pfad) { kasten(z, x, y, w, h, 18) })
+	b.flaeche(color.Black, func(z *pfad) { kasten(z, x+4, y+4, w-8, h-8, 14) })
 }
 
 // gross is the next timer, the others in the line below it.
@@ -171,7 +170,7 @@ func (b *blatt) geraete(r RaumBild, seite, y, ende int) {
 		wo, vorn := image.Rect(x0, y0, x0+w, y0+h), color.Color(color.Black)
 		if d.An {
 			vorn = color.White
-			b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, float32(x0), float32(y0), w, h, 16) })
+			b.flaeche(color.Black, func(z *pfad) { kasten(z, float32(x0), float32(y0), w, h, 16) })
 			b.feld(wo, Schalten, d.ID)
 		} else {
 			b.knopf(wo, "", Schalten, d.ID)

@@ -107,20 +107,21 @@ type site struct {
 	bote        *bote.Client         // haus#12: the Sprechen field's Bote; nil, no field
 	samba       *samba.Dir           // haus#52: the network drive's passwords; nil, no page
 	sambaHost   string
-	usage       *usage.Counter    // haus#50: what the family uses, anonymously; nil, nothing counted
-	voice       *usage.Voice      // haus#50: the voice control's runs from HA; nil, not counted
-	welcome     bool              // haus#56: Start sends a device's first visit to /willkommen
-	stt         pages.STT         // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
-	haPublic    string            // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
-	inverted    map[string]bool   // haus#64: covers wired the wrong way round, shown and set turned over
-	weg         *warten.Weg       // what each person put away of „Wenn du mal Zeit hast“
-	anzeigen    *anzeige.Store    // the household's displays (homes#637); nil: the file is broken, said in the log
-	zertifikate *zertifikat.Store // the devices for the photos from anywhere (ADR 0013); nil without fotosTuer, and when the file is broken
-	fotosTuer   string            // HOMES_FOTOS_TUER, https://photos.<domain>
-	gaeste      *gast.Buch        // the guests' invitations (ADR 0007); served only with Home Assistant
-	radicale    string            // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
-	views       *ansicht.Store    // haus#66: each person's calendar colours and hidden calendars
-	dataDir     string            // Homes' data folder (HOMES_DATA): the Papierkorb (haus#174)
+	usage       *usage.Counter       // haus#50: what the family uses, anonymously; nil, nothing counted
+	voice       *usage.Voice         // haus#50: the voice control's runs from HA; nil, not counted
+	welcome     bool                 // haus#56: Start sends a device's first visit to /willkommen
+	stt         pages.STT            // haus#63: the Sprechen field's microphone through HA's speech-to-text; no provider, no microphone
+	haPublic    string               // haus#64: Home Assistant's public address, Geräte's "In Home Assistant öffnen"; empty, no link
+	inverted    map[string]bool      // haus#64: covers wired the wrong way round, shown and set turned over
+	weg         *warten.Weg          // what each person put away of „Wenn du mal Zeit hast“
+	kinder      *pages.KinderSpieler // a display as a child's player; nil: no speakers
+	anzeigen    *anzeige.Store       // the household's displays (homes#637); nil: the file is broken, said in the log
+	zertifikate *zertifikat.Store    // the devices for the photos from anywhere (ADR 0013); nil without fotosTuer, and when the file is broken
+	fotosTuer   string               // HOMES_FOTOS_TUER, https://photos.<domain>
+	gaeste      *gast.Buch           // the guests' invitations (ADR 0007); served only with Home Assistant
+	radicale    string               // haus#66: Radicale's public address, its web page and the phones' CalDAV addresses; empty, none
+	views       *ansicht.Store       // haus#66: each person's calendar colours and hidden calendars
+	dataDir     string               // Homes' data folder (HOMES_DATA): the Papierkorb (haus#174)
 	// haus#68: the Dokumente page's mail address, Paperless's public address and whether it is LAN-only
 	docsMail, paperlessPublic string
 	paperlessLAN              bool
@@ -168,6 +169,9 @@ func tabelle(s site) []modul.Route {
 	s.napi.Gesehen = s.gesehen
 	s.napi.Boxen = s.napi.Lautsprecher() // one for the app, the guest's page and the guest's app
 	s.napi.Mit = player.NeueMitschrift(s.napi.Boxen, s.napi.Hoeren)
+	if s.napi.Mit != nil { // a display as a child's player (homes#647): one, with its alarms
+		s.kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts, Regal: s.napi.Hoeren.Regal, Mit: s.napi.Mit}
+	}
 	s.napi.DiscogsZurueck = strings.TrimRight(s.publicURL, "/") + pages.DiscogsZurueckPath
 	// a contact's links in the phones' cards, the same as on its page (owner 2026-11-05)
 	karte := pages.StartConfig{PublicURL: s.publicURL, PaperlessPublicURL: s.paperlessPublic, Gesichter: s.gesichter, Module: s.napi.Module}
@@ -304,9 +308,7 @@ func familyOf(s site) pages.StartConfig {
 	family.Anzeigen = s.anzeigen
 	family.Programm = pages.KoboProgramm("/kobo.gz") // the Containerfile puts it there
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
-	if s.napi.Mit != nil { // a display as a child's player (homes#647)
-		family.Kinder = &pages.KinderSpieler{Boxen: s.napi.Boxen, Pods: s.podcasts, Regal: s.napi.Hoeren.Regal, Mit: s.napi.Mit}
-	}
+	family.Kinder = s.kinder
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
 	if s.zuordnen != nil {
 		family.Zuordnen = s.zuordnen
@@ -776,6 +778,7 @@ func main() {
 	flushed := make(chan struct{})
 	go func() { st.usage.Run(counting, 5*time.Minute); close(flushed) }()
 	go st.voice.Run(ctx, time.Minute)
+	go st.kinder.Wecken(ctx, familyOf(st))                                 // the alarm clocks of the children's displays
 	go st.napi.Boxen.SenderHalten(ctx)                                     // a station that failed goes on when it delivers again
 	go pages.AnzeigenHorchen(ctx, st.napi.HA, st.anzeigen, 10*time.Second) // a display learns at once what is new
 	if hh.Calendar != nil {                                                // the collections there from the start (owner 2026-10-24), of the modules on

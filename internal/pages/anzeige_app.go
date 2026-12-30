@@ -227,7 +227,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
 			cfg.Programm.nennen(w, r)
 			if cfg.Kinder != nil && a.Kinder != nil {
-				cfg.Kinder.kinder(w, r, a)
+				cfg.Kinder.kinder(w, r, cfg, a)
 			} else {
 				bilder.raum(w, r, cfg, a)
 			}
@@ -507,7 +507,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				return
 			}
 			if f.Tun == "auswahl" {
-				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person)
+				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person, f.Name)
 			}
 			if _, code, ok := strings.Cut(out.Link, "&code="); ok { // behind the #: a browser never sends it
 				out.Seite = cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + anzeigeSeite + "#" + code

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	xdraw "golang.org/x/image/draw"
-	"golang.org/x/image/vector"
 )
 
 // The weather (owner 2026-12-29): now stands small beside the clock; asked for,
@@ -114,8 +113,8 @@ func (b *blatt) ausblick(w RaumWetter, y, ende int) {
 		const links, weit = 326, 176
 		je := float32(weit) / float32(max(1, warm-kalt))
 		x0, x1 := links+float32(t.Von-kalt)*je, links+float32(t.Bis-kalt)*je
-		b.flaeche(color.Gray{Y: 205}, func(z *vector.Rasterizer) { kasten(z, links, float32(y+21), weit, 10, 5) })
-		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, min(x0, links+weit-10), float32(y+21), max(10, x1-x0), 10, 5) })
+		b.flaeche(color.Gray{Y: 205}, func(z *pfad) { kasten(z, links, float32(y+21), weit, 10, 5) })
+		b.flaeche(color.Black, func(z *pfad) { kasten(z, min(x0, links+weit-10), float32(y+21), max(10, x1-x0), 10, 5) })
 		b.wort(bis, 27, Breite-rand-breit(bis, 27), y+35, color.Black)
 		y += hoch
 	}

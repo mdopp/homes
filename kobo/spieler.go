@@ -276,7 +276,10 @@ func (s *spieler) takt() time.Duration {
 // still is a moment nobody touches it.
 func (s *spieler) still() string {
 	if !s.an && s.fehler == 0 {
-		return ""
+		if s.h.wecken.IsZero() || time.Now().Before(s.h.wecken) {
+			return ""
+		}
+		s.zuletzt = time.Now() // an alarm goes: the radio is on again, as if somebody had touched it
 	}
 	if s.gemalt >= alt && time.Since(s.zuletzt) > ruhig {
 		s.malen(s.stehen, true)

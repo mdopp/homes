@@ -358,6 +358,9 @@ type Dort struct {
 	dauer    float64
 }
 
+// Lang is how many seconds the speaker says it has; 0: it does not say.
+func (d Dort) Lang() float64 { return d.dauer }
+
 func dort(s ha.State, adresse string, war lauf) Dort {
 	if !spieltNoch(s, adresse, war) {
 		return Dort{}
