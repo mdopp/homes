@@ -165,8 +165,7 @@ func (b *blatt) gehoert(r image.Rectangle, weit float64) {
 // Spielt draws the one thing that plays: its cover, large, how far it is, and what a hand needs.
 func Spielt(s Stueck) (*image.Gray, []Feld) {
 	b := neu()
-	b.haus(60, 62)
-	b.feld(image.Rect(0, 0, 130, 130), Regal, "")
+	b.heim()
 	g := 380
 	if s.Dauer > 0 {
 		g = 296
@@ -184,13 +183,13 @@ func Spielt(s Stueck) (*image.Gray, []Feld) {
 		b.feld(image.Rect(0, 402, Breite, 500), Zeit, "")
 		b.mitte(rest(s.Dauer-s.Stelle), 24, 478, Breite-2*rand)
 	}
-	if s.Liste { // opposite the house: the chapters, or what else is in the series
+	if s.Liste { // beside the cover, for above is the battery's place: the chapters, or what else is in the series
 		for i := range 3 {
-			y := float32(40 + i*20)
+			y := float32(152 + i*20)
 			b.scheibe(color.Black, 518, y, 5)
 			b.linie(color.Black, 534, y, 566, y, 7)
 		}
-		b.feld(image.Rect(490, 0, Breite, 130), Folgen, "")
+		b.feld(image.Rect(460, 110, Breite, 234), Folgen, "")
 	}
 
 	tun := map[bool]string{true: Pause, false: Weiter}[s.Spielt]

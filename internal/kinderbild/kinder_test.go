@@ -138,3 +138,33 @@ func TestSeitenDesKindes(t *testing.T) {
 		}
 	}
 }
+
+// Jedes Zeichen oben hat seinen eigenen Platz, auf allen Seiten denselben, auch
+// wo es gerade fehlt: Wo eben das Buch war, ist nie das Haus.
+func TestJedesZeichenHatSeinenPlatz(t *testing.T) {
+	platz := map[string]image.Rectangle{"akku": image.Rect(518, 0, Breite, 110)}
+	wer := map[string]string{}
+	for name, malen := range kindSeiten() {
+		_, fs := malen()
+		for _, f := range fs {
+			was := f.Tun + f.ID
+			if f.Wo.Min.Y >= 110 || (f.Tun != Reiter && f.Tun != Regal && f.Tun != Folgen) {
+				continue
+			}
+			if alt, da := platz[was]; da && alt != f.Wo {
+				t.Errorf("%s: %s is at %v, on %s at %v", name, was, f.Wo, wer[was], alt)
+			}
+			platz[was], wer[was] = f.Wo, name
+		}
+	}
+	if len(platz) != 5 {
+		t.Errorf("house, three signs and the battery: %v", platz)
+	}
+	for a, x := range platz {
+		for b, y := range platz {
+			if a != b && x.Overlaps(y) {
+				t.Errorf("%s and %s share a place: %v %v", a, b, x, y)
+			}
+		}
+	}
+}
