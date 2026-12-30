@@ -21,9 +21,11 @@ const (
 )
 
 type kobo struct {
-	s     *schirm
-	netze []netz
-	log   *os.File
+	s      *schirm
+	netze  []netz
+	log    *os.File
+	server string
+	leihe  leihe // the address it was lent last
 }
 
 func (k *kobo) sagt(f string, a ...any) {
@@ -80,8 +82,9 @@ func main() {
 	k.netze = netzeHolen(k)
 	key, _ := os.ReadFile(eigenes + "/schluessel")
 	server, _ := os.ReadFile("/usr/local/homes/server.txt")
+	k.server = strings.TrimSpace(string(server))
 	p := programmHier("/usr/local/homes/kobo", eigenes)
-	s := &spieler{g: k, p: p, h: &homes{c: klient(), server: strings.TrimSpace(string(server)), schluesel: string(key), ich: p.summe}, e: horchen(k)}
+	s := &spieler{g: k, p: p, h: &homes{c: klient(), server: k.server, schluesel: string(key), ich: p.summe}, e: horchen(k)}
 	switch s.laufen() {
 	case normal:
 		ablegen("einmal-normal", "")

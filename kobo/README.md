@@ -44,6 +44,7 @@ Held for more than half a second it leads to the first page.
 
 - Linux 2.6.35, so Go 1.23 at the newest, and `syscall`, not Go's poller, for
   the touch panel.
+- After a rest it goes on with the address it had, for half the time the router lent it, if Homes answers over it (`adresse.go`).
 - The radio (AR6003) joins only with `ap_scan=2`; asked to scan first it stays
   busy, which is also why the Kobo's own program does not get in.
 - The panel's X runs down and its Y from the right (`aufSchirm`).
