@@ -28,12 +28,12 @@ const (
 	programmVomKopf = "X-Homes-Programm-Vom"
 )
 
-// wachZeiten are what a reader said: four numbers and nothing else.
-func wachZeiten(s string) (z [4]int, ok bool) {
+// wachZeiten are what a reader said: four numbers, an older program's, or five and nothing else.
+func wachZeiten(s string) (z [5]int, ok bool) {
 	teile := strings.Split(s, " ")
 	for i, t := range teile {
 		n, err := strconv.Atoi(t)
-		if len(teile) != len(z) || err != nil || n < 0 || n > 999999 {
+		if len(teile) < 4 || len(teile) > len(z) || err != nil || n < 0 || n > 999999 {
 			return z, false
 		}
 		z[i] = n
@@ -45,7 +45,7 @@ func wachZeiten(s string) (z [4]int, ok bool) {
 // 2026-12-30: up to 60 s); as numbers, for the log blackens text.
 func wachSagen(r *http.Request, id string) {
 	if z, ok := wachZeiten(r.Header.Get(wachKopf)); ok {
-		protokoll.Printf("homes: anzeige %s: awake, radio %d ms, network %d ms, address %d ms, tries %d", protokoll.Wort(id), z[0], z[1], z[2], z[3])
+		protokoll.Printf("homes: anzeige %s: awake, radio %d ms, network %d ms, address %d ms, tries %d, address kept %d", protokoll.Wort(id), z[0], z[1], z[2], z[3], z[4])
 	}
 }
 

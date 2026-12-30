@@ -80,12 +80,12 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 	}
 }
 
-// Nur vier Zahlen kommen ins Protokoll, und sie stehen dort lesbar.
+// Nur Zahlen kommen ins Protokoll, und sie stehen dort lesbar.
 func TestWachSagen(t *testing.T) {
 	var b bytes.Buffer
 	log.SetOutput(&b)
 	defer log.SetOutput(os.Stderr)
-	for s, will := range map[string]string{"412 530 900 1": "radio 412 ms, network 530 ms, address 900 ms, tries 1", "": "", "412 530": "", "1 2 3 4\nx": "", "a b c d": "", "1 2 3 -4": "", "1 2 3 4 5": ""} {
+	for s, will := range map[string]string{"412 530 900 1": "radio 412 ms, network 530 ms, address 900 ms, tries 1, address kept 0", "412 530 90 1 1": "address 90 ms, tries 1, address kept 1", "": "", "412 530": "", "1 2 3 4\nx": "", "a b c d": "", "1 2 3 -4": "", "1 2 3 4 5 6": ""} {
 		b.Reset()
 		r := httptest.NewRequest("GET", kinderBildPfad, nil)
 		r.Header.Set(wachKopf, s)
