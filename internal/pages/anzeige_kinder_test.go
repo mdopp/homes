@@ -158,6 +158,33 @@ func TestAnzeigeKinder(t *testing.T) {
 	if s, _, _ := stand(); s != "paused" {
 		t.Errorf("pause: %s", s)
 	}
+	// its radio: on while something plays, else a moon says that it sleeps, and
+	// the finger that wakes it means what it saw
+	ruht := func() string {
+		return ruf(imWLAN, kinderTippPfad, `{"taste":"ruht"}`, "").Header().Get(ruhtKopf)
+	}
+	if h := ruf(imWLAN, kinderBildPfad, "", "").Header(); h.Get(schlafKopf) != kinderSchlaf {
+		t.Errorf("paused it may rest: %v", h)
+	}
+	if ruht() == "" || cfg.Kinder.lesen(a.ID).spieler {
+		t.Error("no moon on the first page")
+	}
+	wecken := func(x, y string) {
+		ruf(imWLAN, kinderTippPfad, `{"x":`+x+`,"y":`+y+`,"ruhte":true}`, "")
+	}
+	wecken("210", "730")
+	if s, _, _ := stand(); s != "playing" {
+		t.Errorf("the finger that woke it was lost: %s", s)
+	}
+	if h := ruf(imWLAN, kinderBildPfad, "", "").Header(); h.Get(schlafKopf) != "" || ruht() != "" {
+		t.Error("it sleeps while something plays")
+	}
+	wecken("210", "730") // on the picture there was „on“, now there is „pause“
+	if s, _, _ := stand(); s != "playing" {
+		t.Error("a finger on an old picture did what it did not mean")
+	}
+	cfg.Kinder.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
+	tippen("300", "590")
 	taste := func(wie, will string) { // the reader's key: pause and on, held the covers
 		t.Helper()
 		rec := ruf(imWLAN, kinderTippPfad, `{"taste":"`+wie+`"}`, "")

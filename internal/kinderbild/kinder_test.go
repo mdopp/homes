@@ -56,6 +56,38 @@ func TestZeitleiste(t *testing.T) {
 // Auf jeder Seite des Kindes liegt jedes Feld auf dem Schirm, ist groß genug
 // für einen Kinderfinger und liegt auf keinem anderen. Mit SEITEN=<Ordner>
 // legt der Test die Seiten als Bilder dorthin.
+func TestDerMondVerdecktNichts(t *testing.T) {
+	pause := Stueck{Ding: Ding{ID: "b", Titel: "Das Baumhaus"}, Dauer: 3000, Stelle: 1300}
+	m, fs := Covers([]Ding{{ID: "1", Titel: "Die Waldbande", Mehrere: true}, {ID: "2", Titel: "Drachenfreunde", Mehrere: true}, {ID: "3", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "4", Titel: "Sternenfunk", Weit: 1}}, 0, &pause, "")
+	vorher := append([]uint8{}, m.Pix...)
+	wo := Ruht(m)
+	for _, f := range fs {
+		if f.Wo.Overlaps(wo) {
+			t.Errorf("%s %s lies under the moon", f.Tun, f.ID)
+		}
+	}
+	neu := 0
+	for i := range vorher {
+		if vorher[i] != m.Pix[i] {
+			neu++
+			if p := image.Pt(i%m.Stride, i/m.Stride); !p.In(wo) || vorher[i] != 255 {
+				t.Fatalf("it draws over something at %v", p)
+			}
+		}
+	}
+	if neu < 500 {
+		t.Error("no moon")
+	}
+	if dir := os.Getenv("SEITEN"); dir != "" {
+		f, err := os.Create(filepath.Join(dir, "kind-schlaeft.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		png.Encode(f, m)
+		f.Close()
+	}
+}
+
 func TestSeitenDesKindes(t *testing.T) {
 	for name, malen := range kindSeiten() {
 		m, fs := malen()

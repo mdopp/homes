@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	_ "image/gif" // covers come as any of these
 	_ "image/jpeg"
@@ -49,7 +50,10 @@ const (
 	schlafKopf   = "X-Homes-Schlaf"
 	kinderSchlaf = "600"
 	// weckKopf says in how many milliseconds an alarm goes: a reader whose radio is off turns it on then.
-	weckKopf    = "X-Homes-Wecken"
+	weckKopf = "X-Homes-Wecken"
+	// ruhtKopf says that the picture is the one of a reader asleep, and where it
+	// may write that it wakes up; without it the radio stays on.
+	ruhtKopf    = "X-Homes-Ruht"
 	kinderSchau = 30 * time.Second // how far it is, while it plays
 
 	saysKinderNicht = "Das geht gerade nicht."
@@ -76,6 +80,7 @@ type kinderStand struct {
 	kapitel []buecher.Kapitel // of the episode that plays, once they are known
 	weck    *anzeige.Wecker   // as it is being set; it holds with „Fertig“
 	zeilen  int               // their page; -1: where it plays
+	ruhte   []kinderbild.Feld // of the picture it fell asleep with
 }
 
 // KinderSpieler is what the displays of children show and play.
@@ -118,10 +123,14 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, cfg Start
 		if !ok {
 			return
 		}
+		if t.Taste == tasteRuht {
+			k.ruhen(w, r, cfg, a)
+			return
+		}
 		_, felder := k.malen(ctx, cfg, a)
 		if t.Taste != "" {
 			k.taste(ctx, cfg, a, t.Taste)
-		} else if f, ok := kinderbild.Wo(felder, t.X, t.Y); ok {
+		} else if f, ok := k.gemeint(a.ID, t, felder); ok {
 			k.tun(ctx, cfg, a, f.Bei(t.X))
 		}
 		if neu := cfg.Anzeigen.Alle(); slices.ContainsFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID }) {
@@ -129,19 +138,50 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, cfg Start
 		}
 	}
 	bild, _ := k.malen(ctx, cfg, a)
-	k.weiter(w.Header(), cfg, a)
+	k.weiter(ctx, w.Header(), cfg, a)
 	bildSagen(w, r, bild)
 }
 
+// ruhen answers a reader that wants to turn its radio off (owner 2026-12-30:
+// „Kann es sein dass der Kobo irgendwann einschläft und wir das nicht
+// zeigen?“): the first page with a moon, where nothing is that gets old. While
+// something plays, an alarm rings or the clock is seen it gets no leave.
+func (k *KinderSpieler) ruhen(w http.ResponseWriter, r *http.Request, cfg StartConfig, a anzeige.Anzeige) {
+	ctx := r.Context()
+	if k.weiter(ctx, w.Header(), cfg, a); w.Header().Get(schlafKopf) == "" {
+		bild, _ := k.malen(ctx, cfg, a)
+		bildSagen(w, r, bild)
+		return
+	}
+	k.setzen(a.ID, func(s *kinderStand) {
+		s.reiter, s.reihe, s.seite, s.spieler, s.liste, s.weck = "", "", 0, false, false, nil
+	})
+	bild, felder := k.malen(ctx, cfg, a)
+	k.setzen(a.ID, func(s *kinderStand) { s.ruhte = felder })
+	wo := kinderbild.Ruht(bild)
+	w.Header().Set(ruhtKopf, fmt.Sprint(wo.Min.X, wo.Min.Y, wo.Max.X, wo.Max.Y))
+	bildSagen(w, r, bild)
+}
+
+// gemeint is the field a finger meant. One that woke the reader saw the old
+// picture: it counts if the page still offers the same.
+func (k *KinderSpieler) gemeint(id string, t tipp, felder []kinderbild.Feld) (kinderbild.Feld, bool) {
+	if !t.Ruhte {
+		return kinderbild.Wo(felder, t.X, t.Y)
+	}
+	f, ok := kinderbild.Wo(k.lesen(id).ruhte, t.X, t.Y)
+	return f, ok && slices.ContainsFunc(felder, func(g kinderbild.Feld) bool { return g.Tun == f.Tun && g.ID == f.ID })
+}
+
 // weiter says when the picture is another one, and when the radio may rest.
-func (k *KinderSpieler) weiter(kopf http.Header, cfg StartConfig, a anzeige.Anzeige) {
+func (k *KinderSpieler) weiter(ctx context.Context, kopf http.Header, cfg StartConfig, a anzeige.Anzeige) {
 	now, _ := cfg.clock()
 	s, um := k.lesen(a.ID), k.naechster(a, now)
 	wieder := kinderSchau
 	if s.reiter == kinderbild.KindUhr || k.klingelt(a.ID) {
 		wieder = now.Truncate(time.Minute).Add(time.Minute).Sub(now)
-	} else {
-		kopf.Set(schlafKopf, kinderSchlaf) // no clock is seen that would stand still
+	} else if st := k.jetzt(ctx, a, s); st == nil || !st.Spielt {
+		kopf.Set(schlafKopf, kinderSchlaf) // no clock and no bar is seen that would stand still
 	}
 	if !um.IsZero() {
 		wieder = min(wieder, max(time.Second, um.Sub(now)))
@@ -172,12 +212,13 @@ func (k *KinderSpieler) taste(ctx context.Context, cfg StartConfig, a anzeige.An
 type tipp struct {
 	X, Y  int
 	Taste string
+	Ruhte bool // it woke the reader: the finger saw the picture with the moon
 }
 
-const tasteKurz, tasteLang = "kurz", "lang"
+const tasteKurz, tasteLang, tasteRuht = "kurz", "lang", "ruht"
 
 func kinderFinger(w http.ResponseWriter, r *http.Request) (t tipp, ok bool) {
-	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&t) != nil || t.Taste != "" && t.Taste != tasteKurz && t.Taste != tasteLang {
+	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&t) != nil || t.Taste != "" && !slices.Contains([]string{tasteKurz, tasteLang, tasteRuht}, t.Taste) {
 		azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
 		return t, false
 	}

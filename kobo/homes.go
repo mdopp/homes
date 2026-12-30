@@ -56,6 +56,7 @@ type homes struct {
 	ich       string          // the sum of the program that asks
 	programm  string          // the sum of the one Homes has; "": it has none
 	schild    image.Rectangle // where the picture says what the key does; empty: nowhere
+	ruht      image.Rectangle // the picture is the one asleep, and here is room to say it wakes up; empty: it is not
 }
 
 func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Header, []byte, error) {
@@ -98,7 +99,7 @@ func (h *homes) bild() (*image.Gray, error) {
 
 // tipp is the picture after a finger was at p.
 func (h *homes) tipp(p punkt) (*image.Gray, error) {
-	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]int{"x": p.X, "y": p.Y}, ""))
+	return h.lesen(h.fragen(http.MethodPost, "/napi/anzeige/tipp", map[string]any{"x": p.X, "y": p.Y, "ruhte": !h.ruht.Empty()}, ""))
 }
 
 // taste is the picture after the key, kurz or lang.
@@ -133,13 +134,17 @@ func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image
 		return nil, err
 	}
 	h.marke = kopf.Get("ETag")
-	h.schild = image.Rectangle{}
-	fmt.Sscan(kopf.Get("X-Homes-Schild"), &h.schild.Min.X, &h.schild.Min.Y, &h.schild.Max.X, &h.schild.Max.Y)
+	h.schild, h.ruht = stelle(kopf, "X-Homes-Schild"), stelle(kopf, "X-Homes-Ruht")
 	s, _ := strconv.Atoi(kopf.Get("X-Homes-Schlaf"))
 	h.ruhe = time.Duration(s) * time.Second
 	g := leer()
 	draw.Draw(g, g.Bounds(), m, m.Bounds().Min, draw.Src)
 	return g, nil
+}
+
+func stelle(kopf http.Header, name string) (r image.Rectangle) {
+	fmt.Sscan(kopf.Get(name), &r.Min.X, &r.Min.Y, &r.Max.X, &r.Max.Y)
+	return r
 }
 
 // warten says on neu whenever Homes has something new for this display, until

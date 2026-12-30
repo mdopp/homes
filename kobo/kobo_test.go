@@ -161,6 +161,8 @@ type haus struct {
 	tipps    []punkt
 	fremd    bool
 	stumm    bool
+	wach     bool   // it gives no leave to sleep
+	ruhten   []bool // which touches said they woke it
 	akku     int
 	wieder   string
 	schild   string
@@ -168,6 +170,7 @@ type haus struct {
 	programm string
 	gz       []byte
 	geholt   int
+	ende     chan struct{} // the test is over
 	neu      chan struct{} // what is new; nil: a Homes that does not know the question
 }
 
@@ -183,6 +186,8 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			stand++
 		case <-r.Context().Done():
 			return
+		case <-h.ende: // a player that is still there asks again and again
+			return
 		}
 		json.NewEncoder(w).Encode(map[string]int{"stand": stand})
 		return
@@ -194,6 +199,7 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		X, Y    int
 		Prozent int
 		Taste   string
+		Ruhte   bool
 	}
 	json.NewDecoder(r.Body).Decode(&in)
 	if h.programm != "" && r.Header.Get(programmKopf) != "" {
@@ -224,7 +230,12 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{}`))
 		return
 	case r.URL.Path == "/napi/anzeige/tipp":
-		if in.Taste != "" {
+		h.ruhten = append(h.ruhten, in.Ruhte)
+		if in.Taste == tasteRuht {
+			if !h.wach {
+				w.Header().Set("X-Homes-Ruht", "396 0 600 108")
+			}
+		} else if in.Taste != "" {
 			h.tasten = append(h.tasten, in.Taste)
 		} else {
 			h.tipps = append(h.tipps, punkt{in.X, in.Y})
@@ -252,9 +263,9 @@ func (h *haus) getippt() []punkt {
 }
 
 func neuerSpieler(t *testing.T, key string) (*spieler, *brett, *haus, chan punkt, chan struct{}) {
-	h := &haus{}
+	h := &haus{ende: make(chan struct{})}
 	srv := httptest.NewServer(h)
-	t.Cleanup(func() { srv.CloseClientConnections(); srv.Close() })
+	t.Cleanup(func() { close(h.ende); srv.CloseClientConnections(); srv.Close() })
 	b := &brett{}
 	tipps, tasten := make(chan punkt, 9), make(chan struct{}, 1)
 	return &spieler{g: b, h: &homes{c: srv.Client(), server: srv.URL, schluesel: key}, e: ereignisse{tipps, tasten, make(chan string, 1)}, an: true}, b, h, tipps, tasten
@@ -319,17 +330,49 @@ func TestAfterARestAnOldPictureIsNotObeyed(t *testing.T) {
 	if s.an || b.aus != 1 {
 		t.Fatal("the radio stays on")
 	}
-	s.finger(punkt{1, 1}) // nothing changed meanwhile: it counts
-	if b.an != 1 || len(h.getippt()) != 1 {
-		t.Fatalf("%d %v", b.an, h.getippt())
+	n := len(b.bilder)
+	s.finger(punkt{1, 1}) // Homes knows which picture it saw
+	if b.an != 1 || len(h.getippt()) != 1 || !h.ruhten[len(h.ruhten)-1] {
+		t.Fatalf("%d %v %v", b.an, h.getippt(), h.ruhten)
 	}
-	s.an = false
+	schwarz := 0
+	for y := range 108 {
+		for x := 396; x < Breite; x++ {
+			if b.bilder[n].GrayAt(x, y).Y < 100 {
+				schwarz++
+			}
+		}
+	}
+	if schwarz < 200 {
+		t.Error("it does not say at once that it wakes up")
+	}
+	s.finger(punkt{1, 1})
+	if h.ruhten[len(h.ruhten)-1] {
+		t.Error("awake it still says it slept")
+	}
+	h.mu.Lock()
+	h.tipps = h.tipps[:1]
+	h.mu.Unlock()
+	s.antwort(s.h.bild())
+	s.an = false // the network hung, and Homes did not know
 	h.mu.Lock()
 	h.tipps = append(h.tipps, punkt{}) // Homes shows something else by now
 	h.mu.Unlock()
 	s.finger(punkt{2, 2})
 	if len(h.getippt()) != 2 || b.letztes().GrayAt(0, 0).Y != 2 {
 		t.Errorf("a touch on an old picture was obeyed: %v", h.getippt())
+	}
+}
+
+func TestWithoutLeaveItStaysAwake(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	for _, f := range []func(){func() { h.wach = true }, func() { h.wach, h.stumm = false, true }} { // something plays; Homes is silent
+		f()
+		s.zuletzt = time.Now().Add(-11 * time.Minute)
+		if s.still(); !s.an || b.aus != 0 || !s.h.ruht.Empty() {
+			t.Fatal("it sleeps, and nothing says so")
+		}
 	}
 }
 

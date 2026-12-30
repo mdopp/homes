@@ -455,3 +455,15 @@ func Liste(s Stueck, zs []Zeile, an, seite int) (*image.Gray, []Feld) {
 	b.weiterblaettern(seite, seiten)
 	return b.Gray, b.felder
 }
+
+// Ruht draws on a finished page that the reader sleeps, and says where: there
+// it writes itself that it wakes up.
+func Ruht(m *image.Gray) image.Rectangle {
+	b, wo := &blatt{Gray: m}, image.Rect(396, 0, Breite, 108)
+	x := float32(wo.Min.X+wo.Max.X) / 2
+	b.scheibe(color.Black, x, 40, 28)
+	b.scheibe(color.White, x+14, 31, 24)
+	const wort = "Ich schlafe"
+	b.wort(wort, 22, int(x)-breit(wort, 22)/2, 98, color.Black)
+	return wo
+}

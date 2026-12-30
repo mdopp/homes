@@ -41,11 +41,13 @@ const (
 	taste     = "taste" // the switch at the top
 	tasteKurz = "kurz"  // the key below the screen
 	tasteLang = "lang"
+	tasteRuht = "ruht" // nobody pressed it: the radio may go off
 	nochmal   = "nochmal"
 	zurueck   = "zurueck"
 	saysAuf   = "Ich verbinde mich mit Homes …"
 	saysWeg   = "Homes ist gerade nicht da"
 	saysNetz  = "Das WLAN fehlt"
+	saysWach  = "Ich wache auf …"
 )
 
 // ereignisse are the finger, the switch and the key below the screen.
@@ -287,10 +289,16 @@ func (s *spieler) still() string {
 	if s.fehler == 0 && time.Since(s.zuletzt) > ruhig && s.erneuern() {
 		return erneuert
 	}
-	if s.fehler == 0 && s.h.ruhe > 0 && time.Since(s.zuletzt) > s.h.ruhe { // the picture stays
-		s.g.trennen()
-		s.an = false
-		return ""
+	if s.fehler == 0 && s.h.ruhe > 0 && time.Since(s.zuletzt) > s.h.ruhe {
+		if b, err := s.h.taste(tasteRuht); err == nil { // a silent Homes is met below
+			s.gemalt = uralt // it is looked at for long: no ghosts
+			s.antwort(b, nil)
+			if !s.h.ruht.Empty() { // a moon says so, and the picture stays
+				s.g.trennen()
+				s.an = false
+			}
+			return ""
+		}
 	}
 	if n, ok := s.g.akku(); ok && s.fehler == 0 && time.Since(s.akkuAm) > akkuAlle {
 		s.akkuAm = time.Now()
@@ -334,8 +342,12 @@ func (s *spieler) haus(wie string) string {
 // what was meant holds only if Homes still shows the same.
 func (s *spieler) tat(gleich *image.Gray, tun func() (*image.Gray, error)) string {
 	s.zuletzt = time.Now()
-	vorher := s.stehen
+	vorher, war := s.stehen, !s.an
+	ruhte := !s.h.ruht.Empty()
 	if gleich != nil {
+		if ruhte {
+			wachWird(gleich, s.h.ruht)
+		}
 		s.zeigen(gleich, false)
 	}
 	if !s.an {
@@ -343,8 +355,9 @@ func (s *spieler) tat(gleich *image.Gray, tun func() (*image.Gray, error)) strin
 			return nochmal
 		}
 		s.an = true
-		b, err := s.h.bild()
-		if err != nil || b != nil {
+	}
+	if !ruhte && war { // Homes was silent; one that slept says so with the touch
+		if b, err := s.h.bild(); err != nil || b != nil {
 			return s.antwort(b, err)
 		}
 	}
