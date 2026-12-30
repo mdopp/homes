@@ -55,6 +55,17 @@ func (k *kobo) akku() (int, bool) {
 	return 0, false
 }
 
+func (k *kobo) laedt() bool {
+	ps, _ := filepath.Glob("/sys/class/power_supply/*/status")
+	for _, p := range ps {
+		raw, _ := os.ReadFile(p)
+		if s := strings.TrimSpace(string(raw)); s == "Charging" || s == "Full" {
+			return true
+		}
+	}
+	return false
+}
+
 func (k *kobo) merken(schluessel string) {
 	if err := ablegen("schluessel", schluessel); err != nil {
 		k.sagt("the key is not kept: %v", err)

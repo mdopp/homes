@@ -50,6 +50,7 @@ var (
 	textSchrift  = schrift(goregular.TTF, 27)
 	knopfSchrift = schrift(gobold.TTF, 29)
 	zahlSchrift  = schrift(gobold.TTF, 46)
+	leerSchrift  = schrift(gobold.TTF, 72)
 )
 
 const rand = 48
@@ -115,6 +116,20 @@ func satz(titel, worte string, knoepfe ...knopf) seite {
 		s.knopf(image.Rect(rand, oben, Breite-rand, oben+80), knopfSchrift, k.Wort, k.Tun)
 	}
 	return s
+}
+
+// leerSeite stays on the panel when the Kobo has no more power: large, for
+// nothing works then (owner 2026-12-30: „bei 0% ändert sich das Bild nicht“).
+func leerSeite() seite {
+	b := leer()
+	rahmen(b, image.Rect(120, 170, 450, 350), 12)
+	draw.Draw(b, image.Rect(450, 225, 478, 295), image.Black, image.Point{}, draw.Src)
+	draw.Draw(b, image.Rect(144, 194, 168, 326), image.Black, image.Point{}, draw.Src)
+	mittig := func(f font.Face, y int, s string) { schreiben(b, f, (Breite-breit(f, s))/2, y, s, color.Black) }
+	mittig(leerSchrift, 480, saysLeer)
+	mittig(knopfSchrift, 560, "Häng mich ans Ladekabel.")
+	mittig(textSchrift, 606, "Dann schieb den Schalter oben.")
+	return seite{Bild: b}
 }
 
 const (
