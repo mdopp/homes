@@ -130,7 +130,7 @@ func (b *blatt) ding(art string, c, g color.Color, x, y float32) {
 // mal nicht angezeigt werden“): the house, book, lamp, clock, and the battery.
 const (
 	platzHaus  = 60
-	platzTabs  = 176
+	platzTabs  = 186 // the middle one stands in the middle of the page
 	platzJe    = 114
 	platzHoehe = 56
 )
