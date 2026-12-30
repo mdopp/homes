@@ -72,3 +72,37 @@ func TestReihenbild(t *testing.T) {
 		t.Errorf("no series: %v", err)
 	}
 }
+
+// Für jedes Hörbuch ohne Cover wird einmal gefragt; was gefunden wird, ist
+// danach sein Cover. Wer eins hat, nach dem wird nicht gefragt.
+func TestBilderHolen(t *testing.T) {
+	regal, dir := t.TempDir(), t.TempDir()
+	ton := buecherfake.MP3(60, "")
+	var b bytes.Buffer
+	png.Encode(&b, image.NewGray(image.Rect(0, 0, 4, 4)))
+	lege(t, regal, map[string][]byte{"B/Los/1.mp3": ton, "B/Hinauf/1.mp3": ton, "B/Mit/1.mp3": ton, "B/Mit/cover.png": b.Bytes()})
+	r := buecher.Open(regal, dir)
+	ctx, ende := context.WithCancel(t.Context())
+	gefragt := map[string]int{}
+	r.AussenCover = func(_ context.Context, x buecher.Buch) ([]byte, error) {
+		gefragt[x.Titel]++
+		if len(gefragt) == 2 {
+			defer ende()
+		}
+		if x.Titel == "Los" {
+			return b.Bytes(), nil
+		}
+		return nil, buecher.ErrKeinBild
+	}
+	r.BilderHolen(ctx, 0)
+	if len(gefragt) != 2 || gefragt["Los"] != 1 || gefragt["Hinauf"] != 1 {
+		t.Errorf("asked for %v", gefragt)
+	}
+	bs, _ := r.Alle()
+	for _, x := range bs {
+		raw, err := r.Titelbild(x.ID)
+		if da := bytes.HasPrefix(raw, []byte{0xFF, 0xD8}); da != (x.Titel != "Hinauf") || !da && !errors.Is(err, buecher.ErrKeinBild) {
+			t.Errorf("%s: %v %v", x.Titel, da, err)
+		}
+	}
+}

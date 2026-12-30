@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/protokoll"
@@ -80,40 +79,82 @@ func (r *Regal) bildVonAussen(ctx context.Context, x Reihe) (raw []byte, sicher 
 	if r.Aussen == nil {
 		return nil, true
 	}
-	datei := filepath.Join(filepath.Dir(r.ablage), "reihenbilder", strings.Map(nurKennung, x.ID))
+	return r.behalten("reihe", x.ID, func() ([]byte, error) { return r.Aussen(ctx, x.Name) })
+}
+
+func (r *Regal) bildDatei(art, id string) string {
+	return filepath.Join(filepath.Dir(r.ablage), "buchbilder", art+"-"+id) // both are Homes' own
+}
+
+// behalten is the picture kept on the box, else what holen has, kept from then
+// on, also that there is none. sicher: it stays so.
+func (r *Regal) behalten(art, id string, holen func() ([]byte, error)) (raw []byte, sicher bool) {
+	datei := r.bildDatei(art, id)
 	if i, err := os.Stat(datei); err == nil && (i.Size() > 0 || r.now().Sub(i.ModTime()) < keinBildLang) {
 		raw, err := os.ReadFile(datei)
-		if err == nil && len(raw) == 0 {
+		if len(raw) == 0 {
 			raw = nil
 		}
 		return raw, err == nil
 	}
 	r.mu.Lock()
-	warten := r.now().Before(r.spaeter[x.ID])
+	warten := r.now().Before(r.spaeter[datei])
 	r.mu.Unlock()
 	if warten {
 		return nil, false
 	}
-	raw, err := r.Aussen(ctx, x.Name)
+	raw, err := holen()
 	if err != nil && !errors.Is(err, ErrKeinBild) {
-		protokoll.Printf("homes: buecher: a series' picture: %v", err)
+		protokoll.Printf("homes: buecher: a picture: %v", err)
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.spaeter == nil {
 			r.spaeter = map[string]time.Time{}
 		}
-		r.spaeter[x.ID] = r.now().Add(nochmal)
+		r.spaeter[datei] = r.now().Add(nochmal)
 		return nil, false
 	}
-	if os.MkdirAll(filepath.Dir(datei), 0o700) == nil {
+	if err := os.MkdirAll(filepath.Dir(datei), 0o700); err == nil {
 		os.WriteFile(datei, raw, 0o600) // empty: there is none; not kept: asked again
 	}
 	return raw, true
 }
 
-func nurKennung(r rune) rune {
-	if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-		return r
+// BilderHolen looks for the cover of every book that has none, one every
+// pause, now and for new ones every hour, until ctx ends.
+func (r *Regal) BilderHolen(ctx context.Context, pause time.Duration) {
+	if r == nil || r.AussenCover == nil {
+		return
 	}
-	return -1
+	for {
+		bs, _ := r.Alle()
+		gesucht, da := 0, 0
+		for _, b := range bs {
+			if b.Bild != "" {
+				continue
+			}
+			raw, _ := r.behalten("buch", b.ID, func() ([]byte, error) {
+				gesucht++
+				select {
+				case <-ctx.Done():
+				case <-time.After(pause):
+				}
+				return r.AussenCover(ctx, b)
+			})
+			if raw != nil {
+				da++
+			}
+			if ctx.Err() != nil {
+				return
+			}
+		}
+		if gesucht > 0 {
+			protokoll.Printf("homes: buecher: looked for %d covers, %d found by now", gesucht, da)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
 }

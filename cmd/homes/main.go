@@ -412,21 +412,31 @@ func eigenOf(s site) func(string, *modul.Kann) {
 	}
 }
 
-// regalVon is the audiobooks' shelf; a series without a picture in its folder gets Deezer's.
+// regalVon is the audiobooks' shelf; a series or a book without a picture in its folder gets Deezer's.
 func regalVon(dataDir string) *buecher.Regal {
 	r := buecher.FromEnv(dataDir)
 	if r == nil {
 		return nil
 	}
 	d := deezer.New(abruf.Fetcher{})
-	r.Aussen = func(ctx context.Context, name string) ([]byte, error) {
-		raw, err := d.Bild(ctx, name)
+	keins := func(raw []byte, err error) ([]byte, error) {
 		if errors.Is(err, deezer.ErrKeines) {
 			err = buecher.ErrKeinBild
 		}
 		return raw, err
 	}
+	r.Aussen = func(ctx context.Context, name string) ([]byte, error) { return keins(d.Bild(ctx, name)) }
+	r.AussenCover = func(ctx context.Context, b buecher.Buch) ([]byte, error) {
+		return keins(d.Cover(ctx, b.Reihe, b.Titel, b.Autor))
+	}
 	return r
+}
+
+// coverHolen finds the audiobooks' missing covers, one every two seconds.
+func coverHolen(ctx context.Context, h *player.Service) {
+	if h != nil {
+		h.Regal.BilderHolen(ctx, 2*time.Second)
+	}
 }
 
 // adressLogin is a login fit for an address, as laib's templates/paperless takes one.
@@ -796,6 +806,7 @@ func main() {
 	flushed := make(chan struct{})
 	go func() { st.usage.Run(counting, 5*time.Minute); close(flushed) }()
 	go st.voice.Run(ctx, time.Minute)
+	go coverHolen(ctx, st.napi.Hoeren)
 	go st.kinder.Wecken(ctx, familyOf(st))                                 // the alarm clocks of the children's displays
 	go st.napi.Boxen.SenderHalten(ctx)                                     // a station that failed goes on when it delivers again
 	go pages.AnzeigenHorchen(ctx, st.napi.HA, st.anzeigen, 10*time.Second) // a display learns at once what is new

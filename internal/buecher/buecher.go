@@ -86,6 +86,8 @@ type Regal struct {
 	Now    func() time.Time // tests; nil: time.Now
 	// Aussen has a series' picture by its name, ErrKeinBild where it has none; nil: nobody is asked.
 	Aussen func(ctx context.Context, name string) ([]byte, error)
+	// AussenCover has a book's cover the same way.
+	AussenCover func(ctx context.Context, b Buch) ([]byte, error)
 
 	ablage  string
 	mu      sync.Mutex
@@ -402,7 +404,11 @@ func (r *Regal) Titelbild(buch string) ([]byte, error) {
 		return nil, err
 	}
 	if b.Bild == "" {
-		return nil, ErrKeinBild
+		raw, _ := os.ReadFile(r.bildDatei("buch", b.ID)) // what BilderHolen found
+		if len(raw) == 0 {
+			return nil, ErrKeinBild
+		}
+		return bildKlein(raw)
 	}
 	f, err := r.oeffnen(b, b.Bild)
 	if err != nil {
@@ -418,6 +424,10 @@ func (r *Regal) Titelbild(buch string) ([]byte, error) {
 	} else {
 		raw, _ = io.ReadAll(io.LimitReader(f, hoechstBild))
 	}
+	return bildKlein(raw)
+}
+
+func bildKlein(raw []byte) ([]byte, error) {
 	c, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil || c.Width < 1 || c.Height < 1 || c.Width > hoechstPixel/c.Height {
 		return nil, ErrKeinBild
