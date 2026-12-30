@@ -23,6 +23,7 @@ type geraet interface {
 	zeigen(b *image.Gray, wo []image.Rectangle, ganz bool)
 	verbinden() (wie string, err error) // joins the network, errKeinNetz when it knows none
 	trennen()
+	schlafen() bool // as a whole, until its switch is pressed; false: it would not
 	akku() (int, bool)
 	merken(schluessel string)
 	sagt(f string, a ...any)
@@ -44,6 +45,7 @@ const (
 	tasteRuht = "ruht" // nobody pressed it: the radio may go off
 	nochmal   = "nochmal"
 	zurueck   = "zurueck"
+	wach      = "wach"
 	saysAuf   = "Ich verbinde mich mit Homes …"
 	saysWeg   = "Homes ist gerade nicht da"
 	saysNetz  = "Das WLAN fehlt"
@@ -251,8 +253,13 @@ func (s *spieler) spielen() string {
 		case p := <-s.e.tipps:
 			wie = s.finger(p)
 		case t := <-s.e.haus:
-			wie = s.haus(t)
+			if wie = s.wecken(); wie == wach {
+				wie = s.haus(t)
+			}
 		case <-s.e.tasten:
+			if wie = s.wecken(); wie != wach {
+				break
+			}
 			if wie = s.menue(); wie == zurueck {
 				s.h.marke = ""
 				wie = s.tat(nil, s.h.bild)
@@ -283,6 +290,9 @@ func (s *spieler) takt() time.Duration {
 // still is a moment nobody touches it.
 func (s *spieler) still() string {
 	if !s.an && s.fehler == 0 {
+		if s.h.wecken.IsZero() && !s.h.ruht.Empty() && s.g.schlafen() {
+			s.akkuAm = time.Time{} // how full it is now is news
+		}
 		if s.h.wecken.IsZero() || time.Now().Before(s.h.wecken) {
 			return ""
 		}
@@ -336,6 +346,14 @@ func (s *spieler) holen() (*image.Gray, error) {
 // finger is a touch on Homes' picture.
 func (s *spieler) finger(p punkt) string {
 	return s.tat(druck(s.stehen, p), func() (*image.Gray, error) { return s.h.tipp(p) })
+}
+
+// wecken ends the sleep a key was pressed in, and does nothing else; wach: it did not sleep.
+func (s *spieler) wecken() string {
+	if s.h.ruht.Empty() {
+		return wach
+	}
+	return s.tat(umgekehrt(s.stehen, image.Rectangle{}), func() (*image.Gray, error) { return s.h.tipp(punkt{}) })
 }
 
 // haus is the key below the screen: its sign turns over at once.

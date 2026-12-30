@@ -26,6 +26,8 @@ type kobo struct {
 	log    *os.File
 	server string
 	leihe  leihe // the address it was lent last
+
+	ohneFunk bool // the radio's driver is out, for a sleep
 }
 
 func (k *kobo) sagt(f string, a ...any) {

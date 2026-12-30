@@ -122,10 +122,7 @@ func (n netz) konf(gruppe string) string {
 }
 
 func schnittstelle() string {
-	if s := os.Getenv("INTERFACE"); s != "" {
-		return s
-	}
-	return "wlan0"
+	return umgebung("INTERFACE", "wlan0")
 }
 
 const skript = "/usr/local/homes/wlan"
@@ -137,6 +134,7 @@ func (k *kobo) verbinden() (string, error) {
 		return "", errKeinNetz
 	}
 	ab := time.Now()
+	k.funkHer()
 	if out, err := exec.Command("/bin/sh", skript, "an").CombinedOutput(); err != nil {
 		k.sagt("radio: %v %.200s", err, out)
 	}

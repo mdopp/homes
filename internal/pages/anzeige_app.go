@@ -323,6 +323,9 @@ func anzeigeTat(r *http.Request, cfg StartConfig, a anzeige.Anzeige, f azFrage) 
 	case "spielen":
 		return raumSpielen(r.Context(), cfg, a, f.ID, f.Name)
 	case "akku":
+		if war, da := cfg.Anzeigen.Prozent(a.ID); !da || war != f.Prozent { // how fast it runs down (owner 2026-12-30)
+			protokoll.Printf("homes: anzeige %s: battery %d", protokoll.Wort(a.ID), f.Prozent)
+		}
 		cfg.Anzeigen.Akku(a.ID, f.Prozent)
 		return nil
 	case "timer", "pause", "weiter", "mehr", "weg":

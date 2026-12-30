@@ -48,5 +48,6 @@ Held for more than half a second it leads to the first page.
 - The radio (AR6003) joins only with `ap_scan=2`; asked to scan first it stays
   busy, which is also why the Kobo's own program does not get in.
 - The panel's X runs down and its Y from the right (`aufSchirm`).
+- At rest a player sleeps as a whole (`schlaf.go`): only a key wakes it, no finger. With an alarm set only the radio rests, for whether its clock can wake it is not known.
 - It has no loudspeaker: a timer that is over is black, and does not ring.
 - `homes-log.txt` on its drive says what went wrong, no names and no passwords.
