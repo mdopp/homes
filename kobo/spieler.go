@@ -11,6 +11,7 @@ const (
 	nachsehen = 20 * time.Second // does the picture still hold
 	warteFehl = 20 * time.Second // Homes did not say whether something is new
 	akkuAlle  = 10 * time.Minute
+	akkuLeer  = 5                // percent: enough to say so and to sleep, and no more
 	fensterZu = 12 * time.Second // to choose the Kobo's own program at the start
 	geduld    = 3 * time.Minute  // so long Homes may be silent before the picture goes
 	ruhig     = 30 * time.Second // nobody touched it: a flash disturbs nobody
@@ -25,6 +26,7 @@ type geraet interface {
 	trennen()
 	schlafen() bool // as a whole, until its switch is pressed; false: it would not
 	akku() (int, bool)
+	laedt() bool // it hangs on its cable
 	merken(schluessel string)
 	sagt(f string, a ...any)
 }
@@ -50,6 +52,7 @@ const (
 	saysWeg   = "Homes ist gerade nicht da"
 	saysNetz  = "Das WLAN fehlt"
 	saysWach  = "Ich wache auf …"
+	saysLeer  = "Akku leer"
 )
 
 // ereignisse are the finger, the switch and the key below the screen.
@@ -137,6 +140,9 @@ func (s *spieler) laufen() string {
 	}
 	for {
 		var wie string
+		if s.leer() {
+			s.leerSchlafen()
+		}
 		if !s.an {
 			wie = s.netz()
 		}
@@ -289,6 +295,9 @@ func (s *spieler) takt() time.Duration {
 
 // still is a moment nobody touches it.
 func (s *spieler) still() string {
+	if s.leer() {
+		return nochmal
+	}
 	if !s.an && s.fehler == 0 {
 		if s.h.wecken.IsZero() && !s.h.ruht.Empty() && s.g.schlafen() {
 			s.akkuAm = time.Time{} // how full it is now is news
@@ -330,6 +339,38 @@ func (s *spieler) still() string {
 	}
 	s.g.sagt("silent, %d: %v", s.fehler, err)
 	return ""
+}
+
+// leer says that the power is as good as gone; twice, for one reading may be wrong.
+func (s *spieler) leer() bool {
+	for range 2 {
+		if n, ok := s.g.akku(); !ok || n > akkuLeer || s.g.laedt() {
+			return false
+		}
+	}
+	return true
+}
+
+// leerSchlafen says so and sleeps until there is power again.
+func (s *spieler) leerSchlafen() {
+	if n, _ := s.g.akku(); s.an {
+		s.h.akku(n)
+		s.g.trennen()
+		s.an = false
+	}
+	s.malen(leerSeite().Bild, true)
+	for {
+		s.g.schlafen()
+		if !s.leer() {
+			break
+		}
+		s.warten(seite{Bild: s.stehen}, nachsehen) // the cable says it charges after a moment
+		if !s.leer() {
+			break
+		}
+	}
+	s.akkuAm = time.Time{}
+	s.vergessen()
 }
 
 // holen is Homes' picture, over a new connection where the old one was given up.

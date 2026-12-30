@@ -142,15 +142,19 @@ func TestAnEmptyClockDoesNotRefuseEveryCertificate(t *testing.T) {
 
 // brett is a Kobo without a screen.
 type brett struct {
-	mu        sync.Mutex
-	bilder    []*image.Gray
-	netz      error
-	an, aus   int
-	tief      int  // so often it slept as a whole
-	bleibt    bool // it would not
-	schluesel []string
-	wo        []image.Rectangle
-	blitze    int
+	mu      sync.Mutex
+	bilder  []*image.Gray
+	netz    error
+	an, aus int
+	tief    int  // so often it slept as a whole
+	bleibt  bool // it would not
+
+	verbraucht int  // of 50 %
+	kabel      bool // it charges
+	imSchlaf   func()
+	schluesel  []string
+	wo         []image.Rectangle
+	blitze     int
 }
 
 func (b *brett) zeigen(m *image.Gray, wo []image.Rectangle, ganz bool) {
@@ -171,9 +175,16 @@ func (b *brett) verbinden() (string, error) {
 	b.an++
 	return "400 500 900 1", b.netz
 }
-func (b *brett) trennen()            { b.aus++ }
-func (b *brett) schlafen() bool      { b.tief++; return !b.bleibt }
-func (b *brett) akku() (int, bool)   { return 50, true }
+func (b *brett) trennen() { b.aus++ }
+func (b *brett) schlafen() bool {
+	b.tief++
+	if b.imSchlaf != nil {
+		b.imSchlaf()
+	}
+	return !b.bleibt
+}
+func (b *brett) akku() (int, bool)   { return 50 - b.verbraucht, true }
+func (b *brett) laedt() bool         { return b.kabel }
 func (b *brett) merken(s string)     { b.schluesel = append(b.schluesel, s) }
 func (b *brett) sagt(string, ...any) {}
 
@@ -483,6 +494,7 @@ func TestSeiten(t *testing.T) {
 		"1-start": satz("Homes", saysAuf, knopf{"Zum normalen Kobo", normal}), "2-zahl": zahlSeite("482", ""),
 		"3-falsch": zahlSeite("", "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Gäste & Displays, Plus, Ein alter E-Reader."),
 		"4-netz":   satz(saysNetz, netz, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
+		"6-leer":   leerSeite(),
 		"5-menue":  satz("Pause?", "", knopf{"Weiter", zurueck}, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
 	} {
 		f, err := os.Create(dir + "/" + n + ".png")
@@ -784,5 +796,35 @@ func TestAnAddressIsKeptOnlyIfTheClockWentOn(t *testing.T) {
 		if uhrLief(f.rtc, f.lang, f.wand) != f.lief {
 			t.Errorf("%+v", f)
 		}
+	}
+}
+
+func TestAnEmptyBatteryIsSaidBeforeItIsGone(t *testing.T) {
+	s, b, h, _, tasten := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt, b.verbraucht = time.Now(), 44
+	if wie := s.still(); wie != "" {
+		t.Fatalf("6 %% are enough: %q", wie)
+	}
+	b.verbraucht = 47
+	if wie := s.still(); wie != nochmal || !s.leer() {
+		t.Fatalf("it goes on until it is dark: %q", wie)
+	}
+	b.imSchlaf = func() {
+		if !bytes.Equal(b.letztes().Pix, leerSeite().Bild.Pix) {
+			t.Error("it sleeps, and nothing says why")
+		}
+		if b.tief == 1 {
+			tasten <- struct{}{} // the switch, without a cable: it says so on and sleeps again
+		} else {
+			b.kabel = true
+		}
+	}
+	s.leerSchlafen()
+	if b.tief != 2 || b.aus != 1 || s.an || h.akku != 3 {
+		t.Errorf("slept %d, radio off %d, Homes heard %d", b.tief, b.aus, h.akku)
+	}
+	if s.leer() {
+		t.Error("it charges, and still counts as empty")
 	}
 }

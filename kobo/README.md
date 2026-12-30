@@ -49,5 +49,6 @@ Held for more than half a second it leads to the first page.
   busy, which is also why the Kobo's own program does not get in.
 - The panel's X runs down and its Y from the right (`aufSchirm`).
 - At rest a player sleeps as a whole (`schlaf.go`): only a key wakes it, no finger. With an alarm set only the radio rests, for whether its clock can wake it is not known.
+- At 5 % and without a cable it says „Akku leer“ over the whole page and sleeps until it is charged and its switch is pressed.
 - It has no loudspeaker: a timer that is over is black, and does not ring.
 - `homes-log.txt` on its drive says what went wrong, no names and no passwords.
