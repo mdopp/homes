@@ -442,7 +442,7 @@ func TestSeiten(t *testing.T) {
 	netz := "Geh zum normalen Kobo und schließe ihn an den PC an. Lege ganz oben die Datei wlan.txt an: erste Zeile der Name, zweite Zeile das Passwort. Dann neu starten."
 	for n, s := range map[string]seite{
 		"1-start": satz("Homes", saysAuf, knopf{"Zum normalen Kobo", normal}), "2-zahl": zahlSeite("482", ""),
-		"3-falsch": zahlSeite("", "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Zahnrad, Displays, Neues Display."),
+		"3-falsch": zahlSeite("", "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Gäste & Displays, Plus, Ein alter E-Reader."),
 		"4-netz":   satz(saysNetz, netz, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
 		"5-menue":  satz("Pause?", "", knopf{"Weiter", zurueck}, knopf{"Neu starten", neuStarten}, knopf{"Zum normalen Kobo", normal}),
 	} {

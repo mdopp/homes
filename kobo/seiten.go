@@ -127,7 +127,7 @@ func zahlSeite(getippt, hinweis string) seite {
 	s := seite{Bild: leer()}
 	y := text(s.Bild, titelSchrift, 84, 50, "Mit Homes verbinden")
 	if hinweis == "" {
-		hinweis = "Am Handy in Homes: Zahnrad, Displays, Neues Display. Die Zahl hier eintippen."
+		hinweis = "Am Handy in Homes: Gäste & Displays, Plus, Ein alter E-Reader. Die Zahl hier eintippen."
 	}
 	text(s.Bild, textSchrift, y+4, 36, hinweis)
 	const platz = 72

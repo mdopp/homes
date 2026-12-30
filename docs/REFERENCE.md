@@ -445,6 +445,16 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
 - **`GET /napi/anzeige/rezepte`** (a display's key) is the household's recipes
   whole, for its „Menü“: `{"rezepte":[{"titel","portionen","zutaten",
   "schritte"}]}`, newest first; no other note.
+- **An old e-reader becomes a display** (owner 2026-12-30, `internal/pages/geraet_dazu.go`):
+  `/gast/kobo`, at home only and only with a program in the image, is the page for the
+  computer it is plugged into: which make (`lesegeraete`, one list for the phone too), the
+  Wi-Fi, and `KoboRoot.tgz` and `wlan.txt` put on its drive by Chrome or Edge themselves
+  (File System Access; the end of `.kobo/version` says the make, another one is not
+  touched) or downloaded and copied by hand. Name and password never leave the browser.
+  `/gast/kobo/KoboRoot.tgz` is packed as `kobo/bauen.sh` does, with this Homes' address.
+  `modelle: [{id, name, woran, geht?, wort, satz?}]` (`wort`: „Geht“ or „Noch nicht“) and `pc` (the page's address) stand in
+  `GET /napi/anzeigen`; all of that again as `displays` in `GET /napi/gaeste`: the app's
+  one page for both.
 - **`GET /napi/anzeigen`**, admins only (`anzeigen` in `mehr`): `{"anzeigen":[{"id",
   "raum","gesehen"}],"raeume"}`; `POST {"tun":"neu"}` adds `link`, `zahl` (six
   digits that do the same as the code, for a display with fingers but no

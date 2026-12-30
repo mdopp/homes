@@ -137,6 +137,7 @@ type site struct {
 	gesichter                 *gesichter.Gesichter         // Immich for the contacts (HOMES_IMMICH_*): Fotos, faces, a person per contact; nil, none
 	netz                      *netz.Netz                   // the relations on a contact's page, from the phone books daily (owner 2026-11-09; the net itself is the archive's, ADR 0002); nil, none
 	antworten                 *kontaktantwort.Store        // Kontakt prüfen lassen (owner 2026-11-07): the links and answers, in HOMES_DATA
+	programm                  *pages.Programm              // the Kobo's, as the Containerfile put it into the image; nil, none
 	kontaktURL                string                       // the public page's host (HOMES_KONTAKT_URL, https://<domain>); "", no links
 	// the teaser on the domain itself (owner 2026-11-08): its Host on the public listener (HOMES_TEASER_HOST; "", none),
 	// whom bote-notify tells of a request (HOMES_TEASER_PERSON, box.yml notify.person) and the requests, in HOMES_DATA
@@ -255,7 +256,7 @@ func tabelle(s site) []modul.Route {
 	rs = append(rs, zertifikatRouten(f)...)
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
-			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL, AppVersion: s.napi.AppVersion})})
+			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL, AppVersion: s.napi.AppVersion, Programm: s.programm})})
 	}
 	return rs
 }
@@ -307,7 +308,7 @@ func familyOf(s site) pages.StartConfig {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
 	family.Anzeigen = s.anzeigen
-	family.Programm = pages.KoboProgramm("/kobo.gz") // the Containerfile puts it there
+	family.Programm = s.programm // the Kobo's
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
 	family.Kinder = s.kinder
 	family.Wartet, family.Weg = s.napi.Wartet, s.weg
@@ -826,6 +827,7 @@ func main() {
 	go st.gaeste.Pflegen(ctx, time.Hour)                                        // what a guest kept goes with the invitation
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
+	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)

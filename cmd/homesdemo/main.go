@@ -14,6 +14,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -188,7 +189,7 @@ func main() {
 	}
 	seen := &gesehen.Service{Filme: demoFilme{}, Buecher: hoeren, DAV: cal}
 	live := &pages.Live{}
-	cfg := pages.StartConfig{Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, demoMusik{}, demoMusik{}, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
+	cfg := pages.StartConfig{Programm: koboDemo(), Gesehen: seen, Mix: mix.Open(demoMusik{}, func(context.Context) ([]string, error) { return []string{"m"}, nil }, demoMusik{}, demoMusik{}, dir, time.Local), Einkauf: list, Wuensche: wishes, Discogs: shelves, Podcasts: pods, HA: &ha.Client{URL: fake.URL, Token: "demo"}, Notes: nd, Favorites: favoriten.Open(dir), MusicInbox: inbox,
 		Calendar: cal, Views: ansicht.Open(dir),
 		RadicalePublicURL: "https://caldav.example", Fetcher: abruf.Fetcher{AllowPrivate: true}}
 	// bote-notify (laib#1360): a teaser's request, a link's answer, a tag's wish told; the demo logs it
@@ -705,3 +706,12 @@ func (z *demoZuordnen) Antworte(id int, zeichen, an, von string) error {
 }
 
 func (demoMusik) Frisch(context.Context) ([]listenbrainz.Neu, error) { return nil, nil }
+
+// koboDemo is a program a Kobo could never run, for the page that copies one.
+func koboDemo() *pages.Programm {
+	var b bytes.Buffer
+	g := gzip.NewWriter(&b)
+	g.Write([]byte("demo"))
+	g.Close()
+	return &pages.Programm{Gz: b.Bytes(), Wurzel: map[string][]byte{"usr/local/homes/start": []byte("demo")}}
+}

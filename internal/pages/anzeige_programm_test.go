@@ -27,7 +27,7 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 		t.Fatal(err)
 	}
 	datei := filepath.Join(t.TempDir(), "kobo.gz")
-	if KoboProgramm(datei) != nil {
+	if KoboProgramm(datei, "") != nil {
 		t.Error("a program out of nothing")
 	}
 	var gz bytes.Buffer
@@ -51,7 +51,7 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 	if rec := frage(programmPfad, key, "alt"); rec.Code != 404 {
 		t.Errorf("without one: %d", rec.Code)
 	}
-	cfg.Programm = KoboProgramm(datei)
+	cfg.Programm = KoboProgramm(datei, "")
 	if rec := frage(kinderBildPfad, key, "alt123"); rec.Code != 200 || rec.Header().Get(programmKopf) != summe {
 		t.Errorf("with the picture: %d %v", rec.Code, rec.Header())
 	}

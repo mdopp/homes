@@ -22,6 +22,7 @@ import (
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
+	"github.com/mdopp/homes/internal/texte"
 )
 
 // The household's displays (owner 2026-12-28, homes#637): below AnzeigePfad a
@@ -138,16 +139,18 @@ type (
 		Raum string `json:"raum,omitempty"`
 	}
 	azListe struct {
-		Anzeigen []azEintrag `json:"anzeigen"`
-		Raeume   []string    `json:"raeume"`
-		Stimmen  []azStimme  `json:"stimmen,omitempty"`  // the voice devices, and in which room each stands
-		Leute    []azDing    `json:"leute"`              // whom the asking admin may give a display to
-		Dosen    []azDose    `json:"dosen"`              // the switches one may charge on
-		Vorsicht string      `json:"vorsicht,omitempty"` // what speaks against the plug asked about
-		Auswahl  *azAuswahl  `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
-		Link     string      `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
-		Zahl     string      `json:"zahl,omitempty"`     // six digits that do the same, for a display without a camera
-		Seite    string      `json:"seite,omitempty"`    // the same as a page: it hands out the app, and the app reads the code behind it
+		Anzeigen []azEintrag  `json:"anzeigen"`
+		Raeume   []string     `json:"raeume"`
+		Stimmen  []azStimme   `json:"stimmen,omitempty"`  // the voice devices, and in which room each stands
+		Leute    []azDing     `json:"leute"`              // whom the asking admin may give a display to
+		Dosen    []azDose     `json:"dosen"`              // the switches one may charge on
+		Vorsicht string       `json:"vorsicht,omitempty"` // what speaks against the plug asked about
+		Auswahl  *azAuswahl   `json:"auswahl,omitempty"`  // what a child's player may be given, only when asked
+		Link     string       `json:"link,omitempty"`     // for the QR code, only in the answer that makes it
+		Zahl     string       `json:"zahl,omitempty"`     // six digits that do the same, for a display without a camera
+		Modelle  []lesegeraet `json:"modelle,omitempty"`  // the e-readers somebody may have, none while Homes has no program for one
+		PC       string       `json:"pc,omitempty"`       // the page for the computer one is plugged into
+		Seite    string       `json:"seite,omitempty"`    // the same as a page: it hands out the app, and the app reads the code behind it
 	}
 )
 
@@ -499,7 +502,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 		if !adminFragt(w, r, cfg, person, &f, "Displays einrichten können nur die Admins der Box.", saysAnzeigeNein) {
 			return
 		}
-		out := azListe{Anzeigen: []azEintrag{}, Dosen: anzeigeDosen(r.Context(), cfg)}
+		out := azListe{Dosen: anzeigeDosen(r.Context(), cfg)}
 		out.Raeume, _ = anzeigeRaeume(r.Context(), cfg)
 		if r.Method == http.MethodPost {
 			if err := anzeigenTat(r, cfg, person, f, &out); err != nil {
@@ -516,17 +519,25 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				out.Vorsicht = doseVorsicht(r.Context(), cfg, f.Name)
 			}
 		}
-		if cfg.HA != nil {
-			if states, err := cfg.HA.States(r.Context()); err == nil { // else none is offered; the rest of the page stands
-				reg, _ := cfg.HA.CachedRegistry(r.Context())
-				out.Stimmen = stimmen(states, reg)
-			}
-		}
-		out.Leute = anzeigeLeute(cfg, person)
-		for _, a := range cfg.Anzeigen.Alle() {
-			out.Anzeigen = append(out.Anzeigen, azEintragVon(cfg, a))
-		}
+		out.fuellen(r, cfg, person)
 		fdSagen(w, http.StatusOK, out)
+	}
+}
+
+// fuellen is what stands on the page whatever was done.
+func (l *azListe) fuellen(r *http.Request, cfg StartConfig, person string) {
+	if cfg.HA != nil {
+		if states, err := cfg.HA.States(r.Context()); err == nil { // else none is offered; the rest of the page stands
+			reg, _ := cfg.HA.CachedRegistry(r.Context())
+			l.Stimmen = stimmen(states, reg)
+		}
+	}
+	l.Leute, l.Anzeigen = anzeigeLeute(cfg, person), []azEintrag{}
+	for _, a := range cfg.Anzeigen.Alle() {
+		l.Anzeigen = append(l.Anzeigen, azEintragVon(cfg, a))
+	}
+	if cfg.Programm.neue() {
+		l.Modelle, l.PC = lesegeraete(texte.Von(r)), cmp.Or(cfg.PublicURL, "https://"+r.Host)+GastPrefix+koboSeite
 	}
 }
 
