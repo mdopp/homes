@@ -188,3 +188,12 @@ func druck(b *image.Gray, p punkt) *image.Gray {
 	}
 	return c
 }
+
+// wachWird says in r that it wakes up: joining the network takes seconds.
+func wachWird(b *image.Gray, r image.Rectangle) {
+	draw.Draw(b, r, image.White, image.Point{}, draw.Src)
+	zeilen := umbrechen(textSchrift, saysWach, r.Dx()-40)
+	for i, l := range zeilen {
+		schreiben(b, textSchrift, r.Min.X+(r.Dx()-breit(textSchrift, l))/2, r.Min.Y+r.Dy()/2+10+(2*i-len(zeilen)+1)*17, l, color.Black)
+	}
+}
