@@ -77,3 +77,12 @@ func TestDerKoboErfaehrtVomNeuenProgramm(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+// Nur vier Zahlen kommen ins Protokoll, nichts sonst, was jemand hineinschreibt.
+func TestWachRE(t *testing.T) {
+	for s, will := range map[string]bool{"412 530 900 1": true, "": false, "412 530": false, "1 2 3 4\nx": false, "a b c d": false} {
+		if wachRE.MatchString(s) != will {
+			t.Errorf("%q", s)
+		}
+	}
+}

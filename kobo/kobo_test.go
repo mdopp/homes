@@ -118,6 +118,22 @@ func TestTheNetworksOfWlanTxt(t *testing.T) {
 	}
 }
 
+// What let it in last is tried first, briefly and twice; then everything.
+func TestTheWayThatWorkedComesFirst(t *testing.T) {
+	ns := []netz{{Name: "a"}, {Name: "b"}}
+	if vs := versuche(ns); len(vs) != 4 || vs[0] != (versuch{0, "CCMP", 15 * time.Second}) || vs[3].i != 1 {
+		t.Errorf("the first time: %v", vs)
+	}
+	ns[0].Gruppe = "TKIP"
+	vs := versuche(ns)
+	if len(vs) != 6 || vs[0] != (versuch{0, "TKIP", 5 * time.Second}) || vs[1] != vs[0] || vs[2].lang != 15*time.Second {
+		t.Errorf("once it worked: %v", vs)
+	}
+	if versuche(nil) != nil {
+		t.Error("no network, and it tries")
+	}
+}
+
 func TestAnEmptyClockDoesNotRefuseEveryCertificate(t *testing.T) {
 	if zeit(time.Unix(0, 0)).Year() < 2026 {
 		t.Error("1970")
@@ -149,7 +165,10 @@ func (b *brett) letztes() *image.Gray {
 	defer b.mu.Unlock()
 	return b.bilder[len(b.bilder)-1]
 }
-func (b *brett) verbinden() error    { b.an++; return b.netz }
+func (b *brett) verbinden() (string, error) {
+	b.an++
+	return "400 500 900 1", b.netz
+}
 func (b *brett) trennen()            { b.aus++ }
 func (b *brett) akku() (int, bool)   { return 50, true }
 func (b *brett) merken(s string)     { b.schluesel = append(b.schluesel, s) }
@@ -164,6 +183,7 @@ type haus struct {
 	wach     bool   // it gives no leave to sleep
 	ruhten   []bool // which touches said they woke it
 	akku     int
+	wie      []string // how long joining took, as they said it
 	wieder   string
 	schild   string
 	tasten   []string
@@ -202,6 +222,9 @@ func (h *haus) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Ruhte   bool
 	}
 	json.NewDecoder(r.Body).Decode(&in)
+	if w := r.Header.Get("X-Homes-Wach"); w != "" {
+		h.wie = append(h.wie, w)
+	}
 	if h.programm != "" && r.Header.Get(programmKopf) != "" {
 		w.Header().Set(programmKopf, h.programm)
 	}
@@ -319,6 +342,19 @@ func TestTheFingerGoesToHomesAndItsPictureComesBack(t *testing.T) {
 	}
 	if h.akku != 50 {
 		t.Error("the battery was not said")
+	}
+}
+
+func TestItSaysHowLongWakingTook(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now().Add(-11 * time.Minute)
+	s.still()
+	if s.finger(punkt{30, 40}); b.an != 1 || len(h.wie) != 1 || h.wie[0] != "400 500 900 1" {
+		t.Errorf("%d %v", b.an, h.wie)
+	}
+	if s.finger(punkt{30, 40}); len(h.wie) != 1 {
+		t.Error("said twice")
 	}
 }
 

@@ -229,6 +229,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 			azFehler(w, http.StatusUnauthorized, saysAnzeigeWeg)
 		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
 			cfg.Programm.nennen(w, r)
+			wachSagen(r, a.ID)
 			if cfg.Kinder != nil && a.Kinder != nil {
 				cfg.Kinder.kinder(w, r, cfg, a)
 			} else {

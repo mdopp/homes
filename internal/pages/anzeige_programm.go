@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"time"
 
 	"github.com/mdopp/homes/internal/anzeige"
@@ -21,9 +22,19 @@ import (
 const (
 	programmPfad = AnzeigePfad + "/programm"
 	programmKopf = "X-Homes-Programm"
+	wachKopf     = "X-Homes-Wach" // a reader joined the network: radio, network, address in ms, and the tries
 	// the day of its last change (owner 2026-12-30: „die version sollte aber bitte auch das datum des builds darstellen“)
 	programmVomKopf = "X-Homes-Programm-Vom"
 )
+
+var wachRE = regexp.MustCompile(`^\d{1,6}( \d{1,6}){3}$`)
+
+// wachSagen keeps in the log how long a reader took to wake up (owner 2026-12-30: up to 60 s).
+func wachSagen(r *http.Request, id string) {
+	if wie := r.Header.Get(wachKopf); wachRE.MatchString(wie) {
+		protokoll.Printf("homes: anzeige %s: awake, radio, network, address in ms, tries: %s", protokoll.Wort(id), wie)
+	}
+}
 
 // Programm is the Kobo's program as it lies in Homes' image.
 type Programm struct {

@@ -36,7 +36,8 @@ func klient() *http.Client {
 	pool := x509.NewCertPool()
 	pool.AppendCertsFromPEM(wurzeln)
 	return &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: pool, Time: func() time.Time { return zeit(time.Now()) }}}}
+		IdleConnTimeout: time.Minute, // one from before a sleep is dead, and nobody says so
+		TLSClientConfig: &tls.Config{RootCAs: pool, ClientSessionCache: tls.NewLRUClientSessionCache(2), Time: func() time.Time { return zeit(time.Now()) }}}}
 }
 
 var (
@@ -50,6 +51,7 @@ type homes struct {
 	server    string
 	schluesel string
 	marke     string          // of the picture shown
+	wach      string          // how long joining the network took, for Homes' log; said once
 	ruhe      time.Duration   // so long without a finger the radio may go off; 0: never, the page has a clock
 	wieder    time.Time       // when the picture is another one, zero: not said
 	wecken    time.Time       // when an alarm goes, though the radio rests; zero: none
@@ -79,6 +81,10 @@ func (h *homes) fragen(art, pfad string, was any, marke string) (int, http.Heade
 	if h.ich != "" {
 		r.Header.Set(programmKopf, h.ich)
 		r.Header.Set("X-Homes-Programm-Vom", gebaut)
+	}
+	if h.wach != "" {
+		r.Header.Set("X-Homes-Wach", h.wach)
+		h.wach = ""
 	}
 	if marke != "" {
 		r.Header.Set("If-None-Match", marke)
