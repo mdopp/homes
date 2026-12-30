@@ -401,10 +401,18 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   hear), a lamp (the lamps, blinds and plugs of the display's own room, as on
   the room's page) and an alarm clock (a dial, the digits small beside it, the
   next alarm below). What plays shows how far it is, a book in its chapters:
-  the arrows go from chapter to chapter, a finger on the picture opens the
-  list of chapters or episodes, what was heard has a tick.
+  the arrows go from chapter to chapter, else from episode to episode. A
+  podcast is a stack like a series (owner 2026-12-30): a finger shows its
+  episodes with their own pictures, at the page of the one heard last, and only
+  a finger on one of them plays. The sign opposite the house opens the chapters,
+  else the episodes or volumes. An episode's chapters (`internal/podcasts/kapitel.go`)
+  are its sound's (ID3), else the list its feed names or holds, else the times in
+  its words; most have none. Every page behind the signs has the house at the top
+  left, which leads to the first page, and every list says its page of how many.
   **The alarm** (`internal/anzeige/wecker.go`, `pages/anzeige_wecker.go`) is
-  set only there: time, weekdays, on or off; without a day it rings once. The
+  set only there: time, weekdays, on or off; without a day it rings once. Nothing
+  holds before „Fertig“, the house leaves it as it was, and where „Fertig“ was the
+  next page has nothing to touch. The
   box's own voice (a `tts.` entity of Home Assistant that is not Google's or a
   cloud's) says good morning on the child's speaker every 12 s, from half as
   loud as the parents allow up to that, until „Ich bin wach“, the key or 15
@@ -4418,7 +4426,9 @@ that room ends the waiting.
 - **A file** is only ever one of that book's audio files, by its id; a link
   out of the folder is not followed.
 - **A book on a speaker** is played by Music Assistant, which reads the same
-  folder (`filesystem_local`) and knows a book by the path of its first file;
+  folder (`filesystem_local`) and knows a book by the path of its first file
+  (where it refuses that one as „a later chapter“, because a volume has its own number there: by
+  the next files, a book of one file as a single piece);
   its order follows the same rule.
 - **A speaker** (Home Assistant's media players that take an address; no
   television, one of two of the same device) plays the publisher's address,

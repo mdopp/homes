@@ -14,11 +14,12 @@ import (
 // What a field does there.
 const (
 	Reiter    = "reiter"  // to the page ID: KindMedien, KindRaum, KindUhr
-	Folgen    = "folgen"  // the chapters or episodes of what plays
+	Folgen    = "folgen"  // its chapters, or what else is in its series
 	WeckAn    = "weckan"  // the alarm on or off
 	WeckZeit  = "weckum"  // ID minutes later, or earlier
 	WeckTag   = "wecktag" // the day ID, 0 a Sunday, on or off
 	WeckSeite = "weckstellen"
+	WeckGilt  = "weckfertig" // what was set there holds from now on
 	Wach      = "wach"
 	Schlummer = "schlummer"
 )
@@ -144,6 +145,14 @@ func (b *blatt) oben(an string) {
 	}
 }
 
+// kindKopf is the top of every page behind a sign: the house, always there and
+// always the way back, and where one is.
+func (b *blatt) kindKopf(titel string) {
+	b.haus(60, 56)
+	b.feld(image.Rect(0, 0, 130, 108), Regal, "")
+	b.zeile(titel, 34, 130, 68, Breite-rand-130)
+}
+
 const teileMeiste = 14 // more chapters than these are no parts any more, only dust
 
 // weit is how far it is: a part for each chapter, filled up to now.
@@ -189,22 +198,25 @@ func (b *blatt) unten(s *Stueck) {
 	b.feld(image.Rect(156, leiste, 280, Hoehe), tun, "")
 }
 
-// weiterblaettern are the arrows on the right of the bar, with a dot for each page between them.
+// weiterblaettern are the arrows on the right of the bar, and between them
+// where one is: the page of how many, and a bar with the part that is seen.
 func (b *blatt) weiterblaettern(seite, seiten int) {
 	if seiten < 2 {
 		return
 	}
-	b.pfeil(370, leiste+80, false, seite > 0)
-	b.pfeil(530, leiste+80, true, seite < seiten-1)
-	for i := range seiten {
-		enge := min(11, 48/float32(seiten-1)) // between the arrows, however many they are
-		b.punkt(450+float32(2*i-seiten+1)*enge, leiste+80, min(7, enge*0.8), i == seite)
-	}
+	b.pfeil(336, leiste+80, false, seite > 0)
+	b.pfeil(554, leiste+80, true, seite < seiten-1)
+	const x, w = 391, 108
+	s := zahl(seite+1) + "/" + zahl(seiten)
+	b.wort(s, 30, x+(w-breit(s, 30))/2, leiste+78, color.Black)
+	b.bk(color.Gray{0xaa}, x, leiste+96, w, 10, 5)
+	l := max(16, w/float32(seiten))
+	b.bk(color.Black, x+(w-l)*float32(seite)/float32(seiten-1), leiste+96, l, 10, 5)
 	if seite > 0 {
-		b.feld(image.Rect(300, leiste, 430, Hoehe), Seite, zahl(seite-1))
+		b.feld(image.Rect(284, leiste, 388, Hoehe), Seite, zahl(seite-1))
 	}
 	if seite < seiten-1 {
-		b.feld(image.Rect(470, leiste, Breite, Hoehe), Seite, zahl(seite+1))
+		b.feld(image.Rect(500, leiste, Breite, Hoehe), Seite, zahl(seite+1))
 	}
 }
 
@@ -299,25 +311,18 @@ func Uhr(h, m int, w Weck) (*image.Gray, []Feld) {
 	s := uhrzeit(h, m)
 	b.wort(s, 38, Breite-rand-breit(s, 38), 70, color.Black)
 	b.uhr(Breite/2, 376, 252, h, m, 40)
-	c, g := color.Color(color.Black), color.Color(color.White)
-	if w.An {
-		c, g = g, c
-	}
-	b.bk(g, 0, leiste, Breite, Hoehe-leiste, 0)
+	b.bk(color.Black, rand, leiste, Breite-2*rand, 3, 1)
+	// on the left: a second tap on „Fertig“, which is on the right, does nothing here
+	b.bk(color.Black, rand, leiste+24, 176, 108, 20)
+	b.wort("Stellen", 32, rand+(176-breit("Stellen", 32))/2, leiste+90, color.White)
+	b.feld(image.Rect(0, leiste, 212, Hoehe), WeckSeite, "")
 	if !w.An {
-		b.bk(color.Black, rand, leiste, Breite-2*rand, 3, 1)
+		b.wort("Kein Wecker", 34, 236, leiste+90, color.Black)
+		return b.Gray, b.felder
 	}
-	b.wecker(c, g, 82, leiste+76, 1.5)
-	wann, wort := "Wecker ist aus", "aus"
-	if w.An {
-		wann, wort = w.Wann, "an"
-	}
-	b.wort(w.um(), 64, 156, leiste+82, c)
-	b.wort(kurz(wann, 24, 270), 24, 156, leiste+118, c)
-	b.schalter(w.An, 450, leiste+44, c, g)
-	b.wort(wort, 24, 498-breit(wort, 24)/2, leiste+124, c)
-	b.feld(image.Rect(0, leiste, 430, Hoehe), WeckSeite, "")
-	b.feld(image.Rect(430, leiste, Breite, Hoehe), WeckAn, "")
+	b.wecker(color.Black, color.White, 272, leiste+76, 1.3)
+	b.wort(w.um(), 60, 330, leiste+78, color.Black)
+	b.wort(kurz(w.Wann, 24, Breite-rand-330), 24, 330, leiste+116, color.Black)
 	return b.Gray, b.felder
 }
 
@@ -331,54 +336,54 @@ func (b *blatt) schalter(an bool, x, y float32, c, g color.Color) {
 	b.scheibe(g, x+70, y+26, 18)
 }
 
-// WeckStellen is where a child sets the alarm: hours, minutes, days.
+// WeckStellen is where a child sets the alarm: hours, minutes, days. Nothing
+// holds before „Fertig“, so a finger that slipped in changes nothing.
 func WeckStellen(w Weck) (*image.Gray, []Feld) {
 	b := neu()
-	b.uhr(Breite/2, 210, 78, w.Stunde, w.Minute, 0)
+	b.kindKopf("Wecker stellen")
+	b.uhr(Breite/2, 246, 74, w.Stunde, w.Minute, 0)
 	for i, wert := range []string{strconv.Itoa(w.Stunde), uhrzeit(0, w.Minute)[2:]} {
 		x, schritt := 118+i*364, []int{60, 5}[i]
 		for _, d := range []int{1, -1} {
-			y := float32(210 - 140*d)
+			y := float32(246 - 104*d)
 			b.flaeche(color.Black, func(z *pfad) {
-				vieleck(z, float32(x-46), y+float32(22*d), float32(x+46), y+float32(22*d), float32(x), y-float32(30*d))
+				vieleck(z, float32(x-42), y+float32(18*d), float32(x+42), y+float32(18*d), float32(x), y-float32(26*d))
 			})
-			b.feld(image.Rect(x-118, int(y)-68, x+118, int(y)+68), WeckZeit, strconv.Itoa(d*schritt))
+			b.feld(image.Rect(x-118, 204-96*d, x+118, 300-96*d), WeckZeit, strconv.Itoa(d*schritt))
 		}
-		b.wort(wert, 110, x-breit(wert, 110)/2, 249, color.Black)
+		b.wort(wert, 100, x-breit(wert, 100)/2, 282, color.Black)
 	}
 	for i := range 7 {
 		tag, x := (i+1)%7, rand+i*80
 		c := color.Color(color.Black)
-		b.bk(color.Black, float32(x), 440, 72, 100, 16)
+		b.bk(color.Black, float32(x), 424, 72, 92, 16)
 		if w.Tage[tag] {
 			c = color.White
 		} else {
-			b.bk(color.White, float32(x+3), 443, 66, 94, 13)
+			b.bk(color.White, float32(x+3), 427, 66, 86, 13)
 		}
 		s := []string{"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"}[tag]
-		b.wort(s, 30, x+(72-breit(s, 30))/2, 501, c)
-		b.feld(image.Rect(x-4, 430, x+76, 550), WeckTag, zahl(tag))
+		b.wort(s, 30, x+(72-breit(s, 30))/2, 481, c)
+		b.feld(image.Rect(x-4, 416, x+76, 524), WeckTag, zahl(tag))
 	}
+	wann := "Der Wecker bleibt aus."
 	if w.Wann != "" {
-		b.mitte("Klingelt "+w.Wann, 26, 594, Breite-2*rand)
+		wann = "Klingelt " + w.Wann + "."
 	}
-	an, wort := color.Color(color.Black), "Wecker ist aus"
-	b.bk(color.Black, rand, 630, 340, 146, 24)
+	b.mitte(wann, 26, 564, Breite-2*rand)
+	b.mitte("Tippe auf „Fertig“, dann gilt es.", 24, 602, Breite-2*rand)
+	wort := "Aus"
 	if w.An {
-		an, wort = color.White, "Wecker ist an"
-		b.wecker(an, color.Black, 92, 703, 1.3)
-	} else {
-		b.bk(color.White, rand+3, 633, 334, 140, 21)
-		b.wecker(an, color.White, 92, 703, 1.3)
+		wort = "An"
 	}
-	for i, z := range umbruch(wort, 32, 190) {
-		b.wort(z, 32, 156, 694+i*40, an)
-	}
-	b.feld(image.Rect(rand, 620, 364, Hoehe), WeckAn, "")
-	b.bk(color.Black, 380, 630, 196, 146, 24)
-	b.haken(color.White, 478, 684)
-	b.wort("Fertig", 30, 478-breit("Fertig", 30)/2, 748, color.White)
-	b.feld(image.Rect(380, 620, 576, Hoehe), Reiter, KindUhr)
+	b.wecker(color.Black, color.White, 74, 703, 1.3)
+	b.schalter(w.An, 136, 677, color.Black, color.White)
+	b.wort(wort, 32, 250, 714, color.Black)
+	b.feld(image.Rect(0, 630, 330, Hoehe), WeckAn, "")
+	b.bk(color.Black, 356, 636, 220, 136, 24)
+	b.haken(color.White, 466, 686)
+	b.wort("Fertig", 32, 466-breit("Fertig", 32)/2, 748, color.White)
+	b.feld(image.Rect(346, 630, Breite, Hoehe), WeckGilt, "")
 	return b.Gray, b.felder
 }
 
@@ -396,18 +401,16 @@ func Klingelt(gruss string, h, m int) (*image.Gray, []Feld) {
 	return b.Gray, b.felder
 }
 
-// Zeile is a chapter or an episode.
+// Zeile is a chapter.
 type Zeile struct {
 	ID, Text string
 	Gehoert  bool
 }
 
-// Liste draws the chapters or episodes of s, an the one that plays; seite below 0 is its page.
+// Liste draws the chapters of s, an the one that plays; seite below 0 is its page.
 func Liste(s Stueck, zs []Zeile, an, seite int) (*image.Gray, []Feld) {
 	b := neu()
-	b.haus(60, 62)
-	b.feld(image.Rect(0, 0, 130, 120), Regal, "")
-	b.zeile(s.Titel, 34, 130, 74, Breite-rand-130)
+	b.kindKopf(s.Titel)
 	if seite < 0 {
 		seite = an / JeListe
 	}
@@ -428,10 +431,8 @@ func Liste(s Stueck, zs []Zeile, an, seite int) (*image.Gray, []Feld) {
 				b.haken(c, 536, float32(y+46))
 			}
 		}
-		if len(s.Kapitel) > 0 { // a chapter has its number, an episode its name
-			b.wort(zahl(n+1), 40, x, y+60, c)
-			x += 22 + max(40, breit(zahl(n+1), 40))
-		}
+		b.wort(zahl(n+1), 40, x, y+60, c)
+		x += 22 + max(40, breit(zahl(n+1), 40))
 		teile := umbruch(z.Text, 26, 500-x)
 		if len(teile) > 2 {
 			teile = []string{teile[0], kurz(teile[1]+" "+teile[2], 26, 500-x)}

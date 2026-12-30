@@ -43,17 +43,17 @@ func id3(version byte, frames ...string) []byte {
 		}
 		body.WriteString(frames[i])
 		if version == 4 {
-			body.Write(sync7(len(inhalt)))
+			body.Write(ID3Zahl(len(inhalt)))
 		} else {
 			binary.Write(&body, binary.BigEndian, uint32(len(inhalt)))
 		}
 		body.Write([]byte{0, 0})
 		body.Write(inhalt)
 	}
-	return append(append([]byte{'I', 'D', '3', version, 0, 0}, sync7(body.Len())...), body.Bytes()...)
+	return append(append([]byte{'I', 'D', '3', version, 0, 0}, ID3Zahl(body.Len())...), body.Bytes()...)
 }
 
-func sync7(n int) []byte {
+func ID3Zahl(n int) []byte {
 	return []byte{byte(n >> 21 & 127), byte(n >> 14 & 127), byte(n >> 7 & 127), byte(n & 127)}
 }
 

@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -15,17 +16,20 @@ func kindSeiten() map[string]func() (*image.Gray, []Feld) {
 	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Liste: true}
 	dinge := []RaumDing{{"1", "Deckenlicht", "Aus", false, Deckenlicht}, {"2", "Nachtlicht", "An · 20 %", true, Nachtlicht}, {"3", "Sterne", "Aus", false, Sterne}, {"4", "Rollo", "Offen", true, Rollo}, {"5", "Steckdose am Bett", "Aus", false, Dose}}
 	kapitel := []Zeile{{"0", "Los geht es", true}, {"1", "Im Regen", true}, {"2", "Der alte Turm", false}, {"3", "Wer ist da, und warum klopft er so spät noch an die Tür vom Baumhaus?", false}, {"4", "Wieder zu Hause", false}}
-	folgen := append(append([]Zeile{}, kapitel...), kapitel...)
+	folgen := make([]Ding, 145)
+	for i := range folgen {
+		folgen[i] = Ding{ID: strconv.Itoa(i), Titel: []string{"Warum ist der Mond so hell?", "Wie schlafen eigentlich die Fische im großen Meer?", "Woher kommt der Wind", "Der Regenwurm"}[i%4], Weit: []float64{1, 0.4, 0, 0}[i%4]}
+	}
 	schule := [7]bool{1: true, 2: true, 3: true, 4: true, 5: true}
 	an, aus := Weck{true, 6, 45, schule, "morgen, Dienstag"}, Weck{false, 7, 0, schule, ""}
 	return map[string]func() (*image.Gray, []Feld){
-		"alle":            func() (*image.Gray, []Feld) { return Covers(ds, 0, &buch, false) },
-		"alle-viele":      func() (*image.Gray, []Feld) { return Covers(viele, 1, &pod, false) },
-		"reihe":           func() (*image.Gray, []Feld) { return Covers(viele, 0, &buch, true) },
+		"alle":            func() (*image.Gray, []Feld) { return Covers(ds, 0, &buch, "") },
+		"alle-viele":      func() (*image.Gray, []Feld) { return Covers(viele, 1, &pod, "") },
+		"reihe":           func() (*image.Gray, []Feld) { return Covers(viele, 0, &buch, "Die Waldbande") },
 		"spieler":         func() (*image.Gray, []Feld) { return Spielt(buch) },
 		"spieler-podcast": func() (*image.Gray, []Feld) { return Spielt(pod) },
 		"kapitel":         func() (*image.Gray, []Feld) { return Liste(buch, kapitel, 2, -1) },
-		"folgen":          func() (*image.Gray, []Feld) { return Liste(pod, folgen, 0, 1) },
+		"folgen":          func() (*image.Gray, []Feld) { return Covers(folgen, 14, &pod, "Sternenfunk") },
 		"raum":            func() (*image.Gray, []Feld) { return KinderRaum(dinge, "", 0, &buch) },
 		"raum-leer":       func() (*image.Gray, []Feld) { return KinderRaum(nil, "Hier gibt es nichts zu schalten.", 0, nil) },
 		"uhr":             func() (*image.Gray, []Feld) { return Uhr(19, 24, an) },

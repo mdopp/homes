@@ -156,6 +156,15 @@ func TestSenderUndBuchUeberMusicAssistant(t *testing.T) {
 	if wo, da, _, err := l.Holen(ctx, k, buch); err != nil || !da || wo != 700 {
 		t.Errorf("taken back: %v %v %v", wo, da, err)
 	}
+	f.MANimmtNicht("filesystem_local://audiobook/") // „a later chapter“: the volume's own number is above 1
+	if sprung, _, err := l.Spielen(ctx, k, buch, 60, Worte{}); err != nil || sprung != SprungJa {
+		t.Fatalf("a refused book: %q %v", sprung, err)
+	}
+	c = f.Calls()
+	if x := c[len(c)-2].Data; x["media_type"] != "track" || !slices.Equal(x["media_id"].([]any), []any{"filesystem_local://track/H. M./Der Wal/01 - Auf See.mp3"}) {
+		t.Errorf("as one piece: %+v", x)
+	}
+	f.MANimmtNicht("")
 	f.SetRegistries(nil, nil, []map[string]any{{"entity_id": k, "platform": "cast"}})
 	l.HA = &ha.Client{URL: f.URL, Token: "ha"}
 	if _, _, err := l.Spielen(ctx, k, buch, 0, Worte{}); err != ErrKeinBuch {

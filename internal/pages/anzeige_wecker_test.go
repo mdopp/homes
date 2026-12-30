@@ -12,6 +12,7 @@ import (
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/buecher/buecherfake"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 )
@@ -105,8 +106,20 @@ func TestWeckerAmDisplay(t *testing.T) {
 	}
 	tippen(kinderbild.WeckSeite, "")
 	tippen(kinderbild.WeckZeit, "-5") // 6:55, and on
-	tippen(kinderbild.WeckTag, "6")   // Saturday, too
+	tippen(kinderbild.Regal, "")      // a finger that slipped in changes nothing
+	if h := ruf(""); h.Get(weckKopf) != "" {
+		t.Error("an alarm nobody confirmed")
+	}
 	tippen(kinderbild.Reiter, kinderbild.KindUhr)
+	tippen(kinderbild.WeckSeite, "")
+	tippen(kinderbild.WeckZeit, "-5")
+	tippen(kinderbild.WeckTag, "6") // Saturday, too
+	tippen(kinderbild.WeckGilt, "")
+	x, _ := cfg.Anzeigen.Wer(key)
+	_, fertig := k.malen(t.Context(), cfg, x)
+	if f, ok := kinderbild.Wo(fertig, 466, 704); ok {
+		t.Errorf("a second tap on „Fertig“ meets %+v", f)
+	}
 	if h := tippen(kinderbild.Reiter, kinderbild.KindMedien); h.Get(weckKopf) != strconv.Itoa(55*60*1000) {
 		t.Errorf("the reader is told when: %v", h)
 	}
@@ -143,7 +156,9 @@ func TestWeckerAmDisplay(t *testing.T) {
 		t.Errorf("tomorrow again: %+v", k.weckBild(x, cfg.Now()))
 	}
 	tippen(kinderbild.Reiter, kinderbild.KindUhr)
+	tippen(kinderbild.WeckSeite, "")
 	tippen(kinderbild.WeckAn, "")
+	tippen(kinderbild.WeckGilt, "")
 	if h := ruf(""); h.Get(weckKopf) != "" {
 		t.Error("it is off")
 	}
@@ -179,7 +194,7 @@ func TestKapitelAmKinderdisplay(t *testing.T) {
 	if st.Folge != "Der Sturm" && st.Folge != "02 - Der Sturm" || len(st.Kapitel) != 3 || !st.Vor || !st.Zurueck || !st.Liste {
 		t.Errorf("%+v", st)
 	}
-	zs, an := k.zeilen(t.Context(), a, s, st)
+	zs, an := k.zeilen(s, st)
 	if an != 1 || len(zs) != 3 || !zs[0].Gehoert || zs[1].Gehoert {
 		t.Errorf("%d %+v", an, zs)
 	}
@@ -187,9 +202,11 @@ func TestKapitelAmKinderdisplay(t *testing.T) {
 		ab      float64
 		d, will int
 	}{{700, 1, 2}, {700, -1, 1}, {602, -1, 0}, {3, -1, 0}} {
-		s.ab = x.ab
-		if n := k.nachbar(t.Context(), a, s, x.d); n != x.will {
-			t.Errorf("from %v by %d: chapter %d, not %d", x.ab, x.d, n, x.will)
+		s.ab = x.ab // the speaker has not said where it is yet
+		k.setzen(a.ID, func(neu *kinderStand) { *neu = s })
+		k.springen(daheim.Erlaubt(t.Context()), a, s, x.d)
+		if ab := k.lesen(a.ID).ab; ab != bs[0].Kapitel[x.will].Start {
+			t.Errorf("from %v by %d: to %v, not chapter %d", x.ab, x.d, ab, x.will)
 		}
 	}
 }

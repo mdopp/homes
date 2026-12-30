@@ -24,7 +24,7 @@ func TestCovers(t *testing.T) {
 		tun      string
 	}{"nothing": {0, 0, ""}, "one": {1, 0, "oeffnen:a"}, "first page": {6, 0, "oeffnen:a oeffnen:b oeffnen:c oeffnen:d seite:1"},
 		"last page": {6, 1, "oeffnen:e oeffnen:f seite:0"}, "past the end": {6, 9, "oeffnen:e oeffnen:f seite:0"}} {
-		b, fs := Covers(dinge(x.n), x.seite, nil, false)
+		b, fs := Covers(dinge(x.n), x.seite, nil, "")
 		var tun []string
 		for _, f := range fs {
 			if f.Tun != Reiter { // the signs above are always there
@@ -35,7 +35,7 @@ func TestCovers(t *testing.T) {
 			t.Errorf("%s: %v", name, tun)
 		}
 	}
-	for name, fs := range map[string][]Feld{"covers": zweites(Covers(dinge(12), 1, &Stueck{Spielt: true}, false)), "series": zweites(Covers(dinge(12), 1, &Stueck{Spielt: true}, true)),
+	for name, fs := range map[string][]Feld{"covers": zweites(Covers(dinge(12), 1, &Stueck{Spielt: true}, "")), "series": zweites(Covers(dinge(12), 1, &Stueck{Spielt: true}, "Reihe")),
 		"player": zweites(Spielt(Stueck{Ding: dinge(1)[0], Folge: "Eins", Laut: 3, Vor: true, Zurueck: true}))} {
 		for i, a := range fs {
 			if !a.Wo.In(image.Rect(0, 0, Breite, Hoehe)) || a.Wo.Dx() < 100 || a.Wo.Dy() < 100 {
@@ -80,7 +80,7 @@ func TestCoverSonderlinge(t *testing.T) {
 			}
 			m = g
 		}
-		Covers([]Ding{{ID: "a", Titel: "", Bild: m}}, 0, nil, false)
+		Covers([]Ding{{ID: "a", Titel: "", Bild: m}}, 0, nil, "")
 	}
 	if len(umbruch("", 20, 100)) != 1 || kurz("Donaudampfschifffahrt", 30, 80) == "Donaudampfschifffahrt" {
 		t.Error("the words")
@@ -88,21 +88,21 @@ func TestCoverSonderlinge(t *testing.T) {
 }
 
 // Eine Reihe sieht aus wie mehrere Bilder übereinander; in ihr führt das
-// Zeichen in der Mitte wieder hinaus, auch wenn es nur eine Seite gibt.
+// Haus oben links wieder hinaus, wie auf jeder Seite hinter den Zeichen.
 func TestReihe(t *testing.T) {
 	ds := dinge(2)
 	ds[0].Mehrere = true
-	mit, _ := Covers(ds, 0, nil, false)
+	mit, _ := Covers(ds, 0, nil, "")
 	ds[0].Mehrere = false
-	ohne, _ := Covers(ds, 0, nil, false)
+	ohne, _ := Covers(ds, 0, nil, "")
 	if bytes.Equal(mit.Pix, ohne.Pix) {
 		t.Error("a series looks like one book")
 	}
-	for n, will := range map[int]string{3: "regal", 12: "seite regal seite"} {
-		_, fs := Covers(dinge(n), n/12, nil, true)
+	for n, will := range map[int]string{3: "regal", 12: "regal seite seite"} {
+		_, fs := Covers(dinge(n), n/12, nil, "Reihe")
 		var tun []string
-		for _, x := range []int{340, 445, 550} {
-			if f, ok := Wo(fs, x, 730); ok {
+		for _, p := range [][2]int{{60, 56}, {340, 730}, {550, 730}} {
+			if f, ok := Wo(fs, p[0], p[1]); ok {
 				tun = append(tun, f.Tun)
 			}
 		}

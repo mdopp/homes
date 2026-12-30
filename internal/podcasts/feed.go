@@ -26,6 +26,10 @@ const (
 type Folge struct {
 	ID, Podcast, Titel, Text, Klang string    // ID: the feed's guid, else the sound's address, as the app names a place in it
 	Am                              time.Time // when it was published; zero: the feed does not say
+	Bild                            string    // its own picture's address; "": the podcast's
+	Dauer                           float64   // seconds; 0: the feed does not say
+	kapitel                         []Kapitel // from the feed
+	kapitelVon                      string    // where a list of them lies
 }
 
 type kanal struct {
@@ -129,7 +133,18 @@ func folge(d *xml.Decoder, e xml.StartElement) (Folge, bool) {
 		Summary     []wort `xml:"summary"`
 		PubDate     string `xml:"pubDate"`
 		GUID        string `xml:"guid"`
-		Enclosure   []struct {
+		Bild        []struct {
+			Href string `xml:"href,attr"`
+		} `xml:"image"`
+		Dauer   string `xml:"duration"`
+		Kapitel []struct {
+			URL   string `xml:"url,attr"` // podcast:chapters: a list elsewhere
+			Marke []struct {
+				Start string `xml:"start,attr"`
+				Titel string `xml:"title,attr"`
+			} `xml:"chapter"` // psc:chapters: here
+		} `xml:"chapters"`
+		Enclosure []struct {
 			URL  string `xml:"url,attr"`
 			Type string `xml:"type,attr"`
 		} `xml:"enclosure"`
@@ -137,7 +152,7 @@ func folge(d *xml.Decoder, e xml.StartElement) (Folge, bool) {
 	if d.DecodeElement(&x, &e) != nil {
 		return Folge{}, false
 	}
-	f := Folge{Titel: eigen(x.Title), Text: cmp.Or(eigen(x.Description), eigen(x.Summary)), Am: zeit(x.PubDate)}
+	f := Folge{Titel: strings.Join(strings.Fields(eigen(x.Title)), " "), Text: cmp.Or(eigen(x.Description), eigen(x.Summary)), Am: zeit(x.PubDate)}
 	if len(f.Text) > langWort {
 		f.Text = strings.ToValidUTF8(f.Text[:langWort], "")
 	}
@@ -145,6 +160,19 @@ func folge(d *xml.Decoder, e xml.StartElement) (Folge, bool) {
 		if a := strings.TrimSpace(k.URL); a != "" && f.Klang == "" && !strings.HasPrefix(k.Type, "image/") {
 			f.Klang = a
 		}
+	}
+	for _, b := range x.Bild {
+		f.Bild = cmp.Or(f.Bild, strings.TrimSpace(b.Href))
+	}
+	f.Dauer = sekunden(x.Dauer)
+	for _, k := range x.Kapitel {
+		f.kapitelVon = cmp.Or(f.kapitelVon, strings.TrimSpace(k.URL))
+		for _, m := range k.Marke {
+			f.kapitel = append(f.kapitel, Kapitel{sekunden(m.Start), m.Titel})
+		}
+	}
+	if f.kapitel = ordnen(f.kapitel); f.kapitel == nil {
+		f.kapitel = marken(f.Text, f.Dauer)
 	}
 	f.ID = cmp.Or(strings.TrimSpace(x.GUID), f.Klang)
 	return f, f.Klang != ""

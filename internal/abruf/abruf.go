@@ -19,6 +19,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -243,6 +244,33 @@ type Antwort struct {
 
 // klangWait is how long a station may take to answer.
 const klangWait = 6 * time.Second
+
+// Anfang are the first n bytes of what lies at u: a sound's tag without the sound.
+func (f Fetcher) Anfang(ctx context.Context, u *url.URL, n int64) ([]byte, error) {
+	if err := checkURL(u); err != nil {
+		return nil, err
+	}
+	if !f.AllowPrivate && nachHause(u.Hostname()) {
+		return nil, ErrPrivate
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, ErrNoAddress
+	}
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("Range", "bytes=0-"+strconv.FormatInt(n-1, 10))
+	c := f.client()
+	defer c.CloseIdleConnections()
+	res, err := c.Do(req)
+	if err != nil {
+		return nil, why(u.Hostname(), err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 400 {
+		return nil, ErrNoPage
+	}
+	return io.ReadAll(io.LimitReader(res.Body, n)) // a server that knows no ranges sends all: the rest is not taken
+}
 
 // Klang looks what comes at an address, by the rules of Get, and hears none
 // of it: a stream is left once it said what it is.
