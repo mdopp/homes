@@ -15,6 +15,7 @@ import (
 const (
 	Reiter    = "reiter"  // to the page ID: KindMedien, KindRaum, KindUhr
 	Folgen    = "folgen"  // its chapters, or what else is in its series
+	Zeit      = "zeit"    // to that place in what plays: ID is how far, 0 to 1 (Bei)
 	WeckAn    = "weckan"  // the alarm on or off
 	WeckZeit  = "weckum"  // ID minutes later, or earlier
 	WeckTag   = "wecktag" // the day ID, 0 a Sunday, on or off
@@ -151,6 +152,15 @@ func (b *blatt) kindKopf(titel string) {
 	b.haus(60, 56)
 	b.feld(image.Rect(0, 0, 130, 108), Regal, "")
 	b.zeile(titel, 34, 130, 68, Breite-rand-130)
+}
+
+// Bei is the field f where a finger at x met it: on the bar that says how far
+// it is, the finger says how far it shall be.
+func (f Feld) Bei(x int) Feld {
+	if f.Tun == Zeit {
+		f.ID = strconv.FormatFloat(min(1, max(0, float64(x-rand)/float64(Breite-2*rand))), 'f', 4, 64)
+	}
+	return f
 }
 
 const teileMeiste = 14 // more chapters than these are no parts any more, only dust

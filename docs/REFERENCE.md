@@ -393,7 +393,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   there by itself (owner 2026-12-30). Its picture (`internal/buecher/reihenbild.go`) is `cover.jpg`, `folder.jpg` or
   `reihe.jpg` (or `.png`) beside its volumes, else Deezer's under exactly the series' name (`internal/deezer`, asked once and
   kept in `HOMES_DATA/buchbilder/`; none is asked for again after 30 days), else its first volume's cover. An audiobook
-  without a cover gets Deezer's the same way, in the background, only where the series (or author) is the same and the title, or one title holds the other and the volume's number does not differ. A podcast needs no subscription. It is set
+  without a cover gets Deezer's the same way, in the background, only where the series (or author) is the same and the title (umlauts, spaces and hyphens aside), or one title holds the other and the volume's number does not differ. A podcast needs no subscription. It is set
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.
@@ -401,7 +401,8 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   hear), a lamp (the lamps, blinds and plugs of the display's own room, as on
   the room's page) and an alarm clock (a dial, the digits small beside it, the
   next alarm below). What plays shows how far it is, a book in its chapters:
-  the arrows go from chapter to chapter, else from episode to episode. A
+  the arrows go from chapter to chapter, else from episode to episode, and a
+  finger on the bar goes to that place in a book or an episode. A
   podcast is a stack like a series (owner 2026-12-30): a finger shows its
   episodes with their own pictures, at the page of the one heard last, and only
   a finger on one of them plays. The sign opposite the house opens the chapters,
