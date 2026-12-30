@@ -146,9 +146,7 @@ func (k *kobo) verbinden() (string, error) {
 			continue
 		}
 		drin := time.Since(ab)
-		// here and not in the script: a new program comes over the air, the script does not
-		exec.Command("udhcpc", "-S", "-i", schnittstelle(), "-s", "/etc/udhcpc.d/default.script", "-t", "15", "-T", "1", "-A", "1", "-b", "-q").Run()
-		if adresse() {
+		if k.adresseHolen(k.netze[v.i]) {
 			if v.i > 0 || k.netze[0].Gruppe != v.gruppe { // the one that works comes first from now on
 				k.netze[0], k.netze[v.i] = k.netze[v.i], k.netze[0]
 				k.netze[0].Gruppe = v.gruppe
