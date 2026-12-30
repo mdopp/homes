@@ -123,7 +123,9 @@ func TestAusblick(t *testing.T) {
 }
 
 // Fragt jemand das Sprachgerät im Raum nach dem Wetter, zeigen es die Displays
-// dieses Raums sofort; auch ein Timer und ein Lied wecken sie, eine Lampe nicht.
+// dieses Raums sofort; auch ein Timer,
+// ein Lied, eine Lampe und jemand, der ins Zimmer kommt, wecken sie; ein Fenster
+// nicht, und nicht, dass sich niemand mehr bewegt.
 func TestAnzeigenHorchen(t *testing.T) {
 	fake := hafake.New("t")
 	t.Cleanup(fake.Close)
@@ -146,6 +148,8 @@ func TestAnzeigenHorchen(t *testing.T) {
 	for _, x := range []func(){
 		func() { fake.Change("timer_list.kueche", "1", nil) },
 		func() { fake.Change("media_player.kueche", "playing", map[string]any{"media_title": "Mondlied"}) },
+		func() { fake.Change("light.kueche", "on", nil) },
+		func() { fake.Change("binary_sensor.kueche", "on", map[string]any{"device_class": "motion"}) },
 		func() { fake.Ereignis(zeigenEreignis, map[string]any{"was": "wetter", "raum": "Küche"}) },
 	} {
 		x()
@@ -158,11 +162,13 @@ func TestAnzeigenHorchen(t *testing.T) {
 	if was, _, rest := s.Zeigt("Küche", time.Now()); was != anzeige.Wetter || rest > 15*time.Second || rest < 10*time.Second {
 		t.Errorf("%q %v", was, rest)
 	}
-	fake.Change("light.kueche", "on", nil)
+	fake.Change("light.kueche", "on", map[string]any{"brightness": 80})
+	fake.Change("binary_sensor.kueche", "off", map[string]any{"device_class": "motion"})
+	fake.Change("binary_sensor.fenster", "on", map[string]any{"device_class": "window"})
 	fake.Ereignis(zeigenEreignis, map[string]any{"was": "tanzen", "raum": "Bad"})
 	kurz, aus := context.WithTimeout(ctx, 150*time.Millisecond)
 	defer aus()
 	if s.Warten(kurz, stand) != stand {
-		t.Error("a lamp or something unknown woke them")
+		t.Error("something they do not show woke them")
 	}
 }

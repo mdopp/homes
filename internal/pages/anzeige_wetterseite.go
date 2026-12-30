@@ -162,7 +162,9 @@ var zeigtWas = map[string]time.Duration{anzeige.Wetter: 15 * time.Second}
 const zeigenEreignis = "homes_zeigen"
 
 // AnzeigenHorchen tells the waiting displays at once what is new in Home
-// Assistant: a timer set by voice, a song, or what a voice device was asked.
+// Assistant: a timer set by voice, a song, what a voice device was asked, and
+// what a dark display wakes up for: somebody moves, or a lamp goes on or off
+// (owner 2026-12-30: „30-60 sekunden bis der screen wieder da ist“).
 // Without a display it listens to nothing. Until ctx ends.
 func AnzeigenHorchen(ctx context.Context, h *ha.Client, s *anzeige.Store, pause time.Duration) {
 	if h == nil || s == nil {
@@ -177,6 +179,15 @@ func AnzeigenHorchen(ctx context.Context, h *ha.Client, s *anzeige.Store, pause 
 		case "media_player":
 			titel, _ := z.Attributes["media_title"].(string)
 			was += "\n" + titel
+		case "light":
+		case "binary_sensor":
+			if klasse, _ := z.Attributes["device_class"].(string); !slices.Contains(jemandArten, klasse) {
+				return
+			}
+			if was != "on" { // that nobody moves any more is no hurry
+				war[z.EntityID] = was
+				return
+			}
 		default:
 			return
 		}
