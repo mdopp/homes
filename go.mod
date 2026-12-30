@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/mdopp/gestaltung v0.5.0
-	golang.org/x/image v0.45.0
+	golang.org/x/image v0.49.0
 	rsc.io/qr v0.2.0
 	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
