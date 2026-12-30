@@ -159,7 +159,7 @@ func TestAnzeigeKinder(t *testing.T) {
 		t.Errorf("pause: %s", s)
 	}
 	// its radio: on while something plays, else a moon says that it sleeps, and
-	// the finger that wakes it means what it saw
+	// the finger that wakes it does nothing else
 	ruht := func() string {
 		return ruf(imWLAN, kinderTippPfad, `{"taste":"ruht"}`, "").Header().Get(ruhtKopf)
 	}
@@ -169,19 +169,18 @@ func TestAnzeigeKinder(t *testing.T) {
 	if ruht() == "" || cfg.Kinder.lesen(a.ID).spieler {
 		t.Error("no moon on the first page")
 	}
-	wecken := func(x, y string) {
-		ruf(imWLAN, kinderTippPfad, `{"x":`+x+`,"y":`+y+`,"ruhte":true}`, "")
+	if rec := ruf(imWLAN, kinderTippPfad, `{"x":210,"y":730,"ruhte":true}`, ""); rec.Code != 200 || rec.Header().Get(ruhtKopf) != "" {
+		t.Errorf("it does not wake: %d", rec.Code)
 	}
-	wecken("210", "730")
+	if s, _, _ := stand(); s != "paused" {
+		t.Errorf("the finger on the moon started what lay under it: %s", s)
+	}
+	tippen("210", "730")
 	if s, _, _ := stand(); s != "playing" {
-		t.Errorf("the finger that woke it was lost: %s", s)
+		t.Errorf("awake, a finger counts: %s", s)
 	}
 	if h := ruf(imWLAN, kinderBildPfad, "", "").Header(); h.Get(schlafKopf) != "" || ruht() != "" {
 		t.Error("it sleeps while something plays")
-	}
-	wecken("210", "730") // on the picture there was „on“, now there is „pause“
-	if s, _, _ := stand(); s != "playing" {
-		t.Error("a finger on an old picture did what it did not mean")
 	}
 	cfg.Kinder.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 	tippen("300", "590")

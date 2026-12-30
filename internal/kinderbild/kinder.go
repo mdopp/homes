@@ -457,10 +457,10 @@ func Liste(s Stueck, zs []Zeile, an, seite int) (*image.Gray, []Feld) {
 }
 
 // Ruht draws on a finished page that the reader sleeps, and says where: there
-// it writes itself that it wakes up. The whole page fades behind a white
-// chequerboard (owner 2026-12-30: „fast alles erkennbar, aber definitiv ein
-// anderes bild“), of single dots: with larger squares small text frays. The
-// moon alone stays black.
+// it writes itself that it wakes up. The page fades behind a white chequerboard
+// (owner 2026-12-30: „fast alles erkennbar, aber definitiv ein anderes bild“),
+// of single dots: with larger squares small text frays. Over it lies the moon,
+// large: nothing can be done here now but wake it.
 func Ruht(m *image.Gray) image.Rectangle {
 	for y := range Hoehe {
 		for x := range Breite {
@@ -469,11 +469,14 @@ func Ruht(m *image.Gray) image.Rectangle {
 			}
 		}
 	}
-	b, wo := &blatt{Gray: m}, image.Rect(396, 0, Breite, 108)
-	x := float32(wo.Min.X+wo.Max.X) / 2
-	b.scheibe(color.Black, x, 40, 28)
-	b.scheibe(color.White, x+14, 31, 24)
-	const wort = "Ich schlafe"
-	b.wort(wort, 22, int(x)-breit(wort, 22)/2, 98, color.Black)
-	return wo
+	const x, y = Breite / 2, Hoehe / 2
+	b := &blatt{Gray: m}
+	b.scheibe(color.White, x, y, 288)
+	b.scheibe(color.Black, x, y, 276)
+	b.scheibe(color.White, x, y, 268)
+	b.scheibe(color.Black, x-14, y-70, 136)
+	b.scheibe(color.White, x+50, y-112, 116)
+	b.mitteIn(44, true, "Ich schlafe", x, y+132)
+	b.mitteIn(26, false, "Tipp mich an", x, y+176)
+	return image.Rect(x-170, y+84, x+170, y+190)
 }

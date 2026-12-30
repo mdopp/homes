@@ -372,10 +372,10 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   player it pauses and goes on, `"lang"` leads to the covers, and no sign hangs. `X-Homes-Schlaf` is
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock, or something plays, and it may not. Before that it asks
-  (`POST …/tipp {"taste":"ruht"}`, owner 2026-12-30): the answer is the first page with a
-  moon and „Ich schlafe“ on a page faded behind a white chequerboard (owner 2026-12-30), and `X-Homes-Ruht` is where the reader writes „Ich wache auf …“ when a
+  (`POST …/tipp {"taste":"ruht"}`, owner 2026-12-30): the answer is the first page
+  faded behind a white chequerboard, over it a large moon and „Ich schlafe“ (owner 2026-12-30), and `X-Homes-Ruht` is where the reader writes „Ich wache auf …“ when a
   finger wakes it; without that header it stays on. The finger is sent with
-  `"ruhte":true` and counts if the page still offers what it saw there. The Kobo's program: `kobo/README.md`. It says which
+  `"ruhte":true` and only wakes: the moon lay over everything. The Kobo's program: `kobo/README.md`. It says which
   it runs with `X-Homes-Programm` (SHA-256) and of which day with `X-Homes-Programm-Vom`, is answered with Homes' own, and fetches
   that at `GET /napi/anzeige/programm` (gzip) when it is another one; the menu says it.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`

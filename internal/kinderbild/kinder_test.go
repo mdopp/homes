@@ -53,31 +53,24 @@ func TestZeitleiste(t *testing.T) {
 	}
 }
 
-// Auf jeder Seite des Kindes liegt jedes Feld auf dem Schirm, ist groß genug
-// für einen Kinderfinger und liegt auf keinem anderen. Mit SEITEN=<Ordner>
-// legt der Test die Seiten als Bilder dorthin.
-func TestDerMondVerdecktNichts(t *testing.T) {
+// Schläft der Kobo, liegt der Mond groß über allem, und die Seite dahinter ist
+// blass, aber noch zu erkennen.
+func TestDerMondLiegtUeberAllem(t *testing.T) {
 	pause := Stueck{Ding: Ding{ID: "b", Titel: "Das Baumhaus"}, Dauer: 3000, Stelle: 1300}
-	m, fs := Covers([]Ding{{ID: "1", Titel: "Die Waldbande", Mehrere: true}, {ID: "2", Titel: "Drachenfreunde", Mehrere: true}, {ID: "3", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "4", Titel: "Sternenfunk", Weit: 1}}, 0, &pause, "")
+	m, _ := Covers([]Ding{{ID: "1", Titel: "Die Waldbande", Mehrere: true}, {ID: "2", Titel: "Drachenfreunde", Mehrere: true}, {ID: "3", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "4", Titel: "Sternenfunk", Weit: 1}}, 0, &pause, "")
 	vorher := append([]uint8{}, m.Pix...)
 	wo := Ruht(m)
-	for _, f := range fs {
-		if f.Wo.Overlaps(wo) {
-			t.Errorf("%s %s lies under the moon", f.Tun, f.ID)
-		}
-	}
 	mond, dunkel, blieb := 0, 0, 0
 	for i := range vorher {
-		switch p := image.Pt(i%m.Stride, i/m.Stride); {
-		case p.In(wo):
-			if vorher[i] != 255 {
-				t.Fatalf("the moon lies on something at %v", p)
-			}
+		dx, dy := i%m.Stride-Breite/2, i/m.Stride-Hoehe/2
+		switch weit := dx*dx + dy*dy; {
+		case weit < 260*260:
 			if m.Pix[i] == 0 {
 				mond++
 			}
+		case weit < 290*290: // its edge
 		case m.Pix[i] != vorher[i] && m.Pix[i] != 255:
-			t.Fatalf("something new at %v", p)
+			t.Fatalf("something new at %d %d", i%m.Stride, i/m.Stride)
 		case vorher[i] < 128:
 			dunkel++
 			if m.Pix[i] == vorher[i] {
@@ -85,11 +78,14 @@ func TestDerMondVerdecktNichts(t *testing.T) {
 			}
 		}
 	}
-	if mond < 500 {
-		t.Error("no moon")
+	if a := float64(mond) / (Breite * Hoehe); a < 0.05 {
+		t.Errorf("the moon is small: %.2f of the page", a)
 	}
-	if a := float64(blieb) / float64(dunkel); a < 0.45 || a > 0.55 { // faded, and still to be read (owner 2026-12-30)
+	if a := float64(blieb) / float64(dunkel); a < 0.45 || a > 0.55 {
 		t.Errorf("%.2f of what is dark stayed", a)
+	}
+	if c := (image.Rectangle{Max: image.Pt(Breite, Hoehe)}); !wo.In(c) || wo.Dx() < 300 || wo.Dy() < 80 {
+		t.Errorf("no room to say that it wakes up: %v", wo)
 	}
 	if dir := os.Getenv("SEITEN"); dir != "" {
 		f, err := os.Create(filepath.Join(dir, "kind-schlaeft.png"))
@@ -101,6 +97,9 @@ func TestDerMondVerdecktNichts(t *testing.T) {
 	}
 }
 
+// Auf jeder Seite des Kindes liegt jedes Feld auf dem Schirm, ist groß genug
+// für einen Kinderfinger und liegt auf keinem anderen. Mit SEITEN=<Ordner>
+// legt der Test die Seiten als Bilder dorthin.
 func TestSeitenDesKindes(t *testing.T) {
 	for name, malen := range kindSeiten() {
 		m, fs := malen()
