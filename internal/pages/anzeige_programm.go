@@ -8,7 +8,8 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/anzeige"
@@ -27,12 +28,24 @@ const (
 	programmVomKopf = "X-Homes-Programm-Vom"
 )
 
-var wachRE = regexp.MustCompile(`^\d{1,6}( \d{1,6}){3}$`)
+// wachZeiten are what a reader said: four numbers and nothing else.
+func wachZeiten(s string) (z [4]int, ok bool) {
+	teile := strings.Split(s, " ")
+	for i, t := range teile {
+		n, err := strconv.Atoi(t)
+		if len(teile) != len(z) || err != nil || n < 0 || n > 999999 {
+			return z, false
+		}
+		z[i] = n
+	}
+	return z, true
+}
 
-// wachSagen keeps in the log how long a reader took to wake up (owner 2026-12-30: up to 60 s).
+// wachSagen keeps in the log how long a reader took to wake up (owner
+// 2026-12-30: up to 60 s); as numbers, for the log blackens text.
 func wachSagen(r *http.Request, id string) {
-	if wie := r.Header.Get(wachKopf); wachRE.MatchString(wie) {
-		protokoll.Printf("homes: anzeige %s: awake, radio, network, address in ms, tries: %s", protokoll.Wort(id), wie)
+	if z, ok := wachZeiten(r.Header.Get(wachKopf)); ok {
+		protokoll.Printf("homes: anzeige %s: awake, radio %d ms, network %d ms, address %d ms, tries %d", protokoll.Wort(id), z[0], z[1], z[2], z[3])
 	}
 }
 
