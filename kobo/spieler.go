@@ -21,7 +21,7 @@ const (
 // geraet is what the player needs of the Kobo; the tests have another.
 type geraet interface {
 	zeigen(b *image.Gray, wo []image.Rectangle, ganz bool)
-	verbinden() error // joins the network, errKeinNetz when it knows none
+	verbinden() (wie string, err error) // joins the network, errKeinNetz when it knows none
 	trennen()
 	akku() (int, bool)
 	merken(schluessel string)
@@ -150,9 +150,14 @@ func (s *spieler) laufen() string {
 	}
 }
 
+func (s *spieler) verbinden() (err error) {
+	s.h.wach, err = s.g.verbinden()
+	return err
+}
+
 // netz joins, or says what is missing.
 func (s *spieler) netz() string {
-	err := s.g.verbinden()
+	err := s.verbinden()
 	if s.an = err == nil; s.an {
 		return ""
 	}
@@ -320,7 +325,7 @@ func (s *spieler) still() string {
 // holen is Homes' picture, over a new connection where the old one was given up.
 func (s *spieler) holen() (*image.Gray, error) {
 	if !s.an {
-		if err := s.g.verbinden(); err != nil {
+		if err := s.verbinden(); err != nil {
 			return nil, err
 		}
 		s.an = true
@@ -354,7 +359,7 @@ func (s *spieler) tat(gleich *image.Gray, tun func() (*image.Gray, error)) strin
 		s.zeigen(gleich, false)
 	}
 	if !s.an {
-		if err := s.g.verbinden(); err != nil {
+		if err := s.verbinden(); err != nil {
 			return nochmal
 		}
 		s.an = true

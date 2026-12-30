@@ -375,7 +375,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   (`POST …/tipp {"taste":"ruht"}`, owner 2026-12-30): the answer is the first page
   faded behind a white chequerboard, over it a large moon and „Ich schlafe“ (owner 2026-12-30), and `X-Homes-Ruht` is where the reader writes „Ich wache auf …“ when a
   finger wakes it; without that header it stays on. The finger is sent with
-  `"ruhte":true` and only wakes: the moon lay over everything. Its battery, as the display said it in the last half hour (`POST /napi/anzeige {"tun":"akku"}`), stands in the head of a room's page with its number behind the menu, and on a child's pages with the tabs. The Kobo's program: `kobo/README.md`. It says which
+  `"ruhte":true` and only wakes: the moon lay over everything. Its battery, as the display said it in the last half hour (`POST /napi/anzeige {"tun":"akku"}`), stands in the head of a room's page with its number behind the menu, and on a child's pages with the tabs. The Kobo's program: `kobo/README.md`. After joining the network it says once how long that took (`X-Homes-Wach`: radio, network, address in ms, tries), for Homes' log. It says which
   it runs with `X-Homes-Programm` (SHA-256) and of which day with `X-Homes-Programm-Vom`, is answered with Homes' own, and fetches
   that at `GET /napi/anzeige/programm` (gzip) when it is another one; the menu says it.
   A tablet that is a child's player finds `bild: true` in `GET /napi/anzeige`
