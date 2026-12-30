@@ -38,6 +38,7 @@ import (
 	"github.com/mdopp/homes/internal/buecher"
 	"github.com/mdopp/homes/internal/bumper"
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/deezer"
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/discogs"
 	"github.com/mdopp/homes/internal/einkauf"
@@ -411,6 +412,23 @@ func eigenOf(s site) func(string, *modul.Kann) {
 	}
 }
 
+// regalVon is the audiobooks' shelf; a series without a picture in its folder gets Deezer's.
+func regalVon(dataDir string) *buecher.Regal {
+	r := buecher.FromEnv(dataDir)
+	if r == nil {
+		return nil
+	}
+	d := deezer.New(abruf.Fetcher{})
+	r.Aussen = func(ctx context.Context, name string) ([]byte, error) {
+		raw, err := d.Bild(ctx, name)
+		if errors.Is(err, deezer.ErrKeines) {
+			err = buecher.ErrKeinBild
+		}
+		return raw, err
+	}
+	return r
+}
+
 // adressLogin is a login fit for an address, as laib's templates/paperless takes one.
 var adressLogin = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 
@@ -660,7 +678,7 @@ func main() {
 	hh.Version = Version
 	var pods *podcasts.Service
 	if pods = podcasts.FromEnv(dataDir); pods != nil {
-		hh.Podcasts, cfg.Hoeren, cfg.Radio = pods, player.Open(buecher.FromEnv(dataDir), dataDir), radio.FromEnv()
+		hh.Podcasts, cfg.Hoeren, cfg.Radio = pods, player.Open(regalVon(dataDir), dataDir), radio.FromEnv()
 	}
 	gs := gesehenFromEnv(hh.Calendar, cfg.Hoeren)
 	if hh.Calendar != nil {

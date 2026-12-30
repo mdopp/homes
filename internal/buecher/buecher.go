@@ -9,6 +9,7 @@ package buecher
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -83,12 +84,15 @@ type Datei struct {
 type Regal struct {
 	Ordner string
 	Now    func() time.Time // tests; nil: time.Now
+	// Aussen has a series' picture by its name, ErrKeinBild where it has none; nil: nobody is asked.
+	Aussen func(ctx context.Context, name string) ([]byte, error)
 
 	ablage  string
 	mu      sync.Mutex
 	buecher []Buch
 	gelesen time.Time
-	bild    sync.Mutex // one cover made small at a time
+	bild    sync.Mutex           // one cover made small at a time
+	spaeter map[string]time.Time // Aussen did not answer: a series' picture is asked for again then
 }
 
 // frisch is how long a look at the folder holds.
@@ -390,7 +394,7 @@ const (
 	hoechstPixel = 50 << 20
 )
 
-// Titelbild is a book's cover as a JPEG, at most 800 wide; ErrKeinBuch
+// Titelbild is a book's cover as a JPEG, at most 800 wide; ErrKeinBild
 // without one.
 func (r *Regal) Titelbild(buch string) ([]byte, error) {
 	b, err := r.Eines(buch)
@@ -398,7 +402,7 @@ func (r *Regal) Titelbild(buch string) ([]byte, error) {
 		return nil, err
 	}
 	if b.Bild == "" {
-		return nil, ErrKeinBuch
+		return nil, ErrKeinBild
 	}
 	f, err := r.oeffnen(b, b.Bild)
 	if err != nil {
@@ -416,11 +420,11 @@ func (r *Regal) Titelbild(buch string) ([]byte, error) {
 	}
 	c, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil || c.Width < 1 || c.Height < 1 || c.Width > hoechstPixel/c.Height {
-		return nil, ErrKeinBuch
+		return nil, ErrKeinBild
 	}
 	m, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return nil, ErrKeinBuch
+		return nil, ErrKeinBild
 	}
 	if c.Width > bildBreite {
 		klein := image.NewRGBA(image.Rect(0, 0, bildBreite, max(1, c.Height*bildBreite/c.Width)))
