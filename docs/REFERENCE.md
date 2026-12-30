@@ -390,7 +390,9 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   what the directories have for the words in `name` (`gruppe` suche), the shelf's
   series (`art` reihe, `internal/buecher/reihe.go`) and its books (`reihe`: the
   series one is of). A series is one cover the child opens, and a new volume is
-  there by itself (owner 2026-12-30). A podcast needs no subscription. It is set
+  there by itself (owner 2026-12-30). Its picture (`internal/buecher/reihenbild.go`) is `cover.jpg`, `folder.jpg` or
+  `reihe.jpg` (or `.png`) beside its volumes, else Deezer's under exactly the series' name (`internal/deezer`, asked once and
+  kept in `HOMES_DATA/reihenbilder/`; none is asked for again after 30 days), else its first volume's cover. A podcast needs no subscription. It is set
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.

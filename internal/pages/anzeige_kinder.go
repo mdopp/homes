@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"image"
 	_ "image/gif" // covers come as any of these
 	_ "image/jpeg"
@@ -655,12 +656,17 @@ func (k *KinderSpieler) cover(ctx context.Context, von string, d anzeige.Ding) i
 	}
 	ctx, ende := context.WithTimeout(ctx, 8*time.Second)
 	defer ende()
-	raw, err := k.coverRoh(ctx, von, d)
+	raw, sicher, err := k.coverRoh(ctx, von, d)
 	if err != nil {
-		protokoll.Printf("homes: anzeige: a cover: %v", err)
+		if !errors.Is(err, buecher.ErrKeinBild) {
+			protokoll.Printf("homes: anzeige: a cover: %v", err)
+		}
 		return nil // asked again next time
 	}
 	m = kinderKlein(raw)
+	if !sicher {
+		return m
+	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.covers == nil || len(k.covers) > 200 {
@@ -670,29 +676,29 @@ func (k *KinderSpieler) cover(ctx context.Context, von string, d anzeige.Ding) i
 	return m
 }
 
-func (k *KinderSpieler) coverRoh(ctx context.Context, von string, d anzeige.Ding) (raw []byte, err error) {
+// coverRoh is its picture as it comes; sicher: there will be no better one.
+func (k *KinderSpieler) coverRoh(ctx context.Context, von string, d anzeige.Ding) (raw []byte, sicher bool, err error) {
+	sicher = true
 	switch {
-	case d.Art == anzeige.Reihe:
-		if bs := k.baende(d.ID); len(bs) > 0 {
-			return k.Regal.Titelbild(bs[0].ID)
-		}
+	case d.Art == anzeige.Reihe && k.Regal != nil:
+		return k.Regal.Reihenbild(ctx, d.ID)
 	case d.Art == anzeige.Buch && k.Regal != nil:
-		return k.Regal.Titelbild(d.ID)
+		raw, err = k.Regal.Titelbild(d.ID)
 	case d.Art == anzeige.Podcast && k.Pods != nil:
 		var adresse string
 		if _, adresse, err = k.Pods.Podcast(ctx, d.ID); err != nil || adresse == "" {
-			return nil, err
+			return nil, true, err
 		}
 		u, err := url.Parse(adresse)
 		if err != nil {
-			return nil, err
+			return nil, true, err
 		}
 		f := k.Pods.Fetch
 		f.Max = 12 << 20
 		_, _, raw, _, err = f.Get(ctx, u)
-		return raw, err
+		return raw, true, err
 	}
-	return raw, err
+	return raw, sicher, err
 }
 
 // kinderKlein is the picture in raw at the size it is drawn; nil when it is
