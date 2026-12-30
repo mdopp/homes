@@ -86,13 +86,15 @@ func (r *Regal) bildDatei(art, id string) string {
 	return filepath.Join(filepath.Dir(r.ablage), "buchbilder", art+"-"+id) // both are Homes' own
 }
 
-// behalten is the picture kept on the box, else what holen has, kept from then
-// on, also that there is none. sicher: it stays so.
+// keins is kept where there is no picture. An empty file was that before
+// titles were compared as they are now: it is asked for once more.
+const keins = "-"
+
 func (r *Regal) behalten(art, id string, holen func() ([]byte, error)) (raw []byte, sicher bool) {
 	datei := r.bildDatei(art, id)
-	if i, err := os.Stat(datei); err == nil && (i.Size() > 0 || r.now().Sub(i.ModTime()) < keinBildLang) {
+	if i, err := os.Stat(datei); err == nil && (i.Size() > int64(len(keins)) || i.Size() > 0 && r.now().Sub(i.ModTime()) < keinBildLang) {
 		raw, err := os.ReadFile(datei)
-		if len(raw) == 0 {
+		if string(raw) == keins {
 			raw = nil
 		}
 		return raw, err == nil
@@ -115,7 +117,11 @@ func (r *Regal) behalten(art, id string, holen func() ([]byte, error)) (raw []by
 		return nil, false
 	}
 	if err := os.MkdirAll(filepath.Dir(datei), 0o700); err == nil {
-		os.WriteFile(datei, raw, 0o600) // empty: there is none; not kept: asked again
+		inhalt := raw
+		if len(raw) == 0 {
+			inhalt = []byte(keins)
+		}
+		os.WriteFile(datei, inhalt, 0o600) // not kept: asked again
 	}
 	return raw, true
 }

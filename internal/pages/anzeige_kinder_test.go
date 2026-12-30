@@ -131,7 +131,15 @@ func TestAnzeigeKinder(t *testing.T) {
 		t.Errorf("from outside: %d", rec.Code)
 	}
 
-	tippen("150", "200") // the first cover
+	tippen("150", "200") // the podcast: its episodes, as a series' volumes
+	x, _ := cfg.Anzeigen.Wer(key)
+	if ds, _, kopf := cfg.Kinder.offen(t.Context(), x, cfg.Kinder.lesen(a.ID)); len(ds) != 5 || kopf != "Waldfunk" || ds[0].Titel != "Folge 5" {
+		t.Errorf("in %q: %+v", kopf, ds)
+	}
+	if s, _, _ := stand(); s != "idle" {
+		t.Error("it plays before anybody chose one")
+	}
+	tippen("150", "200") // the newest
 	bis("the newest, not louder than allowed", func() bool { s, was, laut := stand(); return s == "playing" && was == folge5 && laut == 0.4 })
 	bis("it knows that it plays", func() bool {
 		x, _ := cfg.Anzeigen.Wer(key)
@@ -175,6 +183,16 @@ func TestAnzeigeKinder(t *testing.T) {
 		}
 		return false
 	})
+
+	tippen("540", "60") // the sign opposite the house: what else there is
+	if s := cfg.Kinder.lesen(a.ID); s.spieler || s.reihe != "podcast:"+feed {
+		t.Errorf("not the episodes: %+v", s)
+	}
+	tippen("60", "60") // the house
+	if s := cfg.Kinder.lesen(a.ID); s.spieler || s.reihe != "" {
+		t.Errorf("not the first page: %+v", s)
+	}
+	cfg.Kinder.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 
 	// somebody plays something else there: it is not the child's to stop
 	bis("started", func() bool {
@@ -257,8 +275,8 @@ func TestKinderReihe(t *testing.T) {
 	tun := func(was, id string) { k.tun(daheim.Erlaubt(ctx), cfg, a, kinderbild.Feld{Tun: was, ID: id}) }
 	sieht := func(will int, drin bool) {
 		t.Helper()
-		if ds, _, in := k.offen(a, k.lesen(a.ID)); len(ds) != will || in != drin {
-			t.Errorf("%d covers, in a series %v; want %d %v", len(ds), in, will, drin)
+		if ds, _, kopf := k.offen(ctx, a, k.lesen(a.ID)); len(ds) != will || (kopf != "") != drin {
+			t.Errorf("%d covers, in %q; want %d %v", len(ds), kopf, will, drin)
 		}
 	}
 	sieht(2, false)

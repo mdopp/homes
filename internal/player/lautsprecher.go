@@ -3,7 +3,9 @@ package player
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -195,6 +197,9 @@ func (l *Lautsprecher) kurzWeg(s ha.State) bool {
 // buchVorn begins an audiobook's address: buch:<its id on the shelf>.
 const buchVorn = "buch:"
 
+// maDatei begins what Music Assistant calls a file of the audiobooks' folder.
+const maDatei = "filesystem_local://"
+
 // BuchAdresse is the audiobook id's address for Spielen.
 func BuchAdresse(id string) string { return buchVorn + id }
 
@@ -229,7 +234,7 @@ func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, ur
 		if err != nil {
 			return "", "", "", err
 		}
-		uri, art = "filesystem_local://audiobook/"+b.Erste(), "audiobook" // Music Assistant calls a book by its first file
+		uri, art = maDatei+"audiobook/"+b.Erste(), "audiobook" // Music Assistant calls a book by its first file
 	} else if l.Sender != nil && l.Sender(ctx, adresse) {
 		uri, art = adresse, "radio"
 	} else {
@@ -243,6 +248,40 @@ func (l *Lautsprecher) ziel(ctx context.Context, id, adresse string) (player, ur
 		return "", "", "", ErrKeinBuch
 	}
 	return id, "", "radio", nil
+}
+
+// buchWege are the other names Music Assistant may know a book by, each its
+// uri and kind: it refuses a file whose number is above 1 as a later chapter
+// of another, though a volume of a series often has its own number there. The
+// next files then, and a book of one file as a single piece.
+func (l *Lautsprecher) buchWege(adresse string) (out [][2]string) {
+	b, err := l.Buch(strings.TrimPrefix(adresse, buchVorn))
+	if err != nil {
+		return nil
+	}
+	if len(b.Dateien) == 1 {
+		return [][2]string{{maDatei + "track/" + b.Erste(), "track"}}
+	}
+	for _, d := range b.Dateien[1:min(len(b.Dateien), 4)] {
+		out = append(out, [2]string{maDatei + "audiobook/" + path.Join(b.Ordner, d.Name), "audiobook"})
+	}
+	return out
+}
+
+// beiMALegen has Music Assistant play adresse, a book by the first of its names that is taken.
+func (l *Lautsprecher) beiMALegen(ctx context.Context, id, adresse, uri, art string) (kontext string, err error) {
+	wege := [][2]string{{uri, art}}
+	var nein *ha.Error
+	for i := 0; i < len(wege); i++ {
+		kontext, err = l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": []string{wege[i][0]}, "media_type": wege[i][1], "enqueue": "replace"})
+		if err == nil || !errors.As(err, &nein) {
+			break
+		}
+		if i == 0 && art == "audiobook" {
+			wege = append(wege, l.buchWege(adresse)...)
+		}
+	}
+	return kontext, err
 }
 
 // Spielen plays adresse on the speaker from ab seconds on, and says whether
@@ -264,7 +303,7 @@ func (l *Lautsprecher) Spielen(ctx context.Context, id, adresse string, ab float
 	vorher := inhalt(s)
 	lief := s.State == "playing" && !(l.war(id).adresse == adresse && l.war(id).inhalt == vorher) // the same again keeps its name
 	if uri != "" {
-		kontext, err = l.HA.Call(ctx, musicAssistant, "play_media", map[string]any{"entity_id": id, "media_id": []string{uri}, "media_type": art, "enqueue": "replace"})
+		kontext, err = l.beiMALegen(ctx, id, adresse, uri, art)
 	} else {
 		daten := map[string]any{"entity_id": id, "media_content_id": adresse, "media_content_type": "music"}
 		if reg, _ := l.HA.CachedRegistry(ctx); worte.Titel != "" && reg.Platforms[id] == "cast" {

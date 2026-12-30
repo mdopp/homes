@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -101,12 +102,51 @@ func (c *Client) Cover(ctx context.Context, reihe, titel, autor string) ([]byte,
 	if err != nil {
 		return nil, err
 	}
+	fast := "" // no title is the same, but one holds the other
 	for _, x := range ts {
-		if Kern(x.Titel, reihe) == kern && strings.Contains(blank(x.Von.Name+" "+x.Titel), blank(wer)) && x.Cover != "" && !strings.Contains(x.Cover, "/cover//") {
+		if !strings.Contains(blank(x.Von.Name+" "+x.Titel), blank(wer)) || x.Cover == "" || strings.Contains(x.Cover, "/cover//") {
+			continue
+		}
+		k := Kern(x.Titel, reihe)
+		if k == kern {
 			return c.get(ctx, x.Cover)
 		}
+		if fast == "" && fastGleich(k, kern, nummer(x.Titel, reihe), nummer(titel, reihe)) {
+			fast = x.Cover
+		}
 	}
-	return nil, ErrKeines
+	if fast == "" {
+		return nil, ErrKeines
+	}
+	return c.get(ctx, fast)
+}
+
+const genugTitel = 10 // letters; a shorter title is in too many others
+
+// fastGleich says whether one title holds the other whole, as with „(Teil 1)“
+// or a subtitle more; the volume's number has to be the same where both say one.
+func fastGleich(a, b string, na, nb int) bool {
+	if na > 0 && nb > 0 && na != nb || min(len(a), len(b)) < genugTitel {
+		return false
+	}
+	a, b = " "+a+" ", " "+b+" "
+	return strings.Contains(a, b) || strings.Contains(b, a)
+}
+
+var nummerRE = regexp.MustCompile(`^(?:folge |band |teil )?0*(\d{1,3}) `)
+
+// nummer is the volume's at the begin of a title, after the series' name; 0: it says none.
+func nummer(titel, reihe string) int {
+	k := strings.TrimPrefix(worte(titel)+" ", worte(reihe)+" ")
+	if m := nummerRE.FindStringSubmatch(k); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	return 0
+}
+
+func worte(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
 }
 
 var folgeRE = regexp.MustCompile(`^(?:folge|band|teil|nr|episode|cd)?\s*\d+\s+`)
@@ -114,9 +154,6 @@ var folgeRE = regexp.MustCompile(`^(?:folge|band|teil|nr|episode|cd)?\s*\d+\s+`)
 // Kern is what a story itself is called: its title without the series, its
 // number, what stands in brackets, case and signs.
 func Kern(titel, reihe string) string {
-	worte := func(s string) string {
-		return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
-	}
 	k, vorn := worte(klammerRE.ReplaceAllString(titel, ""))+" ", worte(reihe)+" "
 	for range 2 { // "Name 12 - …" and "12 - Name - …"
 		if vorn != " " {

@@ -104,19 +104,22 @@ func Wo(fs []Feld, x, y int) (Feld, bool) {
 	return Feld{}, false
 }
 
-// Covers draws page seite (from 0) of dinge, and below it what plays, if
-// anything. The books of a series (inReihe) have no signs above them, but the house.
-func Covers(dinge []Ding, seite int, laeuft *Stueck, inReihe bool) (*image.Gray, []Feld) {
+// Covers draws what there is to hear, four a page. kopf is the series that is
+// open, "" on the first page: the house then stands where the signs are else,
+// and a name has two lines, for the volumes differ in it.
+func Covers(dinge []Ding, seite int, laeuft *Stueck, kopf string) (*image.Gray, []Feld) {
 	b := neu()
 	seiten := max(1, (len(dinge)+JeSeite-1)/JeSeite)
 	seite = min(max(seite, 0), seiten-1)
-	g, links, oben, abstand := kachel, rand, rand, kachel+rand
-	if !inReihe {
+	g, links := 212, 60
+	if kopf == "" {
 		b.oben(KindMedien)
-		g, links, oben, abstand = 212, 60, 114, 268
+	} else {
+		b.kindKopf(kopf)
+		g, links = 196, 68
 	}
 	for i, d := range ausschnitt(dinge, seite, JeSeite) {
-		x, y := links+(i%2)*abstand, oben+(i/2)*(g+48)
+		x, y := links+(i%2)*268, 114+(i/2)*268
 		r := image.Rect(x, y, x+g, y+g)
 		if d.Mehrere {
 			b.stapel(r, d)
@@ -124,24 +127,22 @@ func Covers(dinge []Ding, seite int, laeuft *Stueck, inReihe bool) (*image.Gray,
 			b.cover(r, d)
 		}
 		b.gehoert(r, d.Weit)
-		b.zeile(d.Titel, 24, x, y+g+30, g)
+		if kopf == "" {
+			b.zeile(d.Titel, 24, x, y+g+30, g)
+		} else {
+			teile := umbruch(d.Titel, 22, 244)
+			if len(teile) > 2 {
+				teile = []string{teile[0], kurz(teile[1]+" "+teile[2], 22, 244)}
+			}
+			for k, s := range teile {
+				s = kurz(s, 22, 244)
+				b.zeile(s, 22, x+(g-breit(s, 22))/2, y+g+25+k*26, 244)
+			}
+		}
 		b.feld(image.Rect(x, y, x+g, y+g+40), Oeffnen, d.ID)
 	}
 	b.unten(laeuft)
-	if !inReihe {
-		b.weiterblaettern(seite, seiten)
-		return b.Gray, b.felder
-	}
-	b.haus(445, leiste+80) // the way out in the middle, where the dots are else
-	b.feld(image.Rect(390, leiste+12, 500, Hoehe), Regal, "")
-	b.pfeil(340, leiste+80, false, seite > 0)
-	b.pfeil(550, leiste+80, true, seite < seiten-1)
-	if seite > 0 {
-		b.feld(image.Rect(285, leiste+12, 390, Hoehe), Seite, zahl(seite-1))
-	}
-	if seite < seiten-1 {
-		b.feld(image.Rect(500, leiste+12, Breite, Hoehe), Seite, zahl(seite+1))
-	}
+	b.weiterblaettern(seite, seiten)
 	return b.Gray, b.felder
 }
 
@@ -178,8 +179,13 @@ func Spielt(s Stueck) (*image.Gray, []Feld) {
 		b.weit(s, rand, 418, Breite-2*rand, 26)
 		b.mitte(rest(s.Dauer-s.Stelle), 24, 478, Breite-2*rand)
 	}
-	if s.Liste {
-		b.feld(image.Rect(rand, 330, Breite-rand, 500), Folgen, "")
+	if s.Liste { // opposite the house: the chapters, or what else is in the series
+		for i := range 3 {
+			y := float32(40 + i*20)
+			b.scheibe(color.Black, 518, y, 5)
+			b.linie(color.Black, 534, y, 566, y, 7)
+		}
+		b.feld(image.Rect(490, 0, Breite, 130), Folgen, "")
 	}
 
 	tun := map[bool]string{true: Pause, false: Weiter}[s.Spielt]

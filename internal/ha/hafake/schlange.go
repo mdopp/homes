@@ -69,6 +69,13 @@ func (q *schlange) legen(h *HA, wie string, uris []string) {
 	}
 }
 
+// MANimmtNicht makes Music Assistant refuse to play what begins with uri ("": it takes all).
+func (h *HA) MANimmtNicht(uri string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.maNicht = uri
+}
+
 // maDienst does Music Assistant's own services; false: it is none of them,
 // or one the general way does too.
 func (h *HA) maDienst(w http.ResponseWriter, r *http.Request, dienst string, data map[string]any) bool {
@@ -106,6 +113,10 @@ func (h *HA) maDienst(w http.ResponseWriter, r *http.Request, dienst string, dat
 		ids, _ := data["media_id"].([]any)
 		for _, u := range ids {
 			uris = append(uris, fmt.Sprint(u))
+		}
+		if h.maNicht != "" && slices.ContainsFunc(uris, func(u string) bool { return strings.HasPrefix(u, h.maNicht) }) {
+			http.Error(w, "IsChapterFile", http.StatusInternalServerError)
+			return true
 		}
 		h.queue(id).legen(h, wie, uris)
 		if wie != "replace" { // what plays goes on

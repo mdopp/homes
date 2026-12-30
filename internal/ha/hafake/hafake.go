@@ -55,6 +55,7 @@ type HA struct {
 	starts   []string
 	down     bool
 	callFail int
+	maNicht  string // what Music Assistant refuses
 	areas    []map[string]any
 	devices  []map[string]any
 	entities []map[string]any

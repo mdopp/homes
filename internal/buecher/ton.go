@@ -40,7 +40,7 @@ func liesMP3(r io.ReaderAt, size int64) (t tonInfo) {
 	kopf := make([]byte, 10)
 	ab := int64(0)
 	if n, _ := r.ReadAt(kopf, 0); n == 10 && string(kopf[:3]) == "ID3" {
-		laenge := int64(sync7(kopf[6:10]))
+		laenge := int64(ID3Zahl(kopf[6:10]))
 		if laenge <= hoechstTag && kopf[3] >= 3 && kopf[3] <= 4 {
 			t.id3(r, 10, 10+laenge, kopf[3])
 		}
@@ -50,8 +50,8 @@ func liesMP3(r io.ReaderAt, size int64) (t tonInfo) {
 	return t
 }
 
-// sync7 is an ID3 number: seven bits a byte.
-func sync7(b []byte) int { return int(b[0])<<21 | int(b[1])<<14 | int(b[2])<<7 | int(b[3]) }
+// ID3Zahl is an ID3 number: seven bits a byte.
+func ID3Zahl(b []byte) int { return int(b[0])<<21 | int(b[1])<<14 | int(b[2])<<7 | int(b[3]) }
 
 // id3 reads the frames of an ID3v2.3 or 2.4 tag between ab and bis.
 func (t *tonInfo) id3(r io.ReaderAt, ab, bis int64, version byte) {
@@ -62,7 +62,7 @@ func (t *tonInfo) id3(r io.ReaderAt, ab, bis int64, version byte) {
 		}
 		laenge := int64(binary.BigEndian.Uint32(kopf[4:8]))
 		if version == 4 {
-			laenge = int64(sync7(kopf[4:8]))
+			laenge = int64(ID3Zahl(kopf[4:8]))
 		}
 		ab += 10
 		if laenge <= 0 || ab+laenge > bis {
@@ -72,7 +72,7 @@ func (t *tonInfo) id3(r io.ReaderAt, ab, bis int64, version byte) {
 		case "TIT2", "TALB", "TPE1", "TRCK", "TPOS":
 			b := make([]byte, min(laenge, hoechstText))
 			n, _ := r.ReadAt(b, ab)
-			s := id3Text(b[:n])
+			s := ID3Text(b[:n])
 			switch id {
 			case "TIT2":
 				t.Titel = s
@@ -101,8 +101,8 @@ func nummer(s string) int {
 	return max(n, 0)
 }
 
-// id3Text is a text frame's first text in its encoding.
-func id3Text(b []byte) string {
+// ID3Text is a text frame's first text in its encoding.
+func ID3Text(b []byte) string {
 	if len(b) < 2 {
 		return ""
 	}
