@@ -1,0 +1,67 @@
+package kinderbild
+
+import (
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func kindSeiten() map[string]func() (*image.Gray, []Feld) {
+	ds := []Ding{{ID: "a", Titel: "Die Waldbande", Mehrere: true}, {ID: "b", Titel: "Drachenfreunde", Mehrere: true}, {ID: "c", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "d", Titel: "Sternenfunk", Weit: 1}}
+	viele := append(append([]Ding{}, ds...), ds...)
+	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true}
+	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Liste: true}
+	dinge := []RaumDing{{"1", "Deckenlicht", "Aus", false, Deckenlicht}, {"2", "Nachtlicht", "An · 20 %", true, Nachtlicht}, {"3", "Sterne", "Aus", false, Sterne}, {"4", "Rollo", "Offen", true, Rollo}, {"5", "Steckdose am Bett", "Aus", false, Dose}}
+	kapitel := []Zeile{{"0", "Los geht es", true}, {"1", "Im Regen", true}, {"2", "Der alte Turm", false}, {"3", "Wer ist da, und warum klopft er so spät noch an die Tür vom Baumhaus?", false}, {"4", "Wieder zu Hause", false}}
+	folgen := append(append([]Zeile{}, kapitel...), kapitel...)
+	schule := [7]bool{1: true, 2: true, 3: true, 4: true, 5: true}
+	an, aus := Weck{true, 6, 45, schule, "morgen, Dienstag"}, Weck{false, 7, 0, schule, ""}
+	return map[string]func() (*image.Gray, []Feld){
+		"alle":            func() (*image.Gray, []Feld) { return Covers(ds, 0, &buch, false) },
+		"alle-viele":      func() (*image.Gray, []Feld) { return Covers(viele, 1, &pod, false) },
+		"reihe":           func() (*image.Gray, []Feld) { return Covers(viele, 0, &buch, true) },
+		"spieler":         func() (*image.Gray, []Feld) { return Spielt(buch) },
+		"spieler-podcast": func() (*image.Gray, []Feld) { return Spielt(pod) },
+		"kapitel":         func() (*image.Gray, []Feld) { return Liste(buch, kapitel, 2, -1) },
+		"folgen":          func() (*image.Gray, []Feld) { return Liste(pod, folgen, 0, 1) },
+		"raum":            func() (*image.Gray, []Feld) { return KinderRaum(dinge, "", 0, &buch) },
+		"raum-leer":       func() (*image.Gray, []Feld) { return KinderRaum(nil, "Hier gibt es nichts zu schalten.", 0, nil) },
+		"uhr":             func() (*image.Gray, []Feld) { return Uhr(19, 24, an) },
+		"uhr-aus":         func() (*image.Gray, []Feld) { return Uhr(10, 10, aus) },
+		"stellen":         func() (*image.Gray, []Feld) { return WeckStellen(an) },
+		"stellen-aus":     func() (*image.Gray, []Feld) { return WeckStellen(aus) },
+		"klingelt":        func() (*image.Gray, []Feld) { return Klingelt("Guten Morgen!", 6, 45) },
+	}
+}
+
+// Auf jeder Seite des Kindes liegt jedes Feld auf dem Schirm, ist groß genug
+// für einen Kinderfinger und liegt auf keinem anderen. Mit SEITEN=<Ordner>
+// legt der Test die Seiten als Bilder dorthin.
+func TestSeitenDesKindes(t *testing.T) {
+	for name, malen := range kindSeiten() {
+		m, fs := malen()
+		if dir := os.Getenv("SEITEN"); dir != "" {
+			f, err := os.Create(filepath.Join(dir, "kind-"+name+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			png.Encode(f, m)
+			f.Close()
+		}
+		if len(fs) == 0 {
+			t.Errorf("%s: nothing to touch", name)
+		}
+		for i, a := range fs {
+			if !a.Wo.In(m.Bounds()) || min(a.Wo.Dx(), a.Wo.Dy()) < 80 {
+				t.Errorf("%s: %s %s is no place for a child's finger: %v", name, a.Tun, a.ID, a.Wo)
+			}
+			for _, b := range fs[i+1:] {
+				if a.Wo.Overlaps(b.Wo) {
+					t.Errorf("%s: %s %s and %s %s overlap", name, a.Tun, a.ID, b.Tun, b.ID)
+				}
+			}
+		}
+	}
+}

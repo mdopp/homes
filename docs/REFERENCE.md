@@ -394,6 +394,21 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.
+  Its page has three signs above (owner 2026-12-30): a book (what there is to
+  hear), a lamp (the lamps, blinds and plugs of the display's own room, as on
+  the room's page) and an alarm clock (a dial, the digits small beside it, the
+  next alarm below). What plays shows how far it is, a book in its chapters:
+  the arrows go from chapter to chapter, a finger on the picture opens the
+  list of chapters or episodes, what was heard has a tick.
+  **The alarm** (`internal/anzeige/wecker.go`, `pages/anzeige_wecker.go`) is
+  set only there: time, weekdays, on or off; without a day it rings once. The
+  box's own voice (a `tts.` entity of Home Assistant that is not Google's or a
+  cloud's) says good morning on the child's speaker every 12 s, from half as
+  loud as the parents allow up to that, until „Ich bin wach“, the key or 15
+  minutes; „Noch 5 Minuten“ comes back. Homes starting anew rings late up to
+  20 minutes after its time. `X-Homes-Wecken` says in how many ms it
+  goes, so that a reader whose Wi-Fi rests turns it on by then; the dial's page
+  sends no `X-Homes-Schlaf`, its hands have to go on.
 - **`GET /napi/zertifikate`**, admins only (`zertifikate` in `mehr`; ADR 0013): the devices that may reach Immich from anywhere,
   `{"geraete":[{"id","name","seit","bis","gesehen","wartet"}],"adresse"}` (times in ms; `wartet`: its file was not fetched yet).
   `POST {"tun":"neu","name"}` adds `link` and `passwort`, said this once; `{"tun":"sperren","id"}`. `{fehler}` with 400, 403, 409, 410.

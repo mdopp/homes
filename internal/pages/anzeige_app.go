@@ -227,7 +227,7 @@ func Anzeige(cfg StartConfig) http.HandlerFunc {
 		case r.URL.Path == kinderBildPfad || r.URL.Path == kinderTippPfad:
 			cfg.Programm.nennen(w, r)
 			if cfg.Kinder != nil && a.Kinder != nil {
-				cfg.Kinder.kinder(w, r, a)
+				cfg.Kinder.kinder(w, r, cfg, a)
 			} else {
 				bilder.raum(w, r, cfg, a)
 			}

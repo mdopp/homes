@@ -70,6 +70,7 @@ type Anzeige struct {
 	Seit    time.Time `json:"seit"`
 	Gesehen time.Time `json:"gesehen,omitzero"`
 	Kinder  *Kinder   `json:"kinder,omitempty"`  // it is a child's player instead of a room's page
+	Wecker  *Wecker   `json:"wecker,omitempty"`  // its alarm; nil: never set
 	Gehoert string    `json:"gehoert,omitempty"` // whose it is (owner 2026-12-29): a login, or OhneZugang and a name; "": everybody's
 }
 

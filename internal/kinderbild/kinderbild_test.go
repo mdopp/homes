@@ -4,9 +4,6 @@ import (
 	"bytes"
 	"image"
 	"image/color"
-	"image/png"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,7 +27,9 @@ func TestCovers(t *testing.T) {
 		b, fs := Covers(dinge(x.n), x.seite, nil, false)
 		var tun []string
 		for _, f := range fs {
-			tun = append(tun, f.Tun+":"+f.ID)
+			if f.Tun != Reiter { // the signs above are always there
+				tun = append(tun, f.Tun+":"+f.ID)
+			}
 		}
 		if strings.Join(tun, " ") != x.tun || b.Bounds() != image.Rect(0, 0, Breite, Hoehe) {
 			t.Errorf("%s: %v", name, tun)
@@ -109,26 +108,6 @@ func TestReihe(t *testing.T) {
 		}
 		if strings.Join(tun, " ") != will {
 			t.Errorf("%d books: %v", n, tun)
-		}
-	}
-	if dir := os.Getenv("SEITEN"); dir != "" {
-		ds = nil
-		for i, s := range []string{"Die Waldbande", "Drachenfreunde", "Rakete Rosa", "Gute-Nacht-Funk"} {
-			ds = append(ds, Ding{ID: s, Titel: s, Mehrere: i < 2})
-		}
-		baende := []Ding{}
-		for i := range 11 {
-			baende = append(baende, Ding{ID: string(rune('a' + i)), Titel: "Waldbande " + string(rune('1'+i))})
-		}
-		alle, _ := Covers(ds, 0, nil, false)
-		darin, _ := Covers(baende, 1, &Stueck{Ding: baende[4], Spielt: true}, true)
-		for name, m := range map[string]image.Image{"kind-reihen": alle, "kind-reihe": darin} {
-			f, err := os.Create(filepath.Join(dir, name+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			png.Encode(f, m)
-			f.Close()
 		}
 	}
 }

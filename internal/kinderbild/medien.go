@@ -5,7 +5,6 @@ import (
 	"image/color"
 
 	"golang.org/x/image/font"
-	"golang.org/x/image/vector"
 )
 
 // The page of what one hears (owner 2026-12-29): what plays stands at the
@@ -80,9 +79,9 @@ func (b *blatt) regler(m RaumMusik, pause bool, ende int) int {
 func (b *blatt) wieLaut(prozent, von, zu, y int) {
 	const h = 12
 	w := float32(zu - von)
-	b.flaeche(color.Gray{Y: 190}, func(z *vector.Rasterizer) { kasten(z, float32(von), float32(y), w, h, h/2) })
+	b.flaeche(color.Gray{Y: 190}, func(z *pfad) { kasten(z, float32(von), float32(y), w, h, h/2) })
 	if voll := w * float32(min(max(prozent, 0), 100)) / 100; voll >= h {
-		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, float32(von), float32(y), voll, h, h/2) })
+		b.flaeche(color.Black, func(z *pfad) { kasten(z, float32(von), float32(y), voll, h, h/2) })
 	}
 }
 
@@ -105,7 +104,7 @@ func (b *blatt) folge(r RaumBild, seite, y, ende int) {
 		schrift, x := leicht(28), rand
 		if seite*je+i == f.An {
 			schrift = satz(28)
-			b.flaeche(color.Black, func(v *vector.Rasterizer) {
+			b.flaeche(color.Black, func(v *pfad) {
 				vieleck(v, rand, float32(y+17), rand+17, float32(y+27), rand, float32(y+37))
 			})
 			x += 28
@@ -128,7 +127,7 @@ func (b *blatt) anderes(a RaumAuswahl, y int) {
 		wort, wohin = "Etwas anderes zum Hören auswählen", a.Listen[0].ID
 	}
 	b.in(satz(28), wort, rand, y+37, Breite-2*rand-30, color.Black)
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
+	b.flaeche(color.Black, func(z *pfad) {
 		vieleck(z, Breite-rand-14, float32(y+16), Breite-rand, float32(y+27), Breite-rand-14, float32(y+38))
 	})
 	b.feld(image.Rect(0, y, Breite, y+56), Gehe, wohin)

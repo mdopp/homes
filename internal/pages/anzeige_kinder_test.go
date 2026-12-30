@@ -108,7 +108,7 @@ func TestAnzeigeKinder(t *testing.T) {
 	if rec := ruf(imWLAN, kinderBildPfad, "", leer.Header().Get("ETag")); rec.Code != 304 {
 		t.Errorf("the same picture again: %d", rec.Code)
 	}
-	tippen("100", "100")
+	tippen("150", "200")
 
 	l, _ := admin(`{"tun":"auswahl"}`)
 	if l.Auswahl == nil || len(l.Auswahl.Dinge) != 1+len(podcasts.FuerKinder()) || l.Auswahl.Dinge[0].Titel != "Waldfunk" || l.Auswahl.Dinge[0].Gruppe != "" || l.Auswahl.Dinge[1].Gruppe != "vorschlag" {
@@ -131,7 +131,7 @@ func TestAnzeigeKinder(t *testing.T) {
 		t.Errorf("from outside: %d", rec.Code)
 	}
 
-	tippen("100", "100") // the first cover
+	tippen("150", "200") // the first cover
 	bis("the newest, not louder than allowed", func() bool { s, was, laut := stand(); return s == "playing" && was == folge5 && laut == 0.4 })
 	bis("it knows that it plays", func() bool {
 		x, _ := cfg.Anzeigen.Wer(key)
@@ -254,7 +254,7 @@ func TestKinderReihe(t *testing.T) {
 		t.Errorf("subscribed for her: %+v", abos)
 	}
 	a, _ = cfg.Anzeigen.Wer(key)
-	tun := func(was, id string) { k.tun(daheim.Erlaubt(ctx), a, kinderbild.Feld{Tun: was, ID: id}) }
+	tun := func(was, id string) { k.tun(daheim.Erlaubt(ctx), cfg, a, kinderbild.Feld{Tun: was, ID: id}) }
 	sieht := func(will int, drin bool) {
 		t.Helper()
 		if ds, _, in := k.offen(a, k.lesen(a.ID)); len(ds) != will || in != drin {
@@ -283,7 +283,7 @@ func TestKinderReihe(t *testing.T) {
 	if s := k.lesen(a.ID); s.ding != sechs {
 		t.Error("a book nobody chose")
 	}
-	k.malen(ctx, a)
+	k.malen(ctx, cfg, a)
 	feeds.Close()
 	if w = k.auswahl(ctx, "anna", ""); len(w.Stumm) != 0 {
 		t.Errorf("without a search nobody is asked: %v", w.Stumm)

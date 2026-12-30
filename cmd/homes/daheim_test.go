@@ -263,18 +263,19 @@ func TestWerSchaltenDarf(t *testing.T) {
 		return err
 	})
 	want := map[string]int{
-		"pages/proxy.go":        1, // a signed-in person's page: Authelia, from outside with a second factor
-		"napi/napi.go":          1, // a device's token: by the address
-		"napi/unterwegs.go":     2, // a phone's signature, by its key; the speakers, which open no door
-		"schalter/schalter.go":  1, // an act the rule does not call sensitive: the five-minute key is enough
-		"pages/anzeige_dose.go": 1, // a display's charger, on the plug an admin chose for it
-		"pages/anzeige_app.go":  1, // a display, at home only: its own room's speaker and voice device; a child's the one speaker an admin chose, never louder than they allow (homes#647)
-		"pages/gast.go":         1, // a guest's link, at home only
-		"pages/gast_napi.go":    1, // the same guest's app, at home only
-		"pages/rundgang_tun.go": 1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)
-		"player/schlaf.go":      1, // a speaker's sleep timer: set by somebody who may, for the one stop later
-		"player/wieder.go":      1, // a station that failed laid on again: the same, on the same speaker, within a quarter of an hour
-		"telefon/telefon.go":    1, // a phone's registration in HA removed: nothing is switched
+		"pages/proxy.go":          1, // a signed-in person's page: Authelia, from outside with a second factor
+		"napi/napi.go":            1, // a device's token: by the address
+		"napi/unterwegs.go":       2, // a phone's signature, by its key; the speakers, which open no door
+		"schalter/schalter.go":    1, // an act the rule does not call sensitive: the five-minute key is enough
+		"pages/anzeige_dose.go":   1, // a display's charger, on the plug an admin chose for it
+		"pages/anzeige_app.go":    1, // a display, at home only: its own room's speaker and voice device; a child's the one speaker an admin chose, never louder than they allow (homes#647)
+		"pages/gast.go":           1, // a guest's link, at home only
+		"pages/gast_napi.go":      1, // the same guest's app, at home only
+		"pages/rundgang_tun.go":   1, // the Rundgang's relay: its page is at home only (laib-apps' template: exposure internal)
+		"player/schlaf.go":        1, // a speaker's sleep timer: set by somebody who may, for the one stop later
+		"player/wieder.go":        1, // a station that failed laid on again: the same, on the same speaker, within a quarter of an hour
+		"pages/anzeige_wecker.go": 1, // a child's alarm: set on the display at home, it sounds on that display's own speaker and nothing else
+		"telefon/telefon.go":      1, // a phone's registration in HA removed: nothing is switched
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("the permission to act on the house is given in %v, want %v", got, want)

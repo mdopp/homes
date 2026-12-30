@@ -52,6 +52,7 @@ type homes struct {
 	marke     string          // of the picture shown
 	ruhe      time.Duration   // so long without a finger the radio may go off; 0: never, the page has a clock
 	wieder    time.Time       // when the picture is another one, zero: not said
+	wecken    time.Time       // when an alarm goes, though the radio rests; zero: none
 	ich       string          // the sum of the program that asks
 	programm  string          // the sum of the one Homes has; "": it has none
 	schild    image.Rectangle // where the picture says what the key does; empty: nowhere
@@ -109,6 +110,10 @@ func (h *homes) lesen(code int, kopf http.Header, raw []byte, err error) (*image
 	h.wieder = time.Time{}
 	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wieder")); e == nil && n > 0 { // a map without it is nil, and says ""
 		h.wieder = time.Now().Add(time.Duration(n) * time.Millisecond)
+	}
+	h.wecken = time.Time{}
+	if n, e := strconv.Atoi(kopf.Get("X-Homes-Wecken")); e == nil && n > 0 {
+		h.wecken = time.Now().Add(time.Duration(n) * time.Millisecond)
 	}
 	if p := kopf.Get(programmKopf); p != "" {
 		h.programm = p

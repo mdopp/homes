@@ -12,7 +12,6 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
-	"golang.org/x/image/vector"
 )
 
 // The room's page for a reader that only shows pictures (owner 2026-12-29:
@@ -106,6 +105,7 @@ type RaumBild struct {
 type RaumDing struct {
 	ID, Name, Wort string
 	An             bool
+	Art            string // how the child's page draws it: Deckenlicht, Rollo, …
 }
 
 // RaumTimer is one with what is left in words; Um: it rang. Klingelt: a voice device in the room rings, which only listens to a word.
@@ -146,8 +146,8 @@ func (b *blatt) strich(y, dick int) {
 
 func (b *blatt) knopf(r image.Rectangle, wort string, tun, id string) {
 	x, y, w, h := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, x, y, w, h, 14) })
-	b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x+3, y+3, w-6, h-6, 11) })
+	b.flaeche(color.Black, func(z *pfad) { kasten(z, x, y, w, h, 14) })
+	b.flaeche(color.White, func(z *pfad) { kasten(z, x+3, y+3, w-6, h-6, 11) })
 	b.wort(wort, 28, r.Min.X+(r.Dx()-breit(wort, 28))/2, r.Min.Y+r.Dy()/2+10, color.Black)
 	b.feld(r, tun, id)
 }
@@ -277,11 +277,11 @@ func (b *blatt) arten(a RaumAuswahl, y int) int {
 		r := image.Rect(x, y, x+breit(z.Text, 25)+2*innen, y+hoch)
 		x = r.Max.X + luft
 		f, tinte := leicht(25), color.Black
-		b.flaeche(color.Black, func(v *vector.Rasterizer) { kasten(v, float32(r.Min.X), float32(y), float32(r.Dx()), hoch, 14) })
+		b.flaeche(color.Black, func(v *pfad) { kasten(v, float32(r.Min.X), float32(y), float32(r.Dx()), hoch, 14) })
 		if z.ID == a.An {
 			f, tinte = satz(25), color.White
 		} else {
-			b.flaeche(color.White, func(v *vector.Rasterizer) { kasten(v, float32(r.Min.X+3), float32(y+3), float32(r.Dx()-6), hoch-6, 11) })
+			b.flaeche(color.White, func(v *pfad) { kasten(v, float32(r.Min.X+3), float32(y+3), float32(r.Dx()-6), hoch-6, 11) })
 			b.feld(r, Gehe, z.ID)
 		}
 		b.in(f, z.Text, r.Min.X+innen, y+35, r.Dx(), tinte)
@@ -330,7 +330,7 @@ func (b *blatt) worauf(a RaumAuswahl, y int) {
 	wo := kurzIn(leicht(25), "Spielt auf: "+a.Box, 290)
 	b.in(leicht(25), wo, rand, y+31, 290, color.Black)
 	x, m := float32(rand+font.MeasureString(leicht(25), wo).Ceil()+12), float32(y+17)
-	b.flaeche(color.Black, func(z *vector.Rasterizer) { vieleck(z, x, m, x+20, m, x+10, m+13) })
+	b.flaeche(color.Black, func(z *pfad) { vieleck(z, x, m, x+20, m, x+10, m+13) })
 	b.feld(image.Rect(0, y-5, 366, y+kopfHoch), Gehe, Boxen)
 }
 
@@ -359,7 +359,7 @@ func (b *blatt) timer(t RaumTimer, y int) {
 	}
 	if t.Um { // the reader cannot ring: it is black instead
 		r := image.Rect(rand, y, Breite-rand, y+60)
-		b.flaeche(color.Black, func(z *vector.Rasterizer) { kasten(z, rand, float32(y), Breite-2*rand, 60, 14) })
+		b.flaeche(color.Black, func(z *pfad) { kasten(z, rand, float32(y), Breite-2*rand, 60, 14) })
 		w := Breite - 2*rand - 40
 		if t.Klingelt {
 			w -= 170

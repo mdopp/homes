@@ -4,8 +4,6 @@ import (
 	"image"
 	"image/color"
 	"slices"
-
-	"golang.org/x/image/vector"
 )
 
 // A reader with a key below its screen (owner 2026-12-29: „was können wir damit
@@ -27,12 +25,12 @@ func (b *blatt) schild(wort, tun, id string, hell bool) {
 	wort = kurz(wort, schrift, 300)
 	w := breit(wort, schrift) + 2*innen + 8 + spitze
 	r := image.Rect((Breite-w)/2, Hoehe-schildH, (Breite+w)/2, Hoehe)
-	b.flaeche(hinten, func(z *vector.Rasterizer) {
+	b.flaeche(hinten, func(z *pfad) {
 		kasten(z, float32(r.Min.X), float32(r.Min.Y), float32(w), schildH+20, 12)
 	})
 	b.wort(wort, schrift, r.Min.X+innen, r.Min.Y+22, vorn)
 	x, y := float32(r.Max.X-innen-spitze), float32(r.Min.Y+11)
-	b.flaeche(vorn, func(z *vector.Rasterizer) { vieleck(z, x, y, x+spitze, y, x+spitze/2, y+10) })
+	b.flaeche(vorn, func(z *pfad) { vieleck(z, x, y, x+spitze, y, x+spitze/2, y+10) })
 	halb := max(w/2, 60)
 	b.felder = slices.Insert(b.felder, 0, Feld{Wo: image.Rect(Breite/2-halb, Hoehe-50, Breite/2+halb, Hoehe), Tun: tun, ID: id, Schild: r})
 }
