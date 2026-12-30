@@ -345,6 +345,7 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		kopf.Set(wiederKopf, strconv.FormatInt(coverKommt.Milliseconds(), 10))
 	}
 	bild.Software = cfg.Programm.stand(r)
+	akkuDazu(cfg, a, &bild)
 	if s.wo == kinderbild.Wetter {
 		bild.Ausblick = w.bild()
 	}
@@ -355,6 +356,21 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		bild.Folge = f.bild()
 	}
 	return kinderbild.Raum(bild, s.wo, s.seite)
+}
+
+// akkuDazu puts the reader's own battery on its page.
+func akkuDazu(cfg StartConfig, a anzeige.Anzeige, bild *kinderbild.RaumBild) {
+	if bild.Akku, _ = cfg.Anzeigen.Prozent(a.ID); bild.Akku > 0 {
+		bild.Haus = append(bild.Haus, akkuWort(bild.Akku))
+	}
+}
+
+// akkuWort is the reader's own battery behind the menu.
+func akkuWort(p int) string {
+	if p <= kinderbild.AkkuLeer {
+		return fmt.Sprintf("Dieses Display: %d %%, bitte laden", p)
+	}
+	return fmt.Sprintf("Dieses Display: %d %% geladen", p)
 }
 
 var wochentage = [...]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"}

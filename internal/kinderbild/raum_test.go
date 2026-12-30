@@ -16,7 +16,7 @@ func kueche() RaumBild {
 		Morgen:  []RaumZeile{{Wann: "ganztags", Text: "Müll rausstellen"}},
 		Einkauf: []RaumZeile{{ID: "1", Text: "Milch"}, {ID: "2", Text: "Eier"}, {ID: "3", Text: "Brot"}, {ID: "4", Text: "Äpfel"}, {ID: "5", Text: "Butter"}, {ID: "6", Text: "Reis"}},
 		Himmel:  "pouring", Draussen: "8°", Drinnen: "20°", WetterHeute: "3 bis 9°, starker Regen", WetterMorgen: "−2 bis 4°, bewölkt",
-		Haus: []string{"Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %"}}
+		Haus: []string{"Sonne 0,0 kW · Haus 0,6 kW · Akku 80 %", "Dieses Display: 63 % geladen"}, Akku: 63}
 }
 
 func probe() image.Image {
@@ -32,7 +32,7 @@ func probe() image.Image {
 // die Bilder zum Ansehen ab.
 func TestRaumseiten(t *testing.T) {
 	leer := RaumBild{Uhr: "8:05", Tag: "Mittwoch, 30.12.", Liste: "Nichts zu besorgen", Kalender: "Der Kalender antwortet gerade nicht."}
-	frei := RaumBild{Uhr: "8:05", Tag: "Donnerstag, 31.12.", Liste: "Nichts zu besorgen", Himmel: "partlycloudy", Draussen: "−12°", Drinnen: "21°", WetterHeute: "−12 bis −3°, Schneeregen"}
+	frei := RaumBild{Uhr: "8:05", Tag: "Donnerstag, 31.12.", Liste: "Nichts zu besorgen", Himmel: "partlycloudy", Draussen: "−12°", Drinnen: "21°", WetterHeute: "−12 bis −3°, Schneeregen", Akku: 100}
 	voll := kueche()
 	voll.Timer = append(voll.Timer, RaumTimer{ID: "c", Rest: "24 min"})
 	voll.Heute = append(voll.Heute, RaumZeile{Wann: "21:00", Text: "Anruf"}, RaumZeile{Wann: "22:00", Text: "Noch einer"})

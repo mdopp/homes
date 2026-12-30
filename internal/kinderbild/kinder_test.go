@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -57,7 +58,8 @@ func TestZeitleiste(t *testing.T) {
 // blass, aber noch zu erkennen.
 func TestDerMondLiegtUeberAllem(t *testing.T) {
 	pause := Stueck{Ding: Ding{ID: "b", Titel: "Das Baumhaus"}, Dauer: 3000, Stelle: 1300}
-	m, _ := Covers([]Ding{{ID: "1", Titel: "Die Waldbande", Mehrere: true}, {ID: "2", Titel: "Drachenfreunde", Mehrere: true}, {ID: "3", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "4", Titel: "Sternenfunk", Weit: 1}}, 0, &pause, "")
+	m, fs := Covers([]Ding{{ID: "1", Titel: "Die Waldbande", Mehrere: true}, {ID: "2", Titel: "Drachenfreunde", Mehrere: true}, {ID: "3", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "4", Titel: "Sternenfunk", Weit: 1}}, 0, &pause, "")
+	Akku(m, fs, 14)
 	vorher := append([]uint8{}, m.Pix...)
 	wo := Ruht(m)
 	mond, dunkel, blieb := 0, 0, 0
@@ -103,6 +105,16 @@ func TestDerMondLiegtUeberAllem(t *testing.T) {
 func TestSeitenDesKindes(t *testing.T) {
 	for name, malen := range kindSeiten() {
 		m, fs := malen()
+		ohne := append([]uint8{}, m.Pix...)
+		Akku(m, fs, 63)
+		if tabs := slices.ContainsFunc(fs, func(f Feld) bool { return f.Tun == Reiter }); tabs == slices.Equal(ohne, m.Pix) {
+			t.Errorf("%s: the battery stands where the tabs are, and only there", name)
+		}
+		for i, alt := range ohne {
+			if alt < 255 && m.Pix[i] != alt {
+				t.Fatalf("%s: the battery lies over something at %d %d", name, i%m.Stride, i/m.Stride)
+			}
+		}
 		if dir := os.Getenv("SEITEN"); dir != "" {
 			f, err := os.Create(filepath.Join(dir, "kind-"+name+".png"))
 			if err != nil {
