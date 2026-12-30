@@ -6,12 +6,15 @@ player (homes#647). It decides nothing and stores nothing of the household.
 
 ## Putting it on
 
+On a computer at home, `https://www.<domain>/gast/kobo` does it (Chrome or Edge;
+others hand out the files). By hand:
+
 1. `sh bauen.sh https://www.<domain> KoboRoot.tgz`
 2. Copy `KoboRoot.tgz` into `.kobo` on the Kobo's drive, and beside `.kobo` a
    file `wlan.txt`: the network's name in the first line, its password in the
    second (WPA2, 2.4 GHz). Eject.
-3. The Kobo restarts and asks for six digits: in Homes, gear, „Displays“,
-   „Neues Display“.
+3. The Kobo restarts and asks for six digits: in Homes, „Gäste &
+   Displays“, plus, „Ein alter E-Reader“.
 
 `wlan.txt` is deleted once read. What stays is the key WPA2 derives from it and
 the display's own key, in `/etc/homes`, a part of the Kobo no computer sees.

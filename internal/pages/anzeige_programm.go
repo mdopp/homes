@@ -29,10 +29,14 @@ const (
 type Programm struct {
 	Gz    []byte
 	Summe string // SHA-256 of the program itself
+
+	Wurzel map[string][]byte // what else a new Kobo needs, by path (geraet_dazu.go)
+	Vom    time.Time
 }
 
-// KoboProgramm reads it; nil without one: then none is offered.
-func KoboProgramm(datei string) *Programm {
+// KoboProgramm reads it, and from wurzel what lies beside it on a Kobo; nil
+// without one: then none is offered.
+func KoboProgramm(datei, wurzel string) *Programm {
 	gz, err := os.ReadFile(datei)
 	if err != nil {
 		return nil
@@ -46,7 +50,14 @@ func KoboProgramm(datei string) *Programm {
 		protokoll.Printf("homes: anzeige: the Kobo's program: %v", err)
 		return nil
 	}
-	return &Programm{gz, hex.EncodeToString(h.Sum(nil))}
+	p := &Programm{Gz: gz, Summe: hex.EncodeToString(h.Sum(nil)), Vom: time.Now()}
+	if f, err := os.Open(wurzel); err == nil {
+		defer f.Close()
+		if p.Wurzel, err = Wurzel(f); err != nil {
+			protokoll.Printf("homes: anzeige: what a new Kobo needs: %v", err)
+		}
+	}
+	return p
 }
 
 // nennen tells a Kobo which program Homes has.

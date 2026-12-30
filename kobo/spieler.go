@@ -221,7 +221,7 @@ func (s *spieler) koppeln() string {
 		s.g.sagt("pairing: %v", err)
 		getippt, hinweis = "", "Homes hat nicht geantwortet. Ist das WLAN da? Tippe die Zahl noch einmal."
 		if errors.Is(err, errZahl) {
-			hinweis = "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Zahnrad, Displays, Neues Display."
+			hinweis = "Diese Zahl gilt nicht oder nicht mehr. Hol dir am Handy eine neue: Gäste & Displays, Plus, Ein alter E-Reader."
 		}
 	}
 }

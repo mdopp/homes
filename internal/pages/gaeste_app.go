@@ -36,6 +36,7 @@ type (
 		Fragen      []fdZeile `json:"fragen,omitempty"`      // who waits for a yes
 		Einladungen []gaOffen `json:"einladungen,omitempty"` // the open ones; none for who is no admin
 		Vorbei      []fdZeile `json:"vorbei,omitempty"`
+		Displays    *azListe  `json:"displays,omitempty"` // as GET /napi/anzeigen says them: one page has both (owner 2026-12-30)
 	}
 	// gaOffen is an open invitation: its one state, what it may, who is in.
 	gaOffen struct {
@@ -99,6 +100,12 @@ func GaesteApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, per
 		}
 		out := gaesteLesen(r, cfg)
 		out.Satz, out.Link = satz, link
+		if cfg.Anzeigen != nil {
+			d := azListe{Dosen: anzeigeDosen(r.Context(), cfg)}
+			d.Raeume, _ = anzeigeRaeume(r.Context(), cfg)
+			d.fuellen(r, cfg, person)
+			out.Displays = &d
+		}
 		fdSagen(w, http.StatusOK, out)
 	}
 }
