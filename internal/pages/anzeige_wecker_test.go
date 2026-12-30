@@ -209,4 +209,12 @@ func TestKapitelAmKinderdisplay(t *testing.T) {
 			t.Errorf("from %v by %d: to %v, not chapter %d", x.ab, x.d, ab, x.will)
 		}
 	}
+	s.ab = 100
+	k.setzen(a.ID, func(neu *kinderStand) { *neu = s })
+	for id, will := range map[string]float64{"0.5000": bs[0].Dauer / 2, "1.0000": bs[0].Dauer - zeitEnde, "0.0000": 0} { // a finger on the bar
+		k.tun(daheim.Erlaubt(t.Context()), cfg, a, kinderbild.Feld{Tun: kinderbild.Zeit, ID: id})
+		if ab := k.lesen(a.ID).ab; ab != will {
+			t.Errorf("%s: to %v, not %v", id, ab, will)
+		}
+	}
 }

@@ -177,6 +177,11 @@ func Spielt(s Stueck) (*image.Gray, []Feld) {
 	b.mitte(s.Folge, 24, 24+g+80, Breite-2*rand)
 	if s.Dauer > 0 {
 		b.weit(s, rand, 418, Breite-2*rand, 26)
+		x := rand + float32(Breite-2*rand)*float32(min(1, max(0, s.Stelle/s.Dauer))) // a knob: here it can be moved
+		x = min(max(x, rand+19), Breite-rand-19)
+		b.scheibe(color.White, x, 431, 23)
+		b.scheibe(color.Black, x, 431, 19)
+		b.feld(image.Rect(0, 402, Breite, 500), Zeit, "")
 		b.mitte(rest(s.Dauer-s.Stelle), 24, 478, Breite-2*rand)
 	}
 	if s.Liste { // opposite the house: the chapters, or what else is in the series

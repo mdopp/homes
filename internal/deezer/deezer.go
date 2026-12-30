@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -98,7 +99,7 @@ func (c *Client) Cover(ctx context.Context, reihe, titel, autor string) ([]byte,
 	if kern == "" || wer == "" {
 		return nil, ErrKeines
 	}
-	ts, err := c.suchen(ctx, "album", wer+" "+kern)
+	ts, err := c.suchen(ctx, "album", wer+" "+suchworte(kern))
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func (c *Client) Cover(ctx context.Context, reihe, titel, autor string) ([]byte,
 			continue
 		}
 		k := Kern(x.Titel, reihe)
-		if k == kern {
+		if gleich(k, kern) {
 			return c.get(ctx, x.Cover)
 		}
 		if fast == "" && fastGleich(k, kern, nummer(x.Titel, reihe), nummer(titel, reihe)) {
@@ -129,7 +130,7 @@ func fastGleich(a, b string, na, nb int) bool {
 	if na > 0 && nb > 0 && na != nb || min(len(a), len(b)) < genugTitel {
 		return false
 	}
-	a, b = " "+a+" ", " "+b+" "
+	a, b = " "+umlautWeg.Replace(a)+" ", " "+umlautWeg.Replace(b)+" "
 	return strings.Contains(a, b) || strings.Contains(b, a)
 }
 
@@ -161,8 +162,38 @@ func Kern(titel, reihe string) string {
 		}
 		k = folgeRE.ReplaceAllString(k, "")
 	}
-	return strings.TrimSpace(k)
+	if k = strings.TrimSpace(k); k == "" {
+		k = worte(titel) // „1984“ is no volume's number
+		if folgeRE.MatchString(k+" ") && reihe != "" {
+			return ""
+		}
+	}
+	return k
 }
+
+// fuell are words that say nothing of a title: with „und der Phantomsee“
+// Deezer finds every other volume before the one that is meant.
+var fuell = strings.Fields("und der die das den dem des ein eine von vom im in am")
+
+func suchworte(kern string) string {
+	k := slices.DeleteFunc(strings.Fields(kern), func(w string) bool { return slices.Contains(fuell, w) })
+	if len(k) == 0 {
+		return kern
+	}
+	return umlautZurueck.Replace(strings.Join(k, " "))
+}
+
+// A file's name often has „ae“ for „ä“: compared is without the difference,
+// and Deezer, which knows none, is asked with the umlaut.
+var (
+	umlautWeg     = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
+	umlautZurueck = strings.NewReplacer("aeu", "aeu", "eue", "eue", "aue", "aue", "que", "que", "ae", "ä", "oe", "ö", "ue", "ü")
+)
+
+// gleich says whether two titles are the same but for umlauts, spaces and hyphens.
+func gleich(a, b string) bool { return eng(a) == eng(b) }
+
+func eng(s string) string { return strings.ReplaceAll(umlautWeg.Replace(s), " ", "") }
 
 func (c *Client) get(ctx context.Context, adresse string) ([]byte, error) {
 	u, err := url.Parse(adresse)

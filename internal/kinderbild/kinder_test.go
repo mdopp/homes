@@ -40,6 +40,19 @@ func kindSeiten() map[string]func() (*image.Gray, []Feld) {
 	}
 }
 
+// Ein Finger auf dem Balken sagt, wie weit es sein soll; am Rand Anfang und Ende.
+func TestZeitleiste(t *testing.T) {
+	_, fs := kindSeiten()["spieler"]()
+	for x, will := range map[int]string{2: "0.0000", 24: "0.0000", 300: "0.5000", 576: "1.0000", 598: "1.0000"} {
+		if f, ok := Wo(fs, x, 431); !ok || f.Tun != Zeit || f.Bei(x).ID != will {
+			t.Errorf("%d: %+v", x, f.Bei(x))
+		}
+	}
+	if f, _ := Wo(fs, 300, 590); f.Bei(300) != f {
+		t.Errorf("another field: %+v", f.Bei(300))
+	}
+}
+
 // Auf jeder Seite des Kindes liegt jedes Feld auf dem Schirm, ist groß genug
 // für einen Kinderfinger und liegt auf keinem anderen. Mit SEITEN=<Ordner>
 // legt der Test die Seiten als Bilder dorthin.

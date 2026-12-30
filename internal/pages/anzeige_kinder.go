@@ -122,7 +122,7 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, cfg Start
 		if t.Taste != "" {
 			k.taste(ctx, cfg, a, t.Taste)
 		} else if f, ok := kinderbild.Wo(felder, t.X, t.Y); ok {
-			k.tun(ctx, cfg, a, f)
+			k.tun(ctx, cfg, a, f.Bei(t.X))
 		}
 		if neu := cfg.Anzeigen.Alle(); slices.ContainsFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID }) {
 			a = neu[slices.IndexFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID })]
@@ -539,6 +539,11 @@ func (k *KinderSpieler) tun(ctx context.Context, cfg StartConfig, a anzeige.Anze
 	case kinderbild.Springen:
 		n, _ := strconv.Atoi(f.ID)
 		k.zuKapitel(ctx, a, s, n)
+	case kinderbild.Zeit:
+		weit, _ := strconv.ParseFloat(f.ID, 64)
+		if st := k.jetzt(ctx, a, s); st != nil && st.Dauer > zeitEnde {
+			k.zuStelle(ctx, a, s, min(weit*st.Dauer, st.Dauer-zeitEnde)) // the very end would only be over
+		}
 	case kinderbild.Folgen:
 		if d, ok := k.reiheVon(a, s.ding); ok && len(k.kapitel(s)) == 0 {
 			k.oeffnen(ctx, a, s, kinderDing{Ding: d}, 0)
@@ -633,8 +638,14 @@ func (k *KinderSpieler) zuKapitel(ctx context.Context, a anzeige.Anzeige, s kind
 	if n < 0 || n >= len(ks) {
 		return
 	}
-	k.setzen(a.ID, func(s *kinderStand) { s.ab = ks[n].Start })
-	k.steuern(ctx, a, s, "springen", ks[n].Start)
+	k.zuStelle(ctx, a, s, ks[n].Start)
+}
+
+const zeitEnde = 10 // seconds that are left at least after a finger on the bar
+
+func (k *KinderSpieler) zuStelle(ctx context.Context, a anzeige.Anzeige, s kinderStand, sek float64) {
+	k.setzen(a.ID, func(s *kinderStand) { s.ab = sek })
+	k.steuern(ctx, a, s, "springen", sek)
 }
 
 // reiheVon is the podcast or the series that what plays is of.

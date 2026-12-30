@@ -86,18 +86,21 @@ func (r *Regal) bildDatei(art, id string) string {
 	return filepath.Join(filepath.Dir(r.ablage), "buchbilder", art+"-"+id) // both are Homes' own
 }
 
-// keins is kept where there is no picture. An empty file was that before
-// titles were compared as they are now: it is asked for once more.
-const keins = "-"
+// keins is kept where there is no picture. It changes with how titles are
+// searched for: what an older search did not find is asked for once more.
+const keins = "2"
 
+// behalten is the picture kept for id, else what holen brings; sicher: it stays so for a while.
 func (r *Regal) behalten(art, id string, holen func() ([]byte, error)) (raw []byte, sicher bool) {
 	datei := r.bildDatei(art, id)
 	if i, err := os.Stat(datei); err == nil && (i.Size() > int64(len(keins)) || i.Size() > 0 && r.now().Sub(i.ModTime()) < keinBildLang) {
 		raw, err := os.ReadFile(datei)
 		if string(raw) == keins {
-			raw = nil
+			return nil, true
 		}
-		return raw, err == nil
+		if len(raw) > len(keins) || err != nil {
+			return raw, err == nil
+		}
 	}
 	r.mu.Lock()
 	warten := r.now().Before(r.spaeter[datei])
