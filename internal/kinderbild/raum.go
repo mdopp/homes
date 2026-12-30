@@ -98,6 +98,7 @@ type RaumBild struct {
 	Ausblick                  RaumWetter // for the page of the weather
 	Taste                     bool       // the reader has a key: say what it does
 	Software                  string     // of the reader, small in the menu
+	Akku                      int        // of the reader in percent; 0: it did not say
 	Licht                     string     // LichtAn: a lamp of the room is on; "": it has none
 }
 

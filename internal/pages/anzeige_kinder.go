@@ -235,6 +235,14 @@ func bildSagen(w http.ResponseWriter, r *http.Request, bild *image.Gray) {
 
 // malen is the picture as it stands now, and what a finger does on it.
 func (k *KinderSpieler) malen(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) (*image.Gray, []kinderbild.Feld) {
+	bild, felder := k.seite(ctx, cfg, a)
+	if p, ok := cfg.Anzeigen.Prozent(a.ID); ok {
+		kinderbild.Akku(bild, felder, p)
+	}
+	return bild, felder
+}
+
+func (k *KinderSpieler) seite(ctx context.Context, cfg StartConfig, a anzeige.Anzeige) (*image.Gray, []kinderbild.Feld) {
 	now, _ := cfg.clock()
 	if k.klingelt(a.ID) {
 		return kinderbild.Klingelt(weckGruss(now), now.Hour(), now.Minute())

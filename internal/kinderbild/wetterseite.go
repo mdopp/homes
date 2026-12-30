@@ -45,6 +45,9 @@ func (b *blatt) himmelIn(art string, x, y int, faktor float64) bool {
 func (b *blatt) kopf(r RaumBild) {
 	b.wort(r.Uhr, 96, rand-4, 98, color.Black)
 	b.rechts(leicht(27), r.Tag, 38, 290)
+	if r.Akku > 0 { // its number is in the menu
+		b.akku(r.Akku, float32(Breite-rand-breitIn(leicht(27), r.Tag)-58), 18, 20)
+	}
 	b.strich(124, 3)
 	links := rand - 4 + breit(r.Uhr, 96) + 16
 	x := Breite - rand
