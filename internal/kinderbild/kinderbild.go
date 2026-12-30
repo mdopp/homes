@@ -124,7 +124,7 @@ func Covers(dinge []Ding, seite int, laeuft *Stueck, inReihe bool) (*image.Gray,
 		b.feld(image.Rect(156, leiste, 280, Hoehe), map[bool]string{true: Pause, false: Weiter}[laeuft.Spielt], "")
 	}
 	if inReihe { // the way out in the middle, where the dots are else
-		b.kacheln(445, leiste+80)
+		b.haus(445, leiste+80)
 		b.feld(image.Rect(390, leiste, 500, Hoehe), Regal, "")
 		b.pfeil(340, leiste+80, false, seite > 0)
 		b.pfeil(550, leiste+80, true, seite < seiten-1)
@@ -342,15 +342,6 @@ func (b *blatt) stapel(r image.Rectangle, d Ding) {
 		b.flaeche(color.White, func(z *vector.Rasterizer) { kasten(z, x+ein, y+22-ein+7, w-2*ein, w-29, 12) })
 	}
 	b.cover(image.Rect(r.Min.X+11, r.Min.Y+22, r.Max.X-11, r.Max.Y), d)
-}
-
-// kacheln is the sign of all covers: four of them.
-func (b *blatt) kacheln(x, y float32) {
-	b.flaeche(color.Black, func(z *vector.Rasterizer) {
-		for i := range 4 {
-			kasten(z, x-30+float32(i%2)*33, y-30+float32(i/2)*33, 27, 27, 6)
-		}
-	})
 }
 
 func (b *blatt) cover(r image.Rectangle, d Ding) {

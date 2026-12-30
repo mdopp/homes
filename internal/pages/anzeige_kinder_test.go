@@ -274,8 +274,6 @@ func TestKinderReihe(t *testing.T) {
 		t.Errorf("a volume plays: %+v", s)
 	}
 	tun(kinderbild.Regal, "")
-	sieht(7, true)
-	tun(kinderbild.Regal, "")
 	sieht(2, false)
 	tun(kinderbild.Oeffnen, "reihe:"+reihe.ID)
 	if s := k.lesen(a.ID); s.darin != 1 {

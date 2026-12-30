@@ -276,13 +276,8 @@ func (k *KinderSpieler) tun(ctx context.Context, a anzeige.Anzeige, f kinderbild
 				s.seite = n
 			}
 		})
-	case kinderbild.Regal: // from the player to where it was, from a series to all
-		k.setzen(a.ID, func(s *kinderStand) {
-			if !s.spieler {
-				s.reihe = ""
-			}
-			s.spieler = false
-		})
+	case kinderbild.Regal: // the house: the first page of all, from wherever
+		k.setzen(a.ID, func(s *kinderStand) { s.spieler, s.reihe, s.seite = false, "", 0 })
 	case kinderbild.Spieler:
 		k.setzen(a.ID, func(s *kinderStand) { s.spieler = true })
 	case kinderbild.Oeffnen:
