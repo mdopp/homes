@@ -80,7 +80,6 @@ type kinderStand struct {
 	kapitel []buecher.Kapitel // of the episode that plays, once they are known
 	weck    *anzeige.Wecker   // as it is being set; it holds with „Fertig“
 	zeilen  int               // their page; -1: where it plays
-	ruhte   []kinderbild.Feld // of the picture it fell asleep with
 }
 
 // KinderSpieler is what the displays of children show and play.
@@ -130,7 +129,7 @@ func (k *KinderSpieler) kinder(w http.ResponseWriter, r *http.Request, cfg Start
 		_, felder := k.malen(ctx, cfg, a)
 		if t.Taste != "" {
 			k.taste(ctx, cfg, a, t.Taste)
-		} else if f, ok := k.gemeint(a.ID, t, felder); ok {
+		} else if f, ok := kinderbild.Wo(felder, t.X, t.Y); ok && !t.Ruhte {
 			k.tun(ctx, cfg, a, f.Bei(t.X))
 		}
 		if neu := cfg.Anzeigen.Alle(); slices.ContainsFunc(neu, func(x anzeige.Anzeige) bool { return x.ID == a.ID }) {
@@ -156,21 +155,10 @@ func (k *KinderSpieler) ruhen(w http.ResponseWriter, r *http.Request, cfg StartC
 	k.setzen(a.ID, func(s *kinderStand) {
 		s.reiter, s.reihe, s.seite, s.spieler, s.liste, s.weck = "", "", 0, false, false, nil
 	})
-	bild, felder := k.malen(ctx, cfg, a)
-	k.setzen(a.ID, func(s *kinderStand) { s.ruhte = felder })
+	bild, _ := k.malen(ctx, cfg, a)
 	wo := kinderbild.Ruht(bild)
 	w.Header().Set(ruhtKopf, fmt.Sprint(wo.Min.X, wo.Min.Y, wo.Max.X, wo.Max.Y))
 	bildSagen(w, r, bild)
-}
-
-// gemeint is the field a finger meant. One that woke the reader saw the old
-// picture: it counts if the page still offers the same.
-func (k *KinderSpieler) gemeint(id string, t tipp, felder []kinderbild.Feld) (kinderbild.Feld, bool) {
-	if !t.Ruhte {
-		return kinderbild.Wo(felder, t.X, t.Y)
-	}
-	f, ok := kinderbild.Wo(k.lesen(id).ruhte, t.X, t.Y)
-	return f, ok && slices.ContainsFunc(felder, func(g kinderbild.Feld) bool { return g.Tun == f.Tun && g.ID == f.ID })
 }
 
 // weiter says when the picture is another one, and when the radio may rest.
@@ -212,7 +200,7 @@ func (k *KinderSpieler) taste(ctx context.Context, cfg StartConfig, a anzeige.An
 type tipp struct {
 	X, Y  int
 	Taste string
-	Ruhte bool // it woke the reader: the finger saw the picture with the moon
+	Ruhte bool // it woke the reader, and that is all: the moon lay over everything (owner 2026-12-30: „dass gerade nichts geht“)
 }
 
 const tasteKurz, tasteLang, tasteRuht = "kurz", "lang", "ruht"
