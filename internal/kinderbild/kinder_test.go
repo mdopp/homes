@@ -66,17 +66,30 @@ func TestDerMondVerdecktNichts(t *testing.T) {
 			t.Errorf("%s %s lies under the moon", f.Tun, f.ID)
 		}
 	}
-	neu := 0
+	mond, dunkel, blieb := 0, 0, 0
 	for i := range vorher {
-		if vorher[i] != m.Pix[i] {
-			neu++
-			if p := image.Pt(i%m.Stride, i/m.Stride); !p.In(wo) || vorher[i] != 255 {
-				t.Fatalf("it draws over something at %v", p)
+		switch p := image.Pt(i%m.Stride, i/m.Stride); {
+		case p.In(wo):
+			if vorher[i] != 255 {
+				t.Fatalf("the moon lies on something at %v", p)
+			}
+			if m.Pix[i] == 0 {
+				mond++
+			}
+		case m.Pix[i] != vorher[i] && m.Pix[i] != 255:
+			t.Fatalf("something new at %v", p)
+		case vorher[i] < 128:
+			dunkel++
+			if m.Pix[i] == vorher[i] {
+				blieb++
 			}
 		}
 	}
-	if neu < 500 {
+	if mond < 500 {
 		t.Error("no moon")
+	}
+	if a := float64(blieb) / float64(dunkel); a < 0.45 || a > 0.55 { // faded, and still to be read (owner 2026-12-30)
+		t.Errorf("%.2f of what is dark stayed", a)
 	}
 	if dir := os.Getenv("SEITEN"); dir != "" {
 		f, err := os.Create(filepath.Join(dir, "kind-schlaeft.png"))

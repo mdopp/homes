@@ -344,6 +344,9 @@ func (s *spieler) tat(gleich *image.Gray, tun func() (*image.Gray, error)) strin
 	s.zuletzt = time.Now()
 	vorher, war := s.stehen, !s.an
 	ruhte := !s.h.ruht.Empty()
+	if ruhte {
+		s.gemalt = uralt // the faded page goes with a flash, or its pattern stays behind
+	}
 	if gleich != nil {
 		if ruhte {
 			wachWird(gleich, s.h.ruht)

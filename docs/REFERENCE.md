@@ -373,7 +373,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   after how many seconds without a finger it may turn its radio off; without
   it the page has a clock, or something plays, and it may not. Before that it asks
   (`POST …/tipp {"taste":"ruht"}`, owner 2026-12-30): the answer is the first page with a
-  moon and „Ich schlafe“, and `X-Homes-Ruht` is where the reader writes „Ich wache auf …“ when a
+  moon and „Ich schlafe“ on a page faded behind a white chequerboard (owner 2026-12-30), and `X-Homes-Ruht` is where the reader writes „Ich wache auf …“ when a
   finger wakes it; without that header it stays on. The finger is sent with
   `"ruhte":true` and counts if the page still offers what it saw there. The Kobo's program: `kobo/README.md`. It says which
   it runs with `X-Homes-Programm` (SHA-256) and of which day with `X-Homes-Programm-Vom`, is answered with Homes' own, and fetches
