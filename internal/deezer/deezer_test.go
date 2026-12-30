@@ -34,6 +34,8 @@ func TestCover(t *testing.T) {
 		{"Die Mondkatzen ???", "Die Mondkatzen ???, Folge 12: Und der Sturm", "", "/sturm.jpg"},
 		{"Die Waldbande", "Los", "", "/los.jpg"},
 		{"", "Der Wal (ungekürzt)", "H. M.", "/wal.jpg"},
+		{"Die Mondkatzen ???", "013 - und der Sturm im Glas voll Wasser", "", "/glas.jpg"},
+		{"Die Mondkatzen ???", "014 - und der Sturm im Glas voll Wasser", "", ""}, // another volume
 		{"", "Der Wal", "Jemand", ""}, {"", "Der Wal", "", ""}, {"Die Mondkatzen ???", "012", "", ""}, {"Die Mondkatzen ???", "und der Wind", "", ""},
 	} {
 		raw, err := c.Cover(t.Context(), x[0], x[1], x[2])

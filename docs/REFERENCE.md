@@ -393,7 +393,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   there by itself (owner 2026-12-30). Its picture (`internal/buecher/reihenbild.go`) is `cover.jpg`, `folder.jpg` or
   `reihe.jpg` (or `.png`) beside its volumes, else Deezer's under exactly the series' name (`internal/deezer`, asked once and
   kept in `HOMES_DATA/buchbilder/`; none is asked for again after 30 days), else its first volume's cover. An audiobook
-  without a cover gets Deezer's the same way, in the background, only where series (or author) and title are the same. A podcast needs no subscription. It is set
+  without a cover gets Deezer's the same way, in the background, only where the series (or author) is the same and the title, or one title holds the other and the volume's number does not differ. A podcast needs no subscription. It is set
   with `{"tun":"kinder","id","kinder":{"box","laut":%,"dinge":[…]}}`; without
   `kinder` the display is a room's page again. The entries of `anzeigen` carry
   `kinder` the same way.
