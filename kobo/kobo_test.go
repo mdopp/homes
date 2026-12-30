@@ -146,6 +146,8 @@ type brett struct {
 	bilder    []*image.Gray
 	netz      error
 	an, aus   int
+	tief      int  // so often it slept as a whole
+	bleibt    bool // it would not
 	schluesel []string
 	wo        []image.Rectangle
 	blitze    int
@@ -170,6 +172,7 @@ func (b *brett) verbinden() (string, error) {
 	return "400 500 900 1", b.netz
 }
 func (b *brett) trennen()            { b.aus++ }
+func (b *brett) schlafen() bool      { b.tief++; return !b.bleibt }
 func (b *brett) akku() (int, bool)   { return 50, true }
 func (b *brett) merken(s string)     { b.schluesel = append(b.schluesel, s) }
 func (b *brett) sagt(string, ...any) {}
@@ -727,6 +730,59 @@ func TestAProgramThatDoesNotStartGivesWay(t *testing.T) {
 		}
 		if name == "the new one breaks" && !vorhanden(d+"/schlecht") {
 			t.Error("the broken one is not remembered")
+		}
+	}
+}
+
+// At rest the whole Kobo sleeps; a key wakes it and does nothing else.
+func TestAtRestItSleepsAsAWholeUntilAKey(t *testing.T) {
+	s, b, h, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now()
+	if s.still(); b.tief != 0 {
+		t.Fatal("it sleeps while it is used")
+	}
+	s.zuletzt = time.Now().Add(-11 * time.Minute)
+	if s.still(); b.tief != 0 || b.aus != 1 {
+		t.Fatal("asleep before the moon was seen, and a finger could still wake it")
+	}
+	s.akkuAm = time.Now()
+	if s.still(); b.tief != 1 || b.an != 0 || !s.akkuAm.IsZero() {
+		t.Fatalf("slept %d, joined %d", b.tief, b.an)
+	}
+	if s.still(); b.tief != 2 || b.an != 0 {
+		t.Error("woken by nobody it does not sleep on")
+	}
+	if wie := s.wecken(); wie != "" || b.an != 1 || !s.h.ruht.Empty() {
+		t.Fatalf("%q %d", wie, b.an)
+	}
+	if n := len(h.ruhten); len(h.tasten) != 0 || !h.ruhten[n-1] {
+		t.Errorf("the key did more than wake it: %v %v", h.tasten, h.ruhten)
+	}
+	if s.wecken() != wach {
+		t.Error("awake, and the key still only wakes")
+	}
+}
+
+func TestWithAnAlarmOnlyTheRadioRests(t *testing.T) {
+	s, b, _, _, _ := neuerSpieler(t, "homes_display_x")
+	s.antwort(s.h.bild())
+	s.zuletzt = time.Now().Add(-11 * time.Minute)
+	s.still()
+	s.h.wecken = time.Now().Add(time.Hour)
+	if s.still(); b.tief != 0 {
+		t.Fatal("it sleeps through its alarm")
+	}
+}
+
+func TestAnAddressIsKeptOnlyIfTheClockWentOn(t *testing.T) {
+	for _, f := range []struct {
+		rtc, lang int64
+		wand      time.Duration
+		lief      bool
+	}{{1000, 3600, time.Hour, true}, {1000, 3600, 2 * time.Second, false}, {0, 0, 0, false}} {
+		if uhrLief(f.rtc, f.lang, f.wand) != f.lief {
+			t.Errorf("%+v", f)
 		}
 	}
 }

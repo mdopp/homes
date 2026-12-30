@@ -492,6 +492,6 @@ func Ruht(m *image.Gray) image.Rectangle {
 	b.scheibe(color.Black, x-14, y-70, 136)
 	b.scheibe(color.White, x+50, y-112, 116)
 	b.mitteIn(44, true, "Ich schlafe", x, y+132)
-	b.mitteIn(26, false, "Tipp mich an", x, y+176)
-	return image.Rect(x-170, y+84, x+170, y+190)
+	b.mitteIn(26, false, "Der Schalter oben weckt mich", x, y+176)
+	return image.Rect(x-184, y+84, x+184, y+190)
 }
