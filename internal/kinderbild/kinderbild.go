@@ -129,7 +129,7 @@ func Covers(dinge []Ding, seite int, laeuft *Stueck, kopf string) (*image.Gray, 
 		}
 		b.gehoert(r, d.Weit)
 		if kopf == "" {
-			b.zeile(d.Titel, 24, x, y+g+30, g)
+			b.mitteIn(24, true, kurz(d.Titel, 24, 252), x+g/2, y+g+30)
 		} else {
 			teile := umbruch(d.Titel, 22, 244)
 			if len(teile) > 2 {

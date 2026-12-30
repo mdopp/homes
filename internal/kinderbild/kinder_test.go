@@ -11,7 +11,7 @@ import (
 )
 
 func kindSeiten() map[string]func() (*image.Gray, []Feld) {
-	ds := []Ding{{ID: "a", Titel: "Die Waldbande", Mehrere: true}, {ID: "b", Titel: "Drachenfreunde", Mehrere: true}, {ID: "c", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "d", Titel: "Sternenfunk", Weit: 1}}
+	ds := []Ding{{ID: "a", Titel: "Die Waldbande zum Hören", Mehrere: true}, {ID: "b", Titel: "Drachenfreunde", Mehrere: true}, {ID: "c", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "d", Titel: "Sternenfunk", Weit: 1}}
 	viele := append(append([]Ding{}, ds...), ds...)
 	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true, Andere: true}
 	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Andere: true}
