@@ -449,13 +449,16 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, no
 	return nil
 }
 
+// jemandArten are the sensors that see somebody.
+var jemandArten = []string{"motion", "occupancy", "presence"}
+
 // anzeigeJemand says whether a motion or presence sensor of raum sees somebody; nil when none answers.
 func anzeigeJemand(states []ha.State, reg ha.Registry, raum string) *bool {
 	var da *bool
 	for _, s := range states {
 		art, _ := s.Attributes["device_class"].(string)
 		if raum == "" || reg.Rooms[s.EntityID] != raum || !strings.HasPrefix(s.EntityID, "binary_sensor.") ||
-			!slices.Contains([]string{"motion", "occupancy", "presence"}, art) || s.State != "on" && s.State != "off" {
+			!slices.Contains(jemandArten, art) || s.State != "on" && s.State != "off" {
 			continue
 		}
 		ja := s.State == "on" || da != nil && *da

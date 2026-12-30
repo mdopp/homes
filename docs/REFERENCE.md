@@ -432,7 +432,7 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   itself is Caddy's question: 204 or 403 by `X-Homes-Zertifikat`, the certificate's SHA-256.
 - **What is new on a display** (a display's key): `GET /napi/anzeige/warten?stand=N`
   answers `{"stand":M}` at once when anything changed since N, else after 25 s;
-  Homes follows Home Assistant's timers and players for it. Home Assistant's event
+  Homes follows Home Assistant's timers, players, lamps and who moves for it. Home Assistant's event
   `homes_zeigen {"was":"wetter","raum"}` (Laib's sentence „Wie wird das Wetter?“)
   makes the displays of that room show the weather for 15 s: `zeigen:{"was","rest"}`
   in `GET /napi/anzeige`. `GET /napi/anzeige/wetter` is the outlook:
