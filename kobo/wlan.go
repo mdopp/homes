@@ -131,7 +131,7 @@ func schnittstelle() string {
 const skript = "/usr/local/homes/wlan"
 
 // verbinden joins the network, and says how long that took: the radio, the
-// network and the address in ms, and how many ways it tried.
+// network and the address in ms, how many ways it tried, and 1 if it kept its address.
 func (k *kobo) verbinden() (string, error) {
 	if len(k.netze) == 0 {
 		return "", errKeinNetz
@@ -146,14 +146,14 @@ func (k *kobo) verbinden() (string, error) {
 			continue
 		}
 		drin := time.Since(ab)
-		if k.adresseHolen(k.netze[v.i]) {
+		if da, behalten := k.adresseHolen(k.netze[v.i]); da {
 			if v.i > 0 || k.netze[0].Gruppe != v.gruppe { // the one that works comes first from now on
 				k.netze[0], k.netze[v.i] = k.netze[v.i], k.netze[0]
 				k.netze[0].Gruppe = v.gruppe
 				k.netzeMerken(k.netze)
 			}
-			wie := fmt.Sprintf("%d %d %d %d", funk.Milliseconds(), (drin - funk).Milliseconds(), (time.Since(ab) - drin).Milliseconds(), n+1)
-			k.sagt("joined, radio, network, address in ms, tries: %s", wie)
+			wie := fmt.Sprintf("%d %d %d %d %d", funk.Milliseconds(), (drin - funk).Milliseconds(), (time.Since(ab) - drin).Milliseconds(), n+1, map[bool]int{true: 1}[behalten])
+			k.sagt("joined, radio, network, address in ms, tries, address kept: %s", wie)
 			return wie, nil
 		}
 		k.sagt("network %d gives no address", v.i+1)

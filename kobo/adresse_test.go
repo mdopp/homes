@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"net/http/httptest"
 	"os/exec"
 	"strings"
@@ -58,7 +59,19 @@ func TestOnlyAnOpenDoorIsReached(t *testing.T) {
 	if !erreicht(s.URL) {
 		t.Error("open, and not reached")
 	}
+	tor := s.Listener.Addr().String()
 	s.Close()
+	go func() { // the network lets the first knocks pass unheard
+		time.Sleep(400 * time.Millisecond)
+		if l, err := net.Listen("tcp", tor); err == nil {
+			time.Sleep(time.Second)
+			l.Close()
+		}
+	}()
+	if ab := time.Now(); !erreicht(s.URL) || time.Since(ab) > 900*time.Millisecond {
+		t.Errorf("open a little later, and reached after %v", time.Since(ab))
+	}
+	time.Sleep(1200 * time.Millisecond)
 	if erreicht(s.URL) || erreicht("") {
 		t.Error("shut, and reached")
 	}

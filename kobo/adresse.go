@@ -26,8 +26,9 @@ const (
 	leiheSkript  = eigenes + "/leihe.sh"
 	kobosSkript  = "/etc/udhcpc.d/default.script"
 	leiheInhalt  = "#!/bin/sh\ncase \"$1\" in bound|renew) echo \"$ip $subnet $router $lease\" > " + leiheDatei + " ;; esac\nexec " + kobosSkript + " \"$@\"\n"
-	leiheProbe   = 1500 * time.Millisecond
-	leiheMindest = 10 * time.Minute // a shorter one is not worth keeping
+	leiheProbe   = 2500 * time.Millisecond // so long Homes is asked for over it,
+	leiheFrage   = 250 * time.Millisecond  // each time so long: what is sent first after joining gets lost
+	leiheMindest = 10 * time.Minute        // a shorter one is not worth keeping
 )
 
 // leiheLesen reads what the script wrote: address, mask, router (the first of
@@ -57,13 +58,13 @@ func (l leihe) gilt(netz string, jetzt time.Time) bool {
 }
 
 // adresseHolen gives the radio an address in n: the one it had, if Homes
-// answers over it, else one from the router.
-func (k *kobo) adresseHolen(n netz) bool {
+// answers over it (behalten), else one from the router.
+func (k *kobo) adresseHolen(n netz) (da, behalten bool) {
 	if k.leihe.gilt(n.Name, time.Now()) {
 		exec.Command("ifconfig", schnittstelle(), k.leihe.ip, "netmask", k.leihe.maske, "up").Run()
 		exec.Command("route", "add", "default", "gw", k.leihe.router, schnittstelle()).Run()
 		if erreicht(k.server) {
-			return true
+			return true, true
 		}
 		k.sagt("the address from before leads nowhere")
 		exec.Command("ifconfig", schnittstelle(), "0.0.0.0").Run()
@@ -78,14 +79,15 @@ func (k *kobo) adresseHolen(n netz) bool {
 	// here and not in the script beside: a new program comes over the air, that script does not
 	exec.Command("udhcpc", "-S", "-i", schnittstelle(), "-s", skript, "-t", "15", "-T", "1", "-A", "1", "-b", "-q").Run()
 	if !adresse() {
-		return false
+		return false, false
 	}
 	raw, _ := os.ReadFile(leiheDatei)
 	k.leihe = leiheLesen(string(raw), n.Name, time.Now())
-	return true
+	return true, false
 }
 
-// erreicht: somebody listens at the server's door.
+// erreicht: somebody listens at the server's door. It knocks often and briefly:
+// one question that got lost, for the name or at the door, would cost seconds.
 func erreicht(server string) bool {
 	u, err := url.Parse(server)
 	if err != nil || u.Host == "" {
@@ -95,10 +97,11 @@ func erreicht(server string) bool {
 	if u.Port() == "" {
 		tor = fmt.Sprintf("%s:%s", u.Hostname(), map[bool]string{true: "443", false: "80"}[u.Scheme == "https"])
 	}
-	c, err := net.DialTimeout("tcp", tor, leiheProbe)
-	if err != nil {
-		return false
+	for ab := time.Now(); time.Since(ab) < leiheProbe; time.Sleep(schau / 2) {
+		if c, err := net.DialTimeout("tcp", tor, leiheFrage); err == nil {
+			c.Close()
+			return true
+		}
 	}
-	c.Close()
-	return true
+	return false
 }
