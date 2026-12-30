@@ -13,8 +13,8 @@ import (
 func kindSeiten() map[string]func() (*image.Gray, []Feld) {
 	ds := []Ding{{ID: "a", Titel: "Die Waldbande", Mehrere: true}, {ID: "b", Titel: "Drachenfreunde", Mehrere: true}, {ID: "c", Titel: "Rakete Rosa", Weit: 0.6}, {ID: "d", Titel: "Sternenfunk", Weit: 1}}
 	viele := append(append([]Ding{}, ds...), ds...)
-	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true}
-	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Liste: true}
+	buch := Stueck{Ding: Ding{Titel: "Das Baumhaus"}, Folge: "Der alte Turm", Spielt: true, Laut: 3, Vor: true, Zurueck: true, Stelle: 1100, Dauer: 2460, Kapitel: []float64{0, 480, 880, 1500, 1950}, Liste: true, Andere: true}
+	pod := Stueck{Ding: Ding{Titel: "Sternenfunk"}, Folge: "Warum ist der Mond so hell?", Laut: 2, Vor: true, Stelle: 300, Dauer: 900, Andere: true}
 	dinge := []RaumDing{{"1", "Deckenlicht", "Aus", false, Deckenlicht}, {"2", "Nachtlicht", "An · 20 %", true, Nachtlicht}, {"3", "Sterne", "Aus", false, Sterne}, {"4", "Rollo", "Offen", true, Rollo}, {"5", "Steckdose am Bett", "Aus", false, Dose}}
 	kapitel := []Zeile{{"0", "Los geht es", true}, {"1", "Im Regen", true}, {"2", "Der alte Turm", false}, {"3", "Wer ist da, und warum klopft er so spät noch an die Tür vom Baumhaus?", false}, {"4", "Wieder zu Hause", false}}
 	folgen := make([]Ding, 145)
@@ -134,6 +134,36 @@ func TestSeitenDesKindes(t *testing.T) {
 				if a.Wo.Overlaps(b.Wo) {
 					t.Errorf("%s: %s %s and %s %s overlap", name, a.Tun, a.ID, b.Tun, b.ID)
 				}
+			}
+		}
+	}
+}
+
+// Jedes Zeichen oben hat seinen eigenen Platz, auf allen Seiten denselben, auch
+// wo es gerade fehlt: Wo eben das Buch war, ist nie das Haus.
+func TestJedesZeichenHatSeinenPlatz(t *testing.T) {
+	platz := map[string]image.Rectangle{"akku": image.Rect(518, 0, Breite, 110)}
+	wer := map[string]string{}
+	for name, malen := range kindSeiten() {
+		_, fs := malen()
+		for _, f := range fs {
+			was := f.Tun + f.ID
+			if f.Wo.Min.Y >= 110 || (f.Tun != Reiter && f.Tun != Regal && f.Tun != Folgen) {
+				continue
+			}
+			if alt, da := platz[was]; da && alt != f.Wo {
+				t.Errorf("%s: %s is at %v, on %s at %v", name, was, f.Wo, wer[was], alt)
+			}
+			platz[was], wer[was] = f.Wo, name
+		}
+	}
+	if len(platz) != 5 {
+		t.Errorf("house, three signs and the battery: %v", platz)
+	}
+	for a, x := range platz {
+		for b, y := range platz {
+			if a != b && x.Overlaps(y) {
+				t.Errorf("%s and %s share a place: %v %v", a, b, x, y)
 			}
 		}
 	}

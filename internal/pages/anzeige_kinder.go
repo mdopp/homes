@@ -502,7 +502,7 @@ func (k *KinderSpieler) jetzt(ctx context.Context, a anzeige.Anzeige, s kinderSt
 	}
 	st := &kinderbild.Stueck{Ding: kinderbild.Ding{ID: kinderID(s.ding), Titel: s.ding.Titel, Bild: k.cover(ctx, d)},
 		Spielt: true, Zurueck: s.folge > 0, Vor: s.mehr, Stelle: s.ab}
-	_, st.Liste = k.reiheVon(a, s.ding)
+	_, st.Andere = k.reiheVon(a, s.ding)
 	ks := k.kapitel(s)
 	if s.ding.Art == anzeige.Podcast {
 		st.Titel, st.Folge = cmp.Or(s.worte.Titel, st.Titel), s.ding.Titel // a chapter takes the second line
@@ -582,11 +582,11 @@ func (k *KinderSpieler) tun(ctx context.Context, cfg StartConfig, a anzeige.Anze
 			k.zuStelle(ctx, a, s, min(weit*st.Dauer, st.Dauer-zeitEnde)) // the very end would only be over
 		}
 	case kinderbild.Folgen:
-		if d, ok := k.reiheVon(a, s.ding); ok && len(k.kapitel(s)) == 0 {
-			k.oeffnen(ctx, a, s, kinderDing{Ding: d}, 0)
-			return
-		}
 		k.setzen(a.ID, func(s *kinderStand) { s.liste, s.zeilen = true, -1 })
+	case kinderbild.Andere:
+		if d, ok := k.reiheVon(a, s.ding); ok {
+			k.oeffnen(ctx, a, s, kinderDing{Ding: d}, 0)
+		}
 	case kinderbild.Oeffnen:
 		ds, _, _ := k.offen(ctx, a, s)
 		i := slices.IndexFunc(ds, func(d kinderDing) bool { return kinderID(d.Ding) == f.ID })

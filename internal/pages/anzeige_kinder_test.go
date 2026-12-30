@@ -210,7 +210,11 @@ func TestAnzeigeKinder(t *testing.T) {
 		return false
 	})
 
-	tippen("540", "60") // the sign opposite the house: what else there is
+	tippen("540", "172") // no chapters: nothing there
+	if s := cfg.Kinder.lesen(a.ID); !s.spieler {
+		t.Errorf("left the player: %+v", s)
+	}
+	tippen("60", "172") // the pile beside the cover: what else there is
 	if s := cfg.Kinder.lesen(a.ID); s.spieler || s.reihe != "podcast:"+feed {
 		t.Errorf("not the episodes: %+v", s)
 	}

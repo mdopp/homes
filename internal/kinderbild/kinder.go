@@ -14,7 +14,8 @@ import (
 // What a field does there.
 const (
 	Reiter    = "reiter"  // to the page ID: KindMedien, KindRaum, KindUhr
-	Folgen    = "folgen"  // its chapters, or what else is in its series
+	Folgen    = "folgen"  // its chapters
+	Andere    = "andere"  // what else is in its series
 	Zeit      = "zeit"    // to that place in what plays: ID is how far, 0 to 1 (Bei)
 	WeckAn    = "weckan"  // the alarm on or off
 	WeckZeit  = "weckum"  // ID minutes later, or earlier
@@ -124,33 +125,47 @@ func (b *blatt) ding(art string, c, g color.Color, x, y float32) {
 
 // --- the parts ---
 
+// Every sign at the top has a place of its own, kept free where it is not shown
+// (owner 2026-12-30: „möglichst immer an der gleichen Position … Auch wenn sie
+// mal nicht angezeigt werden“): the house, book, lamp, clock, and the battery.
+const (
+	platzHaus  = 60
+	platzTabs  = 176
+	platzJe    = 114
+	platzHoehe = 56
+)
+
 // oben are the three signs, an the one that is open.
 func (b *blatt) oben(an string) {
 	for i, id := range []string{KindMedien, KindRaum, KindUhr} {
-		x := float32(rand + 52 + i*128)
+		x := float32(platzTabs + i*platzJe)
 		c, g := color.Color(color.Black), color.Color(color.White)
 		if id == an {
 			b.bk(color.Black, x-52, 14, 104, 84, 18)
 			c, g = g, c
 		} else {
-			b.feld(image.Rect(i*128+12, 0, i*128+140, 108), Reiter, id)
+			b.feld(image.Rect(platzTabs+i*platzJe-57, 0, platzTabs+i*platzJe+57, 108), Reiter, id)
 		}
 		switch id {
 		case KindMedien:
-			b.buch(c, g, x, 56)
+			b.buch(c, g, x, platzHoehe)
 		case KindRaum:
-			b.stehlampe(c, x, 56)
+			b.stehlampe(c, x, platzHoehe)
 		case KindUhr:
-			b.wecker(c, g, x, 56, 1)
+			b.wecker(c, g, x, platzHoehe, 1)
 		}
 	}
+}
+
+func (b *blatt) heim() {
+	b.haus(platzHaus, platzHoehe)
+	b.feld(image.Rect(0, 0, platzTabs-57, 108), Regal, "")
 }
 
 // kindKopf is the top of every page behind a sign: the house, always there and
 // always the way back, and where one is.
 func (b *blatt) kindKopf(titel string) {
-	b.haus(60, 56)
-	b.feld(image.Rect(0, 0, 130, 108), Regal, "")
+	b.heim()
 	b.zeile(titel, 34, 130, 68, Breite-rand-130)
 }
 
