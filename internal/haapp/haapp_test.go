@@ -62,14 +62,21 @@ func TestTheHousesDoorShowsOnlyWhatADisplayNeeds(t *testing.T) {
 	}
 }
 
-func TestTheChoiceIsReadAndMayBeMissing(t *testing.T) {
+func TestTheChoiceStaysAndMayBeMissing(t *testing.T) {
 	dir := t.TempDir()
-	if w, err := Lesen(dir); err != nil || w.Einkaufsliste != "" {
-		t.Fatal(w, err)
+	s, err := Oeffnen(dir)
+	if err != nil || s.Wahl().Einkaufsliste != "" || (*Speicher)(nil).Wahl().Kalender != nil {
+		t.Fatal(s, err)
 	}
-	os.WriteFile(filepath.Join(dir, "options.json"), []byte(`{"einkaufsliste":"todo.x","kalender":["calendar.y"]}`), 0o600)
-	if w, err := Lesen(dir); err != nil || w.Einkaufsliste != "todo.x" || len(w.Kalender) != 1 {
-		t.Fatal(w, err)
+	if err := s.Setzen(Wahl{"todo.x", []string{"calendar.y"}}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = Oeffnen(dir); err != nil || s.Wahl().Einkaufsliste != "todo.x" || len(s.Wahl().Kalender) != 1 {
+		t.Fatal(s, err)
+	}
+	os.WriteFile(filepath.Join(dir, "ha-wahl.json"), []byte("{"), 0o600)
+	if _, err := Oeffnen(dir); err == nil {
+		t.Error("a broken choice is said nowhere")
 	}
 }
 

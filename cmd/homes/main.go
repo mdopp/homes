@@ -49,6 +49,7 @@ import (
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/judge"
@@ -149,7 +150,7 @@ type site struct {
 	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
 	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
 	alsApp                   bool            // on a bare Home Assistant, as its app (homes#702)
-	haKalender               []string        // the calendars there every display may show
+	haWahl                   *haapp.Speicher // what every display may show there
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
@@ -310,7 +311,7 @@ func familyOf(s site) pages.StartConfig {
 	if s.napi.HA != nil {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
-	family.Anzeigen, family.AlsHAApp, family.HAKalender = s.anzeigen, s.alsApp, s.haKalender
+	family.Anzeigen, family.AlsHAApp, family.HAWahl = s.anzeigen, s.alsApp, s.haWahl
 	family.Programm = s.programm // the Kobo's
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
 	family.Kinder = s.kinder
@@ -703,7 +704,7 @@ func main() {
 		}
 	}
 	wahl := haWahl(alsApp, dataDir)
-	haEinkauf(alsApp, &hh, cfg.HA, wahl.Einkaufsliste, dataDir)
+	haEinkauf(alsApp, &hh, cfg.HA, wahl, dataDir)
 	cfg.Haushalt = hh       // the same backends for /napi (kontakte, gemeinsam, merken)
 	cfg.Konto = hh.Calendar // haus#218: the phone's Homes account, on the same Radicale account
 	cfg.Papierkorb = &papierkorb.Korb{Dir: dataDir}
@@ -774,7 +775,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
-	st.anzeigen, st.alsApp, st.haKalender = anzeigenOf(dataDir), alsApp, wahl.Kalender
+	st.anzeigen, st.alsApp, st.haWahl = anzeigenOf(dataDir), alsApp, wahl
 	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
 	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does

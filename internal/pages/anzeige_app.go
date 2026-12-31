@@ -404,7 +404,7 @@ func haushaltsTermine(ctx context.Context, cfg StartConfig, von, bis time.Time, 
 		if cfg.HA == nil {
 			return nil, nil
 		}
-		ts, err := cfg.HA.Termine(ctx, cfg.HAKalender, von, bis, loc)
+		ts, err := cfg.HA.Termine(ctx, cfg.HAWahl.Wahl().Kalender, von, bis, loc)
 		es := make([]caldav.Event, len(ts))
 		for i, t := range ts {
 			es[i] = caldav.Event{Summary: t.Was, Start: t.Von, End: t.Bis, AllDay: t.GanzerTag}

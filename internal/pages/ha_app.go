@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"html"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
 
@@ -53,6 +56,59 @@ func HADisplays(cfg StartConfig) http.HandlerFunc {
 		if r.Method == http.MethodPost { // the display shows its room at once, or that it was sent away
 			cfg.Anzeigen.Geaendert()
 		}
+	}
+}
+
+type haDing struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Darin bool   `json:"darin"`
+}
+
+// HAWahl is what every display may show: the calendars and the shopping list
+// of Home Assistant to choose from, and with a POST the choice.
+func HAWahl(cfg StartConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		states, err := cfg.HA.States(r.Context())
+		if err != nil {
+			protokoll.Printf("homes: ha-app: %v", err)
+			azFehler(w, http.StatusServiceUnavailable, saysAnzeigeHaus)
+			return
+		}
+		namen := map[string]string{}
+		for _, s := range states {
+			if art, _, _ := strings.Cut(s.EntityID, "."); art == "calendar" || art == "todo" {
+				namen[s.EntityID] = friendly(s)
+			}
+		}
+		if r.Method == http.MethodPost {
+			var neu haapp.Wahl
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&neu) != nil ||
+				slices.ContainsFunc(neu.Kalender, func(k string) bool { return !strings.HasPrefix(k, "calendar.") || namen[k] == "" }) ||
+				neu.Einkaufsliste != "" && (!strings.HasPrefix(neu.Einkaufsliste, "todo.") || namen[neu.Einkaufsliste] == "") {
+				azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+				return
+			}
+			if err := cfg.HAWahl.Setzen(neu); err != nil {
+				protokoll.Printf("homes: ha-app: keeping the choice: %v", err)
+				azFehler(w, http.StatusServiceUnavailable, "Das ließ sich nicht speichern. Versuch es gleich noch einmal.")
+				return
+			}
+			cfg.Anzeigen.Geaendert()
+		}
+		jetzt := cfg.HAWahl.Wahl()
+		out := struct {
+			Kalender []haDing `json:"kalender"`
+			Listen   []haDing `json:"listen"`
+		}{[]haDing{}, []haDing{}}
+		for _, id := range slices.Sorted(maps.Keys(namen)) {
+			if strings.HasPrefix(id, "todo.") {
+				out.Listen = append(out.Listen, haDing{id, namen[id], id == jetzt.Einkaufsliste || jetzt.Einkaufsliste == "" && len(out.Listen) == 0})
+			} else {
+				out.Kalender = append(out.Kalender, haDing{id, namen[id], slices.Contains(jetzt.Kalender, id)})
+			}
+		}
+		fdSagen(w, http.StatusOK, out)
 	}
 }
 

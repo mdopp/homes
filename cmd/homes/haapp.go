@@ -44,23 +44,23 @@ func geheimnis(laib string, alsApp bool) string {
 }
 
 // haEinkauf takes Home Assistant's shopping list where there is no other.
-func haEinkauf(alsApp bool, hh *haushalt.Config, c *ha.Client, liste, dir string) {
+func haEinkauf(alsApp bool, hh *haushalt.Config, c *ha.Client, wahl *haapp.Speicher, dir string) {
 	if alsApp && hh.Einkauf == nil && c != nil {
-		hh.Einkauf = einkauf.AusHA(c, liste)
+		hh.Einkauf = einkauf.AusHA(c, func() string { return wahl.Wahl().Einkaufsliste })
 		hh.Einkauf.Merken(dir)
 	}
 }
 
-// haWahl is what the person set for the app in Home Assistant; empty without it.
-func haWahl(alsApp bool, dir string) haapp.Wahl {
+// haWahl is what the household chose in the panel; nil without the app.
+func haWahl(alsApp bool, dir string) *haapp.Speicher {
 	if !alsApp {
-		return haapp.Wahl{}
+		return nil
 	}
-	w, err := haapp.Lesen(dir)
-	if err != nil { // the displays work without it
-		protokoll.Printf("homes: ha-app: reading the options: %v", err)
+	s, err := haapp.Oeffnen(dir)
+	if err != nil { // the displays work without it, and the next choice replaces it
+		protokoll.Printf("homes: ha-app: reading the choice: %v", err)
 	}
-	return w
+	return s
 }
 
 // haRouten are the pages only Homes as Home Assistant's app has.
@@ -68,11 +68,13 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 	if !s.alsApp || f.Anzeigen == nil {
 		return nil
 	}
-	displays := pages.HADisplays(f)
+	displays, wahl := pages.HADisplays(f), pages.HAWahl(f)
 	return []modul.Route{
 		{Muster: "GET " + haapp.Pfad, Handler: pages.HAPanel(), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
 		{Muster: "POST " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
+		{Muster: "GET " + haapp.Pfad + "/wahl", Handler: wahl, Klasse: modul.Admin},
+		{Muster: "POST " + haapp.Pfad + "/wahl", Handler: wahl, Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/qr.png", Handler: http.HandlerFunc(pages.HAQR), Klasse: modul.Admin},
 		{Muster: "GET " + pages.DisplayPfad, Handler: http.HandlerFunc(pages.Display), Klasse: modul.Offen},
 	}

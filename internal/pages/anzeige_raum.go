@@ -339,9 +339,7 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 	l := lesen()
 	wg.Wait()
 	bild := raumBild(l, now)
-	if cfg.AlsHAApp && len(cfg.HAKalender) == 0 { // not „nichts“: nobody was asked
-		bild.Kalender = "Noch kein Kalender gewählt"
-	}
+	bild.Kalender = cmp.Or(ohneKalender(cfg), bild.Kalender)
 	bild.Taste = r.Header.Get(tasteKopf) != ""
 	var kommt bool
 	if bild.Musik, kommt = b.covers.musik(r.Context(), cfg, l.Laeuft); kommt {
@@ -359,6 +357,15 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 		bild.Folge = f.bild()
 	}
 	return kinderbild.Raum(bild, s.wo, s.seite)
+}
+
+// ohneKalender is what stands for the dates where nobody chose a calendar: not
+// „nichts“, for nobody was asked.
+func ohneKalender(cfg StartConfig) string {
+	if cfg.AlsHAApp && len(cfg.HAWahl.Wahl().Kalender) == 0 {
+		return "Noch kein Kalender gewählt"
+	}
+	return ""
 }
 
 // akkuDazu puts the reader's own battery on its page.

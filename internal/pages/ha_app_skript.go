@@ -1,10 +1,10 @@
 package pages
 
-const haPanelStil = `<style>#liste{display:grid;gap:12px;margin:16px 0}.dp{background:var(--card);border-radius:var(--radius-m);padding:14px 16px;display:grid;gap:10px}.dp b{font-size:var(--text-m)}.dp small,.leise{color:var(--muted)}.dp label{display:flex;gap:12px;align-items:center;justify-content:space-between}.dp select{min-height:44px;max-width:60%}#neues{display:grid;gap:12px;justify-items:start}#neues img{width:220px;height:220px;image-rendering:pixelated;border-radius:var(--radius-m)}#ziffern{font-size:var(--text-xl);letter-spacing:.15em;font-variant-numeric:tabular-nums}</style>`
+const haPanelStil = `<style>#liste{display:grid;gap:12px;margin:16px 0}.dp{background:var(--card);border-radius:var(--radius-m);padding:14px 16px;display:grid;gap:10px}.dp b{font-size:var(--text-m)}.dp small,.leise{color:var(--muted)}.dp label{display:flex;gap:12px;align-items:center;justify-content:space-between}.dp select{min-height:44px;max-width:60%}.dp label{min-height:44px}.dp input[type=checkbox]{width:24px;height:24px;margin:0;flex:none}#zeigen{margin-top:32px}#neues{display:grid;gap:12px;justify-items:start}#neues img{width:220px;height:220px;image-rendering:pixelated;border-radius:var(--radius-m)}#ziffern{font-size:var(--text-xl);letter-spacing:.15em;font-variant-numeric:tabular-nums}</style>`
 
 const haPanelSeite = `<h1>Displays</h1><p>Ein altes Tablet, ein E-Reader oder ein Browser zeigt, was in einem Raum los ist: Lampen, Timer, Wetter, Einkaufsliste.</p>` +
 	`<p><button id=neu type=button>Neues Display</button></p><section id=neues hidden><p id=wie></p><img id=qr alt="QR-Code für das neue Display"><p id=ziffern></p><p class=leise>Gilt zehn Minuten, für ein Display.</p></section>` +
-	`<div id=liste></div><p id=stand role=status aria-live=polite></p>`
+	`<div id=liste></div><p id=stand role=status aria-live=polite></p><section id=zeigen hidden><h2>Was jedes Display zeigt</h2><p class=leise>Das sieht jeder, der im Raum steht.</p><div class=dp id=was></div></section>`
 
 const haPanelSkript = `(()=>{
 const g=i=>document.getElementById(i),sagt=t=>g('stand').textContent=t||'';
@@ -39,6 +39,15 @@ g('neu').addEventListener('click',async()=>{
   g('wie').textContent='Scanne den Code mit dem Gerät. Oder öffne dort '+adr+' und schreib diese Zahl:';
   g('qr').src='qr.png?wo='+encodeURIComponent(h)+'&zahl='+zahl;g('ziffern').textContent=zahl;g('neues').hidden=false;sagt('')
  }catch(e){sagt(e.message)}finally{g('neu').disabled=false}});
+const wahl=async neu=>{
+ const o=neu?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(neu)}:{},a=await fetch('wahl',o),j=await a.json().catch(()=>({}));
+ if(!a.ok)throw new Error(j.fehler||'Homes antwortet gerade nicht. Versuch es gleich noch einmal.');
+ const w=g('was');w.textContent='';
+ const merken=async()=>{sagt('läuft …');try{await wahl({kalender:[...w.querySelectorAll('input:checked')].map(i=>i.value),einkaufsliste:(w.querySelector('select')||{}).value||''});sagt('Gespeichert.')}catch(e){sagt(e.message)}};
+ for(const k of j.kalender){const l=el('label',k.name),i=el('input');i.type='checkbox';i.value=k.id;i.checked=k.darin;i.addEventListener('change',merken);l.append(i);w.append(l)}
+ if(j.listen.length){const l=el('label','Einkaufsliste'),s=el('select');for(const x of j.listen)s.append(new Option(x.name,x.id,false,x.darin));s.addEventListener('change',merken);l.append(s);w.append(l)}
+ g('zeigen').hidden=!w.children.length};
+wahl().catch(e=>sagt(e.message));
 const holen=()=>frag().then(zeigen).catch(e=>sagt(e.message));
 holen();setInterval(()=>{if(!document.hidden&&zahl)holen()},3000);
 })()`

@@ -1,6 +1,6 @@
 # Homes as an app of Home Assistant OS (homes#702): an experiment.
 name: Homes (Experiment)
-version: "0.0.1"
+version: "0.0.2"
 slug: homes
 description: Turns an old tablet, an e-reader or any browser into a display for a room
 url: https://github.com/mdopp/homes/issues/702
@@ -27,10 +27,5 @@ map:
     read_only: true
 environment:
   HOMES_ALS_APP: "1"
-options:
-  einkaufsliste: ""
-  kalender: []
-schema:
-  einkaufsliste: match(^$|^todo\.[a-z0-9_]+$)
-  kalender:
-    - match(^calendar\.[a-z0-9_]+$)
+options: {}
+schema: {}

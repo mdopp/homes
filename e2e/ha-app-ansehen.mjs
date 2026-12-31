@@ -38,14 +38,20 @@ try {
   await d.locator('#zahl').fill(zahl);
   await d.getByRole('button', { name: 'Verbinden' }).click();
   await d.locator('#bild').waitFor({ timeout: 20000 });
-  const wahl = frame.locator('select').last();
-  await wahl.waitFor({ timeout: 15000 });
+  const karte = frame.locator('#liste section').filter({ hasText: 'Neu, noch ohne Raum' });
+  await karte.waitFor({ timeout: 15000 });
+  const wahl = karte.locator('select');
   await wahl.selectOption('Testküche');
-  await d.waitForTimeout(4000);
-  await d.reload();
-  await d.locator('#bild').waitFor({ timeout: 20000 });
-  await d.waitForTimeout(3000);
+  await d.waitForTimeout(2500); // it must notice by itself
   await d.screenshot({ path: `${aus}/4-display-raum.png` });
+  const tipp = async (x, y, name) => { // on the picture's own 600 by 800
+    const r = await d.locator('#bild').boundingBox(), m = Math.min(r.width / 600, r.height / 800);
+    await d.mouse.click(r.x + (r.width - 600 * m) / 2 + x * m, r.y + (r.height - 800 * m) / 2 + y * m);
+    await d.waitForTimeout(2000);
+    await d.screenshot({ path: `${aus}/${name}.png` });
+  };
+  await tipp(335, 155, '6-einkaufen');
+  await tipp(469, 155, '7-raum');
   await p.screenshot({ path: `${aus}/5-panel-danach.png` });
   console.log('looked at: ok');
 } catch (e) {

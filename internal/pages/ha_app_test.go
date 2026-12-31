@@ -11,6 +11,7 @@ import (
 
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/modul"
 )
 
@@ -100,5 +101,37 @@ func TestTheCodeLeadsOnlyToADisplayInTheHouse(t *testing.T) {
 		if w.Code != want {
 			t.Errorf("%s: %d", q, w.Code)
 		}
+	}
+}
+
+// What every display may show is chosen from what Home Assistant has, and
+// nothing else gets in.
+func TestTheHouseholdChoosesWhatEveryDisplayShows(t *testing.T) {
+	fake, cfg, _ := gastHaus(t)
+	fake.Set("calendar.familie", "off", map[string]any{"friendly_name": "Familie"})
+	fake.Set("todo.b", "0", map[string]any{"friendly_name": "Baumarkt"})
+	fake.Set("todo.a", "0", map[string]any{"friendly_name": "Einkauf"})
+	var err error
+	if cfg.HAWahl, err = haapp.Oeffnen(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	frag := func(art, body string) (string, int) {
+		w := httptest.NewRecorder()
+		HAWahl(cfg)(w, httptest.NewRequest(art, "/ha-app/wahl", strings.NewReader(body)))
+		return strings.TrimSpace(w.Body.String()), w.Code
+	}
+	if got, c := frag("GET", ""); c != 200 || got != `{"kalender":[{"id":"calendar.familie","name":"Familie","darin":false}],"listen":[{"id":"todo.a","name":"Einkauf","darin":true},{"id":"todo.b","name":"Baumarkt","darin":false}]}` {
+		t.Error(c, got)
+	}
+	for _, falsch := range []string{`{"kalender":["light.kueche"]}`, `{"kalender":["calendar.fremd"]}`, `{"einkaufsliste":"light.kueche"}`, `{`} {
+		if _, c := frag("POST", falsch); c != http.StatusBadRequest {
+			t.Errorf("%s taken: %d", falsch, c)
+		}
+	}
+	if _, c := frag("POST", `{"kalender":["calendar.familie"],"einkaufsliste":"todo.b"}`); c != 200 || cfg.HAWahl.Wahl().Einkaufsliste != "todo.b" || len(cfg.HAWahl.Wahl().Kalender) != 1 {
+		t.Error(c, cfg.HAWahl.Wahl())
 	}
 }

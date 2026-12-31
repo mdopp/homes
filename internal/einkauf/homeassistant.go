@@ -15,15 +15,15 @@ var errNurEine = protokoll.Errorf("Eigene Listen legst du in Home Assistant an."
 // house has it already, so Homes keeps none of its own.
 type ausHA struct {
 	ha     *ha.Client
-	entity string // "": the first there is
+	entity func() string // "": the first there is
 }
 
 // AusHA is the household's shopping list in Home Assistant.
-func AusHA(c *ha.Client, entity string) *Liste { return Open(&ausHA{c, entity}) }
+func AusHA(c *ha.Client, entity func() string) *Liste { return Open(&ausHA{c, entity}) }
 
 func (a *ausHA) welche(ctx context.Context) (string, error) {
-	if a.entity != "" {
-		return a.entity, nil
+	if e := a.entity(); e != "" {
+		return e, nil
 	}
 	ls, err := a.ha.Listen(ctx)
 	if err != nil {

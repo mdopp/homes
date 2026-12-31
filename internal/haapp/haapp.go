@@ -8,9 +8,6 @@ package haapp
 
 import (
 	"cmp"
-	"encoding/json"
-	"errors"
-	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -33,13 +30,6 @@ const (
 // An says whether Homes runs as such an app.
 func An() bool { return os.Getenv("HOMES_ALS_APP") == "1" && os.Getenv("SUPERVISOR_TOKEN") != "" }
 
-// Wahl is what the person set on the app's page in Home Assistant.
-type Wahl struct {
-	Einkaufsliste string   `json:"einkaufsliste"` // a list there, todo.…; "": the first
-	Kalender      []string `json:"kalender"`      // the calendars every display may show; none: none
-	Name          string   `json:"name"`          // the assistant's
-}
-
 // Umgebung sets what Homes reads from its environment, where nothing is set:
 // Home Assistant behind the Supervisor, and the folders an app has.
 func Umgebung() {
@@ -55,18 +45,6 @@ func Umgebung() {
 	for _, k := range []string{"HOMES_RADIO_DIR", "HOMES_NOTES_DIR", "HOMES_HOERBUECHER_DIR"} {
 		os.MkdirAll(os.Getenv(k), 0o755) // what cannot be made is said by who needs it
 	}
-}
-
-// Lesen reads the person's choice from dir; none made yet is the empty one.
-func Lesen(dir string) (w Wahl, err error) {
-	b, err := os.ReadFile(path.Join(dir, "options.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return w, nil
-	}
-	if err != nil {
-		return w, err
-	}
-	return w, json.Unmarshal(b, &w)
 }
 
 // fremde are the headers only Homes' own proxy may say.

@@ -37,7 +37,7 @@ func TestTheShoppingListIsHomeAssistants(t *testing.T) {
 	}))
 	defer srv.Close()
 	ctx := daheim.Erlaubt(t.Context())
-	l := AusHA(&ha.Client{URL: srv.URL, Token: "x"}, "")
+	l := AusHA(&ha.Client{URL: srv.URL, Token: "x"}, func() string { return "" })
 	its, err := l.DAV.ListItems(ctx, l.Ref)
 	if err != nil || len(its) != 2 || its[0].Summary != "2 l Milch" || its[0].Done || !its[1].Done {
 		t.Fatalf("%+v %v", its, err)

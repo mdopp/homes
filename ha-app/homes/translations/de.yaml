@@ -1,9 +1,2 @@
-configuration:
-  einkaufsliste:
-    name: Einkaufsliste
-    description: Welche Liste die Displays zeigen, zum Beispiel todo.einkaufsliste. Leer heißt, die erste, die es gibt.
-  kalender:
-    name: Kalender
-    description: Welche Kalender jeder im Raum sehen darf, zum Beispiel calendar.familie. Ohne Eintrag zeigen die Displays keine Termine.
 network:
   8650/tcp: Die Displays in deinem Netz

@@ -7,7 +7,7 @@ a second person who is no admin, a restart, a backup and its way back. Every
 step says what it saw; a step that fails does not hide the ones after it.
 Only throwaway accounts of a machine that is gone afterwards.
 """
-import json, os, socket, struct, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
+import io, json, os, socket, struct, subprocess, sys, tarfile, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
 
 import websocket  # websocket-client
 
@@ -314,15 +314,27 @@ class Lauf:
         return out
 
     def einstellen(self):
-        """the calendars and the list chosen in its settings"""
+        """the calendars and the list chosen in the panel, without a restart"""
         d = json.loads(self.display("GET")[1])
         assert not d["heute"] and not d["morgen"], "it shows dates nobody chose"
         kal = sorted(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("calendar."))
-        self.anna.sup("post", f"/addons/{self.app}/options", {"options": {"kalender": kal, "einkaufsliste": self.liste}})
-        self.anna.sup("post", f"/addons/{self.app}/restart", None, 300)
-        warte("the door again", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        c, b, _ = self.panel.frag("wahl", {"kalender": kal, "einkaufsliste": "todo.shopping_list"})
+        assert c == 200, (c, b)
+        self.anna.rest("POST", "/api/services/todo/add_item", {"entity_id": "todo.shopping_list", "item": "Lauch"})
+        warte("the other list", lambda: "Lauch" in [x["text"] for x in json.loads(self.display("GET")[1])["einkauf"]], 40, 2)
+        c, b, _ = self.panel.frag("wahl", {"kalender": ["light.bed_light"], "einkaufsliste": ""})
+        assert c == 400, ("no calendar, and taken", c, b)
         d = warte("a date", lambda: (x := json.loads(self.display("GET")[1]))["heute"] + x["morgen"] and x, 60, 2)
         return {"calendars": kal, "dates": len(d["heute"]) + len(d["morgen"])}
+
+    def kobo(self):
+        """the file for an e-reader, with this house's address in it"""
+        c, b, _ = http("GET", DISPLAY + "/gast/kobo/KoboRoot.tgz")
+        assert c == 200, (c, b[:200])
+        t = tarfile.open(fileobj=io.BytesIO(b))
+        adr = [t.extractfile(m).read().decode().strip() for m in t.getmembers() if m.name.endswith("server.txt")]
+        assert adr == [DISPLAY], adr
+        return {"MB": round(len(b) / 1e6, 1)}
 
     def neustart(self):
         """after a restart the display is still in"""
@@ -366,7 +378,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.einstellen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

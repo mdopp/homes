@@ -43,3 +43,16 @@ jobs:
         with:
           name: ha-app
           path: ${{ runner.temp }}/aus
+  # A Raspberry Pi builds the same file: does it, and does Homes start there?
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: built and started on ARM
+        run: |
+          s=$(date +%s); docker build -q --build-arg BUILD_VERSION=arm -t homes ha-app/homes; echo "built in $(($(date +%s) - s)) s"
+          docker run -d --name homes -p 8650:8650 -e HOMES_ALS_APP=1 -e SUPERVISOR_TOKEN=none homes
+          for i in $(seq 20); do curl -fs http://127.0.0.1:8650/healthz && break; sleep 1; done
+          curl -fs http://127.0.0.1:8650/display | grep -q "Neues Display"
+          docker image inspect homes --format '{{.Architecture}} {{.Size}} bytes'; docker stats --no-stream --format '{{.MemUsage}}' homes

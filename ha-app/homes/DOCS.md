@@ -20,5 +20,5 @@ läuft.
 
 - Die Displays gehen nur zu Hause im WLAN. Port 8650 gehört nicht ins Internet.
 - Auf einem Display steht nichts Persönliches. Kalender zeigt es nur, wenn du
-  sie in den Einstellungen der App einträgst.
+  sie in Homes unter „Was jedes Display zeigt“ ankreuzt.
 - Displays einrichten können nur Admins.
