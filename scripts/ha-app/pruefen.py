@@ -7,7 +7,7 @@ a second person who is no admin, a restart, a backup and its way back. Every
 step says what it saw; a step that fails does not hide the ones after it.
 Only throwaway accounts of a machine that is gone afterwards.
 """
-import json, os, struct, sys, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
+import json, os, socket, struct, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
 
 import websocket  # websocket-client
 
@@ -35,9 +35,40 @@ def http(art, url, daten=None, kopf=None, form=False, frist=60):
         return e.code, e.read(), e.headers
 
 
+def lebt():
+    try:
+        os.kill(int(open("/tmp/haos.pid").read()), 0)
+        return True
+    except Exception:
+        return False
+
+
+def drinnen(*befehle):
+    """What the machine itself says, on its console as root."""
+    if not lebt():
+        print("the machine is gone")
+        print(subprocess.run("sudo dmesg | tail -15; free -m; df -h /", shell=True, capture_output=True, text=True).stdout)
+        return
+    s = socket.socket(socket.AF_UNIX)
+    s.connect("/tmp/haos.sock")
+    s.settimeout(8)
+    for b in ("", "root", *befehle):
+        s.sendall(b.encode() + b"\n")
+        out = b""
+        try:
+            while True:
+                out += s.recv(65536)
+        except TimeoutError:
+            pass
+        print(out.decode(errors="replace").replace("\r", "")[-3500:], flush=True)
+    s.close()
+
+
 def warte(was, fn, frist, alle=5):
     ende, letzt = time.time() + frist, None
     while time.time() < ende:
+        if not lebt():
+            break
         try:
             if (x := fn()):
                 return x
@@ -138,7 +169,7 @@ class Lauf:
     def erster_start(self):
         """Home Assistant starts and its first person is made"""
         t = time.time()
-        warte("onboarding", lambda: http("GET", HA + "/api/onboarding")[0] == 200, 900)
+        warte("onboarding", lambda: http("GET", HA + "/api/onboarding", frist=10)[0] == 200, 600)
         c, b, _ = http("POST", HA + "/api/onboarding/users", {"client_id": HA + "/", "name": "Anna", "username": "anna", "password": WER["anna"], "language": "de"})
         assert c == 200, (c, b)
         self.anna = anmelden(json.loads(b)["auth_code"])
@@ -325,6 +356,7 @@ def main():
             sagt("NOT ", name, repr(e)[:1500])
             traceback.print_exc()
             if f in noetig:
+                drinnen("ip -br a", "docker ps -a", "ha supervisor info", "ha core info", "ha supervisor logs | tail -40", "df -h /mnt/data")
                 try:
                     l.protokoll()
                 except Exception:
