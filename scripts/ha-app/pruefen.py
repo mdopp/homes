@@ -191,7 +191,8 @@ class Lauf:
         lampen = warte("the demo's lamps", lambda: [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["state"] in ("on", "off")], 300)
         self.lampe = lampen[0]
         self.raum = self.anna.ws(type="config/area_registry/create", name="Testküche")["area_id"]
-        self.anna.ws(type="config/entity_registry/update", entity_id=self.lampe, area_id=self.raum)
+        geraet = self.anna.ws(type="config/entity_registry/get", entity_id=self.lampe)["device_id"]
+        self.anna.ws(type="config/device_registry/update", device_id=geraet, area_id=self.raum)
         listen = [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("todo.")]
         self.liste = "todo.einkauf"
         assert self.liste in listen, listen
