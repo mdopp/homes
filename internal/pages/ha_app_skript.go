@@ -75,10 +75,11 @@ const bild=async(pfad,was)=>{
  }catch(e){if(ich!==nr)return;seit=seit||Date.now();const m=Math.floor((Date.now()-seit)/60000);naechst=5000;
   sagt('Homes ist gerade nicht erreichbar, seit '+(m<1?'weniger als einer Minute':m===1?'einer Minute':m+' Minuten')+'.')}
  clearTimeout(uhr);uhr=setTimeout(()=>bild('/bild.png'),naechst)};
+let wach=()=>{};
 const warten=async()=>{let stand='';for(;;){
- if(!key||document.hidden){await new Promise(f=>setTimeout(f,2000));continue}
+ if(!key||document.hidden){await new Promise(f=>{wach=f;setTimeout(f,2000)});continue}
  try{const a=await fetch(W.api+'/warten?stand='+stand,{headers:{Authorization:'Bearer '+key},cache:'no-store'});if(a.status===401)bild('/bild.png');if(!a.ok)throw 0;
-  const j=await a.json(),war=stand;stand=j.stand;if(war!==''&&war!==stand)bild('/bild.png')
+  const j=await a.json(),war=stand;stand=j.stand;if(war!==stand)bild('/bild.png')
  }catch(e){await new Promise(f=>setTimeout(f,5000))}}};
 g('bild').addEventListener('click',e=>{const b=g('bild'),r=b.getBoundingClientRect(),m=Math.min(r.width/b.naturalWidth,r.height/b.naturalHeight);
  const x=Math.round((e.clientX-r.left-(r.width-b.naturalWidth*m)/2)/m),y=Math.round((e.clientY-r.top-(r.height-b.naturalHeight*m)/2)/m);
@@ -86,7 +87,7 @@ g('bild').addEventListener('click',e=>{const b=g('bild'),r=b.getBoundingClientRe
 const los=async()=>{const z=g('zahl').value.trim();if(!/^\d{6}$/.test(z)){sagt('Die Zahl hat sechs Ziffern.');return}
  g('los').disabled=true;sagt('Verbindet …');
  try{const a=await fetch(W.api+'/koppeln',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:z})}),j=await a.json();
-  if(!a.ok){sagt(j.fehler);return}merke(j.token);marke='';sagt('');bild('/bild.png')
+  if(!a.ok){sagt(j.fehler);return}merke(j.token);marke='';sagt('');bild('/bild.png');wach()
  }catch(e){sagt('Homes ist gerade nicht erreichbar.')}finally{g('los').disabled=false}};
 g('los').addEventListener('click',los);g('zahl').addEventListener('keydown',e=>e.key==='Enter'&&los());
 warten();
