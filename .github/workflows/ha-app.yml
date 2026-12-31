@@ -37,7 +37,7 @@ jobs:
           docker run -d --name radicale -p 5232:5232 -v "$RUNNER_TEMP/radicale:/etc/radicale:ro" python:3.13-alpine sh -c 'pip install -q radicale==3.5.8 && radicale -C /etc/radicale/config'
           docker network create pl
           docker run -d --name redis --network pl redis:8-alpine
-          docker run -d --name paperless --network pl -p 8000:8000 -e PAPERLESS_REDIS=redis://redis:6379 -e PAPERLESS_ADMIN_USER=anna -e PAPERLESS_ADMIN_PASSWORD=ein-Versuch-1 ghcr.io/paperless-ngx/paperless-ngx:latest
+          docker run -d --name paperless --network pl -p 8000:8000 -e PAPERLESS_REDIS=redis://redis:6379 -e PAPERLESS_SECRET_KEY="$(openssl rand -hex 32)" -e PAPERLESS_ADMIN_USER=anna -e PAPERLESS_ADMIN_PASSWORD=ein-Versuch-1 ghcr.io/paperless-ngx/paperless-ngx:latest
           sudo apt-get install -yq --no-install-recommends ffmpeg > /dev/null
           ffmpeg -v error -f lavfi -i sine=440:d=30 -metadata title=Probelied -metadata artist=Probeband -metadata album=Probealbum -metadata track=1 /tmp/probelied.mp3
       - name: from the first start to a display in a room

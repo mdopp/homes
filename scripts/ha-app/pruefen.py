@@ -458,11 +458,12 @@ class Lauf:
         jf("POST", "/Startup/User", {"Name": "anna", "Password": WER["anna"]})
         jf("POST", "/Startup/Complete")
         tok = jf("POST", "/Users/AuthenticateByName", {"Username": "anna", "Pw": WER["anna"]})["AccessToken"]
-        jf("POST", "/Library/VirtualFolders?name=Musik&collectionType=music&paths=%2Fmedia%2Fmusik&refreshLibrary=true", {"LibraryOptions": {}}, tok)
+        jf("POST", "/Library/VirtualFolders?name=Musik&collectionType=music&paths=%2Fmedia%2Fmusik&refreshLibrary=false", {}, tok)
+        jf("POST", "/Library/Refresh", None, tok)
         try:
             warte("the song in Jellyfin", lambda: jf("GET", "/Items?Recursive=true&IncludeItemTypes=Audio", None, tok)["TotalRecordCount"], 240, 5)
         except TimeoutError:
-            sagt("Jellyfin has", jf("GET", "/Library/VirtualFolders", None, tok), jf("GET", "/Items/Counts", None, tok), im_haus(f"docker exec addon_{slug} find /media | head; docker logs addon_{slug} 2>&1 | tail -30"))
+            sagt("Jellyfin has", jf("GET", "/Library/VirtualFolders", None, tok), jf("GET", "/Items/Counts", None, tok), im_haus(f"docker exec app_{slug} find /media | head; docker logs app_{slug} 2>&1 | tail -30"))
             raise
         self.verbinde("jellyfin", port=port, web=J)
         import gzip
@@ -490,11 +491,18 @@ class Lauf:
         c, b, _ = self.panel.frag("fragen")
         name = json.loads(b)["name"]
         assert c == 200 and name, (c, b[:300])
+        # the household speaks German, and so does its assistant
+        p = self.anna.ws(type="assist_pipeline/pipeline/list")
+        p = next(x for x in p["pipelines"] if x["id"] == p["preferred_pipeline"])
+        self.anna.ws(type="assist_pipeline/pipeline/update", pipeline_id=p.pop("id"), **{**p, "language": "de", "conversation_language": "de"})
         an = self.anna.zustand(self.lampe) == "on"
         wort = self.anna.rest("GET", "/api/states/" + self.lampe)["attributes"]["friendly_name"]
         c, b, _ = self.panel.frag("fragen", {"text": f"Schalte {wort} {'aus' if an else 'ein'}"})
         assert c == 200, (c, b[:300])
-        warte("the lamp", lambda: (self.anna.zustand(self.lampe) == "on") != an, 20, 1)
+        try:
+            warte("the lamp", lambda: (self.anna.zustand(self.lampe) == "on") != an, 20, 1)
+        except TimeoutError:
+            raise AssertionError(("no change, and the answer was", b[:300]))
         return {"assistant": name, "answer": json.loads(b)["antwort"]}
 
     def modell(self):
@@ -551,8 +559,8 @@ class Lauf:
         # a message as a phone's backup has it, read in by the archive's own program
         import base64
         sms = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><smses count="1"><sms protocol="0" address="+4915112345678" date="1700000000000" type="1" subject="null" body="Treffpunkt Leuchtturm" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="1700000000000" readable_date="" contact_name="Clara Probe" /></smses>'
-        dose = f"docker exec addon_{slug}"
-        im_haus(f"echo {base64.b64encode(sms.encode()).decode()} | base64 -d > /tmp/a.xml; docker cp /tmp/a.xml addon_{slug}:/tmp/a.xml")
+        dose = f"docker exec app_{slug}"
+        im_haus(f"echo {base64.b64encode(sms.encode()).decode()} | base64 -d > /tmp/a.xml; docker cp /tmp/a.xml app_{slug}:/tmp/a.xml")
         mnt = next(m for m in im_haus(f"for t in $({dose} ls /run/tresor); do {dose} test -d /run/tresor/$t/msgvault && echo $t; done").split() if len(m) == 32)
         im_haus(f"{dose} env MSGVAULT_HOME=/run/tresor/{mnt}/msgvault HOME=/run/tresor/{mnt}/msgvault MSGVAULT_TELEMETRY_ENABLED=0 msgvault import-synctech-sms /tmp/a.xml --owner-phone +4917000000000; {dose} rm /tmp/a.xml")
         zahl = lambda wer: http("GET", wer.url + "api/v1/stats", kopf={"Cookie": "ingress_session=" + wer.sitzung})
