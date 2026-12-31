@@ -237,7 +237,7 @@ class Lauf:
     def koppeln(self):
         """an admin lets a display in and says its room"""
         self.panel = Panel(self.anna, self.app)
-        c, b, _ = self.panel.frag()
+        c, b, _ = self.panel.frag("anzeigen")
         assert c == 200 and "Neues Display" in b.decode(), (c, b[:300])
         c, b, _ = self.panel.frag("displays", {"tun": "neu"})
         assert c == 200, (c, b)
@@ -381,7 +381,7 @@ class Lauf:
         assert s in (201, 204), s
         warte("the contact", lambda: "Clara Probe" in self.panel.frag("napi/kontakte")[1].decode(), 60, 3)
         c, b, _ = self.panel.frag("napi/einkauf")
-        assert c == 200 and "Zimt" in b.decode() or "Lauch" in b.decode(), (c, b[:300])
+        assert c == 200 and ("Zimt" in b.decode() or "Lauch" in b.decode()), (c, b[:300])
 
     def dokumente(self):
         """a Paperless beside it: a document filed there is found in the menu"""
