@@ -388,6 +388,9 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 		return out
 	}
 	out.Heute, out.Morgen = zeilen(l.Heute), zeilen(l.Morgen)
+	if cfg.AlsHAApp && len(cfg.HAKalender) == 0 { // not „nichts“: nobody was asked
+		out.Kalender = "Noch kein Kalender gewählt"
+	}
 	if w := l.Wetter; w != nil {
 		out.WetterHeute, out.WetterMorgen = w.Heute, w.Morgen
 		if w.Grad != nil {

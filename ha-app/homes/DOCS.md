@@ -9,6 +9,7 @@ läuft.
 ## So geht es
 
 1. Starte die App. Beim ersten Mal wird sie auf deinem Gerät gebaut, das dauert.
+   Schalte dabei **In der Seitenleiste anzeigen** ein.
 2. Öffne links im Menü **Homes** und tippe auf **Neues Display**.
 3. Scanne den Code mit dem Gerät, das zum Display werden soll. Oder öffne dort
    die Adresse und schreib die Zahl hinein.

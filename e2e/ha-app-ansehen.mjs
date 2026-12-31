@@ -15,7 +15,7 @@ const p = await c.newPage();
 const fehler = [];
 p.on('console', m => m.type() === 'error' && fehler.push(m.text()));
 try {
-  await p.goto(`${HA}/${app}`);
+  await p.goto(`${HA}/${app}`); await p.waitForTimeout(6000);
   const frame = await (async () => {
     for (let i = 0; i < 60; i++) {
       const f = p.frames().find(f => f.url().includes('hassio_ingress'));
@@ -53,6 +53,6 @@ try {
   await p.screenshot({ path: `${aus}/x-fehler.png` });
   process.exitCode = 1;
 } finally {
-  console.log('errors in the browser:', fehler.slice(0, 10));
+  console.log('errors in the browser:', JSON.stringify(fehler.slice(0, 10)));
   await b.close();
 }

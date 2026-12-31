@@ -135,8 +135,9 @@ def mit_passwort(wer):
 class Panel:
     """Homes in Home Assistant's menu, as the browser of a person asks it."""
 
-    def __init__(self, h, eingang):
-        self.sitzung = h.sup("post", "/ingress/session")["session"]
+    def __init__(self, h, *eingang):
+        self.sitzung = h.ws(type="supervisor/ingress/session", slug=eingang[0])["session"]
+        eingang = h.ws(type="supervisor/ingress/info", slug=eingang[0])["ingress_url"]
         self.url = HA + eingang
 
     def frag(self, pfad="", daten=None, herkunft=HA):
@@ -224,7 +225,8 @@ class Lauf:
         return {"seconds": round(time.time() - t), "version": self.info["version"], "rating": self.info.get("rating")}
 
     def starten(self):
-        """it starts without Laib and without a setting"""
+        """it starts without Laib and without a setting but its place in the menu"""
+        self.anna.sup("post", f"/addons/{self.app}/options", {"ingress_panel": True})
         t = time.time()
         self.anna.sup("post", f"/addons/{self.app}/start", None, 300)
         warte("the displays' door", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
@@ -232,7 +234,7 @@ class Lauf:
 
     def koppeln(self):
         """an admin lets a display in and says its room"""
-        self.panel = Panel(self.anna, self.info["ingress_url"])
+        self.panel = Panel(self.anna, self.app)
         c, b, _ = self.panel.frag()
         assert c == 200 and "Neues Display" in b.decode(), (c, b[:300])
         c, b, _ = self.panel.frag("displays", {"tun": "neu"})
@@ -291,7 +293,7 @@ class Lauf:
         """a second person, no admin, changes nothing and sees why"""
         u = self.anna.ws(type="config/auth/create", name="Ben", group_ids=["system-users"])["user"]["id"]
         self.anna.ws(type="config/auth_provider/homeassistant/create", user_id=u, username="ben", password=WER["ben"])
-        p = Panel(mit_passwort("ben"), self.info["ingress_url"])
+        p = Panel(mit_passwort("ben"), self.app)
         c, b, _ = p.frag()
         assert c == 200 and "Frag jemanden" in b.decode() and "Neues Display" not in b.decode(), (c, b[:300])
         c, b, _ = p.frag("displays", {"tun": "neu"})
@@ -310,6 +312,17 @@ class Lauf:
         c, b, _ = self.panel.frag("displays", {"tun": "neu"}, "http://boese.test")
         assert c == 403, ("another site", c, b)
         return out
+
+    def einstellen(self):
+        """the calendars and the list chosen in its settings"""
+        d = json.loads(self.display("GET")[1])
+        assert not d["heute"] and not d["morgen"], "it shows dates nobody chose"
+        kal = sorted(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("calendar."))
+        self.anna.sup("post", f"/addons/{self.app}/options", {"options": {"kalender": kal, "einkaufsliste": self.liste}})
+        self.anna.sup("post", f"/addons/{self.app}/restart", None, 300)
+        warte("the door again", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        d = warte("a date", lambda: (x := json.loads(self.display("GET")[1]))["heute"] + x["morgen"] and x, 60, 2)
+        return {"calendars": kal, "dates": len(d["heute"]) + len(d["morgen"])}
 
     def neustart(self):
         """after a restart the display is still in"""
@@ -353,7 +366,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.einstellen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:
