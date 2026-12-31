@@ -112,7 +112,7 @@ func gastAnmelden(w http.ResponseWriter, r *http.Request, cfg StartConfig, d *ga
 	if cfg.Notify != nil {
 		go gastMelden(cfg, e, p)
 	}
-	c := &http.Cookie{Name: gastCookie + e.ID, Value: eigen, Path: GastPrefix, MaxAge: 400 * 24 * 3600, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+	c := &http.Cookie{Name: gastCookie + e.ID, Value: eigen, Path: GastPrefix, MaxAge: 400 * 24 * 3600, HttpOnly: true, Secure: !cfg.AlsHAApp /* the house's door has no certificate */, SameSite: http.SameSiteLaxMode}
 	if !e.Bis.IsZero() {
 		c.MaxAge = max(int(e.Bis.Sub(p.Seit).Seconds()), 1)
 	}

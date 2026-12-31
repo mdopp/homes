@@ -27,19 +27,14 @@ import (
 // DisplayPfad is the page that is a display: whatever has a browser.
 const DisplayPfad = "/display"
 
-// HAPanel is the panel's page. It asks and changes through displays beside it.
+// HAPanel is the page of the displays, an admin's. It asks and changes through displays beside it.
 func HAPanel() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nonce := frageNonce()
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'")
 		b := gastKopf(texte.Von(r), nonce, "Homes")
-		b.WriteString(haPanelStil + gastOben)
-		if !isAdmin(r) {
-			b.WriteString("<h1>Displays</h1><p>Displays richtet ein Admin dieses Home Assistant ein. Frag jemanden, der sich hier als Admin anmeldet.</p>")
-			writePage(w, http.StatusOK, b)
-			return
-		}
+		b.WriteString(haPanelStil + `<header class=head><a class=hz href="./" aria-label="Zurück zur Übersicht">` + haZurueck + `</a><h1>Displays</h1></header>`)
 		j, _ := json.Marshal(map[string]string{"port": haapp.HausPort, "pfad": DisplayPfad})
 		b.WriteString(haPanelSeite + `<script nonce="` + nonce + `">const W=` + string(j) + ";" + haPanelSkript + "</script>")
 		writePage(w, http.StatusOK, b)

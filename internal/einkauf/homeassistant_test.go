@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 )
 
@@ -36,7 +35,7 @@ func TestTheShoppingListIsHomeAssistants(t *testing.T) {
 		w.Write([]byte("[]"))
 	}))
 	defer srv.Close()
-	ctx := daheim.Erlaubt(t.Context())
+	ctx := t.Context() // from anywhere: a list switches nothing
 	l := AusHA(&ha.Client{URL: srv.URL, Token: "x"}, func() string { return "" })
 	its, err := l.DAV.ListItems(ctx, l.Ref)
 	if err != nil || len(its) != 2 || its[0].Summary != "2 l Milch" || its[0].Done || !its[1].Done {

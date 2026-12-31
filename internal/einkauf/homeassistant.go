@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mdopp/homes/internal/caldav"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -41,16 +42,21 @@ func (a *ausHA) tun(ctx context.Context, was string, mit map[string]any) error {
 		return err
 	}
 	mit["entity_id"] = e
-	_, err = a.ha.Call(ctx, "todo", was, mit)
+	_, err = a.ha.Call(nurListe(ctx), "todo", was, mit)
 	return err
 }
+
+// nurListe is for the to-do lists' own services and nothing else: a line
+// switches nothing in the house, so whoever Homes let in may read and write
+// it from anywhere, in the shop above all, as with a list in Radicale.
+func nurListe(ctx context.Context) context.Context { return daheim.Erlaubt(ctx) }
 
 func (a *ausHA) ListItems(ctx context.Context, _ caldav.ListRef) ([]caldav.Item, error) {
 	e, err := a.welche(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ps, err := a.ha.Liste(ctx, e)
+	ps, err := a.ha.Liste(nurListe(ctx), e)
 	var offen, fertig []caldav.Item
 	for _, p := range ps {
 		it := caldav.Item{UID: p.UID, Summary: p.Text, Done: p.Status == "completed"}

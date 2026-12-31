@@ -150,6 +150,7 @@ type site struct {
 	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
 	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
 	alsApp                   bool            // on a bare Home Assistant, as its app (homes#702)
+	haAusweis                *haapp.Ausweis  // lets the panel's pages ask /napi; nil without the app
 	haWahl                   *haapp.Speicher // what every display may show there
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
@@ -670,6 +671,7 @@ func main() {
 		return d.UID, ok
 	}
 	cfg.Validate = func(_ context.Context, b string) bool { _, ok := store.Lookup(b); return ok } // only phones paired through Homes, nothing old (laib ADR 0022 §4)
+	haAusweis := haPersonen(alsApp, &cfg)
 	// one favorites store for the pages' ☆ and the app's start screen
 	cfg.Favorites = favoriten.Open(dataDir)
 	if cfg.HA, err = ha.FromEnv(); err != nil { // the house paths and the event stream from HA; unset, 404
@@ -775,7 +777,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
-	st.anzeigen, st.alsApp, st.haWahl = anzeigenOf(dataDir), alsApp, wahl
+	st.anzeigen, st.alsApp, st.haWahl, st.haAusweis = anzeigenOf(dataDir), alsApp, wahl, haAusweis
 	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
 	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does

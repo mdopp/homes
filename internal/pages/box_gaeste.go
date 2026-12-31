@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/cards"
 	"github.com/mdopp/homes/internal/gast"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
 )
@@ -175,6 +177,9 @@ func gastAnlegen(r *http.Request, cfg StartConfig, f url.Values) (link, fertig s
 
 // gastLink is the address a guest opens.
 func gastLink(r *http.Request, cfg StartConfig, token string) string {
+	if cfg.AlsHAApp && cfg.PublicURL == "" { // the panel's address is Home Assistant's; a guest comes in by the house's door
+		return "http://" + net.JoinHostPort((&url.URL{Host: r.Host}).Hostname(), haapp.HausPort) + GastPrefix + token
+	}
 	return cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + token
 }
 

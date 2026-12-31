@@ -1,0 +1,66 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/haapp"
+)
+
+// The panel of Home Assistant asks as the signed-in person, only what haNapi
+// lists, the guests only for an admin; under Laib none of it is there.
+func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
+	s := leafSite(t)
+	s.proxySecret = "g"
+	var err error
+	if s.anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	frag := func(h http.Handler, art, pfad, wer, gruppen, von string) int {
+		r := httptest.NewRequest(art, "http://ha.test"+haapp.Pfad+pfad, strings.NewReader("{}"))
+		r.Header.Set("X-Homes-Proxy", "g")
+		r.Header.Set("Remote-User", wer)
+		r.Header.Set("Remote-Groups", gruppen)
+		r.Header.Set("Origin", von)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	s.napi.Einrichtung.Admins = einrichten.OpenAdmins(t.TempDir())
+	laib := routes(s)
+	for _, p := range []string{"", "/wer", "/displays", "/napi/einkauf"} {
+		if c := frag(laib, "GET", p, "anna", "admins", ""); c != http.StatusNotFound {
+			t.Errorf("under Laib %q answers %d", p, c)
+		}
+	}
+	s.alsApp = true
+	s.haAusweis = haPersonen(true, &s.napi)
+	h := routes(s)
+	const hier = "http://ha.test"
+	for _, f := range []struct {
+		art, pfad, gruppen, von string
+		soll                    int
+	}{
+		{"GET", "", "", "", 200},
+		{"GET", "/napi/einkauf", "", "", 200},
+		{"GET", "/napi/hoeren/podcasts", "", "", 200},
+		{"POST", "/napi/einkauf", "", hier, 200},
+		{"POST", "/napi/einkauf", "", "http://boese.test", 403},
+		{"GET", "/napi/gaeste", "", "", 403},
+		{"GET", "/napi/gaeste", "admins", "", 200},
+		{"GET", "/anzeigen", "", "", 303},
+		{"GET", "/napi/kontakte", "admins", "", 404},
+		{"POST", "/napi/ha/call", "admins", hier, 404},
+	} {
+		if c := frag(h, f.art, f.pfad, "anna", f.gruppen, f.von); c != f.soll {
+			t.Errorf("%s %s as %q from %q: %d, want %d", f.art, f.pfad, f.gruppen, f.von, c, f.soll)
+		}
+	}
+	if c := frag(h, "GET", "/napi/einkauf", "", "", ""); c != 403 {
+		t.Errorf("nobody signed in: %d", c)
+	}
+}

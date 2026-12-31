@@ -81,15 +81,36 @@ func TestABrowserBecomesADisplayOnABareHomeAssistant(t *testing.T) {
 	}
 }
 
-func TestThePanelTellsWhoeverIsNoAdminWhomToAsk(t *testing.T) {
-	for gruppen, want := range map[string]string{"": "Frag jemanden", "admins": "Neues Display"} {
+// Everyone has the everyday pages; the guests and the displays are an admin's.
+func TestTheMenuOffersEachPersonWhatTheyMay(t *testing.T) {
+	for gruppen, admin := range map[string]bool{"": false, "admins": true} {
 		r, w := httptest.NewRequest("GET", "/ha-app", nil), httptest.NewRecorder()
 		r.Header.Set("Remote-User", "ben")
 		r.Header.Set("Remote-Groups", gruppen)
-		HAPanel()(w, r)
-		if !strings.Contains(w.Body.String(), want) || gruppen == "" && strings.Contains(w.Body.String(), "id=neu") {
-			t.Errorf("%q: %s", gruppen, w.Body)
+		HAAlltag()(w, r)
+		s := w.Body.String()
+		if !strings.Contains(s, `href="#einkauf"`) || strings.Contains(s, `href="#gaeste"`) != admin || strings.Contains(s, `href="anzeigen"`) != admin {
+			t.Errorf("%q: %s", gruppen, s[strings.Index(s, "<nav"):strings.Index(s, "</nav>")])
 		}
+	}
+}
+
+// Who is there says a place by its name and never a position.
+func TestWhoIsThereNamesNoPosition(t *testing.T) {
+	fake, cfg, _ := gastHaus(t)
+	fake.Set("person.anna", "home", map[string]any{"friendly_name": "Anna", "latitude": 1.234567})
+	fake.Set("person.ben", "Schule", map[string]any{"friendly_name": "Ben"})
+	fake.Set("person.carla", "unknown", map[string]any{"friendly_name": "Carla"})
+	w := httptest.NewRecorder()
+	HAWer(cfg)(w, httptest.NewRequest("GET", "/ha-app/wer", nil))
+	s := w.Body.String()
+	for _, want := range []string{`"name":"Anna","wo":"Zu Hause"`, `"name":"Ben","wo":"Schule"`, `"name":"Carla","wo":"Unbekannt`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("%s misses %s", s, want)
+		}
+	}
+	if strings.Contains(s, "1.2345") {
+		t.Error("a position:", s)
 	}
 }
 

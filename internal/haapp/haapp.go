@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path"
 	"slices"
@@ -59,8 +60,8 @@ func von(r *http.Request) string {
 }
 
 // Tuer is the panel's door: from the Supervisor only, with the person it
-// names, on to next below Pfad with secret. Whether they are at home it does
-// not know, so it does not say.
+// names, on to next below Pfad with secret, and from the house where every
+// address on the way is one of the house's (woher).
 func Tuer(secret string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if von(r) != supervisor {
@@ -72,7 +73,11 @@ func Tuer(secret string, next http.Handler) http.Handler {
 		for _, k := range fremde {
 			h.Del(k)
 		}
-		h.Del("X-Forwarded-For")
+		if a := woher(h.Values("X-Forwarded-For")); a != "" {
+			h.Set("X-Forwarded-For", a)
+		} else {
+			h.Del("X-Forwarded-For")
+		}
 		if host := h.Get("X-Forwarded-Host"); host != "" { // the address in the browser: a change must come from it
 			r.Host = host
 		}
@@ -93,11 +98,35 @@ func Tuer(secret string, next http.Handler) http.Handler {
 	})
 }
 
+// woher is the asking device's address when it is in the house's network, ""
+// when that is not certain. Home Assistant adds the address it sees, the
+// Supervisor Home Assistant's own, last. One public address on the way, or a
+// loopback (Nabu Casa's tunnel, a proxy on this machine), and it is outside.
+func woher(kopf []string) string {
+	wege := strings.Split(strings.Join(kopf, ","), ",")
+	if len(wege) < 2 {
+		return ""
+	}
+	wege = wege[:len(wege)-1]
+	for i, w := range wege {
+		a, err := netip.ParseAddr(strings.TrimSpace(w))
+		if err != nil || !a.Unmap().IsPrivate() || eigene.Contains(a.Unmap()) {
+			return ""
+		}
+		wege[i] = a.Unmap().String()
+	}
+	return wege[len(wege)-1]
+}
+
+// eigene are the containers' own addresses: a proxy running as an app.
+var eigene = netip.MustParsePrefix("172.30.0.0/16")
+
 // imHaus are the paths a device in the network may ask: the displays' own,
-// the page that is one, and the page that puts Homes on an e-reader.
+// the page that is one, and the guests' (a link of their own each), among
+// them the page that puts Homes on an e-reader.
 func imHaus(p string) bool {
 	return p == "/healthz" || p == "/display" || p == "/napi/anzeige" || strings.HasPrefix(p, "/napi/anzeige/") ||
-		p == "/gast/kobo" || strings.HasPrefix(p, "/gast/kobo/")
+		strings.HasPrefix(p, "/gast/")
 }
 
 // Haus is the network's door. There is no proxy before it, so it says itself

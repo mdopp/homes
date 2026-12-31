@@ -292,15 +292,57 @@ class Lauf:
         assert c == 200 and json.loads(b)["timer"][0]["name"] == "Nudeln", (c, b)
 
     def kein_admin(self):
-        """a second person, no admin, changes nothing and sees why"""
+        """a second person, no admin, has the everyday pages and neither guests nor displays"""
         u = self.anna.ws(type="config/auth/create", name="Ben", group_ids=["system-users"])["user"]["id"]
         self.anna.ws(type="config/auth_provider/homeassistant/create", user_id=u, username="ben", password=WER["ben"])
         p = Panel(mit_passwort("ben"), self.app)
         c, b, _ = p.frag()
-        assert c == 200 and "Frag jemanden" in b.decode() and "Neues Display" not in b.decode(), (c, b[:300])
+        assert c == 200 and "Einkauf" in b.decode() and "Displays" not in b.decode() and "#gaeste" not in b.decode(), (c, b[:300])
         c, b, _ = p.frag("displays", {"tun": "neu"})
         assert "zahl" not in b.decode(), (c, b)
         return {"refused with": c}
+
+    def alltag(self):
+        """the everyday pages: shopping list, note, who is there, tags, podcasts, speakers"""
+        def frag(pfad, daten=None):
+            c, b, _ = self.panel.frag(pfad, daten)
+            assert c == 200, (pfad, c, b[:400])
+            return json.loads(b)
+        li = frag("napi/einkauf")["listen"][0]
+        j = frag("napi/einkauf", {"aenderungen": [{"id": "pruefung-0001", "liste": li["id"], "was": "dazu", "zeile": "zeile-0001", "text": "Zimt"}]})
+        assert "Zimt" in [z["text"] for z in j["listen"][0]["zeilen"]], j
+        n = frag("napi/notizen", {"tun": "neu", "titel": "Probe", "text": "Steht in **share**."})
+        assert "<strong>share</strong>" in frag("napi/notizen?name=" + n["name"])["html"]
+        wer = frag("wer")["leute"]
+        assert wer, "nobody is there"
+        self.anna.ws(type="tag/create", tag_id="probe-tag", name="Probe")
+        warte("the tag", lambda: "probe-tag" in [t["tag"] for t in frag("napi/ausloeser/tags")["tags"]], 30, 2)
+        frag("napi/ausloeser/tag", {"tag": "probe-tag", "name": "Werkbank"})
+        assert "Werkbank" in json.dumps(self.anna.ws(type="tag/list")), "Home Assistant has the old name"
+        c, b, _ = self.panel.frag("napi/einkauf", {"aenderungen": []}, herkunft="http://boese.test")
+        assert c == 403, ("another site changed something", c, b[:200])
+        c, _, _ = self.panel.frag("napi/kontakte")
+        assert c == 404, ("more than the pages need", c)
+        ls = frag("napi/hoeren/lautsprecher")["lautsprecher"]
+        try:  # the internet's: said, and no reason to fail
+            suche = len(frag("napi/hoeren/podcasts/suche?q=radiolab")["treffer"])
+        except AssertionError as e:
+            suche = str(e)[:120]
+        return {"persons": len(wer), "speakers": len(ls), "podcasts found": suche}
+
+    def gast(self):
+        """a guest's link opens in the house and names nobody else's things"""
+        c, b, _ = self.panel.frag("napi/gaeste")
+        assert c == 200, (c, b[:300])
+        raum = json.loads(b)["raeume"][0]
+        c, b, _ = self.panel.frag("napi/gaeste", {"tun": "neu", "name": "Lena", "raum": [raum["wert"]], "geraet": [], "musik": [], "liste": [], "bis": ""})
+        link = json.loads(b).get("link", "")
+        assert c == 200 and ":8650/gast/" in link, (c, b[:300])
+        c, b, _ = http("GET", DISPLAY + "/gast/" + link.split("/gast/")[1])
+        assert c == 200 and "Willkommen" in b.decode(), (c, b[:300])
+        c, b, _ = http("GET", DISPLAY + "/gast/falsch")
+        assert "Willkommen" not in b.decode() and c >= 400, c
+        return {"room": raum["name"]}
 
     def zu(self):
         """nobody gets in beside the two doors"""
@@ -380,7 +422,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

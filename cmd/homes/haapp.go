@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/mdopp/homes/internal/einkauf"
@@ -12,6 +14,7 @@ import (
 	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/modul"
+	"github.com/mdopp/homes/internal/napi"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/protokoll"
 )
@@ -69,8 +72,11 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 		return nil
 	}
 	displays, wahl := pages.HADisplays(f), pages.HAWahl(f)
-	return []modul.Route{
-		{Muster: "GET " + haapp.Pfad, Handler: pages.HAPanel(), Klasse: modul.Person},
+	rs := []modul.Route{
+		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad + "/folgen", Handler: pages.HAFolgen(f), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad + "/wer", Handler: pages.HAWer(f), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad + "/anzeigen", Handler: pages.HAPanel(), Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
 		{Muster: "POST " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/wahl", Handler: wahl, Klasse: modul.Admin},
@@ -78,6 +84,27 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 		{Muster: "GET " + haapp.Pfad + "/qr.png", Handler: http.HandlerFunc(pages.HAQR), Klasse: modul.Admin},
 		{Muster: "GET " + pages.DisplayPfad, Handler: http.HandlerFunc(pages.Display), Klasse: modul.Offen},
 	}
+	weiter := s.haAusweis.Weiter(napi.Handler(s.napi))
+	for _, m := range haNapi {
+		art, pfad, _ := strings.Cut(m, " ")
+		rs = append(rs, modul.Route{Muster: art + " " + haapp.Pfad + pfad, Klasse: modul.Person, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			f.Einrichtung.SahAdmin(r.Header.Get("Remote-User"), slices.Contains(strings.Split(r.Header.Get("Remote-Groups"), ","), "admins")) // the guests are an admin's
+			weiter(w, r)
+		})})
+	}
+	return rs
+}
+
+// haNapi is what the panel's pages ask of the app's API; nothing else of it
+// is behind Home Assistant.
+var haNapi = []string{
+	"GET /napi/einkauf", "POST /napi/einkauf", "GET /napi/rezepte",
+	"GET /napi/notizen", "POST /napi/notizen", "POST /napi/merken",
+	"GET /napi/hoeren/podcasts", "POST /napi/hoeren/podcasts", "GET /napi/hoeren/podcasts/suche", "GET /napi/hoeren/podcasts/bild", "POST /napi/hoeren/podcasts/beenden",
+	"POST /napi/hoeren/stelle", "GET /napi/hoeren/buecher", "GET /napi/hoeren/buecher/{id}", "GET /napi/hoeren/buecher/{id}/bild", "GET /napi/hoeren/buecher/{id}/datei/{datei}",
+	"GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher/holen", "POST /napi/hoeren/lautsprecher/steuern",
+	"GET /napi/ausloeser/tags", "POST /napi/ausloeser/tag", "DELETE /napi/ausloeser/tag/{tag}",
+	"GET /napi/fuer-dich", "POST /napi/fuer-dich", "GET /napi/gaeste", "POST /napi/gaeste",
 }
 
 // haTueren are where Homes listens and to what: as Home Assistant's app it
@@ -97,4 +124,24 @@ func haTueren(ctx context.Context, alsApp bool, secret, addr string, mux http.Ha
 		}
 	}()
 	return ":" + haapp.HausPort, haapp.Haus(mux)
+}
+
+// haPersonen lets the panel's pages ask cfg as whoever is signed in to Home
+// Assistant; nil without the app, and then only a paired phone may.
+func haPersonen(alsApp bool, cfg *napi.Config) *haapp.Ausweis {
+	if !alsApp {
+		return nil
+	}
+	a, geraet, gilt := haapp.NeuerAusweis(), cfg.Whoami, cfg.Validate
+	cfg.Whoami = func(b string) (string, bool) {
+		if p, ok := a.Wer(b); ok {
+			return p, true
+		}
+		return geraet(b)
+	}
+	cfg.Validate = func(ctx context.Context, b string) bool {
+		_, ok := a.Wer(b)
+		return ok || gilt(ctx, b)
+	}
+	return a
 }
