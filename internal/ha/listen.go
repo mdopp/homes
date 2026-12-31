@@ -8,7 +8,8 @@ import (
 )
 
 // Home Assistant's own lists (todo) and calendars, for a house whose
-// shopping and dates live there (Homes as its app).
+// shopping and dates live there (Homes as its app). Asking for
+// them is a service call too, so it needs the leave every call needs.
 
 // Posten is one line of a list.
 type Posten struct {
