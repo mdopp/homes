@@ -339,6 +339,9 @@ func (b *raumBilder) malen(r *http.Request, kopf http.Header, cfg StartConfig, a
 	l := lesen()
 	wg.Wait()
 	bild := raumBild(l, now)
+	if cfg.AlsHAApp && len(cfg.HAKalender) == 0 { // not „nichts“: nobody was asked
+		bild.Kalender = "Noch kein Kalender gewählt"
+	}
 	bild.Taste = r.Header.Get(tasteKopf) != ""
 	var kommt bool
 	if bild.Musik, kommt = b.covers.musik(r.Context(), cfg, l.Laeuft); kommt {
@@ -388,9 +391,6 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 		return out
 	}
 	out.Heute, out.Morgen = zeilen(l.Heute), zeilen(l.Morgen)
-	if cfg.AlsHAApp && len(cfg.HAKalender) == 0 { // not „nichts“: nobody was asked
-		out.Kalender = "Noch kein Kalender gewählt"
-	}
 	if w := l.Wetter; w != nil {
 		out.WetterHeute, out.WetterMorgen = w.Heute, w.Morgen
 		if w.Grad != nil {
