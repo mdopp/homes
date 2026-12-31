@@ -1,6 +1,6 @@
 # Homes as an app of Home Assistant OS (homes#702): an experiment.
 name: Homes (Experiment)
-version: "0.0.4"
+version: "0.0.5"
 slug: homes
 description: Shopping, recipes, notes, podcasts and guests on one page, and an old tablet as a display for a room
 url: https://github.com/mdopp/homes/issues/702
@@ -9,6 +9,8 @@ arch:
   - amd64
   - aarch64
 homeassistant_api: true # devices, rooms, weather, lists: read and switched there
+discovery:
+  - mcp # what an assistant may do with Homes, once an admin says yes in Home Assistant
 ingress: true
 ingress_port: 8099
 ingress_stream: true

@@ -2,7 +2,7 @@ package pages
 
 const haAlltagStil = `<style>.hz{display:grid;place-items:center;width:48px;height:48px;margin-left:-12px;color:var(--text)}.hz[hidden]{display:none}body{padding-bottom:24px}.hk{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin:16px 0}.hk a{display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 16px;border-radius:var(--radius-m);background:var(--card);color:var(--text);text-decoration:none;font-weight:600}.hk svg{width:26px;height:26px;color:var(--accent);flex:none}` +
 	`.zl{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;border-radius:0}.zl>span{flex:1;min-width:0;overflow-wrap:anywhere}.zl small{display:block;color:var(--muted)}.zl input{width:24px;height:24px;flex:none}.ab{text-decoration:line-through;color:var(--muted)}.dazu{display:flex;gap:8px;margin:12px 0}.dazu input{flex:1;min-width:0;min-height:48px}.weg{background:none;border:0;color:var(--muted);min-width:44px;min-height:44px;font-size:1.2rem}` +
-	`.reihe{display:flex;gap:8px;flex-wrap:wrap}.karte{background:var(--card);border-radius:var(--radius-m);padding:16px;margin:12px 0}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}</style>`
+	`.reihe{display:flex;gap:8px;flex-wrap:wrap}.karte{background:var(--card);border-radius:var(--radius-m);padding:16px;margin:12px 0}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.ich{text-align:right;margin:16px 0 8px 48px;font-weight:600}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}</style>`
 
 const haAlltagSkript = `(()=>{
 const g=i=>document.getElementById(i),T=g('teil'),STUMM='Homes antwortet gerade nicht. Versuch es gleich noch einmal.';
@@ -105,13 +105,15 @@ const teile={
  async kontakte(o){const j=await frag('napi/kontakte');let n=0;for(const t of j.teile||[]){if(!(t.kontakte||[]).length)continue;n+=t.kontakte.length;if(t.titel)o.append(el('h2',t.titel));
    for(const k of t.kontakte){const d=el('details'),s=el('summary',k.name);s.className='zl';d.append(s);for(const z of k.zeilen||[]){const w={telefon:'tel:',mail:'mailto:'}[z.art],a=el(w?'a':'p',z.wert);if(w){a.href=w+z.wert;a.target='_top';a.style.cssText='display:flex;align-items:center;min-height:44px'}d.append(a)}o.append(d)}}
   if(!n)o.append(el('p','Im gemeinsamen Adressbuch steht noch niemand.','leise'))},
+ async fragen(o){const j=await frag('fragen'),v=el('div');let ge='';o.append(el('p',j.name?'Es antwortet „'+j.name+'“, so wie in Home Assistant eingestellt.':'In Home Assistant ist noch kein Sprachassistent eingerichtet.','leise'),v);if(!j.name)return;
+  o.append(feld('Frag etwas oder sag, was passieren soll','Fragen',async(t,i)=>{i.value='';v.append(el('p',t,'ich'));try{const a=await frag('fragen',{text:t,gespraech:ge});ge=a.gespraech||'';const p=el('p',a.antwort,'karte');v.append(p);p.scrollIntoView({block:'nearest'})}catch(e){i.value=t;v.lastChild.remove();throw e}}))},
  async dienste(o){const j=await frag('dienste');o.append(el('p','Läuft bei dir schon einer dieser Dienste? Verbinde ihn, dann kommt seine Kachel dazu.','leise'));
   const warten=async()=>{sagt('Homes startet neu …');for(let i=0;i<40;i++){await new Promise(f=>setTimeout(f,1500));try{const a=await fetch('wer',{cache:'no-store'});if(a.ok){location.hash='';location.reload();return}}catch(e){}}sagt(STUMM)};
   for(const d of j.dienste){const s=el('section',null,'karte');s.append(el('b',d.name),el('p',d.wofuer+(d.da?' · verbunden':d.gefunden?' · läuft auf diesem Gerät':''),'leise'));
    if(d.da){let sicher=false;s.append(knopf('Trennen',async()=>{if(!sicher){sicher=true;sagt('Wirklich trennen? Tippe noch einmal.');return}await frag('dienste',{tun:'trennen',id:d.id});await warten()}));o.append(s);continue}
-   const f=(w,art)=>{const i=el('input');i.type=art||'text';i.placeholder=w;i.setAttribute('aria-label',d.name+': '+w);i.autocomplete='off';i.style.cssText='display:block;width:100%;min-height:48px;margin:8px 0';s.append(i);return i};
-   const a=d.gefunden?null:f('Adresse, zum Beispiel http://192.168.1.10:8096'),n=f('Name'),p=f('Passwort','password');
-   s.append(knopf('Verbinden',async()=>{sagt('');await frag('dienste',{tun:'verbinden',id:d.id,adresse:a?a.value:'',port:d.gefunden||'',web:d.gefunden?'http://'+location.hostname+':'+d.gefunden:a.value,name:n.value,passwort:p.value});await warten()}));o.append(s)}},
+   const sag=el('p',null,'leise');sag.setAttribute('role','alert');const f=(w,art)=>{const i=el('input');i.type=art||'text';i.placeholder=w;i.setAttribute('aria-label',d.name+': '+w);i.autocomplete='off';i.style.cssText='display:block;width:100%;min-height:48px;margin:8px 0';s.append(i);return i};
+   const a=d.gefunden?null:f('Adresse, http://…'),n=f('Name'),p=f('Passwort','password');
+   s.append(knopf('Verbinden',async()=>{sag.textContent='';try{await frag('dienste',{tun:'verbinden',id:d.id,adresse:a?a.value:'',port:d.gefunden||'',web:d.gefunden?'http://'+location.hostname+':'+d.gefunden:a.value,name:n.value,passwort:p.value})}catch(e){sag.textContent=e.message;return}await warten()}),sag);o.append(s)}},
  async gaeste(o){let j=await frag('napi/gaeste');
   const malen=()=>{o.textContent='';karten(o,j.karten,'napi/gaeste',n=>{j=n;malen()});
    if(j.link){const s=el('section',null,'karte');s.append(el('b','Der Link für deinen Gast'),el('p',j.link,'text'),el('p','Er geht nur in deinem WLAN.','leise'));o.prepend(s)}
@@ -120,7 +122,7 @@ const teile={
    if(!r.length)f.append(el('p','In keinem Raum gibt es etwas, das ein Gast schalten darf.','leise'));
    f.append(knopf('Link erstellen',async()=>{j=await frag('napi/gaeste',{tun:'neu',name:n.value,raum:r.filter(i=>i.checked).map(i=>i.value),geraet:[],musik:[],liste:[],bis:''});malen();sagt(j.satz||'')}));o.append(f)};
   malen()}};
-const namen={einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
+const namen={fragen:'Fragen',einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
 const los=async still=>{const ich=++lauf,h=location.hash.slice(1),[was,arg,...r]=h.split('/'),da=namen[was];
  g('blatt').hidden=!!da;T.hidden=!da;g('name').textContent=da||'Homes';document.querySelector('.hz').hidden=!da;if(!still)sagt('');
  if(!da){g('karten').textContent='';frag('napi/fuer-dich').then(j=>{if(ich===lauf)karten(g('karten'),j.karten,'napi/fuer-dich',()=>los())}).catch(()=>{});return}

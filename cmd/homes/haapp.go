@@ -93,6 +93,8 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(map[string]bool{"#musik": s.napi.Sammlung != nil, "#dokumente": f.Docs != nil, "#kontakte": f.Contacts != nil}), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/folgen", Handler: pages.HAFolgen(f), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/wer", Handler: pages.HAWer(f), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad + "/fragen", Handler: pages.HAFragen(f), Klasse: modul.Person},
+		{Muster: "POST " + haapp.Pfad + "/fragen", Handler: pages.HAFragen(f), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/dienste", Handler: pages.HADienste(s.dataDir, haNeustart), Klasse: modul.Admin},
 		{Muster: "POST " + haapp.Pfad + "/dienste", Handler: pages.HADienste(s.dataDir, haNeustart), Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/anzeigen", Handler: pages.HAPanel(), Klasse: modul.Admin},
@@ -145,6 +147,25 @@ func haTueren(ctx context.Context, alsApp bool, secret, addr string, mux http.Ha
 		}
 	}()
 	return ":" + haapp.HausPort, haapp.Haus(mux)
+}
+
+// haAssistent opens the assistant's door and tells Home Assistant of it, which
+// then offers it to an admin; until that yes nobody uses it.
+func haAssistent(ctx context.Context, alsApp bool, mux http.Handler) {
+	if !alsApp {
+		return
+	}
+	srv := &http.Server{Addr: ":" + haapp.AssistentPort, Handler: haapp.NurAssistent(mux), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
+	go func() {
+		<-ctx.Done()
+		srv.Close()
+	}()
+	go func() {
+		if err := srv.ListenAndServe(); err != http.ErrServerClosed { // the pages and displays work without it
+			protokoll.Printf("homes: ha-app: the assistant's door: %v", err)
+		}
+	}()
+	go haapp.Melden(ctx)
 }
 
 // haPersonen lets the panel's pages ask cfg as whoever is signed in to Home

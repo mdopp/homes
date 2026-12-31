@@ -23,6 +23,11 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf xz-utils
           pip install --quiet websocket-client==1.8.0
+      - name: a small model of the household's own, fetched while the machine starts
+        run: |
+          curl -fsSL --retry 3 https://ollama.com/download/ollama-linux-amd64.tar.zst | sudo tar --zstd -x -C /usr/local --exclude='*cuda*' --exclude='*vulkan*' --exclude='*rocm*'
+          OLLAMA_HOST=0.0.0.0:11434 nohup ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          sleep 3; nohup ollama pull qwen3:1.7b > "$RUNNER_TEMP/pull.log" 2>&1 &
       - name: Home Assistant OS starts
         run: sh scripts/ha-app/vm.sh "$RUNNER_TEMP/vm"
       - name: services a household may already run beside it
@@ -47,7 +52,7 @@ jobs:
         run: |
           cp "$RUNNER_TEMP"/vm/*.log "$AUS"/ || true
           [ -f "$AUS/ergebnis.md" ] && cat "$AUS/ergebnis.md" >> "$GITHUB_STEP_SUMMARY"
-          cd e2e && npm ci --silent && npx playwright install --with-deps chromium > /dev/null && node ha-app-ansehen.mjs; for c in radicale paperless; do docker logs $c > "$AUS/$c.log" 2>&1 || true; done
+          cd e2e && npm ci --silent && npx playwright install --with-deps chromium > /dev/null && node ha-app-ansehen.mjs; cp "$RUNNER_TEMP"/ollama.log "$RUNNER_TEMP"/pull.log "$AUS"/ || true; for c in radicale paperless; do docker logs $c > "$AUS/$c.log" 2>&1 || true; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

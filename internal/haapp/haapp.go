@@ -25,6 +25,11 @@ const (
 	supervisor = "172.30.32.2"
 	// TuerPort and HausPort are the ports of the two doors in the container.
 	TuerPort, HausPort = "8099", "8650"
+	// AssistentPort is where the household's assistant finds what Homes can
+	// do. It is not published: only Home Assistant and its apps reach it.
+	AssistentPort = "8098"
+	// AssistentPfad is what is there.
+	AssistentPfad = "/mcp/haushalt"
 	// Rechner is the Home Assistant machine as a container sees it.
 	Rechner = "172.30.32.1"
 	// Pfad is where the panel's pages are among Homes' routes.
@@ -45,7 +50,13 @@ func Umgebung() {
 		"HOMES_DATA": "/data", "HOMES_RADIO_DIR": "/data/radio", "HOMES_NOTES_DIR": "/share/homes/notizen",
 		"HOMES_HOERBUECHER_DIR": "/media/hoerbuecher",
 	}
-	d, err := DiensteIn(cmp.Or(os.Getenv("HOMES_DATA"), umgebung["HOMES_DATA"]))
+	dir := cmp.Or(os.Getenv("HOMES_DATA"), umgebung["HOMES_DATA"])
+	k, err := schluessel(dir)
+	if err != nil {
+		protokoll.Printf("homes: ha-app: no key for an assistant: %v", err)
+	}
+	umgebung["HOMES_HAUSHALT_TOKEN"] = k
+	d, err := DiensteIn(dir)
 	if err != nil {
 		protokoll.Printf("homes: ha-app: reading the services: %v", err)
 	}

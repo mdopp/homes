@@ -2,8 +2,11 @@ package ha
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Erledigt is what Home Assistant's own intents made of a sentence: its
@@ -81,4 +84,59 @@ func (c *Client) WillSchalten(ctx context.Context, text, language string) (gerae
 		}
 	}
 	return geraet, true
+}
+
+// Assistent is who answers in this house: the one its preferred voice
+// assistant uses, chosen in Home Assistant.
+type Assistent struct{ ID, Name, Sprache string }
+
+// Assistent asks Home Assistant for it.
+func (c *Client) Assistent(ctx context.Context) (Assistent, error) {
+	var out struct {
+		Pipelines []struct {
+			ID       string
+			Name     string
+			Engine   string `json:"conversation_engine"`
+			Language string `json:"conversation_language"`
+		}
+		Preferred string `json:"preferred_pipeline"`
+	}
+	if err := c.command(ctx, map[string]any{"type": "assist_pipeline/pipeline/list"}, &out); err != nil {
+		return Assistent{}, err
+	}
+	for _, p := range out.Pipelines {
+		if p.ID == out.Preferred {
+			return Assistent{ID: p.Engine, Name: p.Name, Sprache: p.Language}, nil
+		}
+	}
+	return Assistent{}, ErrKeinAssistent
+}
+
+// geduldig waits as long as a model at home may take.
+var geduldig = &http.Client{Timeout: 3 * time.Minute}
+
+// ErrKeinAssistent is a house without a voice assistant set up.
+var ErrKeinAssistent = errors.New("ha: no preferred assistant")
+
+// Fragen hands text to a and waits as long as a model at home takes. It may
+// switch the house, so it needs the permission to act, as any change does.
+// gespraech is what the last answer gave, "" for a new one.
+func (c *Client) Fragen(ctx context.Context, a Assistent, text, gespraech string) (satz, weiter string, err error) {
+	var out struct {
+		Gespraech string `json:"conversation_id"`
+		Response  struct {
+			Speech struct{ Plain struct{ Speech string } }
+		}
+	}
+	body := map[string]string{"text": text, "agent_id": a.ID}
+	if a.Sprache != "" && a.Sprache != "*" {
+		body["language"] = a.Sprache
+	}
+	if gespraech != "" {
+		body["conversation_id"] = gespraech
+	}
+	if err = c.doMit(ctx, geduldig, http.MethodPost, "/api/conversation/process", nil, body, &out); err != nil {
+		return "", "", err
+	}
+	return strings.TrimSpace(out.Response.Speech.Plain.Speech), out.Gespraech, nil
 }

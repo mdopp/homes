@@ -64,3 +64,18 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 		t.Errorf("nobody signed in: %d", c)
 	}
 }
+
+// What an assistant may do is behind the key alone, and only on its own door.
+func TestTheAssistantComesInWithItsKeyOnly(t *testing.T) {
+	s := leafSite(t)
+	s.alsApp, s.proxySecret, s.hh.Token = true, "g", "k"
+	h := haapp.NurAssistent(routes(s))
+	for key, soll := range map[string]int{"k": 200, "": 401, "g": 401} {
+		r := httptest.NewRequest("POST", "http://homes:8098"+haapp.AssistentPfad, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		r.Header.Set("Authorization", "Bearer "+key)
+		w := httptest.NewRecorder()
+		if h.ServeHTTP(w, r); w.Code != soll || (soll == 200) != strings.Contains(w.Body.String(), `"tools"`) {
+			t.Errorf("%q: %d %.200s", key, w.Code, w.Body)
+		}
+	}
+}

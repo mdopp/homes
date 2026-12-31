@@ -444,6 +444,56 @@ class Lauf:
         assert c == 200 and len(b) > 100000, (c, len(b))
         return {"seconds to install and find": einbau, "song": l["titel"], "bytes": len(b)}
 
+    def faehigkeiten(self):
+        """Home Assistant finds by itself what an assistant can do with Homes, and takes it at an admin's yes"""
+        def da():
+            return [f for f in self.anna.ws(type="config_entries/flow/progress") if f["handler"] == "mcp"]
+        f = warte("the discovery", da, 120, 3)[0]
+        r = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {})
+        assert r["type"] == "create_entry", r
+        return {"offered as": f["context"].get("title_placeholders"), "entry": r["title"]}
+
+    def fragen(self):
+        """a sentence in the menu reaches the house's own assistant and switches"""
+        c, b, _ = self.panel.frag("fragen")
+        name = json.loads(b)["name"]
+        assert c == 200 and name, (c, b[:300])
+        an = self.anna.zustand(self.lampe) == "on"
+        wort = self.anna.rest("GET", "/api/states/" + self.lampe)["attributes"]["friendly_name"]
+        c, b, _ = self.panel.frag("fragen", {"text": f"Schalte {wort} {'aus' if an else 'ein'}"})
+        assert c == 200, (c, b[:300])
+        warte("the lamp", lambda: (self.anna.zustand(self.lampe) == "on") != an, 20, 1)
+        return {"assistant": name, "answer": json.loads(b)["antwort"]}
+
+    def modell(self):
+        """a small model at home, chosen in Home Assistant, finds a note through Homes"""
+        O = "http://127.0.0.1:11434"
+        warte("the model", lambda: "qwen3:1.7b" in http("GET", O + "/api/tags")[1].decode(), 420, 5)
+        n = json.loads(self.panel.frag("napi/notizen", {"tun": "neu", "titel": "Gartenhaus", "text": "Der Ersatzschluessel haengt hinter der blauen Giesskanne."})[1])
+        r = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "ollama"})
+        r = self.anna.rest("POST", "/api/config/config_entries/flow/" + r["flow_id"], {"url": "http://10.0.2.2:11434"})
+        assert r["type"] == "create_entry", r
+        eintrag = r["result"]["entry_id"]
+        r = self.anna.rest("POST", "/api/config/config_entries/subentries/flow", {"handler": [eintrag, "conversation"]})
+        feld = next(f for f in r["data_schema"] if f["name"] == "llm_hass_api")
+        apis = [o["value"] for o in feld["selector"]["select"]["options"]]
+        unser = [a for a in apis if a.startswith("mcp")]
+        assert unser, apis
+        r = self.anna.rest("POST", "/api/config/config_entries/subentries/flow/" + r["flow_id"], {"name": "Klein", "model": "qwen3:1.7b", "llm_hass_api": unser,
+            "prompt": "Du hilfst einem Haushalt. Suche mit den Werkzeugen in den Notizen, bevor du antwortest. Antworte kurz auf Deutsch.", "num_ctx": 8192, "max_history": 10, "keep_alive": -1})
+        assert r["type"] == "create_entry", r
+        agent = warte("the agent", lambda: [a["id"] for a in self.anna.ws(type="conversation/agent/list")["agents"] if "klein" in a["id"].lower() or a["name"] == "Klein"], 60, 2)[0]
+        pl = self.anna.ws(type="assist_pipeline/pipeline/list")
+        p = next(x for x in pl["pipelines"] if x["id"] == pl["preferred_pipeline"])
+        self.anna.ws(type="assist_pipeline/pipeline/update", pipeline_id=p.pop("id"), **{**p, "conversation_engine": agent, "conversation_language": "de"})
+        t, antworten = time.time(), []
+        for frage in ("Lies die Notiz Gartenhaus. Wo haengt der Ersatzschluessel?", "Suche in den Notizen nach Ersatzschluessel und sag mir, wo er haengt."):
+            c, b, _ = http("POST", self.panel.url + "fragen", {"text": frage}, {"Cookie": "ingress_session=" + self.panel.sitzung, "Origin": HA}, frist=200)
+            antworten.append((c, b.decode()[:300]))
+            if c == 200 and "kanne" in b.decode().lower():
+                return {"seconds": round(time.time() - t), "tools from": unser, "answer": json.loads(b)["antwort"][:200], "tries": len(antworten)}
+        raise AssertionError(antworten)
+
     def trennen(self):
         """a service taken away: Homes is back without it"""
         c, b, _ = self.panel.frag("dienste", {"tun": "trennen", "id": "paperless"})
@@ -529,7 +579,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

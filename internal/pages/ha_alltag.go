@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -25,6 +27,7 @@ const haZurueck = `<svg width=24 height=24` + symbolStrich + `<path d="M15 5l-7 
 
 // haKacheln are the start's tiles: address, name, picture; admins only from haNurAdmins on.
 var haKacheln = [][3]string{
+	{"#fragen", "Fragen", `<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>`},
 	{"#einkauf", "Einkauf", `<path d="M5 6h15l-2 9H7zM5 6L4 3H2"/><circle cx=9 cy=20 r=1.2 /><circle cx=17 cy=20 r=1.2 />`},
 	{"#rezepte", "Rezepte", `<path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19M7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z"/>`},
 	{"#notizen", "Notizen", `<path d="M4 7h16M4 12h16M4 17h10"/>`},
@@ -39,7 +42,7 @@ var haKacheln = [][3]string{
 	{"#dienste", "Dienste", `<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>`},
 }
 
-const haNurAdmins = 9
+const haNurAdmins = 10
 
 // haMitDienst are the tiles that need a connected service.
 var haMitDienst = map[string]bool{"#musik": true, "#dokumente": true, "#kontakte": true}
@@ -205,5 +208,42 @@ func HADienste(dir string, neu func()) http.HandlerFunc {
 			out = append(out, z)
 		}
 		fdSagen(w, http.StatusOK, map[string]any{"dienste": out})
+	}
+}
+
+// HAFragen passes a sentence to the assistant the household chose in Home
+// Assistant. It may switch something, so it answers at home only; neither the
+// sentence nor the answer is kept.
+func HAFragen(cfg StartConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a, err := cfg.HA.Assistent(r.Context())
+		if err != nil && !errors.Is(err, ha.ErrKeinAssistent) {
+			protokoll.Printf("homes: ha-app: the assistant: %v", err)
+			azFehler(w, http.StatusServiceUnavailable, "Home Assistant antwortet gerade nicht. Versuch es gleich noch einmal.")
+			return
+		}
+		if r.Method != http.MethodPost {
+			fdSagen(w, http.StatusOK, map[string]string{"name": a.Name})
+			return
+		}
+		var f struct{ Text, Gespraech string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&f) != nil || strings.TrimSpace(f.Text) == "" || len(f.Text) > 4000 || len(f.Gespraech) > 200 {
+			azFehler(w, http.StatusBadRequest, "Schreib kurz, was du wissen möchtest.")
+			return
+		}
+		if a.ID == "" {
+			azFehler(w, http.StatusConflict, "In Home Assistant ist noch kein Sprachassistent eingerichtet.")
+			return
+		}
+		satz, weiter, err := cfg.HA.Fragen(r.Context(), a, strings.TrimSpace(f.Text), f.Gespraech)
+		switch {
+		case errors.Is(err, daheim.ErrDraussen):
+			azFehler(w, http.StatusConflict, "Fragen geht nur zu Hause im WLAN: Der Assistent kann auch schalten.")
+		case err != nil || satz == "":
+			protokoll.Printf("homes: ha-app: the assistant gave no answer: %v", err)
+			azFehler(w, http.StatusServiceUnavailable, "Der Assistent hat nicht geantwortet. Versuch es gleich noch einmal.")
+		default:
+			fdSagen(w, http.StatusOK, map[string]string{"antwort": satz, "gespraech": weiter})
+		}
 	}
 }

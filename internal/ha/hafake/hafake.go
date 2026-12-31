@@ -651,7 +651,7 @@ func (h *HA) assistCmd(m map[string]any) (result any, code string, handled bool)
 	case "assist_pipeline/pipeline/list":
 		ps := []any{}
 		for _, p := range h.assist {
-			ps = append(ps, map[string]any{"id": p.ID, "name": p.ID, "language": "de", "conversation_engine": "conversation.home_assistant"})
+			ps = append(ps, map[string]any{"id": p.ID, "name": p.ID, "language": "de", "conversation_language": "de", "conversation_engine": "conversation.home_assistant"})
 		}
 		pref := ""
 		if len(h.assist) > 0 {

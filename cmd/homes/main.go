@@ -833,6 +833,7 @@ func main() {
 	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
+	haAssistent(ctx, alsApp, mux)
 	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, mux)
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,

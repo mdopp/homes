@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	"github.com/mdopp/homes/internal/anzeige"
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/ha/hafake"
 	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/modul"
 )
@@ -155,5 +157,38 @@ func TestTheHouseholdChoosesWhatEveryDisplayShows(t *testing.T) {
 	}
 	if _, c := frag("POST", `{"kalender":["calendar.familie"],"einkaufsliste":"todo.b"}`); c != 200 || cfg.HAWahl.Wahl().Einkaufsliste != "todo.b" || len(cfg.HAWahl.Wahl().Kalender) != 1 {
 		t.Error(c, cfg.HAWahl.Wahl())
+	}
+}
+
+// A question goes to the assistant the household chose in Home Assistant, at
+// home only: it can switch.
+func TestAQuestionGoesToTheHouseholdsAssistantAtHomeOnly(t *testing.T) {
+	fake, cfg, _ := gastHaus(t)
+	fake.SetIntent("Licht aus", hafake.Intent{Type: "action_done", Speech: "Licht ausgeschaltet", Entity: "light.kueche", Service: "turn_off"})
+	frag := func(art, body, von string) (string, int) {
+		w, r := httptest.NewRecorder(), httptest.NewRequest(art, "/ha-app/fragen", strings.NewReader(body))
+		r.Header.Set("X-Forwarded-For", von)
+		HAFragen(cfg)(w, r.WithContext(daheim.NachAdresse(r)))
+		return w.Body.String(), w.Code
+	}
+	const hier, fern = "192.168.1.5", "203.0.113.9"
+	if s, c := frag("POST", `{"text":"Licht aus"}`, hier); c != 409 || !strings.Contains(s, "eingerichtet") {
+		t.Errorf("no assistant: %d %s", c, s)
+	}
+	fake.SetAssist([]hafake.Pipeline{{ID: "Zuhause"}})
+	if s, c := frag("GET", "", fern); c != 200 || !strings.Contains(s, `"name":"Zuhause"`) {
+		t.Error(c, s)
+	}
+	if s, c := frag("POST", `{"text":"Licht aus"}`, hier); c != 200 || !strings.Contains(s, `"antwort":"Licht ausgeschaltet"`) || !strings.Contains(s, `"gespraech":"c1"`) {
+		t.Error(c, s)
+	}
+	n := len(fake.Said())
+	if s, c := frag("POST", `{"text":"Licht aus"}`, fern); c != 409 || !strings.Contains(s, "zu Hause") || len(fake.Said()) != n {
+		t.Errorf("from outside: %d %s, asked %d", c, s, len(fake.Said())-n)
+	}
+	for _, leer := range []string{`{"text":"  "}`, `{`, `{"text":"` + strings.Repeat("a", 5000) + `"}`} {
+		if _, c := frag("POST", leer, hier); c != 400 {
+			t.Errorf("%.20s: %d", leer, c)
+		}
 	}
 }
