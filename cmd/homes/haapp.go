@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mdopp/homes/internal/einkauf"
@@ -25,8 +26,24 @@ func haStart() bool {
 	if !haapp.An() {
 		return false
 	}
+	haUmgebung = os.Environ()
 	haapp.Umgebung()
 	return true
+}
+
+// haUmgebung is what the Supervisor started Homes with.
+var haUmgebung []string
+
+// haNeustart runs Homes anew in its place, a moment after the answer is out:
+// what is connected is read at the start, as under Laib.
+func haNeustart() {
+	time.AfterFunc(time.Second, func() {
+		ich, err := os.Executable()
+		if err == nil {
+			err = syscall.Exec(ich, os.Args, haUmgebung)
+		}
+		protokoll.Fatalf("homes: ha-app: starting anew: %v", err) // the Supervisor's watchdog does it then
+	})
 }
 
 // geheimnis is what the proxy before Homes proves itself with. Without it, or
@@ -46,9 +63,9 @@ func geheimnis(laib string, alsApp bool) string {
 	return s
 }
 
-// haEinkauf takes Home Assistant's shopping list where there is no other.
+// haEinkauf takes Home Assistant's shopping list, also beside a Radicale: it is the one the voice knows.
 func haEinkauf(alsApp bool, hh *haushalt.Config, c *ha.Client, wahl *haapp.Speicher, dir string) {
-	if alsApp && hh.Einkauf == nil && c != nil {
+	if alsApp && c != nil {
 		hh.Einkauf = einkauf.AusHA(c, func() string { return wahl.Wahl().Einkaufsliste })
 		hh.Einkauf.Merken(dir)
 	}
@@ -73,9 +90,11 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 	}
 	displays, wahl := pages.HADisplays(f), pages.HAWahl(f)
 	rs := []modul.Route{
-		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(map[string]bool{"#musik": s.napi.Sammlung != nil, "#dokumente": f.Docs != nil, "#kontakte": f.Contacts != nil}), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/folgen", Handler: pages.HAFolgen(f), Klasse: modul.Person},
 		{Muster: "GET " + haapp.Pfad + "/wer", Handler: pages.HAWer(f), Klasse: modul.Person},
+		{Muster: "GET " + haapp.Pfad + "/dienste", Handler: pages.HADienste(s.dataDir, haNeustart), Klasse: modul.Admin},
+		{Muster: "POST " + haapp.Pfad + "/dienste", Handler: pages.HADienste(s.dataDir, haNeustart), Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/anzeigen", Handler: pages.HAPanel(), Klasse: modul.Admin},
 		{Muster: "GET " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
 		{Muster: "POST " + haapp.Pfad + "/displays", Handler: displays, Klasse: modul.Admin},
@@ -103,6 +122,8 @@ var haNapi = []string{
 	"GET /napi/hoeren/podcasts", "POST /napi/hoeren/podcasts", "GET /napi/hoeren/podcasts/suche", "GET /napi/hoeren/podcasts/bild", "POST /napi/hoeren/podcasts/beenden",
 	"POST /napi/hoeren/stelle", "GET /napi/hoeren/buecher", "GET /napi/hoeren/buecher/{id}", "GET /napi/hoeren/buecher/{id}/bild", "GET /napi/hoeren/buecher/{id}/datei/{datei}",
 	"GET /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher", "POST /napi/hoeren/lautsprecher/holen", "POST /napi/hoeren/lautsprecher/steuern",
+	"GET /napi/dokumente", "GET /napi/kontakte", "GET /napi/hoeren/musik", "GET /napi/hoeren/musik/lied/{id}", "GET /napi/hoeren/musik/bild/{id}",
+	"GET /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher", "POST /napi/hoeren/musik/lautsprecher/steuern",
 	"GET /napi/ausloeser/tags", "POST /napi/ausloeser/tag", "DELETE /napi/ausloeser/tag/{tag}",
 	"GET /napi/fuer-dich", "POST /napi/fuer-dich", "GET /napi/gaeste", "POST /napi/gaeste",
 }

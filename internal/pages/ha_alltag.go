@@ -1,11 +1,16 @@
 package pages
 
 import (
+	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/podcasts"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
@@ -24,16 +29,24 @@ var haKacheln = [][3]string{
 	{"#rezepte", "Rezepte", `<path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19M7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z"/>`},
 	{"#notizen", "Notizen", `<path d="M4 7h16M4 12h16M4 17h10"/>`},
 	{"#hoeren", "Hören", `<path d="M4 14v-2a8 8 0 0 1 16 0v2M4.5 14H7v6H4.5zM17 14h2.5v6H17z"/>`},
+	{"#musik", "Musik", `<path d="M9 18V5l11-2v13"/><circle cx=6.5 cy=18 r=2.5 /><circle cx=17.5 cy=16 r=2.5 />`},
+	{"#dokumente", "Dokumente", `<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/>`},
+	{"#kontakte", "Kontakte", `<rect x=4 y=3 width=16 height=18 rx=2 /><circle cx=12 cy=10 r=2.5 /><path d="M8 17a4 4 0 0 1 8 0"/>`},
 	{"#wer", "Wer ist da", `<circle cx=12 cy=8 r=4 /><path d="M4 21a8 8 0 0 1 16 0"/>`},
 	{"#tags", "NFC-Tags", `<rect x=4 y=4 width=16 height=16 rx=3 /><path d="M9 15V9l6 6V9"/>`},
 	{"#gaeste", "Gäste", `<circle cx=9 cy=8 r=3.5 /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M18 8v6M15 11h6"/>`},
 	{"anzeigen", "Displays", `<rect x=3 y=4 width=18 height=13 rx=2 /><path d="M8 21h8M12 17v4"/>`},
+	{"#dienste", "Dienste", `<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>`},
 }
 
-const haNurAdmins = 6
+const haNurAdmins = 9
+
+// haMitDienst are the tiles that need a connected service.
+var haMitDienst = map[string]bool{"#musik": true, "#dokumente": true, "#kontakte": true}
 
 // HAAlltag is the panel's first page.
-func HAAlltag() http.HandlerFunc {
+// da says which of haMitDienst's tiles have their service.
+func HAAlltag(da map[string]bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		nonce := frageNonce()
 		w.Header().Set("Cache-Control", "no-store")
@@ -42,7 +55,7 @@ func HAAlltag() http.HandlerFunc {
 		b := gastKopf(texte.Von(r), nonce, "Homes")
 		b.WriteString(haAlltagStil + `<header class=head id=kopf><a class=hz href="#" aria-label="Zurück zur Übersicht" hidden>` + haZurueck + `</a><h1 id=name>Homes</h1></header><main id=blatt><div id=karten></div><nav class=hk>`)
 		for i, k := range haKacheln {
-			if i < haNurAdmins || isAdmin(r) {
+			if (i < haNurAdmins || isAdmin(r)) && (!haMitDienst[k[0]] || da[k[0]]) {
 				b.WriteString(`<a href="` + k[0] + `"><svg` + symbolStrich + k[2] + `</svg><span>` + k[1] + `</span></a>`)
 			}
 		}
@@ -134,5 +147,63 @@ func HAWer(cfg StartConfig) http.HandlerFunc {
 		}
 		slices.SortFunc(out, func(a, b mensch) int { return strings.Compare(a.Name, b.Name) })
 		fdSagen(w, http.StatusOK, map[string]any{"leute": out})
+	}
+}
+
+// HADienste is where an admin connects what the household already runs. neu
+// starts Homes anew, which takes a second or two; the page waits for it.
+func HADienste(dir string, neu func()) http.HandlerFunc {
+	type dienst struct {
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Wofuer   string `json:"wofuer"`
+		Da       bool   `json:"da"`
+		Adresse  string `json:"adresse,omitempty"`
+		Gefunden string `json:"gefunden,omitempty"` // it runs on this machine, on this port
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		s, err := haapp.DiensteIn(dir)
+		if err != nil {
+			protokoll.Printf("homes: ha-app: reading the services: %v", err)
+			azFehler(w, http.StatusServiceUnavailable, "Die Dienste lassen sich gerade nicht lesen.")
+			return
+		}
+		if r.Method == http.MethodPost {
+			var f struct{ Tun, ID, Adresse, Port, Web, Name, Passwort string }
+			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&f) != nil {
+				azFehler(w, http.StatusBadRequest, saysAnzeigeNein)
+				return
+			}
+			if f.Port != "" { // found on this machine: the page knows it only by its port
+				f.Adresse = "http://" + net.JoinHostPort(haapp.Rechner, f.Port)
+			}
+			if f.Tun == "trennen" {
+				err = s.Trennen(f.ID)
+			} else {
+				err = s.Verbinden(r.Context(), f.ID, f.Adresse, f.Web, strings.TrimSpace(f.Name), f.Passwort)
+			}
+			if err != nil {
+				code, satz := http.StatusBadRequest, err.Error()
+				if !errors.Is(err, haapp.ErrAdresse) && !errors.Is(err, haapp.ErrAnmeldung) && !errors.Is(err, haapp.ErrStumm) {
+					protokoll.Printf("homes: %v", err)
+					code, satz = http.StatusServiceUnavailable, "Das ließ sich nicht speichern. Versuch es gleich noch einmal."
+				}
+				azFehler(w, code, satz)
+				return
+			}
+			neu()
+			fdSagen(w, http.StatusOK, map[string]bool{"neustart": true})
+			return
+		}
+		da, gefunden, out := s.Alle(), haapp.Suchen(r.Context(), haapp.Rechner), []dienst{}
+		for _, a := range haapp.Arten {
+			d, ok := da[a.ID]
+			z := dienst{ID: a.ID, Name: a.Name, Wofuer: a.Wofuer, Da: ok, Adresse: d.Web}
+			if u, err := url.Parse(gefunden[a.ID]); err == nil {
+				z.Gefunden = u.Port()
+			}
+			out = append(out, z)
+		}
+		fdSagen(w, http.StatusOK, map[string]any{"dienste": out})
 	}
 }

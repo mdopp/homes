@@ -25,6 +25,16 @@ jobs:
           pip install --quiet websocket-client==1.8.0
       - name: Home Assistant OS starts
         run: sh scripts/ha-app/vm.sh "$RUNNER_TEMP/vm"
+      - name: services a household may already run beside it
+        run: |
+          mkdir -p "$RUNNER_TEMP/radicale" && printf 'anna:ein-Versuch-1\n' > "$RUNNER_TEMP/radicale/users"
+          printf '[server]\nhosts = 0.0.0.0:5232\n[auth]\ntype = htpasswd\nhtpasswd_filename = /etc/radicale/users\nhtpasswd_encryption = plain\n[storage]\nfilesystem_folder = /tmp/radicale\n' > "$RUNNER_TEMP/radicale/config"
+          docker run -d --name radicale -p 5232:5232 -v "$RUNNER_TEMP/radicale:/etc/radicale:ro" python:3.13-alpine sh -c 'pip install -q radicale==3.5.8 && radicale -C /etc/radicale/config'
+          docker network create pl
+          docker run -d --name redis --network pl redis:8-alpine
+          docker run -d --name paperless --network pl -p 8000:8000 -e PAPERLESS_REDIS=redis://redis:6379 -e PAPERLESS_ADMIN_USER=anna -e PAPERLESS_ADMIN_PASSWORD=ein-Versuch-1 -e PAPERLESS_OCR_MODE=skip ghcr.io/paperless-ngx/paperless-ngx:latest
+          sudo apt-get install -yq --no-install-recommends ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i sine=440:d=30 -metadata title=Probelied -metadata artist=Probeband -metadata album=Probealbum -metadata track=1 /tmp/probelied.mp3
       - name: from the first start to a display in a room
         env:
           REPO: ${{ github.server_url }}/${{ github.repository }}#${{ github.ref_name }}
@@ -37,7 +47,7 @@ jobs:
         run: |
           cp "$RUNNER_TEMP"/vm/*.log "$AUS"/ || true
           [ -f "$AUS/ergebnis.md" ] && cat "$AUS/ergebnis.md" >> "$GITHUB_STEP_SUMMARY"
-          cd e2e && npm ci --silent && npx playwright install --with-deps chromium > /dev/null && node ha-app-ansehen.mjs
+          cd e2e && npm ci --silent && npx playwright install --with-deps chromium > /dev/null && node ha-app-ansehen.mjs; for c in radicale paperless; do docker logs $c > "$AUS/$c.log" 2>&1 || true; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

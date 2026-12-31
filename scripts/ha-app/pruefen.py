@@ -321,7 +321,7 @@ class Lauf:
         assert "Werkbank" in json.dumps(self.anna.ws(type="tag/list")), "Home Assistant has the old name"
         c, b, _ = self.panel.frag("napi/einkauf", {"aenderungen": []}, herkunft="http://boese.test")
         assert c == 403, ("another site changed something", c, b[:200])
-        c, _, _ = self.panel.frag("napi/kontakte")
+        c, _, _ = self.panel.frag("napi/kann")
         assert c == 404, ("more than the pages need", c)
         ls = frag("napi/hoeren/lautsprecher")["lautsprecher"]
         try:  # the internet's: said, and no reason to fail
@@ -343,6 +343,113 @@ class Lauf:
         c, b, _ = http("GET", DISPLAY + "/gast/falsch")
         assert "Willkommen" not in b.decode() and c >= 400, c
         return {"room": raum["name"]}
+
+    def verbinde(self, id, **was):
+        """One service in the panel, until Homes is back with it."""
+        c, b, _ = self.panel.frag("dienste", {"tun": "verbinden", "id": id, "name": "anna", "passwort": WER["anna"], **was})
+        assert c == 200, (id, c, b[:300])
+        time.sleep(3)
+        def da():
+            c, b, _ = self.panel.frag("dienste")
+            return c == 200 and [d for d in json.loads(b)["dienste"] if d["id"] == id and d["da"]]
+        warte("Homes back with " + id, da, 90, 2)
+
+    def dienste_falsch(self):
+        """a wrong password and a wrong address are refused in words, and nothing restarts"""
+        warte("Radicale", lambda: http("GET", "http://127.0.0.1:5232/.web/")[0] == 200, 120)
+        c, b, _ = self.panel.frag("dienste", {"tun": "verbinden", "id": "radicale", "adresse": "http://10.0.2.2:5232", "name": "anna", "passwort": "falsch"})
+        assert c == 400 and "Passwort" in b.decode(), (c, b[:300])
+        c, b2, _ = self.panel.frag("dienste", {"tun": "verbinden", "id": "radicale", "adresse": "http://10.0.2.2:9", "name": "anna", "passwort": "x"})
+        assert c == 400 and "antwortet" in b2.decode(), (c, b2[:300])
+        return json.loads(b)["fehler"]
+
+    def kontakte(self):
+        """a Radicale beside it: a contact put there shows in the menu; the list stays Home Assistant's"""
+        import base64
+        kopf = {"Authorization": "Basic " + base64.b64encode(("anna:" + WER["anna"]).encode()).decode()}
+        self.verbinde("radicale", adresse="http://10.0.2.2:5232")
+        c, b, _ = self.panel.frag("napi/kontakte")
+        assert c == 200, (c, b[:300])
+        def dav(art, pfad, text="", **k):
+            r = urllib.request.Request("http://127.0.0.1:5232" + pfad, text.encode(), {**kopf, **k}, method=art)
+            try:
+                return urllib.request.urlopen(r, timeout=20).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        dav("MKCOL", "/anna/probebuch/", '<?xml version="1.0"?><create xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><set><prop><resourcetype><collection/><C:addressbook/></resourcetype><displayname>Familie</displayname></prop></set></create>')
+        s = dav("PUT", "/anna/probebuch/probe.vcf", "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:probe-1\r\nFN:Clara Probe\r\nN:Probe;Clara;;;\r\nTEL;TYPE=CELL:+49 30 1234567\r\nEND:VCARD\r\n", **{"Content-Type": "text/vcard"})
+        assert s in (201, 204), s
+        warte("the contact", lambda: "Clara Probe" in self.panel.frag("napi/kontakte")[1].decode(), 60, 3)
+        c, b, _ = self.panel.frag("napi/einkauf")
+        assert c == 200 and "Zimt" in b.decode() or "Lauch" in b.decode(), (c, b[:300])
+
+    def dokumente(self):
+        """a Paperless beside it: a document filed there is found in the menu"""
+        P = "http://127.0.0.1:8000"
+        warte("Paperless", lambda: http("GET", P + "/api/")[0] in (200, 401, 403), 300)
+        c, b, _ = http("POST", P + "/api/token/", {"username": "anna", "password": WER["anna"]})
+        kopf = {"Authorization": "Token " + json.loads(b)["token"], "Accept": "application/json"}
+        teil = b"--x\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nHeizungsrechnung Probe\r\n--x\r\nContent-Disposition: form-data; name=\"document\"; filename=\"r.txt\"\r\nContent-Type: text/plain\r\n\r\nRechnung ueber die Wartung der Heizung\r\n--x--\r\n"
+        with urllib.request.urlopen(urllib.request.Request(P + "/api/documents/post_document/", teil, {**kopf, "Content-Type": "multipart/form-data; boundary=x"}), timeout=60) as a:
+            assert a.status == 200
+        self.verbinde("paperless", adresse="http://10.0.2.2:8000", web="http://127.0.0.1:8000")
+        def da():
+            c, b, _ = self.panel.frag("napi/dokumente?q=Heizung")
+            j = json.loads(b)
+            return c == 200 and [d for d in j.get("dokumente", []) if "Heizungsrechnung" in d["titel"]]
+        return {"found": warte("the document", da, 180, 4)[0]}
+
+    def musik(self):
+        """Jellyfin as an app of the same Home Assistant: found by itself, a song heard through the menu"""
+        with open("/tmp/probelied.mp3", "rb") as f:
+            lied = f.read()
+        teil = b"--x\r\nContent-Disposition: form-data; name=\"media_content_id\"\r\n\r\nmedia-source://media_source/local/.\r\n--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"probelied.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n" + lied + b"\r\n--x--\r\n"
+        with urllib.request.urlopen(urllib.request.Request(HA + "/api/media_source/local_source/upload", teil, {**self.anna.kopf(), "Content-Type": "multipart/form-data; boundary=x"}), timeout=60) as a:
+            assert a.status == 200
+        t = time.time()
+        self.anna.sup("post", "/store/repositories", {"repository": "https://github.com/alexbelgium/hassio-addons"}, 600)
+        slug = "db21ed7f_jellyfin"
+        try:
+            self.anna.sup("post", f"/store/addons/{slug}/install", None, 900)
+        except Exception as e:
+            sagt("install said", repr(e)[:300])
+        warte("Jellyfin installed", lambda: self.anna.sup("get", f"/addons/{slug}/info").get("version"), 900, 10)
+        self.anna.sup("post", f"/addons/{slug}/start", None, 300)
+        def gefunden():
+            c, b, _ = self.panel.frag("dienste")
+            return [d for d in json.loads(b)["dienste"] if d["id"] == "jellyfin" and d.get("gefunden")]
+        port = warte("Homes finding it", gefunden, 420, 5)[0]["gefunden"]
+        einbau = round(time.time() - t)
+        J, wer = "http://127.0.0.1:8096", 'MediaBrowser Client="probe", Device="probe", DeviceId="probe", Version="1"'
+        def jf(art, pfad, daten=None, token=""):
+            c, b, _ = http(art, J + pfad, daten if daten is not None or art == "GET" else {}, {"Authorization": wer + (f', Token="{token}"' if token else "")})
+            assert c < 300, (art, pfad, c, b[:300])
+            return json.loads(b) if b else None
+        warte("its first page", lambda: jf("GET", "/Startup/User") is not None, 240, 5)
+        jf("POST", "/Startup/Configuration", {"UICulture": "de", "MetadataCountryCode": "DE", "PreferredMetadataLanguage": "de"})
+        jf("POST", "/Startup/User", {"Name": "anna", "Password": WER["anna"]})
+        jf("POST", "/Startup/Complete")
+        tok = jf("POST", "/Users/AuthenticateByName", {"Username": "anna", "Pw": WER["anna"]})["AccessToken"]
+        jf("POST", "/Library/VirtualFolders?name=Musik&collectionType=music&paths=%2Fmedia&refreshLibrary=true", {"LibraryOptions": {}}, tok)
+        warte("the song in Jellyfin", lambda: jf("GET", "/Items?Recursive=true&IncludeItemTypes=Audio", None, tok)["TotalRecordCount"], 240, 5)
+        self.verbinde("jellyfin", port=port, web=J)
+        import gzip
+        def lieder():
+            c, b, h = self.panel.frag("napi/hoeren/musik")
+            b = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
+            assert c == 200, (c, b[:200])
+            return json.loads(b)["lieder"]
+        l = warte("the song in the menu", lieder, 240, 5)[0]
+        c, b, h = self.panel.frag("napi/hoeren/musik/lied/" + l["id"])
+        assert c == 200 and len(b) > 100000, (c, len(b))
+        return {"seconds to install and find": einbau, "song": l["titel"], "bytes": len(b)}
+
+    def trennen(self):
+        """a service taken away: Homes is back without it"""
+        c, b, _ = self.panel.frag("dienste", {"tun": "trennen", "id": "paperless"})
+        assert c == 200, (c, b[:200])
+        time.sleep(3)
+        warte("Homes without it", lambda: self.panel.frag("napi/dokumente")[0] == 404, 60, 2)
 
     def zu(self):
         """nobody gets in beside the two doors"""
@@ -422,7 +529,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

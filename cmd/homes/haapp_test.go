@@ -53,7 +53,7 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 		{"GET", "/napi/gaeste", "", "", 403},
 		{"GET", "/napi/gaeste", "admins", "", 200},
 		{"GET", "/anzeigen", "", "", 303},
-		{"GET", "/napi/kontakte", "admins", "", 404},
+		{"GET", "/napi/kann", "admins", "", 404},
 		{"POST", "/napi/ha/call", "admins", hier, 404},
 	} {
 		if c := frag(h, f.art, f.pfad, "anna", f.gruppen, f.von); c != f.soll {

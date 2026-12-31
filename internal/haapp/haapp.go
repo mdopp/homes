@@ -8,6 +8,7 @@ package haapp
 
 import (
 	"cmp"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -15,6 +16,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 const (
@@ -22,6 +25,8 @@ const (
 	supervisor = "172.30.32.2"
 	// TuerPort and HausPort are the ports of the two doors in the container.
 	TuerPort, HausPort = "8099", "8650"
+	// Rechner is the Home Assistant machine as a container sees it.
+	Rechner = "172.30.32.1"
 	// Pfad is where the panel's pages are among Homes' routes.
 	Pfad = "/ha-app"
 	// Admins is Home Assistant's group of administrators.
@@ -32,13 +37,20 @@ const (
 func An() bool { return os.Getenv("HOMES_ALS_APP") == "1" && os.Getenv("SUPERVISOR_TOKEN") != "" }
 
 // Umgebung sets what Homes reads from its environment, where nothing is set:
-// Home Assistant behind the Supervisor, and the folders an app has.
+// Home Assistant behind the Supervisor, the folders an app has, and the
+// services connected in the panel.
 func Umgebung() {
-	for k, v := range map[string]string{
+	umgebung := map[string]string{
 		"HOMES_HA_URL": "http://supervisor/core", "HOMES_HA_TOKEN": os.Getenv("SUPERVISOR_TOKEN"),
 		"HOMES_DATA": "/data", "HOMES_RADIO_DIR": "/data/radio", "HOMES_NOTES_DIR": "/share/homes/notizen",
 		"HOMES_HOERBUECHER_DIR": "/media/hoerbuecher",
-	} {
+	}
+	d, err := DiensteIn(cmp.Or(os.Getenv("HOMES_DATA"), umgebung["HOMES_DATA"]))
+	if err != nil {
+		protokoll.Printf("homes: ha-app: reading the services: %v", err)
+	}
+	maps.Copy(umgebung, d.Umgebung())
+	for k, v := range umgebung {
 		if os.Getenv(k) == "" {
 			os.Setenv(k, v)
 		}

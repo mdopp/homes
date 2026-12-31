@@ -10,7 +10,7 @@ cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 qemu-system-x86_64 -name haos -machine q35,accel=kvm -cpu host -smp "$(nproc)" -m 6G \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
   -drive file=haos.qcow2,if=virtio,cache=unsafe -device virtio-net-pci,netdev=n \
-  -netdev user,id=n,hostfwd=tcp:127.0.0.1:8123-:80,hostfwd=tcp:127.0.0.1:8650-:8650,hostfwd=tcp:127.0.0.1:4357-:4357 \
+  -netdev user,id=n,hostfwd=tcp:127.0.0.1:8123-:80,hostfwd=tcp:127.0.0.1:8650-:8650,hostfwd=tcp:127.0.0.1:4357-:4357,hostfwd=tcp:127.0.0.1:8096-:8096 \
   -chardev socket,id=s,path=/tmp/haos.sock,server=on,wait=off,logfile=konsole.log -serial chardev:s \
   -display none -monitor none -daemonize -pidfile /tmp/haos.pid -D qemu.log
 echo "running as $(cat /tmp/haos.pid)"

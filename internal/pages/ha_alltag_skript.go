@@ -93,6 +93,25 @@ const teile={
  async tags(o){const j=await frag('napi/ausloeser/tags');
   o.append(el('p','Halte einen neuen Tag an ein Handy mit der App von Home Assistant, dann steht er hier.','leise'));
   for(const t of j.tags||[]){const a=(t.automationen||[]).map(a=>a.name).join(', ');const s=el('section',null,'karte');s.append(el('b',t.name||'Noch ohne Namen'),el('p',a?'Startet: '+a:'Startet noch nichts. Eine Automation dafür legst du in Home Assistant an.','leise'),feld('Neuer Name','Benennen',async n=>{await frag('napi/ausloeser/tag',{tag:t.tag,name:n});await los();sagt('Gespeichert.')}));o.append(s)}},
+ async musik(o,_,arg){const j=await frag('napi/hoeren/musik'),L=j.lieder||[];
+  const lied=(l,liste)=>zeile(l.titel,[l.von,l.album].filter(Boolean).join(' · '),()=>spiel({lied:l.id,titel:l.titel,von:l.von,dann:liste,teile:[{src:'napi/hoeren/musik/lied/'+l.id,dauer:l.dauer||0}]}));
+  if(arg){const p=(j.playlists||[]).find(p=>p.id===arg),a=p?p.lieder.map(i=>L.find(l=>l.id===i)).filter(Boolean):L.filter(l=>l.album_id===arg);g('name').textContent=p?p.name:a.length?a[0].album:'Musik';for(const l of a)o.append(lied(l,a));return}
+  if(!L.length){o.append(el('p','In Jellyfin liegt noch keine Musik.','leise'));return}
+  const t=el('div');o.append(feld('Lied, Band oder Album','Suchen',async q=>{q=q.toLowerCase();const f=L.filter(l=>(l.titel+' '+l.von+' '+l.album).toLowerCase().includes(q)).slice(0,60);t.textContent='';if(!f.length)t.append(el('p','Dazu gibt es nichts.','leise'));for(const l of f)t.append(lied(l,f))}),t);
+  if((j.playlists||[]).length){o.append(el('h2','Playlists'));for(const p of j.playlists)o.append(zeile(p.name,p.lieder.length+' Lieder',()=>location.hash='musik/'+p.id))}
+  o.append(el('h2','Alben'));const s=new Set();for(const l of L)if(l.album_id&&!s.has(l.album_id)){s.add(l.album_id);const z=zeile(l.album,l.von,()=>location.hash='musik/'+l.album_id),i=el('img',null,'bu');i.alt='';i.loading='lazy';i.src='napi/hoeren/musik/bild/'+l.album_id;i.addEventListener('error',()=>i.remove());z.prepend(i);o.append(z)}},
+ async dokumente(o){const t=el('div'),zeigen=j=>{t.textContent='';if(!(j.dokumente||[]).length)t.append(el('p',j.hinweis||'Hier ist noch nichts abgelegt.','leise'));for(const d of j.dokumente||[])t.append(zeile(d.titel,d.text,d.link?()=>open(d.link,'_blank','noopener'):null))};
+  o.append(feld('Dokumente durchsuchen','Suchen',async q=>zeigen(await frag('napi/dokumente?q='+encodeURIComponent(q)))),t);zeigen(await frag('napi/dokumente'))},
+ async kontakte(o){const j=await frag('napi/kontakte');let n=0;for(const t of j.teile||[]){if(!(t.kontakte||[]).length)continue;n+=t.kontakte.length;if(t.titel)o.append(el('h2',t.titel));
+   for(const k of t.kontakte){const d=el('details'),s=el('summary',k.name);s.className='zl';d.append(s);for(const z of k.zeilen||[]){const w={telefon:'tel:',mail:'mailto:'}[z.art],a=el(w?'a':'p',z.wert);if(w){a.href=w+z.wert;a.target='_top';a.style.cssText='display:flex;align-items:center;min-height:44px'}d.append(a)}o.append(d)}}
+  if(!n)o.append(el('p','Im gemeinsamen Adressbuch steht noch niemand.','leise'))},
+ async dienste(o){const j=await frag('dienste');o.append(el('p','Läuft bei dir schon einer dieser Dienste? Verbinde ihn, dann kommt seine Kachel dazu.','leise'));
+  const warten=async()=>{sagt('Homes startet neu …');for(let i=0;i<40;i++){await new Promise(f=>setTimeout(f,1500));try{const a=await fetch('wer',{cache:'no-store'});if(a.ok){location.hash='';location.reload();return}}catch(e){}}sagt(STUMM)};
+  for(const d of j.dienste){const s=el('section',null,'karte');s.append(el('b',d.name),el('p',d.wofuer+(d.da?' · verbunden':d.gefunden?' · läuft auf diesem Gerät':''),'leise'));
+   if(d.da){let sicher=false;s.append(knopf('Trennen',async()=>{if(!sicher){sicher=true;sagt('Wirklich trennen? Tippe noch einmal.');return}await frag('dienste',{tun:'trennen',id:d.id});await warten()}));o.append(s);continue}
+   const f=(w,art)=>{const i=el('input');i.type=art||'text';i.placeholder=w;i.setAttribute('aria-label',d.name+': '+w);i.autocomplete='off';i.style.cssText='display:block;width:100%;min-height:48px;margin:8px 0';s.append(i);return i};
+   const a=d.gefunden?null:f('Adresse, zum Beispiel http://192.168.1.10:8096'),n=f('Name'),p=f('Passwort','password');
+   s.append(knopf('Verbinden',async()=>{sagt('');await frag('dienste',{tun:'verbinden',id:d.id,adresse:a?a.value:'',port:d.gefunden||'',web:d.gefunden?'http://'+location.hostname+':'+d.gefunden:a.value,name:n.value,passwort:p.value});await warten()}));o.append(s)}},
  async gaeste(o){let j=await frag('napi/gaeste');
   const malen=()=>{o.textContent='';karten(o,j.karten,'napi/gaeste',n=>{j=n;malen()});
    if(j.link){const s=el('section',null,'karte');s.append(el('b','Der Link für deinen Gast'),el('p',j.link,'text'),el('p','Er geht nur in deinem WLAN.','leise'));o.prepend(s)}
@@ -101,7 +120,7 @@ const teile={
    if(!r.length)f.append(el('p','In keinem Raum gibt es etwas, das ein Gast schalten darf.','leise'));
    f.append(knopf('Link erstellen',async()=>{j=await frag('napi/gaeste',{tun:'neu',name:n.value,raum:r.filter(i=>i.checked).map(i=>i.value),geraet:[],musik:[],liste:[],bis:''});malen();sagt(j.satz||'')}));o.append(f)};
   malen()}};
-const namen={einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste'};
+const namen={einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
 const los=async still=>{const ich=++lauf,h=location.hash.slice(1),[was,arg,...r]=h.split('/'),da=namen[was];
  g('blatt').hidden=!!da;T.hidden=!da;g('name').textContent=da||'Homes';document.querySelector('.hz').hidden=!da;if(!still)sagt('');
  if(!da){g('karten').textContent='';frag('napi/fuer-dich').then(j=>{if(ich===lauf)karten(g('karten'),j.karten,'napi/fuer-dich',()=>los())}).catch(()=>{});return}
@@ -112,14 +131,14 @@ addEventListener('hashchange',()=>los());
 
 const ton=g('ton');let S=null,teil=0,box=null,uhr=0,gemerkt=0;
 const vor=()=>S.teile.slice(0,teil).reduce((s,t)=>s+t.dauer,0),wo=()=>S?vor()+(ton.currentTime||0):0,ganz=()=>S.teile.length>1?S.teile.reduce((s,t)=>s+t.dauer,0):(isFinite(ton.duration)&&ton.duration)||S.teile[0].dauer;
-const merken=(fertig,sek)=>{if(!S)return;gemerkt=Date.now();const s={titel:S.titel,sekunden:sek===undefined?wo():sek,dauer:ganz()||0,fertig:!!fertig,am_ms:Date.now()};if(S.buch)s.buch=S.buch;else{s.feed=S.feed;s.folge=S.folge}frag('napi/hoeren/stelle',s).catch(()=>sagt('Die Stelle ließ sich gerade nicht merken.'))};
+const merken=(fertig,sek)=>{if(!S||S.lied)return;gemerkt=Date.now();const s={titel:S.titel,sekunden:sek===undefined?wo():sek,dauer:ganz()||0,fertig:!!fertig,am_ms:Date.now()};if(S.buch)s.buch=S.buch;else{s.feed=S.feed;s.folge=S.folge}frag('napi/hoeren/stelle',s).catch(()=>sagt('Die Stelle ließ sich gerade nicht merken.'))};
 const auf=(sek,los)=>{let i=0;while(i<S.teile.length-1&&S.teile[i].dauer&&sek>=S.teile[i].dauer){sek-=S.teile[i].dauer;i++}
  const hin=()=>{ton.currentTime=Math.max(0,sek);if(los)ton.play().catch(()=>sagt('Tippe auf Wiedergabe, dann geht es los.'))};
  if(i===teil&&ton.src&&ton.readyState>0&&ton.dataset.von===S.url){hin();return}teil=i;ton.dataset.von=S.url;ton.src=S.teile[i].src;ton.addEventListener('loadedmetadata',hin,{once:true});ton.load()};
-const spiel=s=>{if(S&&!ton.paused){ton.pause();merken()}S=s;teil=0;box=null;g('spwo').hidden=true;g('sptitel').textContent=s.titel+(s.von?' · '+s.von:'');g('spieler').hidden=false;auf(s.ab||0,true)};
+const spiel=s=>{if(!s.url)s.url='lied:'+s.lied;g('spl').hidden=!!s.lied;if(S&&!ton.paused){ton.pause();merken()}S=s;teil=0;box=null;g('spwo').hidden=true;g('sptitel').textContent=s.titel+(s.von?' · '+s.von:'');g('spieler').hidden=false;auf(s.ab||0,true)};
 ton.addEventListener('timeupdate',()=>{if(!ton.paused&&Date.now()-gemerkt>15000)merken()});
 ton.addEventListener('pause',()=>{if(!ton.ended&&!box)merken()});
-ton.addEventListener('ended',()=>{if(teil<S.teile.length-1)auf(vor()+S.teile[teil].dauer,true);else merken(true)});
+ton.addEventListener('ended',()=>{if(teil<S.teile.length-1)auf(vor()+S.teile[teil].dauer,true);else if(S.lied){const i=S.dann.findIndex(l=>l.id===S.lied),l=S.dann[i+1];if(l)spiel({lied:l.id,titel:l.titel,von:l.von,dann:S.dann,teile:[{src:'napi/hoeren/musik/lied/'+l.id,dauer:l.dauer||0}]})}else merken(true)});
 ton.addEventListener('error',()=>sagt('Das lässt sich hier gerade nicht abspielen.'));
 g('spz').addEventListener('click',()=>springen(-30));g('spv').addEventListener('click',()=>springen(30));
 const springen=async um=>{if(!S)return;if(!box){auf(Math.max(0,wo()+um),!ton.paused);return}try{const j=await steuern('stand');await steuern('springen',Math.max(0,(j.sekunden||0)+um))}catch(e){sagt(e.message)}};
