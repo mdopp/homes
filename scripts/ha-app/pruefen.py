@@ -169,7 +169,7 @@ class Lauf:
     def erster_start(self):
         """Home Assistant starts and its first person is made"""
         t = time.time()
-        warte("onboarding", lambda: http("GET", HA + "/api/onboarding", frist=10)[0] == 200, 600)
+        warte("onboarding", lambda: http("GET", HA + "/api/onboarding", frist=10)[0] == 200, 420)
         c, b, _ = http("POST", HA + "/api/onboarding/users", {"client_id": HA + "/", "name": "Anna", "username": "anna", "password": WER["anna"], "language": "de"})
         assert c == 200, (c, b)
         self.anna = anmelden(json.loads(b)["auth_code"])
