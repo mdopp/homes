@@ -13,10 +13,25 @@ import (
 // Name is the list's name on the phones.
 const Name = "Einkauf"
 
+// Ablage is where the lists are: Radicale, or Home Assistant (homeassistant.go).
+type Ablage interface {
+	EnsureList(ctx context.Context, r caldav.ListRef, name string) error
+	MakeList(ctx context.Context, person, slug, name string) (caldav.ListRef, error)
+	DeleteList(ctx context.Context, r caldav.ListRef) error
+	ListAbzug(ctx context.Context, r caldav.ListRef) (caldav.Abzug, error)
+	ListZurueck(ctx context.Context, r caldav.ListRef, a caldav.Abzug) error
+	Lists(ctx context.Context, person string) ([]caldav.List, error)
+	ListItems(ctx context.Context, r caldav.ListRef) ([]caldav.Item, error)
+	AddItem(ctx context.Context, r caldav.ListRef, summary, herkunft string) (string, error)
+	AddItemAs(ctx context.Context, r caldav.ListRef, uid, summary, herkunft string) error
+	UpdateItem(ctx context.Context, it caldav.Item) error
+	DeleteItem(ctx context.Context, it caldav.Item) error
+}
+
 // Liste is one list in Radicale: the household's shopping list, or
 // another (haus#119) through Andere.
 type Liste struct {
-	DAV *caldav.Client
+	DAV Ablage
 	Ref caldav.ListRef
 	// Changed is told after every change Homes makes, with the list (the
 	// pages' live stream); nil: nobody listens.
@@ -29,7 +44,7 @@ type Liste struct {
 }
 
 // Open is the household's shopping list on c.
-func Open(c *caldav.Client) *Liste {
+func Open(c Ablage) *Liste {
 	return &Liste{DAV: c, Ref: caldav.Einkauf, mu: &sync.Mutex{}, getan: &getan{}, frueher: &frueher{}}
 }
 

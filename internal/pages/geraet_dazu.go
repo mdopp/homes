@@ -3,7 +3,6 @@ package pages
 import (
 	"archive/tar"
 	"bytes"
-	"cmp"
 	"compress/gzip"
 	"encoding/json"
 	"errors"
@@ -129,7 +128,7 @@ func (p *Programm) packen(w io.Writer, server string) error {
 func koboDazu(w http.ResponseWriter, r *http.Request, sp texte.Sprache, nonce, rest string, cfg StartConfig) {
 	if rest == koboDatei {
 		var b bytes.Buffer
-		if err := cfg.Programm.packen(&b, cmp.Or(cfg.PublicURL, "https://"+r.Host)); err != nil {
+		if err := cfg.Programm.packen(&b, cfg.adresseHier(r)); err != nil {
 			protokoll.Printf("homes: kobo: %v", err)
 			http.Error(w, sp.T("gast.nicht"), http.StatusInternalServerError)
 			return

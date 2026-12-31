@@ -1,0 +1,9 @@
+configuration:
+  einkaufsliste:
+    name: Shopping list
+    description: The list the displays show, such as todo.shopping_list. Empty means the first there is.
+  kalender:
+    name: Calendars
+    description: The calendars everybody in the room may see, such as calendar.family. With none the displays show no dates.
+network:
+  8650/tcp: The displays in your network

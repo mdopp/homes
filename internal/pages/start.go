@@ -184,6 +184,11 @@ type StartConfig struct {
 	// Plugins are the programs Laib registered with Homes (homes ADR 0003,
 	// HOMES_PLUGIN_*): their entry, Start card and tasks; nil, none
 	Plugins *plugin.Plugins
+	// Homes as an app of Home Assistant (homes#702): no proxy and no name of
+	// its own before it, a browser may be a display, and the calendars the
+	// household chose there (HAKalender) stand in for Radicale's
+	AlsHAApp   bool
+	HAKalender []string
 }
 
 // backendWait is how long a page waits for any one backend: a slow one

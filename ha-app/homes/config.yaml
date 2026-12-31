@@ -1,0 +1,36 @@
+# Homes as an app of Home Assistant OS (homes#702): an experiment.
+name: Homes (Experiment)
+version: "0.0.1"
+slug: homes
+description: Turns an old tablet, an e-reader or any browser into a display for a room
+url: https://github.com/mdopp/homes/issues/702
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+homeassistant_api: true # devices, rooms, weather, lists: read and switched there
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_title: Homes
+panel_icon: mdi:home-heart
+panel_admin: false
+ports:
+  8650/tcp: 8650
+ports_description:
+  8650/tcp: The displays in your network
+watchdog: http://[HOST]:[PORT:8650]/healthz
+map:
+  - type: share
+    read_only: false
+  - type: media
+    read_only: true
+environment:
+  HOMES_ALS_APP: "1"
+options:
+  einkaufsliste: ""
+  kalender: []
+schema:
+  einkaufsliste: match(^$|^todo\.[a-z0-9_]+$)
+  kalender:
+    - match(^calendar\.[a-z0-9_]+$)

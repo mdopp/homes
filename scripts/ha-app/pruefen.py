@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""A bare Home Assistant OS, from its first start to a display in a room.
+
+Drives the virtual machine that .github/workflows/ha-app.yml starts, as a
+stranger would: the first person, the app from this branch, a display, a lamp,
+a second person who is no admin, a restart, a backup and its way back. Every
+step says what it saw; a step that fails does not hide the ones after it.
+Only throwaway accounts of a machine that is gone afterwards.
+"""
+import json, os, struct, sys, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
+
+import websocket  # websocket-client
+
+HA, DISPLAY = "http://127.0.0.1:8123", "http://127.0.0.1:8650"
+REPO = os.environ["REPO"]
+AUS = os.environ.get("AUS", "aus")
+WER = {"anna": "ein-Versuch-1", "ben": "ein-Versuch-2"}
+os.makedirs(AUS, exist_ok=True)
+ergebnis, start = [], time.time()
+
+
+def sagt(*a):
+    print(f"[{time.time() - start:6.0f} s]", *a, flush=True)
+
+
+def http(art, url, daten=None, kopf=None, form=False, frist=60):
+    kopf = dict(kopf or {})
+    if daten is not None:
+        daten = urllib.parse.urlencode(daten).encode() if form else json.dumps(daten).encode()
+        kopf.setdefault("Content-Type", "application/x-www-form-urlencoded" if form else "application/json")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, daten, kopf, method=art), timeout=frist) as a:
+            return a.status, a.read(), a.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers
+
+
+def warte(was, fn, frist, alle=5):
+    ende, letzt = time.time() + frist, None
+    while time.time() < ende:
+        try:
+            if (x := fn()):
+                return x
+        except Exception as e:  # not there yet
+            letzt = e
+        time.sleep(alle)
+    raise TimeoutError(f"{was}: not within {frist} s ({letzt!r})")
+
+
+class HAss:
+    """One signed-in person."""
+
+    def __init__(self, token):
+        self.token, self.nr = token, 0
+
+    def kopf(self):
+        return {"Authorization": "Bearer " + self.token}
+
+    def rest(self, art, pfad, daten=None, frist=60):
+        c, b, _ = http(art, HA + pfad, daten, self.kopf(), frist=frist)
+        if c >= 400:
+            raise RuntimeError(f"{art} {pfad}: {c} {b[:300]!r}")
+        return json.loads(b) if b else None
+
+    def ws(self, frist=60, **was):
+        w = websocket.create_connection(HA.replace("http", "ws") + "/api/websocket", timeout=frist)
+        try:
+            w.recv()
+            w.send(json.dumps({"type": "auth", "access_token": self.token}))
+            if json.loads(w.recv())["type"] != "auth_ok":
+                raise RuntimeError("not signed in")
+            w.send(json.dumps({"id": 1, **was}))
+            while (a := json.loads(w.recv())).get("type") != "result":
+                pass
+            if not a["success"]:
+                raise RuntimeError(f"{was.get('type')} {was.get('endpoint', '')}: {a['error']}")
+            return a["result"]
+        finally:
+            w.close()
+
+    def sup(self, art, pfad, daten=None, frist=60):
+        m = {"type": "supervisor/api", "endpoint": pfad, "method": art, "timeout": frist}
+        if daten is not None:
+            m["data"] = daten
+        return self.ws(frist=frist + 30, **m)
+
+    def zustand(self, e):
+        return self.rest("GET", "/api/states/" + e)["state"]
+
+
+def anmelden(code):
+    c, b, _ = http("POST", HA + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": HA + "/"}, form=True)
+    if c != 200:
+        raise RuntimeError(f"token: {c} {b!r}")
+    return HAss(json.loads(b)["access_token"])
+
+
+def mit_passwort(wer):
+    _, b, _ = http("POST", HA + "/auth/login_flow", {"client_id": HA + "/", "handler": ["homeassistant", None], "redirect_uri": HA + "/"})
+    _, b, _ = http("POST", HA + "/auth/login_flow/" + json.loads(b)["flow_id"], {"client_id": HA + "/", "username": wer, "password": WER[wer]})
+    return anmelden(json.loads(b)["result"])
+
+
+class Panel:
+    """Homes in Home Assistant's menu, as the browser of a person asks it."""
+
+    def __init__(self, h, eingang):
+        self.sitzung = h.sup("post", "/ingress/session")["session"]
+        self.url = HA + eingang
+
+    def frag(self, pfad="", daten=None, herkunft=HA):
+        kopf = {"Cookie": "ingress_session=" + self.sitzung}
+        if daten is not None:
+            kopf["Origin"] = herkunft
+        return http("POST" if daten is not None else "GET", self.url + pfad, daten, kopf)
+
+
+def png(b):
+    """Width, height and how many different greys a picture has."""
+    assert b[:8] == b"\x89PNG\r\n\x1a\n", b[:80]
+    w, h = struct.unpack(">II", b[16:24])
+    i, roh = 8, b""
+    while i < len(b):
+        n = struct.unpack(">I", b[i:i + 4])[0]
+        if b[i + 4:i + 8] == b"IDAT":
+            roh += b[i + 8:i + 8 + n]
+        i += 12 + n
+    return w, h, len(set(zlib.decompress(roh)))
+
+
+class Lauf:
+    def __init__(self):
+        self.key = {}
+
+    def display(self, art, pfad="", daten=None, key=None):
+        return http(art, DISPLAY + "/napi/anzeige" + pfad, daten, {"Authorization": "Bearer " + (key or self.key.get("token", ""))})
+
+    def erster_start(self):
+        """Home Assistant starts and its first person is made"""
+        t = time.time()
+        warte("onboarding", lambda: http("GET", HA + "/api/onboarding")[0] == 200, 900)
+        c, b, _ = http("POST", HA + "/api/onboarding/users", {"client_id": HA + "/", "name": "Anna", "username": "anna", "password": WER["anna"], "language": "de"})
+        assert c == 200, (c, b)
+        self.anna = anmelden(json.loads(b)["auth_code"])
+        for s in ("core_config", "analytics", "integration"):
+            http("POST", HA + "/api/onboarding/" + s, {"client_id": HA + "/", "redirect_uri": HA + "/"}, self.anna.kopf())
+        i = warte("the Supervisor", lambda: self.anna.sup("get", "/info"), 600)
+        return {"seconds": round(time.time() - t), "supervisor": i.get("supervisor"), "core": i.get("homeassistant"), "os": i.get("hassos")}
+
+    def haus(self):
+        """a house with a kitchen, a lamp in it and a shopping list"""
+        f = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "demo", "show_advanced_options": False}, 120)
+        if f.get("type") == "form":
+            f = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {}, 120)
+        assert f["type"] == "create_entry", f
+        lampen = warte("the demo's lamps", lambda: [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.")], 120)
+        self.lampe = lampen[0]
+        self.raum = self.anna.ws(type="config/area_registry/create", name="Testküche")["area_id"]
+        self.anna.ws(type="config/entity_registry/update", entity_id=self.lampe, area_id=self.raum)
+        listen = [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("todo.")]
+        self.liste = sorted(listen)[0] if listen else None
+        return {"lamp": self.lampe, "lists": listen}
+
+    def einbauen(self):
+        """the app comes from the branch and is built on the machine"""
+        t = time.time()
+        self.anna.sup("post", "/store/repositories", {"repository": REPO}, 300)
+        def finden():
+            for pfad, wort in (("/store/apps", "apps"), ("/store/addons", "addons"), ("/store", "addons")):
+                try:
+                    d = self.anna.sup("get", pfad)
+                except RuntimeError:
+                    continue
+                for a in d if isinstance(d, list) else d.get(wort, []):
+                    if a["slug"].endswith("_homes"):
+                        return a["slug"]
+        self.app = warte("the app in the store", finden, 120)
+        sagt("found", self.app, "- building")
+        try:
+            self.anna.sup("post", f"/store/addons/{self.app}/install", None, 2400)
+        except Exception as e:  # the socket may give up before the build does
+            sagt("install said", repr(e)[:300])
+        self.info = warte("the installed app", lambda: (i := self.anna.sup("get", f"/addons/{self.app}/info")).get("version") and i.get("state") != "unknown" and i, 2400, 15)
+        return {"seconds": round(time.time() - t), "version": self.info["version"], "rating": self.info.get("rating")}
+
+    def starten(self):
+        """it starts without Laib and without a setting"""
+        t = time.time()
+        self.anna.sup("post", f"/addons/{self.app}/start", None, 300)
+        warte("the displays' door", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        return {"seconds": round(time.time() - t)}
+
+    def koppeln(self):
+        """an admin lets a display in and says its room"""
+        self.panel = Panel(self.anna, self.info["ingress_url"])
+        c, b, _ = self.panel.frag()
+        assert c == 200 and "Neues Display" in b.decode(), (c, b[:300])
+        c, b, _ = self.panel.frag("displays", {"tun": "neu"})
+        assert c == 200, (c, b)
+        l = json.loads(b)
+        c, b, _ = self.display("POST", "/koppeln", {"code": l["zahl"]})
+        assert c == 200, (c, b)
+        self.key = json.loads(b)
+        assert "Testküche" in l["raeume"], l["raeume"]
+        c, b, _ = self.panel.frag("displays", {"tun": "raum", "id": self.key["id"], "name": "Testküche"})
+        assert c == 200, (c, b)
+        return {"rooms": len(l["raeume"])}
+
+    def bild(self):
+        """the display shows its room"""
+        c, b, _ = self.display("GET", "/bild.png")
+        assert c == 200, (c, b[:300])
+        open(AUS + "/display.png", "wb").write(b)
+        w, h, grau = png(b)
+        assert (w, h) == (600, 800) and grau > 2, (w, h, grau)
+        c, b, _ = self.display("GET")
+        d = json.loads(b)
+        assert c == 200 and d["raum"] == "Testküche" and not d.get("stumm"), d
+        return {"weather": bool(d.get("wetter")), "devices": len(d.get("geraete") or [])}
+
+    def schalten(self):
+        """a tap on it switches the lamp in Home Assistant"""
+        war = self.anna.zustand(self.lampe)
+        c, b, _ = self.display("POST", "", {"tun": "schalten", "id": self.lampe})
+        assert c == 200, (c, b)
+        jetzt = warte("the lamp", lambda: (z := self.anna.zustand(self.lampe)) != war and z, 20, 1)
+        fremd = next(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["entity_id"] != self.lampe)
+        c, _, _ = self.display("POST", "", {"tun": "schalten", "id": fremd})
+        assert c >= 400, "it switched a lamp of another room"
+        return {"was": war, "is": jetzt}
+
+    def einkaufen(self):
+        """Home Assistant's own shopping list, ticked off on the display"""
+        self.anna.rest("POST", "/api/services/todo/add_item", {"entity_id": self.liste, "item": "Hafermilch"})
+        def da():
+            return [x for x in json.loads(self.display("GET")[1])["einkauf"] if x["text"] == "Hafermilch"]
+        ding = warte("the line on the display", da, 40, 2)[0]
+        c, b, _ = self.display("POST", "", {"tun": "haken", "id": ding["id"]})
+        assert c == 200, (c, b)
+        warte("the line gone", lambda: not da(), 40, 2)
+        r = self.anna.rest("POST", "/api/services/todo/get_items?return_response", {"entity_id": self.liste, "status": ["completed"]})
+        assert "Hafermilch" in json.dumps(r, ensure_ascii=False), r
+        return {"list": self.liste}
+
+    def timer(self):
+        """a timer runs on it"""
+        c, b, _ = self.display("POST", "", {"tun": "timer", "name": "Nudeln", "sekunden": 300})
+        assert c == 200 and json.loads(b)["timer"][0]["name"] == "Nudeln", (c, b)
+
+    def kein_admin(self):
+        """a second person, no admin, changes nothing and sees why"""
+        u = self.anna.ws(type="config/auth/create", name="Ben", group_ids=["system-users"])["user"]["id"]
+        self.anna.ws(type="config/auth_provider/homeassistant/create", user_id=u, username="ben", password=WER["ben"])
+        p = Panel(mit_passwort("ben"), self.info["ingress_url"])
+        c, b, _ = p.frag()
+        assert c == 200 and "Frag jemanden" in b.decode() and "Neues Display" not in b.decode(), (c, b[:300])
+        c, b, _ = p.frag("displays", {"tun": "neu"})
+        assert "zahl" not in b.decode(), (c, b)
+        return {"refused with": c}
+
+    def zu(self):
+        """nobody gets in beside the two doors"""
+        out = {}
+        for pfad in ("/", "/ha-app", "/ha-app/displays", "/napi/anzeigen", "/napi/kann", "/mcp/haushalt", "/start"):
+            c, b, _ = http("GET", DISPLAY + pfad, kopf={"Remote-User": "anna", "Remote-Groups": "admins", "X-Remote-User-Name": "anna", "X-Remote-User-Groups": "system-admin"})
+            out[pfad] = c
+            assert c == 404, (pfad, c, b[:200])
+        c, b, _ = self.display("GET", key="homes_display_falsch")
+        assert c == 401, (c, b)
+        c, b, _ = self.panel.frag("displays", {"tun": "neu"}, "http://boese.test")
+        assert c == 403, ("another site", c, b)
+        return out
+
+    def neustart(self):
+        """after a restart the display is still in"""
+        self.anna.sup("post", f"/addons/{self.app}/restart", None, 300)
+        warte("the door again", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        d = warte("its room", lambda: (x := json.loads(self.display("GET")[1])).get("raum") == "Testküche" and not x.get("stumm") and x, 60, 2)
+        assert d["timer"], "the timer is gone"
+
+    def sichern(self):
+        """a backup brings the display back"""
+        b = self.anna.sup("post", "/backups/new/partial", {"name": "homes", "addons": [self.app], "homeassistant": False}, 900)["slug"]
+        self.anna.sup("post", f"/addons/{self.app}/uninstall", None, 300)
+        c = 0
+        try:
+            c = http("GET", DISPLAY + "/healthz", frist=5)[0]
+        except Exception:
+            pass
+        assert c != 200, "it still answers after it was removed"
+        t = time.time()
+        self.anna.sup("post", f"/backups/{b}/restore/partial", {"addons": [self.app]}, 2400)
+        warte("the door after the restore", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 600, 5)
+        warte("its room", lambda: json.loads(self.display("GET")[1]).get("raum") == "Testküche", 60, 2)
+        return {"seconds": round(time.time() - t)}
+
+    def messen(self):
+        """what it takes"""
+        time.sleep(30)
+        s = self.anna.sup("get", f"/addons/{self.app}/stats")
+        return {"memory MB": round(s["memory_usage"] / 1e6), "cpu %": s["cpu_percent"]}
+
+    def protokoll(self):
+        """its log"""
+        c, b, _ = http("GET", HA + f"/api/hassio/addons/{self.app}/logs?lines=400", kopf={**self.anna.kopf(), "Accept": "text/plain"})
+        open(AUS + "/homes.log", "wb").write(b)
+        z = b.decode(errors="replace").split("\n")
+        schlimm = [x for x in z if "panic" in x or "Fatal" in x]
+        assert c == 200 and not schlimm, (c, schlimm[:5])
+        return {"lines": len(z)}
+
+
+def main():
+    l = Lauf()
+    noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
+    rest = [l.bild, l.schalten, l.einkaufen, l.timer, l.kein_admin, l.zu, l.neustart, l.messen, l.sichern, l.protokoll]
+    for f in noetig + rest:
+        name = f.__doc__
+        try:
+            r = f()
+            ergebnis.append((name, True, r))
+            sagt("OK  ", name, r or "")
+        except Exception as e:
+            ergebnis.append((name, False, repr(e)[:600]))
+            sagt("NOT ", name, repr(e)[:1500])
+            traceback.print_exc()
+            if f in noetig:
+                try:
+                    l.protokoll()
+                except Exception:
+                    pass
+                break
+    json.dump({"token": getattr(getattr(l, "anna", None), "token", ""), "app": getattr(l, "app", "")}, open("/tmp/lauf.json", "w"))
+    with open(AUS + "/ergebnis.md", "w") as f:
+        f.write("| Step | | Seen |\n|---|---|---|\n")
+        for n, ok, r in ergebnis:
+            f.write(f"| {n} | {'yes' if ok else '**no**'} | {str(r or '').replace('|', '/')[:400]} |\n")
+        offen = len(noetig) + len(rest) - len(ergebnis)
+        if offen:
+            f.write(f"\n{offen} steps not run.\n")
+    print(open(AUS + "/ergebnis.md").read())
+    sys.exit(0 if len(ergebnis) == len(noetig) + len(rest) and all(ok for _, ok, _ in ergebnis) else 1)
+
+
+main()

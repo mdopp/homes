@@ -34,7 +34,7 @@ func TestWuenscheUndRezepte(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := Handler(Config{Validate: StaticValidator([]string{"anna", "ben"}), Whoami: func(b string) (string, bool) { return b, b != "" }, MusicInbox: t.TempDir(),
-		Gesehen: &gesehen.Service{DAV: l.DAV}, Haushalt: haushalt.Config{Einkauf: l, Notes: nd, Wuensche: &einkauf.Wuensche{Listen: l}}})
+		Gesehen: &gesehen.Service{DAV: l.DAV.(*caldav.Client)}, Haushalt: haushalt.Config{Einkauf: l, Notes: nd, Wuensche: &einkauf.Wuensche{Listen: l}}})
 	ruf := func(wer, method, path, body string, out any) int {
 		t.Helper()
 		req := httptest.NewRequest(method, path, strings.NewReader(body))

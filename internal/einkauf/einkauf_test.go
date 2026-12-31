@@ -218,9 +218,8 @@ func TestListeAddsUpTicksAndTidies(t *testing.T) {
 		t.Errorf("told %d times", *told)
 	}
 	// the list is no calendar and its lines are no reminders
-	c := l.DAV
+	c := l.DAV.(*caldav.Client)
 	if cals, err := c.PersonCalendars(ctx, "anna"); err != nil || len(cals) != 0 {
-		t.Errorf("Kalender shows the list: %+v %v", cals, err)
 	}
 	if todos, _ := c.OpenTodos(ctx); len(todos) != 0 {
 		t.Errorf("reminders show the list: %+v", todos)

@@ -208,7 +208,7 @@ var anzeigeLesbar = map[string]func(http.ResponseWriter, *http.Request, StartCon
 func Anzeige(cfg StartConfig) http.HandlerFunc {
 	d, bilder := &gastDrossel{je: map[string]*eimer{}, now: time.Now}, &raumBilder{}
 	return func(w http.ResponseWriter, r *http.Request) {
-		if herkunft(r) != ungesagt { // the app is no browser
+		if h := herkunft(r); h != ungesagt && (h != eigene || !cfg.AlsHAApp) { // the app is no browser; as Home Assistant's app a browser is a display
 			azFehler(w, http.StatusForbidden, saysAnzeigeNein)
 			return
 		}
@@ -379,19 +379,13 @@ func anzeigeLesen(r *http.Request, cfg StartConfig, a anzeige.Anzeige) azAntwort
 
 // kalender is today and tomorrow from the household's calendars alone, never a person's own or their Google one.
 func (out *azAntwort) kalender(ctx context.Context, cfg StartConfig, now time.Time, loc *time.Location) error {
-	if cfg.Calendar == nil {
-		return nil
-	}
 	heute := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	morgen, dann := heute.AddDate(0, 0, 1), heute.AddDate(0, 0, 2)
-	es, err := cfg.Calendar.Events(ctx, heute, dann)
+	es, err := haushaltsTermine(ctx, cfg, heute, dann, loc)
 	if err != nil {
 		return err
 	}
 	for _, e := range es {
-		if !strings.EqualFold(e.CalendarName, caldav.WriteName) && !slices.Contains([]string{"haushalt", "familie", "abo"}, caldav.KindOf(e.Calendar)) {
-			continue
-		}
 		if e.Start.Before(morgen) && (e.AllDay || e.End.Equal(e.Start) || e.End.After(now)) && len(out.Heute) < anzeigeTermine {
 			out.Heute = append(out.Heute, azZeile{Text: summary(e.Summary), Wann: todaySpan(e, heute, morgen, loc)})
 		}
@@ -402,6 +396,25 @@ func (out *azAntwort) kalender(ctx context.Context, cfg StartConfig, now time.Ti
 		}
 	}
 	return nil
+}
+
+// haushaltsTermine are the household's events, from Radicale or the calendars chosen in Home Assistant.
+func haushaltsTermine(ctx context.Context, cfg StartConfig, von, bis time.Time, loc *time.Location) ([]caldav.Event, error) {
+	if cfg.Calendar == nil {
+		if cfg.HA == nil {
+			return nil, nil
+		}
+		ts, err := cfg.HA.Termine(ctx, cfg.HAKalender, von, bis, loc)
+		es := make([]caldav.Event, len(ts))
+		for i, t := range ts {
+			es[i] = caldav.Event{Summary: t.Was, Start: t.Von, End: t.Bis, AllDay: t.GanzerTag}
+		}
+		return es, err
+	}
+	es, err := cfg.Calendar.Events(ctx, von, bis)
+	return slices.DeleteFunc(es, func(e caldav.Event) bool {
+		return !strings.EqualFold(e.CalendarName, caldav.WriteName) && !slices.Contains([]string{"haushalt", "familie", "abo"}, caldav.KindOf(e.Calendar))
+	}), err
 }
 
 func (out *azAntwort) einkauf(ctx context.Context, cfg StartConfig) error {
@@ -520,7 +533,7 @@ func AnzeigenApp(cfg StartConfig) func(w http.ResponseWriter, r *http.Request, p
 				out.Auswahl = cfg.Kinder.auswahl(r.Context(), person, f.Name)
 			}
 			if _, code, ok := strings.Cut(out.Link, "&code="); ok { // behind the #: a browser never sends it
-				out.Seite = cmp.Or(cfg.PublicURL, "https://"+r.Host) + GastPrefix + anzeigeSeite + "#" + code
+				out.Seite = cfg.adresseHier(r) + GastPrefix + anzeigeSeite + "#" + code
 			}
 			if f.Tun == "pruefen" {
 				out.Vorsicht = doseVorsicht(r.Context(), cfg, f.Name)
@@ -544,7 +557,7 @@ func (l *azListe) fuellen(r *http.Request, cfg StartConfig, person string) {
 		l.Anzeigen = append(l.Anzeigen, azEintragVon(cfg, a))
 	}
 	if cfg.Programm.neue() {
-		l.Modelle, l.PC = lesegeraete(texte.Von(r)), cmp.Or(cfg.PublicURL, "https://"+r.Host)+GastPrefix+koboSeite
+		l.Modelle, l.PC = lesegeraete(texte.Von(r)), cfg.adresseHier(r)+GastPrefix+koboSeite
 	}
 }
 
@@ -625,7 +638,7 @@ func anzeigenTat(r *http.Request, cfg StartConfig, person string, f azFrage, l *
 			return err
 		}
 		l.Zahl = zahl
-		l.Link = app.Scheme + "://display?server=" + url.QueryEscape(cmp.Or(cfg.PublicURL, "https://"+r.Host)) + "&code=" + code
+		l.Link = app.Scheme + "://display?server=" + url.QueryEscape(cfg.adresseHier(r)) + "&code=" + code
 		return nil
 	case "raum":
 		if slices.Contains(l.Raeume, f.Name) {

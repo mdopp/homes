@@ -179,7 +179,7 @@ func AnzeigenHorchen(ctx context.Context, h *ha.Client, s *anzeige.Store, pause 
 		case "media_player":
 			titel, _ := z.Attributes["media_title"].(string)
 			was += "\n" + titel
-		case "light":
+		case "light", "todo": // a list's state is how many lines are open
 		case "binary_sensor":
 			if klasse, _ := z.Attributes["device_class"].(string); !slices.Contains(jemandArten, klasse) {
 				return

@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"maps"
 	"net"
@@ -49,6 +50,7 @@ import (
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/judge"
@@ -148,6 +150,8 @@ type site struct {
 	appSHA                   string          // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
 	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
 	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
+	alsApp                   bool            // on a bare Home Assistant, as its app (homes#702)
+	haKalender               []string        // the calendars there every display may show
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
@@ -218,6 +222,7 @@ func tabelle(s site) []modul.Route {
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
 		modul.Route{Muster: "/healthz", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) }), Klasse: modul.Offen},
 		modul.Route{Muster: pages.AssetLinksPath, Handler: pages.AssetLinks(s.appSHA), Klasse: modul.Offen}) // a tag's address opens the app (ADR 0004 §5)
+	rs = append(rs, haRouten(s, f)...)
 	// The box's own programs, each with its key, on the host port: Laib publishes 8650 lan:false
 	// (laib ADR 0012 §4), the firewall keeps the LAN out.
 	intern := func(h http.Handler, muster ...string) {
@@ -307,7 +312,7 @@ func familyOf(s site) pages.StartConfig {
 	if s.napi.HA != nil {
 		family.Gaeste, family.GastMusik = s.gaeste, gastMusikOf(s) // Box → Gäste (ADR 0007)
 	}
-	family.Anzeigen = s.anzeigen
+	family.Anzeigen, family.AlsHAApp, family.HAKalender = s.anzeigen, s.alsApp, s.haKalender
 	family.Programm = s.programm // the Kobo's
 	family.Zertifikate, family.FotosTuer = s.zertifikate, s.fotosTuer
 	family.Kinder = s.kinder
@@ -649,11 +654,18 @@ func main() {
 	if len(os.Args) > 1 { // a one-shot command, not the server
 		os.Exit(command(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 	}
+	alsApp := haapp.An() // on a bare Home Assistant, without Laib (homes#702)
+	if alsApp {
+		haapp.Umgebung()
+	}
 	ops := &laib.Client{URL: env("LAIB_URL", "http://host.containers.internal:5900"), Token: os.Getenv("LAIB_TOKEN")}
-	if ops.Token == "" {
+	if ops.Token == "" && !alsApp {
 		protokoll.Fatalf("homes: LAIB_TOKEN is required (minted on laib add homes as the homes hand)")
 	}
 	proxySecret := os.Getenv("HOMES_PROXY_SECRET")
+	if alsApp {
+		proxySecret = rand.Text() // only the panel's door knows it, and that is in here
+	}
 	if proxySecret == "" {
 		protokoll.Fatalf("homes: HOMES_PROXY_SECRET is required — Caddy sends it as X-Homes-Proxy, nothing else may reach the pages (ADR 0012 §3)")
 	}
@@ -703,6 +715,11 @@ func main() {
 		if app := discogs.AppFromEnv(); app != nil { // each person's own Discogs, through the household's app (laib#696)
 			hh.Wuensche.Regale = &discogs.Regale{App: app, Dir: dataDir}
 		}
+	}
+	wahl := haWahl(alsApp, dataDir)
+	if alsApp && hh.Einkauf == nil && cfg.HA != nil {
+		hh.Einkauf = einkauf.AusHA(cfg.HA, wahl.Einkaufsliste)
+		hh.Einkauf.Merken(dataDir)
 	}
 	cfg.Haushalt = hh       // the same backends for /napi (kontakte, gemeinsam, merken)
 	cfg.Konto = hh.Calendar // haus#218: the phone's Homes account, on the same Radicale account
@@ -774,7 +791,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
-	st.anzeigen = anzeigenOf(dataDir)
+	st.anzeigen, st.alsApp, st.haKalender = anzeigenOf(dataDir), alsApp, wahl.Kalender
 	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
 	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
@@ -830,6 +847,9 @@ func main() {
 	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
+	if alsApp {
+		addr, mux = ":"+haapp.HausPort, haTueren(ctx, proxySecret, mux)
+	}
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')
