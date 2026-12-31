@@ -180,16 +180,21 @@ class Lauf:
 
     def haus(self):
         """a house with a kitchen, a lamp in it and a shopping list"""
-        f = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "demo", "show_advanced_options": False}, 120)
-        if f.get("type") == "form":
-            f = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {}, 120)
+        drinnen("grep -q ^demo: /mnt/data/supervisor/homeassistant/configuration.yaml || printf '\\ndemo:\\n' >> /mnt/data/supervisor/homeassistant/configuration.yaml")
+        f = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "local_todo"}, 120)
+        f = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {"todo_list_name": "Einkauf"}, 120)
         assert f["type"] == "create_entry", f
-        lampen = warte("the demo's lamps", lambda: [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.")], 120)
+        try:
+            self.anna.sup("post", "/core/restart", None, 300)
+        except Exception as e:  # it takes the socket with it
+            sagt("restart said", repr(e)[:200])
+        lampen = warte("the demo's lamps", lambda: [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["state"] in ("on", "off")], 300)
         self.lampe = lampen[0]
         self.raum = self.anna.ws(type="config/area_registry/create", name="Testküche")["area_id"]
         self.anna.ws(type="config/entity_registry/update", entity_id=self.lampe, area_id=self.raum)
         listen = [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("todo.")]
-        self.liste = sorted(listen)[0] if listen else None
+        self.liste = "todo.einkauf"
+        assert self.liste in listen, listen
         return {"lamp": self.lampe, "lists": listen}
 
     def einbauen(self):
