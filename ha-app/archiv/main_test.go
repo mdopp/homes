@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const seite = `<a href="/">Nachrichten</a><form action="/tresor/anlegen"></form><a href="/x">x</a><script>fetch('/tresor/stand')</script>`
+const seite = `<a href="/nachrichten">Nachrichten</a><form action="/tresor/anlegen"></form><a href="/x">x</a><script>fetch('/tresor/stand')</script>`
 
 // The test's own binary is the archive when it is started as one.
 func TestMain(m *testing.M) {
@@ -22,6 +22,8 @@ func TestMain(m *testing.M) {
 				return
 			}
 			switch r.URL.Path {
+			case "/":
+				http.Redirect(w, r, "/tresor", 303)
 			case "/tresor":
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.Header().Set("Content-Security-Policy", "script-src "+abdruck([]byte("fetch('/tresor/stand')"))+"; frame-ancestors 'none'")
@@ -74,7 +76,7 @@ func haus(t *testing.T) func(id, name, pfad, von string) *httptest.ResponseRecor
 func TestEachPersonReachesOnlyTheirOwnArchive(t *testing.T) {
 	frag := haus(t)
 	a, b := frag(anna, "anna", "/nachrichten", supervisor).Body.String(), frag(ben, "ben", "/wo", supervisor).Body.String()
-	if !strings.HasPrefix(a, "anna|") || !strings.Contains(a, "/personen/"+anna+"/data|/|ha.test|sitzung=1||") {
+	if !strings.HasPrefix(a, "anna|") || !strings.Contains(a, "/personen/"+anna+"/data|/nachrichten|ha.test|sitzung=1||") {
 		t.Error(a)
 	}
 	if !strings.HasPrefix(b, "ben|") || !strings.Contains(b, "/personen/"+ben+"/data|/wo|") {
@@ -98,6 +100,10 @@ func TestEachPersonReachesOnlyTheirOwnArchive(t *testing.T) {
 func TestAddressesLeadBackThroughTheMenu(t *testing.T) {
 	frag := haus(t)
 	w := frag(anna, "anna", "/", supervisor)
+	if l := w.Header().Get("Location"); l != vorn+"/tresor" {
+		t.Error(l)
+	}
+	w = frag(anna, "anna", "/tresor", supervisor)
 	s, skript := w.Body.String(), "fetch('"+vorn+"/tresor/stand')"
 	for _, want := range []string{`href="` + vorn + `/nachrichten"`, `action="` + vorn + `/tresor/anlegen"`, skript, `href="/x"`} {
 		if !strings.Contains(s, want) {

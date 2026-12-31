@@ -55,6 +55,8 @@ try {
   await wahl.selectOption('Testküche');
   await d.waitForTimeout(2500); // it must notice by itself
   await d.screenshot({ path: `${aus}/4-display-raum.png` });
+  const steht = await frame.locator('#liste section').filter({ hasText: 'Testküche' }).count();
+  console.log('displays in the room:', steht);
   const tipp = async (x, y, name) => { // on the picture's own 600 by 800
     const r = await d.locator('#bild').boundingBox(), m = Math.min(r.width / 600, r.height / 800);
     await d.mouse.click(r.x + (r.width - 600 * m) / 2 + x * m, r.y + (r.height - 800 * m) / 2 + y * m);
@@ -69,7 +71,7 @@ try {
     const a = p.frames().find(f => f.url().includes('hassio_ingress'));
     await p.screenshot({ path: `${aus}/k-archiv.png` });
     const n = a.locator('a[href$="/nachrichten"]').first();
-    if (await n.count()) { await n.click(); await p.waitForTimeout(6000); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
+    if (await n.count()) { await n.click(); await a.getByText('Everything', { exact: true }).first().click({ timeout: 30000 }); await a.getByText('Treffpunkt Leuchtturm').first().click({ timeout: 30000 }); await p.waitForTimeout(1500); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
     else console.log('the archive offers no way to the messages');
   }
   console.log('looked at: ok');

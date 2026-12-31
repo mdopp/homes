@@ -420,7 +420,7 @@ func eigenOf(s site) func(string, *modul.Kann) {
 
 // regalVon is the audiobooks' shelf; a series or a book without a picture in its folder gets Deezer's.
 func regalVon(dataDir string) *buecher.Regal {
-	r := buecher.FromEnv(dataDir)
+	r := buecher.FromEnv(dataDir, haapp.An())
 	if r == nil {
 		return nil
 	}

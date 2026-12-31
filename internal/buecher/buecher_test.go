@@ -268,3 +268,19 @@ func TestNurWasZumBuchGehoert(t *testing.T) {
 		t.Errorf("%q %v", name, da)
 	}
 }
+
+func TestAFolderNobodyMadeIsEmptyOnlyWhereThatIsSaid(t *testing.T) {
+	r := buecher.Open(filepath.Join(t.TempDir(), "hoerbuecher"), t.TempDir())
+	if _, err := r.Alle(); !errors.Is(err, buecher.ErrRegal) {
+		t.Errorf("a shelf that is gone says %v", err)
+	}
+	r.Leer = true
+	if bs, err := r.Alle(); err != nil || len(bs) != 0 {
+		t.Error(bs, err)
+	}
+	r = buecher.Open(string([]byte{'a', 0}), t.TempDir())
+	r.Leer = true
+	if _, err := r.Alle(); !errors.Is(err, buecher.ErrRegal) {
+		t.Errorf("one that cannot be read says %v", err)
+	}
+}

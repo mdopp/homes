@@ -42,9 +42,8 @@ func alleDrei(t *testing.T) (*httptest.Server, *int) {
 		case "POST /Auth/Keys":
 			gemacht++
 			w.WriteHeader(204)
-		case "GET /api/":
-			w.Header().Set("X-Api-Version", "9")
-			w.WriteHeader(401)
+		case "GET /accounts/login/":
+			io.WriteString(w, `<title>Paperless-ngx sign in</title>`)
 		case "POST /api/token/":
 			if !gut {
 				w.WriteHeader(400)

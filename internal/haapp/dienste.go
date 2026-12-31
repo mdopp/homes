@@ -59,12 +59,13 @@ var Arten = []Art{
 		}},
 	{ID: "paperless", Name: "Paperless", Wofuer: "Dokumente finden", Ports: []string{"8000", "8010"},
 		kennt: func(ctx context.Context, b string) bool {
-			r, err := anruf(ctx, "GET", b+"/api/", nil, nil)
+			r, err := anruf(ctx, "GET", b+"/accounts/login/", nil, nil) // its version is told only to who is signed in
 			if err != nil {
 				return false
 			}
-			r.Body.Close()
-			return r.Header.Get("X-Api-Version") != "" || strings.Contains(r.Header.Get("Www-Authenticate"), "Paperless")
+			defer r.Body.Close()
+			t, _ := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+			return bytes.Contains(t, []byte("Paperless-ngx"))
 		},
 		schluessel: func(ctx context.Context, b, name, passwort string) (string, string, error) {
 			var t struct{ Token string }

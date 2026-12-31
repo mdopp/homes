@@ -148,22 +148,12 @@ func (t *tuer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Set("X-Archiv-Proxy", a.secret)
 		h.Set("Remote-User", a.name)
 		p.Out.Host = cmp.Or(p.In.Header.Get("X-Forwarded-Host"), p.In.Host)
-		switch p.In.URL.Path {
-		case "", "/":
-			p.Out.URL.Path = "/tresor"
-		case nachrichten:
-			p.Out.URL.Path = "/"
-		}
 	}}
 	p.ServeHTTP(w, r)
 }
 
-// nachrichten is where the archive's own root, msgvault's pages, is here: the
-// menu's root is the vault's page.
-const nachrichten = "/nachrichten"
-
 // adressen are the addresses from the root in a page, a style or a script.
-var adressen = regexp.MustCompile("([\"'`(=])/(tresor|api|assets|static|favicon|_app|v1)\\b")
+var adressen = regexp.MustCompile("([\"'`(=])/(tresor|nachrichten|api|assets|archived-frame|scrollbar|favicon)\\b")
 
 // skripte are the scripts written into a page.
 var skripte = regexp.MustCompile(`(?s)<script[^>]*>(.*?)</script>`)
@@ -178,9 +168,6 @@ func abdruck(s []byte) string {
 func umschreiben(a *http.Response, vorn string) error {
 	h := a.Header
 	if l := h.Get("Location"); strings.HasPrefix(l, "/") && !strings.HasPrefix(l, "//") {
-		if l == "/" {
-			l = nachrichten
-		}
 		h.Set("Location", vorn+l)
 	}
 	for i, c := range h["Set-Cookie"] {
@@ -207,7 +194,6 @@ func umschreiben(a *http.Response, vorn string) error {
 		}
 	}
 	b = neu(b)
-	b = bytes.ReplaceAll(b, []byte(`href="/"`), []byte(`href="`+vorn+nachrichten+`"`))
 	a.Body, a.ContentLength = io.NopCloser(bytes.NewReader(b)), int64(len(b))
 	h.Set("Content-Length", strconv.Itoa(len(b)))
 	h.Del("ETag")

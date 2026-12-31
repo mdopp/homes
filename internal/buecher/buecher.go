@@ -84,6 +84,9 @@ type Datei struct {
 type Regal struct {
 	Ordner string
 	Now    func() time.Time // tests; nil: time.Now
+	// Leer: a folder nobody made yet is an empty shelf, not one that does not
+	// answer. Home Assistant's media folder is there before any book is.
+	Leer bool
 	// Aussen has a series' picture by its name, ErrKeinBild where it has none; nil: nobody is asked.
 	Aussen func(ctx context.Context, name string) ([]byte, error)
 	// AussenCover has a book's cover the same way.
@@ -109,13 +112,14 @@ func Open(ordner, dir string) *Regal {
 	return r
 }
 
-// FromEnv is the shelf over HOMES_HOERBUECHER_DIR; nil without it.
-func FromEnv(dir string) *Regal {
+// FromEnv is the shelf over HOMES_HOERBUECHER_DIR; nil without it. leer is Regal.Leer.
+func FromEnv(dir string, leer bool) *Regal {
 	ordner := strings.TrimSpace(os.Getenv("HOMES_HOERBUECHER_DIR"))
 	if ordner == "" {
 		return nil
 	}
 	r := Open(ordner, dir)
+	r.Leer = leer
 	go r.Alle() // the first look reads every file's beginning
 	return r
 }
@@ -136,6 +140,9 @@ func (r *Regal) Alle() ([]Buch, error) {
 		return slices.Clone(r.buecher), nil
 	}
 	neu, anders, err := r.lesen()
+	if r.Leer && errors.Is(err, fs.ErrNotExist) {
+		neu, anders, err = nil, len(r.buecher) > 0, nil
+	}
 	if err != nil {
 		protokoll.Printf("homes: buecher: %v", err)
 		return nil, ErrRegal

@@ -1,7 +1,7 @@
 # The message archive as an app of Home Assistant OS (homes#702, step 5): an
 # experiment. One app, one vault per person signed in to Home Assistant.
 name: Archiv (Experiment)
-version: "0.0.1"
+version: "0.0.2"
 slug: homes_archiv
 description: Each person's mail and messages in a vault only their own password opens
 url: https://github.com/mdopp/homes/issues/702
