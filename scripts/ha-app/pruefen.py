@@ -175,6 +175,7 @@ class Lauf:
         self.anna = anmelden(json.loads(b)["auth_code"])
         for s in ("core_config", "analytics", "integration"):
             http("POST", HA + "/api/onboarding/" + s, {"client_id": HA + "/", "redirect_uri": HA + "/"}, self.anna.kopf())
+        self.anna.token = self.anna.ws(type="auth/long_lived_access_token", client_name="Pruefung", lifespan=1)
         i = warte("the Supervisor", lambda: self.anna.sup("get", "/info"), 600)
         return {"seconds": round(time.time() - t), "supervisor": i.get("supervisor"), "core": i.get("homeassistant"), "os": i.get("hassos")}
 
@@ -217,6 +218,8 @@ class Lauf:
             self.anna.sup("post", f"/store/addons/{self.app}/install", None, 2400)
         except Exception as e:  # the socket may give up before the build does
             sagt("install said", repr(e)[:300])
+            if "building" in str(e) or "to build" in str(e):
+                raise
         self.info = warte("the installed app", lambda: (i := self.anna.sup("get", f"/addons/{self.app}/info")).get("version") and i.get("state") != "unknown" and i, 2400, 15)
         return {"seconds": round(time.time() - t), "version": self.info["version"], "rating": self.info.get("rating")}
 
@@ -362,7 +365,7 @@ def main():
             sagt("NOT ", name, repr(e)[:1500])
             traceback.print_exc()
             if f in noetig:
-                drinnen("ip -br a", "docker ps -a", "ha supervisor info", "ha core info", "ha supervisor logs | tail -40", "df -h /mnt/data")
+                drinnen("ip -br a", "docker ps -a", "ha supervisor info", "ha core info", "ha supervisor logs | tail -60", "df -h /mnt/data")
                 try:
                     l.protokoll()
                 except Exception:
