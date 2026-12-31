@@ -71,7 +71,7 @@ try {
     const a = p.frames().find(f => f.url().includes('hassio_ingress'));
     await p.screenshot({ path: `${aus}/k-archiv.png` });
     const n = a.locator('a[href$="/nachrichten"]').first();
-    if (await n.count()) { await n.click(); await a.getByText('Everything', { exact: true }).first().click({ timeout: 30000 }); await a.getByText('Treffpunkt Leuchtturm').first().click({ timeout: 30000 }); await p.waitForTimeout(1500); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
+    if (await n.count()) { await n.click(); await p.setViewportSize({ width: 1500, height: 900 }); await p.waitForTimeout(1500); await a.getByText('Everything', { exact: true }).first().click({ timeout: 30000 }); await a.getByText('Treffpunkt Leuchtturm').first().click({ timeout: 30000 }); await p.waitForTimeout(1500); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
     else console.log('the archive offers no way to the messages');
   }
   console.log('looked at: ok');

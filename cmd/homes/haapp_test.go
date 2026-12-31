@@ -60,6 +60,16 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 			t.Errorf("%s %s as %q from %q: %d, want %d", f.art, f.pfad, f.gruppen, f.von, c, f.soll)
 		}
 	}
+	// no upload folder there: Home Assistant's app only finds documents
+	s.napi.UploadDir = ""
+	h = routes(s)
+	for _, m := range haNapi {
+		if art, pfad, _ := strings.Cut(m, " "); art == "GET" && !strings.Contains(pfad, "{") && !strings.HasPrefix(pfad, "/napi/hoeren/musik") { // music has its tile only with a Jellyfin
+			if c := frag(h, art, pfad, "anna", "admins", ""); c == 404 {
+				t.Errorf("the panel asks for %s, and it is not there", pfad)
+			}
+		}
+	}
 	if c := frag(h, "GET", "/napi/einkauf", "", "", ""); c != 403 {
 		t.Errorf("nobody signed in: %d", c)
 	}

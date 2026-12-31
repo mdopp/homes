@@ -445,7 +445,7 @@ func (c Config) seiten(gs gruppen) {
 		}
 	}
 	add("notizen", c.Haushalt.Notes != nil, c.Notizen, "GET", "POST")
-	add("dokumente", c.UploadDir != "", c.Dokumente, "GET", "POST")
+	add("dokumente", c.UploadDir != "" || c.Haushalt.Documents != nil, c.Dokumente, "GET", "POST")
 	add("energie", c.HA != nil && !c.OhneEnergie, c.Energie, "GET")
 	add("listen", c.Haushalt.Einkauf != nil, c.Listen, "GET", "POST")
 	add("wunsch", c.Haushalt.Wuensche != nil, c.Wunsch, "GET", "POST")
