@@ -122,15 +122,18 @@ func Tuer(secret string, next http.Handler) http.Handler {
 }
 
 // woher is the asking device's address when it is in the house's network, ""
-// when that is not certain. Home Assistant adds the address it sees, the
-// Supervisor Home Assistant's own, last. One public address on the way, or a
+// when that is not certain. Home Assistant adds the address it sees; the
+// Supervisor adds Home Assistant's own (Rechner) where the two speak over the
+// network, and nothing where they share a socket (2026.12). One public address on the way, or a
 // loopback (Nabu Casa's tunnel, a proxy on this machine), and it is outside.
 func woher(kopf []string) string {
 	wege := strings.Split(strings.Join(kopf, ","), ",")
-	if len(wege) < 2 {
+	if n := len(wege) - 1; strings.TrimSpace(wege[n]) == Rechner {
+		wege = wege[:n]
+	}
+	if len(wege) == 0 {
 		return ""
 	}
-	wege = wege[:len(wege)-1]
 	for i, w := range wege {
 		a, err := netip.ParseAddr(strings.TrimSpace(w))
 		if err != nil || !a.Unmap().IsPrivate() || eigene.Contains(a.Unmap()) {

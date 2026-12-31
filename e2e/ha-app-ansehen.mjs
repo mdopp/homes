@@ -27,6 +27,7 @@ try {
   await frame.getByRole('link', { name: 'Einkauf' }).waitFor({ timeout: 30000 });
   await p.screenshot({ path: `${aus}/0-start.png` });
   for (const [name, bild] of [['Einkauf', 'a-einkauf'], ['Notizen', 'b-notizen'], ['Hören', 'c-hoeren'], ['Fragen', 'j-fragen'], ['Musik', 'g-musik'], ['Kontakte', 'h-kontakte'], ['Dienste', 'i-dienste'], ['Wer ist da', 'd-wer'], ['NFC-Tags', 'e-tags'], ['Gäste', 'f-gaeste']]) {
+    if (!await frame.getByRole('link', { name, exact: true }).count()) { console.log('no tile', name); continue; }
     await frame.getByRole('link', { name, exact: true }).click();
     await frame.locator('#teil').waitFor(); await p.waitForTimeout(1500);
     await p.screenshot({ path: `${aus}/${bild}.png` });

@@ -433,6 +433,7 @@ class Lauf:
         teil = b"--x\r\nContent-Disposition: form-data; name=\"media_content_id\"\r\n\r\nmedia-source://media_source/local/.\r\n--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"probelied.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n" + lied + b"\r\n--x--\r\n"
         with urllib.request.urlopen(urllib.request.Request(HA + "/api/media_source/local_source/upload", teil, {**self.anna.kopf(), "Content-Type": "multipart/form-data; boundary=x"}), timeout=60) as a:
             assert a.status == 200
+        im_haus("cd /mnt/data/supervisor/media && mkdir -p musik/Probeband/Probealbum && mv probelied.mp3 musik/Probeband/Probealbum/")
         t = time.time()
         self.anna.sup("post", "/store/repositories", {"repository": "https://github.com/alexbelgium/hassio-addons"}, 600)
         slug = "db21ed7f_jellyfin"
@@ -457,8 +458,12 @@ class Lauf:
         jf("POST", "/Startup/User", {"Name": "anna", "Password": WER["anna"]})
         jf("POST", "/Startup/Complete")
         tok = jf("POST", "/Users/AuthenticateByName", {"Username": "anna", "Pw": WER["anna"]})["AccessToken"]
-        jf("POST", "/Library/VirtualFolders?name=Musik&collectionType=music&paths=%2Fmedia&refreshLibrary=true", {"LibraryOptions": {}}, tok)
-        warte("the song in Jellyfin", lambda: jf("GET", "/Items?Recursive=true&IncludeItemTypes=Audio", None, tok)["TotalRecordCount"], 240, 5)
+        jf("POST", "/Library/VirtualFolders?name=Musik&collectionType=music&paths=%2Fmedia%2Fmusik&refreshLibrary=true", {"LibraryOptions": {}}, tok)
+        try:
+            warte("the song in Jellyfin", lambda: jf("GET", "/Items?Recursive=true&IncludeItemTypes=Audio", None, tok)["TotalRecordCount"], 240, 5)
+        except TimeoutError:
+            sagt("Jellyfin has", jf("GET", "/Library/VirtualFolders", None, tok), jf("GET", "/Items/Counts", None, tok), im_haus(f"docker exec addon_{slug} find /media | head; docker logs addon_{slug} 2>&1 | tail -30"))
+            raise
         self.verbinde("jellyfin", port=port, web=J)
         import gzip
         def lieder():

@@ -44,7 +44,15 @@ func TestAtHomeOnlyWhereEveryAddressIsTheHouses(t *testing.T) {
 		"172.30.33.4, 172.30.32.1":              "", // a proxy that is an app
 		"172.30.32.1":                           "",
 		"quatsch, 172.30.32.1":                  "",
-		"":                                      "",
+		// over a socket the Supervisor adds nothing (2026.12)
+		"192.168.1.5":              "192.168.1.5",
+		"203.0.113.9":              "",
+		"192.168.1.5, 203.0.113.9": "", // the first said by the device itself
+		"127.0.0.1":                "",
+		"192.168.1.5, 127.0.0.1":   "",
+		"192.168.1.5, 172.30.33.4": "",
+		"None, 172.30.32.1":        "",
+		"":                         "",
 	} {
 		if ist := woher([]string{kopf}); ist != soll {
 			t.Errorf("%q: %q, want %q", kopf, ist, soll)
