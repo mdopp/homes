@@ -43,7 +43,7 @@ const holen=()=>frag().then(zeigen).catch(e=>sagt(e.message));
 holen();setInterval(()=>{if(!document.hidden&&zahl)holen()},3000);
 })()`
 
-const displayStil = `<style>body{max-width:none;margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg)}#neu{max-width:26rem;padding:24px;text-align:center}#zahl{font-size:2rem;letter-spacing:.2em;text-align:center;width:9ch}#bild{height:100vh;width:100vw;object-fit:contain;touch-action:manipulation}#sagt{position:fixed;left:0;right:0;bottom:12px;text-align:center;margin:0;pointer-events:none}#sagt:empty{display:none}</style>`
+const displayStil = `<style>body{max-width:none;margin:0;padding:0;min-height:100vh;display:grid;grid-template-columns:1fr;justify-items:center;place-items:center;background:var(--bg)}#neu{max-width:26rem;padding:24px;text-align:center}#zahl{font-size:2rem;letter-spacing:.2em;text-align:center;width:9ch}#bild{display:block;height:100vh;height:100dvh;width:100%;object-fit:contain;touch-action:manipulation}#bild[hidden]{display:none}#sagt{position:fixed;left:0;right:0;bottom:12px;text-align:center;margin:0;pointer-events:none}#sagt:empty{display:none}</style>`
 
 const displaySkript = `(()=>{
 const g=i=>document.getElementById(i),sagt=t=>g('sagt').textContent=t||'',K='homes-display';
@@ -68,7 +68,7 @@ const bild=async(pfad,was)=>{
  clearTimeout(uhr);uhr=setTimeout(()=>bild('/bild.png'),naechst)};
 const warten=async()=>{let stand='';for(;;){
  if(!key||document.hidden){await new Promise(f=>setTimeout(f,2000));continue}
- try{const a=await fetch(W.api+'/warten?stand='+stand,{headers:{Authorization:'Bearer '+key},cache:'no-store'});if(!a.ok)throw 0;
+ try{const a=await fetch(W.api+'/warten?stand='+stand,{headers:{Authorization:'Bearer '+key},cache:'no-store'});if(a.status===401)bild('/bild.png');if(!a.ok)throw 0;
   const j=await a.json(),war=stand;stand=j.stand;if(war!==''&&war!==stand)bild('/bild.png')
  }catch(e){await new Promise(f=>setTimeout(f,5000))}}};
 g('bild').addEventListener('click',e=>{const b=g('bild'),r=b.getBoundingClientRect(),m=Math.min(r.width/b.naturalWidth,r.height/b.naturalHeight);

@@ -50,6 +50,9 @@ func HADisplays(cfg StartConfig) http.HandlerFunc {
 		person := r.Header.Get("Remote-User")
 		cfg.Einrichtung.SahAdmin(person, isAdmin(r)) // the route is an admin's; what is asked below looks here
 		app(w, r, person)
+		if r.Method == http.MethodPost { // the display shows its room at once, or that it was sent away
+			cfg.Anzeigen.Geaendert()
+		}
 	}
 }
 
