@@ -6,7 +6,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"maps"
 	"net"
@@ -50,7 +49,6 @@ import (
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
-	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/judge"
@@ -654,21 +652,9 @@ func main() {
 	if len(os.Args) > 1 { // a one-shot command, not the server
 		os.Exit(command(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 	}
-	alsApp := haapp.An() // on a bare Home Assistant, without Laib (homes#702)
-	if alsApp {
-		haapp.Umgebung()
-	}
+	alsApp := haStart() // on a bare Home Assistant, without Laib (homes#702)
 	ops := &laib.Client{URL: env("LAIB_URL", "http://host.containers.internal:5900"), Token: os.Getenv("LAIB_TOKEN")}
-	if ops.Token == "" && !alsApp {
-		protokoll.Fatalf("homes: LAIB_TOKEN is required (minted on laib add homes as the homes hand)")
-	}
-	proxySecret := os.Getenv("HOMES_PROXY_SECRET")
-	if alsApp {
-		proxySecret = rand.Text() // only the panel's door knows it, and that is in here
-	}
-	if proxySecret == "" {
-		protokoll.Fatalf("homes: HOMES_PROXY_SECRET is required — Caddy sends it as X-Homes-Proxy, nothing else may reach the pages (ADR 0012 §3)")
-	}
+	proxySecret := geheimnis(ops.Token, alsApp)
 	dataDir := env("HOMES_DATA", "/data")
 	store, err := devices.Open(dataDir)
 	if err != nil {
@@ -717,10 +703,7 @@ func main() {
 		}
 	}
 	wahl := haWahl(alsApp, dataDir)
-	if alsApp && hh.Einkauf == nil && cfg.HA != nil {
-		hh.Einkauf = einkauf.AusHA(cfg.HA, wahl.Einkaufsliste)
-		hh.Einkauf.Merken(dataDir)
-	}
+	haEinkauf(alsApp, &hh, cfg.HA, wahl.Einkaufsliste, dataDir)
 	cfg.Haushalt = hh       // the same backends for /napi (kontakte, gemeinsam, merken)
 	cfg.Konto = hh.Calendar // haus#218: the phone's Homes account, on the same Radicale account
 	cfg.Papierkorb = &papierkorb.Korb{Dir: dataDir}
@@ -847,9 +830,7 @@ func main() {
 	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
-	if alsApp {
-		addr, mux = ":"+haapp.HausPort, haTueren(ctx, proxySecret, mux)
-	}
+	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, mux)
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')

@@ -1,6 +1,6 @@
 package pages
 
-const haPanelStil = `<style>#liste{display:grid;gap:12px;margin:16px 0}.dp{background:var(--card);border-radius:var(--radius-m);padding:14px 16px;display:grid;gap:10px}.dp b{font-size:var(--text-m)}.dp small,.leise{color:var(--muted)}.dp label{display:flex;gap:12px;align-items:center;justify-content:space-between}.dp select{min-height:44px;max-width:60%}#neues{display:grid;gap:12px;justify-items:start}#neues img{width:220px;height:220px;image-rendering:pixelated;background:#fff;padding:12px;border-radius:var(--radius-m)}#ziffern{font-size:var(--text-xl);letter-spacing:.15em;font-variant-numeric:tabular-nums}</style>`
+const haPanelStil = `<style>#liste{display:grid;gap:12px;margin:16px 0}.dp{background:var(--card);border-radius:var(--radius-m);padding:14px 16px;display:grid;gap:10px}.dp b{font-size:var(--text-m)}.dp small,.leise{color:var(--muted)}.dp label{display:flex;gap:12px;align-items:center;justify-content:space-between}.dp select{min-height:44px;max-width:60%}#neues{display:grid;gap:12px;justify-items:start}#neues img{width:220px;height:220px;image-rendering:pixelated;border-radius:var(--radius-m)}#ziffern{font-size:var(--text-xl);letter-spacing:.15em;font-variant-numeric:tabular-nums}</style>`
 
 const haPanelSeite = `<h1>Displays</h1><p>Ein altes Tablet, ein E-Reader oder ein Browser zeigt, was in einem Raum los ist: Lampen, Timer, Wetter, Einkaufsliste.</p>` +
 	`<p><button id=neu type=button>Neues Display</button></p><section id=neues hidden><p id=wie></p><img id=qr alt="QR-Code für das neue Display"><p id=ziffern></p><p class=leise>Gilt zehn Minuten, für ein Display.</p></section>` +
@@ -43,7 +43,7 @@ const holen=()=>frag().then(zeigen).catch(e=>sagt(e.message));
 holen();setInterval(()=>{if(!document.hidden&&zahl)holen()},3000);
 })()`
 
-const displayStil = `<style>body{max-width:none;margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg)}#neu{max-width:26rem;padding:24px;text-align:center}#zahl{font-size:2rem;letter-spacing:.2em;text-align:center;width:9ch}#bild{height:100vh;width:100vw;object-fit:contain;background:#fff;touch-action:manipulation}#sagt{position:fixed;left:0;right:0;bottom:12px;text-align:center;margin:0;pointer-events:none}#sagt:empty{display:none}</style>`
+const displayStil = `<style>body{max-width:none;margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg)}#neu{max-width:26rem;padding:24px;text-align:center}#zahl{font-size:2rem;letter-spacing:.2em;text-align:center;width:9ch}#bild{height:100vh;width:100vw;object-fit:contain;touch-action:manipulation}#sagt{position:fixed;left:0;right:0;bottom:12px;text-align:center;margin:0;pointer-events:none}#sagt:empty{display:none}</style>`
 
 const displaySkript = `(()=>{
 const g=i=>document.getElementById(i),sagt=t=>g('sagt').textContent=t||'',K='homes-display';

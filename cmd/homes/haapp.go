@@ -2,14 +2,54 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/mdopp/homes/internal/einkauf"
+	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/pages"
 	"github.com/mdopp/homes/internal/protokoll"
 )
+
+// haStart says whether Homes runs as Home Assistant's app, and then takes its
+// place there before anything reads the environment.
+func haStart() bool {
+	if !haapp.An() {
+		return false
+	}
+	haapp.Umgebung()
+	return true
+}
+
+// geheimnis is what the proxy before Homes proves itself with. Without it, or
+// without Laib's token, Homes does not start; as Home Assistant's app it has
+// neither, and the panel's door, in this very program, gets a word of its own.
+func geheimnis(laib string, alsApp bool) string {
+	if alsApp {
+		return rand.Text()
+	}
+	if laib == "" {
+		protokoll.Fatalf("homes: LAIB_TOKEN is required (minted on laib add homes as the homes hand)")
+	}
+	s := os.Getenv("HOMES_PROXY_SECRET")
+	if s == "" {
+		protokoll.Fatalf("homes: HOMES_PROXY_SECRET is required — Caddy sends it as X-Homes-Proxy, nothing else may reach the pages (ADR 0012 §3)")
+	}
+	return s
+}
+
+// haEinkauf takes Home Assistant's shopping list where there is no other.
+func haEinkauf(alsApp bool, hh *haushalt.Config, c *ha.Client, liste, dir string) {
+	if alsApp && hh.Einkauf == nil && c != nil {
+		hh.Einkauf = einkauf.AusHA(c, liste)
+		hh.Einkauf.Merken(dir)
+	}
+}
 
 // haWahl is what the person set for the app in Home Assistant; empty without it.
 func haWahl(alsApp bool, dir string) haapp.Wahl {
@@ -38,8 +78,12 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 	}
 }
 
-// haTueren opens the panel's door until ctx ends and returns the house's.
-func haTueren(ctx context.Context, secret string, mux http.Handler) http.Handler {
+// haTueren are where Homes listens and to what: as Home Assistant's app it
+// opens the panel's door until ctx ends and gives back the house's.
+func haTueren(ctx context.Context, alsApp bool, secret, addr string, mux http.Handler) (string, http.Handler) {
+	if !alsApp {
+		return addr, mux
+	}
 	srv := &http.Server{Addr: ":" + haapp.TuerPort, Handler: haapp.Tuer(secret, mux), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
 	go func() {
 		<-ctx.Done()
@@ -50,5 +94,5 @@ func haTueren(ctx context.Context, secret string, mux http.Handler) http.Handler
 			protokoll.Fatalf("homes: ha-app: the panel: %v", err)
 		}
 	}()
-	return haapp.Haus(mux)
+	return ":" + haapp.HausPort, haapp.Haus(mux)
 }
