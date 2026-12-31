@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const HA = 'http://127.0.0.1:8123', aus = process.env.AUS;
-const { token, app } = JSON.parse(readFileSync('/tmp/lauf.json', 'utf8'));
+const { token, app, archiv } = JSON.parse(readFileSync('/tmp/lauf.json', 'utf8'));
 const b = await chromium.launch();
 const c = await b.newContext({ viewport: { width: 1100, height: 760 }, locale: 'de-DE' });
 await c.addInitScript(([HA, token]) => {
@@ -62,6 +62,14 @@ try {
   await tipp(335, 155, '6-einkaufen');
   await tipp(469, 155, '7-raum');
   await p.screenshot({ path: `${aus}/5-panel-danach.png` });
+  if (archiv) {
+    await p.goto(`${HA}/${archiv}`); await p.waitForTimeout(6000);
+    const a = p.frames().find(f => f.url().includes('hassio_ingress'));
+    await p.screenshot({ path: `${aus}/k-archiv.png` });
+    const n = a.locator('a[href$="/nachrichten"]').first();
+    if (await n.count()) { await n.click(); await p.waitForTimeout(6000); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
+    else console.log('the archive offers no way to the messages');
+  }
   console.log('looked at: ok');
 } catch (e) {
   console.log('looked at: NOT', e.message);

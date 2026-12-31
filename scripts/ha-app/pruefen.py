@@ -64,6 +64,33 @@ def drinnen(*befehle):
     s.close()
 
 
+def im_haus(befehl, frist=120):
+    """One command on the machine's console, and what it wrote."""
+    s = socket.socket(socket.AF_UNIX)
+    s.connect("/tmp/haos.sock")
+    s.settimeout(5)
+    nr = time.time_ns()
+    anfang, marke = f"ANFANG{nr}", f"FERTIG{nr}"
+    befehl = f"echo ANF''ANG{nr}; {befehl}; echo FER''TIG{nr}\n"  # as typed it is no mark
+    s.sendall(b"\n")
+    time.sleep(1)
+    s.sendall(b"root\n")
+    time.sleep(2)
+    for i in range(0, len(befehl), 200):  # the console swallows long bursts
+        s.sendall(befehl[i:i + 200].encode())
+        time.sleep(0.05)
+    out, ende = b"", time.time() + frist
+    while marke.encode() not in out and time.time() < ende:
+        try:
+            out += s.recv(65536)
+        except TimeoutError:
+            pass
+    s.close()
+    t = out.decode(errors="replace").replace("\r", "")
+    assert marke in t, ("no end on the console", t[-600:])
+    return t.split(marke)[0].split(anfang)[-1].strip()
+
+
 def warte(was, fn, frist, alle=5):
     ende, letzt = time.time() + frist, None
     while time.time() < ende:
@@ -494,6 +521,60 @@ class Lauf:
                 return {"seconds": round(time.time() - t), "tools from": unser, "answer": json.loads(b)["antwort"][:200], "tries": len(antworten)}
         raise AssertionError(antworten)
 
+    def archiv(self):
+        """the archive as an app of its own: a vault per person, which only their password opens"""
+        t = time.time()
+        slug = self.app + "_archiv"
+        try:
+            self.anna.sup("post", f"/store/addons/{slug}/install", None, 1500)
+        except Exception as e:
+            sagt("install said", repr(e)[:300])
+        i = warte("the archive installed", lambda: (i := self.anna.sup("get", f"/addons/{slug}/info")).get("version") and i, 1500, 10)
+        einbau = round(time.time() - t)
+        self.anna.sup("post", f"/addons/{slug}/options", {"ingress_panel": True})
+        self.anna.sup("post", f"/addons/{slug}/start", None, 300)
+        p, q = Panel(self.anna, slug), Panel(mit_passwort("ben"), slug)
+        def form(wer, pfad, **was):
+            return http("POST", wer.url + pfad, was, {"Cookie": "ingress_session=" + wer.sitzung, "Origin": HA}, form=True, frist=120)
+        stand = lambda wer: json.loads(wer.frag("tresor/stand")[1])
+        warte("the vault's page", lambda: p.frag()[0] == 200, 120, 3)
+        assert stand(p)["zustand"] == "uneingerichtet", stand(p)
+        wort = "Integration-Passwort-42"
+        c, b, _ = form(p, "tresor/anlegen", passwort=wort, wiederholung=wort)
+        assert c == 200, (c, b[:300])
+        warte("the vault open", lambda: stand(p)["zustand"] == "offen" and stand(p)["bereit"], 240, 3)
+        # a message as a phone's backup has it, read in by the archive's own program
+        import base64
+        sms = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><smses count="1"><sms protocol="0" address="+4915112345678" date="1700000000000" type="1" subject="null" body="Treffpunkt Leuchtturm" toa="null" sc_toa="null" service_center="null" read="1" status="-1" locked="0" date_sent="1700000000000" readable_date="" contact_name="Clara Probe" /></smses>'
+        dose = f"docker exec addon_{slug}"
+        im_haus(f"echo {base64.b64encode(sms.encode()).decode()} | base64 -d > /tmp/a.xml; docker cp /tmp/a.xml addon_{slug}:/tmp/a.xml")
+        mnt = next(m for m in im_haus(f"for t in $({dose} ls /run/tresor); do {dose} test -d /run/tresor/$t/msgvault && echo $t; done").split() if len(m) == 32)
+        im_haus(f"{dose} env MSGVAULT_HOME=/run/tresor/{mnt}/msgvault HOME=/run/tresor/{mnt}/msgvault MSGVAULT_TELEMETRY_ENABLED=0 msgvault import-synctech-sms /tmp/a.xml --owner-phone +4917000000000; {dose} rm /tmp/a.xml")
+        zahl = lambda wer: http("GET", wer.url + "api/v1/stats", kopf={"Cookie": "ingress_session=" + wer.sitzung})
+        c, b, _ = zahl(p)
+        assert c == 200 and json.loads(b)["total_messages"] == 1, (c, b[:300])
+        # the other person: an archive of their own, empty, and none of this
+        assert stand(q)["zustand"] == "uneingerichtet", stand(q)
+        c, b, _ = zahl(q)
+        assert b"total_messages" not in b, (c, b[:200])
+        klar = im_haus(f"{dose} grep -rl Leuchtturm /data; echo suche-zu-ende")
+        assert "/data/" not in klar, ("readable outside the vault", klar[:300])
+        form(p, "tresor/abschliessen")
+        warte("the vault closed", lambda: stand(p)["zustand"] == "verschlossen", 120, 3)
+        c, b, _ = zahl(p)
+        assert b"total_messages" not in b, (c, b[:200])
+        form(p, "tresor/oeffnen", passwort="falsch-falsch-1")
+        assert stand(p)["zustand"] == "verschlossen", "a wrong password opened it"
+        self.anna.sup("post", f"/addons/{slug}/restart", None, 300)
+        warte("the page again", lambda: stand(p)["zustand"] == "verschlossen", 180, 3)
+        form(p, "tresor/oeffnen", passwort=wort)
+        warte("open again", lambda: stand(p)["zustand"] == "offen" and stand(p)["bereit"], 240, 3)
+        c, b, _ = zahl(p)
+        assert json.loads(b)["total_messages"] == 1, (c, b[:300])
+        s = self.anna.sup("get", f"/addons/{slug}/stats")
+        self.archivapp = slug
+        return {"seconds to install": einbau, "rating": i.get("rating"), "memory MB": round(s["memory_usage"] / 1e6)}
+
     def trennen(self):
         """a service taken away: Homes is back without it"""
         c, b, _ = self.panel.frag("dienste", {"tun": "trennen", "id": "paperless"})
@@ -579,7 +660,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:
@@ -597,7 +678,7 @@ def main():
                 except Exception:
                     pass
                 break
-    json.dump({"token": getattr(getattr(l, "anna", None), "token", ""), "app": getattr(l, "app", "")}, open("/tmp/lauf.json", "w"))
+    json.dump({"token": getattr(getattr(l, "anna", None), "token", ""), "app": getattr(l, "app", ""), "archiv": getattr(l, "archivapp", "")}, open("/tmp/lauf.json", "w"))
     with open(AUS + "/ergebnis.md", "w") as f:
         f.write("| Step | | Seen |\n|---|---|---|\n")
         for n, ok, r in ergebnis:

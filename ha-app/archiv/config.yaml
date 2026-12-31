@@ -1,0 +1,26 @@
+# The message archive as an app of Home Assistant OS (homes#702, step 5): an
+# experiment. One app, one vault per person signed in to Home Assistant.
+name: Archiv (Experiment)
+version: "0.0.1"
+slug: homes_archiv
+description: Each person's mail and messages in a vault only their own password opens
+url: https://github.com/mdopp/homes/issues/702
+stage: experimental
+arch:
+  - amd64 # msgvault's image has no other
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_title: Archiv
+panel_icon: mdi:archive-lock
+panel_admin: false
+watchdog: http://[HOST]:[PORT:8099]/healthz
+# the vault is an encrypted folder mounted in the container (gocryptfs)
+devices:
+  - /dev/fuse
+privileged:
+  - SYS_ADMIN
+apparmor: false
+timeout: 120 # closing stops msgvault and unmounts the vaults
+options: {}
+schema: {}
