@@ -195,9 +195,11 @@ class Lauf:
         self.raum = self.anna.ws(type="config/area_registry/create", name="Testküche")["area_id"]
         geraet = self.anna.ws(type="config/entity_registry/get", entity_id=self.lampe)["device_id"]
         self.anna.ws(type="config/device_registry/update", device_id=geraet, area_id=self.raum)
-        listen = [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("todo.")]
         self.liste = "todo.einkauf"
-        assert self.liste in listen, listen
+        def da():
+            l = [s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith(("todo.", "calendar.")) and s["state"] != "unavailable"]
+            return self.liste in l and "todo.shopping_list" in l and any(x.startswith("calendar.") for x in l) and l
+        listen = [x for x in warte("the lists and calendars", da, 180) if x.startswith("todo.")]
         return {"lamp": self.lampe, "lists": listen}
 
     def einbauen(self):
