@@ -47,8 +47,18 @@ type anmeldung struct {
 }
 
 // anmelden starts it; link is Home Assistant's page where the house has not got the extension.
-func (s *Setup) anmelden(ctx context.Context) (satz, link string, err error) {
+func (s *Setup) anmelden(ctx context.Context, id string) (satz, link string, err error) {
 	s.offeneWeg(ctx)
+	if !s.istGemerkt(id) {
+		l, err := s.Haus.Gefunden(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		s.merkeFund(nil)
+		if i := slices.IndexFunc(l, func(f ha.Fund) bool { return f.ID == id && f.Dienst == hausgeraet }); i >= 0 {
+			s.merkeFund(&l[i])
+		}
+	}
 	a, err := s.Haus.Einrichten(ctx, hausgeraet)
 	var he *ha.Error
 	if errors.Is(err, ha.ErrNotFound) || errors.As(err, &he) && he.Status < 500 {
@@ -57,6 +67,9 @@ func (s *Setup) anmelden(ctx context.Context) (satz, link string, err error) {
 	for _, was := range []map[string]any{{"next_step_id": "legacy_oauth_region"}, {"region": "eu"}} {
 		if err != nil || a.Art != "menu" && a.Schritt != "legacy_oauth_region" {
 			break // signed in a moment ago: it goes on by itself
+		}
+		if err = s.platz(ctx); err != nil {
+			return "", "", err
 		}
 		a, err = s.Haus.Weiter(ctx, a.ID, was)
 	}
@@ -89,6 +102,9 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 	if wert == "" {
 		return "Es fehlt noch etwas.", "", nil
 	}
+	if err := s.platz(ctx); err != nil {
+		return "", "", err
+	}
 	a, err := s.Haus.Weiter(ctx, o.ID, map[string]any{feld: wert})
 	if errors.Is(err, ha.ErrNotFound) {
 		s.merkeOffen(nil)
@@ -107,6 +123,8 @@ func (s *Setup) schritt(a ha.Ablauf) (string, string, error) {
 	switch {
 	case a.Art == "create_entry":
 		s.merkeOffen(nil)
+		s.merkeFund(nil)
+		protokoll.Printf("setup: home connect: connected")
 		return "Verbunden. Gib ihm jetzt noch einen Raum.", "", nil
 	case a.Art == "abort":
 		s.merkeOffen(nil)

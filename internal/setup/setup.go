@@ -54,6 +54,7 @@ type Setup struct {
 	Fest bool
 
 	mu    sync.Mutex
+	fund  *ha.Fund   // the appliance that sign-in is for: its find is taken out of the way meanwhile
 	offen *anmeldung // the sign-in that waits for its person; gone with a restart, as Home Assistant's
 }
 
@@ -128,7 +129,7 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	s.mu.Lock()
 	out.Anmelden = s.offen
 	s.mu.Unlock()
-	funde, err := s.Haus.Gefunden(ctx)
+	funde, err := s.funde(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -231,6 +232,11 @@ func (s *Setup) tun(ctx context.Context, a auftrag) (satz, link string, err erro
 		s.offeneWeg(ctx)
 		return "", "", nil
 	case "ablehnen":
+		if s.istGemerkt(a.ID) { // Home Assistant asks again when the appliance says it is there
+			s.offeneWeg(ctx)
+			s.merkeFund(nil)
+			return "Ausgeblendet, bis Home Assistant es wieder findet.", "", nil
+		}
 		return "Ausgeblendet. In Home Assistant steht es unter „Ignoriert“, falls du es doch einmal brauchst.", "", s.Haus.Ablehnen(ctx, a.ID, a.Name)
 	case "raum":
 		return s.einraeumen(ctx, a)
@@ -254,12 +260,15 @@ var errUnbekannt = errors.New("setup: no such act")
 // verbinden says yes to a find. What asks for more than a yes goes on in Home
 // Assistant's own dialog.
 func (s *Setup) verbinden(ctx context.Context, id string) (string, string, error) {
+	if s.istGemerkt(id) {
+		return s.anmelden(ctx, id)
+	}
 	a, err := s.Haus.Ablauf(ctx, id)
 	if err != nil {
 		return "", "", err
 	}
 	if a.Dienst == hausgeraet || a.Dienst == hausgeraetWolke {
-		return s.anmelden(ctx)
+		return s.anmelden(ctx, id)
 	}
 	if a.Art == "form" && len(a.Felder) == 0 {
 		if a, err = s.Haus.Weiter(ctx, id, map[string]any{}); err != nil {
