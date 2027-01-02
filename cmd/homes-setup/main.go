@@ -6,7 +6,6 @@ package main
 import (
 	"cmp"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/allein"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/setup"
 )
 
@@ -31,7 +31,7 @@ func main() {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 	mux.Handle("/", tuer)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(srv.ListenAndServe())
+	protokoll.Fatalf("homes-setup: %v", srv.ListenAndServe())
 }
 
 // unter takes off the path both doors put before.
