@@ -83,9 +83,9 @@ func TestTheCommandsThatChangeSomething(t *testing.T) {
 		}
 	}
 	slices.Sort(changes)
-	// config_entries/flow/progress only lists what was found; held all the same, Homes Setup asks it at home
+	// config_entries/flow/progress and zeroconf/subscribe_discovery only list what was found; held all the same, Homes Setup asks it at home
 	want := []string{"config/area_registry/create", "config/device_registry/update", "config/entity_registry/update", "config/label_registry/create",
-		"config_entries/flow/progress", "config_entries/ignore_flow", "tag/create", "tag/delete", "tag/update"}
+		"config_entries/flow/progress", "config_entries/ignore_flow", "tag/create", "tag/delete", "tag/update", "zeroconf/subscribe_discovery"}
 	if !slices.Equal(changes, want) {
 		t.Errorf("commands that change something: %v, want %v", changes, want)
 	}
