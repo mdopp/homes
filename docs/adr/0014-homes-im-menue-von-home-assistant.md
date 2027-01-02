@@ -23,8 +23,11 @@ homes#702).
    outside with the second factor), that the user there is them
    (`/ha-verbinden`); the code for it lasts ten minutes and works once. They end
    it on the same page; an account removed from the household ends it too.
-4. Nobody is an admin by this way, and nothing behind it acts on the house:
-   lamps, blinds and speakers are Home Assistant's own pages there.
+4. Nobody is an admin by this way: „Homes Setup“ is a link to Homes' own page,
+   behind Homes' own login. „Zuhause“ switches lamps, blinds and sockets by room
+   (owner, 2027-01-02: „Ja baue es und mach weiter mit den anderen Punkten“),
+   what a guest may be given and nothing else: no door, garage or lock. At home
+   only, by the address Home Assistant saw: its sign-in has no second factor.
 5. The archive and Laib are entries that open their own page in a new tab.
    Their second factor stays theirs; nothing of them passes through Home
    Assistant. Laib's is shown to Home Assistant's admins only.

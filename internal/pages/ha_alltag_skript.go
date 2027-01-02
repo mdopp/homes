@@ -2,7 +2,7 @@ package pages
 
 const haAlltagStil = `<style>[data-schmal] #kopf{padding-left:48px}.worte{display:flex;gap:24px;margin:8px 0 12px}.worte[hidden]{display:none}.worte a{display:grid;place-items:center;min-height:var(--touch);color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}.worte a[aria-current]{color:var(--text);font-weight:600;border-color:var(--accent)}.hz{display:grid;place-items:center;width:48px;height:48px;margin-left:-12px;color:var(--text)}.hz[hidden]{display:none}body{padding-bottom:24px}.hk{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin:16px 0}.hk a{display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 16px;border-radius:var(--radius-m);background:var(--card);color:var(--text);text-decoration:none;font-weight:600}.hk svg{width:26px;height:26px;color:var(--accent);flex:none}` +
 	`.zl{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;border-radius:0}.zl>span{flex:1;min-width:0;overflow-wrap:anywhere}.zl small{display:block;color:var(--muted)}.zl input{width:24px;height:24px;flex:none}.ab{text-decoration:line-through;color:var(--muted)}.dazu{display:flex;gap:8px;margin:12px 0}.dazu input{flex:1;min-width:0;min-height:48px}.weg{background:none;border:0;color:var(--muted);min-width:44px;min-height:44px;font-size:1.2rem}` +
-	`.reihe{display:flex;gap:8px;flex-wrap:wrap}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}</style>`
+	`.reihe{display:flex;gap:8px;flex-wrap:wrap}.karte{background:var(--card);border-radius:var(--radius-m);padding:4px 16px;margin:12px 0}.karte>summary{cursor:pointer;list-style:none}.karte>summary::-webkit-details-marker{display:none}.karte>summary::after{content:'▸';color:var(--muted)}.karte[open]>summary::after{content:'▾'}.an:disabled,.zl button:disabled{opacity:.45}.an{appearance:none;width:52px!important;height:30px!important;border-radius:15px;background:var(--muted);position:relative}.an::after{content:'';position:absolute;width:24px;height:24px;border-radius:50%;background:var(--bg);left:3px;top:3px;transition:left .15s}.an:checked{background:var(--accent)}.an:checked::after{left:25px}.hell{width:100%;min-height:44px;accent-color:var(--accent)}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}</style>`
 
 const haAlltagSkript = `(()=>{
 const g=i=>document.getElementById(i),T=g('teil'),STUMM='Homes antwortet gerade nicht. Versuch es gleich noch einmal.';
@@ -23,6 +23,23 @@ const feld=(wort,knopfwort,f)=>{const d=el('form',null,'dazu'),i=el('input');i.p
  d.addEventListener('submit',async e=>{e.preventDefault();const t=i.value.trim();if(!t)return;b.disabled=true;sagt('läuft …');try{await f(t,i);sagt('')}catch(x){sagt(x.message)}finally{b.disabled=false;i.focus()}});return d};
 let lauf=0;
 const teile={
+ async raeume(o){
+  let offen=null;
+  const malen=j=>{o.textContent='';
+   if(!j.daheim)o.append(el('p','Du bist gerade nicht zu Hause. Schalten geht nur dort im WLAN.','leise'));
+   if(!j.raeume.length)o.append(el('p','Hier gibt es noch nichts zu schalten. Was in Home Assistant einem Bereich zugeordnet ist, steht dann hier.','leise'));
+   const tun=async(d,was,data)=>{try{malen(await frag('raeume',{id:d.id,tun:was,data}));sagt('')}catch(e){sagt(e.message);throw e}};
+   if(!offen)offen=new Set(j.raeume.length===1?[j.raeume[0].name]:[]);
+   for(const r of j.raeume){const s=el('details',null,'karte'),u=el('summary',null,'zl'),n=r.dinge.filter(d=>d.an).length,k=el('span',r.name);
+    k.append(el('small',n?n+' an':r.dinge.some(d=>d.art!=='cover')?'alles aus':r.dinge.length===1?r.dinge[0].stand:r.dinge.length+' Rollos'));u.append(k);s.append(u);
+    s.open=offen.has(r.name);s.addEventListener('toggle',()=>s.open?offen.add(r.name):offen.delete(r.name));
+    for(const d of r.dinge){const z=el('div',null,'zl'),t=el('span',d.name);t.append(el('small',d.stand));z.append(t);
+     if(d.art==='cover'){for(const[w,k]of[['Auf','open_cover'],['Stopp','stop_cover'],['Zu','close_cover']]){const b=knopf(w,()=>tun(d,'cover.'+k));b.disabled=!j.daheim;b.setAttribute('aria-label',d.name+': '+w);z.append(b)}s.append(z);continue}
+     const i=el('input');i.type='checkbox';i.className='an';i.setAttribute('role','switch');i.checked=d.an;i.disabled=!j.daheim;i.setAttribute('aria-label',d.name);
+     i.addEventListener('change',()=>{i.disabled=true;tun(d,d.art+(i.checked?'.turn_on':'.turn_off')).catch(()=>{i.checked=d.an;i.disabled=false})});z.append(i);s.append(z);
+     if(d.an&&d.hell!=null&&j.daheim){const h=el('input',null,'hell');h.type='range';h.min=1;h.max=100;h.value=d.hell;h.setAttribute('aria-label',d.name+': Helligkeit');h.addEventListener('change',()=>tun(d,'light.turn_on',{brightness_pct:+h.value}).catch(()=>{h.value=d.hell}));s.append(h)}}
+    o.append(s)}};
+  malen(await frag('raeume'))},
  async einkauf(o,frisch){
   let l=(await frag('napi/einkauf')).listen||[],wahl=0;
   const tun=async a=>{a.id=id();const j=await frag('napi/einkauf',{aenderungen:[a]});if((j.abgelehnt||[]).length)throw new Error(j.abgelehnt[0].fehler);l=j.listen||[];malen()};
@@ -95,7 +112,7 @@ const teile={
    for(const k of t.kontakte){const d=el('details'),s=el('summary',k.name);s.className='zl';d.append(s);for(const z of k.zeilen||[]){const w={telefon:'tel:',mail:'mailto:'}[z.art],a=el(w?'a':'p',z.wert);if(w){a.href=w+z.wert;a.target='_top';a.style.cssText='display:flex;align-items:center;min-height:44px'}d.append(a)}o.append(d)}}
   if(!n)o.append(el('p','Im gemeinsamen Adressbuch steht noch niemand.','leise'))},
 };
-const namen={einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte'};
+const namen={raeume:'Räume',einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte'};
 // One entry of Home Assistant's own menu: these parts only, as words above, and no way to an overview.
 const Q=new URLSearchParams(location.search),EIN=(Q.get('teile')||'').split(',').filter(t=>namen[t]&&document.querySelector('#blatt a[href="#'+t+'"]'));
 if(['dark','light'].includes(Q.get('aussehen')))document.documentElement.dataset.theme=Q.get('aussehen');

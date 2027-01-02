@@ -19,6 +19,7 @@ const haZurueck = `<svg width=24 height=24` + symbolStrich + `<path d="M15 5l-7 
 
 // haKacheln are the start's tiles: address, name, picture.
 var haKacheln = [][3]string{
+	{"#raeume", "Räume", `<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>`},
 	{"#einkauf", "Einkauf", `<path d="M5 6h15l-2 9H7zM5 6L4 3H2"/><circle cx=9 cy=20 r=1.2 /><circle cx=17 cy=20 r=1.2 />`},
 	{"#rezepte", "Rezepte", `<path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19M7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z"/>`},
 	{"#notizen", "Notizen", `<path d="M4 7h16M4 12h16M4 17h10"/>`},
@@ -29,7 +30,7 @@ var haKacheln = [][3]string{
 }
 
 // haMitDienst are the tiles that need a connected service.
-var haMitDienst = map[string]bool{"#musik": true, "#dokumente": true, "#kontakte": true}
+var haMitDienst = map[string]bool{"#raeume": true, "#musik": true, "#dokumente": true, "#kontakte": true}
 
 // HAAlltag is the page of every entry.
 // da says which of haMitDienst's tiles have their service.
