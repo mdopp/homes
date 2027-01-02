@@ -117,7 +117,13 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	if err != nil {
 		return out, err
 	}
+	if out.Musik, err = s.musik(ctx); err != nil {
+		return out, err
+	}
 	for _, f := range funde {
+		if f.Dienst == musicAssistant && out.Musik.Stand != "" { // below already
+			continue
+		}
 		out.Gefunden = append(out.Gefunden, fund{f.ID, nameVon(f)})
 	}
 	neue, err := s.Haus.OhneRaum(ctx)
@@ -141,12 +147,14 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	slices.SortFunc(out.Raeume, func(a, b raum) int { return nachNamen(a.Name, b.Name) })
 	slices.SortFunc(out.Geraete, func(a, b geraet) int { return nachNamen(a.Name, b.Name) })
 	slices.SortFunc(out.Gefunden, func(a, b fund) int { return nachNamen(a.Name, b.Name) })
-	out.Musik, err = s.musik(ctx)
-	return out, err
+	return out, nil
 }
 
 // nameVon is a find as somebody knows it: its own name, else its kind's.
 func nameVon(f ha.Fund) string {
+	if f.Dienst == "mcp" && strings.HasPrefix(f.Name, "Homes") { // what Homes offers Home Assistant's assistant
+		return "Homes für den Sprachassistenten"
+	}
 	art := strings.ReplaceAll(f.Dienst, "_", " ")
 	if f.Name == "" {
 		return strings.ToUpper(art[:min(1, len(art))]) + art[min(1, len(art)):]

@@ -232,3 +232,23 @@ func TestOnlyAnAdminAtHomeSetsUp(t *testing.T) {
 		t.Error(c, b)
 	}
 }
+
+func TestTheMusicIsOfferedOnce(t *testing.T) {
+	h, s := neu(t)
+	h.funde = append(h.funde, ha.Fund{ID: "f2", Dienst: "music_assistant", Name: "Music Assistant"}, ha.Fund{ID: "f3", Dienst: "mcp", Name: "Homes (Experiment)"})
+	namen := func() string {
+		j, _, _ := frag(t, s, "GET", "/stand", hier, "admins", "")
+		out := ""
+		for _, f := range j.Gefunden {
+			out += f.Name + ";"
+		}
+		return out
+	}
+	if got := namen(); got != "Drucker im Flur;Homes für den Sprachassistenten;Music Assistant;" {
+		t.Error("found beside a NAS, it is the way to connect it:", got)
+	}
+	h.eintraege = []ha.Eintrag{{Stand: "loaded"}}
+	if got := namen(); got != "Drucker im Flur;Homes für den Sprachassistenten;" {
+		t.Error("there already:", got)
+	}
+}
