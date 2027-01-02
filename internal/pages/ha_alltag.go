@@ -46,8 +46,8 @@ var haKacheln = [][3]string{
 
 const haNurAdmins = 11
 
-// haMitDienst are the tiles that need a connected service.
-var haMitDienst = map[string]bool{"#musik": true, "#dokumente": true, "#kontakte": true}
+// haMitDienst are the tiles that need a connected service, or Homes as the app.
+var haMitDienst = map[string]bool{"#raeume": true, "#fragen": true, "#musik": true, "#dokumente": true, "#kontakte": true}
 
 // haKindKacheln are a child's.
 var haKindKacheln = map[string]bool{"#raeume": true, "#einkauf": true, "#hoeren": true, "#musik": true}

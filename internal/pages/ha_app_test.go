@@ -89,7 +89,7 @@ func TestTheMenuOffersEachPersonWhatTheyMay(t *testing.T) {
 		r, w := httptest.NewRequest("GET", "/ha-app", nil), httptest.NewRecorder()
 		r.Header.Set("Remote-User", "ben")
 		r.Header.Set("Remote-Groups", gruppen)
-		HAAlltag(map[string]bool{"#musik": true})(w, r)
+		HAAlltag(map[string]bool{"#musik": true, "#raeume": true, "#fragen": true})(w, r)
 		s := w.Body.String()
 		if !strings.Contains(s, `href="#einkauf"`) || strings.Contains(s, `href="#gaeste"`) != admin || strings.Contains(s, `href="anzeigen"`) != admin ||
 			strings.Contains(s, `href="#dienste"`) != admin || !strings.Contains(s, `href="#musik"`) || strings.Contains(s, `href="#kontakte"`) {

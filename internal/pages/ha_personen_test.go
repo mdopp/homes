@@ -24,7 +24,7 @@ func haHaus(t *testing.T) (haHausTest, func() []string) {
 	m := haapp.MenschenIn(t.TempDir())
 	mux := http.NewServeMux()
 	for muster, r := range map[string]modul.Route{
-		"GET /ha-app":            {Klasse: modul.Person, Handler: HAPerson(cfg, m, HAAlltag(nil))},
+		"GET /ha-app":            {Klasse: modul.Person, Handler: HAPerson(cfg, m, HAAlltag(map[string]bool{"#raeume": true, "#fragen": true}))},
 		"/ha-app/raeume":         {Klasse: modul.Person, Handler: HAPerson(cfg, m, HARaeume(cfg))},
 		"GET /ha-app/wer":        {Klasse: modul.Person, Handler: HAPerson(cfg, m, HAWer(cfg))},
 		"POST /ha-app/fragen":    {Klasse: modul.Person, Handler: HAPerson(cfg, m, HAFragen(cfg))},

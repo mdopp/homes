@@ -40,7 +40,7 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 		}
 	}
 	s.alsApp = true
-	s.haAusweis = haPersonen(true, &s.napi)
+	s.haAusweis = haPersonen(true, nil, &s.napi)
 	s.haMenschen = haMenschen(true, t.TempDir())
 	h := routes(s)
 	const hier = "http://ha.test"

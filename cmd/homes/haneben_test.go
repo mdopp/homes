@@ -4,80 +4,127 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
-	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/haapp"
-	"github.com/mdopp/homes/internal/modul"
 )
 
-// Beside Home Assistant, under Laib, its menu gets a person's everyday pages
-// and nothing of an admin's; who comes without a name both know gets nothing,
-// and the pages behind Homes' own login do not change by it.
-func TestTheMenuBesideHomeAssistant(t *testing.T) {
+// Home Assistant's menu gets a person's everyday pages and nothing of an
+// admin's. Who somebody is, they say themselves, signed in to Homes; the
+// pages behind Homes' own login do not change by it.
+func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
+	const key = "ein-langer-schluessel-fuer-beide"
 	s := leafSite(t)
-	s.dataDir = t.TempDir()
+	s.proxySecret, s.publicURL, s.laibURL = "vorn", "https://www.example.org", "https://laib.example"
 	s.napi.Einrichtung.Admins = einrichten.OpenAdmins(t.TempDir())
+	s.napi.Einrichtung.SahAdmin("anna", true)
+	ohne := len(tabelle(s))
 	var err error
-	if s.anzeigen, err = anzeige.Open(t.TempDir()); err != nil {
+	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	s.haAusweis = haPersonen(true, &s.napi)
-	vorher := len(tabelle(s))
-	s.haNeben = true
-	vorne, nebenan := haGetrennt(s, tabelle(s))
-	h := haNeben("ein-langer-schluessel-fuer-beide", s, nebenan)
-	frag := func(pfad, name string, kopf map[string]string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("GET", "http://homes:8653"+pfad, nil)
-		r.Header.Set("X-Homes-Schluessel", "ein-langer-schluessel-fuer-beide")
-		r.Header.Set("X-Remote-User-Name", name)
-		r.Header.Set("X-Remote-User-Groups", haapp.Admins)
-		r.Header.Set("X-Forwarded-For", "192.168.1.20")
-		for k, v := range kopf {
+	s.haAusweis = haPersonen(false, s.haVerbunden, &s.napi)
+	gone := map[string]bool{}
+	vorne, dahinter := haGetrennt(tabelle(s), s.alsApp)
+	tuer, err := haBruecke(s, key, dahinter, func(l string) bool { return gone[l] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dort := func(art, pfad, id string, kopf ...string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(art, "http://homes:8653"+pfad, strings.NewReader("{}"))
+		for k, v := range map[string]string{"X-Homes-Schluessel": key, "X-Remote-User-Id": id, "X-Remote-User-Name": "anna", "X-Remote-User-Display-Name": "Anna <b>", "X-Remote-User-Groups": haapp.Admins, "X-Forwarded-For": "192.168.1.20", "X-Forwarded-Host": "home.example.org", "Origin": "https://home.example.org"} {
 			r.Header.Set(k, v)
 		}
+		for i := 0; i < len(kopf); i += 2 {
+			r.Header.Set(kopf[i], kopf[i+1])
+		}
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
+		tuer.ServeHTTP(w, r)
 		return w
 	}
-	if w := frag("/", "anna", map[string]string{"X-Homes-Schluessel": "falsch"}); w.Code != http.StatusForbidden {
+	if w := dort("GET", "/", "id-a", "X-Homes-Schluessel", "falsch"); w.Code != http.StatusForbidden {
 		t.Error("a wrong key:", w.Code)
 	}
-	if w := frag("/", "", map[string]string{"X-Remote-User-Id": "0123", "Remote-User": "anna"}); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Familienkonto") {
-		t.Error("nobody known:", w.Code, w.Body)
+	if w := dort("GET", "/napi/einkauf", "id-a"); w.Code != http.StatusForbidden {
+		t.Error("taken by the name:", w.Code)
 	}
-	w := frag("/", "anna", nil)
-	if w.Code != 200 || strings.Contains(w.Body.String(), `href="#personen"`) || strings.Contains(w.Body.String(), `href="#gaeste"`) {
-		t.Error("the page:", w.Code, "with an admin's tiles")
+	if w := dort("GET", "/", ""); w.Code != http.StatusForbidden {
+		t.Error("nobody at all:", w.Code)
 	}
-	for _, p := range []string{"/personen", "/dienste", "/displays", "/wahl", "/../box", "/../napi/kann"} {
-		if w := frag(p, "anna", nil); w.Code == 200 {
-			t.Error(p, "is there for everybody")
+	w := dort("GET", "/", "id-a")
+	m := regexp.MustCompile(`https://www\.example\.org/ha-verbinden\?code=([A-Z0-9]+)`).FindStringSubmatch(w.Body.String())
+	if w.Code != 200 || m == nil {
+		t.Fatal("no question who this is:", w.Code, w.Body)
+	}
+	vorn := routes(s)
+	hier := func(art, pfad, wer string, form url.Values) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(art, "https://www.example.org"+pfad, strings.NewReader(form.Encode()))
+		r.Header.Set("X-Homes-Proxy", "vorn")
+		r.Header.Set("Origin", "https://www.example.org")
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if wer != "" {
+			r.Header.Set("Remote-User", wer)
+		}
+		w := httptest.NewRecorder()
+		vorn.ServeHTTP(w, r)
+		return w
+	}
+	if w := hier("GET", "/ha-verbinden?code="+m[1], "", nil); w.Code != http.StatusForbidden {
+		t.Error("the question without a login:", w.Code)
+	}
+	if w := hier("GET", "/ha-verbinden?code="+m[1], "anna", nil); w.Code != 200 || !strings.Contains(w.Body.String(), "Anna &lt;b&gt;") || s.haVerbunden.Hat("anna") {
+		t.Error("the question:", w.Code, w.Body)
+	}
+	if w := hier("POST", "/ha-verbinden", "anna", url.Values{"code": {m[1]}}); w.Code != 200 || !strings.Contains(w.Body.String(), "Fertig") {
+		t.Error("the yes:", w.Code, w.Body)
+	}
+	if w := hier("POST", "/ha-verbinden", "ben", url.Values{"code": {m[1]}}); w.Code != http.StatusGone {
+		t.Error("the same code again:", w.Code)
+	}
+	if w := dort("GET", "/", "id-a"); w.Code != 200 || !strings.Contains(w.Body.String(), `href="#einkauf"`) {
+		t.Error("the page:", w.Code)
+	}
+	for _, p := range []string{"/napi/einkauf", "/napi/notizen", "/napi/kontakte"} {
+		if w := dort("GET", p, "id-a"); w.Code != 200 {
+			t.Error(p, w.Code, w.Body)
 		}
 	}
-	if w := frag("/napi/einkauf", "anna", nil); w.Code != 200 {
-		t.Error("the list:", w.Code, w.Body)
+	// anna is an admin of the box; by this way she is not
+	for _, p := range []string{"/napi/gaeste", "/napi/mitbewohner", "/napi/kann", "/napi/anzeigen", "/napi/hoeren/lautsprecher", "/napi/raeume", "/personen", "/../box", "/../einstellungen", "/../napi/gaeste", "/ha-verbinden"} {
+		if w := dort("GET", p, "id-a"); w.Code != http.StatusNotFound {
+			t.Error(p, "answers", w.Code)
+		}
 	}
-	if w := frag("/napi/notizen", "anna", nil); w.Code != 200 {
-		t.Error("the notes:", w.Code, w.Body)
+	if w := dort("POST", "/napi/einkauf", "id-a", "Origin", "https://boese.example"); w.Code != http.StatusForbidden {
+		t.Error("another site changes the list:", w.Code)
 	}
-	var m struct{ Menue []haapp.Punkt }
-	if json.Unmarshal(frag("/bereit", "", nil).Body.Bytes(), &m); len(m.Menue) == 0 {
-		t.Error("no menu")
+	gone["anna"] = true
+	if w := dort("GET", "/napi/einkauf", "id-a"); w.Code != http.StatusForbidden {
+		t.Error("removed from the household, and still in:", w.Code)
 	}
-	for _, p := range m.Menue {
-		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || p.Pfad == "laib" && !p.Admin {
+	gone["anna"] = false
+	if w := hier("POST", "/ha-verbinden", "anna", url.Values{"tun": {"trennen"}}); w.Code != 200 || dort("GET", "/napi/einkauf", "id-a").Code != http.StatusForbidden {
+		t.Error("ended, and still in")
+	}
+	var me struct{ Menue []haapp.Punkt }
+	if json.Unmarshal(dort("GET", "/bereit", "").Body.Bytes(), &me); len(me.Menue) < 4 {
+		t.Error("the menu:", me.Menue)
+	}
+	for _, p := range me.Menue {
+		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || (p.Pfad == "laib") != p.Admin {
 			t.Errorf("%+v", p)
 		}
 	}
-	if len(vorne) != vorher {
-		t.Error("the other door changed:", vorher, len(vorne))
-	}
 	for _, r := range vorne {
 		if strings.Contains(r.Muster, haapp.Pfad) {
-			t.Error(r.Muster, "behind Homes' own login", r.Klasse == modul.Person)
+			t.Error(r.Muster, "behind Homes' own login")
 		}
+	}
+	if len(vorne) != ohne+2 {
+		t.Error("the other door changed:", ohne, len(vorne))
 	}
 }

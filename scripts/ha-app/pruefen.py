@@ -216,7 +216,7 @@ class Lauf:
         import http.server, threading
         os.makedirs("/tmp/bote", exist_ok=True)
         with tarfile.open("/tmp/bote/i.tar", "w") as t:
-            t.add(os.path.join(os.path.dirname(__file__), "../../ha-app/integration/custom_components"), "custom_components")
+            t.add(os.path.join(os.path.dirname(__file__), "../../custom_components"), "custom_components")
         class Still(http.server.SimpleHTTPRequestHandler):
             def __init__(self, *a):
                 super().__init__(*a, directory="/tmp/bote")

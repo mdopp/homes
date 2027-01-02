@@ -131,7 +131,7 @@ func gastNapi(cfg StartConfig, d *gastDrossel) func(w http.ResponseWriter, r *ht
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		}
-		r2 := r.Clone(context.WithValue(daheim.Erlaubt(r.Context()), gastFrageKey{}, gastFrage{cfg, d, e, p, sp})) // at home (above), and only what the invitation names
+		r2 := r.Clone(context.WithValue(daheim.Nur(daheim.Erlaubt(r.Context()), gastGrenze(r.Context(), cfg, e)), gastFrageKey{}, gastFrage{cfg, d, e, p, sp})) // at home (above), and only what the invitation names
 		r2.URL.Path, r2.URL.RawPath = "/"+strings.TrimPrefix(r.URL.Path, GastPrefix+token+"/"), ""
 		mux.ServeHTTP(w, r2)
 	}
