@@ -1,0 +1,154 @@
+package setup
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/mdopp/homes/internal/ha"
+)
+
+// Appliances by Home Connect are connected without the maker's cloud: the
+// extension homeconnect_ws (Laib's ERWEITERUNGEN) fetches each appliance's key
+// once from the person's account at the maker and then speaks to it at home.
+// Setup walks through its steps; the password is typed only at the maker's.
+const (
+	hausgeraet      = "homeconnect_ws"
+	hausgeraetWolke = "home_connect"
+	// zurueck is where the maker sends the browser after the sign-in. The Homes app takes it on a
+	// phone and opens this page with it behind the „#“, which no server sees.
+	zurueck = "hcauth://auth/prod?"
+)
+
+// anmeldung is the step a person is asked for; the whole runs in Home Assistant.
+type anmeldung struct {
+	ID    string `json:"id"`
+	Link  string `json:"link,omitempty"` // sign in there
+	Wahl  []raum `json:"wahl,omitempty"` // which appliance
+	Wert  string `json:"wert,omitempty"` // the address to correct
+	Titel string `json:"titel"`
+	Satz  string `json:"satz"`
+}
+
+// anmelden starts it; link is Home Assistant's page where the house has not got the extension.
+func (s *Setup) anmelden(ctx context.Context) (satz, link string, err error) {
+	s.offeneWeg(ctx)
+	a, err := s.Haus.Einrichten(ctx, hausgeraet)
+	var he *ha.Error
+	if errors.Is(err, ha.ErrNotFound) || errors.As(err, &he) && he.Status < 500 {
+		return saysFragt, haGeraete, nil
+	}
+	for _, was := range []map[string]any{{"next_step_id": "legacy_oauth_region"}, {"region": "eu"}} {
+		if err != nil || a.Art != "menu" && a.Schritt != "legacy_oauth_region" {
+			break // signed in a moment ago: it goes on by itself
+		}
+		a, err = s.Haus.Weiter(ctx, a.ID, was)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return s.schritt(a)
+}
+
+// weiter answers the open step.
+func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error) {
+	s.mu.Lock()
+	o := s.offen
+	s.mu.Unlock()
+	wert = strings.TrimSpace(wert)
+	if o == nil {
+		return "Die Anmeldung ist nicht mehr offen. Tippe beim Gerät noch einmal auf „Verbinden“.", "", nil
+	}
+	feld := "host"
+	switch {
+	case o.Link != "":
+		if feld = "legacy_redirect_url"; !strings.HasPrefix(wert, zurueck) {
+			return "Das ist nicht die richtige Adresse. Sie beginnt mit „hcauth://“.", "", nil
+		}
+	case len(o.Wahl) > 0:
+		feld = "device"
+	}
+	if wert == "" {
+		return "Es fehlt noch etwas.", "", nil
+	}
+	a, err := s.Haus.Weiter(ctx, o.ID, map[string]any{feld: wert})
+	if errors.Is(err, ha.ErrNotFound) {
+		s.merkeOffen(nil)
+		return "Das hat zu lange gedauert. Tippe beim Gerät noch einmal auf „Verbinden“.", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return s.schritt(a)
+}
+
+// schritt keeps what Home Assistant asks next, or says how it ended.
+func (s *Setup) schritt(a ha.Ablauf) (string, string, error) {
+	o := &anmeldung{ID: a.ID}
+	switch {
+	case a.Art == "create_entry":
+		s.merkeOffen(nil)
+		return "Verbunden. Gib ihm jetzt noch einen Raum.", "", nil
+	case a.Art == "abort":
+		s.merkeOffen(nil)
+		return cmp.Or(map[string]string{
+			"all_setup":          "Alle Geräte aus deinem Konto sind schon verbunden.",
+			"oauth_fetch_failed": "Die Anmeldung hat nicht geklappt. Tippe noch einmal auf „Verbinden“.",
+			"auth_failed":        "Das Gerät nimmt den Schlüssel nicht an. Verbinde es in der Home-Connect-App neu und versuch es dann noch einmal.",
+		}[a.Grund], "Das hat nicht geklappt. Versuch es gleich noch einmal."), "", nil
+	case a.Schritt == "legacy_oauth_paste":
+		o.Link, _ = a.Worte["authorize_url"].(string)
+		o.Titel = "Bei Home Connect anmelden"
+		o.Satz = "Einmal mit dem Konto, das du auch in der Home-Connect-App nutzt. Homes sieht dein Passwort nicht; danach läuft alles nur im Haus."
+	case a.Schritt == "device_select":
+		o.Wahl = wahl(a.Felder)
+		o.Titel, o.Satz = "Welches Gerät?", "In deinem Konto sind mehrere."
+	case a.Schritt == "host":
+		o.Wert, _ = a.Worte["host"].(string)
+		o.Titel = "Wo ist das Gerät?"
+		o.Satz = "Die Anmeldung hat geklappt, aber das Gerät antwortet nicht. Schalte es ein und versuch es noch einmal, oder gib seine Adresse ein; sie steht in der Fritzbox unter „Heimnetz“."
+	}
+	if o.ID == "" || !strings.HasPrefix(o.Link, "https://") && len(o.Wahl) == 0 && a.Schritt != "host" {
+		s.merkeOffen(nil)
+		return saysFragt, haGeraete, nil
+	}
+	s.merkeOffen(o)
+	return "", "", nil
+}
+
+func (s *Setup) merkeOffen(o *anmeldung) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.offen = o
+}
+
+// offeneWeg ends one that was left.
+func (s *Setup) offeneWeg(ctx context.Context) {
+	s.mu.Lock()
+	o := s.offen
+	s.offen = nil
+	s.mu.Unlock()
+	if o != nil {
+		s.Haus.Abbrechen(ctx, o.ID) // over already: nothing to end
+	}
+}
+
+// wahl reads the choices of a form's one list.
+func wahl(felder []any) (out []raum) {
+	for _, f := range felder {
+		m, _ := f.(map[string]any)
+		m, _ = m["selector"].(map[string]any)
+		m, _ = m["select"].(map[string]any)
+		l, _ := m["options"].([]any)
+		for _, x := range l {
+			o, _ := x.(map[string]any)
+			id, _ := o["value"].(string)
+			name, _ := o["label"].(string)
+			if id != "" {
+				out = append(out, raum{id, cmp.Or(name, id)})
+			}
+		}
+	}
+	return out
+}

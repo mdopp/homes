@@ -4639,6 +4639,13 @@ The menu's entry opens it at once in the same tab (`Punkt.Direkt`), „back“ l
 from; the sentence and the button stay for a browser that does not go there. The extension reaches a
 box with Laib at Home Assistant's next pre-start.
 
+**Appliances by Home Connect** (owner 2027-01-02) are connected without the maker's cloud where Home Assistant has the
+extension `homeconnect_ws` (Laib's `ERWEITERUNGEN`): `{"tun":"verbinden"}` on such a find starts its sign-in, `anmelden` in
+the answer is the step that is open (`link` to sign in at the maker's, `wahl` of several appliances, `wert` the address to
+correct), `{"tun":"anmelden","wert":…}` answers it, `{"tun":"abbrechen"}` ends it. The password is typed only at the maker's.
+On a phone the app opens this page with the maker's answer behind the `#`; at a computer it is pasted. Without the
+extension Home Assistant's own dialog goes on. The step is kept in memory until Homes restarts.
+
 ## Homes in Home Assistant's menu (homes ADR 0014)
 
 With `HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (at least 20

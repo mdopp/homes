@@ -36,6 +36,7 @@ var dienste = map[string]dienst{
 	"fritzbox":             {"Smart-Home-Teil der Fritzbox", "Steckdosen, Heizkörperregler und Lampen, die an der Fritzbox angemeldet sind.", true},
 	"fritzbox_callmonitor": {"Anrufliste der Fritzbox", "Zeigt, wer gerade anruft.", true},
 	"home_connect":         {"Home Connect", "Hausgeräte von Bosch, Siemens, Neff und Gaggenau, zum Beispiel wann die Spülmaschine fertig ist.", true},
+	"homeconnect_ws":       {"Home Connect zu Hause", "Hausgeräte von Bosch, Siemens, Neff und Gaggenau, direkt im WLAN und ohne die Cloud des Herstellers. Du meldest dich einmal bei Home Connect an.", true},
 	"homekit_controller":   {"HomeKit", "Ein Gerät, das auch mit Apple Home geht.", false},
 	"hp_printer":           {"HP-Drucker", "Zeigt Tinte und ob er druckt.", true},
 	"hue":                  {"Philips Hue", "Die Lampen und Schalter an dieser Hue Bridge.", true},

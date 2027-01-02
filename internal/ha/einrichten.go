@@ -7,16 +7,20 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Ablauf is one step of Home Assistant setting an integration up: what its own
 // dialog shows.
 type Ablauf struct {
-	ID      string `json:"flow_id"`
-	Art     string `json:"type"` // form, progress, external, create_entry, abort, menu, …
-	Schritt string `json:"step_id"`
-	Adresse string `json:"url"`
-	Felder  []any  `json:"data_schema"`
+	ID      string         `json:"flow_id"`
+	Art     string         `json:"type"` // form, progress, external, create_entry, abort, menu, …
+	Schritt string         `json:"step_id"`
+	Adresse string         `json:"url"`
+	Felder  []any          `json:"data_schema"`
+	Dienst  string         `json:"handler"`
+	Grund   string         `json:"reason"` // why it was broken off
+	Worte   map[string]any `json:"description_placeholders"`
 }
 
 const ablaeufe = "/api/config/config_entries/flow"
@@ -24,7 +28,11 @@ const ablaeufe = "/api/config/config_entries/flow"
 // ablauf reads one answer; a flow that is over is ErrNotFound.
 func (c *Client) ablauf(ctx context.Context, art, pfad string, was any) (Ablauf, error) {
 	var a Ablauf
-	err := c.do(ctx, art, pfad, nil, was, &a)
+	hc := c.http()
+	if hc == defaultHTTP { // it may try the device first, for up to 20 seconds
+		hc = &http.Client{Timeout: 45 * time.Second}
+	}
+	err := c.doMit(ctx, hc, art, pfad, nil, was, &a)
 	var he *Error
 	if errors.As(err, &he) && he.Status == http.StatusNotFound {
 		err = ErrNotFound
