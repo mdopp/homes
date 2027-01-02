@@ -23,7 +23,7 @@ var kindWege = []string{
 	"GET " + HAVerbindenPfad, "POST " + HAVerbindenPfad,
 	"GET " + haapp.Pfad, "GET " + haapp.Pfad + "/folgen", "GET " + haapp.Pfad + "/raeume", "POST " + haapp.Pfad + "/raeume",
 
-	"GET /napi/whoami", "GET /napi/kann", "GET /napi/start", "GET /napi/assistent", "GET /napi/box/home", "GET /napi/jetzt",
+	"GET /napi/whoami", "GET /napi/kann", "GET /napi/start", "GET /napi/assistent", "GET /napi/box/home",
 	"GET /napi/geraete", "POST /napi/geraete", "GET /napi/geraet", "POST /napi/ha/call",
 	"GET /napi/portal/state", "GET /napi/portal/active", "GET /napi/portal/favorites", "GET /napi/portal/start/addable", "GET /napi/portal/events", "POST /napi/portal/watch",
 }

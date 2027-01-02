@@ -161,11 +161,11 @@ func TestEinKindSchaltetNurSeineRaeumeUndNurDaheim(t *testing.T) {
 			t.Errorf("%v: %d %v", x, c, fake.Calls())
 		}
 	}
-	for _, p := range []string{"/napi/geraete", "/napi/portal/active", "/napi/jetzt", "/napi/portal/start/addable"} {
+	for _, p := range []string{"/napi/geraete", "/napi/portal/active", "/napi/portal/start/addable"} {
 		if w := frag("GET", p, "mia", daheimIP, ""); w.Code != 200 || strings.Contains(w.Body.String(), "herd") || strings.Contains(w.Body.String(), "garage") || strings.Contains(w.Body.String(), "schrank") {
 			t.Error(p, w.Code, w.Body)
 		}
-		if w := frag("GET", p, "ben", daheimIP, ""); p != "/napi/jetzt" && !strings.Contains(w.Body.String(), "herd") {
+		if w := frag("GET", p, "ben", daheimIP, ""); !strings.Contains(w.Body.String(), "herd") {
 			t.Error(p, "hides the kitchen from the family too:", w.Code, w.Body)
 		}
 	}
