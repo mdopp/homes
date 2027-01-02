@@ -1,0 +1,304 @@
+// Package setup is Homes Setup (homes#702): what an admin does once, in words
+// of everyday life. Home Assistant finds, installs and connects; Setup asks
+// for its yes, a name and a room, and says what happens meanwhile.
+//
+// It holds no right of its own to install anything: Home Assistant's own
+// setup of Music Assistant brings that app.
+package setup
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/mdopp/homes/internal/daheim"
+	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/jsonfile"
+	"github.com/mdopp/homes/internal/protokoll"
+)
+
+// Haus is what Setup asks of Home Assistant (ha.Client).
+type Haus interface {
+	Einrichten(ctx context.Context, dienst string) (ha.Ablauf, error)
+	Ablauf(ctx context.Context, id string) (ha.Ablauf, error)
+	Weiter(ctx context.Context, id string, was map[string]any) (ha.Ablauf, error)
+	Abbrechen(ctx context.Context, id string) error
+	Gefunden(ctx context.Context) ([]ha.Fund, error)
+	Ablehnen(ctx context.Context, id, name string) error
+	Eintraege(ctx context.Context, dienst string) ([]ha.Eintrag, error)
+	OhneRaum(ctx context.Context) ([]ha.Neuling, error)
+	Raeume(ctx context.Context) (map[string]string, error)
+	NeuerRaum(ctx context.Context, name string) (string, error)
+	Benennen(ctx context.Context, id, name string) error
+	InRaum(ctx context.Context, areaID string, devices []string) error
+}
+
+// Setup is the program.
+type Setup struct {
+	Haus Haus
+	Dir  string // where it keeps what it was told
+
+	mu sync.Mutex
+}
+
+// gemerkt is what Setup keeps: devices that need no room, and Home
+// Assistant's setup of the music while it runs.
+type gemerkt struct {
+	OhneRaum []string `json:"ohneRaum,omitempty"`
+	Musik    string   `json:"musik,omitempty"`
+}
+
+func (s *Setup) datei() string { return filepath.Join(s.Dir, "setup.json") }
+
+func (s *Setup) lesen() (g gemerkt) {
+	if b, err := os.ReadFile(s.datei()); err == nil {
+		if err := json.Unmarshal(b, &g); err != nil {
+			protokoll.Printf("setup: reading what it kept: %v", err)
+		}
+	}
+	return g
+}
+
+func (s *Setup) aendern(f func(*gemerkt)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	g := s.lesen()
+	f(&g)
+	return jsonfile.Save(s.datei(), g)
+}
+
+// fund and geraet are what waits; raum is a room to choose.
+type (
+	fund struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	geraet struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Modell string `json:"modell"`
+	}
+	raum struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	// stand is the whole page.
+	stand struct {
+		Gefunden []fund   `json:"gefunden"`
+		Geraete  []geraet `json:"geraete"`
+		Raeume   []raum   `json:"raeume"`
+		Musik    musik    `json:"musik"`
+		Satz     string   `json:"satz,omitempty"`
+		Link     string   `json:"link,omitempty"` // Home Assistant's own page, where Setup cannot ask
+	}
+)
+
+const (
+	saysHaus  = "Home Assistant antwortet gerade nicht. Versuch es gleich noch einmal."
+	saysAdmin = "Hier richtet nur ein Admin etwas ein."
+	saysWeg   = "Das ist inzwischen nicht mehr da."
+	// haGeraete is Home Assistant's own page of integrations.
+	haGeraete = "/config/integrations/dashboard"
+)
+
+// jetzt is the page as it stands.
+func (s *Setup) jetzt(ctx context.Context) (stand, error) {
+	out := stand{Gefunden: []fund{}, Geraete: []geraet{}, Raeume: []raum{}}
+	funde, err := s.Haus.Gefunden(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, f := range funde {
+		out.Gefunden = append(out.Gefunden, fund{f.ID, nameVon(f)})
+	}
+	neue, err := s.Haus.OhneRaum(ctx)
+	if err != nil {
+		return out, err
+	}
+	keinen := s.lesen().OhneRaum
+	for _, n := range neue {
+		if !slices.Contains(keinen, n.ID) {
+			out.Geraete = append(out.Geraete, geraet{n.ID, cmp.Or(n.Name, n.Modell, "Gerät ohne Namen"), n.Modell})
+		}
+	}
+	da, err := s.Haus.Raeume(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, id := range slices.Sorted(maps.Keys(da)) {
+		out.Raeume = append(out.Raeume, raum{id, da[id]})
+	}
+	nachNamen := func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) }
+	slices.SortFunc(out.Raeume, func(a, b raum) int { return nachNamen(a.Name, b.Name) })
+	slices.SortFunc(out.Geraete, func(a, b geraet) int { return nachNamen(a.Name, b.Name) })
+	slices.SortFunc(out.Gefunden, func(a, b fund) int { return nachNamen(a.Name, b.Name) })
+	out.Musik, err = s.musik(ctx)
+	return out, err
+}
+
+// nameVon is a find as somebody knows it: its own name, else its kind's.
+func nameVon(f ha.Fund) string {
+	art := strings.ReplaceAll(f.Dienst, "_", " ")
+	if f.Name == "" {
+		return strings.ToUpper(art[:min(1, len(art))]) + art[min(1, len(art)):]
+	}
+	return f.Name
+}
+
+// auftrag is one tap.
+type auftrag struct {
+	Tun  string `json:"tun"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Raum string `json:"raum"`
+	Neu  string `json:"neu"` // a room that is not there yet
+}
+
+// tun does one and says what came of it, with Home Assistant's page where
+// only that can go on.
+func (s *Setup) tun(ctx context.Context, a auftrag) (satz, link string, err error) {
+	switch a.Tun {
+	case "verbinden":
+		return s.verbinden(ctx, a.ID)
+	case "ablehnen":
+		return "Das fragt dich niemand mehr.", "", s.Haus.Ablehnen(ctx, a.ID, a.Name)
+	case "raum":
+		return s.einraeumen(ctx, a)
+	case "keinraum":
+		return "Gut, das bleibt ohne Raum.", "", s.aendern(func(g *gemerkt) {
+			if a.ID != "" && !slices.Contains(g.OhneRaum, a.ID) {
+				g.OhneRaum = append(g.OhneRaum, a.ID)
+			}
+		})
+	case "musik":
+		return s.musikLos(ctx)
+	}
+	return "", "", errUnbekannt
+}
+
+var errUnbekannt = errors.New("setup: no such act")
+
+// verbinden says yes to a find. What asks for more than a yes goes on in Home
+// Assistant's own dialog.
+func (s *Setup) verbinden(ctx context.Context, id string) (string, string, error) {
+	a, err := s.Haus.Ablauf(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	if a.Art == "form" && len(a.Felder) == 0 {
+		if a, err = s.Haus.Weiter(ctx, id, map[string]any{}); err != nil {
+			return "", "", err
+		}
+	}
+	switch a.Art {
+	case "create_entry":
+		return "Verbunden. Gib ihm jetzt noch einen Raum.", "", nil
+	case "abort":
+		return "Das hat nicht geklappt. Schau in Home Assistant nach, was das Gerät braucht.", haGeraete, nil
+	}
+	return "Dieses Gerät will noch etwas wissen, zum Beispiel ein Passwort. Das fragt Home Assistant selbst; danach gibst du ihm hier seinen Raum.", haGeraete, nil
+}
+
+// einraeumen gives a device its name and its room, one that is made if need be.
+func (s *Setup) einraeumen(ctx context.Context, a auftrag) (string, string, error) {
+	a.Name, a.Neu = strings.TrimSpace(a.Name), strings.TrimSpace(a.Neu)
+	if a.ID == "" || a.Name == "" || a.Raum == "" && a.Neu == "" {
+		return "Es fehlt noch der Name oder der Raum.", "", nil
+	}
+	if a.Neu != "" {
+		da, err := s.Haus.Raeume(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		for id, name := range da { // there already, whatever its capitals
+			if strings.EqualFold(name, a.Neu) {
+				a.Raum = id
+			}
+		}
+		if a.Raum == "" {
+			if a.Raum, err = s.Haus.NeuerRaum(ctx, a.Neu); err != nil {
+				return "", "", err
+			}
+		}
+	}
+	if err := s.Haus.Benennen(ctx, a.ID, a.Name); err != nil {
+		return "", "", err
+	}
+	return "„" + a.Name + "“ hat jetzt seinen Raum.", "", s.Haus.InRaum(ctx, a.Raum, []string{a.ID})
+}
+
+// ServeHTTP is the page (GET /), where things stand (GET /stand) and a tap
+// (POST /tun): for an admin of Home Assistant, and acting only at home.
+func (s *Setup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	if r.Header.Get("Remote-Groups") != "admins" {
+		http.Error(w, saysAdmin, http.StatusForbidden)
+		return
+	}
+	ctx := daheim.NachAdresse(r)
+	switch wo := r.Method + " " + r.URL.Path; {
+	case wo == "GET /":
+		seite(w)
+	case wo != "GET /stand" && wo != "POST /tun":
+		http.NotFound(w, r)
+	case daheim.Hier(ctx) != nil:
+		sagen(w, http.StatusConflict, "Einrichten geht nur zu Hause im WLAN.")
+	case wo == "POST /tun":
+		s.getippt(w, r.WithContext(ctx))
+	default:
+		j, err := s.jetzt(ctx)
+		antwort(w, j, err)
+	}
+}
+
+func (s *Setup) getippt(w http.ResponseWriter, r *http.Request) {
+	// another page can send neither this kind of body nor this word unasked
+	if r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Sec-Fetch-Site") != "" && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+		http.Error(w, "nur von dieser Seite", http.StatusForbidden)
+		return
+	}
+	var a auftrag
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&a) != nil {
+		sagen(w, http.StatusBadRequest, "Das hat Homes nicht verstanden.")
+		return
+	}
+	satz, link, err := s.tun(r.Context(), a)
+	var j stand
+	if err == nil {
+		j, err = s.jetzt(r.Context())
+	}
+	j.Satz, j.Link = satz, link
+	antwort(w, j, err)
+}
+
+func antwort(w http.ResponseWriter, j stand, err error) {
+	switch {
+	case errors.Is(err, ha.ErrNotFound):
+		sagen(w, http.StatusNotFound, saysWeg)
+	case errors.Is(err, errUnbekannt):
+		sagen(w, http.StatusBadRequest, "Das kennt Homes Setup nicht.")
+	case err != nil:
+		protokoll.Printf("setup: Home Assistant: %v", err)
+		sagen(w, http.StatusBadGateway, saysHaus)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(j)
+	}
+}
+
+func sagen(w http.ResponseWriter, code int, satz string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]string{"fehler": satz})
+}

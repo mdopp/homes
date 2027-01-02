@@ -679,6 +679,63 @@ class Lauf:
         self.archivapp = slug
         return {"seconds to install": einbau, "rating": i.get("rating"), "memory MB": round(s["memory_usage"] / 1e6)}
 
+    def setup(self):
+        """Homes Setup: a device gets name and room, Home Assistant brings the music at one tap; only for an admin"""
+        t = time.time()
+        slug = self.app + "_setup"
+        try:
+            self.anna.sup("post", f"/store/addons/{slug}/install", None, 1500)
+        except Exception as e:
+            sagt("install said", repr(e)[:300])
+        i = warte("Homes Setup installed", lambda: (i := self.anna.sup("get", f"/addons/{slug}/info")).get("version") and i, 1500, 10)
+        einbau = round(time.time() - t)
+        self.anna.sup("post", f"/addons/{slug}/options", {"ingress_panel": True})
+        self.anna.sup("post", f"/addons/{slug}/start", None, 300)
+        p = Panel(self.anna, slug)
+        warte("its page", lambda: p.frag()[0] == 200, 120, 3)
+        ben = Panel(mit_passwort("ben"), slug)
+        assert ben.frag()[0] == 403 and ben.frag("tun", {"tun": "musik"})[0] == 403, "no admin set something up"
+        def stand():
+            c, b, _ = p.frag("stand")
+            assert c == 200, (c, b[:300])
+            return json.loads(b)
+        def tun(**was):
+            c, b, _ = p.frag("tun", was)
+            assert c == 200, (was, c, b[:300])
+            return json.loads(b)
+        g = stand()["geraete"]
+        if g:
+            j = tun(tun="raum", id=g[0]["id"], name="Probelampe", neu="Dachboden")
+            assert g[0]["id"] not in [x["id"] for x in j["geraete"]], j["geraete"][:3]
+            d = next(d for d in self.anna.ws(type="config/device_registry/list") if d["id"] == g[0]["id"])
+            r = {r["area_id"]: r["name"] for r in self.anna.ws(type="config/area_registry/list")}
+            assert (d["name_by_user"], r.get(d["area_id"])) == ("Probelampe", "Dachboden"), d
+        m = tun(tun="musik")["musik"]
+        assert m["stand"] == "laeuft", m
+        t, gesehen = time.time(), []
+        def dran():
+            m = stand()["musik"]
+            if m["satz"] not in gesehen:
+                gesehen.append(m["satz"])
+                sagt("music:", m["stand"], m["satz"])
+            assert m["stand"] != "fehler" or not sagt("broken off"), m
+            return m["stand"] in ("du", "fehler") and m
+        m = warte("the person's turn", dran, 1500, 10)
+        assert m["stand"] == "du" and m["link"].startswith("/app/"), m
+        dauer = round(time.time() - t)
+        ma = Panel(self.anna, m["link"].split("/app/")[1])  # what its first page does at the end
+        w = websocket.create_connection(ma.url.replace("http", "ws") + "ws", timeout=60, cookie="ingress_session=" + ma.sitzung)
+        w.recv()
+        w.send(json.dumps({"message_id": "1", "command": "config/onboard_complete", "args": {}}))
+        while "message_id" not in (a := json.loads(w.recv())):
+            pass
+        w.close()
+        assert "error_code" not in a, a
+        warte("the music there", lambda: stand()["musik"]["stand"] == "da", 120, 3)
+        s = self.anna.sup("get", f"/addons/{slug}/stats")
+        self.setupapp = slug
+        return {"seconds to install": einbau, "rating": i.get("rating"), "memory MB": round(s["memory_usage"] / 1e6), "devices without a room": len(g), "music after s": dauer}
+
     def trennen(self):
         """a service taken away: Homes is back without it"""
         c, b, _ = self.panel.frag("dienste", {"tun": "trennen", "id": "paperless"})
@@ -764,7 +821,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.rechte, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.menue, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.rechte, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.menue, l.modell, l.archiv, l.setup, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:
@@ -782,7 +839,7 @@ def main():
                 except Exception:
                     pass
                 break
-    json.dump({"token": getattr(getattr(l, "anna", None), "token", ""), "app": getattr(l, "app", ""), "archiv": getattr(l, "archivapp", "")}, open("/tmp/lauf.json", "w"))
+    json.dump({"token": getattr(getattr(l, "anna", None), "token", ""), "app": getattr(l, "app", ""), "archiv": getattr(l, "archivapp", ""), "setup": getattr(l, "setupapp", "")}, open("/tmp/lauf.json", "w"))
     with open(AUS + "/ergebnis.md", "w") as f:
         f.write("| Step | | Seen |\n|---|---|---|\n")
         for n, ok, r in ergebnis:

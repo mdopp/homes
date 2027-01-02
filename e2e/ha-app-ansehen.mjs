@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const HA = 'http://127.0.0.1:8123', aus = process.env.AUS;
-const { token, app, archiv } = JSON.parse(readFileSync('/tmp/lauf.json', 'utf8'));
+const { token, app, archiv, setup } = JSON.parse(readFileSync('/tmp/lauf.json', 'utf8'));
 const b = await chromium.launch();
 const c = await b.newContext({ viewport: { width: 1100, height: 760 }, locale: 'de-DE' });
 await c.addInitScript(([HA, token]) => {
@@ -92,6 +92,11 @@ try {
     const n = a.locator('a[href$="/nachrichten"]').first();
     if (await n.count()) { await n.click(); await p.setViewportSize({ width: 1500, height: 900 }); await p.waitForTimeout(1500); await a.getByText('Everything', { exact: true }).first().click({ timeout: 30000 }); await a.getByText('Treffpunkt Leuchtturm').first().click({ timeout: 30000 }); await p.waitForTimeout(1500); await p.screenshot({ path: `${aus}/l-nachrichten.png` }); }
     else console.log('the archive offers no way to the messages');
+  }
+  if (setup) {
+    await p.setViewportSize({ width: 1100, height: 760 });
+    await p.goto(`${HA}/${setup}`); await p.waitForTimeout(6000);
+    await p.screenshot({ path: `${aus}/p-setup.png` });
   }
   console.log('looked at: ok');
 } catch (e) {

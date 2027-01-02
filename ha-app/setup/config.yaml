@@ -1,0 +1,20 @@
+# Homes Setup as an app of Home Assistant OS (homes#702): an experiment. What
+# an admin does once; Home Assistant installs, this app only asks it to.
+name: Homes Setup (Experiment)
+version: "0.0.1"
+slug: homes_setup
+description: New devices get a name and a room, and music comes to the loudspeakers
+url: https://github.com/mdopp/homes/issues/702
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_title: Homes Setup
+panel_icon: mdi:home-edit-outline
+panel_admin: true
+watchdog: http://[HOST]:[PORT:8099]/healthz
+options: {}
+schema: {}
