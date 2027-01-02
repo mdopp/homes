@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/protokoll"
 )
 
 // Appliances by Home Connect are connected without the maker's cloud: the
@@ -72,12 +73,14 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 	s.mu.Unlock()
 	wert = strings.TrimSpace(wert)
 	if o == nil {
+		protokoll.Printf("setup: home connect: an answer, and no sign-in is open")
 		return "Die Anmeldung ist nicht mehr offen. Tippe beim Gerät noch einmal auf „Verbinden“.", "", nil
 	}
 	feld := "host"
 	switch {
 	case o.Link != "":
 		if feld, wert = "legacy_redirect_url", kopiert(wert); wert == "" {
+			protokoll.Printf("setup: home connect: another address")
 			return "Das ist nicht die richtige Adresse. Kopiere die, bei der „Website nicht erreichbar“ steht; sie enthält „app.home-connect.com“.", "", nil
 		}
 	case len(o.Wahl) > 0:
@@ -89,6 +92,7 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 	a, err := s.Haus.Weiter(ctx, o.ID, map[string]any{feld: wert})
 	if errors.Is(err, ha.ErrNotFound) {
 		s.merkeOffen(nil)
+		protokoll.Printf("setup: home connect: the step is gone")
 		return "Das hat zu lange gedauert. Tippe beim Gerät noch einmal auf „Verbinden“.", "", nil
 	}
 	if err != nil {
@@ -106,11 +110,7 @@ func (s *Setup) schritt(a ha.Ablauf) (string, string, error) {
 		return "Verbunden. Gib ihm jetzt noch einen Raum.", "", nil
 	case a.Art == "abort":
 		s.merkeOffen(nil)
-		return cmp.Or(map[string]string{
-			"all_setup":          "Alle Geräte aus deinem Konto sind schon verbunden.",
-			"oauth_fetch_failed": "Die Anmeldung hat nicht geklappt. Tippe noch einmal auf „Verbinden“.",
-			"auth_failed":        "Das Gerät nimmt den Schlüssel nicht an. Verbinde es in der Home-Connect-App neu und versuch es dann noch einmal.",
-		}[a.Grund], "Das hat nicht geklappt. Versuch es gleich noch einmal."), "", nil
+		return gescheitert(a), "", nil
 	case a.Schritt == "legacy_oauth_paste":
 		o.Link, _ = a.Worte["authorize_url"].(string)
 		o.Titel = "Bei Home Connect anmelden"
@@ -120,6 +120,7 @@ func (s *Setup) schritt(a ha.Ablauf) (string, string, error) {
 		o.Titel, o.Satz = "Welches Gerät?", "In deinem Konto sind mehrere."
 	case a.Schritt == "host":
 		o.Wert, _ = a.Worte["host"].(string)
+		protokoll.Printf("setup: home connect: signed in, the appliance does not answer")
 		o.Titel = "Wo ist das Gerät?"
 		o.Satz = "Die Anmeldung hat geklappt, aber das Gerät antwortet nicht. Schalte es ein und versuch es noch einmal, oder gib seine Adresse ein; sie steht in der Fritzbox unter „Heimnetz“."
 	}

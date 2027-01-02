@@ -4646,7 +4646,8 @@ the answer is the step that is open (`link` to sign in at the maker's, `wahl` of
 correct), `{"tun":"anmelden","wert":…}` answers it, `{"tun":"abbrechen"}` ends it. The password is typed only at the maker's.
 The maker then sends the browser to `https://app.home-connect.com/auth/prod?…`, which is no page: the person copies it from
 the address bar and pastes it here. Without the
-extension Home Assistant's own dialog goes on. The step is kept in memory until Homes restarts.
+extension Home Assistant's own dialog goes on. The step is kept in memory until Homes restarts. Each way it fails has
+its own sentence (`internal/setup/grund.go`) and one word with the status in the log, `setup: home connect: …`.
 
 ## Homes in Home Assistant's menu (homes ADR 0014)
 
