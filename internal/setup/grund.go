@@ -33,9 +33,10 @@ func gescheitert(a ha.Ablauf) string {
 		}
 	}
 	satz := map[string]string{
-		"all_setup":          "Alle Geräte aus deinem Konto sind schon verbunden.",
-		"oauth_fetch_failed": "Die Anmeldung hat nicht geklappt. Tippe noch einmal auf „Verbinden“.",
-		"auth_failed":        "Das Gerät nimmt den Schlüssel nicht an. Verbinde es in der Home-Connect-App neu und versuch es dann noch einmal.",
+		"all_setup":           "Alle Geräte aus deinem Konto sind schon verbunden.",
+		"oauth_fetch_failed":  "Die Anmeldung hat nicht geklappt. Tippe noch einmal auf „Verbinden“.",
+		"already_in_progress": "Home Assistant ist mit diesem Gerät schon beschäftigt. Tippe bei genau diesem Gerät noch einmal auf „Verbinden“.",
+		"auth_failed":         "Das Gerät nimmt den Schlüssel nicht an. Verbinde es in der Home-Connect-App neu und versuch es dann noch einmal.",
 	}[a.Grund]
 	wort := "unbekannt"
 	if satz != "" {

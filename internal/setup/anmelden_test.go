@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,12 @@ func (k *kueche) Ablauf(_ context.Context, id string) (ha.Ablauf, error) {
 	return ha.Ablauf{ID: id, Art: "form", Schritt: "upload", Dienst: k.funde[0].Dienst}, nil
 }
 
+func (k *kueche) Abbrechen(_ context.Context, id string) error {
+	k.tat("abbrechen", id)
+	k.funde = slices.DeleteFunc(slices.Clone(k.funde), func(f ha.Fund) bool { return f.ID == id })
+	return nil
+}
+
 func (k *kueche) Weiter(_ context.Context, id string, was map[string]any) (ha.Ablauf, error) {
 	b, _ := json.Marshal(was)
 	k.tat("weiter", id, string(b))
@@ -36,6 +43,9 @@ func (k *kueche) Weiter(_ context.Context, id string, was map[string]any) (ha.Ab
 		return ha.Ablauf{}, ha.ErrNotFound
 	}
 	a := k.folgt[0]
+	if a.Art == "create_entry" && slices.ContainsFunc(k.funde, func(f ha.Fund) bool { return f.Dienst == hausgeraet }) { // as Home Assistant does
+		a = ha.Ablauf{Art: "abort", Grund: "already_in_progress"}
+	}
 	a.ID, k.folgt = id, k.folgt[1:]
 	return a, nil
 }
@@ -82,7 +92,7 @@ func TestAnApplianceIsConnectedByASignInAtItsMaker(t *testing.T) {
 	if j = tipp(t, s, `{"tun":"anmelden","wert":"192.168.1.77"}`); j.Anmelden != nil || !strings.Contains(j.Satz, "Verbunden") {
 		t.Errorf("%+v", j)
 	}
-	soll := `einrichten homeconnect_ws; weiter a1 {"next_step_id":"legacy_oauth_region"}; weiter a1 {"region":"eu"}; weiter a1 {"legacy_redirect_url":"https://app.home-connect.com/auth/prod?code=c\u0026state=s"}; weiter a1 {"device":"g1"}; weiter a1 {"host":"192.168.1.77"}`
+	soll := `einrichten homeconnect_ws; abbrechen f1; weiter a1 {"next_step_id":"legacy_oauth_region"}; weiter a1 {"region":"eu"}; weiter a1 {"legacy_redirect_url":"https://app.home-connect.com/auth/prod?code=c\u0026state=s"}; weiter a1 {"device":"g1"}; weiter a1 {"host":"192.168.1.77"}`
 	if g := strings.Join(k.getan, "; "); g != soll {
 		t.Error(g)
 	}
@@ -161,4 +171,40 @@ func TestAFailedSignInSaysWhy(t *testing.T) {
 			t.Errorf("%s: %s | %s", roh, satz, buf.String())
 		}
 	}
+}
+
+// The find of the appliance is out of the way while its person signs in, also when it is found anew,
+// and stays on the page until it is connected.
+func TestTheFindDoesNotBlockItsOwnSignIn(t *testing.T) {
+	k, s := ofen(t, region, link, fertig)
+	tipp(t, s, `{"tun":"verbinden","id":"f1"}`)
+	k.funde = append(k.funde, ha.Fund{ID: "f9", Dienst: hausgeraet, Name: "Marke-MODELL1-0011223344"}) // it said again that it is there
+	da := func() (n int) {
+		j, _, _ := frag(t, s, "GET", "/stand", hier, "admins", "")
+		for _, f := range j.Gefunden {
+			if f.Name == "Marke MODELL1" {
+				n++
+			}
+		}
+		return n
+	}
+	if da() != 1 {
+		t.Error("shown", da(), "times")
+	}
+	if j := tipp(t, s, `{"tun":"anmelden","wert":"hcauth://auth/prod?code=c"}`); !strings.Contains(j.Satz, "Verbunden") || da() != 0 {
+		t.Errorf("%+v, shown %d times", j, da())
+	}
+	k, s = ofen(t, region, link, ha.Ablauf{Art: "abort", Grund: "oauth_fetch_failed"}, region, link, fertig)
+	tipp(t, s, `{"tun":"verbinden","id":"f1"}`)
+	tipp(t, s, `{"tun":"anmelden","wert":"hcauth://auth/prod?code=alt"}`)
+	if da() != 1 {
+		t.Error("gone after a sign-in that failed")
+	}
+	if j := tipp(t, s, `{"tun":"verbinden","id":"f1"}`); j.Anmelden == nil {
+		t.Errorf("a second try: %+v", j)
+	}
+	if j := tipp(t, s, `{"tun":"ablehnen","id":"f1"}`); j.Anmelden != nil || da() != 0 {
+		t.Errorf("hidden: %+v", j)
+	}
+	_ = k
 }
