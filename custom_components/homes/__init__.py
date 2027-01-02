@@ -15,6 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.loader import async_get_integration
 
+from .aufraeumen import aufraeumen, zurueck
 from .aussehen import NAME, THEMA
 from .bruecke import Anmelden, Seiten, Sitzungen, menue
 
@@ -55,6 +56,9 @@ async def async_setup_entry(hass, entry) -> bool:
     if entry.data.get("aussehen"):
         await hass.services.async_call("frontend", "set_theme", {"name": NAME, "name_dark": NAME}, blocking=True)
 
+    if entry.data.get("aufraeumen"):
+        aufraeumen(hass, entry, wo["da"])
+
     async def nachsehen(_jetzt):
         """A service came or went: the menu follows. Homes away for a moment changes nothing."""
         if (neu := await holen()) is not None and neu != punkte:
@@ -72,7 +76,8 @@ async def async_unload_entry(hass, entry) -> bool:
 
 
 async def async_remove_entry(hass, entry) -> None:
-    """Gone for good: the look too."""
+    """Gone for good: the look too, and Home Assistant's own entries are back."""
+    zurueck(hass, entry)
     if hass.data[frontend.DATA_THEMES].pop(NAME, None) and entry.data.get("aussehen"):
         await hass.services.async_call("frontend", "set_theme", {"name": "default", "name_dark": "default"}, blocking=True)
     hass.bus.async_fire("themes_updated")

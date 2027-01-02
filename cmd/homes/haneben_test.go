@@ -5,13 +5,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/reitti"
 )
 
 // Home Assistant's menu gets a person's everyday pages and nothing of an
@@ -23,9 +27,9 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 	s.proxySecret, s.publicURL, s.laibURL = "vorn", "https://www.example.org", "https://laib.example"
 	s.napi.Einrichtung.Admins = einrichten.OpenAdmins(t.TempDir())
 	s.napi.Einrichtung.SahAdmin("anna", true)
-	ohne := len(tabelle(s))
+	ohne, liste := len(tabelle(s)), filepath.Join(t.TempDir(), "kennungen.json")
 	var err error
-	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir()); err != nil {
+	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir(), liste); err != nil {
 		t.Fatal(err)
 	}
 	s.haAusweis = haPersonen(false, s.haVerbunden, &s.napi)
@@ -111,12 +115,27 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 	if w := hier("POST", "/ha-verbinden", "anna", url.Values{"tun": {"trennen"}}); w.Code != 200 || dort("GET", "/napi/einkauf", "id-a").Code != http.StatusForbidden {
 		t.Error("ended, and still in")
 	}
+	// the household's sign-in names ben by his number: no question; anna ended it, so she is asked
+	os.WriteFile(liste, []byte(`{"nr-a":"anna","nr-b":"ben"}`), 0o644)
+	if w := dort("GET", "/napi/einkauf", "id-b", haapp.Nummer, "nr-b"); w.Code != 200 {
+		t.Error("the sign-in's word does not count:", w.Code)
+	}
+	if w := dort("GET", "/napi/einkauf", "id-a", haapp.Nummer, "nr-a"); w.Code != http.StatusForbidden {
+		t.Error("ended, and in by the number:", w.Code)
+	}
+	if w := dort("GET", "/", "id-c", haapp.Nummer, "nr-c"); !strings.Contains(w.Body.String(), "von allein") {
+		t.Error("somebody new is not told to wait:", w.Body)
+	}
+	gone["ben"] = true
+	if w := dort("GET", "/napi/einkauf", "id-b", haapp.Nummer, "nr-b"); w.Code != http.StatusForbidden {
+		t.Error("removed from the household, and in by the number:", w.Code)
+	}
 	var me struct{ Menue []haapp.Punkt }
 	if json.Unmarshal(dort("GET", "/bereit", "").Body.Bytes(), &me); len(me.Menue) < 4 {
 		t.Error("the menu:", me.Menue)
 	}
 	for _, p := range me.Menue {
-		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || (p.Pfad == "laib") != p.Admin {
+		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || slices.Contains([]string{"laib", "homes-setup"}, p.Pfad) != p.Admin {
 			t.Errorf("%+v", p)
 		}
 	}
@@ -141,5 +160,36 @@ func TestNoRecipesInTheMenuWithoutAShoppingList(t *testing.T) {
 		if got != mit {
 			t.Errorf("a shopping list %v: recipes offered %v", mit, got)
 		}
+	}
+}
+
+// Photos and places open their own pages, and only where the house has them.
+func TestPhotosAndPlacesInTheMenuAreLinks(t *testing.T) {
+	s := leafSite(t)
+	s.gesichter, s.napi.Reitti = &gesichter.Gesichter{Web: "https://photos.example"}, &reitti.Reitti{PublicURL: "https://reitti.example"}
+	links := func() (out []string) {
+		for _, p := range haMenue(s) {
+			if p.Link != "" && !p.Admin && p.Pfad != "sehen" {
+				out = append(out, p.Name+" "+p.Link)
+			}
+		}
+		return out
+	}
+	if got := links(); !slices.Equal(got, []string{"Fotos https://photos.example", "Wo ich war https://reitti.example"}) {
+		t.Error(got)
+	}
+	film := func() bool {
+		return slices.ContainsFunc(haMenue(s), func(p haapp.Punkt) bool { return p.Pfad == "sehen" && p.Link == "https://media.example.org" })
+	}
+	if s.domain = "example.org"; film() != (s.napi.Sammlung != nil) {
+		t.Error("films offered by a house without Jellyfin, or missing")
+	}
+	s.domain = ""
+	if film() {
+		t.Error("films without an address")
+	}
+	s.gesichter, s.napi.Reitti = nil, nil
+	if got := links(); len(got) > 0 {
+		t.Error("offered without them:", got)
 	}
 }

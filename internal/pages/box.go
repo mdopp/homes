@@ -55,7 +55,7 @@ type boxPage struct{ path, name, title string }
 // their own handlers.
 var boxPages = []boxPage{
 	{"/box", "Übersicht", ""},
-	{haushaltPath, "Haushalt", "Haushalt"},
+	{HaushaltPfad, "Haushalt", "Haushalt"},
 	{"/box/personen", "Haushalt", "Personen"},
 	{"/box/nutzung", "Haushalt", "Nutzung"},
 	{moduleBoxPath, "Haushalt", "Was Homes kann"}, // ADR 0001 H7: every module, its backend, its wish, its switch

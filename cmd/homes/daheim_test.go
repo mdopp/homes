@@ -278,6 +278,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"pages/ha_personen.go":     1, // a person in Home Assistant's app: by the address, a child held to their rooms (homes#702)
 		"einkauf/homeassistant.go": 1, // the shopping list where it is Home Assistant's own (homes#702): todo.* only, no device; the owner decides before it is merged
 		"telefon/telefon.go":       1, // a phone's registration in HA removed: nothing is switched
+		"pages/ha_raeume.go":       1, // a person's page in Home Assistant's menu, at home only: what a guest may be given, no door, garage or lock (owner 2027-01-02)
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("the permission to act on the house is given in %v, want %v", got, want)

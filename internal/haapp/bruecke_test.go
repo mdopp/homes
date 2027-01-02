@@ -49,7 +49,7 @@ func TestTheExtensionsDoor(t *testing.T) {
 	}
 	// beside Home Assistant its names and admins say nothing
 	fremd := 0
-	b.Wer = func(id string) string { return map[string]string{"id-a": "anna"}[id] }
+	b.Wer = func(id, _ string) string { return map[string]string{"id-a": "anna"}[id] }
 	b.Fremd = http.HandlerFunc(func(http.ResponseWriter, *http.Request) { fremd++ })
 	if frag(b, "/", "X-Remote-User-Name", "anna", "X-Remote-User-Id", "id-b"); da != nil || fremd != 1 {
 		t.Error("taken by the name")

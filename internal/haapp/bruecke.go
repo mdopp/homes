@@ -22,6 +22,8 @@ const (
 	Rechner = "172.30.32.1"
 	// bruecke is the header with the extension's key.
 	bruecke = "X-Homes-Schluessel"
+	// Nummer is the header with the number the household's sign-in gave the person.
+	Nummer = "X-Remote-User-Nummer"
 )
 
 // Punkt is one entry of Home Assistant's menu: Homes' parts, or a program
@@ -43,10 +45,11 @@ type Bruecke struct {
 	Secret string // what lets a request in at Weiter
 	Menue  []Punkt
 	Paket  []byte // the extension itself, for who installs it there
-	// Wer is the person of Homes behind a user's id there, "" for nobody yet:
+	// Wer is the person of Homes behind a user there, by its id or the number of
+	// the household's sign-in, "" for nobody yet:
 	// Fremd answers then, and nobody is an admin by this way. Without Wer
 	// Home Assistant's own names and admins hold.
-	Wer    func(id string) string
+	Wer    func(id, nummer string) string
 	Fremd  http.Handler
 	Weiter http.Handler
 }
@@ -68,7 +71,7 @@ func (b Bruecke) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Header.Del(bruecke)
 	if b.Wer != nil {
-		wer := b.Wer(r.Header.Get("X-Remote-User-Id"))
+		wer := b.Wer(r.Header.Get("X-Remote-User-Id"), r.Header.Get(Nummer))
 		if wer == "" {
 			b.Fremd.ServeHTTP(w, r)
 			return

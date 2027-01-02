@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mdopp/homes"
+	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/napi"
@@ -33,7 +34,7 @@ func haVerbunden(dir string) *haapp.Verbunden {
 	if haSchluessel() == "" {
 		return nil
 	}
-	v, err := haapp.VerbundenIn(dir)
+	v, err := haapp.VerbundenIn(dir, os.Getenv("HOMES_HA_KENNUNGEN"))
 	if err != nil {
 		protokoll.Printf("homes: ha: no entries in Home Assistant's menu, who is who cannot be read: %v", err)
 		return nil
@@ -62,8 +63,7 @@ func haPersonen(alsApp bool, v *haapp.Verbunden, cfg *napi.Config) *haapp.Auswei
 }
 
 // haNapi is what the pages ask of the app's API; nothing else of it is behind
-// Home Assistant: nothing an admin does, and nothing that acts on the house,
-// which Home Assistant does itself.
+// Home Assistant: nothing an admin does, and nothing that acts on the house.
 var haNapi = []string{
 	"GET /napi/einkauf", "POST /napi/einkauf", "GET /napi/rezepte",
 	"GET /napi/notizen", "POST /napi/notizen", "POST /napi/merken",
@@ -78,8 +78,11 @@ func haAlltag(s site, f pages.StartConfig) []modul.Route {
 		return nil
 	}
 	rs := []modul.Route{
-		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(map[string]bool{"#musik": s.napi.Sammlung != nil, "#dokumente": f.Docs != nil, "#kontakte": f.Contacts != nil})},
+		{Muster: "GET " + haapp.Pfad, Handler: pages.HAAlltag(map[string]bool{"#raeume": f.HA != nil, "#musik": s.napi.Sammlung != nil, "#dokumente": f.Docs != nil, "#kontakte": f.Contacts != nil})},
 		{Muster: "GET " + haapp.Pfad + "/folgen", Handler: pages.HAFolgen(f)},
+	}
+	if f.HA != nil {
+		rs = append(rs, modul.Route{Muster: "GET " + haapp.Pfad + "/raeume", Handler: pages.HARaeume(f)}, modul.Route{Muster: "POST " + haapp.Pfad + "/raeume", Handler: pages.HARaeume(f)})
 	}
 	weiter := s.haAusweis.Weiter(napi.Handler(s.napi))
 	for _, m := range haNapi {
@@ -132,12 +135,25 @@ func haMenue(s site) []haapp.Punkt {
 		}
 		return ""
 	}
+	dazu("zuhause", "Zuhause", "mdi:home-outline", wenn(f.HA != nil, "raeume"))
 	dazu("einkauf-rezepte", "Einkauf & Rezepte", "mdi:basket-outline", wenn(f.Einkauf != nil, "einkauf"), wenn(f.Einkauf != nil && f.Notes != nil, "rezepte"))
 	dazu("hoeren", "Hören", "mdi:headphones", wenn(f.Podcasts != nil, "hoeren"), wenn(s.napi.Sammlung != nil, "musik"))
 	dazu("notizen-dokumente", "Notizen & Dokumente", "mdi:file-document-outline", wenn(f.Notes != nil, "notizen"), wenn(f.Docs != nil, "dokumente"))
 	dazu("kontakte", "Kontakte", "mdi:account-multiple-outline", wenn(f.Contacts != nil, "kontakte"))
+	if web := einrichten.Web("media", s.domain); s.napi.Sammlung != nil && web != "" { // the collection is Jellyfin's
+		out = append(out, haapp.Punkt{Pfad: "sehen", Name: "Sehen", Bild: "mdi:movie-open-outline", Link: web, Text: "Filme und Serien aus Jellyfin auf dieser Box. Es öffnet sich in einem neuen Tab und fragt dort, wer du bist."})
+	}
+	if s.gesichter != nil && s.gesichter.Web != "" {
+		out = append(out, haapp.Punkt{Pfad: "fotos", Name: "Fotos", Bild: "mdi:image-multiple-outline", Link: s.gesichter.Web, Text: "Deine Fotos und Videos liegen in Immich auf dieser Box. Es öffnet sich in einem neuen Tab."})
+	}
+	if s.napi.Reitti != nil && s.napi.Reitti.PublicURL != "" {
+		out = append(out, haapp.Punkt{Pfad: "standort", Name: "Wo ich war", Bild: "mdi:map-marker-path", Link: s.napi.Reitti.PublicURL, Text: "Deine Wege und Orte. Die Seite öffnet sich in einem neuen Tab und fragt dort, wer du bist."})
+	}
 	if len(f.Archive) > 0 && f.ArchivURL != "" {
 		out = append(out, haapp.Punkt{Pfad: "archiv", Name: "Archiv", Bild: "mdi:archive-outline", Link: f.ArchivURL, Text: "Deine Nachrichten und Mails liegen verschlüsselt in deinem eigenen Archiv. Es öffnet sich in einem neuen Tab und fragt dort noch einmal, ob du es bist."})
+	}
+	if s.publicURL != "" && s.napi.Einrichtung != nil {
+		out = append(out, haapp.Punkt{Pfad: "homes-setup", Name: "Homes Setup", Bild: "mdi:home-edit-outline", Link: strings.TrimRight(s.publicURL, "/") + pages.HaushaltPfad, Admin: true, Text: "Personen und Gäste einladen, Telefone verbinden, die Adresse des Hauses. Die Seite öffnet sich in einem neuen Tab und fragt dort, ob du Admin bist."})
 	}
 	if s.laibURL != "" {
 		out = append(out, haapp.Punkt{Pfad: "laib", Name: "Laib", Bild: "mdi:bread-slice-outline", Link: s.laibURL, Admin: true, Text: "Laib hält die Box in Ordnung: Freigaben, Updates und Sicherungen. Die Seite öffnet sich in einem neuen Tab."})
@@ -153,8 +169,8 @@ func haBruecke(s site, key string, dort []modul.Route, fort func(login string) b
 	}
 	s.proxySecret = rand.Text() // its own: what this door lets in is nobody at the other
 	return haapp.Bruecke{Key: key, Secret: s.proxySecret, Menue: haMenue(s), Paket: paket, Fremd: pages.HAFremd(s.haVerbunden, s.publicURL), Weiter: aufstellen(s, dort),
-		Wer: func(id string) string {
-			if l := s.haVerbunden.Login(cmp.Or(id, "-")); l != "" && !fort(l) {
+		Wer: func(id, nummer string) string {
+			if l := s.haVerbunden.Login(cmp.Or(id, "-"), nummer); l != "" && !fort(l) {
 				return l
 			}
 			return ""
