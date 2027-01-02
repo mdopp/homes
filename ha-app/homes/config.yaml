@@ -1,6 +1,6 @@
 # Homes as an app of Home Assistant OS (homes#702): an experiment.
 name: Homes (Experiment)
-version: "0.0.9"
+version: "0.0.10"
 slug: homes
 description: Shopping, recipes, notes, podcasts and guests on one page, and an old tablet as a display for a room
 url: https://github.com/mdopp/homes/issues/702

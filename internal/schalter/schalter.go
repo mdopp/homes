@@ -88,7 +88,7 @@ func refuse(code int, reason string) error { return &Refusal{code, reason} }
 func Do(ctx context.Context, c *ha.Client, entityID, service string, data map[string]any, confirmed bool) (string, error) {
 	unterwegs := daheim.HatSchluessel(ctx)
 	if !unterwegs {
-		if err := daheim.Pruefen(ctx); err != nil { // before „wirklich öffnen?“ is asked for nothing
+		if err := daheim.Ziel(ctx, entityID); err != nil { // before „wirklich öffnen?“ is asked for nothing
 			return "", err
 		}
 	}

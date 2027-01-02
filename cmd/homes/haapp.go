@@ -83,6 +83,14 @@ func haWahl(alsApp bool, dir string) *haapp.Speicher {
 	return s
 }
 
+// haMenschen is who is who there; nil without the app.
+func haMenschen(alsApp bool, dir string) *haapp.Menschen {
+	if !alsApp {
+		return nil
+	}
+	return haapp.MenschenIn(dir)
+}
+
 // haRouten are the pages only Homes as Home Assistant's app has.
 func haRouten(s site, f pages.StartConfig) []modul.Route {
 	if !s.alsApp || f.Anzeigen == nil {
@@ -105,6 +113,11 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 		{Muster: "GET " + haapp.Pfad + "/qr.png", Handler: http.HandlerFunc(pages.HAQR), Klasse: modul.Admin},
 		{Muster: "GET " + pages.DisplayPfad, Handler: http.HandlerFunc(pages.Display), Klasse: modul.Offen},
 	}
+	rs = append(rs,
+		modul.Route{Muster: "GET " + haapp.Pfad + "/raeume", Handler: pages.HARaeume(f), Klasse: modul.Person},
+		modul.Route{Muster: "POST " + haapp.Pfad + "/raeume", Handler: pages.HARaeume(f), Klasse: modul.Person},
+		modul.Route{Muster: "GET " + haapp.Pfad + "/personen", Handler: pages.HAPersonen(f, s.haMenschen), Klasse: modul.Admin},
+		modul.Route{Muster: "POST " + haapp.Pfad + "/personen", Handler: pages.HAPersonen(f, s.haMenschen), Klasse: modul.Admin})
 	weiter := s.haAusweis.Weiter(napi.Handler(s.napi))
 	for _, m := range haNapi {
 		art, pfad, _ := strings.Cut(m, " ")
@@ -112,6 +125,11 @@ func haRouten(s site, f pages.StartConfig) []modul.Route {
 			f.Einrichtung.SahAdmin(r.Header.Get("Remote-User"), slices.Contains(strings.Split(r.Header.Get("Remote-Groups"), ","), "admins")) // the guests are an admin's
 			weiter(w, r)
 		})})
+	}
+	for i := range rs {
+		if rs[i].Klasse == modul.Person { // who it is decides, in one place for all of them
+			rs[i].Handler = pages.HAPerson(f, s.haMenschen, rs[i].Handler)
+		}
 	}
 	return rs
 }
@@ -132,7 +150,7 @@ var haNapi = []string{
 
 // haTueren are where Homes listens and to what: as Home Assistant's app it
 // opens the panel's door until ctx ends and gives back the house's.
-func haTueren(ctx context.Context, alsApp bool, secret, addr string, mux http.Handler) (string, http.Handler) {
+func haTueren(ctx context.Context, alsApp bool, secret, addr string, menschen *haapp.Menschen, mux http.Handler) (string, http.Handler) {
 	if !alsApp {
 		return addr, mux
 	}
@@ -146,7 +164,7 @@ func haTueren(ctx context.Context, alsApp bool, secret, addr string, mux http.Ha
 			protokoll.Fatalf("homes: ha-app: the panel: %v", err)
 		}
 	}()
-	return ":" + haapp.HausPort, haapp.Haus(mux)
+	return ":" + haapp.HausPort, haapp.Haus(secret, menschen, mux)
 }
 
 // haAssistent opens the assistant's door and tells Home Assistant of it, which

@@ -104,7 +104,7 @@ func Tuer(secret string, next http.Handler) http.Handler {
 		if host := h.Get("X-Forwarded-Host"); host != "" { // the address in the browser: a change must come from it
 			r.Host = host
 		}
-		if wer := cmp.Or(h.Get("X-Remote-User-Name"), h.Get("X-Remote-User-Id")); wer != "" {
+		if wer := cmp.Or(h.Get("X-Remote-User-Name"), h.Get("X-Remote-User-Id")); wer != "" && !strings.HasPrefix(wer, linkLogin) {
 			h.Set("Remote-User", wer)
 			h.Set("Remote-Name", cmp.Or(h.Get("X-Remote-User-Display-Name"), wer))
 			h.Set("X-Homes-Proxy", secret)
@@ -156,10 +156,12 @@ func imHaus(p string) bool {
 }
 
 // Haus is the network's door. There is no proxy before it, so it says itself
-// where a request comes from.
-func Haus(next http.Handler) http.Handler {
+// where a request comes from. A person with a link of their own gets the
+// panel's pages through it, with secret (ich).
+func Haus(secret string, menschen *Menschen, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if path.Clean("/"+r.URL.Path) != r.URL.Path || !imHaus(r.URL.Path) {
+		sauber, mensch := path.Clean("/"+r.URL.Path), strings.HasPrefix(r.URL.Path, IchPfad)
+		if sauber != r.URL.Path && r.URL.Path != IchPfad || !mensch && !imHaus(r.URL.Path) {
 			http.NotFound(w, r)
 			return
 		}
@@ -168,6 +170,10 @@ func Haus(next http.Handler) http.Handler {
 			r.Header.Del(k)
 		}
 		r.Header.Set("X-Forwarded-For", von(r))
+		if mensch {
+			ich(w, r, secret, menschen, next)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }

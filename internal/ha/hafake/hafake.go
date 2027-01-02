@@ -1417,6 +1417,12 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 				}
 				h.horcht[art] = append(h.horcht[art], horcher{c, m["id"]})
 			}
+		case "config/auth/list": // two people, one of them an admin, Home Assistant's own and one switched off
+			konto := func(id, login, name, gruppe string, da, eigen bool) map[string]any {
+				return map[string]any{"id": id, "username": login, "name": name, "is_owner": false, "is_active": da, "system_generated": eigen, "group_ids": []string{gruppe}}
+			}
+			result = []map[string]any{konto("1", "anna", "Anna", "system-admin", true, false), konto("2", "ben", "Ben", "system-users", true, false),
+				konto("3", "", "Supervisor", "system-admin", true, true), konto("4", "cora", "Cora", "system-users", false, false)}
 		case "config/area_registry/list":
 			result = h.areas
 		case "config/device_registry/list":

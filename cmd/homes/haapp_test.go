@@ -3,12 +3,14 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/mdopp/homes/internal/anzeige"
 	"github.com/mdopp/homes/internal/einrichten"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/modul"
 )
 
 // The panel of Home Assistant asks as the signed-in person, only what haNapi
@@ -39,6 +41,7 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 	}
 	s.alsApp = true
 	s.haAusweis = haPersonen(true, &s.napi)
+	s.haMenschen = haMenschen(true, t.TempDir())
 	h := routes(s)
 	const hier = "http://ha.test"
 	for _, f := range []struct {
@@ -68,6 +71,23 @@ func TestThePanelReachesWhatItsPagesNeedAndNoMore(t *testing.T) {
 			if c := frag(h, art, pfad, "anna", "admins", ""); c == 404 {
 				t.Errorf("the panel asks for %s, and it is not there", pfad)
 			}
+		}
+	}
+	// a child gets their own parts and is refused every other, one by one
+	if err := s.haMenschen.Setzen("", "kim", "Kim", haapp.Kind, nil); err != nil {
+		t.Fatal(err)
+	}
+	h = routes(s)
+	eigene := []string{"GET ", "GET /raeume", "POST /raeume", "GET /folgen"}
+	for _, r := range haRouten(s, familyOf(s)) {
+		art, pfad, _ := strings.Cut(r.Muster, " ")
+		pfad, ok := strings.CutPrefix(pfad, haapp.Pfad)
+		if !ok || r.Klasse != modul.Person {
+			continue
+		}
+		soll := slices.Contains(eigene, art+" "+pfad) || strings.HasPrefix(pfad, "/napi/einkauf") || strings.HasPrefix(pfad, "/napi/hoeren/")
+		if c := frag(h, art, strings.NewReplacer("{", "", "}", "").Replace(pfad), "kim", "", hier); (c != 403) != soll {
+			t.Errorf("%s for a child: %d", r.Muster, c)
 		}
 	}
 	if c := frag(h, "GET", "/napi/einkauf", "", "", ""); c != 403 {

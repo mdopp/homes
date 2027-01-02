@@ -16,6 +16,24 @@ läuft.
 4. Sag in Homes, in welchem Raum es steht. Die Räume sind die Bereiche aus Home
    Assistant.
 
+## Wer darf was
+
+Unter **Personen** sagt ein Admin, was jemand darf. Alles gilt nur zu Hause im
+WLAN.
+
+| | schaltet | sieht | richtet ein |
+|---|---|---|---|
+| Admin (in Home Assistant) | das ganze Haus | alles Gemeinsame und eigene Sachen | ja |
+| Familie | das ganze Haus | alles Gemeinsame und eigene Sachen | nein |
+| Kind | nur die Räume, die du wählst | Einkaufsliste und eigene Sachen | nein |
+
+- Türen, Tore und Schlösser schaltet Homes nie. Das geht nur in Home Assistant.
+- Wer kein Konto in Home Assistant hat, bekommt einen eigenen Link als Code zum
+  Scannen. Ein neuer Link macht den alten ungültig.
+- Das gilt für den Weg über Homes. Wer ein Konto in Home Assistant hat, kann
+  dort weiterhin alles schalten, was Home Assistant zulässt. Gib einem Kind
+  deshalb besser einen Link als ein Konto.
+
 ## Gut zu wissen
 
 - Die Displays gehen nur zu Hause im WLAN. Port 8650 gehört nicht ins Internet.

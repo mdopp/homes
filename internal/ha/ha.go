@@ -96,7 +96,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 // doMit is do with a client of its own patience.
 func (c *Client) doMit(ctx context.Context, hc *http.Client, method, path string, query url.Values, body, out any) error {
 	if method != http.MethodGet {
-		if err := daheim.Pruefen(ctx); err != nil {
+		if err := daheim.Ziel(ctx, ziele(path, body)...); err != nil {
 			return err
 		}
 	}

@@ -2,7 +2,7 @@ package pages
 
 const haAlltagStil = `<style>.hz{display:grid;place-items:center;width:48px;height:48px;margin-left:-12px;color:var(--text)}.hz[hidden]{display:none}body{padding-bottom:24px}.hk{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin:16px 0}.hk a{display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 16px;border-radius:var(--radius-m);background:var(--card);color:var(--text);text-decoration:none;font-weight:600}.hk svg{width:26px;height:26px;color:var(--accent);flex:none}` +
 	`.zl{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;border-radius:0}.zl>span{flex:1;min-width:0;overflow-wrap:anywhere}.zl small{display:block;color:var(--muted)}.zl input{width:24px;height:24px;flex:none}.ab{text-decoration:line-through;color:var(--muted)}.dazu{display:flex;gap:8px;margin:12px 0}.dazu input{flex:1;min-width:0;min-height:48px}.weg{background:none;border:0;color:var(--muted);min-width:44px;min-height:44px;font-size:1.2rem}` +
-	`.reihe{display:flex;gap:8px;flex-wrap:wrap}.karte{background:var(--card);border-radius:var(--radius-m);padding:16px;margin:12px 0}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.ich{text-align:right;margin:16px 0 8px 48px;font-weight:600}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}</style>`
+	`.reihe{display:flex;gap:8px;flex-wrap:wrap}.karte{background:var(--card);border-radius:var(--radius-m);padding:16px;margin:12px 0}textarea{width:100%;min-height:40vh;font:inherit}#spieler{position:sticky;bottom:0;background:var(--card);border-radius:var(--radius-l,16px);padding:14px 16px;display:grid;gap:10px;margin-top:20px}#spieler[hidden]{display:none}#spieler audio{width:100%}.leise{color:var(--muted)}.ich{text-align:right;margin:16px 0 8px 48px;font-weight:600}.bu{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;background:var(--card)}.text{overflow-wrap:anywhere}.text img{max-width:100%}.an{appearance:none;width:52px!important;height:30px!important;border-radius:15px;background:var(--muted);position:relative}.an::after{content:'';position:absolute;width:24px;height:24px;border-radius:50%;background:var(--bg);left:3px;top:3px;transition:left .15s}.an:checked{background:var(--accent)}.an:checked::after{left:25px}.hell{width:100%;min-height:44px;accent-color:var(--accent)}.karte>summary{cursor:pointer;list-style:none}.karte>summary::-webkit-details-marker{display:none}.karte>summary::after{content:'▸';color:var(--muted)}.karte[open]>summary::after{content:'▾'}.karte>div+button,.karte>div+.reihe{margin-top:16px}.qr{display:block;width:220px;max-width:100%;border-radius:var(--radius-s,12px);margin:12px 0}</style>`
 
 const haAlltagSkript = `(()=>{
 const g=i=>document.getElementById(i),T=g('teil'),STUMM='Homes antwortet gerade nicht. Versuch es gleich noch einmal.';
@@ -29,6 +29,38 @@ const karten=(o,liste,pfad,neu)=>{for(const k of liste||[]){if(!(k.zeilen||[]).l
  o.append(s)}};
 let lauf=0;
 const teile={
+ async raeume(o){
+  const malen=j=>{o.textContent='';
+   if(!j.daheim)o.append(el('p','Schalten geht nur zu Hause im WLAN.','leise'));
+   if(!j.raeume.length)o.append(el('p','Hier gibt es noch nichts zu schalten. Was in Home Assistant einem Bereich zugeordnet ist, steht dann hier.','leise'));
+   const tun=async(d,was,data)=>{try{malen(await frag('raeume',{id:d.id,tun:was,data}));sagt('')}catch(e){sagt(e.message);throw e}};
+   for(const r of j.raeume){const s=el('section',null,'karte');s.append(el('h2',r.name));
+    for(const d of r.dinge){const z=el('div',null,'zl'),t=el('span',d.name);t.append(el('small',d.stand));z.append(t);
+     if(d.art==='cover'){for(const[w,k]of[['Auf','open_cover'],['Stopp','stop_cover'],['Zu','close_cover']]){const b=knopf(w,()=>tun(d,'cover.'+k));b.setAttribute('aria-label',d.name+': '+w);z.append(b)}s.append(z);continue}
+     const i=el('input');i.type='checkbox';i.className='an';i.setAttribute('role','switch');i.checked=d.an;i.setAttribute('aria-label',d.name);
+     i.addEventListener('change',()=>{i.disabled=true;tun(d,d.art+(i.checked?'.turn_on':'.turn_off')).catch(()=>{i.checked=d.an;i.disabled=false})});z.append(i);s.append(z);
+     if(d.an&&d.hell!=null){const h=el('input',null,'hell');h.type='range';h.min=1;h.max=100;h.value=d.hell;h.setAttribute('aria-label',d.name+': Helligkeit');h.addEventListener('change',()=>tun(d,'light.turn_on',{brightness_pct:+h.value}).catch(()=>{h.value=d.hell}));s.append(h)}}
+    o.append(s)}};
+  malen(await frag('raeume'))},
+ async personen(o){let j=await frag('personen');const A={admin:'Admin',familie:'Familie',kind:'Kind'};
+  const waehlen=(s,art,da)=>{const w=el('select');w.setAttribute('aria-label','Was die Person ist');for(const k of['familie','kind'])w.append(new Option(A[k],k,false,k===art));
+   const p=el('p',null,'leise'),r=el('div'),b=[];for(const x of j.alle){const l=el('label',null,'zl'),i=el('input');i.type='checkbox';i.value=x;i.checked=da.includes(x);l.append(i,el('span',x));b.push(i);r.append(l)}
+   const zeig=()=>{const k=w.value==='kind';r.hidden=!k;p.textContent=k?'Schaltet nur in diesen Räumen und sieht nur eigene Sachen:':'Schaltet zu Hause alles. Einrichten dürfen nur Admins.'};w.addEventListener('change',zeig);zeig();s.append(w,p,r);
+   return()=>({art:w.value,raeume:w.value==='kind'?b.filter(i=>i.checked).map(i=>i.value):[]})};
+  const malen=()=>{o.textContent='';
+   if(j.link){const s=el('section',null,'karte'),q=el('img');q.alt='QR-Code';q.src=j.qr;q.className='qr';s.append(el('b','Der Zugang für '+j.fuer),el('p','Scanne das mit dem Gerät der Person. Der Code steht nur jetzt hier; wer ihn hat, kommt damit hinein.','leise'),q,el('p',j.link,'text leise'));o.append(s)}
+   const tun=async(was,gut,fuer)=>{j=await frag('personen',Object.assign({wo:location.hostname},was));j.fuer=fuer;malen();sagt(gut);if(j.link)scrollTo(0,0)};
+   for(const m of j.leute){const s=el('details',null,'karte'),u=el('summary',null,'zl'),t=el('span',m.name);
+    t.append(el('small',A[m.art]+(m.art==='kind'?' · '+(m.raeume.join(', ')||'noch kein Raum'):'')+(m.konto?'':' · mit eigenem Link')));u.append(t);s.append(u);
+    if(m.art==='admin'){s.append(el('p','Darf alles, auch einrichten. Das stellst du in Home Assistant unter Personen ein.','leise'));o.append(s);continue}
+    const was=waehlen(s,m.art,m.raeume),r=el('div',null,'reihe');r.append(knopf('Speichern',()=>tun(Object.assign({tun:'setzen',id:m.id||'',konto:m.konto||'',name:m.name},was()),'Gespeichert.')));
+    if(!m.konto){let a=false,b=false;r.append(knopf('Neuer Link',async()=>{if(!a){a=true;sagt('Der alte Link und alle Geräte damit gelten dann nicht mehr. Tippe noch einmal.');return}await tun({tun:'link',id:m.id},'',m.name)}),
+     knopf('Entfernen',async()=>{if(!b){b=true;sagt('Wirklich entfernen? Tippe noch einmal.');return}await tun({tun:'weg',id:m.id},'Entfernt.')}))}
+    s.append(r);o.append(s)}
+   const s=el('section',null,'karte'),n=el('input');n.placeholder='Name';n.setAttribute('aria-label','Name der neuen Person');n.style.cssText='display:block;width:100%;min-height:48px;margin:12px 0';
+   s.append(el('b','Jemand ohne Konto in Home Assistant'),el('p','Kommt mit einem eigenen Link hinein, nur zu Hause im WLAN.','leise'),n);const was=waehlen(s,'kind',[]);
+   s.append(knopf('Zugang anlegen',()=>tun(Object.assign({tun:'neu',name:n.value},was()),'',n.value)));o.append(s)};
+  malen()},
  async einkauf(o,frisch){
   let l=(await frag('napi/einkauf')).listen||[],wahl=0;
   const tun=async a=>{a.id=id();const j=await frag('napi/einkauf',{aenderungen:[a]});if((j.abgelehnt||[]).length)throw new Error(j.abgelehnt[0].fehler);l=j.listen||[];malen()};
@@ -122,7 +154,7 @@ const teile={
    if(!r.length)f.append(el('p','In keinem Raum gibt es etwas, das ein Gast schalten darf.','leise'));
    f.append(knopf('Link erstellen',async()=>{j=await frag('napi/gaeste',{tun:'neu',name:n.value,raum:r.filter(i=>i.checked).map(i=>i.value),geraet:[],musik:[],liste:[],bis:''});malen();sagt(j.satz||'')}));o.append(f)};
   malen()}};
-const namen={fragen:'Fragen',einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
+const namen={raeume:'Räume',personen:'Personen',fragen:'Fragen',einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
 const los=async still=>{const ich=++lauf,h=location.hash.slice(1),[was,arg,...r]=h.split('/'),da=namen[was];
  g('blatt').hidden=!!da;T.hidden=!da;g('name').textContent=da||'Homes';document.querySelector('.hz').hidden=!da;if(!still)sagt('');
  if(!da){g('karten').textContent='';frag('napi/fuer-dich').then(j=>{if(ich===lauf)karten(g('karten'),j.karten,'napi/fuer-dich',()=>los())}).catch(()=>{});return}

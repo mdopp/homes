@@ -48,7 +48,7 @@ func TestThePanelTakesThePersonFromTheSupervisorAlone(t *testing.T) {
 
 func TestTheHousesDoorShowsOnlyWhatADisplayOrAGuestNeeds(t *testing.T) {
 	var sah *http.Request
-	h := Haus(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sah = r }))
+	h := Haus("", MenschenIn(t.TempDir()), http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sah = r }))
 	for p, darf := range map[string]bool{"/napi/anzeige": true, "/napi/anzeige/bild.png": true, "/display": true, "/gast/kobo": true, "/gast/abc": true, "/healthz": true,
 		"/": false, "/start": false, "/ha-app": false, "/napi/anzeigen": false, "/napi/kann": false, "/mcp/haushalt": false, "/gast": false, "/napi/anzeige/../kann": false, "//display": false} {
 		sah = nil

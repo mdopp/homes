@@ -27,6 +27,7 @@ const haZurueck = `<svg width=24 height=24` + symbolStrich + `<path d="M15 5l-7 
 
 // haKacheln are the start's tiles: address, name, picture; admins only from haNurAdmins on.
 var haKacheln = [][3]string{
+	{"#raeume", "Räume", `<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>`},
 	{"#fragen", "Fragen", `<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>`},
 	{"#einkauf", "Einkauf", `<path d="M5 6h15l-2 9H7zM5 6L4 3H2"/><circle cx=9 cy=20 r=1.2 /><circle cx=17 cy=20 r=1.2 />`},
 	{"#rezepte", "Rezepte", `<path d="M5 19.5A2.5 2.5 0 0 1 7.5 17H19M7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3z"/>`},
@@ -38,14 +39,18 @@ var haKacheln = [][3]string{
 	{"#wer", "Wer ist da", `<circle cx=12 cy=8 r=4 /><path d="M4 21a8 8 0 0 1 16 0"/>`},
 	{"#tags", "NFC-Tags", `<rect x=4 y=4 width=16 height=16 rx=3 /><path d="M9 15V9l6 6V9"/>`},
 	{"#gaeste", "Gäste", `<circle cx=9 cy=8 r=3.5 /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M18 8v6M15 11h6"/>`},
+	{"#personen", "Personen", `<circle cx=9 cy=8 r=3.5 /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/>`},
 	{"anzeigen", "Displays", `<rect x=3 y=4 width=18 height=13 rx=2 /><path d="M8 21h8M12 17v4"/>`},
 	{"#dienste", "Dienste", `<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>`},
 }
 
-const haNurAdmins = 10
+const haNurAdmins = 11
 
 // haMitDienst are the tiles that need a connected service.
 var haMitDienst = map[string]bool{"#musik": true, "#dokumente": true, "#kontakte": true}
+
+// haKindKacheln are a child's.
+var haKindKacheln = map[string]bool{"#raeume": true, "#einkauf": true, "#hoeren": true, "#musik": true}
 
 // HAAlltag is the panel's first page.
 // da says which of haMitDienst's tiles have their service.
@@ -54,11 +59,11 @@ func HAAlltag(da map[string]bool) http.HandlerFunc {
 		nonce := frageNonce()
 		w.Header().Set("Cache-Control", "no-store")
 		// an episode's sound and a podcast's picture come from who publishes them, as on the phone
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' https: http:; media-src 'self' https: http:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self' data: https: http:; media-src 'self' https: http:; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'")
 		b := gastKopf(texte.Von(r), nonce, "Homes")
 		b.WriteString(haAlltagStil + `<header class=head id=kopf><a class=hz href="#" aria-label="Zurück zur Übersicht" hidden>` + haZurueck + `</a><h1 id=name>Homes</h1></header><main id=blatt><div id=karten></div><nav class=hk>`)
 		for i, k := range haKacheln {
-			if (i < haNurAdmins || isAdmin(r)) && (!haMitDienst[k[0]] || da[k[0]]) {
+			if (i < haNurAdmins || isAdmin(r)) && (!haMitDienst[k[0]] || da[k[0]]) && (haKindKacheln[k[0]] || !daheim.Begrenzt(r.Context())) {
 				b.WriteString(`<a href="` + k[0] + `"><svg` + symbolStrich + k[2] + `</svg><span>` + k[1] + `</span></a>`)
 			}
 		}

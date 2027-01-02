@@ -275,6 +275,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"player/schlaf.go":         1, // a speaker's sleep timer: set by somebody who may, for the one stop later
 		"player/wieder.go":         1, // a station that failed laid on again: the same, on the same speaker, within a quarter of an hour
 		"pages/anzeige_wecker.go":  1, // a child's alarm: set on the display at home, it sounds on that display's own speaker and nothing else
+		"pages/ha_personen.go":     1, // a person in Home Assistant's app: by the address, a child held to their rooms (homes#702)
 		"einkauf/homeassistant.go": 1, // the shopping list where it is Home Assistant's own (homes#702): todo.* only, no device; the owner decides before it is merged
 		"telefon/telefon.go":       1, // a phone's registration in HA removed: nothing is switched
 	}

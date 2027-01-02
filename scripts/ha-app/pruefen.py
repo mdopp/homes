@@ -7,7 +7,7 @@ a second person who is no admin, a restart, a backup and its way back. Every
 step says what it saw; a step that fails does not hide the ones after it.
 Only throwaway accounts of a machine that is gone afterwards.
 """
-import io, json, os, socket, struct, subprocess, sys, tarfile, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
+import http.client, io, json, os, socket, struct, subprocess, sys, tarfile, time, traceback, urllib.error, urllib.parse, urllib.request, zlib
 
 import websocket  # websocket-client
 
@@ -23,7 +23,7 @@ def sagt(*a):
     print(f"[{time.time() - start:6.0f} s]", *a, flush=True)
 
 
-def http(art, url, daten=None, kopf=None, form=False, frist=60):
+def frage(art, url, daten=None, kopf=None, form=False, frist=60):
     kopf = dict(kopf or {})
     if daten is not None:
         daten = urllib.parse.urlencode(daten).encode() if form else json.dumps(daten).encode()
@@ -115,7 +115,7 @@ class HAss:
         return {"Authorization": "Bearer " + self.token}
 
     def rest(self, art, pfad, daten=None, frist=60):
-        c, b, _ = http(art, HA + pfad, daten, self.kopf(), frist=frist)
+        c, b, _ = frage(art, HA + pfad, daten, self.kopf(), frist=frist)
         if c >= 400:
             raise RuntimeError(f"{art} {pfad}: {c} {b[:300]!r}")
         return json.loads(b) if b else None
@@ -147,15 +147,15 @@ class HAss:
 
 
 def anmelden(code):
-    c, b, _ = http("POST", HA + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": HA + "/"}, form=True)
+    c, b, _ = frage("POST", HA + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": HA + "/"}, form=True)
     if c != 200:
         raise RuntimeError(f"token: {c} {b!r}")
     return HAss(json.loads(b)["access_token"])
 
 
 def mit_passwort(wer):
-    _, b, _ = http("POST", HA + "/auth/login_flow", {"client_id": HA + "/", "handler": ["homeassistant", None], "redirect_uri": HA + "/"})
-    _, b, _ = http("POST", HA + "/auth/login_flow/" + json.loads(b)["flow_id"], {"client_id": HA + "/", "username": wer, "password": WER[wer]})
+    _, b, _ = frage("POST", HA + "/auth/login_flow", {"client_id": HA + "/", "handler": ["homeassistant", None], "redirect_uri": HA + "/"})
+    _, b, _ = frage("POST", HA + "/auth/login_flow/" + json.loads(b)["flow_id"], {"client_id": HA + "/", "username": wer, "password": WER[wer]})
     return anmelden(json.loads(b)["result"])
 
 
@@ -171,7 +171,7 @@ class Panel:
         kopf = {"Cookie": "ingress_session=" + self.sitzung}
         if daten is not None:
             kopf["Origin"] = herkunft
-        return http("POST" if daten is not None else "GET", self.url + pfad, daten, kopf)
+        return frage("POST" if daten is not None else "GET", self.url + pfad, daten, kopf)
 
 
 def png(b):
@@ -192,17 +192,17 @@ class Lauf:
         self.key = {}
 
     def display(self, art, pfad="", daten=None, key=None):
-        return http(art, DISPLAY + "/napi/anzeige" + pfad, daten, {"Authorization": "Bearer " + (key or self.key.get("token", ""))})
+        return frage(art, DISPLAY + "/napi/anzeige" + pfad, daten, {"Authorization": "Bearer " + (key or self.key.get("token", ""))})
 
     def erster_start(self):
         """Home Assistant starts and its first person is made"""
         t = time.time()
-        warte("onboarding", lambda: http("GET", HA + "/api/onboarding", frist=10)[0] == 200, 420)
-        c, b, _ = http("POST", HA + "/api/onboarding/users", {"client_id": HA + "/", "name": "Anna", "username": "anna", "password": WER["anna"], "language": "de"})
+        warte("onboarding", lambda: frage("GET", HA + "/api/onboarding", frist=10)[0] == 200, 420)
+        c, b, _ = frage("POST", HA + "/api/onboarding/users", {"client_id": HA + "/", "name": "Anna", "username": "anna", "password": WER["anna"], "language": "de"})
         assert c == 200, (c, b)
         self.anna = anmelden(json.loads(b)["auth_code"])
         for s in ("core_config", "analytics", "integration"):
-            http("POST", HA + "/api/onboarding/" + s, {"client_id": HA + "/", "redirect_uri": HA + "/"}, self.anna.kopf())
+            frage("POST", HA + "/api/onboarding/" + s, {"client_id": HA + "/", "redirect_uri": HA + "/"}, self.anna.kopf())
         self.anna.token = self.anna.ws(type="auth/long_lived_access_token", client_name="Pruefung", lifespan=1)
         i = warte("the Supervisor", lambda: self.anna.sup("get", "/info"), 600)
         return {"seconds": round(time.time() - t), "supervisor": i.get("supervisor"), "core": i.get("homeassistant"), "os": i.get("hassos")}
@@ -258,7 +258,7 @@ class Lauf:
         self.anna.sup("post", f"/addons/{self.app}/options", {"ingress_panel": True})
         t = time.time()
         self.anna.sup("post", f"/addons/{self.app}/start", None, 300)
-        warte("the displays' door", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        warte("the displays' door", lambda: frage("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
         return {"seconds": round(time.time() - t)}
 
     def koppeln(self):
@@ -365,11 +365,52 @@ class Lauf:
         c, b, _ = self.panel.frag("napi/gaeste", {"tun": "neu", "name": "Lena", "raum": [raum["wert"]], "geraet": [], "musik": [], "liste": [], "bis": ""})
         link = json.loads(b).get("link", "")
         assert c == 200 and ":8650/gast/" in link, (c, b[:300])
-        c, b, _ = http("GET", DISPLAY + "/gast/" + link.split("/gast/")[1])
+        c, b, _ = frage("GET", DISPLAY + "/gast/" + link.split("/gast/")[1])
         assert c == 200 and "Willkommen" in b.decode(), (c, b[:300])
-        c, b, _ = http("GET", DISPLAY + "/gast/falsch")
+        c, b, _ = frage("GET", DISPLAY + "/gast/falsch")
         assert "Willkommen" not in b.decode() and c >= 400, c
         return {"room": raum["name"]}
+
+    def rechte(self):
+        """who may switch what: the family the house, a child its room, a link of its own opens at home"""
+        def geht(p, id, tun="light.turn_on"):
+            return p("raeume", {"id": id, "tun": tun})[0]
+        fremd = next(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["entity_id"] != self.lampe and s["state"] in ("on", "off"))
+        ben = Panel(mit_passwort("ben"), self.app).frag
+        c, b, _ = ben("raeume")
+        assert c == 200 and json.loads(b)["daheim"], ("not at home in the house's network", c, b[:200])
+        assert geht(ben, self.lampe) == 200 and geht(ben, fremd) == 200, "the family does not switch the house"
+        tuer = next((s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("lock.")), "lock.x")
+        assert geht(ben, tuer, "lock.unlock") >= 400, "a lock opened"
+        c, b, _ = self.panel.frag("personen")
+        leute = {m.get("konto"): m["art"] for m in json.loads(b)["leute"]}
+        assert c == 200 and leute == {"anna": "admin", "ben": "familie"}, leute
+        c, b, _ = self.panel.frag("personen", {"tun": "setzen", "konto": "ben", "art": "kind", "raeume": ["Testküche"]})
+        assert c == 200, (c, b[:200])
+        seine = [geht(ben, self.lampe), geht(ben, fremd), ben("wer")[0], ben("napi/einkauf")[0]]
+        assert seine == [200, 403, 403, 200], ("ben as a child", seine)
+        self.panel.frag("personen", {"tun": "setzen", "konto": "ben", "art": "familie", "raeume": []})
+        assert geht(ben, fremd) == 200, "the family again, and still held"
+        assert ben("personen", {"tun": "neu", "name": "X", "art": "familie", "wo": "x"})[0] == 403, "no admin let somebody in"
+        c, b, _ = self.panel.frag("personen", {"tun": "neu", "name": "Mia", "art": "kind", "raeume": ["Testküche"], "wo": "127.0.0.1"})
+        link = json.loads(b)["link"].split(":8650")[1]
+        v = http.client.HTTPConnection("127.0.0.1", 8650, timeout=30)
+        v.request("GET", link)
+        a = v.getresponse()
+        a.read()
+        keks = a.headers["Set-Cookie"].split(";")[0]
+        assert a.status == 303, a.status
+        def mia(pfad, daten=None):
+            return frage("POST" if daten else "GET", DISPLAY + "/ich/" + pfad, daten, {"Cookie": keks, "Origin": DISPLAY})
+        c, b, _ = mia("")
+        assert c == 200 and "Räume" in b.decode() and "Kontakte" not in b.decode(), (c, b[:200])
+        ihre = [geht(mia, self.lampe), geht(mia, fremd), mia("wer")[0], mia("napi/einkauf")[0]]
+        assert ihre == [200, 403, 403, 200], ("mia", ihre)
+        c, b, _ = self.panel.frag("personen")
+        id = next(m["id"] for m in json.loads(b)["leute"] if m["name"] == "Mia")
+        self.panel.frag("personen", {"tun": "weg", "id": id})
+        assert mia("raeume")[0] == 401, "removed, and still in"
+        return {"a child, own lamp / other lamp / who is there / shopping": ihre}
 
     def verbinde(self, id, **was):
         """One service in the panel, until Homes is back with it."""
@@ -383,7 +424,7 @@ class Lauf:
 
     def dienste_falsch(self):
         """a wrong password and a wrong address are refused in words, and nothing restarts"""
-        warte("Radicale", lambda: http("GET", "http://127.0.0.1:5232/.web/")[0] == 200, 120)
+        warte("Radicale", lambda: frage("GET", "http://127.0.0.1:5232/.web/")[0] == 200, 120)
         c, b, _ = self.panel.frag("dienste", {"tun": "verbinden", "id": "radicale", "adresse": "http://10.0.2.2:5232", "name": "anna", "passwort": "falsch"})
         assert c == 400 and "Passwort" in b.decode(), (c, b[:300])
         c, b2, _ = self.panel.frag("dienste", {"tun": "verbinden", "id": "radicale", "adresse": "http://10.0.2.2:9", "name": "anna", "passwort": "x"})
@@ -413,8 +454,8 @@ class Lauf:
     def dokumente(self):
         """a Paperless beside it: a document filed there is found in the menu"""
         P = "http://127.0.0.1:8000"
-        warte("Paperless", lambda: http("GET", P + "/api/")[0] in (200, 401, 403), 300)
-        c, b, _ = http("POST", P + "/api/token/", {"username": "anna", "password": WER["anna"]})
+        warte("Paperless", lambda: frage("GET", P + "/api/")[0] in (200, 401, 403), 300)
+        c, b, _ = frage("POST", P + "/api/token/", {"username": "anna", "password": WER["anna"]})
         kopf = {"Authorization": "Token " + json.loads(b)["token"], "Accept": "application/json"}
         teil = b"--x\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nHeizungsrechnung Probe\r\n--x\r\nContent-Disposition: form-data; name=\"document\"; filename=\"r.txt\"\r\nContent-Type: text/plain\r\n\r\nRechnung ueber die Wartung der Heizung\r\n--x--\r\n"
         with urllib.request.urlopen(urllib.request.Request(P + "/api/documents/post_document/", teil, {**kopf, "Content-Type": "multipart/form-data; boundary=x"}), timeout=60) as a:
@@ -450,7 +491,7 @@ class Lauf:
         einbau = round(time.time() - t)
         J, wer = "http://127.0.0.1:8096", 'MediaBrowser Client="probe", Device="probe", DeviceId="probe", Version="1"'
         def jf(art, pfad, daten=None, token=""):
-            c, b, _ = http(art, J + pfad, daten if daten is not None or art == "GET" else {}, {"Authorization": wer + (f', Token="{token}"' if token else "")})
+            c, b, _ = frage(art, J + pfad, daten if daten is not None or art == "GET" else {}, {"Authorization": wer + (f', Token="{token}"' if token else "")})
             assert c < 300, (art, pfad, c, b[:300])
             return json.loads(b) if b else None
         warte("its first page", lambda: jf("GET", "/Startup/User") is not None, 240, 5)
@@ -508,7 +549,7 @@ class Lauf:
     def modell(self):
         """a small model at home, chosen in Home Assistant, finds a note through Homes"""
         O = "http://127.0.0.1:11434"
-        warte("the model", lambda: "qwen3:1.7b" in http("GET", O + "/api/tags")[1].decode(), 420, 5)
+        warte("the model", lambda: "qwen3:1.7b" in frage("GET", O + "/api/tags")[1].decode(), 420, 5)
         n = json.loads(self.panel.frag("napi/notizen", {"tun": "neu", "titel": "Gartenhaus", "text": "Der Ersatzschluessel haengt hinter der blauen Giesskanne."})[1])
         r = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "ollama"})
         r = self.anna.rest("POST", "/api/config/config_entries/flow/" + r["flow_id"], {"url": "http://10.0.2.2:11434"})
@@ -528,7 +569,7 @@ class Lauf:
         self.anna.ws(type="assist_pipeline/pipeline/update", pipeline_id=p.pop("id"), **{**p, "conversation_engine": agent, "conversation_language": "de"})
         t, antworten = time.time(), []
         for frage in ("Lies die Notiz Gartenhaus. Wo haengt der Ersatzschluessel?", "Suche in den Notizen nach Ersatzschluessel und sag mir, wo er haengt."):
-            c, b, _ = http("POST", self.panel.url + "fragen", {"text": frage}, {"Cookie": "ingress_session=" + self.panel.sitzung, "Origin": HA}, frist=200)
+            c, b, _ = frage("POST", self.panel.url + "fragen", {"text": frage}, {"Cookie": "ingress_session=" + self.panel.sitzung, "Origin": HA}, frist=200)
             antworten.append((c, b.decode()[:300]))
             if c == 200 and "kanne" in b.decode().lower():
                 return {"seconds": round(time.time() - t), "tools from": unser, "answer": json.loads(b)["antwort"][:200], "tries": len(antworten)}
@@ -548,7 +589,7 @@ class Lauf:
         self.anna.sup("post", f"/addons/{slug}/start", None, 300)
         p, q = Panel(self.anna, slug), Panel(mit_passwort("ben"), slug)
         def form(wer, pfad, **was):
-            return http("POST", wer.url + pfad, was, {"Cookie": "ingress_session=" + wer.sitzung, "Origin": HA}, form=True, frist=120)
+            return frage("POST", wer.url + pfad, was, {"Cookie": "ingress_session=" + wer.sitzung, "Origin": HA}, form=True, frist=120)
         stand = lambda wer: json.loads(wer.frag("tresor/stand")[1])
         warte("the vault's page", lambda: p.frag()[0] == 200, 120, 3)
         assert stand(p)["zustand"] == "uneingerichtet", stand(p)
@@ -563,7 +604,7 @@ class Lauf:
         im_haus(f"echo {base64.b64encode(sms.encode()).decode()} | base64 -d > /tmp/a.xml; docker cp /tmp/a.xml app_{slug}:/tmp/a.xml")
         mnt = next(m for m in im_haus(f"for t in $({dose} ls /run/tresor); do {dose} test -d /run/tresor/$t/msgvault && echo $t; done").split() if len(m) == 32)
         im_haus(f"{dose} env MSGVAULT_HOME=/run/tresor/{mnt}/msgvault HOME=/run/tresor/{mnt}/msgvault MSGVAULT_TELEMETRY_ENABLED=0 msgvault import-synctech-sms /tmp/a.xml --owner-phone +4917000000000; {dose} rm /tmp/a.xml")
-        zahl = lambda wer: http("GET", wer.url + "api/v1/stats", kopf={"Cookie": "ingress_session=" + wer.sitzung})
+        zahl = lambda wer: frage("GET", wer.url + "api/v1/stats", kopf={"Cookie": "ingress_session=" + wer.sitzung})
         c, b, _ = zahl(p)
         assert c == 200 and json.loads(b)["total_messages"] == 1, (c, b[:300])
         # the other person: an archive of their own, empty, and none of this
@@ -599,7 +640,7 @@ class Lauf:
         """nobody gets in beside the two doors"""
         out = {}
         for pfad in ("/", "/ha-app", "/ha-app/displays", "/napi/anzeigen", "/napi/kann", "/mcp/haushalt", "/start"):
-            c, b, _ = http("GET", DISPLAY + pfad, kopf={"Remote-User": "anna", "Remote-Groups": "admins", "X-Remote-User-Name": "anna", "X-Remote-User-Groups": "system-admin"})
+            c, b, _ = frage("GET", DISPLAY + pfad, kopf={"Remote-User": "anna", "Remote-Groups": "admins", "X-Remote-User-Name": "anna", "X-Remote-User-Groups": "system-admin"})
             out[pfad] = c
             assert c == 404, (pfad, c, b[:200])
         c, b, _ = self.display("GET", key="homes_display_falsch")
@@ -624,7 +665,7 @@ class Lauf:
 
     def kobo(self):
         """the file for an e-reader, with this house's address in it"""
-        c, b, _ = http("GET", DISPLAY + "/gast/kobo/KoboRoot.tgz")
+        c, b, _ = frage("GET", DISPLAY + "/gast/kobo/KoboRoot.tgz")
         assert c == 200, (c, b[:200])
         t = tarfile.open(fileobj=io.BytesIO(b))
         adr = [t.extractfile(m).read().decode().strip() for m in t.getmembers() if m.name.endswith("server.txt")]
@@ -634,7 +675,7 @@ class Lauf:
     def neustart(self):
         """after a restart the display is still in"""
         self.anna.sup("post", f"/addons/{self.app}/restart", None, 300)
-        warte("the door again", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
+        warte("the door again", lambda: frage("GET", DISPLAY + "/healthz")[0] == 200, 180, 1)
         d = warte("its room", lambda: (x := json.loads(self.display("GET")[1])).get("raum") == "Testküche" and not x.get("stumm") and x, 60, 2)
         assert d["timer"], "the timer is gone"
 
@@ -644,13 +685,13 @@ class Lauf:
         self.anna.sup("post", f"/addons/{self.app}/uninstall", None, 300)
         c = 0
         try:
-            c = http("GET", DISPLAY + "/healthz", frist=5)[0]
+            c = frage("GET", DISPLAY + "/healthz", frist=5)[0]
         except Exception:
             pass
         assert c != 200, "it still answers after it was removed"
         t = time.time()
         self.anna.sup("post", f"/backups/{b}/restore/partial", {"addons": [self.app]}, 2400)
-        warte("the door after the restore", lambda: http("GET", DISPLAY + "/healthz")[0] == 200, 600, 5)
+        warte("the door after the restore", lambda: frage("GET", DISPLAY + "/healthz")[0] == 200, 600, 5)
         warte("its room", lambda: json.loads(self.display("GET")[1]).get("raum") == "Testküche", 60, 2)
         return {"seconds": round(time.time() - t)}
 
@@ -662,7 +703,7 @@ class Lauf:
 
     def protokoll(self):
         """its log"""
-        c, b, _ = http("GET", HA + f"/api/hassio/addons/{self.app}/logs?lines=400", kopf={**self.anna.kopf(), "Accept": "text/plain"})
+        c, b, _ = frage("GET", HA + f"/api/hassio/addons/{self.app}/logs?lines=400", kopf={**self.anna.kopf(), "Accept": "text/plain"})
         open(AUS + "/homes.log", "wb").write(b)
         z = b.decode(errors="replace").split("\n")
         schlimm = [x for x in z if "panic" in x or "Fatal" in x]
@@ -673,7 +714,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.rechte, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

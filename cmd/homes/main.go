@@ -152,6 +152,7 @@ type site struct {
 	alsApp                   bool            // on a bare Home Assistant, as its app (homes#702)
 	haAusweis                *haapp.Ausweis  // lets the panel's pages ask /napi; nil without the app
 	haWahl                   *haapp.Speicher // what every display may show there
+	haMenschen               *haapp.Menschen // who is who there
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
@@ -777,7 +778,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
-	st.anzeigen, st.alsApp, st.haWahl, st.haAusweis = anzeigenOf(dataDir), alsApp, wahl, haAusweis
+	st.anzeigen, st.alsApp, st.haWahl, st.haAusweis, st.haMenschen = anzeigenOf(dataDir), alsApp, wahl, haAusweis, haMenschen(alsApp, dataDir)
 	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
 	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
@@ -834,7 +835,7 @@ func main() {
 	mux := routes(st)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	haAssistent(ctx, alsApp, mux)
-	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, mux)
+	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, st.haMenschen, mux)
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')
