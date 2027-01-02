@@ -8,6 +8,7 @@ package haapp
 
 import (
 	"cmp"
+	"crypto/subtle"
 	"maps"
 	"net"
 	"net/http"
@@ -28,6 +29,8 @@ const (
 	// AssistentPort is where the household's assistant finds what Homes can
 	// do. It is not published: only Home Assistant and its apps reach it.
 	AssistentPort = "8098"
+	// BrueckePort is where Homes' integration asks for its pages.
+	BrueckePort = "8097"
 	// AssistentPfad is what is there.
 	AssistentPfad = "/mcp/haushalt"
 	// Rechner is the Home Assistant machine as a container sees it.
@@ -51,7 +54,7 @@ func Umgebung() {
 		"HOMES_HOERBUECHER_DIR": "/media/hoerbuecher",
 	}
 	dir := cmp.Or(os.Getenv("HOMES_DATA"), umgebung["HOMES_DATA"])
-	k, err := schluessel(dir)
+	k, err := Schluessel(dir, "ha-assistent")
 	if err != nil {
 		protokoll.Printf("homes: ha-app: no key for an assistant: %v", err)
 	}
@@ -91,34 +94,55 @@ func Tuer(secret string, next http.Handler) http.Handler {
 			http.Error(w, "nur über Home Assistant", http.StatusForbidden)
 			return
 		}
-		r = r.Clone(r.Context())
-		h := r.Header
-		for _, k := range fremde {
-			h.Del(k)
-		}
-		if a := woher(h.Values("X-Forwarded-For")); a != "" {
-			h.Set("X-Forwarded-For", a)
-		} else {
-			h.Del("X-Forwarded-For")
-		}
-		if host := h.Get("X-Forwarded-Host"); host != "" { // the address in the browser: a change must come from it
-			r.Host = host
-		}
-		if wer := cmp.Or(h.Get("X-Remote-User-Name"), h.Get("X-Remote-User-Id")); wer != "" && !strings.HasPrefix(wer, linkLogin) {
-			h.Set("Remote-User", wer)
-			h.Set("Remote-Name", cmp.Or(h.Get("X-Remote-User-Display-Name"), wer))
-			h.Set("X-Homes-Proxy", secret)
-		}
-		if slices.Contains(strings.Split(h.Get("X-Remote-User-Groups"), ","), Admins) {
-			h.Set("Remote-Groups", "admins")
-		}
-		r.URL.Path = Pfad + path.Clean("/"+r.URL.Path)
-		if r.URL.Path == Pfad+"/" {
-			r.URL.Path = Pfad
-		}
-		r.URL.RawPath = ""
-		next.ServeHTTP(w, r)
+		hinein(w, r, secret, next)
 	})
+}
+
+// Bruecke is the same door for Homes' integration, which puts its parts into
+// Home Assistant's own menu: whoever shows the key says who asks.
+func Bruecke(key, secret string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if key == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get(bruecke)), []byte(key)) != 1 {
+			http.Error(w, "nur über Home Assistant", http.StatusForbidden)
+			return
+		}
+		r.Header.Del(bruecke)
+		hinein(w, r, secret, next)
+	})
+}
+
+// bruecke is the header with the integration's key.
+const bruecke = "X-Homes-Schluessel"
+
+// hinein hands the request on as the person Home Assistant names.
+func hinein(w http.ResponseWriter, r *http.Request, secret string, next http.Handler) {
+	r = r.Clone(r.Context())
+	h := r.Header
+	for _, k := range fremde {
+		h.Del(k)
+	}
+	if a := woher(h.Values("X-Forwarded-For")); a != "" {
+		h.Set("X-Forwarded-For", a)
+	} else {
+		h.Del("X-Forwarded-For")
+	}
+	if host := h.Get("X-Forwarded-Host"); host != "" { // the address in the browser: a change must come from it
+		r.Host = host
+	}
+	if wer := cmp.Or(h.Get("X-Remote-User-Name"), h.Get("X-Remote-User-Id")); wer != "" && !strings.HasPrefix(wer, linkLogin) {
+		h.Set("Remote-User", wer)
+		h.Set("Remote-Name", cmp.Or(h.Get("X-Remote-User-Display-Name"), wer))
+		h.Set("X-Homes-Proxy", secret)
+	}
+	if slices.Contains(strings.Split(h.Get("X-Remote-User-Groups"), ","), Admins) {
+		h.Set("Remote-Groups", "admins")
+	}
+	r.URL.Path = Pfad + path.Clean("/"+r.URL.Path)
+	if r.URL.Path == Pfad+"/" {
+		r.URL.Path = Pfad
+	}
+	r.URL.RawPath = ""
+	next.ServeHTTP(w, r)
 }
 
 // woher is the asking device's address when it is in the house's network, ""

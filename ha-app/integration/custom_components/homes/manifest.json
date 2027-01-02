@@ -1,0 +1,13 @@
+{
+  "domain": "homes",
+  "name": "Homes",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom"],
+  "documentation": "https://github.com/mdopp/homes/issues/702",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mdopp/homes/issues",
+  "single_config_entry": true,
+  "version": "0.0.1"
+}

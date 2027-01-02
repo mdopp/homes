@@ -150,7 +150,9 @@ def anmelden(code):
     c, b, _ = hole("POST", HA + "/auth/token", {"grant_type": "authorization_code", "code": code, "client_id": HA + "/"}, form=True)
     if c != 200:
         raise RuntimeError(f"token: {c} {b!r}")
-    return HAss(json.loads(b)["access_token"])
+    h = HAss(json.loads(b)["access_token"])
+    h.refresh = json.loads(b)["refresh_token"]
+    return h
 
 
 def mit_passwort(wer):
@@ -210,6 +212,19 @@ class Lauf:
     def haus(self):
         """a house with a kitchen, a lamp in it and a shopping list"""
         drinnen("grep -q ^demo: /mnt/data/supervisor/homeassistant/configuration.yaml || printf '\\ndemo:\\n' >> /mnt/data/supervisor/homeassistant/configuration.yaml")
+        # Homes' integration, as HACS would put it there
+        import http.server, threading
+        os.makedirs("/tmp/bote", exist_ok=True)
+        with tarfile.open("/tmp/bote/i.tar", "w") as t:
+            t.add(os.path.join(os.path.dirname(__file__), "../../ha-app/integration/custom_components"), "custom_components")
+        class Still(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *a):
+                super().__init__(*a, directory="/tmp/bote")
+            def log_message(self, *a):
+                pass
+        threading.Thread(target=http.server.HTTPServer(("0.0.0.0", 8899), Still).serve_forever, daemon=True).start()
+        da = im_haus("docker exec homeassistant sh -c 'curl -fsS http://10.0.2.2:8899/i.tar | tar x -C /config'; docker exec homeassistant ls /config/custom_components/homes")
+        assert "manifest.json" in da, da[-400:]
         f = self.anna.rest("POST", "/api/config/config_entries/flow", {"handler": "local_todo"}, 120)
         f = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {"todo_list_name": "Einkauf"}, 120)
         assert f["type"] == "create_entry", f
@@ -527,6 +542,40 @@ class Lauf:
         assert r["type"] == "create_entry", r
         return {"offered as": f["context"].get("title_placeholders"), "entry": r["title"]}
 
+    def menue(self):
+        """Homes' parts as entries of Home Assistant's own menu, in one look, at one yes of an admin"""
+        f = warte("the discovery", lambda: [f for f in self.anna.ws(type="config_entries/flow/progress") if f["handler"] == "homes"], 120, 3)[0]
+        r = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {"aussehen": True})
+        assert r["type"] == "create_entry" and "token" not in json.dumps(r.get("result", {})), r
+        da = warte("the entries", lambda: (p := self.anna.ws(type="get_panels")) and "hoeren" in p and p, 60, 2)
+        assert da["einkauf-rezepte"]["title"] == "Einkauf & Rezepte" and self.anna.ws(type="frontend/get_themes")["default_theme"] == "Homes", da["einkauf-rezepte"]
+        def rein(h):
+            c, _, k = hole("POST", HA + "/api/homes/sitzung", {}, h.kopf())
+            assert c == 204 and "HttpOnly" in k["Set-Cookie"] and "samesite=strict" in k["Set-Cookie"].lower(), (c, k.get("Set-Cookie", "")[-90:])
+            keks = k["Set-Cookie"].split(";")[0]
+            return lambda pfad, daten=None, **mehr: hole("POST" if daten else "GET", HA + "/api/homes/p/" + pfad, daten, {"Cookie": keks, "Origin": HA, **mehr})
+        anna = rein(self.anna)
+        seite, liste = anna("?teile=einkauf,rezepte"), anna("napi/einkauf")
+        assert seite[0] == 200 and 'href="#personen"' in seite[1].decode() and liste[0] == 200, (seite[0], liste[0], liste[1][:200])
+        ohne = [hole("GET", HA + "/api/homes/p/napi/einkauf", kopf=k)[0] for k in ({}, {"Cookie": "homes_sitzung=falsch"}, {"X-Remote-User-Name": "anna", "X-Homes-Schluessel": "x"})]
+        assert ohne == [401] * 3 and hole("POST", HA + "/api/homes/sitzung", {})[0] == 401, ohne
+        ben = mit_passwort("ben")
+        b = rein(ben)
+        s = b("", **{"X-Remote-User-Name": "anna", "X-Remote-User-Groups": "system-admin", "Remote-User": "anna"})
+        assert s[0] == 200 and 'href="#personen"' not in s[1].decode() and b("personen")[0] == 403, "ben passed as an admin"
+        fremd = next(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["entity_id"] != self.lampe and s["state"] in ("on", "off"))
+        self.panel.frag("personen", {"tun": "setzen", "konto": "ben", "art": "kind", "raeume": ["Testküche"]})
+        kind = [b("raeume", {"id": x, "tun": "light.turn_on"})[0] for x in (self.lampe, fremd)]
+        self.panel.frag("personen", {"tun": "setzen", "konto": "ben", "art": "familie", "raeume": []})
+        assert kind == [200, 403], ("ben as a child", kind)
+        assert b("raeume", {"id": self.lampe, "tun": "light.turn_on"}, Origin="http://boese.test")[0] == 403, "another site switched"
+        hole("POST", HA + "/auth/revoke", {"token": ben.refresh}, form=True)
+        assert b("napi/einkauf")[0] == 401, "signed out, and still in"
+        for p in ("media-browser", "todo"):  # what Homes' entries do is not there twice
+            if p in da:
+                self.anna.ws(type="frontend/update_panel", url_path=p, show_in_sidebar=False)
+        return {"without the cookie": ohne, "a child, own lamp / other lamp": kind, "the menu": [x["title"] for x in da.values() if x.get("title") and x.get("show_in_sidebar", True)]}
+
     def fragen(self):
         """a sentence in the menu reaches the house's own assistant and switches"""
         c, b, _ = self.panel.frag("fragen")
@@ -714,7 +763,7 @@ class Lauf:
 def main():
     l = Lauf()
     noetig = [l.erster_start, l.haus, l.einbauen, l.starten, l.koppeln]
-    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.rechte, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
+    rest = [l.bild, l.schalten, l.einkaufen, l.alltag, l.gast, l.timer, l.kein_admin, l.rechte, l.zu, l.einstellen, l.kobo, l.dienste_falsch, l.kontakte, l.dokumente, l.musik, l.fragen, l.faehigkeiten, l.menue, l.modell, l.archiv, l.trennen, l.neustart, l.messen, l.sichern, l.protokoll]
     for f in noetig + rest:
         name = f.__doc__
         try:

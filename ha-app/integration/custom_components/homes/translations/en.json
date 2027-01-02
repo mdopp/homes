@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "ja": {
+        "title": "Homes",
+        "description": "Shopping, recipes and listening then appear in Home Assistant's own menu. Everybody sees only their own things there.",
+        "data": {
+          "aussehen": "Home Assistant shall look like Homes"
+        }
+      },
+      "user": {
+        "title": "Homes",
+        "description": "Where does Homes run? Homes shows the key to an admin.",
+        "data": {
+          "url": "Address",
+          "token": "Key",
+          "aussehen": "Home Assistant shall look like Homes"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Homes does not answer there, or the key is wrong."
+    },
+    "abort": {
+      "already_configured": "Homes is connected already."
+    }
+  }
+}

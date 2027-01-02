@@ -16,7 +16,7 @@ const fehler = [];
 p.on('console', m => m.type() === 'error' && fehler.push(m.text()));
 try {
   await p.goto(`${HA}/${app}`); await p.waitForTimeout(6000);
-  const frame = await (async () => {
+  let frame = await (async () => {
     for (let i = 0; i < 60; i++) {
       const f = p.frames().find(f => f.url().includes('hassio_ingress'));
       if (f) return f;
@@ -34,6 +34,25 @@ try {
     await p.screenshot({ path: `${aus}/${bild}.png` });
     await frame.getByRole('link', { name: 'Zurück zur Übersicht' }).click();
   }
+  for (const [pfad, was, bild] of [['einkauf-rezepte', 'Rezepte', 'n-menue-einkauf'], ['hoeren', 'Musik', 'o-menue-hoeren']]) { // the entries of the menu itself
+    await p.goto(`${HA}/${pfad}`);
+    const e = p.frameLocator('iframe');
+    await e.locator('.worte a[aria-current]').waitFor({ timeout: 40000 }); await p.waitForTimeout(2500);
+    await p.screenshot({ path: `${aus}/${bild}.png` });
+    await e.locator('.worte').getByRole('link', { name: was }).click(); await p.waitForTimeout(1500);
+    await p.screenshot({ path: `${aus}/${bild}-2.png` });
+  }
+  for (const [pfad, bild] of [['home', 'p-zuhause'], ['energy', 'q-energie'], ['config/dashboard', 'r-einstellungen'], ['calendar', 's-kalender']]) {
+    await p.goto(`${HA}/${pfad}`); await p.waitForTimeout(5000); await p.screenshot({ path: `${aus}/${bild}.png` });
+  }
+  await p.emulateMedia({ colorScheme: 'dark' });
+  for (const [pfad, bild] of [['einkauf-rezepte', 't-dunkel-einkauf'], ['home', 'u-dunkel-zuhause'], ['config/dashboard', 'v-dunkel-einstellungen']]) {
+    await p.goto(`${HA}/${pfad}`); await p.waitForTimeout(6000); await p.screenshot({ path: `${aus}/${bild}.png` });
+  }
+  await p.setViewportSize({ width: 390, height: 800 }); await p.goto(`${HA}/hoeren`); await p.waitForTimeout(6000); await p.screenshot({ path: `${aus}/w-handy.png` });
+  await p.setViewportSize({ width: 1100, height: 760 }); await p.emulateMedia({ colorScheme: 'light' });
+  await p.goto(`${HA}/${app}`); await p.waitForTimeout(5000);
+  frame = p.frames().find(f => f.url().includes('hassio_ingress'));
   await frame.getByRole('link', { name: 'Displays' }).click();
   await frame.getByRole('button', { name: 'Neues Display' }).waitFor({ timeout: 30000 });
   await p.screenshot({ path: `${aus}/1-panel.png` });

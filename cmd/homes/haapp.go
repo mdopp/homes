@@ -173,17 +173,38 @@ func haAssistent(ctx context.Context, alsApp bool, mux http.Handler) {
 	if !alsApp {
 		return
 	}
-	srv := &http.Server{Addr: ":" + haapp.AssistentPort, Handler: haapp.NurAssistent(mux), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
+	haTuer(ctx, haapp.AssistentPort, haapp.NurAssistent(mux))
+	go haapp.Melden(ctx, "mcp", haapp.AssistentPort+haapp.AssistentPfad, os.Getenv("HOMES_HAUSHALT_TOKEN"))
+}
+
+// haBruecke opens the door of Homes' own integration, which shows its parts in
+// Home Assistant's menu. Not among the app's ports: Home Assistant reaches it,
+// the network does not.
+func haBruecke(ctx context.Context, alsApp bool, secret, dir string, mux http.Handler) {
+	if !alsApp {
+		return
+	}
+	key, err := haapp.Schluessel(dir, "ha-integration")
+	if err != nil { // the one entry „Homes“ works without it
+		protokoll.Printf("homes: ha-app: the integration's key: %v", err)
+		return
+	}
+	haTuer(ctx, haapp.BrueckePort, haapp.Bruecke(key, secret, mux))
+	go haapp.Melden(ctx, "homes", haapp.BrueckePort, key)
+}
+
+// haTuer serves h on port until ctx ends; the pages and displays work without it.
+func haTuer(ctx context.Context, port string, h http.Handler) {
+	srv := &http.Server{Addr: ":" + port, Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
 	go func() {
 		<-ctx.Done()
 		srv.Close()
 	}()
 	go func() {
-		if err := srv.ListenAndServe(); err != http.ErrServerClosed { // the pages and displays work without it
-			protokoll.Printf("homes: ha-app: the assistant's door: %v", err)
+		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+			protokoll.Printf("homes: ha-app: the door on %s: %v", port, err)
 		}
 	}()
-	go haapp.Melden(ctx)
 }
 
 // haPersonen lets the panel's pages ask cfg as whoever is signed in to Home

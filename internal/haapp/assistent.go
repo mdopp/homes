@@ -16,9 +16,9 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 )
 
-// schluessel is the assistant's key, made once and kept in dir.
-func schluessel(dir string) (string, error) {
-	datei := path.Join(dir, "ha-assistent.key")
+// Schluessel is the key called name, made once and kept in dir.
+func Schluessel(dir, name string) (string, error) {
+	datei := path.Join(dir, name+".key")
 	b, err := os.ReadFile(datei)
 	if err == nil && len(bytes.TrimSpace(b)) >= 20 {
 		return string(bytes.TrimSpace(b)), nil
@@ -46,15 +46,15 @@ func NurAssistent(next http.Handler) http.Handler {
 	})
 }
 
-// Melden tells Home Assistant where an assistant finds Homes and with which
-// key. Home Assistant asks an admin before it uses it.
-func Melden(ctx context.Context) {
+// Melden tells Home Assistant where its service (the assistant, or Homes' own
+// integration) finds Homes and with which key. Home Assistant asks an admin
+// before it uses it.
+func Melden(ctx context.Context, service, wo, key string) {
 	rechner, err := os.Hostname()
 	if err != nil {
 		return
 	}
-	b, _ := json.Marshal(map[string]any{"service": "mcp", "config": map[string]string{
-		"url": "http://" + rechner + ":" + AssistentPort + AssistentPfad, "token": os.Getenv("HOMES_HAUSHALT_TOKEN")}})
+	b, _ := json.Marshal(map[string]any{"service": service, "config": map[string]string{"url": "http://" + rechner + ":" + wo, "token": key}})
 	for warte := 2 * time.Second; warte < 5*time.Minute; warte *= 3 {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(os.Getenv("HOMES_HA_URL"), "/core")+"/discovery", bytes.NewReader(b))
 		r.Header.Set("Authorization", "Bearer "+os.Getenv("SUPERVISOR_TOKEN"))

@@ -12,8 +12,8 @@ import (
 
 func TestTheAssistantsKeyIsMadeOnceAndKept(t *testing.T) {
 	dir := t.TempDir()
-	a, err := schluessel(dir)
-	b, err2 := schluessel(dir)
+	a, err := Schluessel(dir, "ha-assistent")
+	b, err2 := Schluessel(dir, "ha-assistent")
 	if err != nil || err2 != nil || a != b || len(a) < 40 {
 		t.Error(len(a), a == b, err, err2)
 	}
@@ -55,8 +55,7 @@ func TestHomeAssistantIsToldWhereAndWithWhichKey(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("HOMES_HA_URL", srv.URL+"/core")
 	t.Setenv("SUPERVISOR_TOKEN", "sup")
-	t.Setenv("HOMES_HAUSHALT_TOKEN", "k")
-	Melden(t.Context())
+	Melden(t.Context(), "mcp", AssistentPort+AssistentPfad, "k")
 	if was.Service != "mcp" || was.Config["token"] != "k" || !strings.HasSuffix(was.Config["url"], ":8098/mcp/haushalt") {
 		t.Error(was)
 	}
