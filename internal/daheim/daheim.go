@@ -115,6 +115,9 @@ func Pruefen(ctx context.Context) error {
 // Hier is Pruefen without the person's limit, for what only looks, or names
 // its thing to Home Assistant's client, which asks Ziel.
 func Hier(ctx context.Context) error {
+	if zuhause, kind := ctx.Value(kindKey{}).(bool); kind && !zuhause {
+		return ErrGrenze
+	}
 	e, _ := ctx.Value(schluessel{}).(*erlaubnis)
 	if e == nil {
 		return ErrDraussen

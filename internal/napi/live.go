@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/messen"
@@ -167,10 +168,11 @@ func (l *live) watch(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&body)
 	ids := map[string]bool{}
 	for _, e := range body.EntityIDs {
-		if s, ok := e.(string); ok && s != "" {
+		if s, ok := e.(string); ok && s != "" && daheim.Zeigt(r.Context(), s) {
 			ids[s] = true
 		}
 	}
+	body.Active = body.Active && !daheim.Begrenzt(r.Context()) // that set is the whole house's; a child asks /napi/portal/active
 	now := time.Now()
 	dev := deviceOf(r)
 	l.mu.Lock()

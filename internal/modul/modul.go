@@ -322,6 +322,7 @@ type Kann struct {
 	AppVersion string `json:"app_version,omitempty"`
 	// AppVorab is the newest of any kind, for a phone that follows the test versions; "": not known
 	AppVorab string `json:"app_version_test,omitempty"`
+	Kind     bool   `json:"kind,omitempty"`     // the person is a child (ADR 0015)
 	AppsURL  string `json:"apps_url,omitempty"` // what the area „apps“ opens: Laib's list of the box's pages (HOMES_APPS_URL); "": none
 }
 

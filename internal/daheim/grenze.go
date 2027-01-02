@@ -32,6 +32,22 @@ func Begrenzt(ctx context.Context) bool {
 	return ok
 }
 
+type kindKey struct{}
+
+// Kind is ctx for a child (ADR 0015): acts on what g allows and only at
+// home, no finger changes that, and Home Assistant's client shows nothing else
+// (Zeigt).
+func Kind(ctx context.Context, g Grenze, zuhause bool) context.Context {
+	return context.WithValue(Nur(ctx, g), kindKey{}, zuhause)
+}
+
+// Zeigt says whether the person behind ctx may see entity at all: for
+// everybody but a child everything.
+func Zeigt(ctx context.Context, entity string) bool {
+	_, kind := ctx.Value(kindKey{}).(bool)
+	return !kind || Sieht(ctx, entity) == nil
+}
+
 // Sieht is ErrGrenze for a thing a person with a limit may not act on, from
 // wherever they ask: lists leave it out.
 func Sieht(ctx context.Context, entity string) error {
