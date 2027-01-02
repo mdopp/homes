@@ -34,7 +34,7 @@ func (l laeuftAPI) routes(gs gruppen) {
 }
 
 func (l laeuftAPI) raeume(w http.ResponseWriter, r *http.Request, _ string) error {
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := daheim.Hier(r.Context()); err != nil {
 		return err
 	}
 	alle, err := l.boxen.Raeume(r.Context())
@@ -79,7 +79,7 @@ func (l laeuftAPI) getan(w http.ResponseWriter, person, was, id, kontext string,
 }
 
 func (l laeuftAPI) liste(w http.ResponseWriter, r *http.Request, _ string) error {
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := daheim.Hier(r.Context()); err != nil {
 		return err
 	}
 	liste, err := l.boxen.RaumListe(r.Context(), r.URL.Query().Get("entity_id"))
@@ -95,7 +95,7 @@ func (l laeuftAPI) aendern(w http.ResponseWriter, r *http.Request, person string
 		EntityID string `json:"entity_id"`
 		player.Aendern
 	}
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := daheim.Hier(r.Context()); err != nil {
 		return err
 	}
 	if err := liesLang(r, &in); err != nil {

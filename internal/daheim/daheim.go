@@ -96,15 +96,25 @@ func Erlaubt(ctx context.Context) context.Context { return mit(ctx, true) }
 // it may act when it comes from home (Zuhause).
 func NachAdresse(r *http.Request) context.Context { return mit(r.Context(), Zuhause(r)) }
 
-// Darf says whether ctx may act on the house, for a caller that has
+// Darf says whether ctx may act on the whole house, for a caller that has
 // another way for one that may not; it refuses nothing.
 func Darf(ctx context.Context) bool {
 	e, _ := ctx.Value(schluessel{}).(*erlaubnis)
-	return e != nil && e.ja
+	return e != nil && e.ja && !Begrenzt(ctx)
 }
 
-// Pruefen is ErrDraussen when ctx may not act on the house.
+// Pruefen is ErrDraussen when ctx may not act on the house, and ErrGrenze for
+// a person with a limit: what acts without naming a thing may do anything.
 func Pruefen(ctx context.Context) error {
+	if Begrenzt(ctx) {
+		return ErrGrenze
+	}
+	return Hier(ctx)
+}
+
+// Hier is Pruefen without the person's limit, for what only looks, or names
+// its thing to Home Assistant's client, which asks Ziel.
+func Hier(ctx context.Context) error {
 	e, _ := ctx.Value(schluessel{}).(*erlaubnis)
 	if e == nil {
 		return ErrDraussen

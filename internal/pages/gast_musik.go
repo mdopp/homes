@@ -57,21 +57,11 @@ type GastMusik struct {
 	eigenes map[string]eigenes    // by person: what their own displays offer
 }
 
-// boxen are the speakers e lets the guest play on: invited themselves, or as
-// the same device by another way (ha.Registry.Twins).
+// boxen are the speakers e lets the guest play on (gastSpieltAuf).
 func (m *GastMusik) boxen(ctx context.Context, reg ha.Registry, e gast.Einladung) ([]player.Box, error) {
 	alle, err := m.Boxen.MusikBoxen(ctx)
 	return slices.DeleteFunc(alle, func(b player.Box) bool {
-		if e.Erlaubt(b.ID, oneLine(b.Raum)) {
-			return false
-		}
-		t := reg.Twins[b.ID]
-		for id, z := range reg.Twins {
-			if t != "" && z == t && strings.HasPrefix(id, "media_player.") && !reg.Hidden[id] && e.Erlaubt(id, oneLine(reg.Rooms[id])) {
-				return false
-			}
-		}
-		return true
+		return !gastSpieltAuf(reg, e, b.ID, b.Raum)
 	}), err
 }
 
