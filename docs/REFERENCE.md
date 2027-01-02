@@ -4617,6 +4617,17 @@ Räume, a thing (`seite`), Start any thing (`alle`); their N=120
 is only the fallback and for the Kalender tile's line and Für dich. `data-ganz`
 leaves a form to the browser.
 
+## Homes Setup (homes ADR 0016)
+
+With `HOMES_SETUP=on`, Home Assistant and `HOMES_HA_PUBLIC_URL`: `/box/setup/`,
+admins behind Homes' own login, and only at home (409 with the sentence).
+`GET stand`: `{gefunden:[{id,name}], geraete:[{id,name,modell}], raeume:[{id,name}],
+musik:{stand,satz,link?}, satz?, link?}`: what Home Assistant found and nobody
+connected, and the devices without a room. `POST tun` (JSON, this page only):
+`{"tun":"verbinden|ablehnen|raum|keinraum","id","name","raum","neu"}`, answered
+with the same. What needs a password goes on in Home Assistant's own dialog
+(`link`). Devices that need no room are kept in `HOMES_DATA/setup.json`.
+
 ## Homes in Home Assistant's menu (homes ADR 0014)
 
 With `HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (at least 20
@@ -4627,7 +4638,7 @@ characters) Homes opens a door for its extension of Home Assistant
 - `GET /bereit`: `{"menue":[{pfad,name,bild,teile|link,text?,admin?}]}`, the
   entries this house has: Zuhause (the rooms), Einkauf & Rezepte, Hören, Notizen & Dokumente,
   Kontakte with their parts; Sehen (Jellyfin), Fotos, Wo ich war, Archiv, and for admins Homes Setup
-  (`/box/haushalt`) and Laib as a link. The extension
+  (`/box/setup/` with `HOMES_SETUP=on`, else `/box/haushalt`) and Laib as a link. The extension
   asks every two minutes and follows.
 - `GET /integration.tar.gz`: the extension itself, for who installs it there.
 - Everything else is for the person behind `X-Remote-User-Id`: the page

@@ -150,7 +150,11 @@ func haMenue(s site) []haapp.Punkt {
 		out = append(out, haapp.Punkt{Pfad: "archiv", Name: "Archiv", Bild: "mdi:archive-outline", Link: f.ArchivURL, Text: "Deine Nachrichten und Mails liegen verschlüsselt in deinem eigenen Archiv. Es öffnet sich in einem neuen Tab und fragt dort noch einmal, ob du es bist."})
 	}
 	if s.publicURL != "" && s.napi.Einrichtung != nil {
-		out = append(out, haapp.Punkt{Pfad: "homes-setup", Name: "Homes Setup", Bild: "mdi:home-edit-outline", Link: strings.TrimRight(s.publicURL, "/") + pages.HaushaltPfad, Admin: true, Text: "Personen und Gäste einladen, Telefone verbinden, die Adresse des Hauses. Die Seite öffnet sich in einem neuen Tab und fragt dort, ob du Admin bist."})
+		pfad, text := pages.HaushaltPfad, "Personen und Gäste einladen, Telefone verbinden, die Adresse des Hauses."
+		if len(homesSetup(s)) > 0 {
+			pfad, text = setupPfad, "Neue Geräte verbinden und ihrem Raum geben, Personen und Gäste einladen."
+		}
+		out = append(out, haapp.Punkt{Pfad: "homes-setup", Name: "Homes Setup", Bild: "mdi:home-edit-outline", Link: strings.TrimRight(s.publicURL, "/") + pfad, Admin: true, Text: text + " Die Seite öffnet sich in einem neuen Tab und fragt dort, ob du Admin bist."})
 	}
 	if s.laibURL != "" {
 		out = append(out, haapp.Punkt{Pfad: "laib", Name: "Laib", Bild: "mdi:bread-slice-outline", Link: s.laibURL, Admin: true, Text: "Laib hält die Box in Ordnung: Freigaben, Updates und Sicherungen. Die Seite öffnet sich in einem neuen Tab."})

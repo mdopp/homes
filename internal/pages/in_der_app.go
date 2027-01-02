@@ -46,7 +46,7 @@ func InDerApp(cfg StartConfig, name string) http.HandlerFunc {
 		titel := sp.T(texte.ID(bereichAn(r.URL.Path).Wort))
 		b := familyHead(r, cfg, titel)
 		laden := app.Quelle + "/releases/latest/download/app-release.apk"
-		b.WriteString(`<style>a.knopf{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--accent-deep);font-weight:600;text-decoration:none}</style>` +
+		b.WriteString(`<style>a.knopf{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:var(--radius-s);background:var(--accent-soft);color:var(--ink);font-weight:600;text-decoration:none}</style>` +
 			"<h1>" + html.EscapeString(titel) + "</h1><p>" + html.EscapeString(sp.T("in-der-app.satz")) + "</p>" +
 			`<p><a class=knopf href="` + html.EscapeString(inDerApp("seite"+r.URL.RequestURI(), laden)) + `">` + html.EscapeString(sp.T("in-der-app.oeffnen")) + `</a></p>` +
 			`<p class=ruhig><a href="` + html.EscapeString(laden) + `">` + html.EscapeString(sp.T("in-der-app.laden")) + `</a></p>`)
