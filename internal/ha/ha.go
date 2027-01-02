@@ -90,8 +90,13 @@ func (c *Client) http() *http.Client {
 // do is every REST call but speech and pictures; what is no reading needs
 // the permission to act on the house (package daheim), before HA is asked.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	return c.doMit(ctx, c.http(), method, path, query, body, out)
+}
+
+// doMit is do with a client of its own patience.
+func (c *Client) doMit(ctx context.Context, hc *http.Client, method, path string, query url.Values, body, out any) error {
 	if method != http.MethodGet {
-		if err := daheim.Pruefen(ctx); err != nil {
+		if err := daheim.Ziel(ctx, ziele(path, body)...); err != nil {
 			return err
 		}
 	}
@@ -115,7 +120,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := c.http().Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return err
 	}

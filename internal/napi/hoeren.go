@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -410,14 +411,14 @@ func (h hoerenAPI) lautsprecher(w http.ResponseWriter, r *http.Request, _ string
 }
 
 func boxen(w http.ResponseWriter, r *http.Request, welche func(context.Context) ([]player.Box, error)) error {
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := daheim.Hier(r.Context()); err != nil {
 		return err
 	}
 	alle, err := welche(r.Context())
 	if err != nil {
 		return errHaus{err}
 	}
-	sagBoxen(w, alle)
+	sagBoxen(w, slices.DeleteFunc(alle, func(b player.Box) bool { return daheim.Sieht(r.Context(), b.ID) != nil }))
 	return nil
 }
 
@@ -525,7 +526,7 @@ func steuere(w http.ResponseWriter, r *http.Request, person string, zeuge *schal
 	var in aufBox
 	err := liesKoerper(r, &in)
 	if err == nil && !(in.Was == "stand" && daheim.HatSchluessel(r.Context())) { // a look every few seconds wants no finger
-		err = daheim.Pruefen(r.Context())
+		err = daheim.Hier(r.Context()) // which speaker, the order to Home Assistant says
 	}
 	if err != nil {
 		return err
@@ -543,7 +544,7 @@ func steuere(w http.ResponseWriter, r *http.Request, person string, zeuge *schal
 
 // liesDaheim is the body of what may only be done at home.
 func liesDaheim(r *http.Request, in any) error {
-	if err := daheim.Pruefen(r.Context()); err != nil {
+	if err := daheim.Hier(r.Context()); err != nil {
 		return err
 	}
 	if in == nil {

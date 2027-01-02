@@ -103,6 +103,7 @@ func Gast(cfg StartConfig) http.HandlerFunc {
 		}
 		r = r.WithContext(daheim.Erlaubt(r.Context())) // at home (above), and only what the invitation names (gastSchalten)
 		e, p, err := gastWer(cfg.Gaeste, r, token)
+		r = r.WithContext(daheim.Nur(r.Context(), gastGrenze(r.Context(), cfg, e)))
 		drin := err == nil
 		if errors.Is(err, errGastNeu) {
 			err = nil

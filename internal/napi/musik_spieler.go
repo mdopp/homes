@@ -244,7 +244,7 @@ func (m spielerAPI) spielen(w http.ResponseWriter, r *http.Request, person strin
 		Lieder   []string `json:"lieder"`
 		Sekunden float64  `json:"sekunden"`
 	}
-	if err := cmp.Or(daheim.Pruefen(r.Context()), liesLang(r, &in)); err != nil {
+	if err := cmp.Or(daheim.Hier(r.Context()), liesLang(r, &in)); err != nil {
 		return err
 	}
 	lieder := in.Lieder[:min(len(in.Lieder), meisteLieder)]
