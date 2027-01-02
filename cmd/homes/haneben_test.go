@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,9 +27,9 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 	s.proxySecret, s.publicURL, s.laibURL = "vorn", "https://www.example.org", "https://laib.example"
 	s.napi.Einrichtung.Admins = einrichten.OpenAdmins(t.TempDir())
 	s.napi.Einrichtung.SahAdmin("anna", true)
-	ohne := len(tabelle(s))
+	ohne, liste := len(tabelle(s)), filepath.Join(t.TempDir(), "kennungen.json")
 	var err error
-	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir()); err != nil {
+	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir(), liste); err != nil {
 		t.Fatal(err)
 	}
 	s.haAusweis = haPersonen(true, &s.napi)
@@ -112,6 +114,21 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 	gone["anna"] = false
 	if w := hier("POST", "/ha-verbinden", "anna", url.Values{"tun": {"trennen"}}); w.Code != 200 || dort("GET", "/napi/einkauf", "id-a").Code != http.StatusForbidden {
 		t.Error("ended, and still in")
+	}
+	// the household's sign-in names ben by his number: no question; anna ended it, so she is asked
+	os.WriteFile(liste, []byte(`{"nr-a":"anna","nr-b":"ben"}`), 0o644)
+	if w := dort("GET", "/napi/einkauf", "id-b", haapp.Nummer, "nr-b"); w.Code != 200 {
+		t.Error("the sign-in's word does not count:", w.Code)
+	}
+	if w := dort("GET", "/napi/einkauf", "id-a", haapp.Nummer, "nr-a"); w.Code != http.StatusForbidden {
+		t.Error("ended, and in by the number:", w.Code)
+	}
+	if w := dort("GET", "/", "id-c", haapp.Nummer, "nr-c"); !strings.Contains(w.Body.String(), "von allein") {
+		t.Error("somebody new is not told to wait:", w.Body)
+	}
+	gone["ben"] = true
+	if w := dort("GET", "/napi/einkauf", "id-b", haapp.Nummer, "nr-b"); w.Code != http.StatusForbidden {
+		t.Error("removed from the household, and in by the number:", w.Code)
 	}
 	var me struct{ Menue []haapp.Punkt }
 	if json.Unmarshal(dort("GET", "/bereit", "").Body.Bytes(), &me); len(me.Menue) < 4 {

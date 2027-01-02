@@ -26,8 +26,12 @@ func HAFremd(v *haapp.Verbunden, publicURL string) http.HandlerFunc {
 			return
 		}
 		code, nonce := v.Code(id, oneLine(r.Header.Get("X-Remote-User-Display-Name"))), frageNonce()
+		warum := "Dafür bestätigst du einmal, wer du bist. Danach geht es von allein."
+		if r.Header.Get(haapp.Nummer) != "" && !v.Getrennt(r.Header.Get(haapp.Nummer)) { // signed in with the household's account: its list follows within minutes
+			warum = "Du bist mit deinem Familienkonto angemeldet. Homes erkennt dich in ein paar Minuten von allein. Schneller geht es, wenn du es kurz bestätigst."
+		}
 		b := haKopf(w, r, nonce, "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'")
-		b.WriteString(`<style>[data-schmal] .head{padding-left:48px}.los{display:inline-flex;align-items:center;min-height:var(--touch);padding:0 20px;border-radius:var(--radius-m);background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}</style><header class=head><h1>Bist du das?</h1></header><main><p>Homes zeigt hier deine eigenen Notizen, Hörbücher und Kontakte. Dafür bestätigst du einmal, wer du bist. Danach geht es von allein.</p>` +
+		b.WriteString(`<style>[data-schmal] .head{padding-left:48px}.los{display:inline-flex;align-items:center;min-height:var(--touch);padding:0 20px;border-radius:var(--radius-m);background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}</style><header class=head><h1>Bist du das?</h1></header><main><p>Homes zeigt hier deine eigenen Notizen, Hörbücher und Kontakte. ` + warum + `</p>` +
 			`<p><a class=los target=_blank rel=noopener href="` + html.EscapeString(strings.TrimRight(publicURL, "/")+HAVerbindenPfad+"?code="+url.QueryEscape(code)) + `">In Homes bestätigen</a></p>` +
 			`<p id=stand role=status></p></main><script nonce="` + nonce + `">const s=setInterval(async()=>{try{const a=await fetch('napi/einkauf',{cache:'no-store'});if(a.status!==403){clearInterval(s);location.reload()}}catch(e){}},3000);` +
 			`setTimeout(()=>{clearInterval(s);document.getElementById('stand').textContent='Das hat zu lange gedauert. Öffne die Seite neu, dann geht es noch einmal.'},6e5)</script>`)

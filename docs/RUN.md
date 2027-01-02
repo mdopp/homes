@@ -76,6 +76,8 @@ address: none of them.
 `HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (module of Home
 Assistant) open the door for Homes' entries in Home Assistant's menu (ADR
 0014): a listener for that one program, never a public route.
+`HOMES_HA_KENNUNGEN` is a file of the household's sign-in, `{"<number>":"<login>"}`:
+who signed in to Home Assistant with that account is known by it and confirms nothing.
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves
 that one page and nothing else, behind Laib's route on the domain itself (auth

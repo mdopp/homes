@@ -33,7 +33,7 @@ func haVerbunden(dir string) *haapp.Verbunden {
 	if haSchluessel() == "" {
 		return nil
 	}
-	v, err := haapp.VerbundenIn(dir)
+	v, err := haapp.VerbundenIn(dir, os.Getenv("HOMES_HA_KENNUNGEN"))
 	if err != nil {
 		protokoll.Printf("homes: ha: no entries in Home Assistant's menu, who is who cannot be read: %v", err)
 		return nil
@@ -156,8 +156,8 @@ func haBruecke(s site, key string, dort []modul.Route, fort func(login string) b
 	}
 	s.proxySecret = rand.Text() // its own: what this door lets in is nobody at the other
 	return haapp.Bruecke{Key: key, Secret: s.proxySecret, Menue: haMenue(s), Paket: paket, Fremd: pages.HAFremd(s.haVerbunden, s.publicURL), Weiter: aufstellen(s, dort),
-		Wer: func(id string) string {
-			if l := s.haVerbunden.Login(cmp.Or(id, "-")); l != "" && !fort(l) {
+		Wer: func(id, nummer string) string {
+			if l := s.haVerbunden.Login(cmp.Or(id, "-"), nummer); l != "" && !fort(l) {
 				return l
 			}
 			return ""
