@@ -161,16 +161,17 @@ const teile={
 const namen={raeume:'Räume',personen:'Personen',fragen:'Fragen',einkauf:'Einkauf',rezepte:'Rezepte',notizen:'Notizen',hoeren:'Hören',wer:'Wer ist da',tags:'NFC-Tags',gaeste:'Gäste',musik:'Musik',dokumente:'Dokumente',kontakte:'Kontakte',dienste:'Dienste'};
 // One entry of Home Assistant's own menu: these parts only, as words above, and no way to an overview.
 const Q=new URLSearchParams(location.search),EIN=(Q.get('teile')||'').split(',').filter(t=>namen[t]&&document.querySelector('#blatt a[href="#'+t+'"]'));
+const VON=Q.get('von')==='setup';
 if(['dark','light'].includes(Q.get('aussehen')))document.documentElement.dataset.theme=Q.get('aussehen');
 if(EIN.length>1){const n=el('nav',null,'worte');n.setAttribute('aria-label','Bereiche');for(const t of EIN){const a=el('a',namen[t]);a.href='#'+t;n.append(a)}T.before(n)}
 const los=async still=>{const ich=++lauf;if(EIN.length&&!EIN.includes(location.hash.slice(1).split('/')[0]))history.replaceState(null,'','#'+EIN[0]);
  const h=location.hash.slice(1),[was,arg,...r]=h.split('/'),da=namen[was];
- g('blatt').hidden=!!da;T.hidden=!da;const hz=document.querySelector('.hz');g('name').textContent=EIN.length?(arg?da:Q.get('name')||da):da||'Homes';hz.hidden=EIN.length?!arg:!da;if(EIN.length){hz.href='#'+was;hz.setAttribute('aria-label','Zurück zu '+da);
+ g('blatt').hidden=!!da;T.hidden=!da;const hz=document.querySelector('.hz');g('name').textContent=EIN.length?(arg?da:Q.get('name')||da):da||'Homes';hz.hidden=EIN.length?!arg&&!VON:!da;if(EIN.length){hz.href=arg||!VON?'#'+was:'setup/';hz.setAttribute('aria-label','Zurück zu '+(arg||!VON?da:'Homes Setup'));
   const n=document.querySelector('.worte');if(n){n.hidden=!!arg;for(const a of n.children)a.hash==='#'+was?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}}
  if(!still)sagt('');
  if(!da){g('karten').textContent='';frag('napi/fuer-dich').then(j=>{if(ich===lauf)karten(g('karten'),j.karten,'napi/fuer-dich',()=>los())}).catch(()=>{});return}
  const o=el('div');T.textContent='';T.append(el('p','Lädt …','leise'));
- try{await teile[was](o,still,arg,r.join('/'))}catch(e){if(ich!==lauf)return;o.textContent='';o.append(el('p',e.message),knopf('Noch einmal',async()=>los()))}
+ try{await teile[was](o,still,arg,r.join('/'))}catch(e){if(ich!==lauf)return;o.textContent='';o.append(el('p',e instanceof TypeError?'Diese Seite ließ sich nicht zeigen.':e.message),knopf('Noch einmal',async()=>los()))}
  if(ich===lauf){T.textContent='';T.append(o)}};
 addEventListener('hashchange',()=>los());
 

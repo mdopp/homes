@@ -191,16 +191,20 @@ func haAppBruecke(ctx context.Context, st site, secret, dir string, mux, vorn ht
 	if !st.alsApp {
 		return vorn
 	}
-	key, err := haapp.Schluessel(dir, "ha-integration")
+	wo := dir
+	if allein.An() {
+		wo = allein.Schluessel(dir)
+	}
+	key, err := haapp.Schluessel(wo, "ha-integration")
 	if err != nil { // the one entry „Homes“ works without it
 		protokoll.Printf("homes: ha-app: the integration's key: %v", err)
 		return vorn
 	}
 	st.laibURL = "" // there is no Laib
-	h := haapp.Bruecke{Key: key, Secret: secret, Menue: haMenue(st), Weiter: mux}
 	if allein.An() {
-		return alleinBruecke(ctx, h, key, dir, st.napi.HA, vorn)
+		return alleinBruecke(ctx, haapp.Bruecke{Key: key, Secret: secret, Menue: append(haMenue(st), alleinSetup), Weiter: mux}, dir, st.napi.HA, vorn)
 	}
+	h := haapp.Bruecke{Key: key, Secret: secret, Menue: haMenue(st), Weiter: mux}
 	haTuer(ctx, ":"+haapp.BrueckePort, h)
 	go haapp.Melden(ctx, "homes", haapp.BrueckePort, key)
 	return vorn

@@ -14,6 +14,8 @@ import (
 )
 
 const (
+	// SetupPort is where Homes Setup answers Homes on a NAS, on that machine only.
+	SetupPort = "8096"
 	// Pfad is where these pages are among Homes' routes.
 	Pfad = "/ha-app"
 	// Admins is Home Assistant's group of administrators.
@@ -33,6 +35,7 @@ type Punkt struct {
 	Name  string   `json:"name"`
 	Bild  string   `json:"bild"` // Home Assistant's name of the picture
 	Teile []string `json:"teile,omitempty"`
+	Seite string   `json:"seite,omitempty"` // a page of its own instead of the parts
 	Link  string   `json:"link,omitempty"`
 	Text  string   `json:"text,omitempty"` // one sentence beside the link
 	Admin bool     `json:"admin,omitempty"`

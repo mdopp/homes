@@ -84,7 +84,7 @@ func (s *Setup) musikLos(ctx context.Context) (string, string, error) {
 		return "", "", err
 	}
 	if a.Schritt != "on_supervisor" { // no store of apps here
-		return "Hier kann Home Assistant keine Programme nachladen. Starte Music Assistant selbst und verbinde es in Home Assistant.", haGeraete, s.Haus.Abbrechen(ctx, a.ID)
+		return "Die Musik steht schon in deiner Datei compose.yaml: Lösche dort die Zeile „profiles: [musik]“ und starte das Projekt auf dem NAS neu. Danach findet Home Assistant sie von selbst, und sie erscheint hier oben unter „Neu im Haus“.", "", s.Haus.Abbrechen(ctx, a.ID)
 	}
 	if err := s.aendern(func(g *gemerkt) { g.Musik = a.ID }); err != nil {
 		return "", "", err

@@ -43,8 +43,9 @@ type Haus interface {
 
 // Setup is the program.
 type Setup struct {
-	Haus Haus
-	Dir  string // where it keeps what it was told
+	Haus  Haus
+	Dir   string // where it keeps what it was told
+	Homes bool   // Homes' own pages for an admin are reached from here
 
 	mu sync.Mutex
 }
@@ -249,7 +250,7 @@ func (s *Setup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := daheim.NachAdresse(r)
 	switch wo := r.Method + " " + r.URL.Path; {
 	case wo == "GET /":
-		seite(w)
+		seite(w, s.Homes)
 	case wo != "GET /stand" && wo != "POST /tun":
 		http.NotFound(w, r)
 	case daheim.Hier(ctx) != nil:

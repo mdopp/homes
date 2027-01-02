@@ -124,7 +124,7 @@ func HAPersonen(cfg StartConfig, menschen *haapp.Menschen) http.HandlerFunc {
 			azFehler(w, http.StatusServiceUnavailable, saysAnzeigeHaus)
 			return
 		}
-		raeume := slices.Compact(slices.Sorted(maps.Values(reg.Rooms)))
+		raeume := slices.Compact(slices.AppendSeq([]string{}, slices.Values(slices.Sorted(maps.Values(reg.Rooms))))) // a list also in a house without a room
 		raeume = slices.DeleteFunc(raeume, func(s string) bool { return s == "" })
 		out := map[string]any{"alle": raeume}
 		if r.Method == http.MethodPost {

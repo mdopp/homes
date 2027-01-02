@@ -41,7 +41,7 @@ class HomesTeil extends HTMLElement {
       const a = await this._h.fetchWithAuth('/api/homes/sitzung', { method: 'POST' });
       if (!a.ok) throw new Error(a.status);
       const q = new URLSearchParams({ teile: this._p.config.teile.join(','), name: this._p.config.name, aussehen: this._dunkel() });
-      this._f.src = '/api/homes/p/?' + q + '#' + this._p.config.teile[0];
+      this._f.src = '/api/homes/p/' + (this._p.config.seite || '') + '?' + q + '#' + this._p.config.teile[0];
     } catch (e) {
       const t = document.createElement('p');
       t.style.cssText = 'padding:24px;color:var(--primary-text-color)';

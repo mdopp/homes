@@ -693,8 +693,12 @@ class Lauf:
         self.anna.sup("post", f"/addons/{slug}/start", None, 300)
         p = Panel(self.anna, slug)
         warte("its page", lambda: p.frag()[0] == 200, 120, 3)
-        ben = Panel(mit_passwort("ben"), slug)
-        assert ben.frag()[0] == 403 and ben.frag("tun", {"tun": "musik"})[0] == 403, "no admin set something up"
+        try:
+            Panel(mit_passwort("ben"), slug)
+        except RuntimeError as e:  # Home Assistant itself keeps who is no admin out
+            assert "nauthorized" in str(e), e
+        else:
+            raise AssertionError("somebody who is no admin has the page")
         def stand():
             c, b, _ = p.frag("stand")
             assert c == 200, (c, b[:300])

@@ -190,7 +190,7 @@ func TestMusicIsSetUpByHomeAssistantAndSaidInWords(t *testing.T) {
 	}
 	h, s = neu(t)
 	h.laden = false
-	if j := tipp(t, s, `{"tun":"musik"}`); j.Link == "" || j.Musik.Stand != "" || h.getan[len(h.getan)-1] != "abbrechen m1" {
+	if j := tipp(t, s, `{"tun":"musik"}`); !strings.Contains(j.Satz, "compose.yaml") || j.Musik.Stand != "" || h.getan[len(h.getan)-1] != "abbrechen m1" {
 		t.Errorf("without a store: %+v %v", j, h.getan)
 	}
 }

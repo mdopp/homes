@@ -9,20 +9,37 @@ import (
 )
 
 // seite is the one page; everything on it comes from /stand.
-func seite(w http.ResponseWriter) {
+func seite(w http.ResponseWriter, homes bool) {
 	n := rand.Text()
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+n+"'; base-uri 'none'; form-action 'none'")
 	io.WriteString(w, `<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Homes Setup</title><style>`+gestaltung.CSS+stil+`</style>
-<main><h1>Homes Setup</h1><p id=sag role=status></p><div id=seite><p class=leise>Einen Moment …</p></div></main><script nonce=`+n+`>`+skript+`</script>`)
+<main><h1>Homes Setup</h1><p id=sag role=status></p><div id=seite><p class=leise>Einen Moment …</p></div>`+links(homes)+`</main><script nonce=`+n+`>`+skript+`</script>`)
+}
+
+// links are Homes' own pages for an admin, one row each.
+func links(homes bool) string {
+	if !homes {
+		return ""
+	}
+	b := `<h2>Homes</h2><nav>`
+	for _, l := range [][3]string{
+		{"../?teile=personen&name=Personen&von=setup#personen", "Personen", "Wer was sehen und schalten darf"},
+		{"../?teile=gaeste&name=G%C3%A4ste&von=setup#gaeste", "Gäste", "Ein Link für Besuch, mit den Räumen, die du erlaubst"},
+		{"../anzeigen?von=setup", "Displays", "Ein altes Tablet oder ein E-Reader als Anzeige für einen Raum"},
+		{"../?teile=dienste&name=Dienste&von=setup#dienste", "Dienste", "Jellyfin, Paperless und Radicale verbinden"},
+	} {
+		b += `<a class=zeile href="` + l[0] + `"><b>` + l[1] + `</b><small class=leise>` + l[2] + `</small></a>`
+	}
+	return b + `</nav>`
 }
 
 const stil = `body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font,system-ui,sans-serif);line-height:1.4}main{max-width:720px;margin:0 auto;padding:16px 24px 48px}h1{font-size:var(--text-xl,30px);margin:8px 0 16px}h2{font-size:var(--text-l,22px);margin:32px 0 4px}
 .leise{color:var(--muted);margin:4px 0 12px}.karte{background:var(--card);border-radius:var(--radius-m,16px);padding:16px;margin:12px 0}details.karte{padding:4px 16px}.karte summary{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer;list-style:none}.karte summary::-webkit-details-marker{display:none}.karte summary span{flex:1;overflow-wrap:anywhere}.karte summary::after{content:'▸';color:var(--muted)}.karte[open] summary::after{content:'▾'}details.karte[open]{padding-bottom:16px}.karte b{display:block}.reihe{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
 button,.knopf{min-height:48px;padding:0 20px;border:0;border-radius:12px;background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
 .haupt{background:var(--accent);color:var(--accent-ink)}button:disabled{opacity:.5}input,select{display:block;width:100%;box-sizing:border-box;min-height:48px;margin:8px 0;font:inherit;border-radius:12px;padding:0 12px;border:1px solid var(--muted);background:var(--bg);color:var(--text)}
-#sag:empty{display:none}#sag{background:var(--card);border-radius:12px;padding:12px 16px}ol{list-style:none;padding:0;margin:12px 0 0}li{padding:6px 0;color:var(--muted)}li[data-da]{color:var(--text)}li[aria-current]{color:var(--text);font-weight:600}`
+#sag:empty{display:none}#sag{background:var(--card);border-radius:12px;padding:12px 16px}.zeile{display:block;padding:12px 0;color:var(--text);text-decoration:none}.zeile b{display:block}ol{list-style:none;padding:0;margin:12px 0 0}li{padding:6px 0;color:var(--muted)}li[data-da]{color:var(--text)}li[aria-current]{color:var(--text);font-weight:600}`
 
 const skript = `(()=>{
 const S=document.getElementById('seite'),G=document.getElementById('sag');let zuletzt='',tippt=false,alle=false,beruehrt=false;S.addEventListener('input',()=>{beruehrt=true});

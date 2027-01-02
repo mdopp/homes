@@ -37,7 +37,11 @@ func An() bool { return os.Getenv("HOMES_ALS_APP") == "allein" }
 // Adresse is Home Assistant's, as Homes reaches it: the same machine.
 func Adresse() string { return cmp.Or(os.Getenv("HOMES_HA_URL"), "http://127.0.0.1:8123") }
 
-func schluessel(dir string) string { return filepath.Join(dir, "ha-zugang.key") }
+// Schluessel is the folder with the two keys; Homes Setup reads it, and
+// nothing else of Homes'.
+func Schluessel(dir string) string { return filepath.Join(dir, "zugang") }
+
+func schluessel(dir string) string { return filepath.Join(Schluessel(dir), "ha-zugang.key") }
 
 // Zugang is the key Home Assistant gave Homes, "" before the first start is done.
 func Zugang(dir string) string {
@@ -191,7 +195,9 @@ func (a *Anfang) zurueck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
-		err = os.WriteFile(schluessel(a.Dir), []byte(key), 0o600)
+		if err = os.MkdirAll(Schluessel(a.Dir), 0o700); err == nil {
+			err = os.WriteFile(schluessel(a.Dir), []byte(key), 0o600)
+		}
 	}
 	if err != nil {
 		protokoll.Printf("homes: allein: signing in at Home Assistant: %v", err)

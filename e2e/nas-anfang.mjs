@@ -21,11 +21,21 @@ try {
   await bild('2-fertig'); sagt('Homes is in the menu');
   await p.getByRole('link', { name: 'Home Assistant öffnen' }).click();
   await anmelden(); await p.waitForTimeout(6000);
+  await p.getByRole('button', { name: 'Bestätigen' }).first().click({ timeout: 3000 }).catch(() => {}); // a changed http setting asks for it
   await p.goto(`${HA}/notizen-dokumente`);
   const f = p.frameLocator('iframe');
-  await f.getByRole('button', { name: 'Neue Notiz' }).click({ timeout: 30000 }); await bild('3-notiz');
+  await f.getByRole('button', { name: 'Neue Notiz' }).click({ timeout: 15000 }); await bild('3-notiz');
   await p.goto(`${HA}/zuhause`); await p.waitForTimeout(4000); await bild('4-zuhause');
   const t = await f.locator('body').innerText();
   if (t.includes('nicht zu Hause')) throw new Error('a device in the network counts as outside');
+  await p.goto(`${HA}/homes-setup`);
+  await f.getByRole('heading', { name: 'Neu im Haus' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(1500); await bild('5-setup');
+  await f.getByRole('link', { name: /Personen/ }).click();
+  await f.getByText('Anna').first().waitFor({ timeout: 20000 }); await bild('6-personen');
+  await f.getByRole('link', { name: 'Zurück zu Homes Setup' }).click();
+  await f.getByRole('link', { name: /Displays/ }).click();
+  await f.getByRole('heading', { name: 'Displays' }).waitFor({ timeout: 20000 });
+  await f.getByRole('link', { name: 'Zurück' }).click();
+  await f.getByRole('heading', { name: 'Homes Setup' }).waitFor({ timeout: 20000 });
   sagt('looked at: ok');
 } catch (e) { sagt('NOT', e.message); await bild('x-fehler'); process.exitCode = 1; } finally { await b.close(); }

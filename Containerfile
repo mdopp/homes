@@ -3,7 +3,7 @@ RUN apk add --no-cache ca-certificates
 WORKDIR /src
 COPY go.mod ./
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.Version=${VERSION:-dev}" -o /homes ./cmd/homes
+RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.Version=${VERSION:-dev}" -o /homes ./cmd/homes && CGO_ENABLED=0 go build -ldflags "-s -w" -o /homes-setup ./cmd/homes-setup
 # the program for a Kobo (kobo/), which fetches it from Homes: built as
 # kobo/bauen.sh does, byte for byte, because it is told by its sum. Go 1.23 is
 # the last for its kernel; the toolchain's own sum is checked by Go
@@ -14,7 +14,7 @@ FROM scratch
 # Share → Homes, the podcasts' Apple lookup): without them every https
 # address was "Das Zertifikat der Seite stimmt nicht"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /homes /homes
+COPY --from=build /homes /homes-setup /
 COPY --from=build /kobo.gz /kobo.tar /
 EXPOSE 8650
 ENTRYPOINT ["/homes"]

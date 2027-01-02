@@ -48,7 +48,7 @@ async def async_setup_entry(hass, entry) -> bool:
             sidebar_icon=p["bild"],
             module_url=f"/homes_static/teil.js?v={version}",
             require_admin=p.get("admin", False),
-            config={k: p[k] for k in ("name", "teile", "link", "text") if k in p},
+            config={k: p[k] for k in ("name", "teile", "seite", "link", "text") if k in p},
         )
         wo["da"].append(p["pfad"])
     hass.data[frontend.DATA_THEMES][NAME] = THEMA  # offered under „Profil“ to everybody

@@ -33,8 +33,12 @@ func HAPanel() http.HandlerFunc {
 		nonce := frageNonce()
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'")
+		zurueck := "./"
+		if r.URL.Query().Get("von") == "setup" {
+			zurueck = "setup/"
+		}
 		b := gastKopf(texte.Von(r), nonce, "Homes")
-		b.WriteString(haPanelStil + `<header class=head><a class=hz href="./" aria-label="Zurück zur Übersicht">` + haZurueck + `</a><h1>Displays</h1></header>`)
+		b.WriteString(haPanelStil + `<header class=head><a class=hz href="` + zurueck + `" aria-label="Zurück">` + haZurueck + `</a><h1>Displays</h1></header>`)
 		j, _ := json.Marshal(map[string]string{"port": haapp.HausPort, "pfad": DisplayPfad})
 		b.WriteString(haPanelSeite + `<script nonce="` + nonce + `">const W=` + string(j) + ";" + haPanelSkript + "</script>")
 		writePage(w, http.StatusOK, b)

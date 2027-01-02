@@ -26,3 +26,25 @@ services:
     cap_drop: [ALL]
     cap_add: [DAC_OVERRIDE] # Home Assistant's folder belongs to root, a shared folder may not
     security_opt: ["no-new-privileges:true"]
+  setup: # new devices, persons, services: an admin's page in the same menu
+    image: ${HOMES_IMAGE:-ghcr.io/mdopp/homes:latest}
+    entrypoint: [/homes-setup]
+    restart: unless-stopped
+    network_mode: host # open to this machine only
+    environment: { TZ: "${TZ:-Europe/Berlin}", HOMES_ALS_APP: allein }
+    volumes:
+      - ./setup:/data
+      - ./homes/zugang:/zugang:ro
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+  musik: # radio, podcasts and your songs on the loudspeakers; takes about half a gigabyte of memory
+    profiles: [musik]
+    image: ghcr.io/music-assistant/server:stable
+    restart: unless-stopped
+    network_mode: host # it finds the loudspeakers only so
+    environment: { TZ: "${TZ:-Europe/Berlin}" }
+    volumes:
+      - ./musik-dienst:/data
+      - ./musik:/media:ro
