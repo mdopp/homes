@@ -49,6 +49,7 @@ import (
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/haapp"
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/judge"
@@ -143,18 +144,20 @@ type site struct {
 	// whom bote-notify tells of a request (HOMES_TEASER_PERSON, box.yml notify.person) and the requests, in HOMES_DATA
 	teaserHost, teaserPerson string
 	zugang                   *zugang.Store
-	zuordnen                 *zuordnen       // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil without the Haushalt bearer
-	plugins                  *plugin.Plugins // the programs Laib registered (homes ADR 0003, HOMES_PLUGIN_*), what Homes keeps of them in HOMES_DATA
-	appSHA                   string          // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
-	messen                   *messen.Intern  // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
-	notify                   *notify.Client  // bote-notify (laib#1360): a message to one person; nil without the Bote
-	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
+	zuordnen                 *zuordnen        // „Wem gehört dieser Scan?“ (laib DATA.md gap 6); nil without the Haushalt bearer
+	plugins                  *plugin.Plugins  // the programs Laib registered (homes ADR 0003, HOMES_PLUGIN_*), what Homes keeps of them in HOMES_DATA
+	appSHA                   string           // the Homes app's signing certificates (HOMES_APP_SHA256): the App Link of a tag's address (ADR 0004 §5)
+	messen                   *messen.Intern   // the Werkstatt's way to the phones' measurements (ADR 0006); nil without HOMES_MESSEN_TOKEN
+	notify                   *notify.Client   // bote-notify (laib#1360): a message to one person; nil without the Bote
+	haAusweis                *haapp.Ausweis   // lets the pages in Home Assistant's menu ask /napi; nil without that door (ADR 0014)
+	haVerbunden              *haapp.Verbunden // who of its users is whom; nil the same
+	rundgangToken            string           // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
-// routes is Homes' whole surface (tabelle), each route behind its class's guard.
-func routes(s site) http.Handler {
+// aufstellen mounts rs behind s' proxy secret: the one place.
+func aufstellen(s site, rs []modul.Route) http.Handler {
 	mux := http.NewServeMux()
-	for _, r := range tabelle(s) {
+	for _, r := range rs {
 		mux.Handle(r.Muster, pages.Bewacht(s.proxySecret, s.usage, r))
 	}
 	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
@@ -254,6 +257,7 @@ func tabelle(s site) []modul.Route {
 		}
 	}
 	rs = append(rs, zertifikatRouten(f)...)
+	rs = append(append(rs, haVerbinden(s)...), haAlltag(s, f)...)
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
 			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL, AppVersion: s.napi.AppVersion, Programm: s.programm})})
@@ -671,6 +675,8 @@ func main() {
 		return d.UID, ok
 	}
 	cfg.Validate = func(_ context.Context, b string) bool { _, ok := store.Lookup(b); return ok } // only phones paired through Homes, nothing old (laib ADR 0022 §4)
+	verbunden := haVerbunden(dataDir)
+	haAusweis := haPersonen(verbunden != nil, &cfg)
 	// one favorites store for the pages' ☆ and the app's start screen
 	cfg.Favorites = favoriten.Open(dataDir)
 	if cfg.HA, err = ha.FromEnv(); err != nil { // the house paths and the event stream from HA; unset, 404
@@ -774,7 +780,7 @@ func main() {
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),
 		teaserHost: os.Getenv("HOMES_TEASER_HOST"), teaserPerson: os.Getenv("HOMES_TEASER_PERSON"), zugang: &zugang.Store{Path: filepath.Join(dataDir, zugang.Datei)},
 		appSHA: os.Getenv("HOMES_APP_SHA256"), gaeste: gast.Oeffnen(dataDir), weg: warten.OpenWeg(dataDir), rundgangToken: os.Getenv("HOMES_RUNDGANG_TOKEN")}
-	st.anzeigen = anzeigenOf(dataDir)
+	st.anzeigen, st.haAusweis, st.haVerbunden = anzeigenOf(dataDir), haAusweis, verbunden
 	st.fotosTuer = strings.TrimRight(os.Getenv("HOMES_FOTOS_TUER"), "/")
 	st.zertifikate = zertifikateOf(dataDir, st.fotosTuer)
 	st.napi.STT = st.stt                     // the Aufträge' dictation hears as the Sprechen field does
@@ -828,7 +834,9 @@ func main() {
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
-	mux := routes(st)
+	vorn, dort := haGetrennt(tabelle(st))
+	mux := aufstellen(st, vorn)
+	haOeffnen(ctx, st, dort, store.Fort)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,

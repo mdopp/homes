@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "ja": {
+        "title": "Homes",
+        "description": "Einkauf, Rezepte und Hören erscheinen dann direkt im Menü von Home Assistant. Jeder sieht dort nur seine eigenen Sachen.",
+        "data": {
+          "aussehen": "Home Assistant soll aussehen wie Homes"
+        }
+      },
+      "user": {
+        "title": "Homes",
+        "description": "Wo läuft Homes? Den Schlüssel zeigt Homes dem Admin.",
+        "data": {
+          "url": "Adresse",
+          "token": "Schlüssel",
+          "aussehen": "Home Assistant soll aussehen wie Homes"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Homes antwortet dort nicht, oder der Schlüssel stimmt nicht."
+    },
+    "abort": {
+      "already_configured": "Homes ist schon verbunden."
+    }
+  }
+}

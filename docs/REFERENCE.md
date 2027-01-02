@@ -4609,6 +4609,27 @@ Räume, a thing (`seite`), Start any thing (`alle`); their N=120
 is only the fallback and for the Kalender tile's line and Für dich. `data-ganz`
 leaves a form to the browser.
 
+## Homes in Home Assistant's menu (homes ADR 0014)
+
+With `HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (at least 20
+characters) Homes opens a door for its extension of Home Assistant
+(`custom_components/homes`); every request there shows the key in
+`X-Homes-Schluessel`.
+
+- `GET /bereit`: `{"menue":[{pfad,name,bild,teile|link,text?,admin?}]}`, the
+  entries this house has: Einkauf & Rezepte, Hören, Notizen & Dokumente,
+  Kontakte with their parts; Archiv and Laib (admins) as a link. The extension
+  asks every two minutes and follows.
+- `GET /integration.tar.gz`: the extension itself, for who installs it there.
+- Everything else is for the person behind `X-Remote-User-Id`: the page
+  (`?teile=…&name=…&aussehen=dark|light#<part>`), a podcast's episodes
+  (`/folgen?feed=…`) and the `/napi` paths in `haNapi` (`cmd/homes/haneben.go`).
+  No admin, and nothing that acts on the house.
+- Who that is, the person says once: `GET /` of somebody unknown links to
+  `/ha-verbinden?code=…` behind Homes' own login, whose yes (`POST`, the code
+  ten minutes, once) keeps the two in `HOMES_DATA/ha-verbunden.json`;
+  `/ha-verbinden` without a code ends it (`tun=trennen`).
+
 ## Plugins (homes ADR 0003 §3, homes#375)
 
 A plugin is a program of its own (layer 2: the archive first) that Laib
