@@ -73,6 +73,9 @@ without either, a page says the house map is not set up here.
 `HOMES_RUNDGANG_TOKEN` the target of `/hauskarte`. Unset or not an http(s)
 address: none of them.
 
+`HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (module of Home
+Assistant) open the door for Homes' entries in Home Assistant's menu (ADR
+0014): a listener for that one program, never a public route.
 `HOMES_KONTAKT_LISTEN` and `HOMES_KONTAKT_URL` are Kontakt prüfen lassen's page
 without a login (module `kontakte`): a second listener on which Homes serves
 that one page and nothing else, behind Laib's route on the domain itself (auth
