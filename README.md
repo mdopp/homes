@@ -116,4 +116,5 @@ browser against fakes (`go run ./cmd/homesdemo` shows them locally).
 
 Copyright 2026-2027 Michael Dopp. [Apache License 2.0](LICENSE): use it, change it,
 sell it, also without showing your code. Keep the [NOTICE](NOTICE) with its name
-in what you pass on. A contribution comes under the same license.
+in what you pass on. The image carries the licenses of the parts of others in
+`/licenses/THIRD_PARTY.txt`, written by the build (`scripts/lizenzen`). A contribution comes under the same license.
