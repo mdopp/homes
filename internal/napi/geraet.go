@@ -16,6 +16,7 @@ import (
 	"github.com/mdopp/homes/internal/einstellungen"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/sauger"
 	"github.com/mdopp/homes/internal/texte"
@@ -166,11 +167,14 @@ func (h *homeAPI) geraet(w http.ResponseWriter, r *http.Request) {
 	}
 	out["automationen"] = automationRows(as)
 	out["angaben"] = angaben(states, reg, s, h.uhr())
+	g, istGeraet := hausgeraet.Of(states, reg, id, h.uhr()) // its settings are set where it stands
 	v, istSauger := sauger.Of(sp, states, reg, id, h.uhr())
-	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 && (!istSauger || v.Erreichbar()) { // none a silent robot would ignore
+	if es := einstellungRows(sp, einstellungen.Fuer(states, reg, id)); len(es) > 0 && !istGeraet && (!istSauger || v.Erreichbar()) { // none a silent robot would ignore
 		out["einstellungen"] = es
 	}
-	c["name"] = reg.Name(s) // its own name, not its device's in front (owner 2026-12-16)
+	if !istGeraet || g.Status.EntityID != id {
+		c["name"] = reg.Name(s) // its own name, not its device's in front (owner 2026-12-16)
+	}
 	if istSauger {
 		blatt := saugerBlatt(sp, v)
 		saugerRaeume(ctx, h.ha, blatt, v, reg)
@@ -200,6 +204,11 @@ func angaben(states []ha.State, reg ha.Registry, s ha.State, now time.Time) []ma
 			}
 		}
 		dazu("Farben", strings.Join(farben, " · "))
+	}
+	if g, ok := hausgeraet.Of(states, reg, s.EntityID, now); ok && g.Status.EntityID == s.EntityID {
+		for _, a := range g.Angaben() {
+			dazu(a.Titel, a.Text)
+		}
 	}
 	return out
 }

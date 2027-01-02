@@ -381,6 +381,9 @@ func raumBild(l azAntwort, now time.Time) kinderbild.RaumBild {
 	for _, t := range l.Timer {
 		out.Timer = append(out.Timer, kinderbild.RaumTimer{ID: t.ID, Name: t.Name, Rest: raumRest(t), Um: t.Rest <= 0 && !t.Steht, Klingelt: t.Stimme && !t.Stoppt})
 	}
+	if o := l.Ofen; o != nil {
+		out.Ofen = &kinderbild.RaumOfen{Gross: o.Gross, Klein: o.Klein}
+	}
 	zeilen := func(zs []azZeile) (out []kinderbild.RaumZeile) {
 		for _, z := range zs {
 			out = append(out, kinderbild.RaumZeile{Wann: z.Wann, Text: z.Text})

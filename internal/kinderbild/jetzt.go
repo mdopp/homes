@@ -11,7 +11,7 @@ import (
 // The bottom of the room's page says the one thing that counts now, large
 // enough for two metres (owner 2026-12-29: „der nächste timer ist immer sehr
 // klein, obwohl er doch gerade sehr wichtig ist“; gestaltung ADR 0002 rule 30):
-// the next timer, else what plays. Else it is free: the weather stands beside
+// the next timer, else the oven, else what plays. Else it is free: the weather stands beside
 // the clock (owner 2026-12-29).
 
 const (
@@ -20,12 +20,15 @@ const (
 	bis    = Hoehe - 16 // where the part above ends when nothing counts
 )
 
-// jetztArt is which of the two it is, or "".
+// jetztArt is which of them it is, or "". Where one listens, what plays keeps its button before the oven.
 func jetztArt(r RaumBild, an string) string {
+	hoert := r.spielt() || r.Musik != nil && istHoeren(an) // there also what is paused
 	switch {
 	case len(r.Timer) > 0:
 		return "timer"
-	case r.spielt() || r.Musik != nil && istHoeren(an): // there also what is paused
+	case r.Ofen != nil && !(hoert && istHoeren(an)):
+		return "ofen"
+	case hoert:
 		return "spielt"
 	}
 	return ""
@@ -33,55 +36,83 @@ func jetztArt(r RaumBild, an string) string {
 
 func (r RaumBild) spielt() bool { return r.Musik != nil && (r.Musik.Spielt || r.Musik.Wartet) }
 
+// daneben is the thin line above it: the oven, else what plays (lied).
+func (r RaumBild) daneben(art, an string) (wort string, lied bool) {
+	switch {
+	case art == "":
+	case art != "ofen" && r.Ofen != nil:
+		return strings.TrimSuffix(r.Ofen.Gross+" · "+r.Ofen.Klein, " · "), false
+	case art != "spielt" && (r.spielt() || r.Musik != nil && istHoeren(an)):
+		wort = r.Musik.Titel
+		if u := unterTitel(*r.Musik); u != "" {
+			wort += " · " + u
+		}
+		return wort, true
+	}
+	return "", false
+}
+
 // jetzt draws it and says where the part above ends.
 func (b *blatt) jetzt(r RaumBild, an string) int {
-	switch jetztArt(r, an) {
-	case "timer":
-		oben := jetztY
-		if r.spielt() || r.Musik != nil && istHoeren(an) {
-			oben -= duennH
+	art := jetztArt(r, an)
+	if art == "" {
+		if b.hub > 0 {
+			return Hoehe - schildH - 12
 		}
-		b.streifen(oben)
-		if oben < jetztY { // to be read, not to be touched
+		return bis
+	}
+	oben := jetztY
+	duenn, lied := r.daneben(art, an)
+	if duenn != "" {
+		oben -= duennH
+	}
+	b.streifen(oben)
+	if duenn != "" { // to be read, not to be touched
+		x := rand
+		if lied {
 			b.flaeche(color.White, func(z *pfad) {
 				vieleck(z, rand, float32(oben+13), rand+17, float32(oben)+22.5, rand, float32(oben+32))
 			})
-			wort := r.Musik.Titel
-			if u := unterTitel(*r.Musik); u != "" {
-				wort += " · " + u
-			}
-			b.in(leicht(27), wort, rand+30, oben+32, Breite-2*rand-30, color.White)
-			b.flaeche(color.Gray{Y: 120}, func(z *pfad) { kasten(z, rand, jetztY, Breite-2*rand, 2, 0) })
+			x += 30
 		}
+		b.in(leicht(27), duenn, x, oben+32, Breite-rand-x, color.White)
+		b.flaeche(color.Gray{Y: 120}, func(z *pfad) { kasten(z, rand, jetztY, Breite-2*rand, 2, 0) })
+	}
+	switch art {
+	case "timer":
 		b.gross(r.Timer)
-		return oben - 12
+	case "ofen":
+		const w = Breite - 2*rand
+		g := passt(r.Ofen.Gross, w, 84, 64, 48, 40)
+		b.wort(kurz(r.Ofen.Gross, g, w), g, rand, jetztY+98, color.White)
+		b.in(leicht(30), r.Ofen.Klein, rand, jetztY+150-b.hub/2, w, color.White)
 	case "spielt":
-		b.streifen(jetztY)
-		w := Breite - 2*rand
-		if !r.Musik.Wartet {
-			w -= 124
-			tun := Weiter
-			if r.Musik.Spielt {
-				tun = Pause
-			}
-			b.ring(image.Rect(Breite-rand-104, jetztY+42, Breite-rand, jetztY+146))
-			b.zeichenIn(color.White, tun, Breite-rand-52, jetztY+94, 34)
-			b.feld(image.Rect(Breite-rand-124, jetztY, Breite, Hoehe), tun, "")
-		}
-		zs := umbruch(r.Musik.Titel, 44, w)
-		y := jetztY + 82
-		if len(zs) > 1 && r.Musik.Von == "" {
-			b.wort(zs[0], 44, rand, y, color.White)
-			zs, y = zs[1:], y+52
-		}
-		b.wort(kurz(strings.Join(zs, " "), 44, w), 44, rand, y, color.White)
-		b.in(leicht(30), unterTitel(*r.Musik), rand, y+46, w, color.White)
-		return jetztY - 12
+		b.lied(*r.Musik)
 	}
-	if b.hub > 0 {
-		return Hoehe - schildH - 12
+	return oben - 12
+}
+
+// lied is what plays, with its button.
+func (b *blatt) lied(m RaumMusik) {
+	w := Breite - 2*rand
+	if !m.Wartet {
+		w -= 124
+		tun := Weiter
+		if m.Spielt {
+			tun = Pause
+		}
+		b.ring(image.Rect(Breite-rand-104, jetztY+42, Breite-rand, jetztY+146))
+		b.zeichenIn(color.White, tun, Breite-rand-52, jetztY+94, 34)
+		b.feld(image.Rect(Breite-rand-124, jetztY, Breite, Hoehe), tun, "")
 	}
-	return bis
+	zs := umbruch(m.Titel, 44, w)
+	y := jetztY + 82
+	if len(zs) > 1 && m.Von == "" {
+		b.wort(zs[0], 44, rand, y, color.White)
+		zs, y = zs[1:], y+52
+	}
+	b.wort(kurz(strings.Join(zs, " "), 44, w), 44, rand, y, color.White)
+	b.in(leicht(30), unterTitel(m), rand, y+46, w, color.White)
 }
 
 func (b *blatt) streifen(oben int) {

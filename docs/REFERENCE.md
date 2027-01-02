@@ -305,6 +305,13 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   or off, up or down; anything else is 410. Never a door, a gate, a garage, a
   lock, a cover without a class, another room's thing or the plug a display is
   charged by: a display has no person behind it.
+- **An oven** (`internal/hausgeraet`, owner 2027-01-02) is one device of its
+  room: Home Assistant's local Home Connect integration, its entities found by
+  their translation keys. In `/napi/geraete`, the favourites and the stream its
+  operation state is the card, with `hausgeraet` {`bild`,`stand`,`prozent`?};
+  its sheet says programme, end, temperature, door and water tank and offers
+  nothing to start or set. `/napi/anzeige` has `ofen` {`gross`,`klein`,`fertig`}
+  while it runs, needs somebody, or for half an hour after it is done.
 - **What plays in the display's room** (`anzeige_musik.go`, owner 2026-12-29):
   `laeuft` with `hier: true` is this room's speaker, and only that one can be
   steered: `POST {"tun":"musik","name":"pause"|"weiter"|"vor"|"zurueck"|"lauter"|

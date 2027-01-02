@@ -17,6 +17,7 @@ import (
 	"github.com/mdopp/homes/internal/favoriten"
 	"github.com/mdopp/homes/internal/geraetewort"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/schalter"
 	"github.com/mdopp/homes/internal/texte"
@@ -202,12 +203,31 @@ func worte(c map[string]any, s ha.State, sp texte.Sprache, houseUnit string) map
 // and its own achtung, none while it sleeps.
 func withText(c map[string]any, states []ha.State, reg ha.Registry, sp texte.Sprache, now time.Time) {
 	id, _ := c["entity_id"].(string)
+	if g, ok := hausgeraet.Of(states, reg, id, now); ok && g.Status.EntityID == id {
+		mitHausgeraet(c, g, sp)
+	}
 	if p, ok := drucker.Of(states, reg, id); ok && p.Status.EntityID == id {
 		c["text"], c["wort"] = p.Text(sp, now), p.Word(sp, now)
 		delete(c, "achtung")
 		if a := p.Achtung(now); a != "" { // the printer's own: unreachable, paper, ink
 			c["achtung"] = a
 		}
+	}
+}
+
+// mitHausgeraet makes an oven's operation state the oven's card (owner
+// 2027-01-02): its name and words, and "hausgeraet" {"bild","stand",
+// "prozent"?} for the app's picture, colour and bar.
+func mitHausgeraet(c map[string]any, g hausgeraet.Geraet, sp texte.Sprache) {
+	c["name"], c["text"], c["wort"] = g.Name, g.Worte(sp), g.Wort(sp)
+	mehr := map[string]any{"bild": g.Art, "stand": g.Stand()}
+	if p, ok := g.Prozent(); ok {
+		mehr["prozent"] = p
+	}
+	c["hausgeraet"] = mehr
+	delete(c, "achtung")
+	if a := g.Achtung(sp); a != "" {
+		c["achtung"] = a
 	}
 }
 
@@ -247,7 +267,7 @@ func (h *homeAPI) state(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusNotFound, "no_card")
 		return
 	}
-	if ok && reg.Platforms[id] == "ipp" { // a printer: its words need its inks
+	if ok && (reg.Platforms[id] == "ipp" || reg.Platforms[id] == hausgeraet.Dienst) { // its words need its device's other sensors
 		if states, err := h.ha.States(r.Context()); err == nil {
 			withText(c, states, reg, texte.Von(r), h.uhr())
 		}

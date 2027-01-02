@@ -38,6 +38,7 @@ import (
 	"github.com/mdopp/homes/internal/gesehen"
 	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 	"github.com/mdopp/homes/internal/judge"
 	"github.com/mdopp/homes/internal/kinder"
 	"github.com/mdopp/homes/internal/kontaktantwort"
@@ -446,6 +447,9 @@ func geraetAchtung(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Regis
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
 		return p.Achtung(now)
 	}
+	if g, ok := hausgeraet.Of(states, reg, s.EntityID, now); ok && g.Status.EntityID == s.EntityID {
+		return g.Achtung(sp)
+	}
 	return geraetewort.Achtung(sp, s)
 }
 
@@ -455,6 +459,9 @@ func geraetKachel(sp texte.Sprache, s ha.State, states []ha.State, reg ha.Regist
 	k := neueKachel(sp, s, reg.TempUnit, "/start")
 	if p, ok := drucker.Of(states, reg, s.EntityID); ok && p.Status.EntityID == s.EntityID {
 		k.worte = p.Text(sp, now)
+	}
+	if g, ok := hausgeraet.Of(states, reg, s.EntityID, now); ok && g.Status.EntityID == s.EntityID {
+		k.worte, k.name = g.Worte(sp), g.Name
 	}
 	if k.domain == "vacuum" { // its battery and this run's area from its device (owner 2026-12-15)
 		k = saugerKachel(sp, k, states, reg, now)
