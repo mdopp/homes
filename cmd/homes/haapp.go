@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mdopp/homes/internal/allein"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/ha"
 	"github.com/mdopp/homes/internal/haapp"
@@ -23,10 +24,13 @@ import (
 // haStart says whether Homes runs as Home Assistant's app, and then takes its
 // place there before anything reads the environment.
 func haStart() bool {
-	if !haapp.An() {
+	if !haapp.An() && !allein.An() {
 		return false
 	}
 	haUmgebung = os.Environ()
+	if allein.An() {
+		alleinStart()
+	}
 	haapp.Umgebung()
 	return true
 }
@@ -154,6 +158,9 @@ func haTueren(ctx context.Context, alsApp bool, secret, addr string, menschen *h
 	if !alsApp {
 		return addr, mux
 	}
+	if allein.An() { // no Supervisor, no panel of its own: the menu's door has it all
+		return ":" + haapp.HausPort, haapp.Haus(secret, menschen, mux)
+	}
 	srv := &http.Server{Addr: ":" + haapp.TuerPort, Handler: haapp.Tuer(secret, mux), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
 	go func() {
 		<-ctx.Done()
@@ -170,40 +177,45 @@ func haTueren(ctx context.Context, alsApp bool, secret, addr string, menschen *h
 // haAssistent opens the assistant's door and tells Home Assistant of it, which
 // then offers it to an admin; until that yes nobody uses it.
 func haAssistent(ctx context.Context, alsApp bool, mux http.Handler) {
-	if !alsApp {
+	if !alsApp || allein.An() { // nobody to tell it: an assistant is connected in Home Assistant by hand
 		return
 	}
-	haTuer(ctx, haapp.AssistentPort, haapp.NurAssistent(mux))
+	haTuer(ctx, ":"+haapp.AssistentPort, haapp.NurAssistent(mux))
 	go haapp.Melden(ctx, "mcp", haapp.AssistentPort+haapp.AssistentPfad, os.Getenv("HOMES_HAUSHALT_TOKEN"))
 }
 
 // haAppBruecke opens the door of Homes' own integration, which shows its parts
 // in Home Assistant's menu. Not among the app's ports: Home Assistant reaches
 // it, the network does not.
-func haAppBruecke(ctx context.Context, st site, secret, dir string, mux http.Handler) {
+func haAppBruecke(ctx context.Context, st site, secret, dir string, mux, vorn http.Handler) http.Handler {
 	if !st.alsApp {
-		return
+		return vorn
 	}
 	key, err := haapp.Schluessel(dir, "ha-integration")
 	if err != nil { // the one entry „Homes“ works without it
 		protokoll.Printf("homes: ha-app: the integration's key: %v", err)
-		return
+		return vorn
 	}
 	st.laibURL = "" // there is no Laib
-	haTuer(ctx, haapp.BrueckePort, haapp.Bruecke{Key: key, Secret: secret, Menue: haMenue(st), Weiter: mux})
+	h := haapp.Bruecke{Key: key, Secret: secret, Menue: haMenue(st), Weiter: mux}
+	if allein.An() {
+		return alleinBruecke(ctx, h, key, dir, st.napi.HA, vorn)
+	}
+	haTuer(ctx, ":"+haapp.BrueckePort, h)
 	go haapp.Melden(ctx, "homes", haapp.BrueckePort, key)
+	return vorn
 }
 
-// haTuer serves h on port until ctx ends; the pages and displays work without it.
-func haTuer(ctx context.Context, port string, h http.Handler) {
-	srv := &http.Server{Addr: ":" + port, Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
+// haTuer serves h on addr until ctx ends; the pages and displays work without it.
+func haTuer(ctx context.Context, addr string, h http.Handler) {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 3 * time.Minute}
 	go func() {
 		<-ctx.Done()
 		srv.Close()
 	}()
 	go func() {
 		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
-			protokoll.Printf("homes: ha-app: the door on %s: %v", port, err)
+			protokoll.Printf("homes: ha-app: the door on %s: %v", addr, err)
 		}
 	}()
 }

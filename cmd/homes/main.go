@@ -31,6 +31,7 @@ import (
 	"github.com/mdopp/homes/internal/protokoll"
 
 	"github.com/mdopp/homes/internal/abruf"
+	"github.com/mdopp/homes/internal/allein"
 	"github.com/mdopp/homes/internal/ansicht"
 	"github.com/mdopp/homes/internal/assistent"
 	"github.com/mdopp/homes/internal/bote"
@@ -423,7 +424,7 @@ func eigenOf(s site) func(string, *modul.Kann) {
 
 // regalVon is the audiobooks' shelf; a series or a book without a picture in its folder gets Deezer's.
 func regalVon(dataDir string) *buecher.Regal {
-	r := buecher.FromEnv(dataDir, haapp.An())
+	r := buecher.FromEnv(dataDir, haapp.An() || allein.An())
 	if r == nil {
 		return nil
 	}
@@ -841,8 +842,8 @@ func main() {
 	haOeffnen(ctx, st, dort, store.Fort)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	haAssistent(ctx, alsApp, mux)
-	haAppBruecke(ctx, st, proxySecret, dataDir, mux)
-	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, st.haMenschen, mux)
+	addr, haus := haTueren(ctx, alsApp, proxySecret, addr, st.haMenschen, mux)
+	mux = haAppBruecke(ctx, st, proxySecret, dataDir, mux, haus)
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout: 3 * time.Minute} // longer than Caddy keeps a connection; no WriteTimeout: the live streams (Lesefrist is the bodies')

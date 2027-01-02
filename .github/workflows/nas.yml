@@ -1,0 +1,30 @@
+# The one file for a NAS (nas/compose.yaml, homes#702), with real Docker: a
+# fresh Home Assistant, a fresh Homes, the first start in a browser.
+name: nas
+on:
+  push:
+    branches: [experiment-ha-app, experiment-nas]
+    paths: [nas/**, scripts/nas/**, cmd/homes/**, internal/allein/**, internal/haapp/**, internal/ha/**, custom_components/**, Containerfile, .github/workflows/nas.yml]
+permissions: { contents: read }
+concurrency: { group: "nas-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: The browser and the two images, side by side
+        run: |
+          (cd e2e && npm ci && npx playwright install --with-deps chromium) > /tmp/e2e.log 2>&1 & a=$!
+          docker build -q -t homes:nas -f Containerfile . & b=$!
+          docker pull -q ghcr.io/home-assistant/home-assistant:stable & c=$!
+          wait $a || { tail -30 /tmp/e2e.log; exit 1; }
+          wait $b; wait $c
+      - name: The file into a folder, started, and the page followed
+        run: bash scripts/nas/pruefen.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: nas, path: /tmp/nas-bilder, if-no-files-found: ignore }

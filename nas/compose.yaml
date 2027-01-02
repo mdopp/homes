@@ -1,0 +1,28 @@
+# Homes on a NAS (or any machine with Docker): homes#702, an experiment.
+# Put this file into a folder of its own, start it, then open
+# http://<the NAS>:8650 and follow the page. Nothing in here needs a change;
+# everything the two keep lies in this folder.
+name: homes
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    network_mode: host # it finds the house's devices only so
+    environment: { TZ: "${TZ:-Europe/Berlin}" }
+    volumes:
+      - ./homeassistant:/config
+  homes:
+    image: ${HOMES_IMAGE:-ghcr.io/mdopp/homes:latest}
+    restart: unless-stopped
+    network_mode: host # its door for Home Assistant is open to this machine only
+    environment: { TZ: "${TZ:-Europe/Berlin}", HOMES_ALS_APP: allein }
+    volumes:
+      - ./homes:/data
+      - ./notizen:/share/homes/notizen
+      - ./hoerbuecher:/media/hoerbuecher:ro
+      - ./homeassistant/custom_components/homes:/ha-erweiterung # the one place of Home Assistant's that Homes writes
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE] # Home Assistant's folder belongs to root, a shared folder may not
+    security_opt: ["no-new-privileges:true"]
