@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,5 +127,19 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 	}
 	if len(vorne) != ohne+2 {
 		t.Error("the other door changed:", ohne, len(vorne))
+	}
+}
+
+// The menu offers no recipes where no shopping list is: their page would say so.
+func TestNoRecipesInTheMenuWithoutAShoppingList(t *testing.T) {
+	s := leafSite(t)
+	for _, mit := range []bool{true, false} {
+		if !mit {
+			s.hh.Einkauf = nil
+		}
+		got := slices.ContainsFunc(haMenue(s), func(p haapp.Punkt) bool { return slices.Contains(p.Teile, "rezepte") })
+		if got != mit {
+			t.Errorf("a shopping list %v: recipes offered %v", mit, got)
+		}
 	}
 }

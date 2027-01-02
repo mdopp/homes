@@ -132,7 +132,7 @@ func haMenue(s site) []haapp.Punkt {
 		}
 		return ""
 	}
-	dazu("einkauf-rezepte", "Einkauf & Rezepte", "mdi:basket-outline", wenn(f.Einkauf != nil, "einkauf"), wenn(f.Notes != nil, "rezepte"))
+	dazu("einkauf-rezepte", "Einkauf & Rezepte", "mdi:basket-outline", wenn(f.Einkauf != nil, "einkauf"), wenn(f.Einkauf != nil && f.Notes != nil, "rezepte"))
 	dazu("hoeren", "Hören", "mdi:headphones", wenn(f.Podcasts != nil, "hoeren"), wenn(s.napi.Sammlung != nil, "musik"))
 	dazu("notizen-dokumente", "Notizen & Dokumente", "mdi:file-document-outline", wenn(f.Notes != nil, "notizen"), wenn(f.Docs != nil, "dokumente"))
 	dazu("kontakte", "Kontakte", "mdi:account-multiple-outline", wenn(f.Contacts != nil, "kontakte"))
