@@ -1,9 +1,12 @@
 package setup
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
+	"os"
 	"strings"
 	"testing"
 
@@ -134,6 +137,28 @@ func TestOnlyTheMakersAnswerIsTaken(t *testing.T) {
 	} {
 		if (kopiert(wert) != "") != gut {
 			t.Errorf("%q: %q", wert, kopiert(wert))
+		}
+	}
+}
+
+// Each way it fails has its own sentence, and the log a word and the status: never a code, a key or an appliance.
+func TestAFailedSignInSaysWhy(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	for roh, soll := range map[string][2]string{
+		"State mismatch - please restart the sign-in flow":                         {"früheren Anmeldung", "alte-adresse"},
+		"No authorization code found in the pasted URL":                            {"ganz", "ohne-code"},
+		"Token request failed (400): {'error': 'invalid_grant', 'hint': 'GEHEIM'}": {"nur kurz", "abgewiesen (400) invalid_grant"},
+		"No appliances found on this account":                                      {"kein Gerät", "kein-geraet"},
+		"Found appliances, but could not fetch any of their profiles":              {"Schlüssel", "kein-schluessel"},
+		"Unauthorized fetching paired appliances (wrong region 'EU'?)":             {"Liste", "keine-liste"},
+		"Cannot connect to host GEHEIM":                                            {"nicht geklappt", "oauth_fetch_failed"},
+	} {
+		buf.Reset()
+		satz := gescheitert(ha.Ablauf{Art: "abort", Grund: "oauth_fetch_failed", Worte: map[string]any{"error": roh}})
+		if !strings.Contains(satz, soll[0]) || !strings.Contains(buf.String(), soll[1]) || strings.Contains(buf.String(), "GEHEIM") {
+			t.Errorf("%s: %s | %s", roh, satz, buf.String())
 		}
 	}
 }
