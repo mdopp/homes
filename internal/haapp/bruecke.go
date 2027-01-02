@@ -36,6 +36,8 @@ type Punkt struct {
 	Link  string   `json:"link,omitempty"`
 	Text  string   `json:"text,omitempty"` // one sentence beside the link
 	Admin bool     `json:"admin,omitempty"`
+	// Direkt: the link opens at once, in this tab; the sentence and the button stay for who it does not open.
+	Direkt bool `json:"direkt,omitempty"`
 }
 
 // Bruecke is the door for Homes' extension: whoever shows the key says who

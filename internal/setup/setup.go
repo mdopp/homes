@@ -34,6 +34,7 @@ type Haus interface {
 	Gefunden(ctx context.Context) ([]ha.Fund, error)
 	Ablehnen(ctx context.Context, id, name string) error
 	Eintraege(ctx context.Context, dienst string) ([]ha.Eintrag, error)
+	Vorhandenes(ctx context.Context) ([]ha.Da, error)
 	OhneRaum(ctx context.Context) ([]ha.Neuling, error)
 	Raeume(ctx context.Context) (map[string]string, error)
 	NeuerRaum(ctx context.Context, name string) (string, error)
@@ -86,6 +87,9 @@ type (
 	fund struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
+		Was  string `json:"was"`           // what it is and what it is good for
+		Da   []da   `json:"da,omitempty"`  // what the house has of it already
+		Neu  string `json:"neu,omitempty"` // then: what this one would add
 	}
 	geraet struct {
 		ID     string `json:"id"`
@@ -128,11 +132,13 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	if out.Musik.Link = s.dort(out.Musik.Link); s.Fest && out.Musik.Stand == "" {
 		out.Musik = musik{Stand: "weg"}
 	}
+	gefunden := map[string]ha.Fund{}
 	for _, f := range funde {
 		if f.Dienst == musicAssistant && out.Musik.Stand != "" && out.Musik.Stand != "weg" { // below already
 			continue
 		}
-		out.Gefunden = append(out.Gefunden, fund{f.ID, nameVon(f)})
+		out.Gefunden = append(out.Gefunden, fund{ID: f.ID, Name: nameVon(f), Was: wasIst(f.Dienst)})
+		gefunden[f.ID] = f
 	}
 	neue, err := s.Haus.OhneRaum(ctx)
 	if err != nil {
@@ -150,6 +156,15 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	}
 	for _, id := range slices.Sorted(maps.Keys(da)) {
 		out.Raeume = append(out.Raeume, raum{id, da[id]})
+	}
+	if len(out.Gefunden) > 0 {
+		vorhanden, err := s.Haus.Vorhandenes(ctx)
+		if err != nil {
+			return out, err
+		}
+		for i, f := range out.Gefunden {
+			out.Gefunden[i].Da, out.Gefunden[i].Neu = schonDa(gefunden[f.ID], f.Name, vorhanden, da)
+		}
 	}
 	nachNamen := func(a, b string) int { return cmp.Compare(strings.ToLower(a), strings.ToLower(b)) }
 	slices.SortFunc(out.Raeume, func(a, b raum) int { return nachNamen(a.Name, b.Name) })
@@ -171,11 +186,14 @@ func nameVon(f ha.Fund) string {
 	if f.Dienst == "mcp" && strings.HasPrefix(f.Name, "Homes") { // what Homes offers Home Assistant's assistant
 		return "Homes für den Sprachassistenten"
 	}
-	art := strings.ReplaceAll(f.Dienst, "_", " ")
-	if f.Name == "" {
-		return strings.ToUpper(art[:min(1, len(art))]) + art[min(1, len(art)):]
+	if f.Dienst == "bluetooth" { // its own name is the chip's
+		return "Bluetooth der Box"
 	}
-	return f.Name
+	if f.Name == "" {
+		return heisst(f.Dienst)
+	}
+	name, _, _ := strings.Cut(f.Name, " @ ") // the computer that says so
+	return name
 }
 
 // auftrag is one tap.
@@ -194,7 +212,7 @@ func (s *Setup) tun(ctx context.Context, a auftrag) (satz, link string, err erro
 	case "verbinden":
 		return s.verbinden(ctx, a.ID)
 	case "ablehnen":
-		return "Das fragt dich niemand mehr.", "", s.Haus.Ablehnen(ctx, a.ID, a.Name)
+		return "Ausgeblendet. In Home Assistant steht es unter „Ignoriert“, falls du es doch einmal brauchst.", "", s.Haus.Ablehnen(ctx, a.ID, a.Name)
 	case "raum":
 		return s.einraeumen(ctx, a)
 	case "keinraum":

@@ -4628,6 +4628,17 @@ connected, and the devices without a room. `POST tun` (JSON, this page only):
 with the same. What needs a password goes on in Home Assistant's own dialog
 (`link`). Devices that need no room are kept in `HOMES_DATA/setup.json`.
 
+**What a find is** (`internal/setup/bekannt.go`, owner 2027-01-02). Each find says in everyday words
+what it is good for (`dienste`, one line per integration; one that is not there gets Home Assistant's
+name). What the house has already stands folded under „Schon da, noch einmal gefunden“: the name it
+has here, its room, what it can do today (`da`) and what this way would add (`neu`); „Nichts“ leaves
+only „Ausblenden“. Two things are one when they are called the same on two ways, or share a word with
+a number („5690“) where a house has one of the kind (`einmal`); a second plug like the first stays new.
+
+The menu's entry opens it at once in the same tab (`Punkt.Direkt`), „back“ leads to where somebody came
+from; the sentence and the button stay for a browser that does not go there. The extension reaches a
+box with Laib at Home Assistant's next pre-start.
+
 ## Homes in Home Assistant's menu (homes ADR 0014)
 
 With `HOMES_HA_BRUECKE_LISTEN` and `HOMES_HA_BRUECKE_KEY` (at least 20
