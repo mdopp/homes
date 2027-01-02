@@ -244,3 +244,55 @@ func TestOhneLesbareListeKommenNurAdminsHinein(t *testing.T) {
 		}
 	}
 }
+
+// The other way in, Home Assistant's menu, has the same guard: recognised by
+// the household's sign-in, a child gets its three things and nothing else.
+func TestEinKindImMenueVonHomeAssistant(t *testing.T) {
+	const key = "ein-langer-schluessel-fuer-beide"
+	s, fake, _ := kindHaus(t, "Kinderzimmer")
+	liste := filepath.Join(t.TempDir(), "kennungen.json")
+	os.WriteFile(liste, []byte(`{"nr-m":"mia","nr-b":"ben"}`), 0o644)
+	var err error
+	if s.haVerbunden, err = haapp.VerbundenIn(t.TempDir(), liste); err != nil {
+		t.Fatal(err)
+	}
+	s.haAusweis = haPersonen(true, &s.napi)
+	_, dahinter := haGetrennt(tabelle(s))
+	tuer, err := haBruecke(s, key, dahinter, func(string) bool { return false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	dort := func(art, pfad, nr, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(art, "http://homes:8653"+pfad, strings.NewReader(body))
+		for k, v := range map[string]string{"X-Homes-Schluessel": key, "X-Remote-User-Id": "id-" + nr, haapp.Nummer: nr, "X-Forwarded-For": daheimIP, "X-Forwarded-Host": "home.example.org", "Origin": "https://home.example.org", "Content-Type": "application/x-www-form-urlencoded"} {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		tuer.ServeHTTP(w, r)
+		return w
+	}
+	for _, p := range []string{"/", "/raeume", "/napi/einkauf"} {
+		if w := dort("GET", p, "nr-m", ""); w.Code != 200 {
+			t.Error(p, w.Code, w.Body)
+		}
+	}
+	if w := dort("GET", "/raeume", "nr-m", ""); !strings.Contains(w.Body.String(), "light.sterne") || strings.Contains(w.Body.String(), "light.herd") {
+		t.Error("its rooms:", w.Body)
+	}
+	if w := dort("GET", "/raeume", "nr-b", ""); !strings.Contains(w.Body.String(), "light.herd") {
+		t.Error("the family's rooms:", w.Body)
+	}
+	for _, p := range []string{"/napi/kontakte", "/napi/notizen", "/napi/dokumente", "/napi/energie", "/napi/archiv"} {
+		if w := dort("GET", p, "nr-m", ""); w.Code == 200 {
+			t.Error(p, "answers a child")
+		}
+	}
+	for id, tun := range map[string]string{"light.herd": "light.turn_off", "lock.schrank": "lock.unlock", "cover.garage": "cover.open_cover"} {
+		if w := dort("POST", "/raeume", "nr-m", `{"id":"`+id+`","tun":"`+tun+`"}`); w.Code < 400 || len(fake.Calls()) != 0 {
+			t.Error(id, "switched from the menu:", w.Code, fake.Calls())
+		}
+	}
+	if w := dort("POST", "/raeume", "nr-m", `{"id":"light.sterne","tun":"light.turn_off"}`); w.Code != 200 || len(fake.Calls()) != 1 {
+		t.Error("its own lamp from the menu:", w.Code, w.Body)
+	}
+}
