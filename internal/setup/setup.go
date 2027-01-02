@@ -35,6 +35,7 @@ type Haus interface {
 	Ablehnen(ctx context.Context, id, name string) error
 	Eintraege(ctx context.Context, dienst string) ([]ha.Eintrag, error)
 	Vorhandenes(ctx context.Context) ([]ha.Da, error)
+	Adresse(ctx context.Context, name string) string
 	OhneRaum(ctx context.Context) ([]ha.Neuling, error)
 	Raeume(ctx context.Context) (map[string]string, error)
 	NeuerRaum(ctx context.Context, name string) (string, error)
@@ -133,7 +134,6 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	if err != nil {
 		return out, err
 	}
-	zuHause := slices.ContainsFunc(funde, func(f ha.Fund) bool { return f.Dienst == hausgeraet })
 	if out.Musik, err = s.musik(ctx); err != nil {
 		return out, err
 	}
@@ -143,9 +143,6 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	gefunden := map[string]ha.Fund{}
 	for _, f := range funde {
 		if f.Dienst == musicAssistant && out.Musik.Stand != "" && out.Musik.Stand != "weg" { // below already
-			continue
-		}
-		if zuHause && f.Dienst == hausgeraetWolke { // the same appliances, by way of the maker
 			continue
 		}
 		out.Gefunden = append(out.Gefunden, fund{ID: f.ID, Name: nameVon(f), Was: wasIst(f.Dienst)})

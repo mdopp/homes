@@ -4648,7 +4648,9 @@ The maker then sends the browser to `https://app.home-connect.com/auth/prod?…`
 the address bar and pastes it here. Without the
 extension Home Assistant's own dialog goes on. The step is kept in memory until Homes restarts. While it is open the appliance's own
 find is ended in Home Assistant, which else refuses the sign-in (`already_in_progress`), and shown by Homes
-(`internal/setup/platz.go`). Each way it fails has
+(`internal/setup/platz.go`). The address
+is the one the appliance announces (`ha.Adresse`), typed only when that fails; the maker's cloud is not offered beside
+the direct way. Each way it fails has
 its own sentence (`internal/setup/grund.go`) and one word with the status in the log, `setup: home connect: …`.
 
 ## Homes in Home Assistant's menu (homes ADR 0014)

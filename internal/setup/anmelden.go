@@ -106,6 +106,9 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 		return "", "", err
 	}
 	a, err := s.Haus.Weiter(ctx, o.ID, map[string]any{feld: wert})
+	if err == nil {
+		a, err = s.selbstFinden(ctx, a, feld)
+	}
 	if errors.Is(err, ha.ErrNotFound) {
 		s.merkeOffen(nil)
 		protokoll.Printf("setup: home connect: the step is gone")
@@ -115,6 +118,20 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 		return "", "", err
 	}
 	return s.schritt(a)
+}
+
+// selbstFinden answers the question for the appliance's address once, with the one it announces: its
+// name alone is known to the router, not to every box's name service (owner 2027-01-02).
+func (s *Setup) selbstFinden(ctx context.Context, a ha.Ablauf, zuvor string) (ha.Ablauf, error) {
+	f := s.gemerkterFund()
+	if a.Schritt != "host" || zuvor == "host" || f == nil {
+		return a, nil
+	}
+	wo := s.Haus.Adresse(ctx, f.Name)
+	if wo == "" {
+		return a, nil
+	}
+	return s.Haus.Weiter(ctx, a.ID, map[string]any{"host": wo})
 }
 
 // schritt keeps what Home Assistant asks next, or says how it ended.

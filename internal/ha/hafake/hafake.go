@@ -1497,5 +1497,10 @@ func (h *HA) websocket(w http.ResponseWriter, r *http.Request) {
 			result = nil
 		}
 		c.send(map[string]any{"id": m["id"], "type": "result", "success": true, "result": result})
+		if m["type"] == "zeroconf/subscribe_discovery" {
+			c.send(map[string]any{"id": m["id"], "type": "event", "event": map[string]any{"add": []map[string]any{
+				{"name": "FREMD._http._tcp.local.", "ip_addresses": []string{"192.168.1.8"}},
+				{"name": "OFEN-1._homeconnect._tcp.local.", "ip_addresses": []string{"fe80::1", "203.0.113.7", "192.168.1.9"}}}}})
+		}
 	}
 }

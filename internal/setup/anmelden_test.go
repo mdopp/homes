@@ -19,6 +19,17 @@ type kueche struct {
 	*haus
 	folgt []ha.Ablauf // what each answer leads to
 	fehlt error
+	wo    string // what the appliance announces
+	da    bool   // one is connected already
+}
+
+func (k *kueche) Adresse(context.Context, string) string { return k.wo }
+
+func (k *kueche) Eintraege(_ context.Context, d string) ([]ha.Eintrag, error) {
+	if k.da && d == hausgeraet {
+		return []ha.Eintrag{{Stand: "loaded"}}, nil
+	}
+	return k.haus.Eintraege(context.Background(), d)
 }
 
 func (k *kueche) Einrichten(_ context.Context, d string) (ha.Ablauf, error) {
@@ -207,4 +218,32 @@ func TestTheFindDoesNotBlockItsOwnSignIn(t *testing.T) {
 		t.Errorf("hidden: %+v", j)
 	}
 	_ = k
+}
+
+// Nobody types the address of an appliance that says where it is; only when that is wrong too the person is asked.
+func TestTheAddressIsTheAppliancesOwn(t *testing.T) {
+	wo := ha.Ablauf{Art: "form", Schritt: "host", Worte: map[string]any{"host": "MARKE-MODELL1"}}
+	for _, folgt := range [][]ha.Ablauf{{region, link, wo, fertig}, {region, link, wo, wo}} {
+		k, s := ofen(t, folgt...)
+		k.wo = "192.168.1.9"
+		tipp(t, s, `{"tun":"verbinden","id":"f1"}`)
+		j := tipp(t, s, `{"tun":"anmelden","wert":"hcauth://auth/prod?code=c"}`)
+		if g := strings.Join(k.getan, "; "); !strings.HasSuffix(g, `weiter a1 {"host":"192.168.1.9"}`) {
+			t.Error(g)
+		}
+		if gut := folgt[3].Art == "create_entry"; gut != strings.Contains(j.Satz, "Verbunden") || gut != (j.Anmelden == nil) {
+			t.Errorf("%+v", j)
+		}
+	}
+}
+
+func TestTheMakersCloudIsNotOfferedBesideTheDirectWay(t *testing.T) {
+	k, s := ofen(t)
+	k.funde = k.funde[1:]
+	for _, da := range []bool{false, true} {
+		k.da = da
+		if j, _, _ := frag(t, s, "GET", "/stand", hier, "admins", ""); len(j.Gefunden) == 0 != da {
+			t.Errorf("connected %v: %+v", da, j.Gefunden)
+		}
+	}
 }
