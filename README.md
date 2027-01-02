@@ -111,3 +111,9 @@ browser against fakes (`go run ./cmd/homesdemo` shows them locally).
   notes over from Google (in German).
 - [`docs/adr/`](docs/adr/): Homes' own decisions; Laib's are in
   [mdopp/laib](https://github.com/mdopp/laib/tree/main/docs/adr).
+
+## License
+
+Copyright 2026-2027 Michael Dopp. [Apache License 2.0](LICENSE): use it, change it,
+sell it, also without showing your code. Keep the [NOTICE](NOTICE) with its name
+in what you pass on. A contribution comes under the same license.

@@ -144,6 +144,7 @@ type Config struct {
 	// Anzeigen: the household's displays, admins only (pages.AnzeigenApp); nil: 404, and no „anzeigen“ in /napi/kann
 	Anzeigen personHandler
 	// Mitbewohner: who lives here and ending an access, admins only (pages.MitbewohnerApp); nil: 404, and no „mitbewohner“ in /napi/kann
+	Kind        func(login string) bool // who is a child (ADR 0015): the app is offered only what is theirs; nil: nobody
 	Mitbewohner personHandler
 	// Zertifikate: the devices for the photos from anywhere, admins only (pages.ZertifikateApp, ADR 0013); nil: 404, and no „zertifikate“ in /napi/kann
 	Zertifikate personHandler

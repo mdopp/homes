@@ -14,6 +14,7 @@ FROM scratch
 # Share → Homes, the podcasts' Apple lookup): without them every https
 # address was "Das Zertifikat der Seite stimmt nicht"
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY LICENSE NOTICE /licenses/
 COPY --from=build /homes /homes-setup /
 COPY --from=build /kobo.gz /kobo.tar /
 EXPOSE 8650

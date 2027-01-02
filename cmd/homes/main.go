@@ -54,6 +54,7 @@ import (
 	"github.com/mdopp/homes/internal/haushalt"
 	"github.com/mdopp/homes/internal/jellyfin"
 	"github.com/mdopp/homes/internal/judge"
+	"github.com/mdopp/homes/internal/kinder"
 	"github.com/mdopp/homes/internal/kontaktantwort"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/listenbrainz"
@@ -155,14 +156,16 @@ type site struct {
 	haWahl                   *haapp.Speicher  // what every display may show there
 	haMenschen               *haapp.Menschen  // who is who there
 	haVerbunden              *haapp.Verbunden // who of its users is whom, where Homes runs beside it (ADR 0014)
+	kinderListe              *kinder.Buch     // who is a child, and its rooms (ADR 0015)
 	rundgangToken            string           // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
 // aufstellen mounts rs behind s' proxy secret: the one place.
 func aufstellen(s site, rs []modul.Route) http.Handler {
 	mux := http.NewServeMux()
+	kind := pages.KindWache(familyOf(s), s.proxySecret, s.napi.Whoami)
 	for _, r := range rs {
-		mux.Handle(r.Muster, pages.Bewacht(s.proxySecret, s.usage, r))
+		mux.Handle(r.Muster, kind(r.Klasse, pages.Bewacht(s.proxySecret, s.usage, r)))
 	}
 	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
 		w.Header().Add("Vary", "Accept-Language")
@@ -262,7 +265,7 @@ func tabelle(s site) []modul.Route {
 		}
 	}
 	rs = append(rs, zertifikatRouten(f)...)
-	rs = append(append(rs, haVerbinden(s)...), haAlltag(s, f)...)
+	rs = append(append(append(rs, haVerbinden(s)...), haAlltag(s, f)...), homesSetup(s)...)
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
 			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL, AlsHAApp: s.alsApp, AppVersion: s.napi.AppVersion, Programm: s.programm})})
@@ -305,7 +308,7 @@ func familyOf(s site) pages.StartConfig {
 		Samba: s.samba, SambaHost: s.sambaHost, Usage: s.usage, PublicURL: s.publicURL, Welcome: s.welcome, STT: s.stt,
 		HAPublicURL: s.haPublic, Inverted: s.inverted, RadicalePublicURL: s.radicale, Views: s.views,
 		DocumentsMail: s.docsMail, PaperlessPublicURL: s.paperlessPublic, PaperlessLANOnly: s.paperlessLAN, Sicherung: s.napi.Sicherung,
-		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz}
+		Reitti: s.napi.Reitti, Module: s.napi.Module, Einrichtung: s.napi.Einrichtung, PhoneCountry: s.hh.PhoneCountry, Gesichter: s.gesichter, Netz: s.netz, KinderListe: s.kinderListe}
 	family.Archive, family.ArchivURL = archivOf(s)
 	family.Antworten, family.DNS, family.KontaktURL, family.Plugins, family.AppsURL, family.AppVersion = s.antworten, net.DefaultResolver, s.kontaktURL, s.plugins, s.napi.AppsURL, s.napi.AppVersion
 	if s.hh.Contacts != nil && !s.familieAus { // Familie, Wer ist wer? and the book „Familie“ (ADR 0005 §2, §5)
@@ -676,6 +679,8 @@ func main() {
 	}
 	cfg.Validate = func(_ context.Context, b string) bool { _, ok := store.Lookup(b); return ok } // only phones paired through Homes, nothing old (laib ADR 0022 §4)
 	verbunden := haVerbunden(dataDir)
+	kinderBuch := kinder.In(dataDir)
+	cfg.Kind = kinderBuch.Ist
 	haAusweis := haPersonen(alsApp, verbunden, &cfg)
 	// one favorites store for the pages' ☆ and the app's start screen
 	cfg.Favorites = favoriten.Open(dataDir)
@@ -776,7 +781,7 @@ func main() {
 		usage: counter, voice: voice, welcome: true,
 		stt:      pages.STT{Provider: os.Getenv("HOMES_STT_PROVIDER"), Language: env("HOMES_STT_LANGUAGE", "de")},
 		haPublic: haPublic, inverted: pages.InvertedFromList(os.Getenv("HOMES_COVER_INVERTED")),
-		radicale: radicalePublic, views: ansicht.Open(dataDir), dataDir: dataDir,
+		radicale: radicalePublic, views: ansicht.Open(dataDir), dataDir: dataDir, kinderListe: kinderBuch,
 		docsMail: docsMail, paperlessPublic: paperlessPublic, paperlessLAN: paperlessLAN, musik: musicInbox(), boteSignal: strings.TrimSpace(os.Getenv("HOMES_BOTE_SIGNAL")),
 		domain: einrichten.Domain(os.Getenv("HOMES_PUBLIC_URL")), archive: archive, gesichter: gesichter.FromEnv(dataDir),
 		antworten: &kontaktantwort.Store{Path: filepath.Join(dataDir, kontaktantwort.Datei)}, kontaktURL: os.Getenv("HOMES_KONTAKT_URL"),

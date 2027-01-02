@@ -43,9 +43,14 @@ type Haus interface {
 
 // Setup is the program.
 type Setup struct {
-	Haus  Haus
-	Dir   string // where it keeps what it was told
-	Homes bool   // Homes' own pages for an admin are reached from here
+	Haus Haus
+	Dir  string // where it keeps what it was told
+	// Wege are the pages for an admin that are reached from here: address, name, what for.
+	Wege [][3]string
+	// HA is Home Assistant's address in a browser, "" where this page is under it.
+	HA string
+	// Fest: what the house has is decided elsewhere (Laib); music is shown where it is there, never offered.
+	Fest bool
 
 	mu sync.Mutex
 }
@@ -120,8 +125,11 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	if out.Musik, err = s.musik(ctx); err != nil {
 		return out, err
 	}
+	if out.Musik.Link = s.dort(out.Musik.Link); s.Fest && out.Musik.Stand == "" {
+		out.Musik = musik{Stand: "weg"}
+	}
 	for _, f := range funde {
-		if f.Dienst == musicAssistant && out.Musik.Stand != "" { // below already
+		if f.Dienst == musicAssistant && out.Musik.Stand != "" && out.Musik.Stand != "weg" { // below already
 			continue
 		}
 		out.Gefunden = append(out.Gefunden, fund{f.ID, nameVon(f)})
@@ -148,6 +156,14 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	slices.SortFunc(out.Geraete, func(a, b geraet) int { return nachNamen(a.Name, b.Name) })
 	slices.SortFunc(out.Gefunden, func(a, b fund) int { return nachNamen(a.Name, b.Name) })
 	return out, nil
+}
+
+// dort is a page of Home Assistant's own as this browser reaches it.
+func (s *Setup) dort(pfad string) string {
+	if pfad == "" {
+		return ""
+	}
+	return s.HA + pfad
 }
 
 // nameVon is a find as somebody knows it: its own name, else its kind's.
@@ -188,6 +204,9 @@ func (s *Setup) tun(ctx context.Context, a auftrag) (satz, link string, err erro
 			}
 		})
 	case "musik":
+		if s.Fest {
+			return "", "", errUnbekannt
+		}
 		return s.musikLos(ctx)
 	}
 	return "", "", errUnbekannt
@@ -251,14 +270,14 @@ func (s *Setup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	if r.Header.Get("Remote-Groups") != "admins" {
+	if !slices.Contains(strings.Split(r.Header.Get("Remote-Groups"), ","), "admins") {
 		http.Error(w, saysAdmin, http.StatusForbidden)
 		return
 	}
 	ctx := daheim.NachAdresse(r)
 	switch wo := r.Method + " " + r.URL.Path; {
 	case wo == "GET /":
-		seite(w, s.Homes)
+		s.seite(w)
 	case wo != "GET /stand" && wo != "POST /tun":
 		http.NotFound(w, r)
 	case daheim.Hier(ctx) != nil:
@@ -287,7 +306,7 @@ func (s *Setup) getippt(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		j, err = s.jetzt(r.Context())
 	}
-	j.Satz, j.Link = satz, link
+	j.Satz, j.Link = satz, s.dort(link)
 	antwort(w, j, err)
 }
 

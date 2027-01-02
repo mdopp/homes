@@ -39,6 +39,8 @@ func alleSite(t *testing.T) site {
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
 	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
 	messenAnschliessen(&s)
+	s.haPublic = "https://home.box.test"
+	t.Setenv("HOMES_SETUP", "on") // ADR 0016
 	return s
 }
 
@@ -118,7 +120,8 @@ func TestEveryRouteKeepsItsClass(t *testing.T) {
 
 // A route registered anywhere but in the places that mount the tables would
 // have no guard and no line in the golden file. The third is a guest's list
-// (gastWege), below their link only: TestGastHatNurSeineWege holds it.
+// (gastWege), below their link only: TestGastHatNurSeineWege holds it. The last
+// is a child's list, which serves nothing (kindMux).
 func TestRoutesAreMountedInOnePlace(t *testing.T) {
 	re, got := regexp.MustCompile(`\.Handle(Func)?\(`), map[string]int{}
 	for _, dir := range []string{".", "../../internal"} {
@@ -133,7 +136,7 @@ func TestRoutesAreMountedInOnePlace(t *testing.T) {
 			return err
 		})
 	}
-	if want := map[string]int{"main.go": 1, "../../internal/napi/napi.go": 1, "../../internal/pages/gast_napi.go": 2}; !maps.Equal(got, want) {
+	if want := map[string]int{"main.go": 1, "../../internal/napi/napi.go": 1, "../../internal/pages/gast_napi.go": 2, "../../internal/pages/kind.go": 1}; !maps.Equal(got, want) {
 		t.Errorf("routes are mounted in %v, want only %v: a route belongs in tabelle, seiten, or a module's Gruppen", got, want)
 	}
 }

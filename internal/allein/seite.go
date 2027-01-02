@@ -24,8 +24,8 @@ func seite(w http.ResponseWriter, was string) {
 <main><h1>Homes</h1><p id=sag role=alert>`+sagt[was]+`</p><div id=seite aria-live=polite><p>Einen Moment …</p></div></main><script nonce=`+n+`>`+skript+`</script>`)
 }
 
-const stil = `body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5}main{max-width:560px;margin:0 auto;padding:16px 24px 48px}h1{font-size:30px;margin:8px 0 24px}p{margin:0 0 16px}
-#sag:empty{display:none}#sag{background:var(--card);border-radius:12px;padding:12px 16px}ol{list-style:none;margin:0 0 24px;padding:0}li{padding:8px 0;color:var(--muted)}li[data-da]{color:var(--text)}li[aria-current]{color:var(--text);font-weight:600}
+const stil = `body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5}main{max-width:560px;margin:0 auto;padding:16px 24px 48px}h1{font-size:30px;margin:8px 0 24px}p{margin:0 0 16px}
+#sag:empty{display:none}#sag{background:var(--card);border-radius:12px;padding:12px 16px}ol{list-style:none;margin:0 0 24px;padding:0}li{padding:8px 0;color:var(--muted)}li[data-da]{color:var(--ink)}li[aria-current]{color:var(--ink);font-weight:600}
 .knopf{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}`
 
 const skript = `(()=>{

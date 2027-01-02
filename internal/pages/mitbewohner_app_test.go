@@ -12,6 +12,7 @@ import (
 
 	"github.com/mdopp/homes/internal/devices"
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/kinder"
 	"github.com/mdopp/homes/internal/laib"
 	"github.com/mdopp/homes/internal/modul"
 	"github.com/mdopp/homes/internal/samba"
@@ -127,6 +128,26 @@ func TestMitbewohnerApp(t *testing.T) {
 	f.karten[0]["status"] = "rejected"
 	if a, _, roh = ruf("anna", ""); a.Leute[1].Beenden == nil {
 		t.Errorf("after a no the button is back: %s", roh)
+	}
+
+	// Familie oder Kind (ADR 0015): nur ein Admin sagt es, nie von einem Admin, und nur mit Räumen, die es gibt
+	cfg.KinderListe = kinder.In(t.TempDir())
+	if a, _, _ = ruf("anna", ""); a.Leute[0].Kind != nil || a.Leute[1].Kind == nil || a.Leute[1].Kind.Kind {
+		t.Errorf("before anybody said so: %+v", a.Leute)
+	}
+	if a, code, roh = ruf("anna", `{"login":"ben","kind":{"kind":true,"raeume":[]}}`); code != 200 || a.Leute[1].Text != "Kind" || !a.Leute[1].Kind.Kind {
+		t.Errorf("%d %s", code, roh)
+	}
+	for body, will := range map[string]int{`{"login":"ben","kind":{"kind":true,"raeume":["Keller"]}}`: 400, `{"login":"carla","kind":{"kind":true}}`: 409, `{"login":"dora","kind":{"kind":true}}`: 409, `{"login":"ben","kind":7}`: 400} {
+		if _, code, roh = ruf("anna", body); code != will {
+			t.Errorf("%s: %d %s", body, code, roh)
+		}
+	}
+	if _, code, _ = ruf("ben", `{"login":"ben","kind":{"kind":false}}`); code != 403 {
+		t.Errorf("the child lets itself out: %d", code)
+	}
+	if a, _, _ = ruf("anna", `{"login":"ben","kind":{"kind":false}}`); a.Leute[1].Text != "Familie" || len(f.asked) != 1 {
+		t.Errorf("the family's again: %+v %q", a.Leute[1], f.asked)
 	}
 
 	listen("anna ben", "anna")

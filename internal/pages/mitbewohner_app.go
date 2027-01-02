@@ -20,9 +20,10 @@ import (
 // factor, so a found phone of an admin locks nobody out.
 type (
 	mbAntwort struct {
-		Leute []mbPerson `json:"leute"`
-		Stumm string     `json:"stumm,omitempty"` // why nobody is listed
-		Inbox string     `json:"inbox,omitempty"` // Laib's Inbox, where a waiting card is
+		Leute  []mbPerson `json:"leute"`
+		Stumm  string     `json:"stumm,omitempty"` // why nobody is listed
+		Inbox  string     `json:"inbox,omitempty"` // Laib's Inbox, where a waiting card is
+		Raeume []string   `json:"raeume"`          // what a child can be given (kind.go)
 	}
 	mbPerson struct {
 		Login   string     `json:"login"`
@@ -32,6 +33,7 @@ type (
 		Beenden *mbBeenden `json:"beenden,omitempty"` // the button, and what it asks first
 		Wartet  string     `json:"wartet,omitempty"`  // a card waits already
 		Warum   string     `json:"warum,omitempty"`   // why there is no button
+		Kind    *kindJSON  `json:"kind,omitempty"`    // Familie or Kind; an admin has none
 	}
 	mbBeenden struct {
 		Wort  string   `json:"wort"`
@@ -45,7 +47,7 @@ type (
 // kontenDerBox are in LLDAP's family or admins and no person: LLDAP's own admin, the Werkstatt's test account.
 var kontenDerBox = []string{"admin", "pruefer"}
 
-// MitbewohnerApp answers GET and POST /napi/mitbewohner {"login"} for the device's person.
+// MitbewohnerApp answers GET and POST /napi/mitbewohner {"login"} (the end of an access) or {"login","kind":{"kind","raeume"}} (Familie or Kind, kind.go) for the device's person.
 func MitbewohnerApp(cfg StartConfig, store *devices.Store) func(w http.ResponseWriter, r *http.Request, person string) {
 	return func(w http.ResponseWriter, r *http.Request, person string) {
 		sp := texte.Von(r)
@@ -56,7 +58,8 @@ func MitbewohnerApp(cfg StartConfig, store *devices.Store) func(w http.ResponseW
 		out := mbLesen(r, cfg, store, person)
 		if r.Method == http.MethodPost {
 			var f struct {
-				Login string `json:"login"`
+				Login string          `json:"login"`
+				Kind  json.RawMessage `json:"kind"` // the choice, not the end
 			}
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&f) != nil {
 				fdSagen(w, http.StatusBadRequest, map[string]string{"fehler": sp.T("mitbewohner.nein")})
@@ -67,6 +70,15 @@ func MitbewohnerApp(cfg StartConfig, store *devices.Store) func(w http.ResponseW
 			case i < 0:
 				fdSagen(w, http.StatusConflict, map[string]string{"fehler": sp.T("mitbewohner.nein")})
 				return
+			case len(f.Kind) > 0 && out.Leute[i].Kind == nil:
+				fdSagen(w, http.StatusConflict, map[string]string{"fehler": sp.T("kind.admin")})
+				return
+			case len(f.Kind) > 0:
+				if wort, code := kindSetzen(r, cfg, f.Login, f.Kind); code != 0 {
+					fdSagen(w, code, map[string]string{"fehler": sp.T(wort)})
+					return
+				}
+				out = mbLesen(r, cfg, store, person)
 			case out.Leute[i].Beenden == nil && out.Leute[i].Wartet == "":
 				fdSagen(w, http.StatusConflict, map[string]string{"fehler": out.Leute[i].Warum})
 				return
@@ -86,7 +98,7 @@ func MitbewohnerApp(cfg StartConfig, store *devices.Store) func(w http.ResponseW
 }
 
 func mbLesen(r *http.Request, cfg StartConfig, store *devices.Store, person string) mbAntwort {
-	sp, out := texte.Von(r), mbAntwort{Leute: []mbPerson{}, Inbox: cfg.LaibURL}
+	sp, out := texte.Von(r), mbAntwort{Leute: []mbPerson{}, Inbox: cfg.LaibURL, Raeume: kindRaeume(r, cfg)}
 	alle, admins, ok := cfg.Samba.Mitglieder()
 	if !ok {
 		out.Stumm = sp.T("mitbewohner.stumm")
@@ -113,6 +125,11 @@ func mbLesen(r *http.Request, cfg StartConfig, store *devices.Store, person stri
 		admin := slices.Contains(admins, login)
 		if admin {
 			p.Text = sp.T("mitbewohner.admin")
+		} else if raeume, kind, err := cfg.KinderListe.Wer(login); err == nil && cfg.KinderListe != nil {
+			p.Kind = &kindJSON{Kind: kind, Raeume: append([]string{}, raeume...)}
+			if kind {
+				p.Text = sp.T("mitbewohner.kind")
+			}
 		}
 		switch {
 		case strings.EqualFold(login, person):

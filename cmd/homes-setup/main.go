@@ -55,7 +55,7 @@ func nebenHomes(zugang, dir string) http.Handler {
 	weiter := unter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		if k := lies("ha-zugang.key"); s == nil || k != mit {
-			mit, s = k, &setup.Setup{Haus: &ha.Client{URL: allein.Adresse(), Token: k}, Dir: dir, Homes: true}
+			mit, s = k, &setup.Setup{Haus: &ha.Client{URL: allein.Adresse(), Token: k}, Dir: dir, Wege: wege}
 		}
 		jetzt := s
 		mu.Unlock()
@@ -64,4 +64,12 @@ func nebenHomes(zugang, dir string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		haapp.Bruecke{Key: lies("ha-integration.key"), Weiter: weiter}.ServeHTTP(w, r)
 	})
+}
+
+// wege are Homes' own pages for an admin, beside it on a NAS.
+var wege = [][3]string{
+	{"../?teile=personen&name=Personen&von=setup#personen", "Personen", "Wer was sehen und schalten darf"},
+	{"../?teile=gaeste&name=G%C3%A4ste&von=setup#gaeste", "Gäste", "Ein Link für Besuch, mit den Räumen, die du erlaubst"},
+	{"../anzeigen?von=setup", "Displays", "Ein altes Tablet oder ein E-Reader als Anzeige für einen Raum"},
+	{"../?teile=dienste&name=Dienste&von=setup#dienste", "Dienste", "Jellyfin, Paperless und Radicale verbinden"},
 }

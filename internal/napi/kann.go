@@ -63,8 +63,15 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 		k.MehrDazu("apps")
 		k.AppsURL = c.AppsURL + "/"
 	}
+	kind := ok && c.Kind != nil && c.Kind(uid) && !c.Einrichtung.IstAdmin(uid) // as the guard says it (pages.KindWache)
+	if kind {
+		k = k.FuerKind()
+	}
 	k.AppVersion, k.AppVorab = c.AppVersion.Neueste(), c.AppVersion.Vorab()
 	k.Bereiche = c.Module.Bereiche(k, admin, func(wort string) string { return texte.Von(r).T(texte.ID(wort)) }) // the one list of areas (ADR 0001 §13)
+	if kind {
+		k.Bereiche = modul.KindBereiche(k.Bereiche)
+	}
 	sagKann(w, r, k)
 }
 
