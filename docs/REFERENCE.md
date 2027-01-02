@@ -4627,6 +4627,7 @@ connected, and the devices without a room. `POST tun` (JSON, this page only):
 `{"tun":"verbinden|ablehnen|raum|keinraum","id","name","raum","neu"}`, answered
 with the same. What needs a password goes on in Home Assistant's own dialog
 (`link`). Devices that need no room are kept in `HOMES_DATA/setup.json`.
+`GET /napi/kann` names it `homes-setup` in an admin's `mehr`: the app's row behind the gear (owner 2027-01-02).
 
 **What a find is** (`internal/setup/bekannt.go`, owner 2027-01-02). Each find says in everyday words
 what it is good for (`dienste`, one line per integration; one that is not there gets Home Assistant's
@@ -4643,7 +4644,8 @@ box with Laib at Home Assistant's next pre-start.
 extension `homeconnect_ws` (Laib's `ERWEITERUNGEN`): `{"tun":"verbinden"}` on such a find starts its sign-in, `anmelden` in
 the answer is the step that is open (`link` to sign in at the maker's, `wahl` of several appliances, `wert` the address to
 correct), `{"tun":"anmelden","wert":…}` answers it, `{"tun":"abbrechen"}` ends it. The password is typed only at the maker's.
-On a phone the app opens this page with the maker's answer behind the `#`; at a computer it is pasted. Without the
+The maker then sends the browser to `https://app.home-connect.com/auth/prod?…`, which is no page: the person copies it from
+the address bar and pastes it here. Without the
 extension Home Assistant's own dialog goes on. The step is kept in memory until Homes restarts.
 
 ## Homes in Home Assistant's menu (homes ADR 0014)

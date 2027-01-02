@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/mdopp/homes/internal/ha"
@@ -16,10 +17,23 @@ import (
 const (
 	hausgeraet      = "homeconnect_ws"
 	hausgeraetWolke = "home_connect"
-	// zurueck is where the maker sends the browser after the sign-in. The Homes app takes it on a
-	// phone and opens this page with it behind the „#“, which no server sees.
-	zurueck = "hcauth://auth/prod?"
 )
+
+// zurueck is where the maker sends the browser after the sign-in: an address that is no page (it has no
+// entry in any name service; owner 2027-01-02: DNS_PROBE_FINISHED_NXDOMAIN), so the person copies it
+// from the address bar. The second is what the maker's own app registers.
+var zurueck = []string{"https://app.home-connect.com/auth/prod?", "hcauth://auth/prod?"}
+
+// kopiert is the copied address whole, "" when it is another one.
+func kopiert(wert string) string {
+	if strings.HasPrefix(wert, "app.home-connect.com/") {
+		wert = "https://" + wert
+	}
+	if slices.ContainsFunc(zurueck, func(z string) bool { return strings.HasPrefix(wert, z) }) && strings.Contains(wert, "code=") {
+		return wert
+	}
+	return ""
+}
 
 // anmeldung is the step a person is asked for; the whole runs in Home Assistant.
 type anmeldung struct {
@@ -63,8 +77,8 @@ func (s *Setup) weiter(ctx context.Context, wert string) (string, string, error)
 	feld := "host"
 	switch {
 	case o.Link != "":
-		if feld = "legacy_redirect_url"; !strings.HasPrefix(wert, zurueck) {
-			return "Das ist nicht die richtige Adresse. Sie beginnt mit „hcauth://“.", "", nil
+		if feld, wert = "legacy_redirect_url", kopiert(wert); wert == "" {
+			return "Das ist nicht die richtige Adresse. Kopiere die, bei der „Website nicht erreichbar“ steht; sie enthält „app.home-connect.com“.", "", nil
 		}
 	case len(o.Wahl) > 0:
 		feld = "device"

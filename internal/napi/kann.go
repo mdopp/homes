@@ -53,6 +53,9 @@ func (c Config) kann(w http.ResponseWriter, r *http.Request) {
 	if admin && c.Zertifikate != nil { // „Fotos von überall“ (ADR 0013)
 		k.MehrDazu("zertifikate")
 	}
+	if admin && c.HomesSetup { // „Homes Setup“ behind the app's gear (ADR 0016)
+		k.MehrDazu("homes-setup")
+	}
 	if c.HA != nil { // what plays in the house, room by room
 		k.MehrDazu("laeuft")
 	}
