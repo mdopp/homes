@@ -189,6 +189,7 @@ func haAppBruecke(ctx context.Context, st site, secret, dir string, mux http.Han
 		protokoll.Printf("homes: ha-app: the integration's key: %v", err)
 		return
 	}
+	st.laibURL = "" // there is no Laib
 	haTuer(ctx, haapp.BrueckePort, haapp.Bruecke{Key: key, Secret: secret, Menue: haMenue(st), Weiter: mux})
 	go haapp.Melden(ctx, "homes", haapp.BrueckePort, key)
 }

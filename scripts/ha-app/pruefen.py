@@ -548,6 +548,7 @@ class Lauf:
         r = self.anna.rest("POST", "/api/config/config_entries/flow/" + f["flow_id"], {"aussehen": True})
         assert r["type"] == "create_entry" and "token" not in json.dumps(r.get("result", {})), r
         da = warte("the entries", lambda: (p := self.anna.ws(type="get_panels")) and "hoeren" in p and p, 60, 2)
+        assert "laib" not in da, "Laib in a house without it"
         assert da["einkauf-rezepte"]["title"] == "Einkauf & Rezepte" and self.anna.ws(type="frontend/get_themes")["default_theme"] == "Homes", da["einkauf-rezepte"]
         def rein(h):
             c, _, k = hole("POST", HA + "/api/homes/sitzung", {}, h.kopf())
