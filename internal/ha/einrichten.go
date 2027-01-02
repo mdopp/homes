@@ -98,6 +98,62 @@ func (c *Client) Eintraege(ctx context.Context, dienst string) ([]Eintrag, error
 	return l, err
 }
 
+// Da is something the house has already: a device, or an integration without one.
+type Da struct {
+	Namen   []string // the one somebody gave it first
+	Raum    string   // its id
+	Dienste []string // what it is connected by
+}
+
+// Vorhandenes is what is set up, neither refused nor switched off.
+func (c *Client) Vorhandenes(ctx context.Context) ([]Da, error) {
+	var wege []struct {
+		ID     string  `json:"entry_id"`
+		Dienst string  `json:"domain"`
+		Titel  string  `json:"title"`
+		Source string  `json:"source"`
+		Aus    *string `json:"disabled_by"`
+	}
+	if err := c.do(ctx, "GET", "/api/config/config_entries/entry", nil, nil, &wege); err != nil {
+		return nil, err
+	}
+	out, dienst := []Da{}, map[string]string{}
+	for _, w := range wege {
+		if w.Source != "ignore" && w.Aus == nil {
+			dienst[w.ID] = w.Dienst
+			out = append(out, Da{Namen: []string{w.Titel}, Dienste: []string{w.Dienst}})
+		}
+	}
+	var l []struct {
+		Raum   string   `json:"area_id"`
+		Aus    *string  `json:"disabled_by"`
+		Name   string   `json:"name"`
+		Eigen  string   `json:"name_by_user"`
+		Modell string   `json:"model"`
+		Wege   []string `json:"config_entries"`
+	}
+	if err := c.command(ctx, map[string]any{"type": "config/device_registry/list"}, &l); err != nil {
+		return nil, err
+	}
+	for _, d := range l {
+		g := Da{Raum: d.Raum}
+		for _, n := range []string{d.Eigen, d.Name, d.Modell} {
+			if n != "" {
+				g.Namen = append(g.Namen, n)
+			}
+		}
+		for _, w := range d.Wege {
+			if dienst[w] != "" {
+				g.Dienste = append(g.Dienste, dienst[w])
+			}
+		}
+		if d.Aus == nil && len(g.Namen) > 0 && len(g.Dienste) > 0 {
+			out = append(out, g)
+		}
+	}
+	return out, nil
+}
+
 // Neuling is a device that stands in no room.
 type Neuling struct {
 	ID, Name, Modell string
@@ -127,7 +183,10 @@ func (c *Client) OhneRaum(ctx context.Context) ([]Neuling, error) {
 		if name == "" {
 			name = d.Name
 		}
-		out = append(out, Neuling{d.ID, name, strings.TrimSpace(d.Hersteller + " " + d.Modell)})
+		if !strings.HasPrefix(d.Modell, d.Hersteller) { // not „Homes Homes-App“
+			d.Modell = strings.TrimSpace(d.Hersteller + " " + d.Modell)
+		}
+		out = append(out, Neuling{d.ID, name, d.Modell})
 	}
 	return out, nil
 }

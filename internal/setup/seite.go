@@ -35,10 +35,11 @@ const stil = `body{margin:0;background:var(--bg);color:var(--ink);font-family:va
 .leise{color:var(--muted);margin:4px 0 12px}.karte{background:var(--card);border-radius:var(--radius-m);padding:16px;margin:12px 0}details.karte{padding:4px 16px}.karte summary{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer;list-style:none}.karte summary::-webkit-details-marker{display:none}.karte summary span{flex:1;overflow-wrap:anywhere}.karte summary::after{content:'▸';color:var(--muted)}.karte[open] summary::after{content:'▾'}details.karte[open]{padding-bottom:16px}.karte b{display:block}.reihe{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
 button,.knopf{min-height:48px;padding:0 20px;border:0;border-radius:var(--radius-s);background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
 .haupt{background:var(--accent);color:var(--accent-ink)}button:disabled{opacity:.5}input,select{display:block;width:100%;box-sizing:border-box;min-height:48px;margin:8px 0;font:inherit;border-radius:var(--radius-s);padding:0 12px;border:1px solid var(--muted);background:var(--bg);color:var(--ink)}
+.doppelt{border-top:1px solid var(--line);padding:16px 0}.doppelt:last-child{padding-bottom:0}dl{margin:8px 0 0}dt{font-size:var(--text-s);color:var(--muted)}dd{margin:0 0 8px}
 #sag:empty{display:none}#sag{background:var(--card);border-radius:var(--radius-s);padding:12px 16px}.zeile{display:block;padding:12px 0;color:var(--ink);text-decoration:none}.zeile b{display:block}.zeile{display:grid;grid-template-columns:1fr auto;align-items:center;min-height:52px}.zeile::after{content:'›';grid-row:1/3;grid-column:2;color:var(--muted);font-size:var(--text-l)}.zeile small{margin:0;grid-column:1}ol{list-style:none;padding:0;margin:12px 0 0}li{padding:6px 0;color:var(--muted)}li[data-da]{color:var(--ink)}li[aria-current]{color:var(--ink);font-weight:600}`
 
 const skript = `(()=>{
-const S=document.getElementById('seite'),G=document.getElementById('sag');let zuletzt='',tippt=false,alle=false,beruehrt=false;S.addEventListener('input',()=>{beruehrt=true});
+const S=document.getElementById('seite'),G=document.getElementById('sag');let zuletzt='',tippt=false,alle=false,auf=false,beruehrt=false;S.addEventListener('input',()=>{beruehrt=true});
 const el=(n,t,c)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;if(c)e.className=c;return e};
 const sagt=(t,link)=>{G.textContent=t||'';if(link){const a=el('a','Home Assistant öffnen','knopf');a.href=link;a.target='_top';const d=el('div',null,'reihe');d.append(a);G.append(d)}if(t)G.scrollIntoView({block:'nearest'})};
 const frag=async(p,was)=>{let a,j;try{a=await fetch(p,was?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(was)}:{cache:'no-store'});j=await a.json()}catch(e){throw new Error('Homes Setup antwortet gerade nicht. Versuch es gleich noch einmal.')}if(!a.ok)throw new Error(j.fehler);return j};
@@ -46,8 +47,10 @@ const knopf=(wort,was,haupt)=>{const b=el('button',wort,haupt?'haupt':'');b.addE
  try{const j=await frag('tun',w);tippt=false;zuletzt='';malen(j);sagt(j.satz,j.link)}catch(e){tippt=false;b.disabled=false;b.textContent=wort;sagt(e.message)}});return b};
 const feld=(name,wert)=>{const i=el('input');i.value=wert||'';i.setAttribute('aria-label',name);i.placeholder=name;i.maxLength=60;return i};
 const malen=j=>{beruehrt=false;const o=el('div');
- if(j.gefunden.length||j.geraete.length)o.append(el('h2','Neu im Haus'));
- for(const f of j.gefunden){const k=el('section',null,'karte'),r=el('div',null,'reihe');k.append(el('b',f.name),el('span','Gefunden, aber noch nicht verbunden','leise'));r.append(knopf('Verbinden',{tun:'verbinden',id:f.id},true),knopf('Nicht meins',{tun:'ablehnen',id:f.id,name:f.name}));k.append(r);o.append(k)}
+ if(j.gefunden.some(f=>!f.da)||j.geraete.length)o.append(el('h2','Neu im Haus'));
+ const tasten=(f,haupt)=>{const r=el('div',null,'reihe');if(!/^Nichts\./.test(f.neu||''))r.append(knopf('Verbinden',{tun:'verbinden',id:f.id},haupt));r.append(knopf('Ausblenden',{tun:'ablehnen',id:f.id,name:f.name}));return r};
+ const da=j.gefunden.filter(f=>f.da),frisch=j.gefunden.filter(f=>!f.da);
+ for(const f of frisch){const k=el('section',null,'karte');k.append(el('b',f.name),el('span',f.was,'leise'),tasten(f,true));o.append(k)}
  const viele=j.geraete.length>3&&!alle;
  for(const g of viele?j.geraete.slice(0,3):j.geraete){const k=el('details',null,'karte'),u=el('summary'),t=el('span'),r=el('div',null,'reihe'),n=feld('Name',g.name),s=el('select'),neu=feld('Name des neuen Raums');s.setAttribute('aria-label','Raum');
   s.append(new Option('In welchem Raum steht es?',''));for(const x of j.raeume)s.append(new Option(x.name,x.id));s.append(new Option('Ein neuer Raum …','+'));neu.hidden=true;neu.style.display='none';
@@ -56,8 +59,12 @@ const malen=j=>{beruehrt=false;const o=el('div');
   r.append(knopf('Speichern',()=>{if(!n.value.trim()||!s.value||s.value==='+'&&!neu.value.trim()){sagt('Es fehlt noch der Name oder der Raum.');return null}return{tun:'raum',id:g.id,name:n.value,raum:s.value==='+'?'':s.value,neu:s.value==='+'?neu.value:''}},true),knopf('Braucht keinen Raum',{tun:'keinraum',id:g.id}));
   k.append(n,s,neu,r);o.append(k)}
  if(viele){const b=el('button','Noch '+(j.geraete.length-3)+' ohne Raum zeigen');b.addEventListener('click',()=>{alle=true;malen(j)});o.append(el('div',null,'reihe'));o.lastChild.append(b)}
- if(!j.gefunden.length&&!j.geraete.length)o.append(el('h2','Neu im Haus'),el('p','Gerade wartet nichts. Was Home Assistant im Haus findet, erscheint hier von selbst.','leise'));
- const a=el('a','Gerät von Hand hinzufügen','knopf');a.href=S.dataset.ha;a.target='_top';o.append(a);
+ if(!frisch.length&&!j.geraete.length)o.append(el('h2','Neu im Haus'),el('p','Gerade wartet nichts. Was Home Assistant im Haus findet, erscheint hier von selbst.','leise'));
+ if(da.length){const k=el('details',null,'karte'),u=el('summary'),t=el('span');k.open=auf;k.addEventListener('toggle',()=>{auf=k.open});t.append(el('b','Schon da, noch einmal gefunden'),el('small',da.map(f=>f.name).join(', '),'leise'));u.append(t);k.append(u);
+  for(const f of da){const s=el('section',null,'doppelt');s.append(el('b',f.name));const l=el('dl');
+   for(const d of f.da)l.append(el('dt','Du hast es schon als „'+d.name+'“'+(d.raum?' ('+d.raum+')':'')),el('dd',d.was));
+   l.append(el('dt','Neu dazu käme'),el('dd',f.neu));s.append(l,tasten(f,false));k.append(s)}o.append(k)}
+ const a=el('a','Gerät von Hand hinzufügen','knopf'),ah=el('div',null,'reihe');a.href=S.dataset.ha;a.target='_top';ah.append(a);o.append(ah);
  const m=j.musik;if(m.stand==='weg'){S.replaceChildren(o);return}const k=el('section',null,'karte');o.append(el('h2','Musik auf den Lautsprechern'));k.append(el('span',m.satz));
  if(m.teil){const l=el('ol');['Laden','Starten','Einmal öffnen'].forEach((t,i)=>{const z=el('li',(i+1<m.teil?'✓ ':'')+t);if(i+1<m.teil)z.dataset.da=1;if(i+1===m.teil)z.setAttribute('aria-current','step');l.append(z)});k.append(l)}
  const r=el('div',null,'reihe');if(m.link){const b=el('a',m.stand==='du'?'Music Assistant öffnen':'Home Assistant öffnen','knopf haupt');b.href=m.link;b.target='_top';r.append(b)}

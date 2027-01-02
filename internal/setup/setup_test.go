@@ -17,6 +17,7 @@ type haus struct {
 	stumm     error
 	funde     []ha.Fund
 	neue      []ha.Neuling
+	da        []ha.Da
 	raeume    map[string]string
 	felder    []any
 	ablauf    ha.Ablauf
@@ -64,6 +65,7 @@ func (h *haus) Ablehnen(_ context.Context, id, name string) error {
 	return h.stumm
 }
 func (h *haus) Eintraege(context.Context, string) ([]ha.Eintrag, error) { return h.eintraege, h.stumm }
+func (h *haus) Vorhandenes(context.Context) ([]ha.Da, error)            { return h.da, h.stumm }
 func (h *haus) OhneRaum(context.Context) ([]ha.Neuling, error)          { return h.neue, h.stumm }
 func (h *haus) Raeume(context.Context) (map[string]string, error)       { return h.raeume, h.stumm }
 func (h *haus) NeuerRaum(_ context.Context, n string) (string, error) {

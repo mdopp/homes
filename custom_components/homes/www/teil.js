@@ -35,6 +35,7 @@ class HomesTeil extends HTMLElement {
     t.textContent = c.text;
     a.href = c.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = c.name + ' öffnen';
     d.append(h, t, a); this._f.replaceWith(d); this._f = null;
+    if (c.direkt) location.replace(c.link); // in this entry's place, so that „back“ leads to where somebody came from
   }
   async _rein() {
     try {

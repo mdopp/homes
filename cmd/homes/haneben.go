@@ -154,7 +154,7 @@ func haMenue(s site) []haapp.Punkt {
 		if len(homesSetup(s)) > 0 {
 			pfad, text = setupPfad, "Neue Geräte verbinden und ihrem Raum geben, Personen und Gäste einladen."
 		}
-		out = append(out, haapp.Punkt{Pfad: "homes-setup", Name: "Homes Setup", Bild: "mdi:home-edit-outline", Link: strings.TrimRight(s.publicURL, "/") + pfad, Admin: true, Text: text + " Die Seite öffnet sich in einem neuen Tab und fragt dort, ob du Admin bist."})
+		out = append(out, haapp.Punkt{Pfad: "homes-setup", Name: "Homes Setup", Bild: "mdi:home-edit-outline", Link: strings.TrimRight(s.publicURL, "/") + pfad, Admin: true, Direkt: true, Text: text + " Die Seite öffnet sich von selbst. Wenn nichts passiert, tippe auf den Knopf."})
 	}
 	if s.laibURL != "" {
 		out = append(out, haapp.Punkt{Pfad: "laib", Name: "Laib", Bild: "mdi:bread-slice-outline", Link: s.laibURL, Admin: true, Text: "Laib hält die Box in Ordnung: Freigaben, Updates und Sicherungen. Die Seite öffnet sich in einem neuen Tab."})
