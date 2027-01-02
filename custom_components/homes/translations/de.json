@@ -5,7 +5,8 @@
         "title": "Homes",
         "description": "Einkauf, Rezepte und Hören erscheinen dann direkt im Menü von Home Assistant. Jeder sieht dort nur seine eigenen Sachen.",
         "data": {
-          "aussehen": "Home Assistant soll aussehen wie Homes"
+          "aussehen": "Home Assistant soll aussehen wie Homes",
+          "aufraeumen": "Doppelte Menüpunkte ausblenden: Medien, To-do-Listen, Verlauf und Logbuch"
         }
       },
       "user": {
@@ -14,7 +15,8 @@
         "data": {
           "url": "Adresse",
           "token": "Schlüssel",
-          "aussehen": "Home Assistant soll aussehen wie Homes"
+          "aussehen": "Home Assistant soll aussehen wie Homes",
+          "aufraeumen": "Doppelte Menüpunkte ausblenden: Medien, To-do-Listen, Verlauf und Logbuch"
         }
       }
     },

@@ -5,7 +5,8 @@
         "title": "Homes",
         "description": "Shopping, recipes and listening then appear in Home Assistant's own menu. Everybody sees only their own things there.",
         "data": {
-          "aussehen": "Home Assistant shall look like Homes"
+          "aussehen": "Home Assistant shall look like Homes",
+          "aufraeumen": "Hide entries that are there twice: Media, To-do lists, History and Activity"
         }
       },
       "user": {
@@ -14,7 +15,8 @@
         "data": {
           "url": "Address",
           "token": "Key",
-          "aussehen": "Home Assistant shall look like Homes"
+          "aussehen": "Home Assistant shall look like Homes",
+          "aufraeumen": "Hide entries that are there twice: Media, To-do lists, History and Activity"
         }
       }
     },

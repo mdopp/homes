@@ -4617,14 +4617,19 @@ characters) Homes opens a door for its extension of Home Assistant
 `X-Homes-Schluessel`.
 
 - `GET /bereit`: `{"menue":[{pfad,name,bild,teile|link,text?,admin?}]}`, the
-  entries this house has: Einkauf & Rezepte, Hören, Notizen & Dokumente,
-  Kontakte with their parts; Fotos, Wo ich war, Archiv and Laib (admins) as a link. The extension
+  entries this house has: Zuhause (the rooms), Einkauf & Rezepte, Hören, Notizen & Dokumente,
+  Kontakte with their parts; Sehen (Jellyfin), Fotos, Wo ich war, Archiv, and for admins Homes Setup
+  (`/box/haushalt`) and Laib as a link. The extension
   asks every two minutes and follows.
 - `GET /integration.tar.gz`: the extension itself, for who installs it there.
 - Everything else is for the person behind `X-Remote-User-Id`: the page
   (`?teile=…&name=…&aussehen=dark|light#<part>`), a podcast's episodes
   (`/folgen?feed=…`) and the `/napi` paths in `haNapi` (`cmd/homes/haneben.go`).
-  No admin, and nothing that acts on the house.
+  No admin. `/raeume` lists lamps, blinds and sockets by room and switches one
+  (`{"id","tun","data"}`), at home only; no door, garage or lock.
+- The extension's choice „aufraeumen“ takes Home Assistant's own „Medien“,
+  „To-do-Listen“, „Verlauf“ and „Logbuch“ out of the menu, once; what an admin
+  shows again stays, and all are back when the extension goes.
 - Who that is, the household's sign-in says: the extension sends the number it
   gave the person in Home Assistant (`X-Remote-User-Nummer`, the `sub` of the
   provider `auth_oidc`), and `HOMES_HA_KENNUNGEN` names the login behind it.

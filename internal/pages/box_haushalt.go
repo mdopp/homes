@@ -14,10 +14,11 @@ import (
 	"github.com/mdopp/homes/internal/texte"
 )
 
-// haushaltPath is Box's tab Haushalt (owner 2026-11-06): one row each for
+// HaushaltPfad is Box's tab Haushalt (owner 2026-11-06): one row each for
 // Personen, Telefone, Adresse, Module and Nutzung with its state, each
 // leading to its page — those pages are not in the tab bar.
-const haushaltPath = "/box/haushalt"
+// HaushaltPfad is the admins' page of who and what belongs to the household.
+const HaushaltPfad = "/box/haushalt"
 
 // haushaltCard is the tab's list; what Laib does not answer is said in
 // its row.

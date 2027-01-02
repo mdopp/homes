@@ -10,6 +10,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .bruecke import menue
 
 AUSSEHEN = "aussehen"
+AUFRAEUMEN = "aufraeumen"
+WAHL = {vol.Required(AUSSEHEN, default=False): bool, vol.Optional(AUFRAEUMEN, default=False): bool}
 
 
 class HomesFlow(ConfigFlow, domain="homes"):
@@ -26,10 +28,10 @@ class HomesFlow(ConfigFlow, domain="homes"):
         return await self.async_step_ja()
 
     async def async_step_ja(self, user_input=None) -> ConfigFlowResult:
-        """Ask whether, and whether Home Assistant shall look like Homes."""
+        """Ask whether, whether Home Assistant shall look like Homes, and lose its own entries for the same."""
         if user_input is not None:
-            return self.async_create_entry(title="Homes", data={**self._wo, AUSSEHEN: user_input[AUSSEHEN]})
-        return self.async_show_form(step_id="ja", data_schema=vol.Schema({vol.Required(AUSSEHEN, default=False): bool}))
+            return self.async_create_entry(title="Homes", data={**self._wo, **user_input})
+        return self.async_show_form(step_id="ja", data_schema=vol.Schema(WAHL))
 
     async def async_step_user(self, user_input=None) -> ConfigFlowResult:
         """Homes runs beside Home Assistant."""
@@ -43,5 +45,5 @@ class HomesFlow(ConfigFlow, domain="homes"):
         return self.async_show_form(
             step_id="user",
             errors=fehler,
-            data_schema=vol.Schema({vol.Required("url"): str, vol.Required("token"): str, vol.Required(AUSSEHEN, default=False): bool}),
+            data_schema=vol.Schema({vol.Required("url"): str, vol.Required("token"): str, **WAHL}),
         )

@@ -135,7 +135,7 @@ func TestTheEntriesInHomeAssistantsMenu(t *testing.T) {
 		t.Error("the menu:", me.Menue)
 	}
 	for _, p := range me.Menue {
-		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || (p.Pfad == "laib") != p.Admin {
+		if (p.Link == "") == (len(p.Teile) == 0) || p.Name == "" || p.Bild == "" || slices.Contains([]string{"laib", "homes-setup"}, p.Pfad) != p.Admin {
 			t.Errorf("%+v", p)
 		}
 	}
@@ -169,7 +169,7 @@ func TestPhotosAndPlacesInTheMenuAreLinks(t *testing.T) {
 	s.gesichter, s.napi.Reitti = &gesichter.Gesichter{Web: "https://photos.example"}, &reitti.Reitti{PublicURL: "https://reitti.example"}
 	links := func() (out []string) {
 		for _, p := range haMenue(s) {
-			if p.Link != "" && !p.Admin {
+			if p.Link != "" && !p.Admin && p.Pfad != "sehen" {
 				out = append(out, p.Name+" "+p.Link)
 			}
 		}
@@ -177,6 +177,16 @@ func TestPhotosAndPlacesInTheMenuAreLinks(t *testing.T) {
 	}
 	if got := links(); !slices.Equal(got, []string{"Fotos https://photos.example", "Wo ich war https://reitti.example"}) {
 		t.Error(got)
+	}
+	film := func() bool {
+		return slices.ContainsFunc(haMenue(s), func(p haapp.Punkt) bool { return p.Pfad == "sehen" && p.Link == "https://media.example.org" })
+	}
+	if s.domain = "example.org"; film() != (s.napi.Sammlung != nil) {
+		t.Error("films offered by a house without Jellyfin, or missing")
+	}
+	s.domain = ""
+	if film() {
+		t.Error("films without an address")
 	}
 	s.gesichter, s.napi.Reitti = nil, nil
 	if got := links(); len(got) > 0 {
