@@ -133,6 +133,12 @@ func haMenue(s site) []haapp.Punkt {
 	dazu("hoeren", "Hören", "mdi:headphones", wenn(f.Podcasts != nil, "hoeren"), wenn(s.napi.Sammlung != nil, "musik"))
 	dazu("notizen-dokumente", "Notizen & Dokumente", "mdi:file-document-outline", wenn(f.Notes != nil, "notizen"), wenn(f.Docs != nil, "dokumente"))
 	dazu("kontakte", "Kontakte", "mdi:account-multiple-outline", wenn(f.Contacts != nil, "kontakte"))
+	if s.gesichter != nil && s.gesichter.Web != "" {
+		out = append(out, haapp.Punkt{Pfad: "fotos", Name: "Fotos", Bild: "mdi:image-multiple-outline", Link: s.gesichter.Web, Text: "Deine Fotos und Videos liegen in Immich auf dieser Box. Es öffnet sich in einem neuen Tab."})
+	}
+	if s.napi.Reitti != nil && s.napi.Reitti.PublicURL != "" {
+		out = append(out, haapp.Punkt{Pfad: "standort", Name: "Wo ich war", Bild: "mdi:map-marker-path", Link: s.napi.Reitti.PublicURL, Text: "Deine Wege und Orte. Die Seite öffnet sich in einem neuen Tab und fragt dort, wer du bist."})
+	}
 	if len(f.Archive) > 0 && f.ArchivURL != "" {
 		out = append(out, haapp.Punkt{Pfad: "archiv", Name: "Archiv", Bild: "mdi:archive-outline", Link: f.ArchivURL, Text: "Deine Nachrichten und Mails liegen verschlüsselt in deinem eigenen Archiv. Es öffnet sich in einem neuen Tab und fragt dort noch einmal, ob du es bist."})
 	}

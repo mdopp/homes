@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/mdopp/homes/internal/einrichten"
+	"github.com/mdopp/homes/internal/gesichter"
 	"github.com/mdopp/homes/internal/haapp"
+	"github.com/mdopp/homes/internal/reitti"
 )
 
 // Home Assistant's menu gets a person's everyday pages and nothing of an
@@ -141,5 +143,26 @@ func TestNoRecipesInTheMenuWithoutAShoppingList(t *testing.T) {
 		if got != mit {
 			t.Errorf("a shopping list %v: recipes offered %v", mit, got)
 		}
+	}
+}
+
+// Photos and places open their own pages, and only where the house has them.
+func TestPhotosAndPlacesInTheMenuAreLinks(t *testing.T) {
+	s := leafSite(t)
+	s.gesichter, s.napi.Reitti = &gesichter.Gesichter{Web: "https://photos.example"}, &reitti.Reitti{PublicURL: "https://reitti.example"}
+	links := func() (out []string) {
+		for _, p := range haMenue(s) {
+			if p.Link != "" && !p.Admin {
+				out = append(out, p.Name+" "+p.Link)
+			}
+		}
+		return out
+	}
+	if got := links(); !slices.Equal(got, []string{"Fotos https://photos.example", "Wo ich war https://reitti.example"}) {
+		t.Error(got)
+	}
+	s.gesichter, s.napi.Reitti = nil, nil
+	if got := links(); len(got) > 0 {
+		t.Error("offered without them:", got)
 	}
 }
