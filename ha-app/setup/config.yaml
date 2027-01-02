@@ -1,7 +1,7 @@
 # Homes Setup as an app of Home Assistant OS (homes#702): an experiment. What
 # an admin does once; Home Assistant installs, this app only asks it to.
 name: Homes Setup (Experiment)
-version: "0.0.1"
+version: "0.0.2"
 slug: homes_setup
 description: New devices get a name and a room, and music comes to the loudspeakers
 url: https://github.com/mdopp/homes/issues/702

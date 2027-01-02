@@ -4,7 +4,7 @@ name: nas
 on:
   push:
     branches: [experiment-ha-app, experiment-nas]
-    paths: [nas/**, scripts/nas/**, cmd/homes/**, internal/allein/**, internal/haapp/**, internal/ha/**, custom_components/**, Containerfile, .github/workflows/nas.yml]
+    paths: [nas/**, scripts/nas/**, cmd/homes/**, cmd/homes-setup/**, internal/setup/**, internal/allein/**, internal/haapp/**, internal/ha/**, custom_components/**, Containerfile, .github/workflows/nas.yml]
 permissions: { contents: read }
 concurrency: { group: "nas-${{ github.ref }}", cancel-in-progress: true }
 jobs:
