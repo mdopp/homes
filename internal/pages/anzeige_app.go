@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/einkauf"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 	"github.com/mdopp/homes/internal/kinderbild"
 	"github.com/mdopp/homes/internal/player"
 	"github.com/mdopp/homes/internal/protokoll"
@@ -59,6 +60,7 @@ type (
 		Drinnen *int       `json:"drinnen,omitempty"` // degrees in the room
 		An      []string   `json:"an"`                // the lamps that are on
 		Timer   []azTimer  `json:"timer"`
+		Ofen    *azOfen    `json:"ofen,omitempty"`    // the room's oven, while it has something to say
 		Geraete []azGeraet `json:"geraete,omitempty"` // the room's lamps, blinds and plugs
 		Jemand  *bool      `json:"jemand,omitempty"`  // somebody is in the room, by its motion or presence sensors; absent: it has none that answers
 		Licht   bool       `json:"licht,omitempty"`   // a lamp of the room is on: whoever sits still is still there
@@ -66,6 +68,12 @@ type (
 		Bild    bool       `json:"bild,omitempty"`    // it is a child's player: the picture is what to show
 		Zeigen  *azZeigen  `json:"zeigen,omitempty"`  // what the room's voice device was just asked, for a moment
 		App     string     `json:"app,omitempty"`     // the app's newest version, for the display to get itself
+	}
+	// azOfen is what the bottom says of it: „noch 12 Min.“, „Backofen · 180 °C“.
+	azOfen struct {
+		Gross  string `json:"gross"`
+		Klein  string `json:"klein,omitempty"`
+		Fertig bool   `json:"fertig,omitempty"`
 	}
 	azZeigen struct {
 		Was  string `json:"was"`  // wetter
@@ -433,6 +441,7 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, no
 	out.Jemand = anzeigeJemand(states, reg, raum)
 	out.Drinnen = drinnen(states, reg, raum)
 	out.Geraete = anzeigeGeraete(cfg, states, reg, raum)
+	out.Ofen = anzeigeOfen(states, reg, raum, now)
 	if s := stimmeIn(states, reg, raum); s != "" {
 		ts, err := stimmeTimer(ctx, cfg.HA, s, now)
 		if err != nil {
@@ -449,6 +458,16 @@ func (out *azAntwort) haus(ctx context.Context, cfg StartConfig, raum string, no
 	}
 	if !cfg.OhneEnergie {
 		out.Strom = anzeigeStrom(cfg, states)
+	}
+	return nil
+}
+
+// anzeigeOfen is the room's first oven or other appliance with something to say.
+func anzeigeOfen(states []ha.State, reg ha.Registry, raum string, now time.Time) *azOfen {
+	for _, g := range hausgeraet.Find(states, reg, now) {
+		if gross, klein := g.Gross(texte.Waehle("")); raum != "" && g.Raum == raum && gross != "" {
+			return &azOfen{gross, klein, g.Stand() == hausgeraet.Fertig}
+		}
 	}
 	return nil
 }

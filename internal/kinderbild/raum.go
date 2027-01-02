@@ -84,6 +84,7 @@ type RaumBild struct {
 	Musik                     *RaumMusik
 	Auswahl                   RaumAuswahl // where no music is shown
 	Timer                     []RaumTimer
+	Ofen                      *RaumOfen // while it has something to say
 	Heute, Morgen             []RaumZeile
 	Kalender                  string // instead of both, when it does not answer
 	Einkauf                   []RaumZeile
@@ -114,6 +115,9 @@ type RaumTimer struct {
 	ID, Name, Rest string
 	Um, Klingelt   bool
 }
+
+// RaumOfen is what the bottom says of the oven: „noch 12 Min.“, „Backofen · 180 °C“.
+type RaumOfen struct{ Gross, Klein string }
 
 // RaumZeile is a date with its time, or a thing with its ID.
 type RaumZeile struct{ ID, Wann, Text string }

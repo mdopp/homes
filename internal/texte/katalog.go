@@ -708,6 +708,20 @@ const (
 	ZustandLueftet          ID = "zustand.lueftet"
 	ZustandSoll             ID = "zustand.soll"             // before a heating's set temperature: „Soll 22 °C“
 	ZustandNichtErreichbar  ID = "zustand.nichterreichbar"  // HA does not reach it
+	HausgeraetHeizt         ID = "hausgeraet.heizt"         // an oven (internal/hausgeraet)
+	HausgeraetLaeuft        ID = "hausgeraet.laeuft"        // an oven (internal/hausgeraet)
+	HausgeraetPause         ID = "hausgeraet.pause"         // an oven (internal/hausgeraet)
+	HausgeraetSpaeter       ID = "hausgeraet.spaeter"       // an oven (internal/hausgeraet)
+	HausgeraetAbbruch       ID = "hausgeraet.abbruch"       // an oven (internal/hausgeraet)
+	HausgeraetFertig        ID = "hausgeraet.fertig"        // an oven (internal/hausgeraet)
+	HausgeraetHilfe         ID = "hausgeraet.hilfe"         // an oven (internal/hausgeraet)
+	HausgeraetFehler        ID = "hausgeraet.fehler"        // an oven (internal/hausgeraet)
+	HausgeraetGleich        ID = "hausgeraet.gleich"        // an oven (internal/hausgeraet)
+	HausgeraetMinuten       ID = "hausgeraet.minuten"       // an oven (internal/hausgeraet)
+	HausgeraetStunden       ID = "hausgeraet.stunden"       // an oven (internal/hausgeraet)
+	HausgeraetGrad          ID = "hausgeraet.grad"          // an oven (internal/hausgeraet)
+	HausgeraetIstFertig     ID = "hausgeraet.istfertig"     // an oven (internal/hausgeraet)
+	HausgeraetSeit          ID = "hausgeraet.seit"          // an oven (internal/hausgeraet)
 	ZustandSchlaeft         ID = "zustand.schlaeft"         // a printer HA has not reached for less than a day (drucker.Schlafzeit)
 	ZustandUnbekannt        ID = "zustand.unbekannt"        // a lock HA does not know: never read as abgeschlossen; anything else is „—“
 	ZustandBatterieFastLeer ID = "zustand.batteriefastleer" // the app's achtung
@@ -1761,6 +1775,20 @@ var de = map[ID]string{
 	ZustandLueftet:               "lüftet",
 	ZustandSoll:                  "Soll",
 	ZustandNichtErreichbar:       "nicht erreichbar",
+	HausgeraetHeizt:              "heizt auf",
+	HausgeraetLaeuft:             "läuft",
+	HausgeraetPause:              "Pause",
+	HausgeraetSpaeter:            "startet später",
+	HausgeraetAbbruch:            "bricht ab",
+	HausgeraetFertig:             "Fertig",
+	HausgeraetHilfe:              "braucht dich",
+	HausgeraetFehler:             "Fehler, schau am Gerät nach",
+	HausgeraetGleich:             "gleich fertig",
+	HausgeraetMinuten:            "noch %d Min.",
+	HausgeraetStunden:            "noch %d:%02d Std.",
+	HausgeraetGrad:               "%.0f von %.0f °C",
+	HausgeraetIstFertig:          "%s ist fertig",
+	HausgeraetSeit:               "seit %d Min.",
 	ZustandSchlaeft:              "schläft",
 	ZustandUnbekannt:             "unbekannt",
 	ZustandBatterieFastLeer:      "Batterie fast leer",
@@ -2368,6 +2396,20 @@ var uebersetzt = map[ID]map[string]string{
 	ZustandLueftet:          {"en": "fan", "es": "ventilando", "fr": "ventile"},
 	ZustandSoll:             {"en": "target", "es": "objetivo", "fr": "consigne"},
 	ZustandNichtErreichbar:  {"en": "not reachable", "es": "no disponible", "fr": "injoignable"},
+	HausgeraetHeizt:         {"en": "heating up", "es": "calentando", "fr": "préchauffe"},
+	HausgeraetLaeuft:        {"en": "running", "es": "en marcha", "fr": "en marche"},
+	HausgeraetPause:         {"en": "paused", "es": "en pausa", "fr": "en pause"},
+	HausgeraetSpaeter:       {"en": "starts later", "es": "empieza más tarde", "fr": "démarre plus tard"},
+	HausgeraetAbbruch:       {"en": "stopping", "es": "cancelando", "fr": "s’arrête"},
+	HausgeraetFertig:        {"en": "done", "es": "listo", "fr": "terminé"},
+	HausgeraetHilfe:         {"en": "needs you", "es": "te necesita", "fr": "a besoin de toi"},
+	HausgeraetFehler:        {"en": "fault, look at the appliance", "es": "fallo, mira el aparato", "fr": "erreur, regarde l’appareil"},
+	HausgeraetGleich:        {"en": "nearly done", "es": "casi listo", "fr": "bientôt prêt"},
+	HausgeraetMinuten:       {"en": "%d min left", "es": "quedan %d min", "fr": "encore %d min"},
+	HausgeraetStunden:       {"en": "%d:%02d h left", "es": "quedan %d:%02d h", "fr": "encore %d:%02d h"},
+	HausgeraetGrad:          {"en": "%.0f of %.0f °C", "es": "%.0f de %.0f °C", "fr": "%.0f sur %.0f °C"},
+	HausgeraetIstFertig:     {"en": "%s is done", "es": "%s: listo", "fr": "%s : terminé"},
+	HausgeraetSeit:          {"en": "for %d min", "es": "desde hace %d min", "fr": "depuis %d min"},
 	ZustandSchlaeft:         {"en": "asleep", "es": "en reposo", "fr": "en veille"},
 	ZustandUnbekannt:        {"en": "unknown", "es": "desconocido", "fr": "inconnu"},
 	ZustandBatterieFastLeer: {"en": "battery low", "es": "batería baja", "fr": "batterie faible"},

@@ -19,6 +19,7 @@ import (
 	"github.com/mdopp/homes/internal/daheim"
 	"github.com/mdopp/homes/internal/drucker"
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 	"github.com/mdopp/homes/internal/messen"
 	"github.com/mdopp/homes/internal/protokoll"
 	"github.com/mdopp/homes/internal/texte"
@@ -422,6 +423,15 @@ func (l *live) card(s ha.State) map[string]any {
 	if ok && l.saugerKarte(s, c, reg) {
 		return c
 	}
+	if ok && reg.Platforms[s.EntityID] == hausgeraet.Dienst {
+		states := slices.Collect(maps.Values(l.states))
+		if g, da := hausgeraet.Of(states, reg, s.EntityID, time.Now()); da && g.Status.EntityID == s.EntityID {
+			withText(c, states, reg, "de", time.Now())
+		} else if da { // what is left, how hot: its card again
+			defer l.cardOf(g.Status)
+		}
+		return c
+	}
 	if !ok || reg.Platforms[s.EntityID] != "ipp" {
 		return c
 	}
@@ -623,7 +633,7 @@ func (l *live) send(entity string, c map[string]any) {
 		frame, ok := frames[me.sp]
 		if !ok {
 			card := worte(maps.Clone(c), l.states[entity], me.sp, unit)
-			if reg.Platforms[entity] == "ipp" { // a printer's words and achtung over worte's, in me.sp
+			if p := reg.Platforms[entity]; p == "ipp" || p == hausgeraet.Dienst { // a printer's, an oven's words and achtung over worte's, in me.sp
 				withText(card, slices.Collect(maps.Values(l.states)), reg, me.sp, time.Now())
 			}
 			data, _ := json.Marshal(map[string]any{"entity_id": entity, "card": card})

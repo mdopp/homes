@@ -5,8 +5,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mdopp/homes/internal/ha"
+	"github.com/mdopp/homes/internal/hausgeraet"
 )
 
 // what a room card shows, in this order (laib DEKONSTRUKTION: Lichter,
@@ -23,7 +25,7 @@ type raumMitDingen struct {
 	dinge []roomThing
 }
 
-// raumDinge is the one rule which thing stands where; the printers stand last.
+// raumDinge is the one rule which thing stands where; the printers and the oven stand last.
 func raumDinge(states []ha.State, reg ha.Registry) []raumMitDingen {
 	byRoom := map[string][]roomThing{}
 	twins := twinPlayers(states, reg) // one tile per thing (haus#83)
@@ -35,6 +37,9 @@ func raumDinge(states []ha.State, reg ha.Registry) []raumMitDingen {
 	}
 	for _, p := range findPrinters(states, reg) {
 		byRoom[p.Room] = append(byRoom[p.Room], roomThing{len(roomKinds), p.Status.EntityID, friendly(p.Status)})
+	}
+	for _, g := range hausgeraet.Find(states, reg, time.Time{}) {
+		byRoom[g.Raum] = append(byRoom[g.Raum], roomThing{len(roomKinds), g.Status.EntityID, g.Name})
 	}
 	out := make([]raumMitDingen, 0, len(byRoom))
 	for n, dinge := range byRoom {
