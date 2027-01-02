@@ -267,6 +267,7 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"napi/napi.go":            1, // a device's token: by the address
 		"napi/unterwegs.go":       2, // a phone's signature, by its key; the speakers, which open no door
 		"schalter/schalter.go":    1, // an act the rule does not call sensitive: the five-minute key is enough
+		"setup/setup.go":          1, // Homes Setup: an admin behind Homes' own login, at home only (ADR 0016)
 		"pages/anzeige_dose.go":   1, // a display's charger, on the plug an admin chose for it
 		"pages/anzeige_app.go":    1, // a display, at home only: its own room's speaker and voice device; a child's the one speaker an admin chose, never louder than they allow (homes#647)
 		"pages/ha_raeume.go":      1, // a person's page in Home Assistant's menu, at home only: what a guest may be given, no door, garage or lock (owner 2027-01-02)

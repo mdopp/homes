@@ -7,6 +7,7 @@ admin /box/claude
 admin /box/einladen
 admin /box/gaeste
 admin /box/geraete
+admin /box/setup/
 admin /zugang
 geraet /napi/
 geraet /napi/

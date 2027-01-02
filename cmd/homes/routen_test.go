@@ -39,6 +39,8 @@ func alleSite(t *testing.T) site {
 	s.napi.Tags = tagDienst(s.napi.HA, s.ops, nil, s.dataDir)
 	t.Setenv("HOMES_MESSEN_TOKEN", "messen")
 	messenAnschliessen(&s)
+	s.haPublic = "https://home.box.test"
+	t.Setenv("HOMES_SETUP", "on") // ADR 0016
 	return s
 }
 
