@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -38,11 +39,30 @@ func TestHomesSetup(t *testing.T) {
 		routes(s).ServeHTTP(w, r)
 		return w.Code, w.Body.String()
 	}
+	s.napi.Einrichtung.SahAdmin("anna", true)
+	s.napi.Validate = func(_ context.Context, b string) bool { return b == "a" || b == "b" }
+	s.napi.Whoami = func(b string) (string, bool) { return map[string]string{"a": "anna", "b": "ben"}[b], true }
+	zeile := func(wer string) bool { // the row behind the app's gear
+		r := httptest.NewRequest("GET", "https://www.example.org/napi/kann", nil)
+		r.Header.Set("Authorization", "Bearer "+wer)
+		w := httptest.NewRecorder()
+		routes(s).ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatal("kann:", w.Code, w.Body)
+		}
+		return strings.Contains(w.Body.String(), `"homes-setup"`)
+	}
 	const hier, weg, alle = "192.168.1.20", "203.0.113.9", "family,admins"
 	if n := len(homesSetup(s)); n != 0 || wohin() != "https://www.example.org/box/haushalt" {
 		t.Error("not switched on:", n, wohin())
 	}
+	if zeile("a") {
+		t.Error("the app's row, and it is not switched on")
+	}
 	t.Setenv("HOMES_SETUP", "on")
+	if !zeile("a") || zeile("b") {
+		t.Error("the app's row: an admin's, and only theirs", zeile("a"), zeile("b"))
+	}
 	if wohin() != "https://www.example.org/box/setup/" {
 		t.Error("the menu's entry:", wohin())
 	}

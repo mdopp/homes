@@ -219,6 +219,8 @@ func tabelle(s site) []modul.Route {
 		s.napi.Mitbewohner = pages.MitbewohnerApp(f, s.store)
 	}
 	s.napi.Zertifikate = pages.ZertifikateApp(f)
+	neu := homesSetup(s)
+	s.napi.HomesSetup = len(neu) > 0
 	rs := append(seiten(s),
 		modul.Route{Muster: "/napi/", Handler: napi.Handler(s.napi), Klasse: modul.Geraet},
 		modul.Route{Muster: "POST " + pages.KoppelnPath, Handler: pages.Koppeln(s.store), Klasse: modul.Offen}, // a phone without a token yet: its one-time code and secret decide (ADR 0011)
@@ -260,7 +262,7 @@ func tabelle(s site) []modul.Route {
 		}
 	}
 	rs = append(rs, zertifikatRouten(f)...)
-	rs = append(append(append(rs, haVerbinden(s)...), haAlltag(s, f)...), homesSetup(s)...)
+	rs = append(append(append(rs, haVerbinden(s)...), haAlltag(s, f)...), neu...)
 	if s.gaeste != nil && s.napi.HA != nil { // a guest's page (ADR 0007): Laib's route lets /gast/ past Authelia, at home only; the token and the address decide
 		rs = append(rs, modul.Route{Muster: pages.GastPrefix, Klasse: modul.Offen,
 			Handler: pages.Gast(pages.StartConfig{HA: s.napi.HA, Witness: s.napi.Witness, Gaeste: s.gaeste, GastMusik: gastMusikOf(s), Favorites: s.favorites, Inverted: s.inverted, Loc: s.hh.Loc, Notify: s.notify, PublicURL: s.publicURL, AppVersion: s.napi.AppVersion, Programm: s.programm})})

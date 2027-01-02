@@ -148,6 +148,8 @@ type Config struct {
 	Mitbewohner personHandler
 	// Zertifikate: the devices for the photos from anywhere, admins only (pages.ZertifikateApp, ADR 0013); nil: 404, and no „zertifikate“ in /napi/kann
 	Zertifikate personHandler
+	// HomesSetup: the page for new devices is on (ADR 0016); an admin's app gets its row
+	HomesSetup bool
 	// Notizen, Dokumente, Energie and Kontakte as the app's screens (pages.NotizenApp,
 	// DokumenteApp, EnergieApp, KontakteApp); nil: no such path, the app opens the page
 	Notizen, Dokumente, Energie, Kontakte personHandler

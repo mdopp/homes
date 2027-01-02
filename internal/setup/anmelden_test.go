@@ -67,10 +67,10 @@ func TestAnApplianceIsConnectedByASignInAtItsMaker(t *testing.T) {
 		t.Error("gone when the person comes back from the maker's page")
 	}
 	n := len(k.getan)
-	if j = tipp(t, s, `{"tun":"anmelden","wert":"https://maker.test/x"}`); len(k.getan) != n || !strings.Contains(j.Satz, "hcauth://") || j.Anmelden == nil {
+	if j = tipp(t, s, `{"tun":"anmelden","wert":"https://maker.test/x"}`); len(k.getan) != n || !strings.Contains(j.Satz, "app.home-connect.com") || j.Anmelden == nil {
 		t.Errorf("another address: %+v %v", j, k.getan[n:])
 	}
-	if j = tipp(t, s, `{"tun":"anmelden","wert":" hcauth://auth/prod?code=c&state=s "}`); j.Anmelden == nil || len(j.Anmelden.Wahl) != 2 || j.Anmelden.Wahl[0].Name != "Ofen" {
+	if j = tipp(t, s, `{"tun":"anmelden","wert":" app.home-connect.com/auth/prod?code=c&state=s "}`); j.Anmelden == nil || len(j.Anmelden.Wahl) != 2 || j.Anmelden.Wahl[0].Name != "Ofen" {
 		t.Fatalf("%+v", j.Anmelden)
 	}
 	if j = tipp(t, s, `{"tun":"anmelden","wert":"g1"}`); j.Anmelden == nil || j.Anmelden.Wert != "ofen.local" {
@@ -79,7 +79,7 @@ func TestAnApplianceIsConnectedByASignInAtItsMaker(t *testing.T) {
 	if j = tipp(t, s, `{"tun":"anmelden","wert":"192.168.1.77"}`); j.Anmelden != nil || !strings.Contains(j.Satz, "Verbunden") {
 		t.Errorf("%+v", j)
 	}
-	soll := `einrichten homeconnect_ws; weiter a1 {"next_step_id":"legacy_oauth_region"}; weiter a1 {"region":"eu"}; weiter a1 {"legacy_redirect_url":"hcauth://auth/prod?code=c\u0026state=s"}; weiter a1 {"device":"g1"}; weiter a1 {"host":"192.168.1.77"}`
+	soll := `einrichten homeconnect_ws; weiter a1 {"next_step_id":"legacy_oauth_region"}; weiter a1 {"region":"eu"}; weiter a1 {"legacy_redirect_url":"https://app.home-connect.com/auth/prod?code=c\u0026state=s"}; weiter a1 {"device":"g1"}; weiter a1 {"host":"192.168.1.77"}`
 	if g := strings.Join(k.getan, "; "); g != soll {
 		t.Error(g)
 	}
@@ -123,5 +123,17 @@ func TestAHouseWithoutTheExtensionGoesOnInHomeAssistant(t *testing.T) {
 	_, s := ofen(t, ha.Ablauf{Art: "form", Schritt: "etwas_neues"})
 	if j := tipp(t, s, `{"tun":"verbinden","id":"f1"}`); j.Link != haGeraete || j.Anmelden != nil {
 		t.Errorf("a step Setup does not know: %+v", j)
+	}
+}
+
+func TestOnlyTheMakersAnswerIsTaken(t *testing.T) {
+	for wert, gut := range map[string]bool{
+		"https://app.home-connect.com/auth/prod?code=a&state=b": true, "hcauth://auth/prod?code=a&state=b": true,
+		"app.home-connect.com/auth/prod?state=b&code=a": true, "https://app.home-connect.com/auth/prod?error=x": false,
+		"https://app.home-connect.com.example.org/auth/prod?code=a": false, "http://app.home-connect.com/auth/prod?code=a": false, "code=a": false, "": false,
+	} {
+		if (kopiert(wert) != "") != gut {
+			t.Errorf("%q: %q", wert, kopiert(wert))
+		}
 	}
 }
