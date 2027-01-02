@@ -7,7 +7,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .bruecke import erreichbar
+from .bruecke import menue
 
 AUSSEHEN = "aussehen"
 
@@ -37,7 +37,7 @@ class HomesFlow(ConfigFlow, domain="homes"):
         if user_input is not None:
             await self.async_set_unique_id("homes")
             self._abort_if_unique_id_configured()
-            if await erreichbar(async_get_clientsession(self.hass), user_input["url"], user_input["token"]):
+            if await menue(async_get_clientsession(self.hass), user_input["url"], user_input["token"]) is not None:
                 return self.async_create_entry(title="Homes", data=user_input)
             fehler["base"] = "cannot_connect"
         return self.async_show_form(

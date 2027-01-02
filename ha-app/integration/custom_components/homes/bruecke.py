@@ -6,6 +6,7 @@ a script, and ends with the sign-in it came from.
 """
 
 import asyncio
+import re
 import secrets
 import time
 from urllib.parse import quote
@@ -27,13 +28,15 @@ HIN = {"Accept", "Accept-Language", "Content-Type", "If-None-Match", "If-Modifie
 HER = {"Accept-Ranges", "Cache-Control", "Content-Disposition", "Content-Range", "Content-Security-Policy", "Content-Type", "ETag", "Last-Modified", "Location", "Referrer-Policy", "Retry-After", "X-Content-Type-Options"}
 
 
-async def erreichbar(session: aiohttp.ClientSession, url: str, token: str) -> bool:
-    """Whether Homes answers there and takes the key."""
+async def menue(session: aiohttp.ClientSession, url: str, token: str) -> list[dict] | None:
+    """What Homes has for the menu; None when it does not answer, or not to this key."""
     try:
-        async with session.get(URL(url) / "", headers={SCHLUESSEL: token}, timeout=ClientTimeout(total=10), allow_redirects=False) as a:
-            return a.status == 200
-    except (aiohttp.ClientError, TimeoutError, ValueError):
-        return False
+        async with session.get(URL(url) / "bereit", headers={SCHLUESSEL: token}, timeout=ClientTimeout(total=10), allow_redirects=False) as a:
+            if a.status != 200:
+                return None
+            return [p for p in (await a.json())["menue"] if re.fullmatch(r"[a-z-]{2,40}", p["pfad"]) and (p.get("teile") or URL(p["link"]).scheme in ("http", "https"))]
+    except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _rein(t: str) -> str:
@@ -100,15 +103,15 @@ class Seiten(HomeAssistantView):
         if ".." in pfad.split("/"):
             return web.Response(status=400)
         k = {n: v for n, v in request.headers.items() if n.title() in {h.title() for h in HIN}}
-        von = request.transport.get_extra_info("peername")[0] if request.transport else ""
-        login = next((c.data["username"] for c in u.credentials if c.auth_provider_type == "homeassistant" and "username" in c.data), u.id)
+        login = next((c.data["username"] for c in u.credentials if c.auth_provider_type == "homeassistant" and "username" in c.data), "")
         k |= {
             SCHLUESSEL: self._wo["token"],
+            "X-Remote-User-Id": u.id,
             "X-Remote-User-Name": _rein(login),
-            "X-Remote-User-Display-Name": _rein(u.name or login),
+            "X-Remote-User-Display-Name": _rein(u.name or login or u.id),
             "X-Remote-User-Groups": ",".join(g.id for g in u.groups),
-            "X-Forwarded-For": ", ".join(x for x in (request.headers.get("X-Forwarded-For"), von) if x),
-            "X-Forwarded-Host": request.headers.get("X-Forwarded-Host") or request.host,
+            "X-Forwarded-For": request.remote or "",  # behind a proxy the one Home Assistant was told to trust says it
+            "X-Forwarded-Host": request.host,
         }
         ziel = URL(self._wo["url"].rstrip("/") + "/" + quote(pfad), encoded=True).with_query(request.query_string or None)
         da = None

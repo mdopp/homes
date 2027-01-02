@@ -153,13 +153,14 @@ type site struct {
 	haAusweis                *haapp.Ausweis  // lets the panel's pages ask /napi; nil without the app
 	haWahl                   *haapp.Speicher // what every display may show there
 	haMenschen               *haapp.Menschen // who is who there
+	haNeben                  bool            // the pages for Home Assistant's menu where Homes runs beside it
 	rundgangToken            string          // the Rundgang's bearer (HOMES_RUNDGANG_TOKEN, laib-apps' rundgang template); "", no Rundgang
 }
 
-// routes is Homes' whole surface (tabelle), each route behind its class's guard.
-func routes(s site) http.Handler {
+// aufstellen mounts rs behind s' proxy secret: the one place.
+func aufstellen(s site, rs []modul.Route) http.Handler {
 	mux := http.NewServeMux()
-	for _, r := range tabelle(s) {
+	for _, r := range rs {
 		mux.Handle(r.Muster, pages.Bewacht(s.proxySecret, s.usage, r))
 	}
 	return pages.Lesefrist(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // each answer is in the client's language (owner 2026-11-18)
@@ -832,10 +833,12 @@ func main() {
 	go st.plugins.Pflegen(ctx, 5*time.Minute)                                   // a plugin's tasks reach Homes while it is open, looked at or not
 	go st.gesichter.Pflegen(ctx, time.Hour, st.hh.Contacts, st.antworten.Handy) // Immich hourly; its names to the owner's phone through the corrections its app writes
 	st.programm = pages.KoboProgramm("/kobo.gz", "/kobo.tar")
-	mux := routes(st)
+	st.haNeben = haNebenAn(alsApp)
+	rs, nebenan := haGetrennt(st, tabelle(st))
+	mux := aufstellen(st, rs)
 	addr := env("HOMES_LISTEN", "127.0.0.1:8650")
 	haAssistent(ctx, alsApp, mux)
-	haBruecke(ctx, alsApp, proxySecret, dataDir, mux)
+	haBruecke(ctx, st, proxySecret, dataDir, mux, nebenan)
 	addr, mux = haTueren(ctx, alsApp, proxySecret, addr, st.haMenschen, mux)
 	protokoll.Printf("homes %s: listening on %s as %s, laib %s, home assistant %v, haushalt %d tools, memory library %v (tidy-up %v), uploads %q, the Bote %v, counting %v (voice %v), pages only behind the proxy secret", protokoll.Wort(Version), protokoll.Wort(addr), protokoll.Wort(assistent.Name()), protokoll.Wort(ops.URL), cfg.HA != nil, len(haushalt.Tools(hh)), hh.Library != nil, hh.Judge != nil, protokoll.Wort(cfg.UploadDir), b != nil, counter != nil, voice != nil)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second,

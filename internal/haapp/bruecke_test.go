@@ -3,6 +3,7 @@ package haapp
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ import (
 func TestTheBridge(t *testing.T) {
 	var kopf http.Header
 	var pfad string
-	h := Bruecke("der-schluessel", "geheim", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { kopf, pfad = r.Header, r.URL.Path }))
+	h := Bruecke("der-schluessel", "geheim", []Punkt{{Pfad: "hoeren", Name: "Hören"}}, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { kopf, pfad = r.Header, r.URL.Path }))
 	frag := func(key string) int {
 		kopf = nil
 		r := httptest.NewRequest("GET", "/napi/einkauf", nil)
@@ -35,7 +36,13 @@ func TestTheBridge(t *testing.T) {
 		t.Error(pfad, kopf)
 	}
 	w := httptest.NewRecorder()
-	Bruecke("", "geheim", h).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	r := httptest.NewRequest("GET", "/bereit", nil)
+	r.Header.Set("X-Homes-Schluessel", "der-schluessel")
+	if h.ServeHTTP(w, r); w.Code != 200 || !strings.Contains(w.Body.String(), `"pfad":"hoeren"`) {
+		t.Error("ready:", w.Code)
+	}
+	w = httptest.NewRecorder()
+	Bruecke("", "geheim", nil, h).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
 	if w.Code != http.StatusForbidden {
 		t.Error("open without a key:", w.Code)
 	}

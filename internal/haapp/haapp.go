@@ -9,6 +9,7 @@ package haapp
 import (
 	"cmp"
 	"crypto/subtle"
+	"encoding/json"
 	"maps"
 	"net"
 	"net/http"
@@ -100,15 +101,33 @@ func Tuer(secret string, next http.Handler) http.Handler {
 
 // Bruecke is the same door for Homes' integration, which puts its parts into
 // Home Assistant's own menu: whoever shows the key says who asks.
-func Bruecke(key, secret string, next http.Handler) http.Handler {
+// menue is what it puts there.
+func Bruecke(key, secret string, menue []Punkt, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if key == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get(bruecke)), []byte(key)) != 1 {
 			http.Error(w, "nur über Home Assistant", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path == "/bereit" { // asked for nobody: Homes is there, and the key right
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string][]Punkt{"menue": menue})
+			return
+		}
 		r.Header.Del(bruecke)
 		hinein(w, r, secret, next)
 	})
+}
+
+// Punkt is one entry of Home Assistant's menu: Homes' parts, or a program
+// beside Homes that keeps its own door and opens in a tab of its own.
+type Punkt struct {
+	Pfad  string   `json:"pfad"` // the address in the browser
+	Name  string   `json:"name"`
+	Bild  string   `json:"bild"` // Home Assistant's name of the picture
+	Teile []string `json:"teile,omitempty"`
+	Link  string   `json:"link,omitempty"`
+	Text  string   `json:"text,omitempty"` // one sentence beside the link
+	Admin bool     `json:"admin,omitempty"`
 }
 
 // bruecke is the header with the integration's key.

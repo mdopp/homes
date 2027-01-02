@@ -93,7 +93,10 @@ func haMenschen(alsApp bool, dir string) *haapp.Menschen {
 
 // haRouten are the pages only Homes as Home Assistant's app has.
 func haRouten(s site, f pages.StartConfig) []modul.Route {
-	if !s.alsApp || f.Anzeigen == nil {
+	if s.haNeben {
+		s.haMenschen = haapp.MenschenIn(s.dataDir) // nobody has a limit there: the file is the app's
+	}
+	if !s.alsApp && !s.haNeben || f.Anzeigen == nil {
 		return nil
 	}
 	displays, wahl := pages.HADisplays(f), pages.HAWahl(f)
@@ -180,8 +183,9 @@ func haAssistent(ctx context.Context, alsApp bool, mux http.Handler) {
 // haBruecke opens the door of Homes' own integration, which shows its parts in
 // Home Assistant's menu. Not among the app's ports: Home Assistant reaches it,
 // the network does not.
-func haBruecke(ctx context.Context, alsApp bool, secret, dir string, mux http.Handler) {
-	if !alsApp {
+func haBruecke(ctx context.Context, st site, secret, dir string, mux http.Handler, nebenan []modul.Route) {
+	if !st.alsApp {
+		haNebenan(ctx, st, nebenan)
 		return
 	}
 	key, err := haapp.Schluessel(dir, "ha-integration")
@@ -189,8 +193,85 @@ func haBruecke(ctx context.Context, alsApp bool, secret, dir string, mux http.Ha
 		protokoll.Printf("homes: ha-app: the integration's key: %v", err)
 		return
 	}
-	haTuer(ctx, haapp.BrueckePort, haapp.Bruecke(key, secret, mux))
+	haTuer(ctx, haapp.BrueckePort, haapp.Bruecke(key, secret, haMenue(st), mux))
 	go haapp.Melden(ctx, "homes", haapp.BrueckePort, key)
+}
+
+// haNebenan is the same door where Homes runs beside Home Assistant, under
+// Laib: HOMES_HA_BRUECKE_KEY is Laib's secret for the two. It has pages of its
+// own, the everyday ones of a person; what admins do stays behind the login of
+// Homes itself, with its second factor from outside. Home Assistant says who
+// somebody is only by a name both know: who has none there is nobody here.
+func haNebenan(ctx context.Context, st site, rs []modul.Route) {
+	if st.haNeben {
+		haTuer(ctx, os.Getenv("HOMES_HA_BRUECKE_PORT"), haNeben(os.Getenv("HOMES_HA_BRUECKE_KEY"), st, rs))
+	}
+}
+
+// haNebenAn: Laib gave Homes and Home Assistant a key for the menu, and a port.
+func haNebenAn(alsApp bool) bool {
+	return !alsApp && len(os.Getenv("HOMES_HA_BRUECKE_KEY")) >= 20 && os.Getenv("HOMES_HA_BRUECKE_PORT") != ""
+}
+
+// haGetrennt takes the pages for Home Assistant's menu out of rs where Homes
+// runs beside it: they are behind their own door, and only a person's.
+func haGetrennt(st site, rs []modul.Route) (vorne, nebenan []modul.Route) {
+	if !st.haNeben {
+		return rs, nil
+	}
+	for _, r := range rs {
+		switch _, pfad, _ := strings.Cut(r.Muster, " "); {
+		case pfad == pages.DisplayPfad: // the app's alone
+		case pfad != haapp.Pfad && !strings.HasPrefix(pfad, haapp.Pfad+"/"):
+			vorne = append(vorne, r)
+		case r.Klasse == modul.Person:
+			nebenan = append(nebenan, r)
+		}
+	}
+	return vorne, nebenan
+}
+
+func haNeben(key string, st site, rs []modul.Route) http.Handler {
+	st.proxySecret = rand.Text() // its own: what this door lets in is nobody at the other
+	tuer := haapp.Bruecke(key, st.proxySecret, haMenue(st), aufstellen(st, rs))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Remote-User-Name") == "" && r.URL.Path != "/bereit" {
+			http.Error(w, "Home Assistant kennt dich hier nur ohne deinen Namen im Haus. Melde dich dort einmal mit deinem Familienkonto an.", http.StatusForbidden)
+			return
+		}
+		r.Header.Del("X-Remote-User-Groups") // no admin by this way
+		tuer.ServeHTTP(w, r)
+	})
+}
+
+// haMenue are the entries of Home Assistant's menu: by everyday life, and only
+// what this house has. The archive and Laib keep their own doors, with the
+// second factor.
+func haMenue(st site) []haapp.Punkt {
+	f := familyOf(st)
+	var out []haapp.Punkt
+	dazu := func(pfad, name, bild string, teile ...string) {
+		if teile = slices.DeleteFunc(teile, func(t string) bool { return t == "" }); len(teile) > 0 {
+			out = append(out, haapp.Punkt{Pfad: pfad, Name: name, Bild: bild, Teile: teile})
+		}
+	}
+	wenn := func(da bool, teil string) string {
+		if da {
+			return teil
+		}
+		return ""
+	}
+	dazu("einkauf-rezepte", "Einkauf & Rezepte", "mdi:basket-outline", wenn(f.Einkauf != nil, "einkauf"), wenn(f.Notes != nil, "rezepte"))
+	dazu("hoeren", "Hören", "mdi:headphones", wenn(f.Podcasts != nil, "hoeren"), wenn(st.napi.Sammlung != nil, "musik"))
+	dazu("notizen-dokumente", "Notizen & Dokumente", "mdi:file-document-outline", wenn(f.Notes != nil, "notizen"), wenn(f.Docs != nil, "dokumente"))
+	dazu("kontakte", "Kontakte", "mdi:account-multiple-outline", wenn(f.Contacts != nil, "kontakte"))
+	if st.haNeben && len(f.Archive) > 0 && f.ArchivURL != "" {
+		out = append(out, haapp.Punkt{Pfad: "archiv", Name: "Archiv", Bild: "mdi:archive-outline", Link: f.ArchivURL, Text: "Deine Nachrichten und Mails liegen verschlüsselt in deinem eigenen Archiv. Es öffnet sich in einem neuen Tab und fragt dort noch einmal, ob du es bist."})
+	}
+	if st.haNeben && f.LaibURL != "" {
+		out = append(out, haapp.Punkt{Pfad: "laib", Name: "Laib", Bild: "mdi:bread-slice-outline", Link: f.LaibURL, Admin: true, Text: "Laib hält die Box in Ordnung: Freigaben, Updates und Sicherungen. Die Seite öffnet sich in einem neuen Tab."})
+	}
+	return out
 }
 
 // haTuer serves h on port until ctx ends; the pages and displays work without it.
@@ -208,9 +289,9 @@ func haTuer(ctx context.Context, port string, h http.Handler) {
 }
 
 // haPersonen lets the panel's pages ask cfg as whoever is signed in to Home
-// Assistant; nil without the app, and then only a paired phone may.
+// Assistant; nil without the app or its menu, and then only a paired phone may.
 func haPersonen(alsApp bool, cfg *napi.Config) *haapp.Ausweis {
-	if !alsApp {
+	if !alsApp && !haNebenAn(alsApp) {
 		return nil
 	}
 	a, geraet, gilt := haapp.NeuerAusweis(), cfg.Whoami, cfg.Validate
