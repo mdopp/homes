@@ -4618,7 +4618,7 @@ characters) Homes opens a door for its extension of Home Assistant
 
 - `GET /bereit`: `{"menue":[{pfad,name,bild,teile|link,text?,admin?}]}`, the
   entries this house has: Einkauf & Rezepte, Hören, Notizen & Dokumente,
-  Kontakte with their parts; Archiv and Laib (admins) as a link. The extension
+  Kontakte with their parts; Fotos, Wo ich war, Archiv and Laib (admins) as a link. The extension
   asks every two minutes and follows.
 - `GET /integration.tar.gz`: the extension itself, for who installs it there.
 - Everything else is for the person behind `X-Remote-User-Id`: the page
