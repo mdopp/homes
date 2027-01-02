@@ -53,7 +53,8 @@ type Setup struct {
 	// Fest: what the house has is decided elsewhere (Laib); music is shown where it is there, never offered.
 	Fest bool
 
-	mu sync.Mutex
+	mu    sync.Mutex
+	offen *anmeldung // the sign-in that waits for its person; gone with a restart, as Home Assistant's
 }
 
 // gemerkt is what Setup keeps: devices that need no room, and Home
@@ -102,12 +103,13 @@ type (
 	}
 	// stand is the whole page.
 	stand struct {
-		Gefunden []fund   `json:"gefunden"`
-		Geraete  []geraet `json:"geraete"`
-		Raeume   []raum   `json:"raeume"`
-		Musik    musik    `json:"musik"`
-		Satz     string   `json:"satz,omitempty"`
-		Link     string   `json:"link,omitempty"` // Home Assistant's own page, where Setup cannot ask
+		Gefunden []fund     `json:"gefunden"`
+		Geraete  []geraet   `json:"geraete"`
+		Raeume   []raum     `json:"raeume"`
+		Musik    musik      `json:"musik"`
+		Anmelden *anmeldung `json:"anmelden,omitempty"`
+		Satz     string     `json:"satz,omitempty"`
+		Link     string     `json:"link,omitempty"` // Home Assistant's own page, where Setup cannot ask
 	}
 )
 
@@ -115,6 +117,7 @@ const (
 	saysHaus  = "Home Assistant antwortet gerade nicht. Versuch es gleich noch einmal."
 	saysAdmin = "Hier richtet nur ein Admin etwas ein."
 	saysWeg   = "Das ist inzwischen nicht mehr da."
+	saysFragt = "Dieses Gerät will noch etwas wissen, zum Beispiel ein Passwort. Das fragt Home Assistant selbst; danach gibst du ihm hier seinen Raum."
 	// haGeraete is Home Assistant's own page of integrations.
 	haGeraete = "/config/integrations/dashboard"
 )
@@ -122,10 +125,14 @@ const (
 // jetzt is the page as it stands.
 func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	out := stand{Gefunden: []fund{}, Geraete: []geraet{}, Raeume: []raum{}}
+	s.mu.Lock()
+	out.Anmelden = s.offen
+	s.mu.Unlock()
 	funde, err := s.Haus.Gefunden(ctx)
 	if err != nil {
 		return out, err
 	}
+	zuHause := slices.ContainsFunc(funde, func(f ha.Fund) bool { return f.Dienst == hausgeraet })
 	if out.Musik, err = s.musik(ctx); err != nil {
 		return out, err
 	}
@@ -135,6 +142,9 @@ func (s *Setup) jetzt(ctx context.Context) (stand, error) {
 	gefunden := map[string]ha.Fund{}
 	for _, f := range funde {
 		if f.Dienst == musicAssistant && out.Musik.Stand != "" && out.Musik.Stand != "weg" { // below already
+			continue
+		}
+		if zuHause && f.Dienst == hausgeraetWolke { // the same appliances, by way of the maker
 			continue
 		}
 		out.Gefunden = append(out.Gefunden, fund{ID: f.ID, Name: nameVon(f), Was: wasIst(f.Dienst)})
@@ -189,6 +199,9 @@ func nameVon(f ha.Fund) string {
 	if f.Dienst == "bluetooth" { // its own name is the chip's
 		return "Bluetooth der Box"
 	}
+	if t := strings.Split(f.Name, "-"); f.Dienst == hausgeraet && len(t) > 2 { // maker, model, serial number
+		return t[0] + " " + t[1]
+	}
 	if f.Name == "" {
 		return heisst(f.Dienst)
 	}
@@ -202,7 +215,8 @@ type auftrag struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Raum string `json:"raum"`
-	Neu  string `json:"neu"` // a room that is not there yet
+	Neu  string `json:"neu"`  // a room that is not there yet
+	Wert string `json:"wert"` // the answer to a sign-in's step
 }
 
 // tun does one and says what came of it, with Home Assistant's page where
@@ -211,6 +225,11 @@ func (s *Setup) tun(ctx context.Context, a auftrag) (satz, link string, err erro
 	switch a.Tun {
 	case "verbinden":
 		return s.verbinden(ctx, a.ID)
+	case "anmelden":
+		return s.weiter(ctx, a.Wert)
+	case "abbrechen":
+		s.offeneWeg(ctx)
+		return "", "", nil
 	case "ablehnen":
 		return "Ausgeblendet. In Home Assistant steht es unter „Ignoriert“, falls du es doch einmal brauchst.", "", s.Haus.Ablehnen(ctx, a.ID, a.Name)
 	case "raum":
@@ -239,6 +258,9 @@ func (s *Setup) verbinden(ctx context.Context, id string) (string, string, error
 	if err != nil {
 		return "", "", err
 	}
+	if a.Dienst == hausgeraet || a.Dienst == hausgeraetWolke {
+		return s.anmelden(ctx)
+	}
 	if a.Art == "form" && len(a.Felder) == 0 {
 		if a, err = s.Haus.Weiter(ctx, id, map[string]any{}); err != nil {
 			return "", "", err
@@ -250,7 +272,7 @@ func (s *Setup) verbinden(ctx context.Context, id string) (string, string, error
 	case "abort":
 		return "Das hat nicht geklappt. Schau in Home Assistant nach, was das Gerät braucht.", haGeraete, nil
 	}
-	return "Dieses Gerät will noch etwas wissen, zum Beispiel ein Passwort. Das fragt Home Assistant selbst; danach gibst du ihm hier seinen Raum.", haGeraete, nil
+	return saysFragt, haGeraete, nil
 }
 
 // einraeumen gives a device its name and its room, one that is made if need be.

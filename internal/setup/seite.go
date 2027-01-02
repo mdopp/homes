@@ -36,6 +36,7 @@ const stil = `body{margin:0;background:var(--bg);color:var(--ink);font-family:va
 button,.knopf{min-height:48px;padding:0 20px;border:0;border-radius:var(--radius-s);background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
 .haupt{background:var(--accent);color:var(--accent-ink)}button:disabled{opacity:.5}input,select{display:block;width:100%;box-sizing:border-box;min-height:48px;margin:8px 0;font:inherit;border-radius:var(--radius-s);padding:0 12px;border:1px solid var(--muted);background:var(--bg);color:var(--ink)}
 .doppelt{border-top:1px solid var(--line);padding:16px 0}.doppelt:last-child{padding-bottom:0}dl{margin:8px 0 0}dt{font-size:var(--text-s);color:var(--muted)}dd{margin:0 0 8px}
+.hilfe{margin-top:16px}.hilfe summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted)}
 #sag:empty{display:none}#sag{background:var(--card);border-radius:var(--radius-s);padding:12px 16px}.zeile{display:block;padding:12px 0;color:var(--ink);text-decoration:none}.zeile b{display:block}.zeile{display:grid;grid-template-columns:1fr auto;align-items:center;min-height:52px}.zeile::after{content:'›';grid-row:1/3;grid-column:2;color:var(--muted);font-size:var(--text-l)}.zeile small{margin:0;grid-column:1}ol{list-style:none;padding:0;margin:12px 0 0}li{padding:6px 0;color:var(--muted)}li[data-da]{color:var(--ink)}li[aria-current]{color:var(--ink);font-weight:600}`
 
 const skript = `(()=>{
@@ -47,6 +48,15 @@ const knopf=(wort,was,haupt)=>{const b=el('button',wort,haupt?'haupt':'');b.addE
  try{const j=await frag('tun',w);tippt=false;zuletzt='';malen(j);sagt(j.satz,j.link)}catch(e){tippt=false;b.disabled=false;b.textContent=wort;sagt(e.message)}});return b};
 const feld=(name,wert)=>{const i=el('input');i.value=wert||'';i.setAttribute('aria-label',name);i.placeholder=name;i.maxLength=60;return i};
 const malen=j=>{beruehrt=false;const o=el('div');
+ const am=j.anmelden;if(am){const k=el('section',null,'karte'),r=el('div',null,'reihe');k.append(el('b',am.titel),el('span',am.satz,'leise'));
+  const ab=knopf('Abbrechen',{tun:'abbrechen'});
+  if(am.link){const a=el('a','Anmelden','knopf haupt');a.href=am.link;a.target='_blank';a.rel='noreferrer';r.append(a,ab);k.append(r);
+   const d=el('details',null,'hilfe'),i=el('input');i.setAttribute('aria-label','Adresse nach der Anmeldung');i.placeholder='hcauth://…';i.autocomplete='off';
+   const z=el('div',null,'reihe');z.append(knopf('Weiter',()=>({tun:'anmelden',wert:i.value})));
+   d.append(el('summary','Am Computer, oder ohne die Homes-App?'),el('p','Am Handy bringt dich die Homes-App nach der Anmeldung zurück; fragt Android, womit, wähle „Homes“. Am Computer bleibt die Seite stehen: Die Adresse, die mit „hcauth://“ beginnt, steht dann in der Adresszeile, in Chrome unter F12 im Netzwerk. Füge sie hier ein.','leise'),i,z);k.append(d)}
+  else if(am.wahl){for(const x of am.wahl)r.append(knopf(x.name,{tun:'anmelden',wert:x.id},true));r.append(ab);k.append(r)}
+  else{const i=el('input');i.setAttribute('aria-label','Adresse des Geräts');i.value=am.wert||'';r.append(knopf('Noch einmal versuchen',()=>({tun:'anmelden',wert:i.value}),true),ab);k.append(i,r)}
+  o.append(k)}
  if(j.gefunden.some(f=>!f.da)||j.geraete.length)o.append(el('h2','Neu im Haus'));
  const tasten=(f,haupt)=>{const r=el('div',null,'reihe');if(!/^Nichts\./.test(f.neu||''))r.append(knopf('Verbinden',{tun:'verbinden',id:f.id},haupt));r.append(knopf('Ausblenden',{tun:'ablehnen',id:f.id,name:f.name}));return r};
  const da=j.gefunden.filter(f=>f.da),frisch=j.gefunden.filter(f=>!f.da);
@@ -71,4 +81,6 @@ const malen=j=>{beruehrt=false;const o=el('div');
  if(!m.stand)r.append(knopf('Einrichten',{tun:'musik'},true));if(m.stand==='fehler'&&!m.link)r.append(knopf('Noch einmal versuchen',{tun:'musik'},true));
  if(r.children.length)k.append(r);o.append(k);S.replaceChildren(o)};
 const holen=async()=>{let warte=15000;try{const j=await frag('stand');if(j.musik.teil)warte=3000;const t=JSON.stringify(j),f=document.activeElement;if(t!==zuletzt&&!tippt&&!(f&&/INPUT|SELECT/.test(f.tagName))&&!beruehrt){zuletzt=t;malen(j)}}catch(e){if(!zuletzt)S.replaceChildren(el('p',e.message))}setTimeout(holen,warte)};
-holen()})()`
+const zurueck=()=>{const da=location.hash.slice(1);if(!da)return;history.replaceState(null,'',location.pathname);let w='';try{w=decodeURIComponent(da)}catch(e){}
+ if(w.startsWith('hcauth://')){tippt=true;sagt('Einen Moment, dein Gerät wird verbunden …');frag('tun',{tun:'anmelden',wert:w}).then(j=>{tippt=false;zuletzt='';malen(j);sagt(j.satz,j.link)}).catch(e=>{tippt=false;sagt(e.message)})}};
+window.addEventListener('hashchange',zurueck);zurueck();holen()})()`
