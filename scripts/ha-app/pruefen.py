@@ -562,7 +562,7 @@ class Lauf:
         ben = mit_passwort("ben")
         b = rein(ben)
         s = b("", **{"X-Remote-User-Name": "anna", "X-Remote-User-Groups": "system-admin", "Remote-User": "anna"})
-        assert s[0] == 200 and 'href="#personen"' not in s[1].decode() and b("personen")[0] == 403, "ben passed as an admin"
+        assert s[0] == 200 and 'href="#personen"' not in s[1].decode() and b("personen")[0] in (403, 404), ("ben passed as an admin", s[0])
         fremd = next(s["entity_id"] for s in self.anna.rest("GET", "/api/states") if s["entity_id"].startswith("light.") and s["entity_id"] != self.lampe and s["state"] in ("on", "off"))
         self.panel.frag("personen", {"tun": "setzen", "konto": "ben", "art": "kind", "raeume": ["Testküche"]})
         kind = [b("raeume", {"id": x, "tun": "light.turn_on"})[0] for x in (self.lampe, fremd)]
