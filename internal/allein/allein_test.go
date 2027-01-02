@@ -79,7 +79,7 @@ func TestTheFirstStartWaitsForAnAdministrator(t *testing.T) {
 	}
 	w := frag(a, "/anmelden", "192.168.1.7", nil)
 	u, _ := url.Parse(w.Header().Get("Location"))
-	q, keks := u.Query(), w.Result().Cookies()[0]
+	q := u.Query()
 	if u.Path != "/auth/authorize" || q.Get("redirect_uri") != "http://nas:8650/zurueck" || q.Get("code_challenge_method") != "S256" || len(q.Get("code_challenge")) != 43 {
 		t.Error(u)
 	}
@@ -89,7 +89,7 @@ func TestTheFirstStartWaitsForAnAdministrator(t *testing.T) {
 	}
 	w = frag(a, "/anmelden", "192.168.1.7", nil)
 	u, _ = url.Parse(w.Header().Get("Location"))
-	keks = w.Result().Cookies()[0]
+	keks := w.Result().Cookies()[0]
 	if w := frag(a, "/zurueck?code=falsch&state="+u.Query().Get("state"), "192.168.1.7", keks); w.Header().Get("Location") != "/?sagt=nochmal" {
 		t.Error("a wrong code:", w.Header())
 	}

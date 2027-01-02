@@ -278,6 +278,8 @@ func TestWerSchaltenDarf(t *testing.T) {
 		"pages/ha_personen.go":     1, // a person in Home Assistant's app: by the address, a child held to their rooms (homes#702)
 		"einkauf/homeassistant.go": 1, // the shopping list where it is Home Assistant's own (homes#702): todo.* only, no device; the owner decides before it is merged
 		"telefon/telefon.go":       1, // a phone's registration in HA removed: nothing is switched
+		"allein/allein.go":         1, // the first start on a NAS: Homes' own entry into the menu, with the key an admin just gave (homes#702)
+		"ha/anmelden.go":           1, // that admin's sign-in: who it is and a key for Homes, no device
 		"setup/setup.go":           1, // Homes Setup: an admin of Home Assistant, at home only (homes#702)
 		"pages/ha_raeume.go":       1, // a person's page in Home Assistant's menu, at home only: what a guest may be given, no door, garage or lock (owner 2027-01-02)
 	}
