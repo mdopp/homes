@@ -104,10 +104,12 @@ class Seiten(HomeAssistantView):
             return web.Response(status=400)
         k = {n: v for n, v in request.headers.items() if n.title() in {h.title() for h in HIN}}
         login = next((c.data["username"] for c in u.credentials if c.auth_provider_type == "homeassistant" and "username" in c.data), "")
+        nummer = next((c.data["sub"] for c in u.credentials if c.auth_provider_type == "auth_oidc" and isinstance(c.data.get("sub"), str)), "")
         k |= {
             SCHLUESSEL: self._wo["token"],
             "X-Remote-User-Id": u.id,
             "X-Remote-User-Name": _rein(login),
+            "X-Remote-User-Nummer": _rein(nummer),  # the household's own sign-in says by it who this is
             "X-Remote-User-Display-Name": _rein(u.name or login or u.id),
             "X-Remote-User-Groups": ",".join(g.id for g in u.groups),
             "X-Forwarded-For": request.remote or "",  # behind a proxy the one Home Assistant was told to trust says it

@@ -4625,10 +4625,14 @@ characters) Homes opens a door for its extension of Home Assistant
   (`?teile=…&name=…&aussehen=dark|light#<part>`), a podcast's episodes
   (`/folgen?feed=…`) and the `/napi` paths in `haNapi` (`cmd/homes/haneben.go`).
   No admin, and nothing that acts on the house.
-- Who that is, the person says once: `GET /` of somebody unknown links to
+- Who that is, the household's sign-in says: the extension sends the number it
+  gave the person in Home Assistant (`X-Remote-User-Nummer`, the `sub` of the
+  provider `auth_oidc`), and `HOMES_HA_KENNUNGEN` names the login behind it.
+- Without that number or that file the person says it once: `GET /` of somebody unknown links to
   `/ha-verbinden?code=…` behind Homes' own login, whose yes (`POST`, the code
   ten minutes, once) keeps the two in `HOMES_DATA/ha-verbunden.json`;
-  `/ha-verbinden` without a code ends it (`tun=trennen`).
+  `/ha-verbinden` without a code ends it (`tun=trennen`), and then
+  the number does not count either until they say yes again.
 
 ## Plugins (homes ADR 0003 §3, homes#375)
 

@@ -15,7 +15,11 @@ homes#702).
    no page. Behind it are these pages and the `/napi` paths they ask
    (`haNapi`), nothing else.
 3. **Nobody is taken by a name.** Home Assistant's names are its own, and its
-   admins can give any. A person says once, signed in to Homes itself (from
+   admins can give any. Who signed in there with the household's own account is
+   known by the number that sign-in gives each person, the same for every
+   service, and the sign-in's own list says whose it is (owner, 2027-01-02:
+   „warum soll sich jeder in ha authentifizieren? … Home Assistent kann doch bis
+   LDAP oder authelia die gleichen User nutzen“). Anybody else says once, signed in to Homes itself (from
    outside with the second factor), that the user there is them
    (`/ha-verbinden`); the code for it lasts ten minutes and works once. They end
    it on the same page; an account removed from the household ends it too.
@@ -31,4 +35,5 @@ homes#702).
 
 Whoever runs Home Assistant, or is its admin, can act there as any of its
 users, and so reach what these pages show of a person who connected. That is
-told on the card that switches it on.
+told on the card that switches it on. With the sign-in's list that holds for
+everybody of the household who uses Home Assistant; each can end it for themselves.
