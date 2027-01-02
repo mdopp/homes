@@ -486,7 +486,15 @@ page (`/raeume/<id>`), one contact's page and its review, a guest's page.
   (the button and its question), `wartet` (a card waits) or `warum` (oneself,
   the last admin, an older Laib) is there. `POST {"login"}` asks Laib
   (`person_remove`) for the card that ends the access; a human approves it in
-  Laib's Inbox. `{fehler}` with 400, 403, 409, 502.
+  Laib's Inbox. `{fehler}` with 400, 403, 409, 502. A person who is no admin has
+  `"kind":{"kind":true|false,"raeume":[…]}` (ADR 0015), the answer's `raeume` are
+  the rooms to choose from, and `POST {"login","kind":{"kind","raeume"}}` says
+  it, at once and without Laib: Homes keeps it (`kinder.json`).
+- **A child** (ADR 0015, `internal/pages/kind.go`): `/napi/kann` says
+  `"kind":true` and offers start, geraete, einkauf, hoeren, musik and podcasts;
+  lists show only the things of its rooms; every other path answers as one this
+  box does not have (404), a page with a sentence (403). All it reaches:
+  `cmd/homes/testdata/kind_wege.golden`.
 - **`GET /napi/gaeste`** is *Gäste* for the app's own screen „Einladen“,
   admins only (403 for others; `gaeste` in `/napi/kann`'s `mehr` says so
   beforehand): `{"karten":[…as in /napi/fuer-dich, one per open invitation, its

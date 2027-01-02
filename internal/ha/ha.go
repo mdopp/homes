@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -144,6 +145,9 @@ func (c *Client) Ping(ctx context.Context) error {
 // State reads one entity (ErrNotFound when HA does not know it).
 func (c *Client) State(ctx context.Context, entityID string) (State, error) {
 	var s State
+	if !daheim.Zeigt(ctx, entityID) {
+		return s, ErrNotFound
+	}
 	err := c.do(ctx, "GET", "/api/states/"+url.PathEscape(entityID), nil, nil, &s)
 	var he *Error
 	if errors.As(err, &he) && he.Status == http.StatusNotFound {
@@ -152,10 +156,11 @@ func (c *Client) State(ctx context.Context, entityID string) (State, error) {
 	return s, err
 }
 
-// States reads every entity in one call.
+// States reads every entity in one call; a child's are only what it may see.
 func (c *Client) States(ctx context.Context) ([]State, error) {
 	var out []State
-	return out, c.do(ctx, "GET", "/api/states", nil, nil, &out)
+	err := c.do(ctx, "GET", "/api/states", nil, nil, &out)
+	return slices.DeleteFunc(out, func(s State) bool { return !daheim.Zeigt(ctx, s.EntityID) }), err
 }
 
 // Call runs domain.service with payload (which names the target) and
